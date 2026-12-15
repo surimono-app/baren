@@ -14,13 +14,21 @@ struct PDFMatch {
     private var program: [Step] = [.accept]
     private let groups: Int
     private var entry = 0
+    private var compilerSteps = 0
+    private let firstUnstableCapture: Int
 
-    init(pattern: [UInt8], ignoreCase: Bool) throws {
+    init(pattern: [UInt8], ignoreCase: Bool, spend: (Int) throws -> Void = { _ in }) throws {
         guard pattern.count <= 1024 else { throw Failure.limit }
         var parser = Parser(pattern: pattern, ignoreCase: ignoreCase)
         let root = try parser.expression(depth: 0)
+        guard !parser.unsupportedQuantifier else { throw Failure.unsupported }
         groups = parser.groups
-        entry = compile(root, next: 0)
+        // Only extend the subset to interval patterns with reliable captures.
+        // Keep interval-free * and + behavior, including the known differences
+        // from libc for loops over nullable alternatives (e.g. (|a)*(.*)).
+        firstUnstableCapture = parser.hasIntervals ? parser.firstUnstableCapture : .max
+        entry = try compile(root, next: 0)
+        if parser.hasIntervals { try spend(compilerSteps / 4 + 1) }
     }
 
     private struct Thread {
@@ -84,6 +92,9 @@ struct PDFMatch {
         }
         try spend(steps / 4 + 1)
         guard let best else { return nil }
+        // subcount excludes captures at or above slots. The overall match
+        // remains usable even when the group boundaries are not portable.
+        guard slots <= firstUnstableCapture else { throw Failure.unsupported }
         return (0..<slots).map { group in
             if group == 0 { return best.thread.start..<best.end }
             let lower = best.thread.marks[group * 2], upper = best.thread.marks[group * 2 + 1]
@@ -95,6 +106,61 @@ struct PDFMatch {
         case bytes([Bool]), begin, end
         case sequence([Node]), choice([Node]), group(Int, Node)
         case optional(Node), many(Node, atLeastOne: Bool)
+        case interval(Node, minimum: Int, maximum: Int?)
+
+        // An empty arm or nested empty capture can change which marks libc
+        // keeps across a loop, including * or + around a counted interval.
+        var nullable: Bool {
+            switch self {
+            case .begin, .end, .optional: return true
+            case .bytes: return false
+            case .group(_, let item): return item.nullable
+            case .sequence(let items): return items.allSatisfy(\.nullable)
+            case .choice(let branches): return branches.contains(where: \.nullable)
+            case .many(let item, let required): return !required || item.nullable
+            case .interval(let item, let minimum, _): return minimum == 0 || item.nullable
+            }
+        }
+
+        var hasNullableChoiceOrCapture: Bool {
+            switch self {
+            case .begin, .end, .bytes: return false
+            case .group(_, let item): return item.nullable || item.hasNullableChoiceOrCapture
+            case .sequence(let items): return items.contains(where: \.hasNullableChoiceOrCapture)
+            case .choice(let branches):
+                return (branches.count > 1 && branches.contains(where: \.nullable))
+                    || branches.contains(where: \.hasNullableChoiceOrCapture)
+            case .optional(let item), .many(let item, _), .interval(let item, _, _):
+                return item.hasNullableChoiceOrCapture
+            }
+        }
+
+        // Equal-sized alternatives may be repeated without leaving the
+        // final capture's start dependent on how the subject was split.
+        var fixedWidth: Int? {
+            switch self {
+            case .begin, .end: return 0
+            case .bytes: return 1
+            case .group(_, let item): return item.fixedWidth
+            case .sequence(let items):
+                var sum = 0
+                for item in items {
+                    guard let width = item.fixedWidth, width <= Int.max - sum else { return nil }
+                    sum += width
+                }
+                return sum
+            case .choice(let branches):
+                guard let width = branches.first?.fixedWidth,
+                      branches.dropFirst().allSatisfy({ $0.fixedWidth == width }) else { return nil }
+                return width
+            case .interval(let item, let minimum, let maximum):
+                if maximum == 0 { return 0 }
+                guard minimum == maximum, let width = item.fixedWidth else { return nil }
+                let (size, overflow) = width.multipliedReportingOverflow(by: minimum)
+                return overflow ? nil : size
+            case .optional, .many: return nil
+            }
+        }
     }
 
     private mutating func emit(_ step: Step) -> Int {
@@ -103,35 +169,56 @@ struct PDFMatch {
     }
 
     // Compile backwards so that branches share their continuation.
-    private mutating func compile(_ node: Node, next: Int) -> Int {
+    private mutating func compile(_ node: Node, next: Int) throws -> Int {
+        // Bound the expansion itself, not just the resulting program. Even
+        // subexpressions that emit no instructions (e.g. x{0}) cost a visit.
+        guard compilerSteps < 4096 else { throw Failure.limit }
+        compilerSteps += 1
         switch node {
         case .begin: return emit(.begin(next))
         case .end: return emit(.end(next))
         case .bytes(let set): return emit(.bytes(set, next))
         case .sequence(let list):
             var entry = next
-            for item in list.reversed() { entry = compile(item, next: entry) }
+            for item in list.reversed() { entry = try compile(item, next: entry) }
             return entry
         case .choice(let list):
             var entry: Int?
             for item in list.reversed() {
-                let branch = compile(item, next: next)
+                let branch = try compile(item, next: next)
                 if let other = entry { entry = emit(.split(branch, other)) }
                 else { entry = branch }
             }
             return entry ?? next
         case .group(let index, let item):
             let end = emit(.mark(index * 2 + 1, next))
-            let start = compile(item, next: end)
+            let start = try compile(item, next: end)
             return emit(.mark(index * 2, start))
         case .optional(let item):
-            let entry = compile(item, next: next)
+            let entry = try compile(item, next: next)
             return emit(.split(entry, next))
         case .many(let item, let required):
             let loop = emit(.accept)
-            let entry = compile(item, next: loop)
+            let entry = try compile(item, next: loop)
             program[loop] = .split(entry, next)
             return required ? entry : emit(.split(entry, next))
+        case .interval(let item, let minimum, let maximum):
+            // Each copy reuses the original group indices. Optional copies
+            // try the next repetition first but may exit to the continuation.
+            var entry = next
+            var required = minimum
+            if let maximum {
+                for _ in minimum..<maximum {
+                    let branch = try compile(item, next: entry)
+                    entry = emit(.split(branch, next))
+                }
+            } else {
+                // Use the existing + or * loop for the unbounded tail.
+                entry = try compile(.many(item, atLeastOne: minimum > 0), next: next)
+                required = max(0, minimum - 1)
+            }
+            for _ in 0..<required { entry = try compile(item, next: entry) }
+            return entry
         }
     }
 
@@ -140,6 +227,11 @@ struct PDFMatch {
         let ignoreCase: Bool
         var offset = 0
         var groups = 0
+        var anchors = 0
+        var hasIntervals = false
+        var unsupportedQuantifier = false
+        var firstUnstableCapture = Int.max
+        private var quantifier: Bool { at("?") || at("*") || at("+") || at("{") }
         private var more: Bool { offset < pattern.count }
         private func at(_ value: Unicode.Scalar) -> Bool {
             more && pattern[offset] == value.value
@@ -150,47 +242,118 @@ struct PDFMatch {
             return true
         }
 
-        mutating func expression(depth: Int) throws -> Node {
+        mutating func expression(depth: Int, outerGroup: Int? = nil) throws -> Node {
             guard depth <= 16 else { throw Failure.limit }
+            let anchorsAtEntry = anchors
             var choices: [Node] = []
             repeat {
                 var items: [Node] = []
                 while more && !at("|") && (depth == 0 || !at(")")) {
-                    var value = try atom(depth: depth)
-                    if at("?") || at("*") || at("+") {
+                    var value = try atom(depth: depth, outerGroup: outerGroup)
+                    if quantifier {
                         switch value {
                         case .begin, .end: throw Failure.malformed
                         default: break
                         }
-                        if take("?") { value = .optional(value) }
+                        if take("{") { value = try interval(value, outerGroup: outerGroup) }
+                        else if take("?") { value = .optional(value) }
                         else {
                             let plus = take("+")
                             if !plus { while take("*") {} }
+                            checkLoopCaptures(value, outerGroup: outerGroup)
                             value = .many(value, atLeastOne: plus)
                         }
-                        if at("?") || at("*") || at("+") { throw Failure.unsupported }
+                        // libc accepts stacked quantifiers, but the subset
+                        // does not. Validate the rest before rejecting them.
+                        while quantifier {
+                            unsupportedQuantifier = true
+                            if take("{") { _ = try intervalBounds() }
+                            else { offset += 1 }
+                        }
                     }
                     items.append(value)
                 }
                 choices.append(.sequence(items))
             } while take("|")
             if depth != 0 && !take(")") { throw Failure.malformed }
+            if choices.count > 1 {
+                // libc can choose a different capture for an empty arm, even
+                // without a loop: (a{0}|a)(.*) on "a". With anchors inside
+                // a choice it can even change the result when subcount > 1.
+                if anchors != anchorsAtEntry {
+                    firstUnstableCapture = 1
+                } else if choices.contains(where: { $0.fixedWidth == 0 }) {
+                    firstUnstableCapture = min(firstUnstableCapture, outerGroup ?? 1)
+                }
+            }
             return .choice(choices)
         }
 
-        private mutating func atom(depth: Int) throws -> Node {
-            if take("^") { return .begin }
-            if take("$") { return .end }
+        private mutating func intervalBounds() throws -> (Int, Int?) {
+            let minimum: Int
+            if at(",") {
+                // An omitted lower bound is a libc extension. Defer rejection
+                // so malformed bounds or a broken suffix still return -1.
+                unsupportedQuantifier = true
+                minimum = 0
+            } else {
+                minimum = try repetitionCount()
+            }
+            var maximum: Int? = minimum
+            if take(",") { maximum = at("}") ? nil : try repetitionCount() }
+            guard take("}"), (maximum ?? minimum) >= minimum else { throw Failure.malformed }
+            return (minimum, maximum)
+        }
+
+        private mutating func checkLoopCaptures(_ item: Node, outerGroup: Int?) {
+            if case .group(let index, let body) = item, body.hasNullableChoiceOrCapture {
+                firstUnstableCapture = min(firstUnstableCapture, outerGroup ?? index)
+            }
+        }
+
+        private mutating func interval(_ item: Node, outerGroup: Int?) throws -> Node {
+            hasIntervals = true
+            let (minimum, maximum) = try intervalBounds()
+            // Every open interval has a loop, including the tail of {n,}
+            // after the first n-1 copies. {0,} and {1,} need only the loop.
+            if maximum == nil {
+                checkLoopCaptures(item, outerGroup: outerGroup)
+                if minimum <= 1 { return .many(item, atLeastOne: minimum == 1) }
+            }
+            // Ambiguous splits can change the enclosing capture too, even
+            // if subcount excludes the repeated group itself.
+            if maximum != 0, maximum != 1, case .group(let index, _) = item, item.fixedWidth == nil {
+                firstUnstableCapture = min(firstUnstableCapture, outerGroup ?? index)
+            }
+            return .interval(item, minimum: minimum, maximum: maximum)
+        }
+
+        private mutating func repetitionCount() throws -> Int {
+            let start = offset
+            var count = 0
+            while more && (48...57).contains(pattern[offset]) {
+                count = count * 10 + Int(pattern[offset] - 48)
+                // The pinned Linux ERE library's RE_DUP_MAX. Checking each
+                // digit also prevents overflow on the 32-bit Wasm target.
+                guard count <= 32_767 else { throw Failure.malformed }
+                offset += 1
+            }
+            guard offset > start else { throw Failure.malformed }
+            return count
+        }
+
+        private mutating func atom(depth: Int, outerGroup: Int?) throws -> Node {
+            if take("^") { anchors += 1; return .begin }
+            if take("$") { anchors += 1; return .end }
             if take("(") {
                 groups += 1
                 guard groups <= 32 else { throw Failure.limit }
                 let index = groups
-                return .group(index, try expression(depth: depth + 1))
+                return .group(index, try expression(depth: depth + 1, outerGroup: outerGroup ?? index))
             }
             if take(".") { return .bytes([Bool](repeating: true, count: 256)) }
             if take("[") { return .bytes(try bracket()) }
-            if at("?") || at("+") || at("*") { throw Failure.malformed }
-            if at("{") { throw Failure.unsupported }
+            if quantifier { throw Failure.malformed }
             if take("\\") {
                 guard more else { throw Failure.malformed }
                 guard #".[]\*^$()+?{}|-"#.utf8.contains(pattern[offset]) else { throw Failure.unsupported }

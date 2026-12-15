@@ -13,7 +13,6 @@ from verify_native_custom_output import verify_reexport
 FIXTURES = ROOT / 'Tests/Fixtures/pdftex-identifiers'
 BOUNDARIES = {
     'negative/badcounter.tex': 'Bad match number',
-    'negative/interval.tex': 'Unsupported pdfmatch expression',
     'negative/nontextfont.tex': 'Unavailable physical text font',
     'negative/persisthead.tex': 'persistent font assignment',
     'negative/undefhead.tex': r'Unsupported control sequence \unknownhead',
