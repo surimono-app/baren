@@ -529,7 +529,10 @@ struct ParagraphLayout {
     }
 
     var canCaptureExplicitOutput: Bool {
-        !horizontalMode && boxes.isEmpty && (needPage || !hasBody) && topFloats.isEmpty
+        // The full-width argument to \twocolumn is an inner vertical list.
+        // Its boxes must not enter the outer custom output page builder.
+        capturingColumnHeading == nil
+            && !horizontalMode && boxes.isEmpty && (needPage || !hasBody) && topFloats.isEmpty
             && bottomFloats.isEmpty && columnFootnotes.isEmpty
             && pendingNativeSourceTail == nil
             && pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
