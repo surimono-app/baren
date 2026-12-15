@@ -504,6 +504,11 @@ extension EngineJob {
             literalTimesField("series", is: "m")
     }
 
+    private func hasStockTimesPickupHandlers() throws -> Bool {
+        try hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") &&
+            hasKernelMeaning(controlToken("define@newfont"), named: "define@newfont")
+    }
+
     // When the spread changes, stock selectfont calls set@fontsize before
     // the queued merge. Only a literal, unobserved update may keep the
     // established eager resolver. Do not give it verified pickup provenance.
@@ -515,9 +520,12 @@ extension EngineJob {
               hook?.hasContributions != true, hook?.nextContributions.isEmpty != false,
               hookRules["selectfont"]?.isEmpty != false, standardOutputRelax("enc@update"),
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
+              // The compact size adapter omits both default-unit calls.
+              // It also cannot move a live series reset ahead of sizing.
+              sameMeaning(controlToken("if@forced@series"), controlToken("iffalse")),
+              try bodyFontHelperIsUnchanged("@defaultunits"),
               try hasKernelMeaning(controlToken("set@fontsize"), named: "set@fontsize"),
-              try hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
-              try hasKernelMeaning(controlToken("define@newfont"), named: "define@newfont") else { return false }
+              try hasStockTimesPickupHandlers() else { return false }
         // Do not expand a live macro here: the same tokens could read the
         // old shape in TeX and the new shape through the eager adapter.
         for name in ["baselinestretch", "f@baselineskip"] {
@@ -581,7 +589,7 @@ extension EngineJob {
               let series = getMeaning(controlToken("f@series")) else {
             throw fail("Unsupported T1 Times small-caps selection timing")
         }
-        try checkBodyAcquisitionPrimitives()
+        try checkBodySeriesPrimitives()
         // In the pinned format fontshape and selectfont still dispatch to
         // robust backing macros. A hidden replacement can observe or change
         // the pending request before the point to which we commute the
@@ -595,6 +603,8 @@ extension EngineJob {
             try checkOmittedBodyFontHelpers(["curr@fontshape", "split@name", "@font@info"])
             return false
         }
+        let resetForcedSeries = try !sameMeaning(controlToken("if@forced@series"), controlToken("iffalse"))
+            && hasStockTimesPickupHandlers()
         // Retain the stock saved meanings and execute the actual merge:
         // pickup wrappers may observe these and the scratch assignments.
         let smallCaps = "sc".unicodeScalars.map { TeXToken(symbol: .character($0, 11), point: point) }
@@ -619,6 +629,11 @@ extension EngineJob {
         // this still-loaded family. The genuine handler must not read an fd.
         try loadFontShape()
         assign(.control("delayed@f@adjustment"), empty, global: false)
+        // Stock selectfont resets the flag locally just after the merge.
+        // An interpreted pickup already does this at its own entry.
+        if resetForcedSeries {
+            assign(.control("if@forced@series"), .alias(.control("iffalse")), global: false)
+        }
         state.font.explicitFields = true
         state.font.verifiedTimesSmallCapsShape = true
         return true

@@ -463,8 +463,31 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testDeclaredT1TimesSmallCapsClearsForcedSeriesLocallyBeforeSelection() throws {
+        for observer in ["", #"\let\saved\pickup@font\def\pickup@font{\if@forced@series\typeout{TP:early}\fi\saved}"#] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \begin{document}
+            \@forced@seriestrue
+            {\#(observer)\scshape
+              \if@forced@series\typeout{TP:inside=1}\else\typeout{TP:inside=0}\fi
+              \hbox{A\if@forced@series B\else C\fi}}
+            \if@forced@series\typeout{TP:outside=1}\else\typeout{TP:outside=0}\fi
+            \hbox{\if@forced@series X\else Y\fi}
+            \end{document}
+            """#
+            let doc = try compile(source, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:inside=0", "TP:outside=1"])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texSlot), [65, 67, 88])
+        }
+    }
+
     func testDeclaredT1TimesSpreadCannotFallBackAcrossCallbacks() throws {
         for handler in [
+            #"\let\saved\@defaultunits\def\@defaultunits{\typeout{TP:early=\f@shape}\saved}"#,
+            #"\@forced@seriestrue"#,
             #"\let\saved\set@fontsize\def\set@fontsize{\typeout{TP:early=\f@shape}\saved}"#,
             #"\let\saved\pickup@font\def\pickup@font{\typeout{TP:pickup}\saved}"#,
             #"\let\saved\define@newfont\def\define@newfont{\typeout{TP:define}\saved}"#,
