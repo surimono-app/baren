@@ -28,7 +28,7 @@ extension EngineJob {
         guard let input = try primitiveInputCandidate(name)?.input else { return nil }
         sourceBytes += input.file.byteCount
         guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
-        if seenInputs.insert(input.path).inserted { inputs.append(input.path) }
+        recordInput(input.path)
         return input
     }
 }

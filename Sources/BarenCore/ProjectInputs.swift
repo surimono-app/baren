@@ -8,7 +8,7 @@ import Foundation
 /// diagnostics. The virtual project is also useful for an editor's unsaved text.
 enum ProjectInputs {
     case memory([String: TeXInputFile])
-    case portable(files: [String: TeXInputFile], origins: [String: String], distributionFiles: Set<String>)
+    case portable(files: [String: TeXInputFile], origins: [String: String], distributionFiles: Set<String>, fileTimes: [String: BarenFileTime] = [:])
     indirect case recording(ProjectInputs, InputDependencies)
     #if !os(WASI)
     case directory(URL)
@@ -31,7 +31,7 @@ enum ProjectInputs {
     func checkPathSpelling(_ path: String) throws {
         switch self {
         case let .recording(base, _): try base.checkPathSpelling(path)
-        case let .memory(files), let .portable(files, _, _):
+        case let .memory(files), let .portable(files, _, _, _):
             try Self.checkPathSpelling(path, in: files)
         #if !os(WASI)
         case .directory, .distribution: break
@@ -40,7 +40,7 @@ enum ProjectInputs {
     }
 
     init(files: [String: String], byteFiles: [String: Data] = [:], origins: [String: String] = [:],
-         distributionFiles: [String] = []) throws {
+         distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:]) throws {
         guard files.count + byteFiles.count <= 256 else { throw BarenError("Project file count exceeds 256") }
         var normalized: [String: TeXInputFile] = [:]
         var total = 0
@@ -77,8 +77,17 @@ enum ProjectInputs {
                 throw BarenError("Invalid distribution input key: " + name)
             }
         }
-        self = normalizedOrigins.isEmpty && distributed.isEmpty ? .memory(normalized)
-            : .portable(files: normalized, origins: normalizedOrigins, distributionFiles: distributed)
+        var times: [String: BarenFileTime] = [:]
+        for (name, time) in fileTimes {
+            let path = try Self.relativePath(name)
+            try Self.checkPathSpelling(path, in: normalized)
+            guard normalized[path] != nil, times[path] == nil, time.pdfString != nil else {
+                throw BarenError("Invalid input modification time: " + name)
+            }
+            times[path] = time
+        }
+        self = normalizedOrigins.isEmpty && distributed.isEmpty && times.isEmpty ? .memory(normalized)
+            : .portable(files: normalized, origins: normalizedOrigins, distributionFiles: distributed, fileTimes: times)
     }
 
     static func relativePath(_ name: String) throws -> String {
@@ -115,19 +124,19 @@ enum ProjectInputs {
         case .memory(let files):
             guard let file = files[relative] else { return nil }
             return ResolvedInput(path: relative, file: file, origin: relative)
-        case let .portable(files, origins, distributionFiles):
+        case let .portable(files, origins, distributionFiles, times):
             let origin = origins[relative] ?? relative
             let distributed = distributionFiles.contains(relative)
             if projectOnly && distributed { return nil }
             guard let file = files[relative] else { return nil }
-            return ResolvedInput(path: relative, file: file, origin: origin, isDistribution: distributed)
+            return ResolvedInput(path: relative, file: file, origin: origin, isDistribution: distributed, modificationTime: times[relative])
         #if !os(WASI)
         case .directory(let root):
             return try Self.readDisk(relative, root: root)
         case let .distribution(root, tree):
             if let local = try Self.readDisk(relative, root: root) { return local }
             if projectOnly { return nil }
-            return try tree.read(relative).map { ResolvedInput(path: relative, file: $0.file, origin: $0.origin, isDistribution: true) }
+            return try tree.read(relative).map { ResolvedInput(path: relative, file: $0.file, origin: $0.origin, isDistribution: true, modificationTime: $0.modificationTime) }
         #endif
         }
     }
@@ -158,7 +167,10 @@ enum ProjectInputs {
         guard let data = try? Data(contentsOf: url), data.count <= Self.fileLimit else {
             throw BarenError("Cannot read input: " + name)
         }
-        return ResolvedInput(path: path, file: TeXInputFile(data: data), origin: path)
+        let modified = (attr[.modificationDate] as? Date).flatMap {
+            Int64(exactly: $0.timeIntervalSince1970.rounded(.down)).flatMap(BarenFileTime.disk)
+        }
+        return ResolvedInput(path: path, file: TeXInputFile(data: data), origin: path, modificationTime: modified)
     }
     #endif
 }

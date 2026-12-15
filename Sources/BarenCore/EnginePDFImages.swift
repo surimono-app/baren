@@ -20,6 +20,7 @@ struct PDFImageBox: Sendable, Equatable {
     var left: Int64 = 0
     var baseline: Int64 = 0
     var clips = false
+    var vector: [PDFDrawing]? = nil
 }
 
 struct PDFImageStore {
@@ -57,13 +58,20 @@ extension EngineJob {
             guard try expandedPDFText().isEmpty else { throw fail("PDF image attributes are unsupported", at: point) }
         }
         if try glueKeyword("page") {
-            guard try integer() == 1 else { throw fail("Only page 1 of a PNG image is supported", at: point) }
+            guard try integer() == 1 else { throw fail("Only page 1 of an image is supported", at: point) }
         }
         for keyword in ["mediabox", "cropbox", "bleedbox", "trimbox", "artbox"] {
             if try glueKeyword(keyword) { break }
         }
         guard let input = try pdfFileInput(deferBranchAt: nil) else {
             throw fail("Missing PDF image input", at: point)
+        }
+        if let asset = io.convertedEPS[input.path]?.image {
+            let id = try nextPDFAssetID(at: point)
+            pdfImages.images[id] = PDFImageBox(asset: id, width: asset.widthSP, height: asset.heightSP,
+                pixelBoxWidth: asset.widthSP, pixelBoxHeight: asset.heightSP, vector: asset.commands)
+            pdfImages.lastImage = id
+            return
         }
         let bytes: Data
         switch input.file {
@@ -107,7 +115,7 @@ extension EngineJob {
         let page = try layout.storedBoxPage(box, role: "body")
         guard page.runs.isEmpty, page.anchors.isEmpty, page.paths?.isEmpty != false,
               page.rules.count == 1, let marker = page.rules.first,
-              case .pdfImage(let inner)? = marker.pgf?.body, !inner.clips,
+              case .pdfImage(let inner)? = marker.pgf?.body, !inner.clips, inner.vector == nil,
               page.paintOrder?.allSatisfy({ $0.kind == "rule" && $0.index == 0 }) != false else {
             throw fail("Only one untransformed RGB PNG is supported in a PDF form", at: point)
         }

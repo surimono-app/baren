@@ -43,7 +43,7 @@ package struct StoppedProject: Codable {
 
     private func inputs() throws -> ProjectInputs {
         try ProjectInputs(files: project.files, byteFiles: project.byteFiles ?? [:], origins: project.origins,
-                          distributionFiles: project.distributionFiles ?? [])
+                          distributionFiles: project.distributionFiles ?? [], fileTimes: project.fileTimes ?? [:])
     }
 
     #if !os(WASI)
@@ -77,7 +77,8 @@ package struct StoppedProject: Codable {
                 origins[path] = origin
                 if isDistribution { distributed.insert(path) }
             }
-            let packet = settings(text: text, bytes: bytes, origins: origins, distributed: distributed)
+            var packet = settings(text: text, bytes: bytes, origins: origins, distributed: distributed)
+            if !reads.fileTimes.isEmpty { packet.fileTimes = reads.fileTimes }
             let stop = Self(project: packet, found: queries.found, missing: queries.missing, timeoutMilliseconds: timeoutMilliseconds)
             // Explicit ./ queries and distribution lookups can refer to the
             // same virtual key. Require that every answer survives export.

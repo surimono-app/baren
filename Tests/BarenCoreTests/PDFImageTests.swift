@@ -16,6 +16,25 @@ final class PDFImageTests: XCTestCase {
                                         readerLayout: layout).document
     }
 
+    func testVectorAndRasterOccupyDistinctNumbersInPaintOrder() throws {
+        let src = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}
+        \immediate\write18{repstopdf --outfile=shape-eps-converted-to.pdf shape.eps}
+        \pdfximage{shape-eps-converted-to.pdf}\typeout{V=\the\pdflastximage}
+        \pdfximage{tile.png}\typeout{R=\the\pdflastximage}
+        \noindent\pdfrefximage1\pdfrefximage2\pdfrefximage1\end{document}
+        """#
+        let eps = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 20\n0 setgray 0 0 10 20 rectfill\n%%EOF"
+        let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": src, "shape.eps": eps],
+            byteFiles: ["tile.png": try XCTUnwrap(Data(base64Encoded: black))], engineProfile: .pdfTeX).document
+        XCTAssertTrue(doc.messages.contains("V=1"))
+        XCTAssertTrue(doc.messages.contains("R=2"))
+        XCTAssertEqual(doc.pages[0].paintOrder?.map(\.kind), ["path", "image", "path"])
+        XCTAssertEqual(doc.pages[0].images?.first?.asset, "png2")
+        XCTAssertNotNil(doc.rasterImages?["png2"])
+    }
+
     func testResourceIdentityAndBoxMetricsAreSeparate() throws {
         let doc = try compile(#"""
         \typeout{BEFORE=\the\pdflastximage,\the\pdflastximagepages,\the\pdflastxform}

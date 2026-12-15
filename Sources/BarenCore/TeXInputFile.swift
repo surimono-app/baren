@@ -86,5 +86,6 @@ struct ResolvedInput {
     let file: TeXInputFile
     let origin: String
     var isDistribution = false
+    var modificationTime: BarenFileTime? = nil
     var text: String { get throws { try file.utf8Text(path: path) } }
 }

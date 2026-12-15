@@ -1095,7 +1095,7 @@ final class EngineJob {
         let byteCount = input.file.byteCount
         sourceBytes += byteCount
         guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
-        if seenInputs.insert(path).inserted { inputs.append(path) }
+        recordInput(path)
         if loadedTeXSources.insert(path).inserted {
             uniqueSourceBytes += byteCount
             stepLimit = Self.baseStepLimit + min(Self.maximumStepLimit - Self.baseStepLimit,
@@ -2157,6 +2157,27 @@ final class EngineJob {
             let rhs = try pdfStringOperand(deferBranchAt: depth)
             let value = lhs == rhs ? 0 : lhs.lexicographicallyPrecedes(rhs) ? -1 : 1
             try push(symbolList(String(value), p)); return true
+        case "pdffilemoddate" where engineProfile.usesPDFTeXPrimitives:
+            if let input = try pdfFileInput(deferBranchAt: depth) {
+                guard let time = input.modificationTime, let date = time.pdfString else {
+                    throw fail("No modification time for virtual input: " + input.path)
+                }
+                let path = io.convertedEPS[input.path]?.source ?? input.path
+                if io.captureInputs {
+                    if let previous = io.fileTimes[path], previous != time {
+                        throw fail("Input modification time changed: " + path)
+                    }
+                    io.fileTimes[path] = time
+                }
+                if case let .recording(_, dependencies) = project {
+                    if let previous = dependencies.fileTimes[path], previous != time {
+                        dependencies.invalidate()
+                    }
+                    dependencies.fileTimes[path] = time
+                }
+                try push(symbolList(date, p))
+            }
+            return true
         case "pdffilesize" where engineProfile.usesPDFTeXPrimitives:
             if let file = try pdfFileInput(deferBranchAt: depth) {
                 try push(symbolList(String(file.file.byteCount), p))

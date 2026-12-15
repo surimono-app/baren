@@ -254,6 +254,8 @@ public struct PortableProject: Codable, Sendable {
     public var distributionFiles: [String]? = nil
     /// Original bytes for input files that are not valid UTF-8. Keys are disjoint from files.
     public var byteFiles: [String: Data]? = nil
+    /// Only inputs whose modification date the document actually queried.
+    public var fileTimes: [String: BarenFileTime]? = nil
     public var fontProfile: BarenFontProfile? = nil
     public var engineProfile: BarenEngineProfile? = nil
     public var latexEngine: LaTeXEngine? = nil
@@ -302,12 +304,12 @@ public enum Baren {
 
     /// Compile mixed-encoding input without transcoding it on the host.
     public static func compileProject(entry: String, files: [String: String], byteFiles: [String: Data], origins: [String: String] = [:],
-                                      distributionFiles: [String] = [],
+                                      distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:],
                                       maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
                                       engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil,
                                       generateBibliography: Bool = false, generateIndex: Bool = false,
                                       indexStyle: String? = nil) throws -> CompilationOutput {
-        try compileProject(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles),
+        try compileProject(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles, fileTimes: fileTimes),
                            maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile,
                            readerLayout: readerLayout, generateBibliography: generateBibliography,
                            generateIndex: generateIndex, indexStyle: indexStyle).output
@@ -329,6 +331,7 @@ public enum Baren {
         var previous: [String: String] = [:]
         var files: [String: TeXInputFile] = [:], origins: [String: String] = [:]
         var distributionFiles: Set<String> = []
+        var times: [String: BarenFileTime] = [:]
         var seenAux: [[String: Data]: Int] = [:]
         var customAuxiliaryWritesSeen = false
         var tools = AuxiliaryToolState()
@@ -373,6 +376,10 @@ public enum Baren {
             var toolWarnings = try job.runAuxiliaryTools(state: &tools, pass: pass, indexStyle: style,
                                                         bibtex: generateBibliography, initial: &initial, written: &written)
             if captureInputs {
+                for (name, time) in job.io.fileTimes {
+                    if let old = times[name], old != time { throw BarenError("Input modification time changed: " + name) }
+                    times[name] = time
+                }
                 files.merge(job.io.captured) { _, new in new }
                 origins.merge(job.io.origins) { _, new in new }
                 for name in job.io.captured.keys {
@@ -438,7 +445,8 @@ public enum Baren {
                 }
                 portable = PortableProject(entry: entry, files: unicode, origins: origins,
                     distributionFiles: distributionFiles.isEmpty ? nil : distributionFiles.sorted(),
-                    byteFiles: bytes.isEmpty ? nil : bytes, fontProfile: fontProfile == .bundled ? nil : fontProfile,
+                    byteFiles: bytes.isEmpty ? nil : bytes, fileTimes: times.isEmpty ? nil : times,
+                    fontProfile: fontProfile == .bundled ? nil : fontProfile,
                     engineProfile: engineProfile == .standard ? nil : engineProfile, readerLayout: readerLayout,
                     generateBibliography: generateBibliography ? true : nil,
                     generateIndex: (generateIndex || indexStyle != nil) ? true : nil, indexStyle: indexStyle,

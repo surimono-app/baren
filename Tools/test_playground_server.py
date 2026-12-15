@@ -74,6 +74,15 @@ class PlaygroundTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             project({'entry':'main.tex','files':{'main.tex':'a'*524289}})
 
+    def test_timestamp_metadata_requires_existing_inputs_and_utc_seconds(self):
+        data = {'entry': 'main.tex', 'files': {'main.tex': 'Hello'}}
+        valid = {'seconds': 1609459200, 'utcOffset': 0}
+        self.assertEqual(project(dict(data, fileTimes={'main.tex': valid})), ('main.tex', data['files']))
+        for item in [None, [], {'missing': valid}, {'main.tex': {}}, {'main.tex': dict(valid, seconds=True)},
+                     {'main.tex': dict(valid, utcOffset=3600)}, {'main.tex': dict(valid, seconds=2**63)}]:
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                project(dict(data, fileTimes=item))
+
     def test_distribution_metadata_requires_distinct_existing_inputs(self):
         data = {'entry':'main.tex', 'files':{'main.tex':'Hello', 'size10.clo':'Class dependency'}}
         self.assertEqual(project(dict(data, distributionFiles=['size10.clo'])), ('main.tex', data['files']))

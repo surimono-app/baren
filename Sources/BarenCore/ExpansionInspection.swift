@@ -65,10 +65,10 @@ extension TeXEngine {
     }
 
     public static func inspect(entry: String, files: [String: String], byteFiles: [String: Data], origins: [String: String] = [:],
-                               distributionFiles: [String] = [],
+                               distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:],
                                fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard,
                                onError: @escaping (EngineDiagnostic) -> ExpansionReply) throws -> ExpansionInspection {
-        try inspect(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles),
+        try inspect(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles, fileTimes: fileTimes),
                     fontProfile: fontProfile, engineProfile: engineProfile, onError: onError)
     }
 

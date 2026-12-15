@@ -42,6 +42,14 @@ def project(value):
             or any(not isinstance(name, str) or name not in files for name in distributed)
             or len(set(distributed)) != len(distributed)):
         raise ValueError('Check the distribution input list.')
+    times = value.get('fileTimes', {})
+    if not isinstance(times, dict):
+        raise ValueError('Check the input timestamps.')
+    for name, stamp in times.items():
+        if (name not in files or not isinstance(stamp, dict)
+                or type(stamp.get('seconds')) is not int or not -62135596800 <= stamp['seconds'] <= 253402300799
+                or type(stamp.get('utcOffset')) is not int or stamp['utcOffset'] != 0):
+            raise ValueError('Local reference mode requires valid UTC timestamps for existing inputs.')
     return entry, files
 
 
@@ -124,6 +132,14 @@ def compile_reference(value, runtime):
             path = (distribution if name in distributed else directory)/name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding='utf-8')
+            if name in value.get('fileTimes', {}):
+                seconds = value['fileTimes'][name]['seconds']
+                try:
+                    os.utime(path, (seconds, seconds))
+                    if path.stat().st_mtime_ns // 1_000_000_000 != seconds:
+                        raise ValueError('The input timestamp is outside the local filesystem range.')
+                except (OSError, OverflowError) as error:
+                    raise ValueError('Cannot set the local input timestamp.') from error
         job_env = dict(env)
         if distributed:
             # ./ always refers to the project; only ordinary lookups can reach

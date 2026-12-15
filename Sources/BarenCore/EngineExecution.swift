@@ -59,7 +59,7 @@ extension EngineJob {
             name == "pdflastximage" || name == "pdflastximagepages" || name == "pdfrefximage" ||
             name == "pdfxform" || name == "pdflastxform" || name == "pdfrefxform" { return true }
         if engineProfile.usesPDFTeXPrimitives,
-           name == "pdfoutput" || name == "pdffilesize" || name == "pdfglyphtounicode" ||
+           name == "pdfoutput" || name == "pdffilesize" || name == "pdffilemoddate" || name == "pdfglyphtounicode" ||
            name == "pdftexversion" || name == "pdftexrevision" || name == "pdfstrcmp" ||
            name == "pdfmatch" || name == "pdflastmatch" ||
            PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil { return true }

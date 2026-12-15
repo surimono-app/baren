@@ -18,6 +18,7 @@ struct CompileRequest: Decodable {
     let entry: String
     let files: [String: String]
     var byteFiles: [String: Data]?
+    var fileTimes: [String: BarenFileTime]?
     var origins: [String: String]?
     var distributionFiles: [String]?
     var operation: String?
@@ -96,7 +97,7 @@ func compile() -> CompileResponse {
                 return answers[cursor]
             }
             let report = try Baren.withTimeLimit(milliseconds: request.timeoutMilliseconds) {
-                try TeXEngine.inspect(entry: request.entry, files: request.files, byteFiles: request.byteFiles ?? [:], origins: request.origins ?? [:], distributionFiles: request.distributionFiles ?? [], fontProfile: request.fontProfile ?? .bundled,
+                try TeXEngine.inspect(entry: request.entry, files: request.files, byteFiles: request.byteFiles ?? [:], origins: request.origins ?? [:], distributionFiles: request.distributionFiles ?? [], fileTimes: request.fileTimes ?? [:], fontProfile: request.fontProfile ?? .bundled,
                                       engineProfile: profile) { _ in
                     while let line = readReply() {
                         if let reply = ExpansionReply(terminalLine: line, readInsertion: readReply) { return reply }
@@ -109,7 +110,7 @@ func compile() -> CompileResponse {
         let emitDVI = request.operation == "classicDVI"
         if emitDVI { try profile.validateClassicDVIOutput(fontProfile: request.fontProfile ?? .bundled) }
         return try Baren.withTimeLimit(milliseconds: request.timeoutMilliseconds) {
-            let compiled = try Baren.compileProject(entry: request.entry, files: request.files, byteFiles: request.byteFiles ?? [:], origins: request.origins ?? [:], distributionFiles: request.distributionFiles ?? [], maxPasses: request.maxPasses ?? 5, fontProfile: request.fontProfile ?? .bundled, engineProfile: profile, readerLayout: request.readerLayout, generateBibliography: request.generateBibliography ?? false, generateIndex: request.generateIndex ?? false, indexStyle: request.indexStyle)
+            let compiled = try Baren.compileProject(entry: request.entry, files: request.files, byteFiles: request.byteFiles ?? [:], origins: request.origins ?? [:], distributionFiles: request.distributionFiles ?? [], fileTimes: request.fileTimes ?? [:], maxPasses: request.maxPasses ?? 5, fontProfile: request.fontProfile ?? .bundled, engineProfile: profile, readerLayout: request.readerLayout, generateBibliography: request.generateBibliography ?? false, generateIndex: request.generateIndex ?? false, indexStyle: request.indexStyle)
             if emitDVI {
                 // Keep the response bounded to a single representation.
                 return CompileResponse(ok: true, dvi: try compiled.document.classicDVI())

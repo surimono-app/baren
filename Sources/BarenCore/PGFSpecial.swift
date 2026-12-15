@@ -19,7 +19,8 @@ public struct PGFSpecial: Sendable, Equatable {
 
     var isPagePlacement: Bool {
         switch body {
-        case .pageTransform, .pdfImage: return true
+        case .pageTransform: return true
+        case .pdfImage(let image): return image.vector == nil
         default: return false
         }
     }

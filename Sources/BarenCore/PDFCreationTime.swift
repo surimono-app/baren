@@ -6,6 +6,36 @@ import Glibc
 import Darwin
 #endif
 
+/// Modification time of a portable input. Capture the zone as observed on
+/// the native host at this instant, including any applicable daylight saving.
+public struct BarenFileTime: Equatable, Codable, Sendable {
+    public let seconds: Int64
+    public let utcOffset: Int
+
+    public init(seconds: Int64, utcOffset: Int = 0) {
+        self.seconds = seconds
+        self.utcOffset = utcOffset
+    }
+
+    var pdfString: String? {
+        guard (-62_135_596_800...253_402_300_799).contains(seconds),
+              (-86_399...86_399).contains(utcOffset), utcOffset % 60 == 0 else { return nil }
+        return PDFCreationTime(seconds: seconds, utcOffset: utcOffset).pdfString
+    }
+
+    #if !os(WASI)
+    static func disk(_ seconds: Int64) -> Self? {
+        // With SOURCE_DATE_EPOCH pdfTeX uses UTC, but the timestamp still
+        // belongs to this file, independently of the PDF creation date.
+        if getenv("SOURCE_DATE_EPOCH") != nil { return Self(seconds: seconds) }
+        var stamp = time_t(seconds)
+        var parts = tm()
+        guard localtime_r(&stamp, &parts) != nil else { return nil }
+        return Self(seconds: seconds, utcOffset: Int(parts.tm_gmtoff))
+    }
+    #endif
+}
+
 /// pdfTeX fixes its creation date at startup, independently of TeX's writable
 /// calendar registers. SOURCE_DATE_EPOCH selects UTC even without FORCE_SOURCE_DATE.
 struct PDFCreationTime: Equatable, Sendable {
