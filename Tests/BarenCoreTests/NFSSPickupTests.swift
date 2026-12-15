@@ -471,6 +471,81 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testPackedTimesColdLoaderHasNoUnmodeledFamilyShorthand() throws {
+        let cold = #"\fontsize{17.28}{22}\selectfont"#
+        for command in ["rmfamily", "sffamily", "ttfamily"] {
+            let stem = String(command.prefix(2))
+            let request = #"""
+            {\expandafter\def\csname \#(stem)default\endcsname{ptm}%
+            \let\oldprepare\prepare@family@series@update
+            \def\prepare@family@series@update#1#2{\gdef\chosen{C}\oldprepare{#1}#2}%
+            \csname \#(command)\endcsname}
+            """#
+            for (setup, later, expected) in [
+                (request, "", "An earlier eager font request in a packed Times box is unsupported"),
+                ("", request, "An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+            ] {
+                for profile in [BarenEngineProfile.dvi, .standard] {
+                    let source = packedTimesSource(#"""
+                    \gdef\chosen{B}
+                    \setbox8=\vbox{\#(setup)\#(cold)\#(later)\hbox{A\chosen}}\box8
+                    """#)
+                    XCTAssertThrowsError(try compile(source, engineProfile: profile), "\(command), \(setup), \(profile)") {
+                        XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, expected)
+                    }
+                }
+            }
+        }
+    }
+
+    func testPackedTimesChecksRobustFontBackingMeanings() throws {
+        let cold = #"\fontsize{17.28}{22}\selectfont"#
+        for (command, arguments, invoke, lateReason) in [
+            ("fontencoding", "#1", #"\normalfont"#, "A redefined helper during NFSS body acquisition is unsupported: fontencoding "),
+            ("fontencoding", "#1", #"\fontencoding{T1}"#, nil),
+            ("fontfamily", "#1", #"\fontfamily{ptm}"#, nil),
+            ("fontsize", "#1#2", #"\fontsize{10}{12}"#, nil),
+            ("selectfont", "", #"\selectfont"#, nil)
+        ] {
+            let unmodeled = #" {\expandafter\def\csname \#(command) \endcsname\#(arguments){\gdef\chosen{C}}\#(invoke)}"#
+            for (early, late, expected) in [
+                (unmodeled, "", "An earlier eager font request in a packed Times box is unsupported"),
+                ("", unmodeled, lateReason ?? "An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+            ] {
+                for profile in [BarenEngineProfile.dvi, .standard] {
+                    let source = packedTimesSource(#"""
+                    \gdef\chosen{B}
+                    \setbox8=\vbox{\#(early)\#(cold)\#(late)\hbox{A\chosen}}\box8
+                    """#)
+                    XCTAssertThrowsError(try compile(source, engineProfile: profile), "\(command), \(invoke), \(early), \(profile)") {
+                        XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, expected)
+                    }
+                }
+            }
+        }
+    }
+
+    func testFamilyHooksStillRunWithoutNewColdAcquisition() throws {
+        for command in ["rmfamily", "sffamily", "ttfamily"] {
+            let stem = String(command.prefix(2))
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \#(declaredTimes)
+                \begin{document}
+                \setbox8=\vbox{\expandafter\def\csname \#(stem)default\endcsname{ptm}%
+                  \expandafter\def\csname @\#(command)hook\endcsname{\gdef\chosen{D}}%
+                  \AddToHookNext{\#(command)}{\gdef\chosen{C}}%
+                  \csname \#(command)\endcsname\hbox{A\chosen}}
+                \box8\noindent X\par
+                \end{document}
+                """#
+                let doc = try compile(source, engineProfile: profile)
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ACX")
+            }
+        }
+    }
+
     func testPackedTimesEarlierStockNormalfontRemainsSupported() throws {
         for profile in [BarenEngineProfile.dvi, .standard] {
             let doc = try compile(packedTimesSource(#"""

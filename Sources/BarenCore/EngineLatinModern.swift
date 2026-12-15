@@ -139,6 +139,26 @@ extension EngineJob {
         }
     }
 
+    private var observesPackedTimesFontAdapters: Bool {
+        nfssBodyAcquisition?.hasRunPackedTimesLoader == true || verticalBoxLevels.contains(where: \.packingNodes)
+    }
+
+    private func recordOrRejectUnmodeledPackedFontAdapter(_ command: String) throws {
+        if nfssBodyAcquisition?.hasRunPackedTimesLoader == true || usesLoadedTimesInContainingBox {
+            throw fail("An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+        }
+        recordEarlierEagerPackedFontRequest()
+    }
+
+    // The installed format uses direct native entries instead of the
+    // reference's robust backing macros. A live replacement of the omitted
+    // name must not silently join the newly admitted cold-box program.
+    func checkPackedRobustFontAdapter(_ command: String) throws {
+        if observesPackedTimesFontAdapters, try !bodyFontHelperIsUnchanged(command + " ") {
+            try recordOrRejectUnmodeledPackedFontAdapter(command)
+        }
+    }
+
     private var hasStockNormalFontDispatch: Bool {
         let hook = namedHooks["normalfont"]
         return primitiveName(controlToken("normalfont")) == "normalfont" &&
@@ -266,6 +286,16 @@ extension EngineJob {
     }
 
     func selectTextDeclaration(_ command: String) throws {
+        if ["rmfamily", "sffamily", "ttfamily"].contains(command) {
+            // These legacy adapters only assign the family before dispatching
+            // their public hook. The stock program also prepares series and
+            // defaults, including hooks and scratch meanings visible to that
+            // same public hook. Do not treat even a stock name as proof that
+            // the entire family program is faithfully evaluated.
+            if observesPackedTimesFontAdapters { try recordOrRejectUnmodeledPackedFontAdapter(command) }
+        } else if command != "normalfont" {
+            try checkPackedRobustFontAdapter(command)
+        }
         if ["bfseries", "mdseries"].contains(command) {
             if try beginBodySeriesDeclaration(command) { return }
             try checkUnsupportedSeriesDeclarationEffects(command)
@@ -293,7 +323,7 @@ extension EngineJob {
             // A replaced helper may leave a visible global side effect after
             // its definition goes out of scope. Refuse only the new cold
             // admission if the earlier reset had any unmodeled work.
-            let helpers = ["@defaultfamilyhook", "@empty", "fontencoding"]
+            let helpers = ["@defaultfamilyhook", "@empty", "fontencoding", "fontencoding "]
             if usesLoadedTimesInContainingBox {
                 guard hasStockNormalFontDispatch else {
                     throw fail("A non-stock normalfont reset in a packed Times box is unsupported")

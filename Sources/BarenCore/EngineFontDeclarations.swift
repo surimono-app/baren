@@ -112,6 +112,7 @@ extension EngineJob {
     }
 
     func requestFontField(_ field: String) throws {
+        try checkPackedRobustFontAdapter("font" + field)
         let raw = try argument()
         if field == "series", try deferBodySeriesRequest(raw) { return }
         if field == "shape", try deferBodyShapeRequest(raw) { return }
