@@ -249,13 +249,16 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(encoded.components(separatedBy: "/DEST pdfmark").count - 1, 1)
         XCTAssertEqual(encoded.components(separatedBy: "/ANN pdfmark").count - 1, 1)
         XCTAssertEqual(encoded.components(separatedBy: "/Dest <64657374>").count - 1, 2)
-        // DVI uses the physical A4 media here. PDF coordinates are
-        // measured from the lower left, including the 3pt repacking kern.
+        // Retain the exact physical A4 media and lower-left View operands,
+        // including the 3pt repacking kern, before applying the driver matrix.
         let last = try XCTUnwrap(document.pages.last)
         XCTAssertEqual(last.heightSP, 52_099_153)
         XCTAssertEqual(last.mediaHeightSP, 55_380_990)
         XCTAssertEqual(last.anchors.map(\.ySP), [9_189_094])
-        XCTAssertTrue(encoded.contains("/View [/XYZ 133.76837 702.19915 null]"))
+        let target = "ps: gsave currentpoint translate Resolution 72 div VResolution 72 div scale DVImag dup scale "
+            + "[ /Dest <64657374> /View [/XYZ 133.76837 72 sub 841.88976 702.19915 "
+            + "sub 72 sub transform matrix defaultmatrix itransform null] /DEST pdfmark grestore"
+        XCTAssertEqual(encoded.components(separatedBy: target).count - 1, 1)
     }
 
     func testDiscardDoesNotReserveAnInvisibleDestinationOrWriteItsLabel() throws {
