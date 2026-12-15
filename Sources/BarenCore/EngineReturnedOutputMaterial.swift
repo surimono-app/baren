@@ -24,7 +24,7 @@ extension EngineJob {
                 guard let copy = copies[id] else { throw fail("Missing returned output operation", at: point) }
                 result.append(.mark(savesPosition ? .savePosition(copy) : .write(copy), point))
             case let .color(instruction, point): result.append(.mark(.color(instruction), point))
-            case let .destination(name, point): result.append(.mark(.anchor(name), point))
+            case let .destination(name, point, _): result.append(.mark(.anchor(name), point))
             case .positionedSpecial(let value, let point): result.append(.mark(.positionedSpecial(value), point))
             case .pageSpecial(let value): result.append(.mark(value.mark, value.source))
             case .pgfDeclaration(let special): result.append(.mark(.pgf(special), special.source))

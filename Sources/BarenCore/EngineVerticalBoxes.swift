@@ -83,7 +83,7 @@ enum PackedVerticalNode: Sendable {
     case deferredIO(Int, savesPosition: Bool, SourcePoint)
     case color(DVIColorSpecial, SourcePoint)
     case positionedSpecial(PositionedDVISpecial, SourcePoint)
-    case destination(String, SourcePoint)
+    case destination(String, SourcePoint, sourcePDFBox: Bool = false)
     case pageSpecial(VerticalPageSpecial)
     case pgfDeclaration(PGFSpecial)
 }
@@ -402,7 +402,16 @@ extension EngineJob {
             case let .deferredIO(id, savesPosition, source):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
-            case .destination(_, let source): throw fail("Unboxing a packed destination onto the outer vertical list is unsupported", at: source)
+            case let .destination(id, source, sourcePDFBox):
+                // Marks rebuilt from a saved output column have label/write
+                // ownership that this ordinary source splice does not track.
+                guard sourcePDFBox else {
+                    throw fail("Unboxing a packed destination onto the outer vertical list is unsupported", at: source)
+                }
+                // The box's own placement no longer applies. Let the
+                // outer page builder place this zero-size vertical node
+                // with its surrounding glue, cut, and column.
+                emit(.anchor(id, source))
             case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
             case .pageSpecial(let value): emit(value.event)
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
@@ -505,7 +514,9 @@ extension EngineJob {
                 output.enteredColumn = true
             case "pdfdest" where engineProfile == .pdfTeX:
                 let id = try scanPDFDestination(at: token.point)
-                verticalBoxLevels[level].nodes.append(.destination(id, token.point))
+                let sourcePDFBox = (kind == .vbox || kind == .vtop) && !adjustment
+                    && !isRunningNativeCustomOutput && !isMeasuringNativeColumn
+                verticalBoxLevels[level].nodes.append(.destination(id, token.point, sourcePDFBox: sourcePDFBox))
             case "label", "baren@recordlabel":
                 try execute(token)
             case "immediate":
@@ -742,7 +753,7 @@ extension EngineJob {
             case let .color(instruction, point):
                 let carrier = verticalColorMaterial(instruction, at: point)
                 parts.append(try positioned(carrier, shift: y, stored: true))
-            case let .destination(name, point):
+            case let .destination(name, point, _):
                 let carrier = verticalDestinationMaterial(name, at: point)
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .positionedSpecial(let value, let point):
