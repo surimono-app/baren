@@ -876,6 +876,12 @@ struct ParagraphLayout {
         guard shippedPages > 0, let first = pages.first else { return nil }
         return (first.widthSP, first.heightSP)
     }
+    /// Driver markers still belong to each physical page at this point.
+    /// In particular, unshipped boxes and a pending column must stay out.
+    var shippedPDFPages: ArraySlice<BarenPage>? {
+        guard nativeCustomPhysicalPageOffset == 0, shippedPages <= pages.count else { return nil }
+        return pages.prefix(shippedPages)
+    }
     private var pages: [BarenPage] = []
     private var cursor: Int64 = 0
     private var exceptions: [Int: [String: [Int]]] = [:]

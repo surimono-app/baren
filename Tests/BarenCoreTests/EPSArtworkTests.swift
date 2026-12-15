@@ -96,7 +96,7 @@ final class EPSArtworkTests: XCTestCase {
     private let conversion = #"\immediate\write18{repstopdf --outfile=band-eps-converted-to.pdf band.eps}"#
     private let inclusion = #"\pdfximage cropbox {band-eps-converted-to.pdf}\pdfrefximage\pdflastximage"#
 
-    func testImmediateObjectsAccountForImportedResourcesOncePerSource() throws {
+    func testImmediateObjectsReleaseFileAfterLastReference() throws {
         let image = #"\pdfximage{band-eps-converted-to.pdf}\typeout{NUMBER=\the\pdflastximage}"#
         let emitted = #"\immediate"# + image
         for (param, second) in [("", 5), (#"\pdfobjcompresslevel=0 "#, 4), (#"\pdfminorversion=4 "#, 4),
@@ -104,7 +104,7 @@ final class EPSArtworkTests: XCTestCase {
             let doc = try compile(param + conversion + emitted + emitted + image +
                 #"\pdfrefximage\pdflastximage"#, profile: .pdfTeX)
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NUMBER=") },
-                           ["NUMBER=1", "NUMBER=\(second)", "NUMBER=\(second + 1)"])
+                           ["NUMBER=1", "NUMBER=\(second)", "NUMBER=\(second + 3)"])
             XCTAssertEqual(doc.pages.first?.paths?.count, 2)
         }
         let fill = body.replacingOccurrences(of: "rectstroke", with: "rectfill")
@@ -131,6 +131,95 @@ final class EPSArtworkTests: XCTestCase {
         XCTAssertThrowsError(try compile(conversion + #"\immediate\pdfximage{band-eps-converted-to.pdf}\pdfrefximage2"#,
                                          profile: .pdfTeX)) { error in
             XCTAssertTrue(String(describing: error).contains("Unknown PDF image or form reference"))
+        }
+    }
+
+    func testLateImageCountsShippedPagesAndReopenedImports() throws {
+        let image = #"\pdfximage{band-eps-converted-to.pdf}\typeout{NUMBER=\the\pdflastximage}"#
+        let paint = #"\pdfrefximage\pdflastximage"#
+        let next = #"\newpage\noindent B"# + image + paint
+        let doc = try compile(conversion + "A" + image + paint + next + next, profile: .pdfTeX)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NUMBER=") }, ["NUMBER=1", "NUMBER=10", "NUMBER=16"])
+        XCTAssertEqual(doc.pages.map { $0.paths?.count }, [2, 2, 2])
+        let unpainted = try compile(conversion + image + #"\setbox0=\hbox{\pdfrefximage1}A"# + next,
+                                    profile: .pdfTeX)
+        XCTAssertTrue(unpainted.messages.contains("NUMBER=8"))
+        XCTAssertNil(unpainted.pages.first?.paths)
+        XCTAssertEqual(unpainted.pages.last?.paths?.count, 2)
+    }
+
+    func testLateImageIncludesPaintedFormAndItsRepeatedCopiesOnlyOnce() throws {
+        let form = #"\setbox0=\hbox{\pdfrefximage1}\pdfxform0"#
+        let next = #"\newpage\noindent B\pdfximage{band-eps-converted-to.pdf}\typeout{NEXT=\the\pdflastximage}\pdfrefximage\pdflastximage"#
+        for (param, number) in [("", 12), (#"\pdfobjcompresslevel=0 "#, 11)] {
+            let doc = try compile(param + conversion + #"\pdfximage{band-eps-converted-to.pdf}"#
+                + form + #"A\pdfrefxform2\pdfrefxform2"# + next, profile: .pdfTeX)
+            XCTAssertTrue(doc.messages.contains("NEXT=\(number)"))
+            XCTAssertEqual(doc.pages.map { $0.paths?.count }, [4, 2])
+        }
+    }
+
+    func testDeferredReferencesKeepOneSharedCopyUntilAllAreWritten() throws {
+        let image = #"\pdfximage{band-eps-converted-to.pdf}"#
+        let stamp = #"\typeout{NUMBER=\the\pdflastximage}"#
+        for (text, number) in [("", 10), ("A", 11)] {
+            let same = try compile(conversion + text + image + #"\immediate"# + image + stamp
+                + #"\pdfrefximage1\newpage\noindent B"# + image + stamp, profile: .pdfTeX)
+            XCTAssertEqual(same.messages.filter { $0.hasPrefix("NUMBER=") }, ["NUMBER=2", "NUMBER=\(number)"])
+        }
+        let across = try compile(conversion + image + "A" + #"\newpage\noindent B"# + image + stamp
+            + #"\pdfrefximage\pdflastximage\newpage\noindent C\pdfrefximage1"# + image + stamp,
+            profile: .pdfTeX)
+        XCTAssertEqual(across.messages.filter { $0.hasPrefix("NUMBER=") }, ["NUMBER=8", "NUMBER=14"])
+    }
+
+    func testLateImageCountsPagesAndObjectStreamsAtTheirBoundaries() throws {
+        let next = #"\newpage\noindent B"# + inclusion
+        for (pages, number) in [(6, 22), (7, 26), (36, 117), (37, 121), (50, 162), (51, 166)] {
+            let front = String(repeating: #"A\newpage\noindent "#, count: pages - 1)
+            let doc = try compile(conversion + front + "A" + next + #"\typeout{LAST=\the\pdflastximage}"#, profile: .pdfTeX)
+            XCTAssertTrue(doc.messages.contains("LAST=\(number)"), "\(pages) pages")
+            XCTAssertEqual(doc.pages.count, pages + 1)
+        }
+        XCTAssertThrowsError(try compile(conversion + #"\pdfdest name{before} xyz A"# + next, profile: .pdfTeX)) { error in
+            XCTAssertTrue(String(describing: error).contains("object numbering after shipout"), "\(error)")
+        }
+    }
+
+    func testNextImageCountsOnlyFontsUsedOnThePhysicalPage() throws {
+        for (body, number) in [(#"A\textbf{ }B"#, 7), (#"A\textbf{B}C"#, 8),
+                               (#"A{\font\sd=cmr10 at 20pt\sd B}C"#, 7),
+                               (#"A$x$B"#, 8), (#"A$x+y=\alpha\cdot z$B"#, 9),
+                               (#"A\setbox1=\hbox{\bfseries B}"#, 7)] {
+            let doc = try compile(conversion + body + #"\newpage B"# + inclusion
+                                  + #"\typeout{NEXT=\the\pdflastximage}"#, profile: .pdfTeX)
+            XCTAssertTrue(doc.messages.contains("NEXT=\(number)"), "\(body) \(doc.messages)")
+            XCTAssertEqual(doc.pages.count, 2)
+        }
+    }
+
+    func testImagesObserveParagraphAndColumnShipoutTiming() throws {
+        let article = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in
+        \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+        """#
+        let lines = Array(repeating: "X", count: 6).joined(separator: #"\\ "#)
+        for (preamble, body, number) in [
+            (#"{probe}\setlength{\textheight}{60pt}"#, lines, 1),
+            (#"{probe}\setlength{\textheight}{60pt}"#, lines + #"\par\noindent "#, 7),
+            (#"{probe}\twocolumn"#, #"A\newpage B"#, 1),
+            (#"{probe}\twocolumn"#, #"A\newpage B\newpage C"#, 7)
+        ] {
+            let input = #"\documentclass"# + preamble + #"\pagestyle{empty}\begin{document}"#
+                + conversion + #"\noindent "# + body + "B" + inclusion
+                + #"\typeout{NEXT=\the\pdflastximage}\end{document}"#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input, "band.eps": self.body,
+                                                                      "probe.cls": article],
+                                        fontProfile: .computerModern, engineProfile: .pdfTeX)
+            XCTAssertTrue(doc.messages.contains("NEXT=\(number)"), "\(body) \(doc.messages)")
         }
     }
 

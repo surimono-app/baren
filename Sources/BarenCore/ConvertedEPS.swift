@@ -7,8 +7,8 @@ struct ConvertedEPS {
     let commands: [PDFDrawing]
     let pdf: String
 
-    // Imported by pdfTeX once per source PDF, even when the same page is
-    // referenced several times. Neither the page tree nor the content stream
+    // Imported by pdfTeX once per open source PDF. A scan after the last
+    // reference was written reopens it. Neither tree nor content stream
     // is copied verbatim: the content becomes the image XObject itself.
     let importedObjectCount: Int
 

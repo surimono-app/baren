@@ -23,16 +23,17 @@ struct PDFPageResources {
 
     // The first real PDF write fixes the format. Reserving object numbers
     // alone does not. The first compressible object consumes an additional
-    // number for the stream. Stay within a single pdfTeX object stream.
+    // number for the stream, which holds up to 100 objects.
     var header: Header?
-    func objectStreamCount(including images: PDFImageWrites, pageObjects: Int = 0) -> Int? {
+    func objectStreamCount(including images: PDFImageWrites) -> Int {
         guard let header, header.compressObjects else { return 0 }
         // At level one pdfTeX compresses local dictionaries, but leaves
         // objects copied from a PDF uncompressed until level two.
         let written = header.compressImports ? images.count : images.formCount
-        let total = objects.count + written + pageObjects
-        guard total < 100 else { return nil }
-        return total == 0 ? 0 : 1
+        // /Page and /Resources are compressible. The page content stream
+        // is not. Parents and fonts are only reserved until finalization.
+        let total = objects.count + written + 2 * images.pages
+        return (total + 99) / 100
     }
 
     var reserved = 0
