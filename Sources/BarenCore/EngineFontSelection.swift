@@ -102,6 +102,9 @@ struct FontRequest {
     var pending = false
     var selections = 0
     var acquisitionAdjustmentPending = false
+    // A checked n/sc -> sc declaration, not a guessed selector from an
+    // arbitrary fontshape or from the callback-free resolver.
+    var verifiedTimesSmallCapsShape = false
     var deferredBodySeries: NFSSDeferredBodySeries?
 }
 

@@ -431,6 +431,7 @@ extension EngineJob {
               persistentFont.pending == originalFont.pending,
               persistentFont.selections == originalFont.selections,
               persistentFont.acquisitionAdjustmentPending == originalFont.acquisitionAdjustmentPending,
+              persistentFont.verifiedTimesSmallCapsShape == originalFont.verifiedTimesSmallCapsShape,
               state.spaceFactorCodes == oldState.spaceFactorCodes,
               fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent layout changes in a native column helper are unsupported", at: source)
