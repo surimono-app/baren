@@ -127,6 +127,20 @@ extension EngineJob {
     \tl_new:N\CurrentFileUsed \tl_new:N\CurrentFilePathUsed
     \seq_new:N\g__filehook_input_file_seq
     \tl_new:N\l__filehook_internal_tl
+    % lthooks compiles this reversed hook at each preamble invocation.
+    % Its first assignments are observable between the file-specific after
+    % hook and the generic code, even for an empty generic hook.
+    \cs_new:cpn{__hook~file/after}{}
+    \protected\long\def\__hook_tl_gput_left:Nn#1#2{
+      \tex_xdef:D#1{\exp_not:n{#2}\__kernel_exp_not:w\exp_after:wN{#1}}}
+    \protected\def\baren@reversefilehook{
+      \cs_set_eq:NN\__hook_tl_gput:Nn\__hook_tl_gput_left:Nn
+      \cs_set_eq:NN\__hook_clist_gput:NV\clist_gput_left:NV}
+    \protected\long\def\baren@compilefileafter#1#2{
+      \if_cs_exist:w __hook~file/after\cs_end:
+        #1\cs_gset:cpe{__hook~file/after}{\exp_not:n{#2}}
+      \fi:
+      \use:c{__hook~file/after}}
     \protected\long\def\@expl@@@filehook@file@pop@assign@@nnnn#1#2#3#4{
       \tl_set:Nn\CurrentFilePathUsed{#1}\tl_set:Nn\CurrentFileUsed{#2}
       \tl_set:Nn\CurrentFilePath{#3}\tl_set:Nn\CurrentFile{#4}}

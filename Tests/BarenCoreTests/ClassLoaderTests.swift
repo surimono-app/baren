@@ -175,6 +175,48 @@ final class ClassLoaderTests: XCTestCase {
         ])
     }
 
+    func testSpecificAfterAssignmentObservesThePreambleHookCompilerBeforeGenericCode() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\tap#1{\typeout{FILE:next=\string#1|\CurrentFile}#1}
+        \AddToHook{file/part.sto/after}{\afterassignment\tap}
+        \InputIfFileExists{part.sto}{}{}
+        \AddToHook{file/after}{\typeout{FILE:generic=\CurrentFile}}
+        \InputIfFileExists{part.sto}{}{}
+        \AddToHook{file/after}[label]{\typeout{FILE:label=\CurrentFile}}
+        \InputIfFileExists{part.sto}{}{}
+        \RemoveFromHook{file/after}[*]
+        \begin{document}\InputIfFileExists{part.sto}{}{}X\end{document}
+        """#, ["demo.cls": "", "part.sto": #"\relax"#])
+        // Until begin-document the kernel compiles the generic file hook on
+        // demand. In the body the next assignment is the stack pop instead.
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            #"FILE:next=\fi:|part.sto"#,
+            #"FILE:next=\fi:|part.sto"#, "FILE:generic=part.sto",
+            #"FILE:next=\cs_set_eq:NN|part.sto"#, "FILE:generic=part.sto", "FILE:label=part.sto",
+            #"FILE:next=\tl_set:Nn|part.sto"#
+        ])
+    }
+
+    func testPreambleFileHookCallbacksSeeLiveTopLevelAndAlreadySelectedLabelPool() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\tap{\AddToHook{file/after}{\typeout{FILE:top}}\AddToHook{file/after}[late]{\typeout{FILE:late}}}
+        \AddToHook{file/part.sto/after}{\afterassignment\tap}
+        \InputIfFileExists{part.sto}{}{}
+        \RemoveFromHook{file/after}[*]
+        \AddToHook{file/after}[early]{\typeout{FILE:early}}
+        \InputIfFileExists{part.sto}{}{}
+        \RemoveFromHook{file/after}[*]
+        \begin{document}X\end{document}
+        """#, ["demo.cls": "", "part.sto": #"\relax"#])
+        // Without labels the hook has already been compiled when tap runs.
+        // With labels the callback precedes the copy of the label pool.
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:top", "FILE:top", "FILE:late", "FILE:early"
+        ])
+    }
+
     func testObserversCanJoinAnAlreadyNestedFileStack() throws {
         let result = try evaluate(#"""
         \documentclass{demo}

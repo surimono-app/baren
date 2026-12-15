@@ -4,6 +4,7 @@ enum DocumentHookKind { case begin, end }
 
 struct DocumentHook {
     enum Phase { case pending, running, completed }
+    enum Compilation { case automatic, topLevelOnly, withLabels }
     struct Contribution {
         let tokens: [TeXToken]
         let usesArguments: Bool
@@ -428,7 +429,20 @@ extension EngineJob {
 
     func useNamedHookOnce(_ hook: String) throws { try useNamedHook(hook, once: true) }
 
-    func useNamedHook(_ hook: String, fallbackCount: [TeXToken]? = nil, once: Bool = false) throws {
+    func useNamedHook(_ hook: String, fallbackCount: [TeXToken]? = nil, once: Bool = false,
+                      compilation: DocumentHook.Compilation = .automatic) throws {
+        if compilation == .automatic, hook == "file/after", !once, fallbackCount == nil,
+           !documentInitializationStarted, afterAssignmentToken != nil {
+            // The generic hook is declared even when empty. Replay the
+            // observable preamble assignments before resolving its code.
+            // Without labels the kernel compiles a reference to live top-level
+            // and next code. Otherwise it copies labels *after* the first let.
+            let labelled = !(namedHooks[hook]?.names.isEmpty ?? true)
+            let setup = labelled ? [controlToken("baren@reversefilehook")] : []
+            let run = controlToken(labelled ? "baren@runfileafter" : "baren@runtoplevelfileafter")
+            try push([controlToken("baren@compilefileafter")] + braceKeyArgument(setup) + [run])
+            return
+        }
         if once && namedHooks[hook]?.phase == .completed { return }
         // A declared hook itself reads its arguments. LaTeX uses the count
         // supplied at the call site to discard arguments for a missing hook.
@@ -439,7 +453,10 @@ extension EngineJob {
             let kind: DocumentHookKind = hook == "begindocument" ? .begin : .end
             if let registered = documentHooks[kind], registered.phase == .pending { tokens = try orderedDocumentTokens(registered, name: hook) }
         } else if fallbackCount == nil || namedHooks[hook]?.argumentCount != nil {
-            for contribution in try registeredContributions(hook, once: once) {
+            let contributions = compilation == .topLevelOnly
+                ? namedHooks[hook]?.contributions(labels: [], reversed: true) ?? []
+                : try registeredContributions(hook, once: once)
+            for contribution in contributions {
                 let code = contribution.usesArguments
                     ? try replacingParameters(in: contribution.tokens, arguments: arguments) : contribution.tokens
                 guard tokens.count + code.count <= 250_000 else { throw fail("Hook invocation is too large") }
