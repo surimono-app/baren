@@ -3,9 +3,7 @@ import XCTest
 @testable import BarenCore
 
 final class NFSSPickupTests: XCTestCase {
-    private func compile(_ source: String, files: [String: String] = [:],
-                         fontProfile: BarenFontProfile = .computerModern,
-                         engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil) throws -> PageDocument {
+    private func projectFiles(_ source: String, adding files: [String: String] = [:]) -> [String: String] {
         let initial = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in
@@ -18,8 +16,14 @@ final class NFSSPickupTests: XCTestCase {
         project["main.tex"] = source.replacingOccurrences(of: #"\documentclass{article}"#,
                                                          with: #"\documentclass{probe}"#)
         project["probe.cls"] = initial
-        return try Baren.compile(entry: "main.tex", files: project, fontProfile: fontProfile,
-                                 engineProfile: engineProfile, readerLayout: readerLayout)
+        return project
+    }
+
+    private func compile(_ source: String, files: [String: String] = [:],
+                         fontProfile: BarenFontProfile = .computerModern,
+                         engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil) throws -> PageDocument {
+        try Baren.compile(entry: "main.tex", files: projectFiles(source, adding: files), fontProfile: fontProfile,
+                          engineProfile: engineProfile, readerLayout: readerLayout)
     }
 
     private func compare(_ filename: String, in directory: String = "nfss-pickup",
@@ -174,6 +178,574 @@ final class NFSSPickupTests: XCTestCase {
         XCTAssertThrowsError(try compile(source)) {
             XCTAssertTrue(String(describing: $0).contains("Unproven cached selector during declared T1 Times pickup"), "\($0)")
         }
+    }
+
+    func testDeclaredT1TimesVboxRunsTheOriginalLoadedFamilyDefinition() throws {
+        for (preload, box) in [
+            ("", #"\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}"#),
+            ("", #"\vbox{\vtop{\fontsize{17.28}{22}\selectfont\hbox{A}}}"#),
+            (#"{\fontsize{17.28}{22}\selectfont}"#, #"\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}"#)
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \begin{document}
+            \#(preload)
+            \#(timesPickupObserver)
+            \setbox8=\#(box)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8}
+            \typeout{TP:outside=\fontname\font}
+            \box8\end{document}
+            """#
+            let doc = try compile(source, engineProfile: .dvi)
+            let loads = preload.isEmpty ? 1 : 0
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=\(loads)/ptmr8t/ptmr8t at 17.28pt",
+                "TP:box=817634/767798/0",
+                "TP:outside=ptmr8t"
+            ])
+            let glyph = try XCTUnwrap(doc.pages.flatMap(\.runs).first { $0.texSlot == 65 })
+            XCTAssertEqual(glyph.texFont, "ptmr8t")
+            XCTAssertEqual(glyph.sizeSP, 1132462)
+            XCTAssertEqual(glyph.advanceSP, 817634)
+        }
+    }
+
+    func testPackedVboxDoesNotRunUnprovenFaceLoaders() throws {
+        for (preload, adjustment, box) in [
+            ("", "", #"\vbox{\baren@fontshapeloader\hbox{A}}"#),
+            ("", "", #"\vbox{\fontfamily{vbx}\try@load@fontshape\hbox{A}}"#),
+            (#"{\fontsize{17.28}{22}\selectfont}"#,
+             #"\let\observedpickup\pickup@font\def\pickup@font{\observedpickup\try@load@fontshape}"#,
+             #"\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}"#),
+            ("",
+             #"\def\define@newfont{\begingroup\try@load@fontshape\endgroup\olddefine}"#,
+             #"\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}"#)
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \begin{document}
+            \#(preload)
+            \#(timesPickupObserver)
+            \#(adjustment)
+            \setbox8=\#(box)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \box8\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source, engineProfile: .dvi), box) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported material in a packed vbox"), "\($0)")
+            }
+        }
+    }
+
+    private func packedTimesSource(_ body: String) -> String {
+        #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \begin{document}
+        \#(timesPickupObserver)
+        \#(body)
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \typeout{TP:finished}
+        \noindent X\par\end{document}
+        """#
+    }
+
+    func testPackedTimesMissPublishesTheSameSelectorOutsideTheUnshippedBox() throws {
+        let source = packedTimesSource(#"""
+        \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+        \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8/\fontname\font}
+        {\fontsize{17.28}{22}\selectfont\hbox{B}}
+        """#)
+        let doc = try compile(source, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:box=817634/767798/0/ptmr8t",
+            "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+        ])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "BX")
+    }
+
+    func testPackedTimesRejectsAnUnprovedFamilyStateBeforeLoading() throws {
+        for invalidation in [
+            #"\expandafter\let\csname T1+ptm\endcsname\relax"#,
+            #"\expandafter\def\csname T1+ptm\endcsname{\relax}"#
+        ] {
+            let source = packedTimesSource(#"""
+            \nonstopmode
+            \def\define@newfont{\#(invalidation)\typeout{TP:invalidated}\olddefine}
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+            """#)
+            let project = projectFiles(source, adding: ["t1ptm.fd": #"\typeout{TP:read-fd}\endinput"#])
+            let job = EngineJob(project: try ProjectInputs(files: project), fontProfile: .computerModern,
+                                engineProfile: .dvi)
+            job.io.captureInputs = true
+            XCTAssertThrowsError(try job.run("main.tex")) {
+                XCTAssertTrue(String(describing: $0).contains(#"Unsupported material in a packed vbox: \baren@fontshapeloader"#), "\($0)")
+            }
+            XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:invalidated"])
+            XCTAssertNil(job.io.captured["t1ptm.fd"])
+            XCTAssertFalse(job.done)
+        }
+    }
+
+    func testPackedTimesKernelStopsSecondDefinitionAfterFirstCachePublication() throws {
+        let source = packedTimesSource(#"""
+        \let\observedpickup\pickup@font
+        \def\define@newfont{\global\advance\loads by1\relax\typeout{TP:define=\the\loads}\olddefine}
+        \def\pickup@font{\observedpickup\define@newfont}
+        \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+        """#)
+        let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)), fontProfile: .computerModern,
+                            engineProfile: .dvi)
+        XCTAssertThrowsError(try job.run("main.tex")) {
+            XCTAssertTrue(String(describing: $0).contains(#"Unsupported material in a packed vbox: \baren@fontshapeloader"#), "\($0)")
+        }
+        XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:define=1", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:define=2"
+        ])
+        guard case .textFont(let font)? = job.getMeaning(job.controlToken("T1/ptm/m/n/17.28")) else {
+            return XCTFail("The first true definition must publish the exact selector before the second is refused")
+        }
+        XCTAssertEqual(font, FontInstance(name: "ptmr8t", size: 1132462))
+    }
+
+    func testPackedTimesRequiresOriginalLoaderAndNoLateAdjustment() throws {
+        for adjustment in [
+            // The original queues a request even when the resulting shape
+            // would still be n. The native eager adapter must not hide it.
+            #"\fontshape{n}"#,
+            #"\def\try@load@fontshape{\baren@fontshapeloader}"#
+        ] {
+            let source = packedTimesSource(#"""
+            \def\define@newfont{\#(adjustment)\immediate\write16{TP:definition-entered}\olddefine}
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+            """#)
+            let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertThrowsError(try job.run("main.tex"), adjustment) {
+                XCTAssertTrue(String(describing: $0).contains(#"Unsupported material in a packed vbox: \baren@fontshapeloader"#), "\($0)")
+            }
+            XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:definition-entered"])
+            XCTAssertFalse(job.done)
+        }
+    }
+
+    func testPackedTimesRejectsAdjustmentInsertionAndMathBoxes() throws {
+        for (body, diagnostic) in [
+            (#"\noindent X\vadjust{\fontsize{17.28}{22}\selectfont\hbox{A}}Y\par"#, "Unsupported material in a packed vbox"),
+            (#"\insert\footins{\fontsize{17.28}{22}\selectfont\hbox{A}}"#, "Unsupported material in a packed vbox"),
+            (#"\let\observedpickup\pickup@font\let\observeddefine\define@newfont\let\pickup@font\oldpick\let\define@newfont\olddefine $x+\vcenter{\let\pickup@font\observedpickup\let\define@newfont\observeddefine\fontsize{17.28}{22}\selectfont\hbox{A}}$"#,
+             "Unsupported material in a packed vbox")
+        ] {
+            XCTAssertThrowsError(try compile(packedTimesSource(body), engineProfile: .dvi), body) {
+                XCTAssertTrue(String(describing: $0).contains(diagnostic), "\($0)")
+            }
+        }
+    }
+
+    func testLegacyGlobalPickupObserverRejectsMathBeforeThePackedLoader() throws {
+        let source = packedTimesSource(#"$x+\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}$"#)
+        XCTAssertThrowsError(try compile(source, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("unsupported: pickup@font"), "\($0)")
+        }
+    }
+
+    func testPackedTimesRejectsEagerFontRequestsFromLiveExtractor() throws {
+        for request in [#"\fontshape{n}"#, #"\fontseries{m}"#] {
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = packedTimesSource(#"""
+                \let\oldextract\extract@font
+                \def\define@newfont{\global\advance\loads by1\relax
+                  \def\extract@font{\immediate\write16{TP:post-loader}
+                    \#(request)
+                    \ifx\delayed@f@adjustment\@empty
+                      \immediate\write16{TP:wrong-empty-queue}\else
+                      \immediate\write16{TP:queued-request}\fi
+                    \oldextract}
+                  \olddefine}
+                \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(request), \(profile)") {
+                    XCTAssertTrue(String(describing: $0).contains("A deferred font request inside a packed Times font definition is unsupported"), "\($0)")
+                }
+                XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:post-loader"])
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesRejectsDeferredRequestsAcrossTheDefinitionGroupBoundary() throws {
+        for (setup, operation) in [
+            ("", #"\endgroup\fontshape{it}\begingroup"#),
+            ("", #"\endgroup\fontshape{n}\begingroup"#),
+            ("", #"\endgroup\fontseries{m}\begingroup"#),
+            (#"\def\latereq{\fontshape{n}\immediate\write16{TP:after-request}}"#, #"\aftergroup\latereq"#)
+        ] {
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = packedTimesSource(#"""
+                \#(setup)
+                \let\oldextract\extract@font
+                \def\define@newfont{%
+                  \def\extract@font{\immediate\write16{TP:post-loader}
+                    \#(operation)\oldextract}%
+                  \olddefine}
+                \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}\box8
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(operation), \(profile)") {
+                    XCTAssertTrue(String(describing: $0).contains("A deferred font request inside a packed Times font definition is unsupported"), "\($0)")
+                }
+                XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:post-loader"])
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesLoaderRejectsEarlierEagerRequestsAcrossRestoredGroups() throws {
+        let choose = #"\ifx\delayed@f@adjustment\@empty\gdef\chosen{B}\else\gdef\chosen{C}\fi"#
+        let cold = #"\fontsize{17.28}{22}\selectfont\hbox{A\chosen}"#
+        for (setup, body) in [
+            ("", #"{\fontshape{n}\#(choose)}\#(cold)"#),
+            ("", #"{\fontseries{m}\#(choose)}\#(cold)"#),
+            ("", #"{\fontshape{n}\#(choose)}\vbox{\#(cold)}"#),
+            ("", #"\setbox10=\vbox{{\fontseries{m}\#(choose)}}\#(cold)"#),
+            (#"\def\later{{\fontshape{n}\#(choose)}}"#, #"{{\aftergroup\later}\vbox{\#(cold)}}"#),
+            (#"\def\later{\fontseries{m}\#(choose)}"#, #"{\afterassignment\later\count7=8\relax}\#(cold)"#),
+            ("", #"{\def\selectfont{\#(choose)}\itshape}\#(cold)"#),
+            ("", #"{\def\selectfont{\#(choose)}\bfseries}\#(cold)"#)
+        ] {
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = packedTimesSource(#"""
+                \#(setup)
+                \setbox8=\vbox{\#(body)}\box8
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(body), \(profile)") {
+                    XCTAssertTrue(String(describing: $0).contains("An earlier eager font request in a packed Times box is unsupported"), "\($0)")
+                }
+                XCTAssertTrue(job.messages.filter { $0.hasPrefix("TP:") }.isEmpty)
+                if case .textFont? = job.getMeaning(job.controlToken("T1/ptm/m/n/17.28")) {
+                    XCTFail("The refused cold loader published a selector")
+                }
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesColdLoaderRequiresAnEarlierNormalfontToBeStock() throws {
+        let changed = #"{\def\@defaultfamilyhook{\gdef\chosen{C}}\normalfont}"#
+        let cold = #"\fontsize{17.28}{22}\selectfont\hbox{A\chosen}"#
+        for body in [
+            #"\#(changed)\#(cold)"#,
+            #"\#(changed)\vbox{\#(cold)}"#,
+            #"\setbox10=\vbox{\#(changed)}\#(cold)"#,
+            #"{\let\resetalias\normalfont\def\normalfont{}\resetalias}\#(cold)"#,
+            #"{\AddToHookNext{normalfont}{\gdef\chosen{C}}\normalfont}\#(cold)"#
+        ] {
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = packedTimesSource(#"""
+                \gdef\chosen{B}
+                \setbox8=\vbox{\#(body)}\box8
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(body), \(profile)") {
+                    let diagnostic = $0 as? EngineDiagnostic
+                    XCTAssertEqual(diagnostic?.reason, "An earlier eager font request in a packed Times box is unsupported")
+                    XCTAssertEqual(diagnostic?.point.file, "main.tex")
+                    XCTAssertTrue(diagnostic?.point.line == source.split(separator: "\n", omittingEmptySubsequences: false)
+                        .firstIndex(where: { $0.hasPrefix(#"\setbox8"#) }).map { $0 + 1 })
+                }
+                XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:pickup=0/ptmr8t/ptmr8t"])
+                if case .textFont? = job.getMeaning(job.controlToken("T1/ptm/m/n/17.28")) {
+                    XCTFail("The refused cold loader published a selector")
+                }
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesColdLoaderHasNoUnmodeledFamilyShorthand() throws {
+        let cold = #"\fontsize{17.28}{22}\selectfont"#
+        for command in ["rmfamily", "sffamily", "ttfamily"] {
+            let stem = String(command.prefix(2))
+            let request = #"""
+            {\expandafter\def\csname \#(stem)default\endcsname{ptm}%
+            \let\oldprepare\prepare@family@series@update
+            \def\prepare@family@series@update#1#2{\gdef\chosen{C}\oldprepare{#1}#2}%
+            \csname \#(command)\endcsname}
+            """#
+            for (setup, later, expected) in [
+                (request, "", "An earlier eager font request in a packed Times box is unsupported"),
+                ("", request, "An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+            ] {
+                for profile in [BarenEngineProfile.dvi, .standard] {
+                    let source = packedTimesSource(#"""
+                    \gdef\chosen{B}
+                    \setbox8=\vbox{\#(setup)\#(cold)\#(later)\hbox{A\chosen}}\box8
+                    """#)
+                    XCTAssertThrowsError(try compile(source, engineProfile: profile), "\(command), \(setup), \(profile)") {
+                        XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, expected)
+                    }
+                }
+            }
+        }
+    }
+
+    func testPackedTimesChecksRobustFontBackingMeanings() throws {
+        let cold = #"\fontsize{17.28}{22}\selectfont"#
+        for (command, arguments, invoke, lateReason) in [
+            ("fontencoding", "#1", #"\normalfont"#, "A redefined helper during NFSS body acquisition is unsupported: fontencoding "),
+            ("fontencoding", "#1", #"\fontencoding{T1}"#, nil),
+            ("fontfamily", "#1", #"\fontfamily{ptm}"#, nil),
+            ("fontsize", "#1#2", #"\fontsize{10}{12}"#, nil),
+            ("selectfont", "", #"\selectfont"#, nil)
+        ] {
+            let unmodeled = #" {\expandafter\def\csname \#(command) \endcsname\#(arguments){\gdef\chosen{C}}\#(invoke)}"#
+            for (early, late, expected) in [
+                (unmodeled, "", "An earlier eager font request in a packed Times box is unsupported"),
+                ("", unmodeled, lateReason ?? "An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+            ] {
+                for profile in [BarenEngineProfile.dvi, .standard] {
+                    let source = packedTimesSource(#"""
+                    \gdef\chosen{B}
+                    \setbox8=\vbox{\#(early)\#(cold)\#(late)\hbox{A\chosen}}\box8
+                    """#)
+                    XCTAssertThrowsError(try compile(source, engineProfile: profile), "\(command), \(invoke), \(early), \(profile)") {
+                        XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, expected)
+                    }
+                }
+            }
+        }
+    }
+
+    func testFamilyHooksStillRunWithoutNewColdAcquisition() throws {
+        for command in ["rmfamily", "sffamily", "ttfamily"] {
+            let stem = String(command.prefix(2))
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \#(declaredTimes)
+                \begin{document}
+                \setbox8=\vbox{\expandafter\def\csname \#(stem)default\endcsname{ptm}%
+                  \expandafter\def\csname @\#(command)hook\endcsname{\gdef\chosen{D}}%
+                  \AddToHookNext{\#(command)}{\gdef\chosen{C}}%
+                  \csname \#(command)\endcsname\hbox{A\chosen}}
+                \box8\noindent X\par
+                \end{document}
+                """#
+                let doc = try compile(source, engineProfile: profile)
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ACX")
+            }
+        }
+    }
+
+    func testPackedTimesEarlierStockNormalfontRemainsSupported() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(packedTimesSource(#"""
+            \setbox8=\vbox{{\normalfont}\fontsize{17.28}{22}\selectfont\hbox{AB}}\box8
+            """#), engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=0/ptmr8t/ptmr8t", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABX")
+        }
+    }
+
+    func testPackedTimesPriorGuardDoesNotMistakeGenuineDeferredRequestsForEagerFallback() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(packedTimesSource(#"""
+            \def\markparent{\immediate\write16{TP:parent-aftergroup}}
+            \setbox8=\vbox{\aftergroup\markparent
+              {\fontencoding{OT1}\fontfamily{cmtt}
+                \let\stockloader\try@load@fontshape\def\try@load@fontshape{\stockloader}
+                \fontseries{m}\fontshape{it}
+                \ifx\delayed@f@adjustment\@empty\typeout{TP:empty}\else
+                  \typeout{TP:deferred=\f@series/\f@shape}\fi}
+              \vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}}
+            \box8
+            """#), engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:deferred=m/n", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:parent-aftergroup", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AX")
+        }
+    }
+
+    func testPackedTimesWarmSelectorDoesNotConsultEarlierEagerEvidence() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \begin{document}
+            {\fontsize{17.28}{22}\selectfont}
+            \#(timesPickupObserver)
+            \setbox8=\vbox{{\fontshape{n}\fontseries{m}}\fontsize{17.28}{22}\selectfont\hbox{A}}\box8
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \end{document}
+            """#
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:pickup=0/ptmr8t/ptmr8t at 17.28pt"])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "A")
+        }
+    }
+
+    func testPackedTimesRejectsEagerRequestsAfterPickupWhileTheUsingBoxIsOpen() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            for (request, observedBox) in [
+                (#"\fontshape{n}\fontseries{m}"#, #"\hbox{A\chosen}"#),
+                (#"\let\pickup@font\oldpick\let\define@newfont\olddefine\fontshape{n}"#, #"\hbox{A\chosen}"#),
+                ("", #"\vbox{\fontshape{n}\ifx\delayed@f@adjustment\@empty\def\chosen{B}\else\def\chosen{C}\fi\hbox{A\chosen}}"#)
+            ] {
+                let source = packedTimesSource(#"""
+                \setbox8=\vbox{\fontsize{17.28}{22}\selectfont
+                  \immediate\write16{TP:after-pickup}
+                  \#(request)
+                  \ifx\delayed@f@adjustment\@empty\def\chosen{B}\else\def\chosen{C}\fi
+                  \#(observedBox)}
+                \box8
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(request), \(profile)") {
+                    XCTAssertTrue(String(describing: $0).contains("A deferred font request after pickup in the same packed Times box is unsupported"), "\($0)")
+                }
+                XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, [
+                    "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:after-pickup"
+                ])
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesBoxGuardDoesNotEscapeToParentSiblingOrWarmBox() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(packedTimesSource(#"""
+            \def\innerdone{\immediate\write16{TP:inner-done}}
+            \setbox8=\vbox{\setbox10=\vbox{\fontsize{17.28}{22}\selectfont
+                \hbox{A}\normalfont\hbox{B}\begingroup\aftergroup\innerdone\endgroup}
+              {\fontshape{n}}\box10
+              \vbox{\fontsize{17.28}{22}\selectfont\fontshape{n}\hbox{C}}}
+            \box8
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\fontseries{m}\hbox{D}}
+            \box8
+            """#), engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt",
+                "TP:pickup=1/ptmr8t at 17.28pt/ptmr8t at 17.28pt",
+                "TP:inner-done", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt",
+                "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABCDX")
+        }
+    }
+
+    func testPackedTimesRejectsDeferredTokensAtItsOwnBoxBoundary() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            for box in ["vbox", "vtop"] {
+                let source = packedTimesSource(#"""
+                \def\afterbox{\fontshape{n}
+                  \ifx\delayed@f@adjustment\@empty\gdef\chosen{B}\else\gdef\chosen{C}\fi}
+                \setbox8=\\#(box){\fontsize{17.28}{22}\selectfont\hbox{A}\aftergroup\afterbox}
+                \noindent\chosen\par
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(box), \(profile)") {
+                    XCTAssertTrue(String(describing: $0).contains("Aftergroup at the closing boundary of a packed Times box is unsupported"), "\($0)")
+                }
+                XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, [
+                    "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt"
+                ])
+                XCTAssertNil(job.getMeaning(job.controlToken("chosen")))
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesDoesNotExemptAChangedOrHookMediatedNormalfont() throws {
+        for setup in [
+            #"\let\originalnormal\normalfont\def\normalfont{\originalnormal}"#,
+            #"\AddToHookNext{normalfont}{\immediate\write16{TP:normalfont-hook}}"#
+        ] {
+            let source = packedTimesSource(#"""
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\#(setup)\normalfont\hbox{A}}
+            \box8
+            """#)
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile), setup) {
+                    XCTAssertTrue(String(describing: $0).contains("A non-stock normalfont reset in a packed Times box is unsupported"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testPackedTimesAllowsHarmlessAftergroupAndNestedGroupCallbacks() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let source = packedTimesSource(#"""
+            \def\marker{\immediate\write16{TP:aftergroup}}
+            \let\oldextract\extract@font
+            \def\define@newfont{\global\advance\loads by1\relax
+              \def\extract@font{%
+                \begingroup\immediate\write16{TP:nested}\endgroup
+                \aftergroup\marker\oldextract}%
+              \olddefine}
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+            \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8}\box8
+            {\fontsize{17.28}{22}\selectfont\hbox{B}}
+            {\fontshape{n}}
+            """#)
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:nested", "TP:aftergroup", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt",
+                "TP:box=817634/767798/0", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABX")
+        }
+    }
+
+    func testPackedTimesKeepsLiveHooksAfterTheLoadedAlias() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(packedTimesSource(#"""
+            \let\oldextract\extract@font \let\oldexternal\get@external@font
+            \def\define@newfont{\global\advance\loads by1\relax
+              \def\extract@font{%
+                \expandafter\def\csname T1+ptm\endcsname{\immediate\write16{TP:family-fired}}%
+                \def\get@external@font{\oldexternal
+                  \expandafter\def\csname T1/ptm/m/n\endcsname{\immediate\write16{TP:shape-fired}}}%
+                \oldextract}
+              \olddefine}
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+            \box8
+            {\fontsize{17.28}{22}\selectfont\hbox{B}}
+            {\fontshape{n}}
+            """#), engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:family-fired", "TP:shape-fired",
+                "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABX")
+        }
+    }
+
+    func testPackedTimesTextVboxInsideMathUsesItsOwnScope() throws {
+        let doc = try compile(packedTimesSource(#"""
+        \let\observedpickup\pickup@font\let\observeddefine\define@newfont
+        \let\pickup@font\oldpick\let\define@newfont\olddefine
+        \noindent $x+\vbox{\let\pickup@font\observedpickup\let\define@newfont\observeddefine
+          \fontsize{17.28}{22}\selectfont\hbox{A}}$\par
+        """#), engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+        ])
+        let glyph = try XCTUnwrap(doc.pages.flatMap(\.runs).first { $0.texFont == "ptmr8t" && $0.texSlot == 65 })
+        XCTAssertEqual(glyph.advanceSP, 817634)
     }
 
     func testTwoPartAppendRunsBeforeSelectionEvenForCacheHits() throws {

@@ -109,13 +109,13 @@ extension EngineJob {
         try textValue([controlToken("f@" + field)])
     }
 
-    func setTextField(_ field: String, _ value: String) {
+    func setTextField(_ field: String, _ value: String) throws {
         // Keep the existing string-based adapter for the Japanese
         // romanencoding command; its token scanner is a separate contract.
-        setTextField(field, tokens: symbolList(value, point))
+        try setTextField(field, tokens: symbolList(value, point))
     }
 
-    private func setFormatTextField(_ field: String, _ value: String) {
+    private func setFormatTextField(_ field: String, _ value: String) throws {
         // These strings are literals in the format, whose letters were read
         // with category 11. User-supplied requests use the token overload so
         // their own categories survive the equivalent of an NFSS edef.
@@ -123,10 +123,70 @@ extension EngineJob {
             let letter = (65...90).contains(scalar.value) || (97...122).contains(scalar.value)
             return TeXToken(symbol: .character(scalar, scalar == " " ? 10 : letter ? 11 : 12), point: point)
         }
-        setTextField(field, tokens: tokens)
+        try setTextField(field, tokens: tokens)
     }
 
-    func setTextField(_ field: String, tokens: [TeXToken]) {
+    private var usesLoadedTimesInContainingBox: Bool {
+        verticalBoxLevels.contains(where: \.usedPackedTimesLoader)
+    }
+
+    private func recordEarlierEagerPackedFontRequest() {
+        // A child's visible effects can survive its close, and a cold child
+        // can see its parent's effects. Mark each active packing ancestor.
+        for index in verticalBoxLevels.indices.reversed() where verticalBoxLevels[index].packingNodes {
+            if verticalBoxLevels[index].earlierEagerFontRequest != nil { break }
+            verticalBoxLevels[index].earlierEagerFontRequest = point
+        }
+    }
+
+    private var observesPackedTimesFontAdapters: Bool {
+        nfssBodyAcquisition?.hasRunPackedTimesLoader == true || verticalBoxLevels.contains(where: \.packingNodes)
+    }
+
+    private func recordOrRejectUnmodeledPackedFontAdapter(_ command: String) throws {
+        if nfssBodyAcquisition?.hasRunPackedTimesLoader == true || usesLoadedTimesInContainingBox {
+            throw fail("An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+        }
+        recordEarlierEagerPackedFontRequest()
+    }
+
+    // The installed format uses direct native entries instead of the
+    // reference's robust backing macros. A live replacement of the omitted
+    // name must not silently join the newly admitted cold-box program.
+    func checkPackedRobustFontAdapter(_ command: String) throws {
+        if observesPackedTimesFontAdapters, try !bodyFontHelperIsUnchanged(command + " ") {
+            try recordOrRejectUnmodeledPackedFontAdapter(command)
+        }
+    }
+
+    private var hasStockNormalFontDispatch: Bool {
+        let hook = namedHooks["normalfont"]
+        return primitiveName(controlToken("normalfont")) == "normalfont" &&
+            primitiveName(controlToken("UseHook")) == "UseHook" &&
+            getMeaning(controlToken("normalfont ")) == nil &&
+            getMeaning(controlToken("UseHook ")) == nil &&
+            hook?.hasContributions != true && hook?.nextContributions.isEmpty != false &&
+            hookRules["normalfont"]?.isEmpty != false &&
+            afterAssignmentToken == nil && state.globalDefinitions == 0
+    }
+
+    func setTextField(_ field: String, tokens: [TeXToken], eagerKernelReset: Bool = false) throws {
+        if field == "series" || field == "shape" {
+            // The live extractor and its aftergroup tokens are still in
+            // pickup. Once pickup returns, TeX *also* defers these requests
+            // in the same box. Our eager fallback could change printed
+            // content when a later token inspects that queue or shape.
+            if nfssBodyAcquisition?.hasRunPackedTimesLoader == true {
+                throw fail("A deferred font request inside a packed Times font definition is unsupported")
+            }
+            if !eagerKernelReset {
+                if usesLoadedTimesInContainingBox {
+                    throw fail("A deferred font request after pickup in the same packed Times box is unsupported")
+                }
+                // Faithful deferred programs never enter the eager setter.
+                recordEarlierEagerPackedFontRequest()
+            }
+        }
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
         if field == "series" || field == "shape" { state.font.deferredBodySeries?.shapeChanged = true }
         setTokenMacro("f@" + field, tokens)
@@ -226,6 +286,16 @@ extension EngineJob {
     }
 
     func selectTextDeclaration(_ command: String) throws {
+        if ["rmfamily", "sffamily", "ttfamily"].contains(command) {
+            // These legacy adapters only assign the family before dispatching
+            // their public hook. The stock program also prepares series and
+            // defaults, including hooks and scratch meanings visible to that
+            // same public hook. Do not treat even a stock name as proof that
+            // the entire family program is faithfully evaluated.
+            if observesPackedTimesFontAdapters { try recordOrRejectUnmodeledPackedFontAdapter(command) }
+        } else if command != "normalfont" {
+            try checkPackedRobustFontAdapter(command)
+        }
         if ["bfseries", "mdseries"].contains(command) {
             if try beginBodySeriesDeclaration(command) { return }
             try checkUnsupportedSeriesDeclarationEffects(command)
@@ -241,17 +311,32 @@ extension EngineJob {
             if try beginBodyShapeDeclaration(command) { return }
             try checkUnsupportedShapeDeclarationEffects(command)
         }
-        func reset(_ field: String, to macro: String) throws {
+        func reset(_ field: String, to macro: String, eagerKernelReset: Bool = false) throws {
             let tokens = try expandList([controlToken(macro)], use: .macroReplacement)
             try validateBody(tokens, parameters: 0)
-            setTextField(field, tokens: tokens)
+            try setTextField(field, tokens: tokens, eagerKernelReset: eagerKernelReset)
         }
         switch command {
         case "normalfont":
+            // Stock normalfont directly edefs the series and shape and clears
+            // the queue, but the original also executes its hooks/helpers.
+            // A replaced helper may leave a visible global side effect after
+            // its definition goes out of scope. Refuse only the new cold
+            // admission if the earlier reset had any unmodeled work.
+            let helpers = ["@defaultfamilyhook", "@empty", "fontencoding", "fontencoding "]
+            if usesLoadedTimesInContainingBox {
+                guard hasStockNormalFontDispatch else {
+                    throw fail("A non-stock normalfont reset in a packed Times box is unsupported")
+                }
+                try checkOmittedBodyFontHelpers(helpers)
+            } else if verticalBoxLevels.contains(where: \.packingNodes),
+                      try !(hasStockNormalFontDispatch && helpers.allSatisfy(bodyFontHelperIsUnchanged)) {
+                recordEarlierEagerPackedFontRequest()
+            }
             try reset("encoding", to: "encodingdefault")
             try reset("family", to: "familydefault")
-            try reset("series", to: "seriesdefault")
-            try reset("shape", to: "shapedefault")
+            try reset("series", to: "seriesdefault", eagerKernelReset: true)
+            try reset("shape", to: "shapedefault", eagerKernelReset: true)
             state.font.acquisitionAdjustmentPending = false
             state.font.deferredBodySeries = nil
             assign(.control("delayed@f@adjustment"), getMeaning(controlToken("@empty")) ?? .undefined, global: false)
@@ -259,11 +344,11 @@ extension EngineJob {
         case "sffamily": try reset("family", to: "sfdefault")
         case "ttfamily": try reset("family", to: "ttdefault")
         case "bfseries", "mdseries":
-            setFormatTextField("series", command == "bfseries" ? "bx" : "m")
-        case "itshape": setFormatTextField("shape", "it")
-        case "slshape": setFormatTextField("shape", "sl")
-        case "scshape": setFormatTextField("shape", "sc")
-        case "upshape": setFormatTextField("shape", "n")
+            try setFormatTextField("series", command == "bfseries" ? "bx" : "m")
+        case "itshape": try setFormatTextField("shape", "it")
+        case "slshape": try setFormatTextField("shape", "sl")
+        case "scshape": try setFormatTextField("shape", "sc")
+        case "upshape": try setFormatTextField("shape", "n")
         default: throw fail("Unknown text font declaration: " + command)
         }
         // NFSS declarations invoke the current public selector. A package

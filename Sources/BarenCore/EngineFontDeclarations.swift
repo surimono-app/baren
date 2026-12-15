@@ -112,6 +112,7 @@ extension EngineJob {
     }
 
     func requestFontField(_ field: String) throws {
+        try checkPackedRobustFontAdapter("font" + field)
         let raw = try argument()
         if field == "series", try deferBodySeriesRequest(raw) { return }
         if field == "shape", try deferBodyShapeRequest(raw) { return }
@@ -121,7 +122,7 @@ extension EngineJob {
             // fontfamily performs an edef, without loading a face yet. A
             // noexpand/protected control can be defined before selectfont.
             try validateBody(tokens, parameters: 0)
-            setTextField(field, tokens: tokens)
+            try setTextField(field, tokens: tokens)
             return
         }
         let value = try expandedFontFieldText(tokens)
@@ -140,7 +141,7 @@ extension EngineJob {
                 body.remove(at: index)
             }
         }
-        setTextField(field, tokens: body)
+        try setTextField(field, tokens: body)
     }
 
     private func expandedFontFieldText(_ tokens: [TeXToken]) throws -> String {

@@ -1205,6 +1205,7 @@ extension EngineJob {
             guard availableForDefinition(target) else { throw fail("Control sequence already defined: " + target.notation) }
             try push(body)
         case "fontsize":
+            try checkPackedRobustFontAdapter("fontsize")
             let first = try nonspace("font size")
             try push([first])
             let isSizeMacro: Bool
@@ -1236,7 +1237,7 @@ extension EngineJob {
             guard !engineProfile.isKanjiEncoding(encoding), !availableForDefinition(.control("T@" + encoding)) else {
                 throw fail("Unknown roman font encoding: " + encoding)
             }
-            setTextField("encoding", encoding)
+            try setTextField("encoding", encoding)
         case "kanjiencoding", "kanjifamily", "kanjishape":
             guard engineProfile.isJapanese && pageProfileActive else { throw fail("Japanese NFSS requires a Japanese document class") }
             let value = try textArg()
@@ -1518,7 +1519,9 @@ extension EngineJob {
             try push([controlToken("baren@jpfontseries")])
         case "fontencoding","fontfamily","fontseries","fontshape": try requestFontField(String(name.dropFirst(4)))
         case "try@load@fontshape": try loadFontShape()
-        case "selectfont": try selectFont()
+        case "selectfont":
+            try checkPackedRobustFontAdapter("selectfont")
+            try selectFont()
         case "baren@selectfontafterrequest":
             try checkGlobalDefinitionsSupport(for: "selectfont")
             try selectFont(checkSpread: false)
