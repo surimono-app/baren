@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 56024,
-      "sha256": "198f72ec247e7f5fc43c6511468955fb9445db8271b47e5fea70a69790751213",
+      "bytes": 56382,
+      "sha256": "6bc977ad28a5b709f0b8e84b964e23af481ec4bc03225dd264c3d5b52491f297",
       "mode": "100644"
     },
     {
@@ -1108,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 26172,
-      "sha256": "5607b2afdec22fd2d4ae66d8a79ffbf949998fc3f995fb4abe2ca62b54e81c41",
+      "bytes": 27377,
+      "sha256": "3cc3b05415909a29c2769e17655fc362edb566b898867d82c5a5c36da1f1d09d",
       "mode": "100644"
     },
     {
@@ -5002,8 +5002,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClassicDVITests.swift",
-      "bytes": 11368,
-      "sha256": "746bfebaa40be022f62328aa7cd1a4ef3d84ac67125020b93b52b99fa83f1c00",
+      "bytes": 11749,
+      "sha256": "5433760f18c276f496eb77b647fb04b92fed11025da0993b443d78476ffa6652",
       "mode": "100644"
     },
     {
@@ -37750,8 +37750,8 @@
     },
     {
       "path": "Tools/deferred_destinations.py",
-      "bytes": 2331,
-      "sha256": "f20327e726d76084b586fdc261e60eb990bce95422da21f8c11a2bb5428d31a4",
+      "bytes": 3648,
+      "sha256": "fb8caba5a374ac1bd4128caf234ba0d1f7bc0b52132da6755a5c5e9ac01380c7",
       "mode": "100644"
     },
     {
@@ -37900,8 +37900,8 @@
     },
     {
       "path": "Tools/test_dvi_reexport.py",
-      "bytes": 1477,
-      "sha256": "7b4483c6ac520302696cf6b3c09be3b5012ce858c4d15164f65e3622891d3f4a",
+      "bytes": 2770,
+      "sha256": "36cc7779d24e7934ec1d7e01cc55bcbddc6fcdc2eb7c732b16c533cb87dc3167",
       "mode": "100644"
     },
     {
@@ -38076,6 +38076,12 @@
       "path": "Tools/verify_dvi_color_components.py",
       "bytes": 29837,
       "sha256": "786b3e83fcc604bd818fa74f42bf2984851d1fd2480c49d4c0969df6aec633b9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_dvips_navigation.py",
+      "bytes": 10173,
+      "sha256": "a05bdeb20819af0148600f132c8341af9625c2ec07429fd4bd23949ae8aef67d",
       "mode": "100644"
     },
     {
@@ -38500,8 +38506,8 @@
     },
     {
       "path": "Tools/verify_native_custom_output.py",
-      "bytes": 8373,
-      "sha256": "846158f0f2b206eef018bc17119cf769698220fa9d3c67ab17f34b8acb51b23a",
+      "bytes": 8553,
+      "sha256": "34636d1711a29bd8c7b419a6e422f3715edf50894f9600fc07e0699fb651fd3d",
       "mode": "100644"
     },
     {

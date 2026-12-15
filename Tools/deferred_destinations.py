@@ -5,6 +5,32 @@ from decimal import Decimal, ROUND_HALF_UP
 from verify_graphics_rotation import RotationDVI
 
 
+# A closed inspection grammar, not a PostScript evaluator. Allow the earlier
+# byte form only for comparisons with archived DVI, and check the current
+# writer's fixed transform, exact media and nominal view operands.
+_DEC = rb'(-?[0-9]{1,6}\.[0-9]{5})'
+_STATIC = re.compile(rb'ps: \[ /Dest <([0-9a-f]{2,131070})> /View \[/XYZ '
+                     + _DEC + rb' ' + _DEC + rb' null\] /DEST pdfmark')
+_DRIVER = re.compile(rb'ps: gsave currentpoint translate Resolution 72 div VResolution 72 div scale DVImag dup scale'
+                     rb' \[ /Dest <([0-9a-f]{2,131070})> /View \[/XYZ '
+                     + _DEC + rb' 72 sub ' + _DEC + rb' ' + _DEC
+                     + rb' sub 72 sub transform matrix defaultmatrix itransform null\] /DEST pdfmark grestore')
+
+
+def writer_destination(payload, *, height, at_origin):
+    moved = _DRIVER.fullmatch(payload)
+    if moved:
+        name, x, media, y = moved.groups()
+        if not at_origin or media.decode('ascii') != pdf_point(height):
+            raise ValueError('Destination does not use the pinned DVI origin and media')
+    else:
+        old = _STATIC.fullmatch(payload)
+        if not old:
+            return None
+        name, x, y = old.groups()
+    return [bytes.fromhex(name.decode('ascii')).decode('utf-8'), x.decode('ascii'), y.decode('ascii')]
+
+
 class LabelDVI(RotationDVI):
     def __init__(self, path, dist, *, exported=False):
         super().__init__(path, dist)
@@ -13,11 +39,13 @@ class LabelDVI(RotationDVI):
 
     def special(self, payload):
         if self.exported:
-            m = re.fullmatch(rb'ps: \[ /Dest <([0-9a-f]+)> /View \[/XYZ (-?[0-9]+\.[0-9]{5}) '
-                             rb'(-?[0-9]+\.[0-9]{5}) null\] /DEST pdfmark', payload)
-            if m:
-                name = bytes.fromhex(m[1].decode('ascii')).decode('utf-8')
-                self.destinations.append([len(self.pages) + 1, name, m[2].decode(), m[3].decode()])
+            try:
+                value = writer_destination(payload, height=self.paper[1],
+                                           at_origin=self.position() == self.origin)
+            except (ValueError, UnicodeError) as exc:
+                self.reject(str(exc))
+            if value is not None:
+                self.destinations.append([len(self.pages) + 1, *value])
                 return
         else:
             m = re.fullmatch(rb'baren-label:((?:sub@)?[a-z]+)', payload)

@@ -249,6 +249,13 @@ private struct ClassicDVIWriter {
             + String(repeating: "0", count: 5 - digits.count) + digits
     }
 
+    // Use the same origin and scale as the driver uses for the DVI paint
+    // stream. Only these writer-owned operations are emitted, never input
+    // PostScript. pdfmark transforms /Rect but expects /View in default
+    // user space, so a destination explicitly converts its point back.
+    private static let navigationTransform =
+        "ps: gsave currentpoint translate Resolution 72 div VResolution 72 div scale DVImag dup scale"
+
     // PDF strings are byte strings. Hex encoding keeps parentheses, backslashes,
     // UTF-8 and PostScript syntax in names/URLs entirely outside executable code.
     func pdfString(_ string: String) throws -> String {
@@ -264,9 +271,10 @@ private struct ClassicDVIWriter {
 
     mutating func destination(_ anchor: PageAnchor, height: Int64) throws {
         guard Int32(exactly: anchor.ySP) != nil else { throw error("navigation coordinate out of range") }
-        try special("ps: [ /Dest " + pdfString(anchor.id) + " /View [/XYZ "
-                    + pdfCoordinate(anchor.xSP) + " " + pdfCoordinate(height - anchor.ySP)
-                    + " null] /DEST pdfmark")
+        try special(Self.navigationTransform + " [ /Dest " + pdfString(anchor.id)
+                    + " /View [/XYZ " + pdfCoordinate(anchor.xSP) + " 72 sub "
+                    + pdfCoordinate(height) + " " + pdfCoordinate(height - anchor.ySP)
+                    + " sub 72 sub transform matrix defaultmatrix itransform null] /DEST pdfmark grestore")
     }
 
     struct LinkRectangle {
@@ -312,11 +320,12 @@ private struct ClassicDVIWriter {
         } else {
             action = "/Action << /Subtype /URI /URI " + (try pdfString(rectangle.target)) + " >>"
         }
-        let coordinates = try [rectangle.left, height - rectangle.bottom, rectangle.right, height - rectangle.top]
-            .map { try pdfCoordinate($0) }.joined(separator: " ")
-        // /Rect is interpreted under the current matrix; restore default point
-        // coordinates for this annotation only, without changing text placement.
-        try special("ps: gsave initmatrix [ /Rect [" + coordinates + "] /Border [0 0 0] "
+        let mediaHeight = try pdfCoordinate(height)
+        let coordinates = try pdfCoordinate(rectangle.left) + " 72 sub " + mediaHeight + " "
+            + pdfCoordinate(height - rectangle.bottom) + " sub 72 sub "
+            + pdfCoordinate(rectangle.right) + " 72 sub " + mediaHeight + " "
+            + pdfCoordinate(height - rectangle.top) + " sub 72 sub"
+        try special(Self.navigationTransform + " [ /Rect [" + coordinates + "] /Border [0 0 0] "
                     + action + " /Subtype /Link /ANN pdfmark grestore")
     }
 
@@ -406,7 +415,22 @@ private struct ClassicDVIWriter {
         // Empty updates preserve the Catalog and can be emitted at the start
         // of their shipped page. Only the fixed trusted payload is reconstructed.
         for _ in 0..<emptyCatalogPutCount { try special(EmptyCatalogPut.payload) }
-        try navigation(page, height: height)
+        if !page.anchors.isEmpty || page.runs.contains(where: { $0.link != nil }) {
+            let restore = x != oneInchSP || y != oneInchSP
+            let oldX = x, oldY = y, oldMotion = hyperref?.motion
+            if restore {
+                data.append(141)
+                stackDepth = max(stackDepth, 1)
+                try move(oneInchSP, oneInchSP)
+            }
+            try navigation(page, height: height)
+            if restore {
+                data.append(142)
+                x = oldX
+                y = oldY
+                if let oldMotion { hyperref?.motion.restorePosition(oldMotion) }
+            }
+        }
         if let order = page.paintOrder {
             var runs = Set<Int>(), paintedPaths = Set<Int>()
             let boxes = page.dviBoxRanges ?? []

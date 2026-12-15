@@ -129,7 +129,11 @@ final class ClassicDVITests: XCTestCase {
         XCTAssertTrue(encoded.contains("/Dest <706167653a6f6e65>"))
         XCTAssertTrue(encoded.contains("/URI <68747470733a2f2f6578616d706c652e6f72672f613f783d283129>"))
         XCTAssertFalse(encoded.contains("https://example.org"))
-        XCTAssertTrue(encoded.contains("gsave initmatrix"))
+        let transform = "gsave currentpoint translate Resolution 72 div VResolution 72 div scale DVImag dup scale"
+        XCTAssertEqual(encoded.components(separatedBy: transform).count - 1, 3)
+        XCTAssertTrue(encoded.contains("transform matrix defaultmatrix itransform null] /DEST pdfmark grestore"))
+        XCTAssertTrue(encoded.contains("sub 72 sub] /Border [0 0 0]"))
+        XCTAssertFalse(encoded.contains("gsave initmatrix"))
 
         var page = try XCTUnwrap(document.pages.first)
         page.anchors = [PageAnchor(id: ") /BadName (\\\n日本", xSP: 72 * 65_536, ySP: 100 * 65_536)]

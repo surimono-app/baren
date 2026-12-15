@@ -258,6 +258,8 @@ For classic DVI, use `--font-profile computer-modern --emit dvi` with `--latex-e
 baren build main.tex --texmf /path/to/texmf --latex-engine uplatex --font-profile computer-modern --emit dvi -o output
 ```
 
+Generated Classic DVI PDF links and named destinations follow the same `dvips` offset and magnification as the painted page. The [physical print check](Tools/verify_dvips_navigation.py) measures both axes and link rectangles with `dvips` and Ghostscript, including default stock. Other PostScript drivers and arbitrary input PostScript do not gain support.
+
 Horizontal pLaTeX uses JIS codes and upLaTeX uses Unicode for the supported Japanese faces. The DVI file references the original JFMs and virtual fonts. Its viewer or driver needs matching font files and maps. Vertical writing, transformed or directly linked Japanese runs, and unverified character packets produce diagnostics.
 
 The pdfTeX primitive `\pdffilemoddate` reads a file's modification time. Portable projects retain the queried timestamps in the optional `fileTimes` map. Each input name maps to Unix `seconds` and a signed `utcOffset` in seconds. A missing file expands to the empty string. A virtual input with no timestamp reports an error. Setting `SOURCE_DATE_EPOCH` selects UTC for disk timestamps and leaves their values intact. The browser stores uploads and edits to timed inputs in UTC. Its local TeX reference service accepts UTC timestamps only.

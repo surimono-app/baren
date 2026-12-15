@@ -8,6 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from compare_tex_document import PhysicalDVI, ROOT, compare, sha
+from deferred_destinations import writer_destination
 from verify_expl_quarks import enforce_boundary_diagnostic_parity, verify
 
 FIXTURES = ROOT / 'Tests/Fixtures/native-custom-output'
@@ -36,15 +37,19 @@ class DestinationDVI(PhysicalDVI):
         return pages
 
     def special(self, payload):
-        if self.seen_destinations < len(self.expected_destinations):
-            page, key, x, y = self.expected_destinations[self.seen_destinations]
-            record = f'ps: [ /Dest <{key.encode().hex()}> /View [/XYZ {x} {y} null] /DEST pdfmark'
-            if len(self.pages) + 1 == page and payload == record.encode('ascii'):
-                self.seen_destinations += 1
-                return
-        if payload.startswith(b'ps: [ /Dest '):
+        index = len(self.pages)
+        media = self.page_media[index] if self.page_media is not None else self.paper
+        try:
+            value = writer_destination(payload, height=media[1], at_origin=self.position() == self.origin)
+        except (ValueError, UnicodeError) as exc:
+            self.reject(str(exc))
+        if value is None:
+            super().special(payload)
+            return
+        if self.seen_destinations == len(self.expected_destinations) or (
+                [index + 1, *value] != self.expected_destinations[self.seen_destinations]):
             self.reject('Unexpected destination in DVI reexport')
-        super().special(payload)
+        self.seen_destinations += 1
 
 
 def verify_reexport(report, cli, dist, work, expected, *, destinations_by_case=None):
