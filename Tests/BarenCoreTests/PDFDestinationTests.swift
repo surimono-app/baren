@@ -106,6 +106,210 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertThrowsError(try compile(#"\setbox1=\hbox{A\pdfdest name{Dup}xyz\relax B}\noindent\copy1\box1"#))
     }
 
+    func testHorizontalUnpackingRegistersTheActualDestination() throws {
+        for unpack in [#"\unhbox0"#, #"\unhcopy0"#] {
+            let doc = try compile(#"""
+            \setbox0=\hbox{X\pdfdest name{Dest}xyz\relax Y}
+            \noindent A\#(unpack) B\par\newpage
+            \noindent\hyperlink{Dest}{P}\par
+            """#)
+            XCTAssertEqual(doc.pages.count, 2)
+            let first = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(first.anchors.map(\.id), ["Dest"])
+            let y = try XCTUnwrap(first.runs.first { $0.text == "Y" })
+            XCTAssertEqual(first.anchors.first?.xSP, y.xSP)
+            XCTAssertEqual(first.anchors.first?.ySP, y.ySP)
+            XCTAssertEqual(doc.pages.last?.runs.first?.link, "#Dest")
+            let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
+            XCTAssertEqual(dvi.components(separatedBy: "/Dest <44657374>").count - 1, 2)
+        }
+    }
+
+    func testUnpackedLinksRequireTheActualDestinationBytes() throws {
+        // Swift String considers these pairs canonically equal, but DVI names
+        // and internal link targets are written as UTF-8 byte strings.
+        let pairs = [("\u{e9}", "e\u{301}", "c3a9", "65cc81"), ("K", "\u{212a}", "4b", "e284aa")]
+        func compileLink(_ id: String, _ target: String) throws -> PageDocument {
+            let source = #"""
+            \setbox0=\hbox{A\hypertarget{\#(id)}{}B}\noindent X\unhbox0 Q\par
+            \noindent\hyperlink{\#(target)}{P}\par
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                            fontProfile: .computerModern).document
+        }
+        for (a, b, hexA, hexB) in pairs {
+            let duplicate = #"""
+            \setbox0=\hbox{A\hypertarget{\#(a)}{}B}\noindent X\unhbox0 Q\par\newpage
+            \setbox0=\hbox{A\hypertarget{\#(b)}{}B}\noindent X\unhbox0 Q\par
+            """#
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": duplicate],
+                                                         fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate anchor on shipped page 2"), "\($0)")
+            }
+            for (id, other, hex) in [(a, b, hexA), (b, a, hexB)] {
+                let doc = try compileLink(id, id)
+                let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
+                XCTAssertEqual(dvi.components(separatedBy: "/Dest <\(hex)>").count - 1, 2)
+                XCTAssertThrowsError(try compileLink(id, other)) {
+                    XCTAssertTrue(String(describing: $0).contains("Unresolved link: #"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testDetachedDestinationAndRepeatedLabelsUsePhysicalAnchors() throws {
+        let detached = #"\noindent A\hbox{X\pdfdest name{Dest}xyz\relax Y}\setbox1=\lastbox\par"#
+        XCTAssertThrowsError(try compile(detached + #"\newpage\noindent\hyperlink{Dest}{P}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #Dest"), "\($0)")
+        }
+        let repeated = try compile(#"""
+        \noindent A\label{dest}B\par\newpage
+        \setbox0=\hbox{X\label{dest}Y}\noindent C\unhbox0 D\par
+        """#, profile: .dvi)
+        XCTAssertEqual(repeated.pages.map { $0.anchors.map(\.id) }, [["dest"], []])
+        XCTAssertEqual(repeated.messages.filter { $0.contains("multiply defined") }.count, 1)
+        XCTAssertThrowsError(try compile(#"""
+        \setbox0=\hbox{A\label{dest}B}\noindent X\unhcopy0 D\par
+        \newpage\noindent P\unhbox0 Q\par
+        """#, profile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor on shipped page 2"), "\($0)")
+        }
+    }
+
+    func testUnpackedNestedDestinationAndRegluedDestination() throws {
+        for contents in [
+            #"{X\hbox{A\pdfdest name{Dest}xyz\relax Y}Z}"#,
+            #"to100pt{X\hfil\pdfdest name{Dest}xyz\relax Y}"#
+        ] {
+            let doc = try compile(#"""
+            \setbox0=\hbox \#(contents)
+            \noindent\hyperlink{Dest}{P}\par\newpage
+            \noindent A\unhcopy0 B\par
+            """#)
+            XCTAssertEqual(doc.pages.count, 2)
+            let last = try XCTUnwrap(doc.pages.last)
+            let y = try XCTUnwrap(last.runs.first { $0.text == "Y" })
+            XCTAssertEqual(last.anchors.map(\.id), ["Dest"])
+            XCTAssertEqual(last.anchors.first?.xSP, y.xSP)
+            XCTAssertEqual(last.anchors.first?.ySP, y.ySP)
+            XCTAssertEqual(doc.pages.first?.runs.first?.link, "#Dest")
+        }
+    }
+
+    func testUnpackedDestinationsDoNotLeakOrSilentlyDuplicate() throws {
+        let box = #"\setbox0=\hbox{X\pdfdest name{Dest}xyz\relax Y}"#
+        let link = #"\noindent\hyperlink{Dest}{P}"#
+        for second in [#"\unhbox0"#, #"\box0"#, #"\pdfdest name{Dest}xyz\relax B"#] {
+            XCTAssertThrowsError(try compile(box + #"\noindent A\unhcopy0 B\par\newpage\noindent "# + second)) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate anchor on shipped page 2"), "\($0)")
+            }
+        }
+        // Unpacking into another stored box doesn't register anything yet.
+        let held = box + #"\setbox1=\hbox{A\unhcopy0 B}"#
+        XCTAssertThrowsError(try compile(held + link)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #Dest"), "\($0)")
+        }
+        let doc = try compile(held + #"\noindent\box1\par "# + link)
+        XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.id), ["Dest"])
+    }
+
+    func testUnpackingPreservesMathAndVerticalBoxDestinations() throws {
+        for contents in [
+            #"$x\hbox{a\pdfdest name{Dest}xyz\relax b}y$"#,
+            #"X\vbox{\pdfdest name{Dest}xyz\relax\hbox{A}}Y"#
+        ] {
+            let doc = try compile(#"""
+            \setbox0=\hbox{\#(contents)}
+            \noindent A\unhbox0 B\par\newpage\noindent\hyperlink{Dest}{P}
+            """#)
+            XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["Dest"], []])
+            XCTAssertEqual(doc.pages.last?.runs.first?.link, "#Dest")
+        }
+    }
+
+    func testDestinationOnUnshippedTerminalPageDoesNotResolveALink() throws {
+        let pending = #"\noindent\hyperlink{Dest}{P}\newpage\pdfdest name{Dest}xyz\relax"#
+        XCTAssertThrowsError(try compile(pending)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #Dest"), "\($0)")
+        }
+        let shipped = try compile(pending + #"\null"#)
+        XCTAssertEqual(shipped.pages.map { $0.anchors.map(\.id) }, [[], ["Dest"]])
+    }
+
+    private func recompiled(_ body: String, noFiles: Bool = false, limit: Int = 5) throws -> CompilationOutput {
+        let setup = #"\documentclass{baren}\makeatletter\def\saved{0}"# + (noFiles ? #"\nofiles"# : "")
+        let source = setup + #"\begin{document}"# + body + #"\end{document}"#
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], maxPasses: limit,
+                                        fontProfile: .computerModern, engineProfile: .pdfTeX)
+    }
+
+    private let provisionalDuplicate = #"""
+    \setbox0=\hbox{X\pdfdest name{D}xyz\relax Y}
+    \noindent A\unhcopy0\par\newpage
+    \noindent B\ifnum\saved=0\relax\unhcopy0\else Z\fi\par
+    """#
+    private let writeSaved = #"\immediate\write\@auxout{\string\gdef\string\saved{1}}"#
+
+    func testOnlyTheReturnedPassMustHaveUniqueDestinations() throws {
+        // Real pdfTeX warns on pass one, then ships only the first D.
+        for write in [writeSaved, #"\noindent W\write\@auxout{\string\gdef\string\saved{1}}\par"#] {
+            let output = try recompiled(provisionalDuplicate + write)
+            XCTAssertEqual(output.auxiliary.status, .stable)
+            XCTAssertEqual(output.auxiliary.passes, 2)
+            XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) }, [["D"], []])
+            XCTAssertEqual(output.document.pages.last?.runs.map(\.text).joined(),
+                           write == writeSaved ? "BZ" : "BZW")
+            XCTAssertNoThrow(try output.document.classicDVI())
+        }
+        let reversed = provisionalDuplicate.replacingOccurrences(of: "saved=0", with: "saved=1")
+        let first = try recompiled(reversed + writeSaved, limit: 1)
+        XCTAssertEqual(first.auxiliary.status, .passLimit)
+        XCTAssertEqual(first.document.pages.map { $0.anchors.map(\.id) }, [["D"], []])
+        XCTAssertThrowsError(try recompiled(reversed + writeSaved)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor on shipped page 2: D"), "\($0)")
+        }
+    }
+
+    func testProvisionalMissingDestinationCanResolveAfterReplay() throws {
+        let detached = #"""
+        \noindent A\hbox{X\pdfdest name{D}xyz\relax Y}\ifnum\saved=0\relax\setbox1=\lastbox\fi\par
+        """#
+        let absent = #"\noindent A\ifnum\saved=0\relax Z\else\pdfdest name{D}xyz\relax Y\fi\par"#
+        let link = #"\newpage\noindent B\hyperlink{D}{P}\par"#
+        for first in [detached, absent] {
+            let output = try recompiled(first + link + writeSaved)
+            XCTAssertEqual(output.auxiliary.status, .stable)
+            XCTAssertEqual(output.auxiliary.passes, 2)
+            XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) }, [["D"], []])
+            XCTAssertEqual(output.document.pages.last?.runs.last?.link, "#D")
+            XCTAssertThrowsError(try recompiled(first + link + writeSaved, limit: 1)) {
+                XCTAssertTrue(String(describing: $0).contains("Unresolved link: #D"), "\($0)")
+            }
+        }
+        let final = detached.replacingOccurrences(of: "saved=0", with: "saved=1")
+        XCTAssertThrowsError(try recompiled(final + link + writeSaved)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #D"), "\($0)")
+        }
+    }
+
+    func testNoFilesCycleAndPassLimitStillValidateTheReturnedDocument() throws {
+        let conditional = #"\ifnum\saved=0\relax"# + writeSaved + #"\fi"#
+        let cycle = try recompiled(provisionalDuplicate + conditional)
+        XCTAssertEqual(cycle.auxiliary.status, .cycle)
+        XCTAssertEqual(cycle.auxiliary.passes, 2)
+        XCTAssertEqual(cycle.document.pages.map { $0.anchors.map(\.id) }, [["D"], []])
+
+        let alternating = #"\ifnum\saved=0\relax"# + writeSaved
+            + #"\else\immediate\write\@auxout{\string\gdef\string\saved{0}}\fi"#
+        for (body, noFiles, limit) in [(provisionalDuplicate + writeSaved, false, 1),
+                                       (provisionalDuplicate, true, 5),
+                                       (provisionalDuplicate + alternating, false, 5)] {
+            XCTAssertThrowsError(try recompiled(body, noFiles: noFiles, limit: limit)) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate anchor on shipped page 2: D"), "\($0)")
+            }
+        }
+    }
+
     func testUnboxingVerticalDestinationsSplicesThemAtTheirGluePrefix() throws {
         let document = try compile(#"""
         \setbox0=\vbox{\pdfdest name{Before}xyz\relax

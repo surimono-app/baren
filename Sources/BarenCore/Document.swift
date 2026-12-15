@@ -435,6 +435,7 @@ public enum Baren {
             document = try job.resolveOutputMedia(document)
             try verifyResolvedPaint(document)
             if let frame { document = try frame.physicalDocument(document) }
+            try verifyNavigation(document)
             try document.resolveHyperrefDestinations()
             try document.bindImages(job.pdfImages)
             if frame != nil { try document.checkReaderPaper() }
@@ -549,6 +550,33 @@ public enum Baren {
     }
 
     #endif
+
+    // An earlier pass can still change its page list after aux replay. Check
+    // the document actually returned, including single-pass and unstable jobs.
+    private static func verifyNavigation(_ document: PageDocument) throws {
+        // Working layout claims can outlive a detached box or miss a name
+        // spliced by unpacking. Collect all shipped names first for forward links.
+        var shippedNames: Set<String> = []
+        for (index, page) in document.pages.enumerated() {
+            for anchor in page.anchors {
+                guard !anchor.id.isEmpty, shippedNames.insert(anchor.id).inserted else {
+                    throw BarenError("Empty or duplicate anchor on shipped page \(index + 1): \(anchor.id)")
+                }
+            }
+        }
+        for page in document.pages {
+            for run in page.runs {
+                guard let target = run.link, target.hasPrefix("#") else { continue }
+                // Preserve conservative String duplicate rejection, but require
+                // an exact match for the bytes the driver writes.
+                let name = String(target.dropFirst())
+                guard let match = shippedNames.firstIndex(of: name),
+                      shippedNames[match].utf8.elementsEqual(name.utf8) else {
+                    throw BarenError("Unresolved link: \(target)")
+                }
+            }
+        }
+    }
 
     private static func verifyResolvedPaint(_ document: PageDocument) throws {
         guard document.pages.allSatisfy({ $0.pendingHatches.isEmpty }) else {
