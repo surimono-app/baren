@@ -4738,8 +4738,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXSourceTree.swift",
-      "bytes": 8240,
-      "sha256": "98a8442cb833dc9c2f0ca8eda84dab6aebb94192a2c76282e25313e834da7631",
+      "bytes": 8246,
+      "sha256": "ede1ea197055e5c672e5aba5c6b0ae2ed0f8904ef6d7877521cd48e7db94f0c7",
       "mode": "100644"
     },
     {
@@ -6772,8 +6772,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/SourceTreeAndJobTests.swift",
-      "bytes": 11340,
-      "sha256": "5ac68a1b7ea5c0c7dec2b58976f939354b189b2761f23c53d15330aceb8863b1",
+      "bytes": 12849,
+      "sha256": "eb4881cfa5433a792c17032169378b3902fc78c1dce190a4e9e670ffc0a69d94",
       "mode": "100644"
     },
     {
@@ -37450,8 +37450,8 @@
     },
     {
       "path": "Tools/compare_tex_document.py",
-      "bytes": 28126,
-      "sha256": "cb8e385db99a359bba7748424f84fc007c301e43d70a9f4edace53045a0f4c0c",
+      "bytes": 28134,
+      "sha256": "85b12541852c899c53fbaad49df1e713b401e8426f7559fbe02189bf23a385bc",
       "mode": "100755"
     },
     {
