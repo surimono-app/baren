@@ -487,7 +487,7 @@ extension EngineJob {
             let selection = CustomClearPageSelection()
             customClearPageSelection = selection
             defer { customClearPageSelection = nil }
-            emit(.pageBreak)
+            emitPageBreak(.clearLead(isDouble: name == "cleardoublepage", usesCustomSelection: true))
             try flushCurrentOutput(at: command.point)
             guard !selection.active else { throw fail("A custom clearpage retained its waiting floats") }
             if name == "cleardoublepage", sameMeaning(controlToken("if@twoside"), controlToken("iftrue")),
@@ -505,7 +505,8 @@ extension EngineJob {
             // verso's head and folio. The LaTeX kernel keeps the current style.
             emit(engineProfile.isJapanese ? .clearToOddPageWithEmptyVerso : .clearToOddPage)
         } else {
-            emit(.pageBreak)
+            emitPageBreak(name == "newpage"
+                ? .standalone : .clearLead(isDouble: name == "cleardoublepage", usesCustomSelection: false))
             if name != "newpage" { try flushCurrentOutput(at: command.point) }
         }
         try resetParagraphShape()
@@ -525,7 +526,7 @@ extension EngineJob {
         if heading != nil, !document { throw fail("Full-width column heading before document body") }
         if document {
             cancelHeadingEveryPar()
-            emit(.pageBreak)
+            emitPageBreak(.columnSwitch(toTwo: two))
         }
         try flushCurrentOutput(at: point)
         // Finish the old sheet while its output routine is active. The

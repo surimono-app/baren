@@ -262,6 +262,23 @@ final class EngineJob {
     var documentInitializationStarted = false
     var frames: [TeXFrame] = []
     var events: [EngineEvent] = []
+
+    enum PageBreakOrigin: Equatable {
+        case standalone
+        case clearLead(isDouble: Bool, usesCustomSelection: Bool)
+        case columnSwitch(toTwo: Bool)
+    }
+
+#if DEBUG
+    struct PageBreakEmission: Equatable {
+        let eventIndex: Int
+        let origin: PageBreakOrigin
+    }
+
+    // Opt-in emission trace for tests. Indices describe the array at the
+    // time of emission, not its final contents after event truncation.
+    var pageBreakEmissions: [PageBreakEmission]?
+#endif
     var messages: [String] = []
     var splitMarks = TeXMarkSnapshot()
     // Discard lists belong to the job, not to the save stack. Taking either
@@ -1270,6 +1287,15 @@ final class EngineJob {
         flushText()
         events.append(event)
     }
+    func emitPageBreak(_ origin: PageBreakOrigin) {
+        emit(.pageBreak)
+#if DEBUG
+        // Emit flushes pending text first. Inspect the index only afterward;
+        // observing uses no callback and cannot re-enter the page builder.
+        pageBreakEmissions?.append(PageBreakEmission(eventIndex: events.count - 1, origin: origin))
+#endif
+    }
+
     func write(_ text: String, at p: SourcePoint) throws {
         if text.contains(where: { !$0.isWhitespace }) { try prepareExplicitOutputText(at: p) }
         if preamble && measuredGroups.isEmpty && !storesBoxWrites {

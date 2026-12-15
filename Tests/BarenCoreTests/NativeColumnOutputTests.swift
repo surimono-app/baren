@@ -1884,3 +1884,133 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 }
+
+// These observations describe emission, not later page building. A stored
+// event index is not a replay key: a discarded scope can reuse that index.
+#if DEBUG
+extension NativeColumnOutputTests {
+    private typealias BreakOrigin = EngineJob.PageBreakOrigin
+    private typealias BreakEmission = EngineJob.PageBreakEmission
+
+    private func observeBreaks(_ source: String, enabled: Bool = true) throws
+        -> (result: EngineResult, document: PageDocument, trace: [BreakEmission]?) {
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source, "probe.cls": initial]),
+                            fontProfile: .computerModern)
+        if enabled { job.pageBreakEmissions = [] }
+        let result = try job.run("main.tex")
+        return (result, try XCTUnwrap(job.renderedDocument), job.pageBreakEmissions)
+    }
+
+    private func breakIndices(_ events: [EngineEvent]) -> [Int] {
+        events.indices.filter {
+            if case .pageBreak = events[$0] { return true }
+            return false
+        }
+    }
+
+    func testBreakEmissionCountsAlreadyFlushedTextAndDoesNotTagUntypedEvents() throws {
+        let job = EngineJob(project: .memory([:]))
+        job.pageBreakEmissions = []
+        let point = SourcePoint(file: "main.tex", line: 1, column: 1)
+        job.events = [.paragraph]
+        job.pending = "Pending"
+        job.pendingPoint = point
+
+        job.emitPageBreak(.standalone)
+        job.emit(.pageBreak) // Untyped emissions do not borrow an origin.
+
+        XCTAssertEqual(job.events.count, 4)
+        XCTAssertEqual(breakIndices(job.events), [2, 3])
+        XCTAssertEqual(job.pageBreakEmissions, [.init(eventIndex: 2, origin: .standalone)])
+        guard let pending = job.events.dropFirst().first, case let .text(text, source) = pending else {
+            return XCTFail("Pending text must come before the observed page break")
+        }
+        XCTAssertEqual(text, "Pending")
+        XCTAssertEqual(source, point)
+        XCTAssertTrue(job.pending.isEmpty)
+        XCTAssertNil(job.pendingPoint)
+    }
+
+    func testStockBreakCommandsKeepTheirOriginAndPrecedingText() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \begin{document}
+        \noindent A\newpage\noindent B\clearpage\noindent C\cleardoublepage\noindent D
+        \end{document}
+        """#
+        let run = try observeBreaks(source)
+        let trace = try XCTUnwrap(run.trace)
+        let stockClear = BreakOrigin.clearLead(isDouble: false, usesCustomSelection: false)
+        XCTAssertEqual(trace.map(\.origin),
+                       [.standalone, stockClear, .clearLead(isDouble: true, usesCustomSelection: false), stockClear])
+        XCTAssertEqual(trace.map(\.eventIndex), breakIndices(run.result.events))
+        let textBeforeEachBreak = trace.map { observed in
+            run.result.events.prefix(observed.eventIndex).reversed().compactMap { event -> String? in
+                if case .text(let value, _) = event, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    return value.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                return nil
+            }.first
+        }
+        XCTAssertEqual(textBeforeEachBreak, ["A", "B", "C", "D"])
+        XCTAssertEqual(run.document.pages.map { $0.runs.map(\.text).joined() }, ["A", "B", "C", "D"])
+    }
+
+    func testColumnBreakObservationDoesNotIncludePreambleOrChangeHeadingLayout() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \begin{document}
+        \twocolumn[\hbox{First}\vskip3pt\noindent Second.\par]
+        \noindent Left column.\newpage\noindent Right column.\par
+        \end{document}
+        """#
+        let run = try observeBreaks(source)
+        let ordinary = try observeBreaks(source, enabled: false)
+        XCTAssertNil(ordinary.trace)
+        XCTAssertEqual(try Baren.json(run.document), try Baren.json(ordinary.document))
+        let trace = try XCTUnwrap(run.trace)
+        let events = run.result.events
+        let documentStart = try XCTUnwrap(events.firstIndex { if case .classDocument = $0 { return true }; return false })
+        let firstWidth = try XCTUnwrap(events.firstIndex { if case .columnWidth(nil) = $0 { return true }; return false })
+        let columnBreak = try XCTUnwrap(trace.first { $0.origin == .columnSwitch(toTwo: true) })
+        let headingStart = try XCTUnwrap(events.firstIndex { if case .beginColumnHeading = $0 { return true }; return false })
+        let headingEnd = try XCTUnwrap(events.firstIndex { if case .endColumnHeading = $0 { return true }; return false })
+        let standalone = try XCTUnwrap(trace.first { $0.origin == .standalone })
+        XCTAssertEqual(trace.filter { $0.origin == .columnSwitch(toTwo: true) }.count, 1)
+        XCTAssertLessThan(firstWidth, documentStart)
+        XCTAssertTrue(trace.allSatisfy { $0.eventIndex > documentStart })
+        XCTAssertEqual(trace.map(\.eventIndex), breakIndices(events))
+        XCTAssertLessThan(columnBreak.eventIndex, headingStart)
+        XCTAssertLessThan(headingStart, headingEnd)
+        XCTAssertLessThan(headingEnd, standalone.eventIndex)
+
+        XCTAssertEqual(run.document.pages.count, 1)
+        let page = try XCTUnwrap(run.document.pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "FirstSecond.Leftcolumn.Rightcolumn.")
+        let baselines: [(String, Int64, Int64)] = [
+            ("F", 8_799_519, 8_657_523), ("S", 8_799_519, 9_640_563),
+            ("L", 8_799_519, 10_295_923), ("R", 20_432_159, 10_295_923)
+        ]
+        for (letter, x, y) in baselines {
+            let run = try XCTUnwrap(page.runs.first { $0.text == letter })
+            XCTAssertEqual(run.xSP, x, letter)
+            XCTAssertEqual(run.ySP, y, letter)
+        }
+    }
+
+    func testCustomClearObservationDoesNotBorrowPrecedingStandaloneBreak() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\begin{document}X\newpage
+        \output{\typeout{FINAL=\the\outputpenalty/\the\deadcycles}\setbox0\box255}
+        \end{document}
+        """#
+        let run = try observeBreaks(source)
+        let trace = try XCTUnwrap(run.trace)
+        XCTAssertEqual(trace.map(\.origin), [.standalone, .clearLead(isDouble: false, usesCustomSelection: true)])
+        XCTAssertEqual(trace.map(\.eventIndex), breakIndices(run.result.events))
+        XCTAssertEqual(run.document.pages.count, 1)
+        XCTAssertEqual(run.document.pages.flatMap(\.runs).map(\.text).joined(), "X")
+        XCTAssertEqual(run.document.messages.filter { $0.hasPrefix("FINAL=") }, ["FINAL=-10001/1"])
+    }
+}
+#endif
