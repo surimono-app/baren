@@ -1390,8 +1390,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 123264,
-      "sha256": "8fea6134826f2862fecd77cb7832d457959effc835946efb19eb7fb63d73ba7e",
+      "bytes": 123334,
+      "sha256": "71fc650d97846fbe591699f32ff73083c6840a932abe12ad6a6233e2893c97bf",
       "mode": "100644"
     },
     {
@@ -1648,8 +1648,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExtendedExpression.swift",
-      "bytes": 9695,
-      "sha256": "48679ac18e3c2920038b02c71f40a08fde121b448e2c5006cbc0c522b5032e48",
+      "bytes": 9792,
+      "sha256": "e16b83dce773a06a99627b572780e96b1109403e78c5035ec48c9a1f9ba95dea",
       "mode": "100644"
     },
     {
@@ -2020,8 +2020,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePhysicalFonts.swift",
-      "bytes": 4331,
-      "sha256": "4c7746600e7596306c12068190eef17d98f23a720a8751198a58de32a7a43c28",
+      "bytes": 6268,
+      "sha256": "59e8c8c2ab2df5b4c90f06a7fb82872a720f9952cca235605863cfac40491987",
       "mode": "100644"
     },
     {
@@ -2032,8 +2032,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePrimitiveIdentity.swift",
-      "bytes": 6319,
-      "sha256": "42976d9605620d8d89db30a231e0602e71abddc0ef1de427a13d5b31608c729d",
+      "bytes": 6330,
+      "sha256": "4050bc90e6bf0379f7d5e6af13563c7a6ccc3fe16c283f0161988e228764c981",
       "mode": "100644"
     },
     {
@@ -5658,6 +5658,12 @@
       "path": "Tests/BarenCoreTests/FontAlphabetTests.swift",
       "bytes": 3799,
       "sha256": "16cb2bf5cbf39d424c9999ab8b54abfb846b265640392ab586995e29ff5f2b6a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/FontCharacterWidthTests.swift",
+      "bytes": 10281,
+      "sha256": "943cdaf7f7ab7fa1ea372a3a9e381f3884f4130828ca05f2b0482252bb96e89c",
       "mode": "100644"
     },
     {
@@ -19278,6 +19284,48 @@
       "path": "Tests/Fixtures/float-queue-controls/main.tex",
       "bytes": 384,
       "sha256": "75bb3ed8b147a7166a3d3fda83c304f8e14695b082b5e65f63beafff156bcff1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/font-character-width/01-dimension.tex",
+      "bytes": 524,
+      "sha256": "97317e3d48b052416160aeb96cb4c20995a2ba1ab4a6af061405d2f51d9a4863",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/font-character-width/02-minipage.tex",
+      "bytes": 413,
+      "sha256": "e685ad1fb5d34c782bb9d6104581bcc43b456c9fb6e0f8a874a4bb0936b26f49",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/font-character-width/03-selectors.tex",
+      "bytes": 469,
+      "sha256": "5e31e00dc07a4d1633780bc0b0c0c40a1d460e203d153491db8d91d81681dff3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/font-character-width/04-math.tex",
+      "bytes": 446,
+      "sha256": "4e9ab715db703e13c8c6df394e5220847cf07f7b5cd681d9c20ca863a61df052",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/font-character-width/05-physical.tex",
+      "bytes": 487,
+      "sha256": "6ddfa233c7c297b7f5e3ce36fdf0a2670dcddb6bd6cbaf27653743d0413a3f16",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/font-character-width/06-glue.tex",
+      "bytes": 447,
+      "sha256": "751c7c08494359fee8cfad0c9a5d95af6bd41d5ef3715920700a23fd12705875",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/font-character-width/README.md",
+      "bytes": 2132,
+      "sha256": "6adc613ee2c8e8c3a28ac7b4db3068930e2fe2b9716d8bb041e046e6f8e03fc7",
       "mode": "100644"
     },
     {
