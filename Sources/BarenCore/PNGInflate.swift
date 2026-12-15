@@ -1,4 +1,4 @@
-// Bounded RFC 1950/1951 decoder for RGB PNG scanlines. The host and
+// Bounded RFC 1950/1951 decoder for RGB and RGBA PNG scanlines. The host and
 // WebAssembly use the same validation before the original PNG is retained.
 struct PNGInflate {
     private let bytes: [UInt8]

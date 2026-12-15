@@ -309,6 +309,51 @@ final class PDFImageTests: XCTestCase {
         XCTAssertEqual(images.map { $0.bottomLeft.ySP - $0.topLeft.ySP }, [1_776_108, 1_776_108])
     }
 
+    func testAlphaMasksArePerImageEvenWhenPixelsAreIdentical() throws {
+        // The opaque fixture also has color type 6. pdfTeX reserves the
+        // group even when all of the alpha samples are 255.
+        for png in ["iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg==",
+                    "iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAEklEQVR4nGMQWXDpvxsQVwAxAC/iCCb+8CcIAAAAAElFTkSuQmCC"] {
+            let data = try XCTUnwrap(Data(base64Encoded: png))
+            for (minor, compression, second) in [(4, 2, 4), (7, 0, 4), (7, 1, 4), (7, 2, 5), (7, 3, 5)] {
+                let doc = try compile("\\pdfminorversion=\(minor) \\pdfobjcompresslevel=\(compression)\n" + #"""
+                \immediate\pdfximage{tile.png}\typeout{I=\the\pdflastximage}
+                \immediate\pdfximage{tile.png}\typeout{J=\the\pdflastximage}
+                \noindent\pdfrefximage1\pdfrefximage\pdflastximage
+                \pdfximage{tile.png}\typeout{K=\the\pdflastximage}
+                """#, data: data)
+                XCTAssertTrue(doc.messages.contains("I=1"))
+                XCTAssertTrue(doc.messages.contains("J=\(second)"))
+                XCTAssertTrue(doc.messages.contains("K=\(second + 2)"))
+                XCTAssertEqual(doc.rasterImages?.count, 1)
+                XCTAssertEqual(doc.rasterImages?["png1"]?.png, data)
+                XCTAssertEqual(doc.pages.first?.images?.map(\.asset), ["png1", "png1"])
+            }
+        }
+    }
+
+    func testAlphaNumberingWithDeferredImagesAndRepeatedForms() throws {
+        let data = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg=="))
+        let doc = try compile(#"""
+        \pdfximage{tile.png}\setbox0=\hbox{\pdfrefximage1}
+        \immediate\pdfxform0\typeout{FORM=\the\pdflastxform}
+        \pdfximage{tile.png}\typeout{NEXT=\the\pdflastximage}
+        \noindent\pdfrefxform3\pdfrefxform3\pdfrefximage1
+        """#, data: data)
+        XCTAssertTrue(doc.messages.contains("FORM=3"))
+        XCTAssertTrue(doc.messages.contains("NEXT=7"))
+        XCTAssertEqual(doc.pages.first?.images?.count, 3)
+        let deferred = try compile(#"""
+        \pdfximage{tile.png}\pdfximage{tile.png}\typeout{N=\the\pdflastximage}
+        \noindent\pdfrefximage1\pdfrefximage1
+        """#, data: data)
+        XCTAssertTrue(deferred.messages.contains("N=3"))
+        XCTAssertThrowsError(try compile(#"\pdfminorversion=3 \pdfximage{tile.png}A"#, data: data)) {
+            XCTAssertTrue(String(describing: $0).contains("RGBA PNG requires PDF 1.4"))
+        }
+        XCTAssertThrowsError(try compile(#"\pdfximage{tile.png}\noindent\pdfrefximage2"#, data: data))
+    }
+
     func testImmediatePngAndFormUseSeparateObjectNumbers() throws {
         for (param, number) in [("", 5), (#"\pdfobjcompresslevel=1 "#, 5), (#"\pdfobjcompresslevel=0 "#, 4)] {
             let doc = try compile(param + #"""

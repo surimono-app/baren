@@ -26,6 +26,33 @@ final class RGBPNGTests: XCTestCase {
         XCTAssertEqual(image.scanlineBytes, 41544)
     }
 
+    func testRGBAFiltersPreserveUnassociatedAlphaAndAllFourChannels() throws {
+        // Three pixels per row, with each filter 0...4 applied once.
+        let data = try bytes("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAYAAACAcVaiAAAALklEQVR4nGNgkLUKL5m47vQLViV7xuSGubtKoIApGQkwH7uaXJQDAW9YYKIgZQBBqxo7wyzW2wAAAABJRU5ErkJggg==")
+        let image = try RGBPNG(data, remaining: 65)
+        XCTAssertTrue(image.metrics.hasAlpha)
+        XCTAssertFalse(try RGBPNG(bytes(pixel)).metrics.hasAlpha)
+        XCTAssertEqual(image.scanlineBytes, 65)
+        XCTAssertEqual(image.pixels, (0..<60).map { UInt8(truncatingIfNeeded: $0 * 29 + ($0 / 12) * 7) })
+        XCTAssertThrowsError(try RGBPNG(data, remaining: 64))
+        XCTAssertThrowsError(try RGBPNG(data, remaining: .min))
+        let alpha = try RGBPNG(bytes("iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg=="))
+        XCTAssertEqual(alpha.pixels, [20,160,210,255, 70,160,210,128, 120,160,210,0])
+    }
+
+    func testInvalidRGBAStreamsAndOtherColorTypesStop() throws {
+        for fixture in [
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC", // one missing sample
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADklEQVR4nGNgZGJmYQUAACkAEDzro7kAAAAASUVORK5CYII=", // one extra sample
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNlZGJmAQAAMgAQvw7tDQAAAABJRU5ErkJggg==", // invalid filter
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgZAIAAAcABHZJ4ygAAAAASUVORK5CYII=", // grayscale and alpha
+            "iVBORw0KGgoAAAANSUhEUgAgAAAAAAABCAYAAADo5nRPAAAADUlEQVR4nGNgZGJmAQAAGQAL51pGpAAAAABJRU5ErkJggg==" // RGBA stride exceeds job limit
+        ] {
+            let data = try bytes(fixture)
+            XCTAssertThrowsError(try RGBPNG(data))
+        }
+    }
+
     func testNaturalGeometryAndIndependentAxisDensities() throws {
         func check(_ chunk: String, _ fallback: Int64, _ width: Int64, _ height: Int64,
                    file: StaticString = #filePath, line: UInt = #line) throws {

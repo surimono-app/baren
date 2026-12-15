@@ -198,7 +198,13 @@ test('invalid PNG payloads, placements and missing paint operations are rejected
                         {pixelHeight:0}, {pixelWidth:8000000}]) {
     await assert.rejects(render(leaf, {png1:{...asset,...change}}), /PNG/);
   }
-  for (const [index, value] of [[25,6], [28,1]]) {
+  const alpha = {pixelWidth:3, pixelHeight:1, png:'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg=='};
+  const output = await render(leaf, {png1:alpha});
+  assert.ok(output.includes('data:image/png;base64,' + alpha.png));
+  // An RGBA scanline at this width exceeds 8 MiB by its filter byte.
+  await assert.rejects(render(leaf, {png1:{...alpha, pixelWidth:2097152,
+    png:'iVBORw0KGgoAAAANSUhEUgAgAAAAAAABCAYAAADo5nRPAAAADUlEQVR4nGNgZGJmAQAAGQAL51pGpAAAAABJRU5ErkJggg=='}}), /Invalid PNG resource/);
+  for (const [index, value] of [[24,16], [25,4], [28,1]]) {
     const bytes = Buffer.from(asset.png, 'base64');
     bytes[index] = value;
     await assert.rejects(render(leaf, {png1:{...asset,png:bytes.toString('base64')}}), /PNG format/);
