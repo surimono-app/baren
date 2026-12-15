@@ -127,6 +127,76 @@ final class ClassLoaderTests: XCTestCase {
         ])
     }
 
+    func testFileEndRestoresTheFrozenNameBeforeAfterHooksAndThenTheCaller() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\report#1{\typeout{FILE:#1=\CurrentFile|\CurrentFilePath|\CurrentFileUsed|\CurrentFilePathUsed}}
+        \def\observe#1{\typeout{FILE:next=\string#1}\report{seen}#1}
+        \AddToHook{file/after}{\report{after}\afterassignment\observe}
+        \InputIfFileExists{dir/use.sto}{}{}
+        \RemoveFromHook{file/after}[*]\report{return}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "dir/use.sto": #"""
+            \def\CurrentFile{wrong}\def\CurrentFilePath{path}
+            \def\CurrentFileUsed{used}\def\CurrentFilePathUsed{upath}
+            \afterassignment\observe
+            """#
+        ])
+        // The body callback sees just the first of four assignments. The
+        // hook callback sees the shortened stack but not the restored caller.
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            #"FILE:next=\tl_set:Nn"#, "FILE:seen=wrong|path|used|dir",
+            "FILE:after=use.sto|dir|use.sto|dir",
+            #"FILE:next=\tl_set:Nn"#, "FILE:seen=use.sto|dir|use.sto|dir",
+            "FILE:return=|||"
+        ])
+    }
+
+    func testSpecificFileHookObservesSuccessCodeSnapshotAndDoesNotLeakAfterassignment() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\tapped{\ifdefined\probe\errmessage{late}\fi\typeout{FILE:hook=\CurrentFile}}
+        \AddToHook{file/alias.sto/after}{\afterassignment\tapped}
+        \usepackage{outer}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer.sty": #"""
+            \def\alias{alias.sto}
+            \InputIfFileExists{use.sto}{\def\CurrentFile{\alias}}{}
+            \def\probe{one}\typeout{FILE:return=\CurrentFile}
+            """#,
+            "use.sto": #"\def\alias{changed}\def\CurrentFile{wrong}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:hook=alias.sto", "FILE:return=outer.sty"
+        ])
+    }
+
+    func testObserversCanJoinAnAlreadyNestedFileStack() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \ExplSyntaxOn
+        \cs_new:Npn\showstack{\seq_map_inline:Nn\g__filehook_input_file_seq
+            {\typeout{FILE:stack=\tl_item:nn{##1}{2}}}}
+        \ExplSyntaxOff
+        \usepackage{outer}
+        \showstack
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer.sty": #"\showstack\InputIfFileExists{use.sto}{}{}\showstack"#,
+            "use.sto": #"\showstack"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:stack=outer.sty", "FILE:stack=",
+            "FILE:stack=outer.sty", "FILE:stack=outer.sty", "FILE:stack=",
+            "FILE:stack=outer.sty", "FILE:stack="
+        ])
+    }
+
     func testSuccessCodeAndNestedInputsSeeTheirOwnPhysicalFilenames() throws {
         let result = try evaluate(#"""
         \documentclass{demo}

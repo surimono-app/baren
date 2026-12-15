@@ -676,12 +676,6 @@ final class EngineJob {
                         return TeXToken(symbol: .loaderBoundary, point: point)
                     }
                     if let file = loader.stack.last, !file.startedEndHook {
-                        // The upstream file-hook machinery performs assignments
-                        // before this modeled tail. Do not delay a pending hook
-                        // to the first marker assignment and change its input.
-                        guard afterAssignmentToken == nil else {
-                            throw fail("Pending afterassignment at a file completion boundary is unsupported")
-                        }
                         file.startedEndHook = true
                         try push([controlToken("baren@fileafter"), controlToken("baren@finishloadedfile")])
                         frames.last?.endsOptionBody = true

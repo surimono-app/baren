@@ -26,7 +26,6 @@ final class LaTeXFileOptions {
     var previousPath: [TeXToken] = []
     var previousFilenameStack: [TeXToken] = []
     var previousPathStack: [TeXToken] = []
-    var previousCurrentFiles: [TeXSymbol: TeXMeaning] = [:]
 
     init(name: String, ext: String, options: [LaTeXOption], minimum: String?) {
         self.name = name
@@ -79,7 +78,15 @@ struct LaTeXLoader {
     var filenameContexts: [(depth: Int, label: String, syntax: Bool)] = []
     var pendingFiles: [(file: LaTeXFileOptions, depth: Int)] = []
     var returningFiles: [Int] = []
-    var conditionalInputs: [[TeXSymbol: TeXMeaning]] = []
+    // A package has an outer request and an inner physical input. A
+    // conditional input has just the latter. Both share the kernel sequence.
+    struct FileContext {
+        let caller: [[TeXToken]]
+        let previousStack: TeXMeaning
+        let activeStack: TeXMeaning
+    }
+    var fileContexts: [FileContext] = []
+    var physicalInputs: [[[TeXToken]]] = []
     var hookLabel: String? {
         if let file = filenameContexts.last, file.depth == stack.count { return file.label }
         return stack.last?.basename
@@ -411,28 +418,82 @@ extension EngineJob {
         try enterFileContext(file, reload: false)
     }
 
-    private static let inputNames = ["CurrentFile", "CurrentFilePath", "CurrentFileUsed", "CurrentFilePathUsed"]
+    // latex.ltx stores *expanded* values in this order, not the current
+    // definitions. A nested read can change one of their dependencies.
+    private static let inputNames = ["CurrentFilePathUsed", "CurrentFileUsed", "CurrentFilePath", "CurrentFile"]
 
-    // InputIfFileExists binds the physical filename for its success code
-    // and the read. It does not open another class/package or change expl3's
-    // logical filename. Nesting must restore the outer physical input.
-    func beginConditionalInput(_ path: String) {
-        var saved: [TeXSymbol: TeXMeaning] = [:]
-        for key in Self.inputNames {
-            let symbol = TeXSymbol.control(key)
-            saved[symbol] = state.definitions[symbol]
+    private func currentInputValues() throws -> [[TeXToken]] {
+        try Self.inputNames.map { name in
+            let token = controlToken(name)
+            if case .macro(let macro)? = getMeaning(token),
+               macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.documentArguments == nil,
+               macro.optionalFirst == nil, !macro.isOuter, !macro.isProtected {
+                let body = try macro.body.tokens(in: self)
+                if body.allSatisfy({ (10...12).contains($0.symbol.category ?? 0) }) { return body }
+            }
+            return try expandList([token], use: .expandedText)
         }
-        loader.conditionalInputs.append(saved)
+    }
+
+    func beginFileContext(_ path: String) throws {
+        let caller = try currentInputValues()
+        let stack = controlToken("g__filehook_input_file_seq")
+        let old = try explVariableValue(stack)
+        guard let previous = getMeaning(stack), old.first?.symbol == .control("s__seq") else {
+            throw fail("Invalid LaTeX file hook stack")
+        }
+        // Packages registering file hooks halfway through a nested load use
+        // this live sequence to discover inputs whose before-hook they missed.
+        let item = caller.flatMap(braceKeyArgument)
+        let top = [controlToken("s__seq"), controlToken("__seq_item:n")] + braceKeyArgument(item)
+        try assignExplTokenList(stack, value: top + old.dropFirst(), global: true)
+        guard let active = getMeaning(stack) else { throw fail("Missing LaTeX file hook stack") }
+        loader.fileContexts.append(.init(caller: caller, previousStack: previous, activeStack: active))
         setCurrentInputName(path)
     }
 
-    func endConditionalInput() throws {
-        guard let saved = loader.conditionalInputs.popLast() else {
-            throw fail("Unmatched conditional input")
+    // Freeze after success code but before @addtofilelist and either before
+    // hook. The body cannot redirect a file-specific after hook by modifying
+    // CurrentFile. This is separate from restoring the caller after both hooks.
+    func prepareFileRead(package: Bool) throws {
+        if package {
+            guard let file = loader.stack.last else { throw fail("Missing package reader") }
+            try beginFileContext(file.filename)
         }
-        for key in Self.inputNames {
-            let symbol = TeXSymbol.control(key)
-            state.definitions[symbol] = saved[symbol]
+        loader.physicalInputs.append(try currentInputValues())
+    }
+
+    func restoreFileRead() throws {
+        guard let fields = loader.physicalInputs.popLast() else { throw fail("Unmatched physical input") }
+        if afterAssignmentToken != nil {
+            // The callback can read the next \tl_set:Nn or observe the
+            // partially restored tuple. Do not batch these four assignments.
+            try push([controlToken("@expl@@@filehook@file@pop@assign@@nnnn")] + fields.flatMap(braceKeyArgument))
+        } else {
+            try assignInputValues(fields)
+        }
+    }
+
+    private func assignInputValues(_ fields: [[TeXToken]]) throws {
+        for (name, value) in zip(Self.inputNames, fields) {
+            try assignExplTokenList(controlToken(name), value: value)
+        }
+    }
+
+    func endFileContext() throws {
+        guard let frame = loader.fileContexts.popLast() else { throw fail("Unmatched LaTeX file input") }
+        let stack = controlToken("g__filehook_input_file_seq")
+        guard sameMeaning(getMeaning(stack), frame.activeStack, leftSymbol: stack.symbol, rightSymbol: stack.symbol) else {
+            throw fail("Modified LaTeX file hook stack")
+        }
+        if afterAssignmentToken != nil {
+            // l3seq shortens the global stack before assigning its local
+            // result. The continuation must be ordinary TeX input here too.
+            try push([controlToken("@expl@@@filehook@file@pop@@")])
+        } else {
+            assign(stack.symbol, frame.previousStack, global: true)
+            try assignExplTokenList(controlToken("l__filehook_internal_tl"), value: frame.caller.flatMap(braceKeyArgument))
+            try assignInputValues(frame.caller)
         }
     }
 
@@ -506,15 +567,11 @@ extension EngineJob {
         setTokenMacro("ds@", [], global: true)
         let defaultHandler = controlToken(file.ext == "cls" ? "OptionNotUsed" : "@unknownoptionerror")
         assign(.control("default@ds"), getMeaning(defaultHandler) ?? .alias(defaultHandler.symbol), global: true)
-        for name in Self.inputNames {
-            let symbol = TeXSymbol.control(name)
-            file.previousCurrentFiles[symbol] = state.definitions[symbol]
-        }
-        setCurrentInputName(file.filename)
+        try beginFileContext(file.filename)
         frames.last?.endsLoader = true
         setTokenMacro(file.endHookName, [])
         loader.stack.append(file)
-        try push(fileListEntry(file.filename) + [controlToken("baren@filebefore")])
+        try push([controlToken("baren@packageinput")] + fileListEntry(file.filename) + [controlToken("baren@filebefore")])
         try push(hookInvocation(file.hookFamily + "/" + file.basename + "/before", once: true))
         try useNamedHook(file.hookFamily + "/before")
     }
@@ -555,10 +612,7 @@ extension EngineJob {
             throw fail("Unclosed LaTeX filename context at end of file")
         }
         guard let file = loader.stack.popLast() else { throw fail("Class loader stack underflow") }
-        for name in Self.inputNames {
-            let symbol = TeXSymbol.control(name)
-            state.definitions[symbol] = file.previousCurrentFiles[symbol]
-        }
+        try endFileContext()
         if let alias = file.requestedIdentity {
             for field in ["opt@", "@raw@opt@", "ver@"] {
                 let current = controlToken(field + file.identity)
@@ -961,9 +1015,9 @@ extension EngineJob {
             let filename = [TeXToken(symbol:.character("{",1),point:point)] + symbolList(name,point)
                 + [TeXToken(symbol:.character("}",2),point:point)]
             selected = [controlToken("baren@beginfound")] + filename + yes
-            selected += fileListEntry(name) + [controlToken("baren@filebefore")]
+            selected += [controlToken("baren@freezeinput")] + fileListEntry(name) + [controlToken("baren@filebefore")]
             selected += [controlToken("baren@readfound")] + filename
-            selected += [controlToken("baren@fileafter"), controlToken("baren@endfound")]
+            selected += [controlToken("baren@fileafter")]
         }
         try executeFileConditionalBranch(selected)
     }

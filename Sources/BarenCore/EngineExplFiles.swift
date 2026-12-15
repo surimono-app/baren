@@ -105,7 +105,7 @@ extension EngineJob {
     % A file can temporarily change LaTeX's logical filename without
     % opening an input stream. The live stacks are visible to package code.
     \def\baren@filebefore{\UseHook{file/before}\UseHook{file/\CurrentFile/before}}
-    \def\baren@fileafter{\UseHook{file/\CurrentFile/after}\UseHook{file/after}}
+    \def\baren@fileafter{\baren@restoreinput\UseHook{file/\CurrentFile/after}\UseHook{file/after}\baren@endfound}
     \def\@pushfilename{
       \baren@checkpreamble
       \exp_args:Ne\__kernel_file_input_push:n{\tl_to_str:N\@currname.\tl_to_str:N\@currext}
@@ -121,6 +121,19 @@ extension EngineJob {
       \gdef\@currname{#1}\gdef\@currext{#2}\catcode64=#3\relax\gdef\@currnamestack{#4}}
     \def\@p@pfilepath#1{\gdef\@currpath{#1}\@p@pfilepath@aux\@empty}
     \def\@p@pfilepath@aux#1\@nil{\xdef\@kernel@currpathstack{#1}}
+    % Physical input snapshots (latex.ltx, ltfilehook). Their fields are
+    % independent of the logical expl3 filename and the option stack.
+    \tl_new:N\CurrentFile \tl_new:N\CurrentFilePath
+    \tl_new:N\CurrentFileUsed \tl_new:N\CurrentFilePathUsed
+    \seq_new:N\g__filehook_input_file_seq
+    \tl_new:N\l__filehook_internal_tl
+    \protected\long\def\@expl@@@filehook@file@pop@assign@@nnnn#1#2#3#4{
+      \tl_set:Nn\CurrentFilePathUsed{#1}\tl_set:Nn\CurrentFileUsed{#2}
+      \tl_set:Nn\CurrentFilePath{#3}\tl_set:Nn\CurrentFile{#4}}
+    \protected\def\@expl@@@filehook@file@pop@@{
+      \seq_gpop:NNTF\g__filehook_input_file_seq\l__filehook_internal_tl
+        {\exp_after:wN\@expl@@@filehook@file@pop@assign@@nnnn\l__filehook_internal_tl}
+        {\errmessage{Empty~LaTeX~file~hook~stack}}}
     \ExplSyntaxOff
     """#
 

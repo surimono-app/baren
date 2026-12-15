@@ -58,4 +58,24 @@ extension EngineJob {
     \long\def\tl_tail:N{\exp_args:No\tl_tail:n}
     \ExplSyntaxOff
     """#
+
+    // A file-hook observer may select a field of each saved four-tuple.
+    // l3tl counts brace groups as one item and returns the item unexpanded.
+    static let explTokenListItemDefinitions = #"""
+    \ExplSyntaxOn
+    \long\def\tl_item:nn#1#2{
+      \exp_args:Nf\__tl_item:nn
+        {\exp_args:Nf\__tl_item_aux:nn{\int_eval:n{#2}}{#1}}
+      #1\q_recursion_tail\prg_break_point:}
+    \long\def\__tl_item_aux:nn#1#2{
+      \int_compare:nNnTF{#1}<0{\int_eval:n{\tl_count:n{#2}+1+#1}}{#1}}
+    \long\def\__tl_item:nn#1#2{
+      \quark_if_recursion_tail_break:nN{#2}\prg_break:
+      \int_compare:nNnTF{#1}=1
+        {\prg_break:n{\exp_not:n{#2}}}
+        {\exp_args:Nf\__tl_item:nn{\int_eval:n{#1-1}}}}
+    \long\def\tl_item:Nn{\exp_args:No\tl_item:nn}
+    \cs_generate_variant:Nn\tl_item:Nn{c}
+    \ExplSyntaxOff
+    """#
 }

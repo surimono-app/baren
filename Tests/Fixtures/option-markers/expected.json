@@ -164,7 +164,7 @@
       "referenceTrace": [
         "MARK:CONTINUATION=\\tl_set:Nn"
       ],
-      "nativeDiagnostic": "Pending afterassignment at a file completion boundary is unsupported"
+      "nativeDiagnostic": null
     },
     "forward-marker-overridden": {
       "files": {
