@@ -97,6 +97,36 @@ final class ClassLoaderTests: XCTestCase {
         ])
     }
 
+    func testFileHooksBracketOnlyThePhysicalReadAndPrecedeThePackageEndHook() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \AddToHook{file/before}{\typeout{FILE:before=\CurrentFile}}
+        \AddToHook{file/after}{\typeout{FILE:after=\CurrentFile}}
+        \AddToHook{file/paperkit.sty/before}{\typeout{FILE:open-package}}
+        \AddToHook{file/paperkit.sty/after}{\typeout{FILE:close-package}}
+        \AddToHook{file/skin.sto/before}{\typeout{FILE:open-style}}
+        \AddToHook{file/skin.sto/after}{\typeout{FILE:close-style}}
+        \usepackage{paperkit}
+        \RemoveFromHook{file/before}[*]\RemoveFromHook{file/after}[*]
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "paperkit.sty": #"""
+            \AtEndOfPackage{\typeout{FILE:package-end=\CurrentFile}}
+            \InputIfFileExists{absent.sto}{}{\typeout{FILE:missing=\CurrentFile}}
+            \InputIfFileExists{skin.sto}{\typeout{FILE:yes=\CurrentFile}}{}
+            \typeout{FILE:back=\CurrentFile}
+            """#,
+            "skin.sto": #"\typeout{FILE:body=\CurrentFile}\endinput"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:before=paperkit.sty", "FILE:open-package", "FILE:missing=paperkit.sty",
+            "FILE:yes=skin.sto", "FILE:before=skin.sto", "FILE:open-style", "FILE:body=skin.sto",
+            "FILE:close-style", "FILE:after=skin.sto", "FILE:back=paperkit.sty",
+            "FILE:close-package", "FILE:after=paperkit.sty", "FILE:package-end=paperkit.sty"
+        ])
+    }
+
     func testSuccessCodeAndNestedInputsSeeTheirOwnPhysicalFilenames() throws {
         let result = try evaluate(#"""
         \documentclass{demo}

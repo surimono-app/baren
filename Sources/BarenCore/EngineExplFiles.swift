@@ -104,6 +104,8 @@ extension EngineJob {
     \ExplSyntaxOn
     % A file can temporarily change LaTeX's logical filename without
     % opening an input stream. The live stacks are visible to package code.
+    \def\baren@filebefore{\UseHook{file/before}\UseHook{file/\CurrentFile/before}}
+    \def\baren@fileafter{\UseHook{file/\CurrentFile/after}\UseHook{file/after}}
     \def\@pushfilename{
       \baren@checkpreamble
       \exp_args:Ne\__kernel_file_input_push:n{\tl_to_str:N\@currname.\tl_to_str:N\@currext}

@@ -683,7 +683,7 @@ final class EngineJob {
                             throw fail("Pending afterassignment at a file completion boundary is unsupported")
                         }
                         file.startedEndHook = true
-                        try push([controlToken("baren@finishloadedfile")])
+                        try push([controlToken("baren@fileafter"), controlToken("baren@finishloadedfile")])
                         frames.last?.endsOptionBody = true
                         continue
                     }

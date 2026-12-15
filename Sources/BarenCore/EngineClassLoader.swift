@@ -514,7 +514,7 @@ extension EngineJob {
         frames.last?.endsLoader = true
         setTokenMacro(file.endHookName, [])
         loader.stack.append(file)
-        try push(fileListEntry(file.filename))
+        try push(fileListEntry(file.filename) + [controlToken("baren@filebefore")])
         try push(hookInvocation(file.hookFamily + "/" + file.basename + "/before", once: true))
         try useNamedHook(file.hookFamily + "/before")
     }
@@ -961,8 +961,9 @@ extension EngineJob {
             let filename = [TeXToken(symbol:.character("{",1),point:point)] + symbolList(name,point)
                 + [TeXToken(symbol:.character("}",2),point:point)]
             selected = [controlToken("baren@beginfound")] + filename + yes
-            selected += fileListEntry(name) + [controlToken("baren@readfound")] + filename
-            selected.append(controlToken("baren@endfound"))
+            selected += fileListEntry(name) + [controlToken("baren@filebefore")]
+            selected += [controlToken("baren@readfound")] + filename
+            selected += [controlToken("baren@fileafter"), controlToken("baren@endfound")]
         }
         try executeFileConditionalBranch(selected)
     }
