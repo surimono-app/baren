@@ -6377,9 +6377,10 @@ struct ParagraphLayout {
         var adjustment: LineGlueAdjustment { LineGlueAdjustment(shortfallSP: shortfall, elasticity: elasticity) }
     }
 
-    private func selectRomanMarginBreaks(beforeDisplay: Bool, precedingLines: Int) throws -> ParagraphBreaks {
+    private func selectRomanMarginBreaks(beforeDisplay: Bool, precedingLines: Int)
+        throws -> (breaks: ParagraphBreaks, glyphMargins: [LineScoringMargin]?) {
         let settings = paragraphParameters.lineSettings
-        guard paragraphParameters.protrusionLevel == 1, !beforeDisplay, !centered,
+        guard paragraphParameters.protrusionLevel > 0, !beforeDisplay, !centered,
               !flushingOuterVerticalBox, measuredBoxDepth == 0,
               enclosingLayouts.isEmpty, packedParagraphLines == nil, openFloat == nil, capturingColumnHeading == nil,
               settings.shape.isEmpty, settings.hangingIndentSP == 0, settings.looseness == 0,
@@ -6401,30 +6402,59 @@ struct ParagraphLayout {
         var plain = settings
         plain.precedingLines = precedingLines
         let measure = paragraphParameters.paragraphMeasureSP ?? self.measure
-        guard plain.pretolerance >= 0,
-              let selected = try TeXLineBreaker.firstPass(lineSegments(), measureSP: measure, settings: plain) else {
-            throw BarenError("Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported")
+        let unsupported = BarenError("Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported")
+        guard plain.pretolerance >= 0 else { throw unsupported }
+        let segments = lineSegments()
+        if paragraphParameters.protrusionLevel == 1 {
+            guard let selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain) else {
+                throw unsupported
+            }
+            return (selected, nil)
         }
-        return selected
+        // No shaping or word traversal in the score loop. All words in
+        // this profile have concrete, unchanged glyph edges at any break.
+        let glyphMargins = try words.map { word in
+            try JobDeadline.check()
+            if word.fragments.count == 1 {
+                return try romanGlyphMargins(word.fragments[0], before: true, after: true)
+            }
+            let left = try romanGlyphMargins(word.fragments.first!, before: true, after: false).leftSP
+            let right = try romanGlyphMargins(word.fragments.last!, before: false, after: true).rightSP
+            return LineScoringMargin(leftSP: left, rightSP: right)
+        }
+        guard let selected = try TeXLineBreaker.firstPass(segments, measureSP: measure,
+                                                          settings: plain, scoringMargins: glyphMargins) else {
+            throw unsupported
+        }
+        return (selected, glyphMargins)
     }
 
-    private func packRomanMargins(_ lines: [BrokenLine]) throws -> [RomanMarginPacking] {
+    private func romanGlyphMargins(_ fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
+        let font = try StockTextFace.select(fragment.font, at: fragment.size)
+        let shaped = try font.shape(fragment.text, at: fragment.size)
+        guard FontProtrusionCode.supports(font.name), let quad = font.metrics.quad(at: fragment.size), quad >= 0,
+              let first = shaped.glyphs.first?.slot, let last = shaped.glyphs.last?.slot else {
+            throw EngineDiagnostic(point: fragment.source, reason: "Unsupported OT1 roman margin protrusion edge")
+        }
+        func amount(_ slot: UInt8, right: Bool) -> Int64 {
+            let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)
+            return FontProtrusionCode.amount(quad: quad, code: fontProtrusionCodes[key, default: 0])
+        }
+        return LineScoringMargin(leftSP: before ? amount(first, right: false) : 0,
+                                 rightSP: after ? amount(last, right: true) : 0)
+    }
+
+    private func packRomanMargins(_ lines: [BrokenLine], glyphMargins: [LineScoringMargin]?) throws -> [RomanMarginPacking] {
         let settings = paragraphParameters.lineSettings
         var start = 0
         return try lines.map { line in
             try JobDeadline.check()
-            func amount(_ fragment: Fragment, right: Bool) throws -> Int64 {
-                let font = try StockTextFace.select(fragment.font, at: fragment.size)
-                let shaped = try font.shape(fragment.text, at: fragment.size)
-                guard FontProtrusionCode.supports(font.name), let quad = font.metrics.quad(at: fragment.size), quad >= 0,
-                      let slot = (right ? shaped.glyphs.last : shaped.glyphs.first)?.slot else {
-                    throw EngineDiagnostic(point: fragment.source, reason: "Unsupported OT1 roman margin protrusion edge")
-                }
-                let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)
-                return FontProtrusionCode.amount(quad: quad, code: fontProtrusionCodes[key, default: 0])
-            }
-            let left = try amount(words[start].fragments.first!, right: false)
-            let right = try amount(words[line.end - 1].fragments.last!, right: true)
+            // Unlike scoring, final line packing uses the actual right
+            // glyph before parfillskip even when that glue is nonzero.
+            let left = try glyphMargins?[start].leftSP
+                ?? romanGlyphMargins(words[start].fragments.first!, before: true, after: false).leftSP
+            let right = try glyphMargins?[line.end - 1].rightSP
+                ?? romanGlyphMargins(words[line.end - 1].fragments.last!, before: false, after: true).rightSP
             var flex = LineElasticity()
             flex.add(settings.left)
             flex.add(settings.right)
@@ -6468,19 +6498,26 @@ struct ParagraphLayout {
         let adjusted: ParagraphBreaks?
         let japanese = japaneseParagraphSettingsWereUsed && words.contains { $0.hasUnboxedJapanese || $0.japaneseBoundary != nil }
         if japanese { try adjustJapaneseParagraph() }
-        // Level one never changes the scoring pass. With no stored codes
-        // there are no margin kerns, so preserve the entire unmodified
-        // paragraph path, including the compact/default breaker.
+        // With no stored codes there are no margin kerns at any level.
+        // Preserve the entire unmodified path, including the default breaker.
         let activeProtrusion = paragraphParameters.protrusionLevel > 0 && !fontProtrusionCodes.isEmpty
+        let marginPacking: [RomanMarginPacking]
         if activeProtrusion {
-            adjusted = try selectRomanMarginBreaks(beforeDisplay: beforeDisplay, precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
-        } else if japanese || paragraphParameters.usesLineSettings || words.contains(where: { $0.endsWithMathPenalty || $0.discretionary != nil || !$0.additionalLeading.isEmpty || $0.fragments.contains(where: \.hasElasticity) }) {
-            adjusted = try chooseTeXBreaks(precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
+            let (breaks, glyphMargins) = try selectRomanMarginBreaks(beforeDisplay: beforeDisplay,
+                                                                    precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
+            adjusted = breaks
+            marginPacking = try packRomanMargins(breaks.lines, glyphMargins: glyphMargins)
         } else {
-            if !exceptions.isEmpty { try insertDiscretionaries(usePatterns: false) }
-            adjusted = nil
+            marginPacking = []
+            if japanese || paragraphParameters.usesLineSettings || words.contains(where: {
+                $0.endsWithMathPenalty || $0.discretionary != nil || !$0.additionalLeading.isEmpty || $0.fragments.contains(where: \.hasElasticity)
+            }) {
+                adjusted = try chooseTeXBreaks(precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
+            } else {
+                if !exceptions.isEmpty { try insertDiscretionaries(usePatterns: false) }
+                adjusted = nil
+            }
         }
-        let marginPacking = try activeProtrusion ? packRomanMargins(adjusted!.lines) : []
         let selected = try adjusted?.lines.map(\.end) ?? Self.breakLines(words, measure: measure, hyphenPenalty: penalties.hyphen)
         // The ordinary breaker can replace discretionary alternatives and
         // fold their spelling back together. Those lines remain printable,

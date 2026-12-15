@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\hsize=21pt \spaceskip=3pt \rightskip=0pt plus 100pt \parindent=0pt
+\lpcode\font65=0 \rpcode\font46=-200 \parfillskip=0pt
+
+\def\row#1{\pdfprotrudechars=#1 \noindent A A.\par\edef\lines{\the\prevgraf}\typeout{R134:lines-#1=\lines}}
+\row{-1}\row{0}\row{1}\row{2}\row{3}
+\end{document}
