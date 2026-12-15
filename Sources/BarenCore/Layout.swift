@@ -268,6 +268,40 @@ struct RunningBoxContents: Sendable {
     fileprivate var raw: [Int: Word] = [:]
 }
 
+// The painted line and its native packet must describe the same order.
+// Keep the existing indirect LayoutMark payloads: neither a footnote nor a
+// float needs to be copied into a second, independently ordered list.
+private struct PaintedLineMigrations {
+    struct Event {
+        let mark: LayoutMark
+        let marksBefore: Int
+    }
+
+    private(set) var events: [Event] = []
+    private var lineStart: Int?
+    private(set) var hasFloats = false
+
+    mutating func beginLine() { lineStart = events.count }
+    mutating func endLine() { lineStart = nil }
+
+    mutating func append(_ mark: LayoutMark, marksBefore: Int) {
+        switch mark {
+        case .float: hasFloats = true
+        case .footnote: break
+        case .pageMark:
+            // Vertical page marks are not part of the next horizontal line.
+            guard lineStart != nil else { return }
+        default: return
+        }
+        events.append(Event(mark: mark, marksBefore: marksBefore))
+    }
+
+    var nativeMarks: [LayoutMark] {
+        guard let lineStart, lineStart < events.count else { return [] }
+        return events[lineStart...].map(\.mark)
+    }
+}
+
 struct ParagraphLayout {
     var observeBoxPacking: ((BoxPackingObservation) -> Void)?
     let metrics: TeXFontMetrics
@@ -312,7 +346,7 @@ struct ParagraphLayout {
     private var activeMaxDepth = 4 * sp
     var makeFootnoteSeparator: ((Int64, TeXMarkSnapshot) throws -> FootnoteSeparator)?
     private var columnFootnotes: [ColumnFootnote] = []
-    private var lineFootnotes: [ColumnFootnote] = []
+    private var lineMigrations = PaintedLineMigrations()
     private var footnoteReserve: Int64 = 0
     private var footnoteSkip: TeXGlue? { columnFootnotes.first?.skip }
     private var packedFootnoteTop: Int64?
@@ -555,7 +589,7 @@ struct ParagraphLayout {
         needPage && columnWidth == nil && enclosingLayouts.isEmpty
             && !(topFloats.isEmpty && bottomFloats.isEmpty && deferredFloats.isEmpty)
             && (topFloats + bottomFloats + deferredFloats).allSatisfy { !$0.placement.spanning && $0.nativeBox != nil }
-            && lineFloats.isEmpty && inTextKinds.isEmpty && clearPageBlocker(allowDeferred: true) == nil
+            && !lineMigrations.hasFloats && inTextKinds.isEmpty && clearPageBlocker(allowDeferred: true) == nil
     }
 
     private var marginFloatDestinations: [String] {
@@ -703,6 +737,8 @@ struct ParagraphLayout {
     // The horizontal marker owns no paint or dimensions. Its penalties move
     // once, after the actual containing line has entered the page builder.
     private var outerParagraphAdjustments: [Int: [OuterAdjustmentNode]] = [:]
+    // Adjustments and deferred marks use their own path; mixing them with
+    // floating material or insertions is still rejected before painting.
     private enum OuterLineMigration {
         case adjustment(Int, SourcePoint)
         case mark(LayoutMark, SourcePoint)
@@ -723,7 +759,6 @@ struct ParagraphLayout {
     private var nativeFramePrefix: PageCut?
     private var capturedNativeLine: Word?
     private var capturedNativeLineOrigin: Int64 = 0
-    private var capturedNativeLineMigrations: [LayoutMark] = []
     private var retainsFloatNodes = false
     private var capturesNativeLines: Bool {
         captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil
@@ -917,7 +952,6 @@ struct ParagraphLayout {
     private var spanningReserve: Int64 = 0
     private var spanningLimits: FloatColumnLimits?
     private var reconsiderSpanningFloats = false
-    private var lineFloats: [(box: TypesetFloat, marksBefore: Int)] = []
     private var inTextKinds: [Int64] = []
     private var inTextFloatHeight: Int64 = 0
     private var floatGlues: [Int: TeXGlue] = [:]
@@ -928,7 +962,7 @@ struct ParagraphLayout {
     }
     private var hasUnplacedFloats: Bool {
         openFloat != nil || !deferredFloats.isEmpty || !spanningTop.isEmpty
-            || !lineFloats.isEmpty
+            || lineMigrations.hasFloats
             || !topFloats.isEmpty || !bottomFloats.isEmpty
             || firstColumn?.hasFloatingMaterial == true
     }
@@ -2678,14 +2712,14 @@ struct ParagraphLayout {
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, documentView: special))
-        case .footnote(let note):
-            // TeX moves insertions and marks out of a paragraph line, in
-            // their original order. Ordinary whatsits stay inside its hbox.
-            lineFootnotes.append(note)
+        case .footnote:
+            lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
             observeVerticalNode(4)
-        case .float(let box): lineFloats.append((box, runningMarks[page]?.count ?? 0))
-        case .pageMark(let mark):
-            runningMarks[page, default: []].append(mark)
+        case .float:
+            lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
+        case .pageMark(let value):
+            lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
+            runningMarks[page, default: []].append(value)
             observeVerticalNode(5)
         case .write(let id), .savePosition(let id):
             pendingIO[page, default: []].append(id)
@@ -3459,7 +3493,7 @@ struct ParagraphLayout {
         var waiting: [NativeFloatBox] = []
         let customWaiting = useCustomOutput && point.bottomFill && topFloats.isEmpty && bottomFloats.isEmpty
         if (useLiveColumn && !useCustomOutput) || customWaiting, hasUnplacedFloats, columnWidth == nil,
-           openFloat == nil, lineFloats.isEmpty, spanningTop.isEmpty, firstColumn == nil,
+           openFloat == nil, !lineMigrations.hasFloats, spanningTop.isEmpty, firstColumn == nil,
            columnFootnotes.isEmpty || transfersNotes {
             func register(_ item: TypesetFloat) throws -> NativeFloatBox {
                 guard !item.placement.spanning, let box = item.nativeBox else {
@@ -5365,9 +5399,9 @@ struct ParagraphLayout {
         }
         if capturedNativeLine != nil {
             switch fragment.mark {
-            case .footnote(let note): capturedNativeLineMigrations.append(.footnote(note))
-            case .float(let item): capturedNativeLineMigrations.append(.float(item))
-            case .pageMark(let mark): capturedNativeLineMigrations.append(.pageMark(mark))
+            case .footnote?, .float?, .pageMark?:
+                // placeMark records the migration once, outside the line box.
+                break
             default:
                 let localX = x - capturedNativeLineOrigin
                 let gap = localX - capturedNativeLine!.width
@@ -6681,12 +6715,13 @@ struct ParagraphLayout {
                 if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
                     capturedNativeLine = Word()
                     capturedNativeLineOrigin = left + lineMeasure.indentSP
-                    capturedNativeLineMigrations.removeAll(keepingCapacity: true)
                 }
                 if recordsNativeColumnNodes {
                     appendNativeInterlineGlue(height: height, previousDepth: previousLine?.depth)
                 }
             }
+            lineMigrations.beginLine()
+            defer { lineMigrations.endLine() }
             var x = left + lineMeasure.indentSP + (try adjustment?.width(of: paragraphParameters.lineSettings.left) ?? 0)
             x -= margins?.left ?? 0
             var first = start
@@ -6811,20 +6846,26 @@ struct ParagraphLayout {
         }
 
         func migrateLine(endingAt end: Int) throws {
-            let notes = lineFootnotes
-            let markCount = lineFloats.isEmpty ? 0 : runningMarks[pages.count - 1]?.count ?? 0
-            lineFootnotes.removeAll(keepingCapacity: true)
+            // Preserve the stock admission phases for now. Read the mark
+            // boundary before a note can ship and rebase the current page.
+            let events = lineMigrations.events
+            let markCount = lineMigrations.hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
             // Footnote placement may rebase a page and replay retained marks.
             // Preserve the tail selected by this line's actual migration order.
             let migratedTail = observedVerticalNodeType
             let migratedBoxMaterial = observedVerticalBoxMaterial
             let migratedPenalty = observedVerticalPenalty
-            for note in notes { try admitFootnote(note) }
+            for event in events {
+                if case let .footnote(note) = event.mark { try admitFootnote(note) }
+            }
             observeVerticalNode(migratedTail, material: migratedBoxMaterial, penalty: migratedPenalty)
-            let inserts = lineFloats
-            lineFloats.removeAll(keepingCapacity: true)
-            for insert in inserts {
-                try admitFloat(insert.box, verticalCall: false, laterMarks: markCount - insert.marksBefore)
+            // Pending floats are visible during the entire note pass, but
+            // are no longer pending when the first float is admitted.
+            lineMigrations = PaintedLineMigrations()
+            for event in events {
+                if case let .float(box) = event.mark {
+                    try admitFloat(box, verticalCall: false, laterMarks: markCount - event.marksBefore)
+                }
             }
             // TeX migrates adjustment lists after the containing line, in
             // their original order with marks. A forced penalty may ship the
@@ -7407,6 +7448,7 @@ extension ParagraphLayout {
                                             marginPacked: Bool = false, source fallbackSource: SourcePoint? = nil,
                                             display: (x: Int64, baseline: Int64)? = nil) throws {
         guard capturesNativeLines else { return }
+        let capturedNativeLineMigrations = lineMigrations.nativeMarks
         if display != nil, !capturedNativeLineMigrations.isEmpty {
             throw BarenError("A display cannot inherit migrations from an undelivered paragraph line")
         }
@@ -7466,7 +7508,6 @@ extension ParagraphLayout {
             }
         }
         try captureNativeParagraphLine?(packet)
-        capturedNativeLineMigrations.removeAll(keepingCapacity: true)
     }
 
     private mutating func appendNativeInterlineGlue(height: Int64, previousDepth: Int64?) {

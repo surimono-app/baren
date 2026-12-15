@@ -119,6 +119,40 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         }
     }
 
+    func testInsertionOrderSurvivesMarkTiesWithoutMovingWritesOrLeakingToNextLine() throws {
+        let preamble = #"""
+        \makeatletter
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \def\footnoterule{}\paperwidth=8.5in\paperheight=11in\textheight=550pt\onecolumn
+        """#
+        let note = #"\insert\footins{\hbox{Y}}"#
+        let figure = #"\begin{figure}[p]F\end{figure}"#
+        for (pair, order) in [(figure + note, "MFNMF"), (note + figure, "MNFMF")] {
+            let body = #"\noindent B\mark{first}"# + pair
+                + #"\write16{LINE:body}\mark{last}\begin{figure}[p]G\end{figure}\par\noindent C\par\clearpage"#
+            let (document, lines, transitions) = try replay(body, preamble: preamble)
+            let line = try XCTUnwrap(lines.first { !$0.deferredOperations.isEmpty })
+            let kinds = line.migrations.map { mark -> String in
+                switch mark {
+                case .float: return "F"
+                case .footnote: return "N"
+                case .pageMark: return "M"
+                default: return "?"
+                }
+            }
+            XCTAssertEqual(kinds.joined(), order)
+            XCTAssertEqual(lines.flatMap(\.migrations).count, kinds.count)
+            XCTAssertEqual(try page(line).rules.compactMap(\.deferredIO), line.deferredOperations)
+            XCTAssertEqual(line.deferredOperations.count, 1)
+            let write = try XCTUnwrap(line.deferredOperations.first)
+            XCTAssertEqual(transitions.flatMap(\.writes).filter { $0.id == write }.count, 1)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("LINE:") }, ["LINE:body"])
+            XCTAssertTrue(try lines.contains { try page($0).runs.map(\.text).joined() == "C" && $0.migrations.isEmpty })
+        }
+    }
+
     func testAnInstalledLineCannotReplaceAnotherMaterialOrChangeItsFontProfile() throws {
         let (_, lines, _) = try replay("Ag")
         let line = try XCTUnwrap(lines.first)

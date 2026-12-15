@@ -652,6 +652,38 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TRACE=") }, ["TRACE=B/A/C/Z/Z/Z", "TRACE=C/C/C/Z/Z/Z"])
     }
 
+    func testDepthChargedByKernAndRechargedNotePreservePhysicalFloatPages() throws {
+        // The stock article and a delegating makecol produce the same DVI.
+        // A kern charges the preceding depth. A smaller footins quota on the
+        // next frame must not make a complete earlier note disappear.
+        let depth = #"""
+        \insert\footins{\hbox{\vrule width0pt height30pt X}}\newpage
+        \hbox{\vrule width0pt height510pt depth5pt B}\kern0pt
+        \begin{figure}[h]F\end{figure}
+        """#
+        let quota = #"""
+        \vbox to500pt{\hbox{B}\vfil}\penalty0\insert\footins{\hbox{Y}}%
+        \dimen\footins=5pt\nobreak\vskip60pt\penalty0\newpage
+        \vbox to545pt{\hbox{C}\vfil}\begin{figure}[p]F\end{figure}
+        """#
+        for wrapper in ["", #"\let\savedmake\@makecol\def\@makecol{\savedmake}"#] {
+            for (body, pages) in [(depth, ["X", "BF"]), (quota, ["B", "Y", "C", "F"])] {
+                let document = try compile(#"""
+                \documentclass{article}\makeatletter
+                \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+                \newenvironment{figure}{\@float{figure}}{\end@float}
+                \intextsep=12pt plus2pt minus2pt\def\footnoterule{}
+                \pagestyle{empty}\flushbottom\#(wrapper)
+                \begin{document}
+                \#(body)
+                \clearpage
+                \end{document}
+                """#)
+                XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, pages)
+            }
+        }
+    }
+
     func testClassedMarksAfterAMigratedFloatStayWithTheBody() throws {
         let doc = try inTextColumn(#"""
         \noindent A\mark{a}\marks2{Q}\begin{figure}[t]F\end{figure}%
