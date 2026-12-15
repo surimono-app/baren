@@ -23493,6 +23493,36 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/mathptmx-reference/README.md",
+      "bytes": 2521,
+      "sha256": "9ea317396ae8feda25fa0dd6b62ee424bb630082e278deb5fca3ed895919b6ac",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/mathptmx-reference/mathptmx.tex",
+      "bytes": 826,
+      "sha256": "4277c810c168a63b8b5bea3baeb4c28606cf466be04a39be8108880c6c369fff",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/mathptmx-reference/reference.json",
+      "bytes": 9219,
+      "sha256": "4a58d8b673253413a5ef091aef49e9c5a76b54bb1f653f9f1ac7c4554c26a8ea",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/mathptmx-reference/slantedGreek.tex",
+      "bytes": 840,
+      "sha256": "6bb01b1b3aad4979a5adc1d597e4a4dd12a4c6ea407a6cfa1b324b2b45de7108",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/mathptmx-reference/stock.tex",
+      "bytes": 805,
+      "sha256": "bc24b101d1f7ee8e244d77311ae6ed0f11b226a8dfabfffe0596e391309338b3",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/message-catalog/declarations.tex",
       "bytes": 543,
       "sha256": "3940e4c8e0a78e4c57c18a662a034c760f78fb6e21c7a27ae5c344384b43b342",
@@ -37929,6 +37959,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_math_font_reference.py",
+      "bytes": 8669,
+      "sha256": "b7e8ce5d743815c02d7faa524bc8a587bf6447bb2e6f71252c1960486b0343eb",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_newtx_display.py",
       "bytes": 5036,
       "sha256": "4b45d3430071b928f969f3c3bc39495970f23846ecd4681bed46ba9575e886e5",
@@ -38485,6 +38521,12 @@
       "bytes": 1551,
       "sha256": "a49ef985e7915a33bbf4530edd0e8cf1f6308ab7b08e75abec1bd61fb1e11598",
       "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_font_reference.py",
+      "bytes": 7768,
+      "sha256": "0ae6364d5970989dba8a527691d2e43212964e17b415ae4ee076562eb53dc464",
+      "mode": "100755"
     },
     {
       "path": "Tools/verify_math_operator_nuclei.py",

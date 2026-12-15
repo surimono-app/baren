@@ -1,0 +1,296 @@
+{
+  "cases": {
+    "mathptmx": {
+      "dviSHA256": "bc51ab2784b17ad52444e6e2164a7e9093921924780624e28a89637e8bd95860",
+      "geometry": {
+        "glyphsPerPage": [
+          33
+        ],
+        "observedTFMs": [
+          "zptmcm7m",
+          "zptmcm7t",
+          "zptmcm7v",
+          "zptmcm7y"
+        ],
+        "rulesPerPage": [
+          2
+        ],
+        "sizesAndGlyphCounts": [
+          [
+            "zptmcm7m",
+            484966,
+            3
+          ],
+          [
+            "zptmcm7m",
+            655360,
+            8
+          ],
+          [
+            "zptmcm7t",
+            393216,
+            1
+          ],
+          [
+            "zptmcm7t",
+            484966,
+            3
+          ],
+          [
+            "zptmcm7t",
+            655360,
+            15
+          ],
+          [
+            "zptmcm7v",
+            655360,
+            2
+          ],
+          [
+            "zptmcm7y",
+            655360,
+            1
+          ]
+        ],
+        "virtualGeometrySHA256": "083e1ec2b642a25cbef7348a3a5f503332557272b94e685ca1eb01c4b353004d"
+      },
+      "semanticTrace": [
+        "F0=zptmcm7t;zptmcm7t at 7.4pt;zptmcm7t at 6.0pt",
+        "F1=zptmcm7m;zptmcm7m at 7.4pt;zptmcm7m at 6.0pt",
+        "F2=zptmcm7y;zptmcm7y at 7.4pt;zptmcm7y at 6.0pt",
+        "F3=zptmcm7v;zptmcm7v at 7.4pt;zptmcm7v at 6.0pt",
+        "WIDTH0=327680,242483,196608",
+        "MUSKIPS=2.0mu;2.5mu plus 1.0mu minus 1.0mu;4.0mu plus 1.5mu minus 1.0mu",
+        "BOXDIGITS=2474760,438432,53408",
+        "BOXFAMILIES=2858126,447603,86504",
+        "BOXSCRIPT=1971011,440395,183099",
+        "BOXOPERATOR=4101243,1218785,772183",
+        "BOXACCENT=1309904,438432,53408"
+      ],
+      "sourceSHA256": "4277c810c168a63b8b5bea3baeb4c28606cf466be04a39be8108880c6c369fff"
+    },
+    "slantedGreek": {
+      "dviSHA256": "6a7b740e267fb3f258d67f9c8de4929bd6f8fc1798c5cdb1209967913882d615",
+      "geometry": {
+        "glyphsPerPage": [
+          33
+        ],
+        "observedTFMs": [
+          "zptmcm7m",
+          "zptmcm7t",
+          "zptmcm7v",
+          "zptmcm7y"
+        ],
+        "rulesPerPage": [
+          2
+        ],
+        "sizesAndGlyphCounts": [
+          [
+            "zptmcm7m",
+            484966,
+            3
+          ],
+          [
+            "zptmcm7m",
+            655360,
+            10
+          ],
+          [
+            "zptmcm7t",
+            393216,
+            1
+          ],
+          [
+            "zptmcm7t",
+            484966,
+            3
+          ],
+          [
+            "zptmcm7t",
+            655360,
+            13
+          ],
+          [
+            "zptmcm7v",
+            655360,
+            2
+          ],
+          [
+            "zptmcm7y",
+            655360,
+            1
+          ]
+        ],
+        "virtualGeometrySHA256": "8544fd6ed92e6c3a75e55bd03d5267c620478531f62083c1225978bd66c64488"
+      },
+      "semanticTrace": [
+        "F0=zptmcm7t;zptmcm7t at 7.4pt;zptmcm7t at 6.0pt",
+        "F1=zptmcm7m;zptmcm7m at 7.4pt;zptmcm7m at 6.0pt",
+        "F2=zptmcm7y;zptmcm7y at 7.4pt;zptmcm7y at 6.0pt",
+        "F3=zptmcm7v;zptmcm7v at 7.4pt;zptmcm7v at 6.0pt",
+        "WIDTH0=327680,242483,196608",
+        "MUSKIPS=2.0mu;2.5mu plus 1.0mu minus 1.0mu;4.0mu plus 1.5mu minus 1.0mu",
+        "BOXDIGITS=2474760,438432,53408",
+        "BOXFAMILIES=3022614,451211,86504",
+        "BOXSCRIPT=1971011,440395,183099",
+        "BOXOPERATOR=4101243,1218785,772183",
+        "BOXACCENT=1309904,438432,53408"
+      ],
+      "sourceSHA256": "6bb01b1b3aad4979a5adc1d597e4a4dd12a4c6ea407a6cfa1b324b2b45de7108"
+    },
+    "stock": {
+      "dviSHA256": "fd907ec0cde5b334e07214506bd501646e6c0ad1feedd11d6c2842b20e33e30d",
+      "geometry": {
+        "glyphsPerPage": [
+          33
+        ],
+        "observedTFMs": [
+          "cmex10",
+          "cmmi10",
+          "cmmi7",
+          "cmr10",
+          "cmr5",
+          "cmr7",
+          "cmsy10"
+        ],
+        "rulesPerPage": [
+          2
+        ],
+        "sizesAndGlyphCounts": [
+          [
+            "cmex10",
+            655360,
+            2
+          ],
+          [
+            "cmmi10",
+            655360,
+            8
+          ],
+          [
+            "cmmi7",
+            458752,
+            3
+          ],
+          [
+            "cmr10",
+            655360,
+            15
+          ],
+          [
+            "cmr5",
+            327680,
+            1
+          ],
+          [
+            "cmr7",
+            458752,
+            3
+          ],
+          [
+            "cmsy10",
+            655360,
+            1
+          ]
+        ],
+        "virtualGeometrySHA256": "fb5a0f2c7c9a04e1c2345c76a6942d340e0c32bca00a0e7235568dc99b66f70f"
+      },
+      "semanticTrace": [
+        "F0=cmr10;cmr7;cmr5",
+        "F1=cmmi10;cmmi7;cmmi5",
+        "F2=cmsy10;cmsy7;cmsy5",
+        "F3=cmex10;cmex10;cmex10",
+        "WIDTH0=327681,261235,223008",
+        "MUSKIPS=3.0mu;4.0mu plus 2.0mu minus 4.0mu;5.0mu plus 5.0mu",
+        "BOXDIGITS=2657839,422343,54613",
+        "BOXFAMILIES=2979374,447828,89110",
+        "BOXSCRIPT=2408220,447828,116508",
+        "BOXOPERATOR=4765465,1180379,838772",
+        "BOXACCENT=1517337,455111,54613"
+      ],
+      "sourceSHA256": "bc24b101d1f7ee8e244d77311ae6ed0f11b226a8dfabfffe0596e391309338b3"
+    }
+  },
+  "declaredReferenceBindings": {
+    "coordinateFrame": "DVI-relative baseline scaled points; no virtual driver expansion",
+    "engine": "pdfTeX 1.40.26 / LaTeX DVI, standard units and magnification 1000",
+    "expectedGeometryDerivedFrom": "DVItype textual positions, cross-checked against previously captured byte-pinned original LaTeX traces",
+    "formatSHA256": "0a44b17fb2eb7feaa22ec777e9fd0149066e9aa684c1a9f1d60b73233b2c5863",
+    "programSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "sourceDateEpoch": 1735689600
+  },
+  "format": "baren-original-math-font-reference-v1",
+  "metrics": {
+    "cmex10": [
+      "fonts/tfm/public/cm/cmex10.tfm",
+      "0890bccea1dd4d27f001ac30e86c63af35bc803e0557c35aafb1903c8d208e92"
+    ],
+    "cmmi10": [
+      "fonts/tfm/public/cm/cmmi10.tfm",
+      "e442c5487f84df70218ff37f775c87060856f5b6e04c011b6cadbbadfcf46645"
+    ],
+    "cmmi5": [
+      "fonts/tfm/public/cm/cmmi5.tfm",
+      "8839e40838381a0a3c976bdd5becf72afd60bde5a965c3d9b985c3479c6cf75e"
+    ],
+    "cmmi7": [
+      "fonts/tfm/public/cm/cmmi7.tfm",
+      "ce55681703aae565f17286d800ea9780223132589bdbaeda1751b869aba26a38"
+    ],
+    "cmr10": [
+      "fonts/tfm/public/cm/cmr10.tfm",
+      "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    ],
+    "cmr5": [
+      "fonts/tfm/public/cm/cmr5.tfm",
+      "581be818f67bd11a1792d05e129abe3ea30c5cbdfce3bed8da7c5fb50f5ba95b"
+    ],
+    "cmr7": [
+      "fonts/tfm/public/cm/cmr7.tfm",
+      "28f9f4d237bdae4babef4a59d90f17686a09d6f9df0b2c3c23b2ba15f20eee82"
+    ],
+    "cmsy10": [
+      "fonts/tfm/public/cm/cmsy10.tfm",
+      "0ca13d421ac7133271aed7c935099ecf3d1d08ac9e15f81acb34a16564ab8a46"
+    ],
+    "cmsy5": [
+      "fonts/tfm/public/cm/cmsy5.tfm",
+      "6b7dc18cba9ca8996d7b146f1ed78d9227577b26248083310fec227692198ca5"
+    ],
+    "cmsy7": [
+      "fonts/tfm/public/cm/cmsy7.tfm",
+      "4f59bbf683e947c807158641621982dc83f55fec042fea7963d8ce9f9da98256"
+    ],
+    "zptmcm7m": [
+      "fonts/tfm/adobe/times/zptmcm7m.tfm",
+      "1e2e84a2d851fce8688ebdb832f62f4e3d6d2a26d9fef719749e84f3c8f433c1"
+    ],
+    "zptmcm7t": [
+      "fonts/tfm/adobe/times/zptmcm7t.tfm",
+      "366b0b709ad0ebed1389ea6e73f99bd377f02ba03cddc53ade9730771b499b13"
+    ],
+    "zptmcm7v": [
+      "fonts/tfm/adobe/times/zptmcm7v.tfm",
+      "96ae4187f21dc7d321bf0f2e77016b5f8077d4436b15b9fd50b6569be61f5e24"
+    ],
+    "zptmcm7y": [
+      "fonts/tfm/adobe/times/zptmcm7y.tfm",
+      "eb210992fc01ee87591e906d996c92a9f0e825648c5b4ee3d10800659b94e43e"
+    ]
+  },
+  "texmfSources": {
+    "fonts/vf/adobe/times/zptmcm7m.vf": "f5ec8fd6aefc9d6344cd4f9d4d32ab57e015c17a4c7a0375a819f487f58191ac",
+    "fonts/vf/adobe/times/zptmcm7t.vf": "4319d91345df11738d3cb665168c8136d1c1850477ade75d3897b2989e6dba0a",
+    "fonts/vf/adobe/times/zptmcm7v.vf": "37a8c1bd36874f2d375e6ed9afea29e3865c22d5f86916f0ec4e9320c8840a34",
+    "fonts/vf/adobe/times/zptmcm7y.vf": "c8a45ed15722a1518e82735ca60702cde45c917e52ffc09ed02183f47139640d",
+    "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "tex/latex/base/fontenc.sty": "f8b9641d944c90852c6721e2c0fa5991cf7b483141acd1e556088ba55de19bd8",
+    "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+    "tex/latex/base/t1cmr.fd": "7e50fbc42f64da3194e17dafefa2f7f7166fd4fed1c44eedfc2e1a5357e7e612",
+    "tex/latex/psnfss/mathptmx.sty": "fbf51b6bf0e1b336b3f7dc0cfb05a679f83ddbb81026ce24cf46713debeaba7b",
+    "tex/latex/psnfss/omlztmcm.fd": "6f1c60082bd891f80581e55b4fad1fe807e2e377cb3e4336c776e96dc670e156",
+    "tex/latex/psnfss/omsztmcm.fd": "17058cfb2db853c3a4f403beba47cbe8f51d35ae2a5b11d319b71caf5419a56f",
+    "tex/latex/psnfss/omxztmcm.fd": "7a1e57fff26063050ffa879c13564be616487492228ba8774722f7817abc980a",
+    "tex/latex/psnfss/ot1ztmcm.fd": "f03c87604e116996f98b2534c56dd80f317bdee29476eec7a5f798e0b743e43e"
+  }
+}
