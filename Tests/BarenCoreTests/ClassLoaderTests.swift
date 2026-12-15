@@ -9,6 +9,332 @@ final class ClassLoaderTests: XCTestCase {
         return try TeXEngine.evaluate(entry: "main.tex", files: project)
     }
 
+    func testManualFilenameContextHasItsOwnIdentityAndRestoresTheActualInput() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \NewHook{packet}\def\Flavor{card}
+        \usepackage{paperkit}
+        \UseHook{packet}\RemoveFromHook{packet}[skin-card]\UseHook{packet}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "paperkit.sty": #"""
+            \def\report#1{\typeout{FILE:#1=\@currname.\@currext|\CurrentFile|\@currnamestack|\@kernel@currpathstack}%
+            \typeout{FILE:l3=\csname g_file_curr_name_str\endcsname|\csname g_file_curr_ext_str\endcsname}}
+            \AddToHook{packet}{\typeout{FILE:outside}}
+            \@pushfilename\edef\@currname{skin-\Flavor}\edef\@currext{sto}
+            \report{before}
+            \AddToHook{packet}[.]{\typeout{FILE:explicit}}
+            \AddToHook{packet}{\typeout{FILE:implicit}}
+            \RequirePackage{thinleaf}
+            \InputIfFileExists{\@currname.\@currext}{}{\errmessage{Missing input}}
+            \report{return}\@popfilename\report{after}
+            """#,
+            "thinleaf.sty": #"\report{thin}"#,
+            "skin-card.sto": #"\report{skin}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:before=skin-card.sto|paperkit.sty|{paperkit}{sty}{11}{}{}{12}|{}{}",
+            "FILE:l3=skin-card|.sty",
+            "FILE:thin=thinleaf.sty|thinleaf.sty|{skin-card}{sto}{11}{paperkit}{sty}{11}{}{}{12}|{}{}{}",
+            "FILE:l3=thinleaf|.sto",
+            "FILE:skin=skin-card.sto|skin-card.sto|{paperkit}{sty}{11}{}{}{12}|{}{}",
+            "FILE:l3=skin-card|.sty",
+            "FILE:return=skin-card.sto|paperkit.sty|{paperkit}{sty}{11}{}{}{12}|{}{}",
+            "FILE:l3=skin-card|.sty",
+            "FILE:after=paperkit.sty|paperkit.sty|{}{}{12}|{}",
+            "FILE:l3=paperkit|.",
+            "FILE:outside", "FILE:explicit", "FILE:implicit", "FILE:outside"
+        ])
+    }
+
+    func testManualFilenameContextRestoresAtSyntaxPathsAndWrappers() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\makeatletter
+        \def\@currpath{outer/}
+        \let\savepush\@pushfilename \let\savepop\@popfilename
+        \def\@pushfilename{\typeout{FILE:push}\savepush}
+        \def\@popfilename{\savepop\typeout{FILE:pop}}
+        \def\run{\@pushfilename\def\@currname{parent}\def\@currext{cfg}%
+          \def\@currpath{inner/}%
+          \@pushfilename\def\@currname{child}\def\@currext{sty}%
+          \makeatother\typeout{FILE:child=\@kernel@currpathstack|\the\catcode64|\the\catcode58}%
+          \@popfilename
+          \typeout{FILE:parent=\@currname.\@currext|\@currpath|\the\catcode64|\the\catcode58}%
+          \@popfilename}
+        \ExplSyntaxOn\run
+        \typeout{FILE:outer=\@currpath|\the\catcode64|\the\catcode58}
+        \ExplSyntaxOff\let\@pushfilename\savepush\let\@popfilename\savepop
+        \makeatother\begin{document}X\end{document}
+        """#, ["demo.cls": ""])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:push", "FILE:push", "FILE:child={inner/}{outer/}|12|12",
+            "FILE:pop", "FILE:parent=parent.cfg|inner/|11|12",
+            "FILE:pop", "FILE:outer=outer/|11|11"
+        ])
+    }
+
+    func testPackageWrappersRunWhenNestedAndWhenTheDefiningPackageCloses() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\usepackage{outer}
+        \makeatletter\let\@pushfilename\savepush\let\@popfilename\savepop
+        \typeout{FILE:return=\@currname.\@currext|\CurrentFile}
+        \makeatother\begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer.sty": #"""
+            \let\savepush\@pushfilename \let\savepop\@popfilename
+            \def\@pushfilename{\typeout{FILE:in=\@currname}\savepush}
+            \def\@popfilename{\savepop\typeout{FILE:out=\@currname}}
+            \AtEndOfPackage{\typeout{FILE:end=\@currname}}
+            \RequirePackage{inner}
+            """#,
+            "inner.sty": #"\typeout{FILE:input=\@currname|\CurrentFile}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:in=outer", "FILE:input=inner|inner.sty", "FILE:out=outer",
+            "FILE:end=outer", "FILE:out=", "FILE:return=.|"
+        ])
+    }
+
+    func testFileHooksBracketOnlyThePhysicalReadAndPrecedeThePackageEndHook() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \AddToHook{file/before}{\typeout{FILE:before=\CurrentFile}}
+        \AddToHook{file/after}{\typeout{FILE:after=\CurrentFile}}
+        \AddToHook{file/paperkit.sty/before}{\typeout{FILE:open-package}}
+        \AddToHook{file/paperkit.sty/after}{\typeout{FILE:close-package}}
+        \AddToHook{file/skin.sto/before}{\typeout{FILE:open-style}}
+        \AddToHook{file/skin.sto/after}{\typeout{FILE:close-style}}
+        \usepackage{paperkit}
+        \RemoveFromHook{file/before}[*]\RemoveFromHook{file/after}[*]
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "paperkit.sty": #"""
+            \AtEndOfPackage{\typeout{FILE:package-end=\CurrentFile}}
+            \InputIfFileExists{absent.sto}{}{\typeout{FILE:missing=\CurrentFile}}
+            \InputIfFileExists{skin.sto}{\typeout{FILE:yes=\CurrentFile}}{}
+            \typeout{FILE:back=\CurrentFile}
+            """#,
+            "skin.sto": #"\typeout{FILE:body=\CurrentFile}\endinput"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:before=paperkit.sty", "FILE:open-package", "FILE:missing=paperkit.sty",
+            "FILE:yes=skin.sto", "FILE:before=skin.sto", "FILE:open-style", "FILE:body=skin.sto",
+            "FILE:close-style", "FILE:after=skin.sto", "FILE:back=paperkit.sty",
+            "FILE:close-package", "FILE:after=paperkit.sty", "FILE:package-end=paperkit.sty"
+        ])
+    }
+
+    func testFileEndRestoresTheFrozenNameBeforeAfterHooksAndThenTheCaller() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\report#1{\typeout{FILE:#1=\CurrentFile|\CurrentFilePath|\CurrentFileUsed|\CurrentFilePathUsed}}
+        \def\observe#1{\typeout{FILE:next=\string#1}\report{seen}#1}
+        \AddToHook{file/after}{\report{after}\afterassignment\observe}
+        \InputIfFileExists{dir/use.sto}{}{}
+        \RemoveFromHook{file/after}[*]\report{return}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "dir/use.sto": #"""
+            \def\CurrentFile{wrong}\def\CurrentFilePath{path}
+            \def\CurrentFileUsed{used}\def\CurrentFilePathUsed{upath}
+            \afterassignment\observe
+            """#
+        ])
+        // The body callback sees just the first of four assignments. The
+        // hook callback sees the shortened stack but not the restored caller.
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            #"FILE:next=\tl_set:Nn"#, "FILE:seen=wrong|path|used|dir",
+            "FILE:after=use.sto|dir|use.sto|dir",
+            #"FILE:next=\tl_set:Nn"#, "FILE:seen=use.sto|dir|use.sto|dir",
+            "FILE:return=|||"
+        ])
+    }
+
+    func testSpecificFileHookObservesSuccessCodeSnapshotAndDoesNotLeakAfterassignment() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\tapped{\ifdefined\probe\errmessage{late}\fi\typeout{FILE:hook=\CurrentFile}}
+        \AddToHook{file/alias.sto/after}{\afterassignment\tapped}
+        \usepackage{outer}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer.sty": #"""
+            \def\alias{alias.sto}
+            \InputIfFileExists{use.sto}{\def\CurrentFile{\alias}}{}
+            \def\probe{one}\typeout{FILE:return=\CurrentFile}
+            """#,
+            "use.sto": #"\def\alias{changed}\def\CurrentFile{wrong}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:hook=alias.sto", "FILE:return=outer.sty"
+        ])
+    }
+
+    func testSpecificAfterAssignmentObservesThePreambleHookCompilerBeforeGenericCode() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\tap#1{\typeout{FILE:next=\string#1|\CurrentFile}#1}
+        \AddToHook{file/part.sto/after}{\afterassignment\tap}
+        \InputIfFileExists{part.sto}{}{}
+        \AddToHook{file/after}{\typeout{FILE:generic=\CurrentFile}}
+        \InputIfFileExists{part.sto}{}{}
+        \AddToHook{file/after}[label]{\typeout{FILE:label=\CurrentFile}}
+        \InputIfFileExists{part.sto}{}{}
+        \RemoveFromHook{file/after}[*]
+        \begin{document}\InputIfFileExists{part.sto}{}{}X\end{document}
+        """#, ["demo.cls": "", "part.sto": #"\relax"#])
+        // Until begin-document the kernel compiles the generic file hook on
+        // demand. In the body the next assignment is the stack pop instead.
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            #"FILE:next=\fi:|part.sto"#,
+            #"FILE:next=\fi:|part.sto"#, "FILE:generic=part.sto",
+            #"FILE:next=\cs_set_eq:NN|part.sto"#, "FILE:generic=part.sto", "FILE:label=part.sto",
+            #"FILE:next=\tl_set:Nn|part.sto"#
+        ])
+    }
+
+    func testPreambleFileHookCallbacksSeeLiveTopLevelAndAlreadySelectedLabelPool() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\tap{\AddToHook{file/after}{\typeout{FILE:top}}\AddToHook{file/after}[late]{\typeout{FILE:late}}}
+        \AddToHook{file/part.sto/after}{\afterassignment\tap}
+        \InputIfFileExists{part.sto}{}{}
+        \RemoveFromHook{file/after}[*]
+        \AddToHook{file/after}[early]{\typeout{FILE:early}}
+        \InputIfFileExists{part.sto}{}{}
+        \RemoveFromHook{file/after}[*]
+        \begin{document}X\end{document}
+        """#, ["demo.cls": "", "part.sto": #"\relax"#])
+        // Without labels the hook has already been compiled when tap runs.
+        // With labels the callback precedes the copy of the label pool.
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:top", "FILE:top", "FILE:late", "FILE:early"
+        ])
+    }
+
+    func testObserversCanJoinAnAlreadyNestedFileStack() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \ExplSyntaxOn
+        \cs_new:Npn\showstack{\seq_map_inline:Nn\g__filehook_input_file_seq
+            {\typeout{FILE:stack=\tl_item:nn{##1}{2}}}}
+        \ExplSyntaxOff
+        \usepackage{outer}
+        \showstack
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer.sty": #"\showstack\InputIfFileExists{use.sto}{}{}\showstack"#,
+            "use.sto": #"\showstack"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:stack=outer.sty", "FILE:stack=",
+            "FILE:stack=outer.sty", "FILE:stack=outer.sty", "FILE:stack=",
+            "FILE:stack=outer.sty", "FILE:stack="
+        ])
+    }
+
+    func testSuccessCodeAndNestedInputsSeeTheirOwnPhysicalFilenames() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\report#1{\typeout{FILE:#1=\CurrentFile|\CurrentFilePath|\CurrentFileUsed|\CurrentFilePathUsed}}
+        \InputIfFileExists{outer/first.cfg}{\report{yes}}{\errmessage{Missing first}}
+        \report{final}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer/first.cfg": #"""
+            \report{first}
+            \InputIfFileExists{second.sto}{\report{nested}}{}
+            \InputIfFileExists{nothing.sto}{}{\report{missing}}
+            \report{again}
+            """#,
+            "second.sto": #"\report{second}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:yes=first.cfg|outer|first.cfg|outer", "FILE:first=first.cfg|outer|first.cfg|outer",
+            "FILE:nested=second.sto||second.sto|", "FILE:second=second.sto||second.sto|",
+            "FILE:missing=first.cfg|outer|first.cfg|outer", "FILE:again=first.cfg|outer|first.cfg|outer",
+            "FILE:final=|||"
+        ])
+    }
+
+    func testFilenameWrappersObserveTheBackendLoadAtDocumentEntry() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\makeatletter
+        \let\savepush\@pushfilename \let\savepop\@popfilename
+        \def\@pushfilename{\typeout{FILE:push}\savepush}
+        \def\@popfilename{\savepop\typeout{FILE:pop}}
+        \makeatother
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "l3backend-dvips.def": #"""
+            \ProvidesExplFile{l3backend-dvips.def}{2025-01-01}{}{Test backend}
+            \typeout{FILE:backend=\CurrentFile}
+            \ExplSyntaxOff
+            """#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") },
+                       ["FILE:push", "FILE:backend=l3backend-dvips.def", "FILE:pop"])
+    }
+
+    func testFileLoadCannotSilentlySkipAnOverriddenPushOrPop() throws {
+        for override in [#"\def\@pushfilename{}"#, #"\let\@popfilename\relax"#] {
+            XCTAssertThrowsError(try evaluate(#"""
+            \documentclass{demo}\usepackage{outer}\begin{document}X\end{document}
+            """#, ["demo.cls": "", "outer.sty": override + #"\RequirePackage{inner}"#, "inner.sty": ""])) {
+                XCTAssertTrue(String(describing: $0).contains("filename"), String(describing: $0))
+            }
+        }
+    }
+
+    func testManualFilenameCannotPopTheEnclosingPackageOrEscapeItsPreamble() throws {
+        let body = #"\documentclass{demo}\usepackage{paperkit}\begin{document}X\end{document}"#
+        for code in [#"\@popfilename"#, #"\@pushfilename\def\@currname{orphan}"#] {
+            XCTAssertThrowsError(try evaluate(body, ["demo.cls": "", "paperkit.sty": code])) {
+                XCTAssertTrue(String(describing: $0).contains("filename"), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}\begin{document}\makeatletter
+        \@pushfilename\def\@currname{late}\@popfilename\end{document}
+        """#, ["demo.cls": ""])) {
+            XCTAssertTrue(String(describing: $0).contains("preamble"), String(describing: $0))
+        }
+    }
+
+    func testNestedPackageSavesTheLiveFilenamePathAndExtension() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\usepackage{paperkit}
+        \makeatletter
+        \typeout{FILE:done[\@currname.\@currext|\@currpath|\@currnamestack|\@kernel@currpathstack]}
+        \makeatother\begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "paperkit.sty": #"""
+            \def\Flavor{custom}\def\@currname{\Flavor}\def\@currext{cfg}\def\@currpath{folder/}
+            \RequirePackage{thinleaf}\def\Flavor{changed}
+            \typeout{FILE:after[\@currname.\@currext|\@currpath|\@currnamestack|\@kernel@currpathstack]}
+            """#,
+            "thinleaf.sty": #"""
+            \typeout{FILE:inner[\@currname.\@currext|\@currpath|\@currnamestack|\@kernel@currpathstack]}
+            \typeout{FILE:expl[\csname g_file_curr_name_str\endcsname|\csname g_file_curr_ext_str\endcsname]}
+            """#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:inner[thinleaf.sty||{custom}{cfg}{11}{}{}{12}|{folder/}{}]",
+            "FILE:expl[thinleaf|.cfg]",
+            "FILE:after[custom.cfg|folder/|{}{}{12}|{}]",
+            "FILE:done[.|||]"
+        ])
+    }
+
     func testExternalFilesCanDefineLinkCommandsWithoutImplicitDocumentShortcuts() throws {
         // LaTeX sees all three names as undefined before the package defines
         // them. In particular a saved undefined meaning must stay undefined.

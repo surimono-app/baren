@@ -98,7 +98,7 @@ final class OperandPairTests: XCTestCase {
         for first in [target, active] {
             for second in [a, equals, target] {
                 let engine = job([first, second])
-                let operands = try XCTUnwrap(engine.takeOperandPair(forLet: true))
+                let operands = try XCTUnwrap(engine.takeOperandPair(.letAssignment))
                 XCTAssertEqual(operands.0.symbol, first.symbol)
                 XCTAssertEqual(operands.1.symbol, second.symbol)
                 XCTAssertEqual(engine.point, second.point)
@@ -106,7 +106,7 @@ final class OperandPairTests: XCTestCase {
         }
         for pair in [[a, b], [target, space], [space, target], [equals, target]] {
             let engine = job(pair)
-            XCTAssertNil(try engine.takeOperandPair(forLet: true))
+            XCTAssertNil(try engine.takeOperandPair(.letAssignment))
             XCTAssertEqual(engine.frames.last?.cursor, 0)
             XCTAssertEqual(engine.steps, 0)
         }
@@ -154,6 +154,56 @@ final class OperandPairTests: XCTestCase {
         }
     }
 
+    func testPollingOnEitherOperandPreservesThePairCostAndNextPoll() throws {
+        for distance in 1...3 {
+            for assignment in [false, true] {
+                let first = assignment ? token(.control("target"), 1) : a
+                let scanned = job([first, b, tail]), raw = job([first, b, tail])
+                scanned.cancellationCheckAt = distance
+                raw.cancellationCheckAt = distance
+                let (x, y) = try XCTUnwrap(scanned.scanOperandPair(assignment ? .letAssignment : .ordinary))
+                XCTAssertEqual(x.point, try raw.take("first").point)
+                XCTAssertEqual(y.point, try raw.take("second").point)
+                XCTAssertEqual(scanned.steps, 1)
+                XCTAssertEqual(scanned.cancellationCheckAt - scanned.steps, raw.cancellationCheckAt - raw.steps)
+                XCTAssertEqual(try scanned.raw()?.point, try raw.raw()?.point)
+                XCTAssertEqual(scanned.cancellationCheckAt - scanned.steps, raw.cancellationCheckAt - raw.steps)
+            }
+        }
+        let spaced = job([token(.control("target"), 1), token(.character(" ", 10), 2), tail])
+        spaced.cancellationCheckAt = 1
+        XCTAssertNil(try spaced.scanOperandPair(.letAssignment))
+        XCTAssertEqual(spaced.frames.last?.cursor, 0)
+        XCTAssertEqual(spaced.steps, 0)
+    }
+
+    func testPollInterruptsBeforeConsumingTheOperandAndKeepsFutureletAtFrameEnd() async throws {
+        for distance in 1...2 {
+            let interrupted = Task.detached { () throws -> Int in
+                let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+                let frame = TeXFrame([engine.controlToken("relax"), engine.controlToken("relax")])
+                engine.frames = [frame]
+                engine.cancellationCheckAt = distance
+                withUnsafeCurrentTask { $0?.cancel() }
+                do { _ = try engine.scanOperandPair() }
+                catch is CancellationError { return frame.cursor }
+                return -1
+            }
+            let cursor = try await interrupted.value
+            XCTAssertEqual(cursor, distance - 1)
+
+            let target = token(.control("Store"), 3)
+            let engine = job([target, a, b])
+            engine.cancellationCheckAt = distance + 1
+            try engine.execute(engine.controlToken("futurelet"))
+            XCTAssertEqual(engine.steps, 2)
+            XCTAssertTrue(engine.sameMeaning(target, b))
+            XCTAssertEqual(try engine.raw()?.point, a.point)
+            XCTAssertEqual(try engine.raw()?.point, b.point)
+            XCTAssertNil(try engine.raw())
+        }
+    }
+
     func testPollAndExecutionLimitFallBackBeforeTheFirstRead() throws {
         for distance in 1...2 {
             let polling = job([a, b])
@@ -191,5 +241,73 @@ final class OperandPairTests: XCTestCase {
         XCTAssertEqual(try engine.raw()?.point, one.point)
         XCTAssertEqual(try engine.raw()?.point, b.point)
         XCTAssertEqual(try engine.raw()?.point, tail.point)
+    }
+
+    func testDefinitionHeadReadsTargetAndBraceTogetherWithoutMovingThePoll() throws {
+        let open = token(.character("[", 1), 5), close = token(.character("]", 2), 6)
+        for command in ["def", "gdef", "edef", "xdef"] {
+            for target in [token(.control("store"), 4), token(.active("!"), 4)] {
+                let input = [target, open, close, tail]
+                for distance in 1...4 {
+                    let engine = job(input), ordinary = job(input)
+                    engine.cancellationCheckAt = distance
+                    ordinary.cancellationCheckAt = distance
+                    try engine.execute(engine.controlToken(command))
+                    for _ in 0..<3 { _ = try ordinary.raw() }
+                    guard case .macro(let macro)? = engine.getMeaning(target) else { return XCTFail(command) }
+                    XCTAssertTrue(macro.body.isEmpty)
+                    XCTAssertEqual(engine.steps, 2)
+                    XCTAssertEqual(engine.point, close.point)
+                    XCTAssertEqual(engine.cancellationCheckAt - engine.steps, ordinary.cancellationCheckAt - ordinary.steps)
+                    XCTAssertEqual(try engine.raw()?.point, tail.point)
+                }
+            }
+        }
+    }
+
+    func testDefinitionHeadPollInterruptsBeforeAdvancingPastEitherToken() async throws {
+        for distance in 1...2 {
+            let interrupted = Task.detached { () throws -> Int in
+                let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+                let open = TeXToken(symbol: .character("{", 1), point: engine.point)
+                let frame = TeXFrame([engine.controlToken("store"), open])
+                engine.frames = [frame]
+                engine.cancellationCheckAt = distance
+                withUnsafeCurrentTask { $0?.cancel() }
+                do { try engine.execute(engine.controlToken("def")) }
+                catch is CancellationError { return frame.cursor }
+                return -1
+            }
+            let cursor = try await interrupted.value
+            XCTAssertEqual(cursor, distance - 1)
+        }
+    }
+
+    func testDefinitionHeadLeavesBadTargetsAndRestrictedScansToTheirOriginalReaders() throws {
+        let target = token(.control("store"), 1), open = token(.character("{", 1), 2)
+        let bad = job([a, open])
+        XCTAssertThrowsError(try bad.execute(bad.controlToken("def")))
+        XCTAssertEqual(bad.point, a.point)
+        XCTAssertEqual(try bad.raw()?.point, open.point)
+
+        let outer = token(.control("outside"), 8)
+        let restricted = job([target, outer, open])
+        restricted.assign(outer.symbol, .macro(TeXMacro(prefix: [], delimiters: [], body: [],
+                                                       optionalFirst: nil, isOuter: true)), global: false)
+        XCTAssertThrowsError(try restricted.execute(restricted.controlToken("def"))) { error in
+            XCTAssertTrue(String(describing: error).contains("Forbidden outer control sequence"))
+        }
+        XCTAssertEqual(restricted.point, outer.point)
+        XCTAssertEqual(restricted.restrictedScanDepth, 0)
+
+        for distance in 1...2 {
+            let bounded = job([target, open, tail])
+            bounded.cancellationCheckAt = Int.max
+            bounded.steps = EngineJob.baseStepLimit - distance
+            XCTAssertThrowsError(try bounded.execute(bounded.controlToken("def"))) { error in
+                XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(bounded.frames.last?.cursor, distance - 1)
+        }
     }
 }

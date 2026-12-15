@@ -122,14 +122,20 @@ final class TokenListDefinitionTests: XCTestCase {
     }
 
     func testLongPayloadAvoidsTheGeneratedBalancedGroupReplay() throws {
-        let call = String(repeating: "x", count: 8_000) + #"\Stop ignored\relax\result"#
-        let fused = try prepared(call), original = try prepared(call)
-        let initialFused = fused.steps, initialOriginal = original.steps
-        XCTAssertTrue(try fused.executeTokenListDefinition(fused.controlToken("transfer"), macro: macro(fused)))
-        try original.macroCall(macro(original)); try drainOrdinary(original)
-        XCTAssertEqual(try fused.meaning(of: fused.controlToken("result")), try original.meaning(of: original.controlToken("result")))
-        // The ordinary path now also sees the scanned argument after
-        // returning from its prefix. Only fixed definition overhead remains.
-        XCTAssertEqual((original.steps - initialOriginal) - (fused.steps - initialFused), 19)
+        let batch = EngineJob.cancellationInterval
+        for count in [batch, batch + 1, 8_000] {
+            let call = String(repeating: "x", count: count) + #"\Stop ignored\relax\result"#
+            let fused = try prepared(call), original = try prepared(call)
+            let initialFused = fused.steps, initialOriginal = original.steps
+            XCTAssertTrue(try fused.executeTokenListDefinition(fused.controlToken("transfer"), macro: macro(fused)))
+            try original.macroCall(macro(original)); try drainOrdinary(original)
+            XCTAssertEqual(try fused.meaning(of: fused.controlToken("result")),
+                           try original.meaning(of: original.controlToken("result")))
+            // Only the ordinary path copies the balanced argument in batches.
+            // Its fixed overhead includes one paired read for the \edef target and brace.
+            let copies = (count + batch - 1) / batch
+            let saved = (original.steps - initialOriginal) - (fused.steps - initialFused)
+            XCTAssertEqual(saved, 10 + copies, "payload: \(count)")
+        }
     }
 }

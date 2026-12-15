@@ -15,12 +15,17 @@ final class LaTeXFileOptions {
     var requestedIdentity: String?
     var rollbackCandidate: String?
     var rollbackSelected = false
-    var callerUsesExplSyntax = false
     var startedEndHook = false
     var hookFamily: String { ext == "cls" ? "class" : "package" }
     var endHookName: String { basename + "." + ext + "-h@@k" }
+    // A package may override the kernel's current name, path or extension
+    // before requiring a dependency. Restore that live, expanded identity,
+    // independently of the physical file owning the option list.
+    var previousName: [TeXToken] = []
+    var previousExtension: [TeXToken] = []
+    var previousPath: [TeXToken] = []
     var previousFilenameStack: [TeXToken] = []
-    var previousCurrentFiles: [TeXSymbol: TeXMeaning] = [:]
+    var previousPathStack: [TeXToken] = []
 
     init(name: String, ext: String, options: [LaTeXOption], minimum: String?) {
         self.name = name
@@ -68,6 +73,24 @@ struct LaTeXLoader {
     // A request for a later release issues a warning, as in the kernel.
     static let referenceRelease = "2024-11-01"
     var stack: [LaTeXFileOptions] = []
+    // A logical filename changes the hook label but owns no file options.
+    // Nested packages temporarily take precedence over that label.
+    var filenameContexts: [(depth: Int, label: String, syntax: Bool)] = []
+    var pendingFiles: [(file: LaTeXFileOptions, depth: Int)] = []
+    var returningFiles: [Int] = []
+    // A package has an outer request and an inner physical input. A
+    // conditional input has just the latter. Both share the kernel sequence.
+    struct FileContext {
+        let caller: [[TeXToken]]
+        let previousStack: TeXMeaning
+        let activeStack: TeXMeaning
+    }
+    var fileContexts: [FileContext] = []
+    var physicalInputs: [[[TeXToken]]] = []
+    var hookLabel: String? {
+        if let file = filenameContexts.last, file.depth == stack.count { return file.label }
+        return stack.last?.basename
+    }
     var keyProcessingDepth = 0
     var optionModules: [String: String] = [:]
     var globalOptions: [LaTeXOption] = []
@@ -209,10 +232,36 @@ extension EngineJob {
         setTokenMacro(name, tokens, global: true)
     }
 
-    private func switchFileMacros(to file: LaTeXFileOptions?) {
-        setTokenMacro("@currname", literalTokens(file?.basename ?? ""))
-        setTokenMacro("@currext", literalTokens(file?.ext ?? ""))
-        setTokenMacro("@currpath", literalTokens(file?.path ?? ""))
+    // Like LaTeX's filename hook, scan the three undelimited arguments
+    // *after* leaving expl3 syntax. Reinsert the original definition so a
+    // package's \def and \edef keep their distinct expansion semantics.
+    func pushFilename() throws {
+        let syntax = state.explSyntax != nil
+        setExplSyntax(false)
+        let command = try argument(allowParagraph: false)
+        let target = try argument(allowParagraph: false)
+        let value = try argument(allowParagraph: false)
+        let name = try hookNameText(value, normalized: false)
+        loader.filenameContexts.append((loader.stack.count, name, syntax))
+        setTokenMacro("g_file_curr_name_str",
+            symbolList(name, point, rawUTF8: engineProfile.usesPDFTeXPrimitives), global: true)
+        try push(command + target + braceKeyArgument(value))
+    }
+
+    func popFilename() throws {
+        guard let saved = loader.filenameContexts.last, saved.depth == loader.stack.count else {
+            throw fail("Unmatched LaTeX filename pop")
+        }
+        loader.filenameContexts.removeLast()
+        setExplSyntax(saved.syntax)
+    }
+
+    private func restoreFilename(_ file: LaTeXFileOptions) {
+        setTokenMacro("@currname", file.previousName)
+        setTokenMacro("@currext", file.previousExtension)
+        setTokenMacro("@currpath", file.previousPath)
+        setTokenMacro("@currnamestack", file.previousFilenameStack)
+        setTokenMacro("@kernel@currpathstack", file.previousPathStack)
     }
 
     // LaTeX retires its preamble commands after the begindocument hook, not
@@ -346,7 +395,7 @@ extension EngineJob {
             // Unicode scalar input contract. Real LaTeX class files use the
             // preloaded LaTeX UTF-8 macros and active input octets.
             if key != "baren.cls" { try installLaTeXUTF8Input() }
-            setCurrentInputName(io.entry)
+            setCurrentInputName("")
             if engineProfile.isJapanese { try installJapaneseClassFormat() }
             if !usesBuiltinDocumentClass, engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern {
                 try installClassTextTables()
@@ -369,7 +418,84 @@ extension EngineJob {
         try enterFileContext(file, reload: false)
     }
 
-    private static let currentFileNames = ["CurrentFile", "CurrentFilePath", "CurrentFileUsed", "CurrentFilePathUsed", "g_file_curr_dir_str", "g_file_curr_name_str", "g_file_curr_ext_str"]
+    // latex.ltx stores *expanded* values in this order, not the current
+    // definitions. A nested read can change one of their dependencies.
+    private static let inputNames = ["CurrentFilePathUsed", "CurrentFileUsed", "CurrentFilePath", "CurrentFile"]
+
+    private func currentInputValues() throws -> [[TeXToken]] {
+        try Self.inputNames.map { name in
+            let token = controlToken(name)
+            if case .macro(let macro)? = getMeaning(token),
+               macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.documentArguments == nil,
+               macro.optionalFirst == nil, !macro.isOuter, !macro.isProtected {
+                let body = try macro.body.tokens(in: self)
+                if body.allSatisfy({ (10...12).contains($0.symbol.category ?? 0) }) { return body }
+            }
+            return try expandList([token], use: .expandedText)
+        }
+    }
+
+    func beginFileContext(_ path: String) throws {
+        let caller = try currentInputValues()
+        let stack = controlToken("g__filehook_input_file_seq")
+        let old = try explVariableValue(stack)
+        guard let previous = getMeaning(stack), old.first?.symbol == .control("s__seq") else {
+            throw fail("Invalid LaTeX file hook stack")
+        }
+        // Packages registering file hooks halfway through a nested load use
+        // this live sequence to discover inputs whose before-hook they missed.
+        let item = caller.flatMap(braceKeyArgument)
+        let top = [controlToken("s__seq"), controlToken("__seq_item:n")] + braceKeyArgument(item)
+        try assignExplTokenList(stack, value: top + old.dropFirst(), global: true)
+        guard let active = getMeaning(stack) else { throw fail("Missing LaTeX file hook stack") }
+        loader.fileContexts.append(.init(caller: caller, previousStack: previous, activeStack: active))
+        setCurrentInputName(path)
+    }
+
+    // Freeze after success code but before @addtofilelist and either before
+    // hook. The body cannot redirect a file-specific after hook by modifying
+    // CurrentFile. This is separate from restoring the caller after both hooks.
+    func prepareFileRead(package: Bool) throws {
+        if package {
+            guard let file = loader.stack.last else { throw fail("Missing package reader") }
+            try beginFileContext(file.filename)
+        }
+        loader.physicalInputs.append(try currentInputValues())
+    }
+
+    func restoreFileRead() throws {
+        guard let fields = loader.physicalInputs.popLast() else { throw fail("Unmatched physical input") }
+        if afterAssignmentToken != nil {
+            // The callback can read the next \tl_set:Nn or observe the
+            // partially restored tuple. Do not batch these four assignments.
+            try push([controlToken("@expl@@@filehook@file@pop@assign@@nnnn")] + fields.flatMap(braceKeyArgument))
+        } else {
+            try assignInputValues(fields)
+        }
+    }
+
+    private func assignInputValues(_ fields: [[TeXToken]]) throws {
+        for (name, value) in zip(Self.inputNames, fields) {
+            try assignExplTokenList(controlToken(name), value: value)
+        }
+    }
+
+    func endFileContext() throws {
+        guard let frame = loader.fileContexts.popLast() else { throw fail("Unmatched LaTeX file input") }
+        let stack = controlToken("g__filehook_input_file_seq")
+        guard sameMeaning(getMeaning(stack), frame.activeStack, leftSymbol: stack.symbol, rightSymbol: stack.symbol) else {
+            throw fail("Modified LaTeX file hook stack")
+        }
+        if afterAssignmentToken != nil {
+            // l3seq shortens the global stack before assigning its local
+            // result. The continuation must be ordinary TeX input here too.
+            try push([controlToken("@expl@@@filehook@file@pop@@")])
+        } else {
+            assign(stack.symbol, frame.previousStack, global: true)
+            try assignExplTokenList(controlToken("l__filehook_internal_tl"), value: frame.caller.flatMap(braceKeyArgument))
+            try assignInputValues(frame.caller)
+        }
+    }
 
     // The l3kernel configuration loader uses the same file context as packages
     // but supplies .def explicitly. Keep its live option/version records and
@@ -411,55 +537,82 @@ extension EngineJob {
     }
 
     private func enterFileContext(_ file: LaTeXFileOptions, reload: Bool) throws {
-        let outer = loader.stack.last
-        file.previousFilenameStack = try expandList([TeXToken(symbol: .control("@currnamestack"), point: point)])
-        let previousCat = state.categories["@"]
-        let previousName = outer?.basename ?? ""
-        let previousExt = outer?.ext ?? ""
-        var filenameStack: [TeXToken] = []
-        for value in [previousName, previousExt, String(previousCat)] {
-            filenameStack += bracket(literalTokens(value), .character("{",1), .character("}",2))
+        if reload {
+            try enterOptionContext(file)
+            return
         }
-        filenameStack += file.previousFilenameStack
-        try spend(filenameStack.count)
-        if !reload {
-            try readFile(file.filename, makeAtLetter: true)
-            setTokenMacro("CurrentOption", [])
-            setTokenMacro("@declaredoptions", [], global: true)
-            setTokenMacro("ds@", [], global: true)
-            let defaultHandler = controlToken(file.ext == "cls" ? "OptionNotUsed" : "@unknownoptionerror")
-            assign(.control("default@ds"), getMeaning(defaultHandler) ?? .alias(defaultHandler.symbol), global: true)
-            for name in Self.currentFileNames {
-                let symbol = TeXSymbol.control(name)
-                file.previousCurrentFiles[symbol] = state.definitions[symbol]
-            }
-            setCurrentInputName(file.filename)
-            // The original expl3 loader parses the previous package identity
-            // before its filename hook sets only the new name.
-            setExplCurrentInputName(previousName + "." + previousExt)
-            setTokenMacro("g_file_curr_name_str", literalTokens(file.basename))
-            file.callerUsesExplSyntax = state.explSyntax != nil
-            setExplSyntax(false)
-            frames.last?.endsLoader = true
-            setTokenMacro(file.endHookName, [])
+        // Package code can wrap the public push and pop macros independently.
+        // Queue the pop behind the reader so a definition in the file itself
+        // takes effect after all end hooks, just as it does in the kernel.
+        loader.pendingFiles.append((file, loader.filenameContexts.count))
+        var tokens = [controlToken("@pushfilename"), controlToken("xdef"), controlToken("@currname")]
+        tokens += braceKeyArgument(literalTokens(file.basename))
+        tokens += [controlToken("baren@startfile"), controlToken("@popfilename"), controlToken("baren@finishfilename")]
+        try push(tokens)
+    }
+
+    func startFile() throws {
+        guard let (file, depth) = loader.pendingFiles.popLast(),
+              loader.filenameContexts.count == depth + 1,
+              loader.filenameContexts.last?.depth == loader.stack.count,
+              loader.hookLabel == file.basename else {
+            throw fail("Unsupported replacement of LaTeX filename push")
         }
-        setTokenMacro("@currnamestack", filenameStack)
+        loader.returningFiles.append(depth)
+        setTokenMacro("@currext", literalTokens(file.ext), global: true)
+        setTokenMacro("@currpath", literalTokens(file.path), global: true)
+        try readFile(file.filename, makeAtLetter: true)
+        setTokenMacro("CurrentOption", [])
+        setTokenMacro("@declaredoptions", [], global: true)
+        setTokenMacro("ds@", [], global: true)
+        let defaultHandler = controlToken(file.ext == "cls" ? "OptionNotUsed" : "@unknownoptionerror")
+        assign(.control("default@ds"), getMeaning(defaultHandler) ?? .alias(defaultHandler.symbol), global: true)
+        try beginFileContext(file.filename)
+        frames.last?.endsLoader = true
+        setTokenMacro(file.endHookName, [])
         loader.stack.append(file)
-        switchFileMacros(to: file)
-        if !reload {
-            try push(fileListEntry(file.filename))
-            try push(hookInvocation(file.hookFamily + "/" + file.basename + "/before", once: true))
-            try useNamedHook(file.hookFamily + "/before")
+        try push([controlToken("baren@packageinput")] + fileListEntry(file.filename) + [controlToken("baren@filebefore")])
+        try push(hookInvocation(file.hookFamily + "/" + file.basename + "/before", once: true))
+        try useNamedHook(file.hookFamily + "/before")
+    }
+
+    func finishFilename() throws {
+        guard let depth = loader.returningFiles.popLast(), loader.filenameContexts.count == depth else {
+            throw fail("Unsupported replacement of LaTeX filename pop")
         }
     }
 
-    func finishLoadedFile() throws {
-        guard let file = loader.stack.popLast() else { throw fail("Class loader stack underflow") }
-        setExplSyntax(file.callerUsesExplSyntax)
-        for name in Self.currentFileNames {
-            let symbol = TeXSymbol.control(name)
-            state.definitions[symbol] = file.previousCurrentFiles[symbol]
+    // Replaying options on an already loaded file has no input stream.
+    private func enterOptionContext(_ file: LaTeXFileOptions) throws {
+        func expanded(_ name: String) throws -> [TeXToken] {
+            try expandList([controlToken(name)], use: .macroReplacement)
         }
+        file.previousName = try expanded("@currname")
+        file.previousExtension = try expanded("@currext")
+        file.previousPath = try expanded("@currpath")
+        file.previousFilenameStack = try expanded("@currnamestack")
+        file.previousPathStack = try expanded("@kernel@currpathstack")
+        var filenameStack: [TeXToken] = []
+        for value in [file.previousName, file.previousExtension, literalTokens(String(state.categories["@"]))] {
+            filenameStack += braceKeyArgument(value)
+        }
+        filenameStack += file.previousFilenameStack
+        let pathStack = braceKeyArgument(file.previousPath) + file.previousPathStack
+        try spend(filenameStack.count + pathStack.count)
+        setTokenMacro("@currnamestack", filenameStack)
+        setTokenMacro("@kernel@currpathstack", pathStack)
+        loader.stack.append(file)
+        setTokenMacro("@currname", literalTokens(file.basename))
+        setTokenMacro("@currext", literalTokens(file.ext))
+        setTokenMacro("@currpath", literalTokens(file.path))
+    }
+
+    func finishLoadedFile() throws {
+        guard loader.filenameContexts.last?.depth != loader.stack.count else {
+            throw fail("Unclosed LaTeX filename context at end of file")
+        }
+        guard let file = loader.stack.popLast() else { throw fail("Class loader stack underflow") }
+        try endFileContext()
         if let alias = file.requestedIdentity {
             for field in ["opt@", "@raw@opt@", "ver@"] {
                 let current = controlToken(field + file.identity)
@@ -468,8 +621,6 @@ extension EngineJob {
         }
         try checkVersion(file.identity, minimum: file.minimum)
         if file.identity == "graphics.sty" { captureGraphicsTransforms() }
-        setTokenMacro("@currnamestack", file.previousFilenameStack)
-        switchFileMacros(to: loader.stack.last)
     }
 
     func passOptions(_ command: String) throws {
@@ -650,8 +801,7 @@ extension EngineJob {
                 file.processing = false
                 if execution.reload {
                     _ = loader.stack.popLast()
-                    setTokenMacro("@currnamestack", file.previousFilenameStack)
-                    switchFileMacros(to: loader.stack.last)
+                    restoreFilename(file)
                     try checkVersion(file.identity, minimum: file.minimum)
                 }
                 return false
@@ -864,7 +1014,10 @@ extension EngineJob {
         if load {
             let filename = [TeXToken(symbol:.character("{",1),point:point)] + symbolList(name,point)
                 + [TeXToken(symbol:.character("}",2),point:point)]
-            selected += fileListEntry(name) + [controlToken("baren@readfound")] + filename
+            selected = [controlToken("baren@beginfound")] + filename + yes
+            selected += [controlToken("baren@freezeinput")] + fileListEntry(name) + [controlToken("baren@filebefore")]
+            selected += [controlToken("baren@readfound")] + filename
+            selected += [controlToken("baren@fileafter")]
         }
         try executeFileConditionalBranch(selected)
     }

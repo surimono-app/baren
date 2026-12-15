@@ -40,11 +40,14 @@ extension EngineJob {
         let backend = controlToken("@expl@sys@load@backend@@")
         var initialization = [backend, controlToken("baren@begindocument")]
         // The real backend contributes the dvips header to shipout/firstpage.
-        if usesHDvipsPackage {
-            pageProbe?.startDVIBoxTracking()
-            if try hasKernelMeaning(backend, named: "@expl@sys@load@backend@@") {
-                initialization[0] = controlToken("sys_ensure_backend:")
-            }
+        if usesHDvipsPackage { pageProbe?.startDVIBoxTracking() }
+        // Wrapping either kernel filename macro also makes the automatic
+        // backend file load observable during document initialization.
+        let observesFilenames = try !hasKernelMeaning(controlToken("@pushfilename"), named: "@pushfilename")
+            || !hasKernelMeaning(controlToken("@popfilename"), named: "@popfilename")
+        if usesHDvipsPackage || observesFilenames,
+           try hasKernelMeaning(backend, named: "@expl@sys@load@backend@@") {
+            initialization[0] = controlToken("sys_ensure_backend:")
         }
         if loader.loaded["baren.cls"] == nil { initialization.insert(controlToken("reset@font"), at: 0) }
         try push(initialization)

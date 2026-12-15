@@ -32,6 +32,18 @@ final class ExplTokenListMappingTests: XCTestCase {
         XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
     }
 
+    func testItemUsesItsOwnSentinelAndPreservesTheChosenToken() throws {
+        let page = try compile(#"""
+        \tl_set:Nn\l_tmpa_tl{\q_recursion_tail~{BC}D}
+        \typeout{ITEM=\tl_item:Nn\l_tmpa_tl{2}/\tl_item:cn{l_tmpa_tl}{-1}}
+        \typeout{LIMIT=[\tl_item:nn{A}{0}][\tl_item:nn{A}{2}][\tl_item:nn{A}{-2}]}
+        \edef\saved{\tl_item:nn{A{\later}}{2}}\def\later{A}
+        \setbox0=\hbox{\saved}
+        """#)
+        XCTAssertEqual(page.messages, ["ITEM=BC/D", "LIMIT=[][][]", "SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
+
     func testFunctionMapTreatsAGroupAsOneItem() throws {
         let page = try compile(#"""
         \def\print#1{[#1]}

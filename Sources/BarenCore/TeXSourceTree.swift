@@ -9,7 +9,7 @@ import Glibc
 struct TeXSourceTree {
     let root: URL
     let paths: [String: [String]]
-    private static let extensions: Set<String> = ["tex","sty","cls","clo","def","cfg","fd","ldf","ltx","rtx"]
+    private static let extensions: Set<String> = ["tex","sty","cls","clo","def","cfg","fd","ldf","ltx","rtx","sto"]
 
     init(root directory: URL, engineProfile: BarenEngineProfile = .standard) throws {
         let root = directory.standardizedFileURL.resolvingSymlinksInPath()

@@ -30,7 +30,7 @@ PGF_PROLOG_IDS = {row['payload'].encode('ascii'): row['id'] for row in PGF_PROLO
 DIST = Path('/usr/share/texlive/texmf-dist')
 FACES = {'regular': 'barenroman', 'bold': 'barenbold', 'slanted': 'barenslanted', 'smallCaps': 'cmcsc10', 'italic': 'cmti10'}
 RULE = ('xSP', 'ySP', 'widthSP', 'heightSP')
-INPUT_EXTENSIONS = {'.tex', '.cls', '.clo', '.sty', '.cfg', '.fd', '.def', '.ldf', '.ltx', '.rtx', '.tfm', '.vf', '.bbl', '.ind'}
+INPUT_EXTENSIONS = {'.tex', '.cls', '.clo', '.sty', '.cfg', '.fd', '.def', '.ldf', '.ltx', '.rtx', '.sto', '.tfm', '.vf', '.bbl', '.ind'}
 
 
 def sha(path):

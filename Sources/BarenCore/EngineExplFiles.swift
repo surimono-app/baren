@@ -98,6 +98,59 @@ extension EngineJob {
         }
     }
 
+    // Append these commands after the existing format, preserving source
+    // positions recorded in previously generated page documents.
+    static let filenameDefinitions = #"""
+    \ExplSyntaxOn
+    % A file can temporarily change LaTeX's logical filename without
+    % opening an input stream. The live stacks are visible to package code.
+    \def\baren@filebefore{\UseHook{file/before}\UseHook{file/\CurrentFile/before}}
+    \def\baren@fileafter{\baren@restoreinput\UseHook{file/\CurrentFile/after}\UseHook{file/after}\baren@endfound}
+    \def\@pushfilename{
+      \baren@checkpreamble
+      \exp_args:Ne\__kernel_file_input_push:n{\tl_to_str:N\@currname.\tl_to_str:N\@currext}
+      \xdef\@currnamestack{{\@currname}{\@currext}{\the\catcode64}\@currnamestack}
+      \xdef\@kernel@currpathstack{{\@currpath}\@kernel@currpathstack}
+      \baren@pushfilename}
+    \def\@popfilename{
+      \baren@checkpreamble\baren@popfilename
+      \expandafter\@p@pfilename\@currnamestack\@nil
+      \expandafter\@p@pfilepath\@kernel@currpathstack\@nil
+      \__kernel_file_input_pop:}
+    \def\@p@pfilename#1#2#3#4\@nil{
+      \gdef\@currname{#1}\gdef\@currext{#2}\catcode64=#3\relax\gdef\@currnamestack{#4}}
+    \def\@p@pfilepath#1{\gdef\@currpath{#1}\@p@pfilepath@aux\@empty}
+    \def\@p@pfilepath@aux#1\@nil{\xdef\@kernel@currpathstack{#1}}
+    % Physical input snapshots (latex.ltx, ltfilehook). Their fields are
+    % independent of the logical expl3 filename and the option stack.
+    \tl_new:N\CurrentFile \tl_new:N\CurrentFilePath
+    \tl_new:N\CurrentFileUsed \tl_new:N\CurrentFilePathUsed
+    \seq_new:N\g__filehook_input_file_seq
+    \tl_new:N\l__filehook_internal_tl
+    % lthooks compiles this reversed hook at each preamble invocation.
+    % Its first assignments are observable between the file-specific after
+    % hook and the generic code, even for an empty generic hook.
+    \cs_new:cpn{__hook~file/after}{}
+    \protected\long\def\__hook_tl_gput_left:Nn#1#2{
+      \tex_xdef:D#1{\exp_not:n{#2}\__kernel_exp_not:w\exp_after:wN{#1}}}
+    \protected\def\baren@reversefilehook{
+      \cs_set_eq:NN\__hook_tl_gput:Nn\__hook_tl_gput_left:Nn
+      \cs_set_eq:NN\__hook_clist_gput:NV\clist_gput_left:NV}
+    \protected\long\def\baren@compilefileafter#1#2{
+      \if_cs_exist:w __hook~file/after\cs_end:
+        #1\cs_gset:cpe{__hook~file/after}{\exp_not:n{#2}}
+      \fi:
+      \use:c{__hook~file/after}}
+    \protected\long\def\@expl@@@filehook@file@pop@assign@@nnnn#1#2#3#4{
+      \tl_set:Nn\CurrentFilePathUsed{#1}\tl_set:Nn\CurrentFileUsed{#2}
+      \tl_set:Nn\CurrentFilePath{#3}\tl_set:Nn\CurrentFile{#4}}
+    \protected\def\@expl@@@filehook@file@pop@@{
+      \seq_gpop:NNTF\g__filehook_input_file_seq\l__filehook_internal_tl
+        {\exp_after:wN\@expl@@@filehook@file@pop@assign@@nnnn\l__filehook_internal_tl}
+        {\errmessage{Empty~LaTeX~file~hook~stack}}}
+    \ExplSyntaxOff
+    """#
+
     static let explFileDefinitions = #"""
     \ExplSyntaxOn
     \let\tex_input:D\input \let\tex_jobname:D\jobname

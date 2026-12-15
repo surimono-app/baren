@@ -55,6 +55,30 @@ final class SourceTreeAndJobTests: XCTestCase {
         }
     }
 
+    func testCaptionSubstyleIsPackedOnlyWhenSelectedAndProjectCanOverrideIt() throws {
+        try withTree { project, tree in
+            let name = "caption-special.sto"
+            let path = "tex/latex/toolkit/" + name
+            try Data(#"\typeout{installed}"#.utf8).write(to: tree.appendingPathComponent(path))
+            let unused = tree.appendingPathComponent("tex/latex/toolkit/unused.sto")
+            try Data(#"\typeout{unused}"#.utf8).write(to: unused)
+            let source = #"""
+            \documentclass{baren}
+            \InputIfFileExists{caption-special.sto}{\typeout{found}}{\typeout{absent}}
+            \begin{document}X\end{document}
+            """#
+            try Data(source.utf8).write(to: project.appendingPathComponent("paper.tex"))
+            let installed = try Baren.portableProject(entry: "paper.tex", root: project, texmf: tree)
+            XCTAssertEqual(installed.origins[name], "texmf-dist/" + path)
+            XCTAssertNil(installed.files["unused.sto"])
+            XCTAssertEqual(try Baren.compile(entry: installed.entry, files: installed.files).messages, ["found", "installed"])
+            try Data(#"\typeout{local}"#.utf8).write(to: project.appendingPathComponent(name))
+            let local = try Baren.portableProject(entry: "paper.tex", root: project, texmf: tree)
+            XCTAssertEqual(local.origins[name], name)
+            XCTAssertEqual(try Baren.compile(entry: local.entry, files: local.files).messages, ["found", "local"])
+        }
+    }
+
     func testJournalSubstyleIsResolvedAndPackedWithItsOrigin() throws {
         try withTree { project, tree in
             let path = "tex/latex/toolkit/aps4-2.rtx"

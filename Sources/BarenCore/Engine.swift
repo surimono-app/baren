@@ -493,7 +493,7 @@ final class EngineJob {
         // Before the document sets its text block the LaTeX output
         // routine already runs, e.g. during a class's first onecolumn.
         for name in ["vsize", "@colht", "@colroom"] { state.dimensions[name] = 1000 * 65536 }
-        for name in ["CurrentOption", "@currname", "@currext", "@currnamestack"] { setTokenMacro(name, []) }
+        for name in ["CurrentOption", "@currname", "@currext", "@currpath", "@currnamestack", "@kernel@currpathstack"] { setTokenMacro(name, []) }
     }
 
     // A bounded token-list scan cannot consume its caller's next token, but
@@ -676,14 +676,8 @@ final class EngineJob {
                         return TeXToken(symbol: .loaderBoundary, point: point)
                     }
                     if let file = loader.stack.last, !file.startedEndHook {
-                        // The upstream file-hook machinery performs assignments
-                        // before this modeled tail. Do not delay a pending hook
-                        // to the first marker assignment and change its input.
-                        guard afterAssignmentToken == nil else {
-                            throw fail("Pending afterassignment at a file completion boundary is unsupported")
-                        }
                         file.startedEndHook = true
-                        try push([controlToken("baren@finishloadedfile")])
+                        try push([controlToken("baren@fileafter"), controlToken("baren@finishloadedfile")])
                         frames.last?.endsOptionBody = true
                         continue
                     }
@@ -751,32 +745,56 @@ final class EngineJob {
         if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
         return token
     }
-    // Fetch a pair from one replacement with a single stack lookup, cursor
-    // update and source position change. A split spelling, read action,
-    // boundary, or nearby poll/limit needs the individual operand readers.
-    func takeOperandPair(forLet: Bool = false) throws -> (TeXToken, TeXToken)? {
+
+    enum OperandPairUse { case ordinary, letAssignment, definitionHead }
+
+    // Validate both positions before trying a paired read. The cancellation
+    // schedule can change how we read the pair, never its execution cost.
+    private func operandPair(_ use: OperandPairUse) -> (TeXFrame, TeXToken, TeXToken)? {
         guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
               !hasDefinedOuterMacro || restrictedScanDepth == 0,
-              steps + 2 < cancellationCheckAt, steps + 2 < stepLimit,
+              steps + 2 < stepLimit,
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
               frame.cursor <= frame.tokenCount - 2 else { return nil }
         let first = frame.token(at: frame.cursor)
         guard !first.alignmentEnd, first.spelling == .single, first.symbol != .loaderBoundary else { return nil }
         let second = frame.token(at: frame.cursor + 1)
         guard !second.alignmentEnd, second.spelling == .single, second.symbol != .loaderBoundary else { return nil }
-        // A let target is checked before its source is read. Leave
-        // leading spaces and bad targets entirely to definitionTarget.
-        if forLet {
+        // Check the assignment target before consuming its next token.
+        // A definition's second token begins a restricted scan. Fuse only
+        // a literal opening brace; this character cannot have an outer meaning.
+        if use != .ordinary {
             switch first.symbol {
             case .control, .active: break
             default: return nil
             }
             guard second.symbol.category != 10 else { return nil }
+            if use == .definitionHead, second.symbol.category != 1 { return nil }
         }
+        return (frame, first, second)
+    }
+
+    // Fast path. A poll or a hard limit still requires individual reads.
+    func takeOperandPair(_ use: OperandPairUse = .ordinary) throws -> (TeXToken, TeXToken)? {
+        guard steps + 2 < cancellationCheckAt,
+              let (frame, first, second) = operandPair(use) else { return nil }
         try spend()
         frame.cursor += 2
         point = second.point
         preservePollDistance(afterReading: 2)
+        return (first, second)
+    }
+
+    func scanOperandPair(_ use: OperandPairUse = .ordinary) throws -> (TeXToken, TeXToken)? {
+        if steps + 2 < cancellationCheckAt { return try takeOperandPair(use) }
+        guard operandPair(use) != nil else { return nil }
+        // The ordinary reader checks the deadline at the exact operand. Only
+        // after both reads succeed, account for one scanner operation and
+        // retain the distance to the next poll. A hard limit never enters here.
+        let first = try take("first operand")
+        let second = try take("second operand")
+        steps -= 1
+        cancellationCheckAt -= 1
         return (first, second)
     }
 
@@ -2224,7 +2242,7 @@ final class EngineJob {
             }
             try push([t]); return true
         case "expandafter":
-            let (first, next) = try takeOperandPair() ??
+            let (first, next) = try scanOperandPair() ??
                 (take("expandafter first operand"), take("expandafter second operand"))
             guard expansionDepth < 64 else { throw fail("expandafter nesting limit exceeded") }
             expansionDepth += 1
