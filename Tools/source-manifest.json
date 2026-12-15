@@ -6226,8 +6226,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 101070,
-      "sha256": "cc654a4fc44a86b271f412fc94b05b5f4af6c2a334ff69f7c3820876b39e7e1f",
+      "bytes": 101379,
+      "sha256": "4be6b431c162fee8844058ef21db97cb9696fe815f88ce3c6ca96699afe7e276",
       "mode": "100644"
     },
     {
@@ -6736,8 +6736,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RotationTests.swift",
-      "bytes": 28595,
-      "sha256": "cf5138f55c9054480f8140566ae22abe3a5aef5a1405245e86a2bbf48848cc07",
+      "bytes": 29613,
+      "sha256": "b11d0c10d6b5298713614e86a4917943a4cdfe351e1b1a1360b0c32221fe28ba",
       "mode": "100644"
     },
     {

@@ -199,13 +199,24 @@ final class RotationTests: XCTestCase {
         XCTAssertTrue(dvi.contains("/DEST pdfmark"))
         XCTAssertTrue(dvi.contains("/Subtype /Link /ANN pdfmark"))
         XCTAssertEqual(dvi.components(separatedBy: "90 neg rotate").count - 1, page.runs.count)
-        func rectangles(_ data: String) -> [[Double]] {
-            data.components(separatedBy: "/Rect [").dropFirst().map {
-                $0.prefix(while: { $0 != "]" }).split(separator: " ").compactMap { Double($0) }
+        func rectangles(_ data: String, heightSP: Int64) throws -> [[Double]] {
+            try data.components(separatedBy: "/Rect [").dropFirst().map { record in
+                let fields = record.prefix(while: { $0 != "]" }).split(separator: " ")
+                let operands = try XCTUnwrap(fields.count == 16 ? fields : nil, "Invalid generated rectangle")
+                let indexes = [0, 3, 4, 8, 11, 12]
+                let operators = operands.enumerated().filter { !indexes.contains($0.offset) }.map { String($0.element) }
+                XCTAssertEqual(operators, ["72", "sub", "sub", "72", "sub", "72", "sub", "sub", "72", "sub"])
+                let values = try indexes.map { try XCTUnwrap(Double(operands[$0])) }
+                let media = Double(heightSP) * 7200.0 / (7227 * 65536)
+                XCTAssertEqual(values[1], media, accuracy: 0.00001)
+                XCTAssertEqual(values[4], media, accuracy: 0.00001)
+                // Compare the nominal View operands independently of device rounding.
+                return [values[0], values[2], values[3], values[5]]
             }
         }
-        let unrotated = try XCTUnwrap(rectangles(String(decoding: try plainDocument.classicDVI(), as: UTF8.self)).first)
-        let rotated = rectangles(dvi)
+        let unrotated = try XCTUnwrap(rectangles(String(decoding: try plainDocument.classicDVI(), as: UTF8.self),
+                                                 heightSP: plain.mediaHeightSP ?? plain.heightSP).first)
+        let rotated = try rectangles(dvi, heightSP: page.mediaHeightSP ?? page.heightSP)
         XCTAssertEqual(rotated.count, 2)
         let bp = 7200.0 / (7227 * 65536)
         let ox = Double(origin.xSP) * bp, oy = Double(page.heightSP - origin.ySP) * bp
