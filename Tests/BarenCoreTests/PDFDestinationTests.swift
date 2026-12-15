@@ -106,6 +106,68 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertThrowsError(try compile(#"\setbox1=\hbox{A\pdfdest name{Dup}xyz\relax B}\noindent\copy1\box1"#))
     }
 
+    func testUnboxingVerticalDestinationsSplicesThemAtTheirGluePrefix() throws {
+        let document = try compile(#"""
+        \setbox0=\vbox{\pdfdest name{Before}xyz\relax
+          \hbox{A}\vskip20pt\pdfdest name{Middle}xyz\relax\hbox{B}}
+        \noindent X\par\unvbox0\noindent Z\par
+        """#)
+        let direct = try compile(#"""
+        \noindent X\par\pdfdest name{Before}xyz\relax
+        \nointerlineskip\hbox{A}\vskip20pt\pdfdest name{Middle}xyz\relax
+        \nointerlineskip\hbox{B}\noindent Z\par
+        """#)
+        let page = try XCTUnwrap(document.pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), ["Before", "Middle"])
+        let directPage = try XCTUnwrap(direct.pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), directPage.anchors.map(\.id))
+        XCTAssertEqual(page.anchors.map(\.xSP), directPage.anchors.map(\.xSP))
+        XCTAssertEqual(page.anchors.map(\.ySP), directPage.anchors.map(\.ySP))
+        XCTAssertEqual(page.runs.map(\.text).joined(), "XABZ")
+        XCTAssertEqual(page.anchors.map(\.xSP), [page.runs[0].xSP, page.runs[0].xSP])
+    }
+
+    func testOuterUnvcopyKeepsOnlyTheDestinationsActuallyShipped() throws {
+        let setup = #"\setbox0=\vbox{\pdfdest name{Copy}xyz\relax\hbox{A}}\noindent X\par"#
+        let doc = try compile(setup + #"\unvcopy0\ifvoid0\bad\fi\setbox0=\vbox{\pdfdest name{Unused}xyz\relax\hbox{B}}Z"#)
+        XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.id), ["Copy"])
+        XCTAssertThrowsError(try compile(setup + #"\unvcopy0\unvbox0"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+        }
+    }
+
+    func testSplitRemainderDestinationMovesToItsActualOutputPage() throws {
+        let doc = try compile(#"""
+        \setbox0=\vbox{\hbox{A}\penalty-10000\pdfdest name{Tail}xyz\relax\hbox{B}}
+        \setbox1=\vsplit0 to16pt
+        \box1\newpage\unvbox0
+        \noindent\hyperlink{Tail}{Z}\par
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [[], ["Tail"]])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "BZ"])
+        XCTAssertEqual(doc.pages.last?.runs.last?.link, "#Tail")
+        let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(dvi.components(separatedBy: "/Dest <5461696c>").count - 1, 2)
+    }
+
+    func testUnboxedDestinationsUseTheSecondColumnOfTheSamePage() throws {
+        let doc = try compile(#"""
+        \twocolumn
+        \noindent A\par\newpage
+        \setbox0=\vbox{\pdfdest name{Right}xyz\relax\hbox{B}\kern3pt
+          \pdfdest name{Lower}xyz\relax\hbox{C}}
+        \unvbox0
+        """#)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(page.anchors.map(\.id), ["Right", "Lower"])
+        let a = try XCTUnwrap(page.runs.first { $0.text == "A" })
+        let b = try XCTUnwrap(page.runs.first { $0.text == "B" })
+        XCTAssertEqual(page.anchors.map(\.xSP), [b.xSP, b.xSP])
+        XCTAssertGreaterThan(b.xSP, a.xSP)
+        XCTAssertLessThan(page.anchors[0].ySP, page.anchors[1].ySP)
+    }
+
     func testMarginsAreInertForPlainXYZButCannotBeLostUnderAMatrix() throws {
         let target = #"\pdfdest name{P}xyz\relax "#
         let plain = #"\noindent A"# + target + "B"
