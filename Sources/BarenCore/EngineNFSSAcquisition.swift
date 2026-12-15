@@ -22,6 +22,10 @@ struct NFSSBodyAcquisition {
     let fontNameMeaning: TeXMeaning
     let conditionState: [EngineJob.ConditionalFrame]
     var stage = Stage.acquisition
+    // This belongs to the entire pickup invocation. The real kernel's
+    // closing group can immediately run aftergroup tokens before pickup
+    // returns, and a live extractor can close and reopen the group itself.
+    var hasRunPackedTimesLoader = false
     var font: FontInstance?
     var newSubstitutionFont: FontInstance?
 }

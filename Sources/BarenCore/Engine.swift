@@ -129,9 +129,6 @@ struct TeXState {
     // Only completed native font acquisition may authorize an omitted cache
     // selector during output. Equal user assignments do not retain that origin.
     var nativeNFSSFontCaches: Set<TeXSymbol> = []
-    // Local to the genuine grouped Times definition admitted by the packed
-    // loader gate. Group restoration clears it, including on nested boxes.
-    var inPackedTimesFontDefinition = false
     var explSyntax: ([Int], Int)?
     var classOnlyKeys: Set<String> = []
     var keysPassedToPackages: Set<String> = []

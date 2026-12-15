@@ -127,10 +127,10 @@ extension EngineJob {
     }
 
     func setTextField(_ field: String, tokens: [TeXToken]) throws {
-        // The real extraction tail runs family and shape code after the
-        // loaded alias. A live callback can observe the deferred request
-        // before this group exits; the eager adapter cannot reproduce it.
-        if state.inPackedTimesFontDefinition && (field == "series" || field == "shape") {
+        // The family/shape hooks and any aftergroup tokens can observe
+        // the deferred request until the live pickup returns. Group
+        // restoration must not let the eager adapter bypass the guard.
+        if nfssBodyAcquisition?.hasRunPackedTimesLoader == true && (field == "series" || field == "shape") {
             throw fail("A deferred font request inside a packed Times font definition is unsupported")
         }
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }

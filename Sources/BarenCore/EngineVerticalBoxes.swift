@@ -468,7 +468,7 @@ extension EngineJob {
                 // The same loader used by the ordinary dispatcher, without
                 // that dispatcher's unrelated text and alignment bookkeeping.
                 try loadFontShape()
-                state.inPackedTimesFontDefinition = true
+                nfssBodyAcquisition?.hasRunPackedTimesLoader = true
             case "shipout":
                 try shipExplicitStoredBox(at: token.point)
             case "baren@standardoutputpage":

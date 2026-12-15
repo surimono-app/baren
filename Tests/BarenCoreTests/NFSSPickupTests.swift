@@ -378,6 +378,58 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testPackedTimesRejectsDeferredRequestsAcrossTheDefinitionGroupBoundary() throws {
+        for (setup, operation) in [
+            ("", #"\endgroup\fontshape{it}\begingroup"#),
+            ("", #"\endgroup\fontshape{n}\begingroup"#),
+            ("", #"\endgroup\fontseries{m}\begingroup"#),
+            (#"\def\latereq{\fontshape{n}\immediate\write16{TP:after-request}}"#, #"\aftergroup\latereq"#)
+        ] {
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = packedTimesSource(#"""
+                \#(setup)
+                \let\oldextract\extract@font
+                \def\define@newfont{%
+                  \def\extract@font{\immediate\write16{TP:post-loader}
+                    \#(operation)\oldextract}%
+                  \olddefine}
+                \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}\box8
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(operation), \(profile)") {
+                    XCTAssertTrue(String(describing: $0).contains("A deferred font request inside a packed Times font definition is unsupported"), "\($0)")
+                }
+                XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:post-loader"])
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesAllowsHarmlessAftergroupAndNestedGroupCallbacks() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let source = packedTimesSource(#"""
+            \def\marker{\immediate\write16{TP:aftergroup}}
+            \let\oldextract\extract@font
+            \def\define@newfont{\global\advance\loads by1\relax
+              \def\extract@font{%
+                \begingroup\immediate\write16{TP:nested}\endgroup
+                \aftergroup\marker\oldextract}%
+              \olddefine}
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+            \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8}\box8
+            {\fontsize{17.28}{22}\selectfont\hbox{B}}
+            {\fontshape{n}}
+            """#)
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:nested", "TP:aftergroup", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt",
+                "TP:box=817634/767798/0", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABX")
+        }
+    }
+
     func testPackedTimesKeepsLiveHooksAfterTheLoadedAlias() throws {
         for profile in [BarenEngineProfile.dvi, .standard] {
             let doc = try compile(packedTimesSource(#"""
