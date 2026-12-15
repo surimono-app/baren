@@ -139,6 +139,71 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testUnpublishedMathSelectorsCannotTriggerANewBodyDefinition() throws {
+        // With the stock article class the first formula defines both
+        // roman selectors globally. The original retains M, not N.
+        let optical = #"\DeclareMathSizes{10}{10}{7.5}{5}"#
+        for (size, declaration) in [("7", ""), ("5", ""), ("7.5", optical), ("7", optical)] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \#(declaration)
+            \begin{document}
+            \noindent $x^2$%
+            \gdef\marker{M}\let\orignew\define@newfont
+            \def\define@newfont{\gdef\marker{N}\orignew}%
+            {\fontsize{\#(size)}{9}\selectfont X}%
+            \let\define@newfont\orignew
+            \marker\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), size) {
+                XCTAssertTrue(String(describing: $0).contains("unpublished math selector: OT1/cmr/m/n/" + size), "\($0)")
+            }
+        }
+    }
+
+    func testChangedPickupCannotSkipFirstMathAlphabetActivation() throws {
+        for command in [#"\pickup@font"#, #"\define@newfont"#] {
+            // The original invokes each helper three times for the first
+            // independent alphabet load, but never on a same-size reuse.
+            let source = #"""
+            \documentclass{article}\makeatletter\newcount\picks
+            \begin{document}
+            \noindent $x^2$%
+            \let\original\#(command)
+            \def\#(command){\global\advance\picks1\relax\original}%
+            $\mathbf{X}$%
+            \let\#(command)\original
+            \typeout{PU:after=\the\picks}
+            Y\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), command) {
+                XCTAssertTrue(String(describing: $0).contains("unsupported: " + command.dropFirst()), "\($0)")
+            }
+            let reuse = source.replacingOccurrences(of: "$x^2$", with: #"$\mathbf{x}$"#)
+            let document = try compile(reuse)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("PU:") }, ["PU:after=0"])
+        }
+    }
+
+    func testOrdinarySelectionsAndProvenTextCachesRemainAvailableAfterMath() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\newcount\loads
+        \begin{document}
+        \noindent $x^2$%
+        {\fontsize{7}{9}\selectfont Z}%
+        \let\orignew\define@newfont
+        \def\define@newfont{\global\advance\loads1\relax\orignew}%
+        {\fontsize{7}{9}\selectfont X}%
+        \typeout{PU:hit=\the\loads}%
+        {\fontsize{9}{11}\selectfont Y}%
+        \typeout{PU:miss=\the\loads}%
+        \let\define@newfont\orignew
+        \end{document}
+        """#
+        let document = try compile(source)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("PU:") }, ["PU:hit=0", "PU:miss=1"])
+    }
+
     func testPickupCannotChangeRequestOrSwallowContinuation() throws {
         for (change, message) in [
             (#"\def\f@size{12}"#, "Changing the request"),

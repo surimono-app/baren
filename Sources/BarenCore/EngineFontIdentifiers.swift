@@ -6,6 +6,21 @@ struct FontIdentifiers {
     var names = [initial: "OT1/cmr/m/n/10"]
     var loaded = Set(["OT1/cmr/m/n/10"])
 
+    // Native math installation is global, but it does not publish every
+    // NFSS control sequence. Remember possible hits without manufacturing
+    // selector meanings. At saturation only an independently proven body
+    // cache can justify interpreting a changed pickup.
+    private var mathRomanSelectors: Set<String>? = []
+
+    mutating func noteMathRomanSelector(_ key: String) {
+        if mathRomanSelectors?.count == 4096 { mathRomanSelectors = nil }
+        mathRomanSelectors?.insert(key)
+    }
+
+    func mayHaveMathRomanSelector(_ key: String) -> Bool {
+        mathRomanSelectors?.contains(key) ?? true
+    }
+
     func printed(_ symbol: TeXSymbol) -> TeXSymbol {
         guard case .fontIdentifier(_, let font?) = symbol, let name = names[font] else { return symbol }
         return .fontIdentifier(name, font)
@@ -46,12 +61,21 @@ extension EngineJob {
     func registerMathFontIdentifiers(_ layout: MathLayout, parameters: MathParameters, only: Int? = nil) throws {
         guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives else { return }
         for family in 0...15 where only == nil || only == family {
-            guard let face = parameters.familyFaces[family] ?? Self.defaultSymbolFaces[family],
-                  parameters.declaredFonts[face] == nil else { continue }
-            // The .fd loader already recorded declared selectors, including
-            // substitution targets. The compact math path uses the same
-            // resolved instances as mathFamilySelection.
+            guard let face = parameters.familyFaces[family] ?? Self.defaultSymbolFaces[family] else { continue }
             for style in [MathStyle.text, .script, .scriptscript] {
+                if face == "OT1/cmr/m/n" || face == "OT1/cmr/bx/n" {
+                    // An optical substitution can install both the nominal
+                    // key (e.g. 7.5) and its target (7) in the original.
+                    let requested = layout.requestedSize(style), resolved = layout.size(style)
+                    fontIdentifiers.noteMathRomanSelector(face + "/" + nfssSizeString(requested))
+                    if requested != resolved {
+                        fontIdentifiers.noteMathRomanSelector(face + "/" + nfssSizeString(resolved))
+                    }
+                }
+                // The .fd loader already recorded declared selectors, including
+                // substitution targets. The compact math path uses the same
+                // resolved instances as mathFamilySelection.
+                guard parameters.declaredFonts[face] == nil else { continue }
                 let physical = try layout.font(family: family, style: style)
                 let font = FontInstance(name: physical.name, size: physical.size)
                 let size = face == "OMX/cmex/m/n" ? layout.requestedSize(style) : physical.size

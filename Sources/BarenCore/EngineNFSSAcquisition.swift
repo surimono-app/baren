@@ -447,6 +447,12 @@ extension EngineJob {
               let request = try directBodyFontRequest(), request.fields[1] == "cmr" else {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
+        // Publishing a fresh relax for a native math-only selector would
+        // turn an original hit into a miss and fire define@newfont again.
+        if !state.nativeNFSSFontCaches.contains(.control(request.key)),
+           fontIdentifiers.mayHaveMathRomanSelector(request.key) {
+            throw fail("Unsupported NFSS pickup for an unpublished math selector: " + request.key)
+        }
         try checkGlobalDefinitionsSupport(for: "selectfont")
         try checkBodySeriesPrimitives()
         try checkOmittedBodyFontHelpers(["curr@fontshape", "@forced@seriesfalse", "delayed@f@adjustment"])
