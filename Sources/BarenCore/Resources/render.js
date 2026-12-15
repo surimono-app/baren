@@ -313,7 +313,7 @@
           !Object.hasOwn(rasterTable, asset) || rasters.size >= 4096) throw new Error("Missing PNG resource");
       const {pixelWidth:w, pixelHeight:h, png} = rasterTable[asset];
       if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 1 || h < 1 ||
-          (decodedBytes += (3*w+1)*h) > 8388608 || typeof png !== "string" ||
+          typeof png !== "string" ||
           png.length < 60 || png.length > 1398104 || png.length % 4 !== 0 ||
           (encodedBytes += png.length) > 11200000 || !/^[a-zA-Z0-9+/]+={0,2}$/.test(png) ||
           !png.startsWith("iVBORw0KGgoAAAANSUhEUg")) throw new Error("Invalid PNG resource");
@@ -326,9 +326,12 @@
         return (pair >> (4 - bit % 6)) & 255;
       }
       function word(i) { return byte(i)*16777216 + byte(i+1)*65536 + byte(i+2)*256 + byte(i+3); }
-      if (word(16) !== w || word(20) !== h || word(24) !== 0x08020000 || byte(28) !== 0) {
+      const format = word(24);
+      if (word(16) !== w || word(20) !== h || (format !== 0x08020000 && format !== 0x08060000) || byte(28) !== 0) {
         throw new Error("Unexpected PNG format or dimensions");
       }
+      const channels = format === 0x08060000 ? 4 : 3;
+      if ((decodedBytes += (channels*w+1)*h) > 8388608) throw new Error("Invalid PNG resource");
       const id = imageID(), href = "data:image/png;base64," + png;
       if (typeof Image === "function") imageLoads.push(href);
       const defs = make("defs");

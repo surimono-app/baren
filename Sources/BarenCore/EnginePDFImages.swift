@@ -4,7 +4,7 @@ import FoundationEssentials
 import Foundation
 #endif
 
-/// One validated, unmodified, non-interlaced RGB8 PNG in the virtual input.
+/// One validated, unmodified, non-interlaced RGB8 or RGBA8 PNG in the virtual input.
 /// The same stream can be used by several placements on different pages.
 public struct PageRaster: Codable, Sendable {
     public let pixelWidth, pixelHeight: Int
@@ -22,6 +22,8 @@ struct PDFImageBox: Sendable, Equatable {
     var clips = false
     var vector: [PDFDrawing]? = nil
     var formObject: Int? = nil
+    // Each RGBA scan owns a mask, even if its PNG bytes are shared.
+    var alphaImage: Int? = nil
 
     /// A form's clip belongs to the form, not to the image inside it.
     /// Convert the downward TeX baseline offset to upward PDF coordinates.
@@ -47,8 +49,17 @@ struct PDFImageWrites {
     private var pending: [String: Pending] = [:]
     private var sourceOf: [Int: (path: String, objects: Int)] = [:]
     private var forms = Set<Int>()
-    private(set) var count = 0
+    private var masks = Set<Int>()
+    private var importedObjects = 0
+    private var groupReserved = false
+
+    // The first RGBA scan reserves one shared transparency group. Its
+    // dictionary is written only with the first mask. Each mask is itself
+    // a stream and cannot be placed in a compressed object stream.
+    mutating func reserveTransparencyGroup() { groupReserved = true }
     var formCount: Int { forms.count }
+    var importedDictionaries: Int { importedObjects + (masks.isEmpty ? 0 : 1) }
+    var count: Int { formCount + importedObjects + masks.count + (groupReserved ? 1 : 0) }
     var pages = 0
     var fonts = Set<String>()
 
@@ -63,9 +74,10 @@ struct PDFImageWrites {
     }
 
     mutating func include(_ box: PDFImageBox) {
-        if let id = box.formObject, forms.insert(id).inserted { count += 1 }
+        if let id = box.formObject { forms.insert(id) }
+        if let id = box.alphaImage { masks.insert(id) }
         guard let file = sourceOf.removeValue(forKey: box.asset), var open = pending[file.path] else { return }
-        if !open.copied { count += file.objects }
+        if !open.copied { importedObjects += file.objects }
         open.copied = true
         open.remaining -= 1
         pending[file.path] = open.remaining == 0 ? nil : open
@@ -171,29 +183,38 @@ extension EngineJob {
         let bytes: Data
         switch input.file {
         case .bytes(let data), .decodedUTF8(_, let data): bytes = data
-        case .text: throw fail("Expected a binary RGB PNG input", at: point)
+        case .text: throw fail("Expected a binary RGB or RGBA PNG input", at: point)
         }
         let id = try nextPDFAssetID(at: point)
-        let asset: Int, width: Int64, height: Int64
+        let asset: Int, width: Int64, height: Int64, metrics: RGBPNG.Metrics
         do {
             let density = state.pdfIntegerParameters.imageResolution
             if let known = pdfImages.validated[bytes] {
                 asset = known.id
-                (width, height) = try known.metrics.dimensions(fallbackDPI: density)
+                metrics = known.metrics
             } else {
                 let png = try RGBPNG(Array(bytes), remaining: ProjectInputs.jobLimit - pdfImages.decodedBytes)
-                let metrics = png.metrics
-                (width, height) = try metrics.dimensions(fallbackDPI: density)
+                metrics = png.metrics
                 asset = id
                 pdfImages.decodedBytes += png.scanlineBytes
                 pdfImages.validated[bytes] = (id, metrics)
                 pdfImages.assets[id] = PageRaster(pixelWidth: metrics.width, pixelHeight: metrics.height, png: bytes)
             }
+            (width, height) = try metrics.dimensions(fallbackDPI: density)
         } catch let error as BarenError {
             throw fail(error.description, at: point)
         }
-        pdfImages.images[id] = PDFImageBox(asset: asset, width: width, height: height,
-                                          pixelBoxWidth: width, pixelBoxHeight: height)
+        if metrics.hasAlpha {
+            guard let header = pdfResources.header, header.major > 1 || header.minor >= 4 else {
+                throw fail("RGBA PNG requires PDF 1.4 or later", at: point)
+            }
+            pdfImages.written.reserveTransparencyGroup()
+        }
+        let box = PDFImageBox(asset: asset, width: width, height: height,
+                              pixelBoxWidth: width, pixelBoxHeight: height,
+                              alphaImage: metrics.hasAlpha ? id : nil)
+        pdfImages.images[id] = box
+        if immediate { pdfImages.written.include(box) }
         pdfImages.lastImage = id
     }
 
@@ -212,13 +233,13 @@ extension EngineJob {
               page.rules.count == 1, let marker = page.rules.first,
               case .pdfImage(let inner)? = marker.pgf?.body, !inner.clips,
               page.paintOrder?.allSatisfy({ $0.kind == "rule" && $0.index == 0 }) != false else {
-            throw fail("Expected one untransformed RGB PNG or converted EPS image in a PDF form", at: point)
+            throw fail("Expected one untransformed PNG or converted EPS image in a PDF form", at: point)
         }
         takeBox(index)
         let form = PDFImageBox(asset: inner.asset, width: box.width, height: box.height,
                                pixelBoxWidth: inner.width, pixelBoxHeight: inner.height,
                                left: marker.xSP, baseline: marker.ySP, clips: true,
-                               vector: inner.vector, formObject: id)
+                               vector: inner.vector, formObject: id, alphaImage: inner.alphaImage)
         pdfImages.forms[id] = form
         if immediate { pdfImages.written.include(form) }
         pdfImages.lastForm = id

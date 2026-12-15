@@ -6,6 +6,7 @@ struct RGBPNG {
     /// register. A new image object can refer to previously validated bytes.
     struct Metrics {
         let width, height: Int
+        let hasAlpha: Bool
         let dpiX, dpiY: Int64
 
         func dimensions(fallbackDPI: Int64) throws -> (width: Int64, height: Int64) {
@@ -50,6 +51,7 @@ struct RGBPNG {
             data[i..<(i + 4)].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         }
         var width = 0, height = 0, x: Int64 = 0, y: Int64 = 0
+        var channels = 0
         var offset = 8, sawPhysical = false, sawData = false, sawEnd = false
         var compressed: [UInt8] = []
         let budget = min(remaining, ProjectInputs.jobLimit)
@@ -65,11 +67,15 @@ struct RGBPNG {
             guard width > 0 || kind == 0x49484452 else { throw BarenError("Missing initial PNG header") }
             switch kind {
             case 0x49484452: // IHDR
-                guard offset == 8, size == 13, data[(start + 8)..<end].elementsEqual([8, 2, 0, 0, 0]) else {
-                    throw BarenError("Expected one non-interlaced 8-bit RGB PNG header")
+                guard offset == 8, size == 13, data[start + 8] == 8,
+                      data[start + 9] == 2 || data[start + 9] == 6,
+                      data[(start + 10)..<end].elementsEqual([0, 0, 0]) else {
+                    throw BarenError("Expected one non-interlaced 8-bit RGB or RGBA PNG header")
                 }
+                channels = data[start + 9] == 6 ? 4 : 3
                 guard let w = Int(exactly: word(start)), let h = Int(exactly: word(start + 4)),
-                      w > 0, h > 0, budget >= 4, w <= (budget - 1) / 3, h <= budget / (1 + 3 * w) else {
+                      w > 0, h > 0, budget > channels, w <= (budget - 1) / channels,
+                      h <= budget / (1 + channels * w) else {
                     throw BarenError("Invalid or oversized PNG dimensions")
                 }
                 width = w
@@ -105,17 +111,17 @@ struct RGBPNG {
             offset = end + 4
         }
         guard sawEnd else { throw BarenError("Missing PNG end chunk") }
-        metrics = Metrics(width: width, height: height, dpiX: x, dpiY: y)
-        scanlineBytes = (3 * width + 1) * height
+        metrics = Metrics(width: width, height: height, hasAlpha: channels == 4, dpiX: x, dpiY: y)
+        scanlineBytes = (channels * width + 1) * height
         var stream = try PNGInflate(compressed)
         var filtered = try stream.decode(expected: scanlineBytes)
-        try Self.reconstruct(&filtered, stride: width * 3, rows: height)
+        try Self.reconstruct(&filtered, stride: width * channels, rows: height, channels: channels)
         pixels = filtered
     }
 
     // Decode in place. The three predictor bytes always come from the
     // reconstructed prefix, before the next unread scanline or sample.
-    private static func reconstruct(_ bytes: inout [UInt8], stride: Int, rows: Int) throws {
+    private static func reconstruct(_ bytes: inout [UInt8], stride: Int, rows: Int, channels: Int) throws {
         var source = 0, target = 0
         for row in 0..<rows {
             let filter = bytes[source]
@@ -123,9 +129,9 @@ struct RGBPNG {
             guard filter <= 4 else { throw BarenError("Invalid PNG scanline filter") }
             for column in 0..<stride {
                 if target.isMultiple(of: 16384) { try JobDeadline.check() }
-                let a = column >= 3 ? bytes[target - 3] : 0
+                let a = column >= channels ? bytes[target - channels] : 0
                 let b = row > 0 ? bytes[target - stride] : 0
-                let c = column >= 3 && row > 0 ? bytes[target - stride - 3] : 0
+                let c = column >= channels && row > 0 ? bytes[target - stride - channels] : 0
                 let predictor: UInt8
                 switch filter {
                 case 1: predictor = a

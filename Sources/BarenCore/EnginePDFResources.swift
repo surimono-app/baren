@@ -27,9 +27,9 @@ struct PDFPageResources {
     var header: Header?
     func objectStreamCount(including images: PDFImageWrites) -> Int {
         guard let header, header.compressObjects else { return 0 }
-        // At level one pdfTeX compresses local dictionaries, but leaves
-        // objects copied from a PDF uncompressed until level two.
-        let written = header.compressImports ? images.count : images.formCount
+        // Imported PDF objects and the PNG transparency group require
+        // level two, while local form dictionaries already use level one.
+        let written = images.formCount + (header.compressImports ? images.importedDictionaries : 0)
         // /Page and /Resources are compressible. The page content stream
         // is not. Parents and fonts are only reserved until finalization.
         let total = objects.count + written + 2 * images.pages
