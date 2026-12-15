@@ -320,6 +320,28 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
         XCTAssertTrue(penalty.messages.contains("BAREN-LAST=0.0pt"))
     }
 
+    func testTailAdjustmentGlueContributesBeforeTheFirstReadAfterPar() throws {
+        for (skip, shrink) in [("5pt", "0.0pt"), ("5pt minus 2pt", "2.0pt")] {
+            let doc = try adjusted(#"""
+            \vrule width0pt height515pt B\vadjust{\vskip\#(skip)}\par
+            \typeout{OBS=\the\pagetotal/\the\pageshrink}
+            \ifdim\pagetotal>517pt \hbox{G}\else \hbox{H}\fi
+            """#)
+            XCTAssertEqual(texts(doc), ["BG"])
+            XCTAssertTrue(doc.messages.contains("OBS=520.0pt/\(shrink)"), "\(doc.messages)")
+        }
+    }
+
+    func testOrdinaryVerticalGlueStillWaitsForItsOwnBuildPageTrigger() throws {
+        let doc = try adjusted(#"""
+        \vrule width0pt height515pt B\par\vskip5pt minus2pt
+        \typeout{PENDING=\the\pagetotal/\the\pageshrink}
+        \par\typeout{SEEN=\the\pagetotal/\the\pageshrink}
+        """#)
+        XCTAssertTrue(doc.messages.contains("PENDING=515.0pt/0.0pt"), "\(doc.messages)")
+        XCTAssertTrue(doc.messages.contains("SEEN=520.0pt/2.0pt"), "\(doc.messages)")
+    }
+
     func testGlueAfterAForcedPenaltyIsDiscardedAtTheNextPageTop() throws {
         let doc = try adjusted(#"A\vadjust{\penalty-10000\vskip8pt}B\hfil\break C\par\noindent D"#)
         XCTAssertEqual(texts(doc), ["AB", "CD"])

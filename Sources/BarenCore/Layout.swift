@@ -6841,6 +6841,11 @@ struct ParagraphLayout {
                         switch node {
                         case let .glue(glue):
                             try insertVerticalGlue(glue)
+                            // The paragraph's build_page includes glue
+                            // migrated with its final line. Unlike a standalone
+                            // vertical skip it is visible to the next read,
+                            // even if no following penalty consumes it.
+                            contributeSpacing()
                         case let .zeroHeightRule(id):
                             // The adjustment does not change prev_depth
                             // for the next baseline in the paragraph.
