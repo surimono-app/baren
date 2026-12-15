@@ -1390,8 +1390,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 118873,
-      "sha256": "ddeabeb0148b9234778ad0785e7ac9269f3f3db4623faaf6d3d46aa2b7905e81",
+      "bytes": 119269,
+      "sha256": "297acf8688fccd448a8a6f476dd2a7acb730614c8283b01d42f54b3922a5fa0f",
       "mode": "100644"
     },
     {
@@ -1960,8 +1960,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFImages.swift",
-      "bytes": 8141,
-      "sha256": "fe50c647adfe759b260d4c8fb88ce0116a46e200b223995b74cecaf673921a69",
+      "bytes": 9627,
+      "sha256": "e336267942e084b1f5f417a13327ab85c5ae88b022b4dca5bf0289d8cefdb29d",
       "mode": "100644"
     },
     {
@@ -1978,8 +1978,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFResources.swift",
-      "bytes": 8374,
-      "sha256": "a9e9faf4d4e0f4992591eacdf4fb0850e42eb7b893e75c665041159f32a48bf0",
+      "bytes": 8942,
+      "sha256": "00f023e17b9aa45fe068e653f04ccfbdf2283015febdf1447080c799695f4b75",
       "mode": "100644"
     },
     {
@@ -2272,8 +2272,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 42900,
-      "sha256": "848cea0973064e4b55c4fab578d0db647e41b786430fd97d012205e7f0f0cb5e",
+      "bytes": 43007,
+      "sha256": "7d1925d8f66ab3dd3b4794b76d5e49074acef336951a0b32744f10feed0796ae",
       "mode": "100644"
     },
     {
@@ -5194,8 +5194,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/EPSArtworkTests.swift",
-      "bytes": 18216,
-      "sha256": "6910ef3ae4d85ed133d782a48a4a4d55726e3e8132001778ebcefb60b8a09b29",
+      "bytes": 20834,
+      "sha256": "24b0a87246a65ff8abbb1235505beafae68bbb2dad3ac8ac1f7ba1a51556e7d8",
       "mode": "100644"
     },
     {
@@ -6394,8 +6394,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFImageTests.swift",
-      "bytes": 18581,
-      "sha256": "f904dbf37265d57499e9cbaccd4499f51084ffd5c88667227627d406a29890ce",
+      "bytes": 19856,
+      "sha256": "dfe0ef62fc6162f8fd3df28d3b935fafd1c1dcf02862b8d2b23f9432978a7fd8",
       "mode": "100644"
     },
     {

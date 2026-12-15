@@ -96,6 +96,44 @@ final class EPSArtworkTests: XCTestCase {
     private let conversion = #"\immediate\write18{repstopdf --outfile=band-eps-converted-to.pdf band.eps}"#
     private let inclusion = #"\pdfximage cropbox {band-eps-converted-to.pdf}\pdfrefximage\pdflastximage"#
 
+    func testImmediateObjectsAccountForImportedResourcesOncePerSource() throws {
+        let image = #"\pdfximage{band-eps-converted-to.pdf}\typeout{NUMBER=\the\pdflastximage}"#
+        let emitted = #"\immediate"# + image
+        for (param, second) in [("", 5), (#"\pdfobjcompresslevel=0 "#, 4), (#"\pdfminorversion=4 "#, 4),
+                                (#"\pdfobjcompresslevel=1 "#, 4), (#"\pdfobjcompresslevel=3 "#, 5)] {
+            let doc = try compile(param + conversion + emitted + emitted + image +
+                #"\pdfrefximage\pdflastximage"#, profile: .pdfTeX)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NUMBER=") },
+                           ["NUMBER=1", "NUMBER=\(second)", "NUMBER=\(second + 1)"])
+            XCTAssertEqual(doc.pages.first?.paths?.count, 2)
+        }
+        let fill = body.replacingOccurrences(of: "rectstroke", with: "rectfill")
+        let plain = try compile(conversion + emitted + image + "A", fill, profile: .pdfTeX)
+        XCTAssertTrue(plain.messages.contains("NUMBER=4"))
+        let deferred = try compile(conversion + image + image + "A", profile: .pdfTeX)
+        XCTAssertTrue(deferred.messages.contains("NUMBER=2"))
+    }
+
+    func testImmediateFormWritesResourceAndImageButNotTheBoxTwice() throws {
+        let form = #"\setbox0=\hbox{\pdfrefximage1}\immediate\pdfxform0"#
+        let doc = try compile(conversion + #"\pdfximage{band-eps-converted-to.pdf}"#
+            + form + form + #"\pdfximage{band-eps-converted-to.pdf}\typeout{NEXT=\the\pdflastximage}\pdfrefxform2"#,
+            profile: .pdfTeX)
+        XCTAssertTrue(doc.messages.contains("NEXT=9"))
+        let local = try compile(#"\pdfobjcompresslevel=1 "# + conversion + #"\pdfximage{band-eps-converted-to.pdf}"#
+            + form + #"\pdfximage{band-eps-converted-to.pdf}\typeout{NEXT=\the\pdflastximage}A"#, profile: .pdfTeX)
+        XCTAssertTrue(local.messages.contains("NEXT=7"))
+        XCTAssertEqual(doc.pages.first?.paths?.count, 2)
+        let uncompressed = try compile(#"\pdfobjcompresslevel=0 "# + conversion +
+            #"\pdfximage{band-eps-converted-to.pdf}"# + form + form +
+            #"\pdfximage{band-eps-converted-to.pdf}\typeout{NEXT=\the\pdflastximage}A"#, profile: .pdfTeX)
+        XCTAssertTrue(uncompressed.messages.contains("NEXT=8"))
+        XCTAssertThrowsError(try compile(conversion + #"\immediate\pdfximage{band-eps-converted-to.pdf}\pdfrefximage2"#,
+                                         profile: .pdfTeX)) { error in
+            XCTAssertTrue(String(describing: error).contains("Unknown PDF image or form reference"))
+        }
+    }
+
     func testImmediatePDFConversionUsesNaturalBoxAndOrderedVectorContent() throws {
         let prefix = conversion + #"\pdfximage page 1 cropbox {band-eps-converted-to.pdf}"#
         let doc = try compile(prefix + #"A\pdfrefximage\pdflastximage B"#, profile: .pdfTeX)

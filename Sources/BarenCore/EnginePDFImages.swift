@@ -21,6 +21,7 @@ struct PDFImageBox: Sendable, Equatable {
     var baseline: Int64 = 0
     var clips = false
     var vector: [PDFDrawing]? = nil
+    var formObject: Int? = nil
 
     /// A form's clip belongs to the form, not to the image inside it.
     /// Convert the downward TeX baseline offset to upward PDF coordinates.
@@ -34,7 +35,31 @@ struct PDFImageBox: Sendable, Equatable {
     }
 }
 
+/// Extra pdfTeX object numbers belong to written resources, not scanned
+/// image nodes. Two main XObjects for one source share its imported objects.
+/// A clipped form, in contrast, needs its own resource dictionary.
+struct PDFImageWrites {
+    private var imports = Set<String>()
+    private var forms = Set<Int>()
+    var formCount: Int { forms.count }
+    private(set) var count = 0
+
+    mutating func include(_ box: PDFImageBox, sources: [Int: PDFImageStore.Source]) {
+        if let id = box.formObject, forms.insert(id).inserted { count += 1 }
+        if let source = sources[box.asset], imports.insert(source.path).inserted {
+            count += source.importedObjects
+        }
+    }
+}
+
 struct PDFImageStore {
+    struct Source {
+        let path: String
+        let importedObjects: Int
+    }
+
+    var sources: [Int: Source] = [:]
+    var immediate = PDFImageWrites()
     var assets: [Int: PageRaster] = [:]
     var validated: [Data: (id: Int, metrics: RGBPNG.Metrics)] = [:]
     var images: [Int: PDFImageBox] = [:]
@@ -57,10 +82,14 @@ extension EngineJob {
             let kind = pattern ? "pattern" : "image"
             throw fail("PDF \(kind) object numbering after shipout or outside the supported range is unsupported", at: point)
         }
-        return pdfResources.reserved + pdfResources.objectStreamCount + count + 1
+        let extra = pdfImages.immediate.count
+        guard let streams = pdfResources.objectStreamCount(including: pdfImages.immediate) else {
+            throw fail("PDF image resources exceed the supported object stream", at: point)
+        }
+        return pdfResources.reserved + streams + count + extra + 1
     }
 
-    func scanPDFImage(at point: SourcePoint) throws {
+    func scanPDFImage(at point: SourcePoint, immediate: Bool = false) throws {
         try checkPDFHeader(at: point)
         guard !isPackingRunningHead, !isPackingStandardOutputLayer, !inMathMode else {
             throw fail("A PDF image in this output context is unsupported", at: point)
@@ -79,8 +108,11 @@ extension EngineJob {
         }
         if let asset = io.convertedEPS[input.path]?.image {
             let id = try nextPDFAssetID(at: point)
-            pdfImages.images[id] = PDFImageBox(asset: id, width: asset.widthSP, height: asset.heightSP,
+            let box = PDFImageBox(asset: id, width: asset.widthSP, height: asset.heightSP,
                 pixelBoxWidth: asset.widthSP, pixelBoxHeight: asset.heightSP, vector: asset.commands)
+            pdfImages.images[id] = box
+            pdfImages.sources[id] = .init(path: input.path, importedObjects: asset.importedObjectCount)
+            if immediate { pdfImages.immediate.include(box, sources: pdfImages.sources) }
             pdfImages.lastImage = id
             return
         }
@@ -113,7 +145,7 @@ extension EngineJob {
         pdfImages.lastImage = id
     }
 
-    func scanPDFImageForm(at point: SourcePoint) throws {
+    func scanPDFImageForm(at point: SourcePoint, immediate: Bool = false) throws {
         let index = try boxIndex()
         guard !inMathMode, !isPackingRunningHead, !isPackingStandardOutputLayer,
               let box = state.boxes[index], box.verticalList == nil, box.depth == 0,
@@ -131,10 +163,12 @@ extension EngineJob {
             throw fail("Expected one untransformed RGB PNG or converted EPS image in a PDF form", at: point)
         }
         takeBox(index)
-        pdfImages.forms[id] = PDFImageBox(asset: inner.asset, width: box.width, height: box.height,
-                                         pixelBoxWidth: inner.width, pixelBoxHeight: inner.height,
-                                         left: marker.xSP, baseline: marker.ySP, clips: true,
-                                         vector: inner.vector)
+        let form = PDFImageBox(asset: inner.asset, width: box.width, height: box.height,
+                               pixelBoxWidth: inner.width, pixelBoxHeight: inner.height,
+                               left: marker.xSP, baseline: marker.ySP, clips: true,
+                               vector: inner.vector, formObject: id)
+        pdfImages.forms[id] = form
+        if immediate { pdfImages.immediate.include(form, sources: pdfImages.sources) }
         pdfImages.lastForm = id
     }
 
