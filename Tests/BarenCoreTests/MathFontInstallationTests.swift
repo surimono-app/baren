@@ -142,3 +142,118 @@ final class MathFontInstallationTests: XCTestCase {
         }
     }
 }
+
+extension MathFontInstallationTests {
+    private func stockSymbolFixture(
+        symbols: String? = nil, extensions: String? = nil, preamble: String = "", body: String
+    ) -> String {
+        let declaredSymbols = symbols.map {
+            "\\DeclareFontFamily{OMS}{cmsy}{}\\DeclareFontShape{OMS}{cmsy}{m}{n}{\($0)}{}"
+        } ?? ""
+        let declaredExtensions = extensions.map {
+            "\\DeclareFontFamily{OMX}{cmex}{}\\DeclareFontShape{OMX}{cmex}{m}{n}{\($0)}{}"
+        } ?? ""
+        return #"\documentclass{probe}\DeclareMathSizes{10}{10}{7}{5}\pagestyle{empty}"#
+            + declaredSymbols + declaredExtensions + preamble + #"\begin{document}"#
+            + body + #"\end{document}"#
+    }
+
+    private func compileStockSymbolFixture(_ source: String) throws -> CompilationOutput {
+        try Baren.compileProject(
+            entry: "main.tex",
+            files: ["main.tex": source,
+                    "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#],
+            fontProfile: .computerModern, engineProfile: .dvi
+        )
+    }
+
+    func testInlineMathRejectsAHoleInAnyResolvedStockSymbolStyle() throws {
+        let invalid = [
+            "<5>cmsy5<7>cmsy7<10>cmr10",
+            "<5>cmsy5<7>cmr10<10>cmsy10",
+            "<5>cmr10<7>cmsy7<10>cmsy10",
+        ]
+        for shape in invalid {
+            let source = stockSymbolFixture(symbols: shape, body: "$x$")
+            XCTAssertThrowsError(try compileStockSymbolFixture(source), shape) {
+                XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient symbol fonts"))
+            }
+        }
+    }
+
+    func testEmptyInlineMathStillChecksSymbolsAndTheyTakePriority() throws {
+        let badSymbols = "<5>cmsy5<7>cmr10<10>cmsy10"
+        let badExtensions = "<5>cmex10<7>cmr10<10>cmex10"
+        for source in [
+            stockSymbolFixture(symbols: badSymbols, body: "$ $"),
+            stockSymbolFixture(symbols: badSymbols, extensions: badExtensions, body: "$x$"),
+        ] {
+            XCTAssertThrowsError(try compileStockSymbolFixture(source)) {
+                XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient symbol fonts"))
+            }
+        }
+    }
+
+    func testSymbolCheckRunsAtFormulaCloseAfterTheBody() throws {
+        let source = stockSymbolFixture(symbols: "<5>cmsy5<7>cmr10<10>cmsy10",
+                                        body: #"$\global\count200=123 x$"#)
+        let job = try probe(source, profile: .dvi)
+        XCTAssertThrowsError(try job.run("main.tex")) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient symbol fonts"))
+        }
+        XCTAssertEqual(job.state.counts[200], 123)
+    }
+
+    func testStockSymbolCheckLeavesTextOnlyAndValidFormulaOutputUnchanged() throws {
+        let badSymbols = "<5>cmr10<7>cmr10<10>cmr10"
+        let badExtensions = "<5>cmex10<7>cmr10<10>cmex10"
+        let text = stockSymbolFixture(symbols: badSymbols, extensions: badExtensions, body: "Plain")
+        XCTAssertEqual(try compileStockSymbolFixture(text).document.pages.count, 1)
+
+        let body = #"$x_i^2+1+\frac{a}{b}$"#
+        let implicit = try compileStockSymbolFixture(stockSymbolFixture(body: body))
+        let explicit = try compileStockSymbolFixture(stockSymbolFixture(
+            symbols: "<5>cmsy5<7>cmsy7<10>cmsy10", body: body
+        ))
+        func geometry(_ document: PageDocument) -> [String] {
+            document.pages.flatMap { page -> [String] in
+                let glyphs = page.runs.map { run -> String in
+                    let font = run.texFont ?? "-"
+                    let slot = run.texSlot.map { String($0) } ?? "-"
+                    return "glyph \(run.text) \(font) \(slot) \(run.xSP) \(run.ySP) \(run.sizeSP) \(run.advanceSP)"
+                }
+                let rules = page.rules.map { "rule \($0.xSP) \($0.ySP) \($0.widthSP) \($0.heightSP)" }
+                return ["page \(page.widthSP) \(page.heightSP)"] + glyphs + rules
+            }
+        }
+        XCTAssertEqual(geometry(implicit.document), geometry(explicit.document))
+    }
+
+    func testRedeclarationUsesTheCachedPhysicalFontThenChecksAFreshSize() throws {
+        let preamble = #"""
+        \DeclareMathSizes{12}{12}{8}{6}
+        \setbox2=\hbox{$x$}
+        \DeclareFontShape{OMS}{cmsy}{m}{n}{<5>cmsy5<6>cmsy6<7>cmr10<8>cmr10<10>cmsy10<12>cmsy10}{}
+        """#
+        let first = "<5>cmsy5<6>cmsy6<7>cmsy7<8>cmsy8<10>cmsy10<12>cmsy10"
+        let warm = stockSymbolFixture(symbols: first, preamble: preamble,
+                                      body: #"$\typeout{CACHED:\fontname\scriptfont2}x$"#)
+        XCTAssertEqual(try compileStockSymbolFixture(warm).document.messages, ["CACHED:cmsy7"])
+
+        let fresh = stockSymbolFixture(symbols: first, preamble: preamble,
+                                       body: #"\fontsize{12pt}{14pt}\selectfont$x$"#)
+        XCTAssertThrowsError(try compileStockSymbolFixture(fresh)) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient symbol fonts"))
+        }
+    }
+
+    func testDeclaredBadSymbolsDoNotDisplaceTheEarlierUnresolvedCompactOperator() throws {
+        let source = stockSymbolFixture(
+            symbols: "<5>cmsy5<7>cmr10<10>cmsy10",
+            preamble: #"\DeclareSymbolFont{operators}{OT1}{ztmcm}{m}{n}"#, body: "$1$"
+        )
+        XCTAssertThrowsError(try compileStockSymbolFixture(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable math font for family 0: OT1/ztmcm/m/n"))
+        }
+    }
+}
