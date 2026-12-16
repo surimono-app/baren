@@ -17,6 +17,7 @@ from fontTools.t1Lib import T1Font
 from fontTools.ttLib import TTFont
 
 from build_cm_glyph_assets import RES, ROOT, display_face
+from psnfss_vf import VFBindingError, bind_physical_tfms, checked_vpl_fonts, read_vf_binding
 from psnfss_vpl import GlyphPlacement, VPLPacketError, compile_packet
 
 NAMES = ('ptmr7t', 'ptmri7t', 'ptmro7t', 'ptmrc7t', 'ptmb7t', 'ptmbi7t', 'ptmbo7t', 'ptmbc7t', 'ptmr8t', 'ptmri8t', 'ptmro8t', 'ptmrc8t', 'ptmb8t', 'ptmbi8t', 'ptmbo8t', 'ptmbc8t')
@@ -158,16 +159,31 @@ def build(tree, termes, target, family=TIMES):
         vector = t1 if cork else ot1
         raw = source(f'fonts/tfm/adobe/{family.directory}/{name}.tfm')
         vf = source(f'fonts/vf/adobe/{family.directory}/{name}.vf')
+        try:
+            binding = read_vf_binding(raw.read_bytes(), vf.read_bytes())
+            physical_directory = tree / 'fonts/tfm/adobe' / family.directory
+            physical_metrics = {face: (physical_directory / (face + '.tfm')).read_bytes()
+                                for face in sorted({font.name for font in binding.fonts})}
+            checksums = bind_physical_tfms(binding, physical_metrics)
+        except VFBindingError as error:
+            raise ValueError(f'{name}: {error}') from error
+        # Restrict the decoder to the same nonrecursive metric directory used
+        # by PhysicalFont. Kpathsea tries the dotted program-specific variable
+        # before the underscored variant and the generic variable.
+        converter_env = dict(os.environ, TFMFONTS=str(physical_directory), LC_ALL='C')
+        converter_env['TFMFONTS.vftovp'] = str(physical_directory)
         result_file = subprocess.run(['vftovp', '-charcode-format=octal', vf, raw], check=True,
                                      capture_output=True, text=True,
-                                     env=dict(os.environ, TFMFONTS=str(tree/'fonts/tfm')+'//', LC_ALL='C'))
+                                     env=converter_env)
         chars = TFM(str(raw)).chars
         nodes = vpl_tree(result_file.stdout)
+        try:
+            mapped = checked_vpl_fonts(nodes, binding, checksums)
+        except VFBindingError as error:
+            raise ValueError(f'{name}: {error}') from error
         fonts, glyphs, slots, missing = {}, {}, ['.notdef']*256, {}
-        for node in (n for n in nodes if n[0] == 'MAPFONT'):
-            prop = {n[0]: n[1:] for n in node[3:]}
-            fonts[int(node[2])] = PhysicalFont(prop['FONTNAME'][0], float(prop['FONTAT'][1]),
-                                               inputs, fontmap, base, tree, termes, family)
+        for index, physical, scale in mapped:
+            fonts[index] = PhysicalFont(physical, scale, inputs, fontmap, base, tree, termes, family)
         for node in (n for n in nodes if n[0] == 'CHARACTER'):
             slot = int(node[2], 8)
             label = vector[slot] if cork else {138: 'Lslash', 170: 'lslash'}.get(slot, vector[slot])
