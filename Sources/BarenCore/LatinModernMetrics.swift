@@ -29,8 +29,13 @@ enum LatinModernMetrics {
         return result
     }
 
+    // Only an exact member of the existing embedded catalog qualifies.
+    static func bundledMetric(named name: String) throws -> TeXFontMetrics? {
+        try catalog.get()[name]
+    }
+
     static func metrics(named name: String) throws -> TeXFontMetrics {
-        guard let font = try catalog.get()[name] else { throw BarenError("Unsupported Latin Modern font " + name) }
+        guard let font = try bundledMetric(named: name) else { throw BarenError("Unsupported Latin Modern font " + name) }
         return font
     }
 }

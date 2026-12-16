@@ -362,3 +362,56 @@ extension MathFontInstallationTests {
         catch { XCTAssertTrue(String(describing: error).contains("Insufficient symbol fonts")) }
     }
 }
+
+extension MathFontInstallationTests {
+    func testKnownMixedStockSymbolRolesCheckCompactAndPackedMetrics() throws {
+        for shape in [
+            "<5>cmsy5<7>lmsy7<10>cmr10",
+            "<5>cmsy5<7>rm-lmr7<10>cmsy10",
+        ] {
+            let source = stockSymbolFixture(symbols: shape, body: "$x$")
+            XCTAssertThrowsError(try compileStockSymbolFixture(source), shape) {
+                XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient symbol fonts"))
+            }
+        }
+    }
+
+    func testKnownMixedStockSymbolsPreservePhysicalSelectionAndDiagnosticOrder() throws {
+        let valid = "<5>cmsy5<7>lmsy7<10>cmsy10"
+        let body = #"$\typeout{SELECTED:\fontname\scriptfont2}x^{\leq}$"#
+        let rendered = try compileStockSymbolFixture(stockSymbolFixture(symbols: valid, body: body))
+        XCTAssertEqual(rendered.document.messages, ["SELECTED:lmsy7"])
+        XCTAssertTrue(rendered.document.pages.flatMap(\.runs).contains { $0.texFont == "lmsy7" })
+
+        let badExtension = "<5>cmex10<7>cmr10<10>cmex10"
+        let deficiency = stockSymbolFixture(symbols: valid, extensions: badExtension, body: "$x$")
+        XCTAssertThrowsError(try compileStockSymbolFixture(deficiency)) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient extension fonts"))
+        }
+        let both = stockSymbolFixture(symbols: "<5>cmsy5<7>lmsy7<10>cmr10", extensions: badExtension, body: "$x$")
+        XCTAssertThrowsError(try compileStockSymbolFixture(both)) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient symbol fonts"))
+        }
+    }
+
+    func testUnavailableDeclaredMetricIsNotReclassifiedAsAnInsufficientParameter() throws {
+        let unavailable = "barenmixedmetricnotpresent7"
+        let incomplete = stockSymbolFixture(
+            symbols: "<5>cmsy5<7>\(unavailable)<10>cmr10",
+            body: #"$\typeout{SELECTED:\fontname\scriptfont2}x$"#
+        )
+        XCTAssertThrowsError(try compileStockSymbolFixture(incomplete)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported Latin Modern font " + unavailable))
+        }
+
+        // An unverified extension is outside this proof. Do not introduce a
+        // later parameter diagnostic if the earlier font lookup is unproven.
+        let unverifiedExtension = stockSymbolFixture(
+            symbols: "<5>cmsy5<7>lmsy7<10>cmr10",
+            extensions: "<5>cmex10<7>\(unavailable)<10>cmex10",
+            body: "$x$"
+        )
+        do { _ = try compileStockSymbolFixture(unverifiedExtension) }
+        catch { XCTAssertTrue(String(describing: error).contains("Unsupported Latin Modern font " + unavailable)) }
+    }
+}

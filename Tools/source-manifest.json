@@ -1876,8 +1876,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 41665,
-      "sha256": "11ec3f8570f40ce78b527ebe2822ebbc990400dacb936d13b1d236fc3e0b2cd7",
+      "bytes": 42386,
+      "sha256": "191c93aa2c1e9dc97e7f032614eae23fff7992fb7db734b1c9f61f4b6ac142d9",
       "mode": "100644"
     },
     {
@@ -2518,8 +2518,8 @@
     },
     {
       "path": "Sources/BarenCore/LatinModernMetrics.swift",
-      "bytes": 1633,
-      "sha256": "33578b11c0f408f3decdbfb853f5daded523b1974e5c5474d811526229d26f90",
+      "bytes": 1829,
+      "sha256": "527bd4e192035c8c16cfc8127ce435dce934861490174bddb533236a3b69bcb7",
       "mode": "100644"
     },
     {
@@ -6142,8 +6142,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathFontInstallationTests.swift",
-      "bytes": 18587,
-      "sha256": "53aac67d92bd4456eba322c6bb95362b5cb1ca460e877e6c27104f66495ffd0f",
+      "bytes": 21342,
+      "sha256": "4e05addb6ef5222232404318387530d7bff459298b1aaa35adde5358a836b6b2",
       "mode": "100644"
     },
     {
