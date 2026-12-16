@@ -180,4 +180,53 @@ final class ClassicDVITests: XCTestCase {
         let encoded = String(decoding: try document.classicDVI(), as: UTF8.self)
         XCTAssertEqual(encoded.components(separatedBy: "/ANN pdfmark").count - 1, 2)
     }
+
+    func testPSNFSSLinksKeepTheOriginalDVITypefaceAndBox() throws {
+        // pdfTeX DVI, original ptmr7t at 11pt and pplri8t at 13.7pt:
+        // g has W/H/D = 360448/328006/156068 and 448921/448017/247794 sp.
+        // In particular neither depth is zero and the two g boxes differ.
+        let source = #"""
+        \documentclass{baren}
+        \font\timesface=ptmr7t at 11pt
+        \font\palface=pplri8t at 13.7pt
+        \pagestyle{empty}
+        \begin{document}\noindent
+        {\timesface\href{https://example.org/times}{g}}\kern20pt{\palface\href{https://example.org/palatino}{g}}\kern20pt g
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                         fontProfile: .computerModern, engineProfile: .dvi)
+        let page = try XCTUnwrap(document.pages.first)
+        XCTAssertEqual(page.runs.map(\.texFont), ["ptmr7t", "pplri8t", "cmr10"])
+        XCTAssertEqual(page.runs.map(\.texSlot), [103, 103, 103])
+        XCTAssertEqual(page.runs.map(\.sizeSP), [720_896, 897_843, 655_360])
+        XCTAssertEqual(page.runs.map(\.advanceSP), [360_448, 448_921, 327_681])
+        XCTAssertEqual(page.runs.map(\.link), ["https://example.org/times", "https://example.org/palatino", nil])
+
+        let dvi = try document.classicDVI()
+        let payload = String(decoding: dvi, as: UTF8.self)
+        // Font definitions retain the virtual names, checksums, actual and design sizes.
+        let times = Data([243, 0, 6, 51, 123, 217, 0, 11, 0, 0, 0, 10, 0, 0, 0, 6] + Array("ptmr7t".utf8))
+        let palatino = Data([243, 1, 142, 89, 135, 215, 0, 13, 179, 51, 0, 10, 0, 0, 0, 7] + Array("pplri8t".utf8))
+        XCTAssertNotNil(dvi.range(of: times))
+        XCTAssertNotNil(dvi.range(of: palatino))
+        XCTAssertEqual(payload.components(separatedBy: "/ANN pdfmark").count - 1, 2)
+        // Use the original TeX boxes, and the writer's one-inch driver origin.
+        XCTAssertTrue(payload.contains("/Rect [24.90660 72 sub 219.17808 171.97369 sub 72 sub 30.38605 72 sub 219.17808 179.33248 sub 72 sub] /Border [0 0 0] /Action << /Subtype /URI /URI <68747470733a2f2f6578616d706c652e6f72672f74696d6573>"))
+        XCTAssertTrue(payload.contains("/Rect [50.31133 72 sub 219.17808 170.57929 sub 72 sub 57.13573 72 sub 219.17808 181.15686 sub 72 sub] /Border [0 0 0] /Action << /Subtype /URI /URI <68747470733a2f2f6578616d706c652e6f72672f70616c6174696e6f>"))
+
+        // A physical 8r face and an out-of-range OT1 slot must not borrow a
+        // width or outline from the supported Times virtual face.
+        let invalidSlots: [(String, UInt8)] = [("ptmr8r", 103), ("ptmr7t", 255)]
+        for (font, slot) in invalidSlots {
+            var changed = page
+            changed.runs[0].texFont = font
+            changed.runs[0].texSlot = slot
+            let invalid = PageDocument(version: document.version, units: document.units, producer: document.producer,
+                                       pages: [changed], inputs: document.inputs, messages: document.messages)
+            XCTAssertThrowsError(try invalid.classicDVI()) {
+                XCTAssertEqual(($0 as? BarenError)?.description, "Classic DVI: missing linked glyph metrics in " + font)
+            }
+        }
+    }
 }

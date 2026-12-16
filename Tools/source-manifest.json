@@ -1108,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 27377,
-      "sha256": "3cc3b05415909a29c2769e17655fc362edb566b898867d82c5a5c36da1f1d09d",
+      "bytes": 27381,
+      "sha256": "d2f63b1989ada290efd195bdee2508fd01e57e5e23c27f0c3dd5eb6a85db5394",
       "mode": "100644"
     },
     {
@@ -5014,8 +5014,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClassicDVITests.swift",
-      "bytes": 11749,
-      "sha256": "5433760f18c276f496eb77b647fb04b92fed11025da0993b443d78476ffa6652",
+      "bytes": 15045,
+      "sha256": "f6e0d4edcd64db57dad7e2d1b0930a7f7fa28bd65df181db50c3f5b6eaba4113",
       "mode": "100644"
     },
     {
