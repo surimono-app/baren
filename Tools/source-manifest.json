@@ -2595,6 +2595,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/MathOperatorMetricAdmission.swift",
+      "bytes": 3296,
+      "sha256": "dc231b09729c4d08aab65b4deaa918f332c7928ea5922008451c82070561043e",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/MathOperators.swift",
       "bytes": 5104,
       "sha256": "18a91762edf5a1a8ebbcee6e3a67237a4aaad527005c8930bc4e3386f7788520",
@@ -6138,6 +6144,12 @@
       "path": "Tests/BarenCoreTests/MathNegationTests.swift",
       "bytes": 1999,
       "sha256": "a247b3cb436d3872f204a8e45db1a9e5887309e079b909280df9ba05f0181000",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MathOperatorMetricAdmissionTests.swift",
+      "bytes": 11480,
+      "sha256": "715226f674bd75448a1c3f21831e89ed6f53c0728985a0dd6fbb7fb5d598d5fe",
       "mode": "100644"
     },
     {
