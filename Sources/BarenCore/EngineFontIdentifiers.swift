@@ -14,7 +14,8 @@ struct FontIdentifiers {
 
     mutating func noteMathRomanSelector(_ key: String) {
         if mathRomanSelectors?.count == 4096 { mathRomanSelectors = nil }
-        mathRomanSelectors?.insert(key)
+        // Reinstalling an existing selector need not copy the staged set.
+        if mathRomanSelectors?.contains(key) == false { mathRomanSelectors?.insert(key) }
     }
 
     func mayHaveMathRomanSelector(_ key: String) -> Bool {
@@ -45,21 +46,30 @@ extension BarenFontFace {
 
 extension EngineJob {
     func registerFontIdentifier(_ font: FontInstance, named name: String, explicit: Bool = false) throws {
+        try registerFontIdentifier(font, named: name, explicit: explicit, in: &fontIdentifiers)
+    }
+
+    private func registerFontIdentifier(_ font: FontInstance, named name: String, explicit: Bool = false,
+                                        in table: inout FontIdentifiers) throws {
         if !explicit {
-            guard !fontIdentifiers.loaded.contains(name) else { return }
-            guard fontIdentifiers.loaded.count < 4096 else { throw fail("NFSS font identifier limit exceeded") }
-            fontIdentifiers.loaded.insert(name)
+            guard !table.loaded.contains(name) else { return }
+            guard table.loaded.count < 4096 else { throw fail("NFSS font identifier limit exceeded") }
         }
-        guard fontIdentifiers.names[font] != nil || fontIdentifiers.names.count < 4096 else {
+        guard table.names[font] != nil || table.names.count < 4096 else {
             throw fail("Physical font identifier limit exceeded")
         }
-        fontIdentifiers.names[font] = name
+        // A rejected physical instance must not look like a cache hit on retry.
+        if !explicit { table.loaded.insert(name) }
+        table.names[font] = name
     }
 
     // NFSS loads all three sizes while installing the family, before
     // every@math@size. Reading a register later must be side-effect free.
     func registerMathFontIdentifiers(_ layout: MathLayout, parameters: MathParameters, only: Int? = nil) throws {
         guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives else { return }
+        // Publish names and selector hints only after all requested
+        // families and sizes have resolved within both limits.
+        var staged = fontIdentifiers
         for family in 0...15 where only == nil || only == family {
             guard let face = parameters.familyFaces[family] ?? Self.defaultSymbolFaces[family] else { continue }
             for style in [MathStyle.text, .script, .scriptscript] {
@@ -67,9 +77,9 @@ extension EngineJob {
                     // An optical substitution can install both the nominal
                     // key (e.g. 7.5) and its target (7) in the original.
                     let requested = layout.requestedSize(style), resolved = layout.size(style)
-                    fontIdentifiers.noteMathRomanSelector(face + "/" + nfssSizeString(requested))
+                    staged.noteMathRomanSelector(face + "/" + nfssSizeString(requested))
                     if requested != resolved {
-                        fontIdentifiers.noteMathRomanSelector(face + "/" + nfssSizeString(resolved))
+                        staged.noteMathRomanSelector(face + "/" + nfssSizeString(resolved))
                     }
                 }
                 // The .fd loader already recorded declared selectors, including
@@ -79,9 +89,10 @@ extension EngineJob {
                 let physical = try layout.font(family: family, style: style)
                 let font = FontInstance(name: physical.name, size: physical.size)
                 let size = face == "OMX/cmex/m/n" ? layout.requestedSize(style) : physical.size
-                try registerFontIdentifier(font, named: face + "/" + nfssSizeString(size))
+                try registerFontIdentifier(font, named: face + "/" + nfssSizeString(size), in: &staged)
             }
         }
+        fontIdentifiers = staged
     }
 
     func fontIdentifierToken(_ font: FontInstance, at point: SourcePoint) throws -> TeXToken {
