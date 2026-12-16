@@ -305,12 +305,18 @@ extension EngineJob {
                 }
                 entryScope = try self.beginStandardOutputEntry(entry)
             }
-            pageProbe?.endStandardOutput = { [weak self] in
+            pageProbe?.endStandardOutput = { [weak self] inheritedInsertion in
                 guard let self else { throw BarenError("Page output outside its document") }
                 if let scope = entryScope {
                     entryScope = nil
                     try self.finishStandardOutputEntry(scope)
                 }
+                // Resume outside the output group and read only the same
+                // insertion class, without executing TeX or delivering more work.
+                guard let inheritedInsertion,
+                      case .characterConstant(let current)? = self.getMeaning(self.controlToken("footins")),
+                      current == inheritedInsertion, self.state.counts[current] == 1000 else { return nil }
+                return self.glue(.numbered(inheritedInsertion))
             }
             pageProbe?.abortStandardOutput = { [weak self] in
                 if let self, let scope = entryScope {
