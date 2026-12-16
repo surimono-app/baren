@@ -116,6 +116,17 @@ def _check_packet(data, local_ids):
 
 def read_vf_binding(tfm, vf):
     """Return mapped physical roles in original definition order."""
+    return _read_vf(tfm, vf, None)
+
+
+def read_vf_packets(tfm, vf):
+    """Retain original (virtual width, packet bytes) only after full binding."""
+    packets = {}
+    binding = _read_vf(tfm, vf, packets)
+    return binding, packets
+
+
+def _read_vf(tfm, vf, packets):
     checksum, design, expected = _tfm_widths(tfm)
     raw = _Bytes(vf)
     if raw.integer(2) != 247 * 256 + 202:
@@ -162,7 +173,10 @@ def read_vf_binding(tfm, vf):
             raise VFBindingError(f"Unexpected or duplicate virtual slot {slot}")
         if width != expected[slot]:
             raise VFBindingError(f"Virtual TFM/VF width differs for slot {slot}")
-        _check_packet(raw.take(length), local_ids)
+        payload = raw.take(length)
+        _check_packet(payload, local_ids)
+        if packets is not None:
+            packets[slot] = (width, bytes(payload))
         seen.add(slot)
     raise VFBindingError("Missing VF postamble")
 

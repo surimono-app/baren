@@ -6,7 +6,9 @@ from struct import pack
 import unittest
 from zipfile import ZipFile
 
-from psnfss_vf import MappedFont, VFBindingError, bind_physical_tfms, checked_vpl_fonts, read_vf_binding
+from psnfss_f0 import Missing, Piece, Recipe, Role, _fold, operator_recipes
+from psnfss_vf import (MappedFont, VFBindingError, bind_physical_tfms, checked_vpl_fonts,
+                       read_vf_binding, read_vf_packets)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +61,7 @@ class PSNFSSRawVFBindingTests(unittest.TestCase):
         if digest(public) != "c289f1e38254201e4d16a2782814cb4d41c5ce8beed5cd193164493c72adbe71":
             raise AssertionError("Unexpected bundled upstream PSNFSS original archive")
         with ZipFile(BytesIO(public)) as upstream:
+            cls.psnfss_map = upstream.read("psnfss/psnfss.map")
             component = upstream.read("psnfss/lw35nfss.zip")
         if digest(component) != "829f309489f00a81f1b27ab35a000ef405eeaa521afc54033a7ea4f0fe821b07":
             raise AssertionError("Unexpected upstream lw35nfss component")
@@ -149,6 +152,82 @@ class PSNFSSRawVFBindingTests(unittest.TestCase):
         good[0] = transform(0, "psyr", checksum=checksums[1])
         with self.assertRaisesRegex(VFBindingError, "identities differ for mapped font 0"):
             checked_vpl_fonts(good, binding, checksums)
+
+    def operator_inputs(self):
+        tfm, vf = self.faces["zptmcm7t"]
+        return dict(tfm=tfm, vf=vf, psnfss_map=self.psnfss_map,
+                    psyr=self.load_stock_symbol(), ptmr8r=self.load_stock_physical("ptm", "ptmr8r"),
+                    cmr10=(RESOURCES / "cmr10.tfm").read_bytes())
+
+    def test_operator_recipes_native_slots_virtual_advance_and_explicit_missing_ink(self):
+        recipes = operator_recipes(**self.operator_inputs())
+        self.assertEqual(set(recipes), set(range(128)) | {138, 170})
+        self.assertEqual(recipes[17], Missing(291494, "Warning: missing glyph `dotlessj'"))
+        self.assertEqual(recipes[32], Missing(524288, "Warning: missing glyph `lslashslash'"))
+        ink = {n: r for n, r in recipes.items() if isinstance(r, Recipe)}
+        self.assertEqual(len(ink), 128)
+        self.assertEqual(sum(r.end_x != r.virtual_advance for r in ink.values()), 20)
+        by_role = {role: [p.slot for r in ink.values() for p in r.pieces if p.role == role] for role in Role}
+        self.assertEqual(by_role[Role.SYMBOL_NATIVE], [71, 68, 81, 76, 88, 80, 83, 161, 70, 89, 87])
+        self.assertEqual(by_role[Role.CM_NATIVE], [40, 41, 43, 61, 91, 93])
+        times = by_role[Role.TIMES_8R]
+        self.assertEqual((len(times), len(set(times))), (114, 108))
+        self.assertEqual(ink[0], Recipe(632281, 632291, (Piece(Role.SYMBOL_NATIVE, 71, 0, 632291),)))
+        self.assertEqual(ink[43], Recipe(814733, 815562, (Piece(Role.CM_NATIVE, 43, 0, 815562),)))
+
+    def test_operator_signed_w2_and_w3_followed_by_w0_keep_raw_positions(self):
+        recipes = operator_recipes(**self.operator_inputs())
+        times = Role.TIMES_8R
+        for slot, second, advance, width in ((11, 102, 349172, 672128),
+                                              (14, 2, 583002, 905959),
+                                              (15, 3, 583002, 905959)):
+            with self.subTest(slot=slot):
+                x = 349172 - 26214
+                self.assertEqual(recipes[slot], Recipe(width, x + advance, (
+                    Piece(times, 102, 0, 349172), Piece(times, second, x, advance))))
+        self.assertEqual(recipes[23], Recipe(756019, 756008, (Piece(times, 9, 203418, 349172),)))
+
+    def test_operator_times_routes_match_original_text_programs_not_native_replacements(self):
+        recipes = operator_recipes(**self.operator_inputs())
+        _, original = read_vf_packets(*self.faces["ptmr7t"])
+        _, operators = read_vf_packets(*self.faces["zptmcm7t"])
+        compared = 0
+        for slot, result in recipes.items():
+            if isinstance(result, Missing) or result.pieces[0].role != Role.TIMES_8R:
+                continue
+            # The text VF implicitly selects its sole face. In the operator
+            # VF, the corresponding selection follows w3 for slot 23 only.
+            offset = 4 if slot == 23 else 0
+            width, program = operators[slot]
+            self.assertEqual(program[offset], 172)
+            self.assertEqual((width, program[:offset] + program[offset + 1:]), original[slot])
+            self.assertEqual(result.virtual_advance, width)
+            if slot not in (11, 14, 15, 23):  # simple one-piece set or set1
+                text_program = original[slot][1]
+                self.assertEqual(len(text_program), 2 if text_program[0] == 128 else 1)
+                self.assertEqual([(p.role, p.slot, p.x) for p in result.pieces],
+                                 [(Role.TIMES_8R, text_program[-1], 0)])
+            compared += 1
+        self.assertEqual(compared, 111)
+
+    def test_operator_input_pins_reject_same_header_substitution_and_map_changes(self):
+        inputs = self.operator_inputs()
+        for key, data in inputs.items():
+            # Even with untouched checksum and design size, local overrides
+            # may change a glyph, metric or map. Do not resolve by name.
+            changed = data[:-1] + bytes([data[-1] ^ 1])
+            with self.subTest(key=key), self.assertRaisesRegex(VFBindingError, "Wrong operator input"):
+                operator_recipes(**{**inputs, key: changed})
+        for bad in (None, inputs["ptmr8r"], bytearray(inputs["psyr"])):
+            with self.assertRaisesRegex(VFBindingError, "Wrong operator input: psyr.tfm"):
+                operator_recipes(**dict(inputs, psyr=bad))
+
+    def test_operator_fold_refuses_missing_physical_ink_unknown_or_truncated_programs(self):
+        faces = {2: (Role.CM_NATIVE, {43: 815562}), 0: (Role.SYMBOL_NATIVE, {71: 632291})}
+        self.assertEqual(_fold(814733, bytes([43]), faces).pieces[0].role, Role.CM_NATIVE)
+        for program in ([], [71], [171, 43], [172, 43], [128], [149, 255], [132], [239, 0]):
+            with self.subTest(program=program), self.assertRaises(VFBindingError):
+                _fold(814733, bytes(program), faces)
 
     def test_rejects_same_slots_with_an_altered_raw_width_or_virtual_header(self):
         tfm, original = self.faces["zptmcm7t"]
