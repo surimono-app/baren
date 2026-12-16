@@ -2601,9 +2601,9 @@
       "mode": "100644"
     },
     {
-      "path": "Sources/BarenCore/MathSymbolMetricAdmission.swift",
-      "bytes": 4213,
-      "sha256": "0f203eeec438b9adc21546f615b74eb252010e0d28f3015f529e32dc76bf92ff",
+      "path": "Sources/BarenCore/MathRoleMetricAdmission.swift",
+      "bytes": 4959,
+      "sha256": "d1f99e76fd47a38fa848dbac79a6764a5440b5df52fc4d3a929fdfa335dcdbf0",
       "mode": "100644"
     },
     {
@@ -6123,6 +6123,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/MathExtensionMetricAdmissionTests.swift",
+      "bytes": 4812,
+      "sha256": "b2fda674c8ff2024e6038c95d1020eb8a3ad23dcb04b69dbef7563ff9c534c6b",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/MathFontIdentifierTests.swift",
       "bytes": 6085,
       "sha256": "d7f2c81c47c1046c0d8a60c85a19bd9c6a3975546b6db3fd62b04ca673ea2bc8",
@@ -6136,8 +6142,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathSymbolMetricAdmissionTests.swift",
-      "bytes": 8678,
-      "sha256": "c893897fac3a0d55764084180c9209bd85923a94a6f52df8034b59c13b8ea93c",
+      "bytes": 8730,
+      "sha256": "2d1e309bb826b675fbebb94c6cbdac8fbb4014ed213724f0f8b7c0a8a69f9f4a",
       "mode": "100644"
     },
     {

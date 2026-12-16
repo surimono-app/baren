@@ -49,8 +49,8 @@ final class MathSymbolMetricAdmissionTests: XCTestCase {
 
     func testAdmitsAllRequiredStockCMSymbolDimensionsWithoutChangingFontSelection() throws {
         let selected = cmSelections()
-        let result = try MathSymbolMetricAdmission.admit(
-            descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: try cmMetrics()
+        let result = try MathRoleMetricAdmission.admit(
+            .symbols, descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: try cmMetrics()
         )
         // Exact scaled fix_words for the bundled cmsy10, cmsy7 and cmsy5,
         // in TFM parameter order; no values obtained from MathLayout fallback.
@@ -79,8 +79,8 @@ final class MathSymbolMetricAdmissionTests: XCTestCase {
         selected[request(.script)] = font("synthetic", 393_216)
         var metrics = try cmMetrics()
         metrics["synthetic"] = try syntheticMetric(parameterCount: 22)
-        let script = try MathSymbolMetricAdmission.admit(
-            descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
+        let script = try MathRoleMetricAdmission.admit(
+            .symbols, descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
         ).metrics(for: .script)
         XCTAssertEqual(script.request.size, 458_752)
         XCTAssertEqual(script.physical, FontInstance(name: "synthetic", size: 393_216))
@@ -100,10 +100,10 @@ final class MathSymbolMetricAdmissionTests: XCTestCase {
         for style in styles {
             var selected = cmSelections()
             selected[request(style)] = font("truncated-role", 393_216)
-            XCTAssertThrowsError(try MathSymbolMetricAdmission.admit(
-                descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
+            XCTAssertThrowsError(try MathRoleMetricAdmission.admit(
+                .symbols, descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
             )) { error in
-                XCTAssertEqual(error as? MathSymbolMetricAdmission.Failure, .missingParameter(
+                XCTAssertEqual(error as? MathRoleMetricAdmission.Failure, .missingParameter(
                     style: style, font: FontInstance(name: "truncated-role", size: 393_216), number: 22
                 ))
             }
@@ -117,10 +117,10 @@ final class MathSymbolMetricAdmissionTests: XCTestCase {
         selected[NFSSSelectionKey(descriptor: descriptor, size: script.size + 1)] = actual
         selected[NFSSSelectionKey(descriptor: "OMS/cmsy/b/n", size: script.size)] = actual
         let metrics = try cmMetrics()
-        XCTAssertThrowsError(try MathSymbolMetricAdmission.admit(
-            descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
+        XCTAssertThrowsError(try MathRoleMetricAdmission.admit(
+            .symbols, descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
         )) { error in
-            XCTAssertEqual(error as? MathSymbolMetricAdmission.Failure, .unresolved(style: .script, request: script))
+            XCTAssertEqual(error as? MathRoleMetricAdmission.Failure, .unresolved(style: .script, request: script))
         }
     }
 
@@ -129,25 +129,25 @@ final class MathSymbolMetricAdmissionTests: XCTestCase {
         var selected = cmSelections()
         let missing = FontInstance(name: "not-in-metric-catalog", size: sizes.scriptscript)
         selected[request(.scriptscript)] = font(missing.name, missing.size)
-        XCTAssertThrowsError(try MathSymbolMetricAdmission.admit(
-            descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
+        XCTAssertThrowsError(try MathRoleMetricAdmission.admit(
+            .symbols, descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
         )) { error in
-            XCTAssertEqual(error as? MathSymbolMetricAdmission.Failure, .missingMetric(style: .scriptscript, font: missing))
+            XCTAssertEqual(error as? MathRoleMetricAdmission.Failure, .missingMetric(style: .scriptscript, font: missing))
         }
 
         let invalid = FontInstance(name: "cmsy5", size: 1 << 27)
         selected[request(.scriptscript)] = font(invalid.name, invalid.size)
-        XCTAssertThrowsError(try MathSymbolMetricAdmission.admit(
-            descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
+        XCTAssertThrowsError(try MathRoleMetricAdmission.admit(
+            .symbols, descriptor: descriptor, sizes: sizes, selected: selected, metricsByName: metrics
         )) { error in
-            XCTAssertEqual(error as? MathSymbolMetricAdmission.Failure, .invalidPhysicalSize(style: .scriptscript, font: invalid))
+            XCTAssertEqual(error as? MathRoleMetricAdmission.Failure, .invalidPhysicalSize(style: .scriptscript, font: invalid))
         }
 
         let invalidRequests = NFSSMathSizes(text: sizes.text, script: 0, scriptscript: sizes.scriptscript)
-        XCTAssertThrowsError(try MathSymbolMetricAdmission.admit(
-            descriptor: descriptor, sizes: invalidRequests, selected: selected, metricsByName: metrics
+        XCTAssertThrowsError(try MathRoleMetricAdmission.admit(
+            .symbols, descriptor: descriptor, sizes: invalidRequests, selected: selected, metricsByName: metrics
         )) { error in
-            XCTAssertEqual(error as? MathSymbolMetricAdmission.Failure, .invalidRequestedSize(style: .script, sizeSP: 0))
+            XCTAssertEqual(error as? MathRoleMetricAdmission.Failure, .invalidRequestedSize(style: .script, sizeSP: 0))
         }
     }
 
@@ -156,10 +156,10 @@ final class MathSymbolMetricAdmissionTests: XCTestCase {
         let selected = Dictionary(uniqueKeysWithValues: styles.map { style in
             (NFSSSelectionKey(descriptor: malformed, size: sizes.size(style)), font("cmsy10", 655_360))
         })
-        XCTAssertThrowsError(try MathSymbolMetricAdmission.admit(
-            descriptor: malformed, sizes: sizes, selected: selected, metricsByName: try cmMetrics()
+        XCTAssertThrowsError(try MathRoleMetricAdmission.admit(
+            .symbols, descriptor: malformed, sizes: sizes, selected: selected, metricsByName: try cmMetrics()
         )) { error in
-            XCTAssertEqual(error as? MathSymbolMetricAdmission.Failure, .invalidDescriptor(malformed))
+            XCTAssertEqual(error as? MathRoleMetricAdmission.Failure, .invalidDescriptor(malformed))
         }
     }
 }

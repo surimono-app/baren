@@ -1,7 +1,21 @@
-/// Numeric admission for one already-resolved family-2 symbol role.
+/// Numeric admission for one already-resolved family-2 or family-3 math role.
 /// This is not an NFSS resolver, a glyph check, or a registration operation.
-/// The compiler's existing metric fallback does not use this candidate gate.
-struct MathSymbolMetricAdmission {
+/// The existing compiler does not invoke this candidate gate.
+struct MathRoleMetricAdmission {
+    enum Role: Equatable {
+        case symbols
+        case extensions
+
+        fileprivate var requiredParameters: [Int] {
+            switch self {
+            // x-height, quad, and the family-2 math dimensions through the axis.
+            case .symbols: return [5, 6] + Array(8...22)
+            // The family-3 rule thickness and five large-operator spacings.
+            case .extensions: return Array(8...13)
+            }
+        }
+    }
+
     enum Failure: Error, Equatable {
         case invalidDescriptor(String)
         case invalidRequestedSize(style: MathStyle, sizeSP: Int64)
@@ -23,9 +37,11 @@ struct MathSymbolMetricAdmission {
         }
     }
 
+    let role: Role
     private let text, script, scriptscript: StyleMetrics
 
-    private init(text: StyleMetrics, script: StyleMetrics, scriptscript: StyleMetrics) {
+    private init(role: Role, text: StyleMetrics, script: StyleMetrics, scriptscript: StyleMetrics) {
+        self.role = role
         self.text = text
         self.script = script
         self.scriptscript = scriptscript
@@ -42,8 +58,10 @@ struct MathSymbolMetricAdmission {
     /// Only the exact NFSS key is considered. Metric provenance belongs to
     /// the caller supplying `metricsByName`; this gate never discovers a TFM
     /// or substitutes another font when a selected name is unavailable.
+    /// The caller establishes the role; a complete metric set alone does not
+    /// prove the supplied selection belongs in that family.
     static func admit(
-        descriptor: String, sizes: NFSSMathSizes,
+        _ role: Role, descriptor: String, sizes: NFSSMathSizes,
         selected: [NFSSSelectionKey: NFSSPhysicalFont], metricsByName: [String: TeXFontMetrics]
     ) throws -> Self {
         let fields = descriptor.split(separator: "/", omittingEmptySubsequences: false)
@@ -51,6 +69,7 @@ struct MathSymbolMetricAdmission {
             throw Failure.invalidDescriptor(descriptor)
         }
 
+        let required = role.requiredParameters
         func check(_ style: MathStyle) throws -> StyleMetrics {
             // TeX's font scale range is narrower than the dimension range.
             let limit: Int64 = 1 << 27
@@ -68,11 +87,12 @@ struct MathSymbolMetricAdmission {
                 throw Failure.missingMetric(style: style, font: physical)
             }
 
-            // TeX fills missing parameters through #7 with zero, but family 2
-            // must supply all its math dimensions through #22. Read the actual
-            // 12.20 words at the selected size; zero is not a missing value.
+            // TeX zero-fills parameters through #7. The contiguous TFM
+            // table must still reach #22 for symbols or #13 for extensions,
+            // proving the earlier selected fields are present. Scale the
+            // actual 12.20 words; zero is not a missing value.
             var values: [Int: Int64] = [:]
-            for number in [5, 6] + Array(8...22) {
+            for number in required {
                 let value: Int64?
                 switch number {
                 case 5: value = metric.xHeight(at: physical.size)
@@ -85,6 +105,6 @@ struct MathSymbolMetricAdmission {
             return StyleMetrics(request: request, physical: physical, parametersSP: values)
         }
 
-        return try Self(text: check(.text), script: check(.script), scriptscript: check(.scriptscript))
+        return try Self(role: role, text: check(.text), script: check(.script), scriptscript: check(.scriptscript))
     }
 }
