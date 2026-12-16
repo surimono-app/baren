@@ -292,7 +292,8 @@ private struct ClassicDVIWriter {
             throw error("invalid linked glyph")
         }
         let width: Int64, height: Int64, depth: Int64
-        if let metrics = try MathFont.catalog.get()[name] ?? StockTextFace.catalog.get()[name]?.metrics ?? NewTXFonts.lookup(name),
+        // Use the same exact TFM as the encoded glyph and its DVI font definition.
+        if let metrics = try physicalMetrics(name),
            let w = metrics.width(of: slot, at: glyph.sizeSP),
            let h = metrics.height(of: slot, at: glyph.sizeSP),
            let d = metrics.depth(of: slot, at: glyph.sizeSP) {
