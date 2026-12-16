@@ -1000,10 +1000,25 @@ extension EngineJob {
         }
         let sourceName = try filenameArgument()
         let yes = try argument(), no = try argument()
-        let last = sourceName.split(separator:"/").last ?? ""
-        let candidates = last.contains(".") ? [sourceName] : [sourceName, sourceName + ".tex"]
-        var found: String?
-        for name in candidates where try virtualSource(name) != nil { found = name; break }
+        func lookup(_ source: String, fromPathList: Bool = false) throws -> String? {
+            let last = source.split(separator: "/").last ?? ""
+            let candidates = last.contains(".") ? [source] : [source, source + ".tex"]
+            for candidate in candidates {
+                // Optional list entries can be outside the virtual project or
+                // synthesize "/" from an empty entry. Validate each final
+                // spelling, including any suffix, before consulting storage.
+                // Direct requests and errors on eligible reads still throw.
+                if fromPathList, (try? ProjectInputs.relativePath(candidate)) == nil { continue }
+                if try virtualSource(candidate) != nil { return candidate }
+            }
+            return nil
+        }
+        let direct = try lookup(sourceName)
+        // A leading ./ is an explicit project-only lookup in Baren. Do not
+        // rewrite it into an unqualified path that could reach the distribution.
+        let found = try direct ?? (sourceName.hasPrefix("./") ? nil : searchLaTeXInputPaths(sourceName) {
+            try lookup($0, fromPathList: true)
+        })
         guard let name = found else {
             setTokenMacro("@filef@und", [])
             try executeFileConditionalBranch(no)

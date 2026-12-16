@@ -62,6 +62,17 @@ extension EngineJob {
             let last = candidate.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
             return last.unicodeScalars.contains(".") ? candidate : resolved
         }
+        let found = try lookup(name) ?? searchLaTeXInputPaths(name, lookup: lookup)
+        if let found {
+            try push(symbolList(found, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+        }
+    }
+
+    /// Search the two LaTeX path lists used by file_full_name:n and
+    /// IfFileExists. The caller owns direct lookup and candidate suffixes.
+    /// Expand entries only as reached: later entries can have side effects
+    /// or contain undefined controls. All probes stay in the virtual tree.
+    func searchLaTeXInputPaths(_ name: String, lookup: (String) throws -> String?) throws -> String? {
         func lookupPath(_ tokens: [TeXToken]) throws -> String? {
             // l3file appends the slash before expanding the path. A macro
             // containing a final slash therefore intentionally produces //.
@@ -69,32 +80,23 @@ extension EngineJob {
             let prefix = try spellDiagnosticTokens(expandList(suffixed))
             return try lookup(prefix + name)
         }
-        // The original stops as soon as a name exists. Later path entries may
-        // contain expansion errors or side effects and must remain untouched.
-        var found = try lookup(name)
-        if found == nil {
-            for tokens in try sequenceItems(controlToken("l_file_search_path_seq")) {
-                if let fullName = try lookupPath(tokens) { found = fullName; break }
-            }
+        for tokens in try sequenceItems(controlToken("l_file_search_path_seq")) {
+            if let found = try lookupPath(tokens) { return found }
         }
-        if found == nil, isDefined(.control("input@path")),
-           !sameMeaning(controlToken("input@path"), controlToken("relax")) {
-            let tokens = try explVariableValue(controlToken("input@path"))
-            found = try scanArgument(tokens) { () throws -> String? in
-                while let token = try raw() {
-                    if token.symbol.category == 10 { continue }
-                    let path = token.symbol.category == 1 ? try groupBody() : [token]
-                    if let fullName = try lookupPath(path) {
-                        // Discard the unused tail without expanding its tokens.
-                        while try raw() != nil {}
-                        return fullName
-                    }
+        guard isDefined(.control("input@path")),
+              !sameMeaning(controlToken("input@path"), controlToken("relax")) else { return nil }
+        let tokens = try explVariableValue(controlToken("input@path"))
+        return try scanArgument(tokens) { () throws -> String? in
+            while let token = try raw() {
+                if token.symbol.category == 10 { continue }
+                let path = token.symbol.category == 1 ? try groupBody() : [token]
+                if let found = try lookupPath(path) {
+                    // Discard the unused tail without expanding its tokens.
+                    while try raw() != nil {}
+                    return found
                 }
-                return nil
             }
-        }
-        if let found {
-            try push(symbolList(found, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+            return nil
         }
     }
 

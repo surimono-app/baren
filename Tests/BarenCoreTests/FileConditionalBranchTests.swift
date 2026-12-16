@@ -33,6 +33,180 @@ final class FileConditionalBranchTests: XCTestCase {
     func testInitialFloatConditionalIsKnownWhenSkipping() throws { try compare("false-float-branch") }
     func testFloatConditionalHasOrdinaryLocalScope() throws { try compare("float-flag-scope") }
 
+    func testConditionalLookupUsesLazyVirtualPathPrecedenceWithoutExecutingTheFile() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        {\ExplSyntaxOn
+        \seq_put_right:Nn\l_file_search_path_seq{expl}
+        \seq_put_right:Nn\l_file_search_path_seq{\unexpectedSequenceTail}
+        \def\input@path{{fallback/}{\unexpectedInputTail}}
+        \IfFileExists{direct.cfg}{\typeout{PATH=direct:\@filef@und}}{}
+        \IfFileExists{choice.cfg}{\typeout{PATH=expl:\@filef@und}}{}
+        \seq_clear:N\l_file_search_path_seq
+        \IfFileExists{choice.cfg}{\typeout{PATH=latex:\@filef@und}}{}
+        \ExplSyntaxOff}
+        {\def\input@path{{not-there/}{fallback/}}%
+        \IfFileExists{missing.cfg}{\typeout{PATH=unexpected}}{\typeout{PATH=missing}}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+            "main.tex": source, "direct.cfg": #"\errmessage{A probe read direct.cfg}"#,
+            "expl/choice.cfg": #"\errmessage{A probe read the expl path}"#,
+            "fallback/choice.cfg": #"\errmessage{A probe read the fallback path}"#
+        ])
+        let trace = result.messages.filter { $0.hasPrefix("PATH=") }.map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        XCTAssertEqual(trace, [#"PATH=direct:"direct.cfg""#, #"PATH=expl:"expl/choice.cfg""#,
+                               #"PATH=latex:"fallback/choice.cfg""#, "PATH=missing"])
+    }
+
+    func testConditionalInputReadsTheSelectedPathExactlyOnceInItsFileHookContext() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\tracepath#1{\typeout{PATH=#1:\CurrentFile|\CurrentFilePath|\CurrentFileUsed|\CurrentFilePathUsed}}
+        {\def\input@path{{missing-first/}{chosen/}{\unexpectedInputTail}}%
+         \AddToHook{file/entry.cfg/before}{\tracepath{before}}%
+         \AddToHook{file/entry.cfg/after}{\tracepath{after}}%
+         \InputIfFileExists{entry.cfg}{\tracepath{yes}}{\typeout{PATH=missing}}%
+         \tracepath{return}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+            "main.tex": source, "chosen/entry.cfg": #"\tracepath{body}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("PATH=") }, [
+            "PATH=yes:entry.cfg|chosen|entry.cfg|chosen", "PATH=before:entry.cfg|chosen|entry.cfg|chosen",
+            "PATH=body:entry.cfg|chosen|entry.cfg|chosen", "PATH=after:entry.cfg|chosen|entry.cfg|chosen",
+            "PATH=return:|||"
+        ])
+    }
+
+    func testConditionalSearchIgnoresIneligibleOptionalPrefixesButNotDirectRequests() throws {
+        let fileManager = FileManager.default
+        let owner = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = owner.appendingPathComponent("project")
+        let local = root.appendingPathComponent("local")
+        let outside = owner.appendingPathComponent("outside")
+        defer { try? fileManager.removeItem(at: owner) }
+        try fileManager.createDirectory(at: local, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: outside, withIntermediateDirectories: true)
+        for name in ["selected.cfg", "outside-only.cfg"] {
+            try Data(#"\errmessage{Outside file was executed}"#.utf8)
+                .write(to: outside.appendingPathComponent(name))
+        }
+        try Data(#"\typeout{PATH=read-local}"#.utf8).write(to: local.appendingPathComponent("selected.cfg"))
+
+        let header = #"""
+        \documentclass{baren}\makeatletter
+        \def\input@path{{../outside/}{/absolute/}{local/}}
+        """#
+        let footer = #"\makeatother\begin{document}X\end{document}"#
+        let main = root.appendingPathComponent("main.tex")
+        let exercise = #"""
+        \InputIfFileExists{selected.cfg}{\typeout{PATH=found:\@filef@und}}{\typeout{PATH=unexpected}}
+        \IfFileExists{outside-only.cfg}{\typeout{PATH=unexpected}}{\typeout{PATH=absent}}
+        """#
+        try Data([header, exercise, footer].joined(separator: "\n").utf8).write(to: main)
+        let project = try ProjectInputs.sources(root: root, texmf: nil)
+        let reads = InputDependencies()
+        let measured = try Baren.compileProject(entry: "main.tex", project: .recording(project, reads), maxPasses: 1)
+        let trace = measured.output.document.messages.filter { $0.hasPrefix("PATH=") }
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        XCTAssertEqual(trace, [#"PATH=found:"local/selected.cfg""#, "PATH=read-local", "PATH=absent"])
+        XCTAssertTrue(reads.cacheable)
+        XCTAssertTrue(reads.files.keys.contains("local/selected.cfg"))
+        XCTAssertTrue(reads.files.keys.contains("local/outside-only.cfg"))
+        XCTAssertFalse(reads.files.keys.contains { $0.contains("..") || $0.hasPrefix("/") })
+        for name in ["../outside/selected.cfg", "/absolute/selected.cfg"] {
+            try Data([header, #"\IfFileExists{"# + name + "}{}{}", footer].joined(separator: "\n").utf8).write(to: main)
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1)) {
+                XCTAssertTrue(String(describing: $0).contains("Invalid project path: " + name))
+            }
+        }
+    }
+
+    func testConditionalSearchSkipsEmptyEntriesButKeepsExpl3SlashSpelling() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        {\ExplSyntaxOn
+         \seq_put_right:Nn\l_file_search_path_seq{}
+         \seq_put_right:Nn\l_file_search_path_seq{chosen}
+         \IfFileExists{entry.cfg}{\typeout{PATH=expl:\@filef@und}}{\typeout{PATH=unexpected}}
+         \seq_clear:N\l_file_search_path_seq
+         \def\pathmacro{chosen/}
+         \def\input@path{{}{\pathmacro}}
+         \IfFileExists{entry.cfg}{\typeout{PATH=latex:\@filef@und}}{\typeout{PATH=unexpected}}
+         \ExplSyntaxOff}
+        \makeatother\begin{document}X\end{document}
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source, "chosen/entry.cfg": ""])
+        let trace = result.messages.filter { $0.hasPrefix("PATH=") }.map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        XCTAssertEqual(trace, [#"PATH=expl:"chosen/entry.cfg""#, #"PATH=latex:"chosen//entry.cfg""#])
+    }
+
+    func testConditionalOptionalSuffixCandidatesUseTheActualByteBudget() throws {
+        for prefix in [String(repeating: "a", count: 1_018), String(repeating: "é", count: 509)] {
+            let unsuffixed = prefix + "/key"
+            XCTAssertEqual(unsuffixed.utf8.count, 1_022)
+            let source = #"\documentclass{baren}\makeatletter\def\input@path{{"# + prefix +
+                #"/}{later/}}\IfFileExists{key}{\typeout{PATH=short}}{\typeout{PATH=unexpected}}"# +
+                #"\def\input@path{{"# + prefix +
+                #"/}}\IfFileExists{key}{\typeout{PATH=unexpected}}{\typeout{PATH=absent}}"# +
+                #"\makeatother\begin{document}X\end{document}"#
+            let project = try ProjectInputs(files: ["main.tex": source, "later/key.tex": ""])
+            let reads = InputDependencies()
+            let result = try Baren.compileProject(entry: "main.tex", project: .recording(project, reads), maxPasses: 1)
+            XCTAssertEqual(result.output.document.messages.filter { $0.hasPrefix("PATH=") }, ["PATH=short", "PATH=absent"])
+            XCTAssertTrue(reads.cacheable)
+            XCTAssertTrue(reads.files.keys.contains(unsuffixed))
+            XCTAssertTrue(reads.files.keys.contains("later/key.tex"))
+            XCTAssertFalse(reads.files.keys.contains(unsuffixed + ".tex"))
+        }
+    }
+
+    func testConditionalOptionalExactHitAtTheLimitIsNotDropped() throws {
+        let prefix = String(repeating: "a", count: 1_020)
+        let exact = prefix + "/key"
+        XCTAssertEqual(exact.utf8.count, 1_024)
+        let source = #"\documentclass{baren}\makeatletter\def\input@path{{"# + prefix +
+            #"/}{later/}}\IfFileExists{key}{\typeout{PATH=found:\@filef@und}}{\typeout{PATH=missing}}"# +
+            #"\makeatother\begin{document}X\end{document}"#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source, exact: "", "later/key.tex": ""])
+        let trace = result.messages.filter { $0.hasPrefix("PATH=") }.map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        XCTAssertEqual(trace, ["PATH=found:\"" + exact + "\""])
+    }
+
+    func testConditionalDirectLengthFailureIsNotTreatedAsAnOptionalMiss() {
+        let prefix = String(repeating: "é", count: 509)
+        for (request, invalid) in [(prefix + "/key", prefix + "/key.tex"), (prefix + "/name.cfg", prefix + "/name.cfg")] {
+            XCTAssertGreaterThan(invalid.utf8.count, 1_024)
+            let source = #"\documentclass{baren}\IfFileExists{"# + request +
+                #"}{}{}\begin{document}X\end{document}"#
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source])) {
+                XCTAssertTrue(String(describing: $0).contains("Invalid project path: " + invalid))
+            }
+        }
+    }
+
+    func testExplicitProjectOnlyConditionalLookupIsNotRewrittenBySearchPaths() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        {\def\input@path{{elsewhere/}}%
+         \IfFileExists{./missing.cfg}{\typeout{PATH=unexpected}}{\typeout{PATH=missing}}%
+         \IfFileExists{./direct.cfg}{\typeout{PATH=direct}}{\typeout{PATH=unexpected}}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+            "main.tex": source, "direct.cfg": "", "elsewhere/missing.cfg": ""
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("PATH=") }, ["PATH=missing", "PATH=direct"])
+    }
+
     func testIllegalSelectedParametersStillFail() throws {
         for (command, file, yes, no) in [
             ("IfFileExists", "exists.cfg", #"\def\cb#1{#1}"#, ""),
