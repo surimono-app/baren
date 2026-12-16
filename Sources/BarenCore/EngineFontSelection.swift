@@ -173,14 +173,14 @@ extension EngineJob {
         try mathFamilySelection(register, depth: depth)?.font
     }
 
-    func mathFamilySelection(_ register: String, depth: Int?) throws -> (font: MathFont, name: String)? {
+    func mathFamilySelection(_ register: String, depth: Int?, installedOnly: Bool = false) throws -> (font: MathFont, name: String)? {
         let index = try integer(deferBranchAt: depth)
         guard (0...15).contains(index) else { throw fail("Invalid math family register") }
         if register == "textfont", index == 0, let assigned = state.localMathTextFontZero {
             let font = MathFont(name: assigned.name, metrics: try MathFont.declaredMetrics(named: assigned.name), size: assigned.size)
             return (font, "OT1/cmtt/m/n/" + nfssSizeString(assigned.size))
         }
-        let active = try inMathMode
+        let active = try (inMathMode && !installedOnly)
             ? (size: state.dimensions["fontsize", default: 655360], parameters: currentMathFontParameters())
             : lastMathFontSettings
         guard let selection = active,
@@ -243,9 +243,31 @@ extension EngineJob {
 
     typealias TextFont = (name: String, metrics: TeXFontMetrics, size: Int64)
 
-    func textFontParameter(deferBranchAt depth: Int?) throws -> (Int, TextFont) {
+    // Font dimensions belong to a physical instance, not a family number.
+    // Read only an existing CMSY parameter. Do not install a pending NFSS
+    // request, extend an underspecified TFM, or use a fallback math axis.
+    private func installedSymbolAxisFont(_ token: TeXToken, depth: Int?) throws -> TextFont {
+        let font: FontInstance
+        if case .textFont(let captured)? = getMeaning(token) {
+            font = captured
+        } else if let register = primitiveName(token),
+                  ["textfont", "scriptfont", "scriptscriptfont"].contains(register),
+                  let selected = try mathFamilySelection(register, depth: depth, installedOnly: true)?.font {
+            font = FontInstance(name: selected.name, size: selected.size)
+        } else {
+            throw fail("Fontdimen 22 requires an installed symbol font", at: token.point)
+        }
+        guard engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern,
+              font.name.hasPrefix("cmsy"), let metrics = try MathFont.catalog.get()[font.name] else {
+            throw fail("Fontdimen 22 requires stock CMSY metrics", at: token.point)
+        }
+        return (font.name, metrics, font.size)
+    }
+
+    func textFontParameter(deferBranchAt depth: Int?, reading: Bool = false) throws -> (Int, TextFont) {
         let number = try integer(deferBranchAt: depth)
         let token = try expandedOperand("selected font", deferBranchAt: depth)
+        if reading, number == 22 { return (number, try installedSymbolAxisFont(token, depth: depth)) }
         if primitiveName(token) == "nullfont" { return (number, ("nullfont", .null, 0)) }
         if case .textFont(let font)? = getMeaning(token) {
             return try (number, (font.name, physicalFont(font.name).metrics, font.size))
@@ -267,7 +289,7 @@ extension EngineJob {
     }
 
     func textFontDimension(deferBranchAt depth: Int?) throws -> Int64 {
-        let (number, font) = try textFontParameter(deferBranchAt: depth)
+        let (number, font) = try textFontParameter(deferBranchAt: depth, reading: true)
         let key = FontInstance(name: font.name, size: font.size)
         if let value = fontParameters[key]?[number] { return value }
         let value: Int64?
@@ -279,6 +301,7 @@ extension EngineJob {
         case 5: value = font.metrics.xHeight(at: font.size)
         case 6: value = font.metrics.quad(at: font.size)
         case 7: value = font.metrics.extraSpace(at: font.size)
+        case 22: value = font.metrics.mathParameter(22, at: font.size)
         default: throw fail("Only text font dimensions 1 through 7 are supported")
         }
         guard let value else { throw fail("Cannot scale the current text font parameter") }
