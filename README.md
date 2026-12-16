@@ -2,7 +2,7 @@
 
 Baren is an experimental TeX and LaTeX typesetter written in Swift. It turns a manuscript into positioned pages you can inspect as JSON, view as self-contained HTML, or recompose for a different sheet size. The compiler has no external Swift package dependencies and runs natively or as WebAssembly (WASI).
 
-[Quick start](#build-and-try-it) · [Build the browser playground](Web/README.md#build-and-open) · [Swift API](#use-the-swift-library) · [Architecture](Tools/ARCHITECTURE.md) · [Changelog](Tools/CHANGELOG.md)
+[Quick start](#build-and-try-it) · [Try the browser playground](https://surimono-app.github.io/baren/) · [Build the browser playground](Web/README.md#build-and-open) · [Swift API](#use-the-swift-library) · [Architecture](Tools/ARCHITECTURE.md) · [Changelog](Tools/CHANGELOG.md)
 
 **Compatibility is partial.** The bundled example needs no TeX installation. Baren can also read supported classes and packages from a TeX tree, but it is not a drop-in replacement for TeX Live. Unsupported operations report diagnostics.
 
