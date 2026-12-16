@@ -6495,6 +6495,18 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/PDFTeXCMExpansionReference.swift",
+      "bytes": 4933,
+      "sha256": "71d3ebaddc21b12ebd2e2f72a347856992167f46d5ca56e1c295f69b9427bdd8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PDFTeXCMExpansionReferenceTests.swift",
+      "bytes": 7135,
+      "sha256": "4d4926872a532a0af2e16088f1b4fda1e15f53f3a0b6f5ffe328fb3b2e6b1586",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/PDFTeXIdentityTests.swift",
       "bytes": 3087,
       "sha256": "f6b1ec32b67ff4df8acf28a07ae6762209c64180d8d5cf2354d21d0f4807ec63",
