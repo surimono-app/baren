@@ -2,6 +2,22 @@
 // See Notices/LaTeX-float-format.md and Notices/pLaTeX-footnotes.txt for provenance.
 // Footnote front ends of ltfloat.dtx, ltboxes.dtx and the pLaTeX format. The original
 // insertion remains explicit in the token stream for the page builder.
+// A job-local whole insertion and the exact physical stock cut it crossed.
+// This is not an event or the current value of the insertion register.
+struct StockFootnoteCarryOrigin: Sendable, Equatable {
+    let register: Int
+    let boxID: Int
+    let precedingSheet: Int
+    let precedingBoxes: Int
+    let precedingPenalty: Int64
+}
+
+struct StockFootnoteCarryPacking: Sendable {
+    let origin: StockFootnoteCarryOrigin
+    let frozenGoal: Int64
+    let skipAtReadmission: TeXGlue
+}
+
 public struct ColumnFootnote: Sendable {
     var page: BarenPage
     let height: Int64
@@ -17,6 +33,8 @@ public struct ColumnFootnote: Sendable {
     var canTransfer = false
     var material: NativeFootnoteInsertion? { canTransfer ? insertion : nil }
     var migratedFromLine = false
+    var stockCarryOrigin: StockFootnoteCarryOrigin?
+    var stockCarrySkip: TeXGlue?
     // A tentative insertion changes the goal while earlier breaks are
     // competing. Keep the complete list until the winning break is known.
     var splitMaxDepth: Int64 = 1_073_741_823
@@ -96,6 +114,10 @@ struct FootnoteSeparator: Sendable {
     var page = BarenPage(widthSP: 0, heightSP: 0)
     var height: Int64 = 0
     var skip: TeXGlue?
+    var insertionRegister: Int?
+    // A live packing may retain its already observed carry-time fact.
+    // Source replay does not sample current register glue to recreate it.
+    var stockCarryPacking: StockFootnoteCarryPacking?
     var fixedWidth: Int64 = 0
     var runningRules: [Int] = []
 
@@ -150,6 +172,7 @@ extension EngineJob {
         try child.push([child.controlToken("footnoterule")])
         var result = FootnoteSeparator()
         if case let .characterConstant(index)? = child.getMeaning(child.controlToken("footins")) {
+            result.insertionRegister = index
             result.skip = child.glue(.numbered(index))
         }
         while let token = try child.nextExpanded(ordinaryExecution: true) {

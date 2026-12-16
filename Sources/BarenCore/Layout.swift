@@ -480,7 +480,7 @@ struct ParagraphLayout {
     // build a later page from the same paragraph or float flush.
     var applyPhysicalOutput: (([StandardOutputTransition]) throws -> TeXGlue?)?
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
-    var endStandardOutput: (() throws -> Void)?
+    var endStandardOutput: ((Int?) throws -> TeXGlue?)?
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
     var needsLiveColumnStart: (() throws -> Bool)?
@@ -3211,6 +3211,32 @@ struct ParagraphLayout {
         return body + (point?.trailingWidth ?? 0) - cancelledDepth
     }
 
+    // A stock whole insertion can exhaust the room before any body arrives.
+    // Makecol then unboxes the genuinely empty body, rather than retaining a
+    // positive clearpage frame calculated with the insertion's original skip.
+    // Retain break scoring; this is only the placement of a proven sole note.
+    private func stockEmptyFootnoteBody(at point: PageBreakPoint) -> Int64 {
+        guard classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil,
+              placesFootnotes, point.cut.boxes == 0, point.cut.footnotes == 1,
+              let frame = nativeFramePrefix,
+              point.cut.runs == frame.runs, point.cut.rules == frame.rules, point.cut.painted == frame.painted,
+              point.cut.writes == frame.writes, point.cut.marks == frame.marks, point.cut.anchors == frame.anchors,
+              point.trailingWidth == 0, point.contributedDepth == 0,
+              !hasUnplacedFloats, inTextKinds.isEmpty,
+              columnFootnotes.count == 1, let note = columnFootnotes.first,
+              !note.migratedFromLine, note.isLoneHorizontalBox, note.writes.isEmpty,
+              note.splitAfterBox == nil, note.tentativeBreak == nil,
+              let origin = note.stockCarryOrigin, origin.precedingSheet == shippedPages,
+              let observed = packedSeparator.stockCarryPacking, observed.origin == origin,
+              observed.frozenGoal == pageGoal, pageGoal > 0, pageGoal == columnPackingGoal,
+              packedSeparator.insertionRegister == origin.register,
+              let liveSkip = packedSeparator.skip, liveSkip == observed.skipAtReadmission,
+              liveSkip.stretch.amountSP == 0, liveSkip.shrink.amountSP == 0,
+              note.skip.widthSP >= 0, liveSkip.widthSP > note.skip.widthSP else { return pageGoal }
+        let (increase, overflow) = liveSkip.widthSP.subtractingReportingOverflow(note.skip.widthSP)
+        return !overflow && increase > pageGoal ? 0 : pageGoal
+    }
+
     // Resolve after the chosen cut (and any vertical glue movement). The
     // carried suffix keeps its slots until its own enclosing list closes.
     @discardableResult
@@ -3304,6 +3330,12 @@ struct ParagraphLayout {
         if placesFootnotes {
             if let makeFootnoteSeparator {
                 packedSeparator = try makeFootnoteSeparator(measure, texMarks)
+                if point.cut.boxes == 0, point.cut.footnotes == 1, columnFootnotes.count == 1,
+                   let note = columnFootnotes.first, let origin = note.stockCarryOrigin,
+                   let skip = note.stockCarrySkip {
+                    packedSeparator.stockCarryPacking = StockFootnoteCarryPacking(
+                        origin: origin, frozenGoal: pageGoal, skipAtReadmission: skip)
+                }
                 packedFootnoteSeparators.append(packedSeparator)
             } else if replayedSeparators < packedFootnoteSeparators.count {
                 packedSeparator = packedFootnoteSeparators[replayedSeparators]
@@ -3338,7 +3370,7 @@ struct ParagraphLayout {
             let origin = top - firstBaselineOffset
             // LaTeX's clearpage wraps an otherwise empty body to the frozen
             // page goal before ejecting a column containing only insertions.
-            let body = packedBodyHeight(last, at: point, ifEmpty: pageGoal)
+            let body = packedBodyHeight(last, at: point, ifEmpty: stockEmptyFootnoteBody(at: point))
             delta = packedColumnHeight - columnTopGlue.widthSP - body - above.height - below.height - outputFootnoteHeight
             all = all + above.flex + below.flex
             beforeBody = topFlex + above.flex
@@ -3743,13 +3775,30 @@ struct ParagraphLayout {
         let savedBreakBeforeKern = pendingBreakBeforeKern
         let previousLeft = left
         let previousTop = top
+        var carryOrigin: StockFootnoteCarryOrigin?
+        if nativeOutput == nil, customOutput == nil, cut.boxes > 0, cut.footnotes == 0,
+           remainingBoxes.isEmpty, remainingWrites.isEmpty, remainingMarks.isEmpty, remainingAnchors.isEmpty,
+           remainingRuns.isEmpty, remainingRules.isEmpty, (remainingOrder?.isEmpty ?? true),
+           classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil, enclosingLayouts.isEmpty,
+           !hasUnplacedFloats, inTextKinds.isEmpty, holdingInserts <= 0,
+           carriedNotes.count == 1, let note = carriedNotes.first, !note.migratedFromLine,
+           note.isLoneHorizontalBox, note.writes.isEmpty, note.splitAfterBox == nil,
+           note.tentativeBreak == nil, let material = note.material {
+            carryOrigin = StockFootnoteCarryOrigin(register: material.register, boxID: material.box.id,
+                precedingSheet: shippedPages + 1, precedingBoxes: cut.boxes,
+                precedingPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty)
+        }
+        var carryGlue: TeXGlue?
         if let nativeOutput { try installNativeColumn(nativeOutput, at: index) }
         if let customOutput {
             try installCustomOutput(customOutput, at: index, previousDepth: savedPreviousDepth)
         } else {
-            try shipPage(at: index, breakPoint: point, dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
-                nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) })
+            carryGlue = try shipPage(at: index, breakPoint: point,
+                dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
+                nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) },
+                carriedInsertionRegister: carryOrigin?.register)
         }
+        if carryOrigin?.precedingSheet != shippedPages { carryOrigin = nil; carryGlue = nil }
         return try resumeColumn()
 
         // Rebuilding a carried list is separate from shipping the page. Keep
@@ -3825,7 +3874,13 @@ struct ParagraphLayout {
                 previousLine = nil
                 return nil
             }
-            for note in carriedNotes { try admitFootnote(note) }
+            for var note in carriedNotes {
+                // Replay identifies the owner but cannot invent a skip read.
+                // An unproven transfer also clears any previous authority.
+                note.stockCarryOrigin = carryOrigin
+                note.stockCarrySkip = carryGlue
+                try admitFootnote(note)
+            }
             try ensurePage()
             let next = pages.count - 1
             let pagePrefix = currentCut()
@@ -4061,7 +4116,9 @@ struct ParagraphLayout {
         }
     }
 
-    private mutating func finishStandardOutput(closeEntry: Bool = true) throws {
+    @discardableResult
+    private mutating func finishStandardOutput(closeEntry: Bool = true,
+                                               carriedInsertionRegister: Int? = nil) throws -> TeXGlue? {
         if let applyPhysicalOutput {
             if let skip = try applyPhysicalOutput(takeStandardOutputTransitions()) {
                 pageGlues["topskip"] = skip
@@ -4070,7 +4127,8 @@ struct ParagraphLayout {
         } else if standardOutputTransitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) {
             throw BarenError("A one-page top skip reset requires the live physical output builder")
         }
-        if closeEntry { try endStandardOutput?() }
+        if closeEntry { return try endStandardOutput?(carriedInsertionRegister) }
+        return nil
     }
 
     func runningBoxContents(_ roots: [Int], allocated: Range<Int>,
@@ -4212,11 +4270,13 @@ struct ParagraphLayout {
         }
     }
 
+    @discardableResult
     private mutating func shipPage(at index: Int, breakPoint: PageBreakPoint? = nil,
                                   fullWidthFloatPage: Bool = false, dimensions: StandardOutputDimensions? = nil,
                                   outputStarted: Bool = false, floatOnly: Bool = false,
                                   nativeColumnDimensions: (height: Int64, depth: Int64)? = nil,
-                                  resolvedMarks: TeXMarkSnapshot? = nil) throws {
+                                  resolvedMarks: TeXMarkSnapshot? = nil,
+                                  carriedInsertionRegister: Int? = nil) throws -> TeXGlue? {
         // Native page/frame adapters do not yet expose all of their TeX
         // packaging operations. An observer must not see the previous line
         // or an unrelated explicit box as the result of standard output.
@@ -4276,8 +4336,10 @@ struct ParagraphLayout {
             try recordPhysicalPage(at: index, writes: material.writes, outputMarks: material.outputMarks,
                                    observed: observed, fullWidthFloatPage: fullWidthFloatPage)
         }
-        try finishStandardOutput(closeEntry: !floatOnly)
+        let carryGlue = try finishStandardOutput(closeEntry: !floatOnly,
+                                                   carriedInsertionRegister: carriedInsertionRegister)
         outputCompleted = true
+        return carryGlue
     }
 
     // A first column retains its own writes and marks. Only a complete

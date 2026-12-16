@@ -2,7 +2,8 @@ import XCTest
 @testable import BarenCore
 
 final class NativeColumnMaterialTests: XCTestCase {
-    private func capture(_ body: String, preamble: String = "") throws -> ([NativeColumnMaterial], PageDocument) {
+    private func capture(_ body: String, preamble: String = "",
+                         inspect: ((EngineResult) throws -> Void)? = nil) throws -> ([NativeColumnMaterial], PageDocument) {
         let source = #"\documentclass{probe}\pagestyle{empty}"# + preamble
             + #"\begin{document}"# + body + #"\end{document}"#
         let initial = #"""
@@ -17,7 +18,8 @@ final class NativeColumnMaterialTests: XCTestCase {
         try job.advanceLayoutProbe()
         var columns: [NativeColumnMaterial] = []
         job.pageProbe?.captureNativeColumnMaterial = { columns.append($0) }
-        _ = try job.run("main.tex")
+        let result = try job.run("main.tex")
+        try inspect?(result)
         return (columns, try XCTUnwrap(job.renderedDocument))
     }
 
@@ -206,5 +208,172 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(skip.shrink.amountSP, 32768)
         XCTAssertEqual(end, TeXGlue())
         XCTAssertTrue(document.pages.flatMap(\.rules).isEmpty)
+    }
+}
+
+extension NativeColumnMaterialTests {
+    func testStockCarriedFootnoteUsesEarlyRigidSkipInLiveAndReplay() throws {
+        let body = #"""
+        \vbox to500pt{\hbox{B}\vfil}\penalty0\insert\footins{\hbox{Y}}%
+        \skip\footins=545pt\nobreak\vskip60pt\penalty0\newpage\noindent\vrule width0pt height545pt C\vadjust{\penalty0}\par
+        \clearpage
+        """#
+        let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
+            let record = try XCTUnwrap(result.packedFootnoteSeparators.compactMap(\.stockCarryPacking).first)
+            XCTAssertEqual(record.origin.precedingSheet, 1)
+            XCTAssertEqual(record.origin.precedingBoxes, 1)
+            XCTAssertEqual(record.skipAtReadmission.widthSP, 545 * 65_536)
+            XCTAssertEqual(record.skipAtReadmission.stretch.amountSP, 0)
+            XCTAssertEqual(record.skipAtReadmission.shrink.amountSP, 0)
+            try self.assertStockCarryPages(self.replayStockCarry(result), y: 44_374_643, followingBody: true)
+
+            // Missing or wrongly sequenced evidence must not use the later
+            // separator as an inferred carry-time value in replay.
+            var missing = result
+            for i in missing.packedFootnoteSeparators.indices {
+                missing.packedFootnoteSeparators[i].stockCarryPacking = nil
+            }
+            try self.assertStockCarryPages(self.replayStockCarry(missing), y: 79_381_791, followingBody: true)
+
+            var wrong = result
+            let i = try XCTUnwrap(wrong.packedFootnoteSeparators.firstIndex { $0.stockCarryPacking != nil })
+            let different = StockFootnoteCarryOrigin(register: record.origin.register, boxID: record.origin.boxID,
+                precedingSheet: record.origin.precedingSheet + 1, precedingBoxes: record.origin.precedingBoxes,
+                precedingPenalty: record.origin.precedingPenalty)
+            wrong.packedFootnoteSeparators[i].stockCarryPacking = StockFootnoteCarryPacking(
+                origin: different, frozenGoal: record.frozenGoal, skipAtReadmission: record.skipAtReadmission)
+            try self.assertStockCarryPages(self.replayStockCarry(wrong), y: 79_381_791, followingBody: true)
+
+            var differentClass = result
+            differentClass.packedFootnoteSeparators[i].insertionRegister = record.origin.register + 1
+            try self.assertStockCarryPages(self.replayStockCarry(differentClass), y: 79_381_791, followingBody: true)
+        }
+        try assertStockCarryPages(live, y: 44_374_643, followingBody: true)
+    }
+
+    func testStockCarriedFootnoteLateSkipKeepsOriginalDirectAndCombinedBody() throws {
+        for command in [#"\clearpage"#, #"\newpage\clearpage"#] {
+            let body = #"""
+            \vbox to500pt{\hbox{B}\vfil}\penalty0\insert\footins{\hbox{Y}}%
+            \nobreak\vskip60pt\penalty0\skip\footins=545pt\#(command)
+            """#
+            let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
+                let separators = result.packedFootnoteSeparators.filter { $0.stockCarryPacking != nil }
+                XCTAssertEqual(separators.count, 1, command)
+                let separator = try XCTUnwrap(separators.first)
+                let record = try XCTUnwrap(separator.stockCarryPacking)
+                XCTAssertEqual(record.skipAtReadmission.widthSP, 9 * 65_536, command)
+                XCTAssertEqual(record.skipAtReadmission.stretch.amountSP, 4 * 65_536, command)
+                XCTAssertEqual(record.skipAtReadmission.shrink.amountSP, 2 * 65_536, command)
+                XCTAssertEqual(separator.insertionRegister, record.origin.register, command)
+                XCTAssertEqual(separator.skip?.widthSP, 545 * 65_536, command)
+                try self.assertStockCarryPages(self.replayStockCarry(result), y: 79_381_791, followingBody: false)
+            }
+            try assertStockCarryPages(live, y: 79_381_791, followingBody: false)
+        }
+    }
+
+    func testStockCarriedFootnoteDimensionOnlyKeepsOriginalPositiveRoom() throws {
+        let body = #"""
+        \vbox to500pt{\hbox{B}\vfil}\penalty0\insert\footins{\hbox{Y}}%
+        \dimen\footins=5pt\nobreak\vskip60pt\penalty0\newpage\noindent\vrule width0pt height545pt C\vadjust{\penalty0}\par
+        \clearpage
+        """#
+        let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
+            try self.assertStockCarryPages(self.replayStockCarry(result), y: 44_254_495, followingBody: true)
+        }
+        try assertStockCarryPages(live, y: 44_254_495, followingBody: true)
+    }
+
+    func testStockCarryDoesNotAuthorizeMixedPositionedSpecialSuffix() throws {
+        // These empty specials are real vertical rule / paint steps, not
+        // recorded writes, running marks or destinations. They travel with
+        // the insertion or enter its new page just before selection.
+        // Reject only the sole-note adjustment, not either document.
+        for specialBeforeCarry in [true, false] {
+            let prior = specialBeforeCarry ? #"\special{}"# : ""
+            let later = specialBeforeCarry ? "" : #"\special{}"#
+            let body = #"""
+            \vbox to500pt{\hbox{B}\vfil}\penalty0\insert\footins{\hbox{Y}}%
+            \skip\footins=545pt\#(prior)\nobreak\vskip60pt\penalty0\#(later)\newpage
+            \noindent\vrule width0pt height545pt C\vadjust{\penalty0}\par\clearpage
+            """#
+            let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
+                XCTAssertEqual(result.packedFootnoteSeparators.count, 1)
+                let observations = result.packedFootnoteSeparators.compactMap(\.stockCarryPacking)
+                XCTAssertEqual(observations.count, specialBeforeCarry ? 0 : 1)
+                if !specialBeforeCarry {
+                    XCTAssertEqual(observations.first?.skipAtReadmission.widthSP, 545 * 65_536)
+                }
+                try self.assertStockCarryMixedSuffix(self.replayStockCarry(result))
+            }
+            try assertStockCarryMixedSuffix(live)
+        }
+    }
+
+    private func assertStockCarryMixedSuffix(_ document: PageDocument) throws {
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["B", "Y", "C"])
+        XCTAssertEqual(document.pages.map { $0.rules.filter { $0.dviEmptySpecial != nil }.count }, [0, 1, 0])
+        let sheet = try XCTUnwrap(document.pages.dropFirst().first)
+        let note = try XCTUnwrap(sheet.runs.first { $0.text == "Y" })
+        XCTAssertGreaterThan(note.ySP, sheet.heightSP)
+    }
+
+    func testStockCarriedFootnoteChangedCountKeepsLegacyBody() throws {
+        // The initial unscaled note becomes a scaled class before carry.
+        // Its old packed result is a preservation check, not proof that
+        // this engine implements general TeX insertion scaling.
+        let body = #"""
+        \vbox to500pt{\hbox{B}\vfil}\penalty0\insert\footins{\hbox{Y}}%
+        \skip\footins=545pt\count\footins=0\nobreak\vskip60pt\penalty0\newpage
+        \noindent\vrule width0pt height545pt C\vadjust{\penalty0}\par\clearpage
+        """#
+        let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
+            let separator = try XCTUnwrap(result.packedFootnoteSeparators.first)
+            XCTAssertEqual(separator.skip?.widthSP, 545 * 65_536)
+            XCTAssertNil(separator.stockCarryPacking)
+            try self.assertStockCarryPages(self.replayStockCarry(result), y: 79_381_791, followingBody: true)
+        }
+        try assertStockCarryPages(live, y: 79_381_791, followingBody: true)
+    }
+
+    private var stockCarryPreamble: String {
+        // The reference uses article.cls, whose rule is .4 of the column.
+        // The reduced probe class otherwise inherits Baren's stock 2in rule.
+        #"""
+        \makeatletter\flushbottom\skip\footins=9pt plus4pt minus2pt
+        \renewcommand\footnoterule{\kern-3\p@\hrule\@width.4\columnwidth\kern2.6\p@}
+        """#
+    }
+
+    private func replayStockCarry(_ result: EngineResult) throws -> PageDocument {
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        return try layout.build(result)
+    }
+
+    private func assertStockCarryPages(_ document: PageDocument, y: Int64, followingBody: Bool) throws {
+        // Exact frozen pdfTeX DVI, including a deliberately off-paper late Y.
+        // The original positive-height clearpage body precedes the late Y.
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, followingBody ? ["B", "Y", "C"] : ["B", "Y"])
+        let reference: [(String, UInt8, Int64, Int64)] = [("B", 66, 8_657_523, 464_215),
+            ("Y", 89, y, 491_521), ("C", 67, 43_926_815, 473_316)]
+        for (page, (text, slot, baseline, advance)) in zip(document.pages, reference) {
+            XCTAssertEqual(page.widthSP, 40_258_437)
+            XCTAssertEqual(page.heightSP, 52_099_153)
+            let run = try XCTUnwrap(page.runs.first { $0.text == text })
+            XCTAssertEqual(run.texSlot, slot)
+            XCTAssertEqual(run.xSP, 8_799_519)
+            XCTAssertEqual(run.ySP, baseline)
+            XCTAssertEqual(run.sizeSP, 655_360)
+            XCTAssertEqual(run.advanceSP, advance)
+        }
+        if !followingBody {
+            let sheet = try XCTUnwrap(document.pages.dropFirst().first)
+            let rule = try XCTUnwrap(sheet.rules.first { $0.widthSP > 0 && $0.heightSP > 0 })
+            XCTAssertEqual(rule.xSP, 8_799_519)
+            XCTAssertEqual(rule.ySP, 78_737_355)
+            XCTAssertEqual(rule.widthSP, 9_043_830)
+            XCTAssertEqual(rule.heightSP, 26_214)
+        }
     }
 }
