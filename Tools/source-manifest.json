@@ -38085,6 +38085,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_psnfss_symbol_reference.py",
+      "bytes": 12022,
+      "sha256": "d40267a16b32a3a6607575edf1fda7e549aa95bcc26c64edb986601f48f9c9a3",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_psnfss_vf.py",
       "bytes": 19640,
       "sha256": "d80d97fcf4d1ed3feb6fe1bd6132519d79442a5433353ade5d2898a586973d19",
@@ -38814,6 +38820,12 @@
       "path": "Tools/verify_psnfss_palatino.py",
       "bytes": 3235,
       "sha256": "5bd135f11a33e79a8e3a16e530dd55eb13b46f85857950cf7aaec3f2339ead6f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_psnfss_symbol_reference.py",
+      "bytes": 7146,
+      "sha256": "4233aee146207fc603977fb405ac89178339f0baac0f6725adbd0019019de0c4",
       "mode": "100644"
     },
     {
