@@ -1,0 +1,256 @@
+"""Reviewable controls for raw VF/TFM binding; no TeX or outlines are needed."""
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+from struct import pack
+import unittest
+from zipfile import ZipFile
+
+from psnfss_vf import MappedFont, VFBindingError, bind_physical_tfms, checked_vpl_fonts, read_vf_binding
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / "Notices/PSNFSS-Times/psnfss-original.zip"
+RESOURCES = ROOT / "Sources/BarenCore/Resources"
+TIMES_TEXT = tuple("ptm" + style + encoding + "t"
+                   for style in ("r", "rc", "ri", "ro", "b", "bc", "bi", "bo")
+                   for encoding in ("7", "8"))
+PALATINO_TEXT = tuple("ppl" + style + "8t" for style in ("r", "rc", "ri", "ro", "b", "bc", "bi", "bo"))
+TIMES_MATH = tuple("zptmcm7" + role for role in "tmyv")
+ONE = 1 << 20
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def transform(index, name, scale="1.0", design="10.0", checksum=0):
+    result = ["MAPFONT", "D", str(index), ["FONTNAME", name],
+              ["FONTAT", "R", scale], ["FONTDSIZE", "R", design]]
+    if checksum:
+        result.append(["FONTCHECKSUM", "O", format(checksum, "o")])
+    return result
+
+
+def first_packet_offsets(vf):
+    # This authentic source has only three fnt_def1 declarations and no area.
+    start = 11 + vf[2]
+    fonts = []
+    while vf[start] == 243:
+        fonts.append(start)
+        start += 16 + vf[start + 15]
+    return fonts, start
+
+
+def packet_offsets(vf, slot):
+    _, start = first_packet_offsets(vf)
+    while vf[start] < 242:
+        length, actual = vf[start:start + 2]
+        if slot == actual:
+            return start, start + 5, start + 5 + length
+        start += length + 5
+    raise AssertionError(f"Expected original short VF packet for slot {slot}")
+
+
+class PSNFSSRawVFBindingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        public = ARCHIVE.read_bytes()
+        if digest(public) != "c289f1e38254201e4d16a2782814cb4d41c5ce8beed5cd193164493c72adbe71":
+            raise AssertionError("Unexpected bundled upstream PSNFSS original archive")
+        with ZipFile(BytesIO(public)) as upstream:
+            component = upstream.read("psnfss/lw35nfss.zip")
+        if digest(component) != "829f309489f00a81f1b27ab35a000ef405eeaa521afc54033a7ea4f0fe821b07":
+            raise AssertionError("Unexpected upstream lw35nfss component")
+        cls.faces = {}
+        cls.component = component
+        with ZipFile(BytesIO(component)) as fonts:
+            for directory, names in (("times", TIMES_TEXT + TIMES_MATH), ("palatino", PALATINO_TEXT)):
+                for name in names:
+                    cls.faces[name] = tuple(fonts.read(f"lw35nfss/fonts/{kind}/adobe/{directory}/{name}.{kind}")
+                                            for kind in ("tfm", "vf"))
+
+    def load_stock_physical(self, prefix, name):
+        directory = {"ptm": "times", "ppl": "palatino"}[prefix]
+        with ZipFile(BytesIO(self.component)) as archive:
+            return archive.read(f"lw35nfss/fonts/tfm/adobe/{directory}/{name}.tfm")
+
+    def load_stock_symbol(self):
+        with ZipFile(BytesIO(self.component)) as archive:
+            return archive.read("lw35nfss/fonts/tfm/adobe/symbol/psyr.tfm")
+
+    def test_all_current_times_and_palatino_faces_keep_exact_virtual_widths(self):
+        total_slots = 0
+        for name in TIMES_TEXT + PALATINO_TEXT:
+            with self.subTest(name=name):
+                binding = read_vf_binding(*self.faces[name])
+                self.assertEqual(len(binding.slots), 130 if name.endswith("7t") else 256)
+                total_slots += len(binding.slots)
+                small_caps = name[4] == "c"
+                self.assertEqual([face.scale for face in binding.fonts], [838861, ONE] if small_caps else [ONE])
+                self.assertEqual([face.name for face in binding.fonts],
+                                 [name[:-2 - int(small_caps)] + "8r"] * len(binding.fonts))
+                names = {face.name for face in binding.fonts}
+                data = {physical: self.load_stock_physical(name[:3], physical) for physical in names}
+                checksums = bind_physical_tfms(binding, data)
+                self.assertTrue(all(checksums))  # historic VF zeros are not the TFM checksums
+                self.assertEqual(checksums, tuple(int.from_bytes(data[face.name][24:28], "big")
+                                                  for face in binding.fonts))
+                maps = [transform(index, face.name, "0.8" if face.scale == 838861 else "1.0",
+                                  checksum=checksum)
+                        for index, (face, checksum) in enumerate(zip(binding.fonts, checksums))]
+                self.assertEqual(len(checked_vpl_fonts(maps, binding, checksums)), len(binding.fonts))
+        self.assertEqual(total_slots, 5136)
+
+    def test_actual_math_faces_keep_heterogeneous_roles_and_repeat_scaled_ids(self):
+        expected = {
+            "zptmcm7t": [("psyr", ONE), ("ptmr8r", ONE), ("cmr10", ONE)],
+            "zptmcm7m": [("psyro", ONE), ("cmmi10", ONE), ("ptmri8r", ONE)],
+            "zptmcm7y": [("cmsy10", ONE), ("psyr", ONE), ("ptmr8r", ONE), ("rsfs10", ONE)],
+            "zptmcm7v": [("cmex10", ONE), ("cmex10", 943718), ("psyr", ONE), ("psyr", 1509939)],
+        }
+        for name in TIMES_MATH:
+            with self.subTest(name=name):
+                result = read_vf_binding(*self.faces[name])
+                self.assertEqual(len(result.slots), 130 if name == "zptmcm7t" else 128)
+                self.assertEqual(result.fonts, tuple(MappedFont(index, font, 0, scale, 10 * ONE)
+                                                     for index, (font, scale) in enumerate(expected[name])))
+        tfm, vf = self.faces["zptmcm7t"]
+        self.assertEqual(digest(vf), "4319d91345df11738d3cb665168c8136d1c1850477ade75d3897b2989e6dba0a")
+        self.assertEqual(digest(tfm), "366b0b709ad0ebed1389ea6e73f99bd377f02ba03cddc53ade9730771b499b13")
+        _, p, q = packet_offsets(vf, 0)
+        self.assertEqual(vf[p:q], bytes([71]))  # implicit first font: psyr
+        _, p, q = packet_offsets(vf, 11)
+        self.assertEqual(vf[p:q], bytes([172, 102, 149, 153, 154, 102]))  # ptmr8r, signed move, ptmr8r
+        start, p, q = packet_offsets(vf, 43)
+        self.assertEqual(vf[p:q], bytes([173, 43]))  # cmr10, not Times kerning or geometry
+        self.assertEqual(int.from_bytes(vf[start + 2:p], "big"), 814733)  # virtual advance, not cmr10
+
+    def test_exact_f0_physical_tfms_fill_zero_checksum_without_approving_substitution(self):
+        binding = read_vf_binding(*self.faces["zptmcm7t"])
+        cmr = (RESOURCES / "cmr10.tfm").read_bytes()
+        self.assertEqual(digest(cmr), "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244")
+        actual = {"cmr10": cmr, "psyr": self.load_stock_symbol(),
+                  "ptmr8r": self.load_stock_physical("ptm", "ptmr8r")}
+        checksums = bind_physical_tfms(binding, actual)
+        self.assertEqual(checksums, (1926324976, 668967195, int.from_bytes(cmr[24:28], "big")))
+        self.assertEqual(len(set(checksums)), 3)
+        good = [transform(index, role.name, checksum=checksum)
+                for index, (role, checksum) in enumerate(zip(binding.fonts, checksums))]
+        self.assertEqual(checked_vpl_fonts(good, binding, checksums),
+                         [(0, "psyr", 1.0), (1, "ptmr8r", 1.0), (2, "cmr10", 1.0)])
+        with self.assertRaisesRegex(VFBindingError, "Missing physical TFM psyr"):
+            bind_physical_tfms(binding, {name: data for name, data in actual.items() if name != "psyr"})
+        wrong_design = actual["psyr"][:28] + pack(">I", 11 * ONE) + actual["psyr"][32:]
+        with self.assertRaisesRegex(VFBindingError, "identity differs for psyr"):
+            bind_physical_tfms(binding, dict(actual, psyr=wrong_design))
+        # Different wrong decoded metadata is refused even though the raw
+        # physical checksum was unspecified; no zero wildcard after binding.
+        good[0] = transform(0, "psyr", checksum=checksums[1])
+        with self.assertRaisesRegex(VFBindingError, "identities differ for mapped font 0"):
+            checked_vpl_fonts(good, binding, checksums)
+
+    def test_rejects_same_slots_with_an_altered_raw_width_or_virtual_header(self):
+        tfm, original = self.faces["zptmcm7t"]
+        start, _, _ = packet_offsets(original, 43)
+        altered = bytearray(original)
+        altered[start + 4] ^= 1
+        with self.assertRaisesRegex(VFBindingError, "width differs for slot 43"):
+            read_vf_binding(tfm, altered)
+        for offset in (3 + original[2], 7 + original[2]):
+            altered = bytearray(original)
+            altered[offset] ^= 1
+            with self.assertRaisesRegex(VFBindingError, "checksum or design size differs"):
+                read_vf_binding(tfm, altered)
+
+    def test_rejects_duplicate_or_missing_raw_slots(self):
+        tfm, original = self.faces["zptmcm7t"]
+        start, _, end = packet_offsets(original, 43)
+        with self.assertRaisesRegex(VFBindingError, "duplicate virtual slot 43"):
+            read_vf_binding(tfm, original[:end] + original[start:end] + original[end:])
+        with self.assertRaisesRegex(VFBindingError, "slot sets differ"):
+            read_vf_binding(tfm, original[:start] + original[end:])
+
+    def test_rejects_unknown_and_duplicate_raw_font_ids_before_decoding(self):
+        tfm, original = self.faces["zptmcm7t"]
+        _, payload, _ = packet_offsets(original, 43)
+        unknown = bytearray(original)
+        unknown[payload] = 174
+        with self.assertRaisesRegex(VFBindingError, "Undefined raw VF font ID 3"):
+            read_vf_binding(tfm, unknown)
+        offsets, _ = first_packet_offsets(original)
+        duplicate = bytearray(original)
+        duplicate[offsets[1] + 1] = original[offsets[0] + 1]
+        with self.assertRaisesRegex(VFBindingError, "Duplicate raw VF font ID 0"):
+            read_vf_binding(tfm, duplicate)
+
+    def test_rejects_packet_truncation_illegal_opcode_and_stack_repairs(self):
+        tfm, original = self.faces["zptmcm7t"]
+        _, payload, _ = packet_offsets(original, 0)
+        for opcode, diagnostic in ((143, "Truncated VF"), (243, "Unsupported raw VF opcode"),
+                                   (141, "Unbalanced VF position stack"), (142, "Unbalanced VF position stack")):
+            altered = bytearray(original)
+            altered[payload] = opcode
+            with self.subTest(opcode=opcode), self.assertRaisesRegex(VFBindingError, diagnostic):
+                read_vf_binding(tfm, altered)
+
+    def test_preserves_raw_definition_order_instead_of_sorting_on_id_or_name(self):
+        # A tiny one-slot format control, independent of the archive. A
+        # four-byte fnt_def/fnt pair tests signed local IDs, not a mapped TFM.
+        tfm = pack(">12H2I4B2i", 11, 2, 43, 43, 2, 0, 0, 0, 0, 0, 0, 0,
+                   1, 10 * ONE, 1, 0, 0, 0, 0, 500000)
+        vf = bytes([247, 202, 0]) + pack(">2I", 1, 10 * ONE)
+        vf += bytes([243, 9]) + pack(">3I2B", 0, ONE, 10 * ONE, 0, 4) + b"firs"
+        vf += bytes([246]) + pack(">i3I2B", -1, 7, ONE, 10 * ONE, 0, 6) + b"second"
+        program = bytes([43, 238]) + pack(">i", -1) + bytes([43])
+        vf += bytes([len(program), 43]) + (500000).to_bytes(3, "big") + program + bytes([248])
+        binding = read_vf_binding(tfm, vf)
+        self.assertEqual([font.local_id for font in binding.fonts], [9, -1])
+        second_tfm = tfm[:24] + pack(">I", 7) + tfm[28:]
+        checksums = bind_physical_tfms(binding, {"firs": tfm, "second": second_tfm})
+        self.assertEqual(checksums, (1, 7))
+        with self.assertRaisesRegex(VFBindingError, "identity differs for second"):
+            bind_physical_tfms(binding, {"firs": tfm, "second": tfm})
+        self.assertEqual(checked_vpl_fonts([transform(0, "firs", checksum=1),
+                                           transform(1, "second", checksum=7)], binding, checksums),
+                         [(0, "firs", 1.0), (1, "second", 1.0)])
+
+    def test_rejects_the_documented_vftovp_repair_marker_with_valid_mapfonts(self):
+        binding = read_vf_binding(*self.faces["ptmr7t"])
+        physical = {"ptmr8r": self.load_stock_physical("ptm", "ptmr8r")}
+        checksums = bind_physical_tfms(binding, physical)
+        mapping = transform(0, "ptmr8r", checksum=checksums[0])
+        advisory = ["COMMENT", "ordinary", "unrelated", "comment"]
+        self.assertEqual(checked_vpl_fonts([advisory, mapping], binding, checksums),
+                         [(0, "ptmr8r", 1.0)])
+        repair = "COMMENT THE TFM AND/OR VF FILE WAS BAD, SO THE DATA HAS BEEN CHANGED!".split()
+        with self.assertRaisesRegex(VFBindingError, "reported repaired output"):
+            checked_vpl_fonts([advisory, mapping, repair], binding, checksums)
+
+    def test_rejects_vpl_reordered_role_substitution_scale_or_duplicate_fields(self):
+        binding = read_vf_binding(*self.faces["zptmcm7v"])
+        cmex = (RESOURCES / "cmex10.tfm").read_bytes()
+        self.assertEqual(digest(cmex), "0890bccea1dd4d27f001ac30e86c63af35bc803e0557c35aafb1903c8d208e92")
+        checksums = bind_physical_tfms(binding, {"cmex10": cmex, "psyr": self.load_stock_symbol()})
+        c, c2, p, p2 = checksums
+        self.assertEqual((c, p), (c2, p2))
+        self.assertNotEqual(c, p)
+        first, second = transform(0, "cmex10", checksum=c), transform(1, "cmex10", "0.9", checksum=c)
+        third, fourth = transform(2, "psyr", checksum=p), transform(3, "psyr", "1.43999", checksum=p)
+        good = [first, second, third, fourth]
+        self.assertEqual(checked_vpl_fonts(good, binding, checksums),
+                         [(0, "cmex10", 1.0), (1, "cmex10", 0.9), (2, "psyr", 1.0), (3, "psyr", 1.43999)])
+        changed = ([second, first, third, fourth], [first, second, third], good + [first],
+                   [first, transform(1, "cmex10", checksum=c), third, fourth],
+                   [first, transform(1, "cmr10", "0.9", checksum=c), third, fourth],
+                   [first, transform(1, "cmex10", "0.9", "10.1", checksum=c), third, fourth],
+                   [first, transform(1, "cmex10", "0.9", checksum=p), third, fourth],
+                   [first, transform(1, "cmex10", "0.9"), third, fourth],
+                   [first, second + [["FONTNAME", "cmex10"]], third, fourth])
+        for nodes in changed:
+            with self.subTest(nodes=nodes), self.assertRaises(VFBindingError):
+                checked_vpl_fonts(nodes, binding, checksums)
+
+
+if __name__ == "__main__":
+    unittest.main()
