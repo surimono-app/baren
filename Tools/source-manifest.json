@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 56382,
-      "sha256": "6bc977ad28a5b709f0b8e84b964e23af481ec4bc03225dd264c3d5b52491f297",
+      "bytes": 20147,
+      "sha256": "f0de8af1d8d8abe7669de43088e178b88792eac651e6ffa8e5ded10d39a93565",
       "mode": "100644"
     },
     {
@@ -37668,6 +37668,18 @@
       "path": "Tests/Fixtures/xparse-groups/spaces.tex",
       "bytes": 372,
       "sha256": "e6037a16990ef58966b1e8c6ccfebd0c503408eb26d744256d46def0169ef6d2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/ARCHITECTURE.md",
+      "bytes": 6520,
+      "sha256": "a6531977b1d1c48caef6651ba0aa20c49fa13bebc3a0ddc50b56e7b71c8c2e70",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/CHANGELOG.md",
+      "bytes": 37358,
+      "sha256": "57b9404045e59508ba257d92479afc18eef798a245ce29a7390068ca3cd24337",
       "mode": "100644"
     },
     {
