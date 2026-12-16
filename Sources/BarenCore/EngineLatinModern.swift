@@ -459,31 +459,74 @@ extension EngineJob {
         }
     }
 
-    func latinPhysicalFont(_ descriptor: String, at size: Int64, seen: Set<String> = []) throws -> NFSSPhysicalFont {
+    private struct StockMathMetricUnavailable: Error {
+        let underlying: BarenError
+    }
+
+    private func unsupportedNewTXMapping(_ name: String, for descriptor: String) -> EngineDiagnostic? {
+        let fields = descriptor.split(separator: "/")
+        guard fields.count == 4 else { return nil }
+        let families = NewTXFonts.declarations[String(fields[1])]
+        guard families != nil || NewTXFonts.names.contains(name) else { return nil }
+        guard fontProfile == .computerModern,
+              families?[String(fields[0])]?.contains(name) == true else {
+            return fail("Unavailable NewTX font mapping: " + descriptor + " -> " + name)
+        }
+        return nil
+    }
+
+    // This only recognizes a direct, already declared stock operator
+    // selection. Do not execute NFSS, load an .fd file, or warm a selector
+    // merely to preserve its unsupported mapping on a failed formula.
+    private func existingStockOperatorMappingError(at layout: MathLayout) -> EngineDiagnostic? {
+        let descriptor = "OT1/cmr/m/n"
+        guard let spec = fontShapeSpecifications[descriptor],
+              !availableForDefinition(.control("OT1+cmr")),
+              !latinFontAdjustments.contains(descriptor),
+              latinFamilySetupTokens["OT1+cmr", default: []].isEmpty else { return nil }
+        for style in [MathStyle.text, .script, .scriptscript] {
+            let size = layout.requestedSize(style)
+            if selectedLatinFonts[NFSSSelectionKey(descriptor: descriptor, size: size)] != nil { continue }
+            guard let (expression, _) = try? nfssSizeRule(spec, at: size, descriptor: descriptor),
+                  !expression.contains("*") else { return nil }
+            let name = String(expression)
+            if let error = unsupportedNewTXMapping(name, for: descriptor) { return error }
+            guard (try? StockTextFace.catalog.get()[name]) != nil else { return nil }
+        }
+        return nil
+    }
+
+    // Availability does not imply a valid math role, glyph or DVI mapping.
+    // Other physical catalogs can prove existence without admitting new
+    // math faces. Preserve the ordinary lookup error for an absent TFM.
+    private func requireStockMathMetric(_ name: String) throws {
+        guard try MathFont.catalog.get()[name] == nil, try StockTextFace.catalog.get()[name] == nil,
+              PSNFSSTimesFace(rawValue: name) == nil, PSNFSSPalatinoFace(rawValue: name) == nil,
+              !JapaneseFontSelection.supportedNames.contains(name), TextCompanion.dviHeaders[name] == nil else { return }
+        do { _ = try MathFont.declaredMetrics(named: name) }
+        catch let error as BarenError { throw StockMathMetricUnavailable(underlying: error) }
+    }
+
+    func latinPhysicalFont(_ descriptor: String, at size: Int64, seen: Set<String> = [],
+                           checkingStockMath: Bool = false) throws -> NFSSPhysicalFont {
         let key = NFSSSelectionKey(descriptor: descriptor, size: size)
         // A new substitution key re-extracts and replaces the target
         // selector even if its own key was used before. A repeat of the
         // same key does not. See latex.ltx's do@subst@correction.
-        if seen.isEmpty, let cached = selectedLatinFonts[key] { return cached }
+        if seen.isEmpty, let cached = selectedLatinFonts[key] {
+            if checkingStockMath { try requireStockMathMetric(cached.name) }
+            return cached
+        }
         let result: NFSSPhysicalFont
         if seen.isEmpty, fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives,
            descriptor == FontIdentifiers.stockExtensionFace,
            let installed = try compactStockExtensionFont(at: size) {
             result = installed
         } else {
-            result = try resolveLatinFont(descriptor, at: size, seen: seen)
+            result = try resolveLatinFont(descriptor, at: size, seen: seen, checkingStockMath: checkingStockMath)
         }
-        let fields = descriptor.split(separator: "/")
         // Validate the result of substitutions as well as direct requests.
-        if fields.count == 4 {
-            let families = NewTXFonts.declarations[String(fields[1])]
-            if families != nil || NewTXFonts.names.contains(result.name) {
-                guard fontProfile == .computerModern,
-                      families?[String(fields[0])]?.contains(result.name) == true else {
-                    throw fail("Unavailable NewTX font mapping: " + descriptor + " -> " + result.name)
-                }
-            }
-        }
+        if let error = unsupportedNewTXMapping(result.name, for: descriptor) { throw error }
         knownNFSSPhysicalFonts.insert(FontInstance(name: result.name, size: result.sizeSP))
         try checkRetainedBodyFontPolicy(FontInstance(name: result.name, size: result.sizeSP))
         // NFSS keeps an already loaded encoding/family/series/shape/size
@@ -582,7 +625,8 @@ extension EngineJob {
         return initializedNFSSFont(name, size: size, setup: setup)
     }
 
-    private func resolveLatinFont(_ descriptor: String, at size: Int64, seen: Set<String>) throws -> NFSSPhysicalFont {
+    private func resolveLatinFont(_ descriptor: String, at size: Int64, seen: Set<String>,
+                                  checkingStockMath: Bool) throws -> NFSSPhysicalFont {
         let fields = descriptor.split(separator: "/").map(String.init)
         guard fields.count == 4, !seen.contains(descriptor), seen.count < 16 else {
             throw fail("Invalid or cyclic NFSS font substitution: " + descriptor)
@@ -597,6 +641,12 @@ extension EngineJob {
         }
         let (expression, size) = try nfssSizeRule(spec, at: size, descriptor: descriptor)
         func load(_ name: String, at actual: Int64) throws -> NFSSPhysicalFont {
+            // NFSS picks all three styles before scanning the formula. An
+            // unavailable TFM must not publish its selector or run its setup.
+            // Leave the dedicated NewTX mapping check in charge of its faces.
+            if checkingStockMath, NewTXFonts.declarations[fields[1]] == nil {
+                try requireStockMathMetric(name)
+            }
             let font = FontInstance(name: name, size: actual)
             try registerFontIdentifier(font, named: descriptor + "/" + nfssSizeString(size))
             let setup = try latinFamilySetup(latinFamilySetupTokens[familyKey] ?? [], selecting: font)
@@ -633,7 +683,8 @@ extension EngineJob {
                 return try load(String(physical), at: scaled)
             }
             if mode == "sub" || mode == "ssub" {
-                return try latinPhysicalFont(fields[0] + "/" + target, at: size, seen: seen.union([descriptor]))
+                return try latinPhysicalFont(fields[0] + "/" + target, at: size, seen: seen.union([descriptor]),
+                                             checkingStockMath: checkingStockMath)
             }
             if mode == "genb" || mode == "sgenb" {
                 // latex.ltx's genb@x pads the integer part and takes the first
@@ -728,11 +779,27 @@ extension EngineJob {
         guard !descriptors.isEmpty else { return }
         let size = state.dimensions["fontsize", default: 655360]
         let layout = MathLayout(baseSize: size, metrics: try selectedTextFont().metrics, parameters: parameters)
+        // Stay within the normal stock roles. In particular, do not mask
+        // an unresolved operator or letter family with a later TFM error.
+        let stock = parameters.usesComputerModern && engineProfile.usesPDFTeXPrimitives &&
+            (0...2).allSatisfy { selected[$0] == Self.defaultSymbolFaces[$0] }
         for descriptor in descriptors.sorted() {
-            let faces = try NFSSMathFonts(
-                text: latinPhysicalFont(descriptor, at: layout.requestedSize(.text)),
-                script: latinPhysicalFont(descriptor, at: layout.requestedSize(.script)),
-                scriptscript: latinPhysicalFont(descriptor, at: layout.requestedSize(.scriptscript)))
+            let check = stock && (descriptor == selected[2] ||
+                (descriptor == selected[3] && descriptor == FontIdentifiers.stockExtensionFace))
+            func pick(_ style: MathStyle) throws -> NFSSPhysicalFont {
+                try latinPhysicalFont(descriptor, at: layout.requestedSize(style), checkingStockMath: check)
+            }
+            let faces: NFSSMathFonts
+            do {
+                faces = try NFSSMathFonts(text: pick(.text), script: pick(.script), scriptscript: pick(.scriptscript))
+            } catch let missing as StockMathMetricUnavailable {
+                // The compact pass walks descriptors lexically; the default
+                // OT1 operator can follow OMS. Keep a proven existing Baren
+                // mapping refusal, without treating the mapping as admitted.
+                if let operators = selected[0], descriptor < operators, descriptors.contains(operators),
+                   let prior = existingStockOperatorMappingError(at: layout) { throw prior }
+                throw missing.underlying
+            }
             parameters.declaredFonts[descriptor] = faces
             for face in [faces.text, faces.script, faces.scriptscript] {
                 if let skew = face.skew { parameters.declaredSkewSlots[face.name] = skew }

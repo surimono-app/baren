@@ -382,6 +382,9 @@ extension MathFontInstallationTests {
         let rendered = try compileStockSymbolFixture(stockSymbolFixture(symbols: valid, body: body))
         XCTAssertEqual(rendered.document.messages, ["SELECTED:lmsy7"])
         XCTAssertTrue(rendered.document.pages.flatMap(\.runs).contains { $0.texFont == "lmsy7" })
+        XCTAssertThrowsError(try rendered.document.classicDVI()) {
+            XCTAssertEqual(($0 as? BarenError)?.description, "Classic DVI: unsupported TeX font or size: lmsy7")
+        }
 
         let badExtension = "<5>cmex10<7>cmr10<10>cmex10"
         let deficiency = stockSymbolFixture(symbols: valid, extensions: badExtension, body: "$x$")
@@ -404,14 +407,113 @@ extension MathFontInstallationTests {
             XCTAssertTrue(String(describing: $0).contains("Unsupported Latin Modern font " + unavailable))
         }
 
-        // An unverified extension is outside this proof. Do not introduce a
-        // later parameter diagnostic if the earlier font lookup is unproven.
+        // A missing extension stops during pickup, before the insufficient
+        // symbol parameter can be diagnosed at the closing math shift.
         let unverifiedExtension = stockSymbolFixture(
             symbols: "<5>cmsy5<7>lmsy7<10>cmr10",
             extensions: "<5>cmex10<7>\(unavailable)<10>cmex10",
             body: "$x$"
         )
-        do { _ = try compileStockSymbolFixture(unverifiedExtension) }
-        catch { XCTAssertTrue(String(describing: error).contains("Unsupported Latin Modern font " + unavailable)) }
+        XCTAssertThrowsError(try compileStockSymbolFixture(unverifiedExtension)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported Latin Modern font " + unavailable))
+        }
+    }
+
+    func testMissingUnusedStyleStopsBeforeTheBodyAndDoesNotPublishTheFailedSelector() throws {
+        let unavailable = "barenmissing7"
+        let body = #"$\global\count200=123 x$"#
+        let samples = [
+            ("OMS/cmsy/m/n", stockSymbolFixture(symbols: "<5>cmsy5<7>\(unavailable)<10>cmsy10", body: body)),
+            ("OMX/cmex/m/n", stockSymbolFixture(extensions: "<5>cmex10<7>s*[.8]\(unavailable)<10>cmex10", body: body)),
+            ("OMS/cmsy/b/n", stockSymbolFixture(
+                symbols: "<5>cmsy5<7>ssub*cmsy/b/n<10>cmsy10",
+                preamble: #"\DeclareFontShape{OMS}{cmsy}{b}{n}{<->gen*barenmissing}{}"#, body: body)),
+        ]
+        for (face, source) in samples {
+            let job = try probe(source, profile: .dvi)
+            XCTAssertThrowsError(try job.run("main.tex"), face) {
+                XCTAssertEqual(($0 as? BarenError)?.description, "Unsupported Latin Modern font " + unavailable)
+            }
+            XCTAssertNotEqual(job.state.counts[200], 123)
+            XCTAssertNil(job.installedVersionProgram)
+            XCTAssertNil(job.lastMathFontSettings)
+            XCTAssertNil(job.lastRecordedMathSizes)
+            XCTAssertNil(job.selectedLatinFonts[NFSSSelectionKey(descriptor: face, size: 7 * 65_536)])
+            XCTAssertFalse(job.fontIdentifiers.loaded.contains(face + "/7"))
+            XCTAssertFalse(job.knownNFSSPhysicalFonts.contains { $0.name == unavailable })
+        }
+    }
+
+    func testMissingStockMetricDoesNotMaskSelectedUnsupportedDefaultOperatorMapping() throws {
+        let unavailable = "barenmissing7"
+        let missing = "<5>cmsy5<7>\(unavailable)<10>cmsy10"
+        let unsupported = #"\DeclareFontShape{OT1}{cmr}{m}{n}{<5>cmr5<7>ntxsy7<10>cmr10}{}"#
+        let supported = #"\DeclareFontShape{OT1}{cmr}{m}{n}{<5>cmr5<7>cmr7<10>cmr10}{}"#
+        let body = #"$\global\count200=123 x$"#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for symbols in [missing, "<5>cmsy5<7>cmsy7<10>cmsy10"] {
+                let compound = stockSymbolFixture(symbols: symbols, preamble: unsupported, body: body)
+                let job = try probe(compound, profile: engine)
+                XCTAssertThrowsError(try job.run("main.tex")) {
+                    XCTAssertEqual(($0 as? EngineDiagnostic)?.reason,
+                                   "Unavailable NewTX font mapping: OT1/cmr/m/n -> ntxsy7")
+                }
+                let operatorKey = NFSSSelectionKey(descriptor: "OT1/cmr/m/n", size: 7 * 65_536)
+                let symbolKey = NFSSSelectionKey(descriptor: "OMS/cmsy/m/n", size: 7 * 65_536)
+                XCTAssertNil(job.selectedLatinFonts[operatorKey])
+                if symbols == missing { XCTAssertNil(job.selectedLatinFonts[symbolKey]) }
+                XCTAssertNil(job.installedVersionProgram)
+                XCTAssertNotEqual(job.state.counts[200], 123)
+            }
+            let operatorKey = NFSSSelectionKey(descriptor: "OT1/cmr/m/n", size: 7 * 65_536)
+            let stock = stockSymbolFixture(symbols: missing, preamble: supported, body: body)
+            let job = try probe(stock, profile: engine)
+            XCTAssertThrowsError(try job.run("main.tex")) {
+                XCTAssertEqual(($0 as? BarenError)?.description, "Unsupported Latin Modern font " + unavailable)
+            }
+            XCTAssertNil(job.selectedLatinFonts[NFSSSelectionKey(descriptor: "OMS/cmsy/m/n", size: 7 * 65_536)])
+            XCTAssertNil(job.selectedLatinFonts[operatorKey])
+            XCTAssertFalse(job.fontIdentifiers.loaded.contains("OT1/cmr/m/n/7"))
+            XCTAssertNil(job.installedVersionProgram)
+            XCTAssertNotEqual(job.state.counts[200], 123)
+
+            // An already selected 7pt operator remains the physical owner
+            // even if the live declaration now names an unsupported mapping.
+            let warm = try probe(stockSymbolFixture(symbols: missing, preamble: unsupported, body: body), profile: engine)
+            let cachedOperator = NFSSPhysicalFont(name: "cmr7", sizeSP: 7 * 65_536, hyphen: 45, skew: nil)
+            warm.selectedLatinFonts[operatorKey] = cachedOperator
+            XCTAssertThrowsError(try warm.run("main.tex")) {
+                XCTAssertEqual(($0 as? BarenError)?.description, "Unsupported Latin Modern font " + unavailable)
+            }
+            XCTAssertEqual(warm.selectedLatinFonts[operatorKey], cachedOperator)
+            XCTAssertFalse(warm.fontIdentifiers.loaded.contains("OT1/cmr/m/n/7"))
+            XCTAssertNil(warm.installedVersionProgram)
+            XCTAssertNotEqual(warm.state.counts[200], 123)
+        }
+    }
+
+    func testUnusedMissingShapeOnlyMattersWhenSelectedAndNotAlreadyInstalled() throws {
+        let missing = "<5>cmsy5<7>barenmissing7<10>cmsy10"
+        XCTAssertNoThrow(try compileStockSymbolFixture(stockSymbolFixture(symbols: missing, body: "Text")))
+        let warm = stockSymbolFixture(
+            extensions: "<5>cmex10<7>cmex10<10>barenmissing10",
+            body: #"$\typeout{PRELOADED:\fontname\textfont3}x$"#
+        )
+        XCTAssertEqual(try compileStockSymbolFixture(warm).document.messages, ["PRELOADED:cmex10"])
+        let deferred = stockSymbolFixture(symbols: "<5>cmsy5<7>cmsy7<8>barenmissing8<10>cmsy10", body: "$x$")
+        XCTAssertNoThrow(try compileStockSymbolFixture(deferred))
+        let tail = stockSymbolFixture(extensions: "<5>cmexmissing5<7>cmex10<10>cmex10", body: "$ $")
+        XCTAssertThrowsError(try compileStockSymbolFixture(tail)) {
+            XCTAssertTrue(String(describing: $0).contains("Missing Computer Modern font: cmexmissing5"))
+        }
+        let unresolved = stockSymbolFixture(symbols: missing,
+            preamble: #"\DeclareSymbolFont{operators}{OT1}{ztmcm}{m}{n}"#, body: "$x$")
+        XCTAssertThrowsError(try compileStockSymbolFixture(unresolved)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable math font for family 0: OT1/ztmcm/m/n"))
+        }
+        let wrongFamily = stockSymbolFixture(symbols: "<5>cmsy5<7>ntxsy7<10>cmsy10", body: "$x$")
+        XCTAssertThrowsError(try compileStockSymbolFixture(wrongFamily)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable NewTX font mapping: OMS/cmsy/m/n -> ntxsy7"))
+        }
     }
 }
