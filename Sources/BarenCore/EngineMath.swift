@@ -209,6 +209,24 @@ extension EngineJob {
         return geometry
     }
 
+    // TeX checks the installed family-2 fonts before converting a formula,
+    // even when the list is empty or only uses family 1. Limit this check to
+    // explicitly resolved stock CM symbols and already-known physical metrics.
+    private func checkDeclaredStockSymbolParameters(_ parameters: MathParameters) throws {
+        let descriptor = "OMS/cmsy/m/n"
+        guard parameters.usesComputerModern, engineProfile.usesPDFTeXPrimitives,
+              (parameters.familyFaces[2] ?? Self.defaultSymbolFaces[2]) == descriptor,
+              let selected = parameters.declaredFonts[descriptor] else { return }
+        let catalog = try MathFont.catalog.get()
+        let styles = [selected.text, selected.script, selected.scriptscript]
+        guard styles.allSatisfy({ catalog[$0.name] != nil }) else { return }
+        // A zero parameter is a valid present word. Ask the exact physical
+        // font at its resolved scale, not the compact CM fallback or request.
+        guard styles.allSatisfy({ catalog[$0.name]?.mathParameter(22, at: $0.sizeSP) != nil }) else {
+            throw fail("Math formula deleted: Insufficient symbol fonts")
+        }
+    }
+
     func scanMath(at start: SourcePoint, delimiter: MathDelimiter) throws {
         guard !isPackingRunningHead else {
             throw fail("Math font state inside a running head is unsupported", at: start)
@@ -388,6 +406,9 @@ extension EngineJob {
                 if groups.last?.kind == .mathLeft { throw fail("Missing right delimiter before end of math") }
                 guard saved.count == depth + 1 else { throw fail("Unclosed assignment group in math") }
                 var geometry = try currentMathFontParameters()
+                if delimiter == .dollar {
+                    try checkDeclaredStockSymbolParameters(geometry)
+                }
                 if delimiter.inline {
                     geometry.binaryOperatorPenalty = state.paragraph.binaryOperatorPenalty
                     geometry.relationPenalty = state.paragraph.relationPenalty
