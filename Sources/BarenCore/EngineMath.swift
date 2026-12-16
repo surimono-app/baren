@@ -223,11 +223,22 @@ extension EngineJob {
         ] {
             guard (parameters.familyFaces[family] ?? Self.defaultSymbolFaces[family]) == descriptor,
                   let selected = parameters.declaredFonts[descriptor] else { continue }
-            let catalog = try MathFont.catalog.get()
+            var catalog = try MathFont.catalog.get()
             let styles = [selected.text, selected.script, selected.scriptscript]
-            // Keep mixed catalogs outside the compact check. In particular,
-            // do not give an extension error priority over unproven symbols.
-            guard styles.allSatisfy({ catalog[$0.name] != nil }) else { return }
+            if !styles.allSatisfy({ catalog[$0.name] != nil }) {
+                // Admit a mixed stock-symbol check only with an existing
+                // compact style and exact bundled metrics for every declared
+                // selector. An unavailable font may stop before after_math,
+                // even if its family is not used in the formula's body.
+                guard family == 2, styles.contains(where: { catalog[$0.name] != nil }) else { return }
+                for faces in parameters.declaredFonts.values {
+                    for font in [faces.text, faces.script, faces.scriptscript] where catalog[font.name] == nil {
+                        guard (font.name.hasPrefix("lm") || font.name.hasPrefix("rm-lm")),
+                              let packed = try LatinModernMetrics.bundledMetric(named: font.name) else { return }
+                        catalog[font.name] = packed
+                    }
+                }
+            }
             // Zero is a valid present word. Check the actual resolved scale.
             guard styles.allSatisfy({ catalog[$0.name]?.mathParameter(lastParameter, at: $0.sizeSP) != nil }) else {
                 throw fail("Math formula deleted: Insufficient " + role + " fonts")
