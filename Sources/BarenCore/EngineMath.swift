@@ -209,21 +209,29 @@ extension EngineJob {
         return geometry
     }
 
-    // TeX checks the installed family-2 fonts before converting a formula,
-    // even when the list is empty or only uses family 1. Limit this check to
-    // explicitly resolved stock CM symbols and already-known physical metrics.
-    private func checkDeclaredStockSymbolParameters(_ parameters: MathParameters) throws {
-        let descriptor = "OMS/cmsy/m/n"
+    // TeX checks installed family-2 and family-3 metrics before converting
+    // even an empty formula, with a missing symbol parameter taking priority.
+    private func checkDeclaredStockMathParameters(_ parameters: MathParameters) throws {
+        let stockSymbols = "OMS/cmsy/m/n"
+        // An alternate symbol face has not passed this finite gate, so do
+        // not issue a lower-priority extension error for this formula.
         guard parameters.usesComputerModern, engineProfile.usesPDFTeXPrimitives,
-              (parameters.familyFaces[2] ?? Self.defaultSymbolFaces[2]) == descriptor,
-              let selected = parameters.declaredFonts[descriptor] else { return }
-        let catalog = try MathFont.catalog.get()
-        let styles = [selected.text, selected.script, selected.scriptscript]
-        guard styles.allSatisfy({ catalog[$0.name] != nil }) else { return }
-        // A zero parameter is a valid present word. Ask the exact physical
-        // font at its resolved scale, not the compact CM fallback or request.
-        guard styles.allSatisfy({ catalog[$0.name]?.mathParameter(22, at: $0.sizeSP) != nil }) else {
-            throw fail("Math formula deleted: Insufficient symbol fonts")
+              (parameters.familyFaces[2] ?? Self.defaultSymbolFaces[2]) == stockSymbols else { return }
+        for (family, descriptor, lastParameter, role) in [
+            (2, stockSymbols, 22, "symbol"),
+            (3, FontIdentifiers.stockExtensionFace, 13, "extension"),
+        ] {
+            guard (parameters.familyFaces[family] ?? Self.defaultSymbolFaces[family]) == descriptor,
+                  let selected = parameters.declaredFonts[descriptor] else { continue }
+            let catalog = try MathFont.catalog.get()
+            let styles = [selected.text, selected.script, selected.scriptscript]
+            // Keep mixed catalogs outside the compact check. In particular,
+            // do not give an extension error priority over unproven symbols.
+            guard styles.allSatisfy({ catalog[$0.name] != nil }) else { return }
+            // Zero is a valid present word. Check the actual resolved scale.
+            guard styles.allSatisfy({ catalog[$0.name]?.mathParameter(lastParameter, at: $0.sizeSP) != nil }) else {
+                throw fail("Math formula deleted: Insufficient " + role + " fonts")
+            }
         }
     }
 
@@ -407,7 +415,7 @@ extension EngineJob {
                 guard saved.count == depth + 1 else { throw fail("Unclosed assignment group in math") }
                 var geometry = try currentMathFontParameters()
                 if delimiter == .dollar {
-                    try checkDeclaredStockSymbolParameters(geometry)
+                    try checkDeclaredStockMathParameters(geometry)
                 }
                 if delimiter.inline {
                     geometry.binaryOperatorPenalty = state.paragraph.binaryOperatorPenalty

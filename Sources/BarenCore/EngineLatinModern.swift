@@ -465,7 +465,14 @@ extension EngineJob {
         // selector even if its own key was used before. A repeat of the
         // same key does not. See latex.ltx's do@subst@correction.
         if seen.isEmpty, let cached = selectedLatinFonts[key] { return cached }
-        let result = try resolveLatinFont(descriptor, at: size, seen: seen)
+        let result: NFSSPhysicalFont
+        if seen.isEmpty, fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives,
+           descriptor == FontIdentifiers.stockExtensionFace,
+           let installed = try compactStockExtensionFont(at: size) {
+            result = installed
+        } else {
+            result = try resolveLatinFont(descriptor, at: size, seen: seen)
+        }
         let fields = descriptor.split(separator: "/")
         // Validate the result of substitutions as well as direct requests.
         if fields.count == 4 {
@@ -485,6 +492,17 @@ extension EngineJob {
         guard selectedLatinFonts.count < 4096 || selectedLatinFonts[key] != nil else { throw fail("NFSS font instance limit exceeded") }
         selectedLatinFonts[key] = result
         return result
+    }
+
+    private func compactStockExtensionFont(at size: Int64) throws -> NFSSPhysicalFont? {
+        let selector = FontIdentifiers.stockExtensionFace + "/" + nfssSizeString(size)
+        guard fontIdentifiers.knowsCompactStockExtensionSelector(selector),
+              getMeaning(controlToken(selector)) == nil else { return nil }
+        // A new shape replaces only uncached keys, not the preloaded or
+        // previously installed stock selector. Its actual size is 10pt.
+        let font = FontIdentifiers.stockExtensionFont
+        try registerFontIdentifier(font, named: selector)
+        return initializedNFSSFont(font.name, size: font.size, setup: NFSSFamilySetup())
     }
 
     private func initializedNFSSFont(_ name: String, size: Int64, setup: NFSSFamilySetup) -> NFSSPhysicalFont {

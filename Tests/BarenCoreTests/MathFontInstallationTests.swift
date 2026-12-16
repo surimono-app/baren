@@ -257,3 +257,108 @@ extension MathFontInstallationTests {
         }
     }
 }
+
+extension MathFontInstallationTests {
+    func testInlineMathRejectsAHoleInAnyResolvedStockExtensionStyle() throws {
+        // The 10pt selector is preloaded by the stock LaTeX format; only
+        // a genuinely fresh text selector can exercise the text-size check.
+        let invalid = [
+            ("<5>cmex10<7>cmex10<10>cmex10<11>cmr10", #"\fontsize{11pt}{13pt}\selectfont$x$"#),
+            ("<5>cmex10<7>cmr10<10>cmex10", "$x$"),
+            ("<5>cmr10<7>cmex10<10>cmex10", "$x$"),
+        ]
+        for (shape, body) in invalid {
+            let source = stockSymbolFixture(extensions: shape, preamble: #"\DeclareMathSizes{11}{11}{7}{5}"#,
+                                            body: body)
+            XCTAssertThrowsError(try compileStockSymbolFixture(source), shape) {
+                XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient extension fonts"))
+            }
+        }
+    }
+
+    func testEmptyInlineMathChecksStockExtensionsAtClosureAfterTheBody() throws {
+        let bad = "<5>cmex10<7>cmr10<10>cmex10"
+        let empty = stockSymbolFixture(extensions: bad, body: "$ $")
+        XCTAssertThrowsError(try compileStockSymbolFixture(empty)) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient extension fonts"))
+        }
+
+        let assignment = stockSymbolFixture(extensions: bad, body: #"$\global\count200=456 $"#)
+        let job = try probe(assignment, profile: .dvi)
+        XCTAssertThrowsError(try job.run("main.tex")) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient extension fonts"))
+        }
+        XCTAssertEqual(job.state.counts[200], 456)
+    }
+
+    func testStockExtensionRedeclarationKeepsWarmTenPointAndChecksFreshElevenPoint() throws {
+        let preamble = #"""
+        \DeclareMathSizes{11}{11}{8}{6}
+        \setbox2=\hbox{$x$}
+        \DeclareFontShape{OMX}{cmex}{m}{n}{<5>cmex10<6>cmex10<7>cmr10<8>cmr10<10>cmex10<11>cmex10}{}
+        """#
+        let first = "<->sfixed*cmex10"
+        let warmBody = #"$\typeout{CACHED:\fontname\scriptfont3}x$"#
+        let warm = stockSymbolFixture(extensions: first, preamble: preamble, body: warmBody)
+        XCTAssertEqual(try compileStockSymbolFixture(warm).document.messages, ["CACHED:cmex10"])
+
+        let freshBody = warmBody + #"\fontsize{11pt}{13pt}\selectfont$x$"#
+        let fresh = stockSymbolFixture(extensions: first, preamble: preamble, body: freshBody)
+        XCTAssertThrowsError(try compileStockSymbolFixture(fresh)) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient extension fonts"))
+        }
+    }
+
+    func testPreloadedTenPointStockExtensionSurvivesShapeReplacementInEitherStyle() throws {
+        let shape = "<5>cmex10<6>cmex10<7>cmex10<10>cmr10<11>cmex10"
+        let preamble = #"\DeclareMathSizes{11}{11}{10}{6}"#
+        let body = #"""
+        $\typeout{TEXT:\fontname\textfont3}x$
+        \fontsize{11pt}{13pt}\selectfont
+        $\typeout{SCRIPT:\fontname\scriptfont3}x$
+        """#
+        let source = stockSymbolFixture(extensions: shape, preamble: preamble, body: body)
+        XCTAssertEqual(try compileStockSymbolFixture(source).document.messages, ["TEXT:cmex10", "SCRIPT:cmex10"])
+    }
+
+    func testValidExplicitStockExtensionsKeepImplicitDVI() throws {
+        let body = #"$\left(\frac{x}{y}\right)+\sum_{i=1}^2 i$"#
+        let implicit = try compileStockSymbolFixture(stockSymbolFixture(body: body))
+        let explicit = try compileStockSymbolFixture(stockSymbolFixture(extensions: "<->sfixed*cmex10", body: body))
+        XCTAssertEqual(try implicit.document.classicDVI(), try explicit.document.classicDVI())
+    }
+}
+
+extension MathFontInstallationTests {
+    func testImplicitExtensionInstallationWarmsSelectorsBeforeAnyShapeDeclaration() throws {
+        let preamble = #"""
+        \DeclareMathSizes{11}{11}{8}{6}
+        \setbox2=\hbox{$x$}
+        \DeclareFontFamily{OMX}{cmex}{}
+        \DeclareFontShape{OMX}{cmex}{m}{n}{<5>cmex10<6>cmex10<7>cmr10<8>cmr10<10>cmex10<11>cmex10}{}
+        """#
+        let warmBody = #"$\typeout{IMPLICIT-WARM:\fontname\scriptfont3}x$"#
+        let warm = stockSymbolFixture(preamble: preamble, body: warmBody)
+        XCTAssertEqual(try compileStockSymbolFixture(warm).document.messages, ["IMPLICIT-WARM:cmex10"])
+
+        let freshBody = warmBody + #"\fontsize{11pt}{13pt}\selectfont$x$"#
+        let fresh = stockSymbolFixture(preamble: preamble, body: freshBody)
+        XCTAssertThrowsError(try compileStockSymbolFixture(fresh)) {
+            XCTAssertTrue(String(describing: $0).contains("Math formula deleted: Insufficient extension fonts"))
+        }
+    }
+
+    func testStockExtensionErrorDoesNotOvertakeADeclaredAlternateSymbolFace() throws {
+        let setup = #"""
+        \DeclareFontFamily{OMS}{cmsy}{}
+        \DeclareFontShape{OMS}{cmsy}{b}{n}{<5>cmbsy5<7>cmr10<10>cmbsy10}{}
+        \DeclareSymbolFont{symbols}{OMS}{cmsy}{b}{n}
+        """#
+        let source = stockSymbolFixture(extensions: "<5>cmex10<7>cmr10<10>cmex10", preamble: setup, body: "$x$")
+        // Non-normal symbol roles are not validated by this compact path.
+        // Keep the pre-existing boundary without issuing a lower-priority
+        // extension error; a future exact symbol error is also acceptable.
+        do { _ = try compileStockSymbolFixture(source) }
+        catch { XCTAssertTrue(String(describing: error).contains("Insufficient symbol fonts")) }
+    }
+}

@@ -6,6 +6,20 @@ struct FontIdentifiers {
     var names = [initial: "OT1/cmr/m/n/10"]
     var loaded = Set(["OT1/cmr/m/n/10"])
 
+    static let stockExtensionFace = "OMX/cmex/m/n"
+    static let stockExtensionFont = FontInstance(name: "cmex10", size: 655_360)
+    // preload.ltx supplies /10 before any installation. Other keys are
+    // proven only by a completed compact family-3 installation.
+    private var compactStockExtensionSelectors: Set<String> = [stockExtensionFace + "/10"]
+
+    mutating func noteCompactStockExtensionSelector(_ name: String) {
+        compactStockExtensionSelectors.insert(name)
+    }
+
+    func knowsCompactStockExtensionSelector(_ name: String) -> Bool {
+        compactStockExtensionSelectors.contains(name)
+    }
+
     // Native math installation is global, but it does not publish every
     // NFSS control sequence. Remember possible hits without manufacturing
     // selector meanings. At saturation only an independently proven body
@@ -88,8 +102,13 @@ extension EngineJob {
                 guard parameters.declaredFonts[face] == nil else { continue }
                 let physical = try layout.font(family: family, style: style)
                 let font = FontInstance(name: physical.name, size: physical.size)
-                let size = face == "OMX/cmex/m/n" ? layout.requestedSize(style) : physical.size
-                try registerFontIdentifier(font, named: face + "/" + nfssSizeString(size), in: &staged)
+                let size = face == FontIdentifiers.stockExtensionFace ? layout.requestedSize(style) : physical.size
+                let selector = face + "/" + nfssSizeString(size)
+                try registerFontIdentifier(font, named: selector, in: &staged)
+                if family == 3, face == FontIdentifiers.stockExtensionFace, font == FontIdentifiers.stockExtensionFont,
+                   getMeaning(controlToken(selector)) == nil {
+                    staged.noteCompactStockExtensionSelector(selector)
+                }
             }
         }
         fontIdentifiers = staged
