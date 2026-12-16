@@ -1702,8 +1702,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontIdentifiers.swift",
-      "bytes": 4703,
-      "sha256": "c1969a26b92ef3990ef3460735c740d40d7fe3fd38f204858177b85fc47138c2",
+      "bytes": 5351,
+      "sha256": "8e9d8e31df47250e245914e70b40849c84ca76feed21afc74e192192b4584886",
       "mode": "100644"
     },
     {
@@ -1828,8 +1828,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 38783,
-      "sha256": "69737433900792d0cd662073d9a3e22ea25dbba2f2b90b820a445993e6fee657",
+      "bytes": 39301,
+      "sha256": "7eb76f07134702813e7dfdcf30d113492adfbc8a50ca6b28a7fdb94f7a2771bc",
       "mode": "100644"
     },
     {
@@ -6138,6 +6138,12 @@
       "path": "Tests/BarenCoreTests/MathFontIdentifierTests.swift",
       "bytes": 6085,
       "sha256": "d7f2c81c47c1046c0d8a60c85a19bd9c6a3975546b6db3fd62b04ca673ea2bc8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MathFontInstallationTests.swift",
+      "bytes": 7450,
+      "sha256": "d9fc7a342a33eb98aee69e5e7e685d42a0cc9f73601a58741503cc4ee8dda719",
       "mode": "100644"
     },
     {

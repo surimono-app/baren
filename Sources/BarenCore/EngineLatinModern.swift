@@ -229,8 +229,16 @@ extension EngineJob {
         state.font.selectedRequestSP = requested
         state.dimensions["fontsize"] = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
         try prepareMathSizes(requested)
-        try activateMathVersion()
-        try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
+        // Resolve against the requested version. On failure keep the markers
+        // of the last installation; the TeX version request itself is not undone.
+        let previous = (appliedMathVersion, installedVersionProgram)
+        do {
+            try activateMathVersion()
+            try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
+        } catch {
+            (appliedMathVersion, installedVersionProgram) = previous
+            throw error
+        }
         // Run the live hook through the ordinary scanner. Avoid manufacturing
         // a frame for the stock empty register, without assuming its number.
         let the = controlToken("the")
@@ -242,6 +250,11 @@ extension EngineJob {
 
     func recordMathFontSettings(_ parameters: MathParameters) throws {
         let size = state.dimensions["fontsize", default: 655360]
+        // An unresolved compact family must leave the installed registers
+        // and any local overrides intact, including in saved scopes.
+        let layout = MathLayout(baseSize: size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
+        try registerMathFontIdentifiers(layout, parameters: parameters)
+
         // NFSS installs family registers globally, including when restoring
         // the surrounding size after a differently sized nested formula.
         if state.localMathTextFontZero != nil {
@@ -250,8 +263,6 @@ extension EngineJob {
         }
         lastMathFontSettings = (size, parameters)
         if let current = getMeaning(controlToken("f@size")) { assign(.control("glb@currsize"), current, global: true) }
-        let layout = MathLayout(baseSize: size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
-        try registerMathFontIdentifiers(layout, parameters: parameters)
         let sizes = NFSSMathSizes(text: layout.requestedSize(.text), script: layout.requestedSize(.script),
                                   scriptscript: layout.requestedSize(.scriptscript))
         if lastRecordedMathSizes != sizes {
