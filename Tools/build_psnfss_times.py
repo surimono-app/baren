@@ -11,14 +11,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from fontTools import agl
-from fontTools.pens.transformPen import TransformPen
 from fontTools.tfmLib import TFM
 from fontTools.t1Lib import T1Font
 from fontTools.ttLib import TTFont
 
 from build_cm_glyph_assets import RES, ROOT, display_face
 from psnfss_vf import VFBindingError, bind_physical_tfms, checked_vpl_fonts, read_vf_binding
-from psnfss_vpl import GlyphPlacement, VPLPacketError, compile_packet
+from psnfss_vpl import GlyphPlacement, VPLPacketError, VirtualGlyph, compile_packet
 
 NAMES = ('ptmr7t', 'ptmri7t', 'ptmro7t', 'ptmrc7t', 'ptmb7t', 'ptmbi7t', 'ptmbo7t', 'ptmbc7t', 'ptmr8t', 'ptmri8t', 'ptmro8t', 'ptmrc8t', 'ptmb8t', 'ptmbi8t', 'ptmbo8t', 'ptmbc8t')
 DISPLAY = 'BarenPSNFSSTimesDisplay.json'
@@ -64,25 +63,6 @@ def vpl_tree(text):
     if len(stack) != 1:
         raise ValueError('Unbalanced VPL')
     return stack[0]
-
-
-class VirtualGlyph:
-    def __init__(self, width):
-        self.width = 1000 * width
-        self.parts = []
-
-    def draw(self, pen):
-        for part, position in self.parts:
-            if part is not None:
-                part.draw(TransformPen(pen, position))
-            else:
-                x, y, w, h = position
-                if w > 0 and h > 0:
-                    pen.moveTo((x, y))
-                    pen.lineTo((x+w, y))
-                    pen.lineTo((x+w, y+h))
-                    pen.lineTo((x, y+h))
-                    pen.closePath()
 
 
 class PhysicalFont:
