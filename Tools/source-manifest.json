@@ -37762,8 +37762,8 @@
     },
     {
       "path": "Tools/build_psnfss_times.py",
-      "bytes": 12886,
-      "sha256": "a926772a8339cb7c2c9f670c6f839f5bf0bea4f3695c3310de616e7e1bfc8ccb",
+      "bytes": 12288,
+      "sha256": "a2f3a8c42b5d8963d8bd409eaa5524b04760ec2ab438ee6bf59a8e3871db262d",
       "mode": "100755"
     },
     {
@@ -37918,8 +37918,14 @@
     },
     {
       "path": "Tools/psnfss_f0.py",
-      "bytes": 4674,
-      "sha256": "75e181e37baa59783fa672d1f53f7a57d402274da533958c0a23b23beecadd5c",
+      "bytes": 9295,
+      "sha256": "cebb5bf37bedc42d64bd36b9e06e78c8608bbece6c249824580a59480dbecd89",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/psnfss_f0_local.py",
+      "bytes": 6585,
+      "sha256": "c1c727c73d5234e4f255778a7bbb0d71f267f9caeee80bc09dc87a366dda1643",
       "mode": "100644"
     },
     {
@@ -37930,8 +37936,8 @@
     },
     {
       "path": "Tools/psnfss_vpl.py",
-      "bytes": 4434,
-      "sha256": "de1c0cdbaf7d621eddce8ddacc4063da3473874ab15be76134105efc08c7dd9a",
+      "bytes": 5133,
+      "sha256": "334708379ec86856252a2b6be5621a0646c06aca5dfa6eb81ec9ac50cb8e1675",
       "mode": "100644"
     },
     {
@@ -38082,6 +38088,18 @@
       "path": "Tools/test_prerender.mjs",
       "bytes": 54962,
       "sha256": "5cdc06b3cee513e8794d0e4a414f99506f07f45404095d16e73525df5864d8b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_psnfss_f0_local.py",
+      "bytes": 7496,
+      "sha256": "d07c4b9ca0b90c2acebcf07f3dfeca60c7df88ef52b7cfbd524d585726b2410e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_psnfss_f0_outline.py",
+      "bytes": 6730,
+      "sha256": "8480456c5f85bf9c26f8ddf0e168870759dc86c5df0ac405b4e201058df77ce6",
       "mode": "100644"
     },
     {

@@ -15,6 +15,29 @@ _EM_LIMIT = 2048
 _COORDINATE_LIMIT = 1000 * _EM_LIMIT
 
 
+class VirtualGlyph:
+    """Shared builder glyph: virtual advance and positioned physical ink."""
+
+    def __init__(self, width):
+        self.width = 1000 * width
+        self.parts = []
+
+    def draw(self, pen):
+        from fontTools.pens.transformPen import TransformPen
+
+        for part, position in self.parts:
+            if part is not None:
+                part.draw(TransformPen(pen, position))
+            else:
+                x, y, w, h = position
+                if w > 0 and h > 0:
+                    pen.moveTo((x, y))
+                    pen.lineTo((x+w, y))
+                    pen.lineTo((x+w, y+h))
+                    pen.lineTo((x, y+h))
+                    pen.closePath()
+
+
 class VPLPacketError(ValueError):
     """The packet cannot be represented by this converter."""
 
