@@ -425,6 +425,14 @@ struct ParagraphLayout {
     }
 
     private mutating func observeVerticalNode(_ type: Int?, material: Int? = nil, penalty: Int64? = nil) {
+        // TeX's vpack counts the preceding child's depth into the height
+        // on glue or kern, even if its width is zero. Remember the box
+        // boundary, not the last node type: marks, writes and penalties
+        // leave that reset intact. A later box supplies a fresh depth.
+        if (type == 11 || type == 12), measuredBoxDepth == 0, openFloat?.zeroDepthThrough != nil {
+            let boundary = boxes.count
+            openFloat?.zeroDepthThrough = boundary
+        }
         observedVerticalPenalty = type == 13 ? penalty : nil
         if type != 12 { pendingBreakBeforeKern = nil }
         if type == 1 || type == 3 { processedNativeSourceSpacing = false }
@@ -935,7 +943,7 @@ struct ParagraphLayout {
         anchorNames.contains(name) || enclosingLayouts.contains { $0.anchorNames.contains(name) }
     }
     private var enclosingLayouts: [ParagraphLayout] = []
-    @PendingMaterial private var openFloat: (FloatPlacement, SourcePoint, bodyCount: Int?, innerNodeCount: Int?)?
+    @PendingMaterial private var openFloat: (FloatPlacement, SourcePoint, zeroDepthThrough: Int?, innerNodeCount: Int?)?
     @PendingMaterial private var packedFloat: TypesetFloat?
     func pendingFloatBox(register: Int) -> (NativeFloatBox, Int)? {
         guard let float = packedFloat, float.placement.register?.number == register,
@@ -1317,14 +1325,14 @@ struct ParagraphLayout {
             nextLimits = limits
         case let .beginFloat(placement, point): try beginFloat(placement, point)
         case .endFloatBody:
-            guard let job = openFloat, job.bodyCount == nil else { throw BarenError("Unexpected float body end") }
+            guard let job = openFloat, job.zeroDepthThrough == nil else { throw BarenError("Unexpected float body end") }
             try flush()
             openFloat = (job.0, job.1, boxes.count, nil)
             if retainsFloatNodes { nativeColumnNodes.append(.glue(TeXGlue())) }
         case .endFloatInner:
-            guard let job = openFloat, job.bodyCount != nil, job.innerNodeCount == nil,
+            guard let job = openFloat, job.zeroDepthThrough != nil, job.innerNodeCount == nil,
                   !horizontalMode else { throw BarenError("Unexpected inner float box end") }
-            openFloat = (job.0, job.1, job.bodyCount, nativeColumnNodes.count)
+            openFloat = (job.0, job.1, job.zeroDepthThrough, nativeColumnNodes.count)
             previousDepthOverride = 0
         case .packFloatBox: try packFloatBox()
         case .endFloat(let noBreak): try endFloat(noBreak: noBreak)
@@ -7834,7 +7842,7 @@ extension ParagraphLayout {
     }
 
     private mutating func packFloatBox() throws {
-        guard let (placement, source, bodyCount, innerNodeCount) = openFloat, !enclosingLayouts.isEmpty else {
+        guard let (placement, source, _, innerNodeCount) = openFloat, !enclosingLayouts.isEmpty else {
             throw BarenError("Float close without matching beginning")
         }
         try flush()
@@ -7846,7 +7854,8 @@ extension ParagraphLayout {
         // outer aftergroup tokens. A later line or rule can restore depth.
         // The admission code only handles depth zero. Do not silently
         // fold this depth into the height visible through the register.
-        if let bodyCount, boxes.count > bodyCount, let last = boxes.last, last.depth != 0 {
+        let zeroDepthThrough = openFloat?.zeroDepthThrough
+        if let zeroDepthThrough, boxes.count > zeroDepthThrough, let last = boxes.last, last.depth != 0 {
             throw EngineDiagnostic(point: source, reason: "Nonzero depth in late float material is unsupported")
         }
         let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingVerticalWidth
@@ -7878,7 +7887,7 @@ extension ParagraphLayout {
                 nativeColumnNodes.append(.unsupported("The in-text float contains an unrepresented child box"))
             }
             // Older event streams did not emit the body boundary.
-            if bodyCount == nil { nativeColumnNodes.append(.glue(TeXGlue())) }
+            if zeroDepthThrough == nil { nativeColumnNodes.append(.glue(TeXGlue())) }
             box.innerNodeCount = innerNodeCount
             box.nativeBox = NativeFloatBox(children: nativeColumnNodes, height: height,
                 source: source, operations: box.writes, register: register)
