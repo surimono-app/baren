@@ -259,7 +259,7 @@ extension EngineJob {
         return literals?.finish(at: body.count)
     }
     func newcommand(_ command: String, global: Bool, inFamilySetup: Bool = false) throws {
-        let short = try takeStar()
+        let short = try takeStar(matchingMeaning: true)
         let target = TeXSymbol.control(try register(argument()))
         let exists = !availableForDefinition(target)
         if command != "renewcommand" && (command != "providecommand" || !exists) {
@@ -1033,7 +1033,23 @@ extension EngineJob {
             try openEnvironment(textValue(tokens), nameTokens: tokens)
         case "baren@envignore": try ignoreSpacesAfterEnvironment()
         case "baren@endenv": try restoreEnvironment()
-        case "newcommand","renewcommand","providecommand","DeclareRobustCommand": try newcommand(name,global:global)
+        case "newcommand", "renewcommand", "providecommand", "DeclareRobustCommand":
+            if afterAssignmentToken != nil || explicitGlobal {
+                // The kernel first assigns \let\reserved@d=* during star
+                // lookahead. A prefix or a pending token belongs there, not
+                // to the eventual definition. Keep the continuation as input.
+                let continuation: String
+                switch name {
+                case "newcommand": continuation = "new@command"
+                case "renewcommand": continuation = "renew@command"
+                case "providecommand": continuation = "provide@command"
+                default: continuation = "declare@robustcommand"
+                }
+                globalNext = explicitGlobal
+                try push([controlToken("@star@or@long"), controlToken(continuation)])
+                return .done
+            }
+            try newcommand(name, global: global)
         case "futurelet":
             let target = try definitionTarget(nonspace("futurelet target"))
             let source = frames.last

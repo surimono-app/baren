@@ -378,6 +378,7 @@ extension EngineJob {
             TeXReader(file: "<Baren kernel>", text: prelude),
             TeXReader(file: "<Baren expl3 list support>", text: listSupport),
             TeXReader(file: "<Baren kernel>", text: formatDefinitions, firstLine: templateLine),
+            TeXReader(file: "<Baren command definitions>", text: EngineJob.commandDefinitionContinuations),
         ] {
             kernel.frames.append(TeXFrame(reader, restoreAt: nil))
             while let token = try kernel.raw() {

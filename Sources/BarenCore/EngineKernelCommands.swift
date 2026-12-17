@@ -504,4 +504,44 @@ extension EngineJob {
                     {\@argdef#1[#2]}}
     \def\eject{\par\break}
     """#
+
+    // The continuations of ltdefns.dtx's star lookahead. Keep their input
+    // live when the first assignment is observable by the caller.
+    static let commandDefinitionContinuations = #"""
+    \def\renew@command#1{%
+      \begingroup \escapechar\m@ne\xdef\@gtempa{{\string#1}}\endgroup
+      \expandafter\@ifundefined\@gtempa
+         {\@latex@error{Command \string#1 undefined}\@ehc}%
+         \relax
+      \let\@ifdefinable\@rc@ifdefinable
+      \new@command#1}
+    \def\provide@command#1{%
+      \begingroup
+        \escapechar\m@ne\xdef\@gtempa{{\string#1}}%
+      \endgroup
+      \expandafter\@ifundefined\@gtempa
+        {\def\reserved@a{\new@command#1}}%
+        {\def\reserved@a{\renew@command\reserved@a}}%
+       \reserved@a}%
+    \def\declare@robustcommand#1{%
+       \ifx#1\@undefined\else\ifx#1\relax\else
+          \@latex@info{Redefining \string#1}%
+       \fi\fi
+       \edef\reserved@a{\string#1}%
+       \def\reserved@b{#1}%
+       \edef\reserved@b{\expandafter\strip@prefix\meaning\reserved@b}%
+       \edef#1{%
+          \ifx\reserved@a\reserved@b
+             \noexpand\x@protect
+             \noexpand#1%
+          \fi
+          \noexpand\protect
+          \expandafter\noexpand\csname
+             \expandafter\@gobble\string#1 \endcsname
+       }%
+       \let\@ifdefinable\@rc@ifdefinable
+       \expandafter\new@command\csname
+          \expandafter\@gobble\string#1 \endcsname
+    }
+    """#
 }
