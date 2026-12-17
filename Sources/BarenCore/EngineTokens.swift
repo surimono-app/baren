@@ -206,9 +206,7 @@ public struct EngineResult: Sendable {
     public var pdfGenerateUnicode: Int64? = nil
     // The public event replay uses the expansions captured at each original shipout.
     var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
-    var packedRunningHeads: [Int: RunningPageMaterial] = [:]
-    var packedColumnTopGlues: [TeXGlue] = []
-    var packedFootnoteSeparators: [FootnoteSeparator] = []
+    var pageOutput = PageOutputRecords()
     var dviHeaderFiles: [String] = []
     var dviPGFPrologs: [Int] = []
 }
