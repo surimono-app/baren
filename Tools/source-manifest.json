@@ -4815,6 +4815,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenParagraph/FourStepLine.swift",
+      "bytes": 6514,
+      "sha256": "d225345935b82860bdbe9e4f5d1416a01cfd1381d155581f8a830e8810fda5e9",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenParagraph/Hyphenation.swift",
       "bytes": 5180,
       "sha256": "1d0013bd9882ddb70dd75eb98423d6bbd08368c369577f2a042566b4991280d8",
@@ -5742,6 +5748,12 @@
       "path": "Tests/BarenCoreTests/FormatWarningTests.swift",
       "bytes": 3261,
       "sha256": "2f8c31fe4434eb54b2aa3277390964fdf90c360b67b8380631efc2b0bce99215",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/FourStepLineTests.swift",
+      "bytes": 9077,
+      "sha256": "f10ff99670fdb44c248c3a1b7d3a157c6a5b0d03a85e59e10a9b66c8d6995145",
       "mode": "100644"
     },
     {
