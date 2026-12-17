@@ -666,7 +666,12 @@ struct ParagraphLayout {
         try drainSourceSkips()
         try flush()
         if pages.isEmpty && !classDocument { try ensurePage() }
-        try finishPage()
+        if holdsLeadingInsertions {
+            // No following box can trigger shipout of this returned list.
+            _ = try takeHeldInsertions()
+        } else {
+            try finishPage()
+        }
         guard !nativeSource.hasPending else {
             throw BarenError("Unprocessed native source contributions at document completion")
         }
@@ -918,15 +923,7 @@ struct ParagraphLayout {
             packedFloat = nil
         case .endFloat(let noBreak): try endFloat(noBreak: noBreak)
         case .flushFloats:
-            // The empty vbox in \clearpage now supplies the first box.
-            // Deliver leading insertions before clearing the float queues.
-            if hasLeadingInsertionOnly { try finishPage() }
-            try clearStandardOutput()
-            // LaTeX's final -10001 penalty runs the output routine again,
-            // even when it only clears the queues and ships no further page.
-            texMarks.advance(EmptyCollection<TeXPageMark>())
-            clearPageWritePending = true
-            if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyWrite) }
+            try clearColumn(afterNewPage: true)
         case .raggedBottom(let value): raggedBottom = value
         case .directShipout(let box): try shipExplicitBox(box)
         case .spaceFactorCodes(let values): spaceFactorCodes = values
@@ -1278,10 +1275,7 @@ struct ParagraphLayout {
             cancelHeadingIndentSuppression()
             try flush()
             horizontalMode = false
-            try finishPage()
-            try clearStandardOutput()
-            clearPageWritePending = true
-            if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyWrite) }
+            try clearColumn(afterNewPage: false)
             if pageNumber.isMultiple(of: 2) {
                 if case .clearToOddPageWithEmptyVerso = event { runningStyle.insertBlankVerso() }
                 try ensurePage()
@@ -2703,6 +2697,104 @@ struct ParagraphLayout {
 
     private var hasLeadingInsertionOnly: Bool {
         !needPage && boxes.isEmpty && !columnFootnotes.isEmpty && breakHistory.hasLeadingInsertion
+    }
+
+    private var holdsLeadingInsertions: Bool {
+        // After \twocolumn[...] the kernel inserts an empty hbox
+        // before \newpage when pagetotal is smaller than topskip.
+        // This column already owns a real box when clearpage fires.
+        classDocument && hasLeadingInsertionOnly && holdingInserts > 0
+            && (columnHeading == nil || firstBaselineOffset <= 0)
+    }
+
+    private struct HeldInsertions {
+        let notes: [ColumnFootnote]
+        let prefix: CarriedPagePrefix
+        let native: [NativeColumnNode]
+        let dimensions: StandardOutputDimensions
+    }
+
+    /// With positive \holdinginserts the insert nodes stay in box 255.
+    /// \@doclearpage returns the material before topskip to the outer list,
+    /// so neither the float pages nor their shipouts own the pending writes.
+    private mutating func takeHeldInsertions() throws -> HeldInsertions {
+        let dimensions = try leadingBoxDimensions()
+        let index = pages.count - 1
+        let marks = runningMarks[index] ?? []
+        guard classDocument, customOutputAt == nil, enclosingLayouts.isEmpty,
+              openFloat == nil, capturingColumnHeading == nil, index == shippedPages,
+              !hasBody, pendingMarks.isEmpty, !nativeSource.hasPending,
+              let frame = nativeFramePrefix, pages[index].runs.count == frame.runs,
+              let prefix = try CarriedPagePrefix(
+                rules: Array(pages[index].rules.dropFirst(frame.rules)), ruleOffset: frame.rules,
+                order: pages[index].paintOrder.map { Array($0.dropFirst(frame.painted)) },
+                anchors: Array(pages[index].anchors.dropFirst(frame.anchors)), pageMarks: marks),
+              prefix.marks.compactMap(\.deferredOperationID) == (pendingIO[index] ?? []) else {
+            throw BarenError("Unsupported material before held insertions in an empty column")
+        }
+        let notes = columnFootnotes
+        let native = nativeColumnNodes.filter { !$0.discardableAtPageTop }
+        advanceTeXMarks(marks)
+        runningMarks.removeValue(forKey: index)
+        pendingIO.removeValue(forKey: index)
+        pages.removeLast()
+        columnFootnotes.removeAll(keepingCapacity: true)
+        footnoteReserve = 0
+        clearPageHistory()
+        needPage = true
+        previousLine = nil
+        return HeldInsertions(notes: notes, prefix: prefix, native: native, dimensions: dimensions)
+    }
+
+    private func leadingBoxDimensions() throws -> StandardOutputDimensions {
+        try StandardOutputDimensions(goal: pageGoal, total: max(0, firstBaselineOffset),
+                                     shrink: currentPageShrink + topFlex().shrink)
+    }
+
+    private mutating func clearColumn(afterNewPage: Bool) throws {
+        let returningInsertions = holdsLeadingInsertions
+        if returningInsertions {
+            let held = try takeHeldInsertions()
+            try clearStandardOutput(held: held)
+            if holdsLeadingInsertions { return }
+        } else {
+            // The empty vbox in \clearpage supplies the first box missing
+            // from a leading insertion. A direct odd-page clear also closes
+            // its preceding text here, without a separate newpage event.
+            if !afterNewPage || hasLeadingInsertionOnly { try finishPage() }
+            try clearStandardOutput()
+        }
+        if afterNewPage || returningInsertions {
+            // Completing the partner of a held column adds an inner
+            // clearpage, even when the original clear targets an odd page.
+            // Its -10001 penalty runs the output routine again,
+            // even when it only clears queues and ships no further page.
+            texMarks.advance(EmptyCollection<TeXPageMark>())
+        }
+        recordClearWrite()
+    }
+
+    private mutating func recordClearWrite() {
+        clearPageWritePending = true
+        if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyWrite) }
+    }
+
+    private mutating func resumeHeldInsertions(_ held: HeldInsertions) throws {
+        restorePrefix(held.prefix, at: 0)
+        nativeColumnNodes.insert(contentsOf: held.native, at: 0)
+        recordClearWrite()
+        for note in held.notes { try admitVerticalFootnote(note) }
+        observeVerticalNode(nil)
+        // The kernel returns \vbox{}\clearpage after a lone left column.
+        // Its empty partner consumes the returned writes before the next
+        // source token can release the insertions.
+        if firstColumn != nil || columnHeading != nil {
+            let dimensions = try leadingBoxDimensions()
+            try shipPage(at: pages.count - 1, dimensions: dimensions)
+            clearPageHistory()
+            needPage = true
+            previousLine = nil
+        }
     }
 
     @discardableResult
@@ -6853,7 +6945,7 @@ extension ParagraphLayout {
         return true
     }
 
-    private mutating func flushFloatPages(inClearOutput: Bool = false) throws {
+    private mutating func flushFloatPages(inClearOutput: Bool = false, heldMarks: TeXMarkSnapshot? = nil) throws {
         // A forced ordinary float column may finish a physical sheet. The
         // kernel then tries double-column float pages and top placement before
         // forcing the next ordinary column. A lone left column gets a blank
@@ -6866,26 +6958,22 @@ extension ParagraphLayout {
             topReserve = 0
             bottomReserve = 0
             while let group = selectFloatPage(forced: true) {
-                try shipFloatPage(group)
+                try shipFloatPage(group, resolvedMarks: heldMarks)
                 try prepareSpanningPage()
             }
             if firstColumn != nil || columnHeading != nil {
                 // @doclearpage returns an empty box and another clearpage
                 // to the contribution list. Its output group ends before
                 // that material starts the right-column output routine.
-                if inClearOutput { try finishStandardOutput() }
+                if inClearOutput { return }
                 try completePendingSheet()
-                if inClearOutput {
-                    try clearStandardOutput()
-                    return
-                }
                 continue
             }
             deferredFloats = spanningTop + deferredFloats
             spanningTop.removeAll(keepingCapacity: true)
             spanningReserve = 0
             while let group = selectFloatPage(forced: true, spanning: true) {
-                try shipFloatPage(group, spanning: true)
+                try shipFloatPage(group, spanning: true, resolvedMarks: heldMarks)
             }
             if deferredFloats.first.map({ $0.height > textHeight }) == true {
                 throw BarenError("Deferred float no longer fits the page height")
@@ -6893,7 +6981,7 @@ extension ParagraphLayout {
         } while !deferredFloats.isEmpty || !spanningTop.isEmpty
     }
 
-    private mutating func clearStandardOutput() throws {
+    private mutating func clearStandardOutput(held: HeldInsertions? = nil) throws {
         // The empty box and final penalty run even on an otherwise empty
         // page. The native clear operation cannot omit a custom callback.
         if let customOutputAt {
@@ -6906,15 +6994,21 @@ extension ParagraphLayout {
         // clearpage contributes an empty box and penalty -10001 even when
         // no physical sheet remains. That output entry advances deadcycles,
         // consumes a pending afterassignment, and does not run @makecol.
-        let dimensions = try StandardOutputDimensions(goal: verticalPageSize ?? bodyColumnHeight,
+        let dimensions = try held?.dimensions ?? StandardOutputDimensions(goal: verticalPageSize ?? bodyColumnHeight,
             total: max(0, firstBaselineOffset), shrink: topFlex().shrink)
         try startStandardOutput(dimensions: dimensions, penalty: -10_001)
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
-        try flushFloatPages(inClearOutput: true)
+        try flushFloatPages(inClearOutput: true, heldMarks: held == nil ? nil : texMarks)
         try finishStandardOutput()
         outputCompleted = true
-        observeVerticalNode(13, penalty: PageBreakCost.forbidden)
+        let needsPartner = firstColumn != nil || columnHeading != nil
+        if let held { try resumeHeldInsertions(held) }
+        if needsPartner {
+            try completePendingSheet()
+            try clearStandardOutput()
+        }
+        if held == nil || needsPartner { observeVerticalNode(13, penalty: PageBreakCost.forbidden) }
     }
 
     // A declaration preceding body material belongs to the next text
@@ -6985,7 +7079,8 @@ extension ParagraphLayout {
         return nil
     }
 
-    private mutating func shipFloatPage(_ selected: [Int], spanning: Bool = false) throws {
+    private mutating func shipFloatPage(_ selected: [Int], spanning: Bool = false,
+                                        resolvedMarks: TeXMarkSnapshot? = nil) throws {
         let group = selected.map { deferredFloats[$0] }
         let p = group[0].placement
         let register = spanning ? 46 : 43
@@ -7027,7 +7122,7 @@ extension ParagraphLayout {
         try releaseStockFloatRegisters?(group.compactMap(\.placement.register), [])
         let taken = Set(selected)
         deferredFloats = deferredFloats.enumerated().compactMap { taken.contains($0.offset) ? nil : $0.element }
-        try shipPage(at: page, fullWidthFloatPage: spanning, floatOnly: true)
+        try shipPage(at: page, fullWidthFloatPage: spanning, floatOnly: true, resolvedMarks: resolvedMarks)
         clearPageHistory()
         needPage = true
         previousLine = nil
