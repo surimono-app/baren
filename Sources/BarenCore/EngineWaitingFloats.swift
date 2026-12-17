@@ -75,15 +75,19 @@ extension EngineJob {
     struct ClassFloatBatch {
         var entries: [(register: NativeFloatRegister, boxID: Int)] = []
         var shipped = 0
+        var inText = 0
+        var inTextHeight: Int64 = 0
+        var returnIndex: Int?
+        var middle: [NativeFloatRegister] { entries.prefix(inText).map { $0.register } }
         var free: [TeXSymbol] = []
 
         var current: [TeXSymbol] {
-            entries.dropFirst(shipped).flatMap { $0.register.tokens.map(\.symbol) }
+            entries.dropFirst(shipped + inText).flatMap { $0.register.tokens.map(\.symbol) }
         }
     }
 
-    private func classFloatList(_ name: String) throws -> [TeXSymbol] {
-        guard case .macro(let list)? = getMeaning(controlToken(name)),
+    private func classFloatList(_ name: String, in snapshot: TeXState? = nil) throws -> [TeXSymbol] {
+        guard case .macro(let list)? = (snapshot ?? state).definitions[.control(name)],
               list.prefix.isEmpty, list.delimiters.isEmpty, list.optionalFirst == nil,
               list.documentArguments == nil, !list.isOuter, !list.isProtected, !list.isLong,
               list.body.count <= 512,
@@ -100,7 +104,7 @@ extension EngineJob {
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               let register = currentFloat?.register, batch.shipped == 0, batch.entries.count < 64,
               try classFloatList("@currlist") == batch.current,
-              list.count == 2 * (batch.entries.count + 1),
+              list.count == batch.current.count + register.tokens.count,
               list.allSatisfy({ !$0.protected && !$0.frozenRelax && !$0.alignmentEnd }),
               list.map(\.symbol) == batch.current + register.tokens.map(\.symbol) else {
             throw fail("Unsupported class float queue append")
@@ -141,6 +145,7 @@ extension EngineJob {
         guard var batch = classFloats,
               batch.entries.contains(where: { $0.register.number == register }) else { return }
         guard explicitOutput.activeDimensions != nil, batch.shipped < batch.entries.count,
+              batch.inText == 0, batch.returnIndex == nil,
               try classFloatList("@freelist") == batch.free else {
             throw fail("Unexpected class float shipout")
         }
@@ -152,6 +157,79 @@ extension EngineJob {
         }
         batch.free += first.register.tokens.map(\.symbol)
         classFloats = batch
+    }
+
+    // A class can also place the first queued float in text. Only a
+    // consuming \unvbox in the outer output list is evidence of this path:
+    // a copy followed by discarding the original is not a handoff.
+    func recordClassFloatUnbox(register: Int, boxID: Int) throws {
+        guard isRunningNativeCustomOutput, verticalBoxLevels.count == 1,
+              var batch = classFloats,
+              batch.entries.dropFirst(batch.shipped).contains(where: { $0.register.number == register }) else { return }
+        guard batch.shipped == 0, batch.returnIndex == nil, batch.inText < batch.entries.count,
+              batch.entries[batch.inText].register.number == register,
+              batch.entries[batch.inText].boxID == boxID else {
+            throw fail("Unexpected class float return")
+        }
+        batch.returnIndex = verticalBoxLevels[0].nodes.count
+        classFloats = batch
+    }
+
+    // Keep the register reserved until the class empties the middle
+    // list. Its box, including writes, travels in the ordinary returned
+    // vertical list; do not also schedule it as a native float.
+    func checkClassFloatReturn(_ nodes: [PackedVerticalNode], from before: TeXState) throws -> Bool {
+        guard var batch = classFloats, batch.inText > 0 || batch.returnIndex != nil else { return false }
+        let prior = before.dimensions["@textfloatsheight", default: 0]
+        let next = state.dimensions["@textfloatsheight", default: 0]
+        guard prior == batch.inTextHeight,
+              try classFloatList("@midlist", in: before) == batch.middle.flatMap({ $0.tokens.map(\.symbol) }),
+              try classFloatList("@freelist", in: before) == batch.free,
+              try classFloatList("@currlist", in: before) == batch.current else {
+            throw fail("Changed class float accounting before output")
+        }
+        if let i = batch.returnIndex {
+            let entry = batch.entries[batch.inText]
+            guard let outer = before.boxes[entry.register.number], outer.id == entry.boxID,
+                  outer.depth == 0, outer.height == outer.packedHeight,
+                  let list = outer.verticalList, list.count == 1, case .box(let inner) = list[0],
+                  i > 0, i + 2 < nodes.count,
+                  case .glue(let leading, nil) = nodes[i - 1],
+                  case .box(let box) = nodes[i], box.id == inner.id, box.material == inner.material,
+                  box.height == inner.height, box.depth == inner.depth, box.width == inner.width,
+                  box.horizontalShift == inner.horizontalShift, box.writes == inner.writes,
+                  case .penalty(before.pagePenalties.interline) = nodes[i + 1],
+                  case .glue(let trailing, nil) = nodes[i + 2],
+                  case .skipRegister(let skip)? = before.definitions[.control("intextsep")],
+                  case .skipRegister(skip)? = getMeaning(controlToken("intextsep")),
+                  leading == glue(.numbered(skip)), leading == trailing,
+                  next == prior + outer.height + 2 * leading.widthSP,
+                  case .countRegister(let quota)? = before.definitions[.control("@colnum")],
+                  case .countRegister(quota)? = getMeaning(controlToken("@colnum")),
+                  state.counts[quota, default: 0] == before.counts[quota, default: 0] - 1 else {
+                throw fail("Changed in-text class float or spacing")
+            }
+            batch.inText += 1
+            batch.inTextHeight = next
+            batch.returnIndex = nil
+            classFloats = batch
+        } else if batch.inText == batch.entries.count, next == 0,
+                  try classFloatList("@midlist").isEmpty,
+                  try classFloatList("@freelist") == batch.free + batch.middle.flatMap({ $0.tokens.map(\.symbol) }) {
+            guard try classFloatList("@currlist").isEmpty,
+                  batch.middle.allSatisfy({ register in
+                      guard case .characterConstant(register.number)? = getMeaning(register.tokens[1]) else { return false }
+                      return state.boxes[register.number] == nil
+                  }) else { throw fail("Invalid class float release") }
+            classFloats = nil
+            return true
+        }
+        try requireInTextFloatRegisters(batch.middle)
+        guard next == batch.inTextHeight, try classFloatList("@currlist") == batch.current,
+              try classFloatList("@freelist") == batch.free else {
+            throw fail("Changed in-text class float queue")
+        }
+        return true
     }
 
     // Never retire on an individual free-list append: a duplicate can

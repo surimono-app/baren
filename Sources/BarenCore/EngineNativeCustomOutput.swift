@@ -177,6 +177,9 @@ extension EngineJob {
             }
         }
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
+        if try checkClassFloatReturn(returnedList, from: oldState) {
+            supportedDimensions.insert("@textfloatsheight")
+        }
         if column.floatQueues != nil || nativeCustomStandardOutput?.enteredColumn == true {
             guard !column.waitingFloats.isEmpty || state.dimensions["@colroom"] == state.dimensions["@colht"] else {
                 throw fail("The output routine did not restore the column room", at: source)

@@ -339,7 +339,10 @@ extension EngineJob {
         }
         guard let box = state.boxes[index] else { return [] }
         guard let contents = box.verticalList else { throw fail("Cannot unbox a horizontal box in a vertical list") }
-        if remove { takeBox(index) }
+        if remove {
+            try recordClassFloatUnbox(register: index, boxID: box.id)
+            takeBox(index)
+        }
         return contents
     }
 
