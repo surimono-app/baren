@@ -2698,19 +2698,15 @@ struct ParagraphLayout {
     @discardableResult
     private mutating func finishPage() throws -> Int64? {
         try drainPendingNativeSourceContributions()
-        // LaTeX's newpage appends vfil followed by a forced break. Its glue
-        // offers an ordinary breakpoint before the remaining page is ejected.
+        // The first glue can trigger an earlier output that restores
+        // maxdepth. Only the page's held depth is measured after that break.
+        let fill = NewPageFill(previousDepth: previousDepthOverride ?? boxes.last?.outerPreviousDepth ?? 0,
+                               maxDepth: maxDepth)
         if pendingSpacing.canBreakAtGlue { try considerBreak(0, atGlue: true) }
         if !needPage, shippedPages < pages.count {
-            // LaTeX's newpage subtracts positive prevdepth before vfil
-            // transfers the page's held depth into page_total. Ordinary
-            // penalties do not perform that cancellation.
-            let previous = previousDepthOverride ?? boxes.last?.outerPreviousDepth ?? 0
-            let cancelledDepth = previous > 0 ? min(previous, maxDepth) : 0
-            let outputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth) - cancelledDepth
-            let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, bottomFill: true,
+            let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, newPageFill: fill,
                                      trailingWidth: pendingSpacing.width, trailingFlex: pendingSpacing.flex,
-                                     absorbedDepth: outputDepth)
+                                     absorbedDepth: heldOutputDepth)
             guard !boxes.isEmpty else { try ship(at: end, observedAt: end); return PageBreakCost.forbidden }
             _ = recordBreak(end)
             guard let selected = breakHistory.best else { return nil }
@@ -2743,11 +2739,7 @@ struct ParagraphLayout {
             return total(at: last) + (point?.widthFromBaseline ?? 0)
         }
         let body = last.map { $0.baseline + $0.depth - (top - firstBaselineOffset) } ?? ifEmpty
-        // A bottom float normally clears maxdepth. A later assignment
-        // can make newpage subtract depth again, even without footnotes.
-        let previous = previousDepthOverride ?? last?.outerPreviousDepth ?? 0
-        let cancelledDepth = point?.bottomFill == true && previous > 0 ? min(previous, maxDepth) : 0
-        return body + (point?.trailingWidth ?? 0) - cancelledDepth
+        return body + (point?.trailingWidth ?? 0) + (point?.newPageFill?.depthSkip ?? 0)
     }
 
     // A stock whole insertion can exhaust the room before any body arrives.
@@ -2992,9 +2984,8 @@ struct ParagraphLayout {
                 throw BarenError("The selected column lost a migrated footnote mark")
             }
         }
-        if point.bottomFill {
-            let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].outerPreviousDepth : 0)
-            if previous > 0 { originalNodes.append(.glue(TeXGlue(widthSP: -min(previous, maxDepth)))) }
+        if let fill = point.newPageFill {
+            if let skip = fill.depthSkip { originalNodes.append(.glue(TeXGlue(widthSP: skip))) }
             originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
         }
         let representedBoxes = originalNodes.reduce(0) { count, node in
@@ -6832,7 +6823,7 @@ extension ParagraphLayout {
         guard classDocument, !needPage, !boxes.isEmpty else { return false }
         let changed = activeMaxDepth != maxDepth
         if changed {
-            breakHistory.remeasureAfterFloat(boxes: boxes, oldLimit: activeMaxDepth, newLimit: maxDepth)
+            breakHistory.remeasureAfterFloat(boxes: boxes, maxDepth: maxDepth)
             activeMaxDepth = maxDepth
         }
         pendingSpacing.resumeAfterFloat(heldDepth: heldOutputDepth)

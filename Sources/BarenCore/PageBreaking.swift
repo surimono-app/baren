@@ -73,10 +73,22 @@ struct PageBox {
     var outerPreviousDepth: Int64 { preservedPreviousDepth ?? depth }
 }
 
+/// The negative skip in LaTeX's \newpage is scanned before the
+/// page builder can choose a prior break and run the output routine.
+/// Keep a real zero skip distinct from the absence of a skip.
+struct NewPageFill {
+    let depthSkip: Int64?
+
+    init(previousDepth: Int64, maxDepth: Int64) {
+        depthSkip = previousDepth > 0 ? -min(previousDepth, maxDepth) : nil
+    }
+}
+
 struct PageBreakPoint {
     var cut: PageCut
     let penalty: Int64
-    var bottomFill = false
+    var newPageFill: NewPageFill?
+    var bottomFill: Bool { newPageFill != nil }
     var trailingWidth: Int64 = 0
     var trailingFlex = PageFlex()
     // A glue breakpoint costs zero, but TeX exposes inf_penalty after
@@ -86,7 +98,7 @@ struct PageBreakPoint {
     // Page_total absorbs the held box depth when glue or a kern enters.
     // This observation is separate from the layout's baseline arithmetic.
     var absorbedDepth: Int64?
-    var contributedDepth: Int64 { absorbedDepth ?? 0 }
+    var contributedDepth: Int64 { (absorbedDepth ?? 0) + (newPageFill?.depthSkip ?? 0) }
     // Scoring and packing both start at the last baseline. At a penalty
     // following glue or a kern, even a zero-width one, the held depth
     // has joined page_total. At a break before it the depth is still held.
@@ -231,12 +243,11 @@ struct PageBreakHistory {
     /// A float's special output unboxes the held material back onto a
     /// fresh page builder. Recompute the depth already absorbed by glue
     /// or a kern, without turning a break before that glue into one after.
-    mutating func remeasureAfterFloat(boxes: [PageBox], oldLimit: Int64, newLimit: Int64) {
-        for index in points.indices {
+    mutating func remeasureAfterFloat(boxes: [PageBox], maxDepth: Int64) {
+        for index in points.indices where points[index].absorbedDepth != nil {
             let count = points[index].cut.boxes
-            guard count > 0, let previous = points[index].absorbedDepth else { continue }
-            let depth = boxes[count - 1].depth
-            points[index].absorbedDepth = previous - min(depth, oldLimit) + min(depth, newLimit)
+            guard count > 0 else { continue }
+            points[index].absorbedDepth = min(boxes[count - 1].depth, maxDepth)
         }
     }
 

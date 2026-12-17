@@ -12,6 +12,15 @@ final class PageBreakHistoryTests: XCTestCase {
                 cumulativeFlex: PageFlex(fil: 1), widthContribution: 1)
     }
 
+    func testNewpageKeepsARealZeroSkipWhenThePreviousDepthIsPositive() {
+        XCTAssertNil(NewPageFill(previousDepth: 0, maxDepth: 1).depthSkip)
+        XCTAssertNil(NewPageFill(previousDepth: -1, maxDepth: 5).depthSkip)
+        XCTAssertEqual(NewPageFill(previousDepth: 1, maxDepth: 0).depthSkip, 0)
+        XCTAssertEqual(NewPageFill(previousDepth: 8, maxDepth: 3).depthSkip, -3)
+        XCTAssertEqual(NewPageFill(previousDepth: 2, maxDepth: 5).depthSkip, -2)
+        XCTAssertEqual(NewPageFill(previousDepth: 2, maxDepth: -1).depthSkip, 1)
+    }
+
     func testReturnedCutsKeepTheDifferenceBetweenHeldAndAbsorbedZeroDepth() {
         var history = PageBreakHistory()
         let boxes = [box(100, depth: 8), box(140, depth: 3)]
@@ -20,13 +29,13 @@ final class PageBreakHistoryTests: XCTestCase {
         afterGlue.absorbedDepth = 0
         _ = history.record(afterGlue, cost: 2)
         var forced = point(2)
-        forced.bottomFill = true
-        forced.absorbedDepth = -2
+        forced.newPageFill = NewPageFill(previousDepth: 3, maxDepth: 2)
+        forced.absorbedDepth = 0
         _ = history.record(forced, cost: 2)
 
-        history.remeasureAfterFloat(boxes: boxes, oldLimit: 0, newLimit: 5)
+        history.remeasureAfterFloat(boxes: boxes, maxDepth: 5)
         XCTAssertEqual(history.suffix(after: PageCut()).map(\.contributedDepth), [0, 5, 1])
-        history.remeasureAfterFloat(boxes: boxes, oldLimit: 5, newLimit: 0)
+        history.remeasureAfterFloat(boxes: boxes, maxDepth: 0)
         XCTAssertEqual(history.suffix(after: PageCut()).map(\.contributedDepth), [0, 0, -2])
     }
 
