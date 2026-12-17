@@ -2915,27 +2915,10 @@ struct ParagraphLayout {
             }
         }
         guard delta != 0 || columnTopGlue.widthSP != 0 else { return }
-        let adjustment = PageGlueSet(delta: delta, flex: all)
-        let page = pages.count - 1
-        for i in 0..<boxCount {
-            let dy = try columnTopGlue.widthSP + adjustment.offset(beforeBody + boxes[i].cumulativeFlex)
-            if dy == 0 { continue }
-            let start = boxes[i].start
-            let end = i + 1 < boxCount ? boxes[i + 1].start : cut
-            for k in start.runs..<end.runs { pages[page].runs[k] = pages[page].runs[k].offset(byX: 0, y: dy) }
-            for k in start.rules..<end.rules {
-                if pages[page].rules[k].positionedSpecialVerticalFlex != nil { continue }
-                if let id = pages[page].rules[k].deferredIO, verticalIOFlex[id] != nil { continue }
-                pages[page].rules[k] = pages[page].rules[k].offset(byX: 0, y: dy)
-            }
-            for k in start.anchors..<end.anchors { pages[page].anchors[k] = pages[page].anchors[k].offset(byX: 0, y: dy) }
-        }
-        for k in 0..<cut.rules {
-            let rule = pages[page].rules[k]
-            guard let prefix = rule.positionedSpecialVerticalFlex ?? rule.deferredIO.flatMap({ verticalIOFlex[$0] }) else { continue }
-            let dy = try columnTopGlue.widthSP + adjustment.offset(beforeBody + prefix)
-            pages[page].rules[k] = pages[page].rules[k].offset(byX: 0, y: dy)
-        }
+        let adjustment = ColumnGlueAdjustment(top: columnTopGlue.widthSP, beforeBody: beforeBody,
+                                              set: PageGlueSet(delta: delta, flex: all))
+        try adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
+                             through: cut, boxes: boxes, verticalIOFlex: verticalIOFlex)
     }
 
     private func outputDimensions(at observed: PageBreakPoint? = nil) -> StandardOutputDimensions {
