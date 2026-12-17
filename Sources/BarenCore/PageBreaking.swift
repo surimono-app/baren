@@ -13,6 +13,10 @@ struct PageFlex: Sendable {
         guard glue.shrink.order == 0 || glue.shrink.amountSP == 0 else {
             throw BarenError("Infinite glue shrinkage found on current page")
         }
+        addValidated(glue)
+    }
+
+    fileprivate mutating func addValidated(_ glue: TeXGlue) {
         switch glue.stretch.order {
         case 1: fil += glue.stretch.amountSP
         case 2: fill += glue.stretch.amountSP
@@ -78,6 +82,7 @@ struct PageBreakPoint {
     // A glue breakpoint costs zero, but TeX exposes inf_penalty after
     // cutting there. Preserve that distinction from an actual penalty 0.
     var atGlue = false
+    var outputPenalty: Int64 { atGlue ? PageBreakCost.forbidden : penalty }
     // Page_total absorbs the held box depth when glue or a kern enters.
     // This observation is separate from the layout's baseline arithmetic.
     var contributedDepth: Int64 = 0
@@ -121,6 +126,132 @@ enum PageBreakCost {
         if penalty <= -forbidden { return penalty }
         // TeX adds insert_penalties only for a finite, non-forced break.
         return bad == 10_000 ? 100_000 : bad + penalty + insertionPenalty
+    }
+}
+
+/// Measurements frozen for one scoring pass. Computing a cost does not
+/// modify the page or execute the output routine. Pass the boxes and notes
+/// of that same column, before its goal or footnote reserve changes.
+struct PageBreakMetrics {
+    let goal: Int64
+    let origin: Int64
+    let maxDepth: Int64
+    let shrinkAdjustment: Int64
+    let footnoteReserve: Int64
+
+    func total(at box: PageBox) -> Int64 {
+        // TeX holds the final depth separately, up to maxdepth.
+        box.baseline - origin + max(0, box.depth - maxDepth)
+    }
+
+    static func reservedByNotes(_ notes: ArraySlice<ColumnFootnote>) -> Int64 {
+        notes.reduce(notes.first?.skip.widthSP ?? 0) { $0 + $1.reservedHeight }
+    }
+
+    func score(_ point: PageBreakPoint, boxes: [PageBox], footnotes: [ColumnFootnote]) -> Int64 {
+        let notes = footnotes.prefix(point.cut.footnotes)
+        let adjustedGoal = goal + (notes.count == footnotes.count ? 0 : footnoteReserve - Self.reservedByNotes(notes))
+        var flex = point.trailingFlex
+        flex.shrink += shrinkAdjustment
+        // Admission of the first insertion checks its shrink order. Its
+        // glue enters the page builder exactly once, even with several notes.
+        if let skip = notes.first?.skip { flex.addValidated(skip) }
+        let insertionPenalty = notes.last?.insertionPenalty ?? 0
+        // Leading marks and writes can create a cut before the first box.
+        if point.cut.boxes == 0 {
+            return PageBreakCost.score(total: point.trailingWidth, goal: adjustedGoal,
+                                       flex: flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
+        }
+        let box = boxes[point.cut.boxes - 1]
+        return PageBreakCost.score(total: total(at: box) + point.widthFromBaseline, goal: adjustedGoal,
+                                   flex: box.cumulativeFlex + flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
+    }
+}
+
+/// Only this history owns the association between a breakpoint, its cost
+/// and its index. A suffix is rescored in its new column after rebasing.
+struct PageBreakHistory {
+    private var points: [PageBreakPoint] = []
+    private var bestIndex: Int?
+    private var bestCost = PageBreakCost.awful
+
+    var best: PageBreakPoint? { bestIndex.map { points[$0] } }
+    var bestIsLatest: Bool { bestIndex != nil && bestIndex == points.count - 1 }
+
+    /// A tie selects the later point. The triggering node can be different
+    /// from the point selected for output, so callers retain both values.
+    /// Returns whether this node triggers the output routine.
+    mutating func record(_ point: PageBreakPoint, cost: Int64) -> Bool {
+        points.append(point)
+        consider(index: points.count - 1, cost: cost)
+        return cost == PageBreakCost.awful || point.penalty <= -PageBreakCost.forbidden
+    }
+
+    /// Leading insertions update a single provisional topskip cut.
+    mutating func recordLeadingFootnote(_ point: PageBreakPoint, cost: Int64) throws {
+        if points.isEmpty {
+            _ = record(point, cost: cost)
+        } else {
+            guard points.count == 1, points[0].atGlue, points[0].cut.boxes == 0 else {
+                throw BarenError("Unexpected break before a leading footnote")
+            }
+            points[0] = point
+            bestCost = cost
+            bestIndex = 0
+        }
+    }
+
+    // A mark or write before the first box moves the cut, not its cost.
+    mutating func includeLeadingMaterial(in cut: PageCut) {
+        if points.count == 1, points[0].cut.footnotes > 0 { points[0].cut = cut }
+    }
+
+    func interiorBreak(before boxCount: Int) -> PageBreakPoint? {
+        guard let best, best.cut.boxes > 0, best.cut.boxes < boxCount else { return nil }
+        return best
+    }
+
+    func finiteInteriorBreak(before boxCount: Int, footnotes: Int) -> PageBreakPoint? {
+        guard bestCost < PageBreakCost.awful, let point = interiorBreak(before: boxCount),
+              point.cut.footnotes == footnotes else { return nil }
+        return point
+    }
+
+    private mutating func consider(index: Int, cost: Int64) {
+        if cost <= bestCost {
+            bestCost = cost
+            bestIndex = index
+        }
+    }
+
+    // Float admission and restoration of the column goal both change the
+    // cost of existing cuts. Re-evaluate in source order to preserve ties.
+    mutating func rescore(using metrics: PageBreakMetrics, boxes: [PageBox], footnotes: [ColumnFootnote]) {
+        bestCost = PageBreakCost.awful
+        bestIndex = nil
+        for index in points.indices {
+            let cost = metrics.score(points[index], boxes: boxes, footnotes: footnotes)
+            consider(index: index, cost: cost)
+        }
+    }
+
+    /// A real penalty can be reconsidered after an earlier cut. Tag only
+    /// that occurrence, since several pending penalties can have equal values.
+    mutating func trackTailPenalty() throws -> PageBreakPoint.PenaltyOrigin {
+        guard let last = points.indices.last else { throw BarenError("Missing tail penalty for page replay") }
+        let marker = PageBreakPoint.PenaltyOrigin()
+        points[last].penaltyOrigin = marker
+        return marker
+    }
+
+    func suffix(after cut: PageCut) -> [PageBreakPoint] {
+        points.filter { $0.cut.boxes > cut.boxes }
+    }
+
+    mutating func reset() {
+        points.removeAll(keepingCapacity: true)
+        bestIndex = nil
+        bestCost = PageBreakCost.awful
     }
 }
 

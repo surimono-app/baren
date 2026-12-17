@@ -1,0 +1,124 @@
+import BarenParagraph
+import XCTest
+@testable import BarenCore
+
+final class PageBreakHistoryTests: XCTestCase {
+    private func point(_ count: Int, penalty: Int64 = 0, notes: Int = 0, glue: Bool = false) -> PageBreakPoint {
+        PageBreakPoint(cut: PageCut(boxes: count, footnotes: notes), penalty: penalty, atGlue: glue)
+    }
+
+    private func box(_ baseline: Int64, depth: Int64 = 0) -> PageBox {
+        PageBox(start: PageCut(), baseline: baseline, height: 1, depth: depth,
+                cumulativeFlex: PageFlex(fil: 1), widthContribution: 1)
+    }
+
+    func testLaterTieWinsButOverflowCanSelectAnEarlierCutAndTrackTheTrigger() throws {
+        var history = PageBreakHistory()
+        XCTAssertFalse(history.bestIsLatest)
+        XCTAssertFalse(history.record(point(1), cost: 10))
+        XCTAssertFalse(history.record(point(2, glue: true), cost: 10))
+        XCTAssertTrue(history.bestIsLatest)
+        XCTAssertEqual(history.best?.cut.boxes, 2)
+        XCTAssertEqual(history.best?.outputPenalty, 10_000)
+        XCTAssertEqual(point(2).outputPenalty, 0)
+        XCTAssertTrue(history.record(point(3), cost: PageBreakCost.awful))
+        XCTAssertFalse(history.bestIsLatest)
+        let selected = try XCTUnwrap(history.best)
+        XCTAssertEqual(selected.cut.boxes, 2)
+        let origin = try history.trackTailPenalty()
+        XCTAssertFalse(history.record(point(4), cost: 15))
+        let suffix = history.suffix(after: selected.cut)
+        XCTAssertEqual(suffix.map { $0.cut.boxes }, [3, 4])
+        XCTAssertTrue(suffix.first?.penaltyOrigin === origin)
+        XCTAssertNil(suffix.last?.penaltyOrigin)
+        history.reset()
+        XCTAssertNil(history.best)
+        XCTAssertFalse(history.bestIsLatest)
+        XCTAssertThrowsError(try history.trackTailPenalty())
+        XCTAssertTrue(history.record(point(1, penalty: -10_000), cost: -10_000))
+        XCTAssertTrue(history.bestIsLatest)
+    }
+
+    func testInitialOverflowSelectsTheTrigger() {
+        var history = PageBreakHistory()
+        XCTAssertTrue(history.record(point(1), cost: PageBreakCost.awful))
+        XCTAssertEqual(history.best?.cut.boxes, 1)
+        XCTAssertTrue(history.bestIsLatest)
+    }
+
+    func testLeadingWritesDoNotChangeBareTopskipOrCompetingCuts() throws {
+        var history = PageBreakHistory()
+        XCTAssertFalse(history.record(point(0, glue: true), cost: 1))
+        history.includeLeadingMaterial(in: PageCut(writes: 1))
+        XCTAssertEqual(history.best?.cut.writes, 0)
+
+        try history.recordLeadingFootnote(point(0, notes: 1, glue: true), cost: 1)
+        XCTAssertFalse(history.record(point(1, notes: 1), cost: 2))
+        history.includeLeadingMaterial(in: PageCut(writes: 2, footnotes: 1))
+        XCTAssertEqual(history.best?.cut.writes, 0)
+    }
+
+    func testRescoreAfterChangingColumnGoalReconsidersEveryCutInOrder() {
+        var history = PageBreakHistory()
+        let boxes = [box(12), box(19, depth: 5)]
+        func metrics(_ goal: Int64) -> PageBreakMetrics {
+            PageBreakMetrics(goal: goal, origin: 2, maxDepth: 3, shrinkAdjustment: 0, footnoteReserve: 0)
+        }
+        XCTAssertFalse(history.record(point(1), cost: 0))
+        XCTAssertFalse(history.record(point(2), cost: 0))
+        XCTAssertEqual(history.best?.cut.boxes, 2)
+        XCTAssertEqual(metrics(18).total(at: boxes[1]), 19)
+        history.rescore(using: metrics(18), boxes: boxes, footnotes: [])
+        XCTAssertEqual(history.best?.cut.boxes, 1)
+        XCTAssertEqual(history.interiorBreak(before: 2)?.cut.boxes, 1)
+        XCTAssertNil(history.interiorBreak(before: 1))
+        history.rescore(using: metrics(19), boxes: boxes, footnotes: [])
+        XCTAssertEqual(history.best?.cut.boxes, 2)
+        history.rescore(using: metrics(1), boxes: boxes, footnotes: [])
+        XCTAssertEqual(history.interiorBreak(before: 3)?.cut.boxes, 2)
+        XCTAssertNil(history.finiteInteriorBreak(before: 3, footnotes: 0))
+    }
+
+    func testLeadingInsertionReplacesTopskipWithoutCreatingAnotherCut() throws {
+        var history = PageBreakHistory()
+        try history.recordLeadingFootnote(point(0, notes: 1, glue: true), cost: 5)
+        try history.recordLeadingFootnote(point(0, notes: 2, glue: true), cost: 20)
+        history.includeLeadingMaterial(in: PageCut(writes: 1, marks: 2, footnotes: 2))
+        XCTAssertEqual(history.best?.cut.footnotes, 2)
+        XCTAssertEqual(history.best?.cut.writes, 1)
+        XCTAssertNil(history.interiorBreak(before: 1))
+        XCTAssertFalse(history.record(point(1, notes: 2), cost: 15))
+        XCTAssertThrowsError(try history.recordLeadingFootnote(point(0, glue: true), cost: 0))
+        XCTAssertNil(history.finiteInteriorBreak(before: 2, footnotes: 1))
+        XCTAssertEqual(history.finiteInteriorBreak(before: 2, footnotes: 2)?.cut.boxes, 1)
+    }
+
+    func testOnlyNotesAboveTheCutContributeToItsGoalAndElasticity() {
+        let note = ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 4, depth: 2,
+                                  skip: TeXGlue(widthSP: 3, shrink: .init(amountSP: 2)), limit: 100, writes: [],
+                                  source: SourcePoint(file: "test.tex", line: 1, column: 1))
+        let notes = [note, note]
+        XCTAssertEqual(PageBreakMetrics.reservedByNotes(notes[...]), 15)
+        let metrics = PageBreakMetrics(goal: 85, origin: 0, maxDepth: 2, shrinkAdjustment: 0, footnoteReserve: 15)
+        let boxes = [box(93)]
+        XCTAssertEqual(metrics.score(point(1), boxes: boxes, footnotes: notes), 0)
+        XCTAssertEqual(metrics.score(point(1, notes: 1), boxes: boxes, footnotes: notes), 100)
+        XCTAssertEqual(metrics.score(point(1, notes: 2), boxes: boxes, footnotes: notes), PageBreakCost.awful)
+        XCTAssertEqual(metrics.score(point(1, notes: 2), boxes: [box(87)], footnotes: notes), 100)
+        var split = note
+        split.tentativeBreak = VerticalBreak(cut: 1, heightAndDepth: 6, penalty: 17)
+        XCTAssertEqual(metrics.score(point(1, notes: 2), boxes: [box(87)], footnotes: [note, split]), 117)
+    }
+
+    func testLeadingCutUsesItsOwnWidthAndTheFirstInsertionsStretch() {
+        let metrics = PageBreakMetrics(goal: 42, origin: 10, maxDepth: 3, shrinkAdjustment: 0, footnoteReserve: 9)
+        var cut = point(0, notes: 1)
+        cut.trailingWidth = 40
+        for order in 0...3 {
+            let note = ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 4, depth: 2,
+                                      skip: TeXGlue(widthSP: 3, stretch: .init(amountSP: 2, order: order)),
+                                      limit: 100, writes: [], source: SourcePoint(file: "test.tex", line: 1, column: 1))
+            XCTAssertEqual(metrics.score(cut, boxes: [], footnotes: [note]), order == 0 ? 100 : 0)
+        }
+    }
+}
