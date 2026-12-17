@@ -381,9 +381,7 @@ struct ParagraphLayout {
     private var penalties = PagePenalties()
     private var paragraphParameters = ParagraphParameters()
     private var boxes: [PageBox] = []
-    private var candidates: [PageBreakPoint] = []
-    private var bestCandidate: Int?
-    private var bestCost = PageBreakCost.awful
+    private var breakHistory = PageBreakHistory()
     private var pendingSpacing = PendingVerticalSpacing()
     private var verticalTail = VerticalContributionTail()
 
@@ -2670,11 +2668,8 @@ struct ParagraphLayout {
             } else {
                 placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
             }
-            if boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil,
-               candidates.count == 1, candidates[0].cut.footnotes > 0 {
-                // A write or mark between the insertion and the first box
-                // belongs to the same prefix and does not change its cost.
-                candidates[0].cut = currentCut()
+            if boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil {
+                breakHistory.includeLeadingMaterial(in: currentCut())
             }
             pendingSpacing.canBreakAtGlue = true
         }
@@ -2754,18 +2749,7 @@ struct ParagraphLayout {
         // precede them, so its temporarily empty box list is not evidence.
         guard boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil else { return }
         let point = PageBreakPoint(cut: currentCut(), penalty: 0, atGlue: true)
-        // The page has just one topskip. Its provisional cut after a mark
-        // or another note must not compete with the final cut.
-        if candidates.isEmpty {
-            remember(point)
-        } else {
-            guard candidates.count == 1, candidates[0].atGlue, candidates[0].cut.boxes == 0 else {
-                throw BarenError("Unexpected break before a leading footnote")
-            }
-            candidates[0] = point
-            bestCost = score(point)
-            bestCandidate = 0
-        }
+        try breakHistory.recordLeadingFootnote(point, cost: breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes))
     }
 
     private mutating func admitFootnote(_ note: ColumnFootnote) throws {
@@ -2811,9 +2795,7 @@ struct ParagraphLayout {
             // insertion intact. Never publish that prefix as a complete note.
             if !needPage, note.migratedFromLine, !note.singleBox, height <= bodyColumnHeight,
                classHeight <= note.limit, holdingInserts <= 0, customOutputAt == nil,
-               let bestCandidate, bestCost < PageBreakCost.awful,
-               candidates[bestCandidate].cut.footnotes == columnFootnotes.count,
-               candidates[bestCandidate].cut.boxes > 0, candidates[bestCandidate].cut.boxes < boxes.count,
+               breakHistory.finiteInteriorBreak(before: boxes.count, footnotes: columnFootnotes.count) != nil,
                let nodes = note.material?.box.verticalList {
                 let skip = first ? note.skip.widthSP : 0
                 let split = try VerticalBreak.select(nodes, target: available - used - skip, maxDepth: note.splitMaxDepth)
@@ -2830,16 +2812,12 @@ struct ParagraphLayout {
             // A complete note can travel with its line when the builder has a
             // legal earlier break. Re-evaluate against the new column's goal,
             // existing insertions and glue after the carried lines are rebased.
-            guard note.singleBox, classHeight <= note.limit, height <= bodyColumnHeight, let bestCandidate,
-                  candidates[bestCandidate].cut.boxes > 0, candidates[bestCandidate].cut.boxes < boxes.count else {
+            guard note.singleBox, classHeight <= note.limit, height <= bodyColumnHeight,
+                  let earlier = breakHistory.interiorBreak(before: boxes.count) else {
                 throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
             }
-            try ship(at: candidates[bestCandidate])
+            try ship(at: earlier)
         }
-    }
-
-    private func reservedByNotes(_ notes: ArraySlice<ColumnFootnote>) -> Int64 {
-        notes.reduce(notes.first?.skip.widthSP ?? 0) { $0 + $1.reservedHeight }
     }
 
     private func topFlex() throws -> PageFlex {
@@ -3076,44 +3054,18 @@ struct ParagraphLayout {
         observeVerticalNode(11)
     }
 
+    private var breakMetrics: PageBreakMetrics {
+        PageBreakMetrics(goal: pageGoal, origin: top - firstBaselineOffset, maxDepth: activeMaxDepth,
+                         shrinkAdjustment: pageShrinkAdjustment, footnoteReserve: footnoteReserve)
+    }
+
     private func total(at box: PageBox) -> Int64 {
-        // The held-over depth is excluded from page_total up to maxdepth.
-        box.baseline - (top - firstBaselineOffset) + max(0, box.depth - activeMaxDepth)
+        breakMetrics.total(at: box)
     }
 
-    private func score(_ point: PageBreakPoint) -> Int64 {
-        // TeX can break at topskip after marks or write whatsits, before
-        // the first box/rule has contributed any height to the page.
-        let notes = columnFootnotes.prefix(point.cut.footnotes)
-        let goal = pageGoal + (notes.count == columnFootnotes.count ? 0 : footnoteReserve - reservedByNotes(notes))
-        var flex = point.trailingFlex
-        flex.shrink += pageShrinkAdjustment
-        if let skip = notes.first?.skip {
-            // The insertion glue joins the page builder's stretch and shrink
-            // totals when the first note is accepted in this column.
-            switch skip.stretch.order {
-            case 1: flex.fil += skip.stretch.amountSP
-            case 2: flex.fill += skip.stretch.amountSP
-            case 3: flex.filll += skip.stretch.amountSP
-            default: flex.stretch += skip.stretch.amountSP
-            }
-            flex.shrink += skip.shrink.amountSP
-        }
-        let insertionPenalty = notes.last?.insertionPenalty ?? 0
-        if point.cut.boxes == 0 {
-            return PageBreakCost.score(total: point.trailingWidth, goal: goal,
-                                       flex: flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
-        }
-        let box = boxes[point.cut.boxes - 1]
-        return PageBreakCost.score(total: total(at: box) + point.widthFromBaseline, goal: goal,
-                                   flex: box.cumulativeFlex + flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
-    }
-
-    private mutating func remember(_ point: PageBreakPoint) -> Int64 {
-        let cost = score(point)
-        candidates.append(point)
-        if cost <= bestCost { bestCost = cost; bestCandidate = candidates.count - 1 }
-        return cost
+    private mutating func recordBreak(_ point: PageBreakPoint) -> Bool {
+        let cost = breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes)
+        return breakHistory.record(point, cost: cost)
     }
 
     @discardableResult
@@ -3134,15 +3086,14 @@ struct ParagraphLayout {
             let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: prefix.width,
                                       trailingFlex: pendingSpacing.flex, atGlue: atGlue, contributedDepth: prefix.outputDepth,
                                       hasNativePenaltyNode: hasNativePenaltyNode && recordsNativeColumnNodes)
-            let cost = remember(point)
-            guard cost == PageBreakCost.awful || penalty <= -PageBreakCost.forbidden,
-                  let bestCandidate else { return false }
-            let selectedHere = bestCandidate == candidates.count - 1 && !atGlue
+            let triggersOutput = recordBreak(point)
+            guard triggersOutput, let selected = breakHistory.best else { return false }
+            let selectedHere = breakHistory.bestIsLatest && !atGlue
             if replayingReturnedOutput {
-                returnedOutputBreak = (candidates[bestCandidate], outputDimensions(at: point))
+                returnedOutputBreak = (selected, outputDimensions(at: point))
                 return selectedHere
             }
-            let selectedOnReplay = try ship(at: candidates[bestCandidate], observedAt: point,
+            let selectedOnReplay = try ship(at: selected, observedAt: point,
                                             trackingTailPenalty: hasNativePenaltyNode && !selectedHere)
             if selectedOnReplay { return true }
             // A source node has not been appended yet. If output inserted
@@ -3172,10 +3123,10 @@ struct ParagraphLayout {
                                      trailingWidth: pendingSpacing.width, trailingFlex: pendingSpacing.flex,
                                      contributedDepth: outputDepth)
             guard !boxes.isEmpty else { try ship(at: end, observedAt: end); return PageBreakCost.forbidden }
-            _ = remember(end)
-            guard let bestCandidate else { return nil }
-            let selectedHere = bestCandidate == candidates.count - 1
-            let selectedOnReplay = try ship(at: candidates[bestCandidate], observedAt: end,
+            _ = recordBreak(end)
+            guard let selected = breakHistory.best else { return nil }
+            let selectedHere = breakHistory.bestIsLatest
+            let selectedOnReplay = try ship(at: selected, observedAt: end,
                                             trackingTailPenalty: !selectedHere)
             return selectedHere || selectedOnReplay ? PageBreakCost.forbidden : nil
         }
@@ -3189,9 +3140,7 @@ struct ParagraphLayout {
         boxes.removeAll(keepingCapacity: true)
         nativeColumnLines.removeAll(keepingCapacity: true)
         nativeColumnNodes.removeAll(keepingCapacity: true)
-        candidates.removeAll(keepingCapacity: true)
-        bestCandidate = nil
-        bestCost = PageBreakCost.awful
+        breakHistory.reset()
         pendingSpacing = PendingVerticalSpacing()
         verticalTail.clearGlue()
     }
@@ -3428,8 +3377,7 @@ struct ParagraphLayout {
         // When the overflowing node loses to an earlier break, shipOne
         // reconsiders the suffix before the next token. It can still select
         // the original penalty there, rewriting its value to inf_penalty.
-        let origin = trackingTailPenalty ? PageBreakPoint.PenaltyOrigin() : nil
-        if let origin { candidates[candidates.count - 1].penaltyOrigin = origin }
+        let origin = trackingTailPenalty ? try breakHistory.trackTailPenalty() : nil
         var selected = false
         var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)? = (point, outputDimensions(at: observedAt))
         while let current = next {
@@ -3539,11 +3487,11 @@ struct ParagraphLayout {
             waiting = try deferredFloats.map(register)
         }
         return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
-            maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
+            maximumDepth: activeMaxDepth, outputPenalty: point.outputPenalty,
             selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats
                 || (!columnFootnotes.isEmpty && !transfersNotes),
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
-                penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
+                penalty: point.outputPenalty, dimensions: dimensions,
                 hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty),
             hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
@@ -3565,7 +3513,7 @@ struct ParagraphLayout {
         let carriedNotes = Array(columnFootnotes.dropFirst(cut.footnotes))
         if !carriedNotes.isEmpty {
             columnFootnotes.removeLast(carriedNotes.count)
-            let remainingReserve = reservedByNotes(columnFootnotes[...])
+            let remainingReserve = PageBreakMetrics.reservedByNotes(columnFootnotes[...])
             pageGoal += footnoteReserve - remainingReserve
             columnPackingGoal += footnoteReserve - remainingReserve
             footnoteReserve = remainingReserve
@@ -3574,7 +3522,7 @@ struct ParagraphLayout {
         if let captureNativeColumnLines {
             try captureNativeColumnLines(NativeColumnLineSlice(lines: Array(nativeColumnLines.prefix(cut.nativeLines)),
                 selectedBoxCount: cut.boxes, goal: pageGoal, maximumDepth: activeMaxDepth,
-                outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
+                outputPenalty: point.outputPenalty,
                 hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty))
         }
         // Leaders require the final box glue ratio and the enclosing
@@ -3706,7 +3654,7 @@ struct ParagraphLayout {
         let remainingBoxes = Array(boxes.dropFirst(cut.boxes))
         let remainingNativeLines = Array(nativeColumnLines.dropFirst(cut.nativeLines))
         let remainingNativeNodes = Array(nativeColumnNodes.dropFirst(cut.nativeNodes))
-        let remainingPoints = candidates.filter { $0.cut.boxes > cut.boxes }
+        let remainingPoints = breakHistory.suffix(after: cut)
         let remainingRuns = Array(pages[index].runs.dropFirst(cut.runs))
         let remainingRules = Array(pages[index].rules.dropFirst(cut.rules))
         let remainingOrder = pages[index].paintOrder.map { Array($0.dropFirst(cut.painted)) }
@@ -3780,7 +3728,7 @@ struct ParagraphLayout {
            note.tentativeBreak == nil, let material = note.material {
             carryOrigin = StockFootnoteCarryOrigin(register: material.register, boxID: material.box.id,
                 precedingSheet: shippedPages + 1, precedingBoxes: cut.boxes,
-                precedingPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty)
+                precedingPenalty: point.outputPenalty)
         }
         var carryGlue: TeXGlue?
         if let nativeOutput { try installNativeColumn(nativeOutput, at: index) }
@@ -3991,13 +3939,12 @@ struct ParagraphLayout {
                 var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
                 for var candidate in remainingPoints {
                     candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
-                    let cost = remember(candidate)
+                    let triggersOutput = recordBreak(candidate)
                     // TeX contributes material after the chosen break back to
                     // the builder. A forced or overfull breakpoint can fire again
                     // before the next token (including a page counter read).
-                    if next == nil, cost == PageBreakCost.awful || candidate.penalty <= -PageBreakCost.forbidden,
-                       let bestCandidate {
-                        next = (candidates[bestCandidate], outputDimensions(at: candidate))
+                    if next == nil, triggersOutput, let selected = breakHistory.best {
+                        next = (selected, outputDimensions(at: candidate))
                     }
                 }
                 return next
@@ -4117,7 +4064,7 @@ struct ParagraphLayout {
 
     private mutating func startStandardOutput(at point: PageBreakPoint? = nil,
                                               dimensions: StandardOutputDimensions, penalty: Int64? = nil) throws {
-        let value = penalty ?? point.map { $0.atGlue ? PageBreakCost.forbidden : $0.penalty } ?? -10_000
+        let value = penalty ?? point?.outputPenalty ?? -10_000
         if let beginStandardOutput {
             try beginStandardOutput(StandardOutputEntry(number: pageNumber, marks: texMarks,
                 firstColumn: isFirstColumn, penalty: value, dimensions: dimensions,
@@ -4585,7 +4532,8 @@ struct ParagraphLayout {
             clearPageWritePending = false
             if usesTopSkip && openFloat == nil && capturingColumnHeading == nil {
                 let point = PageBreakPoint(cut: currentCut(), penalty: 0, atGlue: true)
-                if remember(point) == PageBreakCost.awful {
+                let triggersOutput = recordBreak(point)
+                if triggersOutput {
                     // A negative vsize can force the legal breakpoint after
                     // leading whatsits, before the first visible box enters.
                     // Standard output resets vsize before that box resumes.
@@ -7856,12 +7804,7 @@ extension ParagraphLayout {
         guard !needPage else { return }
         if roomBeforeReservations != nil { columnPackingGoal = currentColumnRoom - footnoteReserve }
         pageGoal = columnPackingGoal
-        bestCandidate = nil
-        bestCost = PageBreakCost.awful
-        for (i, candidate) in candidates.enumerated() {
-            let cost = score(candidate)
-            if cost <= bestCost { bestCost = cost; bestCandidate = i }
-        }
+        breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes)
     }
 
     // LaTeX (ltfloat.dtx, end@float) contributes two special penalties.
@@ -7892,12 +7835,11 @@ extension ParagraphLayout {
         while let note = columnFootnotes.last, let position = note.splitAfterBox {
             let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: pendingSpacing.width,
                                        trailingFlex: pendingSpacing.flex, contributedDepth: pendingSpacing.outputDepth)
-            guard score(probe) == PageBreakCost.awful, let bestCandidate, bestCost < PageBreakCost.awful,
-                  candidates[bestCandidate].cut.boxes > 0, candidates[bestCandidate].cut.boxes < position,
-                  candidates[bestCandidate].cut.footnotes == 0 else {
+            guard breakMetrics.score(probe, boxes: boxes, footnotes: columnFootnotes) == PageBreakCost.awful,
+                  let selected = breakHistory.finiteInteriorBreak(before: position, footnotes: 0) else {
                 throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
             }
-            try ship(at: candidates[bestCandidate], observedAt: probe)
+            try ship(at: selected, observedAt: probe)
             try prepareFloatColumn()
         }
         // A migrated float contributes its special penalty after the line.
@@ -8074,12 +8016,7 @@ extension ParagraphLayout {
         if !needPage {
             pageGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset)) - topReserve - bottomReserve - footnoteReserve
             columnPackingGoal = pageGoal
-            bestCandidate = nil
-            bestCost = PageBreakCost.awful
-            for (i, candidate) in candidates.enumerated() {
-                let cost = score(candidate)
-                if cost <= bestCost { bestCost = cost; bestCandidate = i }
-            }
+            breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes)
         }
         return true
     }
