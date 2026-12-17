@@ -50,9 +50,31 @@ final class PageStatePrimitiveTests: XCTestCase {
         return try XCTUnwrap(result)
     }
 
+    // Observed with latex and pdflatex, 10pt article. Each pair is
+    // \pagetotal / \pageshrink in sp. Test both drivers after a held kern.
+    private func checkDisplayRegisters(_ body: String, trace: [String],
+                                       file: StaticString = #filePath, line: UInt = #line) throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}
+        \abovedisplayskip=10pt plus2pt minus5pt
+        \abovedisplayshortskip=0pt plus3pt
+        \belowdisplayshortskip=6pt plus3pt minus3pt
+        \belowdisplayskip=\abovedisplayskip
+        \def\spot#1{\typeout{PFX:#1-\number\pagetotal/\number\pageshrink}}
+        \begin{document}
+        \noindent\vrule width6pt height10pt depth3pt\par
+        \kern5pt\kern-3pt\relax\par\spot{a}
+        \#(body)\noindent X\par\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compileSource(source, engine: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:a-1179648/0"] + trace.map { "PFX:" + $0 },
+                           "\(profile) \(body)", file: file, line: line)
+        }
+    }
+
     func testPageRegistersIncludeDisplayTailBeforeTheNextToken() throws {
-        // latex and pdflatex, 10pt article. These are sp, read immediately
-        // after the display, at \par and again after the page builder runs.
         let examples = [
             (#"\[2+3\]"#, "3134805/655360"),
             (#"\noindent T$$2+3$$"#, "2807125/196608"),
@@ -60,26 +82,37 @@ final class PageStatePrimitiveTests: XCTestCase {
             (#"\noindent T$$\halign{#\cr A\cr B\cr}$$"#, "4456448/655360")
         ]
         for (display, expected) in examples {
-            let source = #"""
-            \documentclass{article}\pagestyle{empty}
-            \abovedisplayskip=10pt plus2pt minus5pt
-            \abovedisplayshortskip=0pt plus3pt
-            \belowdisplayshortskip=6pt plus3pt minus3pt
-            \belowdisplayskip=\abovedisplayskip
-            \def\spot#1{\typeout{PFX:#1-\number\pagetotal/\number\pageshrink}}
-            \begin{document}
-            \noindent\vrule width6pt height10pt depth3pt\par
-            \kern5pt\kern-3pt\relax\par\spot{a}
-            \#(display)\spot{d}\par\spot{b}\penalty10000\spot{c}
-            \noindent X\par\end{document}
-            """#
-            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
-                let doc = try compileSource(source, engine: profile)
-                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
-                               ["PFX:a-1179648/0", "PFX:d-" + expected, "PFX:b-" + expected, "PFX:c-" + expected],
-                               "\(profile) \(display)")
-            }
+            try checkDisplayRegisters(display + #"\spot{d}\par\spot{b}\penalty10000\spot{c}"#,
+                                      trace: ["d-" + expected, "b-" + expected, "c-" + expected])
         }
+    }
+
+    func testDisplayRegistersWithResumedTextDetachedTagsAndForcedBreaks() throws {
+        let examples = [
+            (#"\noindent T$$2+3$$"#, "2807125/196608", "3538944/196608"),
+            (#"\belowdisplayshortskip=0pt minus2pt\noindent T$$2+3$$"#, "2413909/131072", "3145728/131072"),
+            (#"\noindent T$$2+3$$Z$$4+5$$"#, "4773205/393216", "5505024/393216"),
+            (#"\hsize=60pt\noindent T$$a+b+c+d+e+f\eqno(1)$$"#, "3801088/327680", "4587520/327680"),
+            (#"\hsize=60pt\noindent T$$a+b+c+d+e+f\leqno(1)$$"#, "3928519/327680", "4587520/327680"),
+            (#"\postdisplaypenalty=-10000\noindent T$$2+3$$"#, "0/0", "655360/0"),
+            (#"\postdisplaypenalty=-10000\noindent T$$\halign{#\cr A\cr B\cr}$$"#, "0/0", "655360/0")
+        ]
+        for (display, during, after) in examples {
+            try checkDisplayRegisters(display + #"\spot{d}Y\spot{e}\par\spot{f}\penalty10000\spot{c}"#,
+                                      trace: ["d-" + during, "e-" + during, "f-" + after, "c-" + after])
+        }
+    }
+
+    func testInnerDisplayKeepsOuterPageRegistersWhileGroupingDoesNotHideContributions() throws {
+        let tail = #"\spot{d}Y\spot{e}\par\spot{f}\penalty10000\spot{c}"#
+        let body = #"\noindent T$$2+3$$\spot{i}Y\par\spot{j}"#
+        try checkDisplayRegisters(#"\setbox0=\vbox{"# + body + #"}\relax"# + tail, trace: [
+            "i-1179648/0", "j-1179648/0", "d-1179648/0", "e-983040/0", "f-1572864/0", "c-1572864/0"
+        ])
+        try checkDisplayRegisters("{" + body + "}" + tail, trace: [
+            "i-2807125/196608", "j-3538944/196608", "d-3538944/196608", "e-3538944/196608",
+            "f-4325376/196608", "c-4325376/196608"
+        ])
     }
 
     func testVerticalParagraphBuildsTheSpacingPrefixOnce() throws {
