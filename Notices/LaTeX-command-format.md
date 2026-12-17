@@ -108,6 +108,9 @@ from `ltdefns.dtx` (the pinned generated `latex.ltx`, lines 1241–1246).
 They call the current optional-argument helpers and preserve the caller's
 `l@ngrel@x` assignment prefix, including the global definition path used by
 `listings`. The definitions are ordinary format macros under LPPL 1.3c or later.
+It also retains `renew@command`, `provide@command` and `declare@robustcommand`
+from the same file (lines 1288–1294, 1342–1349 and 1385–1404) for definitions
+whose star lookahead has an observable assignment.
 The ordinary `eject` wrapper follows `ltplain.dtx` (the same pinned
 `latex.ltx`, line 621) and calls the current `par` and `break` commands.
 

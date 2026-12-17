@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 51860,
-      "sha256": "e702fb03161405f59a12ef3e388b7533a1683bad6fc0680ddf52b72ff6d483ad",
+      "bytes": 52074,
+      "sha256": "3cfcd402b4e34f26de0b257c28520417722e643de0e13268e234b51622b941cf",
       "mode": "100644"
     },
     {
@@ -1246,8 +1246,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineAssignmentCommand.swift",
-      "bytes": 4849,
-      "sha256": "f034e8948cd14c3e3f0191092485f2bba9cbb00225bd9ab3620beb63e962a8e3",
+      "bytes": 4873,
+      "sha256": "ee6ea1f794d9019deb894511708bfe56fec47c9f352bc045f20d7ee1d13d1ef7",
       "mode": "100644"
     },
     {
@@ -1312,8 +1312,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 34306,
-      "sha256": "884dfce4a817e12c1773721b389ea6d631be031672c06d35011f6781588d49c5",
+      "bytes": 34414,
+      "sha256": "b4f4ee49aada09fe0e38272def13dcb0c76b07f9579b2db7aa3d17dcca3d4d64",
       "mode": "100644"
     },
     {
@@ -1396,8 +1396,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 125652,
-      "sha256": "933354f0fab29a5eebc53cff1fe56f5d537745c6c0f1ff19d625b18e7e2a2bea",
+      "bytes": 126513,
+      "sha256": "c1d1217be5b04d989ad2f9ce31a07278f4475d7f80804620e454355e7a47fbbd",
       "mode": "100644"
     },
     {
@@ -1804,8 +1804,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineKernelCommands.swift",
-      "bytes": 18418,
-      "sha256": "b49131d1c4ef78a5c91cf56a31a46e3bb5a01d4316817bb487b5aea2b5c8ce53",
+      "bytes": 19843,
+      "sha256": "24f026c68ecaa4dbff49ddf7ef38c2f928a1853db0ef8c6bb0678d00239b4738",
       "mode": "100644"
     },
     {
@@ -2284,8 +2284,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 52645,
-      "sha256": "ae1b05e58dbce88515aeb38cffa71f8c0119881c86645b898fcc764504d1eb69",
+      "bytes": 52621,
+      "sha256": "68d7bf9fdeab5721709494d3b98fdfb2f2f6cd554b4251ae826ac4eacf1ee291",
       "mode": "100644"
     },
     {
@@ -6766,8 +6766,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PrimitiveAssignmentOrderTests.swift",
-      "bytes": 7786,
-      "sha256": "ac794222cccff5f5655cd9f39c28680c7b026adf341abf3bafb437db80bc1f7b",
+      "bytes": 11867,
+      "sha256": "8c4bbe954a4ead25d7ec827eebe0ab8e91f34b2490b66def69503b7644de3209",
       "mode": "100644"
     },
     {

@@ -122,6 +122,85 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
         XCTAssertThrowsError(try trace(#"\global\lpcode\font65=1 "#, profile: .pTeX))
     }
 
+    func testCommandDefinitionsExposeTheFirstStarLookaheadAssignment() throws {
+        let watch = #"""
+        \def\Watch{\ifx\reserved@d*\typeout{PFX:STAR:\the\count170}\fi
+          \ifdefined\Title\typeout{PFX:EXISTS}\else\typeout{PFX:FREE}\fi}
+        """#
+        for (command, defined) in [
+            (#"\newcommand"#, false), (#"\providecommand"#, false), (#"\providecommand"#, true),
+            (#"\renewcommand"#, true), (#"\DeclareRobustCommand"#, false)
+        ] {
+            for star in ["", "*"] {
+                let before = defined ? #"\def\Title{old}"# : ""
+                let body = before + watch + #"\afterassignment\Watch"# + command + star
+                    + #"{\Title}[2][X]{#1#2}\count170=2\relax\Title{Y}"#
+                XCTAssertEqual(try trace(body), ["PFX:STAR:1", defined ? "PFX:EXISTS" : "PFX:FREE"], body)
+            }
+        }
+    }
+
+    func testCommandLookaheadKeepsItsInputAndScope() throws {
+        let body = #"""
+        \let\saved\newcommand\let\newcommand\relax
+        \def\Peek#1{\typeout{PFX:NEXT:\string#1}#1}
+        \afterassignment\Peek\saved*{\First}{A}
+        \def\Again{\typeout{PFX:FIRST:\the\count170}\afterassignment\Observe}
+        {\afterassignment\Again\global\saved{\Second}{B}\count170=2\relax}
+        \ifdefined\Second\typeout{PFX:LEAK}\fi
+        \First
+        """#
+        XCTAssertEqual(try trace(body), [#"PFX:NEXT:\def"#, "PFX:FIRST:1", "PFX:HOOK:1"])
+    }
+
+    func testLookaheadDoesNotReplayTheOriginalCommandAfterItWasRedefined() throws {
+        for name in [#"\newcommand"#, #"\renewcommand"#, #"\providecommand"#, #"\DeclareRobustCommand"#] {
+            let old = name == #"\renewcommand"# ? #"\def\Title{OLD}"# : ""
+            let body = old + #"\let\Saved"# + name + #"""
+            \def\Change{\let\Saved\relax\typeout{PFX:HOOK:\the\count170}}
+            \afterassignment\Change\Saved*{\Title}[1]{\typeout{PFX:VALUE:#1}}
+            \count170=2\relax\Title{OK}
+            """#
+            XCTAssertEqual(try trace(body), ["PFX:HOOK:1", "PFX:VALUE:OK"], name)
+        }
+        let old = #"""
+        \def\Title{\typeout{PFX:OLD}}\afterassignment\Observe
+        \providecommand*{\Title}[1]{\typeout{PFX:BAD}}\count170=2\relax\Title
+        """#
+        XCTAssertEqual(try trace(old), ["PFX:HOOK:1", "PFX:OLD"])
+    }
+
+    func testGlobalPrefixBelongsToTheStarLookaheadEvenWithoutAHook() throws {
+        for name in [#"\newcommand"#, #"\renewcommand"#, #"\providecommand"#, #"\DeclareRobustCommand"#] {
+            let old = name == #"\renewcommand"# ? #"\def\Title{\typeout{PFX:LOCAL}}"# : ""
+            let body = old + #"{\global"# + name + #"{\Title}{\typeout{PFX:LEAK}}}"#
+                + #"\ifdefined\Title\Title\else\typeout{PFX:LOCAL}\fi"#
+            XCTAssertEqual(try trace(body), ["PFX:LOCAL"], name)
+        }
+    }
+
+    func testStarAliasSelectsTheSameCommandWithAndWithoutAHook() throws {
+        for hook in ["", #"\afterassignment\Observe"#] {
+            let body = #"\let\Star=*"# + hook + #"\newcommand\Star{\Title}[1]{\typeout{PFX:VALUE:#1}}\Title{OK}"#
+            XCTAssertEqual(try trace(body), hook.isEmpty ? ["PFX:VALUE:OK"] : ["PFX:HOOK:1", "PFX:VALUE:OK"])
+        }
+    }
+
+    func testCommandDefinitionsStillValidateNamesAndUseTheOptionalArgument() throws {
+        for hook in ["", #"\afterassignment\relax"#] {
+            XCTAssertThrowsError(try trace(hook + #"\renewcommand{\UndefinedTitle}{x}"#))
+            XCTAssertThrowsError(try trace(#"\def\Title{old}"# + hook + #"\newcommand{\Title}{x}"#))
+            for name in [#"\newcommand"#, #"\renewcommand"#, #"\providecommand"#, #"\DeclareRobustCommand"#] {
+                let old = name == #"\newcommand"# ? "" : #"\def\Title#1{\typeout{PFX:OLD}}"#
+                for star in ["", "*"] {
+                    let body = old + hook + name + star
+                        + #"{\Title}[2][X]{\typeout{PFX:NEW:#1#2}}\Title{Y}"#
+                    XCTAssertEqual(try trace(body), name == #"\providecommand"# ? ["PFX:OLD"] : ["PFX:NEW:XY"], body)
+                }
+            }
+        }
+    }
+
     func testHookCanInstallTheNextHook() throws {
         let body = #"""
         \def\first{\typeout{PFX:ONE:\the\count170}\afterassignment\Observe}

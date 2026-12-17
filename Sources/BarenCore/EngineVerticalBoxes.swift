@@ -770,7 +770,7 @@ extension EngineJob {
                         try execute(token)
                     default:
                         if assignmentCommand(name).usesDispatcher(in: .verticalBox) ||
-                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "DeclareRobustCommand", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
+                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
                              "baren@afterindenttrue", "baren@afterindentfalse",
                              "setcounter", "addtocounter",
                              "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",
