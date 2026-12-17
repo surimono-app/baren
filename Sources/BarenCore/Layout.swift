@@ -1231,7 +1231,7 @@ struct ParagraphLayout {
                  .displayMath, .spacedDisplayMath, .configuredDisplayMath, .beginDisplayMath,
                  .beginDisplayAlignment, .startDisplayAlignmentRows, .endDisplayAlignment,
                  .beginColumnHeading, .endColumnHeading, .columnFootnote, .leadingFootnote,
-                 .beginFloat, .endFloatBody, .endFloatInner, .packFloatBox, .endFloat:
+                 .beginFloat, .endFloatBody, .endFloatInner, .packFloatBox, .handoffFloat, .endFloat:
                 throw BarenError("This vertical operation with pending native source contributions is unsupported")
             default: break
             }
@@ -1242,7 +1242,7 @@ struct ParagraphLayout {
     mutating func consume(_ event: EngineEvent) throws {
         if packedFloat != nil, measuredBoxDepth == 0 {
             switch event {
-            case .endFloat, .textBoundary, .beginBoxMeasurement: break
+            case .endFloat, .handoffFloat, .textBoundary, .beginBoxMeasurement: break
             default:
                 throw BarenError("Unsupported material between \\@endfloatbox and float submission")
             }
@@ -1260,7 +1260,7 @@ struct ParagraphLayout {
         // the checks and packing observation above on small worker stacks.
         switch event {
         case .completedNaturalBoxPack, .floatGlue, .spanningFloatLimits, .floatColumnLimits, .beginFloat,
-             .endFloatBody, .endFloatInner, .packFloatBox, .endFloat, .flushFloats, .raggedBottom, .directShipout, .spaceFactorCodes, .verticalKern,
+             .endFloatBody, .endFloatInner, .packFloatBox, .handoffFloat, .endFloat, .flushFloats, .raggedBottom, .directShipout, .spaceFactorCodes, .verticalKern,
              .setPreviousDepth, .setSpaceFactor, .unpackHorizontalBox, .takeLastHorizontalBox,
              .removeParagraphIndent:
             try consumeVerticalState(event)
@@ -1335,6 +1335,11 @@ struct ParagraphLayout {
             openFloat = (job.0, job.1, job.zeroDepthThrough, nativeColumnNodes.count)
             previousDepthOverride = 0
         case .packFloatBox: try packFloatBox()
+        case .handoffFloat(let index):
+            guard packedFloat?.placement.register?.number == index else {
+                throw BarenError("No closed float for the class output routine")
+            }
+            packedFloat = nil
         case .endFloat(let noBreak): try endFloat(noBreak: noBreak)
         case .flushFloats:
             try clearStandardOutput()

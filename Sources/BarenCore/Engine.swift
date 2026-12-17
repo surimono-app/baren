@@ -359,6 +359,7 @@ final class EngineJob {
     var documentHooks: [DocumentHookKind: DocumentHook] = [:]
     var document = false
     var currentFloat: ActiveFloat?
+    var classFloats: ClassFloatBatch?
     // The enclosing @dblfloat / end@dblfloat pair selects the queue.
     // A class may replace either inner dispatcher and still delegate to
     // the saved @xfloat, which must not silently open a one-column box.
@@ -1233,6 +1234,7 @@ final class EngineJob {
         guard saved.isEmpty else { throw fail("Unclosed group") }
         guard conditions.isEmpty else { throw fail("Unclosed conditional") }
         guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Incomplete assignment prefix") }
+        try checkClassFloats()
         guard !pendingSpanningFloat else { throw fail("Unclosed spanning float") }
         guard currentFloat == nil else { throw fail("Missing float submission after \\@endfloatbox") }
         guard !document else { throw fail("Missing end of document") }

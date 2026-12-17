@@ -90,6 +90,7 @@ extension EngineJob {
         default:
             throw fail("Direct shipout supports a stored box, copy, hbox, or vbox", at: operand.point)
         }
+        let operandID = box.id
         try advanceLayoutProbe()
         guard pageProbe?.canCaptureExplicitOutput == true else {
             throw fail("Direct shipout requires an empty outer native page", at: source)
@@ -156,5 +157,8 @@ extension EngineJob {
         // Delayed operations and deadcycles change at physical shipout,
         // before the next token in this same output routine is expanded.
         try advanceLayoutProbe()
+        if let register = consumedRegister {
+            try recordClassFloatShipout(register: register, boxID: operandID)
+        }
     }
 }

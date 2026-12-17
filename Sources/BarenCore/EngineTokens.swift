@@ -83,6 +83,7 @@ public indirect enum EngineEvent: Sendable {
     case endFloatBody
     case endFloatInner
     case packFloatBox
+    case handoffFloat(Int)
     case endFloat(noBreak: Bool)
     case flushFloats
     case pageBreak

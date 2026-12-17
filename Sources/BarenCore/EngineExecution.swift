@@ -202,6 +202,13 @@ extension EngineJob {
         if let braceDelimiter { body.append(braceDelimiter) }
         var macro = TeXMacro(prefix: pieces[0], delimiters: Array(pieces.dropFirst()), body: body, optionalFirst: nil, isLong: isLong, isProtected: isProtected, isOuter: isOuter, parameterMarkers: parameterMarkers)
         try macro.validateDefinition(in: self)
+        if currentFloat?.packed == true, target == .control("@currlist"), state.customOutputAt != nil {
+            guard command == "xdef", global, !isLong, !isProtected, !isOuter,
+                  macro.prefix.isEmpty, macro.delimiters.isEmpty else {
+                throw fail("Custom float submission requires an ordinary global list append")
+            }
+            try transferFloatToClass(macro.body)
+        }
         assign(target,.macro(macro),global: global)
     }
 
@@ -1363,6 +1370,7 @@ extension EngineJob {
             }
         case "baren@endfloat":
             guard !pendingSpanningFloat else { throw fail("Spanning float requires its matching close") }
+            try checkClassFloats()
             try validateFloatSubmission()
             currentFloat = nil
             // The inner float box temporarily resets if@nobreak. Read it
