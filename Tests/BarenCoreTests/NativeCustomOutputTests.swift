@@ -31,13 +31,17 @@ final class NativeCustomOutputTests: XCTestCase {
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
                            ["PFX:queued", "PFX:o=-10018", "PFX:o=-10000"], gap)
             XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["CBg", "BkZ"], gap)
+            let extra: Int64 = gap.isEmpty ? 0 : 3 * 65_536
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) },
+                           [[5_391_647, 5_839_475, 6_121_643 + extra],
+                            [5_391_647, 6_050_648 + extra, 6_837_080 + extra]], gap)
         }
     }
 
     func testFirstUnboxedListKeepsSpacingAndTailBreaks() throws {
         let setup = #"\count170=0\relax"#
         let output = #"\global\advance\count170 by1\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#
-        func check(_ item: String, afterBreak: String, texts: [String]) throws {
+        func check(_ item: String, afterBreak: String, texts: [String], below: [Int64]) throws {
             let body = #"""
             \parindent=0pt\setbox2=\vbox{\noindent Ag\write16{PFX:w=\the\count170}\par}
             \setbox0=\vbox{\#(item)\penalty-10018\#(afterBreak)\#(item)\penalty-10019\#(item)\penalty-10020}
@@ -46,13 +50,90 @@ final class NativeCustomOutputTests: XCTestCase {
             let doc = try compile(body, routine: output, setup: setup)
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
                            ["PFX:o=-10018", "PFX:w=1", "PFX:o=-10019", "PFX:w=2",
-                            "PFX:o=-10020", "PFX:w=3", "PFX:o=-10000"])
-            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, texts)
-            XCTAssertEqual(doc.pages.last?.runs.first?.ySP, 5_391_647)
+                            "PFX:o=-10020", "PFX:w=3", "PFX:o=-10000"], item)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, texts, item)
+            let rows = [[5_391_647, 5_839_475, 5_839_475], [5_391_647, 5_391_647],
+                        [5_391_647, 5_391_647], [5_391_647]] as [[Int64]]
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) },
+                           rows.enumerated().map { i, row in i < below.count ? row + [below[i]] : row }, item)
         }
-        try check(#"\unvcopy2"#, afterBreak: #"\vskip2pt "#, texts: ["CAg", "Ag", "Ag", "Z"])
-        try check(#"\unvcopy2\vskip3pt \hbox{g}"#, afterBreak: "", texts: ["CAgg", "Agg", "Agg", "Z"])
-        try check(#"\unvcopy2\kern3pt \hbox{k}"#, afterBreak: "", texts: ["CAgk", "Agk", "Agk", "Z"])
+        try check(#"\unvcopy2"#, afterBreak: #"\vskip2pt "#, texts: ["CAg", "Ag", "Ag", "Z"], below: [])
+        try check(#"\unvcopy2\vskip3pt \hbox{g}"#, afterBreak: "", texts: ["CAgg", "Agg", "Agg", "Z"],
+                  below: [6_445_682, 6_374_687, 6_374_687])
+        try check(#"\unvcopy2\kern3pt \hbox{k}"#, afterBreak: "", texts: ["CAgk", "Agk", "Agk", "Z"],
+                  below: [6_618_625, 6_502_118, 6_502_118])
+    }
+
+    func testAdjacentUnboxesAfterALinePreserveSpacingRulesAndStreams() throws {
+        let routine = #"\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#
+        let cases: [(String, [Int64])] = [
+            (#"\vskip1pt\hbox{X}"#, [5_391_647, 5_905_011, 6_691_443]),
+            (#"\kern2pt \hbox{X}"#, [5_391_647, 5_970_547, 6_756_979]),
+            (#"\hbox{X}\vfil\hbox{Y}"#, [5_391_647, 5_839_475, 23_310_281, 24_096_713]),
+            (#"\hbox{X}\vskip3pt"#, [5_391_647, 5_839_475, 6_822_515]),
+            (#"\hrule\hbox{X}"#, [5_391_647, 5_865_689, 6_652_121]),
+            (#"\hbox{X\closeout11}"#, [5_391_647, 5_839_475, 6_625_907]),
+            (#"\closeout11\hbox{X}"#, [5_391_647, 5_839_475, 6_625_907])
+        ]
+        for (next, expected) in cases {
+            let body = #"""
+            \setbox0=\vbox{\hbox{A}\penalty-10000\hbox{B}}
+            \setbox1=\vbox{\#(next)}
+            \noindent C\par\unvbox0\unvbox1\typeout{PFX:queued}\noindent Z\par
+            """#
+            let doc = try compile(body, routine: routine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:queued", "PFX:o=-10000", "PFX:o=-10000"], next)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) }, [[5_391_647, 5_839_475], expected], next)
+            XCTAssertEqual(doc.pages.last?.rules.map(\.heightSP), next.hasPrefix(#"\hrule"#) ? [26_214] : [], next)
+        }
+    }
+
+    func testAdjacentUnboxesKeepDeferredStreamsAndLeaderTiles() throws {
+        for (next, file) in [
+            (#"\hbox{X\openout5=side.dat \write5{held}\closeout5}"#, "held\n"),
+            (#"\openout5=side.dat \write5{direct}\closeout5\hbox{X}"#, "direct\n"),
+            (#"\openout5=side.dat \hbox{X\write5{held}}\closeout5"#, "held\n")
+        ] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \makeatletter\newtoks\SavedOutput\SavedOutput=\output
+            \output{\typeout{PFX:o=\number\outputpenalty}\shipout\box255}
+            \begin{document}
+            \setbox0=\vbox{\hbox{A}\penalty-10000\hbox{B}}
+            \setbox1=\vbox{\#(next)}
+            \noindent C\par\unvbox0\unvbox1\typeout{PFX:queued}\noindent Z\par
+            \newpage\output\SavedOutput\end{document}
+            """#
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                                  maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:queued", "PFX:o=-10000", "PFX:o=-10000"], next)
+            XCTAssertEqual(result.auxiliary.files["side.dat"], file, next)
+        }
+        let body = #"""
+        \setbox0=\vbox{\hbox{A}\penalty-10000\hbox{B}}
+        \setbox1=\vbox{\hbox{X}\leaders\hbox{L}\vskip31pt\nointerlineskip\hbox{Y}}
+        \noindent C\par\unvbox0\unvbox1\noindent Z\par
+        """#
+        let doc = try compile(body, routine: #"\shipout\box255"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["CA", "BXLLLLYZ"])
+        XCTAssertEqual(doc.pages.last?.runs.map(\.ySP),
+                       [5_391_647, 5_839_475, 6_527_599, 6_975_427, 7_423_255, 7_871_083, 8_318_919, 9_105_351])
+    }
+
+    func testUnboxedKernBeforeBaselineGlueBreaksBeforeTheKern() throws {
+        let body = #"""
+        \setbox2=\vbox{\noindent B\par}
+        \setbox0=\vbox{\unvcopy2\kern3pt \hbox{g}\penalty-10018\unvcopy2\kern3pt \hbox{k}}
+        \noindent C\par\unvbox0\vsize=13pt\relax\noindent Z\par
+        """#
+        let doc = try compile(body, routine: #"\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:o=-10018", "PFX:o=10000", "PFX:o=10000", "PFX:o=-10000"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["CBg", "B", "k", "Z"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) },
+                       [[5_391_647, 5_839_475, 6_318_251], [5_391_647], [5_391_647], [5_391_647]])
     }
 
     func testUnboxedParagraphWritesFollowEveryForcedPage() throws {
