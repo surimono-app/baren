@@ -6879,6 +6879,18 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/StockCMRAVPackingReference.swift",
+      "bytes": 3093,
+      "sha256": "450d9093572e2b12e2d37571179c5e654330592b585c8b3b845a9e523665c414",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/StockCMRAVPackingTests.swift",
+      "bytes": 5488,
+      "sha256": "fd721608a39ac50d477f6e4cf74a0bc0fded4765449212f1182233bd49555327",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/StockCMRMixedABPackingReference.swift",
       "bytes": 5747,
       "sha256": "b4acc381703cc5c6d71ba587dda0e844db4b774f8b567df775af4218d592bb46",
