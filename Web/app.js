@@ -301,6 +301,8 @@
     const a = document.createElement("a"); a.href = url; a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(url),1000);
   }
+  const fileByteLimit = 1024 * 1024;
+  const base64Limit = 4 * Math.ceil(fileByteLimit / 3);
   function validName(name) {
     return typeof name === "string" && name.length <= 255 && /^[A-Za-z0-9_./-]+\.(tex|sty|cls|clo|def|cfg|fd|ldf|ltx|txt|aux|toc|ind|bbl|bib|bst|eps)$/.test(name) && name.split("/").every(part => part && part !== "." && part !== "..");
   }
@@ -312,27 +314,33 @@
     const bytes = Object.entries(byteFiles);
     if (bytes.length && mode !== "swift") throw Error("Open projects with non-UTF-8 bytes in Swift / WASM mode.");
     if (entries.length + bytes.length > 256 || !(Object.hasOwn(data.files,data.entry) || Object.hasOwn(byteFiles,data.entry))) throw Error("Provide at most 256 files, including the entry file.");
+    const encoder = new TextEncoder();
     let total = 0;
     for (const [name, text] of entries) {
-      if (!validName(name) || typeof text !== "string" || text.length > 1048576) throw Error("Invalid source name or size: "+name);
-      total += new TextEncoder().encode(text).length;
+      if (!validName(name) || typeof text !== "string") throw Error("Invalid source name or type: "+name);
+      // In Unicode mode the range matches only unpaired surrogates. Encoding
+      // one would silently replace it, while Swift rejects the JSON string.
+      if (/[\uD800-\uDFFF]/u.test(text)) throw Error("Invalid Unicode in source: "+name);
+      const size = encoder.encode(text).byteLength;
+      if (size > fileByteLimit) throw Error("Input exceeds 1 MiB: "+name);
+      total += size;
     }
     for (const [name, base64] of bytes) {
-      if (!validName(name) || Object.hasOwn(data.files,name) || typeof base64 !== "string" || base64.length > 1398104) throw Error("Invalid byte source: "+name);
+      if (!validName(name) || Object.hasOwn(data.files,name) || typeof base64 !== "string" || base64.length > base64Limit) throw Error("Invalid byte source: "+name);
       let binary;
       try { binary = atob(base64); } catch { throw Error("Could not decode Base64 source: "+name); }
-      if (binary.length > 1048576 || btoa(binary) !== base64) throw Error("Invalid byte count or Base64 encoding: "+name);
+      if (binary.length > fileByteLimit || btoa(binary) !== base64) throw Error("Invalid byte count or Base64 encoding: "+name);
       total += binary.length;
     }
     const stockTimesMetric = data.stockTimesMetric ?? undefined;
     if (stockTimesMetric !== undefined) {
-      if (typeof stockTimesMetric !== "string" || stockTimesMetric.length > 1398104) throw Error("Invalid stock Times metric.");
+      if (typeof stockTimesMetric !== "string" || stockTimesMetric.length > base64Limit) throw Error("Invalid stock Times metric.");
       let binary;
       try { binary = atob(stockTimesMetric); } catch { throw Error("Could not decode the stock Times metric."); }
-      if (binary.length > 1048576 || btoa(binary) !== stockTimesMetric) throw Error("Invalid stock Times metric size or Base64.");
+      if (binary.length > fileByteLimit || btoa(binary) !== stockTimesMetric) throw Error("Invalid stock Times metric size or Base64.");
       total += binary.length;
     }
-    if (total > 8*1048576) throw Error("The project must not exceed 8 MiB.");
+    if (total > 8 * fileByteLimit) throw Error("The project must not exceed 8 MiB.");
     const origins = data.origins ?? {};
     if (typeof origins !== "object" || Array.isArray(origins)) throw Error("Check the project origin metadata.");
     const hasInput = name => Object.hasOwn(data.files,name) || Object.hasOwn(byteFiles,name);
@@ -361,7 +369,7 @@
     if (data.generateBibliography && mode !== "swift") throw Error("Open projects with bibliography generation in Swift / WASM mode.");
     if (data.generateIndex != null && typeof data.generateIndex !== "boolean") throw Error("generateIndex must be a Boolean.");
     if (data.maxPasses != null && (!Number.isInteger(data.maxPasses) || data.maxPasses < 1 || data.maxPasses > 8)) throw Error("The pass limit must be an integer from 1 through 8.");
-    if (data.indexStyle != null && (typeof data.indexStyle !== "string" || new TextEncoder().encode(data.indexStyle).length > 65536)) throw Error("The index style must be a string no larger than 64 KiB.");
+    if (data.indexStyle != null && (typeof data.indexStyle !== "string" || encoder.encode(data.indexStyle).byteLength > 65536)) throw Error("The index style must be a string no larger than 64 KiB.");
     if ((data.generateIndex || data.indexStyle != null) && mode !== "swift") throw Error("Open projects with index generation in Swift / WASM mode.");
     if (data.readerLayout != null && !validReaderLayout(data.readerLayout)) throw Error("Check the paper dimensions, margins, and text scale.");
     if (data.readerLayout != null && mode !== "swift") throw Error("Open projects with a reader layout in Swift / WASM mode.");
@@ -377,7 +385,7 @@
   ui.open.onchange = () => fileAction(ui.open, async (files, valid) => {
     const s = state(), staged = copy(s.files), byteFiles = copy(s.byteFiles), fileTimes = copy(s.fileTimes);
     for (const file of files) {
-      if (!validName(file.name) || file.size > 1048576) throw Error("Select a TeX source, class, package, auxiliary file or EPS image no larger than 1 MiB.");
+      if (!validName(file.name) || file.size > fileByteLimit) throw Error("Select a TeX source, class, package, auxiliary file or EPS image no larger than 1 MiB.");
       if (Object.hasOwn(staged,file.name) || Object.hasOwn(byteFiles,file.name)) throw Error("A source file already has this name: "+file.name);
       const data = new Uint8Array(await file.arrayBuffer());
       if (Number.isSafeInteger(file.lastModified)) {

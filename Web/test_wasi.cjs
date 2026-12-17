@@ -43,6 +43,88 @@ test('captures stdout and stderr separately, including UTF-8 split across writes
 
 const wasmPath = process.env.BAREN_WASM;
 
+// Exercise the editor's JSON import handler without starting a worker or a renderer.
+function projectImporter() {
+  const vm = require('node:vm');
+  const element = id => ({id, dataset:{}, children:[], addEventListener(){}, setAttribute(){},
+    append(){}, add(){}, replaceChildren(){}, querySelectorAll(){return [];}});
+  const html = fs.readFileSync(path.join(__dirname, 'editor.html'), 'utf8');
+  const ui = Object.fromEntries(Array.from(html.matchAll(/\bid="([^"]+)"/g), ([,id]) => [id,element(id)]));
+  ui.assets.textContent = JSON.stringify({
+    reference:{'main.tex':'A'}, swift:{'main.tex':'A'}, proofs:{A:{pages:[{runs:[]}]}},
+    readerDefaults:{paperWidthMM:210,paperHeightMM:297,marginsMM:{top:10,right:10,bottom:10,left:10}}
+  });
+  const document = {getElementById:id=>ui[id], querySelectorAll:()=>Object.values(ui),
+    createElement:element, addEventListener(){}};
+  const window = {BarenRenderer:{draw(){}}, addEventListener(){}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'app.js'),'utf8'), {
+    document, window, location:{hash:'',protocol:'file:'}, URL:{createObjectURL:()=>''},
+    Option:class {}, Blob, TextEncoder, atob, btoa
+  });
+  ui['mode-swift'].onclick();
+  return async project => {
+    ui.statusbox.dataset.error = 'pending';
+    ui.import.files = [new Blob([JSON.stringify(project)])];
+    await ui.import.onchange();
+    if (ui.statusbox.dataset.error === 'true') throw new Error(ui.status.textContent);
+    assert.equal(ui.statusbox.dataset.error,'false');
+    assert.equal(ui.source.value,project.files[project.entry]);
+  };
+}
+
+function projectWithText(text) {
+  return {entry:'main.tex', files:{'main.tex':'A\\end','chapter.tex':text}};
+}
+
+function textBoundaries() {
+  const japanese = '文'.repeat(349525);
+  return [[japanese,true], [japanese+'a',true], [japanese+'文',false], ['文'.repeat(400000),false],
+    ['a'.repeat(1048576),true], ['a'.repeat(1048577),false],
+    ['𠮷'.repeat(262144),true], ['𠮷'.repeat(262144)+'a',false]];
+}
+
+test('project import enforces 1 MiB per text file in UTF-8 bytes', async () => {
+  const read = projectImporter();
+  for (const [text, allowed] of textBoundaries()) {
+    const result = read({...projectWithText(text), entry:'chapter.tex'});
+    if (allowed) await result;
+    else await assert.rejects(result,/1 MiB.*chapter\.tex/);
+  }
+});
+
+test('project import rejects lone surrogates instead of replacing them', async () => {
+  const read = projectImporter();
+  for (const text of ['\uD800','a\uDC00']) {
+    await assert.rejects(read(projectWithText(text)), /Invalid Unicode.*chapter\.tex/);
+  }
+});
+
+function mixedProject(extra) {
+  const project = projectWithText('文'.repeat(349525)+'a');
+  for (let i=0; i<6; ++i) project.files[i+'.tex'] = 'x'.repeat(1048576);
+  const remaining = 1048576 - Buffer.byteLength(project.files['main.tex']);
+  project.byteFiles = {'raw.tex':Buffer.alloc(remaining+extra).toString('base64')};
+  return project;
+}
+
+test('project import counts text and original bytes once toward 8 MiB', async () => {
+  const read = projectImporter();
+  await read(mixedProject(0));
+  await assert.rejects(read(mixedProject(1)),/8 MiB/);
+});
+
+test('Swift WASM agrees with the editor at UTF-8 file boundaries', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  for (const [text, allowed] of textBoundaries()) {
+    const result = BarenWASI.compileProject(module, projectWithText(text));
+    if (allowed) assert.equal((await result).document.pages.length,1);
+    else await assert.rejects(result,/1 MiB.*chapter\.tex/);
+  }
+  await assert.rejects(BarenWASI.compileProject(module,projectWithText('\uD800')),/JSON|corrupted/);
+  assert.equal((await BarenWASI.compileProject(module,mixedProject(0))).document.pages.length,1);
+  await assert.rejects(BarenWASI.compileProject(module,mixedProject(1)),/Job input limit/);
+});
+
 test('pdfTeX converts a bounded EPS in memory and never accepts arbitrary stream 18 commands',
   {skip: !wasmPath}, async () => {
     const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
