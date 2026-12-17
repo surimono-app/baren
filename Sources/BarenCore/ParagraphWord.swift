@@ -132,6 +132,19 @@ extension ParagraphWord.PackedSpan {
 }
 
 extension ParagraphWord {
+    /// Keep the realized spacing between fragments. The gap may be negative
+    /// after a kern. Repacking a captured line must not stretch the glue again.
+    mutating func appendFixed(_ fragment: Fragment, at x: Int64, gapSize: Int64) {
+        let gap = x - width
+        if gap != 0 {
+            fragments.append(Fragment(text: "", source: fragment.source, link: nil, size: gapSize, width: gap))
+        }
+        var fixed = fragment
+        fixed.flexGlue = nil
+        fragments.append(fixed)
+        width = x + fixed.width
+    }
+
     mutating func retainTrailingBreak(from original: ParagraphWord, isFinalPiece: Bool) {
         // A penalty after the word does not prevent a discretionary break
         // inside its letters. It still follows the final reconstructed
