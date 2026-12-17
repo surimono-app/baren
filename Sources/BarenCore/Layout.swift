@@ -115,16 +115,16 @@ struct ParagraphLayout {
     // it was dropped at the top of the page. A returned custom list may
     // have additional material that has not been modeled as a source node.
     var standardVerticalPenalty: Int64? {
-        guard !horizontalMode, pendingNativeSourceTail == nil, nativeOutputReturnGeneration == 0 else { return nil }
+        guard !horizontalMode, !nativeSource.hasPending, nativeOutputReturnGeneration == 0 else { return nil }
         return verticalTail.observed.standardPenalty
     }
 
     var currentLastNodeType: Int? {
-        horizontalMode ? nil : verticalTail.lastNodeType(native: pendingNativeSourceTail)
+        horizontalMode ? nil : verticalTail.lastNodeType(native: nativeSource.tail)
     }
 
     var currentLastNodeBoxMaterial: Int? {
-        horizontalMode ? nil : verticalTail.lastBoxMaterial(native: pendingNativeSourceTail)
+        horizontalMode ? nil : verticalTail.lastBoxMaterial(native: nativeSource.tail)
     }
 
     private mutating func observeVerticalNode(_ type: Int?, material: Int? = nil, penalty: Int64? = nil) {
@@ -169,54 +169,33 @@ struct ParagraphLayout {
     private var returnedOutputContributions: [NativeOutputContribution] = []
     private var returnedOutputContributionIndex = 0
     private var nativeOutputReturnGeneration = 0
-    // append_glue, append_kern and make_mark do not call build_page. Keep
-    // source glue and its following nonpainting contributions separate from
-    // a native custom page until a real box/penalty/paragraph trigger.
-    private var pendingNativeSourceContributions: [EngineEvent] = []
-    private var pendingNativeSourceIndex = 0
-    private var drainingNativeSourceContributions = false
+    private var nativeSource = NativeSourceContributions()
     private var processedNativeSourceSpacing = false
-    private var pendingNativeSourceTail: EngineEvent? {
-        pendingNativeSourceIndex < pendingNativeSourceContributions.count
-            ? pendingNativeSourceContributions.last : nil
-    }
     var hasPendingNativeSourceContributions: Bool {
-        !horizontalMode && pendingNativeSourceTail != nil
+        guard !horizontalMode else { return false }
+        return nativeSource.hasPending
     }
     var canQueueNativeBreakList: Bool {
-        recordsNativeColumnNodes && customOutputAt != nil && !horizontalMode && !boxes.isEmpty
-            && horizontalBoxes.isEmpty && measuredBoxDepth == 0 && enclosingLayouts.isEmpty
-            && !drainingNativeSourceContributions && !replayingReturnedOutput
-            && (pendingNativeSourceTail == nil || hasPendingNativeSplice) && !verticalTail.hasSourceSkips
+        guard recordsNativeColumnNodes, customOutputAt != nil, !horizontalMode, !boxes.isEmpty,
+              horizontalBoxes.isEmpty, measuredBoxDepth == 0, enclosingLayouts.isEmpty,
+              !nativeSource.isDraining, !replayingReturnedOutput, !verticalTail.hasSourceSkips else { return false }
+        return !nativeSource.hasPending || nativeSource.hasSplice
     }
-    private(set) var hasPendingNativeSplice = false
-
-    var nativeSpliceEndsInBox: Bool {
-        guard hasPendingNativeSplice, case .appendStoredBox? = pendingNativeSourceTail else { return false }
-        return true
-    }
+    var hasPendingNativeSplice: Bool { nativeSource.hasSplice }
+    var nativeSpliceEndsInBox: Bool { nativeSource.spliceEndsInBox }
 
     mutating func queueNativeSplice(_ slice: ArraySlice<EngineEvent>) throws {
-        guard canQueueNativeBreakList || hasPendingNativeSplice else {
+        guard canQueueNativeBreakList || nativeSource.hasSplice else {
             throw BarenError("No current custom page for native source splice")
         }
-        for event in slice {
-            switch event {
-            case .appendStoredBox, .primitiveMark, .penalty, .addVerticalGlue, .verticalKern,
-                 .verticalLeaders, .deferredIO,
-                 .beginBoxMeasurement, .inlineRule, .storeMeasuredBox:
-                try appendPendingNativeSource(event)
-            default: throw BarenError("Unsupported native source splice event")
-            }
-        }
-        hasPendingNativeSplice = true
+        try nativeSource.appendSplice(slice)
     }
 
     var nativeSourcePageTotalBoundary: String? {
         if let outer = enclosingLayouts.last { return outer.nativeSourcePageTotalBoundary }
-        return processedNativeSourceSpacing && !needPage && !boxes.isEmpty
-            && pendingSpacing.width + pendingSpacing.outputDepth != 0
-            ? "Page-total observation after deferred native source spacing is unsupported" : nil
+        guard processedNativeSourceSpacing, !needPage, !boxes.isEmpty,
+              pendingSpacing.width + pendingSpacing.outputDepth != 0 else { return nil }
+        return "Page-total observation after deferred native source spacing is unsupported"
     }
     private var replayingReturnedOutput = false
     @PendingMaterial private var returnedOutputBreak: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
@@ -272,11 +251,9 @@ struct ParagraphLayout {
     var canCaptureExplicitOutput: Bool {
         // The full-width argument to \twocolumn is an inner vertical list.
         // Its boxes must not enter the outer custom output page builder.
-        capturingColumnHeading == nil
-            && !horizontalMode && boxes.isEmpty && (needPage || !hasBody) && topFloats.isEmpty
-            && bottomFloats.isEmpty && columnFootnotes.isEmpty
-            && pendingNativeSourceTail == nil
-            && pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
+        guard capturingColumnHeading == nil, !horizontalMode, boxes.isEmpty, needPage || !hasBody,
+              topFloats.isEmpty, bottomFloats.isEmpty, columnFootnotes.isEmpty, !nativeSource.hasPending else { return false }
+        return pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
     }
 
     var canCaptureEmptyCustomClearPage: Bool { emptyCustomClearPageBlocker == nil }
@@ -318,7 +295,7 @@ struct ParagraphLayout {
     }
 
     private func clearPageBlocker(allowDeferred: Bool) -> String? {
-        if pendingNativeSourceTail != nil { return "pending native source contributions" }
+        if nativeSource.hasPending { return "pending native source contributions" }
         if horizontalMode || !boxes.isEmpty || (!needPage && hasBody) { return "paragraph or page boxes" }
         if (!allowDeferred && (!topFloats.isEmpty || !bottomFloats.isEmpty || !deferredFloats.isEmpty)) || !spanningTop.isEmpty
             || !columnFootnotes.isEmpty || openFloat != nil { return "floating material or insertions" }
@@ -484,7 +461,7 @@ struct ParagraphLayout {
     private var spaceFactor = 1000
     private var lastHorizontalGlue: TeXGlue?
     var currentLastSkip: TeXGlue {
-        horizontalMode ? lastHorizontalGlue ?? TeXGlue() : verticalTail.lastSkip(native: pendingNativeSourceTail)
+        horizontalMode ? lastHorizontalGlue ?? TeXGlue() : verticalTail.lastSkip(native: nativeSource.tail)
     }
 
     mutating func restoreExplicitOutputLastSkip(_ glue: TeXGlue?) {
@@ -501,7 +478,7 @@ struct ParagraphLayout {
         return last.endsWithExplicitPenalty && last.discretionary == nil && last.hyphenAtBreak == nil
     }
     var currentLastPenalty: Int64? {
-        if !horizontalMode { return verticalTail.pendingPenalty(native: pendingNativeSourceTail) }
+        if !horizontalMode { return verticalTail.pendingPenalty(native: nativeSource.tail) }
         // A packed span is one box node; its final internal fragment is not
         // the enclosing list's tail, even when that fragment is a penalty.
         if word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count }) { return 0 }
@@ -509,7 +486,7 @@ struct ParagraphLayout {
         return hasTrailingParagraphPenalty ? words.last!.breakPenalty : 0
     }
     var currentLastKern: Int64? {
-        if !horizontalMode { return verticalTail.pendingKern(native: pendingNativeSourceTail) }
+        if !horizontalMode { return verticalTail.pendingKern(native: nativeSource.tail) }
         if word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count }) { return 0 }
         if let last = word.fragments.last {
             if last.explicitKern { return last.width }
@@ -679,7 +656,7 @@ struct ParagraphLayout {
         try flush()
         if pages.isEmpty && !classDocument { try ensurePage() }
         try finishPage()
-        guard pendingNativeSourceTail == nil else {
+        guard !nativeSource.hasPending else {
             throw BarenError("Unprocessed native source contributions at document completion")
         }
         try flushFloatPages()
@@ -813,42 +790,15 @@ struct ParagraphLayout {
             case .drainFirst: try drainSourceSkips()
             }
         }
-        if !horizontalMode, !drainingNativeSourceContributions, pendingNativeSourceTail != nil {
-            switch event {
-            case .verticalKern, .primitiveMark, .runningMark, .formattedRunningMark,
-                 .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial,
-                 .deferredIO, .inlineAnchor, .anchor:
-                try appendPendingNativeSource(event)
-                return false
-            case .horizontalKern(let amount, _):
-                try appendPendingNativeSource(.verticalKern(amount))
-                return false
-            case .removeLastGlue:
-                if pendingNativeSourceTail?.verticalSkipGlue != nil {
-                    pendingNativeSourceContributions.removeLast()
-                    if pendingNativeSourceContributions.isEmpty { pendingNativeSourceIndex = 0 }
-                }
-                return false
-            case .removeLastPenalty:
-                if case .penalty? = pendingNativeSourceTail {
-                    pendingNativeSourceContributions.removeLast()
-                    if pendingNativeSourceContributions.isEmpty { hasPendingNativeSplice = false }
-                }
-                return false
-            case .beginFloat where pendingNativeSourceContributions[pendingNativeSourceIndex...]
-                .allSatisfy({ $0.verticalSkipGlue != nil }):
+        if !horizontalMode, nativeSource.hasPending {
+            switch try nativeSource.before(event) {
+            case .consumed: return false
+            case .proceed: break
+            case .drainBeforeFloat:
                 try drainPendingNativeSourceContributions()
-                guard pendingNativeSourceTail == nil else {
+                guard !nativeSource.hasPending else {
                     throw BarenError("A float cannot start before pending native source glue")
                 }
-            case .nonDiscardableSpace, .directShipout, .beginCenter, .endCenter,
-                 .beginSection, .endSection, .heading, .header,
-                 .displayMath, .spacedDisplayMath, .configuredDisplayMath, .beginDisplayMath,
-                 .beginDisplayAlignment, .startDisplayAlignmentRows, .endDisplayAlignment,
-                 .beginColumnHeading, .endColumnHeading, .columnFootnote, .leadingFootnote,
-                 .beginFloat, .endFloatBody, .endFloatInner, .packFloatBox, .handoffFloat, .endFloat:
-                throw BarenError("This vertical operation with pending native source contributions is unsupported")
-            default: break
             }
         }
         return true
@@ -1852,8 +1802,8 @@ struct ParagraphLayout {
         case let .coalescingVerticalGlue(glue):
             try flush()
             horizontalMode = false
-            if pendingNativeSourceTail != nil, !drainingNativeSourceContributions {
-                try coalescePendingNativeSourceGlue(glue)
+            if nativeSource.hasPending, !nativeSource.isDraining {
+                try nativeSource.coalesce(glue)
             } else { try addVerticalSpace(glue) }
         case let .addParagraphPenalty(value):
             try flush()
@@ -2496,43 +2446,11 @@ struct ParagraphLayout {
         return flex
     }
 
-    private mutating func appendPendingNativeSource(_ event: EngineEvent) throws {
-        guard pendingNativeSourceContributions.count - pendingNativeSourceIndex < 65_536 else {
-            throw BarenError("Native source contribution limit exceeded")
-        }
-        pendingNativeSourceContributions.append(event)
-    }
-
-    private mutating func coalescePendingNativeSourceGlue(_ glue: TeXGlue) throws {
-        guard let last = pendingNativeSourceTail?.verticalSkipGlue, last.widthSP != 0 else {
-            try appendPendingNativeSource(.addVerticalGlue(glue))
-            return
-        }
-        var replacement = glue
-        if glue.widthSP <= last.widthSP {
-            guard glue.widthSP < 0, last.widthSP > 0 else { return }
-            guard let combined = last.adding(glue) else { throw BarenError("Vertical glue arithmetic overflow") }
-            replacement = combined
-        }
-        // The kernel's @xaddvskip appends cancellation and replacement
-        // nodes. Keep the old node: unskip can expose either predecessor
-        // before a real page-builder trigger processes this contribution.
-        let cancellation = TeXGlue(widthSP: -last.widthSP,
-            stretch: .init(amountSP: -last.stretch.amountSP, order: last.stretch.order),
-            shrink: .init(amountSP: -last.shrink.amountSP, order: last.shrink.order))
-        try appendPendingNativeSource(.addVerticalGlue(cancellation))
-        try appendPendingNativeSource(.addVerticalGlue(replacement))
-    }
-
     private mutating func drainPendingNativeSourceContributions() throws {
-        guard pendingNativeSourceTail != nil, !drainingNativeSourceContributions,
-              !horizontalMode, horizontalBoxes.isEmpty, measuredBoxDepth == 0, enclosingLayouts.isEmpty else { return }
-        drainingNativeSourceContributions = true
-        defer { drainingNativeSourceContributions = false }
-        while pendingNativeSourceIndex < pendingNativeSourceContributions.count {
-            try JobDeadline.check()
-            let event = pendingNativeSourceContributions[pendingNativeSourceIndex]
-            pendingNativeSourceIndex += 1
+        guard !horizontalMode, horizontalBoxes.isEmpty, measuredBoxDepth == 0, enclosingLayouts.isEmpty,
+              nativeSource.beginDrain() else { return }
+        defer { nativeSource.endDrain() }
+        while let event = try nativeSource.next() {
             if case .appendStoredBox = event {
                 // These boxes were already interline-spaced in a vbox.
                 // Restore the live outer depth, including intervening source
@@ -2549,18 +2467,15 @@ struct ParagraphLayout {
             default: break
             }
         }
-        hasPendingNativeSplice = false
-        pendingNativeSourceContributions.removeAll(keepingCapacity: true)
-        pendingNativeSourceIndex = 0
     }
 
     private mutating func contributeVerticalGlue(_ glue: TeXGlue, leader: VerticalLeader?) throws {
         try flush()
         horizontalMode = false
-        if !drainingNativeSourceContributions, !replayingReturnedOutput,
-           recordsNativeColumnNodes, customOutputAt != nil || pendingNativeSourceTail != nil {
-            try appendPendingNativeSource(.verticalSkip(glue, leader: leader))
-        } else if leader == nil, customOutputAt == nil, !drainingNativeSourceContributions,
+        if !nativeSource.isDraining, !replayingReturnedOutput,
+           recordsNativeColumnNodes, customOutputAt != nil || nativeSource.hasPending {
+            try nativeSource.append(.verticalSkip(glue, leader: leader))
+        } else if leader == nil, customOutputAt == nil, !nativeSource.isDraining,
                   !replayingReturnedOutput, enclosingLayouts.isEmpty, measuredBoxDepth == 0,
                   openFloat == nil, capturingColumnHeading == nil {
             verticalTail.enqueue(glue)
