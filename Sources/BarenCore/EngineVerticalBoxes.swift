@@ -402,9 +402,10 @@ extension EngineJob {
             case .box(let box):
                 guard box.canSpliceOnOuterList, box.contentOffset == 0 else { return false }
                 if !box.writes.isEmpty || !box.rawWrites.isEmpty {
-                    // The packed fragments own these writes. appendStoredBox
-                    // remaps them once per occurrence, even for repeated copies.
-                    guard continuing, box.rawWrites.allSatisfy(Set(box.writes).contains),
+                    // The first list and every continuation own their
+                    // writes identically. appendStoredBox remaps each copy
+                    // before the page builder reaches any of its breaks.
+                    guard box.rawWrites.allSatisfy(Set(box.writes).contains),
                           box.writes.allSatisfy({ id in
                               if case .write? = io.storedWrites[id]?.operation { return true }
                               return false
