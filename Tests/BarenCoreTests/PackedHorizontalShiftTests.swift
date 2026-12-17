@@ -176,6 +176,57 @@ final class PackedHorizontalShiftTests: XCTestCase {
         }
     }
 
+    func testPackedParagraphLineShiftScalesOnceInTheReaderFrame() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\parindent=0pt
+        \begin{document}
+        \setbox0=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+        \parshape=2 -2.25pt 36pt 1.5pt 31pt \noindent Ag\penalty-10000 By\par}
+        \noindent\copy0\par\noindent Z\par\end{document}
+        """#
+        for scale in [80, 137, 200] {
+            for paper in [(105.0, 148.0), (148.0, 210.0)] {
+                let reader = ReaderPageLayout(paperWidthMM: paper.0, paperHeightMM: paper.1,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: scale)
+                let frame = try ReaderPageFrame(reader)
+                let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                    maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
+                XCTAssertEqual(result.pages.count, 1)
+                let page = try XCTUnwrap(result.pages.first)
+                XCTAssertEqual(page.widthSP, frame.width)
+                XCTAssertEqual(page.heightSP, frame.height)
+                for (letter, shift) in [("A", -147_456), ("B", 98_304), ("Z", 0)] {
+                    let run = try XCTUnwrap(page.runs.first { $0.text.hasPrefix(letter) })
+                    XCTAssertEqual(run.xSP, frame.physical(frame.left + Int64(shift)), "\(letter), \(scale)%")
+                }
+            }
+        }
+    }
+
+    func testCustomOutputKeepsShiftsAcrossQueuedParagraphLines() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\parindent=0pt
+        \makeatletter\newtoks\SavedOutput\SavedOutput=\output
+        \output{\typeout{PFX:pen=\number\outputpenalty}\shipout\box255}
+        \begin{document}
+        \setbox2=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+        \parshape=1 -1.25pt 29pt \noindent Ag\par}
+        \setbox0=\vbox{\unvcopy2\penalty-10000\unvcopy2\penalty-10000\unvcopy2}
+        \noindent C\par\unvbox0
+        \noindent Z\par
+        \newpage\output\SavedOutput\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                    fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, Array(repeating: "PFX:pen=-10000", count: 3))
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["CAg", "Ag", "AgZ"])
+        // latex, pdflatex in DVI mode, platex and uplatex. The indent is
+        // relative to the line box at each cut, including the carried copy.
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.xSP) }, [
+            [4_736_287, 4_654_367, 5_145_888], [4_654_367, 5_145_888], [4_654_367, 5_145_888, 4_736_287]
+        ])
+    }
+
     func testUnsupportedOuterMovementAndUnboxingRemainExplicit() throws {
         for (name, reason) in [
             ("negative/outer-move.tex", "Horizontal box movement outside a packed vertical list is unsupported"),

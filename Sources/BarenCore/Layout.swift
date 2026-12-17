@@ -5718,7 +5718,11 @@ struct ParagraphLayout {
             }
             lineMigrations.beginLine()
             defer { lineMigrations.endLine() }
-            var placement = try ParagraphLinePlacement(line: selected, origin: left + lineMeasure.indentSP,
+            // Packed paragraph fragments are local to their line box. The
+            // vertical list applies its shift when the box itself is painted.
+            let storedIndent = packedParagraph == nil ? 0 : lineMeasure.indentSP
+            let origin = left + lineMeasure.indentSP - storedIndent + (outerBox?.horizontalShift ?? 0)
+            var placement = try ParagraphLinePlacement(line: selected, origin: origin,
                                                        leftSkip: paragraphParameters.lineSettings.left)
             let contents = ParagraphLineContents(words, in: selected.range)
             let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries
@@ -5767,7 +5771,7 @@ struct ParagraphLayout {
                 }
                 nativeColumnNodes.append(.box(material))
             }
-            let x = try placement.endPosition(final: end == words.count, settings: paragraphParameters.lineSettings)
+            let x = try placement.endPosition(final: end == words.count, settings: paragraphParameters.lineSettings) + storedIndent
             let lastWidth = x - left
             let excess = x - left - lineMeasure.indentSP - lineMeasure.widthSP
             if excess > 0 && warnings.count < 100 {

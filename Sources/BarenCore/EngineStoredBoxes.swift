@@ -40,7 +40,28 @@ struct StoredHorizontalBox: Sendable {
     // TeX's shift_amount on a box node in a vertical list. It changes the
     // horizontal origin, not the box's own dimensions or child material.
     // Removing the node with lastbox clears this placement information.
-    var horizontalShift: Int64 = 0
+    enum HorizontalPlacement: Sendable {
+        case offset(Int64)
+        case paragraph(indent: Int64)
+    }
+    var placement: HorizontalPlacement = .offset(0)
+    var horizontalShift: Int64 {
+        get {
+            switch placement {
+            case .offset(let shift), .paragraph(let shift): return shift
+            }
+        }
+        set { placement = .offset(newValue) }
+    }
+
+    // The outer paragraph path supports its own line indents. Explicit
+    // moveright/moveleft boxes still require a separate placement handoff.
+    var canSpliceOnOuterList: Bool {
+        switch placement {
+        case .paragraph: return true
+        case .offset(let shift): return shift == 0
+        }
+    }
     var width: Int64
     var height: Int64
     var depth: Int64

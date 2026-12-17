@@ -8,6 +8,7 @@ struct PackedParagraph {
         let packed: ParagraphWord
         let raw: ParagraphWord?
         let precedingPenalty: Int64
+        let indent: Int64
 
         var fragmentCount: Int { packed.fragments.count + (raw?.fragments.count ?? 0) }
 
@@ -15,7 +16,7 @@ struct PackedParagraph {
             StoredHorizontalBox(id: id, material: id, writes: packed.fragments.flatMap(\.deferredOperationIDs),
                 rawWrites: raw?.fragments.flatMap(\.storedOperationIDs) ?? [],
                 precedingPenalty: precedingPenalty, trailingAdjustments: packed.verticalAdjustments,
-                width: packed.width, height: packed.height, depth: packed.depth)
+                placement: .paragraph(indent: indent), width: packed.width, height: packed.height, depth: packed.depth)
         }
     }
 
@@ -27,9 +28,9 @@ struct PackedParagraph {
     mutating func append(_ content: ParagraphWord, raw: ParagraphWord?, precedingPenalty: Int64,
                          measure: LineMeasure, height: Int64, depth: Int64, size: Int64) {
         var packed = content
-        // Inner paragraphs include the indent in the stored width. Pad the
-        // painted list to that width; an overfull line needs a negative kern.
-        let width = measure.indentSP + measure.widthSP
+        // The line's shape shifts the box in its parent. Neither the
+        // dimension read by wd nor the list recovered by lastbox includes it.
+        let width = measure.widthSP
         if width != packed.width {
             let point = packed.fragments.last?.source ?? source
             packed.fragments.append(Fragment(text: "", source: point, link: nil, size: size, width: width - packed.width))
@@ -37,6 +38,6 @@ struct PackedParagraph {
         packed.width = width
         packed.height = height
         packed.depth = depth
-        lines.append(Line(packed: packed, raw: raw, precedingPenalty: precedingPenalty))
+        lines.append(Line(packed: packed, raw: raw, precedingPenalty: precedingPenalty, indent: measure.indentSP))
     }
 }
