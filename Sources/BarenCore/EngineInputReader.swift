@@ -1,0 +1,214 @@
+// Opening a file and returning to its caller must agree on the reader's
+// lifetime. Token-list, option and file frames share the same read loop.
+extension EngineJob {
+    func readFile(_ name: String, makeAtLetter: Bool = false, conditional: Bool = false) throws {
+        let input: ResolvedInput
+        do {
+            let preferred = conditional ? preferredConditionalInputPath(name) : nil
+            guard let file = try preferred.flatMap({ try virtualSource($0, conditional: true) })
+                ?? virtualSource(name, conditional: conditional) else {
+                throw BarenError("Cannot read input: " + name)
+            }
+            input = file
+        }
+        catch let error as BarenError { throw fail(error.description) }
+        let path = input.path
+        guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
+        guard frames.count < 512 else { throw fail("Input stack limit exceeded") }
+        try chargeInput(input.file.byteCount, for: .source(path))
+        recordInput(path)
+        let previous = makeAtLetter ? state.categories["@"] : nil
+        if makeAtLetter { state.categories["@"] = 11 }
+        // Opening an empty real file installs one empty line. An empty
+        // scantokens input reaches everyeof immediately without this line.
+        let source = input.file.forTeX()
+        let reader = TeXReader(file: path, text: source.text.isEmpty ? "\n" : source.text,
+                               octets: source.rawOctets, physicalOctets: !source.rawOctets.isEmpty)
+        frames.append(TeXFrame(reader, restoreAt: previous))
+    }
+
+    // A raw read normally pops exhausted frames before fetching its token.
+    // Let bounded readers see the next frame's metadata first. Charge each
+    // return as usual and leave every observable completion on raw().
+    func returnEmptyTokenFrames() throws {
+        while frames.last?.canFinishBeforeExpansion == true {
+            try spend()
+            frames.removeLast()
+        }
+    }
+
+    func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
+        while let top = frames.last {
+            try spend()
+            let next: TeXToken?
+            if let reader = top.reader {
+                next = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter)
+                if next == nil {
+                    switch try endOfFile(reader, frame: top, stopAtLoaderEnd: stopAtLoaderEnd) {
+                    case .readAgain: continue
+                    case .stop: return nil
+                    case .boundary: return TeXToken(symbol: .loaderBoundary, point: point)
+                    case .close: assert(frames.last === top)
+                    }
+                }
+            } else if let options = top.optionExecution {
+                if try advanceOption(options) { continue }
+                next = nil
+            } else if top.cursor < top.tokenCount {
+                next = top.token(at: top.cursor)
+                top.cursor += 1
+            } else {
+                next = nil
+            }
+
+            if var token = next {
+                point = token.point
+                if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(&token, entry: entry) { continue }
+                return try checkOuter(token, ordinaryExecution: ordinaryExecution)
+            }
+            if top.endsOptionBody {
+                top.endsOptionBody = false
+                return TeXToken(symbol: .loaderBoundary, point: point)
+            }
+            frames.removeLast()
+            if top.startsAlignmentEntry, let entry = primitiveAlignmentEntry {
+                entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: inputContext.streamDepth)
+            }
+            if let kind = top.completesDocumentHook {
+                try finishDocumentHook(kind)
+                if done { return nil }
+            }
+        }
+        return nil
+    }
+
+    private enum FileEnd { case readAgain, stop, boundary, close }
+
+    // Neither a loader probe nor a boundary token pops the reader. A hook
+    // can put work above it, in which case the next read starts there.
+    private func endOfFile(_ reader: TeXReader, frame: TeXFrame, stopAtLoaderEnd: Bool) throws -> FileEnd {
+        if !reader.terminalLine && !frame.emittedEOF && !reader.forceEOF {
+            frame.emittedEOF = true
+            if let tokens = state.tokenLists[Self.everyEOFRegister], !tokens.isEmpty {
+                try push(tokens)
+                return .readAgain
+            }
+        }
+        if frame.requiresInputReturnAssignments, afterAssignmentToken != nil {
+            throw fail("Pending afterassignment at a LaTeX input return boundary is unsupported")
+        }
+        if frame.endsLoader {
+            if stopAtLoaderEnd { return .stop }
+            if !frame.emittedLoaderBoundary {
+                frame.emittedLoaderBoundary = true
+                return .boundary
+            }
+            if let file = loader.stack.last, !file.startedEndHook {
+                file.startedEndHook = true
+                try push([controlToken("baren@fileafter"), controlToken("baren@finishloadedfile")])
+                frames.last?.endsOptionBody = true
+                return .readAgain
+            }
+            // The file loader performs assignments after the after-hooks.
+            // Never leak a callback to an unrelated assignment in the caller.
+            guard afterAssignmentToken == nil else {
+                throw fail("Pending afterassignment at a file completion boundary is unsupported")
+            }
+            try finishLoadedFile()
+        }
+        inputContext.finishedReading(frame)
+        if let old = frame.restoreAt { state.categories["@"] = old }
+        return .close
+    }
+
+    // Keep operandPair's fast-path exclusions in sync with these checks.
+    func checkOuter(_ token: TeXToken, ordinaryExecution: Bool = false) throws -> TeXToken {
+        // Native acquisition has no TeX-level extraction tail. A callback may
+        // execute up to this boundary, but observing its private token would
+        // expose different input from define@newfont. Reject before any
+        // scanner, peek, expansion operand, or macro argument can inspect it.
+        if nfssBodyAcquisition != nil,
+           token.symbol.name == "baren@nfssbodyloaded" || token.symbol.name == "baren@nfssbodyselected"
+            || primitiveName(token) == "baren@nfssbodyloaded" || primitiveName(token) == "baren@nfssbodyselected" {
+            guard ordinaryExecution, restrictedScanDepth == 0 else {
+                throw fail("Inspecting an NFSS body acquisition continuation is unsupported")
+            }
+            if let name = token.symbol.name,
+               name == "baren@nfssbodyloaded" || name == "baren@nfssbodyselected" {
+                guard !token.protected, primitiveName(token) == name else {
+                    throw fail("A redefined NFSS body acquisition continuation is unsupported")
+                }
+            }
+        }
+        if token.alignmentEnd, restrictedScanDepth > 0 {
+            throw fail("Forbidden alignment template end while scanning")
+        }
+        if hasDefinedOuterMacro, restrictedScanDepth > 0, !token.protected, case .macro(let macro)? = getMeaning(token), macro.isOuter {
+            throw fail("Forbidden outer control sequence while scanning: " + token.symbol.notation)
+        }
+        return token
+    }
+
+    func take(_ what: String, ordinaryExecution: Bool = false) throws -> TeXToken {
+        guard let token = try raw(ordinaryExecution: ordinaryExecution) else { throw fail("Unexpected end of input while reading " + what) }
+        if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
+        return token
+    }
+
+    enum OperandPairUse { case ordinary, letAssignment, definitionHead }
+
+    // Validate both positions before trying a paired read. The cancellation
+    // schedule can change how we read the pair, never its execution cost.
+    private func operandPair(_ use: OperandPairUse) -> (TeXFrame, TeXToken, TeXToken)? {
+        guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
+              !hasDefinedOuterMacro || restrictedScanDepth == 0,
+              execution.available(before: inputBudget.stepLimit) >= 2,
+              let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+              frame.cursor <= frame.tokenCount - 2 else { return nil }
+        let first = frame.token(at: frame.cursor)
+        guard !first.alignmentEnd, first.spelling == .single, first.symbol != .loaderBoundary else { return nil }
+        let second = frame.token(at: frame.cursor + 1)
+        guard !second.alignmentEnd, second.spelling == .single, second.symbol != .loaderBoundary else { return nil }
+        // Check the assignment target before consuming its next token.
+        // A definition's second token begins a restricted scan. Fuse only
+        // a literal opening brace; this character cannot have an outer meaning.
+        if use != .ordinary {
+            switch first.symbol {
+            case .control, .active: break
+            default: return nil
+            }
+            guard second.symbol.category != 10 else { return nil }
+            if use == .definitionHead, second.symbol.category != 1 { return nil }
+        }
+        return (frame, first, second)
+    }
+
+    // Fast path. A poll or a hard limit still requires individual reads.
+    func takeOperandPair(_ use: OperandPairUse = .ordinary) throws -> (TeXToken, TeXToken)? {
+        guard execution.untilPoll > 2,
+              let (frame, first, second) = operandPair(use) else { return nil }
+        try spend()
+        frame.cursor += 2
+        point = second.point
+        execution.preservePollDistance(afterReading: 2)
+        return (first, second)
+    }
+
+    func scanOperandPair(_ use: OperandPairUse = .ordinary) throws -> (TeXToken, TeXToken)? {
+        if execution.untilPoll > 2 { return try takeOperandPair(use) }
+        guard operandPair(use) != nil else { return nil }
+        // The ordinary reader checks the deadline at the exact operand. Only
+        // after both reads succeed, account for one scanner operation and
+        // retain the distance to the next poll. A hard limit never enters here.
+        let first = try take("first operand")
+        let second = try take("second operand")
+        execution.combineOperandReads()
+        return (first, second)
+    }
+
+    func nonspace(_ what: String) throws -> TeXToken {
+        var t = try take(what)
+        while t.symbol.category == 10 { t = try take(what) }
+        return t
+    }
+}
