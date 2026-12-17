@@ -340,10 +340,8 @@ public enum Baren {
         let style = try (generateIndex || indexStyle != nil) ? MakeIndexStyle(indexStyle) : nil
         guard (1...8).contains(maxPasses) else { throw BarenError("Pass limit must be between 1 and 8") }
         let frame = try readerLayout.map(ReaderPageFrame.init)
-        var previous: [String: String] = [:]
+        var history = AuxiliaryPassHistory(limit: maxPasses)
         var captured = PortableInputCapture()
-        var seenAux: [[String: Data]: Int] = [:]
-        var customAuxiliaryWritesSeen = false
         var tools = AuxiliaryToolState()
         var engineNS: UInt64 = 0, layoutNS: UInt64 = 0, events = 0
         var work = CompilationWork()
@@ -353,7 +351,7 @@ public enum Baren {
             let job = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
             job.jobPDFTime = pdfTime
             job.readerPageFrame = frame
-            job.io.inherited = previous
+            job.io.inherited = history.inherited
             if captureInputs { job.io.capture = PortableInputCapture() }
             job.io.onEvent = onEvent
             onEvent?(.startedPass(pass))
@@ -379,6 +377,8 @@ public enum Baren {
             work.pushedTokens += job.expansion.allocated
             work.sourceBytesRead += job.inputBudget.bytesRead
             work.budgetedTextBytes += job.outputBytes
+            // Empty is the initial content for an opened TeX stream without
+            // records. Tools add their own presence markers below.
             var initial = job.refs.initialLists
             initial.merge(job.refs.initialPartAux) { _, value in value }
             initial[job.io.auxPath] = job.refs.initialAux ?? ""
@@ -386,32 +386,9 @@ public enum Baren {
             var toolWarnings = try job.runAuxiliaryTools(state: &tools, pass: pass, indexStyle: style,
                                                         bibtex: generateBibliography, initial: &initial, written: &written)
             if let inputs = job.io.capture { try captured.merge(inputs) }
-            let status: AuxiliaryOutput.Status
-            var unstableFiles: [String]?, cycleLength: Int?
-            // Keep observing the auxiliary after its first custom write:
-            // a subsequent pass may remove that record and expose a cycle.
-            customAuxiliaryWritesSeen = customAuxiliaryWritesSeen || job.refs.customAuxiliaryWrites
-            if (tools.outputs.isEmpty && !job.refs.used && !customAuxiliaryWritesSeen && job.refs.initialLists.isEmpty) || !job.refs.writeEnabled {
-                status = .singlePass
-            } else {
-                let before = initial.mapValues { Data($0.utf8) }
-                let after = written.mapValues { Data($0.utf8) }
-                if before == after { status = .stable }
-                else if let earlier = seenAux[after] { status = .cycle; cycleLength = pass - earlier }
-                else if pass == maxPasses { status = .passLimit }
-                else {
-                    seenAux[before] = pass - 1
-                    previous = try retainedVirtualFiles(previous, merging: job.io.files)
-                    for name in tools.published { written.removeValue(forKey: name) }
-                    previous = try retainedVirtualFiles(previous, merging: written)
-                    continue
-                }
-                if status != .stable { unstableFiles = Set(before.keys).union(after.keys).filter { before[$0] != after[$0] }.sorted() }
-            }
-            if status == .cycle || status == .passLimit {
-                let warning = status == .cycle ? "Cross-reference cycle detected" : "Cross-references did not stabilize by pass " + String(pass)
-                toolWarnings.append(warning)
-            }
+            guard let completion = try history.finish(pass: pass, initial: initial, written: written,
+                                                       references: job.refs, tools: tools, files: job.io.files) else { continue }
+            if let warning = completion.warning(pass: pass) { toolWarnings.append(warning) }
             if !toolWarnings.isEmpty {
                 document = PageDocument(version: document.version, units: document.units, producer: document.producer,
                                         pages: document.pages, inputs: document.inputs, messages: document.messages + toolWarnings,
@@ -428,9 +405,10 @@ public enum Baren {
             try document.resolveHyperrefDestinations()
             try document.bindImages(job.pdfImages)
             if frame != nil { try document.checkReaderPaper() }
-            let auxiliary = AuxiliaryOutput(passes: pass, status: status, files: try retainedVirtualFiles(previous, merging: job.io.files), unresolved: job.refs.unresolved.sorted(),
-                                            logOnly: job.io.logOnly.isEmpty ? nil : job.io.logOnly,
-                                            toolSteps: tools.steps.isEmpty ? nil : tools.steps, unstableFiles: unstableFiles, cycleLength: cycleLength)
+            let auxiliary = AuxiliaryOutput(passes: pass, status: completion.status, files: try history.retaining(job.io.files),
+                                            unresolved: job.refs.unresolved.sorted(), logOnly: job.io.logOnly.isEmpty ? nil : job.io.logOnly,
+                                            toolSteps: tools.steps.isEmpty ? nil : tools.steps,
+                                            unstableFiles: completion.unstableFiles, cycleLength: completion.cycleLength)
             var portable: PortableProject? = nil
             if captureInputs {
                 var packet = captured.project(entry: entry)
@@ -447,17 +425,6 @@ public enum Baren {
                                   engineNS: engineNS, layoutNS: layoutNS, events: events, work: work, portable: portable)
         }
         throw BarenError("Invalid pass limit")
-    }
-
-    // A filecontents environment leaves an existing file untouched on later
-    // passes. Retain those files just as TeX retains them on disk, without
-    // reopening the current pass's streams or appending to old .aux contents.
-    private static func retainedVirtualFiles(_ previous: [String: String], merging current: [String: String]) throws -> [String: String] {
-        let files = previous.merging(current) { _, new in new }
-        guard files.count <= 256, files.values.reduce(0, { $0 + $1.utf8.count }) <= ProjectInputs.jobLimit else {
-            throw BarenError("Accumulated virtual output exceeds the job limit")
-        }
-        return files
     }
 
     // The final builder is a large value. Do not reserve its temporaries
