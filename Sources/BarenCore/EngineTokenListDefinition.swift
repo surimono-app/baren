@@ -10,7 +10,7 @@ extension EngineJob {
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               !isPackingRunningHead, !isPackingStandardOutputLayer,
-              expansionDepth < 62, frames.count < 506,
+              canNestExpansion(reserving: 2), canPushInputFrame(reserving: 6),
               macro.prefix.isEmpty, macro.delimiters.count == 3,
               macro.optionalFirst == nil, macro.documentArguments == nil,
               !macro.isOuter, !macro.isProtected, macro.body.count == 12 else { return false }

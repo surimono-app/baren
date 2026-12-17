@@ -397,7 +397,7 @@ extension EngineJob {
                        "baren@endinfo", "endgroup", "baren@afterend"].map(controlToken)
         }
         if tokens.isEmpty {
-            guard frames.count < 512 else { throw fail("Document hook nesting limit exceeded") }
+            guard canPushInputFrame() else { throw fail("Document hook nesting limit exceeded") }
             frames.append(TeXFrame([]))
         } else {
             try push(tokens)

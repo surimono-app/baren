@@ -66,7 +66,7 @@ extension EngineJob {
                 offset += 1
             }
         }
-        guard frames.count < 512 else { throw fail("Input stack limit exceeded") }
+        guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
         try chargeInput(text.utf8.count, for: .data)
         let reader = TeXReader(file: "<scantokens>", text: text, pseudoSeparator: byteSeparator, octets: octets)
         frames.append(TeXFrame(reader, restoreAt: nil))
@@ -98,7 +98,7 @@ extension EngineJob {
         guard nfssBodyAcquisition == nil, restrictedScanDepth == 0, state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               !isPackingRunningHead, !isPackingStandardOutputLayer,
-              expansionDepth == 0, frames.count < 506,
+              expansionDepth == 0, canPushInputFrame(reserving: 6),
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
               frame.cursor <= frame.tokenCount - 5 else { return nil }
         let start = frame.cursor

@@ -598,7 +598,7 @@ final class EngineJob {
         // one. A loop with a tail call needs no additional return frame.
         while frames.last?.canFinishBeforeExpansion == true { frames.removeLast() }
         try chargeExpansion(newlyAllocated)
-        guard frames.count < 512 else { throw fail("TeX expansion limit exceeded") }
+        guard canPushInputFrame() else { throw fail("TeX expansion limit exceeded") }
         frames.append(frame)
     }
 
@@ -1200,7 +1200,7 @@ final class EngineJob {
         return result
     }
     func expandList(_ tokens: [TeXToken], use: ExpandedListUse = .ordinary) throws -> [TeXToken] {
-        guard expansionDepth < 64 else { throw fail("Expansion nesting limit exceeded") }
+        guard canNestExpansion() else { throw fail("Expansion nesting limit exceeded") }
         expansionDepth += 1
         let oldDepth = restrictedScanDepth
         if use != .ordinary { restrictedScanDepth += 1 }
@@ -1727,7 +1727,7 @@ final class EngineJob {
     func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false) throws -> Bool {
         if t.protected || t.frozenRelax || t.alignmentEnd { return false }
         if case .character = t.symbol { return false }
-        guard expansionDepth < 64 else { throw fail("Expansion nesting limit exceeded") }
+        guard canNestExpansion() else { throw fail("Expansion nesting limit exceeded") }
         expansionDepth += 1
         defer { expansionDepth -= 1 }
         if let meaning = getMeaning(t) {
@@ -2036,7 +2036,7 @@ final class EngineJob {
         case "expandafter":
             let (first, next) = try scanOperandPair() ??
                 (take("expandafter first operand"), take("expandafter second operand"))
-            guard expansionDepth < 64 else { throw fail("expandafter nesting limit exceeded") }
+            guard canNestExpansion() else { throw fail("expandafter nesting limit exceeded") }
             expansionDepth += 1
             defer { expansionDepth -= 1 }
             if try !expandOne(next, deferBranchAt: depth) {

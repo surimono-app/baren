@@ -132,7 +132,7 @@ extension EngineJob {
                 guard !line.unicodeScalars.contains(where: { $0 == "\n" || $0 == "\r" }) else {
                     throw fail("Recovery input must be one line")
                 }
-                guard frames.count < 512 else { throw fail("Input stack limit exceeded") }
+                guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
                 try chargeInput(line.utf8.count, for: .recovery)
                 let reader = TeXReader(file: "<inserted input>", text: line, firstLine: inputLineNumber, terminalLine: true)
                 frames.append(TeXFrame(reader, restoreAt: nil))

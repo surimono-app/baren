@@ -2,6 +2,81 @@ import XCTest
 @testable import BarenCore
 
 final class InputReaderTests: XCTestCase {
+    func testFullStackRejectsNewInputBeforeChargingOrChangingCategories() throws {
+        let job = EngineJob(project: .memory(["a.tex": .text("text")]))
+        let at = job.state.categories["@"]
+        let token = job.controlToken("relax")
+        job.frames = (0..<512).map { _ in TeXFrame([token]) }
+        XCTAssertThrowsError(try job.readFile("a.tex", makeAtLetter: true)) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "Input stack limit exceeded")
+        }
+        XCTAssertTrue(job.inputs.isEmpty)
+        XCTAssertEqual(job.inputBudget.bytesRead, 0)
+        XCTAssertEqual(job.state.categories["@"], at)
+        XCTAssertThrowsError(try job.push([token])) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "TeX expansion limit exceeded")
+        }
+        // A consumed replacement may still make room for a tail call.
+        XCTAssertEqual(try job.raw()?.symbol, .control("relax"))
+        try job.push([token])
+        XCTAssertEqual(job.frames.count, 512)
+        job.frames.removeLast()
+        try job.readFile("a.tex", makeAtLetter: true)
+        XCTAssertEqual(job.frames.count, 512)
+        XCTAssertEqual(job.inputs, ["a.tex"])
+        XCTAssertEqual(job.inputBudget.bytesRead, 4)
+        XCTAssertEqual(job.state.categories["@"], 11)
+    }
+
+    func testRegisterShortcutsCheckBothLimitsBeforeScanningArguments() throws {
+        let programs = [
+            (#"\long\def\go#1\Stop#2\relax#3{\storage{#1}\edef#3{\the\storage}}"#, #"A\Stop B\relax\result"#),
+            (#"\long\def\go#1\Stop#2{\storage{#1}\def\result{#2}}"#, #"A\Stop{tail}"#)
+        ]
+        for (index, program) in programs.enumerated() {
+            for (count, depth, eligible) in [(505, 61, true), (506, 61, false), (505, 62, false)] {
+                let source = #"\toksdef\storage=231\storage{old}"# + program.0 + #"\bye"#
+                let job = EngineJob(project: .memory(["setup.tex": .text(source)]))
+                _ = try job.run("setup.tex")
+                let token = job.controlToken("go")
+                guard case .macro(let macro)? = job.getMeaning(token) else { return XCTFail("Missing go") }
+                let filler = TeXFrame([job.controlToken("relax")])
+                job.frames = Array(repeating: filler, count: count - 1)
+                job.frames.append(TeXFrame(TeXReader(file: "call.tex", text: program.1), restoreAt: nil))
+                job.expansionDepth = depth
+                let handled = try index == 0 ? job.executeTokenListDefinition(token, macro: macro)
+                                             : job.executeTokenRegisterAssignment(token, macro: macro)
+                XCTAssertEqual(handled, eligible)
+                XCTAssertEqual(job.expansionDepth, depth)
+                XCTAssertEqual(job.state.tokenLists[231]?.compactMap(\.symbol.literal).joined(), eligible ? "A" : "old")
+                if !handled { XCTAssertEqual(try job.raw()?.symbol.literal, "A") }
+            }
+        }
+    }
+
+    func testNestedExpansionRestoresDepthAtTheLimit() throws {
+        let job = EngineJob(project: .memory([:]))
+        let token = job.controlToken("relax")
+        job.expansionDepth = 63
+        XCTAssertTrue(try job.expandList([]).isEmpty)
+        XCTAssertFalse(try job.expandOne(token))
+        XCTAssertEqual(job.expansionDepth, 63)
+        XCTAssertThrowsError(try job.expandList([token])) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "Expansion nesting limit exceeded")
+        }
+        XCTAssertEqual(job.expansionDepth, 63)
+        try job.push([token, token])
+        XCTAssertThrowsError(try job.expandOne(job.controlToken("expandafter"))) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "expandafter nesting limit exceeded")
+        }
+        XCTAssertEqual(job.expansionDepth, 63)
+        XCTAssertNil(try job.raw())
+        job.expansionDepth = 64
+        XCTAssertThrowsError(try job.expandList([]))
+        XCTAssertThrowsError(try job.expandOne(token))
+        XCTAssertEqual(job.expansionDepth, 64)
+    }
+
     private func readerJob() throws -> EngineJob {
         let job = EngineJob(project: .memory(["piece.tex": .text("% comment\n")]))
         job.state.tokenLists[EngineJob.everyEOFRegister] = [job.controlToken("relax")]

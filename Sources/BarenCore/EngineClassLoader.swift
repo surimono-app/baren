@@ -744,7 +744,7 @@ extension EngineJob {
 
     private func enqueueOptions(_ file: LaTeXFileOptions, _ steps: [(LaTeXOption, LaTeXOptionExecution.Step)],
                                 restore: TeXMeaning?, processing: Bool, module: String? = nil, reload: Bool = false) throws {
-        guard frames.count < 512, steps.count <= 250_000 else { throw fail("Class option expansion is too large") }
+        guard canPushInputFrame(), steps.count <= 250_000 else { throw fail("Class option expansion is too large") }
         let frame = TeXFrame([])
         frame.optionExecution = LaTeXOptionExecution(file, steps, restore: restore, processing: processing)
         frame.optionExecution?.module = module

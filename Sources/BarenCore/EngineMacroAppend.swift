@@ -178,7 +178,7 @@ extension EngineJob {
     // keep their ordinary path, with no speculative input consumption.
     func transferUnexpandedMacroBody(to result: inout [TeXToken]) throws -> Bool {
         guard nfssBodyAcquisition == nil, !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
-              expansionDepth < 62, frames.count < 510,
+              canNestExpansion(reserving: 2), canPushInputFrame(reserving: 2),
               let frame = frames.last, frame.reader == nil,
               frame.cursor <= frame.tokenCount - 4 else { return false }
         let start = frame.cursor
