@@ -73,18 +73,21 @@ extension EngineJob {
         }
     }
 
-    // A literal kernel \@gnewline ends with \nobreak\hfil\break\fi.
+    // A literal kernel \@gnewline runs \nobreak\hfil\break before
+    // the format's continuation and closing \fi.
     // Let TeX execute \unskip and build the actual adjustment first. Only
     // fold the three stock commands when the same frame resumes there:
     // a changed helper, aftergroup tokens or nonstandard material must
     // continue through normal execution. Leave the closing \fi to TeX.
     private func finishAdjustedTextBreak(_ frame: TeXFrame, _ nodes: [PackedVerticalNode],
                                          at point: SourcePoint) throws -> Bool {
-        guard frames.last === frame, frame.kernelTextBreak, frame.cursor == frame.tokenCount - 4,
+        let continuation = engineProfile.isJapanese ? Self.japaneseBreakContinuation : []
+        let ending = ["nobreak", "hfil", "break"] + continuation + ["fi"]
+        guard frames.last === frame, frame.kernelTextBreak, frame.cursor == frame.tokenCount - ending.count,
               !globalNext, !outerNext, !longNext, !protectedNext, afterAssignmentToken == nil,
               primitiveAlignmentEntry == nil, tabularCellDepth == nil else { return false }
         let tail = frame.cursor
-        for (offset, name) in ["nobreak", "hfil", "break", "fi"].enumerated() {
+        for (offset, name) in ending.enumerated() {
             let token = frame.token(at: tail + offset)
             guard token.symbol == .control(name), !token.protected, !token.frozenRelax,
                   !token.alignmentEnd, token.alignmentRead == 0 else { return false }

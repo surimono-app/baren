@@ -8,6 +8,80 @@ final class LineBreakCommandTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
 
+    private let probeClass = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+
+    func testJapaneseNewlineRetainsAnExplicitLeadingSkip() throws {
+        // platex and uplatex put a null box at the beginning of the new
+        // line. latex and pdflatex discard glue before the next character.
+        for (command, extra) in [(#"\\"#, 0), (#"\newline "#, 0), (#"\\*"#, 0),
+                                 (#"\\[3pt]"#, 196_608), (#"\\*[1.5pt]"#, 98_304)] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \noindent Ag\#(command)\hskip4pt Xy\par
+            \noindent Ag\#(command)\par
+            \edef\last{\number\prevgraf/\number\badness}\typeout{PFX:line=\last}
+            \noindent By\par\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .standard, .pdfTeX, .pTeX, .upTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": probeClass],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let a = try XCTUnwrap(runs.first { $0.text.hasPrefix("A") })
+                let x = try XCTUnwrap(runs.first { $0.text.hasPrefix("X") })
+                let label = "\(profile) \(command)"
+                XCTAssertEqual(x.xSP - a.xSP, profile.isJapanese ? 4 * 65_536 : 0, label)
+                XCTAssertEqual(x.ySP - a.ySP, 12 * 65_536 + Int64(extra), label)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               [profile.isJapanese ? "PFX:line=2/0" : "PFX:line=2/10000"], label)
+            }
+        }
+    }
+
+    func testJapaneseNewlineWithMixedTextAndWithAnOpeningBracket() throws {
+        // Measured in the DVI output of platex and uplatex. The opening
+        // quotation mark has different JFM spacing in min10 and upjisr-h.
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            for (tail, shift, vertical) in [
+                (#"\\[3pt]   本B"#, 0, 15),
+                (#"\\[3pt]\hskip4pt 本B"#, 262_144, 15),
+                (#"\\[2pt]\\「本」"#, profile == .pTeX ? 300_288 : 315_300, 26)
+            ] {
+                let source = #"""
+                \documentclass{probe}\pagestyle{empty}\parindent=0pt
+                \begin{document}\noindent 日A\#(tail)\par\noindent By\par\end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": probeClass],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let first = try XCTUnwrap(runs.first { $0.text == "日" })
+                let target = try XCTUnwrap(runs.first { $0.text == (tail.contains("「") ? "「" : "本") })
+                XCTAssertEqual(target.xSP - first.xSP, Int64(shift), "\(profile) \(tail)")
+                XCTAssertEqual(target.ySP - first.ySP, Int64(vertical * 65_536), "\(profile) \(tail)")
+            }
+        }
+    }
+
+    func testJapaneseNewlineUsesLiveHelpersAndPreservesSavedMeanings() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\parindent=0pt
+        \begin{document}\makeatletter
+        \let\Saved\\
+        \def\null{\hbox{N}\typeout{PFX:null}}
+        \def\ignorespaces{\typeout{PFX:ignore}}
+        \noindent A\Saved*[2pt]B\par
+        {\def\@gnewline#1{\penalty-10000 \typeout{PFX:override}}\noindent C\\D\par}
+        \noindent E\newline F\par\end{document}
+        """#
+        for profile in [BarenEngineProfile.pTeX, .dvi, .upTeX, .standard, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": probeClass],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            let suffix = profile.isJapanese ? ["PFX:null", "PFX:ignore"] : []
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, suffix + ["PFX:override"] + suffix)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), profile.isJapanese ? "ANBCDENF" : "ABCDEF")
+        }
+    }
+
     func testLevelsInspectAndRestoreJustOnePositiveSkip() throws {
         let preamble = #"""
         \makeatletter

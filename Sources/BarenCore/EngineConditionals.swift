@@ -7,6 +7,7 @@ extension EngineJob {
     private struct KernelDefinitions {
         let state: TeXState
         let textTables: [TeXSymbol: TeXMeaning]
+        let japaneseOverrides: [TeXSymbol: TeXMeaning]
         let alphabetFaces: [String: [String: String]]
         let alphabetFamilies: [String: Int]
         let alphabetCommands: Set<String>
@@ -15,6 +16,10 @@ extension EngineJob {
         let latinFamilySetupTokens: [String: [TeXToken]]
         let latinFontAdjustments: Set<String>
     }
+
+    // pLaTeX's plcore.dtx adds a real box after the forced break. An
+    // explicit skip on the next line then follows that box, not the break.
+    static let japaneseBreakContinuation = ["null", "ignorespaces"]
 
     private static let kernelConditionals: Result<KernelDefinitions, Error> = Result {
         try JobDeadline.initializeShared(makeKernelDefinitions)
@@ -454,7 +459,20 @@ extension EngineJob {
         guard Set(textTables.keys) == Set(names.map(TeXSymbol.control)) else {
             throw BarenError("Overlapping or incomplete text table definitions")
         }
-        return KernelDefinitions(state: base, textTables: textTables, alphabetFaces: kernel.alphabetFaces,
+        // Derive both forms from the same kernel definition, keeping the
+        // helpers as tokens so local redefinitions still take effect.
+        guard case .macro(var newline)? = base.definitions[.control("@gnewline")],
+              let closing = newline.body.last, closing.symbol == .control("fi") else {
+            throw BarenError("Missing kernel newline conditional")
+        }
+        try newline.editBody(in: kernel) { tokens in
+            let suffix = japaneseBreakContinuation.map { TeXToken(symbol: .control($0), point: closing.point) }
+            tokens.insert(contentsOf: suffix, at: tokens.count - 1)
+        }
+        try newline.validateDefinition(in: kernel)
+        return KernelDefinitions(state: base, textTables: textTables,
+                                 japaneseOverrides: [.control("@gnewline"): .macro(newline)],
+                                 alphabetFaces: kernel.alphabetFaces,
                                  alphabetFamilies: kernel.alphabetFamilies, alphabetCommands: kernel.alphabetCommands,
                                  preambleOnly: kernel.preambleOnly,
                                  fontShapeSpecifications: kernel.fontShapeSpecifications,
@@ -503,7 +521,9 @@ extension EngineJob {
 
     func hasKernelMeaning(_ token: TeXToken, named name: String) throws -> Bool {
         let symbol = TeXSymbol.control(name)
-        guard let expected = try Self.kernelConditionals.get().state.definitions[symbol] else {
+        let kernel = try Self.kernelConditionals.get()
+        let override = engineProfile.isJapanese ? kernel.japaneseOverrides[symbol] : nil
+        guard let expected = override ?? kernel.state.definitions[symbol] else {
             throw fail("Missing kernel definition: " + name)
         }
         return sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: symbol)
@@ -525,6 +545,7 @@ extension EngineJob {
             mathVersionDefaults = normal.mathVersionProgram
         }
         if engineProfile.isJapanese {
+            for (symbol, meaning) in kernel.japaneseOverrides { assign(symbol, meaning, global: true) }
             assign(.control("e@mathgroup@top"), .characterConstant(256), global: true)
         }
         alphabetFaces = kernel.alphabetFaces
