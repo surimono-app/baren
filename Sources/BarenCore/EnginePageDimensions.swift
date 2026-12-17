@@ -39,8 +39,15 @@ extension EngineJob {
         }
         try advanceLayoutProbe()
         if explicitOutput.hasBox {
-            if name == "pagegoal" { explicitOutput.goal = value }
-            else { explicitOutput.flex.shrink = value }
+            if name == "pagegoal" {
+                if value != explicitOutput.goal, explicitOutput.bestBreak != nil {
+                    explicitOutput.hasUnreplayableBreak = true
+                }
+                explicitOutput.goal = value
+            } else {
+                if value != explicitOutput.flex.shrink { explicitOutput.shrinkOverridden = true }
+                explicitOutput.flex.shrink = value
+            }
             return
         }
         if name == "pagegoal", let boundary = pageProbe?.pageGoalAssignmentBoundary {

@@ -383,7 +383,7 @@ extension EngineJob {
     }
 
     func appendUnboxedVerticalNodes(_ contents: [PackedVerticalNode], restoringPreviousDepth outerDepth: Int64,
-                                   at point: SourcePoint) throws {
+                                   at point: SourcePoint, captureOutput: Bool = true) throws {
         for node in contents {
             switch node {
             case .box(let box):
@@ -392,10 +392,11 @@ extension EngineJob {
                 }
                 // TeX splices the nodes, without synthesizing another baselineskip.
                 emit(.setPreviousDepth(-1000 * 65536, point))
-                try appendStoredBox(box, at: point)
+                try appendStoredBox(box, at: point, captureOutput: captureOutput)
             case let .rule(width, height, depth, source):
                 emit(.setPreviousDepth(-1000 * 65536, point))
-                try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: source), at: point)
+                try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: source),
+                                    at: point, captureOutput: captureOutput)
             case .glue(let glue, let leader): emit(.verticalSkip(glue, leader: leader))
             case .kern(let amount): emit(.verticalKern(amount))
             case let .mark(mark, source): emit(.primitiveMark(mark, source))

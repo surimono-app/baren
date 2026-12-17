@@ -65,7 +65,7 @@ extension EngineJob {
         // first paragraph. Return it while still in vertical mode; waiting
         // for the first character would move its special/write to the line
         // baseline after an explicit noindent or an everypar entry.
-        try prepareExplicitOutputText(at: token.point)
+        try prepareExplicitOutputText(at: token.point, startingParagraph: true)
         if name == "indent" || name == "noindent" { emit(.indent(name == "indent", token.point)) }
         else if state.dimensions["parindent"] == 0 {
             // A zero-width indent box is still present when everypar starts.
