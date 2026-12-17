@@ -55,6 +55,75 @@ final class VerticalParagraphTests: XCTestCase {
         ])
     }
 
+    func testLastBoxRemovesLineShiftAndKeepsTheActualMeasure() throws {
+        // Widths and positions from latex, pdflatex in DVI mode, platex and uplatex.
+        let cases: [(String, Int, Int)] = [
+            (#"\parshape=2 3pt 28pt 7pt 30pt "#, 28, 30),
+            (#"\parshape=2 -2pt 36pt -1.5pt 31pt "#, 36, 31),
+            (#"\hangindent=3pt\hangafter=1 "#, 35, 32),
+        ]
+        for (shape, first, second) in cases {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \setbox0=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+            \#(shape)\noindent Ag\penalty-10000 By\par
+            \global\setbox1=\lastbox\unskip\unpenalty\global\setbox2=\lastbox}
+            \typeout{PFX:\number\wd2/\number\wd1}
+            \noindent\copy2\par\noindent\copy1\par
+            \noindent Z\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:\(first * 65_536)/\(second * 65_536)"], shape)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.first { $0.text == "Z" }?.xSP)
+            XCTAssertEqual(runs.first { $0.text.hasPrefix("A") }?.xSP, origin, shape)
+            XCTAssertEqual(runs.first { $0.text.hasPrefix("B") }?.xSP, origin, shape)
+        }
+    }
+
+    func testLineShiftStaysOnTheVerticalListUntilDetached() throws {
+        for unbox in [#"\noindent\copy0\par"#, #"\unvcopy0"#, #"\unvbox0"#] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \setbox0=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+            \parshape=2 -2pt 36pt 1.5pt 31pt \noindent Ag\penalty-10000 By\par}
+            \typeout{PFX:\number\wd0}
+            \#(unbox)
+            \noindent Z\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:2228224"])
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.first { $0.text == "Z" }?.xSP)
+            XCTAssertEqual(runs.first { $0.text.hasPrefix("A") }?.xSP, origin - 131_072, unbox)
+            XCTAssertEqual(runs.first { $0.text.hasPrefix("B") }?.xSP, origin + 98_304, unbox)
+        }
+    }
+
+    func testAlignedLeadersStartAtTheIndentedLineOrigin() throws {
+        for indent in [3, -2] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \setbox0=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+            \parshape=2 \#(indent)pt 28pt 0pt 30pt
+            \noindent\leaders\hbox{X}\hskip12pt Ag\penalty-10000 By\par}
+            \noindent\copy0\par\noindent Z\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.first { $0.text == "Z" }?.xSP)
+            XCTAssertEqual(runs.filter { $0.text == "X" }.map(\.xSP), [origin + Int64(indent) * 65_536])
+            XCTAssertEqual(runs.first { $0.text.hasPrefix("A") }?.xSP, origin + Int64(indent + 12) * 65_536)
+        }
+    }
+
     func testLastBoxDistinguishesZeroWidthIndentFromNoIndent() throws {
         let source = #"""
         \documentclass{baren}\begin{document}

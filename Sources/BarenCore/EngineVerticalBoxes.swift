@@ -400,7 +400,7 @@ extension EngineJob {
         for (index, node) in contents.enumerated() {
             switch node {
             case .box(let box):
-                guard box.horizontalShift == 0, box.contentOffset == 0 else { return false }
+                guard box.canSpliceOnOuterList, box.contentOffset == 0 else { return false }
                 if !box.writes.isEmpty || !box.rawWrites.isEmpty {
                     // The packed fragments own these writes. appendStoredBox
                     // remaps them once per occurrence, even for repeated copies.
@@ -497,7 +497,7 @@ extension EngineJob {
         for node in contents {
             switch node {
             case .box(let box):
-                guard box.horizontalShift == 0 else {
+                guard box.canSpliceOnOuterList else {
                     throw EngineDiagnostic(point: point, reason: "A horizontally shifted box on the outer vertical list is unsupported")
                 }
                 // TeX splices the nodes, without synthesizing another baselineskip.
