@@ -289,7 +289,7 @@ final class EngineJob {
     var activeOutputMarks: TeXMarkSnapshot?
     private var missingFontWarnings = 0
     private var nullFontEvents = 0
-    var inputs: [String] = []
+    var inputs: [String] { io.inputs }
     var environmentStack: [(name: String, depth: Int)] = []
     var loader = LaTeXLoader()
     var keyContexts: [FormatKeyContext] = []
@@ -303,7 +303,6 @@ final class EngineJob {
     // Glyph registrations are global to this job, independent of TeX groups
     // and globaldefs. They do not consume the afterassignment token.
     var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
-    var seenInputs: Set<String> = []
     private(set) var inputBudget = TeXInputBudget()
     enum Branch { case scanning, thenBranch, caseBranch, elseBranch }
     struct ConditionalFrame {
@@ -1969,13 +1968,9 @@ final class EngineJob {
                 guard let time = input.modificationTime, let date = time.pdfString else {
                     throw fail("No modification time for virtual input: " + input.path)
                 }
-                let path = io.convertedEPS[input.path]?.source ?? input.path
-                if io.captureInputs {
-                    if let previous = io.fileTimes[path], previous != time {
-                        throw fail("Input modification time changed: " + path)
-                    }
-                    io.fileTimes[path] = time
-                }
+                let path = io.sourcePath(input.path)
+                do { try io.capture?.observe(time, for: path) }
+                catch let error as BarenError { throw fail(error.description) }
                 if case let .recording(_, dependencies) = project {
                     if let previous = dependencies.fileTimes[path], previous != time {
                         dependencies.invalidate()

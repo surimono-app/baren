@@ -341,10 +341,7 @@ public enum Baren {
         guard (1...8).contains(maxPasses) else { throw BarenError("Pass limit must be between 1 and 8") }
         let frame = try readerLayout.map(ReaderPageFrame.init)
         var previous: [String: String] = [:]
-        var files: [String: TeXInputFile] = [:], origins: [String: String] = [:]
-        var distributionFiles: Set<String> = []
-        var stockTimesMetric: Data?
-        var times: [String: BarenFileTime] = [:]
+        var captured = PortableInputCapture()
         var seenAux: [[String: Data]: Int] = [:]
         var customAuxiliaryWritesSeen = false
         var tools = AuxiliaryToolState()
@@ -357,7 +354,7 @@ public enum Baren {
             job.jobPDFTime = pdfTime
             job.readerPageFrame = frame
             job.io.inherited = previous
-            job.io.captureInputs = captureInputs
+            if captureInputs { job.io.capture = PortableInputCapture() }
             job.io.onEvent = onEvent
             onEvent?(.startedPass(pass))
             #if !os(WASI)
@@ -388,23 +385,7 @@ public enum Baren {
             var written = Dictionary(uniqueKeysWithValues: initial.keys.map { ($0, job.io.files[$0] ?? "") })
             var toolWarnings = try job.runAuxiliaryTools(state: &tools, pass: pass, indexStyle: style,
                                                         bibtex: generateBibliography, initial: &initial, written: &written)
-            if captureInputs {
-                for (name, time) in job.io.fileTimes {
-                    if let old = times[name], old != time { throw BarenError("Input modification time changed: " + name) }
-                    times[name] = time
-                }
-                files.merge(job.io.captured) { _, new in new }
-                origins.merge(job.io.origins) { _, new in new }
-                for name in job.io.captured.keys {
-                    if job.io.distributionFiles.contains(name) { distributionFiles.insert(name) }
-                    else { distributionFiles.remove(name) }
-                }
-                if let metric = job.io.stockTimesMetric { stockTimesMetric = metric }
-                guard files.count <= 256,
-                      files.values.reduce(stockTimesMetric?.count ?? 0, { $0 + $1.byteCount }) <= ProjectInputs.jobLimit else {
-                    throw BarenError("Portable project exceeds the virtual project limit")
-                }
-            }
+            if let inputs = job.io.capture { try captured.merge(inputs) }
             let status: AuxiliaryOutput.Status
             var unstableFiles: [String]?, cycleLength: Int?
             // Keep observing the auxiliary after its first custom write:
@@ -452,22 +433,15 @@ public enum Baren {
                                             toolSteps: tools.steps.isEmpty ? nil : tools.steps, unstableFiles: unstableFiles, cycleLength: cycleLength)
             var portable: PortableProject? = nil
             if captureInputs {
-                var unicode: [String: String] = [:], bytes: [String: Data] = [:]
-                for (name, source) in files {
-                    switch source {
-                    case .text(let text): unicode[name] = text
-                    case .bytes(let data), .decodedUTF8(_, let data): bytes[name] = data
-                    }
-                }
-                portable = PortableProject(entry: entry, files: unicode, origins: origins,
-                    distributionFiles: distributionFiles.isEmpty ? nil : distributionFiles.sorted(),
-                    byteFiles: bytes.isEmpty ? nil : bytes, stockTimesMetric: stockTimesMetric,
-                    fileTimes: times.isEmpty ? nil : times,
-                    fontProfile: fontProfile == .bundled ? nil : fontProfile,
-                    engineProfile: engineProfile == .standard ? nil : engineProfile, readerLayout: readerLayout,
-                    generateBibliography: generateBibliography ? true : nil,
-                    generateIndex: (generateIndex || indexStyle != nil) ? true : nil, indexStyle: indexStyle,
-                    maxPasses: maxPasses == 5 ? nil : maxPasses)
+                var packet = captured.project(entry: entry)
+                packet.fontProfile = fontProfile == .bundled ? nil : fontProfile
+                packet.engineProfile = engineProfile == .standard ? nil : engineProfile
+                packet.readerLayout = readerLayout
+                packet.generateBibliography = generateBibliography ? true : nil
+                packet.generateIndex = (generateIndex || indexStyle != nil) ? true : nil
+                packet.indexStyle = indexStyle
+                packet.maxPasses = maxPasses == 5 ? nil : maxPasses
+                portable = packet
             }
             return MeasuredOutput(output: CompilationOutput(document: document, auxiliary: auxiliary),
                                   engineNS: engineNS, layoutNS: layoutNS, events: events, work: work, portable: portable)

@@ -65,7 +65,7 @@ extension EngineJob {
         if !checkedDistributionStockTimesMetric {
             if let input = try project.distributionStockTimesMetric() {
                 try check(input)
-                if io.captureInputs { io.stockTimesMetric = input.file.originalBytes }
+                io.capture?.stockTimesMetric = input.file.originalBytes
             }
             checkedDistributionStockTimesMetric = true
         }

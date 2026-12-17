@@ -156,7 +156,7 @@ extension EngineJob {
         let size = input.file.byteCount
         try chargeInput(size, for: .eps, at: point)
         try spend(size)
-        recordInput(input.path)
+        io.recordInput(input.path)
         let eps = try EPSArtwork(input.text, at: point)
         io.epsPaths.insert(path)
         return (eps, input)
