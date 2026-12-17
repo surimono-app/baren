@@ -98,6 +98,77 @@ final class ParagraphHyphenatorTests: XCTestCase {
         XCTAssertEqual(lines.map { $0.value.map(\.text).joined() }, ["X", "abc-", "def-", "ghijkl", "Y"])
     }
 
+    private func lines(after body: String, language: Int = 0, sentence: String = "X abcdefghijkl Y") throws -> [String] {
+        let probe = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \textwidth=345pt\textheight=550pt\onecolumn\raggedbottom\pagestyle{empty}
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{htbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\parindent=0pt
+        \begin{document}\#(body)
+        \language=\#(language)\relax\hsize=27pt\relax\rightskip=0pt plus1fil\pretolerance=-1
+        \noindent \#(sentence)\par\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": probe],
+                                    fontProfile: .computerModern, engineProfile: .dvi)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(doc.pages.count, 1)
+        let lines = Dictionary(grouping: page.runs, by: \.ySP).sorted { $0.key < $1.key }
+        return lines.map { $0.value.map(\.text).joined() }
+    }
+
+    func testDeclarationInADiscardedBoxReachesTheEnclosingParagraph() throws {
+        // Discarding a box does not undo the change to the exception table.
+        for box in [
+            #"\setbox0=\vbox{\noindent Z\hyphenation{abc-def-ghi-jkl}\par}"#,
+            #"\setbox0=\vbox{\noindent Z\setbox1=\vbox{\noindent Z\hyphenation{abc-def-ghi-jkl}\par}\par}"#
+        ] {
+            XCTAssertEqual(try lines(after: box), ["X", "abc-", "def-", "ghijkl", "Y"], box)
+        }
+        let clear = #"\hyphenation{abc-def-ghi-jkl}\setbox0=\vbox{\noindent Z\hyphenation{abcdefghijkl}\par}"#
+        XCTAssertEqual(try lines(after: clear), ["X", "abcdefghijkl", "Y"])
+    }
+
+    func testFigureAndFullWidthHeadingReturnOnlyTheDeclaredLanguageChanges() throws {
+        let declaration = #"\noindent Z\language=23\relax\hyphenation{abc-def-ghi-jkl}\par"#
+        for box in [#"\begin{figure}[t]"# + declaration + #"\end{figure}"#, #"\twocolumn["# + declaration + "]"] {
+            let body = #"\hyphenation{abcdefghijkl}"# + box
+            XCTAssertEqual(try lines(after: body, language: 23), ["Z", "X", "abc-", "def-", "ghijkl", "Y"], box)
+            XCTAssertEqual(try lines(after: body), ["Z", "X", "abcdefghijkl", "Y"], box)
+        }
+    }
+
+    func testInnerDeclarationAffectsWordsAlreadySeenInTheOuterParagraph() throws {
+        let box = #"\setbox0=\vbox{\noindent Z\hyphenation{abc-def-ghi-jkl}\par}"#
+        XCTAssertEqual(try lines(after: "", sentence: "X abcdefghijkl" + box + " Y"),
+                       ["X", "abc-", "def-", "ghijkl", "Y"])
+    }
+
+    func testPackedParagraphReturnsTheEmittedFontPolicyInBothDirections() throws {
+        // Exercise the layout events directly. Arbitrary changes to a shared
+        // physical font via \hyphenchar are outside the supported input profile.
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\parindent=0pt
+        \textwidth=27pt\relax\rightskip=0pt plus1fil\pretolerance=-1
+        \begin{document}\hyphenation{abc-def-ghi-jkl}
+        \noindent X abcdefghijkl Y\par\end{document}
+        """#
+        let files = try ProjectInputs(files: ["main.tex": source, "probe.cls": ""])
+        let engine = try EngineJob(project: files, fontProfile: .computerModern).run("main.tex")
+        for allowed in [true, false] {
+            var layout = try ParagraphLayout.start(profile: .computerModern)
+            try layout.consume(.fontHyphenation(.regular, allowed: !allowed))
+            try layout.consume(.beginPackedParagraph(point))
+            try layout.consume(.fontHyphenation(.regular, allowed: allowed))
+            try layout.consume(.storePackedParagraph(firstID: 1))
+            let doc = try layout.build(engine)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(),
+                           allowed ? "Xabc-def-ghijklY" : "XabcdefghijklY")
+        }
+    }
+
     func testReconstructionKeepsTheFontSuffixAndForcedBreakOnTheLastPiece() throws {
         let regular = try StockTextFace.select(.regular, at: size)
         let faces = LayoutTextMetrics(regular: regular.metrics, profile: .computerModern)
