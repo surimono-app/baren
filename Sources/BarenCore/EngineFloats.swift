@@ -190,7 +190,7 @@ extension EngineJob {
 
     // The ordinary builder normally postpones its next-column reservations
     // until the first contribution. A source read or write of a live quota
-    // must see those placements first, even immediately after newpage.
+    // or maxdepth must see those placements first, even after newpage.
     func synchronizeFloatQuotas() throws {
         guard canUpdateFloatQuotas else { return }
         try synchronizeOutputParameters()

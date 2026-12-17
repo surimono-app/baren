@@ -1,0 +1,123 @@
+import XCTest
+@testable import BarenCore
+
+final class BottomFloatDepthTests: XCTestCase {
+    private func compile(_ body: String, profile: BarenEngineProfile = .dvi, builtin: Bool = false) throws -> PageDocument {
+        let initial = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \oddsidemargin=62pt\evensidemargin=62pt\topmargin=16pt
+        \headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt\onecolumn\raggedbottom
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        let input = #"""
+        \documentclass{probe}\pagestyle{empty}\textwidth=180pt\textheight=144pt\parskip=0pt\parindent=0pt
+        \skip\footins=8pt plus2pt minus1pt \dimen\footins=85pt \count\footins=1000
+        \floatsep=6pt plus1pt minus1pt \textfloatsep=10pt plus2pt minus1pt \intextsep=8pt plus1pt minus1pt
+        \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
+        \flushbottom\makeatletter\def\@texttop{\vskip4pt plus1fill}\makeatother
+        \begin{document}
+        \#(body)
+        \end{document}
+        """#
+        let files = builtin
+            ? ["main.tex": input.replacingOccurrences(of: #"\documentclass{probe}"#,
+                with: #"\documentclass{baren}\makeatletter "# + initial + #"\makeatother "#)]
+            : ["main.tex": input, "probe.cls": initial]
+        return try Baren.compileProject(entry: "main.tex", files: files,
+            maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+    }
+
+    func testOnlyAnAdmittedBottomFloatResetsTheLiveDepthGlobally() throws {
+        for (option, inner, outer) in [("t", 131_072, 327_680), ("b", 0, 0), ("p", 131_072, 327_680)] {
+            let doc = try compile(#"""
+            \begingroup\maxdepth=2pt
+            \begin{figure}[\#(option)]\noindent T\par\end{figure}
+            \typeout{PFX:inner=\number\maxdepth}\endgroup
+            \typeout{PFX:outer=\number\maxdepth}
+            \noindent By\par\newpage
+            \typeout{PFX:next=\number\maxdepth}\noindent Z
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:inner=\(inner)", "PFX:outer=\(outer)", "PFX:next=327680"], option)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.text == "T" }.count, 1, option)
+        }
+    }
+
+    func testSecondBottomFloatIsAdmittedBeforeTheNextReadOrAssignment() throws {
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            for override in [false, true] {
+                let assignment = override ? #"\maxdepth=1pt\relax"# : ""
+                let doc = try compile(#"""
+                \begin{figure}[b]\noindent F\par\end{figure}
+                \maxdepth=3pt
+                \begin{figure}[b]\noindent T\par\end{figure}
+                \typeout{PFX:pending=\number\maxdepth}
+                \noindent A\par\newpage
+                \#(assignment)\typeout{PFX:next=\number\maxdepth}
+                \noindent Z\par\typeout{PFX:body=\number\maxdepth}
+                """#, profile: profile)
+                let depth = override ? 65_536 : 0
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               ["PFX:pending=196608", "PFX:next=\(depth)", "PFX:body=\(depth)"])
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AF", "ZT"])
+            }
+        }
+    }
+
+    func testBuiltinClassReadsTheNewColumnDepthBeforeArithmetic() throws {
+        let doc = try compile(#"""
+        \begin{figure}[b]\noindent F\par\end{figure}
+        \maxdepth=3pt
+        \begin{figure}[b]\noindent G\par\end{figure}
+        \typeout{PFX:pending=\number\maxdepth}
+        \noindent Ag\par\newpage
+        \advance\maxdepth by 1pt
+        \typeout{PFX:advance=\number\dimexpr\maxdepth+2pt\relax}
+        \noindent By\par
+        """#, builtin: true)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:pending=196608", "PFX:advance=196608"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AgF", "ByG"])
+    }
+
+    func testChangedBottomHelperIsNotSilentlySkippedOrAppliedToATopFloat() throws {
+        let change = #"\makeatletter\def\@addtobot{\typeout{CHANGED}}\makeatother "#
+        XCTAssertThrowsError(try compile(change + #"\begin{figure}[b]F\end{figure}A"#)) { error in
+            XCTAssertTrue(String(describing: error).contains("@addtobot"), "\(error)")
+        }
+        let top = try compile(change + #"\begin{figure}[t]T\end{figure}A"#)
+        XCTAssertEqual(top.pages.flatMap(\.runs).map(\.text).joined(), "TA")
+    }
+
+    // LaTeX 2024-11-01 PL2. The fill at the top exposes the depth
+    // cancelled by \newpage independently of the float and note positions.
+    func testNewpageUsesTheCurrentDepthWithOrWithoutAFootnote() throws {
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            for withNote in [false, true] {
+                for override in [false, true] {
+                    let note = withNote ? #"\insert\footins{\hbox{N}}"# : ""
+                    let assignment = override ? #"\maxdepth=1pt\relax"# : ""
+                    let doc = try compile(#"""
+                    \begin{figure}[b]\noindent T\par\end{figure}
+                    \#(assignment)\noindent Ag\#(note)\par
+                    \vskip5pt plus3pt minus2pt\hrule height1pt width23pt
+                    \vskip1pt plus2pt minus1pt\noindent By\par
+                    \newpage\noindent Z\par
+                    """#, profile: profile)
+                    XCTAssertEqual(doc.pages.count, 2)
+                    let first = try XCTUnwrap(doc.pages.first)
+                    let delta: Int64 = override ? 65_536 : 0
+                    let a: Int64 = (withNote ? 14_410_133 : 15_382_249) + delta
+                    let b: Int64 = (withNote ? 15_444_144 : 16_416_260) + delta
+                    let suffix: [Int64] = !withNote ? [17_646_879]
+                        : profile == .pTeX ? [16_674_763, 17_646_879] : [16_543_691, 17_646_879]
+                    XCTAssertEqual(first.runs.map(\.text).joined(),
+                                   !withNote ? "AgByT" : profile == .pTeX ? "AgByTN" : "AgByNT")
+                    XCTAssertEqual(first.runs.map(\.ySP), [a, a, b, b] + suffix)
+                }
+            }
+        }
+    }
+}
