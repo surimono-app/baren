@@ -5599,42 +5599,20 @@ struct ParagraphLayout {
         // Breaking or migrating a line may run the output routine. Finish
         // each step before allocating the next step's local material.
         func breakBeforeLine(_ number: Int, start: Int) throws -> Int64 {
-            var verticalPenalty: Int64 = 0
-            if number > 0 {
-                var penalty = penalties.interline
-                if compactHandout && chapterHeading && penalty == PageBreakCost.forbidden {
-                    // A wrapped chapter title can be taller than a small handout slot.
-                    // Leave room for the class's club/widow additions so this remains
-                    // a costly but legal break, rather than exceeding 10,000 again.
-                    penalty = 9_000
-                }
-                if words[start - 1].hyphenAtBreak != nil || words[start - 1].discretionary != nil { penalty += penalties.broken }
-                if number == 1 { penalty += penalties.club }
-                if number == plan.count - 1 { penalty += beforeDisplay ? penalties.displayWidow : penalties.widow }
-                verticalPenalty = penalty
-                var selectedHere = false
-                // A migrated penalty or glue can already separate the line
-                // from its next baseline skip. Only a preceding box permits
-                // a new glue breakpoint when there is no interline penalty.
-                if penalty != 0 || (pendingSpacing.canBreakAtGlue && !words[start - 1].lineBreakStarred && words[start - 1].lineBreakExtra == nil) {
-                    selectedHere = try considerBreak(penalty, atGlue: penalty == 0, hasNativePenaltyNode: penalty != 0)
-                }
-                if recordsNativeColumnNodes, penalty != 0, !boxes.isEmpty {
-                    nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
-                }
+            guard number > 0,
+                  let cut = InterlineBreak(after: words[start - 1], first: number == 1,
+                                           beforeLast: number == plan.count - 1, beforeDisplay: beforeDisplay,
+                                           penalties: penalties, compactHeading: compactHandout && chapterHeading,
+                                           canBreakAtGlue: pendingSpacing.canBreakAtGlue) else { return 0 }
+            let selected = try considerBreak(cut.penalty, atGlue: cut.atGlue, hasNativePenaltyNode: !cut.atGlue)
+            if recordsNativeColumnNodes, !cut.atGlue, !boxes.isEmpty {
+                nativeColumnNodes.append(.penalty(selected ? PageBreakCost.forbidden : cut.penalty))
             }
-            return verticalPenalty
+            return cut.penalty
         }
 
-        typealias PreparedLine = (words: ArraySlice<ParagraphWord>, outerBox: StoredHorizontalBox?, height: Int64, depth: Int64)
-        func prepareLine(start: Int, end: Int) throws -> PreparedLine {
-            let line = words[start..<end]
-            // A contributed box has exact TeX dimensions, including negative
-            // register edits. Word extents describe painted fragments and
-            // clamp against zero; using them would invent baseline glue.
-            let outerBox = flushingOuterVerticalBox ? nativeOuterStoredBox?.box : nil
-            let height = outerBox?.height ?? (line.lazy.map(\.height).max() ?? 0)
-            let depth = outerBox?.depth ?? (line.lazy.map(\.depth).max() ?? 0)
+        func positionBaseline(for line: ParagraphLineBox) throws {
+            let height = line.height, depth = line.depth
             if let prev = previousLine, !needPage {
                 // TeX appends all lines using the baseline skip in force at
                 // paragraph end. In a tight line it inserts 1 pt of line glue.
@@ -5656,12 +5634,11 @@ struct ParagraphLayout {
                 }
             }
             cursor += pendingSpacing.width
-            return (line, outerBox, height, depth)
         }
 
-        func paintLine(_ number: Int, selected: ParagraphLinePlan.Line, verticalPenalty: Int64,
-                       prepared: PreparedLine) throws -> Int64 {
-            let (line, outerBox, height, depth) = prepared
+        func paintLine(_ number: Int, line: ParagraphLineBox, verticalPenalty: Int64) throws -> Int64 {
+            let selected = line.selected, outerBox = line.outerBox
+            let height = line.height, depth = line.depth
             let end = selected.range.upperBound
             let boxStart = currentCut()
             let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
@@ -5729,7 +5706,7 @@ struct ParagraphLayout {
                 let actualMeasure = flushingOuterVerticalBox ? LineMeasure(indentSP: 0, widthSP: captured.width) : lineMeasure
                 try deliverNativeLine(captured, measure: actualMeasure, height: height, depth: depth,
                                       penalty: verticalPenalty, raw: nativeOuterBoxRaw, marginPacked: selected.margins != nil,
-                                      source: line.lazy.compactMap { $0.fragments.first?.source }.first)
+                                      source: line.source)
             }
             if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
                 guard plan.count == 1 else {
@@ -5743,15 +5720,10 @@ struct ParagraphLayout {
             if excess > 0 && warnings.count < 100 {
                 warnings.append("Overfull line on page \(pages.count), \(excess) sp")
             }
-            let extent: Int64
-            if let outerBox {
-                extent = outerBox.width + outerBox.horizontalShift + (nativeOuterStoredBox?.shift ?? 0)
-            } else {
-                extent = flushingOuterVerticalBox ? lastWidth : lineMeasure.indentSP + lineMeasure.widthSP
-            }
-            let running = outerBox?.hasRunningRuleWidth == true && height + depth > 0
+            let contribution = line.widthContribution(measure: lineMeasure,
+                paintedOuterWidth: flushingOuterVerticalBox ? lastWidth : nil, storedShift: nativeOuterStoredBox?.shift ?? 0)
             boxes.append(PageBox(start: boxStart, baseline: cursor, height: height, depth: depth,
-                                 cumulativeFlex: flex, widthContribution: running ? nil : extent))
+                                 cumulativeFlex: flex, widthContribution: contribution))
             pendingSpacing.canBreakAtGlue = true
             hasBody = true
             previousDepthOverride = nil
@@ -5765,8 +5737,9 @@ struct ParagraphLayout {
         for (number, selected) in plan.enumerated() {
             let start = selected.range.lowerBound, end = selected.range.upperBound
             let penalty = try breakBeforeLine(number, start: start)
-            let line = try prepareLine(start: start, end: end)
-            lastWidth = try paintLine(number, selected: selected, verticalPenalty: penalty, prepared: line)
+            let line = ParagraphLineBox(selected, in: words, outerBox: flushingOuterVerticalBox ? nativeOuterStoredBox?.box : nil)
+            try positionBaseline(for: line)
+            lastWidth = try paintLine(number, line: line, verticalPenalty: penalty)
             try migrateLine(endingAt: end)
         }
         previousLine?.paragraphSkip = paragraphSkip
