@@ -333,8 +333,7 @@ final class EngineJob {
     var pdfDestinationFeatures: PDFDestinationFeatures = []
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
-    var hookRules: [String: [HookLabelPair: HookOrderRule]] = [:]
-    var hookOrderingCache: [String: CachedHookOrder] = [:]
+    var hookOrdering = HookOrdering()
     var namedHooks = ["label": DocumentHook(reversed: false, argumentCount: 1),
                       "selectfont": DocumentHook(reversed: false, argumentCount: 0),
                       "expand@font@defaults": DocumentHook(reversed: false, argumentCount: 0),

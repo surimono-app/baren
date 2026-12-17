@@ -60,7 +60,7 @@ extension EngineJob {
         // code so an effectful invocation is diagnosed instead of disappearing.
         child.namedHooks = namedHooks
         child.documentHooks = documentHooks
-        child.hookRules = hookRules
+        child.hookOrdering = hookOrdering.uncached
         let normalSpaceFactors = child.controlToken("normalsfcodes")
         let hasNormalSpaceFactors = child.getMeaning(normalSpaceFactors) != nil
         if !hasNormalSpaceFactors {

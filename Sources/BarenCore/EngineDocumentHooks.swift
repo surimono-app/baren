@@ -275,7 +275,7 @@ extension EngineJob {
         if documentInitializationStarted && hook == "shipout/firstpage" {
             try checkHookCompilationValueProtection()
         }
-        hookOrderingCache.removeValue(forKey: hook)
+        hookOrdering.invalidate(hook)
         switch hook {
         case "begindocument": try registerDocumentHook(.begin, tokens: code, file: label)
         case "enddocument": try registerDocumentHook(.end, tokens: code, file: label)
@@ -296,7 +296,7 @@ extension EngineJob {
         case "enddocument": removed = documentHooks[.end, default: DocumentHook()].remove(label: label)
         default: removed = namedHooks[hook]?.remove(label: label) ?? false
         }
-        if removed { hookOrderingCache.removeValue(forKey: hook) }
+        if removed { hookOrdering.invalidate(hook) }
         // Document hooks keep next-use code separately from their permanent
         // contributions. Removing every label must clear both stores.
         if label == "*", hook == "begindocument" || hook == "enddocument" {
@@ -397,7 +397,7 @@ extension EngineJob {
         pending.declaredReversed = reversed
         pending.argumentCount = count
         namedHooks[hook] = pending
-        hookOrderingCache.removeValue(forKey: hook)
+        hookOrdering.invalidate(hook)
     }
 
     private func registeredContributions(_ hook: String, once: Bool) throws -> [DocumentHook.Contribution] {
@@ -487,7 +487,7 @@ extension EngineJob {
     }
 
     private func registerDocumentHook(_ kind: DocumentHookKind, tokens: [TeXToken], file: String?) throws {
-        hookOrderingCache.removeValue(forKey: kind == .begin ? "begindocument" : "enddocument")
+        hookOrdering.invalidate(kind == .begin ? "begindocument" : "enddocument")
         switch documentHooks[kind, default: DocumentHook()].phase {
         case .pending:
             documentHooks[kind, default: DocumentHook()].add(tokens, file: file)

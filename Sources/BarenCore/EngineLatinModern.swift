@@ -166,7 +166,7 @@ extension EngineJob {
             getMeaning(controlToken("normalfont ")) == nil &&
             getMeaning(controlToken("UseHook ")) == nil &&
             hook?.hasContributions != true && hook?.nextContributions.isEmpty != false &&
-            hookRules["normalfont"]?.isEmpty != false &&
+            !hookOrdering.hasLocalRules(for: "normalfont") &&
             afterAssignmentToken == nil && state.globalDefinitions == 0
     }
 
