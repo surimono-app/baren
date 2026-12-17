@@ -18,12 +18,35 @@ struct StockFootnoteCarryPacking: Sendable {
     let skipAtReadmission: TeXGlue
 }
 
+/// The registers of a single insertion class, observed after the output
+/// group has ended. A later assignment can affect final packing without
+/// changing the amount already reserved by the page builder.
+struct FootnoteRegisters: Sendable {
+    let register: Int
+    let skip: TeXGlue
+    let limit: Int64
+    let emptyBox: Bool
+}
+
+struct HeldFootnoteAdmission: Sendable {
+    let ordinal: Int
+    let firstBoxID: Int
+    let count: Int
+    let registers: FootnoteRegisters
+}
+
 public struct ColumnFootnote: Sendable {
     var page: BarenPage
     let height: Int64
     let depth: Int64
-    let skip: TeXGlue
-    let limit: Int64
+    private(set) var skip: TeXGlue
+    private(set) var limit: Int64
+
+    mutating func readmit(using registers: FootnoteRegisters) {
+        skip = registers.skip
+        limit = registers.limit
+    }
+
     var singleBox = true
     let writes: [Int]
     let source: SourcePoint

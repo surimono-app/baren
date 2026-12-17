@@ -173,6 +173,48 @@ final class BottomFloatDepthTests: XCTestCase {
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["TZNg"])
     }
 
+    func testReinsertedFootnoteReadsItsSkipAtClearAndReservesItOnce() throws {
+        let small = #"\skip\footins=2pt plus4pt minus2pt\relax"#
+        let big = #"\skip\footins=35pt plus5pt minus4pt\relax"#
+        let heading = #"\holdinginserts=1\relax\insert\footins{\hbox{Ng}}"#
+        let read = #"\typeout{PFX:cut=\number\pagegoal/\number\pageshrink}"#
+        let text = #"\holdinginserts=0\relax\noindent Z\par\vskip90pt\noindent E\par"#
+        for (actions, goal, pages, noteY) in [
+            (big + #"\clearpage"#, "6568165/262144", ["ZNg", "E"], Int64(11_606_643)),
+            (#"\clearpage"# + big, "8337637/65536", ["ZENg"], 18_029_171),
+            ("{" + big + #"\clearpage}"#, "6568165/262144", ["ZNg", "E"], 9_837_171),
+            (small + #"\clearpage"# + big + #"\clearpage"#, "6568165/262144", ["ZNg", "E"], 11_606_643),
+            (big + #"\clearpage"# + small + #"\clearpage"#, "8730853/131072", ["ZENg"], 17_646_717)
+        ] {
+            let doc = try compile(heading + actions + read + text, pageSetup: #"\raggedbottom"#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:cut=" + goal], actions)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, actions)
+            XCTAssertEqual(doc.pages.first?.runs.last?.ySP, noteY, actions)
+        }
+        let pair = try compile(heading + #"\insert\footins{\hbox{My}}"# + big + #"\clearpage"# + read + text,
+                               pageSetup: #"\raggedbottom"#)
+        XCTAssertEqual(pair.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:cut=5992906/262144"])
+        XCTAssertEqual(pair.pages.map { $0.runs.map(\.text).joined() }, ["ZNgMy", "E"])
+    }
+
+    func testHeldInsertionsCheckTheNewClassAndLimitAtReadmission() throws {
+        let rejected = "A redefined, scaled or occupied held footnote register is unsupported"
+        for (change, reason) in [
+            (#"\count\footins=900"#, rejected),
+            (#"\dimen\footins=1pt"#, "Footnote insertion requires splitting or deferral to another column"),
+            (#"\setbox\footins=\vbox{\hbox{T}}"#, rejected)
+        ] {
+            let body = #"\holdinginserts=1\relax\insert\footins{\hbox{Ng}}"# + change
+                + #"\clearpage\holdinginserts=0\relax Z"#
+            XCTAssertThrowsError(try compile(body), change) {
+                XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, reason, "\(change) \($0)")
+            }
+        }
+        let doc = try compile(#"\holdinginserts=1\relax\insert\footins{\hbox{Ng}}"#
+            + #"\dimen\footins=2in\clearpage\holdinginserts=0\relax Z"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ZNg"])
+    }
+
     func testHeldInsertionsAndMarksReturnAfterFloatOnlyClear() throws {
         for profile in [BarenEngineProfile.dvi, .pTeX] {
             let doc = try compile(#"""

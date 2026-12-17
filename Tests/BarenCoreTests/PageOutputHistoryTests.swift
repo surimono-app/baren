@@ -14,7 +14,7 @@ final class PageOutputHistoryTests: XCTestCase {
         rule.height = 10
 
         var replay = PageOutputHistory()
-        replay.prepareReplay(live.records, liveHeads: false, liveTops: false, liveSeparators: false)
+        replay.prepareReplay(live.records, liveHeads: false, liveTops: false, liveSeparators: false, liveAdmissions: false)
         XCTAssertEqual(replay.columnTop(nil).widthSP, 3)
         XCTAssertNil(replay[headAt: 1])
         XCTAssertEqual(replay[headAt: 2]?.headerWrites, [9])
@@ -37,9 +37,9 @@ final class PageOutputHistoryTests: XCTestCase {
         _ = history.separator(separator)
         var records = PageOutputRecords()
         records.columnTops = [TeXGlue(widthSP: 5), TeXGlue(widthSP: 7)]
-        history.prepareReplay(records, liveHeads: true, liveTops: false, liveSeparators: true)
+        history.prepareReplay(records, liveHeads: true, liveTops: false, liveSeparators: true, liveAdmissions: true)
         XCTAssertEqual(history.columnTop(nil).widthSP, 5)
-        history.prepareReplay(records, liveHeads: true, liveTops: false, liveSeparators: true)
+        history.prepareReplay(records, liveHeads: true, liveTops: false, liveSeparators: true, liveAdmissions: true)
         XCTAssertEqual(history.columnTop(nil).widthSP, 7)
         XCTAssertEqual(history[headAt: 0]?.header.widthSP, 25)
         XCTAssertEqual(history.records.footnoteSeparators.map(\.height), [12])

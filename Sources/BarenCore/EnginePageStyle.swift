@@ -320,7 +320,8 @@ extension EngineJob {
                 guard let inheritedInsertion,
                       case .characterConstant(let current)? = self.getMeaning(self.controlToken("footins")),
                       current == inheritedInsertion, self.state.counts[current] == 1000 else { return nil }
-                return self.glue(.numbered(inheritedInsertion))
+                return FootnoteRegisters(register: current, skip: self.glue(.numbered(current)),
+                    limit: self.state.numberedDimensions[current] ?? 0, emptyBox: self.state.boxes[current] == nil)
             }
             pageProbe?.abortStandardOutput = { [weak self] in
                 if let self, let scope = entryScope {

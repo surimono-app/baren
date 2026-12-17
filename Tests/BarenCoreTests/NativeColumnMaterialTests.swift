@@ -212,6 +212,49 @@ final class NativeColumnMaterialTests: XCTestCase {
 }
 
 extension NativeColumnMaterialTests {
+    func testHeldFootnoteReadmissionsReplayAtTheOriginalBreaks() throws {
+        let preamble = #"""
+        \raggedbottom\textwidth=180pt\textheight=144pt\parskip=0pt\parindent=0pt
+        \skip\footins=8pt plus2pt minus1pt \dimen\footins=85pt \count\footins=1000
+        \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
+        """#
+        let body = #"""
+        \holdinginserts=1\relax\insert\footins{\hbox{Ng}}
+        \skip\footins=2pt plus4pt minus2pt\relax\clearpage
+        {\skip\footins=35pt plus5pt minus4pt\relax\clearpage}
+        \holdinginserts=0\relax\noindent Z\par\vskip90pt\noindent E\par
+        """#
+        var replayed: PageDocument?
+        let (_, live) = try capture(body, preamble: preamble) { result in
+            let admissions = result.pageOutput.heldFootnotes
+            XCTAssertEqual(admissions.map(\.registers.skip.widthSP), [2 * 65_536, 35 * 65_536])
+            XCTAssertEqual(admissions.map(\.registers.skip.shrink.amountSP), [2 * 65_536, 4 * 65_536])
+            XCTAssertEqual(Set(admissions.map(\.firstBoxID)).count, 1)
+            replayed = try self.replayStockCarry(result)
+            var missing = result
+            missing.pageOutput.heldFootnotes = Array(admissions.prefix(1))
+            XCTAssertThrowsError(try self.replayStockCarry(missing))
+            guard admissions.count == 2 else { return XCTFail("Expected two readmissions") }
+            var swapped = result
+            swapped.pageOutput.heldFootnotes.swapAt(0, 1)
+            XCTAssertThrowsError(try self.replayStockCarry(swapped))
+            var extra = result
+            extra.pageOutput.heldFootnotes.append(admissions[0])
+            XCTAssertThrowsError(try self.replayStockCarry(extra))
+            let first = try XCTUnwrap(admissions.first)
+            var wrong = result
+            wrong.pageOutput.heldFootnotes[0] = HeldFootnoteAdmission(ordinal: 0,
+                firstBoxID: first.firstBoxID + 1, count: first.count, registers: first.registers)
+            XCTAssertThrowsError(try self.replayStockCarry(wrong))
+        }
+        let second = try XCTUnwrap(replayed)
+        for document in [live, second] {
+            XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["ZNg", "E"])
+        }
+        XCTAssertEqual(second.pages.map { $0.runs.map(\.ySP) }, live.pages.map { $0.runs.map(\.ySP) })
+        XCTAssertEqual(second.pages.map { $0.rules.map(\.ySP) }, live.pages.map { $0.rules.map(\.ySP) })
+    }
+
     func testStockColumnRecordsSurviveTheFinalBuilderAndReplayIndependently() throws {
         let preamble = #"""
         \makeatletter\raggedbottom
