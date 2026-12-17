@@ -298,6 +298,34 @@ final class PageStyleTests: XCTestCase {
         XCTAssertEqual(footers(doc), [nil])
     }
 
+    func testBundledCenteredFolioUsesTheSelectedFaceForItsAdvanceAndPosition() throws {
+        // Digit advances from the bundled 10pt metrics. The slanted
+        // face is a control with the same digit width as the regular face.
+        let samples: [(String, BarenFontFace, Int64)] = [
+            ("bfseries", .bold, 376_831), ("itshape", .italic, 334_960),
+            ("scshape", .smallCaps, 362_265), ("slshape", .slanted, 327_680)
+        ]
+        for (selector, face, advance) in samples {
+            let preamble = #"""
+            \makeatletter\def\ps@plain{\ps@empty
+            \def\@oddfoot{\hfil{\\#(selector)\thepage}\hfil}\let\@evenfoot\@oddfoot}\makeatother
+            \textwidth=300pt\pagestyle{plain}
+            """#
+            let document = try compile(#"\setcounter{page}{11}\noindent{\\#(selector) 11}"#, preamble: preamble)
+            let page = try XCTUnwrap(document.pages.first)
+            let body = try XCTUnwrap(page.runs.first { $0.role == "body" })
+            let footer = try XCTUnwrap(page.runs.first { $0.role == "footer" })
+            XCTAssertEqual(footer.text, "11")
+            XCTAssertEqual(body.fontFace, face)
+            XCTAssertEqual(footer.fontFace, face)
+            XCTAssertEqual(footer.glyphOffsetsSP, [0, advance])
+            XCTAssertEqual(footer.glyphOffsetsSP, body.glyphOffsetsSP)
+            XCTAssertEqual(footer.advanceSP, 2 * advance)
+            XCTAssertEqual(footer.advanceSP, body.advanceSP)
+            XCTAssertEqual(footer.xSP, body.xSP + (300 * scaledPointsPerPoint - body.advanceSP + 1) / 2)
+        }
+    }
+
     func testCenteredFolioUsesClassFontAndRestoresTheOuterStyle() throws {
         let preamble = #"""
         \makeatletter\def\MyPlain{\ps@empty\def\@oddfoot{\hfill{\small\thepage}\hfill}\let\@evenfoot\@oddfoot}
