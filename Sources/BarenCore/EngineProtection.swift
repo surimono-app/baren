@@ -7,7 +7,7 @@ extension EngineJob {
         "everyeof","everyhbox","everyvbox","everycr","output","pdfpageresources",
         "nullfont","fontdimen","hyphenchar","lpcode","rpcode","font","jfont","tfont","prebreakpenalty","postbreakpenalty","jcharwidowpenalty","kanjiskip","xkanjiskip","xspcode","inhibitxspcode","autoxspacing","noautoxspacing","autospacing","noautospacing","parshape","kcatcode","kansujichar",
         "mag","read","readline","endlinechar","newlinechar","def","edef","gdef","xdef","let","futurelet","catcode","sfcode","spacefactor","escapechar","advance","multiply","divide",
-        "fam","jfam","muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","uccode","lccode","mathcode","delcode","mathchardef","chardef","dimen","dimendef","count","countdef","toks","toksdef","skip","skipdef","abovedisplayskip","belowdisplayskip",
+        "fam","jfam","muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","uccode","lccode","mathcode","delcode","mathchardef","chardef","kchardef","prevdepth","dimen","dimendef","count","countdef","toks","toksdef","skip","skipdef","abovedisplayskip","belowdisplayskip",
         "abovedisplayshortskip","belowdisplayshortskip","setlength","addtolength"
     ]
 

@@ -661,7 +661,7 @@ extension EngineJob {
         let explicitGlobal = globalNext; globalNext = false
         let global = assignmentIsGlobal(explicitGlobal || symbol.name == "gdef" || symbol.name == "xdef")
         if explicitGlobal {
-            let assignments: Set<String> = ["pagegoal","pageshrink","nullfont","fontdimen","hyphenchar","everyeof","everyhbox","everyvbox","everycr","output","pdfpageresources","setbox","wd","ht","dp","fam","uccode","lccode","mathcode","delcode","parshape","mag","mathchardef","read","readline","endlinechar","newlinechar","global","long","outer","protected","chardef","dimen","dimendef","count","countdef","advance","multiply","divide","def","edef","gdef","xdef","let","futurelet","escapechar","catcode","makeatletter","makeatother","sfcode","spacefactor","newdimen","newlength","setlength","addtolength","newcommand","providecommand","renewcommand"]
+            let assignments: Set<String> = ["prevdepth","pagegoal","pageshrink","nullfont","fontdimen","hyphenchar","everyeof","everyhbox","everyvbox","everycr","output","pdfpageresources","setbox","wd","ht","dp","fam","uccode","lccode","mathcode","delcode","parshape","mag","mathchardef","read","readline","endlinechar","newlinechar","global","long","outer","protected","chardef","dimen","dimendef","count","countdef","advance","multiply","divide","def","edef","gdef","xdef","let","futurelet","escapechar","catcode","makeatletter","makeatother","sfcode","spacefactor","newdimen","newlength","setlength","addtolength","newcommand","providecommand","renewcommand"]
             guard let name = symbol.name, name == "font" || (engineProfile == .pTeX && name == "kchardef") || assignments.contains(name) || (supportsFontCharacterWidth && FontProtrusionCode.primitives.contains(name)) || Self.interactionModePrimitives.contains(name) || (engineProfile.isJapanese && ["jfam", "kcatcode", "kansujichar", "jfont", "tfont", "font", "kanjiskip", "xkanjiskip", "autoxspacing", "noautoxspacing", "xspcode", "inhibitxspcode", "autospacing", "noautospacing", "prebreakpenalty", "postbreakpenalty", "jcharwidowpenalty"].contains(name)) || ["muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","skip","skipdef","newskip","toks","toksdef","newtoks"].contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil else { throw fail("Invalid assignment after global prefix") }
         }
         if symbol == .loaderBoundary { return }
@@ -890,7 +890,9 @@ extension EngineJob {
             if fontProfile == .bundled { emit(.discretionaryHyphen(t.point)) }
             else { emit(.discretionary(implicitDiscretionary(at: t.point), t.point)) }
         case "pagegoal", "pageshrink": try assignPageDimension(name, value: scanDimension())
-        case "prevdepth": emit(.setPreviousDepth(try scanDimension(), t.point))
+        case "prevdepth":
+            guard !inMathMode else { throw fail("Previous depth is defined only in vertical mode") }
+            emit(.setPreviousDepth(try scanDimension(), t.point))
         case "vskip":
             let value = try readGlue()
             if try !queueExplicitOutputNode(.glue(value), at: t.point) { emit(.addVerticalGlue(value)) }
