@@ -11,7 +11,7 @@ private let version = "0.43.0-prototype"
 let help = """
 Baren \(version) · experimental Swift typesetter
   baren build FILE.tex [-o DIRECTORY] [--max-passes 1...8] [--emit html,json,pdf,dvi] [--texmf DIRECTORY]
-  baren diagnose FILE.tex [--engine-profile standard|pdftex|dvi|ptex|uptex] [--texmf DIRECTORY]
+  \(diagnoseUsage)
   baren check FILE.tex [--max-passes 1...8] [--texmf DIRECTORY]
   baren bibtex FILE.aux [--texmf DIR]    Write the generated .bbl to standard output
   baren index FILE.idx [--index-style STYLE.ist]  Write the generated .ind to standard output
@@ -19,7 +19,9 @@ Baren \(version) · experimental Swift typesetter
   baren project FILE.tex [--font-profile bundled|computer-modern] [--texmf DIRECTORY] [--max-passes 1...8] > project.json
   baren project FILE.tex --replay-stop [options] > stop.json   Capture inputs for one failure (exit 1).
   build, check and project accept --timeout-ms MILLISECONDS for the complete compilation.
-  build, check, project, bench and diagnose accept --latex-engine NAME or --engine-profile standard|pdftex|dvi|ptex|uptex.
+  build, check, project, bench and diagnose accept --latex-engine NAME and compatible --engine-profile values.
+  --latex-engine pdflatex defaults to standard (pdfoutput=0).
+  For the direct PDF graphics driver, add --engine-profile pdftex (pdfoutput=1) to build and project.
   The available engine names are latex, pdflatex, uplatex, platex, xelatex and lualatex. See baren engines for availability.
   Use --font-profile bundled|computer-modern to select the Latin font profile.
   build, check and project accept --bibtex to generate the bibliography between passes.
@@ -32,7 +34,7 @@ Baren \(version) · experimental Swift typesetter
   baren inspect-xdv FILE.xdv                Inspect the native glyph records in XeTeX v7 XDV
   baren shape-text FONT TEXT [--direction ltr|rtl] [--feature liga=0]  Position one OpenType run
   baren write-xdv PAGE-RECORDS.json -o OUTPUT.xdv  Write positioned native glyphs to XeTeX v7 XDV
-  baren engines                              List LaTeX engines and their available profiles as JSON
+  baren engines                              List LaTeX engines and their default profiles as JSON
   baren --version
 HTML and page JSON are always written. Add pdf to use the Linux WebKitGTK print
 bridge. DISPLAY is required (e.g. xvfb-run -a baren build ... --emit pdf).
