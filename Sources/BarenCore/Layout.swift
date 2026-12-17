@@ -3367,37 +3367,10 @@ struct ParagraphLayout {
             // the contribution list until an actual box arrives; a later glue,
             // clearpage, or end of input must not manufacture an empty sheet.
             if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
-               remainingRules.allSatisfy({ $0.positionedSpecial != nil || $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil || $0.rotationAnchorID != nil }) {
-                let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
-                var prefix: [LayoutMark] = []
-                for step in order {
-                    switch step.kind {
-                    case "rule":
-                        let rule = remainingRules[step.index - cut.rules]
-                        if let id = rule.deferredIO {
-                            prefix.append(rule.savesPosition ? .savePosition(id) : .write(id))
-                            verticalIOFlex.removeValue(forKey: id)
-                        } else if let value = rule.positionedSpecial { prefix.append(.positionedSpecial(value)) }
-                        else if let special = rule.pgf { prefix.append(.pgf(special)) }
-                        else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
-                        else if let special = rule.documentView { prefix.append(.documentView(special)) }
-                        else if let id = rule.rotationAnchorID { prefix.append(.anchor(id)) }
-                    case "colorPush": prefix.append(.color(step.ink.map(DVIColorSpecial.pushRGB) ?? .push(step.index)))
-                    case "colorPop": prefix.append(.color(.pop))
-                    case "colorSet": prefix.append(.color(step.ink.map(DVIColorSpecial.setRGB) ?? .set(step.index)))
-                    case "postScriptBlack": prefix.append(.color(.postScriptBlack))
-                    case "ignoredPostScriptBlack": prefix.append(.color(.ignoredPostScriptBlack))
-                    case "postScriptRGB":
-                        prefix.append(.color(step.ink.map(DVIColorSpecial.postScriptComponents) ?? .postScriptRGB(step.index)))
-                    case "ignoredPostScriptRGB":
-                        prefix.append(.color(step.ink.map(DVIColorSpecial.ignoredPostScriptComponents) ?? .ignoredPostScriptRGB(step.index)))
-                    default: throw BarenError("Unsupported painting operation in a carried vertical prefix")
-                    }
-                }
-                let markedAnchors = Set(remainingRules.compactMap(\.rotationAnchorID))
-                prefix.append(contentsOf: remainingAnchors.filter { !markedAnchors.contains($0.id) }.map { .anchor($0.id) })
-                prefix.append(contentsOf: remainingMarks.map { .pageMark($0) })
-                pendingMarks.insert(contentsOf: prefix, at: customPrefix.count)
+               let prefix = try CarriedPagePrefix(rules: remainingRules, ruleOffset: cut.rules,
+                                                  order: remainingOrder, anchors: remainingAnchors,
+                                                  pageMarks: remainingMarks) {
+                restorePrefix(prefix, at: customPrefix.count)
                 nativeColumnNodes += remainingNativeNodes.filter { !$0.discardableAtPageTop }
                 previousLine = nil
                 return nil
@@ -3537,6 +3510,13 @@ struct ParagraphLayout {
             }
             return nil
         }
+    }
+
+    private mutating func restorePrefix(_ prefix: CarriedPagePrefix, at index: Int) {
+        for mark in prefix.marks {
+            if let id = mark.deferredOperationID { verticalIOFlex.removeValue(forKey: id) }
+        }
+        pendingMarks.insert(contentsOf: prefix.marks, at: index)
     }
 
     private func runningText(_ mark: RunningHeadText, atRight right: Bool, font: BarenFontFace, size footerSize: Int64,
