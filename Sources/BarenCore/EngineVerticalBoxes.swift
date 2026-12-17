@@ -386,74 +386,8 @@ extension EngineJob {
         guard document, pageProfileActive, !inTwoColumns, !usesBuiltinDocumentClass,
               state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
               !explicitOutput.tracksListTail, !explicitOutput.hasPending, !scanningInternalVerticalList,
-              pageProbe?.canQueueNativeBreakList == true, pageProbeIndex == events.count else { return false }
-        // A forced break followed by another box must stay on this
-        // builder, even when there is only one break in the list.
-        var sawBreak = false
-        var eligible = pageProbe?.hasPendingNativeSplice == true
-        // An adjacent list after a box extends an existing column. Keep
-        // its actual glue, leaders, rules and stream nodes on that column
-        // without building the preceding page early. A pending cut alone
-        // cannot establish this context for the following list.
-        let followsBox = pageProbe?.nativeSpliceEndsInBox == true
-        // Keep material needing a separate placement or write handoff on
-        // the existing path. Never change only a prefix of the source list.
-        var afterBox = false
-        var needsFollowingBox = false
-        for (index, node) in contents.enumerated() {
-            switch node {
-            case .box(let box):
-                guard box.canSpliceOnOuterList, box.contentOffset == 0 else { return false }
-                if !box.writes.isEmpty || !box.rawWrites.isEmpty {
-                    // The first list and every continuation own their
-                    // writes identically. appendStoredBox remaps each copy
-                    // before the page builder reaches any of its breaks.
-                    guard box.rawWrites.allSatisfy(Set(box.writes).contains),
-                          box.writes.allSatisfy({ id in
-                              switch io.storedWrites[id]?.operation {
-                              case .write: return true
-                              case .open, .close: return followsBox
-                              default: return false
-                              }
-                          }) else { return false }
-                }
-                afterBox = true
-                needsFollowingBox = false
-                if sawBreak { eligible = true }
-            case .penalty(let value) where value <= -10_000:
-                sawBreak = true
-            case .glue where followsBox, .kern where followsBox, .rule where followsBox:
-                break
-            case .deferredIO(let id, false, _) where followsBox:
-                switch io.storedWrites[id]?.operation {
-                case .write, .open, .close: break
-                default: return false
-                }
-            case .glue(let glue, nil):
-                // Keep every individual break opportunity. For example,
-                // paragraph glue and baseline glue can be adjacent, and
-                // a line penalty may precede the next baseline glue.
-                guard afterBox, glue.stretch.order == 0,
-                      glue.shrink.order == 0 else { return false }
-                needsFollowingBox = true
-            case .kern:
-                // An inner hbox can insert baseline glue after a kern.
-                // The kern then becomes a break opportunity. A trailing
-                // kern still needs a successor outside this list.
-                guard index > 0, index + 1 < contents.count,
-                      case .box = contents[index - 1] else { return false }
-                switch contents[index + 1] {
-                case .box, .glue: needsFollowingBox = true
-                default: return false
-                }
-            case .penalty: break
-            case .mark, .previousDepth:
-                guard !needsFollowingBox else { return false }
-                afterBox = false
-            default: return false
-            }
-        }
-        guard eligible, !needsFollowingBox else { return false }
+              pageProbeIndex == events.count, let context = pageProbe?.nativeSpliceContext,
+              context.accepts(contents, writes: io.storedWrites) else { return false }
         guard contents.count <= NativeSourceContributions.limit else {
             throw EngineDiagnostic(point: point, reason: "Native source contribution limit exceeded")
         }
