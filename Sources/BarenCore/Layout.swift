@@ -5639,115 +5639,136 @@ struct ParagraphLayout {
             cursor += pendingSpacing.width
         }
 
-        func paintLine(_ number: Int, line: ParagraphLineBox, verticalPenalty: Int64) throws -> Int64 {
-            let selected = line.selected, outerBox = line.outerBox
-            let height = line.height, depth = line.depth
-            let end = selected.range.upperBound
-            let boxStart = currentCut()
-            let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
-            if number == 0 { activeParagraphGlue = nil }
-            pendingSpacing.consumeGeometry()
-            verticalTail.clearGlue()
-            observeVerticalNode(1)
-            let lineMeasure = selected.measure ?? LineMeasure(indentSP: 0, widthSP: measure)
-            if packedParagraph != nil {
-                lineCapture = ParagraphLineCapture(.packed)
-            } else if capturesNativeLines, enclosingLayouts.isEmpty || retainsFloatNodes,
-                      !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
-                if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
-                    lineCapture = ParagraphLineCapture(.native(origin: left + lineMeasure.indentSP))
-                }
-                if recordsNativeColumnNodes {
-                    appendNativeInterlineGlue(height: height, previousDepth: previousLine?.depth)
-                }
-            }
-            lineMigrations.beginLine()
-            defer { lineMigrations.endLine() }
-            // Packed paragraph fragments are local to their line box. The
-            // vertical list applies its shift when the box itself is painted.
-            let storedIndent = packedParagraph == nil ? 0 : lineMeasure.indentSP
-            let origin = left + lineMeasure.indentSP - storedIndent + (outerBox?.horizontalShift ?? 0)
-            var placement = try ParagraphLinePlacement(line: selected, origin: origin,
-                                                       leftSkip: paragraphParameters.lineSettings.left)
-            let contents = ParagraphLineContents(words, in: selected.range)
-            let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries
-                ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
-                                           fallbackSource: packedParagraph?.source) : nil
-            if centered { placement.center(naturalWidth: contents.naturalWidth, in: measure) }
-            for i in contents.words.indices {
-                let word = contents.words[i]
-                if i > contents.words.startIndex { try placement.addSpace(before: word) }
-                try paintWord(word, using: &placement, height: height, depth: depth, role: role)
-            }
-            // Contents is a slice of these same words with leading discardables
-            // removed. The selected breakpoint belongs to the untrimmed range.
-            if end < words.count, let hyphen = words[end - 1].hyphenAtBreak {
-                let x = placement.x
-                // An explicit or automatic hyphen is a text fragment,
-                // with no mark or adjustment. It bypasses paintWord, so
-                // include its advance exactly once in either retained list.
-                lineCapture?.append(hyphen, at: x, gapSize: textFaces.active.size)
-                let run = GlyphRun(text: hyphen.text, xSP: x, ySP: cursor, sizeSP: hyphen.size,
-                                   advanceSP: hyphen.width, role: role, link: hyphen.link, source: hyphen.source,
-                                   fontFace: hyphen.font == .regular ? nil : hyphen.font)
-                pages[pages.count - 1].appendRun(run)
-                placement.addHyphen(hyphen)
-            }
-            if let capture = lineCapture {
-                lineCapture = nil
-                switch capture.destination {
-                case .packed:
-                    guard packedParagraph != nil else { throw BarenError("Missing paragraph for a packed line") }
-                    // Append in place so prior lines are not copied for each new line.
-                    let lineSize = textFaces.active.size
-                    packedParagraph?.append(capture.word, raw: rawLine, precedingPenalty: verticalPenalty,
-                                            measure: lineMeasure, height: height, depth: depth, size: lineSize)
-                case .native(let origin):
-                    let actualMeasure = flushingOuterVerticalBox
-                        ? LineMeasure(indentSP: 0, widthSP: capture.word.width) : lineMeasure
-                    try deliverNativeLine(capture.word, originX: origin, measure: actualMeasure,
-                                          height: height, depth: depth, penalty: verticalPenalty, raw: nativeOuterBoxRaw,
-                                          marginPacked: selected.margins != nil, source: line.source)
-                }
-            }
-            if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
-                guard plan.count == 1 else {
-                    throw BarenError("A stored outer box was split into multiple native lines")
-                }
-                nativeColumnNodes.append(.box(material))
-            }
-            let x = try placement.endPosition(final: end == words.count, settings: paragraphParameters.lineSettings) + storedIndent
-            let lastWidth = x - left
-            let excess = x - left - lineMeasure.indentSP - lineMeasure.widthSP
-            if excess > 0 && warnings.count < 100 {
-                warnings.append("Overfull line on page \(pages.count), \(excess) sp")
-            }
-            let contribution = line.widthContribution(measure: lineMeasure,
-                paintedOuterWidth: flushingOuterVerticalBox ? lastWidth : nil, storedShift: nativeOuterStoredBox?.shift ?? 0)
-            boxes.append(PageBox(start: boxStart, baseline: cursor, height: height, depth: depth,
-                                 cumulativeFlex: flex, widthContribution: contribution))
-            pendingSpacing.canBreakAtGlue = true
-            hasBody = true
-            previousDepthOverride = nil
-            previousLine = (cursor, depth, 0)
-            lastBodyDepth = depth
-            cursor += max(0, leading)
-            return lastWidth
-        }
-
         var lastWidth: Int64 = 0
         for (number, selected) in plan.enumerated() {
             let start = selected.range.lowerBound, end = selected.range.upperBound
             let penalty = try breakBeforeLine(number, start: start)
             let line = ParagraphLineBox(selected, in: words, outerBox: flushingOuterVerticalBox ? nativeOuterStoredBox?.box : nil)
             try positionBaseline(for: line)
-            lastWidth = try paintLine(number, line: line, verticalPenalty: penalty)
+            lastWidth = try paintLine(line, number: number, in: plan, beginsNewParagraph: beginsNewParagraph,
+                                      verticalPenalty: penalty, role: role)
             try migrateLine(endingAt: end)
         }
         previousLine?.paragraphSkip = paragraphSkip
         cursor += paragraphSkip
         word = ParagraphWord()
         words.removeAll(keepingCapacity: true)
+        return lastWidth
+    }
+
+    // Keep the capture work separate from the text loop. A prebuilt
+    // outer box still needs interline glue but already owns its material.
+    private mutating func beginLineCapture(origin: Int64, height: Int64) {
+        if packedParagraph != nil {
+            lineCapture = ParagraphLineCapture(.packed)
+        } else if capturesNativeLines, enclosingLayouts.isEmpty || retainsFloatNodes,
+                  !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
+            if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
+                lineCapture = ParagraphLineCapture(.native(origin: origin))
+            }
+            if recordsNativeColumnNodes {
+                appendNativeInterlineGlue(height: height, previousDepth: previousLine?.depth)
+            }
+        }
+    }
+
+    private mutating func paintLineContents(_ contents: ParagraphLineContents, of line: ParagraphLineBox,
+                                            using placement: inout ParagraphLinePlacement, role: String) throws {
+        if centered { placement.center(naturalWidth: contents.naturalWidth, in: measure) }
+        for i in contents.words.indices {
+            let word = contents.words[i]
+            if i > contents.words.startIndex { try placement.addSpace(before: word) }
+            try paintWord(word, using: &placement, height: line.height, depth: line.depth, role: role)
+        }
+        // Contents is a slice of these same words with leading discardables
+        // removed. The selected breakpoint belongs to the untrimmed range.
+        if !contents.isFinal, let last = line.selected.range.last, let hyphen = words[last].hyphenAtBreak {
+            let x = placement.x
+            // An explicit or automatic hyphen is a text fragment,
+            // with no mark or adjustment. It bypasses paintWord, so
+            // include its advance exactly once in either retained list.
+            lineCapture?.append(hyphen, at: x, gapSize: textFaces.active.size)
+            let run = GlyphRun(text: hyphen.text, xSP: x, ySP: cursor, sizeSP: hyphen.size,
+                               advanceSP: hyphen.width, role: role, link: hyphen.link, source: hyphen.source,
+                               fontFace: hyphen.font == .regular ? nil : hyphen.font)
+            pages[pages.count - 1].appendRun(run)
+            placement.addHyphen(hyphen)
+        }
+    }
+
+    @inline(never)
+    private mutating func finishLineCapture(_ line: ParagraphLineBox, lineMeasure: LineMeasure,
+                                            packedRaw: ParagraphWord?, penalty: Int64, lineCount: Int) throws {
+        if let capture = lineCapture {
+            lineCapture = nil
+            switch capture.destination {
+            case .packed:
+                guard packedParagraph != nil else { throw BarenError("Missing paragraph for a packed line") }
+                // Append in place so prior lines are not copied for each new line.
+                let lineSize = textFaces.active.size
+                packedParagraph?.append(capture.word, raw: packedRaw, precedingPenalty: penalty,
+                                        measure: lineMeasure, height: line.height, depth: line.depth, size: lineSize)
+            case .native(let origin):
+                let actualMeasure = flushingOuterVerticalBox
+                    ? LineMeasure(indentSP: 0, widthSP: capture.word.width) : lineMeasure
+                try deliverNativeLine(capture.word, originX: origin, measure: actualMeasure,
+                                      height: line.height, depth: line.depth, penalty: penalty, raw: nativeOuterBoxRaw,
+                                      marginPacked: line.selected.margins != nil, source: line.source)
+            }
+        }
+        if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
+            guard lineCount == 1 else {
+                throw BarenError("A stored outer box was split into multiple native lines")
+            }
+            nativeColumnNodes.append(.box(material))
+        }
+    }
+
+    // Do not merge the painter's temporary words into the caller that
+    // also runs the page builder and the output routine between lines.
+    @inline(never)
+    private mutating func paintLine(_ line: ParagraphLineBox, number: Int, in plan: ParagraphLinePlan,
+                                    beginsNewParagraph: Bool, verticalPenalty: Int64, role: String) throws -> Int64 {
+        let height = line.height, depth = line.depth
+        let boxStart = currentCut()
+        let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
+        if number == 0 { activeParagraphGlue = nil }
+        pendingSpacing.consumeGeometry()
+        verticalTail.clearGlue()
+        observeVerticalNode(1)
+        let position = ParagraphLineBox.HorizontalPosition(line, left: left, defaultWidth: measure,
+                                                            packing: packedParagraph != nil)
+        beginLineCapture(origin: position.lineOrigin, height: height)
+        lineMigrations.beginLine()
+        defer {
+            lineCapture = nil
+            lineMigrations.endLine()
+        }
+        var placement = try ParagraphLinePlacement(line: line.selected, origin: position.paintOrigin,
+                                                   leftSkip: paragraphParameters.lineSettings.left)
+        let contents = ParagraphLineContents(words, in: line.selected.range)
+        let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries
+            ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
+                                       fallbackSource: packedParagraph?.source) : nil
+        try paintLineContents(contents, of: line, using: &placement, role: role)
+        try finishLineCapture(line, lineMeasure: position.measure, packedRaw: rawLine,
+                              penalty: verticalPenalty, lineCount: plan.count)
+        let x = try placement.endPosition(final: contents.isFinal, settings: paragraphParameters.lineSettings)
+        let lastWidth = position.width(endingAt: x)
+        let excess = position.excess(width: lastWidth)
+        if excess > 0 && warnings.count < 100 {
+            warnings.append("Overfull line on page \(pages.count), \(excess) sp")
+        }
+        let contribution = line.widthContribution(measure: position.measure,
+            paintedOuterWidth: flushingOuterVerticalBox ? lastWidth : nil, storedShift: nativeOuterStoredBox?.shift ?? 0)
+        boxes.append(PageBox(start: boxStart, baseline: cursor, height: height, depth: depth,
+                             cumulativeFlex: flex, widthContribution: contribution))
+        pendingSpacing.canBreakAtGlue = true
+        hasBody = true
+        previousDepthOverride = nil
+        previousLine = (cursor, depth, 0)
+        lastBodyDepth = depth
+        cursor += max(0, leading)
         return lastWidth
     }
 
