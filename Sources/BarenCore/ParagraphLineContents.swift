@@ -1,0 +1,141 @@
+import BarenParagraph
+
+/// Words that remain after a line break. The first line keeps its initial
+/// material. Later lines discard leading break nodes and the glue before the
+/// first retained word. Keep the original indices for packed spans and marks.
+struct ParagraphLineContents {
+    let words: ArraySlice<ParagraphWord>
+    let isFinal: Bool
+
+    init(_ paragraph: [ParagraphWord], in range: Range<Int>) {
+        var first = range.lowerBound
+        if first > 0 {
+            while first < range.upperBound && paragraph[first].isDiscardableAtLineStart { first += 1 }
+        }
+        words = paragraph[first..<range.upperBound]
+        isFinal = range.upperBound == paragraph.count
+    }
+
+    /// Natural extent of the retained material, without the paragraph skips.
+    var naturalWidth: Int64 {
+        var width: Int64 = 0
+        for i in words.indices {
+            width += words[i].width
+            if i > words.startIndex {
+                width += words[i].gapBefore
+                for glue in words[i].additionalLeading { width += glue.widthSP }
+            }
+        }
+        return width
+    }
+
+    /// The last line updates the observable TeX badness before page building.
+    /// Include internal glue, even in math, with the same skip order as hpack.
+    func finalPackingBadness(width: Int64, settings: LineBreakSettings) throws -> Int64 {
+        guard isFinal else { throw BarenError("Expected the last line of a paragraph") }
+        let natural = settings.left.widthSP + settings.right.widthSP + settings.lastLineFill.widthSP + naturalWidth
+        var elasticity = LineElasticity()
+        elasticity.add(settings.left)
+        elasticity.add(settings.right)
+        elasticity.add(settings.lastLineFill)
+        for i in words.indices {
+            if i > words.startIndex {
+                elasticity.add(words[i].leadingGlue)
+                for glue in words[i].additionalLeading { elasticity.add(glue) }
+            }
+            for fragment in words[i].fragments { fragment.addElasticity(to: &elasticity) }
+        }
+        return try elasticity.packingBadness(shortfallSP: width - natural, hasNodes: true)
+    }
+
+    // Retain the unadjusted horizontal nodes before drawing turns glue into
+    // absolute gaps. A later unhbox must be able to change the glue ratio,
+    // inspect/remove the real tail, and detach a nested box with its own list.
+    // Math conversion, discretionary alternatives, Japanese boundaries and
+    // migrated vertical material require additional node metadata; those
+    // packed lines keep their existing explicit unpacking boundary.
+    func unadjustedNodes(settings: LineBreakSettings, size: Int64, fallbackSource: SourcePoint?) -> ParagraphWord? {
+        let first = words.startIndex, end = words.endIndex
+        guard first < end,
+              let point = words.lazy.compactMap({ $0.fragments.first?.source }).first
+                ?? fallbackSource else { return nil }
+        var raw = ParagraphWord()
+        func appendGlue(_ glue: TeXGlue) {
+            raw.fragments.append(Fragment(flexGlue: glue, text: "", source: point,
+                                          link: nil, size: size, width: glue.widthSP))
+            raw.width += glue.widthSP
+        }
+        if settings.left != TeXGlue() { appendGlue(settings.left) }
+        for i in first..<end {
+            let original = words[i]
+            // The old paragraph representation does not retain termination
+            // surgery for a direct glue-only tail. Do not expose that glue
+            // as though it survived TeX's paragraph-end replacement.
+            if isFinal, i + 1 == end, !original.endsWithExplicitPenalty,
+               original.fragments.last?.flexGlue != nil,
+               !original.packedSpans.contains(where: { $0.key + $0.value.count == original.fragments.count }) {
+                return nil
+            }
+            guard !original.hasUnretainedLeadingMaterial, !original.leadingEndsInKern,
+                  original.japaneseBoundary == nil, !original.hasUnboxedJapanese,
+                  original.retainedJapaneseTail == nil, original.trailingMathOffAfterDiscretionary == nil,
+                  original.verticalAdjustments.isEmpty, !original.endsWithMathPenalty else { return nil }
+            if i > first {
+                if original.hasLeadingGap {
+                    appendGlue(original.leadingGlue)
+                }
+                for glue in original.additionalLeading { appendGlue(glue) }
+            }
+            raw.height = max(raw.height, original.height)
+            raw.depth = max(raw.depth, original.depth)
+            raw.boxNestingDepth = max(raw.boxNestingDepth, original.boxNestingDepth)
+            var offset = 0
+            while offset < original.fragments.count {
+                if let span = original.packedSpans[offset] {
+                    guard span.count > 0, offset + span.count <= original.fragments.count else { return nil }
+                    raw.packedSpans[raw.fragments.count] = span
+                    for fragment in original.fragments[offset ..< offset + span.count] {
+                        raw.fragments.append(fragment)
+                        raw.width += fragment.width
+                    }
+                    offset += span.count
+                    continue
+                }
+                let fragment = original.fragments[offset]
+                offset += 1
+                guard fragment.verticalAdjustment == nil, fragment.japanese == nil,
+                      !fragment.endsJapaneseBox, !fragment.isInlineMathBoundary,
+                      fragment.formula == nil else { return nil }
+                switch fragment.mark {
+                case .footnote?, .float?, .pageMark?: return nil
+                default: break
+                }
+                // Empty breaker segments are not TeX kern nodes. A real
+                // zero-width kern, indent, glue, or whatsit must survive.
+                if fragment.text.isEmpty, fragment.width == 0, !fragment.explicitKern,
+                   !fragment.paragraphIndent, fragment.flexGlue == nil,
+                   fragment.horizontalPenalty == nil, fragment.verticalRule == nil,
+                   fragment.encodedGlyph == nil, fragment.leader == nil, fragment.mark == nil { continue }
+                if let prefix = original.leaderPrefixExtents[offset - 1] {
+                    raw.leaderPrefixExtents[raw.fragments.count] = prefix
+                }
+                raw.fragments.append(fragment)
+                raw.width += fragment.width
+            }
+            // A selected penalty disappears at a line break. Penalties
+            // inside the line and before the paragraph-end fill remain.
+            if original.endsWithExplicitPenalty && (i + 1 < end || isFinal) {
+                raw.fragments.append(Fragment(horizontalPenalty: original.breakPenalty,
+                    text: "", source: point, link: nil, size: size, width: 0))
+            }
+        }
+        if isFinal {
+            raw.fragments.append(Fragment(horizontalPenalty: 10_000,
+                text: "", source: point, link: nil, size: size, width: 0))
+            appendGlue(settings.lastLineFill)
+        }
+        // TeX appends rightskip even when its width and elasticity are zero.
+        appendGlue(settings.right)
+        return raw
+    }
+}
