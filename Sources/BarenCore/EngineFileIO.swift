@@ -110,7 +110,7 @@ extension EngineJob {
         if seenInputs.insert(path).inserted { inputs.append(path) }
     }
 
-    func virtualSource(_ name: String) throws -> ResolvedInput? {
+    func virtualSource(_ name: String, conditional: Bool = false) throws -> ResolvedInput? {
         let path = try ProjectInputs.relativePath(name)
         try checkVirtualPathSpelling(path)
         if let item = io.convertedEPS[path] {
@@ -120,7 +120,7 @@ extension EngineJob {
             io.pathSpellings[path] = path
             return ResolvedInput(path: path, file: .text(text), origin: path)
         }
-        let input = try project.readIfPresent(name)
+        let input = try project.readIfPresent(name, conditional: conditional)
         if io.captureInputs, let input {
             io.captured[path] = input.file
             io.origins[path] = input.origin

@@ -111,7 +111,7 @@ enum ProjectInputs {
         return (file.path, try file.text)
     }
 
-    func readIfPresent(_ name: String) throws -> ResolvedInput? {
+    func readIfPresent(_ name: String, conditional: Bool = false) throws -> ResolvedInput? {
         let relative = try Self.relativePath(name)
         try checkPathSpelling(relative)
         // A leading ./ is a lookup instruction, even though the resolved path
@@ -121,7 +121,7 @@ enum ProjectInputs {
         switch self {
         case let .recording(base, dependencies):
             do {
-                let input = try base.readIfPresent(query)
+                let input = try base.readIfPresent(query, conditional: conditional)
                 dependencies.record(query, input)
                 return input
             } catch {
@@ -139,9 +139,9 @@ enum ProjectInputs {
             return ResolvedInput(path: relative, file: file, origin: origin, isDistribution: distributed, modificationTime: times[relative])
         #if !os(WASI)
         case .directory(let root):
-            return try Self.readDisk(relative, root: root)
+            return try Self.readDisk(relative, root: root, conditional: conditional)
         case let .distribution(root, tree):
-            if let local = try Self.readDisk(relative, root: root) { return local }
+            if let local = try Self.readDisk(relative, root: root, conditional: conditional) { return local }
             if projectOnly { return nil }
             return try tree.read(relative).map { ResolvedInput(path: relative, file: $0.file, origin: $0.origin, isDistribution: true, modificationTime: $0.modificationTime) }
         #endif
@@ -180,9 +180,10 @@ enum ProjectInputs {
         return .directory(directory)
     }
 
-    static func readDisk(_ name: String, root: URL) throws -> ResolvedInput? {
+    static func readDisk(_ name: String, root: URL, conditional: Bool = false) throws -> ResolvedInput? {
         let relative = try relativePath(name)
-        let url = root.appendingPathComponent(relative).standardizedFileURL.resolvingSymlinksInPath()
+        let candidate = root.appendingPathComponent(relative)
+        let url = candidate.standardizedFileURL.resolvingSymlinksInPath()
         let prefix = root.path == "/" ? "/" : root.path + "/"
         guard url.path.hasPrefix(prefix) else { throw BarenError("Input is outside project: " + name) }
         let path = String(url.path.dropFirst(prefix.count))
@@ -192,6 +193,11 @@ enum ProjectInputs {
             if error.domain == NSCocoaErrorDomain && [4,260].contains(error.code) { return nil }
             throw BarenError("Cannot inspect project file: " + name)
         }
+        // A directory is not a TeX file candidate. Continue the conditional
+        // search only for an actual in-project directory, never through an
+        // alias. Unknown types, oversized files and read errors still fail.
+        if conditional, attr[.type] as? FileAttributeType == .typeDirectory,
+           candidate.path.utf8.elementsEqual(url.path.utf8) { return nil }
         guard attr[.type] as? FileAttributeType == .typeRegular,
               let size = attr[.size] as? NSNumber, size.int64Value <= Int64(Self.fileLimit) else {
             throw BarenError("Input must be a regular file of at most 1 MiB: " + name)
