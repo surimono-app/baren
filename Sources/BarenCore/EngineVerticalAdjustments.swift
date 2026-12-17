@@ -2,8 +2,25 @@
 // Keep finite and higher-order glue components and their original order.
 public enum OuterAdjustmentNode: Sendable {
     case penalty(Int64)
+    case mark(TeXPageMark, SourcePoint)
     case glue(TeXGlue)
     case zeroHeightRule(Int)
+    case spacer(StoredBoxSnapshot)
+}
+
+private extension StoredHorizontalBox {
+    // Zero width is not evidence of an empty box. Accept a vertical
+    // list composed entirely of plain glue. Horizontal boxes also need
+    // the original, unflattened list check at the point of migration.
+    var canBeAdjustmentSpacer: Bool {
+        guard width == 0, horizontalShift == 0, writes.isEmpty, rawWrites.isEmpty,
+              trailingAdjustments.isEmpty, strutRule == nil, representedVerticalNodeType == nil else { return false }
+        guard let verticalList else { return true }
+        return verticalList.allSatisfy {
+            if case .glue(_, nil) = $0 { return true }
+            return false
+        }
+    }
 }
 
 extension EngineJob {
@@ -37,11 +54,18 @@ extension EngineJob {
                 case let .glue(glue, nil):
                     if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
                     material?.append(.glue(glue))
+                case let .mark(mark, source):
+                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
+                    material?.append(.mark(mark, source))
+                case let .box(child) where child.canBeAdjustmentSpacer:
+                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
+                    knownBoxMaterials[child.material] = child
+                    material?.append(.spacer(StoredBoxSnapshot(box: child)))
                 case let .rule(nil, 0, 0, source):
                     if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
                     material?.append(zeroHeightAdjustmentRule(at: source))
                 default:
-                    throw fail("Outer paragraph vertical adjustments support only penalties and plain glue, or zero-height running rules", at: point)
+                    throw fail("Outer paragraph vertical adjustments support only penalties and plain glue, marks, empty spacers or zero-height running rules", at: point)
                 }
             }
             if let material { emit(.outerParagraphMaterial(box.id, material, point)) }

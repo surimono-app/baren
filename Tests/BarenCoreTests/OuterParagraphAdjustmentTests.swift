@@ -71,6 +71,97 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
         XCTAssertEqual(outputPenalties(document), [-10001, -10002, -10000])
     }
 
+    private func migratedMarks(_ body: String) throws -> PageDocument {
+        let input = #"""
+        \documentclass{probe}\makeatletter\pagestyle{empty}%
+        \newtoks\SavedOutput\SavedOutput=\output
+        \output{\typeout{PFX:o:\number\outputpenalty:\topmark/\firstmark/\botmark}%
+          \typeout{PFX:m:\topmarks1/\firstmarks1/\botmarks1}\shipout\box255}%
+        \begin{document}\noindent A\#(body)B\\C\par
+        \newpage\output\SavedOutput\end{document}
+        """#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
+                                 fontProfile: .computerModern)
+    }
+
+    func testProtectionBoxesKeepOutputMessagesOnDistinctPages() throws {
+        // A protected mark is sent through a page, including when there
+        // is no visible text there. Removing either spacer loses a turn.
+        let packet = #"""
+        \setbox0\vbox to1986sp{\vfil}%
+        \nointerlineskip\copy0\penalty-10005
+        \nointerlineskip\copy0\mark{M}\penalty-10007
+        \setbox2\hbox{}\dp2=2pt\ht2=-2pt\nointerlineskip\box2\penalty-10019
+        """#
+        for body in [packet, #"\setbox4\vbox{\#(packet)}\unvbox4"#] {
+            let doc = try migratedMarks(#"\vadjust{\#(body)}"#)
+            XCTAssertEqual(texts(doc), ["AB", "", "", "C"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:o:") }, [
+                "PFX:o:-10005://", "PFX:o:-10007:/M/M", "PFX:o:-10019:M/M/M", "PFX:o:-10000:M/M/M"
+            ])
+        }
+    }
+
+    func testApparentSpacerCannotDropInkOrDeferredOperations() throws {
+        for child in [
+            #"\hbox to0pt{X\hss}"#,
+            #"\hbox{\write16{must-not-ship}}"#,
+            #"\vbox{\hbox to0pt{X\hss}}"#,
+            #"\vbox{\write16{must-not-ship}}"#,
+            #"\setbox0\hbox{X}\wd0=0pt\copy0"#,
+            #"\vbox{\mark{nested}}"#
+        ] {
+            XCTAssertThrowsError(try migratedMarks(#"\vadjust{\#(child)}"#), child) { error in
+                XCTAssertTrue(String(describing: error).contains("outer adjustment spacers") ||
+                    String(describing: error).contains("Outer paragraph vertical adjustments"), "\(child): \(error)")
+            }
+        }
+    }
+
+    func testMigratedNodeTypeAndParagraphDepthUnderStandardOutput() throws {
+        for (nodes, kind) in [
+            (#"\mark{M}"#, 5),
+            (#"\mark{M}\vbox to1986sp{\vfil}"#, 2),
+            (#"\vbox to1986sp{\vfil}\mark{M}"#, 5),
+            (#"\setbox0\hbox{}\dp0=2pt\ht0=-2pt\nointerlineskip\box0"#, 1),
+            (#"\mark{M}\penalty713"#, 13)
+        ] {
+            let input = #"""
+            \documentclass{probe}\begin{document}%
+            \noindent Ag\vadjust{\#(nodes)}\par
+            \edef\last{\number\lastnodetype/\number\prevdepth}%
+            \typeout{PFX:t:\last}\noindent B\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
+                                        fontProfile: .computerModern)
+            XCTAssertEqual(texts(doc), ["AgB"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:t:\(kind)/127431"], nodes)
+        }
+    }
+
+    func testAdjustmentMarksStraddleTheMigratedOutputPenalty() throws {
+        // article on latex and pdflatex. Output sees only the marks
+        // preceding the chosen penalty. The rest belong to the next page.
+        let doc = try migratedMarks(
+            #"\mark{P}\marks1{V}\vadjust{\marks1{X}\mark{M}\penalty-10005 \mark{N}\marks1{Y}}\marks1{W}\mark{Q}"#)
+        XCTAssertEqual(texts(doc), ["AB", "C"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10005:/P/M", "PFX:m:/V/X", "PFX:o:-10000:M/N/Q", "PFX:m:X/Y/W"
+        ])
+    }
+
+    func testAdjustmentMarksRetainExpandedTokensAndEmptyFirstMark() throws {
+        for (body, expected) in [
+            (#"\def\inner{inside}\mark{\inner}\def\inner{other}"#, "PFX:o:-10000:/inside/inside"),
+            (#"\mark{}\mark{N}"#, "PFX:o:-10000://N"),
+            (#"\mark{M}\vskip3pt\mark{N}"#, "PFX:o:-10000:/M/N")
+        ] {
+            let doc = try migratedMarks(#"\vadjust{"# + body + "}")
+            XCTAssertEqual(texts(doc), ["ABC"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [expected, "PFX:m://"], body)
+        }
+    }
+
     func testMigratingMarksKeepTheirOrderOnEitherSideOfTheBreak() throws {
         let document = try compile("mark-order")
         XCTAssertEqual(texts(document), ["AB", "C"])
@@ -371,7 +462,7 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
     }
 
     func testOtherMaterialIsDiagnosedInsteadOfDropped() throws {
-        for material in [#"\kern1pt"#, #"\mark{M}"#,
+        for material in [#"\kern1pt"#, #"\mark{M}\write16{must-not-ship}"#,
                          #"\write16{must-not-ship}"#, #"\hbox{visible}"#] {
             let input = #"\documentclass{probe}\begin{document}A\vadjust{"# + material + #"}B\end{document}"#
             XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
