@@ -384,7 +384,7 @@ struct ParagraphLayout {
     private var candidates: [PageBreakPoint] = []
     private var bestCandidate: Int?
     private var bestCost = PageBreakCost.awful
-    private var glueBreakAllowed = false
+    private var pendingSpacing = PendingVerticalSpacing()
     // TeX still exposes a glue node that the page builder discarded at the
     // top of a page. Only retained glue may be removed from pending geometry.
     // Glue from an outer vertical skip stays on TeX's contribution
@@ -404,9 +404,6 @@ struct ParagraphLayout {
         return type == 13 ? observedVerticalPenalty : 0
     }
     private var observedVerticalBoxMaterial: Int?
-    // A kern becomes a legal breakpoint only when the next node is glue;
-    // that breakpoint precedes the kern and excludes its held depth.
-    private var pendingBreakBeforeKern: (amount: Int64, outputDepth: Int64)?
     var currentLastNodeType: Int? {
         guard !horizontalMode else { return nil }
         if !pendingSourceSkips.isEmpty { return 11 }
@@ -438,7 +435,7 @@ struct ParagraphLayout {
             openFloat?.zeroDepthThrough = boundary
         }
         observedVerticalPenalty = type == 13 ? penalty : nil
-        if type != 12 { pendingBreakBeforeKern = nil }
+        if type != 12 { pendingSpacing.endKernLookahead() }
         if type == 1 || type == 3 { processedNativeSourceSpacing = false }
         observedVerticalNodeType = type
         observedVerticalBoxMaterial = material
@@ -452,24 +449,6 @@ struct ParagraphLayout {
             observedVerticalGlue = lastVerticalGlue
             hasUnremovableParagraphGlue = false
         }
-    }
-    private var pendingVerticalWidth: Int64 = 0
-    private var pendingOutputDepth: Int64 = 0
-    private var pendingVerticalFlex = PageFlex()
-    // Trailing glue remains on the contribution list until a box, penalty,
-    // or paragraph boundary runs build_page. Reads do not process it.
-    private var contributedSpacing: (width: Int64, shrink: Int64) = (0, 0)
-
-    // The physical list still needs the original glue for packing. A
-    // register read sees only the prefix TeX has moved to its current page.
-    private mutating func contributeSpacing(holdLastKern: Bool = false) {
-        var width = pendingVerticalWidth + pendingOutputDepth
-        if holdLastKern, let kern = pendingBreakBeforeKern {
-            // A trailing kern needs one node of lookahead. In particular
-            // a vertical \par itself appends no node to the list.
-            width = pendingVerticalWidth - kern.amount + kern.outputDepth
-        }
-        contributedSpacing = (width, pendingVerticalFlex.shrink)
     }
 
     // TeX contributes parskip when horizontal mode begins. Keep that exact
@@ -540,7 +519,7 @@ struct ParagraphLayout {
     var nativeSourcePageTotalBoundary: String? {
         if let outer = enclosingLayouts.last { return outer.nativeSourcePageTotalBoundary }
         return processedNativeSourceSpacing && !needPage && !boxes.isEmpty
-            && pendingVerticalWidth + pendingOutputDepth != 0
+            && pendingSpacing.width + pendingSpacing.outputDepth != 0
             ? "Page-total observation after deferred native source spacing is unsupported" : nil
     }
     private var replayingReturnedOutput = false
@@ -577,13 +556,13 @@ struct ParagraphLayout {
         // Once the first glue or kern is contributed, page_total includes
         // the depth TeX had held separately after the last box.
         let spacing = activeParagraphGlue.map {
-            pendingVerticalWidth + min(last.depth, activeMaxDepth) + $0.widthSP
-        } ?? contributedSpacing.width
+            pendingSpacing.width + min(last.depth, activeMaxDepth) + $0.widthSP
+        } ?? pendingSpacing.contributed.width
         return StandardOutputDimensions(goal: pageGoal, total: total(at: last) + spacing, shrink: currentPageShrink)
     }
 
     private var currentPageShrink: Int64 {
-        (boxes.last?.cumulativeFlex.shrink ?? 0) + contributedSpacing.shrink
+        (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingSpacing.contributed.shrink
             + (activeParagraphGlue?.shrink.amountSP ?? 0)
             + (footnoteSkip?.shrink.amountSP ?? 0) + pageShrinkAdjustment
     }
@@ -1387,15 +1366,7 @@ struct ParagraphLayout {
         case .spaceFactorCodes(let values): spaceFactorCodes = values
         case .verticalKern(let amount):
             guard !horizontalMode else { throw BarenError("A vertical kern requires vertical mode") }
-            lastVerticalGlue = nil
-            observeVerticalNode(12)
-            if !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil {
-                pendingBreakBeforeKern = (amount, pendingOutputDepth)
-                if recordsNativeColumnNodes { nativeColumnNodes.append(.kern(amount)) }
-                pendingVerticalWidth += amount
-                pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
-                glueBreakAllowed = true
-            }
+            insertVerticalKern(amount, retain: !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil)
         case let .setPreviousDepth(value, point):
             guard !horizontalMode else { throw EngineDiagnostic(point: point, reason: "Previous depth is defined only in vertical mode") }
             previousDepthOverride = value
@@ -1583,7 +1554,7 @@ struct ParagraphLayout {
             try drainPendingNativeSourceContributions()
             // A paragraph command in outer vertical mode runs build_page
             // even if there is no line to flush (for example after a skip).
-            if !horizontalMode { contributeSpacing(holdLastKern: true) }
+            if !horizontalMode { pendingSpacing.contribute(holdingLastKern: true) }
             try flush()
             horizontalMode = false
             if resumesAfterDisplay {
@@ -1667,18 +1638,15 @@ struct ParagraphLayout {
                 let flex = try nextFlex(height: 0, paragraph: false)
                 if let prev = previousLine { cursor = prev.baseline + nextBaselineDistance(depth: prev.depth, height: 0) }
                 else { cursor = firstBaseline(height: 0) }
-                cursor += pendingVerticalWidth
-                pendingVerticalWidth = 0
-                pendingOutputDepth = 0
+                cursor += pendingSpacing.width
+                pendingSpacing.consumeGeometry()
                 lastVerticalGlue = nil
                 observeVerticalNode(1)
-                pendingVerticalFlex = PageFlex()
-                contributedSpacing = (0, 0)
                 boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0, cumulativeFlex: flex, widthContribution: 0))
                 previousDepthOverride = nil
                 previousLine = (cursor, 0, 0)
                 hasBody = true
-                glueBreakAllowed = true
+                pendingSpacing.canBreakAtGlue = true
             }
         case let .centered(value): centered = value
         case let .beginCenter(top, extra, atTop):
@@ -1778,7 +1746,7 @@ struct ParagraphLayout {
                                      cumulativeFlex: try topFlex(), widthContribution: 0))
                 previousLine = (cursor, 0, 0)
                 hasBody = true
-                glueBreakAllowed = false
+                pendingSpacing.canBreakAtGlue = false
                 try insertVerticalGlue(glue)
                 try insertVerticalGlue(TeXGlue(widthSP: 0))
             } else if boxes.isEmpty {
@@ -1786,7 +1754,7 @@ struct ParagraphLayout {
             } else {
                 // In vertical mode the starred kernel form inserts a zero-height
                 // rule followed by a no-break penalty before the requested skip.
-                glueBreakAllowed = false
+                pendingSpacing.canBreakAtGlue = false
                 try insertVerticalGlue(glue)
             }
         case let .addVerticalGlue(requested):
@@ -2362,11 +2330,11 @@ struct ParagraphLayout {
         // accumulated vertical list, before the next line's baseline glue.
         let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
         if recordsNativeColumnNodes { nativeColumnNodes.append(.mark(.anchor(id), source)) }
-        placeMark(.anchor(id), at: left, y: bottom + pendingVerticalWidth)
+        placeMark(.anchor(id), at: left, y: bottom + pendingSpacing.width)
         // Intervening stretch or shrink belongs to the vertical destination,
         // even when the preceding line did not move.
         pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex =
-            (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
+            (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingSpacing.flex
         observeVerticalNode(9)
     }
 
@@ -2584,7 +2552,7 @@ struct ParagraphLayout {
             let aboveGlue = separateTag && leftTag ? nil : ((short ? skips.aboveShort : skips.above) ?? TeXGlue())
             let above = aboveGlue?.widthSP ?? 0
             if hasBody, let aboveGlue {
-                try pendingVerticalFlex.add(aboveGlue)
+                try pendingSpacing.addFlex(of: aboveGlue)
                 if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(aboveGlue)) }
             }
             below = (short ? skips.belowShort : skips.below) ?? TeXGlue()
@@ -2609,7 +2577,7 @@ struct ParagraphLayout {
                 baseline = emptyBaseline + above + baselineDistance(previousDepth: 0, height: firstHeight)
             }
         }
-        baseline += pendingVerticalWidth
+        baseline += pendingSpacing.width
         if separateTag && leftTag, let tag {
             try appendDisplayMathBox(tag, x: displayLeft, baseline: baseline,
                                      precedingPenalty: penalties.beforeDisplay, at: point)
@@ -2644,11 +2612,8 @@ struct ParagraphLayout {
         try registerMathDestinations(math, at: point)
         let boxStart = currentCut()
         let flex = try nextFlex(height: math.ascentSP, paragraph: false)
-        pendingVerticalWidth = 0
-        pendingOutputDepth = 0
+        pendingSpacing.consumeGeometry()
         lastVerticalGlue = nil
-        pendingVerticalFlex = PageFlex()
-        contributedSpacing = (0, 0)
         if recordsNativeColumnNodes {
             appendNativeInterlineGlue(height: math.ascentSP, previousDepth: boxes.last?.depth)
             // Keep the original math and its deferred operations together.
@@ -2746,18 +2711,18 @@ struct ParagraphLayout {
         } else {
             if let id = mark.deferredOperationID {
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
-                verticalIOFlex[id] = (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
-                placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
+                verticalIOFlex[id] = (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingSpacing.flex
+                placeMark(mark, at: left, y: bottom + pendingSpacing.width)
             } else if case .positionedSpecial = mark {
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
-                placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
+                placeMark(mark, at: left, y: bottom + pendingSpacing.width)
                 pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex =
-                    (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
+                    (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingSpacing.flex
             } else if openFloat != nil, case .anchor = mark {
                 // A float packs a natural vertical list. A label following
                 // its caption sits below the entire last box and any glue.
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
-                placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
+                placeMark(mark, at: left, y: bottom + pendingSpacing.width)
             } else {
                 placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
             }
@@ -2767,7 +2732,7 @@ struct ParagraphLayout {
                 // belongs to the same prefix and does not change its cost.
                 candidates[0].cut = currentCut()
             }
-            glueBreakAllowed = true
+            pendingSpacing.canBreakAtGlue = true
         }
     }
 
@@ -2837,7 +2802,7 @@ struct ParagraphLayout {
     private mutating func admitVerticalFootnote(_ note: ColumnFootnote) throws {
         try ensurePage()
         lastVerticalGlue = nil
-        glueBreakAllowed = true
+        pendingSpacing.canBreakAtGlue = true
         try admitFootnote(note)
         observeVerticalNode(4)
         // Only a fresh contribution is known to precede the first box.
@@ -2869,8 +2834,8 @@ struct ParagraphLayout {
             let added = height + (first ? note.skip.widthSP : 0)
             let classHeight = footnoteReserve - (footnoteSkip?.widthSP ?? 0) + height
             let available = needPage ? bodyColumnHeight - footnoteReserve : pageGoal
-            let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + pendingVerticalWidth } ?? 0
-            let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingVerticalFlex.shrink
+            let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + pendingSpacing.width } ?? 0
+            let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingSpacing.flex.shrink
                 + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment
             guard columnFootnotes.last?.splitAfterBox == nil else {
                 throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
@@ -2941,7 +2906,7 @@ struct ParagraphLayout {
 
     private func nextFlex(height: Int64, paragraph: Bool) throws -> PageFlex {
         guard let last = boxes.last else { return try topFlex() }
-        var flex = last.cumulativeFlex + pendingVerticalFlex
+        var flex = last.cumulativeFlex + pendingSpacing.flex
         if paragraph, !flushingOuterVerticalBox,
            let glue = activeParagraphGlue ?? pageGlues["parskip"] { try flex.add(glue) }
         if let override = previousDepthOverride, override <= -1000 * sp { return flex }
@@ -3031,13 +2996,25 @@ struct ParagraphLayout {
         }
     }
 
+    private var heldOutputDepth: Int64 { min(boxes.last?.depth ?? 0, activeMaxDepth) }
+
+    // Both source and replayed kern nodes update the last-node registers
+    // even when discarded. Only the source can belong to a captured box.
+    private mutating func insertVerticalKern(_ amount: Int64, retain: Bool) {
+        lastVerticalGlue = nil
+        observeVerticalNode(12)
+        guard retain else { return }
+        if recordsNativeColumnNodes { nativeColumnNodes.append(.kern(amount)) }
+        pendingSpacing.appendKern(amount, depth: heldOutputDepth)
+    }
+
     mutating func insertVerticalGlue(_ glue: TeXGlue, leader: VerticalLeader? = nil) throws {
         if let leader, !recordsNativeColumnNodes || columnWidth != nil || openFloat != nil
             || capturingColumnHeading != nil || applyNativeColumnOutput == nil {
             throw EngineDiagnostic(point: leader.source, reason: "Vertical leaders require a packed box or a live single column")
         }
-        if glueBreakAllowed { try considerBreak(0, atGlue: true) }
-        glueBreakAllowed = false
+        if pendingSpacing.canBreakAtGlue { try considerBreak(0, atGlue: true) }
+        pendingSpacing.canBreakAtGlue = false
         observeVerticalNode(11)
         guard !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil else {
             lastVerticalGlue = nil
@@ -3046,9 +3023,7 @@ struct ParagraphLayout {
         }
         lastVerticalGlue = glue
         if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(glue, leader: leader)) }
-        pendingVerticalWidth += glue.widthSP
-        pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
-        try pendingVerticalFlex.add(glue)
+        try pendingSpacing.appendGlue(glue, depth: heldOutputDepth)
     }
 
     // A class can add space after already-emitted vertical glue. Only the
@@ -3062,10 +3037,7 @@ struct ParagraphLayout {
                 replacement = combined
             }
             if let retained = lastVerticalGlue {
-                var oldFlex = PageFlex()
-                try oldFlex.add(retained)
-                pendingVerticalFlex = pendingVerticalFlex - oldFlex
-                pendingVerticalWidth -= retained.widthSP
+                try pendingSpacing.removeGlue(retained)
                 if recordsNativeColumnNodes {
                     if case .glue(_, .some)? = nativeColumnNodes.last {
                         // Keep the leader and cancel its glue separately.
@@ -3116,14 +3088,14 @@ struct ParagraphLayout {
 
     mutating func insertVerticalPenalty(_ penalty: Int64) throws {
         try drainPendingNativeSourceContributions()
-        contributeSpacing()
+        pendingSpacing.contribute()
         // A float or full-width introduction is a natural vertical box.
         // Preserve its penalty nodes without firing the outer page builder.
         let selectedHere = try enclosingLayouts.isEmpty && considerBreak(penalty, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
         }
-        glueBreakAllowed = false
+        pendingSpacing.canBreakAtGlue = false
         // TeX replaces a chosen breakpoint with an infinite penalty
         // before it returns that node to the contribution list.
         observeVerticalNode(13, penalty: selectedHere ? PageBreakCost.forbidden : penalty)
@@ -3140,13 +3112,13 @@ struct ParagraphLayout {
 
     private mutating func startParagraph() throws {
         try drainPendingNativeSourceContributions()
-        contributeSpacing()
+        pendingSpacing.contribute()
         previousParagraphLines = 0
         currentWordLanguage = WordLanguage(paragraphParameters)
         if !resumesAfterDisplay { previousLine?.paragraphSkip = paragraphSkip }
         holdHeadingBreak = false
         spaceFactor = 1000
-        if glueBreakAllowed { try considerBreak(0, atGlue: true) }
+        if pendingSpacing.canBreakAtGlue { try considerBreak(0, atGlue: true) }
         activeParagraphGlue = !boxes.isEmpty && !resumesAfterDisplay
             ? pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip) : nil
         if let glue = activeParagraphGlue {
@@ -3158,7 +3130,7 @@ struct ParagraphLayout {
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.glue(pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip)))
         }
-        glueBreakAllowed = false
+        pendingSpacing.canBreakAtGlue = false
         hasUnremovableParagraphGlue = true
         observeVerticalNode(11)
     }
@@ -3213,17 +3185,13 @@ struct ParagraphLayout {
                 throw EngineDiagnostic(point: note.source, reason: "Special output penalty after a split insertion is unsupported")
             }
             let generation = nativeOutputReturnGeneration
-            var width = pendingVerticalWidth
-            let flex = pendingVerticalFlex
+            let prefix = pendingSpacing.prefix(holdingLastKern: atGlue)
             var cut = currentCut()
-            var depth = pendingOutputDepth
-            if atGlue, let kern = pendingBreakBeforeKern {
-                width -= kern.amount
-                depth = kern.outputDepth
-                if recordsNativeColumnNodes, case .kern? = nativeColumnNodes.last { cut.nativeNodes -= 1 }
+            if prefix.excludesLastKern, recordsNativeColumnNodes, case .kern? = nativeColumnNodes.last {
+                cut.nativeNodes -= 1
             }
-            let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: width,
-                                      trailingFlex: flex, atGlue: atGlue, contributedDepth: depth,
+            let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: prefix.width,
+                                      trailingFlex: pendingSpacing.flex, atGlue: atGlue, contributedDepth: prefix.outputDepth,
                                       hasNativePenaltyNode: hasNativePenaltyNode && recordsNativeColumnNodes)
             let cost = remember(point)
             guard cost == PageBreakCost.awful || penalty <= -PageBreakCost.forbidden,
@@ -3240,7 +3208,7 @@ struct ParagraphLayout {
             // material ahead of it, build_page examines that same node again
             // after the returned prefix and composed suffix. A selected real
             // penalty has already become inf_penalty and is not reconsidered.
-            if selectedHere || generation == nativeOutputReturnGeneration || (atGlue && !glueBreakAllowed) {
+            if selectedHere || generation == nativeOutputReturnGeneration || (atGlue && !pendingSpacing.canBreakAtGlue) {
                 return selectedHere
             }
         }
@@ -3251,7 +3219,7 @@ struct ParagraphLayout {
         try drainPendingNativeSourceContributions()
         // LaTeX's newpage appends vfil followed by a forced break. Its glue
         // offers an ordinary breakpoint before the remaining page is ejected.
-        if glueBreakAllowed { try considerBreak(0, atGlue: true) }
+        if pendingSpacing.canBreakAtGlue { try considerBreak(0, atGlue: true) }
         if !needPage, shippedPages < pages.count {
             // LaTeX's newpage subtracts positive prevdepth before vfil
             // transfers the page's held depth into page_total. Ordinary
@@ -3260,7 +3228,7 @@ struct ParagraphLayout {
             let cancelledDepth = previous > 0 ? min(previous, maxDepth) : 0
             let outputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth) - cancelledDepth
             let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, bottomFill: true,
-                                     trailingWidth: pendingVerticalWidth, trailingFlex: pendingVerticalFlex,
+                                     trailingWidth: pendingSpacing.width, trailingFlex: pendingSpacing.flex,
                                      contributedDepth: outputDepth)
             guard !boxes.isEmpty else { try ship(at: end, observedAt: end); return PageBreakCost.forbidden }
             _ = remember(end)
@@ -3276,7 +3244,6 @@ struct ParagraphLayout {
     private mutating func clearPageHistory() {
         processedNativeSourceSpacing = false
         pageShrinkAdjustment = 0
-        contributedSpacing = (0, 0)
         activeParagraphGlue = nil
         boxes.removeAll(keepingCapacity: true)
         nativeColumnLines.removeAll(keepingCapacity: true)
@@ -3284,12 +3251,8 @@ struct ParagraphLayout {
         candidates.removeAll(keepingCapacity: true)
         bestCandidate = nil
         bestCost = PageBreakCost.awful
-        pendingVerticalWidth = 0
-        pendingOutputDepth = 0
+        pendingSpacing = PendingVerticalSpacing()
         lastVerticalGlue = nil
-        pendingBreakBeforeKern = nil
-        pendingVerticalFlex = PageFlex()
-        glueBreakAllowed = false
     }
 
     // A top float precedes the text. With no material below the text,
@@ -3511,10 +3474,10 @@ struct ParagraphLayout {
         let count = observed?.cut.boxes ?? boxes.count
         let accumulated = count == 0 ? 0 : total(at: boxes[count - 1])
         return StandardOutputDimensions(goal: pageGoal,
-            total: accumulated + (observed?.trailingWidth ?? pendingVerticalWidth)
-                + (observed?.contributedDepth ?? pendingOutputDepth),
+            total: accumulated + (observed?.trailingWidth ?? pendingSpacing.width)
+                + (observed?.contributedDepth ?? pendingSpacing.outputDepth),
             shrink: (count == 0 ? 0 : boxes[count - 1].cumulativeFlex.shrink)
-                + (observed?.trailingFlex.shrink ?? pendingVerticalFlex.shrink)
+                + (observed?.trailingFlex.shrink ?? pendingSpacing.flex.shrink)
                 + (footnoteSkip?.shrink.amountSP ?? 0) + pageShrinkAdjustment)
     }
 
@@ -3858,16 +3821,11 @@ struct ParagraphLayout {
                 try resolveInsertions(to: width)
             }
         }
-        let savedVerticalWidth = pendingVerticalWidth
-        let savedOutputDepth = pendingOutputDepth
-        let savedVerticalFlex = pendingVerticalFlex
-        let savedSpacing = contributedSpacing
+        let savedPendingSpacing = pendingSpacing
         let savedProcessedNativeSourceSpacing = processedNativeSourceSpacing
         let savedPrevious = previousLine
         let savedPreviousDepth = previousDepthOverride ?? previousLine?.depth ?? (-1000 * sp)
         let savedCursor = cursor
-        let savedGlueBreak = glueBreakAllowed
-        let savedBreakBeforeKern = pendingBreakBeforeKern
         let previousLeft = left
         let previousTop = top
         var carryOrigin: StockFootnoteCarryOrigin?
@@ -4070,12 +4028,7 @@ struct ParagraphLayout {
                 previousLine = savedPrevious
                 previousLine?.baseline += offset
                 cursor = savedCursor + offset
-                glueBreakAllowed = savedGlueBreak
-                pendingVerticalWidth = savedVerticalWidth
-                pendingOutputDepth = savedOutputDepth
-                pendingBreakBeforeKern = savedBreakBeforeKern
-                pendingVerticalFlex = savedVerticalFlex
-                contributedSpacing = savedSpacing
+                pendingSpacing = savedPendingSpacing
                 processedNativeSourceSpacing = savedProcessedNativeSourceSpacing
                 // The fresh column reserved the whole note before its lines
                 // were rebased. Measure its caller in the new frame before
@@ -4203,7 +4156,7 @@ struct ParagraphLayout {
             if enclosingLayouts.isEmpty, !boxes.isEmpty || !columnFootnotes.isEmpty { pageGoal = value }
         case let .currentPageShrink(value, includingContributions):
             if enclosingLayouts.isEmpty, !boxes.isEmpty || !columnFootnotes.isEmpty {
-                if includingContributions { contributeSpacing() }
+                if includingContributions { pendingSpacing.contribute() }
                 pageShrinkAdjustment += value - currentPageShrink
             }
         case .holdingInserts(let value): holdingInserts = value
@@ -5699,10 +5652,10 @@ struct ParagraphLayout {
         // preceding box or whatsit makes that glue a legal page break, also
         // outside display alignments. Keep any preceding whatsit on the
         // selected page instead of moving it across an earlier glue cut.
-        guard !boxes.isEmpty, glueBreakAllowed,
+        guard !boxes.isEmpty, pendingSpacing.canBreakAtGlue,
               (previousDepthOverride ?? previousLine?.depth ?? 0) > -1000 * sp else { return }
         try considerBreak(0, atGlue: true)
-        glueBreakAllowed = false
+        pendingSpacing.canBreakAtGlue = false
     }
 
     private mutating func flushVerticalBox() throws {
@@ -6748,10 +6701,8 @@ struct ParagraphLayout {
             if let glue = activeParagraphGlue {
                 // An empty paragraph leaves its already contributed parskip
                 // on the page; retain its geometry and accumulator exactly.
-                pendingVerticalWidth += glue.widthSP
-                pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
-                try pendingVerticalFlex.add(glue)
-                contributeSpacing()
+                try pendingSpacing.appendGlue(glue, depth: heldOutputDepth)
+                pendingSpacing.contribute()
                 previousLine?.paragraphSkip = 0
                 activeParagraphGlue = nil
             }
@@ -6868,7 +6819,7 @@ struct ParagraphLayout {
                 // A migrated penalty or glue can already separate the line
                 // from its next baseline skip. Only a preceding box permits
                 // a new glue breakpoint when there is no interline penalty.
-                if penalty != 0 || (glueBreakAllowed && !words[start - 1].lineBreakStarred && words[start - 1].lineBreakExtra == nil) {
+                if penalty != 0 || (pendingSpacing.canBreakAtGlue && !words[start - 1].lineBreakStarred && words[start - 1].lineBreakExtra == nil) {
                     selectedHere = try considerBreak(penalty, atGlue: penalty == 0, hasNativePenaltyNode: penalty != 0)
                 }
                 if recordsNativeColumnNodes, penalty != 0, !boxes.isEmpty {
@@ -6907,7 +6858,7 @@ struct ParagraphLayout {
                     warnings.append("Overfull first line vertically on page " + String(pages.count))
                 }
             }
-            cursor += pendingVerticalWidth
+            cursor += pendingSpacing.width
             return (line, outerBox, height, depth)
         }
 
@@ -6917,12 +6868,9 @@ struct ParagraphLayout {
             let boxStart = currentCut()
             let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
             if number == 0 { activeParagraphGlue = nil }
-            pendingVerticalWidth = 0
-            pendingOutputDepth = 0
+            pendingSpacing.consumeGeometry()
             lastVerticalGlue = nil
             observeVerticalNode(1)
-            pendingVerticalFlex = PageFlex()
-            contributedSpacing = (0, 0)
             let margins = activeProtrusion ? marginPacking[number] : nil
             var adjustment = margins?.adjustment ?? adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
@@ -7054,7 +7002,7 @@ struct ParagraphLayout {
             let running = outerBox?.hasRunningRuleWidth == true && height + depth > 0
             boxes.append(PageBox(start: boxStart, baseline: cursor, height: height, depth: depth,
                                  cumulativeFlex: flex, widthContribution: running ? nil : extent))
-            glueBreakAllowed = true
+            pendingSpacing.canBreakAtGlue = true
             hasBody = true
             previousDepthOverride = nil
             previousLine = (cursor, depth, 0)
@@ -7104,7 +7052,7 @@ struct ParagraphLayout {
                             // migrated with its final line. Unlike a standalone
                             // vertical skip it is visible to the next read,
                             // even if no following penalty consumes it.
-                            contributeSpacing()
+                            pendingSpacing.contribute()
                         case let .mark(mark, source):
                             addMark(.pageMark(.tex(mark)), source: source)
                         case let .spacer(snapshot):
@@ -7362,15 +7310,7 @@ extension ParagraphLayout {
                 try appendReturnedOutputBox(box, writes: writes, at: source)
             case .glue(let glue, let leader): try insertVerticalGlue(glue, leader: leader)
             case .kern(let amount):
-                lastVerticalGlue = nil
-                observeVerticalNode(12)
-                if !boxes.isEmpty {
-                    pendingBreakBeforeKern = (amount, pendingOutputDepth)
-                    if recordsNativeColumnNodes { nativeColumnNodes.append(.kern(amount)) }
-                    pendingVerticalWidth += amount
-                    pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
-                    glueBreakAllowed = true
-                }
+                insertVerticalKern(amount, retain: !boxes.isEmpty)
             case .penalty(let value): try insertVerticalPenalty(value)
             case let .mark(.anchor(name), source):
                 guard !name.isEmpty, anchorNames.insert(name).inserted else {
@@ -7388,7 +7328,7 @@ extension ParagraphLayout {
         returnedOutputContributionIndex = 0
         // The source glue or penalty which fired output still follows
         // this material. It provides lookahead for a returned final kern.
-        contributeSpacing()
+        pendingSpacing.contribute()
         return nil
     }
 
@@ -7397,8 +7337,8 @@ extension ParagraphLayout {
         try ensurePage()
         let first = boxes.isEmpty
         let baseline = first ? firstBaseline(height: box.height)
-            : boxes.last!.baseline + boxes.last!.depth + pendingVerticalWidth + box.height
-        let flex = try first ? topFlex() : boxes.last!.cumulativeFlex + pendingVerticalFlex
+            : boxes.last!.baseline + boxes.last!.depth + pendingSpacing.width + box.height
+        let flex = try first ? topFlex() : boxes.last!.cumulativeFlex + pendingSpacing.flex
         let start = currentCut()
         let running = box.hasRunningRuleWidth && box.height + box.depth > 0
         var content: BarenPage
@@ -7444,13 +7384,10 @@ extension ParagraphLayout {
         }
         boxes.append(PageBox(start: start, baseline: baseline, height: box.height, depth: box.depth,
                              cumulativeFlex: flex, widthContribution: running ? nil : box.width + box.horizontalShift))
-        pendingVerticalWidth = 0
-        pendingOutputDepth = 0
+        pendingSpacing.consumeGeometry()
         lastVerticalGlue = nil
-        pendingVerticalFlex = PageFlex()
-        contributedSpacing = (0, 0)
         hasBody = true
-        glueBreakAllowed = true
+        pendingSpacing.canBreakAtGlue = true
         previousLine = (baseline, box.depth, 0)
         cursor = baseline + max(0, leading)
         lastBodyDepth = box.depth
@@ -7872,7 +7809,7 @@ extension ParagraphLayout {
         guard pages.count == 1, shippedPages == 0 else {
             throw EngineDiagnostic(point: point, reason: "Full-width column heading exceeds its vertical box")
         }
-        let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingVerticalWidth
+        let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingSpacing.width
         outer.rawStoredBoxes = rawStoredBoxes
         outer.storedBoxes = storedBoxes
         outer.storedFragmentCount = storedFragmentCount
@@ -7908,7 +7845,7 @@ extension ParagraphLayout {
         if let zeroDepthThrough, boxes.count > zeroDepthThrough, let last = boxes.last, last.depth != 0 {
             throw EngineDiagnostic(point: source, reason: "Nonzero depth in late float material is unsupported")
         }
-        let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingVerticalWidth
+        let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingSpacing.width
         var enclosing = enclosingLayouts.removeLast()
         // Register scopes live in EngineJob. Its monotonically assigned material
         // IDs remain unique when a global box survives this inner vertical list.
@@ -8014,8 +7951,8 @@ extension ParagraphLayout {
         // queue a synthetic zero penalty for replay: if the note still
         // needs a split it could wrongly ship before the float is placed.
         while let note = columnFootnotes.last, let position = note.splitAfterBox {
-            let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: pendingVerticalWidth,
-                                       trailingFlex: pendingVerticalFlex, contributedDepth: pendingOutputDepth)
+            let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: pendingSpacing.width,
+                                       trailingFlex: pendingSpacing.flex, contributedDepth: pendingSpacing.outputDepth)
             guard score(probe) == PageBreakCost.awful, let bestCandidate, bestCost < PageBreakCost.awful,
                   candidates[bestCandidate].cut.boxes > 0, candidates[bestCandidate].cut.boxes < position,
                   candidates[bestCandidate].cut.footnotes == 0 else {
@@ -8027,7 +7964,7 @@ extension ParagraphLayout {
         // A migrated float contributes its special penalty after the line.
         // As for a vertical call, an overfull page may have to break before
         // deciding which column owns this box and its pending operations.
-        if let last = boxes.last, total(at: last) + pendingVerticalWidth > pageGoal {
+        if let last = boxes.last, total(at: last) + pendingSpacing.width > pageGoal {
             try considerBreak(0)
             try prepareFloatColumn()
         }
@@ -8045,7 +7982,7 @@ extension ParagraphLayout {
         let flexible = p.options.contains("!")
         let preceding = boxes.last
         let priorBottom = preceding.map { $0.baseline + $0.depth } ?? top - firstBaselineOffset
-        let natural = priorBottom - (top - firstBaselineOffset) + pendingVerticalWidth
+        let natural = priorBottom - (top - firstBaselineOffset) + pendingSpacing.width
         let minimumText = columnWidth == nil ? p.minimumText : bodyColumnHeight * p.minimumTextRatio / 65536
         let used = max(natural, inTextFloatHeight + (flexible ? 0 : minimumText))
         let limits = columnLimits ?? p.nextColumn
@@ -8089,7 +8026,7 @@ extension ParagraphLayout {
         try ensurePage()
         let page = pages.count - 1
         let gap = hasBody ? p.inTextSep.widthSP : max(0, firstBaselineOffset - box.height)
-        let y = priorBottom + pendingVerticalWidth + gap
+        let y = priorBottom + pendingSpacing.width + gap
         let cut = currentCut()
         if recordsNativeColumnNodes {
             if hasBody {
@@ -8101,7 +8038,7 @@ extension ParagraphLayout {
             if let native = box.nativeBox { nativeColumnNodes.append(.inTextFloat(native)) }
             else { nativeColumnNodes.append(.unsupported("Missing original in-text float material")) }
         }
-        var flex = (preceding?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
+        var flex = (preceding?.cumulativeFlex ?? PageFlex()) + pendingSpacing.flex
         if hasBody { try flex.add(p.inTextSep) }
         pages[page].appendContents(of: box.material, x: left, y: y)
         pendingIO[page, default: []].append(contentsOf: box.writes)
@@ -8127,13 +8064,10 @@ extension ParagraphLayout {
         previousLine = (bottom - lastBodyDepth, lastBodyDepth, verticalCall ? paragraphSkip : 0)
         // A legal penalty precedes the trailing in-text separation. If the
         // page breaks here, TeX discards that glue at the next page's top.
-        pendingVerticalWidth = 0
-        pendingOutputDepth = 0
+        pendingSpacing.consumeGeometry()
         // The inserted float and its output cycle consume the old vertical
         // tail. A following addvspace cannot remove glue from before the box.
         lastVerticalGlue = nil
-        pendingVerticalFlex = PageFlex()
-        contributedSpacing = (0, 0)
         let crowded = needsEmptyColumn
         try recordFloatPlacement(crowdedGoal: crowded ? specialGoal : nil, clearsHeadingNoBreak: box.noBreak)
         let selectedHere = try considerBreak(penalties.interline, hasNativePenaltyNode: true)
@@ -8148,21 +8082,15 @@ extension ParagraphLayout {
                 nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
             }
         }
-        pendingVerticalWidth = p.inTextSep.widthSP - (verticalCall ? paragraphSkip : 0)
-        pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
-        pendingVerticalFlex = PageFlex()
-        try pendingVerticalFlex.add(p.inTextSep)
-        if verticalCall, let parSkipGlue = pageGlues["parskip"] {
-            var cancellation = PageFlex()
-            try cancellation.add(parSkipGlue)
-            pendingVerticalFlex = pendingVerticalFlex - cancellation
-        }
+        try pendingSpacing.setFloatSeparation(p.inTextSep, depth: heldOutputDepth,
+                                               cancellingWidth: verticalCall ? paragraphSkip : 0,
+                                               cancellingGlue: verticalCall ? pageGlues["parskip"] : nil)
         // On return from the float output routine TeX runs the builder
         // before the caller can observe (or change) the page registers.
-        contributeSpacing()
+        pendingSpacing.contribute()
         // The penalty already provided this cut. Neither following glue node
         // introduces a second break that retains the in-text gap on page one.
-        glueBreakAllowed = false
+        pendingSpacing.canBreakAtGlue = false
         cursor = bottom + p.inTextSep.widthSP
         if crowded, try ejectCrowdedFloatColumn(goal: specialGoal, afterHere: true) { try prepareFloatColumn() }
     }
@@ -8412,11 +8340,10 @@ extension ParagraphLayout {
                     ? pageGlues["lineskip"] ?? TeXGlue(widthSP: lineSkip)
                     : pageGlues["baselineskip"] ?? TeXGlue(widthSP: leading)
                 if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(gap)) }
-                pendingVerticalWidth += gap.widthSP
-                try pendingVerticalFlex.add(gap)
+                try pendingSpacing.appendGluePreservingDepth(gap)
             }
-            baseline = last.baseline + last.depth + pendingVerticalWidth
-            flex = last.cumulativeFlex + pendingVerticalFlex
+            baseline = last.baseline + last.depth + pendingSpacing.width
+            flex = last.cumulativeFlex + pendingSpacing.flex
         } else {
             baseline = firstBaseline(height: 0)
             flex = try topFlex()
@@ -8424,10 +8351,7 @@ extension ParagraphLayout {
         }
         if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyVBox) }
         boxes.append(PageBox(start: cut, baseline: baseline, height: 0, depth: 0, cumulativeFlex: flex, widthContribution: 0))
-        pendingVerticalWidth = 0
-        pendingVerticalFlex = PageFlex()
-        pendingOutputDepth = 0
-        contributedSpacing = (0, 0)
+        pendingSpacing.consumeGeometry()
         hasBody = true
         if warnings.count < 100 { warnings.append("Text page " + String(pageNumber) + " contains only floats") }
         try ship(at: PageBreakPoint(cut: currentCut(), penalty: -10_000))
