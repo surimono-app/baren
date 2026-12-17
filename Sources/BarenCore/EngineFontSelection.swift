@@ -106,6 +106,23 @@ struct FontRequest {
     // arbitrary fontshape or from the callback-free resolver.
     var verifiedTimesSmallCapsShape = false
     var deferredBodySeries: NFSSDeferredBodySeries?
+
+    // These fields affect persistent layout across native output routines.
+    // Deferred NFSS body callbacks are checked at their own execution boundary.
+    func hasSameNativeOutputState(as other: FontRequest) -> Bool {
+        isNull == other.isNull &&
+            face == other.face &&
+            explicitFields == other.explicitFields &&
+            sizeSP == other.sizeSP &&
+            baselineSP == other.baselineSP &&
+            spreadSP == other.spreadSP &&
+            selectedRequestSP == other.selectedRequestSP &&
+            declaredSizeSP == other.declaredSizeSP &&
+            pending == other.pending &&
+            selections == other.selections &&
+            acquisitionAdjustmentPending == other.acquisitionAdjustmentPending &&
+            verifiedTimesSmallCapsShape == other.verifiedTimesSmallCapsShape
+    }
 }
 
 extension EngineJob {

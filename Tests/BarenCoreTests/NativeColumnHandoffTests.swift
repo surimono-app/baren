@@ -3,6 +3,38 @@ import XCTest
 @testable import BarenCore
 
 final class NativeColumnHandoffTests: XCTestCase {
+    func testNativeOutputChecksOnlyPersistentFontState() {
+        let original = FontRequest()
+        var checked = Set<PartialKeyPath<FontRequest>>()
+        func check<T>(_ key: WritableKeyPath<FontRequest, T>, _ value: T, line: UInt = #line) {
+            checked.insert(key)
+            var changed = original
+            changed[keyPath: key] = value
+            XCTAssertFalse(changed.hasSameNativeOutputState(as: original), line: line)
+            XCTAssertFalse(original.hasSameNativeOutputState(as: changed), line: line)
+        }
+        XCTAssertTrue(original.hasSameNativeOutputState(as: original))
+        check(\.isNull, true)
+        check(\.face, .bold)
+        check(\.explicitFields, true)
+        check(\.sizeSP, 1)
+        check(\.baselineSP, 2)
+        check(\.spreadSP, 3)
+        check(\.selectedRequestSP, 4)
+        check(\.declaredSizeSP, 5)
+        check(\.pending, true)
+        check(\.selections, 1)
+        check(\.acquisitionAdjustmentPending, true)
+        check(\.verifiedTimesSmallCapsShape, true)
+
+        var deferred = original
+        deferred.deferredBodySeries = NFSSDeferredBodySeries(requests: [], expectedMeaning: .characterConstant(0))
+        XCTAssertTrue(deferred.hasSameNativeOutputState(as: original))
+
+        // A new field needs an explicit decision about persistence.
+        XCTAssertEqual(checked.count + 1, Mirror(reflecting: original).children.count)
+    }
+
     func testColumnHandoffsDoNotEmbedWholeLayoutSnapshots() {
         // Every pending output alternative contributes to a worker's stack
         // frame, even for an ordinary document with no custom output routine.
