@@ -1189,13 +1189,22 @@ extension EngineJob {
                 throw fail(unsupported)
             }
             switch command {
-            case "def", "gdef":
+            case "def", "gdef", "edef", "xdef":
+                // A literal replacement has no expansion-time effects.
+                // Let the real primitive apply its own assignment scope.
                 guard body.count >= 4, body[2].symbol.category == 1, body.last?.symbol.category == 2,
                       body.dropFirst(3).dropLast().allSatisfy(isLiteralFileToken) else {
                     throw fail(unsupported)
                 }
             case "let":
-                guard body.count == 3, isLiteralFileMacro(body[2]) else {
+                // Accept only a single literal source macro, optionally
+                // preceded by a category-12 equals and one literal space.
+                var source = body.dropFirst(2)
+                if source.first?.symbol == .character("=", 12) {
+                    source = source.dropFirst()
+                    if source.first?.symbol == .character(" ", 10) { source = source.dropFirst() }
+                }
+                guard source.count == 1, let value = source.first, isLiteralFileMacro(value) else {
                     throw fail(unsupported)
                 }
             default: throw fail(unsupported)
