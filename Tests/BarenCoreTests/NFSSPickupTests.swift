@@ -304,12 +304,12 @@ final class NFSSPickupTests: XCTestCase {
             let project = projectFiles(source, adding: ["t1ptm.fd": #"\typeout{TP:read-fd}\endinput"#])
             let job = EngineJob(project: try ProjectInputs(files: project), fontProfile: .computerModern,
                                 engineProfile: .dvi)
-            job.io.captureInputs = true
+            job.io.capture = PortableInputCapture()
             XCTAssertThrowsError(try job.run("main.tex")) {
                 XCTAssertTrue(String(describing: $0).contains(#"Unsupported material in a packed vbox: \baren@fontshapeloader"#), "\($0)")
             }
             XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:invalidated"])
-            XCTAssertNil(job.io.captured["t1ptm.fd"])
+            XCTAssertNil(try XCTUnwrap(job.io.capture).files["t1ptm.fd"])
             XCTAssertFalse(job.done)
         }
     }

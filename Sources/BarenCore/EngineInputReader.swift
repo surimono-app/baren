@@ -30,7 +30,7 @@ extension EngineJob {
         guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
         guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
         try chargeInput(input.file.byteCount, for: .source(path))
-        recordInput(path)
+        io.recordInput(path)
         let previous = makeAtLetter ? state.categories["@"] : nil
         if makeAtLetter { state.categories["@"] = 11 }
         // Opening an empty real file installs one empty line. An empty

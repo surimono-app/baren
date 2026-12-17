@@ -27,7 +27,7 @@ extension EngineJob {
         catch let error as BarenError { throw fail(error.description) }
         guard let input = try primitiveInputCandidate(name)?.input else { return nil }
         try chargeInput(input.file.byteCount, for: .data)
-        recordInput(input.path)
+        io.recordInput(input.path)
         return input
     }
 }

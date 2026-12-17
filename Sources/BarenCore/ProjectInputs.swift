@@ -15,6 +15,7 @@ enum ProjectInputs {
     case distribution(project: URL, tree: TeXSourceTree)
     #endif
 
+    static let fileCountLimit = 256
     static let fileLimit = 1_048_576
     static let jobLimit = 8 * fileLimit
     static let stockTimesMetricPath = "fonts/tfm/adobe/times/ptmr8t.tfm"
@@ -42,7 +43,7 @@ enum ProjectInputs {
 
     init(files: [String: String], byteFiles: [String: Data] = [:], origins: [String: String] = [:],
          distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:], stockTimesMetric: Data? = nil) throws {
-        guard files.count + byteFiles.count <= 256 else { throw BarenError("Project file count exceeds 256") }
+        guard files.count + byteFiles.count <= Self.fileCountLimit else { throw BarenError("Project file count exceeds 256") }
         var normalized: [String: TeXInputFile] = [:]
         var total = 0
         func add(_ name: String, _ file: TeXInputFile) throws {

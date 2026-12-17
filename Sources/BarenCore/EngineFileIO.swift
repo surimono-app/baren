@@ -33,13 +33,10 @@ final class TeXFileState {
         }
     }
     var entry = ""
-    var captureInputs = false
     var onEvent: (@Sendable (CompilationEvent) -> Void)?
-    var captured: [String: TeXInputFile] = [:]
-    var origins: [String: String] = [:]
-    var distributionFiles: Set<String> = []
-    var fileTimes: [String: BarenFileTime] = [:]
-    var stockTimesMetric: Data?
+    var capture: PortableInputCapture?
+    private(set) var inputs: [String] = []
+    private var seenInputs: Set<String> = []
     var readers: [Int: Reader] = [:]
     var writers: [Int: String] = [:]
     var files: [String: String] = [:]
@@ -49,6 +46,17 @@ final class TeXFileState {
     // Derived images are private to this pass. They do not become
     // auxiliary text or inputs in a portable project.
     var convertedEPS: [String: (image: ConvertedEPS, time: BarenFileTime?, source: String)] = [:]
+    // Generated images depend on their source EPS. Both the document's
+    // input list and any timestamp query must name the original file.
+    func sourcePath(_ name: String) -> String {
+        convertedEPS[name]?.source ?? name
+    }
+
+    func recordInput(_ name: String) {
+        let path = sourcePath(name)
+        if seenInputs.insert(path).inserted { inputs.append(path) }
+    }
+
     var byteCount = 0
     var logOnly: [String] = []
     var transcriptBytes = 0
@@ -98,16 +106,9 @@ extension EngineJob {
             try ProjectInputs.checkPathSpelling(path, in: io.pathSpellings)
             try ProjectInputs.checkPathSpelling(path, in: io.files)
             try ProjectInputs.checkPathSpelling(path, in: io.inherited)
-            try ProjectInputs.checkPathSpelling(path, in: io.captured)
+            if let capture = io.capture { try ProjectInputs.checkPathSpelling(path, in: capture.files) }
             try project.checkPathSpelling(path)
         } catch let error as BarenError { throw fail(error.description) }
-    }
-
-    // Charge all reads to the job, including virtual files. For generated
-    // images only the underlying project input is an external dependency.
-    func recordInput(_ name: String) {
-        let path = io.convertedEPS[name]?.source ?? name
-        if seenInputs.insert(path).inserted { inputs.append(path) }
     }
 
     func virtualSource(_ name: String, conditional: Bool = false) throws -> ResolvedInput? {
@@ -120,14 +121,8 @@ extension EngineJob {
             io.pathSpellings[path] = path
             return ResolvedInput(path: path, file: .text(text), origin: path)
         }
-        let input = try project.readIfPresent(name, conditional: conditional)
-        if io.captureInputs, let input {
-            io.captured[path] = input.file
-            io.origins[path] = input.origin
-            if input.isDistribution { io.distributionFiles.insert(path) }
-            else { io.distributionFiles.remove(path) }
-        }
-        guard let input else { return nil }
+        guard let input = try project.readIfPresent(name, conditional: conditional) else { return nil }
+        io.capture?.record(input, as: path)
         io.pathSpellings[path] = path
         if engineProfile == .pTeX {
             let decoded = try PTeXSourceEncoding.decode(input.file, path: input.path)
@@ -378,7 +373,7 @@ extension EngineJob {
         let path = try streamPath(defaultExtension: "tex", preserveCurrentDirectory: true)
         guard let input = try virtualSource(path) else { io.readers.removeValue(forKey: number); return }
         try chargeInput(input.file.byteCount, for: .data)
-        recordInput(input.path)
+        io.recordInput(input.path)
         func endOfLine(_ c: Character) -> Bool { c == "\n" || c == "\r" || c == "\r\n" }
         let source = input.file.forTeX()
         var lines = source.text.split(omittingEmptySubsequences: false, whereSeparator: endOfLine)
