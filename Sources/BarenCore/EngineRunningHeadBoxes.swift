@@ -106,7 +106,7 @@ extension EngineJob {
         let end = TeXToken(symbol: .character("}",2), point: start)
         try child.push(child.symbolList("to \(width)sp", start) + [group] + reset + tokens + [end])
         let stored = try child.captureHorizontalBox(at: start)
-        try spend(child.steps)
+        try spend(child.execution.count)
         guard child.afterAssignmentToken == nil else {
             throw fail("Pending afterassignment at the running-head boundary is unsupported")
         }

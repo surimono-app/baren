@@ -134,7 +134,7 @@ extension EngineJob {
             try spend()
             frame.cursor += jump.count
             point = frame.token(at: frame.cursor - 1).point
-            preservePollDistance(afterReading: jump.count)
+            execution.preservePollDistance(afterReading: jump.count)
             return nil
         }
         // Stay bounded even for one-shot definitions. Do not flush a large

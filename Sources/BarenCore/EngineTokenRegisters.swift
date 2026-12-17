@@ -137,7 +137,7 @@ extension EngineJob {
         // every expandafter. Near a cancellation poll or the allocation limit retain the original scanner.
         let cost = size + (count == 4 ? 1 : 5)
         guard size <= Self.cancellationInterval, expansion.canAllocate(cost),
-              steps + count < cancellationCheckAt else { return nil }
+              count < execution.untilPoll else { return nil }
         try JobDeadline.check()
         try spend(count)
         try chargeExpansion(cost)

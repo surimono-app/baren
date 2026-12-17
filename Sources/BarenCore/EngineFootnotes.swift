@@ -196,7 +196,7 @@ extension EngineJob {
                 }
             }
         }
-        try spend(child.steps)
+        try spend(child.execution.count)
         adoptFontIdentifiersAndMatches(from: child)
         return result
     }

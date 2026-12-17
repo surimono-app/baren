@@ -378,7 +378,7 @@ public enum Baren {
             #endif
             events += result.events.count
             work.passes += 1
-            work.executionSteps += job.steps
+            work.executionSteps += job.execution.count
             work.pushedTokens += job.expansion.allocated
             work.sourceBytesRead += job.inputBudget.bytesRead
             work.budgetedTextBytes += job.outputBytes
