@@ -122,9 +122,9 @@ struct ParagraphLineContents {
                 raw.fragments.append(fragment)
                 raw.width += fragment.width
             }
-            // A selected penalty disappears at a line break. Penalties
-            // inside the line and before the paragraph-end fill remain.
-            if original.endsWithExplicitPenalty && (i + 1 < end || isFinal) {
+            // TeX retains a penalty chosen for the break just before
+            // rightskip. Only discardable nodes on the next line are lost.
+            if original.endsWithExplicitPenalty {
                 raw.fragments.append(Fragment(horizontalPenalty: original.breakPenalty,
                     text: "", source: point, link: nil, size: size, width: 0))
             }

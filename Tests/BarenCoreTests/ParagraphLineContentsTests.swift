@@ -96,6 +96,7 @@ final class ParagraphLineContentsTests: XCTestCase {
         let last = ParagraphLineContents([a, a], in: 1..<2)
         let left = try XCTUnwrap(first.unadjustedNodes(settings: settings, size: size, fallbackSource: nil))
         let right = try XCTUnwrap(last.unadjustedNodes(settings: settings, size: size, fallbackSource: nil))
+        XCTAssertEqual(left.fragments.compactMap(\.horizontalPenalty), [77])
         XCTAssertEqual(left.fragments.compactMap(\.flexGlue), [settings.right])
         XCTAssertEqual(right.fragments.compactMap(\.horizontalPenalty), [77, 10_000])
         XCTAssertEqual(right.fragments.compactMap(\.flexGlue), [settings.lastLineFill, settings.right])
