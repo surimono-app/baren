@@ -1049,12 +1049,35 @@ extension EngineJob {
             }
             return nil
         }
-        let direct = try lookup(sourceName)
-        // A leading ./ is an explicit project-only lookup in Baren. Do not
-        // rewrite it into an unqualified path that could reach the distribution.
-        let found = try direct ?? (sourceName.hasPrefix("./") ? nil : searchLaTeXInputPaths(sourceName) {
-            try lookup($0, fromPathList: true)
-        })
+        func resolve(_ request: String) throws -> String? {
+            if let direct = try lookup(request) { return direct }
+            // ./ is a project-only lookup; no fallback to the distribution.
+            guard !request.hasPrefix("./") else { return nil }
+            return try searchLaTeXInputPaths(request) { combined in
+                guard explicitDriver, combined.unicodeScalars.contains("\"") else {
+                    return try lookup(combined, fromPathList: true)
+                }
+                // l3file appends a slash before expansion. TeX probes without
+                // the quotes, but only a selected spelling is subsequently
+                // checked for balance. A miss must not poison a later hit.
+                guard combined.utf8.count <= 1024 else { return nil }
+                let scalars = combined.unicodeScalars.filter { $0 != "\"" }
+                let physical = String(String.UnicodeScalarView(scalars))
+                guard let hit = try lookup(physical, fromPathList: true) else { return nil }
+                guard combined.unicodeScalars.filter({ $0 == "\"" }).count.isMultiple(of: 2) else {
+                    throw fail("Unbalanced quotes in conditional filename")
+                }
+                return hit
+            }
+        }
+        var found = try resolve(sourceName)
+        // If a prefix itself starts with spaces, LaTeX normalizes the
+        // selected name before its final existence check. Search that name
+        // once, not the original request or just the next list entry.
+        if explicitDriver, let selected = found, selected.unicodeScalars.first == " " {
+            let trimmed = try sanitizedLaTeXFilename(selected, context: "conditional")
+            found = try resolve(trimmed)
+        }
         guard let name = found else {
             setTokenMacro("@filef@und", [])
             try executeFileConditionalBranch(no)
