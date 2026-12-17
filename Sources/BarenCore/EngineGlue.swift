@@ -374,10 +374,8 @@ extension EngineJob {
     // An argument to setlength is a closed token list. Scanning in isolation
     // keeps a missing unit from taking the first token of the next statement.
     func scanArgument<T>(_ tokens: [TeXToken], _ scan: () throws -> T) throws -> T {
-        let origin = point
-        suspendedInputs.append(frames)
-        frames = []
-        defer { frames = suspendedInputs.removeLast(); point = origin }
+        inputContext.suspend(&frames, at: point)
+        defer { point = inputContext.resume(&frames) }
         try push(tokens)
         let result = try scan()
         while let trailing = try nextExpanded() {

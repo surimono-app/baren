@@ -81,7 +81,7 @@ extension EngineJob {
         }
         flushText()
         let depth = saved.count, branches = conditions.count, first = events.count
-        guard suspendedInputs.count < 16 else { throw fail("Section indentation actions nested too deeply") }
+        guard inputContext.streamDepth < 16 else { throw fail("Section indentation actions nested too deeply") }
         guard case .skipRegister(let index)? = getMeaning(controlToken("@tempskipa")) else {
             throw fail("Redefined section spacing register")
         }

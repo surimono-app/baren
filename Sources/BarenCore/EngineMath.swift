@@ -557,7 +557,7 @@ extension EngineJob {
                 let entry = PrimitiveAlignmentEntry(
                     after: [TeXToken(symbol: .character("$", 3), point: token.point)], replaysTerminator: true)
                 primitiveAlignmentEntry = entry
-                entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: suspendedInputs.count)
+                entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: inputContext.streamDepth)
             } else if let active = arrayGroups.last, symbol.category == 4 || name == "baren@arraycr" || name == "cr" || name == "endarray" {
                 guard saved.count == active else { throw fail("Unbalanced group at array cell boundary") }
                 invalidateMathAlignmentPacking()
@@ -582,7 +582,7 @@ extension EngineJob {
                 } else {
                     beginGroup(.alignment, semi: true)
                     primitiveAlignmentEntry?.begin(group: alignmentGroupDepth, scan: restrictedScanDepth,
-                                                   stream: suspendedInputs.count)
+                                                   stream: inputContext.streamDepth)
                     fragment = symbol.category == 4 ? "\\barencell " : "\\barenrow " + String(extra) + "sp "
                 }
             } else if symbol.category == 1 || name == "bgroup" || name == "begingroup" {
