@@ -60,6 +60,31 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         }
     }
 
+    func testPackedAndUnboxedLinesKeepEachHyphenAndDelayedWriteOnce() throws {
+        let preamble = #"\textwidth=27pt\relax\rightskip=0pt plus1fil\pretolerance=-1"#
+        let text = #"\noindent X\write16{LINE:once} abcdefghijkl Y\par"#
+        let setup = #"\hyphenation{abc-def-ghi-jkl}"#
+        let box = #"\setbox2=\vbox{\hsize=27pt "# + text + "}"
+        let expected = ["X", "abc-", "def-", "ghijkl", "Y"]
+        for (contents, reusingBox) in [(text, false), (box + #"\box2"#, true), (box + #"\unvbox2"#, true)] {
+            let (document, lines, transitions) = try replay(setup + contents, preamble: preamble)
+            let printed = document.pages.flatMap(\.runs).filter { $0.role == "body" }
+            let grouped = Dictionary(grouping: printed, by: \.ySP)
+            XCTAssertEqual(grouped.keys.sorted().map { (grouped[$0] ?? []).map(\.text).joined() }, expected, contents)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("LINE:") }, ["LINE:once"], contents)
+            XCTAssertEqual(transitions.flatMap(\.writes).count, 1, contents)
+            if reusingBox {
+                // The outer list uses the existing box material. Capturing
+                // additional native lines here would duplicate its contents.
+                XCTAssertTrue(lines.isEmpty, contents)
+                continue
+            }
+            let stored = try lines.map { try page($0) }
+            XCTAssertEqual(stored.flatMap(\.runs).map(\.text).joined(), expected.joined(), contents)
+            XCTAssertEqual(stored.flatMap(\.rules).compactMap(\.deferredIO).count, 1, contents)
+        }
+    }
+
     func testCaptureKeepsEachLineAtItsSelectedPageAndUsesIndependentMaterialIDs() throws {
         let (_, lines, _) = try replay(Array(repeating: "Alpha bravo charlie delta echo.", count: 8).joined(separator: " "),
                                      preamble: #"\textwidth=70pt\textheight=42pt"#)

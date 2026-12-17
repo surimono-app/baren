@@ -413,7 +413,7 @@ struct ParagraphLayout {
     private(set) var lastTakenHorizontalBox: (box: StoredHorizontalBox, originalMaterial: Int?)?
     private var horizontalBoxes: [OpenHorizontalBox] = []
     private var packedParagraph: PackedParagraph?
-    private var packingLine: ParagraphWord?
+    private var lineCapture: ParagraphLineCapture?
     private var outerAdjustments = OuterParagraphAdjustments()
     // Retain the same resolved fragments that are painted, without running
     // mark/write migration a second time. This is distinct from the inner
@@ -427,8 +427,6 @@ struct ParagraphLayout {
     @PendingMaterial private var nativeOuterBoxRaw: ParagraphWord?
     @PendingMaterial private var nativeOuterStoredBox: NativeStoredBoxMaterial?
     private var nativeFramePrefix: PageCut?
-    private var capturedNativeLine: ParagraphWord?
-    private var capturedNativeLineOrigin: Int64 = 0
     private var retainsFloatNodes = false
     private var capturesNativeLines: Bool {
         captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil
@@ -2173,9 +2171,9 @@ struct ParagraphLayout {
             line.fragments.append(Fragment(formula: formula, text: "", source: point,
                                          link: nil, size: size, width: math.widthSP))
             line.width = math.widthSP
-            try deliverNativeLine(line, measure: LineMeasure(indentSP: x - left, widthSP: math.widthSP),
+            try deliverNativeLine(line, originX: x, measure: LineMeasure(indentSP: x - left, widthSP: math.widthSP),
                                   height: math.ascentSP, depth: math.descentSP, penalty: precedingPenalty,
-                                  source: point, display: (x, baseline))
+                                  source: point, displayBaseline: baseline)
         }
         drawMath(math, x: x, baseline: baseline, at: point)
         boxes.append(PageBox(start: boxStart, baseline: baseline, height: math.ascentSP,
@@ -4454,7 +4452,7 @@ struct ParagraphLayout {
         }
         var output = self
         output.cursor = stored.contentOffset
-        output.packingLine = nil
+        output.lineCapture = nil
         output.pages = [BarenPage(widthSP: 0, heightSP: 0)]
         var x: Int64 = 0
         let allowAnchors = role == "footnote" || allowNavigation || mathCapture
@@ -4622,7 +4620,7 @@ struct ParagraphLayout {
     private mutating func paintWord(_ word: ParagraphWord, using placement: inout ParagraphLinePlacement,
                                     height: Int64, depth: Int64, role: String) throws {
         var cursor = DVIBoxCursor()
-        let track = trackDVIBoxes && packingLine == nil && !word.packedSpans.isEmpty
+        let track = trackDVIBoxes && lineCapture?.destination != .packed && !word.packedSpans.isEmpty
         for (index, original) in word.fragments.enumerated() {
             let tag = track ? try cursor.box(at: index, in: word) : nil
             let runStart = tag == nil ? 0 : (pages.last?.runs.count ?? 0)
@@ -4651,28 +4649,14 @@ struct ParagraphLayout {
 
     private mutating func drawFragment(_ fragment: Fragment, at x: Int64, role: String) throws {
         if let adjustment = fragment.verticalAdjustment {
-            if packingLine != nil {
-                packingLine!.verticalAdjustments.append(adjustment)
-            } else {
-                try outerAdjustments.capture(adjustment, at: fragment.source)
-            }
+            if lineCapture?.retainAdjustment(adjustment) == true { return }
+            try outerAdjustments.capture(adjustment, at: fragment.source)
             return
         }
         if case let .pageMark(mark)? = fragment.mark,
            outerAdjustments.captureIfNeeded(mark, at: fragment.source) { return }
-        if packingLine != nil {
-            packingLine?.appendFixed(fragment, at: x, gapSize: textFaces.active.size)
-            return
-        }
-        if capturedNativeLine != nil {
-            switch fragment.mark {
-            case .footnote?, .float?, .pageMark?:
-                // placeMark records the migration once, outside the line box.
-                break
-            default:
-                capturedNativeLine?.appendFixed(fragment, at: x - capturedNativeLineOrigin, gapSize: textFaces.active.size)
-            }
-        }
+        lineCapture?.append(fragment, at: x, gapSize: textFaces.active.size)
+        if lineCapture?.destination == .packed { return }
         let outerBaseline = cursor
         cursor += fragment.shiftedBaselineSP
         defer { cursor = outerBaseline }
@@ -5666,13 +5650,12 @@ struct ParagraphLayout {
             verticalTail.clearGlue()
             observeVerticalNode(1)
             let lineMeasure = selected.measure ?? LineMeasure(indentSP: 0, widthSP: measure)
-            if packedParagraph != nil { packingLine = ParagraphWord() }
-            if capturesNativeLines,
-               packedParagraph == nil, enclosingLayouts.isEmpty || retainsFloatNodes,
-               !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
+            if packedParagraph != nil {
+                lineCapture = ParagraphLineCapture(.packed)
+            } else if capturesNativeLines, enclosingLayouts.isEmpty || retainsFloatNodes,
+                      !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
                 if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
-                    capturedNativeLine = ParagraphWord()
-                    capturedNativeLineOrigin = left + lineMeasure.indentSP
+                    lineCapture = ParagraphLineCapture(.native(origin: left + lineMeasure.indentSP))
                 }
                 if recordsNativeColumnNodes {
                     appendNativeInterlineGlue(height: height, previousDepth: previousLine?.depth)
@@ -5700,32 +5683,32 @@ struct ParagraphLayout {
             // removed. The selected breakpoint belongs to the untrimmed range.
             if end < words.count, let hyphen = words[end - 1].hyphenAtBreak {
                 let x = placement.x
-                if packedParagraph != nil { try drawFragment(hyphen, at: x, role: role) }
-                if capturedNativeLine != nil {
-                    // The ordinary path emits this glyph directly, so retain
-                    // it here without calling drawFragment and painting twice.
-                    capturedNativeLine?.appendFixed(hyphen, at: x - capturedNativeLineOrigin, gapSize: textFaces.active.size)
-                }
+                // An explicit or automatic hyphen is a text fragment,
+                // with no mark or adjustment. It bypasses paintWord, so
+                // include its advance exactly once in either retained list.
+                lineCapture?.append(hyphen, at: x, gapSize: textFaces.active.size)
                 let run = GlyphRun(text: hyphen.text, xSP: x, ySP: cursor, sizeSP: hyphen.size,
                                    advanceSP: hyphen.width, role: role, link: hyphen.link, source: hyphen.source,
                                    fontFace: hyphen.font == .regular ? nil : hyphen.font)
                 pages[pages.count - 1].appendRun(run)
                 placement.addHyphen(hyphen)
             }
-            if let packed = packingLine {
-                guard packedParagraph != nil else { throw BarenError("Missing paragraph for a packed line") }
-                // Append in place so prior lines are not copied for each new line.
-                let lineSize = textFaces.active.size
-                packedParagraph?.append(packed, raw: rawLine, precedingPenalty: verticalPenalty,
-                                        measure: lineMeasure, height: height, depth: depth, size: lineSize)
-                packingLine = nil
-            }
-            if let captured = capturedNativeLine {
-                capturedNativeLine = nil
-                let actualMeasure = flushingOuterVerticalBox ? LineMeasure(indentSP: 0, widthSP: captured.width) : lineMeasure
-                try deliverNativeLine(captured, measure: actualMeasure, height: height, depth: depth,
-                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw, marginPacked: selected.margins != nil,
-                                      source: line.source)
+            if let capture = lineCapture {
+                lineCapture = nil
+                switch capture.destination {
+                case .packed:
+                    guard packedParagraph != nil else { throw BarenError("Missing paragraph for a packed line") }
+                    // Append in place so prior lines are not copied for each new line.
+                    let lineSize = textFaces.active.size
+                    packedParagraph?.append(capture.word, raw: rawLine, precedingPenalty: verticalPenalty,
+                                            measure: lineMeasure, height: height, depth: depth, size: lineSize)
+                case .native(let origin):
+                    let actualMeasure = flushingOuterVerticalBox
+                        ? LineMeasure(indentSP: 0, widthSP: capture.word.width) : lineMeasure
+                    try deliverNativeLine(capture.word, originX: origin, measure: actualMeasure,
+                                          height: height, depth: depth, penalty: verticalPenalty, raw: nativeOuterBoxRaw,
+                                          marginPacked: selected.margins != nil, source: line.source)
+                }
             }
             if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
                 guard plan.count == 1 else {
@@ -6161,13 +6144,13 @@ extension ParagraphLayout {
         for (mark, point) in output.returnedPrefix { addMark(mark, source: point) }
     }
 
-    private mutating func deliverNativeLine(_ original: ParagraphWord, measure: LineMeasure,
+    private mutating func deliverNativeLine(_ original: ParagraphWord, originX: Int64, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: ParagraphWord? = nil,
                                             marginPacked: Bool = false, source fallbackSource: SourcePoint? = nil,
-                                            display: (x: Int64, baseline: Int64)? = nil) throws {
+                                            displayBaseline: Int64? = nil) throws {
         guard capturesNativeLines else { return }
         let capturedNativeLineMigrations = lineMigrations.nativeMarks
-        if display != nil, !capturedNativeLineMigrations.isEmpty {
+        if displayBaseline != nil, !capturedNativeLineMigrations.isEmpty {
             throw BarenError("A display cannot inherit migrations from an undelivered paragraph line")
         }
         // A mark-only paragraph still contributes an empty line box after
@@ -6191,7 +6174,7 @@ extension ParagraphLayout {
         let packet = NativeParagraphLineMaterial(width: line.width, height: height, depth: depth,
             shift: measure.indentSP, source: source, precedingPenalty: penalty,
             deferredOperations: writes, migrations: capturedNativeLineMigrations,
-            originX: display?.x ?? capturedNativeLineOrigin, baseline: display?.baseline ?? cursor,
+            originX: originX, baseline: displayBaseline ?? cursor,
             pageIndex: pages.count - 1) { [line, raw] id, destination in
                 guard !marginPacked else {
                     throw EngineDiagnostic(point: source, reason: "Reusing native line material with margin protrusion is unsupported")
