@@ -114,7 +114,7 @@ final class TokenRegisterAssignmentTests: XCTestCase {
             case "target": job.assign(.control("storage"), .countRegister(232), global: false)
             case "hook": job.afterAssignmentToken = job.controlToken("relax")
             case "globaldefs": job.state.globalDefinitions = -1
-            case "prefix": job.longNext = true
+            case "prefix": job.assignmentPrefixes.insert(.long)
             case "outer": job.assign(.control("Outer"), .macro(TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)), global: false)
             case "alignment": job.tabularCellDepth = 0
             case "packing": job.isPackingRunningHead = true

@@ -18,7 +18,7 @@ extension EngineJob {
     // value instead of looking up every non-character token a second time.
     func executeUnexpandedMacroAppend(_ token: TeXToken, macro: TeXMacro) throws -> Bool {
         guard !token.protected, !token.frozenRelax,
-              !globalNext, !longNext, !protectedNext, !outerNext,
+              assignmentPrefixes.isEmpty,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               macro.body.count == Self.unexpandedAppendBody.count,

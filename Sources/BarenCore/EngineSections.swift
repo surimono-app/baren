@@ -115,7 +115,7 @@ extension EngineJob {
         let tested = glue(skip)
         if tested.widthSP < 0 { try run([disable], assigning: reversed(tested)) }
         guard events.count >= first, saved.count == depth, conditions.count == branches,
-              !globalNext, !longNext, !outerNext, !protectedNext else {
+              assignmentPrefixes.isEmpty else {
             throw fail("Incomplete section indentation action")
         }
         for event in events[first...] {

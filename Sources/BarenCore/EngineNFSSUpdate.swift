@@ -42,7 +42,7 @@ extension EngineJob {
     }
 
     private func lowerStandardSizeUpdate() throws -> Bool {
-        guard !globalNext, !longNext, !protectedNext, !outerNext,
+        guard assignmentPrefixes.isEmpty,
               !engineProfile.isJapanese, state.globalDefinitions == 0, afterAssignmentToken == nil,
               (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true), saved.count < 512,
               case .macro(let update)? = getMeaning(controlToken("size@update")),

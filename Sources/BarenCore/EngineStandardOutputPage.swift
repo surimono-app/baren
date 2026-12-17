@@ -276,7 +276,7 @@ extension EngineJob {
         }
         guard saved.count == depth + 1, standardOutputRelax(target),
               afterAssignmentToken == nil, state.globalDefinitions == 0,
-              !globalNext, !longNext, !protectedNext, !outerNext else {
+              assignmentPrefixes.isEmpty else {
             throw fail("Unbalanced paragraph update during the output font reset")
         }
         // Closing this group can itself restore paragraph parameters.

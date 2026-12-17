@@ -26,7 +26,7 @@ extension EngineJob {
               groups.indices.contains(level.group - 1),
               groups[level.group - 1].kind == .output,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
-              !globalNext, !longNext, !protectedNext, !outerNext else {
+              assignmentPrefixes.isEmpty else {
             throw fail("A standard physical page requires an ordinary custom output scope")
         }
         // Local changes that the detached frame cannot transport are rejected

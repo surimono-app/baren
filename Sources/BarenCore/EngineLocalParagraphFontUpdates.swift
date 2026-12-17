@@ -99,7 +99,7 @@ extension EngineJob {
     func localParagraphProgram(_ hook: DocumentHook) throws -> String? {
         guard !isPackingRunningHead, !engineProfile.isJapanese,
               fontProfile == .computerModern, standardOutputRelax("@typeset@protect"),
-              state.globalDefinitions == 0, !globalNext, !longNext, !protectedNext, !outerNext,
+              state.globalDefinitions == 0, assignmentPrefixes.isEmpty,
               afterAssignmentToken == nil, hookRegistry["normalfont"]?.hasContributions != true,
               hook.nextContributions.isEmpty, hook.declaredReversed != true,
               hook.argumentCount == 0, isOriginalPrimitive(controlToken("begingroup")),

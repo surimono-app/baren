@@ -84,7 +84,7 @@ extension EngineJob {
         guard isPackingRunningHead || isPackingRunningPageMaterial,
               !token.frozenRelax, !actsAsRelaxAfterNoexpand(token),
               let name = primitiveName(token) else { return }
-        let global = assignmentIsGlobal(globalNext || name == "gdef" || name == "xdef")
+        let global = assignmentIsGlobal(assignmentPrefixes.contains(.global) || name == "gdef" || name == "xdef")
         try checkRunningHeadCommand(name, global: global, at: token.point)
     }
 

@@ -212,7 +212,7 @@ extension EngineJob {
             }
         }
         guard saved.count == depth, afterAssignmentToken == nil, state.globalDefinitions == 0,
-              !globalNext, !longNext, !protectedNext, !outerNext else {
+              assignmentPrefixes.isEmpty else {
             throw fail("Unbalanced assignments in live one-page style")
         }
     }

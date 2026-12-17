@@ -1,3 +1,25 @@
+// Prefixes accumulate across expansion, spaces and relax. The explicit
+// global bit is independent of the scope selected by globaldefs, gdef or xdef.
+struct AssignmentPrefixes: OptionSet {
+    let rawValue: UInt8
+    static let global = Self(rawValue: 1 << 0)
+    static let long = Self(rawValue: 1 << 1)
+    static let protected = Self(rawValue: 1 << 2)
+    static let outer = Self(rawValue: 1 << 3)
+
+    var hasMacroOnlyPrefix: Bool { !isEmpty && self != .global }
+
+    static func named(_ name: String) -> Self? {
+        switch name {
+        case "global": return .global
+        case "long": return .long
+        case "protected": return .protected
+        case "outer": return .outer
+        default: return nil
+        }
+    }
+}
+
 // Classification is for resolved primitive names. A register or font selector
 // stored as a TeXMeaning has already been handled before this point.
 enum AssignmentCommand {
@@ -50,7 +72,7 @@ extension EngineJob {
         }
 
         switch name {
-        case "global", "long", "outer", "protected": return .prefix
+        case _ where AssignmentPrefixes.named(name) != nil: return .prefix
         case "def", "edef", "gdef", "xdef": return .macroDefinition
         case "setbox": return .setBox
         case "setlength", "addtolength": return .lengthWrapper

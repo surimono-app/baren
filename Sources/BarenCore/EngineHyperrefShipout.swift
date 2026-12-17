@@ -22,7 +22,7 @@ extension EngineJob {
     // replace the physical page, access it as a void register or add ink.
     func runHDvipsBoxPrefix(at source: SourcePoint) throws {
         let failure = "Unsupported hdvips shipout box wrapper"
-        guard !globalNext, !longNext, !protectedNext, !outerNext, afterAssignmentToken == nil,
+        guard assignmentPrefixes.isEmpty, afterAssignmentToken == nil,
               state.globalDefinitions == 0, state.boxes[44] == nil, saved.count < 510,
               state.tokenLists[Self.everyVBoxRegister]?.isEmpty != false else { throw fail(failure, at: source) }
         try scanOptionalEquals()
@@ -43,7 +43,7 @@ extension EngineJob {
             try scanStandardOutputActions { token in
                 switch primitiveName(token) {
                 case "special":
-                    guard !globalNext, !longNext, !protectedNext, !outerNext,
+                    guard assignmentPrefixes.isEmpty,
                           afterAssignmentToken == nil else { throw fail(failure, at: token.point) }
                     let text = try spellTokens(expandList(argument()))
                     guard patch == nil, text.utf8.elementsEqual(DVIHyperrefSpecial.distiller.utf8) else {
@@ -67,7 +67,7 @@ extension EngineJob {
         guard let patch, primitiveName(body[2]) == "box", try hasKernelMeaning(body[3], named: "ShipoutBox"),
               saved.count == depth + 1, groups.last?.kind == .vbox, conditions.count == conditionDepth,
               afterGroupTokens[saved.count]?.isEmpty != false, afterAssignmentToken == nil,
-              !globalNext, !longNext, !protectedNext, !outerNext, state.globalDefinitions == 0,
+              assignmentPrefixes.isEmpty, state.globalDefinitions == 0,
               hdvipsPagePatches.count < 4096 else { throw fail(failure, at: source) }
         try endGroup(semi: false)
         // The reset and its restoration are private to this wrapper.
@@ -82,7 +82,7 @@ extension EngineJob {
     private func packHDvipsPageAnchor(at source: SourcePoint) throws -> [PageRule] {
         let error = "Unsupported hdvips page anchor"
         guard state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
-              !globalNext, !longNext, !protectedNext, !outerNext,
+              assignmentPrefixes.isEmpty,
               afterAssignmentToken == nil else { throw fail(error, at: source) }
         let page = try captureStandardOutputLayer(pageAnchor: true) {
             let box = try packVerticalBox(.vbox)
@@ -135,7 +135,7 @@ extension EngineJob {
                 try scanStandardOutputActions { token in
                     switch primitiveName(token) {
                     case "special":
-                        guard !globalNext, !longNext, !outerNext, !protectedNext else { throw fail(failure) }
+                        guard assignmentPrefixes.isEmpty else { throw fail(failure) }
                         let text = try spellTokens(expandList(argument()))
                         if step == 1 && !text.utf8.elementsEqual(DVIHyperrefSpecial.defaultInfo.utf8) {
                             do { info = try HDvipsDocumentInfo.parse(text) }
@@ -167,7 +167,7 @@ extension EngineJob {
                     }
                 }
             }
-            guard conditions.count == conditionDepth, !globalNext, !longNext, !protectedNext, !outerNext,
+            guard conditions.count == conditionDepth, assignmentPrefixes.isEmpty,
                   state.globalDefinitions == 0, afterAssignmentToken == nil else { throw fail(failure) }
         }
         guard step == required.count, saved.count == depth + 1, groups.last?.kind == .hbox,

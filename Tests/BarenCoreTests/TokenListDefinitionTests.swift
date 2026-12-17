@@ -84,7 +84,7 @@ final class TokenListDefinitionTests: XCTestCase {
             case "the", "edef": job.assign(.control(scenario), .macro(TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil)), global: false)
             case "hook": job.afterAssignmentToken = job.controlToken("relax")
             case "globaldefs": job.state.globalDefinitions = -1
-            case "prefix": job.globalNext = true
+            case "prefix": job.assignmentPrefixes.insert(.global)
             case "alignment": job.tabularCellDepth = 0
             case "outer": job.assign(.control("Outer"), .macro(TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)), global: false)
             case "packing": job.isPackingStandardOutputLayer = true

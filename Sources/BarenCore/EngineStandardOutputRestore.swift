@@ -24,7 +24,7 @@ extension EngineJob {
     func runningSloppyReset() throws -> RunningSloppyReset? {
         let token = controlToken("sloppy")
         if try hasKernelMeaning(token, named: "sloppy") { return .standard }
-        guard state.globalDefinitions == 0, !globalNext, afterAssignmentToken == nil,
+        guard state.globalDefinitions == 0, !assignmentPrefixes.contains(.global), afterAssignmentToken == nil,
               let symbols = standardOutputMacroSymbols(getMeaning(token)) else { return nil }
         if symbols == (try Self.standardOutputFontSymbols(#"\tolerance9999 \emergencystretch 3em\relax"#)),
            ["tolerance", "emergencystretch", "relax"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }) {
@@ -50,7 +50,7 @@ extension EngineJob {
     func hasLocalEquationReset() throws -> Bool {
         guard let stock = standardOutputMacroSymbols(try Self.kernelControlMeaning("@arrayparboxrestore")),
               let actual = standardOutputMacroSymbols(getMeaning(controlToken("@arrayparboxrestore"))),
-              state.globalDefinitions == 0, !globalNext, afterAssignmentToken == nil,
+              state.globalDefinitions == 0, !assignmentPrefixes.contains(.global), afterAssignmentToken == nil,
               isOriginalPrimitive(controlToken("let")), isOriginalPrimitive(controlToken("def")),
               isOriginalPrimitive(controlToken("iffalse")) else { return false }
         let suffix = try Self.standardOutputFontSymbols(
