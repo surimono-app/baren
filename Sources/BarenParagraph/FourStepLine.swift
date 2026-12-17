@@ -4,7 +4,16 @@
 /// kern effects, and retains the shaped source for each word and glyph.
 package struct FourStepLine: Sendable {
     package struct Glyph: Sendable {
-        package enum Weight: Int64, Sendable { case full = 1000, half = 500 }
+        package enum Weight: Int64, Sendable {
+            case full = 1000, half = 500
+
+            /// The full-rate change is rounded before applying the slot's
+            /// weight. Input is the bounded magnitude of a width or kern.
+            func capacity(for magnitude: Int64) -> Int64 {
+                let gain = (magnitude * 40 + 500) / 1000
+                return (gain * rawValue + 500) / 1000
+            }
+        }
         package let advanceSP: Int64
         package let weight: Weight
         package let kernAfterSP: Int64
@@ -42,8 +51,7 @@ package struct FourStepLine: Sendable {
                 width += g.advanceSP + g.kernAfterSP
                 // Only zero and negative kerns are admitted, so net capacity
                 // cannot exceed the sum of the weighted full-rate gains.
-                let gain = (g.advanceSP * 40 + 500) / 1000
-                gross += (gain * g.weight.rawValue + 500) / 1000
+                gross += g.weight.capacity(for: g.advanceSP)
             }
             guard width <= FourStepLine.maxSP, stretchSP <= min(width, gross) else {
                 throw ParagraphBreakError.inputOutsideProfile
