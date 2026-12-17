@@ -518,7 +518,7 @@ extension EngineJob {
               primitiveName(controlToken("baren@updatesize")) == "baren@updatesize",
               primitiveName(controlToken("UseHook")) == "UseHook", getMeaning(controlToken("UseHook ")) == nil,
               hook?.hasContributions != true, hook?.nextContributions.isEmpty != false,
-              hookRules["selectfont"]?.isEmpty != false, standardOutputRelax("enc@update"),
+              !hookOrdering.hasLocalRules(for: "selectfont"), standardOutputRelax("enc@update"),
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
               // The compact size adapter omits both default-unit calls.
               // It also cannot move a live series reset ahead of sizing.

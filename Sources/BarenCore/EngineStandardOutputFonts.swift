@@ -640,12 +640,7 @@ extension EngineJob {
         let contributions = registered.contributions(labels: registered.names, reversed: false)
         // Hook rules can diagnose even when every label has an empty body.
         // Do not erase that observable work through the empty-token fast path.
-        let labels = Set(registered.names)
-        func applies(_ pair: HookLabelPair) -> Bool {
-            pair.first != pair.second && labels.contains(pair.first) && labels.contains(pair.second)
-        }
-        guard !(hookRules[name]?.keys.contains(where: applies) ?? false),
-              !(hookRules["??"]?.keys.contains(where: applies) ?? false) else {
+        guard !hookOrdering.hasApplicableRules(for: name, labels: registered.names) else {
             throw fail("Font hook ordering rules during standard page output are unsupported")
         }
         guard registered.nextContributions.isEmpty else {

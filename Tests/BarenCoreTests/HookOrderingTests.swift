@@ -12,6 +12,54 @@ final class HookOrderingTests: XCTestCase {
     \AddToHook{h}[B]{\typeout{B}}\AddToHook{h}[C]{\typeout{C}}
     """#
 
+    func testRuleUpdatesInvalidateOnlyTheAffectedHook() throws {
+        let code = labels + #"""
+        \NewHook{k}\AddToHook{k}[A]{\typeout{ka}}\AddToHook{k}[B]{\typeout{kb}}
+        \DeclareHookRule{k}{B}{incompatible-warning}{A}
+        \UseHook{k}\UseHook{h}
+        \DeclareHookRule{h}{B}{before}{A}
+        \UseHook{k}\UseHook{h}
+        \DeclareDefaultHookRule{C}{before}{B}
+        """#
+        let warning = "Incompatible LaTeX hook labels in k: A, B"
+        XCTAssertEqual(try run(code, #"\UseHook{k}\UseHook{h}"#),
+                       [warning, "ka", "kb", "A", "B", "C",
+                        "ka", "kb", "B", "C", "A",
+                        warning, "ka", "kb", "C", "B", "A"])
+    }
+
+    func testReversedOrderingAfterClearAndRegistrationChanges() throws {
+        let code = #"""
+        \NewReversedHook{h}
+        \AddToHook{h}[A]{\typeout{A}}\AddToHook{h}[B]{\typeout{B}}\AddToHook{h}[C]{\typeout{C}}
+        \DeclareHookRule{h}{A}{before}{C}
+        """#
+        let body = #"""
+        \UseHook{h}\ClearHookRule{h}{A}{C}\UseHook{h}
+        \RemoveFromHook{h}[B]\AddToHook{h}[B]{\typeout{newB}}\UseHook{h}
+        """#
+        XCTAssertEqual(try run(code, body), ["A", "C", "B", "C", "B", "A", "newB", "C", "A"])
+    }
+
+    func testRunningHeadInheritsRulesWithoutSuppressingItsFirstWarning() throws {
+        let source = #"\documentclass{baren}"# + labels + #"""
+        \DeclareHookRule{h}{A}{incompatible-warning}{B}
+        \DeclareHookRule{h}{C}{before}{A}
+        \begin{document}\UseHook{h}X\end{document}
+        """#
+        let project = try ProjectInputs(files: ["main.tex": source])
+        let parent = EngineJob(project: project, fontProfile: .computerModern)
+        _ = try parent.run("main.tex")
+        let child = EngineJob(project: project, fontProfile: .computerModern)
+        child.hookOrdering = parent.hookOrdering.uncached
+        for job in [parent, child, child, parent] {
+            XCTAssertEqual(try job.orderedLabels(["A", "B", "C"], for: "h", reversed: false), ["B", "C", "A"])
+        }
+        let warning = "Incompatible LaTeX hook labels in h: A, B"
+        XCTAssertEqual(parent.messages, [warning, "B", "C", "A"])
+        XCTAssertEqual(child.messages, [warning])
+    }
+
     func testLocalRuleOverridesDefaultAndClearRestoresDefault() throws {
         let hooks = labels + #"""
         \DeclareDefaultHookRule{C}{before}{A}
