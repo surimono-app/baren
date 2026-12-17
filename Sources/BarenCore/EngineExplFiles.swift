@@ -13,14 +13,16 @@ extension EngineJob {
         try primitiveInputCandidate(name)?.candidate
     }
 
-    func primitiveInputCandidate(_ name: String) throws -> (candidate: String, input: ResolvedInput)? {
+    func primitiveInputCandidate(
+        _ name: String, conditional: Bool = false
+    ) throws -> (candidate: String, input: ResolvedInput)? {
         let first = defaultPrimitiveInputPath(name)
         // A valid raw name can exhaust the virtual path budget before
         // the default suffix is appended. Still try the original name.
         let candidates = first == name || first.utf8.count > 1024 ? [name] : [first, name]
         for candidate in candidates {
             do {
-                if let input = try virtualSource(candidate) { return (candidate, input) }
+                if let input = try virtualSource(candidate, conditional: conditional) { return (candidate, input) }
             } catch let error as BarenError { throw fail(error.description) }
         }
         return nil
@@ -57,8 +59,11 @@ extension EngineJob {
         }
         guard operation == "full" else { throw fail("Unknown expl3 file lookup operation") }
         guard !name.isEmpty else { return }
+        // A directory is not a match for an expl3 name probe. Keep primitive
+        // reads and PDF metadata strict, even after a successful lookup.
+        let conditional = engineProfile == .dvi || engineProfile == .pdfTeX
         func lookup(_ candidate: String) throws -> String? {
-            guard let resolved = try primitiveInputPath(candidate) else { return nil }
+            guard let resolved = try primitiveInputCandidate(candidate, conditional: conditional)?.candidate else { return nil }
             let last = candidate.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
             return last.unicodeScalars.contains(".") ? candidate : resolved
         }

@@ -14,6 +14,116 @@ final class ProjectInputScopeTests: XCTestCase {
         try body(project, tree)
     }
 
+    func testExplDirectoryCanFallThroughToAnInputPath() throws {
+        try withInputs { root, _ in
+            let direct = root.appendingPathComponent("entry.cfg")
+            let nested = root.appendingPathComponent("nested")
+            try FileManager.default.createDirectory(at: direct, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+            try Data(#"\typeout{READ:nested}"#.utf8).write(to: nested.appendingPathComponent("entry.cfg"))
+            let source = #"""
+            \documentclass{baren}
+            \makeatletter\def\input@path{{nested/}}\makeatother
+            \ExplSyntaxOn
+            \typeout{NAME:\file_full_name:n{entry.cfg};}
+            \file_if_exist:nTF{entry.cfg}{\file_input:n{entry.cfg}}{\wrong}
+            \ExplSyntaxOff
+            \begin{document}X\end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let disk = try Baren.compileProject(entry: "main.tex", root: root, engineProfile: profile)
+                XCTAssertEqual(disk.document.messages, ["NAME:nested/entry.cfg;", "READ:nested"])
+                XCTAssertEqual(disk.document.inputs, ["main.tex", "nested/entry.cfg"])
+                let saved = try Baren.portableProject(entry: "main.tex", root: root, engineProfile: profile)
+                XCTAssertNil(saved.files["entry.cfg"])
+                let replay = try Baren.compileProject(entry: saved.entry, files: saved.files, engineProfile: profile)
+                XCTAssertEqual(try Baren.json(disk.document), try Baren.json(replay.document))
+            }
+        }
+    }
+
+    func testExplDirectoryLookupRevalidatesPreferredNamesAndMisses() throws {
+        try withInputs { root, _ in
+            let preferred = root.appendingPathComponent("entry.tex")
+            let empty = root.appendingPathComponent("absent.tex")
+            try FileManager.default.createDirectory(at: preferred, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+            try Data("raw".utf8).write(to: root.appendingPathComponent("entry"))
+            let source = #"""
+            \documentclass{baren}
+            \ExplSyntaxOn
+            \typeout{NAME:\file_full_name:n{entry};}
+            \file_if_exist:nTF{entry}{\typeout{HIT}}{\wrong}
+            \file_if_exist:nTF{absent}{\typeout{NOW}}{\typeout{MISS}}
+            \ExplSyntaxOff
+            \begin{document}X\end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            var cache = BarenCompilationCache()
+            func messages() throws -> [String] {
+                try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX).document.messages
+            }
+            XCTAssertEqual(try messages(), ["NAME:entry;", "HIT", "MISS"])
+            _ = try messages()
+            XCTAssertTrue(cache.reusedLastCompilation)
+            try FileManager.default.removeItem(at: preferred)
+            try Data("preferred".utf8).write(to: preferred)
+            XCTAssertEqual(try messages(), ["NAME:entry.tex;", "HIT", "MISS"])
+            XCTAssertFalse(cache.reusedLastCompilation)
+            try FileManager.default.removeItem(at: empty)
+            try Data("present".utf8).write(to: empty)
+            XCTAssertEqual(try messages(), ["NAME:entry.tex;", "HIT", "NOW"])
+            XCTAssertFalse(cache.reusedLastCompilation)
+        }
+    }
+
+    func testExplDirectoryLookupKeepsProjectOnlyScopeAndDistributionOrigin() throws {
+        try withInputs { root, tree in
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent("shared.tex"), withIntermediateDirectories: true)
+            let source = #"""
+            \documentclass{baren}
+            \ExplSyntaxOn
+            \file_if_exist:nTF{./shared.tex}{\wrong}{\typeout{LOCAL:absent}}
+            \file_if_exist:nTF{shared.tex}{\typeout{DIST:\file_full_name:n{shared.tex};}}{\wrong}
+            \ExplSyntaxOff
+            \begin{document}X\end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            let saved = try Baren.portableProject(entry: "main.tex", root: root, texmf: tree, engineProfile: .dvi)
+            XCTAssertEqual(saved.distributionFiles, ["shared.tex"])
+            let replay = try Baren.compileProject(entry: saved.entry, files: saved.files, byteFiles: saved.byteFiles ?? [:],
+                origins: saved.origins, distributionFiles: saved.distributionFiles ?? [], engineProfile: .dvi)
+            XCTAssertEqual(replay.document.messages, ["LOCAL:absent", "DIST:shared.tex;"])
+        }
+    }
+
+    func testExplDirectoryLookupDoesNotRelaxPrimitivesOrAliases() throws {
+        try withInputs { root, tree in
+            let folder = root.appendingPathComponent("entry.tex")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(#"\typeout{RAW}"#.utf8).write(to: root.appendingPathComponent("entry"))
+            try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: folder)
+            try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("escape"), withDestinationURL: tree)
+            func rejects(_ command: String, _ reason: String = "regular file", profile: BarenEngineProfile = .pdfTeX) throws {
+                let source = #"\documentclass{baren}\ExplSyntaxOn "# + command
+                    + #"\ExplSyntaxOff\begin{document}X\end{document}"#
+                try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+                XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", root: root, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains(reason), String(describing: $0))
+                }
+            }
+            try rejects(#"\file_if_exist:nTF{link}{}{}"#)
+            try rejects(#"\file_if_exist:nTF{escape}{}{}"#, "outside project")
+            try rejects(#"\file_if_exist:nTF{entry}{}{}"#, profile: .standard)
+            // A lookup is not an authorization to relax a later primitive read.
+            try rejects(#"\tex_input:D{entry}"#)
+            try rejects(#"\typeout{SIZE:\pdffilesize{entry}}"#)
+            try rejects(#"\file_input:n{entry}"#)
+        }
+    }
+
     func testConditionalDirectoryIsNotAnInputFile() throws {
         try withInputs { root, _ in
             let main = root.appendingPathComponent("main.tex")
