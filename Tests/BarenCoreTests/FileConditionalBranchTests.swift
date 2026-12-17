@@ -220,10 +220,118 @@ final class FileConditionalBranchTests: XCTestCase {
         }
     }
 
-    func testUnmodeledAssignmentHookIsRejectedBeforeLookup() {
-        XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex":
-            #"\documentclass{baren}\afterassignment\relax\IfFileExists{exists.cfg}{}{}"#, "exists.cfg": ""])) {
+    func testInertPendingAssignmentMatchesOrdinaryLookupAndInput() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \let\noop\relax
+        \def\input@path{{fallback/}}
+        \IfFileExists{exists.cfg}{\typeout{AA:base-hit}}{\typeout{AA:bad}}
+        \afterassignment\relax
+        \IfFileExists{exists.cfg}{\typeout{AA:pending-hit}}{\typeout{AA:bad}}
+        \afterassignment\noop
+        \IfFileExists{absent.cfg}{\typeout{AA:bad}}{\typeout{AA:pending-miss}}
+        \afterassignment\relax
+        \InputIfFileExists{absent.cfg}{\typeout{AA:bad}}{\typeout{AA:input-miss}}
+        \afterassignment\noop
+        \InputIfFileExists{load.cfg}{\typeout{AA:input-yes}}{\typeout{AA:bad}}
+        \typeout{AA:return}
+        \makeatother\begin{document}X\end{document}
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+            "main.tex": source, "exists.cfg": #"\errmessage{Only probing}"#,
+            "fallback/load.cfg": #"\typeout{AA:input-body}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, [
+            "AA:base-hit", "AA:pending-hit", "AA:pending-miss", "AA:input-miss",
+            "AA:input-yes", "AA:input-body", "AA:return"
+        ])
+    }
+
+    func testInertPendingAliasDoesNotLeakAcrossBranchesOrCallerGroups() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \escapechar=63
+        \let\aaNoop\relax
+        \def\aaExit{\message{AA:caller-exit:\number\currentgrouplevel}}
+        \begingroup
+          \aftergroup\aaExit
+          \afterassignment\aaNoop
+          \IfFileExists{exists.cfg}
+            {\def\aaNoop{\typeout{AA:STALE}}\message{AA:in:\number\currentgrouplevel}}
+            {\typeout{AA:bad}}
+        \endgroup
+        \typeout{AA:escape:\number\escapechar}
+        \let\aaNoop\relax
+        \begingroup\afterassignment\aaNoop\endgroup
+        \IfFileExists{absent.cfg}
+          {\typeout{AA:bad}}
+          {\def\aaNoop{\typeout{AA:STALE}}\typeout{AA:postgroup-miss}}
+        \count19=39
+        \typeout{AA:assignment:\number\count19}
+        \makeatother\begin{document}X\end{document}
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source, "exists.cfg": ""])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, [
+            "AA:in:1", "AA:caller-exit:0", "AA:escape:63", "AA:postgroup-miss", "AA:assignment:39"
+        ])
+    }
+
+    func testAnActiveTokenWithLivePrimitiveRelaxMeaningRemainsInert() throws {
+        let source = #"""
+        \documentclass{baren}\catcode33=13
+        \let!\relax
+        \afterassignment!
+        \IfFileExists{exists.cfg}{\def!{\typeout{AA:STALE}}\typeout{AA:active-alias-hit}}{\typeout{AA:bad}}
+        \begin{document}X\end{document}
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source, "exists.cfg": ""])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, ["AA:active-alias-hit"])
+    }
+
+    func testInertPendingHookIsConsumedBeforeRejectedPathLookup() throws {
+        let source = #"\documentclass{baren}\afterassignment\relax\IfFileExists{../outside.cfg}{}{}"#
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]))
+        XCTAssertThrowsError(try job.run("main.tex")) {
+            XCTAssertTrue(String(describing: $0).contains("Invalid project path: ../outside.cfg"))
+        }
+        XCTAssertNil(job.afterAssignmentToken)
+    }
+
+    func testCopiedNoexpandMeaningIsNotAGenuinePendingRelaxHook() throws {
+        let source = #"""
+        \documentclass{baren}
+        \def\aaCallable{\typeout{AA:bad}}
+        \expandafter\let\expandafter\aaPseudo\noexpand\aaCallable
+        \afterassignment\aaPseudo
+        \IfFileExists{../outside.cfg}{\typeout{AA:bad}}{\typeout{AA:bad}}
+        """#
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]))
+        XCTAssertThrowsError(try job.run("main.tex")) {
             XCTAssertTrue(String(describing: $0).contains("Pending afterassignment during conditional file lookup"))
+        }
+        let pending = try XCTUnwrap(job.afterAssignmentToken)
+        guard case .noexpandRelax? = job.getMeaning(pending) else {
+            return XCTFail("The copied suppression meaning must remain the distinct saved hook")
+        }
+        XCTAssertFalse(job.messages.contains("AA:bad"))
+    }
+
+    func testExecutablePendingHookIsRejectedBeforeLookup() throws {
+        for setup in [
+            #"\def\observe{\typeout{AA:bad}}\afterassignment\observe"#,
+            #"\def\relax{\typeout{AA:bad}}\afterassignment\relax"#,
+            #"\globaldefs=1 \afterassignment\relax"#,
+            #"\globaldefs=-1 \afterassignment\relax"#,
+            #"\catcode33=13 \def!{\typeout{AA:bad}}\afterassignment!"#,
+            #"\afterassignment\aaNeverDefined"#
+        ] {
+            let source = #"\documentclass{baren}"# + setup + #"\IfFileExists{../outside.cfg}{}{}"#
+            let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]))
+            XCTAssertThrowsError(try job.run("main.tex")) {
+                XCTAssertTrue(String(describing: $0).contains("Pending afterassignment during conditional file lookup"))
+            }
+            XCTAssertNotNil(job.afterAssignmentToken)
+            XCTAssertFalse(job.messages.contains("AA:bad"))
         }
     }
 }

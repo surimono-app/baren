@@ -992,13 +992,21 @@ extension EngineJob {
     /// The success branch executes before InputIfFileExists reads the file.
     /// Absence is a branch result. Invalid paths and unreadable data are errors.
     func conditionalInput(load: Bool) throws {
-        // The public LaTeX wrapper makes several assignments before selecting
-        // its branch. Do not consume a pending hook at our later branch macro
-        // definition as if it were that first original assignment.
-        guard afterAssignmentToken == nil else {
-            throw fail("Pending afterassignment during conditional file lookup is unsupported")
+        let sourceName: String
+        if let hook = afterAssignmentToken {
+            // LaTeX collects the raw filename, then assigns \escapechar=-1
+            // in a local group before expanding or looking up the filename.
+            // Only relax's live primitive meaning has a proven inert effect
+            // there. Do not defer executable hooks to the branch definition.
+            guard state.globalDefinitions == 0, isGenuineConditionalRelaxHook(hook) else {
+                throw fail("Pending afterassignment during conditional file lookup is unsupported")
+            }
+            let filename = try argument()
+            afterAssignmentToken = nil
+            sourceName = try filenameText(filename)
+        } else {
+            sourceName = try filenameArgument()
         }
-        let sourceName = try filenameArgument()
         let yes = try argument(), no = try argument()
         func lookup(_ source: String, fromPathList: Bool = false) throws -> String? {
             let last = source.split(separator: "/").last ?? ""
@@ -1035,6 +1043,17 @@ extension EngineJob {
             selected += [controlToken("baren@fileafter")]
         }
         try executeFileConditionalBranch(selected)
+    }
+
+    private func isGenuineConditionalRelaxHook(_ token: TeXToken) -> Bool {
+        // Do not conflate a saved primitive meaning with a one-read
+        // suppression marker or a copied noexpand-relax meaning.
+        guard !token.frozenRelax, !token.alignmentEnd else { return false }
+        switch getMeaning(token) {
+        case nil: return token.symbol == .control("relax")
+        case .alias(let primitive)?: return primitive == .control("relax")
+        default: return false
+        }
     }
 
     /// LaTeX's IfFileExists@ defines and invokes the selected branch as
