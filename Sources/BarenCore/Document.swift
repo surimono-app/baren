@@ -379,7 +379,7 @@ public enum Baren {
             events += result.events.count
             work.passes += 1
             work.executionSteps += job.steps
-            work.pushedTokens += job.allocated
+            work.pushedTokens += job.expansion.allocated
             work.sourceBytesRead += job.sourceBytes
             work.budgetedTextBytes += job.outputBytes
             var initial = job.refs.initialLists

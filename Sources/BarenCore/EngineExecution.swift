@@ -1069,7 +1069,7 @@ extension EngineJob {
             // following argument reader see the original group boundaries.
             // Real input, alignment reads and frame transitions still push.
             if let source, source === frames.last, source.reader == nil,
-               frames.count < 512, allocated <= 5_000_000 - 2, source.optionExecution == nil,
+               frames.count < 512, expansion.canAllocate(2), source.optionExecution == nil,
                primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
                source.cursor == savedStart + 2, source.cursor < source.tokenCount,
                !first.protected, !lookahead.protected,

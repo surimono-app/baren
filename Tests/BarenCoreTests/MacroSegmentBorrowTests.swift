@@ -38,12 +38,12 @@ final class MacroSegmentBorrowTests: XCTestCase {
         var body = [character("A")] + parameter(1) + [character("B")]
         body += parameter(2) + [character("C")] + parameter(1) + [character("D")]
         let expected = try engine.replacingParameters(in: body, arguments: [first, second])
-        engine.allocated = 5_000_000
+        engine.expansion = .init(allocated: 5_000_000)
         try engine.installMacroReplacement(body, arguments: [first, second])
         let frame = try XCTUnwrap(engine.frames.last), segments = try XCTUnwrap(frame.segmentedTokens)
         XCTAssertTrue(frame.tokens.isEmpty)
         XCTAssertNil(frame.borrowedTokens)
-        XCTAssertEqual(engine.allocated, 5_000_000)
+        XCTAssertEqual(engine.expansion.allocated, 5_000_000)
         XCTAssertEqual(engine.frames.count, 1)
         XCTAssertEqual(segments.slices.count, 7)
         first.withUnsafeBufferPointer { original in
@@ -76,7 +76,7 @@ final class MacroSegmentBorrowTests: XCTestCase {
         XCTAssertNotNil(frame.segmentedTokens)
         same(frame.token(at: 40), second)
         same((0..<frame.tokenCount).map { frame.token(at: $0) }, expected)
-        XCTAssertEqual(engine.allocated, 0)
+        XCTAssertEqual(engine.expansion.allocated, 0)
     }
 
     func testEmptyArgumentsAndCursorRewindsKeepExactRawReadsAndSteps() throws {
@@ -146,7 +146,7 @@ final class MacroSegmentBorrowTests: XCTestCase {
         XCTAssertEqual(engine.steps - before, flat.steps)
         XCTAssertEqual(engine.point, flat.point)
         XCTAssertEqual(frame.cursor, materialized.cursor)
-        XCTAssertEqual(engine.allocated, 0)
+        XCTAssertEqual(engine.expansion.allocated, 0)
     }
 
     func testInternalArgumentsReceiveNoNewBalanceProof() throws {
@@ -191,21 +191,21 @@ final class MacroSegmentBorrowTests: XCTestCase {
             try engine.installMacroReplacement(parameter(1) + parameter(2), arguments: [
                 Array(repeating: character("A"), count: 16), Array(repeating: character("B"), count: count - 16)])
             XCTAssertEqual(engine.frames.last?.segmentedTokens != nil, count == 32)
-            XCTAssertEqual(engine.allocated, count == 32 ? 0 : count)
+            XCTAssertEqual(engine.expansion.allocated, count == 32 ? 0 : count)
         }
         let argument = Array(repeating: character("A"), count: 16)
         for count in [64, 65] {
             let engine = job(), body = (0..<count).flatMap { _ in parameter(1) }
-            engine.allocated = 5_000_000
+            engine.expansion = .init(allocated: 5_000_000)
             if count == 64 {
                 try engine.installMacroReplacement(body, arguments: [argument])
                 XCTAssertEqual(engine.frames.last?.segmentedTokens?.slices.count, 64)
-                XCTAssertEqual(engine.allocated, 5_000_000)
+                XCTAssertEqual(engine.expansion.allocated, 5_000_000)
             } else {
                 XCTAssertThrowsError(try engine.installMacroReplacement(body, arguments: [argument])) {
                     XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
                 }
-                XCTAssertEqual(engine.allocated, 5_000_000 + 65 * 16)
+                XCTAssertEqual(engine.expansion.allocated, 5_000_000 + 65 * 16)
             }
         }
     }
@@ -269,7 +269,7 @@ final class MacroSegmentBorrowTests: XCTestCase {
         same(result, [character("X")])
         XCTAssertEqual(frame.cursor, 4)
         XCTAssertEqual(engine.steps, 4)
-        XCTAssertEqual(engine.allocated, 2)
+        XCTAssertEqual(engine.expansion.allocated, 2)
     }
 
     func testDeadlineStopsBeforeConstructingASegmentedFrame() throws {
@@ -279,7 +279,7 @@ final class MacroSegmentBorrowTests: XCTestCase {
             try engine.installMacroReplacement(parameter(1) + parameter(1), arguments: [Array(repeating: character("A"), count: 32)])
         }) { XCTAssertEqual(String(describing: $0), "Compilation time limit exceeded") }
         XCTAssertTrue(engine.frames.isEmpty)
-        XCTAssertEqual(engine.allocated, 0)
+        XCTAssertEqual(engine.expansion.allocated, 0)
     }
 
     func testCancellationStopsBeforeConstructingASegmentedFrame() async throws {

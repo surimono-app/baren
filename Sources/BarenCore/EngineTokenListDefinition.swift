@@ -63,8 +63,7 @@ extension EngineJob {
         // This materialization is still charged to the cumulative token cap.
         // The old macro replacement and the subsequent balanced-group replay
         // are absent: no generated payload is dispatched a second time.
-        allocated += encoded.count
-        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+        try chargeExpansion(encoded.count)
         try spend(2)
         try JobDeadline.check()
         textGroupBoundary()

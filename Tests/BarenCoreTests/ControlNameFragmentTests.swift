@@ -1112,7 +1112,7 @@ final class ControlNameFragmentTests: XCTestCase {
             let slow = try prepared(body, args: arguments, index: false)
             XCTAssertEqual(try slow.scanControlName(deferBranchAt: nil).symbol, value.symbol)
             XCTAssertEqual(job.point, slow.point)
-            XCTAssertEqual(job.allocated, slow.allocated)
+            XCTAssertEqual(job.expansion.allocated, slow.expansion.allocated)
         }
     }
 

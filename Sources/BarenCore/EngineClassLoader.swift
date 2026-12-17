@@ -224,8 +224,7 @@ extension EngineJob {
             }
             let size = previous.body.count + 1 + tokens.count
             guard size <= 250_000 else { throw fail("Raw file option list is too large") }
-            allocated += size
-            guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+            try chargeExpansion(size)
             try JobDeadline.check()
             tokens = try previous.body.tokens(in: self) + [TeXToken(symbol: .character(",", 12), point: point)] + tokens
         }

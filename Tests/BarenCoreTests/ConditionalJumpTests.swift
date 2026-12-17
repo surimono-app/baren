@@ -383,11 +383,11 @@ final class ConditionalJumpTests: XCTestCase {
         XCTAssertEqual(macro.conditionalEdges?.suffix, 2)
         for width in [1, 2, 8] {
             for pass in 0...1 {
-                let before = engine.allocated
+                let before = engine.expansion.allocated
                 let frame = try invoke(macro, in: engine, values: [letters(width, pass == 0 ? "a" : "z")])
                 XCTAssertNil(frame.verifiedGroups)
                 XCTAssertEqual(frame.conditionalArgumentWidths, UInt64(width))
-                XCTAssertEqual(engine.allocated - before, frame.tokenCount)
+                XCTAssertEqual(engine.expansion.allocated - before, frame.tokenCount)
                 let charge = try skip(engine)
                 if pass == 0 { XCTAssertGreaterThan(charge, 2) } else { XCTAssertEqual(charge, 2) }
                 XCTAssertEqual(engine.point, split.point)

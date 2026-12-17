@@ -137,11 +137,11 @@ extension EngineJob {
         // Charge the copied register text, plus the backed-up operands of
         // every expandafter. Near a cancellation poll or the allocation limit retain the original scanner.
         let cost = size + (count == 4 ? 1 : 5)
-        guard size <= Self.cancellationInterval, allocated + cost <= 5_000_000,
+        guard size <= Self.cancellationInterval, expansion.canAllocate(cost),
               steps + count < cancellationCheckAt else { return nil }
         try JobDeadline.check()
         try spend(count)
-        allocated += cost
+        try chargeExpansion(cost)
         frame.cursor += count
         point = right.last?.point ?? left.last?.point ?? frame.token(at: start + (count == 4 ? 1 : 3)).point
         return left + right

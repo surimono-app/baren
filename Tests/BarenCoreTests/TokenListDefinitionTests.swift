@@ -98,7 +98,7 @@ final class TokenListDefinitionTests: XCTestCase {
 
     func testBulkMaterializationStillConsumesAllocationBudget() throws {
         let job = try prepared()
-        job.allocated = 5_000_000
+        job.expansion = .init(allocated: 5_000_000)
         XCTAssertThrowsError(try job.executeTokenListDefinition(job.controlToken("transfer"), macro: macro(job))) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }

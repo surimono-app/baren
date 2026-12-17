@@ -34,11 +34,11 @@ final class LookaheadProgramTests: XCTestCase {
             let frame = TeXFrame(split ? [lookahead, tail] : [target, first, lookahead, tail])
             job.frames = [frame]
             if split { job.frames.append(TeXFrame([target, first])) }
-            let before = job.allocated
+            let before = job.expansion.allocated
             try job.execute(job.controlToken("futurelet"))
             XCTAssertEqual(frame.cursor, 1)
             XCTAssertEqual(job.frames.last === frame, !split)
-            XCTAssertEqual(job.allocated - before, split ? 2 : 0)
+            XCTAssertEqual(job.expansion.allocated - before, split ? 2 : 0)
             XCTAssertTrue(job.sameMeaning(target, lookahead))
             job.assign(lookahead.symbol, .undefined, global: false)
             XCTAssertFalse(job.sameMeaning(target, lookahead))
@@ -78,7 +78,7 @@ final class LookaheadProgramTests: XCTestCase {
         XCTAssertEqual(live.cursor, 3)
         job.frames = [live]
         live.cursor = 0
-        job.allocated = 4_999_999
+        job.expansion = .init(allocated: 4_999_999)
         XCTAssertThrowsError(try job.execute(job.controlToken("futurelet"))) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
@@ -99,7 +99,7 @@ final class LookaheadProgramTests: XCTestCase {
         for (probe, offset) in [("firstkind", 3), ("otherkind", 10), ("missing", 14)] {
             let (job, _) = try run(selector + #"\let\probe\"# + probe)
             let original = try macro(job, "route")
-            let start = job.allocated
+            let start = job.expansion.allocated
             XCTAssertTrue(try job.expandOne(job.controlToken("route"), ordinaryExecution: true))
             let frame = try XCTUnwrap(job.frames.last)
             XCTAssertLessThan(frame.tokenCount, original.body.count)
@@ -109,7 +109,7 @@ final class LookaheadProgramTests: XCTestCase {
                 XCTAssertEqual(token.point, original.body[i].point)
             }
             XCTAssertEqual(frame.cursor, frame.tokenCount)
-            XCTAssertEqual(start, job.allocated)
+            XCTAssertEqual(start, job.expansion.allocated)
         }
     }
 
@@ -216,9 +216,9 @@ final class LookaheadProgramTests: XCTestCase {
 
     func testPreparedDefinitionsShareInputButLeaveFutureletToTheReader() throws {
         let job = try prepared(#"[{\abc{X}}{Y}["#)
-        let start = job.allocated
+        let start = job.expansion.allocated
         XCTAssertTrue(try job.expandOne(job.controlToken("peek"), ordinaryExecution: true))
-        XCTAssertEqual(job.allocated, start)
+        XCTAssertEqual(job.expansion.allocated, start)
         XCTAssertEqual(job.frames.last?.tokenCount, 3)
         XCTAssertEqual(try job.take("lookahead").symbol, .control("futurelet"))
         XCTAssertEqual(try macro(job, "yes").body.map(\.symbol), [

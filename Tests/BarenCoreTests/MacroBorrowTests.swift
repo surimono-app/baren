@@ -49,10 +49,10 @@ final class MacroBorrowTests: XCTestCase {
         var macro = TeXMacro(prefix: [], delimiters: [],
                              body: Array(repeating: job.controlToken("relax"), count: 249_999),
                              optionalFirst: nil)
-        job.allocated = 4_999_999
+        job.expansion = .init(allocated: 4_999_999)
         try job.macroCall(macro)
         let frame = try XCTUnwrap(job.frames.last)
-        XCTAssertEqual(job.allocated, 4_999_999)
+        XCTAssertEqual(job.expansion.allocated, 4_999_999)
         XCTAssertEqual(frame.tokens.count, 249_999)
         try macro.body.tokens(in: job).withUnsafeBufferPointer { original in
             frame.tokens.withUnsafeBufferPointer { shared in
@@ -70,11 +70,11 @@ final class MacroBorrowTests: XCTestCase {
         let marker = TeXToken(symbol: .character("#", 6), point: job.point)
         let macro = TeXMacro(prefix: [], delimiters: [],
                              body: [marker, marker, job.controlToken("relax")], optionalFirst: nil)
-        job.allocated = 4_999_999
+        job.expansion = .init(allocated: 4_999_999)
         XCTAssertThrowsError(try job.macroCall(macro)) { error in
             XCTAssertTrue(String(describing: error).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(job.allocated, 5_000_001)
+        XCTAssertEqual(job.expansion.allocated, 5_000_001)
     }
 
     func testRepeatedArgumentSubstitutionStillConsumesAllocationBudget() throws {
@@ -86,11 +86,11 @@ final class MacroBorrowTests: XCTestCase {
             TeXToken(symbol: .character("1", 12), point: job.point)
         ], optionalFirst: nil)
         job.frames = [TeXFrame([job.controlToken("relax")])]
-        job.allocated = 5_000_000
+        job.expansion = .init(allocated: 5_000_000)
         XCTAssertThrowsError(try job.macroCall(macro)) { error in
             XCTAssertTrue(String(describing: error).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(job.allocated, 5_000_002)
+        XCTAssertEqual(job.expansion.allocated, 5_000_002)
     }
 
     func testBorrowedBodiesRetainFrameAndExecutionLimits() throws {

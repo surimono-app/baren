@@ -54,10 +54,10 @@ final class MacroForwardingBorrowTests: XCTestCase {
         let point = SourcePoint(file: "argument.tex", line: 12, column: 7)
         let token = TeXToken(symbol: .active("!"), point: point, protected: true, frozenRelax: true, spelling: .utf8Scalar)
         var arguments = [Array(repeating: token, count: 249_999)]
-        job.allocated = 5_000_000
+        job.expansion = .init(allocated: 5_000_000)
         try job.installMacroReplacement(parameter(1, job: job), arguments: arguments)
         let frame = try XCTUnwrap(job.frames.last)
-        XCTAssertEqual(job.allocated, 5_000_000)
+        XCTAssertEqual(job.expansion.allocated, 5_000_000)
         arguments[0].withUnsafeBufferPointer { original in
             frame.tokens.withUnsafeBufferPointer { shared in XCTAssertEqual(original.baseAddress, shared.baseAddress) }
         }
@@ -76,13 +76,13 @@ final class MacroForwardingBorrowTests: XCTestCase {
         let job = emptyJob()
         var body = Array(repeating: job.controlToken("relax"), count: 249_999)
         let arguments = [[job.controlToken("undefined")]]
-        job.allocated = 5_000_000
+        job.expansion = .init(allocated: 5_000_000)
         try job.installMacroReplacement(body, arguments: arguments)
         let frame = try XCTUnwrap(job.frames.last)
         body.withUnsafeBufferPointer { original in
             frame.tokens.withUnsafeBufferPointer { shared in XCTAssertEqual(original.baseAddress, shared.baseAddress) }
         }
-        XCTAssertEqual(job.allocated, 5_000_000)
+        XCTAssertEqual(job.expansion.allocated, 5_000_000)
         body[0] = job.controlToken("par")
         XCTAssertEqual(frame.tokens[0].symbol, .control("relax"))
     }
@@ -91,9 +91,9 @@ final class MacroForwardingBorrowTests: XCTestCase {
         let job = emptyJob()
         let macro = TeXMacro(prefix: [], delimiters: [[]], body: parameter(1, job: job), optionalFirst: nil)
         job.frames = [TeXFrame([job.controlToken("relax")])]
-        job.allocated = 5_000_000
+        job.expansion = .init(allocated: 5_000_000)
         try job.macroCall(macro)
-        XCTAssertEqual(job.allocated, 5_000_000)
+        XCTAssertEqual(job.expansion.allocated, 5_000_000)
         XCTAssertEqual(try job.raw()?.symbol, .control("relax"))
     }
 
@@ -104,7 +104,7 @@ final class MacroForwardingBorrowTests: XCTestCase {
         try job.installMacroReplacement(parameter(1, job: job), arguments: [[]])
         XCTAssertEqual(job.frames.count, 1)
         XCTAssertTrue(job.frames[0] === frame)
-        XCTAssertEqual(job.allocated, 0)
+        XCTAssertEqual(job.expansion.allocated, 0)
     }
 
     func testSharedReplacementRetainsFrameAndExecutionLimits() throws {
@@ -133,11 +133,11 @@ final class MacroForwardingBorrowTests: XCTestCase {
     func testParameterPairsStillDecodeAndConsumeBudget() throws {
         let job = emptyJob()
         let marker = TeXToken(symbol: .character("#", 6), point: job.point)
-        job.allocated = 5_000_000
+        job.expansion = .init(allocated: 5_000_000)
         XCTAssertThrowsError(try job.installMacroReplacement([marker, marker], arguments: [[job.controlToken("relax")]])) { error in
             XCTAssertTrue(String(describing: error).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(job.allocated, 5_000_001)
+        XCTAssertEqual(job.expansion.allocated, 5_000_001)
     }
 
     func testInvalidParameterStillReportsItsOriginalDiagnostic() throws {

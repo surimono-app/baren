@@ -51,12 +51,12 @@ final class MacroSpliceBorrowTests: XCTestCase {
                                protected: true, frozenRelax: true, spelling: .utf8Scalar)
         var body = [character("A")] + parameter + [character("Z", column: 4)]
         var arguments = [[unusual, character("B", file: "argument.tex")]]
-        engine.allocated = 5_000_000
+        engine.expansion = .init(allocated: 5_000_000)
         try engine.installMacroReplacement(body, arguments: arguments)
         let frame = try XCTUnwrap(engine.frames.last)
         var shared = try XCTUnwrap(frame.borrowedTokens)
         XCTAssertTrue(frame.tokens.isEmpty, "A borrowed frame must not hide a flattened token array")
-        XCTAssertEqual(engine.allocated, 5_000_000)
+        XCTAssertEqual(engine.expansion.allocated, 5_000_000)
         XCTAssertEqual(engine.frames.count, 1)
         body.withUnsafeBufferPointer { original in
             shared.prefix.withUnsafeBufferPointer { XCTAssertEqual($0.baseAddress, original.baseAddress) }
@@ -139,7 +139,7 @@ final class MacroSpliceBorrowTests: XCTestCase {
         XCTAssertEqual(result.map(\.symbol), [character("X").symbol])
         XCTAssertEqual(engine.frames.last?.cursor, 4)
         XCTAssertEqual(engine.steps, 4)
-        XCTAssertEqual(engine.allocated, 2, "The existing unexpanded transfer charge remains independent")
+        XCTAssertEqual(engine.expansion.allocated, 2, "The existing unexpanded transfer charge remains independent")
         XCTAssertTrue(try XCTUnwrap(engine.frames.last).tokens.isEmpty)
     }
     func testFrameReuseExplicitlyDropsBorrowedStorage() throws {
@@ -169,11 +169,11 @@ final class MacroSpliceBorrowTests: XCTestCase {
     }
     func testRepeatedAndEscapedParametersKeepMaterializedBudget() throws {
         let engine = job()
-        engine.allocated = 5_000_000
+        engine.expansion = .init(allocated: 5_000_000)
         XCTAssertThrowsError(try engine.installMacroReplacement(parameter + parameter, arguments: [[character("A")]])) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(engine.allocated, 5_000_002)
+        XCTAssertEqual(engine.expansion.allocated, 5_000_002)
         let invalid = job()
         XCTAssertThrowsError(try invalid.installMacroReplacement([character("A"), character("#", category: 6)], arguments: [])) {
             XCTAssertTrue(String(describing: $0).contains("Trailing parameter marker"))

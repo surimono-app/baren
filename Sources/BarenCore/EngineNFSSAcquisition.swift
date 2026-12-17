@@ -299,8 +299,7 @@ extension EngineJob {
         }
         // The retained program is copied, not shared. Charge that allocation
         // just as other native macro constructors charge their new body.
-        allocated += body.count
-        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+        try chargeExpansion(body.count)
         try JobDeadline.check()
         setTokenMacro("delayed@f@adjustment", body)
         state.font.deferredBodySeries = NFSSDeferredBodySeries(requests: requests,
