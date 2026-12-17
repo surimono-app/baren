@@ -38115,6 +38115,18 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_horizontal_selection.mjs",
+      "bytes": 6165,
+      "sha256": "9e43c0f9d702003a7ebb216b51b5b658bcb50a69af878b9831e4bc661ff4bc53",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_horizontal_selection.swift",
+      "bytes": 3537,
+      "sha256": "b63e84c887229ef0c3324a5383c7c4d2f7dd0f57a58b5b0921b3a3ae307e5eb2",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_math_font_reference.py",
       "bytes": 8669,
       "sha256": "b7e8ce5d743815c02d7faa524bc8a587bf6447bb2e6f71252c1960486b0343eb",
