@@ -12,9 +12,10 @@ struct NativeSourceContributions {
     var hasPending: Bool { cursor < events.count }
     var tail: EngineEvent? { hasPending ? events.last : nil }
 
-    var spliceEndsInBox: Bool {
-        guard hasSplice, case .appendStoredBox? = tail else { return false }
-        return true
+    var spliceContext: NativeSpliceContext? {
+        guard hasSplice else { return hasPending ? nil : .initial }
+        if case .appendStoredBox? = tail { return .afterBox }
+        return .continuation
     }
 
     private func requireSpace(for count: Int) throws {

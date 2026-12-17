@@ -11,16 +11,17 @@ final class NativeSourceContributionsTests: XCTestCase {
     func testDrainingHidesConsumedPrefixAndAcceptsALaterContributionOnce() throws {
         var source = NativeSourceContributions()
         XCTAssertFalse(source.beginDrain())
+        XCTAssertEqual(source.spliceContext, .initial)
         try source.appendSplice([.penalty(-10_000, point), box])
-        XCTAssertTrue(source.spliceEndsInBox)
+        XCTAssertEqual(source.spliceContext, .afterBox)
         XCTAssertTrue(source.beginDrain())
         XCTAssertFalse(source.beginDrain())
         guard case .penalty(-10_000, _)? = try source.next() else { return XCTFail("Missing cut") }
-        XCTAssertTrue(source.spliceEndsInBox)
+        XCTAssertEqual(source.spliceContext, .afterBox)
         guard case .appendStoredBox? = try source.next() else { return XCTFail("Missing box") }
         XCTAssertFalse(source.hasPending)
         XCTAssertNil(source.tail)
-        XCTAssertFalse(source.spliceEndsInBox)
+        XCTAssertEqual(source.spliceContext, .continuation)
         try source.append(.addVerticalGlue(TeXGlue(widthSP: 17)))
         XCTAssertEqual(try source.before(.removeLastGlue(point)), .proceed)
         XCTAssertEqual(try source.next()?.verticalSkipGlue?.widthSP, 17)
@@ -48,6 +49,7 @@ final class NativeSourceContributionsTests: XCTestCase {
     func testInvalidSpliceDoesNotExposeAPrefixOrDisplaceEarlierMaterial() throws {
         var source = NativeSourceContributions()
         try source.append(.addVerticalGlue(TeXGlue(widthSP: 5)))
+        XCTAssertNil(source.spliceContext)
         XCTAssertThrowsError(try source.appendSplice([box, .emptySpecial(point)])) {
             XCTAssertEqual(String(describing: $0), "Unsupported native source splice event")
         }
@@ -87,7 +89,7 @@ final class NativeSourceContributionsTests: XCTestCase {
         guard case .verticalKern(13)? = source.tail else { return XCTFail("Expected a vertical kern") }
         XCTAssertThrowsError(try source.before(.beginCenter(top: .init(), extra: .init(), atTop: false)))
         XCTAssertTrue(source.hasSplice)
-        XCTAssertFalse(source.spliceEndsInBox)
+        XCTAssertEqual(source.spliceContext, .continuation)
     }
 
     func testUnkernNeverRemovesAConsumedOrActivelyDispatchedKern() throws {
@@ -137,6 +139,6 @@ final class NativeSourceContributionsTests: XCTestCase {
         XCTAssertEqual(source.tail?.verticalSkipGlue, original)
         XCTAssertEqual(try source.before(.removeLastGlue(point)), .consumed)
         XCTAssertEqual(try source.before(.removeLastPenalty(point)), .consumed)
-        XCTAssertTrue(source.spliceEndsInBox)
+        XCTAssertEqual(source.spliceContext, .afterBox)
     }
 }

@@ -175,17 +175,16 @@ struct ParagraphLayout {
         guard !horizontalMode else { return false }
         return nativeSource.hasPending
     }
-    var canQueueNativeBreakList: Bool {
+    var nativeSpliceContext: NativeSpliceContext? {
         guard recordsNativeColumnNodes, customOutputAt != nil, !horizontalMode, !boxes.isEmpty,
               horizontalBoxes.isEmpty, measuredBoxDepth == 0, enclosingLayouts.isEmpty,
-              !nativeSource.isDraining, !replayingReturnedOutput, !verticalTail.hasSourceSkips else { return false }
-        return !nativeSource.hasPending || nativeSource.hasSplice
+              !nativeSource.isDraining, !replayingReturnedOutput, !verticalTail.hasSourceSkips else { return nil }
+        return nativeSource.spliceContext
     }
     var hasPendingNativeSplice: Bool { nativeSource.hasSplice }
-    var nativeSpliceEndsInBox: Bool { nativeSource.spliceEndsInBox }
 
     mutating func queueNativeSplice(_ slice: ArraySlice<EngineEvent>) throws {
-        guard canQueueNativeBreakList || nativeSource.hasSplice else {
+        guard nativeSpliceContext != nil || nativeSource.hasSplice else {
             throw BarenError("No current custom page for native source splice")
         }
         try nativeSource.appendSplice(slice)
