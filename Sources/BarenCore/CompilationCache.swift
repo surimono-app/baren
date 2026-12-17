@@ -25,6 +25,7 @@ public struct BarenCompilationCache: Sendable {
         let clock: EngineClock?
         let pdfTime: PDFCreationTime?
         let inputs: [String: InputObservation]
+        let conditionalOnly: Set<String>
         let fileTimes: [String: BarenFileTime]
         let stockTimesMetric: InputObservation?
         let output: CompilationOutput
@@ -88,7 +89,7 @@ public struct BarenCompilationCache: Sendable {
             for (name, expected) in previous.inputs {
                 try JobDeadline.check()
                 do {
-                    let now = try project.readIfPresent(name)
+                    let now = try project.readIfPresent(name, conditional: previous.conditionalOnly.contains(name))
                     if let now, let time = previous.fileTimes[now.path], now.modificationTime != time {
                         unchanged = false
                         break
@@ -123,7 +124,11 @@ public struct BarenCompilationCache: Sendable {
         // Date-independent documents remain reusable across minute boundaries.
         if observed.cacheable, !observed.readClock || clock == EngineClock.start(),
            !observed.readPDFTime || pdfTime == PDFCreationTime.start() {
-            previous = Entry(key: key, clock: observed.readClock ? clock : nil, pdfTime: observed.readPDFTime ? pdfTime : nil, inputs: observed.files, fileTimes: observed.fileTimes, stockTimesMetric: observed.stockTimesMetric, output: output)
+            previous = Entry(key: key, clock: observed.readClock ? clock : nil,
+                             pdfTime: observed.readPDFTime ? pdfTime : nil,
+                             inputs: observed.files, conditionalOnly: observed.conditionalOnly,
+                             fileTimes: observed.fileTimes, stockTimesMetric: observed.stockTimesMetric,
+                             output: output)
         } else {
             previous = nil
         }
@@ -157,6 +162,9 @@ enum InputObservation: Sendable {
 /// One recorder spans all passes. Generated local streams do not reach ProjectInputs.
 final class InputDependencies {
     private(set) var files: [String: InputObservation] = [:]
+    // A directory can be a miss only for a conditional lookup. If any
+    // pass also reads the same query strictly, strict revalidation wins.
+    private(set) var conditionalOnly: Set<String> = []
     private(set) var stockTimesMetric: InputObservation? = nil
     private(set) var cacheable = true
     var readClock = false
@@ -168,6 +176,7 @@ final class InputDependencies {
     // Neither reuse nor a portable replay may silently turn it into a miss.
     func invalidate() {
         files.removeAll()
+        conditionalOnly.removeAll()
         stockTimesMetric = nil
         cacheable = false
     }
@@ -182,15 +191,19 @@ final class InputDependencies {
         stockTimesMetric = InputObservation(input)
     }
 
-    func record(_ name: String, _ input: ResolvedInput?) {
+    func record(_ name: String, _ input: ResolvedInput?, conditional: Bool = false) {
         guard cacheable else { return }
         if let index = files.index(forKey: name) {
             let previous = files[index]
-            if name.utf8.elementsEqual(previous.key.utf8), previous.value.matches(input) { return }
+            if name.utf8.elementsEqual(previous.key.utf8), previous.value.matches(input) {
+                if !conditional { conditionalOnly.remove(name) }
+                return
+            }
         } else {
             bytes += (input?.file.byteCount ?? 0) + name.utf8.count
             if files.count < 1024 && bytes <= ProjectInputs.jobLimit {
                 files[name] = InputObservation(input)
+                if conditional { conditionalOnly.insert(name) }
                 return
             }
         }

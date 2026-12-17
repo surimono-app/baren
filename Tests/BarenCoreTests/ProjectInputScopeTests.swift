@@ -49,11 +49,82 @@ final class ProjectInputScopeTests: XCTestCase {
             var cache = BarenCompilationCache()
             let first = try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
             XCTAssertEqual(first.document.messages, ["READ:raw"])
+            // Directory contents are not inputs and must not disable reuse.
+            try Data("Unrelated".utf8).write(to: folder.appendingPathComponent("unused.tex"))
+            let unchanged = try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
+            XCTAssertTrue(cache.reusedLastCompilation)
+            XCTAssertEqual(try Baren.json(unchanged.document), try Baren.json(first.document))
+            XCTAssertEqual(unchanged.auxiliary.files, first.auxiliary.files)
+
+            try Data(#"\typeout{READ:now}"#.utf8).write(to: root.appendingPathComponent("leaf"))
+            let changed = try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
+            XCTAssertFalse(cache.reusedLastCompilation)
+            XCTAssertEqual(changed.document.messages, ["READ:now"])
+            _ = try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
+            XCTAssertTrue(cache.reusedLastCompilation)
             try FileManager.default.removeItem(at: folder)
             try Data(#"\typeout{READ:preferred}"#.utf8).write(to: folder)
             let next = try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
             XCTAssertFalse(cache.reusedLastCompilation)
             XCTAssertEqual(next.document.messages, ["READ:preferred"])
+        }
+    }
+
+    func testConditionalDirectoryCacheStillChecksDistributionAndAliases() throws {
+        try withInputs { root, tree in
+            let folder = root.appendingPathComponent("shared.tex")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let source = #"""
+            \documentclass{baren}\begin{document}
+            \IfFileExists{./shared.tex}{\wrong}{\typeout{LOCAL:absent}}
+            \InputIfFileExists{shared.tex}{\typeout{TREE:found}}{\wrong}
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            var cache = BarenCompilationCache()
+            func compile() throws -> CompilationOutput {
+                try cache.compileProject(entry: "main.tex", root: root, texmf: tree, engineProfile: .dvi)
+            }
+            let first = try compile()
+            XCTAssertEqual(first.document.messages, ["LOCAL:absent", "TREE:found"])
+            _ = try compile()
+            XCTAssertTrue(cache.reusedLastCompilation)
+            try Data("Replacement\n".utf8).write(to: tree.appendingPathComponent("tex/latex/scopetest/shared.tex"))
+            let changed = try compile()
+            XCTAssertFalse(cache.reusedLastCompilation)
+            XCTAssertNotEqual(try Baren.json(changed.document), try Baren.json(first.document))
+            try FileManager.default.removeItem(at: folder)
+            try FileManager.default.createSymbolicLink(at: folder, withDestinationURL: tree)
+            XCTAssertThrowsError(try compile()) {
+                XCTAssertTrue(String(describing: $0).contains("outside project"))
+            }
+        }
+    }
+
+    func testConditionalDirectoryCacheNeverRelaxesAnOrdinaryRead() throws {
+        let check = #"\IfFileExists{shared.tex}{}{}"#
+        let stream = #"\openin1=shared.tex \closein1"#
+        for commands in [check + stream, stream + check] {
+            for distributed in [false, true] {
+                try withInputs { root, tree in
+                    let source = #"\documentclass{baren}"# + commands + #"\begin{document}X\end{document}"#
+                    try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+                    var cache = BarenCompilationCache()
+                    func compile() throws -> CompilationOutput {
+                        try cache.compileProject(entry: "main.tex", root: root,
+                            texmf: distributed ? tree : nil, engineProfile: .pdfTeX)
+                    }
+                    _ = try compile()
+                    _ = try compile()
+                    XCTAssertTrue(cache.reusedLastCompilation)
+                    // A file probe can continue past this directory; openin must not.
+                    try FileManager.default.createDirectory(
+                        at: root.appendingPathComponent("shared.tex"), withIntermediateDirectories: true)
+                    XCTAssertThrowsError(try compile()) {
+                        XCTAssertTrue(String(describing: $0).contains("regular file"))
+                    }
+                }
+            }
         }
     }
 
