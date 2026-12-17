@@ -29,6 +29,51 @@ final class PagePenaltyTests: XCTestCase {
                        ["111222333444555666777888","999"])
     }
 
+    func testPackingRetainsAnInterlinePenaltyUntilTheBoxIsOpened() throws {
+        let box = #"\setbox2=\vbox{\noindent A\penalty-10000 B\par}"#
+        let special = #"\interlinepenalty=-10018 "#
+        let intact = try compile(box + #"\setbox3=\vbox{\unvcopy2\setbox4=\lastbox\unskip\edef\Trace{\number\lastpenalty}\typeout{PFX:\Trace}\box4}\box3"#,
+                                 settings: special)
+        XCTAssertEqual(intact.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:-10018"])
+        XCTAssertEqual(pageText(intact), ["AB"])
+        XCTAssertThrowsError(try compile(box + #"\unvbox2"#, settings: special)) {
+            XCTAssertTrue(String(describing: $0).contains("LaTeX special output penalty -10018"), "\($0)")
+        }
+        XCTAssertEqual(pageText(try compile(box + #"\unvbox2"#, settings: #"\interlinepenalty=-10000 "#)), ["A", "B"])
+    }
+
+    func testForcedInterlinePenaltyDoesNotBypassThePackedHeightLimit() throws {
+        let settings = #"\interlinepenalty=-10000 "#
+        let body = #"""
+        \setbox2=\vbox{\baselineskip=9000pt
+        \noindent A\penalty-10000 B\penalty-10000 C\penalty-10000 D\par}\box2
+        """#
+        XCTAssertThrowsError(try compile(body, settings: settings)) {
+            let diagnostic = $0 as? EngineDiagnostic
+            XCTAssertEqual(diagnostic?.reason, "Paragraph inside vertical box exceeds the permitted height", "\($0)")
+            XCTAssertEqual(diagnostic?.point, SourcePoint(file: "main.tex", line: 2, column: 1))
+        }
+        // With no further cut, the final line contributes to the height
+        // checked at box closure, even if the contents are never unboxed.
+        func tall(_ skip: Int) throws -> PageDocument {
+            try compile(#"\setbox2=\vbox{\baselineskip=\#(skip)pt \noindent A\penalty-10000 B\par}Z"#,
+                        settings: settings)
+        }
+        XCTAssertEqual(pageText(try tall(16_000)), ["Z"])
+        XCTAssertThrowsError(try tall(16_383)) {
+            XCTAssertTrue(String(describing: $0).contains("Packed vertical box exceeds the TeX dimension range"), "\($0)")
+        }
+    }
+
+    func testSplitUsesTheFirstForcedInterlinePenalty() throws {
+        let document = try compile(#"""
+        \setbox2=\vbox{\noindent A\penalty-10000 B\penalty-10000 C\par}
+        \setbox3=\vsplit2 to100pt
+        \box3\newpage\box2
+        """#, settings: #"\textheight=200pt\interlinepenalty=-10018 "#)
+        XCTAssertEqual(pageText(document), ["A", "BC"])
+    }
+
     func testSelectedStandardSpecialPenaltyCannotShipAsAnOrdinaryPage() throws {
         let lines = #"\noindent A\penalty-10000 B\par"#
         for penalty in [-10_001, -10_002, -10_003, -10_004, -10_018] {

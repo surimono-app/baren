@@ -39,6 +39,14 @@ final class PageBreakHistoryTests: XCTestCase {
         XCTAssertTrue(history.bestIsLatest)
     }
 
+    func testForcedCutsFitThroughTheLastAvailableUnitOfShrink() {
+        let flex = PageFlex(shrink: 4)
+        for penalty: Int64 in [-10_000, -10_018] {
+            XCTAssertEqual(PageBreakCost.score(total: 84, goal: 80, flex: flex, penalty: penalty), penalty)
+            XCTAssertEqual(PageBreakCost.score(total: 85, goal: 80, flex: flex, penalty: penalty), PageBreakCost.awful)
+        }
+    }
+
     func testInitialOverflowSelectsTheTrigger() {
         var history = PageBreakHistory()
         XCTAssertTrue(history.record(point(1), cost: PageBreakCost.awful))
