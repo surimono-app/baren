@@ -139,6 +139,44 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
         }
     }
 
+    func testOutputPackingDoesNotReplaceTheRemainingLinesOrTheirMigrations() throws {
+        // latex, pdflatex (DVI), platex and uplatex agreed on the marks and
+        // baselines. The output routine makes its own paragraph at each cut.
+        func run(_ paragraph: String) throws -> PageDocument {
+            let source = #"""
+            \documentclass{probe}\makeatletter\pagestyle{empty}%
+            \newtoks\SavedOutput\SavedOutput=\output
+            \output{\setbox4=\vbox{\hsize=45pt\noindent Inner box\par}%
+              \typeout{PFX:o:\number\outputpenalty:\topmark/\firstmark/\botmark}\shipout\box255}%
+            \begin{document}\noindent \#(paragraph)\par
+            \noindent Z\par\newpage\output\SavedOutput\end{document}
+            """#
+            return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                     fontProfile: .computerModern, engineProfile: .dvi)
+        }
+
+        let prefix = #"A\mark{P}\vadjust{\mark{M}\penalty-10005\mark{N}}\mark{Q}B"#
+        let split = try run(prefix + #"\\[3pt]D\vadjust{\mark{W}\vskip2pt}\mark{E}g\\F"#)
+        XCTAssertEqual(texts(split), ["AB", "DgFZ"])
+        XCTAssertEqual(split.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10005:/P/M", "PFX:o:-10000:M/N/E"
+        ])
+        XCTAssertEqual(split.pages.last?.runs.map(\.ySP), [5_391_647, 5_391_647, 6_309_151, 7_095_583])
+
+        let again = try run(prefix + #"\\D\vadjust{\mark{W}\penalty-10007\mark{S}}\mark{E}g\\F"#)
+        XCTAssertEqual(texts(again), ["AB", "Dg", "FZ"])
+        XCTAssertEqual(again.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10005:/P/M", "PFX:o:-10007:M/N/W", "PFX:o:-10000:W/S/E"
+        ])
+
+        let spacer = #"\setbox0\hbox{}\dp0=2pt\ht0=-2pt\nointerlineskip\box0\mark{P}"#
+        let depth = try run(#"Ag\vadjust{"# + spacer + #"\vskip3.25pt}\mark{M}\\Dg\vadjust{\vskip1.125pt}\mark{Q}\\F"#)
+        XCTAssertEqual(texts(depth), ["AgDgFZ"])
+        XCTAssertEqual(depth.pages.first?.runs.map(\.ySP), [
+            5_391_647, 5_391_647, 6_391_071, 6_391_071, 7_251_231, 8_037_663
+        ])
+    }
+
     func testAdjustmentMarksStraddleTheMigratedOutputPenalty() throws {
         // article on latex and pdflatex. Output sees only the marks
         // preceding the chosen penalty. The rest belong to the next page.

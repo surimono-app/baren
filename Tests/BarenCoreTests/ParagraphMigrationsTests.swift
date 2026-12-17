@@ -1,0 +1,109 @@
+import BarenParagraph
+import XCTest
+@testable import BarenCore
+
+final class ParagraphMigrationsTests: XCTestCase {
+    private let point = SourcePoint(file: "adjust.tex", line: 3, column: 4)
+    private let mark = ColumnMark.tex(TeXPageMark(number: 1, tokens: []))
+
+    private func marker(_ id: Int) -> ParagraphWord {
+        var word = ParagraphWord()
+        word.fragments = [Fragment(verticalAdjustment: id, text: "", source: point, link: nil,
+                                   size: 655_360, width: 0)]
+        return word
+    }
+
+    private var note: ColumnFootnote {
+        ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 4, depth: 2,
+                       skip: TeXGlue(), limit: 100, writes: [], source: point)
+    }
+
+    func testAdjustmentsAndMarksTravelInEncounterOrderAndDetachOnce() throws {
+        var state = OuterParagraphAdjustments()
+        try state.register(5, [.penalty(-10_005)], at: point)
+        try state.register(7, [], at: point)
+        XCTAssertThrowsError(try state.register(7, [], at: point))
+        XCTAssertFalse(state.captureIfNeeded(mark, at: point))
+        try state.beginParagraph([marker(5), marker(7)], packing: false, hasInsertions: false)
+        XCTAssertTrue(state.captureIfNeeded(mark, at: point))
+        try state.capture(5, at: point)
+        XCTAssertTrue(state.captureIfNeeded(mark, at: point))
+        let line = state.takeLine()
+        XCTAssertEqual(line.count, 3)
+        guard line.count == 3, case .mark = line[0], case .adjustment(5, _) = line[1],
+              case .mark = line[2] else { return XCTFail("The forced break must separate the marks") }
+        XCTAssertTrue(state.takeLine().isEmpty)
+        let material = try state.takeMaterial(5, at: point)
+        guard case .penalty(-10_005)? = material.first else { return XCTFail("Expected the original penalty") }
+        XCTAssertThrowsError(try state.takeMaterial(5, at: point))
+        try state.capture(7, at: point)
+        XCTAssertEqual(state.takeLine().count, 1)
+        XCTAssertTrue(try state.takeMaterial(7, at: point).isEmpty)
+        state.endParagraph()
+        XCTAssertFalse(state.captureIfNeeded(mark, at: point))
+    }
+
+    func testOnlyARegisteredOuterMarkerActivatesTheParagraph() throws {
+        var state = OuterParagraphAdjustments()
+        try state.register(5, [], at: point)
+        for (word, packing) in [(marker(5), true), (marker(6), false)] {
+            try state.beginParagraph([word], packing: packing, hasInsertions: true)
+            XCTAssertFalse(state.captureIfNeeded(mark, at: point))
+            XCTAssertThrowsError(try state.capture(5, at: point))
+            state.endParagraph()
+        }
+        XCTAssertThrowsError(try state.beginParagraph([marker(5)], packing: false, hasInsertions: true))
+        var mixed = marker(5)
+        mixed.fragments.append(Fragment(mark: .footnote(note), text: "", source: point, link: nil,
+                                        size: 655_360, width: 0))
+        XCTAssertThrowsError(try state.beginParagraph([mixed], packing: false, hasInsertions: false))
+        try state.beginParagraph([marker(5)], packing: false, hasInsertions: false)
+        XCTAssertThrowsError(try state.capture(6, at: point))
+        try state.capture(5, at: point)
+        state.endParagraph()
+        XCTAssertTrue(state.takeLine().isEmpty)
+    }
+
+    func testPendingFloatKeepsItsMarkOffsetAndExcludesAdjustments() throws {
+        let quota = FloatColumnLimits(topCount: 2, bottomCount: 1, totalCount: 3,
+                                      topLimit: 0, bottomLimit: 0, floatPageMinimum: 0)
+        let placement = FloatPlacement(type: 1, spanning: false, options: "t", boxWidth: nil, register: nil,
+                                       topGlue: TeXGlue(), separationGlue: TeXGlue(), bottomGlue: TeXGlue(),
+                                       floatSep: TeXGlue(), textSep: TeXGlue(), inTextSep: TeXGlue(),
+                                       nextColumn: quota, minimumText: 0, minimumTextRatio: 0)
+        let box = TypesetFloat(material: note.page, height: 10, placement: placement, noBreak: false,
+                               writes: [], source: point, naturalWidth: 100)
+        var captured = PaintedLineMigrations()
+        captured.beginLine()
+        captured.append(.float(box), marksBefore: 2)
+        captured.append(.pageMark(mark), marksBefore: 2)
+        captured.append(.footnote(note), marksBefore: 3)
+        captured.endLine()
+        XCTAssertTrue(captured.hasFloats)
+        XCTAssertEqual(captured.events.map(\.marksBefore), [2, 2, 3])
+
+        var state = OuterParagraphAdjustments()
+        try state.register(1, [], at: point)
+        var word = marker(1)
+        word.fragments.append(Fragment(mark: .float(box), text: "", source: point, link: nil, size: 655_360, width: 0))
+        XCTAssertThrowsError(try state.beginParagraph([word], packing: false, hasInsertions: false))
+    }
+
+    func testNativeLineExcludesEarlierFootnotesVerticalMarksAndWrites() {
+        var state = PaintedLineMigrations()
+        state.append(.pageMark(mark), marksBefore: 0)
+        state.append(.footnote(note), marksBefore: 1)
+        state.beginLine()
+        state.append(.pageMark(mark), marksBefore: 1)
+        state.append(.write(42), marksBefore: 2)
+        state.append(.footnote(note), marksBefore: 2)
+        XCTAssertEqual(state.events.map(\.marksBefore), [1, 1, 2])
+        let captured = state.nativeMarks
+        guard captured.count == 2, case .pageMark = captured[0], case .footnote = captured[1] else {
+            return XCTFail("Expected just the mark and footnote on this line")
+        }
+        state.endLine()
+        XCTAssertTrue(state.nativeMarks.isEmpty)
+        XCTAssertEqual(state.events.count, 3)
+    }
+}

@@ -29,40 +29,6 @@ struct RunningBoxContents: Sendable {
     fileprivate var raw: [Int: ParagraphWord] = [:]
 }
 
-// The painted line and its native packet must describe the same order.
-// Keep the existing indirect LayoutMark payloads: neither a footnote nor a
-// float needs to be copied into a second, independently ordered list.
-private struct PaintedLineMigrations {
-    struct Event {
-        let mark: LayoutMark
-        let marksBefore: Int
-    }
-
-    private(set) var events: [Event] = []
-    private var lineStart: Int?
-    private(set) var hasFloats = false
-
-    mutating func beginLine() { lineStart = events.count }
-    mutating func endLine() { lineStart = nil }
-
-    mutating func append(_ mark: LayoutMark, marksBefore: Int) {
-        switch mark {
-        case .float: hasFloats = true
-        case .footnote: break
-        case .pageMark:
-            // Vertical page marks are not part of the next horizontal line.
-            guard lineStart != nil else { return }
-        default: return
-        }
-        events.append(Event(mark: mark, marksBefore: marksBefore))
-    }
-
-    var nativeMarks: [LayoutMark] {
-        guard let lineStart, lineStart < events.count else { return [] }
-        return events[lineStart...].map(\.mark)
-    }
-}
-
 struct ParagraphLayout {
     var observeBoxPacking: ((BoxPackingObservation) -> Void)?
     private var textFaces: LayoutTextMetrics
@@ -468,17 +434,7 @@ struct ParagraphLayout {
     private var rawPackedParagraphLines: [ParagraphWord?] = []
     private var packedParagraphSource: SourcePoint?
     private var packingLine: ParagraphWord?
-    // The horizontal marker owns no paint or dimensions. Its penalties move
-    // once, after the actual containing line has entered the page builder.
-    private var outerParagraphAdjustments: [Int: [OuterAdjustmentNode]] = [:]
-    // Adjustments and deferred marks use their own path; mixing them with
-    // floating material or insertions is still rejected before painting.
-    private enum OuterLineMigration {
-        case adjustment(Int, SourcePoint)
-        case mark(LayoutMark, SourcePoint)
-    }
-    private var extractsOuterLineMigrations = false
-    private var outerLineMigrations: [OuterLineMigration] = []
+    private var outerAdjustments = OuterParagraphAdjustments()
     // Retain the same resolved fragments that are painted, without running
     // mark/write migration a second time. This is distinct from the inner
     // paragraph path, which packs fragments instead of painting them.
@@ -2696,10 +2652,7 @@ struct ParagraphLayout {
               !hasFloatingMaterial, columnFootnotes.isEmpty else {
             throw EngineDiagnostic(point: point, reason: "Outer paragraph vertical adjustments require a single unframed column without insertions")
         }
-        guard outerParagraphAdjustments[id] == nil else {
-            throw EngineDiagnostic(point: point, reason: "Duplicate outer paragraph vertical adjustment")
-        }
-        outerParagraphAdjustments[id] = material
+        try outerAdjustments.register(id, material, at: point)
         word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
         lastHorizontalGlue = nil
         nextTextStartsFragment = true
@@ -4765,19 +4718,12 @@ struct ParagraphLayout {
             if packingLine != nil {
                 packingLine!.verticalAdjustments.append(adjustment)
             } else {
-                guard extractsOuterLineMigrations, outerParagraphAdjustments[adjustment] != nil else {
-                    throw EngineDiagnostic(point: fragment.source, reason: "Unextracted vertical adjustment in packed material")
-                }
-                outerLineMigrations.append(.adjustment(adjustment, fragment.source))
+                try outerAdjustments.capture(adjustment, at: fragment.source)
             }
             return
         }
-        if extractsOuterLineMigrations, case .pageMark? = fragment.mark {
-            // Marks and adjustment lists share one migration order. A mark
-            // following a forced adjustment belongs to the next page.
-            outerLineMigrations.append(.mark(fragment.mark!, fragment.source))
-            return
-        }
+        if case let .pageMark(mark)? = fragment.mark,
+           outerAdjustments.captureIfNeeded(mark, at: fragment.source) { return }
         if packingLine != nil {
             packingLine?.appendFixed(fragment, at: x, gapSize: textFaces.active.size)
             return
@@ -5684,24 +5630,9 @@ struct ParagraphLayout {
         if !flushingOuterVerticalBox, !plan.isEmpty, let observeBoxPacking {
             observeBoxPacking(.known(try plan.finalBadness(for: words, settings: paragraphParameters.lineSettings, defaultWidth: measure)))
         }
-        let hasOuterAdjustments = packedParagraphLines == nil && words.contains { word in
-            word.fragments.contains { fragment in
-                fragment.verticalAdjustment.map { outerParagraphAdjustments[$0] != nil } ?? false
-            }
-        }
-        if hasOuterAdjustments {
-            guard !hasFloatingMaterial, columnFootnotes.isEmpty,
-                  !words.contains(where: { word in word.fragments.contains(where: { fragment in
-                      switch fragment.mark { case .footnote?, .float?: return true; default: return false }
-                  }) }) else {
-                throw BarenError("Outer paragraph vertical adjustments with floating material or insertions are unsupported")
-            }
-        }
-        extractsOuterLineMigrations = hasOuterAdjustments
-        defer {
-            extractsOuterLineMigrations = false
-            outerLineMigrations.removeAll(keepingCapacity: true)
-        }
+        try outerAdjustments.beginParagraph(words, packing: packedParagraphLines != nil,
+                                            hasInsertions: hasFloatingMaterial || !columnFootnotes.isEmpty)
+        defer { outerAdjustments.endParagraph() }
         // Breaking or migrating a line may run the output routine. Finish
         // each step before allocating the next step's local material.
         func breakBeforeLine(_ number: Int, start: Int) throws -> Int64 {
@@ -5868,89 +5799,6 @@ struct ParagraphLayout {
             return lastWidth
         }
 
-        func migrateLine(endingAt end: Int) throws {
-            // Preserve the stock admission phases for now. Read the mark
-            // boundary before a note can ship and rebase the current page.
-            let events = lineMigrations.events
-            let markCount = lineMigrations.hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
-            // Footnote placement may rebase a page and replay retained marks.
-            // Preserve the tail selected by this line's actual migration order.
-            let migratedTail = verticalTail.observed
-            for event in events {
-                if case let .footnote(note) = event.mark { try admitFootnote(note) }
-            }
-            observeVerticalNode(migratedTail.type, material: migratedTail.material, penalty: migratedTail.penalty)
-            // Pending floats are visible during the entire note pass, but
-            // are no longer pending when the first float is admitted.
-            lineMigrations = PaintedLineMigrations()
-            for event in events {
-                if case let .float(box) = event.mark {
-                    try admitFloat(box, verticalCall: false, laterMarks: markCount - event.marksBefore)
-                }
-            }
-            // TeX migrates adjustment lists after the containing line, in
-            // their original order with marks. A forced penalty may ship the
-            // page here; later lines are still in `words` and remain intact.
-            let migrations = outerLineMigrations
-            outerLineMigrations.removeAll(keepingCapacity: true)
-            for migration in migrations {
-                switch migration {
-                case let .adjustment(id, point):
-                    guard let nodes = outerParagraphAdjustments.removeValue(forKey: id) else {
-                        throw EngineDiagnostic(point: point, reason: "Missing outer paragraph vertical adjustment")
-                    }
-                    for node in nodes {
-                        switch node {
-                        case let .glue(glue):
-                            try insertVerticalGlue(glue)
-                            // The paragraph's build_page includes glue
-                            // migrated with its final line. Unlike a standalone
-                            // vertical skip it is visible to the next read,
-                            // even if no following penalty consumes it.
-                            pendingSpacing.contribute()
-                        case let .mark(mark, source):
-                            addMark(.pageMark(.tex(mark)), source: source)
-                        case let .spacer(snapshot):
-                            let box = snapshot.box
-                            // Even an empty hbox has a synthetic gap after packing.
-                            // Check its raw list so a zero-width overprint cannot slip through.
-                            guard box.verticalList != nil || rawStoredBoxes[box.material]?.fragments.isEmpty == true else {
-                                throw EngineDiagnostic(point: point, reason: "Nonempty outer adjustment spacers are unsupported")
-                            }
-                            let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
-                            try appendReturnedOutputBox(box, writes: [:], at: point)
-                            previousDepthOverride = previous
-                        case let .zeroHeightRule(id):
-                            // The adjustment does not change prev_depth
-                            // for the next baseline in the paragraph.
-                            let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
-                            let rule = StoredHorizontalBox(id: id, mathDirection: false, material: id, writes: [],
-                                representedVerticalNodeType: 3, hasRunningRuleWidth: true,
-                                width: 0, height: 0, depth: 0)
-                            try appendReturnedOutputBox(rule, writes: [:], at: point)
-                            previousDepthOverride = previous
-                        case let .penalty(penalty):
-                            // LaTeX reserves values below -10000 for its special
-                            // output protocol (holdpg, clearpage and insertions).
-                            // A custom routine owns their meaning. An earlier
-                            // adjustment can globally restore the standard
-                            // routine, so check its current value here.
-                            if penalty < -10_000, customOutputAt == nil, !boxes.isEmpty {
-                                throw EngineDiagnostic(point: point,
-                                    reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
-                            }
-                            verticalTail.clearGlue()
-                            try insertVerticalPenalty(penalty)
-                        }
-                    }
-                case let .mark(mark, point): addMark(mark, source: point)
-                }
-            }
-            let breakWord = words[end - 1]
-            if breakWord.lineBreakStarred { try insertVerticalPenalty(10_000) }
-            if let extra = breakWord.lineBreakExtra { try insertVerticalGlue(extra) }
-        }
-
         var lastWidth: Int64 = 0
         for (number, selected) in plan.enumerated() {
             let start = selected.range.lowerBound, end = selected.range.upperBound
@@ -5964,6 +5812,92 @@ struct ParagraphLayout {
         word = ParagraphWord()
         words.removeAll(keepingCapacity: true)
         return lastWidth
+    }
+
+    private mutating func migrateLine(endingAt end: Int) throws {
+        // Preserve the stock admission phases for now. Read the mark
+        // boundary before a note can ship and rebase the current page.
+        let events = lineMigrations.events
+        let markCount = lineMigrations.hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
+        // Footnote placement may rebase a page and replay retained marks.
+        // Preserve the tail selected by this line's actual migration order.
+        let migratedTail = verticalTail.observed
+        for event in events {
+            if case let .footnote(note) = event.mark { try admitFootnote(note) }
+        }
+        observeVerticalNode(migratedTail.type, material: migratedTail.material, penalty: migratedTail.penalty)
+        // Pending floats are visible during the entire note pass, but
+        // are no longer pending when the first float is admitted.
+        lineMigrations = PaintedLineMigrations()
+        for event in events {
+            if case let .float(box) = event.mark {
+                try admitFloat(box, verticalCall: false, laterMarks: markCount - event.marksBefore)
+            }
+        }
+        // TeX migrates adjustment lists after the containing line, in
+        // their original order with marks. A forced penalty may ship the
+        // page here; later lines are still in `words` and remain intact.
+        for migration in outerAdjustments.takeLine() {
+            switch migration {
+            case let .adjustment(id, point):
+                let nodes = try outerAdjustments.takeMaterial(id, at: point)
+                try applyOuterAdjustment(nodes, at: point)
+            case let .mark(mark, point):
+                addMark(.pageMark(mark), source: point)
+            }
+        }
+        let breakWord = words[end - 1]
+        if breakWord.lineBreakStarred { try insertVerticalPenalty(10_000) }
+        if let extra = breakWord.lineBreakExtra { try insertVerticalGlue(extra) }
+    }
+
+    private mutating func applyOuterAdjustment(_ nodes: [OuterAdjustmentNode], at point: SourcePoint) throws {
+        for node in nodes {
+            switch node {
+            case let .glue(glue):
+                try insertVerticalGlue(glue)
+                // The paragraph's build_page includes glue
+                // migrated with its final line. Unlike a standalone
+                // vertical skip it is visible to the next read,
+                // even if no following penalty consumes it.
+                pendingSpacing.contribute()
+            case let .mark(mark, source):
+                addMark(.pageMark(.tex(mark)), source: source)
+            case let .spacer(snapshot):
+                let box = snapshot.box
+                // Even an empty hbox has a synthetic gap after packing.
+                // Check its raw list so a zero-width overprint cannot slip through.
+                guard box.verticalList != nil || rawStoredBoxes[box.material]?.fragments.isEmpty == true else {
+                    throw EngineDiagnostic(point: point, reason: "Nonempty outer adjustment spacers are unsupported")
+                }
+                try appendAdjustmentBox(box, at: point)
+            case let .zeroHeightRule(id):
+                let rule = StoredHorizontalBox(id: id, mathDirection: false, material: id, writes: [],
+                    representedVerticalNodeType: 3, hasRunningRuleWidth: true,
+                    width: 0, height: 0, depth: 0)
+                try appendAdjustmentBox(rule, at: point)
+            case let .penalty(penalty):
+                // LaTeX reserves values below -10000 for its special
+                // output protocol (holdpg, clearpage and insertions).
+                // A custom routine owns their meaning. An earlier
+                // adjustment can globally restore the standard
+                // routine, so check its current value here.
+                if penalty < -10_000, customOutputAt == nil, !boxes.isEmpty {
+                    throw EngineDiagnostic(point: point,
+                        reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
+                }
+                verticalTail.clearGlue()
+                try insertVerticalPenalty(penalty)
+            }
+        }
+    }
+
+    // Adjustment boxes contribute to the vertical list but do not change
+    // prev_depth for the next baseline in the paragraph.
+    private mutating func appendAdjustmentBox(_ box: StoredHorizontalBox, at point: SourcePoint) throws {
+        let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
+        try appendReturnedOutputBox(box, writes: [:], at: point)
+        previousDepthOverride = previous
     }
 
     private var paragraphBreaker: ParagraphLineBreaker {
