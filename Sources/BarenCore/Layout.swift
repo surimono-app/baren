@@ -78,8 +78,6 @@ struct ParagraphLayout {
     private var packedFootnoteTop: Int64?
     private var packedInsertionGlue: (set: PageGlueSet, prefix: PageFlex)?
     private var packedSeparator = FootnoteSeparator()
-    private(set) var packedFootnoteSeparators: [FootnoteSeparator] = []
-    private var replayedSeparators = 0
     // TeX still reserves space for insertions while choosing the break. A
     // positive holdinginserts leaves their nodes in box 255 at output time.
     // The stock routine sees an empty footins box; shipout skips those nodes.
@@ -512,8 +510,6 @@ struct ParagraphLayout {
     private var spaceFactorCodes: [UInt32: Int] = [:]
     private var frenchRunningHeads = false
     var makeColumnTopGlue: ((Int64, TeXMarkSnapshot) throws -> TeXGlue)?
-    private(set) var packedColumnTopGlues: [TeXGlue] = []
-    private var replayedColumnTops = 0
     private var columnTopGlue = TeXGlue()
     private var raggedBottom = false
     // A repeated pTeX direction command is legal at the head of a list.
@@ -539,7 +535,7 @@ struct ParagraphLayout {
     var changedPlainFields: ((Bool) -> Bool)?
     // A nil program requests the late fields of an already selected plain style.
     var packClassHead: ((Int?, Bool, Int64, Int64, TeXMarkSnapshot, ParagraphLayout?) throws -> RunningPageMaterial)?
-    private(set) var packedRunningHeads: [Int: RunningPageMaterial] = [:]
+    private(set) var outputHistory = PageOutputHistory()
     private var runningStyle = RunningPageStyle()
     private var hasChangedPlainFields: Bool {
         guard runningStyle.isRegularPlain, runningStyle.selectedPlain.error == nil else { return false }
@@ -658,9 +654,8 @@ struct ParagraphLayout {
 
     mutating func build(_ engine: EngineResult, fromEvent: Int = 0) throws -> PageDocument {
         firstLaTeXCaseConversionForTimes = engine.firstLaTeXCaseConversionForTimes
-        if packClassHead == nil { packedRunningHeads = engine.packedRunningHeads }
-        if makeColumnTopGlue == nil { packedColumnTopGlues = engine.packedColumnTopGlues }
-        if makeFootnoteSeparator == nil { packedFootnoteSeparators = engine.packedFootnoteSeparators }
+        outputHistory.prepareReplay(engine.pageOutput, liveHeads: packClassHead != nil,
+                                    liveTops: makeColumnTopGlue != nil, liveSeparators: makeFootnoteSeparator != nil)
         for event in engine.events[fromEvent...] { try consume(event) }
         guard packedFloat == nil else { throw BarenError("Unsubmitted \\@endfloatbox material") }
         try drainSourceSkips()
@@ -2958,33 +2953,19 @@ struct ParagraphLayout {
     private mutating func packPage(at point: PageBreakPoint) throws {
         packedInsertionGlue = nil
         let cut = point.cut
-        if let makeColumnTopGlue {
-            columnTopGlue = try makeColumnTopGlue(pageNumber, texMarks)
-            packedColumnTopGlues.append(columnTopGlue)
-        } else if replayedColumnTops < packedColumnTopGlues.count {
-            columnTopGlue = packedColumnTopGlues[replayedColumnTops]
-            replayedColumnTops += 1
-        } else { columnTopGlue = TeXGlue() }
+        let liveTop = try makeColumnTopGlue?(pageNumber, texMarks)
+        columnTopGlue = outputHistory.columnTop(liveTop)
         let boxCount = cut.boxes
         guard boxCount > 0 || !columnFootnotes.isEmpty else { return }
         if placesFootnotes {
-            if let makeFootnoteSeparator {
-                packedSeparator = try makeFootnoteSeparator(measure, texMarks)
-                if point.cut.boxes == 0, point.cut.footnotes == 1, columnFootnotes.count == 1,
-                   let note = columnFootnotes.first, let origin = note.stockCarryOrigin,
-                   let skip = note.stockCarrySkip {
-                    packedSeparator.stockCarryPacking = StockFootnoteCarryPacking(
-                        origin: origin, frozenGoal: pageGoal, skipAtReadmission: skip)
-                }
-                packedFootnoteSeparators.append(packedSeparator)
-            } else if replayedSeparators < packedFootnoteSeparators.count {
-                packedSeparator = packedFootnoteSeparators[replayedSeparators]
-                replayedSeparators += 1
-            } else {
-                // Older callers supplied a leading insertion only for classes
-                // whose separator was known to be empty.
-                packedSeparator = FootnoteSeparator()
+            var live = try makeFootnoteSeparator?(measure, texMarks)
+            if live != nil, cut.boxes == 0, cut.footnotes == 1, columnFootnotes.count == 1,
+               let note = columnFootnotes.first, let origin = note.stockCarryOrigin,
+               let skip = note.stockCarrySkip {
+                live?.stockCarryPacking = StockFootnoteCarryPacking(
+                    origin: origin, frozenGoal: pageGoal, skipAtReadmission: skip)
             }
+            packedSeparator = outputHistory.separator(live)
         }
         let packing = try measureColumn(at: point).packing
         if let start = packing.footnoteStart {
@@ -3790,7 +3771,7 @@ struct ParagraphLayout {
     @inline(never)
     private mutating func prepareClassHead(at index: Int, id: Int?, verso: Bool, marks: TeXMarkSnapshot) throws {
         if let packClassHead {
-            packedRunningHeads[index] = try packClassHead(id, verso, pageNumber, textWidth, marks,
+            outputHistory[headAt: index] = try packClassHead(id, verso, pageNumber, textWidth, marks,
                 (id ?? -1) < 0 ? nativeColumnMeasurementLayout() : nil)
         }
     }
@@ -3812,11 +3793,11 @@ struct ParagraphLayout {
         let program = runningStyle.program(twoColumns: columnWidth != nil)
         // A replay has no live macro environment. Adopt exactly the stored
         // frame from the first pass, including any writes in field order.
-        let replayPlain = packClassHead == nil && runningStyle.isRegularPlain && packedRunningHeads[index] != nil
+        let replayPlain = packClassHead == nil && runningStyle.isRegularPlain && outputHistory[headAt: index] != nil
         if program != nil || hasChangedPlainFields || replayPlain {
             let verso = twoSided && pageNumber.isMultiple(of: 2)
             try prepareClassHead(at: index, id: program, verso: verso, marks: outputMarks)
-            guard let running = packedRunningHeads[index] else { throw BarenError("Missing running head for shipped page") }
+            guard let running = outputHistory[headAt: index] else { throw BarenError("Missing running head for shipped page") }
             var composed = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
             if let ink = runningStyle.ink { composed.appendColor(.pushRGB(ink)) }
             composed.appendContents(of: running.header, x: left, y: top - firstBaselineOffset - headSeparation)
@@ -4007,7 +3988,7 @@ struct ParagraphLayout {
         var transition = StandardOutputTransition(penalty: nil, ships: true, writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
             pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0, physicalPageIndex: physicalShipoutCount)
-        runningStyle.apply(to: &transition, packed: packedRunningHeads[index], twoColumns: columnWidth != nil)
+        runningStyle.apply(to: &transition, packed: outputHistory[headAt: index], twoColumns: columnWidth != nil)
         standardOutputTransitions.append(transition)
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)

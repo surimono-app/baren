@@ -212,6 +212,53 @@ final class NativeColumnMaterialTests: XCTestCase {
 }
 
 extension NativeColumnMaterialTests {
+    func testStockColumnRecordsSurviveTheFinalBuilderAndReplayIndependently() throws {
+        let preamble = #"""
+        \makeatletter\raggedbottom
+        \def\@texttop{\vskip2pt}
+        \skip\footins=8pt \dimen\footins=85pt \count\footins=1000
+        \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
+        """#
+        let body = #"""
+        \noindent A\insert\footins{\hbox{X}}\par\newpage
+        \typeout{AFTER=\thepage}\def\@texttop{\vskip4pt}
+        \noindent B\par\newpage
+        \def\@texttop{\vskip6pt}\def\footnoterule{\kern-3pt\hrule width33pt height1pt\kern2pt}
+        \noindent C\insert\footins{\hbox{Y}}\par
+        """#
+        var replayed: PageDocument?
+        let (_, live) = try capture(body, preamble: preamble) { result in
+            let records = result.pageOutput
+            XCTAssertTrue(records.runningHeads.isEmpty)
+            XCTAssertEqual(records.columnTops.map(\.widthSP), [2, 4, 6].map { Int64($0) * 65_536 })
+            XCTAssertEqual(records.footnoteSeparators.count, 2)
+            replayed = try self.replayStockCarry(result)
+        }
+        XCTAssertTrue(live.messages.contains("AFTER=2"))
+        XCTAssertEqual(live.pages.map { $0.rules.map(\.widthSP) }, [[22 * 65_536], [], [33 * 65_536]])
+        let second = try XCTUnwrap(replayed)
+        XCTAssertEqual(second.pages.map { $0.runs.map(\.text) }, live.pages.map { $0.runs.map(\.text) })
+        XCTAssertEqual(second.pages.map { $0.runs.map(\.xSP) }, live.pages.map { $0.runs.map(\.xSP) })
+        XCTAssertEqual(second.pages.map { $0.runs.map(\.ySP) }, live.pages.map { $0.runs.map(\.ySP) })
+        XCTAssertEqual(second.pages.map { $0.rules.map(\.widthSP) }, live.pages.map { $0.rules.map(\.widthSP) })
+        XCTAssertEqual(second.pages.map { $0.rules.map(\.ySP) }, live.pages.map { $0.rules.map(\.ySP) })
+    }
+
+    func testLiveRunningHeadsUseSheetNumbersIndependentlyOfStockPacking() throws {
+        let preamble = #"""
+        \makeatletter\raggedbottom
+        \def\ps@fields{\ps@empty\def\@oddhead{H\hfil\thepage}}\pagestyle{fields}
+        """#
+        let (_, live) = try capture(#"\noindent A\newpage\typeout{AFTER=\thepage}\noindent B"#,
+                                    preamble: preamble) { result in
+            XCTAssertEqual(result.pageOutput.runningHeads.keys.sorted(), [0, 1])
+            XCTAssertTrue(result.pageOutput.columnTops.isEmpty)
+            XCTAssertTrue(result.pageOutput.footnoteSeparators.isEmpty)
+        }
+        XCTAssertEqual(live.pages.map { $0.runs.map(\.text).joined() }, ["H1A", "H2B"])
+        XCTAssertTrue(live.messages.contains("AFTER=2"))
+    }
+
     func testStockCarriedFootnoteUsesEarlyRigidSkipInLiveAndReplay() throws {
         let body = #"""
         \vbox to500pt{\hbox{B}\vfil}\penalty0\insert\footins{\hbox{Y}}%
@@ -219,7 +266,7 @@ extension NativeColumnMaterialTests {
         \clearpage
         """#
         let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
-            let record = try XCTUnwrap(result.packedFootnoteSeparators.compactMap(\.stockCarryPacking).first)
+            let record = try XCTUnwrap(result.pageOutput.footnoteSeparators.compactMap(\.stockCarryPacking).first)
             XCTAssertEqual(record.origin.precedingSheet, 1)
             XCTAssertEqual(record.origin.precedingBoxes, 1)
             XCTAssertEqual(record.skipAtReadmission.widthSP, 545 * 65_536)
@@ -230,22 +277,22 @@ extension NativeColumnMaterialTests {
             // Missing or wrongly sequenced evidence must not use the later
             // separator as an inferred carry-time value in replay.
             var missing = result
-            for i in missing.packedFootnoteSeparators.indices {
-                missing.packedFootnoteSeparators[i].stockCarryPacking = nil
+            for i in missing.pageOutput.footnoteSeparators.indices {
+                missing.pageOutput.footnoteSeparators[i].stockCarryPacking = nil
             }
             try self.assertStockCarryPages(self.replayStockCarry(missing), y: 79_381_791, followingBody: true)
 
             var wrong = result
-            let i = try XCTUnwrap(wrong.packedFootnoteSeparators.firstIndex { $0.stockCarryPacking != nil })
+            let i = try XCTUnwrap(wrong.pageOutput.footnoteSeparators.firstIndex { $0.stockCarryPacking != nil })
             let different = StockFootnoteCarryOrigin(register: record.origin.register, boxID: record.origin.boxID,
                 precedingSheet: record.origin.precedingSheet + 1, precedingBoxes: record.origin.precedingBoxes,
                 precedingPenalty: record.origin.precedingPenalty)
-            wrong.packedFootnoteSeparators[i].stockCarryPacking = StockFootnoteCarryPacking(
+            wrong.pageOutput.footnoteSeparators[i].stockCarryPacking = StockFootnoteCarryPacking(
                 origin: different, frozenGoal: record.frozenGoal, skipAtReadmission: record.skipAtReadmission)
             try self.assertStockCarryPages(self.replayStockCarry(wrong), y: 79_381_791, followingBody: true)
 
             var differentClass = result
-            differentClass.packedFootnoteSeparators[i].insertionRegister = record.origin.register + 1
+            differentClass.pageOutput.footnoteSeparators[i].insertionRegister = record.origin.register + 1
             try self.assertStockCarryPages(self.replayStockCarry(differentClass), y: 79_381_791, followingBody: true)
         }
         try assertStockCarryPages(live, y: 44_374_643, followingBody: true)
@@ -258,7 +305,7 @@ extension NativeColumnMaterialTests {
             \nobreak\vskip60pt\penalty0\skip\footins=545pt\#(command)
             """#
             let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
-                let separators = result.packedFootnoteSeparators.filter { $0.stockCarryPacking != nil }
+                let separators = result.pageOutput.footnoteSeparators.filter { $0.stockCarryPacking != nil }
                 XCTAssertEqual(separators.count, 1, command)
                 let separator = try XCTUnwrap(separators.first)
                 let record = try XCTUnwrap(separator.stockCarryPacking)
@@ -299,8 +346,8 @@ extension NativeColumnMaterialTests {
             \noindent\vrule width0pt height545pt C\vadjust{\penalty0}\par\clearpage
             """#
             let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
-                XCTAssertEqual(result.packedFootnoteSeparators.count, 1)
-                let observations = result.packedFootnoteSeparators.compactMap(\.stockCarryPacking)
+                XCTAssertEqual(result.pageOutput.footnoteSeparators.count, 1)
+                let observations = result.pageOutput.footnoteSeparators.compactMap(\.stockCarryPacking)
                 XCTAssertEqual(observations.count, specialBeforeCarry ? 0 : 1)
                 if !specialBeforeCarry {
                     XCTAssertEqual(observations.first?.skipAtReadmission.widthSP, 545 * 65_536)
@@ -329,7 +376,7 @@ extension NativeColumnMaterialTests {
         \noindent\vrule width0pt height545pt C\vadjust{\penalty0}\par\clearpage
         """#
         let (_, live) = try capture(body, preamble: stockCarryPreamble) { result in
-            let separator = try XCTUnwrap(result.packedFootnoteSeparators.first)
+            let separator = try XCTUnwrap(result.pageOutput.footnoteSeparators.first)
             XCTAssertEqual(separator.skip?.widthSP, 545 * 65_536)
             XCTAssertNil(separator.stockCarryPacking)
             try self.assertStockCarryPages(self.replayStockCarry(result), y: 79_381_791, followingBody: true)

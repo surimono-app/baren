@@ -1264,8 +1264,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 123526,
-      "sha256": "cd377196578acf16fb1b353f6c6aa87bdbda258e1910f41d3ddc01cf0d1ef389",
+      "bytes": 123379,
+      "sha256": "ae030fdb4c91214f48e495e606562df15c4ff03d1f1f6b3e514ac859ceadba10",
       "mode": "100644"
     },
     {
@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 59645,
-      "sha256": "da9c85e68dc0127313611556322354d7b9df6fcb2b1851a2b5f0eb7a3efb8adf",
+      "bytes": 59521,
+      "sha256": "021a0b3cf7359f81001dd11f1506806232456c48966bfae099c466997429f423",
       "mode": "100644"
     },
     {
@@ -2608,8 +2608,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 406234,
-      "sha256": "dae971c18142807677bfaebfa1a0de62e5dffb83f72c29a083a730f3c65aaddb",
+      "bytes": 405182,
+      "sha256": "a74647cbe29b6188824d72f0b4aba43e121dc7ef066dc56c9aee247897470f91",
       "mode": "100644"
     },
     {
@@ -2874,6 +2874,12 @@
       "path": "Sources/BarenCore/PageImage.swift",
       "bytes": 5367,
       "sha256": "0aff5e142cb8d19523b80abf57e59ad4ba0c8dc1d250b37ea0eb622aa530e439",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/PageOutputHistory.swift",
+      "bytes": 2329,
+      "sha256": "b32e6ec47e700bf647c1adfb2c321115393cfe41eec0c8233484c1b02e163381",
       "mode": "100644"
     },
     {
@@ -6574,8 +6580,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnMaterialTests.swift",
-      "bytes": 22245,
-      "sha256": "e6e6f5c0eeef475c5efcb3d0c6602683d9365f35437c12e9a022839d111eb841",
+      "bytes": 24920,
+      "sha256": "5e695a4cc1a1542a3d2a6e4ee5ceb812efe2f47f3ad20c47ddaccc4355e5b96e",
       "mode": "100644"
     },
     {
@@ -6954,6 +6960,12 @@
       "path": "Tests/BarenCoreTests/PageGoalRegisterTests.swift",
       "bytes": 4065,
       "sha256": "4c1d62e174953af68a7b681a594da3253b577314521a6afcdf26c4b59282adc1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PageOutputHistoryTests.swift",
+      "bytes": 2264,
+      "sha256": "7e54eb24d4f23b5bb579567c819ea79d3f620b691fe4c6e9e4fec478c51e5348",
       "mode": "100644"
     },
     {

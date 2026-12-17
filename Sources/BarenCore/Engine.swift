@@ -1014,9 +1014,7 @@ final class EngineJob {
         guard var builder = pageProbe else { throw fail("Missing pending output page builder") }
         pageProbe = nil
         let document = try builder.build(result, fromEvent: pageProbeIndex)
-        result.packedRunningHeads = builder.packedRunningHeads
-        result.packedColumnTopGlues = builder.packedColumnTopGlues
-        result.packedFootnoteSeparators = builder.packedFootnoteSeparators
+        result.pageOutput = builder.outputHistory.records
         try applyStandardOutputTransitions(builder.takeStandardOutputTransitions())
         return document
     }
