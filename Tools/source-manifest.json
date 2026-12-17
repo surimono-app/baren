@@ -2542,8 +2542,14 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 452390,
-      "sha256": "b3fc829dfcf19604525baf27bb64aa5dc7cf335909d1f73becb81d2ad32f756d",
+      "bytes": 448594,
+      "sha256": "9e1d52f5ceebd80a2f79831fd36cdcd9e70eedf1029648f51b3578656504f677",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/LayoutTextMetrics.swift",
+      "bytes": 5580,
+      "sha256": "19ba27142ccf2730ecce1fc32bc2eec2b68250e5aef49f420c10f1151cae137c",
       "mode": "100644"
     },
     {
@@ -6069,6 +6075,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/LayoutTextMetricsTests.swift",
+      "bytes": 4891,
+      "sha256": "2574a52959a09ca295dc91b66672b6632fed3cb81d55af08f0441bc761a9f864",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/LegacyClassFloatTests.swift",
       "bytes": 43174,
       "sha256": "0bfaaaf5889db97ab8520fd4d325164d112fcfea7b9c17f64c26ea2bf448d000",
@@ -6382,8 +6394,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeParagraphLineMaterialTests.swift",
-      "bytes": 13165,
-      "sha256": "f83f29ac507abbb99932fd6c751ddcb8dd1c2c89b3e1e7fcfa9b73c9421afea8",
+      "bytes": 14119,
+      "sha256": "667f6fb32d9409e480314293b0affa028a4b5d3e24bbd42a597a1672deafada5",
       "mode": "100644"
     },
     {
