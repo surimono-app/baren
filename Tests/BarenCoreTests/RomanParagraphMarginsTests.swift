@@ -1,0 +1,78 @@
+import BarenParagraph
+import XCTest
+@testable import BarenCore
+
+final class RomanParagraphMarginsTests: XCTestCase {
+    private let size = 10 * scaledPointsPerPoint
+    private let breaker = ParagraphLineBreaker(storedBoxes: [:], penalties: PagePenalties())
+
+    private func margins(_ words: [ParagraphWord], level: Int64) -> RomanParagraphMargins {
+        var parameters = ParagraphParameters()
+        parameters.protrusionLevel = level
+        parameters.paragraphMeasureSP = size * 2
+        parameters.lineSettings.lastLineFill = TeXGlue(widthSP: 173, stretch: .init(amountSP: 65_536, order: 1))
+        let codes: [FontProtrusionCode: Int64] = [
+            FontProtrusionCode(name: "cmr10", size: size, slot: 65, right: false): 100,
+            FontProtrusionCode(name: "cmr10", size: size, slot: 46, right: true): 250
+        ]
+        return RomanParagraphMargins(words: words, paragraphParameters: parameters, fontProtrusionCodes: codes,
+                                     firstLaTeXCaseConversionForTimes: nil, observeActiveTimesProtrusionEdge: nil)
+    }
+
+    func testFinalPackingUsesBothEdgesEvenWithNonzeroParFillSkip() throws {
+        let point = SourcePoint(file: "edges.tex", line: 1, column: 1)
+        var word = ParagraphWord()
+        word.fragments = [
+            Fragment(font: .regular, text: "A", source: point, link: nil, size: size, width: 491_521),
+            Fragment(font: .regular, text: ".", source: point, link: nil, size: size, width: 182_045)
+        ]
+        word.width = 491_521 + 182_045
+        for level: Int64 in [1, 2] {
+            let margins = margins([word], level: level)
+            let result = try margins.arrange(using: breaker, measure: 1, precedingLines: 2)
+            XCTAssertEqual(result.breaks.lines.map(\.end), [1])
+            XCTAssertEqual(result.packing.count, 1)
+            let line = try XCTUnwrap(result.packing.first)
+            XCTAssertEqual(line.left, 65_536)
+            XCTAssertEqual(line.right, 163_840)
+            let available = size * 2 - word.width + line.left + line.right
+            XCTAssertEqual(line.shortfall, available - 173)
+            var adjustment = line.adjustment
+            XCTAssertEqual(try adjustment.width(of: margins.paragraphParameters.lineSettings.lastLineFill), available)
+        }
+    }
+
+    private func letter(_ font: BarenFontFace = .regular) throws -> ParagraphWord {
+        let source = SourcePoint(file: "interior.tex", line: 1, column: 1)
+        let width = try StockTextFace.select(font, at: size).shape("i", at: size).width
+        var word = ParagraphWord()
+        word.width = width
+        word.fragments = [Fragment(font: font, text: "i", source: source, link: nil, size: size, width: width)]
+        return word
+    }
+
+    func testOnlyScoringRequiresObservationOfPotentialTimesEdgesInsideALine() throws {
+        var middle = try letter(.psnfss(.ptmr8t))
+        var last = try letter()
+        middle.gapBefore = scaledPointsPerPoint
+        last.gapBefore = scaledPointsPerPoint
+        let words = [try letter(), middle, last]
+        // At level one the final edges are both CMR. At level two every
+        // candidate edge needs its document metric, including the middle word.
+        let result = try margins(words, level: 1).arrange(using: breaker, measure: size, precedingLines: 0)
+        XCTAssertEqual(result.breaks.lines.map(\.end), [3])
+        XCTAssertThrowsError(try margins(words, level: 2).arrange(using: breaker, measure: size, precedingLines: 0)) {
+            XCTAssertTrue(String(describing: $0).contains("requires its document metric observation"))
+        }
+    }
+
+    func testEmptyParagraphAndEmptyWordFailBeforeSelectingEdges() throws {
+        let valid = try letter()
+        for input: [ParagraphWord] in [[], [ParagraphWord()], [valid, ParagraphWord()]] {
+            let margins = margins(input, level: 2)
+            XCTAssertThrowsError(try margins.arrange(using: breaker, measure: size, precedingLines: 0)) { error in
+                XCTAssertEqual(String(describing: error), String(describing: RomanParagraphMargins.unsupportedMaterial))
+            }
+        }
+    }
+}
