@@ -5597,97 +5597,6 @@ struct ParagraphLayout {
         nextTextStartsFragment = newFragment
     }
 
-    // Retain the unadjusted horizontal nodes before drawing turns glue into
-    // absolute gaps. A later unhbox must be able to change the glue ratio,
-    // inspect/remove the real tail, and detach a nested box with its own list.
-    // Math conversion, discretionary alternatives, Japanese boundaries and
-    // migrated vertical material require additional node metadata; those
-    // packed lines keep their existing explicit unpacking boundary.
-    private func unpackableParagraphLine(first: Int, end: Int) -> ParagraphWord? {
-        guard first < end,
-              let point = words[first..<end].lazy.compactMap({ $0.fragments.first?.source }).first
-                ?? packedParagraphSource else { return nil }
-        var raw = ParagraphWord()
-        func appendGlue(_ glue: TeXGlue) {
-            raw.fragments.append(Fragment(flexGlue: glue, text: "", source: point,
-                                          link: nil, size: size, width: glue.widthSP))
-            raw.width += glue.widthSP
-        }
-        let settings = paragraphParameters.lineSettings
-        if settings.left != TeXGlue() { appendGlue(settings.left) }
-        for i in first..<end {
-            let original = words[i]
-            // The old paragraph representation does not retain termination
-            // surgery for a direct glue-only tail. Do not expose that glue
-            // as though it survived TeX's paragraph-end replacement.
-            if end == words.count, i + 1 == end, !original.endsWithExplicitPenalty,
-               original.fragments.last?.flexGlue != nil,
-               !original.packedSpans.contains(where: { $0.key + $0.value.count == original.fragments.count }) {
-                return nil
-            }
-            guard !original.hasUnretainedLeadingMaterial, !original.leadingEndsInKern,
-                  original.japaneseBoundary == nil, !original.hasUnboxedJapanese,
-                  original.retainedJapaneseTail == nil, original.trailingMathOffAfterDiscretionary == nil,
-                  original.verticalAdjustments.isEmpty, !original.endsWithMathPenalty else { return nil }
-            if i > first {
-                if original.hasLeadingGap {
-                    appendGlue(original.leadingGlue)
-                }
-                for glue in original.additionalLeading { appendGlue(glue) }
-            }
-            raw.height = max(raw.height, original.height)
-            raw.depth = max(raw.depth, original.depth)
-            raw.boxNestingDepth = max(raw.boxNestingDepth, original.boxNestingDepth)
-            var offset = 0
-            while offset < original.fragments.count {
-                if let span = original.packedSpans[offset] {
-                    guard span.count > 0, offset + span.count <= original.fragments.count else { return nil }
-                    raw.packedSpans[raw.fragments.count] = span
-                    for fragment in original.fragments[offset ..< offset + span.count] {
-                        raw.fragments.append(fragment)
-                        raw.width += fragment.width
-                    }
-                    offset += span.count
-                    continue
-                }
-                let fragment = original.fragments[offset]
-                offset += 1
-                guard fragment.verticalAdjustment == nil, fragment.japanese == nil,
-                      !fragment.endsJapaneseBox, !fragment.isInlineMathBoundary,
-                      fragment.formula == nil else { return nil }
-                switch fragment.mark {
-                case .footnote?, .float?, .pageMark?: return nil
-                default: break
-                }
-                // Empty breaker segments are not TeX kern nodes. A real
-                // zero-width kern, indent, glue, or whatsit must survive.
-                if fragment.text.isEmpty, fragment.width == 0, !fragment.explicitKern,
-                   !fragment.paragraphIndent, fragment.flexGlue == nil,
-                   fragment.horizontalPenalty == nil, fragment.verticalRule == nil,
-                   fragment.encodedGlyph == nil, fragment.leader == nil, fragment.mark == nil { continue }
-                if let prefix = original.leaderPrefixExtents[offset - 1] {
-                    raw.leaderPrefixExtents[raw.fragments.count] = prefix
-                }
-                raw.fragments.append(fragment)
-                raw.width += fragment.width
-            }
-            // A selected penalty disappears at a line break. Penalties
-            // inside the line and before the paragraph-end fill remain.
-            if original.endsWithExplicitPenalty && (i + 1 < end || end == words.count) {
-                raw.fragments.append(Fragment(horizontalPenalty: original.breakPenalty,
-                    text: "", source: point, link: nil, size: size, width: 0))
-            }
-        }
-        if end == words.count {
-            raw.fragments.append(Fragment(horizontalPenalty: 10_000,
-                text: "", source: point, link: nil, size: size, width: 0))
-            appendGlue(settings.lastLineFill)
-        }
-        // TeX appends rightskip even when its width and elasticity are zero.
-        appendGlue(settings.right)
-        return raw
-    }
-
     private mutating func finishParagraphWords(beforeDisplay: Bool) throws {
         if pendingLiteralHyphen { try finishLiteralHyphen() }
         pendingDisplacement = false
@@ -5803,35 +5712,14 @@ struct ParagraphLayout {
         // post_line_break packages every selected line before it contributes
         // that vertical list to build_page. Later line drawing must not undo
         // an observation made by a custom output routine between those lines.
-        if !flushingOuterVerticalBox, let finalEnd = ends.last {
-            let finalStart = ends.count > 1 ? ends[ends.count - 2] : 0
-            var first = finalStart
-            if finalStart > 0 {
-                while first < finalEnd && words[first].isDiscardableAtLineStart { first += 1 }
-            }
-            let settings = paragraphParameters.lineSettings
-            var elasticity = LineElasticity()
-            var natural = settings.left.widthSP + settings.right.widthSP + settings.lastLineFill.widthSP
-            elasticity.add(settings.left)
-            elasticity.add(settings.right)
-            elasticity.add(settings.lastLineFill)
-            for i in first..<finalEnd {
-                natural += words[i].width
-                if i > first {
-                    natural += words[i].gapBefore
-                    elasticity.add(words[i].leadingGlue)
-                    for glue in words[i].additionalLeading {
-                        natural += glue.widthSP
-                        elasticity.add(glue)
-                    }
-                }
-                for fragment in words[i].fragments { fragment.addElasticity(to: &elasticity) }
-            }
-            let width = adjusted?.lines.last?.measure.widthSP ?? measure
+        if !flushingOuterVerticalBox, let finalEnd = ends.last, let observeBoxPacking {
             if let packed = marginPacking.last {
-                observeBoxPacking?(.known(try packed.elasticity.packingBadness(shortfallSP: packed.shortfall, hasNodes: true)))
+                observeBoxPacking(.known(try packed.elasticity.packingBadness(shortfallSP: packed.shortfall, hasNodes: true)))
             } else {
-                observeBoxPacking?(.known(try elasticity.packingBadness(shortfallSP: width - natural, hasNodes: true)))
+                let finalStart = ends.count > 1 ? ends[ends.count - 2] : 0
+                let contents = ParagraphLineContents(words, in: finalStart..<finalEnd)
+                let width = adjusted?.lines.last?.measure.widthSP ?? measure
+                observeBoxPacking(.known(try contents.finalPackingBadness(width: width, settings: paragraphParameters.lineSettings)))
             }
         }
         let hasOuterAdjustments = packedParagraphLines == nil && words.contains { word in
@@ -5943,25 +5831,13 @@ struct ParagraphLayout {
             defer { lineMigrations.endLine() }
             var x = left + lineMeasure.indentSP + (try adjustment?.width(of: paragraphParameters.lineSettings.left) ?? 0)
             x -= margins?.left ?? 0
-            var first = start
-            if start > 0 {
-                while first < end && words[first].isDiscardableAtLineStart { first += 1 }
-            }
+            let contents = ParagraphLineContents(words, in: start..<end)
             let rawLine = packedParagraphLines != nil && !hasUnretainedDiscretionaries
-                ? unpackableParagraphLine(first: first, end: end) : nil
-            if centered {
-                var width: Int64 = 0
-                for i in first..<end {
-                    width += words[i].width
-                    if i > first {
-                        width += words[i].gapBefore
-                        for glue in words[i].additionalLeading { width += glue.widthSP }
-                    }
-                }
-                x += (measure - width + 1) / 2
-            }
-            for i in first..<end {
-                if i > first {
+                ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
+                                           fallbackSource: packedParagraphSource) : nil
+            if centered { x += (measure - contents.naturalWidth + 1) / 2 }
+            for i in contents.words.indices {
+                if i > contents.words.startIndex {
                     if words[i].independentlyRoundedJapaneseGlue {
                         var single = adjusted?.lines[number].adjustment
                         x += try single?.width(of: words[i].leadingGlue) ?? words[i].gapBefore
