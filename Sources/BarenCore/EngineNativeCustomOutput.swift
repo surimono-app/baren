@@ -188,8 +188,6 @@ extension EngineJob {
             // registers globally. They remain live for the next placement.
             supportedDimensions.formUnion(["@colroom", "@toproom", "@botroom", "@mparbottom", "@textfloatsheight"])
         }
-        let font = state.font
-        let originalFont = oldState.font
         guard state.dimensions.filter({ !supportedDimensions.contains($0.key) })
                 == oldState.dimensions.filter({ !supportedDimensions.contains($0.key) }),
               preservesOuterGlues(from: oldState), state.paragraph == oldState.paragraph,
@@ -200,14 +198,7 @@ extension EngineJob {
               state.pageStyle == oldState.pageStyle, state.classHeadID == oldState.classHeadID,
               state.plainFolio == oldState.plainFolio, state.pageFormat == oldState.pageFormat,
               state.holdingInserts == oldState.holdingInserts,
-              font.isNull == originalFont.isNull, font.face == originalFont.face,
-              font.explicitFields == originalFont.explicitFields,
-              font.sizeSP == originalFont.sizeSP, font.baselineSP == originalFont.baselineSP,
-              font.spreadSP == originalFont.spreadSP, font.selectedRequestSP == originalFont.selectedRequestSP,
-              font.declaredSizeSP == originalFont.declaredSizeSP, font.pending == originalFont.pending,
-              font.selections == originalFont.selections,
-              font.acquisitionAdjustmentPending == originalFont.acquisitionAdjustmentPending,
-              font.verifiedTimesSmallCapsShape == originalFont.verifiedTimesSmallCapsShape,
+              state.font.hasSameNativeOutputState(as: oldState.font),
               state.spaceFactorCodes == oldState.spaceFactorCodes,
               fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent layout changes in a custom native output routine are unsupported", at: source)

@@ -414,24 +414,11 @@ extension EngineJob {
         // paragraph geometry. Box-local changes have already been restored;
         // reject remaining changes instead of silently deleting their events.
         let layoutDimensions = oldState.dimensions.filter { $0.key != "maxdepth" }
-        let persistentFont = saved[scope.depth].font
-        let originalFont = oldState.font
         guard state.dimensions.filter({ $0.key != "maxdepth" }) == layoutDimensions,
               state.glues == oldState.glues, state.paragraph == oldState.paragraph,
               state.pagePenalties == oldState.pagePenalties,
               state.font.selections == oldState.font.selections,
-              persistentFont.isNull == originalFont.isNull,
-              persistentFont.face == originalFont.face,
-              persistentFont.explicitFields == originalFont.explicitFields,
-              persistentFont.sizeSP == originalFont.sizeSP,
-              persistentFont.baselineSP == originalFont.baselineSP,
-              persistentFont.spreadSP == originalFont.spreadSP,
-              persistentFont.selectedRequestSP == originalFont.selectedRequestSP,
-              persistentFont.declaredSizeSP == originalFont.declaredSizeSP,
-              persistentFont.pending == originalFont.pending,
-              persistentFont.selections == originalFont.selections,
-              persistentFont.acquisitionAdjustmentPending == originalFont.acquisitionAdjustmentPending,
-              persistentFont.verifiedTimesSmallCapsShape == originalFont.verifiedTimesSmallCapsShape,
+              saved[scope.depth].font.hasSameNativeOutputState(as: oldState.font),
               state.spaceFactorCodes == oldState.spaceFactorCodes,
               fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent layout changes in a native column helper are unsupported", at: source)
