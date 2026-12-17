@@ -2,19 +2,21 @@ import XCTest
 @testable import BarenCore
 
 final class NativeColumnMaterialTests: XCTestCase {
+    private static let initial = #"""
+    \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+    \paperwidth=8.5in\paperheight=11in
+    \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+    \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+    \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt\onecolumn
+    """#
+
     private func capture(_ body: String, preamble: String = "",
+                         product: EngineJob.OutputProduct = .events,
                          inspect: ((EngineResult) throws -> Void)? = nil) throws -> ([NativeColumnMaterial], PageDocument) {
         let source = #"\documentclass{probe}\pagestyle{empty}"# + preamble
             + #"\begin{document}"# + body + #"\end{document}"#
-        let initial = #"""
-        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
-        \paperwidth=8.5in\paperheight=11in
-        \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
-        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
-        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt\onecolumn
-        """#
-        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source, "probe.cls": initial]),
-                            fontProfile: .computerModern)
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source, "probe.cls": Self.initial]),
+                            fontProfile: .computerModern, outputProduct: product)
         try job.advanceLayoutProbe()
         var columns: [NativeColumnMaterial] = []
         job.pageProbe?.captureNativeColumnMaterial = { columns.append($0) }
@@ -256,15 +258,28 @@ extension NativeColumnMaterialTests {
     }
 
     func testStockColumnRecordsSurviveTheFinalBuilderAndReplayIndependently() throws {
+        try verifyRecordedColumns(style: "", expectedHeads: [])
+    }
+
+    func testNativeColumnReplayKeepsItsOwnFootnotesAndTopGlue() throws {
+        try verifyRecordedColumns(style: #"\pagestyle{fields}"#, expectedHeads: [0, 1, 2])
+    }
+
+    func testOneLiveColumnDoesNotConsumeTheFollowingStockRecords() throws {
+        try verifyRecordedColumns(style: #"\pagestyle{fields}"#, expectedHeads: [0], after: #"\pagestyle{empty}"#)
+    }
+
+    private func verifyRecordedColumns(style: String, expectedHeads: [Int], after: String = "") throws {
         let preamble = #"""
         \makeatletter\raggedbottom
+        \def\ps@fields{\ps@empty\def\@oddhead{H\hfil\thepage}}
         \def\@texttop{\vskip2pt}
         \skip\footins=8pt \dimen\footins=85pt \count\footins=1000
         \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
         """#
         let body = #"""
-        \noindent A\insert\footins{\hbox{X}}\par\newpage
-        \typeout{AFTER=\thepage}\def\@texttop{\vskip4pt}
+        \#(style)\noindent A\insert\footins{\hbox{X}}\par\newpage
+        \typeout{AFTER=\thepage}\#(after)\def\@texttop{\vskip4pt}
         \noindent B\par\newpage
         \def\@texttop{\vskip6pt}\def\footnoterule{\kern-3pt\hrule width33pt height1pt\kern2pt}
         \noindent C\insert\footins{\hbox{Y}}\par
@@ -272,19 +287,125 @@ extension NativeColumnMaterialTests {
         var replayed: PageDocument?
         let (_, live) = try capture(body, preamble: preamble) { result in
             let records = result.pageOutput
-            XCTAssertTrue(records.runningHeads.isEmpty)
-            XCTAssertEqual(records.columnTops.map(\.widthSP), [2, 4, 6].map { Int64($0) * 65_536 })
-            XCTAssertEqual(records.footnoteSeparators.count, 2)
+            XCTAssertEqual(records.runningHeads.keys.sorted(), expectedHeads)
+            XCTAssertEqual(records.nativeColumns.keys.sorted(), expectedHeads)
+            let tops: [Int64] = [2, 4, 6]
+            XCTAssertEqual(records.columnTops.map(\.widthSP), tops.dropFirst(expectedHeads.count).map { $0 * 65_536 })
+            XCTAssertEqual(records.footnoteSeparators.count, [0, 2].filter { !expectedHeads.contains($0) }.count)
             replayed = try self.replayStockCarry(result)
         }
         XCTAssertTrue(live.messages.contains("AFTER=2"))
         XCTAssertEqual(live.pages.map { $0.rules.map(\.widthSP) }, [[22 * 65_536], [], [33 * 65_536]])
         let second = try XCTUnwrap(replayed)
-        XCTAssertEqual(second.pages.map { $0.runs.map(\.text) }, live.pages.map { $0.runs.map(\.text) })
-        XCTAssertEqual(second.pages.map { $0.runs.map(\.xSP) }, live.pages.map { $0.runs.map(\.xSP) })
-        XCTAssertEqual(second.pages.map { $0.runs.map(\.ySP) }, live.pages.map { $0.runs.map(\.ySP) })
-        XCTAssertEqual(second.pages.map { $0.rules.map(\.widthSP) }, live.pages.map { $0.rules.map(\.widthSP) })
-        XCTAssertEqual(second.pages.map { $0.rules.map(\.ySP) }, live.pages.map { $0.rules.map(\.ySP) })
+        try assertSamePages(live, second)
+    }
+
+    private func assertSamePages(_ live: PageDocument, _ replay: PageDocument,
+                                 file: StaticString = #filePath, line: UInt = #line) throws {
+        // Include paint order, anchors, all rules and the original messages.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        XCTAssertEqual(String(decoding: try encoder.encode(live.pages), as: UTF8.self),
+                       String(decoding: try encoder.encode(replay.pages), as: UTF8.self), file: file, line: line)
+        XCTAssertEqual(live.messages, replay.messages, file: file, line: line)
+    }
+
+    func testReplayKeepsDestinationsAndThePaintOrderOfRuledHeaders() throws {
+        let preamble = #"""
+        \makeatletter
+        \def\ps@ruled{\ps@empty\def\@oddhead{\vrule width4pt height2pt\hfil H}}
+        \pagestyle{ruled}
+        """#
+        let body = #"""
+        \noindent Ag\write16{COL=\thepage}\par\label{top}
+        \noindent Bg\label{inline} \par\label{bottom}\noindent End
+        """#
+        var replayed: PageDocument?
+        let (_, live) = try capture(body, preamble: preamble) { result in
+            let paint = try XCTUnwrap(result.pageOutput.nativeColumns[0]?.packed.page)
+            XCTAssertFalse(paint.rules.contains { $0.deferredIO != nil })
+            replayed = try self.replayStockCarry(result)
+        }
+        XCTAssertEqual(live.pages.flatMap(\.anchors).map(\.id), ["top", "inline", "bottom"])
+        XCTAssertEqual(live.pages.flatMap(\.rules).map(\.widthSP), [4 * 65_536])
+        try assertSamePages(live, XCTUnwrap(replayed))
+    }
+
+    func testEvaluatedEventsKeepTheReturnedBoxWithoutTheOriginalEngine() throws {
+        let files = ["probe.cls": Self.initial, "main.tex": #"""
+        \documentclass{probe}\pagestyle{empty}\makeatletter
+        \let\original\@makecol
+        \def\@makecol{\original\setbox\@outputbox\vbox{\kern7pt\box\@outputbox}}
+        \begin{document}
+        \noindent A\write16{SHIP:\thepage}\par\newpage\let\@makecol\original
+        \noindent B\par
+        \end{document}
+        """#]
+        // Compare before any PDF format defaults are applied by the host.
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: .dvi)
+        XCTAssertEqual(result.pageOutput.nativeColumns.keys.sorted(), [0])
+        let live = try Baren.compileProject(entry: "main.tex", files: files, maxPasses: 1, engineProfile: .dvi).document
+        var layout = try ParagraphLayout.start(profile: .bundled)
+        let replay = try layout.build(result)
+        XCTAssertEqual(live.pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+        XCTAssertEqual(replay.pages.map { $0.runs.map(\.ySP) }, live.pages.map { $0.runs.map(\.ySP) })
+        try assertSamePages(live, replay)
+        XCTAssertEqual(replay.messages.filter { $0.hasPrefix("SHIP:") }, ["SHIP:1"])
+        var wrongProfile = try ParagraphLayout.start(profile: .computerModern)
+        XCTAssertThrowsError(try wrongProfile.build(result)) {
+            XCTAssertEqual(($0 as? BarenError)?.description, "Mismatched native column at page output")
+        }
+    }
+
+    func testCopiedAndDiscardedColumnsReplayPaintWithoutRepeatingTheirWrites() throws {
+        let preamble = #"\makeatletter\let\original\@makecol"#
+        for (box, count) in [(#"\offinterlineskip\copy\@outputbox\box\@outputbox"#, 2), ("", 0)] {
+            let body = #"""
+            \def\@makecol{\original\setbox\@outputbox\vbox{\#(box)}}
+            \noindent A\write16{RETURN=\thepage}\par\clearpage
+            """#
+            var replayed: PageDocument?
+            let (_, live) = try capture(body, preamble: preamble) { result in
+                let column = try XCTUnwrap(result.pageOutput.nativeColumns[0])
+                XCTAssertFalse(column.packed.page.rules.contains { $0.deferredIO != nil })
+                replayed = try self.replayStockCarry(result)
+                var edited = result
+                let text = try XCTUnwrap(edited.events.firstIndex { if case .text = $0 { return true }; return false })
+                guard case .text(_, let point) = edited.events[text] else { return XCTFail("Expected source text") }
+                edited.events[text] = .text("V", point)
+                XCTAssertThrowsError(try self.replayStockCarry(edited)) {
+                    XCTAssertEqual(($0 as? BarenError)?.description, "Cannot replay native columns after editing their source events")
+                }
+                var dropped = result
+                dropped.pageOutput.nativeColumns.removeValue(forKey: 0)
+                XCTAssertThrowsError(try self.replayStockCarry(dropped)) {
+                    XCTAssertEqual(($0 as? BarenError)?.description, "Missing native column at page output")
+                }
+                var moved = result
+                moved.pageOutput.nativeColumns = [1: column]
+                XCTAssertThrowsError(try self.replayStockCarry(moved)) {
+                    XCTAssertEqual(($0 as? BarenError)?.description, "Unused native column at page output")
+                }
+            }
+            let replay = try XCTUnwrap(replayed)
+            XCTAssertEqual(live.pages.flatMap(\.runs).map(\.text), Array(repeating: "A", count: count))
+            XCTAssertEqual(live.messages.filter { $0.hasPrefix("RETURN=") }, Array(repeating: "RETURN=1", count: count))
+            try assertSamePages(live, replay)
+            XCTAssertEqual(replay.pages.map { $0.runs.map(\.ySP) }, live.pages.map { $0.runs.map(\.ySP) })
+            XCTAssertEqual(replay.pages.map { $0.runs.map(\.text) }, live.pages.map { $0.runs.map(\.text) })
+        }
+    }
+
+    func testDocumentOnlyBuildDoesNotRetainOrSilentlyRebuildASecondCopyOfTheColumn() throws {
+        let preamble = #"\makeatletter\let\original\@makecol\def\@makecol{\original}"#
+        let (_, live) = try capture(#"\noindent A\par"#, preamble: preamble, product: .document) { result in
+            XCTAssertTrue(result.pageOutput.nativeColumns.isEmpty)
+            XCTAssertEqual(result.pageOutput.nativeColumnCount, 1)
+            XCTAssertThrowsError(try self.replayStockCarry(result)) {
+                XCTAssertEqual(($0 as? BarenError)?.description, "Missing native column at page output")
+            }
+        }
+        XCTAssertEqual(live.pages.flatMap(\.runs).map(\.text), ["A"])
     }
 
     func testLiveRunningHeadsUseSheetNumbersIndependentlyOfStockPacking() throws {

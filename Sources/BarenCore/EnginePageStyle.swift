@@ -268,6 +268,7 @@ extension EngineJob {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true,
                                                   trackDVIBoxes: acceptsHDvipsPositions, japaneseOutput: engineProfile.isJapanese)
             attachBoxPackingObserver()
+            pageProbe?.retainNativeColumns = outputProduct == .events
             pageProbe?.observeActiveTimesProtrusionEdge = activeTimesProtrusionEdgeObserver
             var entryScope: StandardOutputEntryScope?
             pageProbe?.deferStockFloatRegister = { [weak self] register, source in

@@ -193,7 +193,13 @@ public indirect enum EngineEvent: Sendable {
 }
 
 public struct EngineResult: Sendable {
-    public var events: [EngineEvent]
+    public var events: [EngineEvent] {
+        didSet {
+            // An edited stream can have the same dimensions and a different
+            // text or box. Its previous painted columns are no longer valid.
+            if !pageOutput.nativeColumns.isEmpty { pageOutput.nativeColumnSourceChanged = true }
+        }
+    }
     public var inputs: [String]
     public var messages: [String]
     /// Explicit glyph registrations executed by this job, including font keys
