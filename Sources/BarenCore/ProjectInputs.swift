@@ -122,7 +122,7 @@ enum ProjectInputs {
         case let .recording(base, dependencies):
             do {
                 let input = try base.readIfPresent(query, conditional: conditional)
-                dependencies.record(query, input)
+                dependencies.record(query, input, conditional: conditional)
                 return input
             } catch {
                 dependencies.invalidate()
