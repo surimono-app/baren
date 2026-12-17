@@ -233,7 +233,10 @@ struct ParagraphLayout {
     var currentPageDimensions: StandardOutputDimensions {
         if let outer = enclosingLayouts.last { return outer.currentPageDimensions }
         guard !needPage, let last = boxes.last else {
-            return StandardOutputDimensions(goal: columnFootnotes.isEmpty ? 1_073_741_823 : bodyColumnHeight - footnoteReserve,
+            // The first insertion freezes the goal even before a line.
+            // It already excludes any admitted top and bottom floats.
+            let goal = needPage ? bodyColumnHeight - footnoteReserve : pageGoal
+            return StandardOutputDimensions(goal: columnFootnotes.isEmpty ? 1_073_741_823 : goal,
                 total: 0, shrink: columnFootnotes.isEmpty ? 0 : currentPageShrink)
         }
         // Once the first glue or kern is contributed, page_total includes
@@ -2891,9 +2894,7 @@ struct ParagraphLayout {
                 packedSeparator = FootnoteSeparator()
             }
         }
-        // clearpage can wrap an otherwise empty body to the frozen
-        // page goal before ejecting a column containing only insertions.
-        let packing = try measureColumn(at: point, emptyBody: stockEmptyFootnoteBody(at: point)).packing
+        let packing = try measureColumn(at: point).packing
         if let start = packing.footnoteStart {
             packedFootnoteTop = try start.position(from: top - firstBaselineOffset, using: packing.set)
             if packing.delta != 0 { packedInsertionGlue = (packing.set, start.flex) }
@@ -2906,7 +2907,7 @@ struct ParagraphLayout {
 
     /// Read the live glue and lists at each stage. Between packing the
     /// body and placing the floats the output routine can change registers.
-    private func measureColumn(at point: PageBreakPoint?, emptyBody: Int64)
+    private func measureColumn(at point: PageBreakPoint?)
         throws -> (packing: ColumnPacking, above: FloatListMetrics, below: FloatListMetrics) {
         let count = point?.cut.boxes ?? 0
         let last = count > 0 ? boxes[count - 1] : nil
@@ -2921,6 +2922,9 @@ struct ParagraphLayout {
         let goal, height: Int64
         if placesFootnotes || !topFloats.isEmpty || !bottomFloats.isEmpty {
             goal = packedColumnHeight
+            // Both packing and margin placement see the same empty
+            // clearpage box, including its frozen height and vfil.
+            let emptyBody = last == nil && !columnFootnotes.isEmpty ? point.map(stockEmptyFootnoteBody(at:)) ?? 0 : 0
             height = packedBodyHeight(last, at: point, ifEmpty: emptyBody)
         } else {
             // A manual vsize can force an earlier break. The assigned
@@ -3839,7 +3843,10 @@ struct ParagraphLayout {
             verticalPageSize = nil
         }
         if !floatOnly && !outputStarted { try startStandardOutput(at: breakPoint, dimensions: observed) }
-        if hasBody, nativeColumnDimensions == nil, japaneseOutput {
+        // The stock routine also assembles the margins of a column
+        // containing only insertions. A live column already owns its floats.
+        let placeMargins = nativeColumnDimensions == nil && (hasBody || !columnFootnotes.isEmpty)
+        if placeMargins, japaneseOutput {
             try placeMarginalFloats(at: index, breakPoint: breakPoint)
         }
         if placesFootnotes {
@@ -3858,7 +3865,7 @@ struct ParagraphLayout {
             try releaseStockFloatRegisters(inTextRegisters + margins, inTextRegisters)
         }
         let placedQueues = floatQueueOccupancy
-        if hasBody, nativeColumnDimensions == nil, !japaneseOutput {
+        if placeMargins, !japaneseOutput {
             try placeMarginalFloats(at: index, breakPoint: breakPoint)
         }
         // Float-only columns use @makefcolumn, not @makecol. They retain
@@ -6685,7 +6692,7 @@ extension ParagraphLayout {
         guard !topBoxes.isEmpty || !bottomBoxes.isEmpty else { return }
         let body = pages[page]
         var placed = BarenPage(widthSP: body.widthSP, heightSP: body.heightSP)
-        let (packing, above, below) = try measureColumn(at: breakPoint, emptyBody: 0)
+        let (packing, above, below) = try measureColumn(at: breakPoint)
         let pageTop = top - firstBaselineOffset
         var cursor = packing.top
         for (i, box) in topBoxes.enumerated() {

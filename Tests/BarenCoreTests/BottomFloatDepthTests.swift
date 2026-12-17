@@ -138,6 +138,41 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testClearpageRetainsBothMarginFloatsAndWritesAroundALeadingNote() throws {
+        // LaTeX 2024-11-01 PL2. There is no text box on page one.
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            let doc = try compile(#"""
+            \insert\footins{\hbox{Ng\write16{PFX:Ng=\thepage}}}
+            \begin{figure}[t]\noindent T\write16{PFX:T=\thepage}\par\end{figure}
+            \begin{figure}[b]\noindent U\write16{PFX:U=\thepage}\par\end{figure}
+            \typeout{PFX:lead=\thepage/\number\pagetotal/\number\pagegoal}
+            \clearpage\noindent Z\write16{PFX:Z=\thepage}\par
+            """#, profile: profile)
+            let japanese = profile.isJapanese
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, [japanese ? "TUNg" : "TNgU", "Z"])
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.runs.map(\.ySP), japanese
+                           ? [8_919_667, 16_719_667, 17_646_879, 17_646_879]
+                           : [8_919_667, 16_547_332, 16_547_332, 17_712_415])
+            XCTAssertEqual(page.rules.map(\.ySP), [japanese ? 17_002_443 : 15_902_896])
+            let writes = japanese ? ["PFX:U=1", "PFX:Ng=1"] : ["PFX:Ng=1", "PFX:U=1"]
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:lead=1/0/6131261", "PFX:T=1"] + writes + ["PFX:Z=2"])
+        }
+    }
+
+    func testReservedColumnGoalSurvivesDiscardedNewpageBeforeTheFirstLine() throws {
+        let doc = try compile(#"""
+        \begin{figure}[t]\noindent T\par\end{figure}
+        \insert\footins{\hbox{Ng}}
+        \typeout{PFX:before=\number\pagegoal}
+        \newpage\typeout{PFX:after=\number\pagegoal}
+        \noindent Z\par
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:before=7234449", "PFX:after=7234449"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["TZNg"])
+    }
+
     func testClearpageEjectsTheInsertionInAnOtherwiseEmptyColumn() throws {
         let doc = try compile(#"\insert\footins{\hbox{Ng}}\clearpage\noindent Z\par"#)
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "Z"])
