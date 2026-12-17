@@ -48,39 +48,49 @@ package struct StoppedProject: Codable {
     }
 
     #if !os(WASI)
+    private static func portableInputs(_ reads: InputDependencies) throws -> PortableInputCapture {
+        var capture = PortableInputCapture()
+        for (name, observation) in reads.files {
+            guard case let .found(path, file, origin, isDistribution) = observation else { continue }
+            guard try ProjectInputs.relativePath(name).utf8.elementsEqual(path.utf8) else {
+                throw BarenError("Cannot replay a project file alias: " + name)
+            }
+            capture.record(ResolvedInput(path: path, file: file, origin: origin,
+                                         isDistribution: isDistribution), as: path)
+        }
+        if case let .found(_, file, _, _)? = reads.stockTimesMetric {
+            capture.stockTimesMetric = file.originalBytes
+        }
+        for (name, time) in reads.fileTimes { try capture.observe(time, for: name) }
+        return capture
+    }
+
     package static func capture(entry: String, root: URL, texmf: URL? = nil, maxPasses: Int = 5,
                                 fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard,
                                 latexEngine: LaTeXEngine? = nil, readerLayout: ReaderPageLayout? = nil,
                                 generateBibliography: Bool = false, generateIndex: Bool = false,
                                 indexStyle: String? = nil, timeoutMilliseconds: Int? = nil) throws -> (StoppedProject, String) {
-        func settings(text: [String: String] = [:], bytes: [String: Data] = [:],
-                      origins: [String: String] = [:], distributed: Set<String> = []) -> PortableProject {
-            PortableProject(entry: entry, files: text, origins: origins, distributionFiles: distributed.sorted(),
-                byteFiles: bytes, fontProfile: fontProfile, engineProfile: engineProfile, latexEngine: latexEngine,
-                readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex,
-                indexStyle: indexStyle, maxPasses: maxPasses)
+        func settings(_ capture: PortableInputCapture = .init()) -> PortableProject {
+            var packet = capture.project(entry: entry)
+            // A diagnostic packet carries its explicit settings, including
+            // empty collections and defaults omitted by editable projects.
+            packet.distributionFiles = packet.distributionFiles ?? []
+            packet.byteFiles = packet.byteFiles ?? [:]
+            packet.fontProfile = fontProfile
+            packet.engineProfile = engineProfile
+            packet.latexEngine = latexEngine
+            packet.readerLayout = readerLayout
+            packet.generateBibliography = generateBibliography
+            packet.generateIndex = generateIndex
+            packet.indexStyle = indexStyle
+            packet.maxPasses = maxPasses
+            return packet
         }
         return try Baren.withTimeLimit(milliseconds: timeoutMilliseconds) {
             let source = try ProjectInputs.sources(root: root, texmf: texmf, engineProfile: engineProfile)
             let (reads, diagnostic) = try observe(settings(), inputs: source)
             let queries = queries(reads)
-            var text: [String: String] = [:], bytes: [String: Data] = [:], origins: [String: String] = [:]
-            var distributed = Set<String>()
-            for (name, observation) in reads.files {
-                guard case let .found(path, file, origin, isDistribution) = observation else { continue }
-                guard try ProjectInputs.relativePath(name).utf8.elementsEqual(path.utf8) else {
-                    throw BarenError("Cannot replay a project file alias: " + name)
-                }
-                switch file {
-                case .text(let value): text[path] = value
-                case .bytes(let data), .decodedUTF8(_, let data): bytes[path] = data
-                }
-                origins[path] = origin
-                if isDistribution { distributed.insert(path) }
-            }
-            var packet = settings(text: text, bytes: bytes, origins: origins, distributed: distributed)
-            if case let .found(_, file, _, _)? = reads.stockTimesMetric { packet.stockTimesMetric = file.originalBytes }
-            if !reads.fileTimes.isEmpty { packet.fileTimes = reads.fileTimes }
+            let packet = settings(try portableInputs(reads))
             let stop = Self(project: packet, found: queries.found, missing: queries.missing, timeoutMilliseconds: timeoutMilliseconds)
             // Explicit ./ queries and distribution lookups can refer to the
             // same virtual key. Require that every answer survives export.
