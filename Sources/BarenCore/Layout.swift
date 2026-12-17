@@ -915,6 +915,9 @@ struct ParagraphLayout {
             packedFloat = nil
         case .endFloat(let noBreak): try endFloat(noBreak: noBreak)
         case .flushFloats:
+            // The empty vbox in \clearpage now supplies the first box.
+            // Deliver leading insertions before clearing the float queues.
+            if hasLeadingInsertionOnly { try finishPage() }
             try clearStandardOutput()
             // LaTeX's final -10001 penalty runs the output routine again,
             // even when it only clears the queues and ships no further page.
@@ -1408,7 +1411,7 @@ struct ParagraphLayout {
         cancelHeadingIndentSuppression()
         try flush()
         horizontalMode = false
-        let penalty = try finishPage()
+        let penalty = try finishPage(waitForFirstBox: true)
         // newpage ends in a penalty even when the page builder had no
         // material to ship. Its non-glue tail replaces any empty
         // paragraph skip or discarded top glue observed beforehand.
@@ -2695,9 +2698,20 @@ struct ParagraphLayout {
         }
     }
 
+    private var hasLeadingInsertionOnly: Bool {
+        !needPage && boxes.isEmpty && !columnFootnotes.isEmpty && breakHistory.hasLeadingInsertion
+    }
+
     @discardableResult
-    private mutating func finishPage() throws -> Int64? {
+    private mutating func finishPage(waitForFirstBox: Bool = false) throws -> Int64? {
         try drainPendingNativeSourceContributions()
+        // TeX freezes the goal on an insertion but still discards glue
+        // and penalties until a box or rule arrives. Keep the insertion
+        // and its writes for the next line or the empty box of clearpage.
+        if waitForFirstBox && hasLeadingInsertionOnly {
+            pendingSpacing.canBreakAtGlue = false
+            return -PageBreakCost.forbidden
+        }
         // The first glue can trigger an earlier output that restores
         // maxdepth. Only the page's held depth is measured after that break.
         let fill = NewPageFill(previousDepth: previousDepthOverride ?? boxes.last?.outerPreviousDepth ?? 0,
