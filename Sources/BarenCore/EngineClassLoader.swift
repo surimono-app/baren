@@ -1010,7 +1010,20 @@ extension EngineJob {
         let yes = try argument(), no = try argument()
         func lookup(_ source: String, fromPathList: Bool = false) throws -> String? {
             let last = source.split(separator: "/").last ?? ""
-            let candidates = last.contains(".") ? [source] : [source, source + ".tex"]
+            let candidates: [String]
+            if last.contains(".") {
+                candidates = [source]
+            } else {
+                let suffixed = source + ".tex"
+                // latex and pdflatex prefer the .tex sibling at each search
+                // location. Preserve the standard and Japanese profile order.
+                // If the suffix would exceed the path budget, a raw hit can
+                // still succeed; a direct miss must keep its original error.
+                let texFirst = (engineProfile == .dvi || engineProfile == .pdfTeX)
+                    && !last.isEmpty && !source.hasSuffix("/")
+                    && (try? ProjectInputs.relativePath(suffixed)) != nil
+                candidates = texFirst ? [suffixed, source] : [source, suffixed]
+            }
             for candidate in candidates {
                 // Optional list entries can be outside the virtual project or
                 // synthesize "/" from an empty entry. Validate each final

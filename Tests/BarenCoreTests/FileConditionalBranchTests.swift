@@ -147,6 +147,114 @@ final class FileConditionalBranchTests: XCTestCase {
         XCTAssertEqual(trace, [#"PATH=expl:"chosen/entry.cfg""#, #"PATH=latex:"chosen//entry.cfg""#])
     }
 
+    func testExplicitDriversPreferTexWithinEachConditionalSearchLocation() throws {
+        // latex and pdflatex choose the .tex sibling first, but exhaust one
+        // location before considering the next. Both lookup and hooks report
+        // the selected spelling. A leading ./ remains project-only.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (request, paths, chosen) in [
+                ("entry", ["entry", "entry.tex"], "entry.tex"),
+                ("./entry", ["entry", "entry.tex"], "./entry.tex"),
+                ("sub.dir/entry", ["sub.dir/entry", "sub.dir/entry.tex"], "sub.dir/entry.tex"),
+                ("entry", ["one/entry", "one/entry.tex", "two/entry.tex"], "one/entry.tex"),
+                ("entry", ["entry", "one/entry.tex"], "entry"),
+                ("entry", ["one/entry", "two/entry.tex"], "one/entry"),
+                ("entry.tex", ["entry.tex", "entry.tex.tex"], "entry.tex")
+            ] {
+                let source = #"""
+                \documentclass{baren}\makeatletter
+                \def\input@path{{one/}{two/}}
+                \AddToHook{file/entry.tex/before}{\typeout{SEL:hook-tex}}
+                \AddToHook{file/entry/before}{\typeout{SEL:hook-raw}}
+                \IfFileExists{\#(request)}{\typeout{SEL:probe:\@filef@und;}}{\errmessage{miss}}
+                \afterassignment\relax
+                \InputIfFileExists{\#(request)}{\typeout{SEL:load:\@filef@und;}}{\errmessage{miss}}
+                \makeatother\begin{document}X\end{document}
+                """#
+                var files = ["main.tex": source]
+                for path in paths { files[path] = #"\typeout{SEL:body:\#(path)}"# }
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+                let physical = chosen.hasPrefix("./") ? String(chosen.dropFirst(2)) : chosen
+                XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, [
+                    "SEL:probe:\"\(chosen)\" ;", "SEL:load:\"\(chosen)\" ;",
+                    chosen.hasSuffix(".tex") ? "SEL:hook-tex" : "SEL:hook-raw", "SEL:body:" + physical
+                ], "\(profile) \(paths)")
+            }
+        }
+    }
+
+    func testConditionalTexPreferenceIncludesDistributionUnlessProjectOnly() throws {
+        // Both latex and pdflatex with TEXINPUTS=.:<dist>: selected the
+        // distribution's entry.tex before a bare project entry. A leading
+        // ./ restricts both probes to the project instead.
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \AddToHook{file/entry.tex/before}{\typeout{SEL:tex-hook}}
+        \IfFileExists{entry}{\typeout{SEL:probe:\@filef@und;}}{\errmessage{miss}}
+        \InputIfFileExists{entry}{\typeout{SEL:load:\@filef@und;}}{\errmessage{miss}}
+        \InputIfFileExists{./entry}{}{\typeout{SEL:local-miss}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for distributed in [["entry.tex"], ["entry", "entry.tex"]] {
+                let result = try Baren.compileProject(entry: "main.tex", files: [
+                    "main.tex": source, "entry": #"\typeout{SEL:bare}"#, "entry.tex": #"\typeout{SEL:tex}"#
+                ], byteFiles: [:], distributionFiles: distributed, maxPasses: 1, engineProfile: profile)
+                XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("SEL:") }, [
+                    #"SEL:probe:"entry.tex" ;"#, #"SEL:load:"entry.tex" ;"#,
+                    "SEL:tex-hook", "SEL:tex", distributed.contains("entry") ? "SEL:local-miss" : "SEL:bare"
+                ])
+            }
+        }
+    }
+
+    func testExplicitConditionalSuffixFitsAtExactPathLimit() throws {
+        let name = String(repeating: "a", count: 1_020)
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\InputIfFileExists{\#(name)}{}{\errmessage{miss}}X"#,
+                name: #"\typeout{SEL:bare}"#, name + ".tex": #"\typeout{SEL:tex}"#
+            ], engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, ["SEL:tex"])
+        }
+    }
+
+    func testStandardAndJapaneseConditionalLookupPreserveBarePreference() throws {
+        for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\InputIfFileExists{entry}{}{\errmessage{miss}}X"#,
+                "entry": #"\typeout{SEL:bare}"#, "entry.tex": #"\typeout{SEL:tex}"#
+            ], engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, ["SEL:bare"])
+        }
+    }
+
+    func testExplicitConditionalSuffixDoesNotBypassScopeOrPathBudget() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let exact = String(repeating: "a", count: 1_024)
+            let source = #"""
+            \documentclass{baren}\makeatletter
+            \def\input@path{{one/}}
+            \IfFileExists{./entry}{\errmessage{crossed scope}}{\typeout{SEL:local-miss}}
+            \IfFileExists{\#(exact)}{\typeout{SEL:limit-hit}}{\errmessage{miss}}
+            \makeatother\begin{document}X\end{document}
+            """#
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": source, "one/entry.tex": "", exact: ""
+            ], engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, ["SEL:local-miss", "SEL:limit-hit"])
+            for invalid in ["../entry", "/entry", "", exact] {
+                let input = #"\documentclass{baren}\IfFileExists{\#(invalid)}{}{}"#
+                XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: [
+                    "main.tex": input, ".tex": ""
+                ], engineProfile: profile)) {
+                    let rejected = invalid == exact ? exact + ".tex" : invalid
+                    XCTAssertEqual(($0 as? BarenError)?.description, "Invalid project path: " + rejected)
+                }
+            }
+        }
+    }
+
     func testConditionalOptionalSuffixCandidatesUseTheActualByteBudget() throws {
         for prefix in [String(repeating: "a", count: 1_018), String(repeating: "é", count: 509)] {
             let unsuffixed = prefix + "/key"
