@@ -633,6 +633,21 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testCleardoublepageSuppressesOnlyTheJapaneseBlankVersoFolio() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter\@twosidetrue\pagestyle{plain}
+        \begin{document}A\cleardoublepage B\end{document}
+        """#
+        // Compare the three article pages with latex, platex and uplatex.
+        // All advance the counter, including a verso with no painted marks.
+        for engine in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+            let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                             fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() },
+                           ["A1", engine == .standard ? "2" : "", "B3"], engine.rawValue)
+        }
+    }
+
     func testTwoColumnsKeepCompactOnePageHeadsAndRejectAnUnpaintedFoot() throws {
         let compact = #"""
         \documentclass{article}\makeatletter
