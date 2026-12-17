@@ -4788,14 +4788,7 @@ struct ParagraphLayout {
             return
         }
         if packingLine != nil {
-            let gap = x - packingLine!.width
-            if gap != 0 {
-                packingLine!.fragments.append(Fragment(text: "", source: fragment.source, link: nil, size: size, width: gap))
-            }
-            var fixed = fragment
-            fixed.flexGlue = nil
-            packingLine!.fragments.append(fixed)
-            packingLine!.width = x + fixed.width
+            packingLine?.appendFixed(fragment, at: x, gapSize: textFaces.active.size)
             return
         }
         if capturedNativeLine != nil {
@@ -4804,16 +4797,7 @@ struct ParagraphLayout {
                 // placeMark records the migration once, outside the line box.
                 break
             default:
-                let localX = x - capturedNativeLineOrigin
-                let gap = localX - capturedNativeLine!.width
-                if gap != 0 {
-                    capturedNativeLine!.fragments.append(Fragment(text: "", source: fragment.source,
-                        link: nil, size: size, width: gap))
-                }
-                var fixed = fragment
-                fixed.flexGlue = nil
-                capturedNativeLine!.fragments.append(fixed)
-                capturedNativeLine!.width = localX + fixed.width
+                capturedNativeLine?.appendFixed(fragment, at: x - capturedNativeLineOrigin, gapSize: textFaces.active.size)
             }
         }
         let outerBaseline = cursor
@@ -4824,56 +4808,8 @@ struct ParagraphLayout {
             drawMath(formula.box, x: x + formula.surround, baseline: cursor, at: fragment.source)
             return
         }
-        if let glyph = fragment.japanese {
-            guard let offset = glyph.font.inkOffset(for: glyph.code) else {
-                throw EngineDiagnostic(point: fragment.source, reason: "No verified Japanese VF packet and outline for U+" + String(glyph.code, radix: 16, uppercase: true))
-            }
-            pages[pages.count - 1].appendRun(GlyphRun(text: String(Unicode.Scalar(glyph.code)!), xSP: x, ySP: cursor,
-                sizeSP: glyph.font.sizeSP, advanceSP: fragment.width, role: role == "body" ? fragment.role : role, link: fragment.link,
-                source: fragment.source, japaneseFont: glyph.font.name, inkOffsetSP: offset,
-                japaneseDVICharacter: glyph.font.usesJIS ? glyph.font.metricCode(glyph.code) : nil,
-                outlineSizeSP: glyph.font.outlineSizeSP))
-            return
-        }
-        if let glyph = fragment.encodedGlyph {
-            let overprintRun = glyph.overprint.map { mark in
-                GlyphRun(text: "", xSP: x + mark.x, ySP: cursor + mark.y,
-                    sizeSP: mark.size ?? fragment.size, advanceSP: mark.width, role: role == "body" ? fragment.role : role,
-                    link: fragment.link, source: fragment.source, fontFace: fragment.font == .regular ? nil : fragment.font,
-                    texFont: mark.font ?? glyph.font, texSlot: mark.slot)
-            }
-            if let overprintRun, glyph.overprint?.afterBase != true { pages[pages.count-1].appendRun(overprintRun) }
-            pages[pages.count-1].appendRun(GlyphRun(text: glyph.text, xSP: x + glyph.originX, ySP: cursor, sizeSP: fragment.size,
-                advanceSP: glyph.paintWidth ?? glyph.width, role: role == "body" ? fragment.role : role, link: fragment.link,
-                source: fragment.source, fontFace: fragment.font == .regular ? nil : fragment.font,
-                texFont: glyph.font, texSlot: glyph.slot))
-            if let overprintRun, glyph.overprint?.afterBase == true { pages[pages.count-1].appendRun(overprintRun) }
-            return
-        }
-        guard !fragment.text.isEmpty else { return }
-        if textFaces.profile == .computerModern && !fragment.origins.isEmpty {
-            let stock = try StockTextFace.select(fragment.font, at: fragment.size)
-            let glyphs = try stock.shape(fragment.text, at: fragment.size).glyphs
-            var position = x, offset = 0, span = 0, origin = fragment.source
-            for glyph in glyphs {
-                while span < fragment.origins.count, fragment.origins[span].offset <= offset {
-                    origin = fragment.origins[span].point
-                    span += 1
-                }
-                pages[pages.count-1].appendRun(GlyphRun(text: glyph.logicalText(in: stock.name), xSP: position, ySP: cursor,
-                    sizeSP: fragment.size, advanceSP: glyph.width, role: role == "body" ? fragment.role : role,
-                    link: fragment.link, source: origin, fontFace: fragment.font == .regular ? nil : fragment.font,
-                    texFont: stock.name, texSlot: glyph.slot))
-                position += glyph.width + glyph.kernAfter
-                offset += glyph.text.utf8.count
-            }
-            return
-        }
-        let run = GlyphRun(text: fragment.text, xSP: x, ySP: cursor, sizeSP: fragment.size,
-                           advanceSP: fragment.width, role: role == "body" ? fragment.role : role, link: fragment.link,
-                           source: fragment.source, fontFace: fragment.font == .regular ? nil : fragment.font,
-                           glyphOffsetsSP: try textFaces.glyphOffsets(fragment.text, at: fragment.size, font: fragment.font))
-        pages[pages.count - 1].appendRun(run)
+        guard fragment.japanese != nil || fragment.encodedGlyph != nil || !fragment.text.isEmpty else { return }
+        try pages[pages.count - 1].appendText(fragment, at: x, baseline: cursor, role: role, textFaces: textFaces)
     }
 
     private mutating func prepareOuterBoxBaselineGlue() throws {
@@ -6059,14 +5995,7 @@ struct ParagraphLayout {
                 if capturedNativeLine != nil {
                     // The ordinary path emits this glyph directly, so retain
                     // it here without calling drawFragment and painting twice.
-                    let localX = x - capturedNativeLineOrigin
-                    let gap = localX - capturedNativeLine!.width
-                    if gap != 0 {
-                        capturedNativeLine!.fragments.append(Fragment(text: "", source: hyphen.source,
-                            link: nil, size: size, width: gap))
-                    }
-                    capturedNativeLine!.fragments.append(hyphen)
-                    capturedNativeLine!.width = localX + hyphen.width
+                    capturedNativeLine?.appendFixed(hyphen, at: x - capturedNativeLineOrigin, gapSize: textFaces.active.size)
                 }
                 let run = GlyphRun(text: hyphen.text, xSP: x, ySP: cursor, sizeSP: hyphen.size,
                                    advanceSP: hyphen.width, role: role, link: hyphen.link, source: hyphen.source,

@@ -45,6 +45,21 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         XCTAssertEqual(actual.runs.map(\.ySP), original.map { $0.ySP - line.baseline })
     }
 
+    func testCaptureRetainsEachLineEndHyphenOnceAtItsPaintedPosition() throws {
+        let (document, lines, _) = try replay(#"\hyphenation{abc-def-ghi-jkl}\noindent X abcdefghijkl Y\par"#,
+            preamble: #"\textwidth=27pt\relax\rightskip=0pt plus1fil\pretolerance=-1"#)
+        let expected = ["X", "abc-", "def-", "ghijkl", "Y"]
+        XCTAssertEqual(lines.count, expected.count)
+        for (line, spelling) in zip(lines, expected) {
+            let captured = try page(line).runs
+            let printed = document.pages[line.pageIndex].runs.filter { $0.ySP == line.baseline && $0.role == "body" }
+            XCTAssertEqual(captured.map(\.text).joined(), spelling)
+            XCTAssertEqual(captured.map(\.text), printed.map(\.text))
+            XCTAssertEqual(captured.map(\.xSP), printed.map { $0.xSP - line.originX })
+            XCTAssertEqual(captured.map(\.source), printed.map(\.source))
+        }
+    }
+
     func testCaptureKeepsEachLineAtItsSelectedPageAndUsesIndependentMaterialIDs() throws {
         let (_, lines, _) = try replay(Array(repeating: "Alpha bravo charlie delta echo.", count: 8).joined(separator: " "),
                                      preamble: #"\textwidth=70pt\textheight=42pt"#)
