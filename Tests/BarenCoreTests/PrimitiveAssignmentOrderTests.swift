@@ -171,17 +171,33 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
     }
 
     func testGlobalPrefixBelongsToTheStarLookaheadEvenWithoutAHook() throws {
-        let body = #"""
-        {\global\newcommand{\Title}{X}}
-        \ifdefined\Title\typeout{PFX:LEAK}\else\typeout{PFX:LOCAL}\fi
-        """#
-        XCTAssertEqual(try trace(body), ["PFX:LOCAL"])
+        for name in [#"\newcommand"#, #"\renewcommand"#, #"\providecommand"#, #"\DeclareRobustCommand"#] {
+            let old = name == #"\renewcommand"# ? #"\def\Title{\typeout{PFX:LOCAL}}"# : ""
+            let body = old + #"{\global"# + name + #"{\Title}{\typeout{PFX:LEAK}}}"#
+                + #"\ifdefined\Title\Title\else\typeout{PFX:LOCAL}\fi"#
+            XCTAssertEqual(try trace(body), ["PFX:LOCAL"], name)
+        }
     }
 
     func testStarAliasSelectsTheSameCommandWithAndWithoutAHook() throws {
         for hook in ["", #"\afterassignment\Observe"#] {
             let body = #"\let\Star=*"# + hook + #"\newcommand\Star{\Title}[1]{\typeout{PFX:VALUE:#1}}\Title{OK}"#
             XCTAssertEqual(try trace(body), hook.isEmpty ? ["PFX:VALUE:OK"] : ["PFX:HOOK:1", "PFX:VALUE:OK"])
+        }
+    }
+
+    func testCommandDefinitionsStillValidateNamesAndUseTheOptionalArgument() throws {
+        for hook in ["", #"\afterassignment\relax"#] {
+            XCTAssertThrowsError(try trace(hook + #"\renewcommand{\UndefinedTitle}{x}"#))
+            XCTAssertThrowsError(try trace(#"\def\Title{old}"# + hook + #"\newcommand{\Title}{x}"#))
+            for name in [#"\newcommand"#, #"\renewcommand"#, #"\providecommand"#, #"\DeclareRobustCommand"#] {
+                let old = name == #"\newcommand"# ? "" : #"\def\Title#1{\typeout{PFX:OLD}}"#
+                for star in ["", "*"] {
+                    let body = old + hook + name + star
+                        + #"{\Title}[2][X]{\typeout{PFX:NEW:#1#2}}\Title{Y}"#
+                    XCTAssertEqual(try trace(body), name == #"\providecommand"# ? ["PFX:OLD"] : ["PFX:NEW:XY"], body)
+                }
+            }
         }
     }
 

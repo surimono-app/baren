@@ -54,7 +54,7 @@ extension EngineJob {
         case "def", "edef", "gdef", "xdef": return .macroDefinition
         case "setbox": return .setBox
         case "setlength", "addtolength": return .lengthWrapper
-        case "newcommand", "providecommand", "renewcommand": return .commandDefinition
+        case "newcommand", "providecommand", "renewcommand", "DeclareRobustCommand": return .commandDefinition
         case "makeatletter", "makeatother", "newdimen", "newlength", "newskip", "newtoks":
             return .formatCommand
 
