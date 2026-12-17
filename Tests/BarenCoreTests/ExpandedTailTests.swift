@@ -71,6 +71,21 @@ final class ExpandedTailTests: XCTestCase {
         }
     }
 
+    func testTransferLeavesRoomForTheOrdinaryScanner() throws {
+        for (count, depth, eligible) in [(509, 61, true), (510, 61, false), (509, 62, false)] {
+            let job = try Self.preparedTransferJob()
+            let frame = try XCTUnwrap(job.frames.last)
+            let filler = TeXFrame([job.controlToken("relax")])
+            job.frames = Array(repeating: filler, count: count - 1) + [frame]
+            job.expansionDepth = depth
+            var result: [TeXToken] = []
+            XCTAssertEqual(try job.transferUnexpandedMacroBody(to: &result), eligible)
+            XCTAssertEqual(frame.cursor, eligible ? 4 : 0)
+            XCTAssertEqual(result.count, eligible ? 2 : 0)
+            XCTAssertEqual(job.expansionDepth, depth)
+        }
+    }
+
     func testIneligiblePatternDoesNotConsumeInput() throws {
         let job = try Self.preparedTransferJob()
         job.frames[0].tokens[0] = job.controlToken("relax")

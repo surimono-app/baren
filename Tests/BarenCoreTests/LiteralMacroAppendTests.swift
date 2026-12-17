@@ -98,6 +98,18 @@ final class LiteralMacroAppendTests: XCTestCase {
         }
     }
 
+    func testAppendKeepsInputForTheOrdinaryPathNearTheFrameLimit() throws {
+        for count in [505, 506] {
+            let engine = job()
+            setBody([engine.controlToken("relax")], in: engine)
+            let frame = pattern(engine, tail: [])
+            let filler = TeXFrame([engine.controlToken("relax")])
+            engine.frames = Array(repeating: filler, count: count - 1) + [frame]
+            XCTAssertEqual(try engine.executeLiteralMacroAppend(engine.controlToken("expandafter")), count == 505)
+            XCTAssertEqual(frame.cursor, count == 505 ? frame.tokenCount : 0)
+        }
+    }
+
     func testCachedClassificationIsInvalidatedByBodyMutation() throws {
         let engine = job()
         setBody([engine.controlToken("relax")], in: engine)

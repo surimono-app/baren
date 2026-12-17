@@ -13,7 +13,7 @@ extension EngineJob {
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               !isPackingRunningHead, !isPackingStandardOutputLayer,
-              expansionDepth == 0, frames.count < 506,
+              expansionDepth == 0, canPushInputFrame(reserving: 6),
               let frame = frames.last, frame.reader == nil,
               frame.cursor <= frame.tokenCount - 6 else { return false }
 

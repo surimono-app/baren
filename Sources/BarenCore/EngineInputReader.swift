@@ -1,6 +1,20 @@
 // Opening a file and returning to its caller must agree on the reader's
 // lifetime. Token-list, option and file frames share the same read loop.
 extension EngineJob {
+    // Fast paths must leave room for the frames and nested expansions
+    // that the ordinary scanner could require. If close to a limit, use
+    // that scanner so it determines where to stop and which error to give.
+    private static let inputFrameLimit = 512
+    private static let expansionDepthLimit = 64
+
+    func canPushInputFrame(reserving extra: Int = 0) -> Bool {
+        frames.count < Self.inputFrameLimit - extra
+    }
+
+    func canNestExpansion(reserving extra: Int = 0) -> Bool {
+        expansionDepth < Self.expansionDepthLimit - extra
+    }
+
     func readFile(_ name: String, makeAtLetter: Bool = false, conditional: Bool = false) throws {
         let input: ResolvedInput
         do {
@@ -14,7 +28,7 @@ extension EngineJob {
         catch let error as BarenError { throw fail(error.description) }
         let path = input.path
         guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
-        guard frames.count < 512 else { throw fail("Input stack limit exceeded") }
+        guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
         try chargeInput(input.file.byteCount, for: .source(path))
         recordInput(path)
         let previous = makeAtLetter ? state.categories["@"] : nil
