@@ -2732,8 +2732,10 @@ struct ParagraphLayout {
             return total(at: last) + (point?.widthFromBaseline ?? 0)
         }
         let body = last.map { $0.baseline + $0.depth - (top - firstBaselineOffset) } ?? ifEmpty
-        let cancelledDepth = point?.bottomFill == true && placesFootnotes
-            ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
+        // A bottom float normally clears maxdepth. A later assignment
+        // can make newpage subtract depth again, even without footnotes.
+        let previous = previousDepthOverride ?? last?.outerPreviousDepth ?? 0
+        let cancelledDepth = point?.bottomFill == true && previous > 0 ? min(previous, maxDepth) : 0
         return body + (point?.trailingWidth ?? 0) - cancelledDepth
     }
 
@@ -6649,6 +6651,14 @@ extension ParagraphLayout {
                   hasFloatSlot(bottomFloats.count, limit: limits.bottomCount, forced: flexible),
                   flexible || bottomReserve + box.height < limits.bottomLimit {
             bottomFloats.append(box)
+            if classDocument {
+                // In the 2024-11-01 kernel, @addtobot globally sets maxdepth
+                // to zero only on admission. The already frozen page maximum
+                // and @maxdepth (restored by @makecol) are independent.
+                maxDepth = 0
+                standardOutputTransitions.append(StandardOutputTransition(
+                    penalty: nil, ships: false, writes: [], resetsBottomFloatDepth: true))
+            }
             consumeFloatQuota(.bottom)
             bottomReserve += bottomGap + box.height
         } else { return false }

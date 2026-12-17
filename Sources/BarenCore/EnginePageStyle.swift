@@ -187,9 +187,13 @@ extension EngineJob {
             throw fail("A redefined " + name + " in native column output is unsupported")
         }
         let value = state.dimensions["@maxdepth", default: 0]
+        publishStandardOutputMaximumDepth(value)
+        return value
+    }
+
+    func publishStandardOutputMaximumDepth(_ value: Int64) {
         state.dimensions["maxdepth"] = value
         for index in saved.indices { saved[index].dimensions["maxdepth"] = value }
-        return value
     }
 
     // The output routine expands the active class hook after choosing a

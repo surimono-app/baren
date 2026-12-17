@@ -152,6 +152,7 @@ struct StandardOutputTransition {
     var floatQuotas: FloatQuotas? = nil
     var verticalSizeOverride: Int64? = nil
     var clearsHeadingNoBreak = false
+    var resetsBottomFloatDepth = false
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
     var pageDimensions: StandardOutputDimensions? = nil
     var isFirstPhysicalPage = false
@@ -219,6 +220,12 @@ extension EngineJob {
                 // @nobreakfalse is global, but the associated everypar
                 // assignment belongs to the short-lived output group.
                 assign(.control("if@nobreak"), .alias(.control("iffalse")), global: true)
+            }
+            if transition.resetsBottomFloatDepth {
+                guard try hasKernelMeaning(controlToken("@addtobot"), named: "@addtobot") else {
+                    throw fail("A redefined @addtobot in bottom float placement is unsupported")
+                }
+                publishStandardOutputMaximumDepth(0)
             }
             if let quotas = transition.floatQuotas { publishFloatQuotas(quotas) }
             if let dimensions = transition.columnDimensions {

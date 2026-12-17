@@ -103,6 +103,7 @@ extension EngineJob {
             return state.boxes[index]?[part] ?? 0
         case .dimension(.named(let name)):
             if name == "vsize" { try synchronizeOutputParameters() }
+            if name == "maxdepth" { try synchronizeFloatQuotas() }
             return state.dimensions[name] ?? 0
         case .dimension(.numbered(let index)):
             if let name = Self.formatDimensions[index] {

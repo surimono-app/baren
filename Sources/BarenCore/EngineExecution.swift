@@ -95,6 +95,7 @@ extension EngineJob {
         if document, name == "vsize" || name == "@colht" || name == "@colroom" {
             try synchronizeOutputParameters()
         }
+        if document, name == "maxdepth" { try synchronizeFloatQuotas() }
         guard state.dimensions[name] != nil else { throw fail("Undefined length register " + name) }
         guard (-1_073_741_823...1_073_741_823).contains(d) else { throw fail("Dimension overflow") }
         recordRunningPageResetValue(name, global: global)
