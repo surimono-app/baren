@@ -229,16 +229,23 @@ struct NativeColumnMaterial {
     }
 }
 
-// The live helper owns the returned box and its delayed operations. The
-// physical-page continuation must consume this while the output group lives.
-struct NativeColumnOutput {
-    var page: BarenPage
+/// The painted box returned by @makecol and the dimensions observed by
+/// the physical page builder. Deferred position markers in the paint
+/// do not authorize writes outside the job that created them.
+struct PackedNativeColumn: Sendable {
+    let page: BarenPage
     let height: Int64
     let depth: Int64
-    let writes: [Int]
     let maximumDepth: Int64
-    @ColumnSnapshot var material: ParagraphLayout
     let pageDimensions: StandardOutputDimensions
+}
+
+// The physical-page continuation must consume job-local write IDs and
+// adopt the helper's box caches while the output group is still open.
+struct NativeColumnOutput {
+    let packed: PackedNativeColumn
+    let writes: [Int]
+    @ColumnSnapshot var material: ParagraphLayout
 }
 
 // Unlike @makecol, an output token list may ship zero or several pages. The

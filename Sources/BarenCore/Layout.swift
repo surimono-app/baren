@@ -3244,6 +3244,7 @@ struct ParagraphLayout {
     }
 
     private mutating func installNativeColumn(_ nativeOutput: NativeColumnOutput, at index: Int) throws {
+        let packed = nativeOutput.packed
         guard let prefix = nativeFramePrefix else { throw BarenError("Missing native page frame prefix") }
         pages[index].runs.removeSubrange(prefix.runs...)
         pages[index].rules.removeSubrange(prefix.rules...)
@@ -3254,22 +3255,22 @@ struct ParagraphLayout {
             anchorNames.remove(anchor.id)
         }
         anchorNames.subtract(marginFloatDestinations)
-        for anchor in nativeOutput.page.anchors {
+        for anchor in packed.page.anchors {
             guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
                 throw BarenError("Empty or duplicate destination in the returned native column: " + anchor.id)
             }
         }
         pages[index].anchors.removeSubrange(prefix.anchors...)
         pages[index].paintOrder?.removeSubrange(prefix.painted...)
-        pages[index].appendContents(of: nativeOutput.page, x: left,
-            y: top - firstBaselineOffset + nativeOutput.height)
+        pages[index].appendContents(of: packed.page, x: left,
+            y: top - firstBaselineOffset + packed.height)
         pendingIO[index] = nativeOutput.writes
         // The returned output box now owns the only physical occurrences.
         // Stock shipout must not append the provisional notes a second time.
         columnFootnotes.removeAll(keepingCapacity: true)
         footnoteReserve = 0
         adoptNativeColumnMaterial(nativeOutput.material)
-        try setDimension("maxdepth", nativeOutput.maximumDepth)
+        try setDimension("maxdepth", packed.maximumDepth)
     }
 
     private mutating func installCustomOutput(_ customOutput: NativeCustomOutput, at index: Int,
@@ -3401,8 +3402,8 @@ struct ParagraphLayout {
             try installCustomOutput(customOutput, at: index, previousDepth: savedPreviousDepth)
         } else {
             carryGlue = try shipPage(at: index, breakPoint: point,
-                dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
-                nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) },
+                dimensions: nativeOutput?.packed.pageDimensions ?? dimensions, outputStarted: true,
+                nativeColumnDimensions: nativeOutput.map { ($0.packed.height, $0.packed.depth) },
                 carriedInsertionRegister: carryOrigin?.register)
         }
         if carryOrigin?.precedingSheet != shippedPages { carryOrigin = nil; carryGlue = nil }
