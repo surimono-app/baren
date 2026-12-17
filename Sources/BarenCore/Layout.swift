@@ -2031,8 +2031,7 @@ struct ParagraphLayout {
         case let .endDisplayAlignment(skips, point):
             guard displayAlignmentIndent != nil else { throw EngineDiagnostic(point: point, reason: "Missing display alignment") }
             displayAlignmentIndent = nil
-            try insertVerticalPenalty(penalties.afterDisplay)
-            if let below = skips.below { try insertVerticalGlue(below) }
+            try finishDisplaySpacing(skips.below)
             horizontalMode = true
             resumesAfterDisplay = true
             previousParagraphLines += 3
@@ -2603,8 +2602,17 @@ struct ParagraphLayout {
         if resumesAfterDisplay { previousParagraphLines += 3 }
         previousLine = resumesAfterDisplay ? (baseline, lastDepth, 0) : nil
         cursor = baseline + lastDepth + max(0, leading) + (resumesAfterDisplay ? 0 : paragraphSkip)
+        try finishDisplaySpacing(below)
+    }
+
+    private mutating func finishDisplaySpacing(_ below: TeXGlue?) throws {
         try insertVerticalPenalty(penalties.afterDisplay)
-        if let below { try insertVerticalGlue(below) }
+        guard let below else { return }
+        try insertVerticalGlue(below)
+        // TeX's resume_after_display runs build_page before reading the
+        // next token. Both the depth and the glue's shrink are visible
+        // even when the resumed paragraph contains no text.
+        pendingSpacing.contribute()
     }
 
     private mutating func appendDisplayMathBox(_ math: MathBox, x: Int64, baseline: Int64,
