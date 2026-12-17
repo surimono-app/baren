@@ -1383,8 +1383,7 @@ extension EngineJob {
             guard (pageProbe?.shippedPages ?? 0) == 0 else { throw fail("AtBeginDvi after first page shipout") }
             let material = try argument()
             if try applyPDFStockDriver(material, at: t.point) { break }
-            guard firstPageDVIMaterial.count + material.count <= 250_000 else { throw fail("First-page DVI material exceeds token limit") }
-            firstPageDVIMaterial += material
+            guard dviOutput.appendFirstPageMaterial(material) else { throw fail("First-page DVI material exceeds token limit") }
         case "shipout": try shipExplicitStoredBox(at: t.point)
         case let name where engineProfile == .pdfTeX && (name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix"):
             guard !isPackingStandardOutputLayer, !isPackingRunningHead else {

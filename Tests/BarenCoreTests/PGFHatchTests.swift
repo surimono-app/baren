@@ -21,6 +21,41 @@ final class PGFHatchTests: XCTestCase {
                                  fontProfile: .computerModern, engineProfile: engine)
     }
 
+    func testRepeatedCellKeepsItsFirstPageAndOnlyNewDefinitionsConsumeTheLimit() throws {
+        var output = DVIOutputState()
+        func parse(_ declaration: String) throws -> HatchPattern {
+            let point = SourcePoint(file: "main.tex", line: 1, column: 1)
+            guard case let .hatchDeclaration(_, pattern)? = try PGFSpecial.layerDeclaration(declaration, at: point)?.body
+            else { throw BarenError("Expected a hatch declaration") }
+            return pattern
+        }
+        let pattern = try parse(cell)
+        for id in 1...256 { try output.registerHatch(id, cell: pattern, page: 2) }
+        try output.registerHatch(31, cell: pattern, page: 9)
+        XCTAssertEqual(output.hatches[31]?.firstPage, 2)
+        let other = try parse(cell.replacingOccurrences(of: "/YStep 3", with: "/YStep 4"))
+        XCTAssertThrowsError(try output.registerHatch(31, cell: other, page: 9)) {
+            XCTAssertEqual(String(describing: $0), "Conflicting PGF hatch definitions")
+        }
+        XCTAssertThrowsError(try output.registerHatch(257, cell: pattern, page: 9)) {
+            XCTAssertEqual(String(describing: $0), "PGF hatch definition limit exceeded")
+        }
+        XCTAssertEqual(output.hatches[31]?.cell, pattern)
+        XCTAssertNil(output.hatches[257])
+    }
+
+    func testConflictingHatchReportsTheDeclarationOnTheSecondPage() {
+        let changed = mark.replacingOccurrences(of: "/YStep 3", with: "/YStep 4")
+        let source = [#"\documentclass{baren}\pagestyle{empty}"#, layer(mark), #"\begin{document}A\newpage"#,
+                      layer(changed), #"B\end{document}"#].joined(separator: "\n")
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                               fontProfile: .computerModern, engineProfile: .dvi)) { error in
+            let diagnostic = error as? EngineDiagnostic
+            XCTAssertEqual(diagnostic?.reason, "Conflicting PGF hatch definitions")
+            XCTAssertEqual(diagnostic?.point, SourcePoint(file: "main.tex", line: 4, column: 32))
+        }
+    }
+
     func testClippedStrokesKeepTheSheetOriginAndInkOrder() throws {
         let doc = try compile(layer(mark), "A" + draw() + "B")
         let page = doc.pages[0]

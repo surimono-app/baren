@@ -68,11 +68,11 @@ extension EngineJob {
               saved.count == depth + 1, groups.last?.kind == .vbox, conditions.count == conditionDepth,
               afterGroupTokens[saved.count]?.isEmpty != false, afterAssignmentToken == nil,
               assignmentPrefixes.isEmpty, state.globalDefinitions == 0,
-              hdvipsPagePatches.count < 4096 else { throw fail(failure, at: source) }
+              dviOutput.hdvipsPagePatches.count < 4096 else { throw fail(failure, at: source) }
         try endGroup(semi: false)
         // The reset and its restoration are private to this wrapper.
         events.removeSubrange(mark...)
-        hdvipsPagePatches.append(HDvipsPagePatch(declaration: patch, anchor: anchor))
+        dviOutput.hdvipsPagePatches.append(HDvipsPagePatch(declaration: patch, anchor: anchor))
     }
 
     // The package uses a vbox to 0pt with three vertical kerns, an
@@ -123,7 +123,7 @@ extension EngineJob {
         let failure = "Unsupported hdvips first-page material"
         guard standardOutputPageContext?.phase == .shipping, saved.count < 510,
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
-              hdvipsPagePatches.count == 1, hdvipsFirstPage == nil else { throw fail(failure) }
+              dviOutput.hdvipsPagePatches.count == 1, dviOutput.hdvipsFirstPage == nil else { throw fail(failure) }
         let required = [DVIHyperrefSpecial.setup, DVIHyperrefSpecial.defaultInfo, DVIHyperrefSpecial.prolog]
         var info: HDvipsDocumentInfo?
         var step = 0, headers: [String] = []
@@ -144,13 +144,13 @@ extension EngineJob {
                         } else if step < required.count, text.utf8.elementsEqual(required[step].utf8) {
                             step += 1
                             if step == required.count {
-                                hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true,
-                                    offset: hdvipsPagePatches[0].declaration.pageOffset, info: info, at: token.point)
+                                dviOutput.hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true,
+                                    offset: dviOutput.hdvipsPagePatches[0].declaration.pageOffset, info: info, at: token.point)
                             }
                         } else if step == required.count, let stock = try dviPaperSpecial(text, at: token.point) {
                             let size = PDFMediaRegisters(width: stock.widthSP, height: stock.heightSP)
-                            guard hdvipsPaper == nil else { throw fail(failure, at: token.point) }
-                            hdvipsPaper = size
+                            guard dviOutput.hdvipsPaper == nil else { throw fail(failure, at: token.point) }
+                            dviOutput.hdvipsPaper = size
                         } else if step == required.count, isStandardDVIHeader(text),
                                   headers.count < 1024 {
                             headers.append("l3backend-dvips.pro")
@@ -177,16 +177,16 @@ extension EngineJob {
     }
 
     func attachHDvipsPrefix(to page: inout BarenPage, at index: Int, count: Int) throws {
-        guard usesHDvipsPackage || hdvipsFirstPage != nil || !hdvipsPagePatches.isEmpty else { return }
-        guard let first = hdvipsFirstPage, hdvipsPagePatches.count == count else {
+        guard usesHDvipsPackage || dviOutput.hdvipsFirstPage != nil || !dviOutput.hdvipsPagePatches.isEmpty else { return }
+        guard let first = dviOutput.hdvipsFirstPage, dviOutput.hdvipsPagePatches.count == count else {
             throw fail("Missing hdvips declarations at physical shipout")
         }
-        let offset = hdvipsPagePatches[index].declaration.pageOffset
+        let offset = dviOutput.hdvipsPagePatches[index].declaration.pageOffset
         let originX = PageCoordinateOrigin.physicalOneInchSP + (offset?.xSP ?? 0)
         let originY = PageCoordinateOrigin.physicalOneInchSP + (offset?.ySP ?? 0)
         page.trackPaintOrder()
         var prefix: [PaintStep] = []
-        let patch = hdvipsPagePatches[index]
+        let patch = dviOutput.hdvipsPagePatches[index]
         for item in index == 0 ? [first, patch.declaration] : [patch.declaration] {
             prefix.append(PaintStep(kind: "rule", index: page.rules.count))
             page.rules.append(PageRule(xSP: originX, ySP: originY, widthSP: 0, heightSP: 0, dviHyperref: item))
