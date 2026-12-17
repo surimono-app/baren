@@ -391,10 +391,11 @@ extension EngineJob {
         // only when a later break can ship a box after the first break.
         var sawBreak = false
         var boxAfterBreak = false
-        var eligible = pageProbe?.hasPendingNativeSplice == true
+        let continuing = pageProbe?.hasPendingNativeSplice == true
+        var eligible = continuing
         // Keep material needing a separate placement or write handoff on
         // the existing path. Never change only a prefix of the source list.
-        for node in contents {
+        for (index, node) in contents.enumerated() {
             switch node {
             case .box(let box):
                 guard box.horizontalShift == 0, box.contentOffset == 0,
@@ -403,6 +404,14 @@ extension EngineJob {
             case .penalty(let value) where value <= -10_000:
                 if boxAfterBreak { eligible = true }
                 sawBreak = true
+            case .glue(_, nil), .kern:
+                // A following unbox can contribute interline glue or a
+                // fixed kern already present between two boxes. Do not
+                // open a splice on this basis or expose a new tail kind.
+                guard continuing, index > 0, index + 1 < contents.count,
+                      case .box = contents[index - 1], case .box = contents[index + 1] else { return false }
+                if case .glue(let glue, _) = node,
+                   glue.stretch.order != 0 || glue.shrink.order != 0 { return false }
             case .penalty, .mark, .previousDepth: break
             default: return false
             }
@@ -416,6 +425,8 @@ extension EngineJob {
             case .box(let box): try appendStoredBox(box, at: point, captureOutput: false)
             case .mark(let mark, let whereFrom): emit(.primitiveMark(mark, whereFrom))
             case .penalty(let value): emit(.penalty(value, point))
+            case .glue(let glue, nil): emit(.addVerticalGlue(glue))
+            case .kern(let width): emit(.verticalKern(width))
             case .previousDepth: break // Inner assignments are not nodes.
             default: throw fail("Unexpected native unbox contribution")
             }

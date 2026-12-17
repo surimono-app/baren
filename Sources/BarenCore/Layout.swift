@@ -529,7 +529,7 @@ struct ParagraphLayout {
         }
         for event in slice {
             switch event {
-            case .appendStoredBox, .primitiveMark, .penalty:
+            case .appendStoredBox, .primitiveMark, .penalty, .addVerticalGlue, .verticalKern:
                 try appendPendingNativeSource(event)
             default: throw BarenError("Unsupported native source splice event")
             }

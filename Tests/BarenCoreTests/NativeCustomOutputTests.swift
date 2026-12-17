@@ -55,6 +55,89 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testInterboxSpacingAfterPendingUnboxedBreaks() throws {
+        let ping = #"\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0"#
+        let packet = ping + #"\penalty-10016 "# + ping + #"\mark{M}\penalty-10018 "#
+            + #"\setbox2\hbox{}\dp2=2pt\ht2=-2pt\nointerlineskip\box2\penalty-10019 "#
+        let routine = #"\typeout{PFX:o:\number\outputpenalty}\shipout\box255"#
+        func following(_ next: String, copy: Bool = false) throws -> PageDocument {
+            let body = #"\setbox4\vbox{"# + packet + #"}\setbox5\vbox{"# + next + "}"
+                + #"\noindent A\par\unvbox4 "# + (copy ? #"\unvcopy5"# : #"\unvbox5"#)
+                + #"\typeout{PFX:queued}\noindent K\par"#
+            return try compile(body, routine: routine)
+        }
+        // Original TeX DVI origins in sp. X and Y already have their glue
+        // inside the vbox, including the ordinary implicit baselineskip.
+        let pairs: [(String, Int64)] = [
+            ("", 6_178_079),
+            (#"\vskip0pt\nointerlineskip"#, 5_839_475),
+            (#"\vskip2pt\nointerlineskip"#, 5_970_547),
+            (#"\vskip-2pt\nointerlineskip"#, 5_708_403),
+            (#"\vskip1pt plus1pt minus1pt\nointerlineskip"#, 5_905_011),
+            (#"\kern1pt\nointerlineskip"#, 5_905_011),
+            (#"\kern0pt\nointerlineskip"#, 5_839_475),
+            (#"\kern-2pt\nointerlineskip"#, 5_708_403)
+        ]
+        for (gap, y) in pairs {
+            let doc = try following(#"\hbox{X}"# + gap + #"\hbox{Y}"#, copy: gap.isEmpty)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:queued", "PFX:o:-10016", "PFX:o:-10018", "PFX:o:-10019", "PFX:o:-10000"
+            ], gap)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "", "", "XYK"], gap)
+            XCTAssertEqual(doc.pages.last?.runs.map(\.ySP), [5_391_647, y, y + 786_432], gap)
+        }
+        // Do not silently ignore a leader, stretch at infinite order, or
+        // change the contribution-list tail into a processed page node.
+        for next in [#"\hbox{X}\vfil\nointerlineskip\hbox{Y}"#,
+                     #"\hbox{X}\leaders\hbox{L}\vskip2pt\nointerlineskip\hbox{Y}"#,
+                     #"\vskip1pt\hbox{X}"#, #"\hbox{X}\kern1pt"#] {
+            XCTAssertThrowsError(try following(next)) { error in
+                XCTAssertTrue(String(describing: error).contains("Outer vertical unboxing with pending"), "\(next): \(error)")
+            }
+        }
+    }
+
+    func testNaturalBreakAndReturnAfterPendingInterboxSpacing() throws {
+        let ping = #"\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0"#
+        let packet = ping + #"\penalty-10016 "# + ping + #"\mark{M}\penalty-10018 "#
+            + #"\setbox2\hbox{}\dp2=2pt\ht2=-2pt\nointerlineskip\box2\penalty-10019 "#
+        func body(_ space: String) -> String {
+            // Do not inherit a class-dependent value in the scratch count.
+            #"\count170=0\relax\setbox4\vbox{"# + packet
+                + #"}\setbox5\vbox{\hbox{X}"# + space + #"\nointerlineskip\hbox{Y}}"#
+                + #"\noindent A\par\unvbox4 \unvbox5\vsize=13pt\relax"#
+                + #"\typeout{PFX:queued}\noindent K\par"#
+        }
+        let skip = #"\vskip2pt plus1pt "#
+        let cut = #"\typeout{PFX:o:\number\outputpenalty}\shipout\box255"#
+        let lead = ["PFX:queued", "PFX:o:-10016", "PFX:o:-10018", "PFX:o:-10019"]
+        let glue = try compile(body(skip), routine: cut)
+        let kern = try compile(body(#"\kern1pt "#), routine: cut)
+        XCTAssertEqual(glue.pages.map { $0.runs.map(\.text).joined() }, ["A", "", "", "X", "Y", "K"])
+        XCTAssertEqual(kern.pages.map { $0.runs.map(\.text).joined() }, ["A", "", "", "XY", "K"])
+        XCTAssertEqual(glue.messages.filter { $0.hasPrefix("PFX:") },
+                       lead + ["PFX:o:10000", "PFX:o:10000", "PFX:o:-10000"])
+        XCTAssertEqual(kern.messages.filter { $0.hasPrefix("PFX:") },
+                       lead + ["PFX:o:10000", "PFX:o:-10000"])
+        XCTAssertEqual(kern.pages[3].runs.map(\.ySP), [5_391_647, 5_905_011])
+        let returning = #"""
+        \typeout{PFX:o:\number\outputpenalty:\the\count170}%
+        \ifnum\outputpenalty=10000\relax
+          \ifnum\count170=0\relax\global\count170=1\typeout{PFX:RETURN}\unvbox255\else\shipout\box255\fi
+        \else\shipout\box255\fi
+        """#
+        let returned = try compile(body(skip), routine: returning)
+        XCTAssertEqual(returned.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:queued", "PFX:o:-10016:0", "PFX:o:-10018:0", "PFX:o:-10019:0", "PFX:o:10000:0",
+            "PFX:RETURN", "PFX:o:10000:1", "PFX:o:10000:1", "PFX:o:-10000:1"
+        ])
+        XCTAssertEqual(returned.pages.map { $0.runs.map(\.text).joined() }, ["A", "", "", "X", "Y", "K"])
+        for page in returned.pages where !page.runs.isEmpty {
+            XCTAssertEqual(page.runs.map(\.xSP), [4_736_287])
+            XCTAssertEqual(page.runs.map(\.ySP), [5_391_647])
+        }
+    }
+
     func testUnboxedForcedBreaksWaitForTheNextNativePageBuilderTrigger() throws {
         // TeX splices this entire list without building the page. In particular
         // the first break must not divert later boxes to a second page builder.
