@@ -295,10 +295,11 @@ extension EngineJob {
             self.withholdColumnDestinations(destinations)
             self.releaseColumnDestinations(on: page)
             try self.validateWithheldColumnDestinations()
-            try consume(NativeColumnOutput(page: page, height: box.height, depth: box.depth,
-                writes: box.writes.map { replacements[$0]! },
-                maximumDepth: restoredMaximumDepth, material: material,
-                pageDimensions: self.standardOutputDimensions ?? column.entry.dimensions))
+            let packed = PackedNativeColumn(page: page, height: box.height, depth: box.depth,
+                maximumDepth: restoredMaximumDepth,
+                pageDimensions: self.standardOutputDimensions ?? column.entry.dimensions)
+            try consume(NativeColumnOutput(packed: packed, writes: box.writes.map { replacements[$0]! },
+                                           material: material))
         }
     }
 
