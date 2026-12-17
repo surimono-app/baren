@@ -307,6 +307,91 @@ final class JapaneseTests: XCTestCase {
         XCTAssertEqual(gaps, [0, 2 * 65_536, 3 * 65_536, 5 * 65_536])
     }
 
+    func testExplicitSpacingKeepsParagraphFontMetricBoundaries() throws {
+        // platex min10 and uplatex upjisr-h have different punctuation
+        // widths. Each non-character neighbour starts a new JFM program.
+        for (profile, boundary, full) in [(BarenEngineProfile.pTeX, Int64(300_288), Int64(630_598)),
+                                          (.upTeX, 315_300, 630_600)] {
+            let step: Int64 = 3 * 65_536
+            let examples: [(String, Int64)] = [
+                (#"\kern0pt "#, boundary),
+                (#"\hskip3pt "#, step + boundary),
+                (#"A\kern3pt "#, 491_521 + step + boundary),
+                (#"日\kern3pt "#, full + step + boundary),
+                (#"」\kern3pt "#, full + step + boundary),
+                (#"」\hskip3pt "#, full + step + boundary),
+                (#"」\kern3pt\inhibitglue "#, full + step),
+                (#"日A\\\kern3pt "#, step + boundary),
+                (#"日A\penalty-10000\kern3pt "#, 0)
+            ]
+            for (prefix, expected) in examples {
+                let source = #"""
+                \documentclass{probe}\pagestyle{empty}\parindent=0pt
+                \begin{document}\noindent \#(prefix)「本」\par\noindent By\par\end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let origin = try XCTUnwrap(runs.first { $0.text.hasPrefix("B") })
+                let opening = try XCTUnwrap(runs.first { $0.text == "「" })
+                XCTAssertEqual(opening.xSP - origin.xSP, expected, "\(profile) \(prefix)")
+            }
+        }
+    }
+
+    func testRemovingExplicitNodesExposesOneMetricSkip() throws {
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let boundary = profile == .pTeX ? 300_288 : 315_300
+            let full = profile == .pTeX ? 630_598 : 630_600
+            let cases = [
+                (#"」\kern3pt\unkern "#, boundary, 0, full + boundary),
+                (#"」\hskip3pt\unskip "#, boundary, 0, full + boundary),
+                (#"」\hskip3pt\unskip\unskip "#, 0, 0, full),
+                (#"」\kern2pt\kern1pt\unkern "#, 0, 131_072, full + 131_072 + boundary),
+                (#"」\kern2pt\hskip3pt\unskip\unkern "#, boundary, 0, full + boundary),
+                (#"日\hskip3pt\kern2pt\unkern\unskip "#, 0, 0, full + boundary)
+            ]
+            for (prefix, skip, kern, expected) in cases {
+                let source = #"""
+                \documentclass{probe}\pagestyle{empty}\parindent=0pt
+                \begin{document}
+                \noindent \#(prefix)\edef\seen{\number\lastskip/\number\lastkern}\typeout{PFX:tail=\seen}「本」\par
+                \noindent Byg\par\end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let label = "\(profile) \(prefix)"
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:tail=\(skip)/\(kern)"], label)
+                let origin = try XCTUnwrap(runs.first { $0.text.hasPrefix("B") })
+                let opening = try XCTUnwrap(runs.first { $0.text == "「" })
+                XCTAssertEqual(opening.xSP - origin.xSP, Int64(expected), label)
+            }
+        }
+    }
+
+    func testExplicitKernAndMetricGlueAreDiscardedAtTheChosenBreak() throws {
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            for prefix in [#"」\kern3pt "#, #"日\kern3pt "#, #"\hbox{」}\kern3pt "#,
+                           #"」\hskip3pt "#, #"」\kern3pt\unkern "#] {
+                let source = #"""
+                \documentclass{probe}\pagestyle{empty}\parindent=0pt
+                \begin{document}
+                \hsize=24pt\pretolerance=10000\rightskip=0pt plus1fil
+                \noindent \#(prefix)「本」\par\noindent Byg\par\end{document}
+                """#
+                let initial = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let a = try XCTUnwrap(runs.first)
+                let b = try XCTUnwrap(runs.first { $0.text == "「" })
+                XCTAssertEqual(b.xSP, a.xSP, "\(profile) \(prefix)")
+                XCTAssertEqual(b.ySP - a.ySP, 12 * 65_536, "\(profile) \(prefix)")
+            }
+        }
+    }
+
     func testUnboxedJapaneseEntersTheParagraphAndWrapsAtFourEm() throws {
         let source = #"""
         \jfont\j=upjisr-h at 10pt \hsize=40pt \parindent=0pt

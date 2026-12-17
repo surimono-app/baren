@@ -37,6 +37,7 @@ struct ParagraphWord: Sendable {
     // just the information needed to undo the split if \unskip removes the glue.
     enum GlueBreakOrigin {
         case word
+        case japaneseMetric
         indirect case explicitKern(Fragment)
         case mathSurround(InlineFormula)
         case afterDiscretionary
@@ -78,7 +79,25 @@ struct ParagraphWord: Sendable {
     var discretionary: DiscretionaryLists?
     var emptyDiscardableSegment = false
     var trailingMathOffAfterDiscretionary: Int64?
-    var leadingEndsInKern = false
+    // A run of explicit kerns after glue can be peeled back one node at
+    // a time. Their widths alone do not distinguish a zero kern from glue.
+    private(set) var leadingKernCount = 0
+    var leadingEndsInKern: Bool { leadingKernCount != 0 }
+
+    mutating func appendLeadingKern(_ width: Int64) throws {
+        guard additionalLeading.count < 8192 else { throw BarenError("Too many adjacent horizontal kerns") }
+        additionalLeading.append(TeXGlue(widthSP: width))
+        leadingKernCount += 1
+    }
+
+    mutating func takeLeadingKern() throws -> TeXGlue {
+        guard leadingKernCount > 0, additionalLeading.count >= leadingKernCount else {
+            throw BarenError("Missing horizontal kern material")
+        }
+        leadingKernCount -= 1
+        return additionalLeading.removeLast()
+    }
+
     var fragments: [Fragment] = []
     var additionalLeading: [TeXGlue] = []
     // Some older paragraph paths encode kern or math boundary nodes in the

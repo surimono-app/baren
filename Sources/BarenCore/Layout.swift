@@ -1018,7 +1018,8 @@ struct ParagraphLayout {
                     ? nil : word.trailingGlue
                 nextTextStartsFragment = true
             } else if word.fragments.isEmpty, word.leadingEndsInKern {
-                throw EngineDiagnostic(point: point, reason: "Removing unretained horizontal kern material is unsupported")
+                _ = try word.takeLeadingKern()
+                lastHorizontalGlue = word.trailingGlue
             } else if let last = word.fragments.last, !last.needsStockMeasurement,
                       let slot = last.stockTail?.slot,
                       let stock = try? StockTextFace.select(last.font, at: last.size),
@@ -1649,11 +1650,9 @@ struct ParagraphLayout {
         case let .horizontalKern(width, point):
             lastHorizontalGlue = nil
             guard horizontalMode else { try consume(.verticalKern(width)); break }
+            try closeJapaneseRunBeforeSpacing(at: point)
             if horizontalBoxes.isEmpty && word.fragments.isEmpty && !words.isEmpty {
-                guard word.additionalLeading.count < 8192 else { throw BarenError("Too many adjacent horizontal kerns") }
-                word.additionalLeading.append(TeXGlue(widthSP: width))
-                word.hasUnretainedLeadingMaterial = true
-                word.leadingEndsInKern = true
+                try word.appendLeadingKern(width)
             } else {
                 appendGap(width, at: point)
                 word.fragments[word.fragments.count - 1].explicitKern = true
@@ -1661,6 +1660,7 @@ struct ParagraphLayout {
         case let .horizontalGlue(glue, point):
             if !horizontalMode { try consume(.leaveVerticalMode(point)) }
             appendPendingDisplacement(at: point)
+            try closeJapaneseRunBeforeSpacing(at: point)
             try appendHorizontalGlue(glue, at: point)
             lastHorizontalGlue = glue
             ignoreFollowingSpaces = false
@@ -4788,6 +4788,13 @@ struct ParagraphLayout {
         guard var prior = words.popLast() else { throw BarenError("Missing paragraph node before removed glue") }
         switch origin {
         case .word: break
+        case .japaneseMetric:
+            // A second unskip removed the JFM node itself. Do not run the
+            // left glyph's program again when the next character arrives.
+            guard prior.fragments.last?.japanese != nil else {
+                throw BarenError("Missing Japanese glyph before removed metric glue")
+            }
+            prior.fragments[prior.fragments.count - 1].suppressesTrailingJFM = true
         case .explicitKern(let kern):
             prior.fragments.append(kern)
             prior.width += kern.width
@@ -4806,7 +4813,10 @@ struct ParagraphLayout {
             }
             prior.fragments.removeLast()
             prior.emptyDiscardableSegment = false
-            if case .leadingKern = origin { prior.additionalLeading += word.additionalLeading }
+            if case .leadingKern = origin {
+                guard let kern = word.additionalLeading.first else { throw BarenError("Missing kern before removed glue") }
+                try prior.appendLeadingKern(kern.widthSP)
+            }
         case .mathOff(_, let wasEmpty):
             // A real mathoff fragment may be discardable at a break. It is
             // not the empty segment synthesized for a following penalty.
@@ -4823,7 +4833,8 @@ struct ParagraphLayout {
     // discards the complete run of following glue. Glue after \nobreak stays
     // in the line and still contributes stretch/shrink (standard TOCs).
     private mutating func prepareForHorizontalGlue(at point: SourcePoint) throws {
-        if horizontalBoxes.isEmpty, word.fragments.isEmpty, word.leadingEndsInKern, let kern = word.additionalLeading.popLast() {
+        if horizontalBoxes.isEmpty, word.fragments.isEmpty, word.leadingEndsInKern {
+            let kern = try word.takeLeadingKern()
             appendGap(0, at: point)
             word.emptyDiscardableSegment = true
             try finishWord()
@@ -5116,6 +5127,18 @@ struct ParagraphLayout {
         }
     }
 
+    // In a paragraph an explicit skip or kern ends the current JFM run.
+    // Keep the metric glue before the explicit node, so removing the node
+    // exposes the glue. Packed boxes have their own list-wide spacing pass.
+    private mutating func closeJapaneseRunBeforeSpacing(at point: SourcePoint) throws {
+        guard japaneseParagraphSettingsWereUsed, horizontalBoxes.isEmpty, measuredBoxDepth == 0,
+              let tail = word.fragments.last, let glyph = tail.japanese,
+              !tail.endsJapaneseBox, !tail.suppressesTrailingJFM,
+              let glue = try japaneseMetricBoundary(glyph, atStart: false) else { return }
+        try appendHorizontalGlue(glue, at: point)
+        word.glueBreakOrigin = .japaneseMetric
+    }
+
     // Keep each potential Japanese break as a normal line segment. Explicit
     // horizontal boxes still run through their own packing routine as one unit.
     private mutating func beginJapaneseSegment(before right: JapaneseSpacingEdge, rightSealed: Bool = false) throws {
@@ -5129,6 +5152,14 @@ struct ParagraphLayout {
                 word.fragments.append(Fragment(flexGlue: glue, text: "", source: indent.source, link: nil, size: glyph.font.sizeSP, width: glue.widthSP))
                 word.width += glue.widthSP
             }
+            return
+        }
+        // The new glyph consults type zero on the other side of an
+        // explicit separator. A kern followed by JFM glue is a breakpoint.
+        if let tail = word.fragments.last, !tail.endsJapaneseBox, !tail.isInlineMathBoundary,
+           (tail.explicitKern || tail.flexGlue != nil), !rightSealed, !inhibited,
+           case .japanese(let glyph) = right, let glue = try japaneseMetricBoundary(glyph, atStart: true) {
+            try appendHorizontalGlue(glue, at: tail.source)
             return
         }
         let hasLeading = word.gapBefore != 0 || word.gapStretch != 0 || word.gapShrink != 0 || !word.additionalLeading.isEmpty
@@ -5153,7 +5184,7 @@ struct ParagraphLayout {
             preceding = part.fragments
         } else { preceding = afterPenalty ? prior?.fragments ?? [] : word.fragments }
         guard let tail = preceding.last else { return }
-        let leftSealed = tail.endsJapaneseBox
+        let leftSealed = tail.endsJapaneseBox || tail.suppressesTrailingJFM
         let start = max(0, preceding.count - tail.packedJapaneseTailLength)
         let edge = leftSealed ? preceding.japaneseBoxEnd(from: start) : tail.spacingRightEdge
         guard let left = edge ?? (leftSealed ? .boundary : nil),
@@ -5571,6 +5602,11 @@ struct ParagraphLayout {
                 appendGap(0, at: source)
                 word.emptyDiscardableSegment = words.last?.endsWithExplicitPenalty == true
             }
+        }
+        if word.fragments.isEmpty, word.leadingEndsInKern, case .japaneseMetric? = word.glueBreakOrigin,
+           let point = words.last?.fragments.last?.source {
+            appendGap(0, at: point)
+            word.emptyDiscardableSegment = true
         }
         if word.fragments.isEmpty, let last = words.last, let point = last.fragments.last?.source,
            last.discretionary != nil || (last.endsWithExplicitPenalty && last.breakPenalty < PageBreakCost.forbidden) {
