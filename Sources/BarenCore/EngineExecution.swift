@@ -1796,7 +1796,7 @@ extension EngineJob {
         case "baren@restoreinput": try restoreFileRead()
         case "baren@readfound":
             let logical = try textArg()
-            try readFile(logical, conditional: engineProfile == .dvi || engineProfile == .pdfTeX)
+            try readFile(logical, conditional: engineProfile.usesExplicitFileDriver)
         case "baren@endfound": try endFileContext()
         case "IfFileExists","InputIfFileExists": try conditionalInput(load: name == "InputIfFileExists")
         case "openin": try openInputStream()

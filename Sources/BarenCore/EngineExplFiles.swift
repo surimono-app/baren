@@ -61,7 +61,7 @@ extension EngineJob {
         guard !name.isEmpty else { return }
         // A directory is not a match for an expl3 name probe. Keep primitive
         // reads and PDF metadata strict, even after a successful lookup.
-        let conditional = engineProfile == .dvi || engineProfile == .pdfTeX
+        let conditional = engineProfile.usesExplicitFileDriver
         func lookup(_ candidate: String) throws -> String? {
             guard let resolved = try primitiveInputCandidate(candidate, conditional: conditional)?.candidate else { return nil }
             let last = candidate.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
@@ -77,8 +77,8 @@ extension EngineJob {
     /// IfFileExists. The caller owns direct lookup and candidate suffixes.
     /// Expand entries only as reached: later entries can have side effects
     /// or contain undefined controls. All probes stay in the virtual tree.
-    func searchLaTeXInputPaths(_ name: String, lookup: (String) throws -> String?) throws -> String? {
-        func lookupPath(_ tokens: [TeXToken]) throws -> String? {
+    func searchLaTeXInputPaths<Hit>(_ name: String, lookup: (String) throws -> Hit?) throws -> Hit? {
+        func lookupPath(_ tokens: [TeXToken]) throws -> Hit? {
             // l3file appends the slash before expanding the path. A macro
             // containing a final slash therefore intentionally produces //.
             let suffixed = tokens.last?.symbol == .character("/", 12) ? tokens : tokens + symbolList("/", point)
@@ -91,7 +91,7 @@ extension EngineJob {
         guard isDefined(.control("input@path")),
               !sameMeaning(controlToken("input@path"), controlToken("relax")) else { return nil }
         let tokens = try explVariableValue(controlToken("input@path"))
-        return try scanArgument(tokens) { () throws -> String? in
+        return try scanArgument(tokens) { () throws -> Hit? in
             while let token = try raw() {
                 if token.symbol.category == 10 { continue }
                 let path = token.symbol.category == 1 ? try groupBody() : [token]

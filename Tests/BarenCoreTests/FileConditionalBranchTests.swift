@@ -416,6 +416,34 @@ final class FileConditionalBranchTests: XCTestCase {
         }
     }
 
+    func testNestedBranchKeepsOuterQuotedSelectionForListingAndRead() throws {
+        // latex and pdflatex list and read the inner file before the outer one.
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \let\saveList\@addtofilelist
+        \def\@addtofilelist#1{\typeout{SEL:list:#1;}\saveList{#1}}
+        \def\input@path{{"one"/}}
+        \InputIfFileExists{"entry "}{%
+          \def\input@path{{"two"/}}%
+          \InputIfFileExists{"entry "}{\typeout{SEL:inner:\@filef@und;}}{\errmessage{inner miss}}%
+        }{\errmessage{outer miss}}
+        \let\@addtofilelist\saveList
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let leaf = #"\typeout{SEL:read:\CurrentFilePath|\CurrentFile}"#
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": source, "one/entry.tex": leaf, "two/entry.tex": leaf
+            ], engineProfile: profile)
+            XCTAssertEqual(result.inputs, ["main.tex", "two/entry.tex", "one/entry.tex"])
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, [
+                #"SEL:inner:""two"/entry.tex" ;"#,
+                #"SEL:list:"two"/entry.tex;"#, "SEL:read:two|entry.tex",
+                #"SEL:list:"one"/entry.tex;"#, "SEL:read:one|entry.tex"
+            ])
+        }
+    }
+
     func testConditionalSpaceRechecksDoNotTrimInvalidOrLegacyRequestsIntoHits() throws {
         for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
             let result = try TeXEngine.evaluate(entry: "main.tex", files: [
