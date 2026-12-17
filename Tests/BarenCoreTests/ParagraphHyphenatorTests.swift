@@ -49,13 +49,17 @@ final class ParagraphHyphenatorTests: XCTestCase {
         limited.language.rightMinimum = 4
         var current = ParagraphParameters()
         current.language = 1
-        let words = [special, limited, word("abcdefghij"), word("abcdefghij", language: 24)]
+        current.leftHyphenMinimum = 8
+        current.rightHyphenMinimum = 8
+        current.uppercaseHyphenation = 0
+        let words = [special, limited, word("abcdefghij"), word("abcdefghij", language: 24), word("Abcdefghij")]
         let faces = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
         let split = try hyphenator.splitting(words, pass: .withPatterns, parameters: current, textFaces: faces)
-        XCTAssertEqual(spellings(split), ["ab", "cd", "efg", "hij", "abcd", "efghij", "abc", "defghij", "abcdefghij"])
+        XCTAssertEqual(spellings(split), ["ab", "cd", "efg", "hij", "abcd", "efghij", "abc", "defghij", "abcdefghij", "Abcdefghij"])
     }
 
-    func testNestedFontPolicyAndExceptionsAreIndependent() throws {
+    // This checks snapshot isolation, not the TeX scope of declarations.
+    func testChangingTheFontPolicyDoesNotMutateAnEarlierSnapshot() throws {
         var outer = ParagraphHyphenator()
         outer.merge(["example": [2]], language: 0)
         var child = outer
@@ -79,6 +83,21 @@ final class ParagraphHyphenatorTests: XCTestCase {
         XCTAssertEqual(try split(child), ["exam", "ple", "exam", "ple", "example", "example"])
     }
 
+    func testPackedParagraphInheritsTheOuterExceptionTable() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\parindent=0pt
+        \textwidth=27pt\relax\rightskip=0pt plus1fil\pretolerance=-1
+        \begin{document}\hyphenation{abc-def-ghi-jkl}
+        \setbox0=\vbox{\noindent X abcdefghijkl Y\par}
+        \noindent\box0\par\end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                         fontProfile: .computerModern, engineProfile: .dvi)
+        let runs = document.pages.flatMap(\.runs)
+        let lines = Dictionary(grouping: runs, by: \.ySP).sorted { $0.key < $1.key }
+        XCTAssertEqual(lines.map { $0.value.map(\.text).joined() }, ["X", "abc-", "def-", "ghijkl", "Y"])
+    }
+
     func testReconstructionKeepsTheFontSuffixAndForcedBreakOnTheLastPiece() throws {
         let regular = try StockTextFace.select(.regular, at: size)
         let faces = LayoutTextMetrics(regular: regular.metrics, profile: .computerModern)
@@ -88,12 +107,14 @@ final class ParagraphHyphenatorTests: XCTestCase {
         input.fragments += [fragment("ficient"), fragment("T", font: .bold)]
         input.breakPenalty = -10_000
         input.endsWithExplicitPenalty = true
+        input.lineBreakStarred = true
         input.lineBreakExtra = TeXGlue(widthSP: 42)
         let split = try hyphenator.splitting([input], pass: .withPatterns, parameters: ParagraphParameters(), textFaces: faces)
         XCTAssertEqual(spellings(split), ["ef", "fi", "cientT"])
         XCTAssertEqual(split.map(\.isAutomaticHyphen), [true, true, false])
         XCTAssertEqual(split.map(\.breakPenalty), [0, 0, -10_000])
         XCTAssertEqual(split.map(\.endsWithExplicitPenalty), [false, false, true])
+        XCTAssertEqual(split.map(\.lineBreakStarred), [false, false, true])
         XCTAssertEqual(split.map { $0.lineBreakExtra?.widthSP }, [nil, nil, 42])
         XCTAssertEqual(split.last?.fragments.map(\.font), [.regular, .bold])
     }
