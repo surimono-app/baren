@@ -71,6 +71,134 @@ final class ParagraphLineUnboxingTests: XCTestCase {
         }
     }
 
+    func testExplicitPenaltyPrecedesTheDistinctParagraphEnd() throws {
+        // The extra empty line after a forced break has zero depth.
+        // The -9999 penalty is optional: its cost wins only with enough stretch.
+        let examples: [(String, String, Int)] = [
+            ("", #"\penalty-10000 "#, 2),
+            ("", #"\penalty-12000 "#, 2),
+            ("", #"\penalty-10000{} "#, 2),
+            ("", #"\penalty-10000\penalty10000 "#, 2),
+            ("", #"\penalty-9999{} "#, 1),
+            (#"\rightskip=0pt plus1fil "#, #"\penalty-9999{} "#, 2),
+            ("", #"\penalty-10000\penalty-10000 "#, 3),
+            ("", #"\penalty-10000\hskip2pt\penalty-10000 "#, 3),
+            ("", #"\penalty-10000\hskip2pt "#, 2),
+            ("", #"\penalty-10000\kern4pt\hskip2pt "#, 2),
+            ("", #"\penalty-9999 "#, 1),
+            (#"\rightskip=0pt plus1fil "#, #"\penalty-9999 "#, 2),
+            ("", #"\penalty0 "#, 1),
+            ("", #"\penalty10000 "#, 1),
+            ("", #"\\"#, 2)
+        ]
+        for (leading, ending, count) in examples {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \#(leading)\noindent Ag\#(ending)\par
+            \edef\last{\number\prevgraf/\number\prevdepth}\typeout{PFX:line=\last}
+            \noindent By\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let label = leading + ending
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:line=\(count)/\(count == 1 ? 127431 : 0)"], label)
+            let runs = doc.pages.flatMap(\.runs)
+            let first = try XCTUnwrap(runs.first { $0.text.hasPrefix("A") })
+            let next = try XCTUnwrap(runs.first { $0.text.hasPrefix("B") })
+            XCTAssertEqual(next.ySP - first.ySP, Int64(count * 12 * 65_536), label)
+        }
+    }
+
+    func testForcedBreakRecoveredByUnhcopyStillEndsTheLine() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\parindent=0pt
+        \begin{document}
+        \setbox0=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+        \noindent Ag\penalty-10000 By\par
+        \global\setbox1=\lastbox\unskip\unpenalty\global\setbox2=\lastbox}
+        \noindent\unhcopy2\par\noindent\unhcopy1\par\noindent Z\par\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                    fontProfile: .computerModern, engineProfile: .dvi)
+        let runs = doc.pages.flatMap(\.runs)
+        let a = try XCTUnwrap(runs.first { $0.text.hasPrefix("A") })
+        let b = try XCTUnwrap(runs.first { $0.text.hasPrefix("B") })
+        let z = try XCTUnwrap(runs.first { $0.text.hasPrefix("Z") })
+        XCTAssertEqual([b.xSP, z.xSP], [a.xSP, a.xSP])
+        XCTAssertEqual(b.ySP - a.ySP, 24 * 65_536)
+        XCTAssertEqual(z.ySP - b.ySP, 12 * 65_536)
+    }
+
+    func testAnEmptyLineKeepsItsSelectedPenaltyOnly() throws {
+        // Checked with latex, pdflatex in DVI mode, platex and uplatex.
+        for middle in ["", #"\hskip2pt"#, #"\penalty10000"#, #"\kern7pt"#, #"\hskip2pt\hskip1pt\penalty3"#] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \setbox0=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+            \noindent Ag\penalty-10000\#(middle)\penalty-10001 \par
+            \global\setbox1=\lastbox\unskip\unpenalty\global\setbox2=\lastbox}
+            \setbox3=\hbox{\unhcopy2\unskip\count255=\lastpenalty\typeout{PFX:pen=\the\count255}%
+            \unpenalty\count255=\lastpenalty\typeout{PFX:other=\the\count255}}
+            \typeout{PFX:width=\number\wd3}
+            \noindent By\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:pen=-10001", "PFX:other=0", "PFX:width=0"], middle)
+        }
+    }
+
+    func testFinalFillIsDiscardedAfterATerminalBreak() throws {
+        // With ordinary skips the final empty line has no stretch. In
+        // particular it has neither parfillskip nor the penalty before it.
+        for (leading, ending, last) in [
+            ("", #"\penalty-10000"#, "2/10000"),
+            ("", #"\penalty-10000\penalty75"#, "3/10000"),
+            (#"\parfillskip=3pt plus2fil "#, #"\penalty-10000\kern3pt"#, "2/10000"),
+            (#"\rightskip=0pt plus1fil "#, #"\penalty-10000\penalty75"#, "2/0")
+        ] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \setbox0=\vbox{\hsize=35pt\relax \#(leading)\noindent Ag\#(ending)\par
+            \edef\last{\number\prevgraf/\number\badness}\typeout{PFX:line=\last}
+            \global\setbox1=\lastbox}
+            \setbox3=\hbox{\unhcopy1\unskip\skip2=\lastskip\typeout{PFX:glue=\the\skip2}\unskip
+            \count255=\lastpenalty\typeout{PFX:pen=\the\count255}}
+            \noindent By\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:line=\(last)", "PFX:glue=0.0pt", "PFX:pen=0"], leading + ending)
+        }
+    }
+
+    func testTerminalDiscretionaryDropsFillOnlyWithoutAPostList() throws {
+        for (ending, badness) in [
+            (#"\-"#, 10_000),
+            (#"\discretionary{-}{}{}"#, 10_000),
+            (#"\discretionary{-}{Q}{}"#, 0),
+            (#"\discretionary{-}{\kern0pt}{}"#, 0),
+            (#"\discretionary{-}{\hbox{}}{}"#, 0)
+        ] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \hyphenpenalty=-10000 \noindent Ag\#(ending)\par
+            \edef\last{\number\prevgraf/\number\badness}\typeout{PFX:line=\last}
+            \noindent By\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:line=2/\(badness)"], ending)
+        }
+    }
+
     func testChosenPenaltySurvivesBeforeRightSkipWhenUnpackingALine() throws {
         // The first value after removing rightskip and the one after
         // unpenalty were checked with latex, pdflatex, platex and uplatex.

@@ -8,6 +8,27 @@ final class ParagraphBreakingTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source])
     }
 
+    func testDiscardableTailCancelsFillUntilTheParagraphEnd() throws {
+        let end = LineSegment(widthSP: 0, discardableAtLineStart: true)
+        let ordinary = LineSegment(widthSP: 30, penalty: -10_000)
+        let penalty = LineSegment(widthSP: 0, penalty: 75, discardableAtLineStart: true)
+        var settings = LineBreakSettings()
+        let first = try TeXLineBreaker.breakLines([ordinary, penalty, end], measureSP: 100, settings: settings)
+        XCTAssertEqual(first.lines.map(\.end), [1, 2, 3])
+        XCTAssertEqual(first.lines.map(\.badness), [10_000, 0, 10_000])
+
+        // The next penalty sees the right skip minus the future fill.
+        // A nonempty post-list protects that fill instead.
+        settings.right = settings.lastLineFill
+        let ragged = try TeXLineBreaker.breakLines([ordinary, penalty, end], measureSP: 100, settings: settings)
+        XCTAssertEqual(ragged.lines.map(\.end), [1, 3])
+        XCTAssertEqual(ragged.lines.map(\.badness), [0, 0])
+        let post = LineSegment(widthSP: 30, penalty: -10_000, postBreakWidthSP: 0)
+        let protected = try TeXLineBreaker.breakLines([post, end], measureSP: 100)
+        XCTAssertEqual(protected.lines.map(\.end), [1, 2])
+        XCTAssertEqual(protected.lines.last?.badness, 0)
+    }
+
     func testLargeFinitePrefixPreservesHigherOrderLeadingAndFinalGlue() throws {
         var large = LineElasticity()
         for _ in 0..<8192 { large.add(.init(stretch: .init(amountSP: 1_073_741_823))) }

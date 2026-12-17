@@ -455,10 +455,21 @@ public enum TeXLineBreaker {
                 }
                 if end > first { width += items[first].discretionaryStart?.correction(afterSegments: end-first) ?? 0 }
             }
-            if end == items.count {
+            if first == items.count {
+                // Discarding to the end removes the terminal fill too. At
+                // an earlier penalty we have subtracted it in advance, but
+                // the running paragraph total has not yet reached that glue.
+                if end < items.count {
+                    var fillFlex = LineElasticity()
+                    fillFlex.addValidated(settings.lastLineFill)
+                    flex = flex - fillFlex
+                    width -= settings.lastLineFill.widthSP
+                }
+            } else if end == items.count {
                 width += settings.lastLineFill.widthSP
                 flex.addValidated(settings.lastLineFill)
-            } else { width += items[end-1].hyphenWidthSP ?? 0 }
+            }
+            if end < items.count { width += items[end-1].hyphenWidthSP ?? 0 }
             return (lineMeasure(line).widthSP - width, flex)
         }
         func run(_ pass: ParagraphBreaks.Pass, threshold: Int64, lastPass: Bool) throws -> ParagraphBreaks? {
