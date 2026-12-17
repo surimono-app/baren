@@ -371,7 +371,7 @@ extension EngineJob {
             """#,
             EngineJob.japaneseSeriesDefinitions,
             EngineJob.filenameDefinitions, EngineJob.explTokenListItemDefinitions,
-            EngineJob.pickupFontDefinitions,
+            EngineJob.pickupFontDefinitions, EngineJob.floatSuppressionDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         for reader in [
