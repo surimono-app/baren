@@ -454,7 +454,7 @@ extension EngineJob {
             }
         }
         guard eligible, !needsFollowingBox else { return false }
-        guard contents.count <= 65_536 else {
+        guard contents.count <= NativeSourceContributions.limit else {
             throw EngineDiagnostic(point: point, reason: "Native source contribution limit exceeded")
         }
         for node in contents {
