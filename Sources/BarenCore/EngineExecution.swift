@@ -571,81 +571,8 @@ extension EngineJob {
         if endsTextRunWhenExecuted(t) { textGroupBoundary() }
         var symbol = t.symbol
         if let meaning = getMeaning(t) {
-            switch meaning {
-            case .tokenRegister, .textFont, .japaneseFont, .dimensionRegister,
-                 .skipRegister, .muSkipRegister, .countRegister:
-                try checkRunningHeadGlobalAssignment(assignmentIsGlobal(assignmentPrefixes.contains(.global)), at: t.point)
-            default: break
-            }
-            switch meaning {
-            case .tokenRegister(let index):
-                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after prefix") }
-                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
-                assignmentPrefixes = []
-                try assignTokenList(index, global: global)
-                try finishAssignment()
-                return
-            case .textFont(let font):
-                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Invalid prefix before a font selection") }
-                try selectPhysicalFont(font, global: assignmentIsGlobal(assignmentPrefixes.contains(.global)))
-                assignmentPrefixes = []
-                try finishAssignment()
-                return
-            case .japaneseFont(let font):
-                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Invalid prefix before a font selection") }
-                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
-                assignmentPrefixes = []
-                if font.vertical { state.japaneseVerticalFont = font } else { state.japaneseHorizontalFont = font }
-                if global {
-                    for i in saved.indices {
-                        if font.vertical { saved[i].japaneseVerticalFont = font } else { saved[i].japaneseHorizontalFont = font }
-                    }
-                }
-                try finishAssignment()
-                return
-            case .japaneseCharacterConstant(let code):
-                guard assignmentPrefixes.isEmpty else { throw fail("Invalid prefix before a character") }
-                try emitPTeXCode(code, at: t.point)
-                return
-            case .mathCharacterConstant:
-                throw fail("Math character outside a supported math list")
-            case .characterConstant(let code):
-                guard assignmentPrefixes.isEmpty else { throw fail("Invalid prefix before a character") }
-                if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) ||
-                    writeNewTXMathSlot(code, at: t.point) { return }
-                if try writeEulerTextSlot(code, at: t.point) { return }
-                if try writeCorkSlot(code, at: t.point) { return }
-                if code == 32 { try writeLiteralSpace(at: t.point) }
-                else { try write(String(Unicode.Scalar(code)!), at: t.point) }
-                return
-            case .dimensionRegister(let index):
-                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after prefix") }
-                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
-                assignmentPrefixes = []
-                try setDimension(.numbered(index), scanDimension(), global: global)
-                try finishAssignment()
-                return
-            case .skipRegister(let index), .muSkipRegister(let index):
-                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after prefix") }
-                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
-                assignmentPrefixes = []
-                try scanOptionalEquals()
-                let register: GlueRegister
-                if case .muSkipRegister = meaning { register = .muNumbered(index) } else { register = .numbered(index) }
-                storeGlue(register, try readGlue(mu: register.isMu), global: global)
-                try finishAssignment()
-                return
-            case .countRegister(let index):
-                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after long prefix") }
-                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
-                assignmentPrefixes = []
-                try assignCount(index,global:global)
-                try finishAssignment()
-                return
-            case .alias(let original): symbol = original
-            case .noexpandRelax: symbol = .control("relax")
-            case .macro, .undefined: if t.protected { return }
-            }
+            guard let resolved = try executeBoundCommand(meaning, for: t) else { return }
+            symbol = resolved
         }
         if actsAsRelaxAfterNoexpand(t) { return }
         let prefixes = assignmentPrefixes
