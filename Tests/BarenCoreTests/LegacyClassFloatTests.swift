@@ -99,6 +99,75 @@ final class LegacyClassFloatTests: XCTestCase {
         }
     }
 
+    private func returnInText(_ entries: String, insert: String = #"\unvbox\@currbox"#,
+                              extra: String = "", before: String = "",
+                              release: String = #"\xdef\@freelist{\@freelist\@midlist}\global\let\@midlist\@empty\global\@textfloatsheight\z@"#) throws -> PageDocument {
+        try compile(#"""
+        \newtoks\SavedOutput\SavedOutput=\output
+        \def\entry#1{\begin{figure}[ht]\noindent #1\write16{PFX:#1}\end{figure}}
+        \def\end@float{\@endfloatbox\@largefloatcheck\@cons\@currlist\@currbox
+          \vadjust{\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0\penalty-10019 }\@Esphack}
+        \output{\typeout{PFX:o:\number\outputpenalty:\number\@textfloatsheight}%
+          \shipout\box255\ifnum\outputpenalty=-10019\relax
+          \@next\@currbox\@currlist{%
+            \global\advance\@colnum\m@ne
+            \global\advance\@textfloatsheight\ht\@currbox
+            \global\advance\@textfloatsheight2\intextsep
+            \@cons\@midlist\@currbox
+            \vskip\intextsep\#(insert)\penalty\interlinepenalty\vskip\intextsep\#(extra)%
+          }{\errmessage{unexpected empty list}}%
+          \else\ifnum\outputpenalty=-10000\relax\#(release)\fi\fi}
+        \#(before)\noindent A\#(entries)B\par\noindent K\par\newpage\output\SavedOutput
+        """#)
+    }
+
+    func testClassReturnsInTextFloatsAndTheirWritesToTheNextPage() throws {
+        // article with a custom output routine, both latex and pdflatex.
+        let doc = try returnInText(#"\entry{F}\entry{G}"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "GK"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10019:0", "PFX:o:-10019:2020692", "PFX:F", "PFX:o:-10000:4041384", "PFX:G"
+        ])
+        let small = try returnInText(#"\entry{F}"#, before: #"\intextsep=3pt plus2pt minus1pt"#)
+        XCTAssertEqual(small.pages.map { $0.runs.map(\.text).joined() }, ["AB", "FK"])
+        XCTAssertEqual(small.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10019:0", "PFX:o:-10000:841044", "PFX:F"
+        ])
+    }
+
+    func testClassReturnsCanSpanParagraphsWithoutReusingReservedRegisters() throws {
+        let doc = try returnInText(#"\entry{F}B\par\noindent C\entry{G}"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "FCB", "GK"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10019:0", "PFX:o:-10019:2020692", "PFX:F", "PFX:o:-10000:4041384", "PFX:G"
+        ])
+        XCTAssertThrowsError(try returnInText(#"\entry{F}B\par\global\let\@midlist\@empty\noindent C"#))
+        XCTAssertThrowsError(try returnInText(#"\entry{F}B\par\global\@textfloatsheight\z@\noindent C"#))
+    }
+
+    func testClassReturnsRequireTheRealMaterialAccountingAndRelease() throws {
+        let entry = #"\entry{F}"#
+        for insert in [
+            #"\unvcopy\@currbox\setbox0\box\@currbox"#,
+            #"\setbox0\vbox{\unvbox\@currbox}\unvbox0"#,
+            #"\unvbox\@currbox\setbox0\lastbox"#,
+            #"\unvbox\@currbox\kern1pt"#,
+        ] {
+            XCTAssertThrowsError(try returnInText(entry, insert: insert), insert)
+        }
+        for change in [
+            #"\global\advance\@textfloatsheight1sp"#,
+            #"\global\advance\@colnum\@ne"#,
+            #"\global\let\@midlist\@empty"#,
+            #"\@cons\@freelist\@currbox"#,
+            #"\global\advance\textwidth1sp"#,
+        ] {
+            XCTAssertThrowsError(try returnInText(entry, extra: change), change)
+        }
+        XCTAssertThrowsError(try returnInText(entry, release: ""))
+        XCTAssertThrowsError(try returnInText(entry, release: #"\global\let\@midlist\@empty\global\@textfloatsheight\z@"#))
+    }
+
     func testFloatCopyContainsOneRigidInnerVBox() throws {
         // The article kernel packs the body before closing color@vbox.
         // Even \vtop sees the whole height. Outer stretching must not
