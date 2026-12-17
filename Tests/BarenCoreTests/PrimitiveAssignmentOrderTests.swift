@@ -28,6 +28,28 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
         }
     }
 
+    func testHyphenationDeclarationFinishesBeforeTheNextAssignmentInEveryScanner() throws {
+        let contexts = [
+            ("", ""), ("{", "}"), (#"\noindent X"#, #"Y\par"#),
+            (#"\setbox0=\vbox{"#, "}"), (#"\setbox0=\vbox{\noindent X"#, #"Y\par}"#),
+            (#"\setbox0=\hbox{X"#, "Y}"), (#"\noindent $a+"#, #"b$\par"#),
+            (#"\setbox2=\vbox{\halign{#\cr A\cr\noalign{"#, #"}B\cr}}"#)
+        ]
+        let commands = [#"\hyphenation{abc-def-ghij}"#, #"\global\hyphenation{abc-def-ghij}"#,
+                        #"\Alias{abc-def-ghij}"#, #"\hyphenation{}"#]
+        // LaTeX, pdfLaTeX, pLaTeX and upLaTeX all fire the hook at 1,
+        // including for the empty table update that emits no layout event.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX, .pTeX, .upTeX] {
+            for (start, end) in contexts {
+                for command in commands {
+                    let body = #"\let\Alias\hyphenation"# + start + #"\afterassignment\Observe"# + command
+                        + #"\count170=2\relax\typeout{PFX:NEXT:\the\count170}"# + end
+                    XCTAssertEqual(try trace(body, profile: profile), ["PFX:HOOK:1", "PFX:NEXT:2"], body)
+                }
+            }
+        }
+    }
+
     func testPendingTokenAndPrefixDoNotEscapeAnInternalVerticalAssignment() throws {
         for command in [#"\global\pd=3pt "#, #"\global\kdef\marker="C6FC "#] {
             let setup = #"\let\pd\prevdepth\let\kdef\kchardef"#

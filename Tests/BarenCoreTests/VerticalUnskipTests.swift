@@ -163,6 +163,16 @@ final class VerticalUnskipTests: XCTestCase {
         XCTAssertEqual(try observe(body), ["TAIL=11/0/7.0pt", "TAIL=13/41/0.0pt"])
     }
 
+    func testExceptionTableChangesDoNotContributePendingGlue() throws {
+        for declaration in [#"\hyphenation{abc-def-ghij}"#, #"{\language=23 \hyphenation{ab-cd-ef-ghij}}"#,
+                            #"\let\Alias\hyphenation\Alias{abc-def-ghij}"#, #"\hyphenation{}"#] {
+            for layout in ["", #"\twocolumn "#] {
+                let body = layout + #"\noindent A\par\penalty41 \vskip7pt "# + declaration + #"\sample\unskip\sample"#
+                XCTAssertEqual(try observe(body), ["TAIL=11/0/7.0pt", "TAIL=13/41/0.0pt"], body)
+            }
+        }
+    }
+
     func testPendingSkipInTwoColumns() throws {
         XCTAssertEqual(try observe(#"\twocolumn\noindent A\par\penalty59 \vskip2pt\sample\unskip\sample"#),
                        ["TAIL=11/0/2.0pt", "TAIL=13/59/0.0pt"])
