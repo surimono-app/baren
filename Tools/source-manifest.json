@@ -1125,6 +1125,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/ColumnPacking.swift",
+      "bytes": 3351,
+      "sha256": "49260cc39fca7472509eead23488e6b842efb083cb90d07f78e0b0f8639bab48",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/CompilationCache.swift",
       "bytes": 11162,
       "sha256": "905f91b3214ec10d1a412c79731fbee3229427c5c8b010da861081ca7c1d2800",
@@ -2596,8 +2602,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 403933,
-      "sha256": "e6bde54c70009f06de8c559414e9b62c970836bac6e3934baea4c1a5373811f1",
+      "bytes": 402343,
+      "sha256": "6d15a63a0302ec5c518b9d1dc92cc2bd8b955f1ff82d471f7835290f26e46fb4",
       "mode": "100644"
     },
     {
@@ -5170,8 +5176,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BottomFloatDepthTests.swift",
-      "bytes": 12809,
-      "sha256": "e4b6c81015247481f85d04d538d4264720659455b5d242d9390b6417aa974877",
+      "bytes": 14944,
+      "sha256": "17dbcd4768783716f0cf1cafb61306fac00013d8525029bf2ee723111ce6dc95",
       "mode": "100644"
     },
     {
@@ -5262,6 +5268,12 @@
       "path": "Tests/BarenCoreTests/ColumnGlueAdjustmentTests.swift",
       "bytes": 4296,
       "sha256": "317943b06dc5a7e2151298a3bf0f7429daa06bb0864c5fbdcaa7795470353aea",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ColumnPackingTests.swift",
+      "bytes": 3786,
+      "sha256": "ee410315f743e25975663510bda888a502155072ee73d874f0f22c4a4d3e2b96",
       "mode": "100644"
     },
     {

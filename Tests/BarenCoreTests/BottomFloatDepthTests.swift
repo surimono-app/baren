@@ -3,7 +3,8 @@ import XCTest
 
 final class BottomFloatDepthTests: XCTestCase {
     private func compile(_ body: String, profile: BarenEngineProfile = .dvi, builtin: Bool = false,
-                         height: Int = 144) throws -> PageDocument {
+                         height: Int = 144,
+                         pageSetup: String = #"\flushbottom\makeatletter\def\@texttop{\vskip4pt plus1fill}\makeatother"#) throws -> PageDocument {
         let initial = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
@@ -18,7 +19,7 @@ final class BottomFloatDepthTests: XCTestCase {
         \skip\footins=8pt plus2pt minus1pt \dimen\footins=85pt \count\footins=1000
         \floatsep=6pt plus1pt minus1pt \textfloatsep=10pt plus2pt minus1pt \intextsep=8pt plus1pt minus1pt
         \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
-        \flushbottom\makeatletter\def\@texttop{\vskip4pt plus1fill}\makeatother
+        \#(pageSetup)
         \begin{document}
         \#(body)
         \end{document}
@@ -29,6 +30,40 @@ final class BottomFloatDepthTests: XCTestCase {
             : ["main.tex": input, "probe.cls": initial]
         return try Baren.compileProject(entry: "main.tex", files: files,
             maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+    }
+
+    func testRaggedColumnPutsFootnotesOnTheCorrectSideOfTheFill() throws {
+        let setup = #"\raggedbottom\makeatletter\def\@texttop{\vskip3pt plus2pt minus1pt}\makeatother"#
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            let doc = try compile(#"""
+            \begin{figure}[t]\noindent T\par\end{figure}
+            \noindent Ag\insert\footins{\hbox{N}}\par
+            \vskip5pt plus3pt minus2pt\hrule height1pt width23pt
+            \vskip1pt plus2pt minus1pt\noindent By\par
+            \penalty-10000 \noindent Z\par
+            """#, profile: profile, pageSetup: setup)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["TAgByN", "Z"])
+            XCTAssertEqual(page.runs.map(\.ySP), [8_854_131, 10_164_851, 10_164_851, 11_198_862, 11_198_862,
+                                                  profile.isJapanese ? 17_646_879 : 12_298_409])
+            XCTAssertEqual(page.rules.map(\.ySP), [10_619_962, profile.isJapanese ? 17_002_443 : 11_653_973])
+        }
+    }
+
+    func testManualVsizeSelectsTheBreakButDoesNotResizeTheOutputColumn() throws {
+        let setup = #"\flushbottom\makeatletter\def\@texttop{\vskip4pt plus1fil}\makeatother"#
+        for (end, y) in [(#"\penalty-10000 "#, 17_646_879), (#"\newpage "#, 13_387_039)] {
+            let doc = try compile(#"\vsize=40pt\relax\noindent Ag\par"# + end + #"\noindent Z\par"#, pageSetup: setup)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ag", "Z"])
+            XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), [Int64(y), Int64(y)], end)
+        }
+    }
+
+    func testClearpageEjectsTheInsertionInAnOtherwiseEmptyColumn() throws {
+        let doc = try compile(#"\insert\footins{\hbox{Ng}}\clearpage\noindent Z\par"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "Z"])
+        XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), [17_716_056, 17_716_056])
+        XCTAssertEqual(doc.pages.first?.rules.map(\.ySP), [17_071_620])
     }
 
     func testOnlyAnAdmittedBottomFloatResetsTheLiveDepthGlobally() throws {
