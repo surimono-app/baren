@@ -45,6 +45,28 @@ final class ParagraphUnskipTests: XCTestCase {
         }
     }
 
+    func testUnkernPeelsSingleNodesAfterABreakOpportunity() throws {
+        for (suffix, tail, gap) in [
+            (#"\kern3pt\unkern "#, "327680/0/0", 5),
+            (#"\kern1pt\hskip2pt\unkern "#, "131072/0/0", 8),
+            (#"\kern1pt\kern2pt\unkern "#, "0/65536/0", 6),
+            (#"\kern1pt\kern2pt\unkern\unkern "#, "327680/0/0", 5),
+            (#"\kern-1pt\hskip3pt\kern2pt\unkern\unskip\unkern "#, "327680/0/0", 5),
+            (#"\kern-1pt\kern2pt\hskip2pt\unskip\unkern "#, "0/-65536/0", 4),
+            (#"\kern4pt\penalty17 \unpenalty\unkern "#, "327680/0/0", 5),
+            (#"\kern1pt\kern2pt\unkern\unkern\unskip "#, "0/0/0", 0)
+        ] {
+            let doc = try paragraph(#"A\hskip5pt "# + suffix +
+                #"\edef\seen{\number\lastskip/\number\lastkern/\number\lastpenalty}\typeout{PFX:tail=\seen}B"#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:tail=" + tail], suffix)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            let a = try XCTUnwrap(runs.first { $0.text == "A" })
+            let b = try XCTUnwrap(runs.first { $0.text == "B" })
+            XCTAssertEqual(b.xSP - a.xSP, 491_521 + Int64(gap * 65_536), suffix)
+            XCTAssertEqual(b.ySP, a.ySP, suffix)
+        }
+    }
+
     func testRepeatedUnskipKeepsTheExplicitKern() throws {
         let observe = #"\edef\k{\the\lastkern}\typeout{K=\k}"#
         for (left, right, width) in [(#"f\kern2pt"#, "i", Int64(331322)), (#"A\hskip2pt\kern2pt"#, "B", 753665)] {
