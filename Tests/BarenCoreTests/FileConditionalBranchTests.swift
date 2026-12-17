@@ -337,6 +337,105 @@ final class FileConditionalBranchTests: XCTestCase {
         }
     }
 
+    func testConditionalTrailingSpaceRechecksOnlyTheSpellingChosenByLaTeX() throws {
+        // Real latex and pdflatex first try the space before the implicit
+        // .tex, then normalize the selected pathname for the final check.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let cases: [(String, [String], String?)] = [
+                ("one", ["entry.tex"], "entry.tex"),
+                ("one", ["entry.tex", "one/entry .tex"], "one/entry .tex"),
+                ("one", ["one/entry.tex", "one/entry .tex"], "one/entry .tex"),
+                ("one.dir", ["one.dir/entry.tex", "one.dir/entry .tex"], "one.dir/entry.tex"),
+                ("one.dir", ["one.dir/entry .tex", "two/entry.tex"], nil),
+                ("one.dir", ["one.dir/entry .tex", "two/one.dir/entry.tex"], "two/one.dir/entry.tex"),
+                ("one", ["one/entry ", "two/entry.tex"], nil),
+                ("one", ["one/entry ", "two/one/entry.tex"], "two/one/entry.tex")
+            ]
+            for (prefix, choices, expected) in cases {
+                let source = #"""
+                \documentclass{baren}\makeatletter
+                \def\input@path{{"\#(prefix)"/}{two/}}
+                \IfFileExists{"entry "}{\typeout{SP:probe:\@filef@und;}}{\typeout{SP:missing}}
+                \InputIfFileExists{entry }{\typeout{SP:load:\@filef@und;}}{\typeout{SP:no}}
+                \makeatother\begin{document}X\end{document}
+                """#
+                var files = ["main.tex": source]
+                for path in choices { files[path] = #"\typeout{SP:body:\CurrentFile}"# }
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+                let trace = result.messages.filter { $0.hasPrefix("SP:") }
+                if let expected {
+                    XCTAssertEqual(result.inputs, ["main.tex", expected], "\(choices)")
+                    XCTAssertEqual(trace, [
+                        "SP:probe:\"\(expected)\" ;", "SP:load:\"\(expected)\" ;",
+                        "SP:body:" + String(try XCTUnwrap(expected.split(separator: "/").last))
+                    ], "\(choices)")
+                } else {
+                    XCTAssertEqual(result.inputs, ["main.tex"], "\(choices)")
+                    XCTAssertEqual(trace, ["SP:missing", "SP:no"], "\(choices)")
+                }
+            }
+        }
+    }
+
+    func testConditionalFinalRecheckDistinguishesReportedAndReadPaths() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\input@path{{"one"/}}
+        \let\saveList\@addtofilelist
+        \def\@addtofilelist#1{\typeout{SP:list:#1;}\saveList{#1}}
+        \InputIfFileExists{"entry "}{\typeout{SP:quoted:\@filef@und;}}{\errmessage{miss}}
+        \InputIfFileExists{entry }{\typeout{SP:bare:\@filef@und;}}{\errmessage{miss}}
+        \let\@addtofilelist\saveList
+        \def\input@path{{" one"/}{" two"/}{last/}}
+        \InputIfFileExists{raw}{}{\errmessage{miss}}
+        \IfFileExists{more.cfg}{\typeout{SP:final:\@filef@und;}}{\errmessage{miss}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            var files = [
+                "main.tex": source, "one/entry.tex": #"\typeout{SP:read:\CurrentFilePath|\CurrentFile}"#,
+                " one/raw": "", " two/one/raw": "",
+                "last/two/one/raw": #"\typeout{SP:chain:\CurrentFilePath|\CurrentFile}"#,
+                " one/more.cfg": "", " two/one/more.cfg": ""
+            ]
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("SP:") }, [
+                #"SP:quoted:""one"/entry.tex" ;"#, #"SP:list:"one"/entry.tex;"#, "SP:read:one|entry.tex",
+                #"SP:bare:"one/entry.tex" ;"#, "SP:list:one/entry.tex;", "SP:read:one|entry.tex",
+                "SP:chain:last/two/one|raw", #"SP:final:"" two"/one/more.cfg" ;"#
+            ])
+            // TeX cannot load that nested quoted spelling as a single
+            // filename. Do not silently run the file with the space.
+            files["main.tex"] = #"""
+            \makeatletter\def\input@path{{" one"/}{" two"/}}
+            \InputIfFileExists{more.cfg}{}{\errmessage{miss}}X
+            """#
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Nested quoted conditional input"))
+            }
+        }
+    }
+
+    func testConditionalSpaceRechecksDoNotTrimInvalidOrLegacyRequestsIntoHits() throws {
+        for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\InputIfFileExists{entry }{\errmessage{wrong file}}{}X"#,
+                "entry.tex": ""
+            ], engineProfile: profile)
+            XCTAssertEqual(result.inputs, ["main.tex"])
+        }
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let overBudget = String(repeating: "x", count: 1_024) + " "
+            for name in [overBudget, "../entry "] {
+                XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: [
+                    "main.tex": #"\IfFileExists{\#(name)}{}{}X"#
+                ], engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("Invalid project path"))
+                }
+            }
+        }
+    }
+
     func testExplicitDottedConditionalsKeepLogicalNameButReadPhysicalSource() throws {
         // TeX Live latex and pdflatex both report entry.cfg, even when the
         // physical source selected by the engine is entry.cfg.tex.
