@@ -7047,6 +7047,18 @@ struct ParagraphLayout {
                             // vertical skip it is visible to the next read,
                             // even if no following penalty consumes it.
                             contributeSpacing()
+                        case let .mark(mark, source):
+                            addMark(.pageMark(.tex(mark)), source: source)
+                        case let .spacer(snapshot):
+                            let box = snapshot.box
+                            // Even an empty hbox has a synthetic gap after packing.
+                            // Check its raw list so a zero-width overprint cannot slip through.
+                            guard box.verticalList != nil || rawStoredBoxes[box.material]?.fragments.isEmpty == true else {
+                                throw EngineDiagnostic(point: point, reason: "Nonempty outer adjustment spacers are unsupported")
+                            }
+                            let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
+                            try appendReturnedOutputBox(box, writes: [:], at: point)
+                            previousDepthOverride = previous
                         case let .zeroHeightRule(id):
                             // The adjustment does not change prev_depth
                             // for the next baseline in the paragraph.
