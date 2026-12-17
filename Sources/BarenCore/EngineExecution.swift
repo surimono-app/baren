@@ -1910,7 +1910,7 @@ extension EngineJob {
             if document { try push(argument()) } else { try registerDocumentHook(.begin) }
         case "baren@checkcitation": try checkCitation()
         case "label":
-            if document && namedHooks["label"]?.hasContributions == true {
+            if document && hookRegistry["label"]?.hasContributions == true {
                 let argument = try braceKeyArgument(argument())
                 try push([controlToken("begingroup")] + hookInvocation("label") + argument
                     + [controlToken("baren@recordlabel")] + argument + [controlToken("endgroup")])

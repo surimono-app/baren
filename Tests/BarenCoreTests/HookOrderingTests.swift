@@ -51,7 +51,7 @@ final class HookOrderingTests: XCTestCase {
         let parent = EngineJob(project: project, fontProfile: .computerModern)
         _ = try parent.run("main.tex")
         let child = EngineJob(project: project, fontProfile: .computerModern)
-        child.hookOrdering = parent.hookOrdering.uncached
+        child.hookRegistry = parent.hookRegistry.forRunningHead
         for job in [parent, child, child, parent] {
             XCTAssertEqual(try job.orderedLabels(["A", "B", "C"], for: "h", reversed: false), ["B", "C", "A"])
         }

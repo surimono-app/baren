@@ -58,9 +58,7 @@ extension EngineJob {
         child.isPackingRunningHead = true
         // Empty hooks remain no-ops. Preserve their declarations and pending
         // code so an effectful invocation is diagnosed instead of disappearing.
-        child.namedHooks = namedHooks
-        child.documentHooks = documentHooks
-        child.hookOrdering = hookOrdering.uncached
+        child.hookRegistry = hookRegistry.forRunningHead
         let normalSpaceFactors = child.controlToken("normalsfcodes")
         let hasNormalSpaceFactors = child.getMeaning(normalSpaceFactors) != nil
         if !hasNormalSpaceFactors {

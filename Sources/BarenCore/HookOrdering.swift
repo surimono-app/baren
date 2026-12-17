@@ -116,9 +116,7 @@ extension EngineJob {
         let relation = command == "ClearHookRule" ? "unrelated" : try textArg()
         let rhs = try hookRuleLabel()
         if hooks == HookOrdering.defaultHook, document { throw fail("Default hook rules belong in the preamble") }
-        if namedHooks[hooks]?.phase == .completed ||
-            (hooks == "begindocument" && documentHooks[.begin]?.phase == .completed) ||
-            (hooks == "enddocument" && documentHooks[.end]?.phase == .completed) {
+        if hookRegistry.isCompleted(hooks) {
             throw fail("Hook rule declared after the one-time hook ran: " + hooks)
         }
         let rule: HookOrderRule?
@@ -131,7 +129,7 @@ extension EngineJob {
         case "unrelated": rule = nil
         default: throw fail("Unknown LaTeX hook rule: " + relation)
         }
-        hookOrdering.set(rule, for: hooks, between: lhs, and: rhs)
+        hookRegistry.ordering.set(rule, for: hooks, between: lhs, and: rhs)
     }
 
     private func hookRuleLabel() throws -> String {
@@ -140,7 +138,7 @@ extension EngineJob {
     }
 
     func orderedLabels(_ names: [String], for hook: String, reversed: Bool) throws -> [String] {
-        try hookOrdering.labels(names, for: hook, reversed: reversed,
+        try hookRegistry.ordering.labels(names, for: hook, reversed: reversed,
                                 warning: { try recordTranscript($0) }, fail: { fail($0) })
     }
 }

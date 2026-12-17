@@ -21,7 +21,7 @@ extension EngineJob {
 
     func beginEnvironment(_ name: String, nameTokens: [TeXToken]) throws {
         let before = "env/" + name + "/before"
-        if namedHooks[before] != nil {
+        if hookRegistry[before] != nil {
             try push([controlToken("baren@openenv")] + braceKeyArgument(nameTokens))
             try useNamedHook(before)
         } else {
@@ -62,7 +62,7 @@ extension EngineJob {
         // The closing macro may itself end an inner environment, as in a
         // user-defined wrapper around quote. Check the name after it runs.
         let endHook = "env/" + name + "/end"
-        var actions = namedHooks[endHook] == nil ? [] : hookInvocation(endHook)
+        var actions = hookRegistry[endHook] == nil ? [] : hookInvocation(endHook)
         let closing = controlToken("end" + name)
         if isDefined(closing.symbol) { actions.append(closing) }
         actions.append(controlToken("@checkend"))
@@ -77,7 +77,7 @@ extension EngineJob {
         }
         try endGroup(semi: true)
         let after = "env/" + active.name + "/after"
-        if namedHooks[after] != nil {
+        if hookRegistry[after] != nil {
             try push([controlToken("baren@envignore")])
             try useNamedHook(after)
         } else {

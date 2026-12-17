@@ -100,7 +100,7 @@ extension EngineJob {
         guard !isPackingRunningHead, !engineProfile.isJapanese,
               fontProfile == .computerModern, standardOutputRelax("@typeset@protect"),
               state.globalDefinitions == 0, !globalNext, !longNext, !protectedNext, !outerNext,
-              afterAssignmentToken == nil, namedHooks["normalfont"]?.hasContributions != true,
+              afterAssignmentToken == nil, hookRegistry["normalfont"]?.hasContributions != true,
               hook.nextContributions.isEmpty, hook.declaredReversed != true,
               hook.argumentCount == 0, isOriginalPrimitive(controlToken("begingroup")),
               isOriginalPrimitive(controlToken("endgroup")), isOriginalPrimitive(controlToken("let")),

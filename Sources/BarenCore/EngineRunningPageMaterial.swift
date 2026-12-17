@@ -257,7 +257,7 @@ extension EngineJob {
             defer { io.shippingPage = previousPage }
             try installLivePageOverride(command, outputDepth: outputDepth)
         }
-        let paragraphTarget = try namedHooks["selectfont"].flatMap {
+        let paragraphTarget = try hookRegistry["selectfont"].flatMap {
             try runningParagraphProgram($0)
         }
         try validateStandardOutputFonts(runningParagraphTarget: paragraphTarget)

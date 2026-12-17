@@ -261,7 +261,7 @@ extension EngineJob {
     // disappear before the first shipout hook or delayed write. Execute the
     // actual reset, including aftergroup work and numeric scanning errors.
     private func executeLocalParagraphFontUpdate(_ target: String) throws {
-        guard let hook = namedHooks["selectfont"], try localParagraphFontHook(hook) == target else {
+        guard let hook = hookRegistry["selectfont"], try localParagraphFontHook(hook) == target else {
             throw fail("Changed paragraph update during the output font reset")
         }
         let depth = saved.count

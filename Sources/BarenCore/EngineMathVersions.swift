@@ -136,7 +136,7 @@ extension EngineJob {
     func declareMathVersion() throws {
         // Preamble commands are still active during the begin-document
         // hook, where fontaxes copies normal and bold with \let.
-        guard (!document || documentHooks[.begin]?.phase == .running), let defaults = mathVersionDefaults else {
+        guard (!document || hookRegistry.documentHook(.begin)?.phase == .running), let defaults = mathVersionDefaults else {
             throw fail("DeclareMathVersion can be used only in the preamble")
         }
         let name = try textArg()

@@ -267,7 +267,7 @@ extension EngineJob {
     // LaTeX retires its preamble commands after the begindocument hook, not
     // when document layout starts. Packages may load dependencies in that hook.
     var canUsePreambleCommands: Bool {
-        !document || documentHooks[.begin]?.phase == .running
+        !document || hookRegistry.documentHook(.begin)?.phase == .running
     }
 
     private func substitutedName(_ name: String, ext: String) -> String {
