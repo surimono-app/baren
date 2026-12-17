@@ -8,44 +8,6 @@ import Foundation
 let scaledPointsPerPoint: Int64 = 65_536
 private let sp = scaledPointsPerPoint
 
-// Scale the bounded printable-ASCII profile once per selected size. Line
-// layout needs glyph height and depth as well as the horizontal advance.
-private struct FaceKey: Hashable {
-    let font: BarenFontFace
-    let size: Int64
-}
-
-private struct ScaledFace {
-    let font: BarenFontFace
-    struct Glyph {
-        let width: Int64
-        let height: Int64
-        let depth: Int64
-    }
-    let size: Int64
-    let space: Int64
-    let extraSpace: Int64
-    let spaceStretch: Int64
-    let spaceShrink: Int64
-    let glyphs: [Glyph?]
-
-    init(_ metrics: TeXFontMetrics, size: Int64, font: BarenFontFace = .regular) {
-        self.font = font
-        self.size = size
-        let glue = metrics.interwordGlue(at: size)
-        self.extraSpace = metrics.extraSpace(at: size) ?? 0
-        self.space = glue?.space ?? 0
-        self.spaceStretch = glue?.stretch ?? 0
-        self.spaceShrink = glue?.shrink ?? 0
-        self.glyphs = (UInt8(32)...126).map { slot in
-            guard let w = metrics.width(of: slot, at: size),
-                  let h = metrics.height(of: slot, at: size),
-                  let d = metrics.depth(of: slot, at: size) else { return nil }
-            return Glyph(width: w, height: h, depth: d)
-        }
-    }
-}
-
 private struct OpenHorizontalBox {
     let width: HorizontalBoxWidth
     var alignmentAdjustment: LineGlueAdjustment?
@@ -133,8 +95,7 @@ private struct PaintedLineMigrations {
 
 struct ParagraphLayout {
     var observeBoxPacking: ((BoxPackingObservation) -> Void)?
-    let metrics: TeXFontMetrics
-    var fontProfile: BarenFontProfile = .bundled
+    private var textFaces: LayoutTextMetrics
     private var trackDVIBoxes = false
     private var japaneseOutput = false
 
@@ -331,13 +292,11 @@ struct ParagraphLayout {
         return records
     }
     private var paragraphSkip = 4 * sp
-    private var face: ScaledFace
-    private var size: Int64 { face.size }
+    private var size: Int64 { textFaces.active.size }
     private var fontParameters: [FontInstance: [Int: Int64]] = [:]
     private var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     var observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
     private var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
-    private var faces: [FaceKey: ScaledFace]
     private var previousDepthOverride: Int64?
     var currentPageDimensions: StandardOutputDimensions {
         if let outer = enclosingLayouts.last { return outer.currentPageDimensions }
@@ -769,38 +728,15 @@ struct ParagraphLayout {
                       japaneseOutput: Bool = false) throws -> ParagraphLayout {
         var layout = try profile == .bundled
             ? bundled()
-            : ParagraphLayout(metrics: StockTextFace.select(.regular, at: 10 * sp).metrics)
-        layout.fontProfile = profile
+            : ParagraphLayout(metrics: StockTextFace.select(.regular, at: 10 * sp).metrics, profile: profile)
         layout.trackDVIBoxes = trackDVIBoxes
         layout.japaneseOutput = japaneseOutput
         layout.compactHandout = compactHandout
         return layout
     }
 
-    private func textMetrics(for face: BarenFontFace, at size: Int64) throws -> TeXFontMetrics {
-        if fontProfile == .computerModern { return try StockTextFace.select(face, at: size).metrics }
-        return try EngineJob.metrics(for: face, regular: metrics)
-    }
-
-    init(metrics: TeXFontMetrics) {
-        self.metrics = metrics
-        let initial = ScaledFace(metrics, size: 10 * sp)
-        face = initial
-        faces = [FaceKey(font: .regular, size: initial.size): initial]
-    }
-
-    private mutating func selectSize(_ size: Int64, font: BarenFontFace? = nil) throws {
-        guard size > 0, size < 1 << 27 else {
-            throw BarenError("Font size outside the bundled TFM range")
-        }
-        let family = font ?? face.font
-        if face.size == size && face.font == family { return }
-        let key = FaceKey(font: family, size: size)
-        if let cached = faces[key] { face = cached; return }
-        let selectedMetrics = try textMetrics(for: family, at: size)
-        face = ScaledFace(selectedMetrics, size: size, font: family)
-        // A document may calculate a distinct size for every token.
-        if faces.count < 32 { faces[key] = face }
+    init(metrics: TeXFontMetrics, profile: BarenFontProfile = .bundled) {
+        textFaces = LayoutTextMetrics(regular: metrics, profile: profile)
     }
 
     mutating func build(_ engine: EngineResult, fromEvent: Int = 0) throws -> PageDocument {
@@ -818,7 +754,7 @@ struct ParagraphLayout {
             throw BarenError("Unprocessed native source contributions at document completion")
         }
         try flushFloatPages()
-        if fontProfile == .computerModern {
+        if textFaces.profile == .computerModern {
             var glyphBudget = 250_000
             for i in pages.indices { pages[i] = try expandStockText(in: pages[i], budget: &glyphBudget) }
         }
@@ -1270,9 +1206,9 @@ struct ParagraphLayout {
             try appendJapanese(scalar, font: face, category: category, at: point)
         case let .encodedText(encoding, slot, text, source):
             let symbol = EncodedTextSymbol(slot: slot, text: text, encoding: encoding)
-            try appendEncodedGlyph(symbol.glyph(face: face.font, at: size), at: source)
+            try appendEncodedGlyph(symbol.glyph(face: textFaces.active.font, at: size), at: source)
         case let .ot1Text(accent, source):
-            try appendEncodedGlyph(accent.glyph(face: face.font, at: size), at: source)
+            try appendEncodedGlyph(accent.glyph(face: textFaces.active.font, at: size), at: source)
         case let .text(text, source):
             try add(text, source: source, link: nil)
         case let .link(url, label, source):
@@ -1545,8 +1481,8 @@ struct ParagraphLayout {
                 horizontalMode = true
                 if paragraphIndent != 0 { appendIndentBox(at: point) }
             }
-            guard let glyph = face.glyphs[Int(45 - 32)] else { throw BarenError("Missing discretionary hyphen") }
-            word.hyphenAtBreak = Fragment(font: face.font, text: "-", source: point, link: nil, size: size, width: glyph.width)
+            guard let glyph = textFaces.active.glyphs[Int(45 - 32)] else { throw BarenError("Missing discretionary hyphen") }
+            word.hyphenAtBreak = Fragment(font: textFaces.active.font, text: "-", source: point, link: nil, size: size, width: glyph.width)
             try horizontalPenalty(0, point: point)
         case let .textLineBreak(starred, extra, point), let .adjustedTextLineBreak(starred, extra, point):
             guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "There's no line here to end") }
@@ -1660,10 +1596,10 @@ struct ParagraphLayout {
             if horizontalBoxes.isEmpty, !["textwidth", "parskip", "parindent", "maxdepth", "lineskiplimit", "lineskip", "baselineskip"].contains(name) { try flush() }
             try setDimension(name, value)
         case let .fontFace(family):
-            let physical = fontProfile == .computerModern && !family.hasDeclaredSize ? StockTextFace.canonicalSize(size) : size
-            try selectSize(physical, font: family)
+            let physical = textFaces.profile == .computerModern && !family.hasDeclaredSize ? StockTextFace.canonicalSize(size) : size
+            try textFaces.selectSize(physical, font: family)
         case let .fontSelection(sizeSP, baselineSP):
-            try selectSize(sizeSP)
+            try textFaces.selectSize(sizeSP)
             leading = baselineSP
         case let .header(text):
             try flush()
@@ -2021,12 +1957,12 @@ struct ParagraphLayout {
         case let .heading(label, source):
             try flush()
             let saved = size
-            try selectSize(saved * 13 / 10)
+            try textFaces.selectSize(saved * 13 / 10)
             try startParagraph()
             horizontalMode = true
             try add(label, source: source, link: nil)
             try flush(role: "heading")
-            try selectSize(saved)
+            try textFaces.selectSize(saved)
         case let .anchor(id, source):
             if measuredBoxDepth > 0 { addMark(.anchor(id), source: source); break }
             guard !id.isEmpty, anchorNames.insert(id).inserted else {
@@ -2089,7 +2025,7 @@ struct ParagraphLayout {
         let inParagraph = horizontalBoxes.isEmpty && measuredBoxDepth == 0
         let segments: [InlineMathSegment]
         do {
-            segments = try DisplayMath.inlineSegments(source, sizeSP: size, metrics: metrics,
+            segments = try DisplayMath.inlineSegments(source, sizeSP: size, metrics: textFaces.regular,
                                                        parameters: parameters, inParagraph: inParagraph)
         } catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
         for (index, segment) in segments.enumerated() {
@@ -2202,7 +2138,7 @@ struct ParagraphLayout {
             nativeColumnNodes.append(.unsupported("Unspaced display has no native column handoff"))
         }
         var math: MathBox
-        do { math = try DisplayMath.displayList(source, sizeSP: size, metrics: metrics, parameters: parameters) }
+        do { math = try DisplayMath.displayList(source, sizeSP: size, metrics: textFaces.regular, parameters: parameters) }
         catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
         try ensurePage()
         let lowerLimit = min(paperHeight, top - firstBaselineOffset + textHeight)
@@ -2214,11 +2150,11 @@ struct ParagraphLayout {
         if let number = parameters.equationNumber {
             var tagParameters = parameters
             tagParameters.scannedGlues = number.scannedGlues
-            tag = try DisplayMath.typeset(number.source, sizeSP: size, metrics: metrics,
+            tag = try DisplayMath.typeset(number.source, sizeSP: size, metrics: textFaces.regular,
                                           presentation: .inline, parameters: tagParameters)
         }
         let tagWidth = tag?.widthSP ?? 0
-        let reserved = tag == nil ? 0 : tagWidth + (metrics.quad(at: size) ?? size)
+        let reserved = tag == nil ? 0 : tagWidth + (textFaces.regular.quad(at: size) ?? size)
         var target: Int64?
         var residualOverfull = false
         if math.widthSP + reserved > displayMeasure {
@@ -2270,7 +2206,7 @@ struct ParagraphLayout {
         var baseline = cursor + firstHeight
         var below: TeXGlue?
         if let skips {
-            let quad = metrics.quad(at: size) ?? 0
+            let quad = textFaces.regular.quad(at: size) ?? 0
             // An empty horizontal list has TeX's -max_dimen pre-display size.
             let emptyHorizontalList = startedInHorizontalMode && lastWidth == nil
             let bracketLine = startedInHorizontalMode ? nil : parameters.verticalBracketWidthSP
@@ -2401,7 +2337,7 @@ struct ParagraphLayout {
         case "footskip": footSkip = value
         case "parskip": paragraphSkip = value
         case "parindent": paragraphIndent = value
-        case "fontsize": try selectSize(value)
+        case "fontsize": try textFaces.selectSize(value)
         default: throw BarenError("Unsupported layout dimension: \(name)")
         }
     }
@@ -3752,9 +3688,9 @@ struct ParagraphLayout {
         if let reason = mark.legacyDiagnostic { throw BarenError(reason) }
         var runs: [GlyphRun] = []
         let string = mark.text
-        let fontMetrics = try textMetrics(for: font, at: footerSize)
+        let fontMetrics = try textFaces.metrics(for: font, at: footerSize)
         let tuned = try spacingParameters(for: font, at: footerSize)
-        let stock = try fontProfile == .computerModern ? StockTextFace.select(font, at: footerSize) : nil
+        let stock = try textFaces.profile == .computerModern ? StockTextFace.select(font, at: footerSize) : nil
         let items = string.split(separator: " ", omittingEmptySubsequences: false)
         var words: [(text: String, advance: Int64, space: Int64)] = []
         var sf = 1000
@@ -3793,7 +3729,7 @@ struct ParagraphLayout {
             if !word.text.isEmpty {
                 runs.append(GlyphRun(text: word.text, xSP: x, ySP: y, sizeSP: footerSize,
                     advanceSP: word.advance, role: role, link: nil, source: nil, fontFace: font == .regular ? nil : font,
-                    glyphOffsetsSP: try glyphOffsets(word.text, at: footerSize, font: font)))
+                    glyphOffsetsSP: try textFaces.glyphOffsets(word.text, at: footerSize, font: font)))
             }
             x += word.advance + word.space
         }
@@ -4001,7 +3937,7 @@ struct ParagraphLayout {
                 let verso = twoSided && pageNumber.isMultiple(of: 2)
                 let mark = verso ? lastRunningMark.left ?? RunningHeadText() : firstRight
                 let folio = RunningHeadText(text: prefix + text)
-                let metrics = try textMetrics(for: font, at: footerSize)
+                let metrics = try textFaces.metrics(for: font, at: footerSize)
                 let height = (mark.text + folio.text).utf8.compactMap { metrics.height(of: $0, at: footerSize) }.max() ?? 0
                 let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
                     + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height)
@@ -4012,14 +3948,14 @@ struct ParagraphLayout {
                     }
                 }
             } else if !text.isEmpty {
-                let width = try widthOf(text, at: footerSize, font: font)
-                let folioMetrics = try textMetrics(for: font, at: footerSize)
+                let width = try textFaces.widthOf(text, at: footerSize, font: font)
+                let folioMetrics = try textFaces.metrics(for: font, at: footerSize)
                 let height = text.utf8.compactMap { folioMetrics.height(of: $0, at: footerSize) }.max() ?? 0
                 let run = GlyphRun(text: text, xSP: left + (textWidth - width + 1) / 2,
                     ySP: top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
                         + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height), sizeSP: footerSize,
                     advanceSP: width, role: "footer", link: nil, source: nil, fontFace: font == .regular ? nil : font,
-                    glyphOffsetsSP: try glyphOffsets(text, at: footerSize, font: font))
+                    glyphOffsetsSP: try textFaces.glyphOffsets(text, at: footerSize, font: font))
                 pages[index].appendRun(run)
             }
         }
@@ -4230,9 +4166,9 @@ struct ParagraphLayout {
         needPage = false
         hasBody = false
         if !header.isEmpty {
-            let width = try widthOf(header, at: 9 * sp)
+            let width = try textFaces.widthOf(header, at: 9 * sp)
             let run = GlyphRun(text: header, xSP: left, ySP: min(18 * sp, top),
-                               sizeSP: 9 * sp, advanceSP: width, role: "header", link: nil, source: nil, glyphOffsetsSP: try glyphOffsets(header, at: 9 * sp))
+                               sizeSP: 9 * sp, advanceSP: width, role: "header", link: nil, source: nil, glyphOffsetsSP: try textFaces.glyphOffsets(header, at: 9 * sp))
             pages[pages.count - 1].appendRun(run)
         }
         nativeFramePrefix = currentCut()
@@ -4270,46 +4206,10 @@ struct ParagraphLayout {
         }
     }
 
-    private func glyphOffsets(_ text: String, at size: Int64, font: BarenFontFace = .regular) throws -> [Int64]? {
-        guard fontProfile == .bundled, text.utf8.count > 1 else { return nil }
-        let cached = face.font == font && face.size == size ? face : faces[FaceKey(font: font, size: size)]
-        let fallback = try cached == nil ? textMetrics(for: font, at: size) : nil
-        var cursor: Int64 = 0
-        var offsets: [Int64] = []
-        offsets.reserveCapacity(text.utf8.count)
-        for slot in text.utf8 {
-            guard (32...126).contains(slot),
-                  let width = cached?.glyphs[Int(slot) - 32]?.width ?? fallback?.width(of: slot, at: size) else {
-                throw BarenError("Missing printable-ASCII glyph position")
-            }
-            offsets.append(cursor)
-            cursor += width
-        }
-        return offsets
-    }
-
-    private func widthOf(_ text: String, at size: Int64, font: BarenFontFace = .regular, source: SourcePoint? = nil) throws -> Int64 {
-        if fontProfile == .computerModern {
-            return try StockTextFace.select(font, at: size).shape(text, at: size).width
-        }
-        var total: Int64 = 0
-        for scalar in text.unicodeScalars {
-            guard scalar.value >= 32, scalar.value <= 126,
-                  let width = metrics.width(of: UInt8(scalar.value), at: size) else {
-                let reason = "Glyph U+" + String(scalar.value, radix: 16, uppercase: true)
-                    + " is outside the bundled printable ASCII font profile"
-                if let source { throw EngineDiagnostic(point: source, reason: reason) }
-                throw BarenError(reason)
-            }
-            total += width
-        }
-        return total
-    }
-
     // Only settled output slots determine box dimensions. An OT1 ligature
     // can replace a tall punctuation mark with a shorter, descending glyph.
     private mutating func settleStockGlyphs(tailOnly: Bool = false) throws {
-        guard fontProfile == .computerModern else { return }
+        guard textFaces.profile == .computerModern else { return }
         if !tailOnly { word.leaderPrefixExtents.removeAll() }
         // Execution boundaries can occur after every character. Only the tail
         // can still accept characters, so do not rescan all preceding fragments
@@ -4376,7 +4276,7 @@ struct ParagraphLayout {
             // of font instance. Later character nodes can still follow a
             // hyphenatable prefix. Keep them in their own fonts.
             var suffixAfterLetters = ArraySlice<Fragment>()
-            if fontProfile == .computerModern, original.fragments.count > 1, trailingAdjustments.isEmpty,
+            if textFaces.profile == .computerModern, original.fragments.count > 1, trailingAdjustments.isEmpty,
                let head = original.fragments.first,
                let boundary = original.fragments.firstIndex(where: {
                    $0.explicitKern || $0.font != head.font || $0.size != head.size
@@ -4418,7 +4318,7 @@ struct ParagraphLayout {
                 positions = patterns.positions(in: name, leftMinimum: language.leftMinimum, rightMinimum: language.rightMinimum)
             } else { positions = [] }
             var cuts = Set(positions)
-            let stock = try fontProfile == .computerModern ? StockTextFace.select(first.font, at: first.size) : nil
+            let stock = try textFaces.profile == .computerModern ? StockTextFace.select(first.font, at: first.size) : nil
             if let stock, !cuts.isEmpty,
                original.fragments.allSatisfy({ $0.link == first.link && $0.role == first.role
                    && $0.shiftedBaselineSP == first.shiftedBaselineSP }) {
@@ -4451,8 +4351,7 @@ struct ParagraphLayout {
                 cuts.formIntersection(allowed)
             }
             guard !cuts.isEmpty else { resulting.append(unsplit); continue }
-            let key = FaceKey(font: first.font, size: first.size)
-            let selected = try faces[key] ?? ScaledFace(textMetrics(for: first.font, at: first.size), size: first.size, font: first.font)
+            let selected = try textFaces.scaled(first.font, at: first.size)
             guard let hyphen = selected.glyphs[45 - 32] else { throw BarenError("Missing discretionary hyphen") }
             var piece = ParagraphWord(additionalLeading: original.additionalLeading, gapBefore: original.gapBefore, gapStretch: original.gapStretch, gapShrink: original.gapShrink)
             var offset = 0
@@ -4746,8 +4645,8 @@ struct ParagraphLayout {
             else if let box = fragment.formula?.box { height = box.ascentSP; depth = box.descentSP }
             else if let rule = fragment.verticalRule { height = rule.height ?? 0; depth = rule.depth ?? 0 }
             else if !fragment.text.isEmpty {
-                let tfm = try textMetrics(for: fragment.font, at: fragment.size)
-                let slots = try fontProfile == .computerModern
+                let tfm = try textFaces.metrics(for: fragment.font, at: fragment.size)
+                let slots = try textFaces.profile == .computerModern
                     ? StockTextFace.select(fragment.font, at: fragment.size).shape(fragment.text, at: fragment.size).glyphs.map(\.slot)
                     : Array(fragment.text.utf8)
                 for slot in slots {
@@ -4825,8 +4724,8 @@ struct ParagraphLayout {
                 else if let box = fragment.formula?.box { height = box.ascentSP; depth = box.descentSP }
                 else if let rule = fragment.verticalRule { height = rule.height ?? 0; depth = rule.depth ?? 0 }
                 else if !fragment.text.isEmpty {
-                    let tfm = try textMetrics(for: fragment.font, at: fragment.size)
-                    let slots = try fontProfile == .computerModern
+                    let tfm = try textFaces.metrics(for: fragment.font, at: fragment.size)
+                    let slots = try textFaces.profile == .computerModern
                         ? StockTextFace.select(fragment.font, at: fragment.size).shape(fragment.text, at: fragment.size).glyphs.map(\.slot)
                         : Array(fragment.text.utf8)
                     for slot in slots {
@@ -4925,7 +4824,7 @@ struct ParagraphLayout {
             }
             if part.text.isEmpty || part.encodedGlyph != nil || part.japanese != nil {
                 count += open.countsUpTeXNodes && part.japanese != nil ? 2 : 1
-            } else if fontProfile == .computerModern {
+            } else if textFaces.profile == .computerModern {
                 let stock = try StockTextFace.select(part.font, at: part.size)
                 let glyphs = try stock.shape(part.text, at: part.size).glyphs
                 count += glyphs.reduce(0) { $0 + ($1.kernAfter == 0 ? 1 : 2) }
@@ -5018,7 +4917,7 @@ struct ParagraphLayout {
             x += fragment.width
         }
         var page = output.pages[0]
-        if fontProfile == .computerModern {
+        if textFaces.profile == .computerModern {
             var budget = 32768
             page = try expandStockText(in: page, budget: &budget)
         }
@@ -5238,7 +5137,7 @@ struct ParagraphLayout {
             return
         }
         guard !fragment.text.isEmpty else { return }
-        if fontProfile == .computerModern && !fragment.origins.isEmpty {
+        if textFaces.profile == .computerModern && !fragment.origins.isEmpty {
             let stock = try StockTextFace.select(fragment.font, at: fragment.size)
             let glyphs = try stock.shape(fragment.text, at: fragment.size).glyphs
             var position = x, offset = 0, span = 0, origin = fragment.source
@@ -5259,7 +5158,7 @@ struct ParagraphLayout {
         let run = GlyphRun(text: fragment.text, xSP: x, ySP: cursor, sizeSP: fragment.size,
                            advanceSP: fragment.width, role: role == "body" ? fragment.role : role, link: fragment.link,
                            source: fragment.source, fontFace: fragment.font == .regular ? nil : fragment.font,
-                           glyphOffsetsSP: try glyphOffsets(fragment.text, at: fragment.size, font: fragment.font))
+                           glyphOffsetsSP: try textFaces.glyphOffsets(fragment.text, at: fragment.size, font: fragment.font))
         pages[pages.count - 1].appendRun(run)
     }
 
@@ -5436,7 +5335,7 @@ struct ParagraphLayout {
         func kern(after last: Fragment) throws -> Fragment? {
             let amount: Int64?
             if let slot = last.stockTail?.slot ?? last.text.utf8.last {
-                amount = try textMetrics(for: last.font, at: last.size).italicCorrection(of: slot, at: last.size)
+                amount = try textFaces.metrics(for: last.font, at: last.size).italicCorrection(of: slot, at: last.size)
             } else { amount = last.encodedGlyph?.ot1ItalicCorrection }
             return amount.map { Fragment(explicitKern: true, text: "", source: point, link: nil, size: size, width: $0) }
         }
@@ -5555,7 +5454,7 @@ struct ParagraphLayout {
     private func spacingParameters(for font: BarenFontFace, at size: Int64) throws -> [Int: Int64]? {
         guard !fontParameters.isEmpty else { return nil }
         let name: String
-        if fontProfile == .computerModern { name = try StockTextFace.select(font, at: size).name }
+        if textFaces.profile == .computerModern { name = try StockTextFace.select(font, at: size).name }
         else {
             switch font {
             case .regular: name = "barenroman"
@@ -5586,11 +5485,11 @@ struct ParagraphLayout {
             if nullFont {
                 let instance = FontInstance(name: "nullfont", size: 0)
                 tuned = [2: 0, 3: 0, 4: 0, 7: 0].merging(fontParameters[instance] ?? [:]) { _, value in value }
-            } else { tuned = try spacingParameters(for: face.font, at: size) }
-            let natural = specified ? base.widthSP : tuned?[2] ?? face.space
-            let stretch = specified ? base.stretch : TeXGluePart(amountSP: tuned?[3] ?? face.spaceStretch)
-            let shrink = specified ? base.shrink : TeXGluePart(amountSP: tuned?[4] ?? face.spaceShrink)
-            glue = TeXGlue(widthSP: natural + (sf >= 2000 ? tuned?[7] ?? face.extraSpace : 0),
+            } else { tuned = try spacingParameters(for: textFaces.active.font, at: size) }
+            let natural = specified ? base.widthSP : tuned?[2] ?? textFaces.active.space
+            let stretch = specified ? base.stretch : TeXGluePart(amountSP: tuned?[3] ?? textFaces.active.spaceStretch)
+            let shrink = specified ? base.shrink : TeXGluePart(amountSP: tuned?[4] ?? textFaces.active.spaceShrink)
+            glue = TeXGlue(widthSP: natural + (sf >= 2000 ? tuned?[7] ?? textFaces.active.extraSpace : 0),
                            stretch: .init(amountSP: stretch.amountSP * sf / 1000, order: stretch.order),
                            shrink: .init(amountSP: shrink.amountSP * 1000 / sf, order: shrink.order))
         }
@@ -5907,16 +5806,16 @@ struct ParagraphLayout {
         // Euler numeric characters are ordinary character nodes. A raw slot
         // must retain its TFM kern with both literal text and another raw slot.
         if EulerRomanText.names.contains(glyph.font), !nextTextStartsFragment,
-           let previous = word.fragments.last, previous.font == face.font,
+           let previous = word.fragments.last, previous.font == textFaces.active.font,
            previous.size == size, previous.link == nil, previous.role == role,
            let left = previous.stockTail?.slot ?? previous.encodedGlyph?.followingKernSlot {
-            let stock = try StockTextFace.select(face.font, at: size)
+            let stock = try StockTextFace.select(textFaces.active.font, at: size)
             if case .kern(let raw)? = stock.metrics.pairAction(after: left, before: glyph.slot) {
                 guard let kern = TeXFontMetrics.scaleFixWord(raw, sizeSP: size) else { throw BarenError("Invalid Euler Roman kern") }
                 appendGap(kern, at: point)
             }
         }
-        word.fragments.append(Fragment(encodedGlyph: glyph, role: role, font: face.font, text: "",
+        word.fragments.append(Fragment(encodedGlyph: glyph, role: role, font: textFaces.active.font, text: "",
                                        source: point, link: nil, size: glyph.explicitSize ?? size, width: glyph.width))
         word.width += glyph.width
         word.height = max(word.height, glyph.height)
@@ -5941,9 +5840,9 @@ struct ParagraphLayout {
     private mutating func add(_ text: String, source: SourcePoint, link: String?, literalSpace: Bool = false) throws {
         var piece = ""
         var width: Int64 = 0
-        let active = face
+        let active = textFaces.active
         let role = textRole
-        let stock = try fontProfile == .computerModern ? StockTextFace.select(active.font, at: active.size) : nil
+        let stock = try textFaces.profile == .computerModern ? StockTextFace.select(active.font, at: active.size) : nil
         var newFragment = nextTextStartsFragment
         func appendPiece(to word: inout ParagraphWord) throws {
             guard !piece.isEmpty else { return }
@@ -6002,12 +5901,12 @@ struct ParagraphLayout {
                 if paragraphParameters.languageID != currentWordLanguage.id { currentWordLanguage = ParagraphWord.Language(paragraphParameters) }
                 if piece.isEmpty && japaneseParagraphSettingsWereUsed { try beginJapaneseSegment(before: .latin(Int(code))) }
                 if piece.isEmpty && word.fragments.isEmpty { word.language = currentWordLanguage }
-                let measured: ScaledFace.Glyph?
+                let measured: ScaledTextFace.Glyph?
                 if let slot = corkSlot, let metrics = stock?.metrics,
                    let w = metrics.width(of: slot, at: active.size),
                    let h = metrics.height(of: slot, at: active.size),
                    let d = metrics.depth(of: slot, at: active.size) {
-                    measured = ScaledFace.Glyph(width: w, height: h, depth: d)
+                    measured = ScaledTextFace.Glyph(width: w, height: h, depth: d)
                 } else if (32...126).contains(code) { measured = active.glyphs[Int(code) - 32] }
                 else { measured = nil }
                 guard let glyph = measured else {
@@ -6351,7 +6250,7 @@ struct ParagraphLayout {
         let hasUnretainedDiscretionaries = packedParagraphLines != nil && words.contains {
             $0.discretionary != nil || $0.hyphenAtBreak != nil || $0.isAutomaticHyphen
         }
-        let ends = try paragraphBreaker.materialize(&words, at: selected, size: size, fontProfile: fontProfile)
+        let ends = try paragraphBreaker.materialize(&words, at: selected, size: size, fontProfile: textFaces.profile)
         // A packed outer box (including an alignment row) goes through
         // this painter without contributing another paragraph line.
         if !flushingOuterVerticalBox { previousParagraphLines += ends.count }
@@ -6969,7 +6868,7 @@ extension ParagraphLayout {
         storedBoxes = measured.storedBoxes
         rawStoredBoxes = measured.rawStoredBoxes
         storedFragmentCount = measured.storedFragmentCount
-        faces = measured.faces
+        textFaces.replaceCache(with: measured.textFaces.cache)
         fontParameters = measured.fontParameters
     }
 
@@ -7060,8 +6959,8 @@ extension ParagraphLayout {
         line.height = height
         line.depth = depth
         let writes = line.fragments.flatMap(\.deferredOperationIDs)
-        let profile = fontProfile
-        let snapshotFaces = faces
+        let profile = textFaces.profile
+        let snapshotFaces = textFaces.cache
         let snapshotParameters = fontParameters
         let packet = NativeParagraphLineMaterial(width: line.width, height: height, depth: depth,
             shift: measure.indentSP, source: source, precedingPenalty: penalty,
@@ -7074,14 +6973,14 @@ extension ParagraphLayout {
                 guard id >= 0, destination.storedBoxes[id] == nil, destination.rawStoredBoxes[id] == nil else {
                     throw EngineDiagnostic(point: source, reason: "Native paragraph line material ID is already in use")
                 }
-                guard destination.fontProfile == profile else {
+                guard destination.textFaces.profile == profile else {
                     throw EngineDiagnostic(point: source, reason: "Native paragraph line font profile does not match its measurement layout")
                 }
                 let retainedFragments = line.fragments.count + (raw?.fragments.count ?? 0)
                 guard retainedFragments <= 1_000_000 - destination.storedFragmentCount else {
                     throw EngineDiagnostic(point: source, reason: "Stored box material limit exceeded")
                 }
-                destination.faces.merge(snapshotFaces) { current, _ in current }
+                destination.textFaces.mergeCache(snapshotFaces)
                 destination.fontParameters.merge(snapshotParameters) { _, original in original }
                 destination.storedBoxes[id] = line
                 destination.rawStoredBoxes[id] = raw
@@ -7159,8 +7058,7 @@ extension ParagraphLayout {
         enclosing.storedFragmentCount = storedFragmentCount
         // Paragraph capture is not a TeX group. A font switch (or the end
         // of one) inside it also selects the face for the next paragraph.
-        enclosing.face = face
-        enclosing.faces = faces
+        enclosing.textFaces.adoptSelection(from: textFaces)
         enclosing.leading = leading
         enclosing.measuredParagraphLines = []
         for (index, line) in lines.enumerated() {
@@ -7196,7 +7094,7 @@ extension ParagraphLayout {
     /// Both float bodies and full-width introductions are inner vertical lists.
     /// The page builder for the outer columns resumes after measuring the box.
     private func internalVerticalBox(width: Int64) throws -> ParagraphLayout {
-        var child = try Self.start(profile: fontProfile, japaneseOutput: japaneseOutput)
+        var child = try Self.start(profile: textFaces.profile, japaneseOutput: japaneseOutput)
         child.enclosingLayouts = [self]
         child.observeBoxPacking = observeBoxPacking
         child.classDocument = true
@@ -7215,8 +7113,7 @@ extension ParagraphLayout {
         child.rawStoredBoxes = rawStoredBoxes
         child.storedBoxes = storedBoxes
         child.storedFragmentCount = storedFragmentCount
-        child.face = face
-        child.faces = faces
+        child.textFaces.adoptSelection(from: textFaces)
         child.fontParameters = fontParameters
         child.fontProtrusionCodes = fontProtrusionCodes
         child.pageNumber = pageNumber

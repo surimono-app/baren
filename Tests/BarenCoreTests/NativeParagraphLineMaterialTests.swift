@@ -153,6 +153,21 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         }
     }
 
+    func testInstallingALineKeepsTheDestinationFontAndSizeForFollowingText() throws {
+        let (_, lines, _) = try replay(#"\noindent\itshape A"#)
+        let line = try XCTUnwrap(lines.first)
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        try layout.consume(.fontFace(.bold))
+        try layout.consume(.fontSelection(sizeSP: 12 * scaledPointsPerPoint, baselineSP: 14 * scaledPointsPerPoint))
+        let box = try line.install(as: 40, in: &layout)
+        let installed = try layout.storedBoxPage(box, role: "body")
+        XCTAssertEqual(installed.runs.map(\.texFont), ["cmti10"])
+        let next = try layout.build(EngineResult(events: [.text("B", line.source), .paragraph], inputs: [], messages: []))
+        let body = next.pages.flatMap(\.runs).filter { $0.role == "body" }
+        XCTAssertEqual(body.map(\.texFont), ["cmbx12"])
+        XCTAssertEqual(body.map(\.sizeSP), [12 * scaledPointsPerPoint])
+    }
+
     func testAnInstalledLineCannotReplaceAnotherMaterialOrChangeItsFontProfile() throws {
         let (_, lines, _) = try replay("Ag")
         let line = try XCTUnwrap(lines.first)
