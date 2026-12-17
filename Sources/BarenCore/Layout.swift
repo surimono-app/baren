@@ -1521,7 +1521,7 @@ struct ParagraphLayout {
                 // preceding tail and the replacement so lastkern, unskip and
                 // unpenalty cannot inspect or remove material through it.
                 appendGap(0, at: point)
-                if let id = lists.replacement, let replacement = storedBoxes[id] {
+                if let replacement = try paragraphBreaker.discretionaryPart(lists.replacement) {
                     let first = word.fragments.count
                     for (start, var span) in replacement.packedSpans {
                         span.isDiscretionaryReplacement = true
@@ -5670,8 +5670,8 @@ struct ParagraphLayout {
         if followsDiscretionary {
             // The Japanese spacing pass sees the last physical replacement
             // node. An empty replacement interrupts the surrounding word.
-            guard let id = prior?.discretionary?.replacement else { return }
-            preceding = storedBoxes[id]?.fragments ?? []
+            guard let part = try paragraphBreaker.discretionaryPart(prior?.discretionary?.replacement) else { return }
+            preceding = part.fragments
         } else { preceding = afterPenalty ? prior?.fragments ?? [] : word.fragments }
         guard let tail = preceding.last else { return }
         let leftSealed = tail.endsJapaneseBox
@@ -6221,7 +6221,7 @@ struct ParagraphLayout {
         let measure = paragraphParameters.paragraphMeasureSP ?? self.measure
         let unsupported = BarenError("Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported")
         guard plain.pretolerance >= 0 else { throw unsupported }
-        let segments = paragraphBreaker.segments(for: words)
+        let segments = try paragraphBreaker.segments(for: words)
         if paragraphParameters.protrusionLevel == 1 {
             guard let selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain) else {
                 throw unsupported

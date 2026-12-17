@@ -7,11 +7,19 @@ struct ParagraphLineBreaker {
     let storedBoxes: [Int: ParagraphWord]
     let penalties: PagePenalties
 
+    // TeX represents a truly empty list by nil. A non-nil reference must
+    // still resolve when the list is measured, packed or used for spacing.
+    func discretionaryPart(_ id: Int?) throws -> ParagraphWord? {
+        guard let id else { return nil }
+        guard let part = storedBoxes[id] else { throw BarenError("Missing discretionary list material") }
+        return part
+    }
+
     func materialize(_ words: inout [ParagraphWord], at selected: [Int],
                      size: Int64, fontProfile: BarenFontProfile) throws -> [Int] {
         let ends = try coalesceUnbrokenPieces(&words, at: selected, fontProfile: fontProfile)
         if words.contains(where: { $0.discretionary != nil }) {
-            realizeDiscretionaries(&words, at: ends, size: size)
+            try realizeDiscretionaries(&words, at: ends, size: size)
         }
         return ends
     }
@@ -79,13 +87,16 @@ struct ParagraphLineBreaker {
 
     // Materialise only the alternatives selected by the paragraph breaker.
     // Kept material supplies line height/depth as well as advance and ink.
-    private func realizeDiscretionaries(_ words: inout [ParagraphWord], at ends: [Int], size: Int64) {
+    private func realizeDiscretionaries(_ words: inout [ParagraphWord], at ends: [Int], size: Int64) throws {
         let breaks = Set(ends.dropLast())
         for i in words.indices {
-            if i > 0, breaks.contains(i), let id = words[i - 1].discretionary?.after, let post = storedBoxes[id] {
+            if i > 0, breaks.contains(i),
+               let post = try discretionaryPart(words[i - 1].discretionary?.after) {
                 // A nonempty post-list precedes the original continuation, so
                 // leading glue that would otherwise be discarded is retained.
-                let point = words[i].fragments[0].source
+                guard let point = words[i].fragments.first?.source else {
+                    throw BarenError("Missing continuation after discretionary break")
+                }
                 let glues = [words[i].leadingGlue] + words[i].additionalLeading
                 let retained = glues.map { Fragment(flexGlue: $0, text: "", source: point, link: nil, size: size, width: $0.widthSP) }
                 words[i].fragments = post.fragments + retained + words[i].fragments
@@ -95,8 +106,9 @@ struct ParagraphLineBreaker {
                 words[i].emptyDiscardableSegment = false
             }
             guard let disc = words[i].discretionary,
-                  let id = breaks.contains(i + 1) ? disc.before : disc.replacement,
-                  let part = storedBoxes[id] else { continue }
+                  let part = try discretionaryPart(breaks.contains(i + 1) ? disc.before : disc.replacement) else {
+                continue
+            }
             words[i].fragments += part.fragments
             words[i].width += part.width
             words[i].height = max(words[i].height, part.height)
@@ -104,8 +116,8 @@ struct ParagraphLineBreaker {
         }
     }
 
-    func segments(for words: [ParagraphWord]) -> [LineSegment] {
-        words.map { word in
+    func segments(for words: [ParagraphWord]) throws -> [LineSegment] {
+        try words.map { word in
             var internalGlue = LineElasticity()
             for fragment in word.fragments { fragment.addElasticity(to: &internalGlue) }
             var natural = word.prefixWidth ?? word.width
@@ -113,10 +125,10 @@ struct ParagraphLineBreaker {
             var preWidth = word.hyphenAdjustment ?? word.hyphenAtBreak?.width
             var postWidth: Int64?
             if let lists = word.discretionary {
-                let replacement = lists.replacement.flatMap { storedBoxes[$0]?.width } ?? 0
+                let replacement = try discretionaryPart(lists.replacement)?.width ?? 0
                 natural += replacement
-                preWidth = (lists.before.flatMap { storedBoxes[$0]?.width } ?? 0) - replacement
-                postWidth = lists.after.flatMap { storedBoxes[$0]?.width }
+                preWidth = (try discretionaryPart(lists.before)?.width ?? 0) - replacement
+                postWidth = try discretionaryPart(lists.after)?.width
                 penalty = lists.before == nil ? penalties.explicitHyphen : penalties.hyphen
             }
             return LineSegment(widthSP: natural, leading: word.leadingGlue, internalGlue: internalGlue, additionalLeading: word.additionalLeading,
