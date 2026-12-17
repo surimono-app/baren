@@ -1108,16 +1108,11 @@ extension EngineJob {
         }
 
         var prepared: FileProbe?
-        let rawName: String
-        if let hook = afterAssignmentToken {
-            rawName = try pendingConditionalFilename(hook) { raw, trimmed in
-                // Prefixes and intermediate extension checks can both
-                // expand the local binding. Only the final existence
-                // check below uses the restored caller bindings.
-                prepared = try prepare(raw, retryMiss: true, trimmedRequest: trimmed)
-            }
-        } else {
-            rawName = try filenameArgument()
+        let rawName = try conditionalFilename { raw, trimmed in
+            // Prefixes and intermediate extension checks can both
+            // expand the local binding. Only the final existence
+            // check below uses the restored caller bindings.
+            prepared = try prepare(raw, retryMiss: true, trimmedRequest: trimmed)
         }
         let yes = try argument(), no = try argument()
         let found: String?
@@ -1155,19 +1150,23 @@ extension EngineJob {
     /// \escapechar=-1. A pending token then runs inside that group, not
     /// after the branch definition. Only accept callbacks whose entire
     /// effect on filename expansion can be checked before execution.
-    private func pendingConditionalFilename(
-        _ hook: TeXToken, probe: (String, String) throws -> Void
-    ) throws -> String {
+    private func conditionalFilename(probe: (String, String?) throws -> Void) throws -> String {
         let unsupported = "Pending afterassignment during conditional file lookup is unsupported"
-        guard state.globalDefinitions == 0 else { throw fail(unsupported) }
-        if isGenuineConditionalRelaxHook(hook) {
+        let hook = afterAssignmentToken
+        guard state.globalDefinitions == 0 else {
+            guard hook == nil else { throw fail(unsupported) }
+            return try filenameArgument()
+        }
+        let explicitDriver = engineProfile == .dvi || engineProfile == .pdfTeX
+        guard let hook, !isGenuineConditionalRelaxHook(hook) else {
             let filename = try argument()
             afterAssignmentToken = nil
-            return try filenameText(filename)
+            guard explicitDriver else { return try filenameText(filename) }
+            return try groupedConditionalFilename(filename, callback: nil, probe: probe)
         }
         // The longest admitted program has a primitive, a target, two
         // braces and at most the virtual path budget in literal tokens.
-        guard engineProfile == .dvi || engineProfile == .pdfTeX,
+        guard explicitDriver,
               let callback = conditionalFileMacro(hook), callback.body.count <= 1024 + 4 else {
             throw fail(unsupported)
         }
@@ -1202,24 +1201,38 @@ extension EngineJob {
             default: throw fail(unsupported)
             }
         }
-        // Reuse the ordinary assignment and expansion paths. This also
-        // preserves global definitions across the caller's own groups.
         afterAssignmentToken = nil
+        return try groupedConditionalFilename(filename, callback: hook, probe: probe)
+    }
+
+    /// Even without a pending operation, the kernel expands the name
+    /// and searches path prefixes in a group with no escape character.
+    private func groupedConditionalFilename(
+        _ filename: [TeXToken], callback: TeXToken?, probe: (String, String?) throws -> Void
+    ) throws -> String {
         beginGroup(.semiSimple, semi: true)
         state.escapeCharacter = -1
         let name: String
         do {
-            try scanArgument([hook]) {
-                while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+            if let callback {
+                try scanArgument([callback]) {
+                    while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+                }
             }
             name = try filenameText(filename)
-            // The file hook trims the *unexpanded* argument on a miss.
-            // For these bounded requests, every trailing space token
-            // contributes exactly one scalar. Do not trim spaces supplied
-            // by the macro or re-expand the request to recover its spelling.
+            // The hook trims unexpanded trailing spaces on a miss.
+            // Never strip a space contributed by the last macro. With
+            // actual trailing tokens, rely on a one-to-one mapping only
+            // for literal expansions; an arbitrary macro can consume
+            // tokens. Otherwise preserve the legacy expanded-name retry.
             let trailing = filename.reversed().prefix { $0.symbol == .character(" ", 10) }.count
-            let trimmed = String(name.unicodeScalars.dropLast(trailing))
-            try probe(name, trimmed)
+            if trailing == 0 {
+                try probe(name, name)
+            } else if filename.allSatisfy({ isLiteralFileToken($0) || isLiteralFileMacro($0) }) {
+                try probe(name, String(name.unicodeScalars.dropLast(trailing)))
+            } else {
+                try probe(name, nil)
+            }
         } catch {
             try endGroup(semi: true)
             throw error

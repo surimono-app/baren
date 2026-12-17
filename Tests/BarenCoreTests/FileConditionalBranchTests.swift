@@ -951,7 +951,45 @@ final class FileConditionalBranchTests: XCTestCase {
         }
     }
 
-    func testEmptyPendingCallbackDoesNotTrimSpacesContributedByMacros() throws {
+    func testConditionalLookupUsesTheKernelFilenameGroupBeforeFinalProbe() throws {
+        // latex and pdflatex: expansion sees one extra group, with
+        // escapechar=-1. The caller's bindings apply to the final probe.
+        let cases: [(String, [String], String?)] = [
+            (#"\string\folder"#, ["folder.tex", "?folder.tex"], "folder.tex"),
+            (#"\string\folder"#, ["?folder.tex"], nil),
+            (#"file\number\currentgrouplevel"#, ["file1.tex", "file2.tex", "file3.tex"], "file2.tex"),
+            (#"item\the\escapechar"#, ["item63.tex", "item-1.tex"], "item-1.tex"),
+            ("selected", ["folder/selected.tex", "?folder/selected.tex"], "folder/selected.tex"),
+            ("selected", ["?folder/selected.tex"], "?folder/selected.tex"),
+            ("selected", ["folder/selected.tex"], "folder/selected.tex"),
+            ("selected", ["other/selected.tex"], nil)
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for hook in ["", #"\afterassignment\relax"#, #"\afterassignment\saved"#] {
+                for (argument, names, expected) in cases {
+                    let source = #"""
+                    \documentclass{baren}\makeatletter
+                    \escapechar=63\let\saved\relax
+                    \def\input@path{{\string\folder/}}
+                    \begingroup
+                    \#(hook)\InputIfFileExists{\#(argument)}{\typeout{AA:report:\@filef@und;}}{\typeout{AA:no}}
+                    \endgroup\typeout{AA:return:\number\currentgrouplevel:\the\escapechar}
+                    \makeatother\begin{document}X\end{document}
+                    """#
+                    var files = ["main.tex": source]
+                    for name in names {
+                        files[name] = #"\typeout{AA:read:\number\currentgrouplevel:\the\escapechar}"#
+                    }
+                    let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+                    let markers = expected.map { [#"AA:report:"\#($0)" ;"#, "AA:read:2:63"] } ?? ["AA:no"]
+                    XCTAssertEqual(result.inputs, ["main.tex"] + (expected.map { [$0] } ?? []), argument)
+                    XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, markers + ["AA:return:1:63"], argument)
+                }
+            }
+        }
+    }
+
+    func testConditionalLookupDoesNotTrimSpacesContributedByLiteralMacros() throws {
         // On the final probe only, both original engines retain the
         // prefix's quotes. The corresponding read stops at the exposed
         // space instead of loading the physically matching virtual file.
@@ -959,15 +997,16 @@ final class FileConditionalBranchTests: XCTestCase {
         \documentclass{baren}\makeatletter
         \def\leaf{selected }\def\prepare{}
         \def\input@path{{"\leaf"/}}
-        \afterassignment\prepare
         """#
-        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
-            let source = preamble + #"\IfFileExists{\leaf}{\typeout{AA:probe:\@filef@und;}}{\errmessage{miss}}"#
+        for (profile, hook) in [BarenEngineProfile.dvi, .pdfTeX].flatMap({ driver in
+            ["", #"\afterassignment\relax"#, #"\afterassignment\prepare"#].map { (driver, $0) }
+        }) {
+            let source = preamble + hook + #"\IfFileExists{\leaf}{\typeout{AA:probe:\@filef@und;}}{\errmessage{miss}}"#
                 + #"\makeatother\begin{document}X\end{document}"#
             var files = ["main.tex": source, "selected /selected.tex": #"\typeout{AA:wrong}"#]
             let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
             XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, [#"AA:probe:""selected "/selected.tex" ;"#])
-            files["main.tex"] = preamble + #"\InputIfFileExists{\leaf}{}{}"#
+            files["main.tex"] = preamble + hook + #"\InputIfFileExists{\leaf}{}{}"#
             let job = EngineJob(project: try ProjectInputs(files: files), engineProfile: profile)
             XCTAssertThrowsError(try job.run("main.tex")) {
                 XCTAssertTrue(String(describing: $0).contains("Nested quoted conditional input with spaces is unsupported"))
