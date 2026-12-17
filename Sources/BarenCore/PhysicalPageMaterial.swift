@@ -1,0 +1,104 @@
+import BarenParagraph
+
+/// Operations waiting for a complete page, before running heads and
+/// footers contribute their own material.
+struct PageOutputMaterial {
+    var writes: [Int]
+    var marks: [ColumnMark]
+    var outputMarks: TeXMarkSnapshot
+}
+
+/// The left column and the mark snapshot from its own output group must
+/// outlive the column builder's reset together.
+struct HeldPageColumn {
+    var page: BarenPage
+    let material: PageOutputMaterial
+    let hasFloatingMaterial: Bool
+
+    // LaTeX's @outputdblcol temporarily restores the first column's top
+    // and first class-zero marks for @outputpage. An empty splitfirstmark
+    // suppresses this, even if a later mark in that column has text.
+    private func restoreHeadMarks(in snapshot: inout TeXMarkSnapshot) {
+        for item in material.marks {
+            guard case .tex(let mark) = item, mark.number == 0 else { continue }
+            if !mark.tokens.isEmpty {
+                snapshot.top[0] = material.outputMarks.top[0]
+                snapshot.first[0] = mark.tokens
+            }
+            return
+        }
+    }
+
+    /// Use the second column's snapshot as the base. Only the copy used
+    /// for shipout changes, never the live marks in the page builder.
+    mutating func complete(with second: inout BarenPage, output: inout PageOutputMaterial,
+                           frame: TwoColumnPageFrame, top: FullWidthPageTop?) {
+        restoreHeadMarks(in: &output.outputMarks)
+        if frame.ruleWidth > 0, frame.columnHeight > 0 {
+            page.trackPaintOrder()
+            page.paintOrder?.append(PaintStep(kind: "rule", index: page.rules.count))
+            page.rules.append(PageRule(xSP: frame.ruleX, ySP: frame.originY,
+                                       widthSP: frame.ruleWidth, heightSP: frame.columnHeight))
+        }
+        page.appendContents(of: second, x: frame.columnOffset, y: 0)
+        output.writes = material.writes + output.writes
+        output.marks = material.marks + output.marks
+        if let top {
+            var combined = BarenPage(widthSP: frame.paperWidth, heightSP: frame.paperHeight)
+            combined.appendContents(of: top.page, x: frame.left, y: frame.originY)
+            combined.appendContents(of: page, x: 0, y: top.height)
+            second = combined
+            output.writes = top.writes + output.writes
+            output.marks = top.marks + output.marks
+        } else {
+            second = page
+        }
+    }
+}
+
+struct TwoColumnPageFrame {
+    let paperWidth, paperHeight: Int64
+    let left, originY: Int64
+    let textWidth, columnWidth, columnHeight, ruleWidth: Int64
+
+    private var gap: Int64 { textWidth - 2 * columnWidth }
+    var ruleX: Int64 { left + columnWidth + max(0, gap - ruleWidth + 1) / 2 }
+    var columnOffset: Int64 { columnWidth + max(gap, ruleWidth) }
+}
+
+/// A chapter heading or the full-width floats above a pair of columns.
+/// The final body displacement includes the glue adjustment.
+struct FullWidthPageTop {
+    let page: BarenPage
+    let height: Int64
+    let writes: [Int]
+    let marks: [ColumnMark]
+
+    static func spanning(_ boxes: [TypesetFloat], reserve: Int64, glues: [Int: TeXGlue],
+                         frame: TwoColumnPageFrame) throws -> Self {
+        var result = BarenPage(widthSP: frame.paperWidth, heightSP: frame.paperHeight)
+        var gaps: [TeXGlue] = []
+        var flex = PageFlex()
+        var natural: Int64 = 0
+        for (i, box) in boxes.enumerated() {
+            let gap = i == boxes.count - 1 ? (glues[42] ?? box.placement.textSep)
+                                           : (glues[41] ?? box.placement.floatSep)
+            gaps.append(gap)
+            try flex.add(gap)
+            natural += box.height + 1 + gap.widthSP
+        }
+        // Each full-width float carries a 1sp identifying depth. It does
+        // not reduce the reserved column height, but participates when the
+        // kernel packs the combined page and adjusts the inter-float glue.
+        let adjustment = PageGlueSet(delta: reserve - natural, flex: flex)
+        var y: Int64 = 0
+        var prefix = PageFlex()
+        for (i, box) in boxes.enumerated() {
+            result.appendContents(of: box.material, x: 0, y: try y + adjustment.offset(prefix))
+            y += box.height + 1 + gaps[i].widthSP
+            try prefix.add(gaps[i])
+        }
+        return Self(page: result, height: try y + adjustment.offset(prefix),
+                    writes: boxes.flatMap(\.writes), marks: [])
+    }
+}
