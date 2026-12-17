@@ -12,6 +12,24 @@ final class PageBreakHistoryTests: XCTestCase {
                 cumulativeFlex: PageFlex(fil: 1), widthContribution: 1)
     }
 
+    func testReturnedCutsKeepTheDifferenceBetweenHeldAndAbsorbedZeroDepth() {
+        var history = PageBreakHistory()
+        let boxes = [box(100, depth: 8), box(140, depth: 3)]
+        _ = history.record(point(1, glue: true), cost: 2)
+        var afterGlue = point(1)
+        afterGlue.absorbedDepth = 0
+        _ = history.record(afterGlue, cost: 2)
+        var forced = point(2)
+        forced.bottomFill = true
+        forced.absorbedDepth = -2
+        _ = history.record(forced, cost: 2)
+
+        history.remeasureAfterFloat(boxes: boxes, oldLimit: 0, newLimit: 5)
+        XCTAssertEqual(history.suffix(after: PageCut()).map(\.contributedDepth), [0, 5, 1])
+        history.remeasureAfterFloat(boxes: boxes, oldLimit: 5, newLimit: 0)
+        XCTAssertEqual(history.suffix(after: PageCut()).map(\.contributedDepth), [0, 0, -2])
+    }
+
     func testLaterTieWinsButOverflowCanSelectAnEarlierCutAndTrackTheTrigger() throws {
         var history = PageBreakHistory()
         XCTAssertFalse(history.bestIsLatest)

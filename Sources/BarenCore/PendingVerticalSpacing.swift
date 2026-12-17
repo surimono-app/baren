@@ -7,24 +7,29 @@ import BarenParagraph
 struct PendingVerticalSpacing {
     struct Prefix {
         let width: Int64
-        let outputDepth: Int64
+        let absorbedDepth: Int64?
+        var outputDepth: Int64 { absorbedDepth ?? 0 }
         let excludesLastKern: Bool
     }
 
     private(set) var width: Int64 = 0
-    private(set) var outputDepth: Int64 = 0
+    // A zero-width glue can absorb a held depth of zero. Preserve the
+    // distinction from a cut directly after a box when a float causes
+    // the same list to be measured with a different maximum depth.
+    private var absorbedDepth: Int64?
+    var outputDepth: Int64 { absorbedDepth ?? 0 }
     private(set) var flex = PageFlex()
     private(set) var contributed: (width: Int64, shrink: Int64) = (0, 0)
     var canBreakAtGlue = false
-    private var beforeKern: (amount: Int64, outputDepth: Int64)?
+    private var beforeKern: (amount: Int64, absorbedDepth: Int64?)?
 
     /// A kern needs one node of lookahead. When the next node is glue,
     /// the legal cut is just before the kern, with the prior held depth.
     func prefix(holdingLastKern: Bool) -> Prefix {
         if holdingLastKern, let kern = beforeKern {
-            return Prefix(width: width - kern.amount, outputDepth: kern.outputDepth, excludesLastKern: true)
+            return Prefix(width: width - kern.amount, absorbedDepth: kern.absorbedDepth, excludesLastKern: true)
         }
-        return Prefix(width: width, outputDepth: outputDepth, excludesLastKern: false)
+        return Prefix(width: width, absorbedDepth: absorbedDepth, excludesLastKern: false)
     }
 
     mutating func contribute(holdingLastKern: Bool = false) {
@@ -33,10 +38,18 @@ struct PendingVerticalSpacing {
     }
 
     mutating func appendKern(_ amount: Int64, depth: Int64) {
-        beforeKern = (amount, outputDepth)
+        beforeKern = (amount, absorbedDepth)
         width += amount
-        outputDepth = depth
+        absorbedDepth = depth
         canBreakAtGlue = true
+    }
+
+    mutating func resumeAfterFloat(heldDepth: Int64) {
+        if absorbedDepth != nil { absorbedDepth = heldDepth }
+        // The special output's penalty ends the pending kern lookahead,
+        // even if the maximum depth did not change.
+        endKernLookahead()
+        contribute()
     }
 
     mutating func endKernLookahead() {
@@ -45,7 +58,7 @@ struct PendingVerticalSpacing {
 
     mutating func appendGlue(_ glue: TeXGlue, depth: Int64) throws {
         try appendGluePreservingDepth(glue)
-        outputDepth = depth
+        absorbedDepth = depth
     }
 
     mutating func appendGluePreservingDepth(_ glue: TeXGlue) throws {
@@ -78,7 +91,7 @@ struct PendingVerticalSpacing {
             separation = separation - cancelled
         }
         width = glue.widthSP - cancellingWidth
-        outputDepth = depth
+        absorbedDepth = depth
         flex = separation
         endKernLookahead()
     }
@@ -88,7 +101,7 @@ struct PendingVerticalSpacing {
     mutating func consumeGeometry() {
         endKernLookahead()
         width = 0
-        outputDepth = 0
+        absorbedDepth = nil
         flex = PageFlex()
         contributed = (0, 0)
     }
