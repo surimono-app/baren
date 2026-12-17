@@ -636,11 +636,11 @@ extension EngineJob {
         // A paragraph reset can require a second validation. Clear the
         // previous decision even if the live hook has since become empty.
         if forPageReset, name == "selectfont" { standardOutputPageContext?.localParagraphUpdate = nil }
-        let registered = namedHooks[name] ?? DocumentHook()
+        let registered = hookRegistry[name] ?? DocumentHook()
         let contributions = registered.contributions(labels: registered.names, reversed: false)
         // Hook rules can diagnose even when every label has an empty body.
         // Do not erase that observable work through the empty-token fast path.
-        guard !hookOrdering.hasApplicableRules(for: name, labels: registered.names) else {
+        guard !hookRegistry.ordering.hasApplicableRules(for: name, labels: registered.names) else {
             throw fail("Font hook ordering rules during standard page output are unsupported")
         }
         guard registered.nextContributions.isEmpty else {

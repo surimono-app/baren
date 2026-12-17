@@ -77,7 +77,7 @@ extension EngineJob {
     func canOmitLocalNormalFontHook(_ registered: DocumentHook) throws -> Bool {
         guard registered.nextContributions.isEmpty, registered.declaredReversed != true,
               registered.argumentCount == nil || registered.argumentCount == 0,
-              !hookOrdering.hasLocalRules(for: "normalfont"), !hookOrdering.hasDefaultRules,
+              !hookRegistry.ordering.hasLocalRules(for: "normalfont"), !hookRegistry.ordering.hasDefaultRules,
               try canOmitStandardOutputFontAssignments() else { return false }
 
         // Predefined scratch and state registers may be used by the font

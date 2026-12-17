@@ -333,19 +333,7 @@ final class EngineJob {
     var pdfDestinationFeatures: PDFDestinationFeatures = []
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
-    var hookOrdering = HookOrdering()
-    var namedHooks = ["label": DocumentHook(reversed: false, argumentCount: 1),
-                      "selectfont": DocumentHook(reversed: false, argumentCount: 0),
-                      "expand@font@defaults": DocumentHook(reversed: false, argumentCount: 0),
-                      "bfseries": DocumentHook(reversed: false, argumentCount: 0),
-                      "bfseries/defaults": DocumentHook(reversed: false, argumentCount: 0),
-                      "mdseries": DocumentHook(reversed: false, argumentCount: 0),
-                      "mdseries/defaults": DocumentHook(reversed: false, argumentCount: 0),
-                      "shipout": DocumentHook(reversed: false, argumentCount: 0),
-                      "shipout/before": DocumentHook(reversed: false, argumentCount: 0),
-                      "shipout/foreground": DocumentHook(reversed: false, argumentCount: 0),
-                      "shipout/background": DocumentHook(reversed: false, argumentCount: 0),
-                      "shipout/after": DocumentHook(reversed: false, argumentCount: 0)]
+    var hookRegistry = HookRegistry()
     var firstPageDVIMaterial: [TeXToken] = []
     var firstPageDVIPaper: PDFMediaRegisters?
     var dviHeaderFiles: [String] = []
@@ -355,7 +343,6 @@ final class EngineJob {
     var dviPGFPrologs: [Int] = []
     var dviHatches: [Int: (firstPage: Int, cell: HatchPattern)] = [:]
     var firstPhysicalShipoutHookChecked = false
-    var documentHooks: [DocumentHookKind: DocumentHook] = [:]
     var document = false
     var currentFloat: ActiveFloat?
     var classFloats: ClassFloatBatch?

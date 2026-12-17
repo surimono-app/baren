@@ -42,7 +42,7 @@ extension EngineJob {
             throw fail("Direct shipout with nonempty box callbacks is unsupported", at: source)
         }
         for name in ["shipout/before", "shipout", "shipout/after", "shipout/foreground", "shipout/background", "shipout/lastpage"] {
-            let hook = namedHooks[name] ?? DocumentHook()
+            let hook = hookRegistry[name] ?? DocumentHook()
             guard !(hook.contributions(labels: hook.names, reversed: false) + hook.nextContributions)
                 .contains(where: { !$0.tokens.isEmpty }) else {
                 throw fail("Direct shipout with nonempty " + name + " hook is unsupported", at: source)

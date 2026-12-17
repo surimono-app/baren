@@ -10,7 +10,7 @@ extension EngineJob {
         return result
     }
     private func hasStandardOutputHookCode(_ name: String) -> Bool {
-        let hook = namedHooks[name] ?? DocumentHook()
+        let hook = hookRegistry[name] ?? DocumentHook()
         return (hook.contributions(labels: hook.names, reversed: false) + hook.nextContributions)
             .contains { !$0.tokens.isEmpty }
     }

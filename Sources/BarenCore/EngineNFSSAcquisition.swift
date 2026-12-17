@@ -200,7 +200,7 @@ extension EngineJob {
     func checkUnsupportedSeriesDeclarationEffects(_ command: String) throws {
         let relevantHooks = ["expand@font@defaults", command, command + "/defaults"]
         for name in relevantHooks {
-            if let hook = namedHooks[name], hook.hasContributions || !hook.nextContributions.isEmpty {
+            if let hook = hookRegistry[name], hook.hasContributions || !hook.nextContributions.isEmpty {
                 throw fail("Series declaration hooks outside bounded roman body acquisition are unsupported")
             }
         }
@@ -513,12 +513,12 @@ extension EngineJob {
     // the queued merge. Only a literal, unobserved update may keep the
     // established eager resolver. Do not give it verified pickup provenance.
     private func hasStockTimesSpreadUpdate() throws -> Bool {
-        let hook = namedHooks["selectfont"]
+        let hook = hookRegistry["selectfont"]
         guard primitiveName(controlToken("baren@fontrequest")) == "baren@fontrequest",
               primitiveName(controlToken("baren@updatesize")) == "baren@updatesize",
               primitiveName(controlToken("UseHook")) == "UseHook", getMeaning(controlToken("UseHook ")) == nil,
               hook?.hasContributions != true, hook?.nextContributions.isEmpty != false,
-              !hookOrdering.hasLocalRules(for: "selectfont"), standardOutputRelax("enc@update"),
+              !hookRegistry.ordering.hasLocalRules(for: "selectfont"), standardOutputRelax("enc@update"),
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
               // The compact size adapter omits both default-unit calls.
               // It also cannot move a live series reset ahead of sizing.
@@ -774,7 +774,7 @@ extension EngineJob {
             // extend interpreted pickup once its frame has started executing.
             let beginHook = document && beginningDocument && !inMathMode
                 && !isPackingRunningHead && io.shippingPage == nil
-                && documentHooks[.begin]?.phase == .running
+                && hookRegistry.documentHook(.begin)?.phase == .running
                 && frames.contains { $0.completesDocumentHook == .begin && $0.cursor > 0 }
             guard body || beginHook, !isPackingRunningPageMaterial,
                   fontProfile == .computerModern, !engineProfile.isJapanese else {

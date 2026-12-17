@@ -160,13 +160,13 @@ extension EngineJob {
     }
 
     private var hasStockNormalFontDispatch: Bool {
-        let hook = namedHooks["normalfont"]
+        let hook = hookRegistry["normalfont"]
         return primitiveName(controlToken("normalfont")) == "normalfont" &&
             primitiveName(controlToken("UseHook")) == "UseHook" &&
             getMeaning(controlToken("normalfont ")) == nil &&
             getMeaning(controlToken("UseHook ")) == nil &&
             hook?.hasContributions != true && hook?.nextContributions.isEmpty != false &&
-            !hookOrdering.hasLocalRules(for: "normalfont") &&
+            !hookRegistry.ordering.hasLocalRules(for: "normalfont") &&
             afterAssignmentToken == nil && state.globalDefinitions == 0
     }
 

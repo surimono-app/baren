@@ -1,70 +1,3 @@
-// LaTeX's one-shot document hooks group code by the file that registered
-// it. Unlabelled document code runs after all class and package contributions.
-enum DocumentHookKind { case begin, end }
-
-struct DocumentHook {
-    enum Phase { case pending, running, completed }
-    enum Compilation { case automatic, topLevelOnly, withLabels }
-    struct Contribution {
-        let tokens: [TeXToken]
-        let usesArguments: Bool
-    }
-
-    var phase = Phase.pending
-    var declaredReversed: Bool?
-    var argumentCount: Int?
-    private(set) var names: [String] = []
-    private var fromFile: [String: [Contribution]] = [:]
-    private var fromDocument: [Contribution] = []
-    var nextContributions: [Contribution] = []
-
-    init(reversed: Bool? = nil, argumentCount: Int? = nil) {
-        self.declaredReversed = reversed
-        self.argumentCount = argumentCount
-    }
-
-    mutating func add(_ tokens: [TeXToken], file: String?, usesArguments: Bool = false) {
-        let contribution = Contribution(tokens: tokens, usesArguments: usesArguments)
-        if let file {
-            if fromFile[file] == nil { names.append(file) }
-            fromFile[file, default: []].append(contribution)
-        } else {
-            fromDocument.append(contribution)
-        }
-    }
-
-    var hasContributions: Bool { !names.isEmpty || !fromDocument.isEmpty }
-
-    // A removal changes the code pool, not the hook's declaration or one-time
-    // state. The wildcard also removes next-use code, as the LaTeX kernel does.
-    mutating func remove(label: String) -> Bool {
-        if label == "*" {
-            names.removeAll()
-            fromFile.removeAll()
-            fromDocument.removeAll()
-            nextContributions.removeAll()
-            return true
-        }
-        if label == "top-level" {
-            fromDocument.removeAll()
-            return true
-        }
-        guard fromFile.removeValue(forKey: label) != nil else { return false }
-        names.removeAll { $0 == label }
-        return true
-    }
-
-    func contributions(labels: [String], reversed: Bool) -> [Contribution] {
-        let ordered = labels.flatMap { fromFile[$0] ?? [] }
-        return reversed ? fromDocument + ordered : ordered + fromDocument
-    }
-
-    mutating func start() {
-        self = DocumentHook()
-        phase = .running
-    }
-}
-
 extension EngineJob {
     // lthooks compiles registered hook bodies through the current exp_not:V.
     // Baren's direct hook storage cannot reproduce a replaced compiler helper.
@@ -262,11 +195,11 @@ extension EngineJob {
             throw fail("LaTeX Error: A class or package cannot use the top-level hook label")
         }
         if usesArguments {
-            if let count = namedHooks[hook]?.argumentCount {
+            if let count = hookRegistry[hook]?.argumentCount {
                 guard count > 0 else { throw fail("LaTeX Error: Hook '" + hook + "' has no arguments") }
                 try validateBody(code, parameters: count)
             }
-            guard hook != "begindocument", hook != "enddocument", namedHooks[hook]?.phase != .completed else {
+            guard hookRegistry[hook]?.phase != .completed else {
                 throw fail("LaTeX Error: Hook '" + hook + "' cannot supply arguments")
             }
         }
@@ -275,13 +208,14 @@ extension EngineJob {
         if documentInitializationStarted && hook == "shipout/firstpage" {
             try checkHookCompilationValueProtection()
         }
-        hookOrdering.invalidate(hook)
-        switch hook {
-        case "begindocument": try registerDocumentHook(.begin, tokens: code, file: label)
-        case "enddocument": try registerDocumentHook(.end, tokens: code, file: label)
-        default:
-            if namedHooks[hook]?.phase == .completed { try push(code) }
-            else { namedHooks[hook, default: DocumentHook()].add(code, file: label, usesArguments: usesArguments) }
+        try registerHookCode(hook, label: label, tokens: code, usesArguments: usesArguments)
+    }
+
+    private func registerHookCode(_ hook: String, label: String?, tokens: [TeXToken], usesArguments: Bool) throws {
+        switch hookRegistry.register(hook, tokens: tokens, label: label, usesArguments: usesArguments) {
+        case .stored: break
+        case .runNow: try push(tokens)
+        case .cannotSupplyArguments: throw fail("LaTeX Error: Hook '" + hook + "' cannot supply arguments")
         }
     }
 
@@ -290,25 +224,13 @@ extension EngineJob {
         let label: String
         if expl { label = try hookNameArgument() }
         else { label = try option().map { try hookNameText($0) } ?? loader.hookLabel ?? "top-level" }
-        let removed: Bool
-        switch hook {
-        case "begindocument": removed = documentHooks[.begin, default: DocumentHook()].remove(label: label)
-        case "enddocument": removed = documentHooks[.end, default: DocumentHook()].remove(label: label)
-        default: removed = namedHooks[hook]?.remove(label: label) ?? false
-        }
-        if removed { hookOrdering.invalidate(hook) }
-        // Document hooks keep next-use code separately from their permanent
-        // contributions. Removing every label must clear both stores.
-        if label == "*", hook == "begindocument" || hook == "enddocument" {
-            namedHooks[hook]?.nextContributions.removeAll()
-        }
-        if !removed {
+        if !hookRegistry.remove(hook, label: label) {
             try recordTranscript("LaTeX hooks Warning: Cannot remove label '" + label + "' from hook '" + hook + "'")
         }
     }
 
     private func isUsableHook(_ hook: String) -> Bool {
-        if namedHooks[hook]?.declaredReversed != nil || namedHooks[hook]?.phase == .completed { return true }
+        if hookRegistry[hook]?.declaredReversed != nil || hookRegistry[hook]?.phase == .completed { return true }
         if ["begindocument", "begindocument/before", "begindocument/end", "enddocument",
             "enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end"].contains(hook) { return true }
         if ["rmfamily", "sffamily", "ttfamily", "normalfont"].contains(hook) { return true }
@@ -331,19 +253,19 @@ extension EngineJob {
     func addToNextNamedHook(usesArguments: Bool) throws {
         let hook = try hookNameArgument()
         let code = try argument()
-        if usesArguments && (hook == "begindocument" || hook == "enddocument") {
+        if usesArguments, DocumentHookKind(rawValue: hook) != nil {
             throw fail("LaTeX Error: Hook '" + hook + "' has no arguments")
         }
-        if usesArguments, let count = namedHooks[hook]?.argumentCount {
+        if usesArguments, let count = hookRegistry[hook]?.argumentCount {
             guard count > 0 else { throw fail("LaTeX Error: Hook '" + hook + "' has no arguments") }
             try validateBody(code, parameters: count)
         }
-        namedHooks[hook, default: DocumentHook()].nextContributions.append(.init(tokens: code, usesArguments: usesArguments))
+        hookRegistry.addNext(hook, tokens: code, usesArguments: usesArguments)
     }
 
     func clearNextNamedHook() throws {
         let hook = try hookNameArgument()
-        namedHooks[hook]?.nextContributions.removeAll()
+        hookRegistry.clearNext(hook)
     }
 
     private func nextHookInvocation(_ hook: String, arguments: [[TeXToken]]) -> [TeXToken] {
@@ -355,7 +277,7 @@ extension EngineJob {
         let hook = try textArg()
         let count = try hookArgumentCount(argument())
         let arguments = try (0..<count).map { _ in try argument() }
-        guard let registered = namedHooks[hook] else { return }
+        guard let registered = hookRegistry[hook] else { return }
         // Merely storing next code does not declare an arbitrary hook. It
         // remains available when NewHook later makes that hook usable.
         guard isUsableHook(hook) else { return }
@@ -365,7 +287,7 @@ extension EngineJob {
         if !registered.nextContributions.isEmpty && state.globalDefinitions != 0 {
             throw fail("Nonzero globaldefs is unsupported while consuming next-use hook code")
         }
-        namedHooks[hook]?.nextContributions.removeAll()
+        hookRegistry.clearNext(hook)
         var tokens: [TeXToken] = []
         for contribution in registered.nextContributions {
             let code = contribution.usesArguments
@@ -387,21 +309,18 @@ extension EngineJob {
         let count = withArguments ? try hookArgumentCount(argument()) : 0
         let parts = hook.split(separator: "/")
         let builtInInclude = parts.count == 2 && parts[0] == "include" && ["before", "end", "after", "excluded"].contains(parts[1])
-        guard namedHooks[hook]?.declaredReversed == nil, !builtInInclude else {
+        guard hookRegistry[hook]?.declaredReversed == nil, !builtInInclude else {
             throw fail("LaTeX Error: Hook '" + hook + "' has already been declared")
         }
-        var pending = namedHooks[hook] ?? DocumentHook()
+        let pending = hookRegistry[hook] ?? DocumentHook()
         for entry in pending.contributions(labels: pending.names, reversed: false) + pending.nextContributions where entry.usesArguments {
             try validateBody(entry.tokens, parameters: count)
         }
-        pending.declaredReversed = reversed
-        pending.argumentCount = count
-        namedHooks[hook] = pending
-        hookOrdering.invalidate(hook)
+        hookRegistry.declare(hook, reversed: reversed, argumentCount: count)
     }
 
     private func registeredContributions(_ hook: String, once: Bool) throws -> [DocumentHook.Contribution] {
-        guard let registered = namedHooks[hook], once || isUsableHook(hook) else { return [] }
+        guard let registered = hookRegistry[hook], once || isUsableHook(hook) else { return [] }
         func ordered(_ reversed: Bool) throws -> [DocumentHook.Contribution] {
             let labels = try orderedLabels(registered.names, for: hook, reversed: reversed)
             return registered.contributions(labels: labels, reversed: reversed)
@@ -437,24 +356,23 @@ extension EngineJob {
             // observable preamble assignments before resolving its code.
             // Without labels the kernel compiles a reference to live top-level
             // and next code. Otherwise it copies labels *after* the first let.
-            let labelled = !(namedHooks[hook]?.names.isEmpty ?? true)
+            let labelled = !(hookRegistry[hook]?.names.isEmpty ?? true)
             let setup = labelled ? [controlToken("baren@reversefilehook")] : []
             let run = controlToken(labelled ? "baren@runfileafter" : "baren@runtoplevelfileafter")
             try push([controlToken("baren@compilefileafter")] + braceKeyArgument(setup) + [run])
             return
         }
-        if once && namedHooks[hook]?.phase == .completed { return }
+        if once && hookRegistry[hook]?.phase == .completed { return }
         // A declared hook itself reads its arguments. LaTeX uses the count
         // supplied at the call site to discard arguments for a missing hook.
-        let count = try namedHooks[hook]?.argumentCount ?? fallbackCount.map(hookArgumentCount) ?? 0
+        let count = try hookRegistry[hook]?.argumentCount ?? fallbackCount.map(hookArgumentCount) ?? 0
         let arguments = try (0..<count).map { _ in try argument() }
         var tokens: [TeXToken] = []
-        if !once && (hook == "begindocument" || hook == "enddocument") {
-            let kind: DocumentHookKind = hook == "begindocument" ? .begin : .end
-            if let registered = documentHooks[kind], registered.phase == .pending { tokens = try orderedDocumentTokens(registered, name: hook) }
-        } else if fallbackCount == nil || namedHooks[hook]?.argumentCount != nil {
+        if !once, let kind = DocumentHookKind(rawValue: hook) {
+            if let registered = hookRegistry.documentHook(kind), registered.phase == .pending { tokens = try orderedDocumentTokens(registered, name: hook) }
+        } else if fallbackCount == nil || hookRegistry[hook]?.argumentCount != nil {
             let contributions = compilation == .topLevelOnly
-                ? namedHooks[hook]?.contributions(labels: [], reversed: true) ?? []
+                ? hookRegistry[hook]?.contributions(labels: [], reversed: true) ?? []
                 : try registeredContributions(hook, once: once)
             for contribution in contributions {
                 let code = contribution.usesArguments
@@ -466,13 +384,7 @@ extension EngineJob {
         if isPackingRunningHead && (once || !tokens.isEmpty) {
             throw fail("An effectful hook inside a running head is unsupported: " + hook)
         }
-        if once {
-            var finished = DocumentHook(reversed: namedHooks[hook]?.declaredReversed,
-                                        argumentCount: namedHooks[hook]?.argumentCount)
-            finished.phase = .completed
-            finished.nextContributions = namedHooks[hook]?.nextContributions ?? []
-            namedHooks[hook] = finished
-        }
+        if once { hookRegistry.completeOnce(hook) }
         // Resolve the next-code queue after permanent code has run. Permanent
         // contributions may add or clear it for this very invocation.
         tokens += nextHookInvocation(hook, arguments: arguments)
@@ -480,20 +392,11 @@ extension EngineJob {
     }
 
     func registerDocumentHook(_ kind: DocumentHookKind) throws {
-        if kind == .begin && documentHooks[kind]?.phase == .completed {
+        if kind == .begin && hookRegistry.documentHook(kind)?.phase == .completed {
             throw fail("AtBeginDocument can be used only in the preamble")
         }
-        try registerDocumentHook(kind, tokens: argument(), file: loader.hookLabel)
-    }
-
-    private func registerDocumentHook(_ kind: DocumentHookKind, tokens: [TeXToken], file: String?) throws {
-        hookOrdering.invalidate(kind == .begin ? "begindocument" : "enddocument")
-        switch documentHooks[kind, default: DocumentHook()].phase {
-        case .pending:
-            documentHooks[kind, default: DocumentHook()].add(tokens, file: file)
-        case .running, .completed:
-            try push(tokens)
-        }
+        let tokens = try argument()
+        try registerHookCode(kind.rawValue, label: loader.hookLabel, tokens: tokens, usesArguments: false)
     }
 
     private func orderedDocumentTokens(_ registered: DocumentHook, name: String) throws -> [TeXToken] {
@@ -502,13 +405,11 @@ extension EngineJob {
     }
 
     func startDocumentHook(_ kind: DocumentHookKind) throws {
-        guard documentHooks[kind, default: DocumentHook()].phase == .pending else {
-            throw fail("Recursive document hook")
-        }
-        var tokens = try orderedDocumentTokens(documentHooks[kind, default: DocumentHook()],
-                                               name: kind == .begin ? "begindocument" : "enddocument")
-        tokens += nextHookInvocation(kind == .begin ? "begindocument" : "enddocument", arguments: [])
-        documentHooks[kind, default: DocumentHook()].start()
+        let registered = hookRegistry.documentHook(kind) ?? DocumentHook()
+        guard registered.phase == .pending else { throw fail("Recursive document hook") }
+        var tokens = try orderedDocumentTokens(registered, name: kind.rawValue)
+        tokens += nextHookInvocation(kind.rawValue, arguments: [])
+        hookRegistry.start(kind)
         if kind == .end && (!tokens.isEmpty || hasPendingRunIn) {
             // LaTeX runs its end hook before the clearpage that finishes any
             // run-in title still waiting for its first body paragraph.
@@ -537,7 +438,7 @@ extension EngineJob {
 
     func finishDocumentHook(_ kind: DocumentHookKind) throws {
         if kind == .end { try finishCustomOutput(at: point) }
-        documentHooks[kind, default: DocumentHook()].phase = .completed
+        hookRegistry.finish(kind)
         if kind == .begin {
             for symbol in preambleOnly { assign(symbol, .alias(.control("baren@notpreamble")), global: true) }
             preambleOnly.removeAll()

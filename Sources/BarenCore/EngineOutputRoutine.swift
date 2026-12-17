@@ -237,7 +237,7 @@ extension EngineJob {
     func validateFirstPhysicalShipoutHook() throws {
         guard !firstPhysicalShipoutHookChecked else { return }
         let name = "shipout/firstpage"
-        let registered = namedHooks[name] ?? DocumentHook()
+        let registered = hookRegistry[name] ?? DocumentHook()
         guard registered.phase != .completed else { return }
         let reversed = registered.declaredReversed ?? false
         let labels = try orderedLabels(registered.names, for: name, reversed: reversed)
@@ -247,7 +247,7 @@ extension EngineJob {
             : try standardDVIHeaders(contributions)
         // A normal hook remains available for later manual invocations, but
         // its next-use contributions have been consumed by this invocation.
-        namedHooks[name]?.nextContributions.removeAll()
+        hookRegistry.clearNext(name)
         firstPhysicalShipoutHookChecked = true
         // The shipout code calls this ordinary hook only on its first page.
         // It does not mark a generic one-time hook complete: registrations
