@@ -316,6 +316,74 @@ final class ProjectInputScopeTests: XCTestCase {
         }
     }
 
+    func testDiagnosticPacketKeepsExplicitDefaultsAndDistinctLocalQueries() throws {
+        try withInputs { project, _ in
+            let source = #"\InputIfFileExists{piece.tex}{}{}\InputIfFileExists{./piece.tex}{}{}\stopHere"#
+            try Data(source.utf8).write(to: project.appendingPathComponent("main.tex"))
+            try Data("%\n".utf8).write(to: project.appendingPathComponent("piece.tex"))
+            let layout = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                marginsMM: .init(top: 9.1, right: 10.2, bottom: 11.3, left: 12.4), textScalePercent: 137)
+            let (record, diagnostic) = try StoppedProject.capture(entry: "main.tex", root: project, readerLayout: layout)
+            XCTAssertTrue(diagnostic.contains("stopHere"), diagnostic)
+            let data = try JSONEncoder().encode(record)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let packet = try XCTUnwrap(object["project"] as? [String: Any])
+            XCTAssertEqual(packet["distributionFiles"] as? [String], [])
+            XCTAssertEqual(packet["byteFiles"] as? [String: String], [:])
+            XCTAssertNil(packet["stockTimesMetric"])
+            XCTAssertNil(packet["fileTimes"])
+            let copy = try JSONDecoder().decode(StoppedProject.self, from: data)
+            XCTAssertTrue(copy.found.contains("piece.tex"))
+            XCTAssertTrue(copy.found.contains("./piece.tex"))
+            XCTAssertEqual(copy.project.files, ["main.tex": source, "piece.tex": "%\n"])
+            XCTAssertEqual(copy.project.distributionFiles, [])
+            XCTAssertEqual(copy.project.byteFiles, [:])
+            XCTAssertNil(copy.project.fileTimes)
+            XCTAssertNil(copy.project.stockTimesMetric)
+            XCTAssertEqual(copy.project.engineProfile, .standard)
+            XCTAssertEqual(copy.project.fontProfile, .bundled)
+            XCTAssertEqual(copy.project.maxPasses, 5)
+            XCTAssertEqual(copy.project.generateBibliography, false)
+            XCTAssertEqual(copy.project.generateIndex, false)
+            XCTAssertEqual(copy.project.readerLayout, layout)
+            XCTAssertEqual(try copy.replay(), diagnostic)
+        }
+    }
+
+    func testDiagnosticReplayRegeneratesAuxAndKeepsOneTimeForBothSpellings() throws {
+        try withInputs { project, _ in
+            let source = #"""
+            \documentclass{baren}\makeatletter\def\saved{0}
+            \begin{document}
+            \typeout{STAMP:\pdffilemoddate{./piece.bin}/\pdffilemoddate{piece.bin}}
+            \noindent X\ifnum\saved=0\relax
+              \immediate\write\@auxout{\string\gdef\string\saved{1}}
+            \else\secondPassStop\fi
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: project.appendingPathComponent("main.tex"))
+            let asset = project.appendingPathComponent("piece.bin"), raw = Data([0x00, 0xff, 0x01])
+            try raw.write(to: asset)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_609_459_200)],
+                                                  ofItemAtPath: asset.path)
+            let (record, diagnostic) = try StoppedProject.capture(entry: "main.tex", root: project)
+            XCTAssertTrue(diagnostic.contains("secondPassStop"), diagnostic)
+            XCTAssertEqual(record.project.files, ["main.tex": source])
+            XCTAssertEqual(record.project.byteFiles, ["piece.bin": raw])
+            let times = try XCTUnwrap(record.project.fileTimes)
+            XCTAssertEqual(times.count, 1)
+            XCTAssertEqual(times["piece.bin"]?.seconds, 1_609_459_200)
+            XCTAssertEqual(times["piece.bin"], BarenFileTime.disk(1_609_459_200))
+            XCTAssertTrue(record.found.contains("./piece.bin"))
+            XCTAssertTrue(record.found.contains("piece.bin"))
+            XCTAssertTrue(record.missing.contains("main.aux"))
+            try FileManager.default.removeItem(at: asset)
+            let copy = try JSONDecoder().decode(StoppedProject.self, from: JSONEncoder().encode(record))
+            XCTAssertEqual(copy.project.fileTimes, times)
+            XCTAssertEqual(try copy.replay(), diagnostic)
+        }
+    }
+
     func testStoppedProjectRetainsRawBytesAndDoesNotPublishSuccessfulJobs() throws {
         try withInputs { project, _ in
             let main = project.appendingPathComponent("main.tex")
