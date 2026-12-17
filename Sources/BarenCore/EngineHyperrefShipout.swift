@@ -8,7 +8,7 @@ struct HDvipsPagePatch {
 extension EngineJob {
     var usesHDvipsPackage: Bool {
         (engineProfile == .dvi || engineProfile == .standard)
-            && loader.loaded["hyperref.sty"] != nil && loadedTeXSources.contains("hdvips.def")
+            && loader.loaded["hyperref.sty"] != nil && inputBudget.loadedTeXSources.contains("hdvips.def")
     }
 
     // Standard selects DVI-mode packages. Only a loaded hdvips driver

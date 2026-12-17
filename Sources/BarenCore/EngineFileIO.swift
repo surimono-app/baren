@@ -377,8 +377,7 @@ extension EngineJob {
         let number = try streamNumber()
         let path = try streamPath(defaultExtension: "tex", preserveCurrentDirectory: true)
         guard let input = try virtualSource(path) else { io.readers.removeValue(forKey: number); return }
-        sourceBytes += input.file.byteCount
-        guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
+        try chargeInput(input.file.byteCount, for: .data)
         recordInput(input.path)
         func endOfLine(_ c: Character) -> Bool { c == "\n" || c == "\r" || c == "\r\n" }
         let source = input.file.forTeX()

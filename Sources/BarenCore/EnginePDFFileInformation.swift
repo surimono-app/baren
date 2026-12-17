@@ -26,8 +26,7 @@ extension EngineJob {
         do { _ = try ProjectInputs.relativePath(name) }
         catch let error as BarenError { throw fail(error.description) }
         guard let input = try primitiveInputCandidate(name)?.input else { return nil }
-        sourceBytes += input.file.byteCount
-        guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
+        try chargeInput(input.file.byteCount, for: .data)
         recordInput(input.path)
         return input
     }

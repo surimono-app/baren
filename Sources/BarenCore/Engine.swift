@@ -305,10 +305,7 @@ final class EngineJob {
     var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
     var longNext = false
     var seenInputs: Set<String> = []
-    // File metadata and stream reads are dependencies, but neither runs
-    // a driver nor earns expansion steps. Count each actual source once,
-    // even if it was previously queried by name.
-    private(set) var loadedTeXSources: Set<String> = []
+    private(set) var inputBudget = TeXInputBudget()
     enum Branch { case scanning, thenBranch, caseBranch, elseBranch }
     struct ConditionalFrame {
         let type: Int
@@ -359,7 +356,6 @@ final class EngineJob {
     var cancellationCheckAt = EngineJob.cancellationInterval
     var expansion = ExpansionBudget()
     var macroBodyCache = MacroBodyCache()
-    var sourceBytes = 0
     var outputBytes = 0
     var pending = ""
     var pendingPoint: SourcePoint?
@@ -548,14 +544,8 @@ final class EngineJob {
     func fail(_ message: String, at origin: SourcePoint? = nil) -> EngineDiagnostic {
         EngineDiagnostic(point: origin ?? point, reason: message, inputStack: inputLocations())
     }
-    // Original key and argument helpers need more token reads than native
-    // adapters. Keep a useful baseline for short macro-heavy documents while
-    // retaining the existing absolute ceiling. Large packages earn additional
-    // credit from distinct source bytes only; re-input cannot buy more steps.
-    static let baseStepLimit = 4_000_000
-    static let maximumStepLimit = 8_000_000
-    private var uniqueSourceBytes = 0
-    private var stepLimit = EngineJob.baseStepLimit
+    static let baseStepLimit = TeXInputBudget.baseStepLimit
+    static let maximumStepLimit = TeXInputBudget.maximumStepLimit
     private static let outputLimit = 4_194_304
 
     // Copy the semantic scan cache together with the definitions it describes.
@@ -594,7 +584,7 @@ final class EngineJob {
 
     func spend(_ n: Int = 1) throws {
         steps += n
-        if steps >= stepLimit { throw fail("TeX execution limit exceeded") }
+        if steps >= inputBudget.stepLimit { throw fail("TeX execution limit exceeded") }
         if steps >= cancellationCheckAt {
             try JobDeadline.check()
             cancellationCheckAt = steps + Self.cancellationInterval
@@ -768,7 +758,7 @@ final class EngineJob {
     private func operandPair(_ use: OperandPairUse) -> (TeXFrame, TeXToken, TeXToken)? {
         guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
               !hasDefinedOuterMacro || restrictedScanDepth == 0,
-              steps + 2 < stepLimit,
+              steps + 2 < inputBudget.stepLimit,
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
               frame.cursor <= frame.tokenCount - 2 else { return nil }
         let first = frame.token(at: frame.cursor)
@@ -973,7 +963,7 @@ final class EngineJob {
                 let start = frame.cursor
                 let count = min(frame.nextBalancedArgumentStart(after: start) - start,
                                 cancellationCheckAt - steps - 1,
-                                stepLimit - steps - 1, 249_999 - list.count)
+                                inputBudget.stepLimit - steps - 1, 249_999 - list.count)
                 var cursor = start
                 while cursor < start + count {
                     let token = frame.token(at: cursor)
@@ -1115,6 +1105,10 @@ final class EngineJob {
         }
     }
 
+    func chargeInput(_ count: Int, for use: TeXInputBudget.Use, at origin: SourcePoint? = nil) throws {
+        guard inputBudget.charge(count, for: use) else { throw fail(use.failure, at: origin) }
+    }
+
     func readFile(_ name: String, makeAtLetter: Bool = false, conditional: Bool = false) throws {
         let input: ResolvedInput
         do {
@@ -1129,15 +1123,8 @@ final class EngineJob {
         let path = input.path
         guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
         guard frames.count < 512 else { throw fail("Input stack limit exceeded") }
-        let byteCount = input.file.byteCount
-        sourceBytes += byteCount
-        guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
+        try chargeInput(input.file.byteCount, for: .source(path))
         recordInput(path)
-        if loadedTeXSources.insert(path).inserted {
-            uniqueSourceBytes += byteCount
-            stepLimit = Self.baseStepLimit + min(Self.maximumStepLimit - Self.baseStepLimit,
-                                                max(0, uniqueSourceBytes - 262_144) * 4)
-        }
         let previous = makeAtLetter ? state.categories["@"] : nil
         if makeAtLetter { state.categories["@"] = 11 }
         // Opening an empty real file installs one empty line. An empty
@@ -1195,7 +1182,7 @@ final class EngineJob {
                 if !preamble, !state.font.isNull, category != 10 || (state.tokenLists[12]?.isEmpty ?? true), let frame = frames.last {
                     while true {
                         let untilPoll = cancellationCheckAt - steps
-                        let limit = min(untilPoll, stepLimit - steps - 1, Self.outputLimit - outputBytes)
+                        let limit = min(untilPoll, inputBudget.stepLimit - steps - 1, Self.outputLimit - outputBytes)
                         guard let run = frame.appendLiteralRun(to: &pending, after: token.point,
                                                                categories: state.categories, limit: limit) else { break }
                         try spend(run.count)
@@ -2396,7 +2383,7 @@ final class EngineJob {
                 name.append(literal)
                 let next = frame.cursor + count
                 if next < frame.tokenCount, count < Self.cancellationInterval,
-                   !hasDefinedOuterMacro, steps + 1 < stepLimit {
+                   !hasDefinedOuterMacro, steps + 1 < inputBudget.stepLimit {
                     let end = frame.token(at: next)
                     if end.symbol == .control("endcsname"), !end.protected, !end.storedAfterNoexpand, !end.frozenRelax,
                        !end.alignmentEnd, end.alignmentRead == 0, end.spelling == .single,

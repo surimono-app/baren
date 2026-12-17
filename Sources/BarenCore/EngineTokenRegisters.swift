@@ -67,8 +67,7 @@ extension EngineJob {
             }
         }
         guard frames.count < 512 else { throw fail("Input stack limit exceeded") }
-        sourceBytes += text.utf8.count
-        guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
+        try chargeInput(text.utf8.count, for: .data)
         let reader = TeXReader(file: "<scantokens>", text: text, pseudoSeparator: byteSeparator, octets: octets)
         frames.append(TeXFrame(reader, restoreAt: nil))
     }

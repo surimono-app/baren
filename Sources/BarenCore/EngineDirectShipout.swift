@@ -106,7 +106,7 @@ extension EngineJob {
             (engineProfile == .standard || engineProfile == .dvi)
         // The graphics driver installs a background hook on every page.
         // Even its inactive page-color branch forces the kernel wrapper.
-        let pdfBackground = engineProfile == .pdfTeX && loadedTeXSources.contains("pdftex.def")
+        let pdfBackground = engineProfile == .pdfTeX && inputBudget.loadedTeXSources.contains("pdftex.def")
         if pdfBackground {
             guard primitiveName(controlToken("ifGPT@pagecolor")) == "iffalse" else {
                 throw fail("Direct shipout with an active or unknown page color is unsupported", at: source)

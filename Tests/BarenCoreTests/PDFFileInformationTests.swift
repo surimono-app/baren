@@ -170,10 +170,10 @@ final class PDFFileInformationTests: XCTestCase {
         job.loader.loaded["hyperref.sty"] = []
         XCTAssertEqual(result.inputs, ["main.tex", "hdvips.def"])
         XCTAssertFalse(job.usesHDvipsPackage)
-        XCTAssertEqual(job.loadedTeXSources, ["main.tex"])
+        XCTAssertEqual(job.inputBudget.loadedTeXSources, ["main.tex"])
         try job.readFile("hdvips.def")
         XCTAssertTrue(job.usesHDvipsPackage)
-        XCTAssertEqual(job.loadedTeXSources, ["main.tex", "hdvips.def"])
+        XCTAssertEqual(job.inputBudget.loadedTeXSources, ["main.tex", "hdvips.def"])
         XCTAssertEqual(job.inputs, result.inputs)
     }
 
@@ -183,9 +183,9 @@ final class PDFFileInformationTests: XCTestCase {
         ]))
         let result = try job.run("main.tex")
         XCTAssertEqual(result.inputs, ["main.tex", "read.tex"])
-        XCTAssertEqual(job.loadedTeXSources, ["main.tex"])
+        XCTAssertEqual(job.inputBudget.loadedTeXSources, ["main.tex"])
         try job.readFile("read.tex")
-        XCTAssertEqual(job.loadedTeXSources, ["main.tex", "read.tex"])
+        XCTAssertEqual(job.inputBudget.loadedTeXSources, ["main.tex", "read.tex"])
         XCTAssertEqual(job.inputs, result.inputs)
     }
 
