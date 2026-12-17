@@ -496,10 +496,6 @@ extension EngineJob {
         }
     }
 
-    var hasNamedEndHook: Bool {
-        ["enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end"].contains { namedHooks[$0] != nil }
-    }
-
     private func orderedDocumentTokens(_ registered: DocumentHook, name: String) throws -> [TeXToken] {
         let labels = try orderedLabels(registered.names, for: name, reversed: false)
         return registered.contributions(labels: labels, reversed: false).flatMap(\.tokens)
@@ -519,12 +515,17 @@ extension EngineJob {
             tokens += [controlToken("if@noskipsec"), controlToken("leavevmode"),
                        controlToken("global"), controlToken("@noskipsecfalse"), controlToken("fi")]
         }
-        // The current clearpage is observable even when no end hook was
-        // registered and no material remains. Packages can wrap it, so the
-        // final native flush cannot replace this ordinary macro invocation.
-        if kind == .end { tokens.append(controlToken("baren@endcheck")) }
+        if kind == .end {
+            // A class can scan past the hook with a delimited argument and
+            // replay the check, page flush and auxiliary group separately.
+            // TeX scans those delimiters without expanding a continuation.
+            let name = "document".unicodeScalars.map { TeXToken(symbol: .character($0, 11), point: point) }
+            tokens.append(controlToken("@checkend"))
+            tokens += braceKeyArgument(name)
+            tokens += ["clearpage", "baren@afterlastpage", "begingroup", "baren@afteraux",
+                       "baren@endinfo", "endgroup", "baren@afterend"].map(controlToken)
+        }
         if tokens.isEmpty {
-            if kind == .end { try finishDocumentHook(kind); return }
             guard frames.count < 512 else { throw fail("Document hook nesting limit exceeded") }
             frames.append(TeXFrame([]))
         } else {
