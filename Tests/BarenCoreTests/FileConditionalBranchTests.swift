@@ -234,6 +234,109 @@ final class FileConditionalBranchTests: XCTestCase {
         }
     }
 
+    func testExplicitConditionalPathsUnquoteOnlyAfterExpansionAndSlashSelection() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (prefix, reported) in [
+                (#""one"/"#, "one/"), (#""one/""#, "one//"), (#"o"n"e/"#, "one/"),
+                (#""\prefix""#, "one//"), (#""one two"/"#, "one two/"), (#""one two/""#, "one two//")
+            ] {
+                let source = #"""
+                \documentclass{baren}\makeatletter
+                \def\prefix{one/}\def\input@path{{\#(prefix)}{\unexpectedPath}}
+                \IfFileExists{entry.cfg}{\typeout{PQ:probe:\@filef@und;}}{\errmessage{miss}}
+                \InputIfFileExists{entry.cfg}{}{\errmessage{miss}}
+                \makeatother\begin{document}X\end{document}
+                """#
+                let directory = String(reported.dropLast(reported.hasSuffix("//") ? 2 : 1))
+                let actual = directory + "/entry.cfg.tex"
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                    "main.tex": source,
+                    actual: #"\typeout{PQ:read:\CurrentFilePath|\CurrentFile}"#,
+                    #""one"/entry.cfg"#: #"\errmessage{literal path}"#
+                ], engineProfile: profile)
+                XCTAssertEqual(result.inputs, ["main.tex", actual])
+                XCTAssertEqual(result.messages.filter { $0.hasPrefix("PQ:") }, [
+                    "PQ:probe:\"\(reported)entry.cfg\" ;", "PQ:read:\(reported.dropLast())|entry.cfg"
+                ])
+            }
+        }
+    }
+
+    func testConditionalPrefixQuotesOnlyDiagnoseAMatchingSearchEntry() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let source = #"""
+            \documentclass{baren}\makeatletter
+            \ExplSyntaxOn
+            \seq_put_right:Nn\l_file_search_path_seq{"missing/}
+            \seq_put_right:Nn\l_file_search_path_seq{"one"/}
+            \ExplSyntaxOff
+            \def\input@path{{two/}}
+            \InputIfFileExists{entry}{}{\errmessage{miss}}
+            \makeatother\begin{document}X\end{document}
+            """#
+            var files = ["main.tex": source, "one/entry.tex": "", "two/entry.tex": ""]
+            let hit = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+            XCTAssertEqual(hit.inputs, ["main.tex", "one/entry.tex"])
+            files["missing/entry.tex"] = ""
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Unbalanced quotes in conditional filename"))
+            }
+        }
+    }
+
+    func testConditionalPathPrefixesRetainBudgetScopeAndLegacyLiterals() throws {
+        let name = String(repeating: "x", count: 1_015) + ".cfg"
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\input@path{{"../"}{"/"}{"./"}{"one"/}{two/}}
+        \InputIfFileExists{\#(name)}{}{\errmessage{miss}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": source, "one/" + name: "", "two/" + name: ""
+            ], engineProfile: profile)
+            XCTAssertEqual(result.inputs, ["main.tex", "two/" + name])
+
+            let scoped = #"""
+            \documentclass{baren}\makeatletter
+            \def\input@path{{"./hidden"/}{fallback/}}
+            \InputIfFileExists{entry.cfg}{}{\errmessage{miss}}
+            \makeatother\begin{document}X\end{document}
+            """#
+            let build = try Baren.compileProject(entry: "main.tex", files: [
+                "main.tex": scoped, "hidden/entry.cfg.tex": #"\errmessage{distribution leak}"#,
+                "fallback/entry.cfg": ""
+            ], byteFiles: [:], distributionFiles: ["hidden/entry.cfg.tex"], maxPasses: 1, engineProfile: profile)
+            XCTAssertEqual(build.document.inputs, ["main.tex", "fallback/entry.cfg"])
+        }
+        for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\makeatletter\def\input@path{{"one"/}}\InputIfFileExists{entry.cfg}{}{\errmessage{miss}}X"#,
+                #""one"/entry.cfg"#: "", "one/entry.cfg": #"\errmessage{wrong path}"#
+            ], engineProfile: profile)
+            XCTAssertEqual(result.inputs, ["main.tex", #""one"/entry.cfg"#])
+        }
+    }
+
+    func testConditionalLeadingSpacePrefixOnlyRechecksTheSelectedSpelling() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\input@path{{" one"/}{two/}}
+        \InputIfFileExists{entry.cfg}{}{\typeout{PQ:missing}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            var files = ["main.tex": source, " one/entry.cfg.tex": "", "two/entry.cfg": ""]
+            let miss = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+            XCTAssertEqual(miss.inputs, ["main.tex"])
+            XCTAssertTrue(miss.messages.contains("PQ:missing"))
+            files["two/one/entry.cfg.tex"] = ""
+            let hit = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+            XCTAssertEqual(hit.inputs, ["main.tex", "two/one/entry.cfg.tex"])
+        }
+    }
+
     func testExplicitDottedConditionalsKeepLogicalNameButReadPhysicalSource() throws {
         // TeX Live latex and pdflatex both report entry.cfg, even when the
         // physical source selected by the engine is entry.cfg.tex.
