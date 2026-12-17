@@ -62,6 +62,10 @@ struct NativeSourceContributions {
             if tail?.verticalSkipGlue != nil { removeTail() }
         case .removeLastPenalty:
             if case .penalty? = tail { removeTail() }
+        case .removeLastKern:
+            // Only the unprocessed contribution list is mutable here.
+            // A different final node makes TeX's \unkern a no-op.
+            if case .verticalKern? = tail { removeTail() }
         case .beginFloat where events[cursor...].allSatisfy({ $0.verticalSkipGlue != nil }):
             return .drainBeforeFloat
         case .nonDiscardableSpace, .directShipout, .beginCenter, .endCenter,
