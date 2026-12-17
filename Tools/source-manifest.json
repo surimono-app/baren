@@ -1372,8 +1372,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentHooks.swift",
-      "bytes": 24148,
-      "sha256": "ccfdd75eca38b87e324735e24cf0db1bdc77d395972eb01937dcd7aa3de698a3",
+      "bytes": 22105,
+      "sha256": "571e7fd657a82413956d2a2a83facba1d66b07442708939caf4e0996463e48b9",
       "mode": "100644"
     },
     {
@@ -2368,8 +2368,8 @@
     },
     {
       "path": "Sources/BarenCore/HookRegistry.swift",
-      "bytes": 6826,
-      "sha256": "c8e86ecce45502ec9c9c2ab390da862ad52e8cc68f7a218ccf0d05f095979c6b",
+      "bytes": 8719,
+      "sha256": "79c5b3758ce4fcd4d2f52d6c7ef7e4f36b09a26e508ff29d573f985e9bf8ca9a",
       "mode": "100644"
     },
     {
@@ -6076,8 +6076,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/KernelHookSocketTests.swift",
-      "bytes": 3155,
-      "sha256": "1b329e6a34ddd495b2871bf3bc86b7a9a5f8d087852356b149b4496e6e76323f",
+      "bytes": 8123,
+      "sha256": "be3a91dca68d0caf9b569584733b1de212d56a3c9b84a25e7f6d82cdf8d98e6b",
       "mode": "100644"
     },
     {
