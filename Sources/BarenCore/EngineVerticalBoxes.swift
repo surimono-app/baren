@@ -328,8 +328,15 @@ extension EngineJob {
                                    width: width ?? 0, height: height, depth: depth)
     }
 
-    private func verticalContents(remove: Bool) throws -> [PackedVerticalNode] {
-        let index = try boxIndex()
+    private func verticalContents(remove: Bool, at point: SourcePoint) throws -> [PackedVerticalNode] {
+        let index = try boxIndex(inspecting: true)
+        if index == packedFloatRegister {
+            if !remove, !verticalBoxLevels.isEmpty {
+                return try copyPendingFloatContents(register: index, at: point)
+            }
+            let operation = remove ? "\\unvbox" : "\\unvcopy"
+            throw fail("Cannot \(operation) a pending float register before submission", at: point)
+        }
         guard let box = state.boxes[index] else { return [] }
         guard let contents = box.verticalList else { throw fail("Cannot unbox a horizontal box in a vertical list") }
         if remove { takeBox(index) }
@@ -342,7 +349,7 @@ extension EngineJob {
         guard pageProbe?.hasPendingNativeSourceContributions != true else {
             throw EngineDiagnostic(point: point, reason: "Outer vertical unboxing with pending native source contributions is unsupported")
         }
-        let contents = try verticalContents(remove: remove)
+        let contents = try verticalContents(remove: remove, at: point)
         emit(.paragraph)
         try advanceLayoutProbe()
         if try captureExplicitOutput(contents, at: point) { return }
@@ -567,7 +574,7 @@ extension EngineJob {
                     }
                 }
             case "unvbox", "unvcopy":
-                verticalBoxLevels[level].nodes += try verticalContents(remove: name == "unvbox")
+                verticalBoxLevels[level].nodes += try verticalContents(remove: name == "unvbox", at: token.point)
             case "pagediscards", "splitdiscards":
                 verticalBoxLevels[level].nodes += try takeSavedVerticalDiscards(page: name == "pagediscards")
             case "hrule":

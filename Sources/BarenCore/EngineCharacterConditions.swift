@@ -121,15 +121,18 @@ extension EngineJob {
             let a = try conditionalCharacter(), b = try conditionalCharacter()
             truth = name == "if" ? a.code == b.code : a.category == b.category
         case "ifvoid", "ifhbox", "ifvbox":
-            let box = state.boxes[try boxIndex(deferBranchAt: conditions.count)]
-            if name == "ifvoid" { truth = box == nil }
+            let index = try boxIndex(deferBranchAt: conditions.count, inspecting: true)
+            let box = state.boxes[index]
+            if index == packedFloatRegister { truth = name == "ifvbox" }
+            else if name == "ifvoid" { truth = box == nil }
             else { truth = box.map { ($0.verticalList != nil) == (name == "ifvbox") } ?? false }
         case "ifinner":
             truth = !inWriteExpansion && (inMathMode ? innerMathList == true : inRestrictedHorizontalBox || scanningInternalVerticalList || isApplyingPageCounterActions)
         case "ifincsname": truth = csNameDepth > 0
         case "ifybox", "iftbox", "ifdbox", "ifmbox":
-            let box = state.boxes[try boxIndex(deferBranchAt: conditions.count)]
-            truth = (name == "ifybox" && box != nil) || (name == "ifmbox" && box?.mathDirection == true)
+            let index = try boxIndex(deferBranchAt: conditions.count, inspecting: true)
+            let box = state.boxes[index]
+            truth = (name == "ifybox" && (index == packedFloatRegister || box != nil)) || (name == "ifmbox" && box?.mathDirection == true)
         case "iffontchar", "ifjfont", "iftfont":
             let font = try conditionalFont()
             if name == "iffontchar" {

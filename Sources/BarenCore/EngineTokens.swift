@@ -80,6 +80,9 @@ public indirect enum EngineEvent: Sendable {
     case floatColumnLimits(FloatColumnLimits)
     case spanningFloatLimits(FloatColumnLimits)
     case beginFloat(FloatPlacement, SourcePoint)
+    case endFloatBody
+    case endFloatInner
+    case packFloatBox
     case endFloat(noBreak: Bool)
     case flushFloats
     case pageBreak

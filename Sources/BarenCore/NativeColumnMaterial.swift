@@ -164,7 +164,7 @@ struct NativeColumnMaterial {
         guard unsupportedReasons.isEmpty else {
             throw BarenError("Incomplete native column material: " + unsupportedReasons.joined(separator: "; "))
         }
-        return try installNodes(nodes, in: &layout, allocateID: allocateID, packFloat: packFloat, emptyWrite: emptyWrite)
+        return try Self.installNodes(nodes, in: &layout, allocateID: allocateID, packFloat: packFloat, emptyWrite: emptyWrite)
     }
 
     func installFloats(_ boxes: [NativeFloatBox], in layout: inout ParagraphLayout, allocateID: () -> Int,
@@ -172,21 +172,21 @@ struct NativeColumnMaterial {
                                emptyWrite: () throws -> PackedVerticalNode) throws -> [StoredHorizontalBox] {
         var result: [StoredHorizontalBox] = []
         for box in boxes {
-            let children = try installNodes(box.children, in: &layout, allocateID: allocateID,
+            let children = try Self.installNodes(box.children, in: &layout, allocateID: allocateID,
                                            packFloat: packFloat, emptyWrite: emptyWrite)
             result.append(try packFloat(box, children, &layout))
         }
         return result
     }
 
-    private func installNodes(_ nodes: [NativeColumnNode], in layout: inout ParagraphLayout, allocateID: () -> Int,
+    static func installNodes(_ nodes: [NativeColumnNode], in layout: inout ParagraphLayout, allocateID: () -> Int,
                               packFloat: (NativeFloatBox, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
                               emptyWrite: () throws -> PackedVerticalNode) throws -> [PackedVerticalNode] {
         var result: [PackedVerticalNode] = []
         for node in nodes {
             switch node {
             case .inTextFloat(let box):
-                let children = try installNodes(box.children, in: &layout, allocateID: allocateID,
+                let children = try Self.installNodes(box.children, in: &layout, allocateID: allocateID,
                                                 packFloat: packFloat, emptyWrite: emptyWrite)
                 result.append(.box(try packFloat(box, children, &layout)))
             case .line(let line): result.append(.box(try line.install(as: allocateID(), in: &layout)))
