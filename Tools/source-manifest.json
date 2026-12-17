@@ -4815,9 +4815,15 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenParagraph/FourStepFontMeasurement.swift",
+      "bytes": 3226,
+      "sha256": "8160d3f813987b92452e9661b1ffaa903b781bf3a2c9739993601f855d240b3d",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenParagraph/FourStepLine.swift",
-      "bytes": 6514,
-      "sha256": "d225345935b82860bdbe9e4f5d1416a01cfd1381d155581f8a830e8810fda5e9",
+      "bytes": 6806,
+      "sha256": "3a368220d63791316b05f80b06381bc4cfbb4266b56a5f2293a58ef7f4c90810",
       "mode": "100644"
     },
     {
@@ -4852,8 +4858,8 @@
     },
     {
       "path": "Sources/BarenParagraph/TFM.swift",
-      "bytes": 13139,
-      "sha256": "78724e2114f276af1bc7bda8a5fe4d934bf1c83535acdb10370cad9e6b29fa34",
+      "bytes": 13430,
+      "sha256": "298ba1acdd7e17f1c5892709eb6f0e812c6cc244b0b4c6911d9d52eebee03386",
       "mode": "100644"
     },
     {
@@ -5748,6 +5754,12 @@
       "path": "Tests/BarenCoreTests/FormatWarningTests.swift",
       "bytes": 3261,
       "sha256": "2f8c31fe4434eb54b2aa3277390964fdf90c360b67b8380631efc2b0bce99215",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/FourStepFontMeasurementTests.swift",
+      "bytes": 6393,
+      "sha256": "fc49c5a65c72ed1815e79945ad1df471fb6420bb62dac6f7027d20d0c575d8c4",
       "mode": "100644"
     },
     {

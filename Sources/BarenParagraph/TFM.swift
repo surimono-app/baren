@@ -43,6 +43,13 @@ public struct TeXFontMetrics: Sendable {
         return UInt8(truncatingIfNeeded: first >> 16)
     }
 
+    /// The last lig/kern instruction can point to a left boundary
+    /// program independently of the implicit right boundary character.
+    var hasLeftBoundaryProgram: Bool {
+        guard let last = ligatureInstructions.last else { return false }
+        return last >> 24 == 255
+    }
+
     private struct CharacterDimensions: Sendable {
         let width: UInt32
         let height: UInt32
