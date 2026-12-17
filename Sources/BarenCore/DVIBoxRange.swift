@@ -11,6 +11,36 @@ final class DVIBoxIdentity: Sendable {
     }
 }
 
+// Fragment offsets in packed boxes refer to their original child list.
+// Walk it iteratively so a nested box gets its own DVI push and pop. A
+// flattened interval would let its last character change the next H.S.
+struct DVIBoxCursor {
+    private struct Level {
+        let tag: DVIBoxIdentity
+        let start: Int
+        let end: Int
+        let children: [Int: ParagraphWord.PackedSpan]
+    }
+    private var active: [Level] = []
+
+    mutating func box(at index: Int, in word: ParagraphWord) throws -> DVIBoxIdentity? {
+        while let top = active.last, index >= top.end { active.removeLast() }
+        while true {
+            let parent = active.last
+            let spans = parent?.children ?? word.packedSpans
+            guard let span = spans[index - (parent?.start ?? 0)], !span.isDiscretionaryReplacement else {
+                return parent?.tag
+            }
+            guard span.count > 0,
+                  index + span.count <= (parent?.end ?? word.fragments.count) else {
+                throw BarenError("Unsupported nested DVI box structure")
+            }
+            active.append(Level(tag: DVIBoxIdentity(parent: parent?.tag), start: index, end: index + span.count,
+                                children: span.raw?.packedSpans ?? [:]))
+        }
+    }
+}
+
 /// Inclusive paint-order interval. Entries are in opening order, with an
 /// enclosing box preceding its children when the first painted mark is shared.
 public struct DVIBoxRange: Codable, Sendable, Equatable {
