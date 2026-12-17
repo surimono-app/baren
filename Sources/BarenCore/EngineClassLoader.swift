@@ -992,7 +992,7 @@ extension EngineJob {
     /// The success branch executes before InputIfFileExists reads the file.
     /// Absence is a branch result. Invalid paths and unreadable data are errors.
     func conditionalInput(load: Bool) throws {
-        let sourceName: String
+        let rawName: String
         if let hook = afterAssignmentToken {
             // LaTeX collects the raw filename, then assigns \escapechar=-1
             // in a local group before expanding or looking up the filename.
@@ -1003,11 +1003,17 @@ extension EngineJob {
             }
             let filename = try argument()
             afterAssignmentToken = nil
-            sourceName = try filenameText(filename)
+            rawName = try filenameText(filename)
         } else {
-            sourceName = try filenameArgument()
+            rawName = try filenameArgument()
         }
         let yes = try argument(), no = try argument()
+        // Both latex and pdflatex sanitize the expanded request before
+        // lookup. Do this once, before testing ./ or adding a path prefix.
+        // Never shorten an over-budget request into an eligible path.
+        let explicitDriver = engineProfile == .dvi || engineProfile == .pdfTeX
+        let sourceName = explicitDriver && rawName.utf8.count <= 1024
+            ? try sanitizedLaTeXFilename(rawName, context: "conditional") : rawName
         func lookup(_ source: String, fromPathList: Bool = false) throws -> String? {
             let last = source.split(separator: "/").last ?? ""
             let candidates: [String]
@@ -1019,7 +1025,7 @@ extension EngineJob {
                 // location. Preserve the standard and Japanese profile order.
                 // If the suffix would exceed the path budget, a raw hit can
                 // still succeed; a direct miss must keep its original error.
-                let texFirst = (engineProfile == .dvi || engineProfile == .pdfTeX)
+                let texFirst = explicitDriver
                     && !last.isEmpty && !source.hasSuffix("/")
                     && (try? ProjectInputs.relativePath(suffixed)) != nil
                 candidates = texFirst ? [suffixed, source] : [source, suffixed]
