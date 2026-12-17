@@ -27,9 +27,19 @@ extension EngineJob {
             assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
         }
         guard let name = key.symbol.name, name.hasPrefix(prefix) else { throw fail("Invalid expl3 filename") }
-        var value = String(name.dropFirst(prefix.count))
+        let value = try sanitizedLaTeXFilename(String(name.dropFirst(prefix.count)), context: "expl3")
+        guard value.utf8.count <= 1024 else { throw fail("Filename exceeds 1024 bytes") }
+        try push(symbolList(value, point, rawUTF8: key.spelling == .utf8ControlName))
+    }
+
+    /// Only the spelling rules are shared. Each caller still owns expansion,
+    /// path validation, and any effects of the filename scan.
+    func sanitizedLaTeXFilename(_ name: String, context: String) throws -> String {
+        let scalars = name.unicodeScalars
+        guard scalars.first == " " || scalars.last == " " || scalars.contains("\"") else { return name }
+        var value = name
         guard value.unicodeScalars.filter({ $0 == "\"" }).count.isMultiple(of: 2) else {
-            throw fail("Unbalanced quotes in expl3 filename")
+            throw fail("Unbalanced quotes in \(context) filename")
         }
         value = String(String.UnicodeScalarView(value.unicodeScalars.filter { $0 != "\"" }))
         value = String(String.UnicodeScalarView(value.unicodeScalars.drop(while: { $0 == " " })))
@@ -38,8 +48,7 @@ extension EngineJob {
         if value.unicodeScalars.contains(".") {
             value = String(String.UnicodeScalarView(value.unicodeScalars.reversed().drop(while: { $0 == " " }).reversed()))
         }
-        guard value.utf8.count <= 1024 else { throw fail("Filename exceeds 1024 bytes") }
-        try push(symbolList(value, point, rawUTF8: key.spelling == .utf8ControlName))
+        return value
     }
 
     // Read an Id record with ordinary spaces even under ExplSyntaxOn.

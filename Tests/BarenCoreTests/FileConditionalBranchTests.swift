@@ -147,6 +147,93 @@ final class FileConditionalBranchTests: XCTestCase {
         XCTAssertEqual(trace, [#"PATH=expl:"chosen/entry.cfg""#, #"PATH=latex:"chosen//entry.cfg""#])
     }
 
+    func testExplicitConditionalsUseExpandedUnquotedNamesForProbeHookAndRead() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\input@path{{one/}}
+        \def\name{"report one.cfg"}
+        \AddToHook{file/entry.tex/before}{\typeout{SEL:hook}}
+        \IfFileExists{\name}{\typeout{SEL:probe:\@filef@und;}}{\errmessage{miss}}
+        \afterassignment\relax
+        \InputIfFileExists{ "report one.cfg" }{\typeout{SEL:load:\@filef@und;}}{\errmessage{miss}}
+        \InputIfFileExists{en"tr"y}{}{\errmessage{miss}}
+        \InputIfFileExists{""entry""}{}{\errmessage{miss}}
+        \InputIfFileExists{tail }{}{\errmessage{miss}}
+        \IfFileExists{"absent"}{\errmessage{literal quotes}}{\typeout{SEL:miss}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": source, "one/report one.cfg": #"\typeout{SEL:report}"#,
+                "entry.tex": #"\typeout{SEL:entry}"#, #""absent""#: "",
+                "tail.tex": #"\errmessage{trimmed too far}"#, "tail .tex": #"\typeout{SEL:tail}"#
+            ], engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, [
+                #"SEL:probe:"one/report one.cfg" ;"#, #"SEL:load:"one/report one.cfg" ;"#, "SEL:report",
+                "SEL:hook", "SEL:entry", "SEL:hook", "SEL:entry", "SEL:tail", "SEL:miss"
+            ])
+        }
+    }
+
+    func testConditionalQuotesCannotBypassPathChecksOrEscapeProjectScope() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let source = #"""
+            \documentclass{baren}\makeatletter
+            \def\input@path{{one/}}
+            \InputIfFileExists{"./entry"}{}{\typeout{SEL:miss}}
+            \makeatother\begin{document}X\end{document}
+            """#
+            let result = try Baren.compileProject(entry: "main.tex", files: [
+                "main.tex": source, "entry.tex": #"\errmessage{distribution leak}"#,
+                "one/entry.tex": #"\errmessage{path leak}"#
+            ], byteFiles: [:], distributionFiles: ["entry.tex"], maxPasses: 1, engineProfile: profile)
+            XCTAssertTrue(result.document.messages.contains("SEL:miss"))
+            for name in [#""../entry""#, #""/entry""#, "\"\"", #"."."/entry"#] {
+                let input = #"\IfFileExists{\#(name)}{}{}X"#
+                XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: [
+                    "main.tex": input, "entry.tex": "", ".tex": ""
+                ], engineProfile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Invalid project path:"))
+                }
+            }
+            for name in [#""entry"#, #"entry""#, #""entry"""#] {
+                let input = #"\InputIfFileExists{\#(name)}{}{}X"#
+                XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: [
+                    "main.tex": input, name: "", "entry.tex": ""
+                ], engineProfile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Unbalanced quotes in conditional filename"))
+                }
+            }
+        }
+    }
+
+    func testConditionalQuoteRemovalCannotShortenAnOverBudgetRequest() throws {
+        let exact = String(repeating: "x", count: 1_022)
+        let longer = exact + "y"
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\IfFileExists{"\#(exact)"}{\typeout{SEL:found}}{\errmessage{miss}}X"#, exact: ""
+            ], engineProfile: profile)
+            XCTAssertTrue(result.messages.contains("SEL:found"))
+            let request = "\"" + longer + "\""
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\IfFileExists{\#(request)}{}{}X"#, longer: ""
+            ], engineProfile: profile)) { error in
+                XCTAssertEqual((error as? BarenError)?.description, "Invalid project path: " + request)
+            }
+        }
+    }
+
+    func testLegacyConditionalsKeepLiteralQuoteSpelling() throws {
+        for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\InputIfFileExists{"entry"}{}{\errmessage{miss}}X"#,
+                #""entry""#: #"\typeout{SEL:literal}"#, "entry.tex": #"\typeout{SEL:unquoted}"#
+            ], engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, ["SEL:literal"])
+        }
+    }
+
     func testExplicitDriversPreferTexWithinEachConditionalSearchLocation() throws {
         // latex and pdflatex choose the .tex sibling first, but exhaust one
         // location before considering the next. Both lookup and hooks report
