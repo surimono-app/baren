@@ -154,19 +154,26 @@ extension EngineJob {
         classFloats = batch
     }
 
-    func checkClassFloats(allowAppend: Bool = false) throws {
-        guard let batch = classFloats else { return }
-        if allowAppend && batch.shipped == 0 { return }
-        guard batch.shipped == batch.entries.count, try classFloatList("@currlist").isEmpty,
-              try classFloatList("@freelist") == batch.free,
+    // Never retire on an individual free-list append: a duplicate can
+    // follow in the same output routine. An unreadable or incomplete
+    // list leaves the batch live for the next mandatory check.
+    func retireReleasedClassFloats() {
+        guard let batch = classFloats, batch.shipped == batch.entries.count,
+              (try? classFloatList("@currlist")) == [],
+              (try? classFloatList("@freelist")) == batch.free,
               batch.entries.allSatisfy({ entry in
                   let register = entry.register
                   guard case .characterConstant(register.number)? = getMeaning(register.tokens[1]) else { return false }
                   return state.boxes[register.number] == nil
-              }) else {
-            throw fail("The output routine did not ship and release every class float")
-        }
+              }) else { return }
         classFloats = nil
+    }
+
+    func checkClassFloats(allowAppend: Bool = false) throws {
+        retireReleasedClassFloats()
+        guard let batch = classFloats else { return }
+        if allowAppend && batch.shipped == 0 { return }
+        throw fail("The output routine did not ship and release every class float")
     }
 
     struct MarginRegisters {
