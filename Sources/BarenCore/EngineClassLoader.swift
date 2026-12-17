@@ -97,8 +97,7 @@ struct LaTeXLoader {
     var passed: [String: [LaTeXOption]] = [:]
     var loaded: [String: Set<String>] = [:]
     var versions: [String: String] = [:]
-    var graphicsRotation: (start: SourcePoint, end: SourcePoint)?
-    var graphicsScale: (start: SourcePoint, end: SourcePoint)?
+    var graphicsBindings: GraphicsDriverBindings?
 }
 
 extension EngineJob {
