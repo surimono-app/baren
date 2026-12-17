@@ -6,13 +6,14 @@ import Foundation
 
 public enum TeXEngine {
     public static func evaluate(entry: String, files: [String: String], engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
-        let job = EngineJob(project: try ProjectInputs(files: files), engineProfile: engineProfile)
+        let job = EngineJob(project: try ProjectInputs(files: files), engineProfile: engineProfile, outputProduct: .events)
         return try job.run(entry)
     }
 
     #if !os(WASI)
     public static func evaluate(entry: String, root: URL, engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
-        let job = EngineJob(project: .directory(root.standardizedFileURL.resolvingSymlinksInPath()), engineProfile: engineProfile)
+        let job = EngineJob(project: .directory(root.standardizedFileURL.resolvingSymlinksInPath()),
+                            engineProfile: engineProfile, outputProduct: .events)
         return try job.run(entry)
     }
     #endif
@@ -233,6 +234,10 @@ final class EngineJob {
     // their own first-page reset and are not interchangeable with this ID.
     var liveStyleWithPlainID: Int?
     var livePageOverrides: [Int: String] = [:]
+    // A document build consumes its finished pages directly. Only an
+    // event result needs the helper's returned columns for later replay.
+    enum OutputProduct { case events, document }
+    let outputProduct: OutputProduct
     var renderedDocument: PageDocument?
     var point = SourcePoint(file: "<input>", line: 1, column: 1)
     var state = TeXState()
@@ -462,7 +467,9 @@ final class EngineJob {
     var usedActiveTimesProtrusionEdge = false
     let fontProfile: BarenFontProfile
 
-    init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard) {
+    init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled,
+         engineProfile: BarenEngineProfile = .standard, outputProduct: OutputProduct = .document) {
+        self.outputProduct = outputProduct
         self.engineProfile = engineProfile
         self.fontProfile = fontProfile
         self.project = project

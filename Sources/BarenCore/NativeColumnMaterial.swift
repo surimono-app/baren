@@ -238,6 +238,11 @@ struct PackedNativeColumn: Sendable {
     let depth: Int64
     let maximumDepth: Int64
     let pageDimensions: StandardOutputDimensions
+
+    func forReplay() throws -> Self {
+        Self(page: try page.withoutDeferredOperations(), height: height, depth: depth,
+             maximumDepth: maximumDepth, pageDimensions: pageDimensions)
+    }
 }
 
 // The physical-page continuation must consume job-local write IDs and
@@ -245,7 +250,19 @@ struct PackedNativeColumn: Sendable {
 struct NativeColumnOutput {
     let packed: PackedNativeColumn
     let writes: [Int]
-    @ColumnSnapshot var material: ParagraphLayout
+    let material: ColumnSnapshot<ParagraphLayout>?
+
+    init(packed: PackedNativeColumn, writes: [Int], material: ParagraphLayout) {
+        self.packed = packed
+        self.writes = writes
+        self.material = ColumnSnapshot(wrappedValue: material)
+    }
+
+    init(replaying packed: PackedNativeColumn) {
+        self.packed = packed
+        writes = []
+        material = nil
+    }
 }
 
 // Unlike @makecol, an output token list may ship zero or several pages. The

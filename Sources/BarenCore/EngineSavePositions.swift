@@ -47,11 +47,21 @@ extension EngineJob {
 }
 
 extension BarenPage {
+    /// An event replay preserves the original job's messages. Drop its
+    /// position markers from the copy, keeping every other painting step.
+    func withoutDeferredOperations() throws -> BarenPage {
+        guard rules.contains(where: { $0.deferredIO != nil }) else { return self }
+        var paint = self
+        _ = try paint.takeDeferredLocations()
+        return paint
+    }
+
     /// Bind writes to fully transformed positions in list order. Copies of
     /// the same box can repeat one operation ID at several physical locations.
     mutating func takeShippedOperations(_ ids: [Int], pageNumber: Int64,
-                                        marks: TeXMarkSnapshot) throws -> [ShippedTeXOperation] {
-        let locations = try takeDeferredLocations()
+                                        marks: TeXMarkSnapshot,
+                                        removedColumnMarkers: Bool = false) throws -> [ShippedTeXOperation] {
+        let locations = try takeDeferredLocations(removedColumnMarkers: removedColumnMarkers)
         var occurrences: [Int: Int] = [:]
         return ids.map { id in
             let occurrence = occurrences[id, default: 0]
@@ -64,7 +74,7 @@ extension BarenPage {
 
     /// Extract positions only after every enclosing box and page transformation.
     /// The IDs retain list order independently of the page's painting order.
-    private mutating func takeDeferredLocations() throws -> [Int: [(x: Int64, y: Int64)]] {
+    private mutating func takeDeferredLocations(removedColumnMarkers: Bool = false) throws -> [Int: [(x: Int64, y: Int64)]] {
         var positions: [Int: [(x: Int64, y: Int64)]] = [:]
         var retained: [PageRule] = []
         var ruleIndices: [Int: Int] = [:]
@@ -76,7 +86,9 @@ extension BarenPage {
                 retained.append(rule)
             }
         }
-        guard !positions.isEmpty else { return positions }
+        // Even after stripping a replayed column's job-local markers,
+        // the provisional page may still have an order solely for I/O.
+        guard !positions.isEmpty || removedColumnMarkers else { return positions }
         rules = retained
         paintOrder = paintOrder?.compactMap { step in
             guard step.kind == "rule" else { return step }

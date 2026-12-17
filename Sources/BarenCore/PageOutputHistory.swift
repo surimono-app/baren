@@ -6,6 +6,36 @@ struct PageOutputRecords: Sendable {
     var columnTops: [TeXGlue] = []
     var footnoteSeparators: [FootnoteSeparator] = []
     var heldFootnotes: [HeldFootnoteAdmission] = []
+    var nativeColumns: [Int: RecordedNativeColumn] = [:]
+    // A document-only job records that a helper ran without retaining
+    // a second copy of its paint. That partial stream cannot be replayed.
+    var nativeColumnCount = 0
+    var nativeColumnSourceChanged = false
+}
+
+/// Native helpers consume a real, single-column box. Replaying a column
+/// never re-executes a helper or reuses a write ID from the original job.
+struct RecordedNativeColumn: Sendable {
+    struct Selection: Equatable, Sendable {
+        let sheet: Int
+        let number: Int64
+        let profile: BarenFontProfile
+        let penalty: Int64
+        let goal: Int64
+        let total: Int64
+        let shrink: Int64
+        let boxes: Int
+        let footnotes: Int
+        let runs: Int
+        let rules: Int
+        let anchors: Int
+        let marks: Int
+        let writes: Int
+    }
+
+    let selection: Selection
+    let packed: PackedNativeColumn
+    let removedMarkers: Bool
 }
 
 /// Running heads belong to physical sheets. Each call to packPage takes
@@ -17,6 +47,7 @@ struct PageOutputHistory {
     private var nextTop = 0
     private var nextSeparator = 0
     private var nextAdmission: Int?
+    private var replayedColumns: Int?
 
     mutating func prepareReplay(_ source: PageOutputRecords, liveHeads: Bool,
                                 liveTops: Bool, liveSeparators: Bool, liveAdmissions: Bool) {
@@ -31,7 +62,51 @@ struct PageOutputHistory {
         }
     }
 
+    mutating func prepareColumnReplay(_ source: PageOutputRecords) throws {
+        guard !source.nativeColumnSourceChanged else {
+            throw BarenError("Cannot replay native columns after editing their source events")
+        }
+        guard source.nativeColumnCount == source.nativeColumns.count else {
+            throw BarenError("Missing native column at page output")
+        }
+        records.nativeColumnCount = source.nativeColumnCount
+        records.nativeColumns = source.nativeColumns
+        if replayedColumns == nil { replayedColumns = 0 }
+    }
+
+    mutating func record(_ column: PackedNativeColumn, for selection: RecordedNativeColumn.Selection,
+                         retain: Bool) throws {
+        records.nativeColumnCount += 1
+        guard retain else { return }
+        guard records.nativeColumns[selection.sheet] == nil else {
+            throw BarenError("Repeated native column on the same physical sheet")
+        }
+        let paint = try column.forReplay()
+        records.nativeColumns[selection.sheet] = RecordedNativeColumn(
+            selection: selection, packed: paint, removedMarkers: column.page.rules.count != paint.page.rules.count)
+    }
+
+    func removedColumnMarkers(at sheet: Int) -> Bool {
+        replayedColumns != nil && records.nativeColumns[sheet]?.removedMarkers == true
+    }
+
+    func hasReplayColumn(at sheet: Int) -> Bool {
+        replayedColumns != nil && records.nativeColumns.keys.contains(sheet)
+    }
+
+    mutating func replayColumn(_ selection: RecordedNativeColumn.Selection) throws -> PackedNativeColumn {
+        guard let replayedColumns, let column = records.nativeColumns[selection.sheet],
+              column.selection == selection else {
+            throw BarenError("Mismatched native column at page output")
+        }
+        self.replayedColumns = replayedColumns + 1
+        return column.packed
+    }
+
     func validateReplay() throws {
+        if let replayedColumns, replayedColumns != records.nativeColumns.count {
+            throw BarenError("Unused native column at page output")
+        }
         if let nextAdmission, nextAdmission != records.heldFootnotes.count {
             throw BarenError("Unused held footnote register observation")
         }

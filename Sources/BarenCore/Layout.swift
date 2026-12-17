@@ -536,6 +536,7 @@ struct ParagraphLayout {
     // A nil program requests the late fields of an already selected plain style.
     var packClassHead: ((Int?, Bool, Int64, Int64, TeXMarkSnapshot, ParagraphLayout?) throws -> RunningPageMaterial)?
     private(set) var outputHistory = PageOutputHistory()
+    var retainNativeColumns = false
     private var runningStyle = RunningPageStyle()
     private var hasChangedPlainFields: Bool {
         guard runningStyle.isRegularPlain, runningStyle.selectedPlain.error == nil else { return false }
@@ -657,6 +658,7 @@ struct ParagraphLayout {
         outputHistory.prepareReplay(engine.pageOutput, liveHeads: packClassHead != nil,
                                     liveTops: makeColumnTopGlue != nil, liveSeparators: makeFootnoteSeparator != nil,
                                     liveAdmissions: endStandardOutput != nil)
+        if applyNativeColumnOutput == nil { try outputHistory.prepareColumnReplay(engine.pageOutput) }
         for event in engine.events[fromEvent...] { try consume(event) }
         guard packedFloat == nil else { throw BarenError("Unsubmitted \\@endfloatbox material") }
         try drainSourceSkips()
@@ -3195,6 +3197,31 @@ struct ParagraphLayout {
         return (carriedNotes, useLiveColumn, useCustomOutput)
     }
 
+    private func columnSelection(_ point: PageBreakPoint, _ dimensions: StandardOutputDimensions)
+        -> RecordedNativeColumn.Selection {
+        let cut = point.cut
+        return .init(sheet: pages.count - 1, number: pageNumber, profile: textFaces.profile,
+            penalty: point.outputPenalty, goal: dimensions.goal, total: dimensions.total, shrink: dimensions.shrink,
+            boxes: cut.boxes, footnotes: cut.footnotes, runs: cut.runs, rules: cut.rules,
+            anchors: cut.anchors, marks: cut.marks, writes: cut.writes)
+    }
+
+    // Keep the returned box off the ordinary page builder's stack. In
+    // particular, don't reserve a copy of the paint for every stock column.
+    @inline(never)
+    private mutating func replaySelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
+                                               carriedNotes: [ColumnFootnote])
+        throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil,
+              customOutputAt == nil else {
+            throw BarenError("Cannot replay a native helper in another output context")
+        }
+        let packed = try outputHistory.replayColumn(columnSelection(point, dimensions))
+        try startStandardOutput(at: point, dimensions: dimensions)
+        return try completeSelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes,
+            nativeOutput: NativeColumnOutput(replaying: packed))
+    }
+
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
         throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
         // ltoutput dispatches a selected value below -10000 to
@@ -3207,6 +3234,9 @@ struct ParagraphLayout {
             throw BarenError("LaTeX special output penalty \(point.outputPenalty) without a matching output action is unsupported")
         }
         let (carriedNotes, useLiveColumn, useCustomOutput) = try prepareSelectedColumn(at: point)
+        if outputHistory.hasReplayColumn(at: pages.count - 1) {
+            return try replaySelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
+        }
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
                 useLiveColumn: useLiveColumn, useCustomOutput: useCustomOutput)
@@ -3228,6 +3258,8 @@ struct ParagraphLayout {
                 }
                 var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
                 try applyNativeColumnOutput(column) { output in
+                    try outputHistory.record(output.packed, for: columnSelection(point, dimensions),
+                                             retain: retainNativeColumns)
                     next = try completeSelectedColumn(at: point, dimensions: dimensions,
                         carriedNotes: carriedNotes, nativeOutput: output)
                 }
@@ -3269,7 +3301,7 @@ struct ParagraphLayout {
         // Stock shipout must not append the provisional notes a second time.
         columnFootnotes.removeAll(keepingCapacity: true)
         footnoteReserve = 0
-        adoptNativeColumnMaterial(nativeOutput.material)
+        if let material = nativeOutput.material { adoptNativeColumnMaterial(material.wrappedValue) }
         try setDimension("maxdepth", packed.maximumDepth)
     }
 
@@ -3990,7 +4022,8 @@ struct ParagraphLayout {
 
     private mutating func recordPhysicalPage(at index: Int, writes: [Int], outputMarks: TeXMarkSnapshot,
                                              observed: StandardOutputDimensions, fullWidthFloatPage: Bool) throws {
-        let shipped = try pages[index].takeShippedOperations(writes, pageNumber: pageNumber, marks: outputMarks)
+        let shipped = try pages[index].takeShippedOperations(writes, pageNumber: pageNumber, marks: outputMarks,
+            removedColumnMarkers: outputHistory.removedColumnMarkers(at: index))
         observeBoxPacking?(.unavailable("standard physical page packing"))
         var transition = StandardOutputTransition(penalty: nil, ships: true, writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),

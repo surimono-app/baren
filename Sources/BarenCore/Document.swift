@@ -348,7 +348,8 @@ public enum Baren {
         let pdfTime = PDFCreationTime.start()
         for pass in 1...maxPasses {
             try JobDeadline.check()
-            let job = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
+            let job = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile,
+                                outputProduct: .document)
             job.jobPDFTime = pdfTime
             job.readerPageFrame = frame
             job.io.inherited = history.inherited
