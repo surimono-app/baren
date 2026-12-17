@@ -1049,7 +1049,8 @@ extension EngineJob {
             }
             return nil
         }
-        func resolve(_ request: String) throws -> String? {
+        var quotedReport: String?
+        func resolve(_ request: String, finalCheck: Bool = false) throws -> String? {
             if let direct = try lookup(request) { return direct }
             // ./ is a project-only lookup; no fallback to the distribution.
             guard !request.hasPrefix("./") else { return nil }
@@ -1067,29 +1068,71 @@ extension EngineJob {
                 guard combined.unicodeScalars.filter({ $0 == "\"" }).count.isMultiple(of: 2) else {
                     throw fail("Unbalanced quotes in conditional filename")
                 }
+                // A prefix selected on the final existence check has no
+                // further file-hook normalization. Keep its spelling in
+                // the report, never as a key in the virtual input tree.
+                if finalCheck {
+                    // LaTeX wraps the whole result in quotes. Interior
+                    // quotes then expose any space between them to TeX's
+                    // filename scanner. Never read a different file.
+                    var inside = false
+                    for scalar in combined.unicodeScalars {
+                        if scalar == "\"" { inside.toggle() }
+                        if load && inside && scalar == " " {
+                            throw fail("Nested quoted conditional input with spaces is unsupported")
+                        }
+                    }
+                    quotedReport = hit == physical ? combined : combined + ".tex"
+                }
                 return hit
             }
         }
+        func recheck(_ first: String?) throws -> String? {
+            func trimEnd(_ value: String) -> String {
+                String(String.UnicodeScalarView(value.unicodeScalars.reversed().drop(while: { $0 == " " }).reversed()))
+            }
+            // The file hook keeps the selected path, or trims the
+            // original request (before quote removal) on a miss.
+            let next = try sanitizedLaTeXFilename(first ?? trimEnd(rawName), context: "conditional")
+            guard !next.isEmpty, !next.hasSuffix("/") else { return nil }
+            if sourceName.split(separator: "/").last?.contains(".") == true {
+                return try resolve(next, finalCheck: true)
+            }
+            // Extensionless names go through one more lookup before
+            // dropping .tex. A space inside "name .tex" survives unless
+            // the resulting stem contains a dot, even in its folder.
+            let second = next == (first ?? sourceName) ? first : try resolve(next)
+            let path = trimEnd(second ?? next)
+            let stem = path.hasSuffix(".tex") ? String(path.dropLast(4)) : path
+            let final = try sanitizedLaTeXFilename(stem, context: "conditional")
+            guard !final.isEmpty, !final.hasSuffix("/") else { return nil }
+            if second == final || second == final + ".tex" { return second }
+            return try resolve(final, finalCheck: true)
+        }
         var found = try resolve(sourceName)
-        // If a prefix itself starts with spaces, LaTeX normalizes the
-        // selected name before its final existence check. Search that name
-        // once, not the original request or just the next list entry.
-        if explicitDriver, let selected = found, selected.unicodeScalars.first == " " {
-            let trimmed = try sanitizedLaTeXFilename(selected, context: "conditional")
-            found = try resolve(trimmed)
+        if explicitDriver, sourceName.unicodeScalars.last == " " || found?.unicodeScalars.first == " " {
+            found = try recheck(found)
         }
         guard let name = found else {
             setTokenMacro("@filef@und", [])
             try executeFileConditionalBranch(no)
             return
         }
-        setTokenMacro("@filef@und", symbolList("\"" + name + "\" ", point))
+        let report = quotedReport ?? name
+        setTokenMacro("@filef@und", symbolList("\"" + report + "\" ", point))
         var selected = yes
         if load {
-            let filename = [TeXToken(symbol:.character("{",1),point:point)] + symbolList(name,point)
-                + [TeXToken(symbol:.character("}",2),point:point)]
-            selected = [controlToken("baren@beginfound")] + filename + yes
-            selected += [controlToken("baren@freezeinput")] + fileListEntry(name) + [controlToken("baren@filebefore")]
+            func bracedName(_ path: String) -> [TeXToken] {
+                [TeXToken(symbol: .character("{", 1), point: point)] + symbolList(path, point)
+                    + [TeXToken(symbol: .character("}", 2), point: point)]
+            }
+            let filename = bracedName(name)
+            // File hooks trim a leading space in the final selected
+            // folder. The physical read must keep the actual spelling.
+            let context = explicitDriver && name.unicodeScalars.first == " "
+                ? bracedName(try sanitizedLaTeXFilename(name, context: "conditional")) : filename
+            selected = [controlToken("baren@beginfound")] + context + yes
+            selected += [controlToken("baren@freezeinput")] + fileListEntry(report) + [controlToken("baren@filebefore")]
             selected += [controlToken("baren@readfound")] + filename
             selected += [controlToken("baren@fileafter")]
         }
