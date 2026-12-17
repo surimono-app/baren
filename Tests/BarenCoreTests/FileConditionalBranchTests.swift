@@ -234,6 +234,108 @@ final class FileConditionalBranchTests: XCTestCase {
         }
     }
 
+    func testExplicitDottedConditionalsKeepLogicalNameButReadPhysicalSource() throws {
+        // TeX Live latex and pdflatex both report entry.cfg, even when the
+        // physical source selected by the engine is entry.cfg.tex.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (request, paths, reported, physical) in [
+                ("entry.cfg", ["entry.cfg", "entry.cfg.tex"], "entry.cfg", "entry.cfg.tex"),
+                ("./entry.cfg", ["entry.cfg.tex"], "./entry.cfg", "entry.cfg.tex"),
+                (#""entry.cfg""#, ["one/entry.cfg.tex"], "one/entry.cfg", "one/entry.cfg.tex"),
+                ("entry.cfg", ["entry.cfg", "one/entry.cfg.tex"], "entry.cfg", "entry.cfg"),
+                ("entry.cfg", ["one/entry.cfg", "two/entry.cfg.tex"], "one/entry.cfg", "one/entry.cfg")
+            ] {
+                let source = #"""
+                \documentclass{baren}\makeatletter
+                \def\input@path{{one/}{two/}}
+                \AddToHook{file/entry.cfg/before}{\typeout{SEL:hook:\CurrentFile}}
+                \AddToHook{file/entry.cfg.tex/before}{\errmessage{physical hook}}
+                \IfFileExists{\#(request)}{\typeout{SEL:probe:\@filef@und;}}{\errmessage{miss}}
+                \InputIfFileExists{\#(request)}{\typeout{SEL:load:\@filef@und;}}{\errmessage{miss}}
+                \makeatother\begin{document}X\end{document}
+                """#
+                var files = ["main.tex": source]
+                for path in paths { files[path] = #"\typeout{SEL:body:\#(path):\CurrentFile}"# }
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+                XCTAssertEqual(result.inputs, ["main.tex", physical])
+                XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, [
+                    "SEL:probe:\"\(reported)\" ;", "SEL:load:\"\(reported)\" ;", "SEL:hook:entry.cfg",
+                    "SEL:body:\(physical):entry.cfg"
+                ])
+            }
+        }
+    }
+
+    func testExplicitConditionalPhysicalReadRunsAfterBranchAndFileHook() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for name in ["entry.cfg", "entry"] {
+                for inHook in [false, true] {
+                    let source = #"""
+                    \documentclass{baren}\makeatletter\newwrite\out
+                    \def\update{\immediate\openout\out=\#(name).tex\relax
+                      \immediate\write\out{\string\typeout{SEL:created}}\immediate\closeout\out}
+                    \AddToHook{file/\#(name)/before}{\typeout{SEL:hook:\CurrentFile}\#(inHook ? #"\update"# : "")}
+                    \InputIfFileExists{\#(name)}{\#(inHook ? "" : #"\update"#)}{\errmessage{miss}}
+                    \makeatother\begin{document}X\end{document}
+                    """#
+                    let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                        "main.tex": source, name: #"\typeout{SEL:stale}"#
+                    ], engineProfile: profile)
+                    XCTAssertEqual(result.inputs, ["main.tex", name + ".tex"])
+                    XCTAssertEqual(result.messages.filter { $0.hasPrefix("SEL:") }, ["SEL:hook:" + name, "SEL:created"])
+                }
+            }
+        }
+    }
+
+    func testExplicitDottedRecursionAndInvalidNamesUsePhysicalPathChecks() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let command = #"\InputIfFileExists{entry.cfg}{}{\errmessage{miss}}"#
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": command, "entry.cfg.tex": command
+            ], engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Recursive input: entry.cfg.tex"))
+            }
+            for invalid in [".", "..", "dir/.."] {
+                XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: [
+                    "main.tex": #"\IfFileExists{\#(invalid)}{}{}"#, invalid + ".tex": ""
+                ], engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("Invalid project path: " + invalid))
+                }
+            }
+        }
+    }
+
+    func testDottedConditionalSuffixRespectsKnownNamesScopeAndByteBudget() throws {
+        let exact = String(repeating: "x", count: 1_020) + ".cfg"
+        let short = String(repeating: "x", count: 1_016) + ".cfg"
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\input@path{{one/}}
+        \IfFileExists{entry.sty}{\errmessage{extra suffix}}{\typeout{SEL:sty-miss}}
+        \IfFileExists{./entry.cfg}{\errmessage{out of scope}}{\typeout{SEL:local-miss}}
+        \IfFileExists{\#(exact)}{\typeout{SEL:raw}}{\errmessage{miss}}
+        \IfFileExists{\#(short)}{\typeout{SEL:tex}}{\errmessage{miss}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try Baren.compileProject(entry: "main.tex", files: [
+                "main.tex": source, "entry.sty.tex": "", "entry.cfg.tex": "", "one/entry.cfg.tex": "",
+                exact: "", short + ".tex": ""
+            ], byteFiles: [:], distributionFiles: ["entry.cfg.tex"], maxPasses: 1, engineProfile: profile)
+            XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("SEL:") }, [
+                "SEL:sty-miss", "SEL:local-miss", "SEL:raw", "SEL:tex"
+            ])
+        }
+        for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": #"\InputIfFileExists{entry.cfg}{}{\errmessage{miss}}X"#,
+                "entry.cfg": #"\typeout{SEL:legacy}"#, "entry.cfg.tex": #"\errmessage{wrong input}"#
+            ], engineProfile: profile)
+            XCTAssertTrue(result.messages.contains("SEL:legacy"))
+        }
+    }
+
     func testExplicitDriversPreferTexWithinEachConditionalSearchLocation() throws {
         // latex and pdflatex choose the .tex sibling first, but exhaust one
         // location before considering the next. Both lookup and hooks report

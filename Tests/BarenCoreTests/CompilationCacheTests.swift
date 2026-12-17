@@ -30,26 +30,29 @@ final class CompilationCacheTests: XCTestCase {
         try check("none", reuse: false)
     }
 
-    func testExplicitDriversTrackExtensionlessFallbackAndIgnoreShadowedBytes() throws {
+    func testExplicitDriversTrackExtensionlessAndDottedFallbackAndIgnoreShadowedBytes() throws {
         for profile in [BarenEngineProfile.dvi, .pdfTeX] {
-            var cache = BarenCompilationCache()
-            var files = ["main.tex": #"\InputIfFileExists{optional}{}{\typeout{none}}X"#,
-                         "optional": #"\typeout{bare}"#]
-            func check(_ expected: String, reuse: Bool) throws {
-                let actual = try cache.compileProject(entry: "main.tex", files: files, engineProfile: profile)
-                XCTAssertTrue(actual.document.messages.contains(expected))
-                XCTAssertEqual(cache.reusedLastCompilation, reuse)
-                let fresh = try Baren.compileProject(entry: "main.tex", files: files, engineProfile: profile)
-                XCTAssertEqual(try Baren.json(actual.document), try Baren.json(fresh.document))
-                XCTAssertEqual(actual.auxiliary.files, fresh.auxiliary.files)
+            for name in ["optional", "optional.cfg"] {
+                var cache = BarenCompilationCache()
+                var files = ["main.tex": #"\InputIfFileExists{\#(name)}{}{\typeout{none}}X"#,
+                             name: #"\typeout{bare}"#]
+                func check(_ expected: String, reuse: Bool) throws {
+                    let actual = try cache.compileProject(entry: "main.tex", files: files, engineProfile: profile)
+                    XCTAssertTrue(actual.document.messages.contains(expected))
+                    XCTAssertEqual(actual.document.inputs, ["main.tex", expected == "tex" ? name + ".tex" : name])
+                    XCTAssertEqual(cache.reusedLastCompilation, reuse)
+                    let fresh = try Baren.compileProject(entry: "main.tex", files: files, engineProfile: profile)
+                    XCTAssertEqual(try Baren.json(actual.document), try Baren.json(fresh.document))
+                    XCTAssertEqual(actual.auxiliary.files, fresh.auxiliary.files)
+                }
+                try check("bare", reuse: false)
+                files[name + ".tex"] = #"\typeout{tex}"#
+                try check("tex", reuse: false)
+                files[name] = #"\typeout{changed}"#
+                try check("tex", reuse: true)
+                files[name + ".tex"] = nil
+                try check("changed", reuse: false)
             }
-            try check("bare", reuse: false)
-            files["optional.tex"] = #"\typeout{tex}"#
-            try check("tex", reuse: false)
-            files["optional"] = #"\typeout{changed}"#
-            try check("tex", reuse: true)
-            files["optional.tex"] = nil
-            try check("changed", reuse: false)
         }
     }
 

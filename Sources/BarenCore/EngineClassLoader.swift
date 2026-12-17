@@ -989,6 +989,18 @@ extension EngineJob {
 }
 
 extension EngineJob {
+    /// Probe and read may be separated by arbitrary branch and hook code.
+    /// Compute the preferred spelling in both places, never saving a file
+    /// handle or its contents. A suffix must not turn an invalid path into
+    /// a valid one or displace a raw hit near the byte limit.
+    func preferredConditionalInputPath(_ name: String) -> String? {
+        guard engineProfile == .dvi || engineProfile == .pdfTeX,
+              !name.hasSuffix("/"), let last = name.split(separator: "/").last,
+              last != ".", last != "..", (try? ProjectInputs.relativePath(name)) != nil else { return nil }
+        let first = defaultPrimitiveInputPath(name)
+        return first != name && first.utf8.count <= 1024 ? first : nil
+    }
+
     /// The success branch executes before InputIfFileExists reads the file.
     /// Absence is a branch result. Invalid paths and unreadable data are errors.
     func conditionalInput(load: Bool) throws {
@@ -1016,19 +1028,14 @@ extension EngineJob {
             ? try sanitizedLaTeXFilename(rawName, context: "conditional") : rawName
         func lookup(_ source: String, fromPathList: Bool = false) throws -> String? {
             let last = source.split(separator: "/").last ?? ""
+            let dotted = last.contains(".")
             let candidates: [String]
-            if last.contains(".") {
-                candidates = [source]
+            if let first = preferredConditionalInputPath(source) {
+                candidates = [first, source]
             } else {
-                let suffixed = source + ".tex"
-                // latex and pdflatex prefer the .tex sibling at each search
-                // location. Preserve the standard and Japanese profile order.
-                // If the suffix would exceed the path budget, a raw hit can
-                // still succeed; a direct miss must keep its original error.
-                let texFirst = explicitDriver
-                    && !last.isEmpty && !source.hasSuffix("/")
-                    && (try? ProjectInputs.relativePath(suffixed)) != nil
-                candidates = texFirst ? [suffixed, source] : [source, suffixed]
+                // Keep legacy bare-first order and the original error for
+                // an extensionless direct miss that exhausts the byte budget.
+                candidates = dotted ? [source] : [source, source + ".tex"]
             }
             for candidate in candidates {
                 // Optional list entries can be outside the virtual project or
@@ -1036,7 +1043,9 @@ extension EngineJob {
                 // spelling, including any suffix, before consulting storage.
                 // Direct requests and errors on eligible reads still throw.
                 if fromPathList, (try? ProjectInputs.relativePath(candidate)) == nil { continue }
-                if try virtualSource(candidate) != nil { return candidate }
+                // LaTeX retains a dotted logical name in the hook, file list
+                // and @filef@und even when TeX opens its .tex sibling.
+                if try virtualSource(candidate) != nil { return dotted ? source : candidate }
             }
             return nil
         }

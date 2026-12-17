@@ -1122,10 +1122,12 @@ final class EngineJob {
         }
     }
 
-    func readFile(_ name: String, makeAtLetter: Bool = false) throws {
+    func readFile(_ name: String, makeAtLetter: Bool = false, preferring preferred: String? = nil) throws {
         let input: ResolvedInput
         do {
-            guard let file = try virtualSource(name) else { throw BarenError("Cannot read input: " + name) }
+            guard let file = try preferred.flatMap({ try virtualSource($0) }) ?? virtualSource(name) else {
+                throw BarenError("Cannot read input: " + name)
+            }
             input = file
         }
         catch let error as BarenError { throw fail(error.description) }
