@@ -2846,7 +2846,7 @@ struct ParagraphLayout {
         }
     }
 
-    private mutating func packPage(at point: PageBreakPoint, withBottomFill: Bool) throws {
+    private mutating func packPage(at point: PageBreakPoint) throws {
         packedInsertionGlue = nil
         let cut = point.cut
         if let makeColumnTopGlue {
@@ -2877,53 +2877,47 @@ struct ParagraphLayout {
                 packedSeparator = FootnoteSeparator()
             }
         }
-        let last = boxCount > 0 ? boxes[boxCount - 1] : nil
-        let base = (last?.cumulativeFlex ?? PageFlex()) + point.trailingFlex
-        var bodyFlex = base
-        if withBottomFill { bodyFlex.fil += sp }
-        if let skip = outputFootnoteSkip { try bodyFlex.add(skip) }
-        var all = bodyFlex
-        if placesFootnotes {
-            for note in columnFootnotes { try note.addUnboxedGlue(to: &all) }
+        // clearpage can wrap an otherwise empty body to the frozen
+        // page goal before ejecting a column containing only insertions.
+        let packing = try measureColumn(at: point, emptyBody: stockEmptyFootnoteBody(at: point)).packing
+        if let start = packing.footnoteStart {
+            packedFootnoteTop = try start.position(from: top - firstBaselineOffset, using: packing.set)
+            if packing.delta != 0 { packedInsertionGlue = (packing.set, start.flex) }
         }
-        if raggedBottom { all.fil += 7 }
-        var topFlex = PageFlex()
-        try topFlex.add(columnTopGlue)
-        all = all + topFlex
-        var beforeBody = topFlex
-        // LaTeX packs the chosen body to colht even when a manual vsize
-        // assignment made TeX choose an earlier breakpoint.
-        let packingGoal = assignedColumnHeight ?? (columnPackingGoal + (holdingInserts > 0 ? footnoteReserve : 0))
-        var delta = packingGoal - (last.map(total(at:)) ?? 0) - point.widthFromBaseline - columnTopGlue.widthSP
+        if let adjustment = packing.bodyAdjustment {
+            try adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
+                                 through: cut, boxes: boxes, verticalIOFlex: verticalIOFlex)
+        }
+    }
+
+    /// Read the live glue and lists at each stage. Between packing the
+    /// body and placing the floats the output routine can change registers.
+    private func measureColumn(at point: PageBreakPoint?, emptyBody: Int64)
+        throws -> (packing: ColumnPacking, above: FloatListMetrics, below: FloatListMetrics) {
+        let count = point?.cut.boxes ?? 0
+        let last = count > 0 ? boxes[count - 1] : nil
+        var flex = (last?.cumulativeFlex ?? PageFlex()) + (point?.trailingFlex ?? PageFlex())
+        if point?.bottomFill == true { flex.fil += sp }
+        let notes = try outputFootnoteSkip.map {
+            try ColumnPacking.Footnotes(skip: $0, totalHeight: outputFootnoteHeight, notes: columnFootnotes)
+        }
+        let start = try ColumnSpan(columnTopGlue)
+        let above = try FloatListMetrics(topFloats, active: floatGlues)
+        let below = try FloatListMetrics(bottomFloats, active: floatGlues)
+        let goal, height: Int64
         if placesFootnotes || !topFloats.isEmpty || !bottomFloats.isEmpty {
-            let above = try FloatListMetrics(topFloats, active: floatGlues)
-            let below = try FloatListMetrics(bottomFloats, active: floatGlues)
-            let origin = top - firstBaselineOffset
-            // LaTeX's clearpage wraps an otherwise empty body to the frozen
-            // page goal before ejecting a column containing only insertions.
-            let body = packedBodyHeight(last, at: point, ifEmpty: stockEmptyFootnoteBody(at: point))
-            delta = packedColumnHeight - columnTopGlue.widthSP - body - above.height - below.height - outputFootnoteHeight
-            all = all + above.flex + below.flex
-            beforeBody = topFlex + above.flex
-            if let skip = outputFootnoteSkip {
-                // pLaTeX combines floats and inserts \@textbottom before
-                // unboxing \footins. LaTeX appends both after the notes.
-                var prefix = topFlex + above.flex + bodyFlex
-                if japaneseOutput {
-                    prefix = prefix + below.flex
-                    if raggedBottom { prefix.fil += 7 }
-                }
-                let margins = japaneseOutput ? above.height + below.height : 0
-                let set = PageGlueSet(delta: delta, flex: all)
-                packedFootnoteTop = try origin + columnTopGlue.widthSP + body + margins + skip.widthSP + set.offset(prefix)
-                if delta != 0 { packedInsertionGlue = (set, prefix) }
-            }
+            goal = packedColumnHeight
+            height = packedBodyHeight(last, at: point, ifEmpty: emptyBody)
+        } else {
+            // A manual vsize can force an earlier break. The assigned
+            // column height still determines the size of the packed box.
+            goal = assignedColumnHeight ?? (columnPackingGoal + (holdingInserts > 0 ? footnoteReserve : 0))
+            height = (last.map(total(at:)) ?? 0) + (point?.widthFromBaseline ?? 0)
         }
-        guard delta != 0 || columnTopGlue.widthSP != 0 else { return }
-        let adjustment = ColumnGlueAdjustment(top: columnTopGlue.widthSP, beforeBody: beforeBody,
-                                              set: PageGlueSet(delta: delta, flex: all))
-        try adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
-                             through: cut, boxes: boxes, verticalIOFlex: verticalIOFlex)
+        let packing = ColumnPacking(goal: goal, top: start, above: ColumnSpan(above),
+                                    body: ColumnSpan(height: height, flex: flex), below: ColumnSpan(below),
+                                    notes: notes, raggedBottom: raggedBottom, japanese: japaneseOutput)
+        return (packing, above, below)
     }
 
     private func outputDimensions(at observed: PageBreakPoint? = nil) -> StandardOutputDimensions {
@@ -3146,7 +3140,7 @@ struct ParagraphLayout {
         try startStandardOutput(at: point, dimensions: dimensions)
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
-        try packPage(at: point, withBottomFill: point.bottomFill)
+        try packPage(at: point)
         let next = try completeSelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
         outputCompleted = true
         return next
@@ -6677,46 +6671,23 @@ extension ParagraphLayout {
         guard !topBoxes.isEmpty || !bottomBoxes.isEmpty else { return }
         let body = pages[page]
         var placed = BarenPage(widthSP: body.widthSP, heightSP: body.heightSP)
-        let above = try FloatListMetrics(topBoxes, active: floatGlues)
-        let below = try FloatListMetrics(bottomBoxes, active: floatGlues)
-        let last = breakPoint.flatMap { $0.cut.boxes > 0 ? boxes[$0.cut.boxes - 1] : nil }
+        let (packing, above, below) = try measureColumn(at: breakPoint, emptyBody: 0)
         let pageTop = top - firstBaselineOffset
-        let bodyHeight = packedBodyHeight(last, at: breakPoint, ifEmpty: 0)
-        var bodyFlex = (last?.cumulativeFlex ?? PageFlex()) + (breakPoint?.trailingFlex ?? PageFlex())
-        if breakPoint?.bottomFill == true { bodyFlex.fil += sp }
-        var noteFlex = PageFlex()
-        if let skip = outputFootnoteSkip {
-            try noteFlex.add(skip)
-            for note in columnFootnotes { try note.addUnboxedGlue(to: &noteFlex) }
-        }
-        var all = above.flex + bodyFlex + below.flex + noteFlex
-        if raggedBottom { all.fil += 7 }
-        var topFlex = PageFlex()
-        try topFlex.add(columnTopGlue)
-        all = all + topFlex
-        let adjustment = PageGlueSet(delta: packedColumnHeight - columnTopGlue.widthSP - above.height
-            - bodyHeight - outputFootnoteHeight - below.height, flex: all)
-
-        var position = pageTop + columnTopGlue.widthSP, prefix = topFlex
+        var cursor = packing.top
         for (i, box) in topBoxes.enumerated() {
-            if i > 0 { position += above.floatGap.widthSP; try prefix.add(above.floatGap) }
-            placed.appendContents(of: box.material, x: left, y: try position + adjustment.offset(prefix))
-            position += box.height
+            if i > 0 { cursor = try cursor + ColumnSpan(above.floatGap) }
+            let y = try cursor.position(from: pageTop, using: packing.set)
+            placed.appendContents(of: box.material, x: left, y: y)
+            cursor.height += box.height
         }
         // The page packer has already applied the cumulative stretch to the body.
         placed.appendContents(of: body, x: 0, y: above.height)
-        position = pageTop + columnTopGlue.widthSP + above.height + bodyHeight
-        prefix = topFlex + above.flex + bodyFlex
-        if !japaneseOutput {
-            position += outputFootnoteHeight
-            prefix = prefix + noteFlex
-        }
+        cursor = packing.beforeBottomFloats
         for (i, box) in bottomBoxes.enumerated() {
-            let gap = i == 0 ? below.textGap : below.floatGap
-            position += gap.widthSP
-            try prefix.add(gap)
-            placed.appendContents(of: box.material, x: left, y: try position + adjustment.offset(prefix))
-            position += box.height
+            cursor = try cursor + ColumnSpan(i == 0 ? below.textGap : below.floatGap)
+            let y = try cursor.position(from: pageTop, using: packing.set)
+            placed.appendContents(of: box.material, x: left, y: y)
+            cursor.height += box.height
         }
         pendingIO[page] = topBoxes.flatMap(\.writes) + (pendingIO[page] ?? []) + bottomBoxes.flatMap(\.writes)
         pages[page] = placed
