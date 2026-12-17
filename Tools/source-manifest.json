@@ -2608,8 +2608,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 401557,
-      "sha256": "9d76ca1ea5c1598c95548eed31cdfa7b0f4baeb2505d4cb7382d1760fdfe6211",
+      "bytes": 406234,
+      "sha256": "dae971c18142807677bfaebfa1a0de62e5dffb83f72c29a083a730f3c65aaddb",
       "mode": "100644"
     },
     {
@@ -5182,8 +5182,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BottomFloatDepthTests.swift",
-      "bytes": 21523,
-      "sha256": "08d346a67d2bf94e28ce5c7ba017a2f6a0caca43e7fd1f8722385bc848634cbd",
+      "bytes": 29828,
+      "sha256": "b4285a4a6a4cd25a654ea565ce2eec1008b8904ff4335a815f2ad5fb8df93ba9",
       "mode": "100644"
     },
     {
