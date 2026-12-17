@@ -37,6 +37,22 @@ final class IncludePartTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(fresh.auxiliary.files["parts/b.aux"]).contains(#"\newlabel{b}{{1}{2}"#))
     }
 
+    func testExcludedChapterKeepsItsLabelsDuringARerunOfAnotherChapter() throws {
+        let full = try build(head + body, files: parts)
+        var prior = full.auxiliary.files
+        prior["parts/b.tex"] = #"\setcounter{itemno}{4}"# + parts["parts/b.tex"]!
+        let partial = try build(head + #"\includeonly{parts/b}"# + body, files: prior)
+        XCTAssertEqual(partial.auxiliary.status, .stable)
+        XCTAssertEqual(partial.auxiliary.passes, 2)
+        XCTAssertEqual(partial.auxiliary.unresolved, [])
+        XCTAssertNil(partial.auxiliary.files["parts/a.aux"])
+        XCTAssertFalse(partial.document.inputs.contains("parts/a.tex"))
+        XCTAssertEqual(partial.document.pages.count, 2)
+        XCTAssertEqual(partial.document.pages.first?.runs.map(\.text).joined(), "First:1,last:5.")
+        // The skipped chapter's checkpoint restores the logical page counter.
+        XCTAssertTrue(try XCTUnwrap(partial.auxiliary.files["parts/b.aux"]).contains(#"\newlabel{b}{{5}{3}"#))
+    }
+
     func testChangedChildAloneDrivesReruns() throws {
         let full = try build(head + body, files: parts)
         var inputs = parts.merging(full.auxiliary.files) { _, new in new }

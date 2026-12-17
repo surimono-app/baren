@@ -43,6 +43,43 @@ final class AuxiliaryWriteConvergenceTests: XCTestCase {
         XCTAssertEqual(output.auxiliary.files["main.aux"], "\\gdef\\saved{2}\n")
     }
 
+    func testCycleOutranksPassLimitOnItsFinalStep() throws {
+        let body = #"""
+        \noindent\saved
+        \count255=\saved\relax
+        \ifnum\count255<2\relax\advance\count255 1\relax
+          \immediate\write\@auxout{\string\gdef\string\saved{\the\count255}}\fi
+        """#
+        let earlier = try compile(body, limit: 2, files: ["main.aux": ""])
+        XCTAssertEqual(earlier.auxiliary.status, .passLimit)
+        XCTAssertNil(earlier.auxiliary.cycleLength)
+        XCTAssertTrue(earlier.document.messages.contains("Cross-references did not stabilize by pass 2"))
+        let cycle = try compile(body, limit: 3, files: ["main.aux": ""])
+        XCTAssertEqual(cycle.auxiliary.status, .cycle)
+        XCTAssertEqual(cycle.auxiliary.cycleLength, 3)
+        XCTAssertEqual(cycle.auxiliary.unstableFiles, ["main.aux"])
+        XCTAssertTrue(cycle.document.messages.contains("Cross-reference cycle detected"))
+        XCTAssertFalse(cycle.document.messages.contains("Cross-references did not stabilize by pass 3"))
+    }
+
+    func testEquivalentStringsWithDifferentUTF8StillNeedANewPass() throws {
+        let composed = "\u{E9}", decomposed = "e\u{301}"
+        XCTAssertEqual(composed, decomposed)
+        XCTAssertFalse(composed.utf8.elementsEqual(decomposed.utf8))
+        let initial = "\\gdef\\saved{" + decomposed + "}\n"
+        let final = "\\gdef\\saved{" + composed + "}\n"
+        let source = #"\noindent X\immediate\write\@auxout{\string\gdef\string\saved{"# + composed + "}}"
+        let first = try compile(source, limit: 1, files: ["main.aux": initial])
+        XCTAssertEqual(first.auxiliary.status, .passLimit)
+        XCTAssertEqual(first.auxiliary.unstableFiles, ["main.aux"])
+        let last = try compile(source, limit: 2, files: ["main.aux": initial])
+        XCTAssertEqual(last.auxiliary.status, .stable)
+        XCTAssertEqual(last.auxiliary.passes, 2)
+        XCTAssertNil(last.auxiliary.unstableFiles)
+        let contents = try XCTUnwrap(last.auxiliary.files["main.aux"])
+        XCTAssertTrue(contents.utf8.elementsEqual(final.utf8))
+    }
+
     func testCustomRecordsDetectCyclesIncludingAPassWithNoNewWrite() throws {
         let always = #"""
         \noindent\saved
