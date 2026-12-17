@@ -169,7 +169,7 @@ struct ParagraphLayout {
     // build a later page from the same paragraph or float flush.
     var applyPhysicalOutput: (([StandardOutputTransition]) throws -> TeXGlue?)?
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
-    var endStandardOutput: ((Int?) throws -> TeXGlue?)?
+    var endStandardOutput: ((Int?) throws -> FootnoteRegisters?)?
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
     var needsLiveColumnStart: (() throws -> Bool)?
@@ -655,7 +655,8 @@ struct ParagraphLayout {
     mutating func build(_ engine: EngineResult, fromEvent: Int = 0) throws -> PageDocument {
         firstLaTeXCaseConversionForTimes = engine.firstLaTeXCaseConversionForTimes
         outputHistory.prepareReplay(engine.pageOutput, liveHeads: packClassHead != nil,
-                                    liveTops: makeColumnTopGlue != nil, liveSeparators: makeFootnoteSeparator != nil)
+                                    liveTops: makeColumnTopGlue != nil, liveSeparators: makeFootnoteSeparator != nil,
+                                    liveAdmissions: endStandardOutput != nil)
         for event in engine.events[fromEvent...] { try consume(event) }
         guard packedFloat == nil else { throw BarenError("Unsubmitted \\@endfloatbox material") }
         try drainSourceSkips()
@@ -671,6 +672,7 @@ struct ParagraphLayout {
             throw BarenError("Unprocessed native source contributions at document completion")
         }
         try flushFloatPages()
+        try outputHistory.validateReplay()
         if textFaces.profile == .computerModern {
             var glyphBudget = 250_000
             for i in pages.indices { pages[i] = try expandStockText(in: pages[i], budget: &glyphBudget) }
@@ -2774,11 +2776,15 @@ struct ParagraphLayout {
         if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyWrite) }
     }
 
-    private mutating func resumeHeldInsertions(_ held: HeldInsertions) throws {
+    private mutating func resumeHeldInsertions(_ held: HeldInsertions, live: FootnoteRegisters?) throws {
+        let registers = try outputHistory.heldFootnoteRegisters(for: held.notes, live: live)
         restorePrefix(held.prefix, at: 0)
         nativeColumnNodes.insert(contentsOf: held.native, at: 0)
         recordClearWrite()
-        for note in held.notes { try admitVerticalFootnote(note) }
+        for var note in held.notes {
+            if let registers { note.readmit(using: registers) }
+            try admitVerticalFootnote(note)
+        }
         observeVerticalNode(nil)
         // The kernel returns \vbox{}\clearpage after a lone left column.
         // Its empty partner consumes the returned writes before the next
@@ -3717,7 +3723,7 @@ struct ParagraphLayout {
 
     @discardableResult
     private mutating func finishStandardOutput(closeEntry: Bool = true,
-                                               carriedInsertionRegister: Int? = nil) throws -> TeXGlue? {
+                                               carriedInsertionRegister: Int? = nil) throws -> FootnoteRegisters? {
         if let applyPhysicalOutput {
             if let skip = try applyPhysicalOutput(takeStandardOutputTransitions()) {
                 pageGlues["topskip"] = skip
@@ -3939,10 +3945,10 @@ struct ParagraphLayout {
             try recordPhysicalPage(at: index, writes: material.writes, outputMarks: material.outputMarks,
                                    observed: observed, fullWidthFloatPage: fullWidthFloatPage)
         }
-        let carryGlue = try finishStandardOutput(closeEntry: !floatOnly,
-                                                   carriedInsertionRegister: carriedInsertionRegister)
+        let registers = try finishStandardOutput(closeEntry: !floatOnly,
+                                                  carriedInsertionRegister: carriedInsertionRegister)
         outputCompleted = true
-        return carryGlue
+        return registers?.skip
     }
 
     // A first column retains its own writes and marks. Only a complete
@@ -6981,10 +6987,10 @@ extension ParagraphLayout {
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
         try flushFloatPages(inClearOutput: true, heldMarks: held == nil ? nil : texMarks)
-        try finishStandardOutput()
+        let live = try finishStandardOutput(carriedInsertionRegister: held?.notes.first?.insertion?.register)
         outputCompleted = true
         let needsPartner = firstColumn != nil || columnHeading != nil
-        if let held { try resumeHeldInsertions(held) }
+        if let held { try resumeHeldInsertions(held, live: live) }
         if needsPartner {
             try completePendingSheet()
             try clearStandardOutput()
