@@ -21,36 +21,6 @@ private struct OpenHorizontalBox {
     let source: SourcePoint
 }
 
-// Fragment offsets in packed boxes refer to their original child list.
-// Walk it iteratively so a nested box gets its own DVI push and pop. A
-// flattened interval would let its last character change the next H.S.
-private struct DVIBoxCursor {
-    private struct Level {
-        let tag: DVIBoxIdentity
-        let start: Int
-        let end: Int
-        let children: [Int: ParagraphWord.PackedSpan]
-    }
-    private var active: [Level] = []
-
-    mutating func box(at index: Int, in word: ParagraphWord) throws -> DVIBoxIdentity? {
-        while let top = active.last, index >= top.end { active.removeLast() }
-        while true {
-            let parent = active.last
-            let spans = parent?.children ?? word.packedSpans
-            guard let span = spans[index - (parent?.start ?? 0)], !span.isDiscretionaryReplacement else {
-                return parent?.tag
-            }
-            guard span.count > 0,
-                  index + span.count <= (parent?.end ?? word.fragments.count) else {
-                throw BarenError("Unsupported nested DVI box structure")
-            }
-            active.append(Level(tag: DVIBoxIdentity(parent: parent?.tag), start: index, end: index + span.count,
-                                children: span.raw?.packedSpans ?? [:]))
-        }
-    }
-}
-
 // Box lists built in a running field normally die with its measurement
 // layout. A global strut retains packed descendants as well as the raw
 // nodes for unboxing. Retain only reachable material created on this page.
@@ -4760,6 +4730,27 @@ struct ParagraphLayout {
         }
     }
 
+    private mutating func paintWord(_ word: ParagraphWord, using placement: inout ParagraphLinePlacement,
+                                    height: Int64, depth: Int64, role: String) throws {
+        var cursor = DVIBoxCursor()
+        let track = trackDVIBoxes && packingLine == nil && !word.packedSpans.isEmpty
+        for (index, original) in word.fragments.enumerated() {
+            let tag = track ? try cursor.box(at: index, in: word) : nil
+            let runStart = tag == nil ? 0 : (pages.last?.runs.count ?? 0)
+            let ruleStart = tag == nil ? 0 : (pages.last?.rules.count ?? 0)
+            let (fragment, x, width) = try placement.place(original, height: height, depth: depth)
+            if let leader = fragment.leader {
+                try drawLeader(leader, from: x, width: width, role: role, point: fragment.source)
+            } else {
+                try drawFragment(fragment, at: x, role: role)
+            }
+            if let tag, let page = pages.indices.last {
+                for r in runStart..<pages[page].runs.count { pages[page].runs[r].dviBox = tag }
+                for r in ruleStart..<pages[page].rules.count { pages[page].rules[r].dviBox = tag }
+            }
+        }
+    }
+
     private mutating func drawLeader(_ leader: HorizontalLeader, from start: Int64, width: Int64, role: String, point: SourcePoint) throws {
         let parts = try leaderPacking.expand(leader, from: start, width: width, origin: left, point: point, size: size)
         var x = start
@@ -5784,8 +5775,6 @@ struct ParagraphLayout {
             pendingSpacing.consumeGeometry()
             verticalTail.clearGlue()
             observeVerticalNode(1)
-            let margins = selected.margins
-            var adjustment = margins?.adjustment ?? selected.adjustment
             let lineMeasure = selected.measure ?? LineMeasure(indentSP: 0, widthSP: measure)
             if packedParagraphLines != nil { packingLine = ParagraphWord() }
             if capturesNativeLines,
@@ -5801,44 +5790,22 @@ struct ParagraphLayout {
             }
             lineMigrations.beginLine()
             defer { lineMigrations.endLine() }
-            var x = left + lineMeasure.indentSP + (try adjustment?.width(of: paragraphParameters.lineSettings.left) ?? 0)
-            x -= margins?.left ?? 0
+            var placement = try ParagraphLinePlacement(line: selected, origin: left + lineMeasure.indentSP,
+                                                       leftSkip: paragraphParameters.lineSettings.left)
             let contents = ParagraphLineContents(words, in: selected.range)
             let rawLine = packedParagraphLines != nil && !plan.hasUnretainedDiscretionaries
                 ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
                                            fallbackSource: packedParagraphSource) : nil
-            if centered { x += (measure - contents.naturalWidth + 1) / 2 }
+            if centered { placement.center(naturalWidth: contents.naturalWidth, in: measure) }
             for i in contents.words.indices {
-                if i > contents.words.startIndex {
-                    if words[i].independentlyRoundedJapaneseGlue {
-                        var single = selected.adjustment
-                        x += try single?.width(of: words[i].leadingGlue) ?? words[i].gapBefore
-                    } else { x += try adjustment?.width(of: words[i].leadingGlue) ?? words[i].gapBefore }
-                    for glue in words[i].additionalLeading { x += try adjustment?.width(of: glue) ?? glue.widthSP }
-                }
-                var cursor = DVIBoxCursor()
-                let track = trackDVIBoxes && packingLine == nil && !words[i].packedSpans.isEmpty
-                for (index, original) in words[i].fragments.enumerated() {
-                    let tag = track ? try cursor.box(at: index, in: words[i]) : nil
-                    let runStart = tag == nil ? 0 : (pages.last?.runs.count ?? 0)
-                    let ruleStart = tag == nil ? 0 : (pages.last?.rules.count ?? 0)
-                    var fragment = original
-                    fragment.resolveRule(height: height, depth: depth)
-                    if fragment.formula != nil, var live = adjustment {
-                        try fragment.packInlineMath(using: &live)
-                        adjustment = live
-                    }
-                    let width = try fragment.flexGlue.flatMap { try adjustment?.width(of: $0) } ?? fragment.width
-                    if let leader = fragment.leader { try drawLeader(leader, from: x, width: width, role: role, point: fragment.source) }
-                    else { try drawFragment(fragment, at: x, role: role) }
-                    if let tag, let page = pages.indices.last {
-                        for r in runStart..<pages[page].runs.count { pages[page].runs[r].dviBox = tag }
-                        for r in ruleStart..<pages[page].rules.count { pages[page].rules[r].dviBox = tag }
-                    }
-                    x += width
-                }
+                let word = contents.words[i]
+                if i > contents.words.startIndex { try placement.addSpace(before: word) }
+                try paintWord(word, using: &placement, height: height, depth: depth, role: role)
             }
+            // Contents is a slice of these same words with leading discardables
+            // removed. The selected breakpoint belongs to the untrimmed range.
             if end < words.count, let hyphen = words[end - 1].hyphenAtBreak {
+                let x = placement.x
                 if packedParagraphLines != nil { try drawFragment(hyphen, at: x, role: role) }
                 if capturedNativeLine != nil {
                     // The ordinary path emits this glyph directly, so retain
@@ -5849,7 +5816,7 @@ struct ParagraphLayout {
                                    advanceSP: hyphen.width, role: role, link: hyphen.link, source: hyphen.source,
                                    fontFace: hyphen.font == .regular ? nil : hyphen.font)
                 pages[pages.count - 1].appendRun(run)
-                x += hyphen.width
+                placement.addHyphen(hyphen)
             }
             if var packed = packingLine {
                 let width = lineMeasure.indentSP + lineMeasure.widthSP
@@ -5868,7 +5835,7 @@ struct ParagraphLayout {
                 capturedNativeLine = nil
                 let actualMeasure = flushingOuterVerticalBox ? LineMeasure(indentSP: 0, widthSP: captured.width) : lineMeasure
                 try deliverNativeLine(captured, measure: actualMeasure, height: height, depth: depth,
-                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw, marginPacked: margins != nil,
+                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw, marginPacked: selected.margins != nil,
                                       source: line.lazy.compactMap { $0.fragments.first?.source }.first)
             }
             if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
@@ -5877,11 +5844,7 @@ struct ParagraphLayout {
                 }
                 nativeColumnNodes.append(.box(material))
             }
-            if let margins {
-                x -= margins.right
-                if end == words.count { x += try adjustment?.width(of: paragraphParameters.lineSettings.lastLineFill) ?? 0 }
-                x += try adjustment?.width(of: paragraphParameters.lineSettings.right) ?? 0
-            }
+            let x = try placement.endPosition(final: end == words.count, settings: paragraphParameters.lineSettings)
             let lastWidth = x - left
             let excess = x - left - lineMeasure.indentSP - lineMeasure.widthSP
             if excess > 0 && warnings.count < 100 {

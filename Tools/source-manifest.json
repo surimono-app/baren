@@ -1144,8 +1144,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIBoxRange.swift",
-      "bytes": 2491,
-      "sha256": "81c17a76d1a83c6372fc3811d0165352dce05384f7ba0c3909edff1d297b5964",
+      "bytes": 3782,
+      "sha256": "223e26417ab04b79f911c1a7e902191a6c0648e448472d6ae3ca65e6daa5d6cc",
       "mode": "100644"
     },
     {
@@ -2542,8 +2542,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 411923,
-      "sha256": "d1428fc37477d42a4d51f0b58d6b8b57edadedc073430ea08a5bcce8efde8262",
+      "bytes": 410109,
+      "sha256": "cb18b9ab81f0bb402fa68ef76ddcfe825eb68a0f329e786df1c110e129dff95f",
       "mode": "100644"
     },
     {
@@ -2820,6 +2820,12 @@
       "path": "Sources/BarenCore/ParagraphLineContents.swift",
       "bytes": 7308,
       "sha256": "5c74e72ad0f4aebbf576b7fb65dd357474cf081d3d6d8f73526b3506cfa15ed1",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/ParagraphLinePlacement.swift",
+      "bytes": 2627,
+      "sha256": "01c8a93a2c482a2e08848342c2a2b283ec4e9c64fe44d2ec0e9e27200df658c8",
       "mode": "100644"
     },
     {
@@ -5217,6 +5223,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/DVIBoxCursorTests.swift",
+      "bytes": 1938,
+      "sha256": "3775b33707e31573d868395cd8c4373ea4368facd6c69a207efb5c9436dbb152",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/DVIColorComponentsTests.swift",
       "bytes": 11786,
       "sha256": "7619d91a839cc99061a1d703e7d9661980750e9eae74d26899d7302a2a7eb8d4",
@@ -6816,6 +6828,12 @@
       "path": "Tests/BarenCoreTests/ParagraphLineContentsTests.swift",
       "bytes": 5715,
       "sha256": "12b31e3032d9677caeee12ffc51d7f71fa56d61aa988876682a4b54f48f51e18",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ParagraphLinePlacementTests.swift",
+      "bytes": 6187,
+      "sha256": "0bb73f5847f6add50672905b0e888dffbc654212430fe31f12c2ad17da535fb7",
       "mode": "100644"
     },
     {
