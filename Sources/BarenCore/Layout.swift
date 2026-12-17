@@ -1065,8 +1065,7 @@ struct ParagraphLayout {
             } else if word.fragments.isEmpty, lastHorizontalGlue != nil {
                 if !word.additionalLeading.isEmpty { word.additionalLeading.removeLast() }
                 else {
-                    word.gapBefore = 0; word.gapStretch = 0; word.gapShrink = 0
-                    word.hasLeadingInterwordGlue = false
+                    word.clearLeadingGap()
                 }
                 if horizontalBoxes.isEmpty { try undoRemovedGlueBreak() }
             } else if !horizontalBoxes.isEmpty, let last = word.fragments.last,
@@ -4938,10 +4937,7 @@ struct ParagraphLayout {
                 // unskip and retain the original width on unbroken lines.
                 if case .word? = word.glueBreakOrigin, !words[index].endsWithExplicitPenalty,
                    let glue = lastHorizontalGlue, word.retainedJapaneseTail == nil {
-                    word.gapBefore = 0
-                    word.gapStretch = 0
-                    word.gapShrink = 0
-                    word.hasLeadingInterwordGlue = false
+                    word.clearLeadingGap()
                     word.additionalLeading = [TeXGlue(widthSP: correction.width), glue]
                     word.hasUnretainedLeadingMaterial = true
                     word.glueBreakOrigin = .explicitKern(correction)
@@ -5565,13 +5561,26 @@ struct ParagraphLayout {
         if word.fragments.isEmpty, word.retainedJapaneseTail == nil, lastHorizontalGlue != nil,
            !word.additionalLeading.isEmpty, let source = words.last?.fragments.last?.source {
             word.additionalLeading.removeLast()
+            // A kern only offered a breakpoint because glue followed it.
+            // Removing the sole glue also removes that synthetic break.
+            if case .leadingKern? = word.glueBreakOrigin, word.additionalLeading.count == 1 {
+                try undoRemovedGlueBreak()
+                word.hasUnretainedLeadingMaterial = true
+            }
             if word.hasLeadingGap || !word.additionalLeading.isEmpty {
                 appendGap(0, at: source)
+                word.emptyDiscardableSegment = words.last?.endsWithExplicitPenalty == true
             }
         }
-        if word.fragments.isEmpty, let last = words.last, last.discretionary != nil, let point = last.fragments.last?.source {
-            // The forced paragraph-end break follows the discretionary, even
-            // if the source ends there and the next line only has a post-list.
+        if word.fragments.isEmpty, let last = words.last, let point = last.fragments.last?.source,
+           last.discretionary != nil || (last.endsWithExplicitPenalty && last.breakPenalty < PageBreakCost.forbidden) {
+            // The breaker forces the end of its last segment. A discretionary
+            // or a penalty is a separate, earlier choice, even if the next
+            // line contains only the post-list or the paragraph fill.
+            if last.endsWithExplicitPenalty, word.hasLeadingGap, lastHorizontalGlue != nil {
+                word.clearLeadingGap() // The terminating fill replaces this last space.
+            }
+            word.emptyDiscardableSegment = last.endsWithExplicitPenalty
             appendGap(0, at: point)
         }
         try finishWord()

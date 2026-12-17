@@ -112,6 +112,13 @@ struct ParagraphWord: Sendable {
         TeXGlue(widthSP: gapBefore, stretch: .init(amountSP: gapStretch), shrink: .init(amountSP: gapShrink))
     }
     var hasLeadingGap: Bool { hasLeadingInterwordGlue || leadingGlue != TeXGlue() }
+    mutating func clearLeadingGap() {
+        gapBefore = 0
+        gapStretch = 0
+        gapShrink = 0
+        hasLeadingInterwordGlue = false
+    }
+
     var trailingGlue: TeXGlue? {
         if let last = fragments.last { return last.flexGlue }
         if leadingEndsInKern { return nil }

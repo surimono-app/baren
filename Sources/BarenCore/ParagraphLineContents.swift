@@ -6,6 +6,8 @@ import BarenParagraph
 struct ParagraphLineContents {
     let words: ArraySlice<ParagraphWord>
     let isFinal: Bool
+    private let emptyLinePenalty: Int64?
+    private var retainsFinalFill: Bool { isFinal && !words.isEmpty }
 
     init(_ paragraph: [ParagraphWord], in range: Range<Int>) {
         var first = range.lowerBound
@@ -14,6 +16,13 @@ struct ParagraphLineContents {
         }
         words = paragraph[first..<range.upperBound]
         isFinal = range.upperBound == paragraph.count
+        // A line between two chosen penalties can consist entirely of
+        // discardables. TeX keeps the breakpoint itself before rightskip.
+        if first == range.upperBound, !range.isEmpty, !isFinal, paragraph[first - 1].endsWithExplicitPenalty {
+            emptyLinePenalty = paragraph[first - 1].breakPenalty
+        } else {
+            emptyLinePenalty = nil
+        }
     }
 
     /// Natural extent of the retained material, without the paragraph skips.
@@ -33,11 +42,12 @@ struct ParagraphLineContents {
     /// Include internal glue, even in math, with the same skip order as hpack.
     func finalPackingBadness(width: Int64, settings: LineBreakSettings) throws -> Int64 {
         guard isFinal else { throw BarenError("Expected the last line of a paragraph") }
-        let natural = settings.left.widthSP + settings.right.widthSP + settings.lastLineFill.widthSP + naturalWidth
+        let fill = retainsFinalFill ? settings.lastLineFill : TeXGlue()
+        let natural = settings.left.widthSP + settings.right.widthSP + fill.widthSP + naturalWidth
         var elasticity = LineElasticity()
         elasticity.add(settings.left)
         elasticity.add(settings.right)
-        elasticity.add(settings.lastLineFill)
+        elasticity.add(fill)
         for i in words.indices {
             if i > words.startIndex {
                 elasticity.add(words[i].leadingGlue)
@@ -56,7 +66,7 @@ struct ParagraphLineContents {
     // packed lines keep their existing explicit unpacking boundary.
     func unadjustedNodes(settings: LineBreakSettings, size: Int64, fallbackSource: SourcePoint?) -> ParagraphWord? {
         let first = words.startIndex, end = words.endIndex
-        guard first < end,
+        guard first < end || emptyLinePenalty != nil || isFinal,
               let point = words.lazy.compactMap({ $0.fragments.first?.source }).first
                 ?? fallbackSource else { return nil }
         var raw = ParagraphWord()
@@ -129,7 +139,11 @@ struct ParagraphLineContents {
                     text: "", source: point, link: nil, size: size, width: 0))
             }
         }
-        if isFinal {
+        if let emptyLinePenalty {
+            raw.fragments.append(Fragment(horizontalPenalty: emptyLinePenalty,
+                text: "", source: point, link: nil, size: size, width: 0))
+        }
+        if retainsFinalFill {
             raw.fragments.append(Fragment(horizontalPenalty: 10_000,
                 text: "", source: point, link: nil, size: size, width: 0))
             appendGlue(settings.lastLineFill)
