@@ -1,4 +1,5 @@
 import BarenParagraph
+import Foundation
 import XCTest
 @testable import BarenCore
 
@@ -48,15 +49,74 @@ final class ParagraphLineBreakerTests: XCTestCase {
         XCTAssertEqual(unbroken[1].fragments.map(\.text), ["B"])
     }
 
-    func testEmptyPostListDiffersFromZeroWidthMaterial() {
+    func testMissingDiscretionaryReferenceCannotBecomeAnEmptyList() {
+        let lists = [DiscretionaryLists(before: 90, after: nil, replacement: nil),
+                     DiscretionaryLists(before: nil, after: 91, replacement: nil),
+                     DiscretionaryLists(before: nil, after: nil, replacement: 92)]
+        for (index, list) in lists.enumerated() {
+            var first = word("A", 10)
+            first.discretionary = list
+            var words = [first, word("B", 10)]
+            XCTAssertThrowsError(try breaker().segments(for: words)) {
+                XCTAssertTrue(String(describing: $0).contains("Missing discretionary"))
+            }
+            let ends = index == 2 ? [2] : [1, 2]
+            XCTAssertThrowsError(try breaker().materialize(&words, at: ends, size: size, fontProfile: .bundled)) {
+                XCTAssertTrue(String(describing: $0).contains("Missing discretionary"))
+            }
+        }
+    }
+
+    func testMissingBoxIsDiagnosedDuringHorizontalAndJapaneseSpacingEvents() throws {
+        let metrics = try TeXFontMetrics(data: Data(PackageResources.barenroman_tfm))
+        let missing = DiscretionaryLists(before: nil, after: nil, replacement: 8)
+        var box = ParagraphLayout(metrics: metrics)
+        try box.consume(.beginHorizontalBox(.natural, leader: false, source))
+        XCTAssertThrowsError(try box.consume(.discretionary(missing, source))) {
+            XCTAssertTrue(String(describing: $0).contains("Missing discretionary"))
+        }
+        var paragraph = ParagraphLayout(metrics: metrics)
+        try paragraph.consume(.text("A", source))
+        try paragraph.consume(.discretionary(missing, source))
+        let font = JapaneseFontSelection(name: "upjisr-h", sizeSP: size)
+        XCTAssertThrowsError(try paragraph.consume(.japaneseGlyph("日", font, source))) {
+            XCTAssertTrue(String(describing: $0).contains("Missing discretionary"))
+        }
+    }
+
+    func testStoredZeroWidthAndJapaneseReplacementsSurviveTheirPackingContexts() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \jfont\j=upjisr-h at 10pt\j
+        \noindent\hbox{a\discretionary{}{}{\kern0pt}b}\par
+        \noindent 日\discretionary{}{}{本}語\par
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                    fontProfile: .computerModern, engineProfile: .upTeX)
+        let text = doc.pages.flatMap(\.runs).map(\.text).joined()
+        XCTAssertTrue(text.contains("ab"), text)
+        XCTAssertTrue(text.contains("日本語"), text)
+    }
+
+    func testMissingContinuationDoesNotTrapWhenInstallingPostBreakMaterial() {
+        var first = word("A", 10)
+        first.discretionary = DiscretionaryLists(before: nil, after: 2, replacement: nil)
+        var words = [first, ParagraphWord()]
+        XCTAssertThrowsError(try breaker().materialize(&words, at: [1, 2], size: size, fontProfile: .bundled)) {
+            XCTAssertTrue(String(describing: $0).contains("Missing continuation"))
+        }
+    }
+
+    func testEmptyPostListDiffersFromZeroWidthMaterial() throws {
         let zero = word("", 0)
         let layout = ParagraphLineBreaker(storedBoxes: [1: zero], penalties: PagePenalties())
         var first = word("A", 3)
         first.discretionary = .empty
-        XCTAssertNil(layout.segments(for: [first])[0].postBreakWidthSP)
-        XCTAssertEqual(breaker().segments(for: [first])[0].penalty, 34)
+        XCTAssertNil(try layout.segments(for: [first])[0].postBreakWidthSP)
+        XCTAssertEqual(try breaker().segments(for: [first])[0].penalty, 34)
         first.discretionary = DiscretionaryLists(before: nil, after: 1, replacement: nil)
-        XCTAssertEqual(layout.segments(for: [first])[0].postBreakWidthSP, 0)
+        XCTAssertEqual(try layout.segments(for: [first])[0].postBreakWidthSP, 0)
     }
 
     func testUnusedAutomaticHyphensJoinOnlyWithinALineAndKeepTheFinalPenalty() throws {
