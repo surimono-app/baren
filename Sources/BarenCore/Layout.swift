@@ -191,13 +191,20 @@ struct ParagraphLayout {
     }
     private(set) var hasPendingNativeSplice = false
 
+    var nativeSpliceEndsInBox: Bool {
+        guard hasPendingNativeSplice, case .appendStoredBox? = pendingNativeSourceTail else { return false }
+        return true
+    }
+
     mutating func queueNativeSplice(_ slice: ArraySlice<EngineEvent>) throws {
         guard canQueueNativeBreakList || hasPendingNativeSplice else {
             throw BarenError("No current custom page for native source splice")
         }
         for event in slice {
             switch event {
-            case .appendStoredBox, .primitiveMark, .penalty, .addVerticalGlue, .verticalKern:
+            case .appendStoredBox, .primitiveMark, .penalty, .addVerticalGlue, .verticalKern,
+                 .verticalLeaders, .deferredIO,
+                 .beginBoxMeasurement, .inlineRule, .storeMeasuredBox:
                 try appendPendingNativeSource(event)
             default: throw BarenError("Unsupported native source splice event")
             }

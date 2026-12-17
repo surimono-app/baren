@@ -387,12 +387,15 @@ extension EngineJob {
               state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
               !explicitOutput.tracksListTail, !explicitOutput.hasPending, !scanningInternalVerticalList,
               pageProbe?.canQueueNativeBreakList == true, pageProbeIndex == events.count else { return false }
-        // Ordinary single breaks keep their existing path. Begin a splice
-        // only when a later break can ship a box after the first break.
+        // A forced break followed by another box must stay on this
+        // builder, even when there is only one break in the list.
         var sawBreak = false
-        var boxAfterBreak = false
-        let continuing = pageProbe?.hasPendingNativeSplice == true
-        var eligible = continuing
+        var eligible = pageProbe?.hasPendingNativeSplice == true
+        // An adjacent list after a box extends an existing column. Keep
+        // its actual glue, leaders, rules and stream nodes on that column
+        // without building the preceding page early. A pending cut alone
+        // cannot establish this context for the following list.
+        let followsBox = pageProbe?.nativeSpliceEndsInBox == true
         // Keep material needing a separate placement or write handoff on
         // the existing path. Never change only a prefix of the source list.
         var afterBox = false
@@ -407,26 +410,42 @@ extension EngineJob {
                     // before the page builder reaches any of its breaks.
                     guard box.rawWrites.allSatisfy(Set(box.writes).contains),
                           box.writes.allSatisfy({ id in
-                              if case .write? = io.storedWrites[id]?.operation { return true }
-                              return false
+                              switch io.storedWrites[id]?.operation {
+                              case .write: return true
+                              case .open, .close: return followsBox
+                              default: return false
+                              }
                           }) else { return false }
                 }
                 afterBox = true
                 needsFollowingBox = false
-                if sawBreak { boxAfterBreak = true }
+                if sawBreak { eligible = true }
             case .penalty(let value) where value <= -10_000:
-                if boxAfterBreak { eligible = true }
                 sawBreak = true
+            case .glue where followsBox, .kern where followsBox, .rule where followsBox:
+                break
+            case .deferredIO(let id, false, _) where followsBox:
+                switch io.storedWrites[id]?.operation {
+                case .write, .open, .close: break
+                default: return false
+                }
             case .glue(let glue, nil):
                 // Keep every individual break opportunity. For example,
                 // paragraph glue and baseline glue can be adjacent, and
                 // a line penalty may precede the next baseline glue.
-                guard continuing, afterBox, glue.stretch.order == 0,
+                guard afterBox, glue.stretch.order == 0,
                       glue.shrink.order == 0 else { return false }
                 needsFollowingBox = true
             case .kern:
-                guard continuing, index > 0, index + 1 < contents.count,
-                      case .box = contents[index - 1], case .box = contents[index + 1] else { return false }
+                // An inner hbox can insert baseline glue after a kern.
+                // The kern then becomes a break opportunity. A trailing
+                // kern still needs a successor outside this list.
+                guard index > 0, index + 1 < contents.count,
+                      case .box = contents[index - 1] else { return false }
+                switch contents[index + 1] {
+                case .box, .glue: needsFollowingBox = true
+                default: return false
+                }
             case .penalty: break
             case .mark, .previousDepth:
                 guard !needsFollowingBox else { return false }
@@ -443,8 +462,13 @@ extension EngineJob {
             case .box(let box): try appendStoredBox(box, at: point, captureOutput: false)
             case .mark(let mark, let whereFrom): emit(.primitiveMark(mark, whereFrom))
             case .penalty(let value): emit(.penalty(value, point))
-            case .glue(let glue, nil): emit(.addVerticalGlue(glue))
+            case .glue(let glue, let leader): emit(.verticalSkip(glue, leader: leader))
             case .kern(let width): emit(.verticalKern(width))
+            case let .rule(width, height, depth, source):
+                let rule = horizontalRuleBox(width: width, height: height, depth: depth, at: source)
+                try appendStoredBox(rule, at: point, captureOutput: false)
+            case let .deferredIO(id, savesPosition, source):
+                try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case .previousDepth: break // Inner assignments are not nodes.
             default: throw fail("Unexpected native unbox contribution")
             }
