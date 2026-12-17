@@ -56,8 +56,7 @@ extension EngineJob {
         guard !checkedTimesProtrusionMetricSizes.contains(size) else { return }
         let stock = TeXInputFile(data: Data(PackageResources.ptmr8t_tfm))
         func check(_ input: ResolvedInput) throws {
-            sourceBytes += input.file.byteCount
-            guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded", at: point) }
+            try chargeInput(input.file.byteCount, for: .data, at: point)
             guard input.file.sameBytes(as: stock) else {
                 throw fail("Conflicting ptmr8t.tfm for stock Times margin protrusion: " + input.origin, at: point)
             }

@@ -72,8 +72,7 @@ extension EngineJob {
         let marker = (39...126).compactMap(Unicode.Scalar.init).first { [11, 12].contains(state.categories[$0]) }
         if !multiline, let marker { text = String(marker) + text + String(marker) }
         guard text.utf8.count <= ProjectInputs.fileLimit else { throw fail("Rescanned token list exceeds input limit") }
-        sourceBytes += text.utf8.count
-        guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded in token-list rescan") }
+        try chargeInput(text.utf8.count, for: .rescan)
         let reader = TeXReader(file: origin.file, text: text, firstLine: origin.line)
         var tokens: [TeXToken] = []
         while let token = try reader.next(categories: state.categories, endLineCharacter: multiline ? state.endLineCharacter : -1) {

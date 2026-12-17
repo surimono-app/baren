@@ -154,10 +154,7 @@ extension EngineJob {
             throw fail("Expected an EPS file in the input project: " + name, at: point)
         }
         let size = input.file.byteCount
-        guard size <= 65_536, sourceBytes <= ProjectInputs.jobLimit - size else {
-            throw fail("EPS input limit exceeded", at: point)
-        }
-        sourceBytes += size
+        try chargeInput(size, for: .eps, at: point)
         try spend(size)
         recordInput(input.path)
         let eps = try EPSArtwork(input.text, at: point)

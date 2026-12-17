@@ -380,7 +380,7 @@ public enum Baren {
             work.passes += 1
             work.executionSteps += job.steps
             work.pushedTokens += job.expansion.allocated
-            work.sourceBytesRead += job.sourceBytes
+            work.sourceBytesRead += job.inputBudget.bytesRead
             work.budgetedTextBytes += job.outputBytes
             var initial = job.refs.initialLists
             initial.merge(job.refs.initialPartAux) { _, value in value }
