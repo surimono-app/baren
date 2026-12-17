@@ -2656,6 +2656,16 @@ struct ParagraphLayout {
             let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: prefix.width,
                                       trailingFlex: pendingSpacing.flex, atGlue: atGlue, contributedDepth: prefix.outputDepth,
                                       hasNativePenaltyNode: hasNativePenaltyNode && recordsNativeColumnNodes)
+            // In internal vertical mode, each interline penalty belongs
+            // to the captured list. Only an outer list that later unboxes
+            // the paragraph can select it for output. Still enforce the
+            // measurement limit at the same candidate boundaries.
+            if let source = packedParagraph?.source {
+                guard breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes) != PageBreakCost.awful else {
+                    throw EngineDiagnostic(point: source, reason: "Paragraph inside vertical box exceeds the permitted height")
+                }
+                return false
+            }
             let triggersOutput = recordBreak(point)
             guard triggersOutput, let selected = breakHistory.best else { return false }
             let selectedHere = breakHistory.bestIsLatest && !atGlue

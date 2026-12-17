@@ -20,6 +20,22 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testPackedInterlinePenaltiesOnlyTriggerOutputWhenUnboxed() throws {
+        let document = try compile(#"""
+        \parindent=0pt\parskip=0pt
+        \setbox2=\vbox{\rightskip=0pt plus1fil\pretolerance10000\clubpenalty0\widowpenalty0
+        \interlinepenalty=-10018\relax \noindent A\penalty-10000 B\penalty-10000 C\par}
+        \typeout{PFX:s=\number\wd2/\number\ht2/\number\dp2}
+        \noindent X\par \unvcopy2\unvbox2
+        \noindent Z\par
+        """#, routine: #"\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#)
+        // latex, pdflatex in DVI mode, platex and uplatex.
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:s=22609920/2020692/0", "PFX:o=-10018", "PFX:o=-10018",
+                        "PFX:o=-10018", "PFX:o=-10018", "PFX:o=-10000"])
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["XA", "B", "CA", "B", "CZ"])
+    }
+
     func testCustomOutputReceivesSpecialVerticalAndComputedInterlinePenalties() throws {
         let document = try compile(#"""
         \interlinepenalty=-10018 \clubpenalty=0 \widowpenalty=0
