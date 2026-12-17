@@ -1721,7 +1721,9 @@ extension EngineJob {
         case "baren@beginfound": try beginFileContext(textArg())
         case "baren@packageinput", "baren@freezeinput": try prepareFileRead(package: name == "baren@packageinput")
         case "baren@restoreinput": try restoreFileRead()
-        case "baren@readfound": try readFile(textArg())
+        case "baren@readfound":
+            let logical = try textArg()
+            try readFile(logical, preferring: preferredConditionalInputPath(logical))
         case "baren@endfound": try endFileContext()
         case "IfFileExists","InputIfFileExists": try conditionalInput(load: name == "InputIfFileExists")
         case "openin": try openInputStream()
