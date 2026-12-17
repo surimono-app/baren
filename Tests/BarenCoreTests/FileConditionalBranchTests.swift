@@ -815,6 +815,234 @@ final class FileConditionalBranchTests: XCTestCase {
         XCTAssertFalse(job.messages.contains("AA:bad"))
     }
 
+    func testPendingTrivialFileHooksHonorTheCapturedMeaning() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\zero{}\let\alias\zero\def\zero{\errmessage{stale}}
+        \afterassignment\alias\IfFileExists{live.cfg}{\typeout{AA:probe}}{}
+        \afterassignment\@empty\InputIfFileExists{live.cfg}{\typeout{AA:read}}{}
+        \protected\long\def\zero{}
+        \afterassignment\zero\InputIfFileExists{missing.cfg}{}{\typeout{AA:miss}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                "main.tex": source, "live.cfg": #"\typeout{AA:body}"#
+            ], engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, ["AA:probe", "AA:read", "AA:body", "AA:miss"])
+        }
+    }
+
+    func testPendingFileAssignmentSelectsBeforeRestoringCallerScope() throws {
+        // The kernel inserts the pending token inside its own group,
+        // after collecting the filename but before expanding its text.
+        let cases: [(String, String, String)] = [
+            (#"\def\leaf{selected}"#, "selected", "start"),
+            (#"\let\leaf\alternate"#, "selected", "start"),
+            (#"\gdef\leaf{selected}"#, "selected", "selected"),
+            (#"\def\leaf{absent}"#, "absent", "start"),
+            (#"\gdef\leaf{absent}"#, "absent", "absent")
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (command, target, final) in cases {
+                let source = #"""
+                \documentclass{baren}\makeatletter
+                \escapechar=63
+                \def\leaf{start}\def\alternate{selected}
+                \def\input@path{{lookup/}}
+                \def\report#1{\typeout{AA:#1:\number\escapechar:\number\currentgrouplevel:\leaf}}
+                \def\prepare{\#(command)}
+                \begingroup
+                \afterassignment\prepare\IfFileExists{\leaf.cfg}{\report{hit}}{\report{miss}}
+                \afterassignment\prepare\InputIfFileExists{\leaf.cfg}{\report{yes}}{\report{no}}
+                \endgroup
+                \report{return}
+                \makeatother\begin{document}X\end{document}
+                """#
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+                    "main.tex": source, "lookup/start.cfg": #"\errmessage{wrong file}"#,
+                    "lookup/selected.cfg": #"\report{selected}"#
+                ], engineProfile: profile)
+                let labels = target == "absent" ? ["miss", "no"] : ["hit", "yes", "selected"]
+                XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") },
+                               labels.map { "AA:\($0):63:2:\(final)" } + ["AA:return:63:1:\(final)"], command)
+                XCTAssertEqual(result.inputs, target == "absent" ? ["main.tex"] : ["main.tex", "lookup/selected.cfg"])
+            }
+        }
+    }
+
+    func testPendingLocalFilenameBindingAppliesToTheFirstPathProbe() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\leaf{start}\def\prepare{\def\leaf{selected}}
+        \def\input@path{{\leaf/}}
+        \afterassignment\prepare\InputIfFileExists{\leaf.cfg}{\typeout{AA:yes:\leaf}}{\errmessage{missing}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for first in [true, false] {
+                var files = ["main.tex": source, "start/selected.cfg": #"\typeout{AA:retry:\leaf}"#]
+                if first { files["selected/selected.cfg"] = #"\typeout{AA:first:\leaf}"# }
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+                XCTAssertEqual(result.inputs, ["main.tex", first ? "selected/selected.cfg" : "start/selected.cfg"])
+                XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") },
+                               ["AA:yes:start", first ? "AA:first:start" : "AA:retry:start"])
+            }
+        }
+    }
+
+    // An indirect prefix gains a slash before expansion; the original
+    // reports both separators, but the physical key remains normalized.
+    func testPendingFilenameRetriesOnlyTheFinalLookupUnderRestoredPrefixes() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\leaf{start}\def\prepare{\def\leaf{selected}}
+        \def\prefix{"\leaf"/}\def\input@path{{\prefix}}
+        \afterassignment\prepare\IfFileExists{\leaf}{\typeout{AA:probe:\@filef@und;}}{\errmessage{missing}}
+        \afterassignment\prepare\InputIfFileExists{\leaf}{\typeout{AA:load:\@filef@und;}}{\errmessage{missing}}
+        \makeatother\begin{document}X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let files = ["main.tex": source, "start/selected.tex": #"\typeout{AA:inside:\leaf}"#]
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+            XCTAssertEqual(result.inputs, ["main.tex", "start/selected.tex"])
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, [
+                #"AA:probe:""start"//selected.tex" ;"#, #"AA:load:""start"//selected.tex" ;"#, "AA:inside:start"
+            ])
+        }
+    }
+
+    func testPendingFilenameTrimsBeforeLeavingGroupButProbesFinalNameAfterward() throws {
+        // latex and pdflatex: the intermediate extensionless search still
+        // sees the local prefix. Only the final probe sees "start".
+        let cases: [(String, String, String, String, String?)] = [
+            (#"\def\leaf{select}"#, #"\def\input@path{{\leaf/}}"#, #"\leaf ed "#,
+             "select/selected.tex", #""select/selected.tex" ;"#),
+            (#"\def\leaf{selected }"#, #"\def\input@path{{"\leaf"/}}"#, #"\leaf"#,
+             "start/selected.tex", #"""start"/selected.tex" ;"#),
+            (#"\def\leaf{selected}"#, #"\def\pathpart{"\leaf"/}\def\input@path{{\pathpart}}"#, #"\leaf"#,
+             "selected/selected.tex", #""selected//selected.tex" ;"#),
+            (#"\let\leaf\alternate"#,
+             #"\ExplSyntaxOn\seq_put_right:Nn\l_file_search_path_seq{\leaf}\ExplSyntaxOff"#, #"\leaf"#,
+             "selected/selected.tex", #""selected/selected.tex" ;"#),
+            (#"\let\leaf\alternate"#, #"\def\input@path{{\leaf/}}"#, #"\leaf"#,
+             "start/selected.tex", #""start/selected.tex" ;"#),
+            (#"\let\leaf\alternate"#, #"\def\input@path{{\leaf/}}"#, #"\leaf"#, "other/selected.tex", nil)
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (assignment, prefix, argument, path, report) in cases {
+                let source = #"""
+                \documentclass{baren}\makeatletter
+                \def\leaf{start}\def\alternate{selected}\def\prepare{\#(assignment)}
+                \#(prefix)
+                \afterassignment\prepare\InputIfFileExists{\#(argument)}{\typeout{AA:yes:\@filef@und;}}{\typeout{AA:no}}
+                \makeatother\begin{document}X\end{document}
+                """#
+                var files = ["main.tex": source, path: #"\typeout{AA:inside:\leaf}"#]
+                // A space introduced by expanding a macro is not a literal
+                // trailing space in the original filename token list.
+                if assignment.contains("selected ") { files["selected /selected.tex"] = #"\typeout{AA:wrong}"# }
+                if path.hasPrefix("select/") { files["start/selected.tex"] = #"\typeout{AA:wrong}"# }
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+                XCTAssertEqual(result.inputs, report == nil ? ["main.tex"] : ["main.tex", path], assignment)
+                XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") },
+                               report.map { ["AA:yes:" + $0, "AA:inside:start"] } ?? ["AA:no"], assignment)
+            }
+        }
+    }
+
+    func testEmptyPendingCallbackDoesNotTrimSpacesContributedByMacros() throws {
+        // On the final probe only, both original engines retain the
+        // prefix's quotes. The corresponding read stops at the exposed
+        // space instead of loading the physically matching virtual file.
+        let preamble = #"""
+        \documentclass{baren}\makeatletter
+        \def\leaf{selected }\def\prepare{}
+        \def\input@path{{"\leaf"/}}
+        \afterassignment\prepare
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let source = preamble + #"\IfFileExists{\leaf}{\typeout{AA:probe:\@filef@und;}}{\errmessage{miss}}"#
+                + #"\makeatother\begin{document}X\end{document}"#
+            var files = ["main.tex": source, "selected /selected.tex": #"\typeout{AA:wrong}"#]
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("AA:") }, [#"AA:probe:""selected "/selected.tex" ;"#])
+            files["main.tex"] = preamble + #"\InputIfFileExists{\leaf}{}{}"#
+            let job = EngineJob(project: try ProjectInputs(files: files), engineProfile: profile)
+            XCTAssertThrowsError(try job.run("main.tex")) {
+                XCTAssertTrue(String(describing: $0).contains("Nested quoted conditional input with spaces is unsupported"))
+            }
+            XCTAssertFalse(job.messages.contains("AA:wrong"))
+        }
+    }
+
+    func testPendingFilenameRejectsMixedNamesAndNonliteralBindings() throws {
+        let cases: [(String, String)] = [
+            (#"\def\other{a}\def\prepare{\def\leaf{new}}"#, #"\other\leaf.cfg"#),
+            (#"\def\other{a}\def\prepare{\def\other{new}}"#, #"\leaf.cfg"#),
+            (#"\protected\def\other{a}\def\prepare{\let\leaf\other}"#, #"\leaf.cfg"#),
+            (#"\def\other{\leaf}\def\prepare{\let\leaf\other}"#, #"\leaf.cfg"#),
+            (#"\protected\def\leaf{start}\def\prepare{\def\leaf{new}}"#, #"\leaf.cfg"#),
+            (#"\def\le@f{start}\def\prepare{\def\le@f{new}}"#, #"\le@f.cfg"#)
+        ]
+        for (setup, argument) in cases {
+            let source = #"\documentclass{baren}\makeatletter\def\leaf{start}"# + setup +
+                #"\afterassignment\prepare\IfFileExists{\#(argument)}{\typeout{AA:bad}}{\typeout{AA:bad}}"#
+            let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), engineProfile: .pdfTeX)
+            XCTAssertThrowsError(try job.run("main.tex")) {
+                XCTAssertTrue(String(describing: $0).contains("Pending afterassignment during conditional file lookup"), setup)
+            }
+            XCTAssertNotNil(job.afterAssignmentToken)
+            XCTAssertFalse(job.messages.contains("AA:bad"))
+        }
+    }
+
+    func testPendingFileAssignmentCannotEscapeTheProjectOrLeakLocalStateOnError() throws {
+        let source = #"""
+        \documentclass{baren}
+        \escapechar=63
+        \def\leaf{start}\def\prepare{\def\leaf{../outside}}
+        \afterassignment\prepare\IfFileExists{\leaf.cfg}{\typeout{AA:bad}}{\typeout{AA:bad}}
+        """#
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), engineProfile: .pdfTeX)
+        XCTAssertThrowsError(try job.run("main.tex")) {
+            XCTAssertTrue(String(describing: $0).contains("Invalid project path: ../outside.cfg"))
+        }
+        XCTAssertNil(job.afterAssignmentToken)
+        XCTAssertEqual(job.state.escapeCharacter, 63)
+        XCTAssertEqual(try job.filenameText([job.controlToken("leaf")]), "start")
+        XCTAssertFalse(job.messages.contains("AA:bad"))
+    }
+
+    func testPendingFileAssignmentFailsClosedOutsideTheBoundedGrammar() throws {
+        for setup in [
+            #"\def\prepare#1{}"#, #"\def\prepare!{}"#,
+            #"\def\prepare{\afterassignment\relax}"#,
+            #"\def\prepare{\def\leaf{\alternate}}"#,
+            #"\def\prepare{\def\leaf{selected}\typeout{AA:bad}}"#,
+            #"\def\prepare{\def\unrelated{selected}}"#,
+            #"\def\prepare{\def\input@path{{other/}}}"#,
+            #"\def\prepare{\global\def\leaf{selected}}"#,
+            #"\def\prepare{\edef\leaf{selected}}"#,
+            #"\def\prepare{\def\leaf##1{selected}}"#,
+            #"\def\prepare{\def\leaf{{selected}}}"#,
+            #"\def\other{selected}\def\prepare{\let\leaf=\other}"#,
+            #"\def\leaf#1{selected}\def\prepare{}"#,
+            #"\def\prepare{\let\leaf\undefinedSource}"#,
+            #"\def\prepare{\def\leaf{selected}}\def\def{\typeout{AA:bad}}"#,
+            #"\def\prepare{}\globaldefs=1 "#
+        ] {
+            let source = #"\documentclass{baren}\makeatletter\def\leaf{start}"# + setup +
+                #"\afterassignment\prepare\IfFileExists{\leaf.cfg}{\typeout{AA:bad}}{\typeout{AA:bad}}"#
+            let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), engineProfile: .pdfTeX)
+            XCTAssertThrowsError(try job.run("main.tex")) {
+                XCTAssertTrue(String(describing: $0).contains("Pending afterassignment during conditional file lookup"), setup)
+            }
+            XCTAssertNotNil(job.afterAssignmentToken)
+            XCTAssertFalse(job.messages.contains("AA:bad"))
+        }
+    }
+
     func testExecutablePendingHookIsRejectedBeforeLookup() throws {
         for setup in [
             #"\def\observe{\typeout{AA:bad}}\afterassignment\observe"#,

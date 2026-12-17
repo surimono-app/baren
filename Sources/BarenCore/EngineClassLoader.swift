@@ -1004,28 +1004,12 @@ extension EngineJob {
     /// The success branch executes before InputIfFileExists reads the file.
     /// Absence is a branch result. Invalid paths and unreadable data are errors.
     func conditionalInput(load: Bool) throws {
-        let rawName: String
-        if let hook = afterAssignmentToken {
-            // LaTeX collects the raw filename, then assigns \escapechar=-1
-            // in a local group before expanding or looking up the filename.
-            // Only relax's live primitive meaning has a proven inert effect
-            // there. Do not defer executable hooks to the branch definition.
-            guard state.globalDefinitions == 0, isGenuineConditionalRelaxHook(hook) else {
-                throw fail("Pending afterassignment during conditional file lookup is unsupported")
-            }
-            let filename = try argument()
-            afterAssignmentToken = nil
-            rawName = try filenameText(filename)
-        } else {
-            rawName = try filenameArgument()
-        }
-        let yes = try argument(), no = try argument()
-        // Both latex and pdflatex sanitize the expanded request before
-        // lookup. Do this once, before testing ./ or adding a path prefix.
-        // Never shorten an over-budget request into an eligible path.
         let explicitDriver = engineProfile == .dvi || engineProfile == .pdfTeX
-        let sourceName = explicitDriver && rawName.utf8.count <= 1024
-            ? try sanitizedLaTeXFilename(rawName, context: "conditional") : rawName
+        func normalized(_ rawName: String) throws -> String {
+            // Never shorten an over-budget request into an eligible path.
+            explicitDriver && rawName.utf8.count <= 1024
+                ? try sanitizedLaTeXFilename(rawName, context: "conditional") : rawName
+        }
         func lookup(_ source: String, fromPathList: Bool = false) throws -> String? {
             let last = source.split(separator: "/").last ?? ""
             let dotted = last.contains(".")
@@ -1087,31 +1071,59 @@ extension EngineJob {
                 return hit
             }
         }
-        func recheck(_ first: String?) throws -> String? {
+        enum FileProbe {
+            case resolved(String?)
+            case final(String)
+        }
+        func prepare(_ rawName: String, retryMiss: Bool, trimmedRequest: String? = nil) throws -> FileProbe {
+            let sourceName = try normalized(rawName)
+            let first = try resolve(sourceName)
+            guard explicitDriver, (retryMiss && first == nil) ||
+                sourceName.unicodeScalars.last == " " || first?.unicodeScalars.first == " " else {
+                return .resolved(first)
+            }
             func trimEnd(_ value: String) -> String {
                 String(String.UnicodeScalarView(value.unicodeScalars.reversed().drop(while: { $0 == " " }).reversed()))
             }
             // The file hook keeps the selected path, or trims the
             // original request (before quote removal) on a miss.
-            let next = try sanitizedLaTeXFilename(first ?? trimEnd(rawName), context: "conditional")
-            guard !next.isEmpty, !next.hasSuffix("/") else { return nil }
+            let next = try sanitizedLaTeXFilename(first ?? trimmedRequest ?? trimEnd(rawName), context: "conditional")
+            guard !next.isEmpty, !next.hasSuffix("/") else { return .resolved(nil) }
             if sourceName.split(separator: "/").last?.contains(".") == true {
-                return try resolve(next, finalCheck: true)
+                return .final(next)
             }
             // Extensionless names go through one more lookup before
             // dropping .tex. A space inside "name .tex" survives unless
             // the resulting stem contains a dot, even in its folder.
+            // On an unchanged miss, only the final existence check runs
+            // after the caller's bindings return. A prefix found there
+            // keeps its quotes in the report, not in the physical key.
             let second = next == (first ?? sourceName) ? first : try resolve(next)
             let path = trimEnd(second ?? next)
             let stem = path.hasSuffix(".tex") ? String(path.dropLast(4)) : path
             let final = try sanitizedLaTeXFilename(stem, context: "conditional")
-            guard !final.isEmpty, !final.hasSuffix("/") else { return nil }
-            if second == final || second == final + ".tex" { return second }
-            return try resolve(final, finalCheck: true)
+            guard !final.isEmpty, !final.hasSuffix("/") else { return .resolved(nil) }
+            if second == final || second == final + ".tex" { return .resolved(second) }
+            return .final(final)
         }
-        var found = try resolve(sourceName)
-        if explicitDriver, sourceName.unicodeScalars.last == " " || found?.unicodeScalars.first == " " {
-            found = try recheck(found)
+
+        var prepared: FileProbe?
+        let rawName: String
+        if let hook = afterAssignmentToken {
+            rawName = try pendingConditionalFilename(hook) { raw, trimmed in
+                // Prefixes and intermediate extension checks can both
+                // expand the local binding. Only the final existence
+                // check below uses the restored caller bindings.
+                prepared = try prepare(raw, retryMiss: true, trimmedRequest: trimmed)
+            }
+        } else {
+            rawName = try filenameArgument()
+        }
+        let yes = try argument(), no = try argument()
+        let found: String?
+        switch try prepared ?? prepare(rawName, retryMiss: false) {
+        case .resolved(let name): found = name
+        case .final(let path): found = try resolve(path, finalCheck: true)
         }
         guard let name = found else {
             setTokenMacro("@filef@und", [])
@@ -1137,6 +1149,101 @@ extension EngineJob {
             selected += [controlToken("baren@fileafter")]
         }
         try executeFileConditionalBranch(selected)
+    }
+
+    /// LaTeX collects the raw name before the file hook assigns
+    /// \escapechar=-1. A pending token then runs inside that group, not
+    /// after the branch definition. Only accept callbacks whose entire
+    /// effect on filename expansion can be checked before execution.
+    private func pendingConditionalFilename(
+        _ hook: TeXToken, probe: (String, String) throws -> Void
+    ) throws -> String {
+        let unsupported = "Pending afterassignment during conditional file lookup is unsupported"
+        guard state.globalDefinitions == 0 else { throw fail(unsupported) }
+        if isGenuineConditionalRelaxHook(hook) {
+            let filename = try argument()
+            afterAssignmentToken = nil
+            return try filenameText(filename)
+        }
+        // The longest admitted program has a primitive, a target, two
+        // braces and at most the virtual path budget in literal tokens.
+        guard engineProfile == .dvi || engineProfile == .pdfTeX,
+              let callback = conditionalFileMacro(hook), callback.body.count <= 1024 + 4 else {
+            throw fail(unsupported)
+        }
+        let filename = try argument()
+        let body = callback.body
+        if body.isEmpty {
+            // An argument-taking macro can consume trailing tokens.
+            // Keep the same literal-space invariant as the assignment case.
+            guard filename.allSatisfy({ isLiteralFileToken($0) || isLiteralFileMacro($0) }) else {
+                throw fail(unsupported)
+            }
+        } else {
+            guard body.count >= 3, !body[0].protected, !body[0].frozenRelax, !body[0].alignmentEnd,
+                  let command = primitiveName(body[0]),
+                  let target = body[1].symbol.name, target != "protect", !isBuiltin(target),
+                  !target.isEmpty, target.allSatisfy({ $0.isASCII && $0.isLetter }),
+                  isLiteralFileMacro(body[1]),
+                  filename.contains(where: { $0.symbol == body[1].symbol }),
+                  filename.allSatisfy({ $0.symbol == body[1].symbol || isLiteralFileToken($0) }) else {
+                throw fail(unsupported)
+            }
+            switch command {
+            case "def", "gdef":
+                guard body.count >= 4, body[2].symbol.category == 1, body.last?.symbol.category == 2,
+                      body.dropFirst(3).dropLast().allSatisfy(isLiteralFileToken) else {
+                    throw fail(unsupported)
+                }
+            case "let":
+                guard body.count == 3, isLiteralFileMacro(body[2]) else {
+                    throw fail(unsupported)
+                }
+            default: throw fail(unsupported)
+            }
+        }
+        // Reuse the ordinary assignment and expansion paths. This also
+        // preserves global definitions across the caller's own groups.
+        afterAssignmentToken = nil
+        beginGroup(.semiSimple, semi: true)
+        state.escapeCharacter = -1
+        let name: String
+        do {
+            try scanArgument([hook]) {
+                while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+            }
+            name = try filenameText(filename)
+            // The file hook trims the *unexpanded* argument on a miss.
+            // For these bounded requests, every trailing space token
+            // contributes exactly one scalar. Do not trim spaces supplied
+            // by the macro or re-expand the request to recover its spelling.
+            let trailing = filename.reversed().prefix { $0.symbol == .character(" ", 10) }.count
+            let trimmed = String(name.unicodeScalars.dropLast(trailing))
+            try probe(name, trimmed)
+        } catch {
+            try endGroup(semi: true)
+            throw error
+        }
+        try endGroup(semi: true)
+        return name
+    }
+
+    private func conditionalFileMacro(_ token: TeXToken) -> TeXMacro? {
+        guard token.symbol.name != nil, !token.protected, !token.frozenRelax, !token.alignmentEnd,
+              case .macro(let macro)? = getMeaning(token), !macro.isOuter, !macro.isDocumentCommandWrapper,
+              macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+              macro.documentArguments == nil else { return nil }
+        return macro
+    }
+
+    private func isLiteralFileMacro(_ token: TeXToken) -> Bool {
+        guard let macro = conditionalFileMacro(token), !macro.isProtected else { return false }
+        return macro.body.count <= 1024 && macro.body.allSatisfy(isLiteralFileToken)
+    }
+
+    private func isLiteralFileToken(_ token: TeXToken) -> Bool {
+        guard case .character(let c, let category) = token.symbol else { return false }
+        return category == 10 || category == 11 || category == 12 || (category == 8 && c == "_")
     }
 
     private func isGenuineConditionalRelaxHook(_ token: TeXToken) -> Bool {
