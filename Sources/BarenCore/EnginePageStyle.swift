@@ -389,6 +389,39 @@ extension EngineJob {
         }
     }
 
+    // On a plain or empty page a one-off title style can still install
+    // a boxed footer. Recognize the assignments, not the class or the box
+    // contents. Do not run the setup just to choose a renderer: the next
+    // override can replace it before this page is ever shipped.
+    private func hasBoxedFooterOverride(_ setup: TeXToken) -> Bool {
+        guard !inTwoColumns, !engineProfile.isJapanese, state.classHeadID == nil,
+              state.pageStyle == .plain || state.pageStyle == .empty,
+              supportsLiveRunningProfile, isOriginalPrimitive(controlToken("let")),
+              isOriginalPrimitive(controlToken("def")), isOriginalPrimitive(controlToken("hbox")),
+              let program = standardOutputMacroSymbols(getMeaning(setup)) else { return false }
+        var rest = program[...]
+        while rest.first == .control("let") {
+            rest = rest.dropFirst()
+            guard rest.first == .control("@oddhead") || rest.first == .control("@evenhead"),
+                  rest.dropFirst().first == .control("@empty") else { return false }
+            rest = rest.dropFirst(2)
+        }
+        guard rest.starts(with: [.control("def"), .control("@oddfoot"),
+                                 .character("{", 1), .control("hbox")]) else { return false }
+        rest = rest.dropFirst(4)
+        var depth = 1
+        while let token = rest.popFirst() {
+            if token.category == 1 { depth += 1 }
+            if token.category == 2 {
+                depth -= 1
+                if depth == 0 {
+                    return rest.isEmpty || rest.elementsEqual([.control("let"), .control("@evenfoot"), .control("@oddfoot")])
+                }
+            }
+        }
+        return false
+    }
+
     func selectPageStyle(once: Bool) throws {
         let name = try textArg()
         let setup = controlToken("ps@" + name)
@@ -400,9 +433,10 @@ extension EngineJob {
         }
         guard let style else {
             guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
-            if once, (!inTwoColumns || engineProfile.isJapanese), (state.classHeadID ?? 0) < 0,
+            if once, (!inTwoColumns || engineProfile.isJapanese),
+               (state.classHeadID ?? 0) < 0 || hasBoxedFooterOverride(setup),
                let id = try liveHeadingOverrideID("ps@" + name) {
-                // A named override on a live class page is a command,
+                // A live one-page override is a command,
                 // not preformatted running text. Resolve it at physical
                 // output, in the same group as its two fields.
                 emit(.classRunningHead(id, once: true))

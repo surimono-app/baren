@@ -742,6 +742,63 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0 == "AFTER-PAGE" }.count, 4)
     }
 
+    func testOnePageFooterBoxOnACompactStyleUsesTheLiveDefinitionAtShipout() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@leaf{\let\@oddhead\@empty\let\@evenhead\@empty
+          \def\@oddfoot{\hbox to \textwidth{Before\hfil}}\let\@evenfoot\@oddfoot}
+        \begin{document}
+        \noindent A\newpage\thispagestyle{leaf}
+        \def\ps@leaf{\typeout{LEAF:\thepage}\ps@empty
+          \def\@oddfoot{\hbox to \textwidth{\iftrue Late\hfil\thepage\else Old\fi}}}
+        \noindent B\newpage\noindent C\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(fieldText(doc, "footer"), ["1", "Late2", "3"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("LEAF:") }, ["LEAF:2"])
+    }
+
+    func testOnePageFooterBoxOnAnEmptyStyleIsLocalAndOnlyRunsWhenSelected() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \def\ps@leaf{\let\@oddhead\@empty\let\@evenhead\@empty
+          \def\@oddfoot{\hbox to \textwidth{\hfil Seal\thepage}}\let\@evenfoot\@oddfoot}
+        \begin{document}
+        \thispagestyle{leaf}\thispagestyle{empty}A\newpage
+        \thispagestyle{leaf}B\newpage C\end{document}
+        """#
+        XCTAssertEqual(fieldText(try compile(source), "footer"), ["", "Seal2", ""])
+    }
+
+    func testOnePageFooterBoxRunsOnlyTheSelectedFieldAndBranch() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\ps@leaf{\def\@oddfoot{\hbox to \textwidth{\ifshow Seal\hfil\else\bad\fi}}%
+          \let\@evenfoot\@oddfoot}
+        \let\ifshow\iffalse
+        \begin{document}
+        \thispagestyle{leaf}\thispagestyle{plain}A\newpage
+        \thispagestyle{leaf}\let\ifshow\iftrue B\newpage C\end{document}
+        """#
+        XCTAssertEqual(fieldText(try compile(source), "footer"), ["1", "Seal", "3"])
+        let invalid = source.replacingOccurrences(of: #"\let\ifshow\iftrue"#, with: "")
+        XCTAssertThrowsError(try compile(invalid)) { error in
+            XCTAssertTrue(String(describing: error).contains(#"\bad"#), "\(error)")
+        }
+    }
+
+    func testOnePageFooterBoxCannotMaskLateInvalidSetupOrADestination() throws {
+        let prefix = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@leaf{\def\@oddfoot{\hbox{Before}}}
+        \begin{document}\thispagestyle{leaf}
+        """#
+        for change in [#"\def\ps@leaf#1{}"#, #"\def\ps@leaf{Text}"#, #"\let\ps@leaf\relax"#,
+                       #"\def\ps@leaf{\def\@oddfoot{\hbox{\pdfdest name{F}xyz\relax}}}"#] {
+            XCTAssertThrowsError(try compile(prefix + change + #" A\end{document}"#), change)
+        }
+    }
+
     func testNamedOverrideUsesTheActualPageAtWrappedOutputAndRestoresItsParent() throws {
         let doc = try compile(splitFields + #"""
         \makeatletter
