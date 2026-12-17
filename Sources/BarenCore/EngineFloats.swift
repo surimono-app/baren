@@ -66,11 +66,17 @@ extension EngineJob {
       \fi}
     """#
 
+    // The class can close an inline float with its own adjustment and
+    // restore the saved space factor. Keep the format line numbers stable.
+    private static let floatSpaceDefinition =
+        #"\def\@Esphack{\relax\ifhmode\spacefactor\@savsf\ifdim\@savsk>\z@"# +
+        #"\nobreak\hskip\z@skip\@ignoretrue\ignorespaces\fi\fi}"#
+
     // Keep @xfloat a real, late-bound macro: classes save it with \let,
     // intercept the raw option and delegate to the saved opener. Only the
     // two-column path widens the box, after the whole class hook returns.
     static let floatOpenerDefinitions = #"""
-    \def\@xfloat#1[#2]{\baren@float{#1}{#2}}
+    \def\@xfloat#1[#2]{\ifhmode\@bsphack\fi\baren@float{#1}{#2}}\#(floatSpaceDefinition)
     \def\@dbflt#1{\@ifnextchar[{\@xdblfloat{#1}}{\@xdblfloat{#1}[tp]}}
     \def\@xdblfloat#1[#2]{\@xfloat{#1}[#2]\hsize\textwidth\linewidth\textwidth}
     """#
@@ -255,6 +261,7 @@ extension EngineJob {
     }
 
     func openFloat(at point: SourcePoint, spanning: Bool = false) throws {
+        try checkClassFloats(allowAppend: true)
         guard document else { throw fail("Float before document body") }
         guard currentFloat == nil, horizontalBoxGroups.isEmpty, measuredGroups.isEmpty else {
             throw fail("A float requires outer paragraph mode")

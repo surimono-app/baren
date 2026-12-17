@@ -17,6 +17,65 @@ final class LegacyClassFloatTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testClassOwnedCurrentQueueShipsTheBodyOnlyOnDemand() throws {
+        // article (latex and pdflatex): the class owns the current list
+        // before the inline adjustment runs. No stock placement occurs.
+        let doc = try compile(#"""
+        \newtoks\SavedOutput\SavedOutput=\output
+        \def\end@float{\@endfloatbox\@largefloatcheck\@cons\@currlist\@currbox
+          \typeout{PFX:queued:\number\ht\@currbox}%
+          \vadjust{\mark{N}\penalty-10019 }\@Esphack}
+        \output{\typeout{PFX:o:\number\outputpenalty:\topmark/\firstmark/\botmark}%
+          \shipout\box255\ifnum\outputpenalty=-10019\relax
+          \@next\@currbox\@currlist
+            {\typeout{PFX:shipped:\number\ht\@currbox/\number\count\@currbox}%
+             \shipout\box\@currbox\@cons\@freelist\@currbox}{\typeout{PFX:missing}}\fi}
+        \noindent A\begin{figure}[ht]\noindent F\write16{PFX:write}\end{figure}B\par
+        \noindent C\par\newpage\output\SavedOutput
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "C"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:queued:447828", "PFX:o:-10019:/N/N", "PFX:shipped:447828/51", "PFX:write",
+            "PFX:o:-10000:N/N/N"
+        ])
+    }
+
+    private func classQueue(_ operation: String, body: String = #"\noindent A\entry{F}B\par"#) throws -> PageDocument {
+        try compile(#"""
+        \newtoks\SavedOutput\SavedOutput=\output
+        \def\entry#1{\begin{figure}[ht]\noindent #1\write16{PFX:#1}\end{figure}}
+        \def\end@float{\@endfloatbox\@largefloatcheck\@cons\@currlist\@currbox
+          \vadjust{\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0\penalty-10019 }\@Esphack}
+        \output{\shipout\box255\ifnum\outputpenalty=-10019\relax
+          \@next\@currbox\@currlist{\#(operation)}{\errmessage{unexpected empty list}}\fi}
+        \#(body)\noindent K\par\newpage\output\SavedOutput
+        """#)
+    }
+
+    func testClassOwnedQueueKeepsRegisterAndWriteOrder() throws {
+        let document = try classQueue(#"\shipout\box\@currbox\@cons\@freelist\@currbox"#,
+                                      body: #"\noindent A \entry{F}\entry{G} B\par"#)
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "", "G", "K"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:F", "PFX:G"])
+        let copy = try classQueue(#"\shipout\copy\@currbox\shipout\box\@currbox\@cons\@freelist\@currbox"#)
+        XCTAssertEqual(copy.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "F", "K"])
+        XCTAssertEqual(copy.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:F", "PFX:F"])
+    }
+
+    func testClassOwnedQueueRequiresTheActualBoxAndItsRelease() throws {
+        for operation in [
+            #"\setbox0\box\@currbox\@cons\@freelist\@currbox"#,
+            #"\setbox\@currbox\hbox{wrong}\shipout\box\@currbox\@cons\@freelist\@currbox"#,
+            #"\shipout\box\@currbox"#,
+            #"\shipout\box\@currbox\gdef\@freelist{}\@cons\@freelist\@currbox"#,
+            #"\shipout\box\@currbox\@cons\@freelist\@currbox\@cons\@freelist\@currbox"#,
+        ] {
+            XCTAssertThrowsError(try classQueue(operation), operation) {
+                XCTAssertTrue(String(describing: $0).contains("class float"), "\($0)")
+            }
+        }
+    }
+
     func testFloatCopyContainsOneRigidInnerVBox() throws {
         // The article kernel packs the body before closing color@vbox.
         // Even \vtop sees the whole height. Outer stretching must not

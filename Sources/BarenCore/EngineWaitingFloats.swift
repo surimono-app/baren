@@ -68,6 +68,107 @@ extension EngineJob {
         return [.box(inner)] + contents.dropFirst(count)
     }
 
+    // The class may enqueue more than one box on a single line. Keep their
+    // identities until the output program has taken the boxes in order and
+    // returned every register to the tail of the free list. The stock page
+    // builder must not schedule a second copy of that material.
+    struct ClassFloatBatch {
+        var entries: [(register: NativeFloatRegister, boxID: Int)] = []
+        var shipped = 0
+        var free: [TeXSymbol] = []
+
+        var current: [TeXSymbol] {
+            entries.dropFirst(shipped).flatMap { $0.register.tokens.map(\.symbol) }
+        }
+    }
+
+    private func classFloatList(_ name: String) throws -> [TeXSymbol] {
+        guard case .macro(let list)? = getMeaning(controlToken(name)),
+              list.prefix.isEmpty, list.delimiters.isEmpty, list.optionalFirst == nil,
+              list.documentArguments == nil, !list.isOuter, !list.isProtected, !list.isLong,
+              list.body.count <= 512,
+              list.body.allSatisfy({ !$0.protected && !$0.frozenRelax && !$0.alignmentEnd }) else {
+            throw fail("Unsupported class float list")
+        }
+        return list.body.map(\.symbol)
+    }
+
+    func transferFloatToClass(_ list: TeXMacroBody) throws {
+        try validateFloatSubmission()
+        var batch = classFloats ?? ClassFloatBatch()
+        guard !pendingSpanningFloat, explicitOutput.activeDimensions == nil,
+              state.globalDefinitions == 0, afterAssignmentToken == nil,
+              let register = currentFloat?.register, batch.shipped == 0, batch.entries.count < 64,
+              try classFloatList("@currlist") == batch.current,
+              list.count == 2 * (batch.entries.count + 1),
+              list.allSatisfy({ !$0.protected && !$0.frozenRelax && !$0.alignmentEnd }),
+              list.map(\.symbol) == batch.current + register.tokens.map(\.symbol) else {
+            throw fail("Unsupported class float queue append")
+        }
+        let free = try classFloatList("@freelist")
+        guard !free.contains(register.tokens[1].symbol),
+              batch.entries.isEmpty || batch.free == register.tokens.map(\.symbol) + free else {
+            throw fail("Changed class float allocation")
+        }
+        batch.free = free
+        let index = register.number
+        let children = try copyPendingFloatContents(register: index, at: point)
+        guard let layout = pageProbe, let (item, _) = layout.pendingFloatBox(register: index) else {
+            throw fail("Class output requires a retained float")
+        }
+        let box = try packVerticalNodes(children, to: .natural, maxDepth: 1_073_741_823,
+                                        at: item.source, observesPacking: false)
+        guard box.height == item.height, box.depth == 0,
+              box.width == (try layout.floatDimension(.width, register: index)),
+              box.writes.count == item.operations.count,
+              zip(box.writes, item.operations).allSatisfy({ io.storedWrites[$0] === io.pending[$1] }),
+              let packed = pageProbe, try packed.nativeColumnDestinations(in: box).isEmpty else {
+            throw fail("Unsupported material in a class-owned float")
+        }
+        for id in Set(item.operations) {
+            guard io.takePending(id) != nil else { throw fail("Missing class float operation") }
+        }
+        storeBox(box, in: index, global: true)
+        batch.entries.append((register, box.id))
+        classFloats = batch
+        currentFloat = nil
+        emit(.handoffFloat(index))
+    }
+
+    // A mere void register does not prove that its material was output.
+    // A copy is independent; only a consuming shipout advances this queue.
+    func recordClassFloatShipout(register: Int, boxID: Int) throws {
+        guard var batch = classFloats,
+              batch.entries.contains(where: { $0.register.number == register }) else { return }
+        guard explicitOutput.activeDimensions != nil, batch.shipped < batch.entries.count,
+              try classFloatList("@freelist") == batch.free else {
+            throw fail("Unexpected class float shipout")
+        }
+        let first = batch.entries[batch.shipped]
+        batch.shipped += 1
+        guard first.register.number == register, first.boxID == boxID,
+              try classFloatList("@currlist") == batch.current else {
+            throw fail("Changed class float register or queue order")
+        }
+        batch.free += first.register.tokens.map(\.symbol)
+        classFloats = batch
+    }
+
+    func checkClassFloats(allowAppend: Bool = false) throws {
+        guard let batch = classFloats else { return }
+        if allowAppend && batch.shipped == 0 { return }
+        guard batch.shipped == batch.entries.count, try classFloatList("@currlist").isEmpty,
+              try classFloatList("@freelist") == batch.free,
+              batch.entries.allSatisfy({ entry in
+                  let register = entry.register
+                  guard case .characterConstant(register.number)? = getMeaning(register.tokens[1]) else { return false }
+                  return state.boxes[register.number] == nil
+              }) else {
+            throw fail("The output routine did not ship and release every class float")
+        }
+        classFloats = nil
+    }
+
     struct MarginRegisters {
         let releases: [NativeFloatRegister]
         let free: [TeXSymbol]
