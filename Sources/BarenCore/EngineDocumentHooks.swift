@@ -118,10 +118,9 @@ extension EngineJob {
     }
 
     func validateFirstPageDVI(width: Int64, height: Int64) throws {
-        let material = firstPageDVIMaterial
-        firstPageDVIMaterial.removeAll()
+        let material = dviOutput.takeFirstPageMaterial()
         let useIndependentStock = (usesPDFTeXFormatPaper && readerPageFrame == nil) || engineProfile == .dvi
-        firstPageDVIPaper = try readDVIPaper(material, expected: useIndependentStock ? nil : (width, height))
+        dviOutput.firstPagePaper = try readDVIPaper(material, expected: useIndependentStock ? nil : (width, height))
     }
 
     private func readDVIPaper(_ material: [TeXToken], expected: (width: Int64, height: Int64)?,

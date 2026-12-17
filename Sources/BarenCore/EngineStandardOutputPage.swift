@@ -186,12 +186,9 @@ extension EngineJob {
         if context.transition.isFirstPhysicalPage { try validateFirstPhysicalShipoutHook() }
         let foregroundDeclarations = try executeStandardOutputLayer("shipout/foreground", pageIndex: context.transition.physicalPageIndex)
         let backgroundDeclarations = try executeStandardOutputLayer("shipout/background", pageIndex: context.transition.physicalPageIndex)
-        guard dviPGFPrologs.count + foregroundDeclarations.count + backgroundDeclarations.count <= 1024 else {
+        guard dviOutput.appendPrologs(background: backgroundDeclarations, foreground: foregroundDeclarations) else {
             throw fail("Standard PGF prolog declaration limit exceeded")
         }
-        // Hooks execute foreground first, but the physical list prepends the
-        // background and appends the foreground around the shipped body.
-        dviPGFPrologs += backgroundDeclarations + foregroundDeclarations
         // First-page and layer wrappers can repack the physical page after
         // shipout/before. Do not let their inner natural packs impersonate the
         // final wrapper when a delayed write reads the global observation.
@@ -331,7 +328,7 @@ extension EngineJob {
                 localShipoutPageDepth = nil
                 state.counts[0] = oldPage
             }
-            let count = hdvipsPagePatches.count
+            let count = dviOutput.hdvipsPagePatches.count
             try scanStandardOutputActions { token in
                 if primitiveName(token) == "setbox" {
                     let target = try nonspace("shipout box")
@@ -344,7 +341,7 @@ extension EngineJob {
                 }
                 try execute(token)
             }
-            guard hdvipsPagePatches.count == count + 1, localShipoutPageDepth == saved.count,
+            guard dviOutput.hdvipsPagePatches.count == count + 1, localShipoutPageDepth == saved.count,
                   state.counts[0] == page else {
                 throw fail("Expected one hdvips wrapper per physical shipout")
             }

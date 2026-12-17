@@ -16,10 +16,10 @@ extension EngineJob {
     /// Explicit driver dimensions are captured at each shipout. They override
     /// the dimensions in the pinned pdfLaTeX format without reflowing the page.
     func resolveOutputMedia(_ document: PageDocument) throws -> PageDocument {
-        if let initial = firstPageDVIPaper, let stock = hdvipsPaper, initial != stock {
+        if let initial = dviOutput.firstPagePaper, let stock = dviOutput.hdvipsPaper, initial != stock {
             throw fail("Conflicting physical first-page paper declarations")
         }
-        let resolved = DVIPaperSpecial.resolve(document, initial: hdvipsPaper ?? firstPageDVIPaper)
+        let resolved = DVIPaperSpecial.resolve(document, initial: dviOutput.hdvipsPaper ?? dviOutput.firstPagePaper)
         let document = try DocumentViewSpecial.resolve(resolved.document, applies: acceptsHDvipsPositions)
         if let view = pdfCatalogView {
             guard document.documentView == nil else { throw fail("Conflicting document view settings") }
@@ -31,7 +31,7 @@ extension EngineJob {
         // Only an active hdvips route needs the driver's named default.
         // Keep the logical class sheet separate from dvips' physical stock.
         let namedA4 = acceptsHDvipsPositions && dviPaper == nil && readerPageFrame == nil
-            && (hdvipsFirstPage != nil || document.pages.contains { $0.rules.contains { $0.dviHyperref != nil } })
+            && (dviOutput.hdvipsFirstPage != nil || document.pages.contains { $0.rules.contains { $0.dviHyperref != nil } })
         let paper = usesPDFTeXFormatPaper || namedA4 ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
         var remainingHatchSegments = 100_000
         let pages = try document.pages.enumerated().map { index, original in
@@ -51,7 +51,7 @@ extension EngineJob {
                 let cell: HatchPattern
                 switch reference {
                 case .dvips(let id):
-                    guard let definition = dviHatches[id], definition.firstPage <= index else {
+                    guard let definition = dviOutput.hatches[id], definition.firstPage <= index else {
                         throw fail("Missing PGF hatch declaration on this page")
                     }
                     cell = definition.cell

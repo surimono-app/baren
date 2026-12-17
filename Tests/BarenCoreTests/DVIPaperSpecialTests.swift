@@ -65,6 +65,67 @@ final class DVIPaperSpecialTests: XCTestCase {
         XCTAssertEqual(direct.pages.map(\.mediaWidthSP), [texDimension("90mm"), texDimension("90mm")])
     }
 
+    func testIndependentDVIStockUsesLastDeclarationAndFirstPageHeadersOnlyOnce() throws {
+        let source = #"""
+        \documentclass{proof}
+        \AtBeginDvi{\special{papersize=105mm,148mm}}
+        \AtBeginDvi{\special{papersize=174mm,247mm}}
+        \AddToHook{shipout/firstpage}{\special{header=l3backend-dvips.pro}}
+        \AddToHookNext{shipout/firstpage}{\special{header=l3backend-dvips.pro}}
+        \begin{document}A\newpage
+        \AddToHook{shipout/firstpage}{\unsupportedLateRegistration}
+        B\newpage C\end{document}
+        """#
+        let document = try compile(source)
+        XCTAssertEqual(document.pages.count, 3)
+        XCTAssertEqual(document.dviHeaderFiles, ["l3backend-dvips.pro", "l3backend-dvips.pro"])
+        XCTAssertEqual(document.pages.map(\.mediaWidthSP), Array(repeating: texDimension("174mm"), count: 3))
+        XCTAssertEqual(document.pages.map(\.mediaHeightSP), Array(repeating: texDimension("247mm"), count: 3))
+    }
+
+    func testLateFirstPageMaterialIsRejectedEvenWithoutAnyHeader() throws {
+        let source = #"\documentclass{proof}\begin{document}A\newpage\AtBeginDvi{\relax}B\end{document}"#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("AtBeginDvi after first page shipout"), "\($0)")
+        }
+    }
+
+    func testExplicitCopiesObserveOnlyTheFirstPhysicalHook() throws {
+        func output(_ hook: String, inspectPacking: Bool = false) throws -> PageDocument {
+            let observation = inspectPacking ? #"\immediate\write16{RESULT:\the\badness}"# : ""
+            let source = #"\documentclass{proof}\AddToHook{shipout/firstpage}{"# + hook
+                + #"}\begin{document}\vsize=40pt\output{\shipout\copy255"# + observation
+                + #"\shipout\box255}\hbox{A}\penalty-10000\end{document}"#
+            return try compile(source)
+        }
+        let empty = try output(#"\relax"#)
+        XCTAssertNil(empty.dviHeaderFiles)
+        XCTAssertEqual(empty.pages.prefix(2).map { $0.runs.map(\.text).joined() }, ["A", "A"])
+        XCTAssertThrowsError(try output(#"\relax"#, inspectPacking: true)) {
+            XCTAssertTrue(String(describing: $0).contains("uninitialized backend first-page packing"))
+        }
+        let declared = try output(#"\special{header=l3backend-dvips.pro}"#, inspectPacking: true)
+        XCTAssertEqual(declared.dviHeaderFiles, ["l3backend-dvips.pro"])
+        XCTAssertTrue(declared.messages.contains("RESULT:10000"))
+        XCTAssertThrowsError(try output(#"\shipout\hbox{bad}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported shipout/firstpage hook at first physical shipout"))
+        }
+    }
+
+    func testWrongFirstDeclarationCannotBeHiddenByAMatchingSecondOneInReader() {
+        let source = #"""
+        \documentclass{baren}\paperwidth=8.5in\paperheight=11in
+        \AtBeginDvi{\special{papersize=7in,11in}}
+        \AtBeginDvi{\special{papersize=8.5in,11in}}
+        \begin{document}A\end{document}
+        """#
+        let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 15, right: 12, bottom: 15, left: 12), textScalePercent: 137)
+        XCTAssertThrowsError(try compile(source, profile: .standard, reader: reader)) {
+            XCTAssertTrue(String(describing: $0).contains("DVI papersize differs"))
+        }
+    }
+
     func testPaperWhatsitSurvivesMathTextBoxesAndDoesNotDisturbColorOrder() throws {
         let result = try compile(#"""
         \documentclass{proof}\begin{document}

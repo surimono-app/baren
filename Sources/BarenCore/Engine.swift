@@ -328,15 +328,7 @@ final class EngineJob {
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
     var hookRegistry = HookRegistry()
-    var firstPageDVIMaterial: [TeXToken] = []
-    var firstPageDVIPaper: PDFMediaRegisters?
-    var dviHeaderFiles: [String] = []
-    var hdvipsPaper: PDFMediaRegisters?
-    var hdvipsFirstPage: DVIHyperrefSpecial?
-    var hdvipsPagePatches: [HDvipsPagePatch] = []
-    var dviPGFPrologs: [Int] = []
-    var dviHatches: [Int: (firstPage: Int, cell: HatchPattern)] = [:]
-    var firstPhysicalShipoutHookChecked = false
+    var dviOutput = DVIOutputState()
     var document = false
     var currentFloat: ActiveFloat?
     var classFloats: ClassFloatBatch?
@@ -906,7 +898,7 @@ final class EngineJob {
     }
 
     private var synchronizesControlInput: Bool {
-        (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty ||
+        (pageProfileActive && !preamble) || !io.pending.isEmpty || dviOutput.hasPendingMaterial ||
             tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts ||
             tracksColumnTopGlue || !classHeadPrograms.isEmpty
     }
@@ -992,10 +984,10 @@ final class EngineJob {
             }
         }
         var result = EngineResult(events: events, inputs: inputs, messages: messages)
-        if pageProfileActive || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty {
+        if pageProfileActive || !io.pending.isEmpty || dviOutput.hasPendingMaterial || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty {
             try synchronizeFileIO()
             let document = try finishPendingPages(&result)
-            if let first = document.pages.first, !firstPageDVIMaterial.isEmpty {
+            if let first = document.pages.first, dviOutput.hasPendingMaterial {
                 try validateFirstPageDVI(width: first.widthSP, height: first.heightSP)
             }
             // Writes shipped on the final page append to the diagnostic stream.
@@ -1003,15 +995,15 @@ final class EngineJob {
             result.messages = messages
             renderedDocument = PageDocument(version: document.version, units: document.units, producer: document.producer,
                                             pages: document.pages, inputs: inputs, messages: messages + warnings,
-                                            dviHeaderFiles: dviHeaderFiles.isEmpty ? nil : dviHeaderFiles,
-                                            dviPGFPrologs: dviPGFPrologs.isEmpty ? nil : dviPGFPrologs)
+                                            dviHeaderFiles: dviOutput.headerFiles.isEmpty ? nil : dviOutput.headerFiles,
+                                            dviPGFPrologs: dviOutput.pgfPrologs.isEmpty ? nil : dviOutput.pgfPrologs)
         }
         if !didFinishContents { try finishContents() }
         result.firstLaTeXCaseConversionForTimes = firstLaTeXCaseConversionForTimes
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         result.pdfGenerateUnicode = state.pdfIntegerParameters.generateUnicode == 1 ? nil : state.pdfIntegerParameters.generateUnicode
-        result.dviHeaderFiles = dviHeaderFiles
-        result.dviPGFPrologs = dviPGFPrologs
+        result.dviHeaderFiles = dviOutput.headerFiles
+        result.dviPGFPrologs = dviOutput.pgfPrologs
         return result
     }
 

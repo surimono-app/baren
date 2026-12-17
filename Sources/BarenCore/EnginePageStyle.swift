@@ -384,7 +384,7 @@ extension EngineJob {
             updateOutputColumnDimensions()
             assign(.control("if@firstcolumn"), .alias(.control(pageProbe!.isFirstColumn ? "iftrue" : "iffalse")), global: true)
         }
-        if !firstPageDVIMaterial.isEmpty, let media = pageProbe!.firstShippedMedia {
+        if dviOutput.hasPendingMaterial, let media = pageProbe!.firstShippedMedia {
             try validateFirstPageDVI(width: media.width, height: media.height)
         }
     }

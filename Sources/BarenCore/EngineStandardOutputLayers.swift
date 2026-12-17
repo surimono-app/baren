@@ -100,12 +100,8 @@ extension EngineJob {
                 guard let pageIndex, background, engineProfile == .dvi || engineProfile == .standard else {
                     throw fail("PGF hatch declarations require a DVI background layer", at: marker.source)
                 }
-                if let prior = dviHatches[id] {
-                    guard prior.cell == cell else { throw fail("Conflicting PGF hatch definitions", at: marker.source) }
-                } else {
-                    guard dviHatches.count < 256 else { throw fail("PGF hatch definition limit exceeded", at: marker.source) }
-                    dviHatches[id] = (pageIndex, cell)
-                }
+                do { try dviOutput.registerHatch(id, cell: cell, page: pageIndex) }
+                catch let error as BarenError { throw fail(error.description, at: marker.source) }
             default: throw fail("Unsupported special in a standard shipout layer")
             }
         }

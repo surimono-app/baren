@@ -234,59 +234,6 @@ extension EngineJob {
         }
     }
 
-    func validateFirstPhysicalShipoutHook() throws {
-        guard !firstPhysicalShipoutHookChecked else { return }
-        let name = "shipout/firstpage"
-        let registered = hookRegistry[name] ?? DocumentHook()
-        guard registered.phase != .completed else { return }
-        let reversed = registered.declaredReversed ?? false
-        let labels = try orderedLabels(registered.names, for: name, reversed: reversed)
-        let contributions = registered.contributions(labels: labels, reversed: reversed) + registered.nextContributions
-        dviHeaderFiles = usesHDvipsPackage
-            ? try runHDvipsFirstPage(contributions)
-            : try standardDVIHeaders(contributions)
-        // A normal hook remains available for later manual invocations, but
-        // its next-use contributions have been consumed by this invocation.
-        hookRegistry.clearNext(name)
-        firstPhysicalShipoutHookChecked = true
-        // The shipout code calls this ordinary hook only on its first page.
-        // It does not mark a generic one-time hook complete: registrations
-        // made after that page remain dormant, as in the original kernel.
-    }
-
-    func isStandardDVIHeader(_ payload: String) -> Bool {
-        let fields = payload.split(separator: "=", omittingEmptySubsequences: false)
-        return fields.count == 2 && fields[0].split(separator: " ") == ["header"]
-            && fields[1].split(separator: " ") == ["l3backend-dvips.pro"]
-    }
-
-    private func standardDVIHeaders(_ contributions: [DocumentHook.Contribution]) throws -> [String] {
-        var headers: [String] = []
-        for contribution in contributions where !contribution.tokens.isEmpty {
-            guard !contribution.usesArguments else {
-                throw fail("Unsupported shipout/firstpage hook at first physical shipout")
-            }
-            try scanArgument(contribution.tokens) {
-                let conditionDepth = conditions.count
-                while let token = try nextExpanded(ordinaryExecution: true) {
-                    if token.symbol.category == 10 || primitiveName(token) == "relax" { continue }
-                    guard engineProfile != .pdfTeX, primitiveName(token) == "special" else {
-                        throw fail("Unsupported shipout/firstpage hook at first physical shipout")
-                    }
-                    let payload = try textArg()
-                    guard isStandardDVIHeader(payload), headers.count < 1024 else {
-                        throw fail("Unsupported shipout/firstpage hook at first physical shipout")
-                    }
-                    headers.append("l3backend-dvips.pro")
-                }
-                guard conditions.count == conditionDepth else {
-                    throw fail("Unsupported shipout/firstpage hook at first physical shipout")
-                }
-            }
-        }
-        return headers
-    }
-
     func beginStandardOutputEntry(_ entry: StandardOutputEntry) throws -> StandardOutputEntryScope? {
         if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         guard state.globalDefinitions == 0 else {
