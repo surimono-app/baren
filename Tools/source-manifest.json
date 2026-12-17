@@ -2590,8 +2590,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 403567,
-      "sha256": "4e9b7d318ba48596626d3ead754546813110d52d27038c29e6f50045f911c439",
+      "bytes": 401873,
+      "sha256": "29d448f474073e4cb5456b50a220fa85135e428b694cf32f1911f93de057d7d8",
       "mode": "100644"
     },
     {
@@ -2874,6 +2874,12 @@
       "path": "Sources/BarenCore/ParagraphHyphenator.swift",
       "bytes": 19037,
       "sha256": "0667e4432b138a4e61f5ebfc7fbaf2d391e414cc4efab8e31ec7184071094101",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/ParagraphLineBox.swift",
+      "bytes": 2806,
+      "sha256": "566304ccc7148209b819e6fd270a7fc4d716916b3433ea3b9e58fe8c2933e6a0",
       "mode": "100644"
     },
     {
@@ -6954,6 +6960,12 @@
       "path": "Tests/BarenCoreTests/ParagraphIndentTests.swift",
       "bytes": 3706,
       "sha256": "46a21966e952e5886a1d05d03eab67baaedd88b35076b08e7d7d9704efda2141",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ParagraphLineBoxTests.swift",
+      "bytes": 4846,
+      "sha256": "73ad95b09a527d15122f0b005111021c2ae829083c283fca269cd150274e2c0f",
       "mode": "100644"
     },
     {
