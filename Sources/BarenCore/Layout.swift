@@ -5,7 +5,8 @@ import FoundationEssentials
 import Foundation
 #endif
 
-private let sp: Int64 = 65_536
+let scaledPointsPerPoint: Int64 = 65_536
+private let sp = scaledPointsPerPoint
 
 // Scale the bounded printable-ASCII profile once per selected size. Line
 // layout needs glyph height and depth as well as the horizontal advance.
@@ -45,186 +46,14 @@ private struct ScaledFace {
     }
 }
 
-private struct WordLanguage: Equatable {
-    var id = 0
-    var leftMinimum = 2
-    var rightMinimum = 3
-    init() {}
-    init(_ parameters: ParagraphParameters) {
-        id = parameters.languageID
-        leftMinimum = Int(min(63, max(1, parameters.leftHyphenMinimum)))
-        rightMinimum = Int(min(63, max(1, parameters.rightHyphenMinimum)))
-    }
-}
-
-private struct PackedSpan: Sendable {
-    let count: Int
-    let height: Int64
-    let depth: Int64
-    let raw: Word?
-    let material: Int?
-    let boxHeight: Int64?
-    let boxDepth: Int64?
-    let shift: Int64
-    // Offsets are relative to this packed box. Nested boxes own their rules;
-    // only direct children inherit this box's later height/depth edits.
-    let runningRules: [Int: (height: Int64?, depth: Int64?)]
-    // A box in a discretionary replacement is still one box for tail
-    // observations, but TeX does not let lastbox detach it from that list.
-    var isDiscretionaryReplacement = false
-}
-
-// A dormant page builder must not reserve inline space for every
-// optional box, float, and column. The payload is immutable while
-// shared. Replacing or clearing the slot affects only this builder.
-@propertyWrapper
-private enum PendingMaterial<Value> {
-    case empty
-    indirect case held(Value)
-
-    init() { self = .empty }
-
-    var wrappedValue: Value? {
-        get {
-            if case let .held(value) = self { return value }
-            return nil
-        }
-        set { self = newValue.map(Self.held) ?? .empty }
-    }
-}
-
-extension PendingMaterial: Sendable where Value: Sendable {}
-
-// A following glue node can introduce a paragraph breakpoint and move a
-// kern or mathoff width to the discardable side of that breakpoint. Keep
-// just the information needed to undo the split if \unskip removes the glue.
-private enum GlueBreakOrigin {
-    case word
-    indirect case explicitKern(Fragment)
-    case mathSurround(InlineFormula)
-    case afterDiscretionary
-    case leadingKern
-    case mathOff(hadWidth: Bool, wasEmpty: Bool)
-}
-
-private struct Word: Sendable {
-    var glueBreakOrigin: GlueBreakOrigin?
-    var verticalAdjustments: [Int] = []
-    // A nested box stays indivisible when the enclosing hbox is unpacked.
-    // The fragment range also preserves dimensions explicitly assigned to it.
-    var packedSpans: [Int: PackedSpan] = [:]
-    // Only the vbox that owns a running rule can change its painted
-    // width. Its balancing kern and stored advance remain as packed.
-    var runningWidths: [Int: (height: Int64, depth: Int64)] = [:]
-    // Only the insertion's own list can be unboxed during column packing.
-    // A node index identifies its first rendered fragment without guessing
-    // from y coordinates, which may repeat or decrease after a kern.
-    var insertionStarts: [Int: Int] = [:]
-    // Prefix extents belong to this list, never to a copied/unboxed fragment.
-    // A directly appended leader can then be removed without rescanning it.
-    var leaderPrefixExtents: [Int: (height: Int64, depth: Int64)] = [:]
-    var boxNestingDepth = 0
-    var japaneseBoundary: JapaneseParagraphBoundary?
-    var independentlyRoundedJapaneseGlue = false
-    var lineBreakExtra: TeXGlue?
-    var lineBreakStarred = false
-    var endsWithExplicitPenalty = false
-    var endsWithMathPenalty = false
-    var retainedJapaneseTail: JapaneseParagraphTail?
-    var hasUnboxedJapanese = false
-    var sealsJapaneseBox = false
-    var prefixWidth: Int64? = nil
-    var discretionaryStart: DiscretionaryStartWidths? = nil
-    var hyphenAdjustment: Int64? = nil
-    var breakPenalty: Int64 = 0
-    // The shaped fragment remains intact when copying and rejoining words.
-    @PendingMaterial var hyphenAtBreak: Fragment?
-    var discretionary: DiscretionaryLists?
-    var emptyDiscardableSegment = false
-    var trailingMathOffAfterDiscretionary: Int64?
-    var leadingEndsInKern = false
-    var fragments: [Fragment] = []
-    var additionalLeading: [TeXGlue] = []
-    // Some older paragraph paths encode kern or math boundary nodes in the
-    // same array as glue. Do not claim an unpackable list after that loss.
-    var hasUnretainedLeadingMaterial = false
-    var gapBefore: Int64 = 0
-    var gapStretch: Int64 = 0
-    var gapShrink: Int64 = 0
-    // Even an interword glue with all dimensions zero is a real node.
-    // Retain its presence when a paragraph line is later unpacked.
-    var hasLeadingInterwordGlue = false
-    var isAutomaticHyphen = false
-    var language = WordLanguage()
-
-    var isDiscardableAtLineStart: Bool {
-        discretionary == nil && (emptyDiscardableSegment || (fragments.count == 1 && fragments[0].formula?.discardableTail == true))
-    }
-
-    mutating func takeClosingMathSurround() -> Int64 {
-        guard let last = fragments.last, !last.endsJapaneseBox,
-              let formula = last.formula, formula.closingSurround != 0 else { return 0 }
-        let amount = formula.closingSurround
-        let index = fragments.count - 1
-        fragments[index].width -= amount
-        fragments[index].formula = InlineFormula(formula.box, surround: formula.surround, discardableTail: formula.discardableTail)
-        width -= amount
-        return amount
-    }
-
-    var leadingGlue: TeXGlue {
-        TeXGlue(widthSP: gapBefore, stretch: .init(amountSP: gapStretch), shrink: .init(amountSP: gapShrink))
-    }
-    var hasLeadingGap: Bool { hasLeadingInterwordGlue || leadingGlue != TeXGlue() }
-    var trailingGlue: TeXGlue? {
-        if let last = fragments.last { return last.flexGlue }
-        if leadingEndsInKern { return nil }
-        return additionalLeading.last ?? (hasLeadingGap ? leadingGlue : nil)
-    }
-    var height: Int64 = 0
-    var depth: Int64 = 0
-    var width: Int64 = 0
-}
-
-private extension PackedSpan {
-    func remappingWrites(_ replacements: [Int: Int]) -> PackedSpan {
-        guard !replacements.isEmpty else { return self }
-        return PackedSpan(count: count, height: height, depth: depth, raw: raw?.remappingWrites(replacements), material: material,
-                          boxHeight: boxHeight, boxDepth: boxDepth, shift: shift, runningRules: runningRules,
-                          isDiscretionaryReplacement: isDiscretionaryReplacement)
-    }
-}
-
-private extension Word {
-    mutating func retainTrailingBreak(from original: Word, isFinalPiece: Bool) {
-        // A penalty after the word does not prevent a discretionary break
-        // inside its letters. It still follows the final reconstructed
-        // piece, including a forced break and its vertical adjustment.
-        breakPenalty = isFinalPiece ? original.breakPenalty : 0
-        endsWithExplicitPenalty = isFinalPiece && original.endsWithExplicitPenalty
-        lineBreakExtra = isFinalPiece ? original.lineBreakExtra : nil
-        lineBreakStarred = isFinalPiece && original.lineBreakStarred
-    }
-
-    func remappingWrites(_ replacements: [Int: Int]) -> Word {
-        guard !replacements.isEmpty else { return self }
-        var copy = self
-        for index in copy.fragments.indices {
-            copy.fragments[index].remapDeferredOperations(replacements)
-        }
-        for (index, span) in packedSpans { copy.packedSpans[index] = span.remappingWrites(replacements) }
-        return copy
-    }
-}
-
 private struct OpenHorizontalBox {
     let width: HorizontalBoxWidth
     var alignmentAdjustment: LineGlueAdjustment?
-    var rawBox: Word?
+    var rawBox: ParagraphWord?
     var isDiscretionaryList = false
     var countsUpTeXNodes = false
     var packedNodes: [Int: Int] = [:]
-    let outerWord: Word
+    let outerWord: ParagraphWord
     var measurement: (spaceFactor: Int, ignoresSpaces: Bool, lastGlue: TeXGlue?)? = nil
     let wasHorizontal: Bool
     let source: SourcePoint
@@ -238,11 +67,11 @@ private struct DVIBoxCursor {
         let tag: DVIBoxIdentity
         let start: Int
         let end: Int
-        let children: [Int: PackedSpan]
+        let children: [Int: ParagraphWord.PackedSpan]
     }
     private var active: [Level] = []
 
-    mutating func box(at index: Int, in word: Word) throws -> DVIBoxIdentity? {
+    mutating func box(at index: Int, in word: ParagraphWord) throws -> DVIBoxIdentity? {
         while let top = active.last, index >= top.end { active.removeLast() }
         while true {
             let parent = active.last
@@ -264,8 +93,8 @@ private struct DVIBoxCursor {
 // layout. A global strut retains packed descendants as well as the raw
 // nodes for unboxing. Retain only reachable material created on this page.
 struct RunningBoxContents: Sendable {
-    fileprivate var packed: [Int: Word] = [:]
-    fileprivate var raw: [Int: Word] = [:]
+    fileprivate var packed: [Int: ParagraphWord] = [:]
+    fileprivate var raw: [Int: ParagraphWord] = [:]
 }
 
 // The painted line and its native packet must describe the same order.
@@ -693,10 +522,10 @@ struct ParagraphLayout {
     private var paragraphIndent: Int64 = 0
     private var centered = false
     private var listSpacing: [TeXGlue] = []
-    private var storedBoxes: [Int: Word] = [
-        -1: Word(), StoredHorizontalBox.emptyVerticalMaterial: Word()
+    private var storedBoxes: [Int: ParagraphWord] = [
+        -1: ParagraphWord(), StoredHorizontalBox.emptyVerticalMaterial: ParagraphWord()
     ]
-    private var rawStoredBoxes: [Int: Word] = [:]
+    private var rawStoredBoxes: [Int: ParagraphWord] = [:]
     private var storedFragmentCount = 0
     private(set) var measuredWrites: [Int] = []
     private(set) var measuredRawWrites: [Int] = []
@@ -706,10 +535,10 @@ struct ParagraphLayout {
     private(set) var lastTakenHorizontalBox: (box: StoredHorizontalBox, originalMaterial: Int?)?
     private var horizontalBoxes: [OpenHorizontalBox] = []
     private var packedParagraphPenalties: [Int64] = []
-    private var packedParagraphLines: [Word]?
-    private var rawPackedParagraphLines: [Word?] = []
+    private var packedParagraphLines: [ParagraphWord]?
+    private var rawPackedParagraphLines: [ParagraphWord?] = []
     private var packedParagraphSource: SourcePoint?
-    private var packingLine: Word?
+    private var packingLine: ParagraphWord?
     // The horizontal marker owns no paint or dimensions. Its penalties move
     // once, after the actual containing line has entered the page builder.
     private var outerParagraphAdjustments: [Int: [OuterAdjustmentNode]] = [:]
@@ -730,10 +559,10 @@ struct ParagraphLayout {
     private var nativeColumnLines: [NativeParagraphLineMaterial] = []
     private var nativeColumnNodes: [NativeColumnNode] = []
     private var flushingOuterVerticalBox = false
-    @PendingMaterial private var nativeOuterBoxRaw: Word?
+    @PendingMaterial private var nativeOuterBoxRaw: ParagraphWord?
     @PendingMaterial private var nativeOuterStoredBox: NativeStoredBoxMaterial?
     private var nativeFramePrefix: PageCut?
-    private var capturedNativeLine: Word?
+    private var capturedNativeLine: ParagraphWord?
     private var capturedNativeLineOrigin: Int64 = 0
     private var retainsFloatNodes = false
     private var capturesNativeLines: Bool {
@@ -863,9 +692,9 @@ struct ParagraphLayout {
     private var pages: [BarenPage] = []
     private var cursor: Int64 = 0
     private var exceptions: [Int: [String: [Int]]] = [:]
-    private var currentWordLanguage = WordLanguage()
-    private var words: [Word] = []
-    private var word = Word()
+    private var currentWordLanguage = ParagraphWord.Language()
+    private var words: [ParagraphWord] = []
+    private var word = ParagraphWord()
     private var warnings: [String] = []
     private var anchorNames: Set<String> = []
     func ownsDestination(_ name: String) -> Bool {
@@ -1597,8 +1426,8 @@ struct ParagraphLayout {
             }
             let packed = try tabular!.pack(size: size)
             tabular = nil
-            word = Word(sealsJapaneseBox: japaneseParagraphSettingsWereUsed,
-                        fragments: packed.fragments, height: packed.height, depth: packed.depth, width: packed.width)
+            word = ParagraphWord(sealsJapaneseBox: japaneseParagraphSettingsWereUsed,
+                                 fragments: packed.fragments, height: packed.height, depth: packed.depth, width: packed.width)
             try closeHorizontalBox(leaderGlue: nil)
             ignoreFollowingSpaces = false
         case let .chapterHeading(active): chapterHeading = active
@@ -1992,7 +1821,7 @@ struct ParagraphLayout {
                 measurement: (spaceFactor, ignoreFollowingSpaces, lastHorizontalGlue), wasHorizontal: horizontalMode, source: point))
             measuredBoxDepth += 1
             lastHorizontalGlue = nil
-            word = Word()
+            word = ParagraphWord()
             horizontalMode = true
             spaceFactor = 1000
             ignoreFollowingSpaces = false
@@ -2058,7 +1887,7 @@ struct ParagraphLayout {
             }
         case let .appendStoredBox(id, width, height, depth, writes, snapshot, point):
             appendPendingDisplacement(at: point)
-            guard let content = storedBoxes[id] ?? (StoredHorizontalBox.isCompactStrutMaterial(id) ? Word() : nil) else {
+            guard let content = storedBoxes[id] ?? (StoredHorizontalBox.isCompactStrutMaterial(id) ? ParagraphWord() : nil) else {
                 throw EngineDiagnostic(point: point, reason: "Missing stored horizontal material")
             }
             guard content.fragments.count <= 1_000_000 - word.fragments.count else {
@@ -2143,7 +1972,7 @@ struct ParagraphLayout {
             lastHorizontalGlue = nil
             guard !leader || horizontalMode else { throw EngineDiagnostic(point: point, reason: "Vertical leaders are unsupported") }
             horizontalBoxes.append(OpenHorizontalBox(width: width, outerWord: word, wasHorizontal: horizontalMode, source: point))
-            word = Word()
+            word = ParagraphWord()
             spaceFactor = 1000
             horizontalMode = true
             ignoreFollowingSpaces = false
@@ -2525,7 +2354,7 @@ struct ParagraphLayout {
             appendNativeInterlineGlue(height: math.ascentSP, previousDepth: boxes.last?.depth)
             // Keep the original math and its deferred operations together.
             // No reconstruction from the painted page is involved.
-            var line = Word()
+            var line = ParagraphWord()
             let formula = InlineFormula(math, surround: 0, closingSurround: 0, discardableTail: false)
             line.fragments.append(Fragment(formula: formula, text: "", source: point,
                                          link: nil, size: size, width: math.widthSP))
@@ -2998,7 +2827,7 @@ struct ParagraphLayout {
         try drainPendingNativeSourceContributions()
         pendingSpacing.contribute()
         previousParagraphLines = 0
-        currentWordLanguage = WordLanguage(paragraphParameters)
+        currentWordLanguage = ParagraphWord.Language(paragraphParameters)
         if !resumesAfterDisplay { previousLine?.paragraphSkip = paragraphSkip }
         holdHeadingBreak = false
         spaceFactor = 1000
@@ -4509,14 +4338,14 @@ struct ParagraphLayout {
             try settleStockGlyphs()
             guard words.count < 8192 else { throw BarenError("Paragraph exceeds 8192 words") }
             words.append(word)
-            word = Word()
+            word = ParagraphWord()
         }
     }
 
     // Only words following real interword glue enter TeX's automatic
     // hyphenation pass. Explicit discretionary breaks remain independent.
     private mutating func insertDiscretionaries(usePatterns: Bool) throws {
-        var resulting: [Word] = []
+        var resulting: [ParagraphWord] = []
         func lower(_ byte: UInt8) -> Int {
             paragraphParameters.lowercaseCodes[Int(byte)] ?? EngineJob.defaultCaseCode(Int(byte), upper: false)
         }
@@ -4625,7 +4454,7 @@ struct ParagraphLayout {
             let key = FaceKey(font: first.font, size: first.size)
             let selected = try faces[key] ?? ScaledFace(textMetrics(for: first.font, at: first.size), size: first.size, font: first.font)
             guard let hyphen = selected.glyphs[45 - 32] else { throw BarenError("Missing discretionary hyphen") }
-            var piece = Word(additionalLeading: original.additionalLeading, gapBefore: original.gapBefore, gapStretch: original.gapStretch, gapShrink: original.gapShrink)
+            var piece = ParagraphWord(additionalLeading: original.additionalLeading, gapBefore: original.gapBefore, gapStretch: original.gapStretch, gapShrink: original.gapShrink)
             var offset = 0
             for fragment in original.fragments {
                 var slice = fragment
@@ -4648,7 +4477,7 @@ struct ParagraphLayout {
                         piece.isAutomaticHyphen = true
                         resulting.append(piece)
                         guard resulting.count < 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
-                        piece = Word()
+                        piece = ParagraphWord()
                         slice.text = ""; slice.width = 0; slice.stockTail = nil
                     }
                 }
@@ -4671,7 +4500,7 @@ struct ParagraphLayout {
 
     // This suffix is present in both the broken and unbroken alternatives,
     // always on the last piece. Its width cancels in the suffix correction.
-    private func appendHyphenationSuffix(_ suffix: ArraySlice<Fragment>, to piece: inout Word) throws {
+    private func appendHyphenationSuffix(_ suffix: ArraySlice<Fragment>, to piece: inout ParagraphWord) throws {
         for fragment in suffix {
             piece.fragments.append(fragment)
             piece.width += fragment.width
@@ -4687,8 +4516,8 @@ struct ParagraphLayout {
         }
     }
 
-    private func reconstitutedHyphenationWord(_ original: Word, letters: Int,
-                                            separatesPunctuation: Bool = false) -> Word {
+    private func reconstitutedHyphenationWord(_ original: ParagraphWord, letters: Int,
+                                            separatesPunctuation: Bool = false) -> ParagraphWord {
         guard original.fragments.count > 1 else { return original }
         var result = original
         var joined = original.fragments[0]
@@ -4721,8 +4550,8 @@ struct ParagraphLayout {
     /// The unbroken spelling, the spelling before a hyphen, and the spelling
     /// starting on the next line can have different physical glyphs. Use the
     /// TFM to measure each alternative, including two cuts within one word.
-    private func stockDiscretionaries(_ original: Word, bytes: [UInt8], positions: [Int],
-                                      face: StockTextFace) throws -> [Word] {
+    private func stockDiscretionaries(_ original: ParagraphWord, bytes: [UInt8], positions: [Int],
+                                      face: StockTextFace) throws -> [ParagraphWord] {
         let source = original.fragments[0]
         let stops = [0] + positions + [bytes.count]
         func fragments(_ a: Int, _ b: Int, hyphen: Bool = false) throws -> [Fragment] {
@@ -4767,9 +4596,9 @@ struct ParagraphLayout {
         let before = try stops.indices.map { i in
             try i > 0 && i < last ? width(0, i, hyphen: true) - prefix[i] : 0
         }
-        var pieces: [Word] = []
+        var pieces: [ParagraphWord] = []
         for i in 0..<last {
-            var part = i == 0 ? original : Word()
+            var part = i == 0 ? original : ParagraphWord()
             part.retainTrailingBreak(from: original, isFinalPiece: i + 1 == last)
             part.fragments = try fragments(i, i+1)
             part.width = part.fragments.reduce(0) { $0 + $1.width }
@@ -4820,22 +4649,24 @@ struct ParagraphLayout {
         if japaneseParagraphSettingsWereUsed { try prepareJapaneseBox(japaneseParagraphSettings) }
         try tabular!.addCell(TextTableCell(fragments: word.fragments, width: word.width + leadingSkip,
                                            height: word.height, depth: word.depth, leadingSkipSP: leadingSkip))
-        word = Word()
+        word = ParagraphWord()
         spaceFactor = 1000
         lastHorizontalGlue = nil
         nextTextStartsFragment = true
         ignoreFollowingSpaces = true
     }
 
-    private mutating func recordPackedSpan(from start: Int, height: Int64, depth: Int64, raw: Word? = nil, material: Int? = nil,
+    private mutating func recordPackedSpan(from start: Int, height: Int64, depth: Int64, raw: ParagraphWord? = nil, material: Int? = nil,
                                           boxHeight: Int64? = nil, boxDepth: Int64? = nil, shift: Int64 = 0,
                                           runningRules: [Int: (height: Int64?, depth: Int64?)] = [:],
                                           isDiscretionaryReplacement: Bool = false) {
         let count = word.fragments.count - start
-        if count > 0 { word.packedSpans[start] = PackedSpan(count: count, height: height, depth: depth, raw: raw, material: material,
-                                                        boxHeight: boxHeight, boxDepth: boxDepth, shift: shift, runningRules: runningRules,
-                                                        isDiscretionaryReplacement: isDiscretionaryReplacement) }
-        if count > 0 { word.boxNestingDepth = max(word.boxNestingDepth, (raw?.boxNestingDepth ?? 0) + 1) }
+        guard count > 0 else { return }
+        word.packedSpans[start] = ParagraphWord.PackedSpan(
+            count: count, height: height, depth: depth, raw: raw, material: material,
+            boxHeight: boxHeight, boxDepth: boxDepth, shift: shift, runningRules: runningRules,
+            isDiscretionaryReplacement: isDiscretionaryReplacement)
+        word.boxNestingDepth = max(word.boxNestingDepth, (raw?.boxNestingDepth ?? 0) + 1)
     }
 
     // Detach one terminal box node, preserving both its packed appearance and
@@ -4846,8 +4677,8 @@ struct ParagraphLayout {
         try settleStockGlyphs()
         guard let last = word.fragments.last else { return }
         let candidate = word.packedSpans.filter { $0.key + $0.value.count == word.fragments.count }.min { $0.key < $1.key }
-        let start: Int, raw: Word?, material: Int?
-        var content = Word()
+        let start: Int, raw: ParagraphWord?, material: Int?
+        var content = ParagraphWord()
         if let (index, span) = candidate {
             guard !span.isDiscretionaryReplacement else { return }
             start = index
@@ -4864,12 +4695,12 @@ struct ParagraphLayout {
                 content.fragments[offset].verticalRule = spec
                 content.fragments[offset].formula = nil
             }
-            content.packedSpans[0] = PackedSpan(count: content.fragments.count, height: content.height, depth: content.depth,
-                                               raw: raw, material: material, boxHeight: nil, boxDepth: nil, shift: 0,
-                                               runningRules: span.runningRules)
+            content.packedSpans[0] = ParagraphWord.PackedSpan(
+                count: content.fragments.count, height: content.height, depth: content.depth, raw: raw,
+                material: material, boxHeight: nil, boxDepth: nil, shift: 0, runningRules: span.runningRules)
         } else if last.paragraphIndent {
             start = word.fragments.count - 1
-            raw = Word()
+            raw = ParagraphWord()
             material = nil
             content.fragments = [last]
             content.width = last.width
@@ -5075,7 +4906,7 @@ struct ParagraphLayout {
         horizontalBoxes[horizontalBoxes.count - 1].packedNodes[start] = word.fragments.count
     }
 
-    private func countDiscretionaryNodes(in list: Word, open: OpenHorizontalBox) throws -> Int {
+    private func countDiscretionaryNodes(in list: ParagraphWord, open: OpenHorizontalBox) throws -> Int {
         var count = 0, i = 0
         var needsInitialDisplacement = open.countsUpTeXNodes
         while i < list.fragments.count {
@@ -5106,7 +4937,7 @@ struct ParagraphLayout {
 
     func verticalLeaderWeight(_ box: StoredHorizontalBox, at source: SourcePoint) throws -> Int {
         guard let word = storedBoxes[box.material]
-            ?? (StoredHorizontalBox.isCompactStrutMaterial(box.material) ? Word() : nil) else {
+            ?? (StoredHorizontalBox.isCompactStrutMaterial(box.material) ? ParagraphWord() : nil) else {
             throw EngineDiagnostic(point: source, reason: "Missing vertical leader box")
         }
         guard box.trailingAdjustments.isEmpty else {
@@ -5146,7 +4977,7 @@ struct ParagraphLayout {
                        destinationsAtWrites: [Int: String] = [:], mathCapture: Bool = false,
                        verticalOffsets: [Int: Int64] = [:]) throws -> BarenPage {
         guard let word = storedBoxes[stored.material]
-            ?? (StoredHorizontalBox.isCompactStrutMaterial(stored.material) ? Word() : nil) else {
+            ?? (StoredHorizontalBox.isCompactStrutMaterial(stored.material) ? ParagraphWord() : nil) else {
             throw BarenError("Missing packed math material")
         }
         var output = self
@@ -5955,7 +5786,7 @@ struct ParagraphLayout {
             // The widow penalty precedes mathoff; the ordinary Japanese
             // breakpoint follows it. Both must be tried even at zero surround.
             let closing = words[i - 1].takeClosingMathSurround()
-            var mathOff = Word()
+            var mathOff = ParagraphWord()
             if closing != 0 { mathOff.additionalLeading = [TeXGlue(widthSP: closing)] }
             mathOff.fragments = [Fragment(isInlineMathBoundary: true,
                 formula: InlineFormula(MathBox(), surround: 0, discardableTail: true),
@@ -5974,7 +5805,7 @@ struct ParagraphLayout {
         guard word.fragments.contains(where: { $0.japanese != nil || $0.inhibitsJapaneseGlue }) else { return }
         let input = word.fragments
         var packed: [Fragment] = []
-        var spans: [Int: PackedSpan] = [:]
+        var spans: [Int: ParagraphWord.PackedSpan] = [:]
         var previous: JapaneseSpacingEdge?
         var previousSealed = false, inhibited = false, acrossMark = false
         var index = 0
@@ -6069,7 +5900,7 @@ struct ParagraphLayout {
 
     private mutating func appendEncodedGlyph(_ glyph: EncodedTextGlyph, at point: SourcePoint) throws {
         if !horizontalMode { try consume(.leaveVerticalMode(point)) }
-        if paragraphParameters.languageID != currentWordLanguage.id { currentWordLanguage = WordLanguage(paragraphParameters) }
+        if paragraphParameters.languageID != currentWordLanguage.id { currentWordLanguage = ParagraphWord.Language(paragraphParameters) }
         if word.fragments.isEmpty { word.language = currentWordLanguage }
         if japaneseParagraphSettingsWereUsed { try beginJapaneseSegment(before: .latin(Int(glyph.slot))) }
         let role = textRole
@@ -6114,7 +5945,7 @@ struct ParagraphLayout {
         let role = textRole
         let stock = try fontProfile == .computerModern ? StockTextFace.select(active.font, at: active.size) : nil
         var newFragment = nextTextStartsFragment
-        func appendPiece(to word: inout Word) throws {
+        func appendPiece(to word: inout ParagraphWord) throws {
             guard !piece.isEmpty else { return }
             // A group can select a different size in the middle of one word.
             if !newFragment, let last = word.fragments.last, !last.text.isEmpty, last.link == link, last.size == active.size, last.font == active.font, last.role == role,
@@ -6168,7 +5999,7 @@ struct ParagraphLayout {
                     if !suppressNextIndent && (paragraphIndent != 0 || japaneseParagraphSettingsWereUsed) { appendIndentBox(at: source) }
                     suppressNextIndent = false
                 }
-                if paragraphParameters.languageID != currentWordLanguage.id { currentWordLanguage = WordLanguage(paragraphParameters) }
+                if paragraphParameters.languageID != currentWordLanguage.id { currentWordLanguage = ParagraphWord.Language(paragraphParameters) }
                 if piece.isEmpty && japaneseParagraphSettingsWereUsed { try beginJapaneseSegment(before: .latin(Int(code))) }
                 if piece.isEmpty && word.fragments.isEmpty { word.language = currentWordLanguage }
                 let measured: ScaledFace.Glyph?
@@ -6223,11 +6054,11 @@ struct ParagraphLayout {
     // Math conversion, discretionary alternatives, Japanese boundaries and
     // migrated vertical material require additional node metadata; those
     // packed lines keep their existing explicit unpacking boundary.
-    private func unpackableParagraphLine(first: Int, end: Int) -> Word? {
+    private func unpackableParagraphLine(first: Int, end: Int) -> ParagraphWord? {
         guard first < end,
               let point = words[first..<end].lazy.compactMap({ $0.fragments.first?.source }).first
                 ?? packedParagraphSource else { return nil }
-        var raw = Word()
+        var raw = ParagraphWord()
         func appendGlue(_ glue: TeXGlue) {
             raw.fragments.append(Fragment(flexGlue: glue, text: "", source: point,
                                           link: nil, size: size, width: glue.widthSP))
@@ -6390,7 +6221,7 @@ struct ParagraphLayout {
         let measure = paragraphParameters.paragraphMeasureSP ?? self.measure
         let unsupported = BarenError("Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported")
         guard plain.pretolerance >= 0 else { throw unsupported }
-        let segments = lineSegments()
+        let segments = paragraphBreaker.segments(for: words)
         if paragraphParameters.protrusionLevel == 1 {
             guard let selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain) else {
                 throw unsupported
@@ -6513,18 +6344,17 @@ struct ParagraphLayout {
                 adjusted = nil
             }
         }
-        let selected = try adjusted?.lines.map(\.end) ?? Self.breakLines(words, measure: measure, hyphenPenalty: penalties.hyphen)
+        let selected = try adjusted?.lines.map(\.end) ?? paragraphBreaker.raggedBreaks(for: words, measure: measure)
         // The ordinary breaker can replace discretionary alternatives and
         // fold their spelling back together. Those lines remain printable,
         // but their full TeX node lists are not yet available for unpacking.
         let hasUnretainedDiscretionaries = packedParagraphLines != nil && words.contains {
             $0.discretionary != nil || $0.hyphenAtBreak != nil || $0.isAutomaticHyphen
         }
-        let ends = try coalesceUnbrokenPieces(at: selected)
+        let ends = try paragraphBreaker.materialize(&words, at: selected, size: size, fontProfile: fontProfile)
         // A packed outer box (including an alignment row) goes through
         // this painter without contributing another paragraph line.
         if !flushingOuterVerticalBox { previousParagraphLines += ends.count }
-        if words.contains(where: { $0.discretionary != nil }) { realizeDiscretionaries(at: ends) }
         // post_line_break packages every selected line before it contributes
         // that vertical list to build_page. Later line drawing must not undo
         // an observation made by a custom output routine between those lines.
@@ -6607,7 +6437,7 @@ struct ParagraphLayout {
             return verticalPenalty
         }
 
-        typealias PreparedLine = (words: ArraySlice<Word>, outerBox: StoredHorizontalBox?, height: Int64, depth: Int64)
+        typealias PreparedLine = (words: ArraySlice<ParagraphWord>, outerBox: StoredHorizontalBox?, height: Int64, depth: Int64)
         func prepareLine(start: Int, end: Int) throws -> PreparedLine {
             let line = words[start..<end]
             // A contributed box has exact TeX dimensions, including negative
@@ -6652,12 +6482,12 @@ struct ParagraphLayout {
             let margins = activeProtrusion ? marginPacking[number] : nil
             var adjustment = margins?.adjustment ?? adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
-            if packedParagraphLines != nil { packingLine = Word() }
+            if packedParagraphLines != nil { packingLine = ParagraphWord() }
             if capturesNativeLines,
                packedParagraphLines == nil, enclosingLayouts.isEmpty || retainsFloatNodes,
                !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
                 if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
-                    capturedNativeLine = Word()
+                    capturedNativeLine = ParagraphWord()
                     capturedNativeLineOrigin = left + lineMeasure.indentSP
                 }
                 if recordsNativeColumnNodes {
@@ -6883,117 +6713,13 @@ struct ParagraphLayout {
         }
         previousLine?.paragraphSkip = paragraphSkip
         cursor += paragraphSkip
-        word = Word()
+        word = ParagraphWord()
         words.removeAll(keepingCapacity: true)
         return lastWidth
     }
 
-    // Keep a whole unbroken word in one searchable SVG/PDF text run. Only
-    // join pieces of the same original text fragment; retain macro origins,
-    // links and font changes at their boundaries.
-    private mutating func coalesceUnbrokenPieces(at ends: [Int]) throws -> [Int] {
-        guard words.contains(where: { $0.isAutomaticHyphen }) else { return ends }
-        var merged: [Word] = []
-        var lineEnds: [Int] = []
-        var start = 0
-        for end in ends {
-            for i in start..<end {
-                let next = words[i]
-                guard i > start && words[i-1].isAutomaticHyphen else { merged.append(next); continue }
-                var current = merged.removeLast()
-                for (partIndex, part) in next.fragments.enumerated() {
-                    if let last = current.fragments.last, !last.text.isEmpty, !part.text.isEmpty,
-                       (fontProfile == .computerModern && next.prefixWidth != nil
-                        ? partIndex == 0 : last.source == part.source),
-                       last.link == part.link, last.font == part.font,
-                       last.size == part.size, last.role == part.role {
-                        let n = current.fragments.count-1
-                        if fontProfile == .computerModern {
-                            let offset = current.fragments[n].text.utf8.count
-                            if (last.origins.last?.point ?? last.source) != part.source {
-                                current.fragments[n].origins.append((offset: offset, point: part.source))
-                            }
-                            current.fragments[n].origins += part.origins.map { (offset: offset+$0.offset, point: $0.point) }
-                        }
-                        current.fragments[n].text += part.text
-                        current.fragments[n].width += part.width
-                    } else { current.fragments.append(part) }
-                }
-                if fontProfile == .computerModern {
-                    current.width = 0
-                    for n in current.fragments.indices {
-                        var fragment = current.fragments[n]
-                        if !fragment.text.isEmpty {
-                            let selected = try StockTextFace.select(fragment.font, at: fragment.size)
-                            fragment.width = try selected.shape(fragment.text, at: fragment.size).width
-                            current.fragments[n] = fragment
-                        }
-                        current.width += fragment.width
-                    }
-                } else { current.width += next.width }
-                current.height = max(current.height, next.height)
-                current.depth = max(current.depth, next.depth)
-                current.isAutomaticHyphen = next.isAutomaticHyphen
-                current.hyphenAtBreak = next.hyphenAtBreak
-                current.lineBreakExtra = next.lineBreakExtra
-                current.lineBreakStarred = next.lineBreakStarred
-                current.breakPenalty = next.breakPenalty
-                current.endsWithExplicitPenalty = next.endsWithExplicitPenalty
-                merged.append(current)
-            }
-            lineEnds.append(merged.count)
-            start = end
-        }
-        words = merged
-        return lineEnds
-    }
-
-    // Materialise only the alternatives selected by the paragraph breaker.
-    // Kept material supplies line height/depth as well as advance and ink.
-    private mutating func realizeDiscretionaries(at ends: [Int]) {
-        let breaks = Set(ends.dropLast())
-        for i in words.indices {
-            if i > 0, breaks.contains(i), let id = words[i - 1].discretionary?.after, let post = storedBoxes[id] {
-                // A nonempty post-list precedes the original continuation, so
-                // leading glue that would otherwise be discarded is retained.
-                let point = words[i].fragments[0].source
-                let glues = [words[i].leadingGlue] + words[i].additionalLeading
-                let retained = glues.map { Fragment(flexGlue: $0, text: "", source: point, link: nil, size: size, width: $0.widthSP) }
-                words[i].fragments = post.fragments + retained + words[i].fragments
-                words[i].width += post.width + glues.reduce(0) { $0 + $1.widthSP }
-                words[i].height = max(words[i].height, post.height)
-                words[i].depth = max(words[i].depth, post.depth)
-                words[i].emptyDiscardableSegment = false
-            }
-            guard let disc = words[i].discretionary,
-                  let id = breaks.contains(i + 1) ? disc.before : disc.replacement,
-                  let part = storedBoxes[id] else { continue }
-            words[i].fragments += part.fragments
-            words[i].width += part.width
-            words[i].height = max(words[i].height, part.height)
-            words[i].depth = max(words[i].depth, part.depth)
-        }
-    }
-
-    private func lineSegments() -> [LineSegment] {
-        words.map { word in
-            var internalGlue = LineElasticity()
-            for fragment in word.fragments { fragment.addElasticity(to: &internalGlue) }
-            var natural = word.prefixWidth ?? word.width
-            var penalty = word.hyphenAtBreak == nil ? word.breakPenalty : penalties.hyphen
-            var preWidth = word.hyphenAdjustment ?? word.hyphenAtBreak?.width
-            var postWidth: Int64?
-            if let lists = word.discretionary {
-                let replacement = lists.replacement.flatMap { storedBoxes[$0]?.width } ?? 0
-                natural += replacement
-                preWidth = (lists.before.flatMap { storedBoxes[$0]?.width } ?? 0) - replacement
-                postWidth = lists.after.flatMap { storedBoxes[$0]?.width }
-                penalty = lists.before == nil ? penalties.explicitHyphen : penalties.hyphen
-            }
-            return LineSegment(widthSP: natural, leading: word.leadingGlue, internalGlue: internalGlue, additionalLeading: word.additionalLeading,
-                               penalty: penalty, hyphenWidthSP: preWidth, postBreakWidthSP: postWidth, automaticHyphen: word.isAutomaticHyphen,
-                               discretionaryStart: word.discretionaryStart, discardableAtLineStart: word.isDiscardableAtLineStart)
-        }
+    private var paragraphBreaker: ParagraphLineBreaker {
+        ParagraphLineBreaker(storedBoxes: storedBoxes, penalties: penalties)
     }
 
     private mutating func chooseTeXBreaks(precedingLines: Int) throws -> ParagraphBreaks {
@@ -7001,60 +6727,10 @@ struct ParagraphLayout {
         settings.precedingLines = precedingLines
         let width = paragraphParameters.paragraphMeasureSP ?? measure
         if settings.pretolerance >= 0,
-           let plain = try TeXLineBreaker.firstPass(lineSegments(), measureSP: width, settings: settings) { return plain }
+           let plain = try TeXLineBreaker.firstPass(paragraphBreaker.segments(for: words), measureSP: width, settings: settings) { return plain }
         try insertDiscretionaries(usePatterns: true)
         settings.pretolerance = -1
-        return try TeXLineBreaker.breakLines(lineSegments(), measureSP: width, settings: settings)
-    }
-
-    // Minimum squared unused width, no final-line penalty. Overlong single words
-    // remain visible with diagnostics. This is a bounded ragged-right profile.
-    private static func breakLines(_ words: [Word], measure: Int64, hyphenPenalty: Int64) throws -> [Int] {
-        guard !words.isEmpty else { return [] }
-        // The quadratic scan needs four scalars. Reading fragments and source
-        // positions in this loop drags several cache lines through each candidate.
-        struct Candidate {
-            let width, gap, penalty, hyphenWidth: Int64
-        }
-        let candidates = words.map { word in
-            Candidate(width: word.width, gap: word.gapBefore,
-                      penalty: word.hyphenAtBreak == nil ? word.breakPenalty : hyphenPenalty,
-                      hyphenWidth: word.hyphenAtBreak?.width ?? 0)
-        }
-        var cost = Array(repeating: Double.infinity, count: words.count + 1)
-        var next = Array(repeating: 0, count: words.count)
-        cost[words.count] = 0
-        for i in words.indices.reversed() {
-            try JobDeadline.check()
-            var occupied: Int64 = 0
-            var found = false
-            for j in i..<min(words.count, i + 512) {
-                let point = candidates[j]
-                let breakPenalty = point.penalty
-                occupied += point.width + (j == i ? 0 : point.gap)
-                if occupied > measure, found { break }
-                let final = j + 1 == words.count
-                if !final, breakPenalty >= PageBreakCost.forbidden { continue }
-                let width = occupied + (final ? 0 : point.hyphenWidth)
-                let rest = Double(measure - width) / Double(sp)
-                let overflow = width > measure
-                var demerits = overflow ? 1.0e12 + rest * rest : (final ? 0 : rest * rest)
-                if !final, abs(breakPenalty) < PageBreakCost.forbidden {
-                    // TeX adds p squared for a discouraged horizontal break
-                    // and subtracts it for an encouraged one.
-                    demerits += Double(breakPenalty * abs(breakPenalty))
-                }
-                let candidate = demerits + cost[j + 1]
-                if candidate <= cost[i] { cost[i] = candidate; next[i] = j + 1 }
-                found = true
-                if !final, breakPenalty <= -PageBreakCost.forbidden { break }
-            }
-            if next[i] == 0 { throw BarenError("Unbreakable paragraph segment exceeds 512 words") }
-        }
-        var result: [Int] = []
-        var i = 0
-        while i < words.count { i = next[i]; result.append(i) }
-        return result
+        return try TeXLineBreaker.breakLines(paragraphBreaker.segments(for: words), measureSP: width, settings: settings)
     }
 }
 
@@ -7360,8 +7036,8 @@ extension ParagraphLayout {
         for (mark, point) in output.returnedPrefix { addMark(mark, source: point) }
     }
 
-    private mutating func deliverNativeLine(_ original: Word, measure: LineMeasure,
-                                            height: Int64, depth: Int64, penalty: Int64, raw: Word? = nil,
+    private mutating func deliverNativeLine(_ original: ParagraphWord, measure: LineMeasure,
+                                            height: Int64, depth: Int64, penalty: Int64, raw: ParagraphWord? = nil,
                                             marginPacked: Bool = false, source fallbackSource: SourcePoint? = nil,
                                             display: (x: Int64, baseline: Int64)? = nil) throws {
         guard capturesNativeLines else { return }

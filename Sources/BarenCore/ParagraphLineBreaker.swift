@@ -1,0 +1,177 @@
+import BarenParagraph
+
+/// Translate the retained paragraph material for the TeX and ragged
+/// breakers, then realize only the selected discretionary alternatives.
+/// The page builder owns the vertical consequences of the chosen lines.
+struct ParagraphLineBreaker {
+    let storedBoxes: [Int: ParagraphWord]
+    let penalties: PagePenalties
+
+    func materialize(_ words: inout [ParagraphWord], at selected: [Int],
+                     size: Int64, fontProfile: BarenFontProfile) throws -> [Int] {
+        let ends = try coalesceUnbrokenPieces(&words, at: selected, fontProfile: fontProfile)
+        if words.contains(where: { $0.discretionary != nil }) {
+            realizeDiscretionaries(&words, at: ends, size: size)
+        }
+        return ends
+    }
+
+    // Keep a whole unbroken word in one searchable SVG/PDF text run. Only
+    // join pieces of the same original text fragment; retain macro origins,
+    // links and font changes at their boundaries.
+    private func coalesceUnbrokenPieces(_ words: inout [ParagraphWord], at ends: [Int],
+                                        fontProfile: BarenFontProfile) throws -> [Int] {
+        guard words.contains(where: { $0.isAutomaticHyphen }) else { return ends }
+        var merged: [ParagraphWord] = []
+        var lineEnds: [Int] = []
+        var start = 0
+        for end in ends {
+            for i in start..<end {
+                let next = words[i]
+                guard i > start && words[i-1].isAutomaticHyphen else { merged.append(next); continue }
+                var current = merged.removeLast()
+                for (partIndex, part) in next.fragments.enumerated() {
+                    if let last = current.fragments.last, !last.text.isEmpty, !part.text.isEmpty,
+                       (fontProfile == .computerModern && next.prefixWidth != nil
+                        ? partIndex == 0 : last.source == part.source),
+                       last.link == part.link, last.font == part.font,
+                       last.size == part.size, last.role == part.role {
+                        let n = current.fragments.count-1
+                        if fontProfile == .computerModern {
+                            let offset = current.fragments[n].text.utf8.count
+                            if (last.origins.last?.point ?? last.source) != part.source {
+                                current.fragments[n].origins.append((offset: offset, point: part.source))
+                            }
+                            current.fragments[n].origins += part.origins.map { (offset: offset+$0.offset, point: $0.point) }
+                        }
+                        current.fragments[n].text += part.text
+                        current.fragments[n].width += part.width
+                    } else { current.fragments.append(part) }
+                }
+                if fontProfile == .computerModern {
+                    current.width = 0
+                    for n in current.fragments.indices {
+                        var fragment = current.fragments[n]
+                        if !fragment.text.isEmpty {
+                            let selected = try StockTextFace.select(fragment.font, at: fragment.size)
+                            fragment.width = try selected.shape(fragment.text, at: fragment.size).width
+                            current.fragments[n] = fragment
+                        }
+                        current.width += fragment.width
+                    }
+                } else { current.width += next.width }
+                current.height = max(current.height, next.height)
+                current.depth = max(current.depth, next.depth)
+                current.isAutomaticHyphen = next.isAutomaticHyphen
+                current.hyphenAtBreak = next.hyphenAtBreak
+                current.lineBreakExtra = next.lineBreakExtra
+                current.lineBreakStarred = next.lineBreakStarred
+                current.breakPenalty = next.breakPenalty
+                current.endsWithExplicitPenalty = next.endsWithExplicitPenalty
+                merged.append(current)
+            }
+            lineEnds.append(merged.count)
+            start = end
+        }
+        words = merged
+        return lineEnds
+    }
+
+    // Materialise only the alternatives selected by the paragraph breaker.
+    // Kept material supplies line height/depth as well as advance and ink.
+    private func realizeDiscretionaries(_ words: inout [ParagraphWord], at ends: [Int], size: Int64) {
+        let breaks = Set(ends.dropLast())
+        for i in words.indices {
+            if i > 0, breaks.contains(i), let id = words[i - 1].discretionary?.after, let post = storedBoxes[id] {
+                // A nonempty post-list precedes the original continuation, so
+                // leading glue that would otherwise be discarded is retained.
+                let point = words[i].fragments[0].source
+                let glues = [words[i].leadingGlue] + words[i].additionalLeading
+                let retained = glues.map { Fragment(flexGlue: $0, text: "", source: point, link: nil, size: size, width: $0.widthSP) }
+                words[i].fragments = post.fragments + retained + words[i].fragments
+                words[i].width += post.width + glues.reduce(0) { $0 + $1.widthSP }
+                words[i].height = max(words[i].height, post.height)
+                words[i].depth = max(words[i].depth, post.depth)
+                words[i].emptyDiscardableSegment = false
+            }
+            guard let disc = words[i].discretionary,
+                  let id = breaks.contains(i + 1) ? disc.before : disc.replacement,
+                  let part = storedBoxes[id] else { continue }
+            words[i].fragments += part.fragments
+            words[i].width += part.width
+            words[i].height = max(words[i].height, part.height)
+            words[i].depth = max(words[i].depth, part.depth)
+        }
+    }
+
+    func segments(for words: [ParagraphWord]) -> [LineSegment] {
+        words.map { word in
+            var internalGlue = LineElasticity()
+            for fragment in word.fragments { fragment.addElasticity(to: &internalGlue) }
+            var natural = word.prefixWidth ?? word.width
+            var penalty = word.hyphenAtBreak == nil ? word.breakPenalty : penalties.hyphen
+            var preWidth = word.hyphenAdjustment ?? word.hyphenAtBreak?.width
+            var postWidth: Int64?
+            if let lists = word.discretionary {
+                let replacement = lists.replacement.flatMap { storedBoxes[$0]?.width } ?? 0
+                natural += replacement
+                preWidth = (lists.before.flatMap { storedBoxes[$0]?.width } ?? 0) - replacement
+                postWidth = lists.after.flatMap { storedBoxes[$0]?.width }
+                penalty = lists.before == nil ? penalties.explicitHyphen : penalties.hyphen
+            }
+            return LineSegment(widthSP: natural, leading: word.leadingGlue, internalGlue: internalGlue, additionalLeading: word.additionalLeading,
+                               penalty: penalty, hyphenWidthSP: preWidth, postBreakWidthSP: postWidth, automaticHyphen: word.isAutomaticHyphen,
+                               discretionaryStart: word.discretionaryStart, discardableAtLineStart: word.isDiscardableAtLineStart)
+        }
+    }
+
+    // Minimum squared unused width, no final-line penalty. Overlong single words
+    // remain visible with diagnostics. This is a bounded ragged-right profile.
+    func raggedBreaks(for words: [ParagraphWord], measure: Int64) throws -> [Int] {
+        guard !words.isEmpty else { return [] }
+        // The quadratic scan needs four scalars. Reading fragments and source
+        // positions in this loop drags several cache lines through each candidate.
+        struct Candidate {
+            let width, gap, penalty, hyphenWidth: Int64
+        }
+        let candidates = words.map { word in
+            Candidate(width: word.width, gap: word.gapBefore,
+                      penalty: word.hyphenAtBreak == nil ? word.breakPenalty : penalties.hyphen,
+                      hyphenWidth: word.hyphenAtBreak?.width ?? 0)
+        }
+        var cost = Array(repeating: Double.infinity, count: words.count + 1)
+        var next = Array(repeating: 0, count: words.count)
+        cost[words.count] = 0
+        for i in words.indices.reversed() {
+            try JobDeadline.check()
+            var occupied: Int64 = 0
+            var found = false
+            for j in i..<min(words.count, i + 512) {
+                let point = candidates[j]
+                let breakPenalty = point.penalty
+                occupied += point.width + (j == i ? 0 : point.gap)
+                if occupied > measure, found { break }
+                let final = j + 1 == words.count
+                if !final, breakPenalty >= PageBreakCost.forbidden { continue }
+                let width = occupied + (final ? 0 : point.hyphenWidth)
+                let rest = Double(measure - width) / Double(scaledPointsPerPoint)
+                let overflow = width > measure
+                var demerits = overflow ? 1.0e12 + rest * rest : (final ? 0 : rest * rest)
+                if !final, abs(breakPenalty) < PageBreakCost.forbidden {
+                    // TeX adds p squared for a discouraged horizontal break
+                    // and subtracts it for an encouraged one.
+                    demerits += Double(breakPenalty * abs(breakPenalty))
+                }
+                let candidate = demerits + cost[j + 1]
+                if candidate <= cost[i] { cost[i] = candidate; next[i] = j + 1 }
+                found = true
+                if !final, breakPenalty <= -PageBreakCost.forbidden { break }
+            }
+            if next[i] == 0 { throw BarenError("Unbreakable paragraph segment exceeds 512 words") }
+        }
+        var result: [Int] = []
+        var i = 0
+        while i < words.count { i = next[i]; result.append(i) }
+        return result
+    }
+}
