@@ -1113,6 +1113,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/CarriedPagePrefix.swift",
+      "bytes": 3256,
+      "sha256": "6a3d6cf6d61777d21831a78b9b04c2de9e891607541fac176cd1ca3d88ea7bfa",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/ClassicDVI.swift",
       "bytes": 27425,
       "sha256": "6b572d0ef01dcf5f14004c15a0a12d234fea5497b4ed559d7305b9e780b4869b",
@@ -2602,8 +2608,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 403554,
-      "sha256": "c45da7b5cb398f52b6e02a63fc3b6b982827e5f56281dfda545d884d5f7a1eee",
+      "bytes": 401557,
+      "sha256": "9d76ca1ea5c1598c95548eed31cdfa7b0f4baeb2505d4cb7382d1760fdfe6211",
       "mode": "100644"
     },
     {
@@ -5214,6 +5220,12 @@
       "path": "Tests/BarenCoreTests/BundledPhysicalFontTests.swift",
       "bytes": 1570,
       "sha256": "79143dfd799585de84b189a1896b0fe705c0db1227a95ec0d76bbe38668ed774",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/CarriedPagePrefixTests.swift",
+      "bytes": 3967,
+      "sha256": "e1216e267b68d3da7a2f163a69091726a89a7659ecc141b5e265769319b7c965",
       "mode": "100644"
     },
     {
