@@ -337,7 +337,7 @@ struct ParagraphLayout {
     }
     // LaTeX saves the completed left column until its partner is ready.
     // Both columns' deferred writes are expanded only at physical shipout.
-    @PendingMaterial private var firstColumn: (page: BarenPage, writes: [Int], marks: [ColumnMark], hasFloatingMaterial: Bool)?
+    @PendingMaterial private var firstColumn: HeldPageColumn?
     var isFirstColumn: Bool { enclosingLayouts.last?.isFirstColumn ?? (firstColumn == nil) }
     private var completedColumns = 0
     var columnShipouts: Int { enclosingLayouts.last?.columnShipouts ?? completedColumns }
@@ -422,7 +422,6 @@ struct ParagraphLayout {
     private var pageGlues: [String: TeXGlue] = [:]
     private var runningMarks: [Int: [ColumnMark]] = [:]
     private var texMarks = TeXMarkSnapshot()
-    private var firstColumnHeadMarks: TeXMarkSnapshot?
     var currentTeXMarks: TeXMarkSnapshot { enclosingLayouts.last?.currentTeXMarks ?? texMarks }
     private var lastRunningMark = RunningMark(left: RunningHeadText(), right: RunningHeadText())
     private var headSeparation: Int64 = 0
@@ -918,7 +917,7 @@ struct ParagraphLayout {
         }
     }
     private var capturingColumnHeading: SourcePoint?
-    @PendingMaterial private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
+    @PendingMaterial private var columnHeading: FullWidthPageTop?
     private var deferredFloats: [TypesetFloat] = []
     var requireStockFloatOutput: ((Bool, Bool, SourcePoint) throws -> Void)?
     var admitInTextFloatRegister: ((NativeFloatRegister, [NativeFloatRegister]) throws -> Void)?
@@ -4304,82 +4303,43 @@ struct ParagraphLayout {
 
     // A first column retains its own writes and marks. Only a complete
     // physical page is allowed to run the header and shipout steps.
-    private mutating func takePageMaterial(at index: Int, fullWidthFloatPage: Bool, floatOnly: Bool) throws
-        -> (writes: [Int], marks: [ColumnMark], outputMarks: TeXMarkSnapshot)? {
-        var writes = pendingIO.removeValue(forKey: index) ?? []
-        var marks = runningMarks.removeValue(forKey: index) ?? []
-        var outputMarks = texMarks
-        if let columnWidth, !fullWidthFloatPage {
-            completedColumns += 1
-            guard var first = firstColumn else {
-                firstColumnHeadMarks = texMarks
-                let containsFloats = floatOnly || hasFloatingMaterial
-                firstColumn = (pages.removeLast(), writes, marks, containsFloats)
-                resetColumnFloats()
-                standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
-                    columnDimensions: outputColumnDimensions, floatQuotas: initialFloatQuotas))
-                return nil
-            }
-            firstColumn = nil
-            // LaTeX's @outputdblcol restores the first column's top/first
-            // class-zero marks for @outputpage when splitfirstmark is not
-            // empty. The intrinsic marks outside that output group still
-            // belong to the second column; do not overwrite texMarks.
-            let firstColumnMark = first.marks.compactMap { item -> TeXPageMark? in
-                if case .tex(let mark) = item, mark.number == 0 { return mark }
-                return nil
-            }.first
-            if let firstColumnMark, !firstColumnMark.tokens.isEmpty, let savedMarks = firstColumnHeadMarks {
-                outputMarks.top[0] = savedMarks.top[0]
-                outputMarks.first[0] = firstColumnMark.tokens
-            }
-            firstColumnHeadMarks = nil
-            let gap = textWidth - 2 * columnWidth
-            let headingHeight = (columnHeading?.height ?? 0) + spanningReserve
-            if columnRule > 0, textHeight > headingHeight {
-                first.page.trackPaintOrder()
-                first.page.paintOrder?.append(PaintStep(kind: "rule", index: first.page.rules.count))
-                first.page.rules.append(PageRule(xSP: left + columnWidth + max(0, gap - columnRule + 1) / 2,
-                    ySP: top - firstBaselineOffset, widthSP: columnRule, heightSP: textHeight - headingHeight))
-            }
-            first.page.appendContents(of: pages[index], x: columnWidth + max(gap, columnRule), y: 0)
-            writes = first.writes + writes
-            marks = first.marks + marks
-            if let heading = columnHeading {
-                var page = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
-                page.appendContents(of: heading.page, x: left, y: top - firstBaselineOffset)
-                page.appendContents(of: first.page, x: 0, y: heading.height)
-                pages[index] = page
-                writes = heading.writes + writes
-                marks = heading.marks + marks
-                columnHeading = nil
-            } else if !spanningTop.isEmpty {
-                let topMaterial = try spanningTopMaterial()
-                var page = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
-                page.appendContents(of: topMaterial.page, x: left, y: top - firstBaselineOffset)
-                page.appendContents(of: first.page, x: 0, y: topMaterial.bodyOffset)
-                pages[index] = page
-                writes = spanningTop.flatMap(\.writes) + writes
-                spanningTop.removeAll(keepingCapacity: true)
-                spanningReserve = 0
-            } else {
-                pages[index] = first.page
-            }
+    private mutating func takePageMaterial(at index: Int, fullWidthFloatPage: Bool,
+                                           floatOnly: Bool) throws -> PageOutputMaterial? {
+        var output = PageOutputMaterial(writes: pendingIO.removeValue(forKey: index) ?? [],
+                                        marks: runningMarks.removeValue(forKey: index) ?? [], outputMarks: texMarks)
+        guard let columnWidth, !fullWidthFloatPage else { return output }
+        completedColumns += 1
+        guard var first = firstColumn else {
+            let containsFloats = floatOnly || hasFloatingMaterial
+            firstColumn = HeldPageColumn(page: pages.removeLast(), material: output, hasFloatingMaterial: containsFloats)
+            resetColumnFloats()
+            standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
+                columnDimensions: outputColumnDimensions, floatQuotas: initialFloatQuotas))
+            return nil
         }
-        return (writes, marks, outputMarks)
+        firstColumn = nil
+        // Snapshot bodyColumnHeight before consuming the heading or spanning reserve.
+        let frame = TwoColumnPageFrame(paperWidth: paperWidth, paperHeight: paperHeight,
+            left: left, originY: top - firstBaselineOffset, textWidth: textWidth,
+            columnWidth: columnWidth, columnHeight: bodyColumnHeight, ruleWidth: columnRule)
+        let topMaterial: FullWidthPageTop?
+        if let heading = columnHeading {
+            topMaterial = heading
+            columnHeading = nil
+        } else if !spanningTop.isEmpty {
+            topMaterial = try .spanning(spanningTop, reserve: spanningReserve, glues: floatGlues, frame: frame)
+            spanningTop.removeAll(keepingCapacity: true)
+            spanningReserve = 0
+        } else {
+            topMaterial = nil
+        }
+        first.complete(with: &pages[index], output: &output, frame: frame, top: topMaterial)
+        return output
     }
 
     private mutating func recordPhysicalPage(at index: Int, writes: [Int], outputMarks: TeXMarkSnapshot,
                                              observed: StandardOutputDimensions, fullWidthFloatPage: Bool) throws {
-        let locations = try pages[index].takeDeferredLocations()
-        var occurrences: [Int: Int] = [:]
-        let shipped = writes.map { id -> ShippedTeXOperation in
-            let occurrence = occurrences[id, default: 0]
-            occurrences[id] = occurrence + 1
-            let position = locations[id].flatMap { $0.indices.contains(occurrence) ? $0[occurrence] : nil }
-            return ShippedTeXOperation(id: id, page: pageNumber, marks: outputMarks,
-                                       xSP: position?.x, ySP: position?.y)
-        }
+        let shipped = try pages[index].takeShippedOperations(writes, pageNumber: pageNumber, marks: outputMarks)
         let effectiveStyle = onceStyle ?? (packedRunningHeads[index] == nil ? pageStyle : .headings)
         let paragraphResetStyle: PageStyle?
         if effectiveStyle == .empty {
@@ -5786,15 +5746,7 @@ struct ParagraphLayout {
         page.appendContents(of: content, x: shipped.x, y: shipped.y)
         page.mediaWidthSP = pdfMedia.width
         page.mediaHeightSP = pdfMedia.height
-        let locations = try page.takeDeferredLocations()
-        var occurrences: [Int: Int] = [:]
-        let writes = shipped.writeOrder.map { id -> ShippedTeXOperation in
-            let occurrence = occurrences[id, default: 0]
-            occurrences[id] = occurrence + 1
-            let position = locations[id].flatMap { $0.indices.contains(occurrence) ? $0[occurrence] : nil }
-            return ShippedTeXOperation(id: id, page: pageNumber, marks: shipped.marks,
-                xSP: position?.x, ySP: position?.y)
-        }
+        let writes = try page.takeShippedOperations(shipped.writeOrder, pageNumber: pageNumber, marks: shipped.marks)
         pages.append(page)
         shippedPages += 1
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
@@ -7701,7 +7653,8 @@ extension ParagraphLayout {
         outer.storedBoxes = storedBoxes
         outer.storedFragmentCount = storedFragmentCount
         try resolveOuterRules(in: boxes.count, on: 0)
-        outer.columnHeading = (pages[0], height, pendingIO[0] ?? [], runningMarks[0] ?? [])
+        outer.columnHeading = FullWidthPageTop(page: pages[0], height: height,
+                                               writes: pendingIO[0] ?? [], marks: runningMarks[0] ?? [])
         for anchor in pages[0].anchors {
             guard outer.anchorNames.insert(anchor.id).inserted else { throw BarenError("Duplicate anchor in full-width column heading: " + anchor.id) }
         }
@@ -8104,32 +8057,6 @@ extension ParagraphLayout {
                 deferredFloats.append(box)
             }
         }
-    }
-
-    private func spanningTopMaterial() throws -> (page: BarenPage, bodyOffset: Int64) {
-        var result = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
-        var gaps: [TeXGlue] = []
-        var flex = PageFlex()
-        var natural: Int64 = 0
-        for (i, box) in spanningTop.enumerated() {
-            let gap = i == spanningTop.count - 1 ? (floatGlues[42] ?? box.placement.textSep)
-                                                : (floatGlues[41] ?? box.placement.floatSep)
-            gaps.append(gap)
-            try flex.add(gap)
-            natural += box.height + 1 + gap.widthSP
-        }
-        // Each full-width float carries a 1sp identifying depth. It does
-        // not reduce the reserved column height, but participates when the
-        // kernel packs the combined page and adjusts the inter-float glue.
-        let adjustment = PageGlueSet(delta: spanningReserve - natural, flex: flex)
-        var y: Int64 = 0
-        var prefix = PageFlex()
-        for (i, box) in spanningTop.enumerated() {
-            result.appendContents(of: box.material, x: 0, y: try y + adjustment.offset(prefix))
-            y += box.height + 1 + gaps[i].widthSP
-            try prefix.add(gaps[i])
-        }
-        return (result, try y + adjustment.offset(prefix))
     }
 
     private mutating func prepareSpanningPage() throws {

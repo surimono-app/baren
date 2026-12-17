@@ -1956,6 +1956,30 @@ extension NativeColumnOutputTests {
         XCTAssertEqual(run.document.pages.map { $0.runs.map(\.text).joined() }, ["A", "B", "C", "D"])
     }
 
+    func testHeadingShortensOnlyTheFirstPageColumnRuleAndPrecedesBothColumns() throws {
+        let document = try compile(#"""
+        \documentclass{probe}\pagestyle{empty}\columnsep=10pt\columnseprule=1pt\relax
+        \begin{document}
+        \twocolumn[\hbox{H}\vskip3pt\noindent J\par]
+        \noindent L\par\newpage\noindent R\par\newpage
+        \noindent T\par\newpage\noindent U\par\end{document}
+        """#)
+        // LaTeX article at 10pt, dvitype coordinates in sp including the one-inch origin.
+        XCTAssertEqual(document.pages.count, 2)
+        let first = try XCTUnwrap(document.pages.first)
+        let last = try XCTUnwrap(document.pages.last)
+        XCTAssertEqual(first.runs.map(\.text), ["H", "J", "L", "R"])
+        XCTAssertEqual(first.rules.map(\.xSP), [20_071_711])
+        XCTAssertEqual(first.rules.map(\.ySP), [9_640_563])
+        XCTAssertEqual(first.rules.map(\.widthSP), [65_536])
+        XCTAssertEqual(first.rules.map(\.heightSP), [34_613_932])
+        XCTAssertEqual(first.paintOrder, [PaintStep(kind: "run", index: 0), PaintStep(kind: "run", index: 1),
+                                          PaintStep(kind: "run", index: 2), PaintStep(kind: "rule", index: 0),
+                                          PaintStep(kind: "run", index: 3)])
+        XCTAssertEqual(last.rules.map(\.ySP), [8_209_695])
+        XCTAssertEqual(last.rules.map(\.heightSP), [36_044_800])
+    }
+
     func testColumnBreakObservationDoesNotIncludePreambleOrChangeHeadingLayout() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}

@@ -47,9 +47,24 @@ extension EngineJob {
 }
 
 extension BarenPage {
+    /// Bind writes to fully transformed positions in list order. Copies of
+    /// the same box can repeat one operation ID at several physical locations.
+    mutating func takeShippedOperations(_ ids: [Int], pageNumber: Int64,
+                                        marks: TeXMarkSnapshot) throws -> [ShippedTeXOperation] {
+        let locations = try takeDeferredLocations()
+        var occurrences: [Int: Int] = [:]
+        return ids.map { id in
+            let occurrence = occurrences[id, default: 0]
+            occurrences[id] = occurrence + 1
+            let position = locations[id].flatMap { $0.indices.contains(occurrence) ? $0[occurrence] : nil }
+            return ShippedTeXOperation(id: id, page: pageNumber, marks: marks,
+                                       xSP: position?.x, ySP: position?.y)
+        }
+    }
+
     /// Extract positions only after every enclosing box and page transformation.
     /// The IDs retain list order independently of the page's painting order.
-    mutating func takeDeferredLocations() throws -> [Int: [(x: Int64, y: Int64)]] {
+    private mutating func takeDeferredLocations() throws -> [Int: [(x: Int64, y: Int64)]] {
         var positions: [Int: [(x: Int64, y: Int64)]] = [:]
         var retained: [PageRule] = []
         var ruleIndices: [Int: Int] = [:]
