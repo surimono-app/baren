@@ -20,6 +20,41 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testSingleUnboxedCutKeepsTheFollowingLineOnTheSameBuilder() throws {
+        let routine = #"\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#
+        for gap in [#"\vskip3pt "#, #"\kern3pt "#, ""] {
+            let doc = try compile(#"""
+            \setbox2=\vbox{\noindent B\par}
+            \setbox0=\vbox{\unvcopy2\#(gap)\hbox{g}\penalty-10018\unvcopy2\#(gap)\hbox{k}}
+            \noindent C\par\unvbox0\typeout{PFX:queued}\noindent Z\par
+            """#, routine: routine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:queued", "PFX:o=-10018", "PFX:o=-10000"], gap)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["CBg", "BkZ"], gap)
+        }
+    }
+
+    func testFirstUnboxedListKeepsSpacingAndTailBreaks() throws {
+        let setup = #"\count170=0\relax"#
+        let output = #"\global\advance\count170 by1\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#
+        func check(_ item: String, afterBreak: String, texts: [String]) throws {
+            let body = #"""
+            \parindent=0pt\setbox2=\vbox{\noindent Ag\write16{PFX:w=\the\count170}\par}
+            \setbox0=\vbox{\#(item)\penalty-10018\#(afterBreak)\#(item)\penalty-10019\#(item)\penalty-10020}
+            \noindent C\par\unvbox0\noindent Z\par
+            """#
+            let doc = try compile(body, routine: output, setup: setup)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:o=-10018", "PFX:w=1", "PFX:o=-10019", "PFX:w=2",
+                            "PFX:o=-10020", "PFX:w=3", "PFX:o=-10000"])
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, texts)
+            XCTAssertEqual(doc.pages.last?.runs.first?.ySP, 5_391_647)
+        }
+        try check(#"\unvcopy2"#, afterBreak: #"\vskip2pt "#, texts: ["CAg", "Ag", "Ag", "Z"])
+        try check(#"\unvcopy2\vskip3pt \hbox{g}"#, afterBreak: "", texts: ["CAgg", "Agg", "Agg", "Z"])
+        try check(#"\unvcopy2\kern3pt \hbox{k}"#, afterBreak: "", texts: ["CAgk", "Agk", "Agk", "Z"])
+    }
+
     func testUnboxedParagraphWritesFollowEveryForcedPage() throws {
         let setup = #"\count170=0\relax"#
         let output = #"\global\advance\count170 by1\typeout{PFX:o:\number\outputpenalty:\the\count170}"#

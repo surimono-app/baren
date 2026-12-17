@@ -387,12 +387,10 @@ extension EngineJob {
               state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
               !explicitOutput.tracksListTail, !explicitOutput.hasPending, !scanningInternalVerticalList,
               pageProbe?.canQueueNativeBreakList == true, pageProbeIndex == events.count else { return false }
-        // Ordinary single breaks keep their existing path. Begin a splice
-        // only when a later break can ship a box after the first break.
+        // A forced break followed by another box must stay on this
+        // builder, even when there is only one break in the list.
         var sawBreak = false
-        var boxAfterBreak = false
-        let continuing = pageProbe?.hasPendingNativeSplice == true
-        var eligible = continuing
+        var eligible = pageProbe?.hasPendingNativeSplice == true
         // Keep material needing a separate placement or write handoff on
         // the existing path. Never change only a prefix of the source list.
         var afterBox = false
@@ -413,20 +411,26 @@ extension EngineJob {
                 }
                 afterBox = true
                 needsFollowingBox = false
-                if sawBreak { boxAfterBreak = true }
+                if sawBreak { eligible = true }
             case .penalty(let value) where value <= -10_000:
-                if boxAfterBreak { eligible = true }
                 sawBreak = true
             case .glue(let glue, nil):
                 // Keep every individual break opportunity. For example,
                 // paragraph glue and baseline glue can be adjacent, and
                 // a line penalty may precede the next baseline glue.
-                guard continuing, afterBox, glue.stretch.order == 0,
+                guard afterBox, glue.stretch.order == 0,
                       glue.shrink.order == 0 else { return false }
                 needsFollowingBox = true
             case .kern:
-                guard continuing, index > 0, index + 1 < contents.count,
-                      case .box = contents[index - 1], case .box = contents[index + 1] else { return false }
+                // An inner hbox can insert baseline glue after a kern.
+                // Leave that breakpoint in the stream. A trailing kern
+                // still needs a successor outside this list.
+                guard index > 0, index + 1 < contents.count,
+                      case .box = contents[index - 1] else { return false }
+                switch contents[index + 1] {
+                case .box, .glue: needsFollowingBox = true
+                default: return false
+                }
             case .penalty: break
             case .mark, .previousDepth:
                 guard !needsFollowingBox else { return false }
