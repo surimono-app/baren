@@ -161,9 +161,8 @@ extension EngineJob {
             storeBox(try takeLastBox(at: kind.point), in: dest, global: global)
             try finishAssignment()
         case "vbox", "vtop":
-            let box = try packVerticalBox(primitiveName(kind) == "vtop" ? .vtop : .vbox)
+            let box = try packVerticalBox(primitiveName(kind) == "vtop" ? .vtop : .vbox, completingAssignment: true)
             storeBox(box, in: dest, global: global)
-            try finishAssignment()
         case "hbox":
             emit(.beginBoxMeasurement(source))
             try openHorizontalBox(at: source)

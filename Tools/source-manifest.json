@@ -2164,8 +2164,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStoredBoxes.swift",
-      "bytes": 11977,
-      "sha256": "a2c4b9f6017e585a6d0f3d7503503fe47273c95db90a5846da90d0c9681ca671",
+      "bytes": 11970,
+      "sha256": "23cc824a4fe31d2f89f3a0b2dc4baa9a5f9506c3240be267beb67b992a023c00",
       "mode": "100644"
     },
     {
@@ -2278,8 +2278,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 52574,
-      "sha256": "158bdddc1a3bac1702b4e52174fb85860e1143532c04e9d54e71bb657af2c7a1",
+      "bytes": 52820,
+      "sha256": "7e5fb112f916c3cdc739708616fbbf5fdcc6ed89ef8b9237084d5024c8f06f20",
       "mode": "100644"
     },
     {
@@ -6760,8 +6760,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PrimitiveAssignmentOrderTests.swift",
-      "bytes": 2817,
-      "sha256": "f8de01d4f2eb176233a355629792bae87388f70740bfc27df53a6350d0f2d512",
+      "bytes": 3963,
+      "sha256": "4afaedbcef2f835cca4be93ef3dcc102bd9a1f23c9fd77839e80dd9be574ee50",
       "mode": "100644"
     },
     {

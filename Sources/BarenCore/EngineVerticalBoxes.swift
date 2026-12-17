@@ -546,7 +546,7 @@ extension EngineJob {
         return depth
     }
 
-    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false,
+    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false, completingAssignment: Bool = false,
                          insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
         let requested: HorizontalBoxWidth
         if adjustment { requested = .natural } else { requested = try scanBoxExtent() }
@@ -562,6 +562,9 @@ extension EngineJob {
         verticalBoxLevels.append(InternalVerticalMode(group: boxDepth, packingNodes: true))
         defer { verticalBoxLevels.removeLast() }
         if kind != .insertion && kind != .output, let hook = state.tokenLists[Self.everyVBoxRegister] { try push(hook) }
+        // For \setbox, TeX inserts the saved token inside the new group,
+        // ahead of \everyvbox. Assignments in the body may install another.
+        if completingAssignment { try finishAssignment() }
         func appendBox(_ child: StoredHorizontalBox) {
             let previousDepth = verticalBoxLevels[level].previousDepth
             if previousDepth > -1000 * 65536 {

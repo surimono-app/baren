@@ -55,4 +55,25 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
         """#
         XCTAssertEqual(try trace(body), ["PFX:ONE:1", "PFX:HOOK:6", "PFX:NEXT:2"])
     }
+
+    func testBoxAssignmentTokenPrecedesTheBoxBody() throws {
+        for command in [#"\hbox"#, #"\vbox"#, #"\vtop"#] {
+            let body = #"\def\Take#1{\typeout{PFX:FIRST:#1}}\afterassignment\Take\setbox2="# + command
+                + #"{A}\count170=2\relax\typeout{PFX:NEXT:\the\count170}"#
+            XCTAssertEqual(try trace(body), ["PFX:FIRST:A", "PFX:NEXT:2"], command)
+        }
+    }
+
+    func testBoxAssignmentPrecedesEveryBoxAndLeavesNewTokensPending() throws {
+        for command in [#"\hbox"#, #"\vbox"#, #"\vtop"#] {
+            let everyBox = command == #"\hbox"# ? #"\everyhbox"# : #"\everyvbox"#
+            let first = #"\def\Take#1{\typeout{PFX:FIRST:#1}}{"# + everyBox
+                + #"{B}\afterassignment\Take\setbox2="# + command + "{A}}"
+            XCTAssertEqual(try trace(first), ["PFX:FIRST:B"], command)
+
+            let nested = #"\afterassignment\Observe\setbox2="# + command
+                + #"{\count170=3\relax\afterassignment\Observe}\count170=2\relax\typeout{PFX:NEXT:\the\count170}"#
+            XCTAssertEqual(try trace(nested), ["PFX:HOOK:1", "PFX:HOOK:2", "PFX:NEXT:2"], command)
+        }
+    }
 }
