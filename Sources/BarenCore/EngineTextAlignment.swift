@@ -434,9 +434,8 @@ extension EngineJob {
                 material.append(try readHorizontalRule(at: token.point))
                 if !verticalBoxLevels.isEmpty { verticalBoxLevels[verticalBoxLevels.count - 1].previousDepth = -1000 * 65536 }
             case "relax": break
-            case let name? where Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name)
-                || isIntegerParameter(name) || state.dimensions[name] != nil || name == "tabskip" ||
-                ["global", "long", "protected", "outer", "afterassignment", "aftergroup", "typeout", "message", "immediate", "write"].contains(name):
+            case let name? where assignmentCommand(name).usesDispatcher(in: .betweenRows) ||
+                ["afterassignment", "aftergroup", "typeout", "message", "immediate", "write"].contains(name):
                 try execute(token)
             default:
                 switch getMeaning(token) {
