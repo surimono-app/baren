@@ -128,6 +128,38 @@ final class GraphicsScaleTests: XCTestCase {
         XCTAssertEqual(pages[0].paintOrder?.map(\.kind), ["path"])
     }
 
+    func testImplicitDriverKeepsIndependentRotationAndScaleTokenPairs() throws {
+        let driver = #"\def\Grot@start{"# + turn + #"}\def\Grot@end{"# + restore
+            + #"}\def\Gscale@start{"# + start("2") + #"}\def\Gscale@end{"# + end("2") + "}"
+        func run(_ ink: String, replacing: String = "") throws -> PageDocument {
+            let package = #"\def\Gin@driver{dvips.def}\input{dvips.def}"# + replacing
+                + #"\let\openTurn\Grot@start\let\closeTurn\Grot@end"#
+                + #"\let\openScale\Gscale@start\let\closeScale\Gscale@end"#
+            let source = #"\documentclass{baren}\usepackage{graphics}\pagestyle{empty}\begin{document}\noindent "#
+                + #"\setbox0=\hbox{A}\wd0=0pt"# + ink + #"\end{document}"#
+            return try Baren.compile(entry: "main.tex",
+                files: ["main.tex": source, "graphics.sty": package, "dvips.def": driver],
+                fontProfile: .computerModern, engineProfile: .standard)
+        }
+        let rotation = #"\openTurn\copy0\closeTurn"#
+        let scale = #"\openScale\copy0\closeScale"#
+        // Rebinding the driver's macro preserves the alias captured at load.
+        // Replacing the driver selector itself must disable that path below.
+        let mixed = try run(#"\makeatletter\let\Grot@start\relax"# + rotation + scale)
+        XCTAssertEqual(mixed.pages[0].runs.map(\.quarterTurns), [.left, nil])
+        XCTAssertEqual(mixed.pages[0].runs.map(\.sizeSP), [10 * 65536, 20 * 65536])
+        let sameRotation = #"\let\Grot@end\Grot@start"#
+        let sameScale = #"\let\Gscale@end\Gscale@start"#
+        XCTAssertEqual(try run(rotation, replacing: sameScale).pages[0].runs.first?.quarterTurns, .left)
+        XCTAssertEqual(try run(scale, replacing: sameRotation).pages[0].runs.first?.sizeSP, 20 * 65536)
+        for (ink, change) in [(rotation, sameRotation), (scale, sameScale),
+                              (#"\makeatletter\def\Gin@driver{other.def}"# + scale, "")] {
+            XCTAssertThrowsError(try run(ink, replacing: change)) {
+                XCTAssertTrue(String(describing: $0).contains("requires the latex DVI profile"), "\($0)")
+            }
+        }
+    }
+
     func testOnlyStockGraphicsDriverCanSelectImplicitScale() throws {
         func implicit(_ ink: String, option: String = "") throws -> PageDocument {
             let src = #"\documentclass{baren}\usepackage"# + option + #"{graphics}\pagestyle{empty}\begin{document}\noindent "#
