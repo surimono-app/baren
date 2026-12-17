@@ -81,14 +81,15 @@ extension EngineJob {
         case _ where FontProtrusionCode.primitives.contains(name):
             return profilePrimitive(supportsFontCharacterWidth)
         default:
-            if Self.glueParameterNames.contains(name) {
-                return Self.glueParametersInMath.contains(name) ? .primitive : .textGlue
-            }
+            // Layout glues such as baselineskip also have a dimension
+            // entry. Preserve that route into the math scanner before
+            // restricting glue names that have no other assignment role.
             if Self.interactionModePrimitives.contains(name) || Self.muParameters.contains(name)
-                || isIntegerParameter(name) || state.dimensions[name] != nil {
+                || Self.glueParametersInMath.contains(name) || isIntegerParameter(name)
+                || state.dimensions[name] != nil {
                 return .primitive
             }
-            return .other
+            return Self.glueParameterNames.contains(name) ? .textGlue : .other
         }
     }
 

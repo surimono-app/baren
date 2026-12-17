@@ -105,8 +105,16 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
         }
     }
 
+    func testMathAssignmentsKeepGlueParametersWithDimensionEntries() throws {
+        for name in ["baselineskip", "lineskip", "parskip", "topskip"] {
+            let body = #"\noindent $x\afterassignment\Observe\"# + name
+                + #"=2pt \count170=2\relax\typeout{PFX:NEXT:\the\count170}y$\par"#
+            XCTAssertEqual(try trace(body), ["PFX:HOOK:1", "PFX:NEXT:2"], name)
+        }
+    }
+
     func testRestrictedScannersDoNotGainUnrelatedCommands() throws {
-        XCTAssertThrowsError(try trace(#"\noindent $x\parskip=2pt y$\par"#))
+        XCTAssertThrowsError(try trace(#"\noindent $x\rightskip=2pt y$\par"#))
         let define = #"\newcommand{\BoxName}{A}"#
         XCTAssertEqual(try trace(#"\setbox2=\vbox{"# + define + #"\typeout{PFX:\BoxName}}"#), ["PFX:A"])
         XCTAssertThrowsError(try trace(#"\setbox2=\vbox{\halign{#\cr A\cr\noalign{"# + define + #"}B\cr}}"#))
