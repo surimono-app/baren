@@ -5643,17 +5643,26 @@ struct ParagraphLayout {
         try finishWord()
     }
 
-    private func arrangeRomanMargins(beforeDisplay: Bool, precedingLines: Int)
-        throws -> (breaks: ParagraphBreaks, packing: [RomanMarginPacking]) {
-        guard !beforeDisplay, !centered, !flushingOuterVerticalBox, measuredBoxDepth == 0,
-              enclosingLayouts.isEmpty, packedParagraphLines == nil, openFloat == nil, capturingColumnHeading == nil else {
-            throw RomanParagraphMargins.unsupportedMaterial
+    private mutating func planParagraph(beforeDisplay: Bool, precedingLines: Int) throws -> ParagraphLinePlan {
+        let japanese = japaneseParagraphSettingsWereUsed && words.contains { $0.hasUnboxedJapanese || $0.japaneseBoundary != nil }
+        if japanese { try adjustJapaneseParagraph() }
+        let protrusion: ParagraphLinePlanner.Protrusion?
+        // With no stored codes, the normal breaker applies at any level.
+        if paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty {
+            guard !beforeDisplay, !centered, !flushingOuterVerticalBox, measuredBoxDepth == 0,
+                  enclosingLayouts.isEmpty, packedParagraphLines == nil, openFloat == nil, capturingColumnHeading == nil else {
+                throw RomanParagraphMargins.unsupportedMaterial
+            }
+            protrusion = .init(codes: fontProtrusionCodes,
+                               firstLaTeXCaseConversionForTimes: firstLaTeXCaseConversionForTimes,
+                               observeActiveTimesProtrusionEdge: observeActiveTimesProtrusionEdge)
+        } else {
+            protrusion = nil
         }
-        let margins = RomanParagraphMargins(words: words, paragraphParameters: paragraphParameters,
-                                            fontProtrusionCodes: fontProtrusionCodes,
-                                            firstLaTeXCaseConversionForTimes: firstLaTeXCaseConversionForTimes,
-                                            observeActiveTimesProtrusionEdge: observeActiveTimesProtrusionEdge)
-        return try margins.arrange(using: paragraphBreaker, measure: measure, precedingLines: precedingLines)
+        let planner = ParagraphLinePlanner(breaker: paragraphBreaker, parameters: paragraphParameters,
+                                           hyphenator: hyphenator, textFaces: textFaces,
+                                           measure: measure, precedingLines: precedingLines)
+        return try planner.plan(&words, japanese: japanese, capturing: packedParagraphLines != nil, protrusion: protrusion)
     }
 
     @discardableResult
@@ -5674,53 +5683,15 @@ struct ParagraphLayout {
         resumesAfterDisplay = false
         horizontalMode = false
         try validate()
-        let adjusted: ParagraphBreaks?
-        let japanese = japaneseParagraphSettingsWereUsed && words.contains { $0.hasUnboxedJapanese || $0.japaneseBoundary != nil }
-        if japanese { try adjustJapaneseParagraph() }
-        // With no stored codes there are no margin kerns at any level.
-        // Preserve the entire unmodified path, including the default breaker.
-        let activeProtrusion = paragraphParameters.protrusionLevel > 0 && !fontProtrusionCodes.isEmpty
-        let marginPacking: [RomanMarginPacking]
-        if activeProtrusion {
-            let selection = try arrangeRomanMargins(beforeDisplay: beforeDisplay,
-                                                    precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
-            adjusted = selection.breaks
-            marginPacking = selection.packing
-        } else {
-            marginPacking = []
-            if japanese || paragraphParameters.usesLineSettings || words.contains(where: {
-                $0.endsWithMathPenalty || $0.discretionary != nil || !$0.additionalLeading.isEmpty || $0.fragments.contains(where: \.hasElasticity)
-            }) {
-                adjusted = try chooseTeXBreaks(precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
-            } else {
-                words = try hyphenator.splitting(words, pass: .exceptionsOnly, parameters: paragraphParameters,
-                                                 textFaces: textFaces)
-                adjusted = nil
-            }
-        }
-        let selected = try adjusted?.lines.map(\.end) ?? paragraphBreaker.raggedBreaks(for: words, measure: measure)
-        // The ordinary breaker can replace discretionary alternatives and
-        // fold their spelling back together. Those lines remain printable,
-        // but their full TeX node lists are not yet available for unpacking.
-        let hasUnretainedDiscretionaries = packedParagraphLines != nil && words.contains {
-            $0.discretionary != nil || $0.hyphenAtBreak != nil || $0.isAutomaticHyphen
-        }
-        let ends = try paragraphBreaker.materialize(&words, at: selected, size: size, fontProfile: textFaces.profile)
+        let plan = try planParagraph(beforeDisplay: beforeDisplay, precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
         // A packed outer box (including an alignment row) goes through
         // this painter without contributing another paragraph line.
-        if !flushingOuterVerticalBox { previousParagraphLines += ends.count }
+        if !flushingOuterVerticalBox { previousParagraphLines += plan.count }
         // post_line_break packages every selected line before it contributes
         // that vertical list to build_page. Later line drawing must not undo
         // an observation made by a custom output routine between those lines.
-        if !flushingOuterVerticalBox, let finalEnd = ends.last, let observeBoxPacking {
-            if let packed = marginPacking.last {
-                observeBoxPacking(.known(try packed.elasticity.packingBadness(shortfallSP: packed.shortfall, hasNodes: true)))
-            } else {
-                let finalStart = ends.count > 1 ? ends[ends.count - 2] : 0
-                let contents = ParagraphLineContents(words, in: finalStart..<finalEnd)
-                let width = adjusted?.lines.last?.measure.widthSP ?? measure
-                observeBoxPacking(.known(try contents.finalPackingBadness(width: width, settings: paragraphParameters.lineSettings)))
-            }
+        if !flushingOuterVerticalBox, !plan.isEmpty, let observeBoxPacking {
+            observeBoxPacking(.known(try plan.finalBadness(for: words, settings: paragraphParameters.lineSettings, defaultWidth: measure)))
         }
         let hasOuterAdjustments = packedParagraphLines == nil && words.contains { word in
             word.fragments.contains { fragment in
@@ -5754,7 +5725,7 @@ struct ParagraphLayout {
                 }
                 if words[start - 1].hyphenAtBreak != nil || words[start - 1].discretionary != nil { penalty += penalties.broken }
                 if number == 1 { penalty += penalties.club }
-                if number == ends.count - 1 { penalty += beforeDisplay ? penalties.displayWidow : penalties.widow }
+                if number == plan.count - 1 { penalty += beforeDisplay ? penalties.displayWidow : penalties.widow }
                 verticalPenalty = penalty
                 var selectedHere = false
                 // A migrated penalty or glue can already separate the line
@@ -5803,18 +5774,19 @@ struct ParagraphLayout {
             return (line, outerBox, height, depth)
         }
 
-        func paintLine(_ number: Int, start: Int, end: Int, verticalPenalty: Int64,
+        func paintLine(_ number: Int, selected: ParagraphLinePlan.Line, verticalPenalty: Int64,
                        prepared: PreparedLine) throws -> Int64 {
             let (line, outerBox, height, depth) = prepared
+            let end = selected.range.upperBound
             let boxStart = currentCut()
             let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
             if number == 0 { activeParagraphGlue = nil }
             pendingSpacing.consumeGeometry()
             verticalTail.clearGlue()
             observeVerticalNode(1)
-            let margins = activeProtrusion ? marginPacking[number] : nil
-            var adjustment = margins?.adjustment ?? adjusted?.lines[number].adjustment
-            let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
+            let margins = selected.margins
+            var adjustment = margins?.adjustment ?? selected.adjustment
+            let lineMeasure = selected.measure ?? LineMeasure(indentSP: 0, widthSP: measure)
             if packedParagraphLines != nil { packingLine = ParagraphWord() }
             if capturesNativeLines,
                packedParagraphLines == nil, enclosingLayouts.isEmpty || retainsFloatNodes,
@@ -5831,15 +5803,15 @@ struct ParagraphLayout {
             defer { lineMigrations.endLine() }
             var x = left + lineMeasure.indentSP + (try adjustment?.width(of: paragraphParameters.lineSettings.left) ?? 0)
             x -= margins?.left ?? 0
-            let contents = ParagraphLineContents(words, in: start..<end)
-            let rawLine = packedParagraphLines != nil && !hasUnretainedDiscretionaries
+            let contents = ParagraphLineContents(words, in: selected.range)
+            let rawLine = packedParagraphLines != nil && !plan.hasUnretainedDiscretionaries
                 ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
                                            fallbackSource: packedParagraphSource) : nil
             if centered { x += (measure - contents.naturalWidth + 1) / 2 }
             for i in contents.words.indices {
                 if i > contents.words.startIndex {
                     if words[i].independentlyRoundedJapaneseGlue {
-                        var single = adjusted?.lines[number].adjustment
+                        var single = selected.adjustment
                         x += try single?.width(of: words[i].leadingGlue) ?? words[i].gapBefore
                     } else { x += try adjustment?.width(of: words[i].leadingGlue) ?? words[i].gapBefore }
                     for glue in words[i].additionalLeading { x += try adjustment?.width(of: glue) ?? glue.widthSP }
@@ -5896,11 +5868,11 @@ struct ParagraphLayout {
                 capturedNativeLine = nil
                 let actualMeasure = flushingOuterVerticalBox ? LineMeasure(indentSP: 0, widthSP: captured.width) : lineMeasure
                 try deliverNativeLine(captured, measure: actualMeasure, height: height, depth: depth,
-                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw, marginPacked: activeProtrusion,
+                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw, marginPacked: margins != nil,
                                       source: line.lazy.compactMap { $0.fragments.first?.source }.first)
             }
             if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
-                guard ends.count == 1 else {
+                guard plan.count == 1 else {
                     throw BarenError("A stored outer box was split into multiple native lines")
                 }
                 nativeColumnNodes.append(.box(material))
@@ -6016,14 +5988,13 @@ struct ParagraphLayout {
             if let extra = breakWord.lineBreakExtra { try insertVerticalGlue(extra) }
         }
 
-        var start = 0
         var lastWidth: Int64 = 0
-        for (number, end) in ends.enumerated() {
+        for (number, selected) in plan.enumerated() {
+            let start = selected.range.lowerBound, end = selected.range.upperBound
             let penalty = try breakBeforeLine(number, start: start)
             let line = try prepareLine(start: start, end: end)
-            lastWidth = try paintLine(number, start: start, end: end, verticalPenalty: penalty, prepared: line)
+            lastWidth = try paintLine(number, selected: selected, verticalPenalty: penalty, prepared: line)
             try migrateLine(endingAt: end)
-            start = end
         }
         previousLine?.paragraphSkip = paragraphSkip
         cursor += paragraphSkip
@@ -6034,18 +6005,6 @@ struct ParagraphLayout {
 
     private var paragraphBreaker: ParagraphLineBreaker {
         ParagraphLineBreaker(storedBoxes: storedBoxes, penalties: penalties)
-    }
-
-    private mutating func chooseTeXBreaks(precedingLines: Int) throws -> ParagraphBreaks {
-        var settings = paragraphParameters.lineSettings
-        settings.precedingLines = precedingLines
-        let width = paragraphParameters.paragraphMeasureSP ?? measure
-        if settings.pretolerance >= 0,
-           let plain = try TeXLineBreaker.firstPass(paragraphBreaker.segments(for: words), measureSP: width, settings: settings) { return plain }
-        words = try hyphenator.splitting(words, pass: .withPatterns, parameters: paragraphParameters,
-                                         textFaces: textFaces)
-        settings.pretolerance = -1
-        return try TeXLineBreaker.breakLines(paragraphBreaker.segments(for: words), measureSP: width, settings: settings)
     }
 }
 
