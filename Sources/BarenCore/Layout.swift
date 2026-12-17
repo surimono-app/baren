@@ -2644,7 +2644,7 @@ struct ParagraphLayout {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
-            if penalty < -PageBreakCost.forbidden, let note = columnFootnotes.last, note.splitAfterBox != nil {
+            if PageBreakCost.requiresSpecialOutput(penalty), let note = columnFootnotes.last, note.splitAfterBox != nil {
                 throw EngineDiagnostic(point: note.source, reason: "Special output penalty after a split insertion is unsupported")
             }
             let generation = nativeOutputReturnGeneration
@@ -3111,6 +3111,15 @@ struct ParagraphLayout {
 
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
         throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        // ltoutput dispatches a selected value below -10000 to
+        // \@specialoutput. A raw penalty has no matching float or clearpage
+        // action here. Check the current routine before moving marks or
+        // calling a column observer. A selected cut need not have a source
+        // token (e.g. a penalty computed between two lines).
+        if classDocument, enclosingLayouts.isEmpty, customOutputAt == nil,
+           PageBreakCost.requiresSpecialOutput(point.outputPenalty) {
+            throw BarenError("LaTeX special output penalty \(point.outputPenalty) without a matching output action is unsupported")
+        }
         let (carriedNotes, useLiveColumn, useCustomOutput) = try prepareSelectedColumn(at: point)
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
@@ -5817,7 +5826,7 @@ struct ParagraphLayout {
                 // A custom routine owns their meaning. An earlier
                 // adjustment can globally restore the standard
                 // routine, so check its current value here.
-                if penalty < -10_000, customOutputAt == nil, !boxes.isEmpty {
+                if PageBreakCost.requiresSpecialOutput(penalty), customOutputAt == nil, !boxes.isEmpty {
                     throw EngineDiagnostic(point: point,
                         reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
                 }
