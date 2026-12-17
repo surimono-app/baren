@@ -38,6 +38,10 @@ struct ExecutionSteps {
         nextPoll -= 1
     }
 
+    // After checking cancellation and spending one step, a bounded scanner
+    // may consume up to one interval of input. Preserve the next poll's
+    // distance in tokens, which also determines later text source positions.
+    // An interior poll is not a separate check in the middle of the batch.
     mutating func preservePollDistance(afterReading tokens: Int) {
         assert(tokens > 0 && tokens <= Self.pollInterval)
         nextPoll -= tokens - 1

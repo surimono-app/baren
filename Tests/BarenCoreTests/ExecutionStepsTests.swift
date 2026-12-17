@@ -41,6 +41,22 @@ final class ExecutionStepsTests: XCTestCase {
         XCTAssertEqual(paired.nextPoll, fused.nextPoll)
     }
 
+    func testEveryPollPositionInABoundedBatchMatchesIndividualReads() throws {
+        for length in [2, 3, ExecutionSteps.pollInterval] {
+            for offset in 1...(length + 1) {
+                var ordinary = ExecutionSteps(count: 17, nextPoll: 17 + offset)
+                var batch = ordinary
+                for _ in 0..<length {
+                    guard try ordinary.charge(1, limit: 2_000) else { return XCTFail("Unexpected limit") }
+                }
+                XCTAssertTrue(try batch.charge(1, limit: 2_000))
+                batch.preservePollDistance(afterReading: length)
+                XCTAssertEqual(batch.count, 18)
+                XCTAssertEqual(batch.untilPoll, ordinary.untilPoll, "length \(length), poll \(offset)")
+            }
+        }
+    }
+
     func testInspectionPreservesInputDistanceAndUnboundedPoll() throws {
         for next in [4, 5, Int.max] {
             var work = ExecutionSteps(count: 3, nextPoll: next)
