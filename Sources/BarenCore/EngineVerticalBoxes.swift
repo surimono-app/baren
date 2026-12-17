@@ -533,7 +533,20 @@ extension EngineJob {
         emit(.setPreviousDepth(outerDepth, point))
     }
 
-    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false,
+    // TeX's prev_depth belongs to the vertical list. A global prefix
+    // is accepted and consumed, but never changes the next assignment.
+    func assignInnerPreviousDepth() throws -> Int64 {
+        guard !longNext && !outerNext && !protectedNext else {
+            throw fail("Expected a macro definition after prefix")
+        }
+        globalNext = false
+        let depth = try scanDimension()
+        if let level = verticalBoxLevels.indices.last { verticalBoxLevels[level].previousDepth = depth }
+        try finishAssignment()
+        return depth
+    }
+
+    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false, completingAssignment: Bool = false,
                          insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
         let requested: HorizontalBoxWidth
         if adjustment { requested = .natural } else { requested = try scanBoxExtent() }
@@ -549,6 +562,9 @@ extension EngineJob {
         verticalBoxLevels.append(InternalVerticalMode(group: boxDepth, packingNodes: true))
         defer { verticalBoxLevels.removeLast() }
         if kind != .insertion && kind != .output, let hook = state.tokenLists[Self.everyVBoxRegister] { try push(hook) }
+        // For \setbox, TeX inserts the saved token inside the new group,
+        // ahead of \everyvbox. Assignments in the body may install another.
+        if completingAssignment { try finishAssignment() }
         func appendBox(_ child: StoredHorizontalBox) {
             let previousDepth = verticalBoxLevels[level].previousDepth
             if previousDepth > -1000 * 65536 {
@@ -716,7 +732,7 @@ extension EngineJob {
                 verticalBoxLevels[level].nodes.append(.glue(TeXGlue(stretch: part, shrink: name == "vss" ? part : .init())))
             case "mark", "marks": verticalBoxLevels[level].nodes.append(.mark(try readMark(name), token.point))
             case "penalty": verticalBoxLevels[level].nodes.append(.penalty(Int64(try integer())))
-            case "prevdepth": verticalBoxLevels[level].previousDepth = try scanDimension()
+            case "prevdepth": _ = try assignInnerPreviousDepth()
             case "yoko" where engineProfile.isJapanese:
                 guard try lastNodeType() == -1 else { throw fail("Use \\yoko at top of list") }
             case "relax", "par": break

@@ -410,10 +410,7 @@ extension EngineJob {
             }
             switch primitiveName(token) {
             case "prevdepth":
-                try scanOptionalEquals()
-                let depth = try readDimension()
-                material.append(.previousDepth(depth))
-                if !verticalBoxLevels.isEmpty { verticalBoxLevels[verticalBoxLevels.count - 1].previousDepth = depth }
+                material.append(.previousDepth(try assignInnerPreviousDepth()))
             case "vskip": material.append(.glue(try readGlue()))
             case "kern": material.append(.kern(try readDimension()))
             case "penalty": material.append(.penalty(Int64(try integer())))
