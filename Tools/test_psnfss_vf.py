@@ -1,5 +1,6 @@
 """Reviewable controls for raw VF/TFM binding; no TeX or outlines are needed."""
 from hashlib import sha256
+import json
 from io import BytesIO
 from pathlib import Path
 from struct import pack
@@ -7,6 +8,7 @@ import unittest
 from zipfile import ZipFile
 
 from psnfss_f0 import Missing, Piece, Recipe, Role, _fold, operator_recipes
+from psnfss_f1 import Letter, LetterFace, _letter, letter_recipes
 from psnfss_vf import (MappedFont, VFBindingError, bind_physical_tfms, checked_vpl_fonts,
                        read_vf_binding, read_vf_packets)
 
@@ -158,6 +160,63 @@ class PSNFSSRawVFBindingTests(unittest.TestCase):
         return dict(tfm=tfm, vf=vf, psnfss_map=self.psnfss_map,
                     psyr=self.load_stock_symbol(), ptmr8r=self.load_stock_physical("ptm", "ptmr8r"),
                     cmr10=(RESOURCES / "cmr10.tfm").read_bytes())
+
+    def letters(self, **overrides):
+        tfm, vf = self.faces["zptmcm7m"]
+        inputs = dict(tfm=tfm, vf=vf, psnfss_map=self.psnfss_map,
+                      psyro=self.load_stock_physical("ptm", "psyro"),
+                      ptmri8r=self.load_stock_physical("ptm", "ptmri8r"),
+                      cmmi10=(RESOURCES / "cmmi10.tfm").read_bytes())
+        inputs.update(overrides)
+        return letter_recipes(**inputs)
+
+    def test_letter_recipes_match_original_vpl_positions_and_tfm_advances(self):
+        result = self.letters()
+        self.assertEqual(sorted(result), list(range(128)))
+        self.assertEqual(result[124], Missing(291494, "Warning: missing glyph `dotlessj'"))
+        self.assertEqual(result[0], Letter(474994, LetterFace.SLANTED_SYMBOL, 71, -26214, 632281, 474995))
+        self.assertEqual(result[86], Letter(535821, LetterFace.TIMES_ITALIC, 86, -52429, 640679, 535821))
+        self.assertEqual(result[102], Letter(474994, LetterFace.TIMES_ITALIC, 102, 157286, 291494, 474994))
+        self.assertEqual(result[126], Letter(524288, LetterFace.CM_ITALIC, 126, -104858, 524290, 524290))
+        # Independent vftovp -charcode-format=octal trace with tftopl physical
+        # advances. Each real on the control side is rounded to 12.20 before
+        # accumulating. Slant is the map directive in thousandths, not a motion.
+        rows = []
+        for slot, recipe in sorted(result.items()):
+            if isinstance(recipe, Missing):
+                rows.append([slot, recipe.virtual_advance, "missing"])
+            else:
+                rows.append([slot, recipe.virtual_advance, recipe.face.value, recipe.slot,
+                             recipe.x, recipe.advance, recipe.face.map_slant_milli, recipe.end_x])
+        self.assertEqual(digest(json.dumps(rows, separators=(",", ":")).encode("ascii")),
+                         "a1a800237a8703a395a37db2bb2778f3ff5a8781a48eb5b4b2a41ca7b2659a80")
+
+    def test_letter_virtual_width_is_not_the_ink_width_or_final_cursor(self):
+        ink = [recipe for recipe in self.letters().values() if isinstance(recipe, Letter)]
+        self.assertEqual(len(ink), 127)
+        self.assertEqual(sum(letter.x != 0 for letter in ink), 18)
+        self.assertEqual(sum(letter.virtual_advance != letter.advance for letter in ink), 63)
+        self.assertEqual(sum(letter.virtual_advance != letter.end_x for letter in ink), 44)
+        self.assertEqual(sum(letter.face.map_slant_milli == 167 for letter in ink), 42)
+        with self.assertRaisesRegex(VFBindingError, "Wrong letter input: psyro"):
+            self.letters(psyro=self.load_stock_symbol())
+
+    def test_letter_input_bindings_do_not_accept_substitutions(self):
+        tfm, vf = self.faces["zptmcm7m"]
+        for key, data in (("tfm", tfm), ("vf", vf), ("psnfss_map", self.psnfss_map),
+                          ("psyro", self.load_stock_physical("ptm", "psyro")),
+                          ("ptmri8r", self.load_stock_physical("ptm", "ptmri8r")),
+                          ("cmmi10", (RESOURCES / "cmmi10.tfm").read_bytes())):
+            with self.subTest(input=key), self.assertRaises(VFBindingError):
+                self.letters(**{key: data[:-1] + bytes([data[-1] ^ 1])})
+        with self.assertRaises(VFBindingError):
+            self.letters(psnfss_map=self.psnfss_map.replace(b".167 SlantFont", b".000 SlantFont"))
+
+    def test_letter_packet_rejects_unproved_or_ambiguous_ink(self):
+        faces = {0: (LetterFace.SLANTED_SYMBOL, {71: 632281})}
+        for raw in (b"", b"GG", bytes([149, 0]), bytes([172, 71]), b"H", bytes([147]), bytes([71, 152])):
+            with self.subTest(program=raw), self.assertRaises(VFBindingError):
+                _letter(474994, raw, faces)
 
     def test_operator_recipes_native_slots_virtual_advance_and_explicit_missing_ink(self):
         recipes = operator_recipes(**self.operator_inputs())
