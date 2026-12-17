@@ -935,7 +935,24 @@ struct ParagraphLayout {
         anchorNames.contains(name) || enclosingLayouts.contains { $0.anchorNames.contains(name) }
     }
     private var enclosingLayouts: [ParagraphLayout] = []
-    @PendingMaterial private var openFloat: (FloatPlacement, SourcePoint)?
+    @PendingMaterial private var openFloat: (FloatPlacement, SourcePoint, bodyCount: Int?, innerNodeCount: Int?)?
+    @PendingMaterial private var packedFloat: TypesetFloat?
+    func pendingFloatBox(register: Int) -> (NativeFloatBox, Int)? {
+        guard let float = packedFloat, float.placement.register?.number == register,
+              let box = float.nativeBox, let count = float.innerNodeCount else { return nil }
+        return (box, count)
+    }
+
+    func floatDimension(_ part: BoxDimension, register: Int) throws -> Int64 {
+        guard let box = packedFloat, box.placement.register?.number == register else {
+            throw BarenError("Missing packed float register")
+        }
+        switch part {
+        case .width: return box.naturalWidth
+        case .height: return box.height
+        case .depth: return 0 // The final zero skip includes depth in the natural height.
+        }
+    }
     private var capturingColumnHeading: SourcePoint?
     @PendingMaterial private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
     private var deferredFloats: [TypesetFloat] = []
@@ -1026,6 +1043,7 @@ struct ParagraphLayout {
         if makeColumnTopGlue == nil { packedColumnTopGlues = engine.packedColumnTopGlues }
         if makeFootnoteSeparator == nil { packedFootnoteSeparators = engine.packedFootnoteSeparators }
         for event in engine.events[fromEvent...] { try consume(event) }
+        guard packedFloat == nil else { throw BarenError("Unsubmitted \\@endfloatbox material") }
         try drainSourceSkips()
         try flush()
         if pages.isEmpty && !classDocument { try ensurePage() }
@@ -1205,7 +1223,7 @@ struct ParagraphLayout {
                  .displayMath, .spacedDisplayMath, .configuredDisplayMath, .beginDisplayMath,
                  .beginDisplayAlignment, .startDisplayAlignmentRows, .endDisplayAlignment,
                  .beginColumnHeading, .endColumnHeading, .columnFootnote, .leadingFootnote,
-                 .beginFloat, .endFloat:
+                 .beginFloat, .endFloatBody, .endFloatInner, .packFloatBox, .endFloat:
                 throw BarenError("This vertical operation with pending native source contributions is unsupported")
             default: break
             }
@@ -1214,6 +1232,13 @@ struct ParagraphLayout {
     }
 
     mutating func consume(_ event: EngineEvent) throws {
+        if packedFloat != nil, measuredBoxDepth == 0 {
+            switch event {
+            case .endFloat, .textBoundary, .beginBoxMeasurement: break
+            default:
+                throw BarenError("Unsupported material between \\@endfloatbox and float submission")
+            }
+        }
         guard try shouldDispatch(event) else { return }
         defer {
             switch event {
@@ -1227,7 +1252,7 @@ struct ParagraphLayout {
         // the checks and packing observation above on small worker stacks.
         switch event {
         case .completedNaturalBoxPack, .floatGlue, .spanningFloatLimits, .floatColumnLimits, .beginFloat,
-             .endFloat, .flushFloats, .raggedBottom, .directShipout, .spaceFactorCodes, .verticalKern,
+             .endFloatBody, .endFloatInner, .packFloatBox, .endFloat, .flushFloats, .raggedBottom, .directShipout, .spaceFactorCodes, .verticalKern,
              .setPreviousDepth, .setSpaceFactor, .unpackHorizontalBox, .takeLastHorizontalBox,
              .removeParagraphIndent:
             try consumeVerticalState(event)
@@ -1291,6 +1316,17 @@ struct ParagraphLayout {
             if columnLimits == nil { columnLimits = limits }
             nextLimits = limits
         case let .beginFloat(placement, point): try beginFloat(placement, point)
+        case .endFloatBody:
+            guard let job = openFloat, job.bodyCount == nil else { throw BarenError("Unexpected float body end") }
+            try flush()
+            openFloat = (job.0, job.1, boxes.count, nil)
+            if retainsFloatNodes { nativeColumnNodes.append(.glue(TeXGlue())) }
+        case .endFloatInner:
+            guard let job = openFloat, job.bodyCount != nil, job.innerNodeCount == nil,
+                  !horizontalMode else { throw BarenError("Unexpected inner float box end") }
+            openFloat = (job.0, job.1, job.bodyCount, nativeColumnNodes.count)
+            previousDepthOverride = 0
+        case .packFloatBox: try packFloatBox()
         case .endFloat(let noBreak): try endFloat(noBreak: noBreak)
         case .flushFloats:
             try clearStandardOutput()
@@ -7721,7 +7757,7 @@ extension ParagraphLayout {
         guard width > 0 else { throw EngineDiagnostic(point: source, reason: "Invalid float box width") }
         self = try internalVerticalBox(width: width)
         retainsFloatNodes = retain
-        openFloat = (placement, source)
+        openFloat = (placement, source, nil, nil)
     }
 
     /// Both float bodies and full-width introductions are inner vertical lists.
@@ -7785,14 +7821,21 @@ extension ParagraphLayout {
         self = outer
     }
 
-    private mutating func endFloat(noBreak: Bool) throws {
-        guard let (placement, source) = openFloat, !enclosingLayouts.isEmpty else {
+    private mutating func packFloatBox() throws {
+        guard let (placement, source, bodyCount, innerNodeCount) = openFloat, !enclosingLayouts.isEmpty else {
             throw BarenError("Float close without matching beginning")
         }
         try flush()
         if pages.isEmpty { try ensurePage() }
         guard pages.count == 1, shippedPages == 0 else {
             throw EngineDiagnostic(point: source, reason: "Float exceeds the vertical box extent")
+        }
+        // The kernel's zero skip precedes both the final class action and
+        // outer aftergroup tokens. A later line or rule can restore depth.
+        // The admission code only handles depth zero. Do not silently
+        // fold this depth into the height visible through the register.
+        if let bodyCount, boxes.count > bodyCount, let last = boxes.last, last.depth != 0 {
+            throw EngineDiagnostic(point: source, reason: "Nonzero depth in late float material is unsupported")
         }
         let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingVerticalWidth
         var enclosing = enclosingLayouts.removeLast()
@@ -7810,7 +7853,7 @@ extension ParagraphLayout {
         enclosing.anchorNames.formUnion(anchorNames)
         enclosing.warnings += warnings
         let naturalWidth = try resolveOuterRules(in: boxes.count, on: 0)
-        var box = TypesetFloat(material: pages[0], height: height, placement: placement, noBreak: noBreak,
+        var box = TypesetFloat(material: pages[0], height: height, placement: placement, noBreak: false,
                                writes: pendingIO[0] ?? [], source: source, naturalWidth: naturalWidth)
         if retainsFloatNodes, let register = placement.register {
             let count = nativeColumnNodes.reduce(0) { n, node in
@@ -7822,9 +7865,9 @@ extension ParagraphLayout {
             if count != boxes.count {
                 nativeColumnNodes.append(.unsupported("The in-text float contains an unrepresented child box"))
             }
-            // The kernel's endfloatbox terminates the paragraph with a
-            // zero skip. Its depth belongs to the natural vbox height.
-            nativeColumnNodes.append(.glue(TeXGlue()))
+            // Older event streams did not emit the body boundary.
+            if bodyCount == nil { nativeColumnNodes.append(.glue(TeXGlue())) }
+            box.innerNodeCount = innerNodeCount
             box.nativeBox = NativeFloatBox(children: nativeColumnNodes, height: height,
                 source: source, operations: box.writes, register: register)
         }
@@ -7833,14 +7876,23 @@ extension ParagraphLayout {
         // @endfloatbox closes an actual natural vbox. A following special
         // output may change the observation again while admitting the float.
         observeBoxPacking?(.known(0))
-        let followsSpace = enclosing.horizontalMode && enclosing.lastHorizontalGlue != nil
-        if enclosing.horizontalMode {
-            enclosing.addMark(.float(box), source: source)
-            if followsSpace { enclosing.ignoreFollowingSpaces = true }
-        } else {
-            try enclosing.admitFloat(box, verticalCall: true)
-        }
+        enclosing.packedFloat = box
         self = enclosing
+    }
+
+    private mutating func endFloat(noBreak: Bool) throws {
+        // Old event streams represented closure and submission by one event.
+        if packedFloat == nil { try packFloatBox() }
+        guard var box = packedFloat else { throw BarenError("Missing closed float") }
+        packedFloat = nil
+        box.noBreak = noBreak
+        if horizontalMode {
+            let followsSpace = lastHorizontalGlue != nil
+            addMark(.float(box), source: box.source)
+            if followsSpace { ignoreFollowingSpaces = true }
+        } else {
+            try admitFloat(box, verticalCall: true)
+        }
     }
 
     private func negatedVerticalGlue(_ glue: TeXGlue) -> TeXGlue {

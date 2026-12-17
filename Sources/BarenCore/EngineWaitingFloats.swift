@@ -16,23 +16,56 @@ extension EngineJob {
     func packWaitingFloats(_ column: NativeColumnMaterial, in layout: inout ParagraphLayout,
                            emptyWrite: () throws -> PackedVerticalNode) throws -> [StoredHorizontalBox] {
         guard !column.waitingFloats.isEmpty else { return [] }
-        for item in column.waitingFloats {
-            for id in item.operations {
-                guard let pending = io.pending[id] else {
-                    throw fail("Missing pending operation in a deferred float", at: item.source)
-                }
-                if let stored = io.storedWrites[id], stored !== pending {
-                    throw fail("A deferred float operation was replaced", at: item.source)
-                }
-                io.storedWrites[id] = pending
-            }
-        }
+        for item in column.waitingFloats { try retainFloatOperations(item) }
         let boxes = try column.installFloats(column.waitingFloats, in: &layout, allocateID: allocateBoxID,
                                                      packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
         guard try boxes.flatMap({ try layout.nativeColumnDestinations(in: $0) }) == column.waitingDestinations else {
             throw fail("The waiting float destinations do not match their registers")
         }
         return boxes
+    }
+
+    private func retainFloatOperations(_ item: NativeFloatBox) throws {
+        for id in item.operations {
+            guard let pending = io.pending[id] else {
+                throw fail("Missing pending operation in a deferred float", at: item.source)
+            }
+            if let stored = io.storedWrites[id], stored !== pending {
+                throw fail("A deferred float operation was replaced", at: item.source)
+            }
+            io.storedWrites[id] = pending
+        }
+    }
+
+    // A class can measure a copy of the real list before admitting the
+    // float. Leave its operations pending: repacking the copy gives each
+    // occurrence an independent write ID, exactly as for waiting floats.
+    func copyPendingFloatContents(register: Int, at point: SourcePoint) throws -> [PackedVerticalNode] {
+        try advanceLayoutProbe()
+        guard var layout = pageProbe, let (box, count) = layout.pendingFloatBox(register: register) else {
+            throw fail("No retained float list to copy", at: point)
+        }
+        if let reason = NativeColumnMaterial.unsupportedNodes([.inTextFloat(box)]).first {
+            throw fail("Cannot copy incomplete float material: " + reason, at: point)
+        }
+        try retainFloatOperations(box)
+        let contents = try NativeColumnMaterial.installNodes(box.children, in: &layout,
+            allocateID: allocateBoxID, packFloat: { _, _, _ in
+                throw self.fail("Nested float copy is unsupported", at: point)
+            }, emptyWrite: {
+                let id = try self.queueOperation(.init(operation: .write(-1, []), point: point), stored: true)
+                return .deferredIO(id, savesPosition: false, point)
+            })
+        guard contents.count == box.children.count, count <= contents.count else {
+            throw fail("Incomplete inner float box", at: point)
+        }
+        // The kernel opens a second vbox inside the color wrapper. Keep
+        // its glue and running rules confined to that rigid child; only
+        // aftergroup nodes belong to the surrounding vertical list.
+        pageProbe = layout
+        let inner = try packVerticalNodes(Array(contents.prefix(count)), to: .natural,
+            maxDepth: 0, at: box.source, observesPacking: false)
+        return [.box(inner)] + contents.dropFirst(count)
     }
 
     struct MarginRegisters {

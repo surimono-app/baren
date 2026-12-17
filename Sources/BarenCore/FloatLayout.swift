@@ -4,12 +4,13 @@ struct TypesetFloat: Sendable {
     let material: BarenPage
     let height: Int64
     let placement: FloatPlacement
-    let noBreak: Bool
+    var noBreak: Bool
     let writes: [Int]
     let source: SourcePoint
     // Keep the original vbox alongside the page used by the stock placer.
     // A live output helper must consume the original nodes, not painted fragments.
     var nativeBox: NativeFloatBox? = nil
+    var innerNodeCount: Int?
     let naturalWidth: Int64
 }
 

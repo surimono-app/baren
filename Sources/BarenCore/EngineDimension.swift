@@ -90,6 +90,7 @@ extension EngineJob {
     func setDimension(_ register: DimensionRegister, _ value: Int64, global: Bool) throws {
         switch register {
         case .box(let index, let part):
+            guard index != packedFloatRegister else { throw fail("Changing a pending float box is unsupported") }
             guard var box = state.boxes[index] else { return }
             guard abs(value) <= 1_073_741_823 else { throw fail("Box dimension overflow") }
             box[part] = value

@@ -17,6 +17,293 @@ final class LegacyClassFloatTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testFloatCopyContainsOneRigidInnerVBox() throws {
+        // The article kernel packs the body before closing color@vbox.
+        // Even \vtop sees the whole height. Outer stretching must not
+        // redistribute \vfill between the two lines inside that child.
+        for (kind, height) in [(#"\vtop"#, 1361691), (#"\vbox spread10pt"#, 2017051)] {
+            let doc = try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\saved@pack
+              \global\setbox12\#(kind){\unvcopy\@currbox\edef\ll{\number\lastnodetype}\typeout{PFX:tail:\ll}}%
+              \typeout{PFX:size:\number\ht12/\number\dp12}}
+            \noindent A\par\begin{figure}[t]\noindent A\par\vfill\noindent g\end{figure}%
+            \noindent B\newpage\noindent C\par\box12
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:tail:2", "PFX:size:\(height)/0"])
+            let gaps = doc.pages.map { page in
+                let rows = page.runs.filter { $0.text == "A" || $0.text == "g" }
+                return rows.count >= 2 ? rows[1].ySP - rows[0].ySP : -1
+            }
+            XCTAssertEqual(gaps, [786432, 786432])
+        }
+    }
+
+    func testClassCanCheckAnotherBoxInsideAnUnrepresentedFloat() throws {
+        for kind in ["figure", "figure*"] {
+            let doc = try compile(#"""
+            \let\check@stock\@largefloatcheck
+            \def\@largefloatcheck{\begingroup\def\@currbox{14}\setbox14\vbox{\hrule height301pt}%
+              \check@stock\typeout{PFX:size:\number\ht14}\endgroup}
+            \twocolumn\noindent A\par\begin{\#(kind)}[t]\noindent F\end{\#(kind)}%
+            \noindent B\newpage\noindent C
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:size:19660800"])
+        }
+    }
+
+    func testClassChecksHeightOnceBetweenPackingAndAdmission() throws {
+        // latex and pdflatex, article: the stock size check is late bound.
+        // The parent callback sees the penalty before the page builder runs.
+        for columns in ["", #"\twocolumn"#] {
+            for kind in ["figure", "figure*"] {
+                for (mode, penalty) in [("", "-10002"), (#"\par"#, "-10003")] {
+                    let doc = try compile(#"""
+                    \let\check@stock\@largefloatcheck
+                    \def\@largefloatcheck{\typeout{PFX:before:\number\@floatpenalty}%
+                      \check@stock\typeout{PFX:after}}
+                    \#(columns)\noindent A\#(mode)\begin{\#(kind)}[t]\noindent F\end{\#(kind)}%
+                    \noindent B\newpage\noindent C
+                    """#)
+                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                        ["PFX:before:" + penalty, "PFX:after"], "\(columns)/\(kind)/\(mode)")
+                }
+            }
+        }
+    }
+
+    func testLargeFloatCheckOnAnOrdinaryBoxClampsOnlyExcess() throws {
+        for (height, expected) in [(13, 13), (14, 14), (15, 14)] {
+            let doc = try compile(#"""
+            \def\@currbox{14}\textheight=14pt
+            \setbox14\vbox{\hrule height\#(height)pt}%
+            \@largefloatcheck\typeout{PFX:size:\number\ht14}\noindent A
+            """#)
+            XCTAssertTrue(doc.messages.contains("PFX:size:\(expected * 65536)"))
+            XCTAssertEqual(doc.messages.contains { $0.contains("Float too large for page by 1.0pt") },
+                           height > 14)
+        }
+    }
+
+    func testLiveFloatHeightCheckCannotDisappear() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \def\@largefloatcheck{\unsupportedHeightCallback}%
+        \begin{figure}[h]F\end{figure}X
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("unsupportedHeightCallback"), "\($0)")
+        }
+    }
+
+    func testFloatClosureObservesNaturalBoxBeforeAdmission() throws {
+        // article, latex and pdflatex: closing a vbox leaves the outer
+        // placement counters untouched until end@float admits that box.
+        for (body, width, height, pages) in [
+            ("", "0", "0", ["AB", "C"]),
+            (#"\hrule width11pt height2pt depth1pt"#, "720896", "196608", ["AB", "C"]),
+            (#"\noindent F"#, "13107200", "447828", ["FAB", "C"]),
+            (#"\noindent F\par\noindent G"#, "13107200", "1234260", ["FGAB", "C"])
+        ] {
+            let doc = try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\typeout{PFX:in:\number\@floatpenalty/\number\count\@currbox}%
+              \saved@pack
+              \ifvoid\@currbox\wrongVoid\fi\ifhbox\@currbox\wrongHbox\fi
+              \ifvbox\@currbox\else\wrongVBox\fi
+              \typeout{PFX:pack:\number\wd\@currbox/\number\ht\@currbox/\number\dp\@currbox}%
+              \typeout{PFX:packed:\number\@topnum/\number\@colnum}}
+            \noindent A\par\begin{figure}[t]\#(body)\end{figure}%
+            \typeout{PFX:placed:\number\@topnum/\number\@colnum}%
+            \noindent B\newpage\noindent C
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:in:-10003/50", "PFX:pack:\(width)/\(height)/0", "PFX:packed:2/3", "PFX:placed:1/2"
+            ], body)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages)
+        }
+    }
+
+    func testSavedBoxCloseCanDelegateToStockSubmissionOnce() throws {
+        let doc = try compile(#"""
+        \noindent A\par{\@xfloat{figure}[t]\noindent F\@endfloatbox
+          \typeout{PFX:closed:\number\ht\@currbox}\let\@endfloatbox\relax\end@float}%
+        \noindent B\newpage\noindent C
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:closed:447828"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FAB", "C"])
+    }
+
+    func testBoxClosureInsideParagraphAndAcrossColumns() throws {
+        for (before, kind, penalty, pages) in [
+            (#"\noindent A"#, "figure", "-10002", ["ABF", "C"]),
+            (#"\noindent A\par"#, "figure*", "-10003", ["AFB", "C"]),
+            (#"\twocolumn\noindent A\par"#, "figure", "-10003", ["AFBC"]),
+            (#"\twocolumn\noindent A\par"#, "figure*", "-10003", ["ABC", "F"])
+        ] {
+            let doc = try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\typeout{PFX:in}\saved@pack\typeout{PFX:out:\number\@floatpenalty}}
+            \#(before)\begin{\#(kind)}[h]\noindent F\end{\#(kind)}\noindent B\newpage\noindent C
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:in", "PFX:out:" + penalty])
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages)
+        }
+    }
+
+    func testCloseRunsOuterTokensBeforePackingAndDefersWritesUntilShipout() throws {
+        let doc = try compile(#"""
+        \def\check@box{\typeout{PFX:closed:\ifvbox\@currbox V\else N\fi/\number\ht\@currbox}}
+        \let\saved@pack\@endfloatbox
+        \def\@endfloatbox{\saved@pack\check@box}
+        \noindent A\par\begin{figure}[t]\aftergroup\check@box\noindent F\write16{PFX:shipped}\end{figure}%
+        \typeout{PFX:placed}\noindent B\newpage\noindent C
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:closed:N/0", "PFX:closed:V/447828", "PFX:placed", "PFX:shipped"
+        ])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FAB", "C"])
+    }
+
+    func testNaturalVboxCopiesThePendingFloatWithoutChangingIt() throws {
+        // article, latex and pdflatex. Run a width-spanning rule over the
+        // copied vertical list. Its height is added to the original box.
+        for (body, width, height, pages) in [
+            ("", 0, 0, ["AB", "C"]),
+            (#"\hrule width11pt height3pt depth2pt"#, 720896, 327680, ["AB", "C"]),
+            (#"\noindent g"#, 13107200, 409599, ["gAB", "C"]),
+            (#"\hbox{F}"#, 427806, 447828, ["FAB", "C"]),
+            (#"\noindent F\par\noindent G"#, 13107200, 1234260, ["FGAB", "C"])
+        ] {
+            let doc = try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\saved@pack\setbox\@tempboxa\vbox{\unvcopy\@currbox\hrule}%
+              \typeout{PFX:origin:\number\wd\@currbox/\number\ht\@currbox/\number\dp\@currbox}%
+              \typeout{PFX:measured:\number\wd\@tempboxa/\number\ht\@tempboxa/\number\dp\@tempboxa}}
+            \noindent A\par\begin{figure}[t]\#(body)\end{figure}%
+            \noindent B\newpage\noindent C
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:origin:\(width)/\(height)/0", "PFX:measured:\(width)/\(height + 26214)/0"
+            ], body)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages)
+        }
+    }
+
+    func testCopiedFloatOperationsRunOncePerActualShipout() throws {
+        for (use, copies) in [("", 0), (#"\box12"#, 1), (#"\unvcopy12\unvbox12"#, 2)] {
+            let doc = try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\saved@pack\global\setbox12\vbox{\unvcopy\@currbox\hrule}%
+              \typeout{PFX:global:\number\wd12/\number\ht12}}
+            \noindent A\par\begin{figure}[t]\noindent g\write16{PFX:shipped}\end{figure}%
+            \noindent B\newpage\noindent C\par\#(use)
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:global:13107200/435813"] + Array(repeating: "PFX:shipped", count: copies + 1))
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() },
+                           ["gAB", "C" + String(repeating: "g", count: copies)])
+        }
+    }
+
+    func testMeasuringTwoCopiesLeavesOnlyTheOriginalWritePending() throws {
+        let doc = try compile(#"""
+        \let\saved@pack\@endfloatbox
+        \def\@endfloatbox{\saved@pack\setbox\@tempboxa\vbox{\unvcopy\@currbox\unvcopy\@currbox\hrule}%
+          \typeout{PFX:twice:\number\wd\@tempboxa/\number\ht\@tempboxa}}
+        \noindent A\par\begin{figure}[t]\noindent g\write16{PFX:shipped}\end{figure}%
+        \noindent B\newpage\noindent C
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:twice:13107200/845412", "PFX:shipped"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["gAB", "C"])
+    }
+
+    func testLateMaterialCannotMasqueradeAsAZeroDepthFloat() throws {
+        // The stock zero skip precedes the outer tokens. In real LaTeX
+        // a final g here gives the box a nonzero depth (127431sp).
+        for late in [#"\noindent g"#, #"\hbox{g}"#, #"\hrule width11pt height1pt depth2pt"#] {
+            XCTAssertThrowsError(try compile(#"""
+            \def\late@ink{\#(late)}
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\saved@pack\typeout{PFX:depth:\number\dp\@currbox}}
+            \noindent A\par\begin{figure}[t]\aftergroup\late@ink\noindent F\end{figure}
+            \noindent B\newpage\noindent C
+            """#), late) { error in
+                XCTAssertTrue(String(describing: error).contains("late float material"), "\(error)")
+            }
+        }
+    }
+
+    func testFinalActionMustNotHideNonzeroDepth() throws {
+        for late in [#"\noindent g"#, #"\hbox{g}"#, #"\hrule width11pt height1pt depth2pt"#] {
+            XCTAssertThrowsError(try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\saved@pack\typeout{PFX:depth:\number\dp\@currbox}}
+            \noindent A\par\begin{figure}[t]\noindent F\def\outer@nobreak{\#(late)}\end{figure}
+            \noindent B\newpage\noindent C
+            """#), late) { error in
+                XCTAssertTrue(String(describing: error).contains("late float material"), "\(error)")
+            }
+        }
+        let doc = try compile(#"""
+        \let\saved@pack\@endfloatbox
+        \def\@endfloatbox{\saved@pack\typeout{PFX:depth:\number\dp\@currbox}}
+        \noindent A\par\begin{figure}[t]\noindent F\def\outer@nobreak{\hbox{B}}\end{figure}
+        \noindent B\newpage\noindent C
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:depth:0"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FBAB", "C"])
+    }
+
+    func testUnsupportedBoxClosureCannotLoseOrDuplicateContent() throws {
+        for tail in [
+            #"\copy\@currbox"#, #"\unvbox\@currbox"#, #"\unvcopy\@currbox"#, #"\ht\@currbox=1pt"#,
+            #"\global\setbox\@currbox\vbox{G}"#, #"\@floatpenalty=0"#, #"\count\@currbox=32"#,
+            #"\saved@pack"#, #"\let\@currbox\relax"#
+        ] {
+            XCTAssertThrowsError(try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\saved@pack\#(tail)}%
+            \begin{figure}[t]F\end{figure}
+            """#), tail)
+        }
+    }
+
+    func testColumnCallbacksCannotBorrowAnUnrelatedCurrentBox() throws {
+        for kind in ["figure", "figure*"] {
+            let prefix = #"\twocolumn\def\@currbox{12}\setbox12\hbox{X}"#
+            let body = #"\begin{\#(kind)}[t]\noindent F\end{\#(kind)}"#
+            for tail in [
+                #"\typeout{PFX:ht:\number\ht\@currbox}"#,
+                #"\ifvbox\@currbox\typeout{PFX:v}\else\typeout{PFX:other}\fi"#,
+                #"\global\setbox\@currbox\vbox{\hbox{G}}"#, #"\box\@currbox"#,
+                #"\def\@currbox{12}\setbox\@currbox\hbox{R}"#
+            ] {
+                XCTAssertThrowsError(try compile(prefix + #"""
+                \let\saved@pack\@endfloatbox
+                \def\@endfloatbox{\saved@pack\#(tail)}
+                """# + body), "\(kind)/\(tail)") { error in
+                    let reason = tail.hasPrefix(#"\def"#) ? "Rebinding an unrepresented" : "no inspectable box register"
+                    XCTAssertTrue(String(describing: error).contains(reason), "\(error)")
+                }
+            }
+            let doc = try compile(prefix + body + #"\ifhbox\@currbox\else\changedBox\fi\noindent A"#)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).sorted(), ["A", "F"])
+        }
+    }
+
+    func testAfterGroupSeesPackedBodyDepthBeforeLateInterlineGlue() throws {
+        // latex/pdflatex, article: g's depth is inside the nested vbox.
+        for (tail, height) in [("", "1196031"), (#"\vskip 5pt"#, "1523711"), (#"\penalty 713"#, "1196031")] {
+            let doc = try compile(#"""
+            \let\saved@pack\@endfloatbox
+            \def\@endfloatbox{\saved@pack\setbox12\vbox{\unvcopy\@currbox}%
+              \typeout{PFX:size:\number\ht\@currbox/\number\ht12}}
+            \def\late@box{\edef\sav{\number\prevdepth}\typeout{PFX:prev:\sav}\hbox{B}}
+            \noindent A\par\begin{figure}[t]\aftergroup\late@box\noindent g\par\#(tail)\end{figure}\noindent C
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:prev:0", "PFX:size:\(height)/\(height)"])
+        }
+    }
+
     func testClassCanSaveAndWrapStockFloatOpener() throws {
         // Reference: article in latex and pdflatex. A spanning figure starts
         // at column width inside @xfloat and widens only after it returns.

@@ -35,7 +35,7 @@ extension EngineJob {
         "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@beginfound","baren@readfound","baren@endfound","baren@packageinput","baren@freezeinput","baren@restoreinput","baren@runfileafter","baren@runtoplevelfileafter","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
         "baren@endcheck","baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
-        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@finishspan","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
+        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@endfloatbody","baren@endfloatinner","baren@nofloatregister","baren@packfloat","baren@checklargefloat","baren@finishspan","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
         "errmessage","escapechar","begingroup","endgroup","bgroup","egroup","catcode","makeatletter","makeatother",
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
@@ -1340,9 +1340,30 @@ extension EngineJob {
                 throw fail("Spanning float requires a delegated stock opener")
             }
             pendingSpanningFloat = false
+        case "baren@endfloatbody":
+            guard currentFloat?.packed == false else { throw fail("Unexpected \\@endfloatbox") }
+            emit(.endFloatBody)
+        case "baren@endfloatinner":
+            guard currentFloat?.packed == false else { throw fail("Unexpected \\@endfloatbox") }
+            // Aftergroup material sees the closed inner vbox of depth
+            // zero, not the depth of the last line inside that vbox.
+            emit(.endFloatInner)
+        case "baren@nofloatregister":
+            throw fail("This float has no inspectable box register")
+        case "baren@packfloat":
+            guard currentFloat?.packed == false else { throw fail("Unexpected \\@endfloatbox") }
+            currentFloat?.packed = true
+            emit(.packFloatBox)
+        case "baren@checklargefloat":
+            // The live class callback must still run for spanning and
+            // built-in floats. Their natural height was checked while
+            // packing; they have no native current box to inspect.
+            if currentFloat?.packed != true || packedFloatRegister != nil || !hasUnrepresentedFloatBinding {
+                try push([controlToken("baren@measurefloat")])
+            }
         case "baren@endfloat":
             guard !pendingSpanningFloat else { throw fail("Spanning float requires its matching close") }
-            guard currentFloat != nil else { throw fail("Float close outside a float") }
+            try validateFloatSubmission()
             currentFloat = nil
             // The inner float box temporarily resets if@nobreak. Read it
             // only after that group has closed and resolve any here placement

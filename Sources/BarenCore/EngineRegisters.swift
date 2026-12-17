@@ -34,8 +34,11 @@ extension EngineJob {
 
     // The native output adapter owns the already packed physical box.
     // It cannot be inspected as if it were an empty user register.
-    func boxIndex(deferBranchAt depth: Int? = nil) throws -> Int {
+    func boxIndex(deferBranchAt depth: Int? = nil, inspecting: Bool = false) throws -> Int {
         let index = try countIndex(deferBranchAt: depth)
+        if !inspecting, index == packedFloatRegister {
+            throw fail("Copying, moving or replacing a pending float box is unsupported")
+        }
         if index == 44, standardOutputPageContext?.phase == .shipping {
             throw fail("Direct access to the physical shipout box is unsupported")
         }
@@ -55,7 +58,7 @@ extension EngineJob {
         if case .dimensionRegister(let index)? = getMeaning(token) { return .dimension(.numbered(index)) }
         if case .countRegister(let index)? = getMeaning(token) { return .count(index) }
         guard let name = primitiveName(token) else { return nil }
-        if let part = BoxDimension(rawValue: name) { return try .dimension(.box(boxIndex(deferBranchAt: depth), part)) }
+        if let part = BoxDimension(rawValue: name) { return try .dimension(.box(boxIndex(deferBranchAt: depth, inspecting: true), part)) }
         if name == "mag" { return .magnification }
         if isIntegerParameter(name) { return .parameter(name) }
         if name == "count" { return .count(try countIndex(deferBranchAt: depth)) }
@@ -91,7 +94,13 @@ extension EngineJob {
             if liveFloatQuota(index) != nil { try synchronizeFloatQuotas() }
             if pageChildRegisters.contains(index) { try synchronizePageChildren() }
             return state.counts[index] ?? 0
-        case .dimension(.box(let index, let part)): return state.boxes[index]?[part] ?? 0
+        case .dimension(.box(let index, let part)):
+            if index == packedFloatRegister {
+                try advanceLayoutProbe()
+                guard let pageProbe else { throw fail("Float dimensions require a live layout") }
+                return try pageProbe.floatDimension(part, register: index)
+            }
+            return state.boxes[index]?[part] ?? 0
         case .dimension(.named(let name)):
             if name == "vsize" { try synchronizeOutputParameters() }
             return state.dimensions[name] ?? 0

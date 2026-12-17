@@ -358,7 +358,7 @@ final class EngineJob {
     var firstPhysicalShipoutHookChecked = false
     var documentHooks: [DocumentHookKind: DocumentHook] = [:]
     var document = false
-    var currentFloat: String?
+    var currentFloat: ActiveFloat?
     // The enclosing @dblfloat / end@dblfloat pair selects the queue.
     // A class may replace either inner dispatcher and still delegate to
     // the saved @xfloat, which must not silently open a one-column box.
@@ -1232,6 +1232,7 @@ final class EngineJob {
         guard conditions.isEmpty else { throw fail("Unclosed conditional") }
         guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Incomplete assignment prefix") }
         guard !pendingSpanningFloat else { throw fail("Unclosed spanning float") }
+        guard currentFloat == nil else { throw fail("Missing float submission after \\@endfloatbox") }
         guard !document else { throw fail("Missing end of document") }
         guard !preamble else { throw fail("Missing begin of document") }
         flushText()
@@ -2044,6 +2045,9 @@ final class EngineJob {
             return true
         }
         switch name {
+        case "baren@nofloatregister":
+            // Numeric scans must fail before consuming a register number.
+            throw fail("This float has no inspectable box register", at: p)
         case "DeclareFixedFont" where !(engineProfile.isJapanese && pageProfileActive):
             try expandFixedTextFontDeclaration()
             return true

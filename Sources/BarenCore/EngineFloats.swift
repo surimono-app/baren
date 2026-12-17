@@ -46,6 +46,14 @@ public struct FloatPlacement: Sendable {
     let minimumTextRatio: Int64
 }
 
+// The engine holds the register identity, never a second copy of the ink
+// or writes. The layout owns the material throughout the close callback.
+struct ActiveFloat {
+    let register: NativeFloatRegister?
+    let penalty: Int64
+    var packed = false
+}
+
 extension EngineJob {
     // A real float closes a vbox. If the saved action starts a paragraph,
     // finish it before the simulated box group restores the outer baseline.
@@ -74,6 +82,16 @@ extension EngineJob {
       \if b#1\global\@botnum\z@\fi}
     """#
 
+    // Keep the embedded kernel's source lines stable for diagnostics.
+    // A class can save or replace the public callback. The stock command
+    // also works when called directly on a class-owned box register.
+    private static let largeFloatDefinitions =
+        #"\def\@largefloatcheck{\baren@checklargefloat}"# +
+        #"\def\baren@measurefloat{\ifdim\ht\@currbox>\textheight"# +
+        #"\@tempdima-\textheight\advance\@tempdima\ht\@currbox"# +
+        #"\@latex@warning{Float too large for page by \the\@tempdima}"# +
+        #"\ht\@currbox\textheight\fi}"#
+
     static let floatDefinitions = #"""
     \def\@floatplacement{\global\@topnum\c@topnumber
       \global\@toproom\topfraction\@colht
@@ -89,7 +107,7 @@ extension EngineJob {
       \def\f@depth{1sp}}
     \def\@float#1{\@ifnextchar[{\@xfloat{#1}}{\edef\reserved@a{\noexpand\@xfloat{#1}[\csname fps@#1\endcsname]}\reserved@a}}
     \def\@dblfloat{\if@twocolumn\baren@spanningfloat\expandafter\@dbflt\else\expandafter\@float\fi}
-    \def\end@float{\par\@minipagefalse\outer@nobreak\ifhmode\@@par\fi\endgroup\baren@endfloat}
+    \countdef\@floatpenalty=171 \def\@endfloatbox{\par\baren@endfloatbody\@minipagefalse\outer@nobreak\ifhmode\@@par\fi\baren@endfloatinner\endgroup\baren@packfloat}\#(largeFloatDefinitions)\def\end@float{\@endfloatbox\ifnum\@floatpenalty<\z@\@largefloatcheck\fi\baren@endfloat}
     \let\baren@stockendfloat\end@float\def\end@dblfloat{\if@twocolumn\baren@finishspan\expandafter\baren@stockendfloat\else\expandafter\end@float\fi}
     \def\caption{\baren@checkcaption\refstepcounter\@captype\@dblarg{\@caption\@captype}}
     \long\def\@caption#1[#2]#3{\par
@@ -197,6 +215,45 @@ extension EngineJob {
         if !global && !saved.isEmpty { localSpanningSettings.insert(saved.count) }
     }
 
+    private var floatPenaltyIndex: Int { engineProfile.isJapanese ? 167 : 171 }
+
+    var packedFloatRegister: Int? {
+        guard let currentFloat, currentFloat.packed else { return nil }
+        return currentFloat.register?.number
+    }
+
+    // A class may temporarily check an ordinary box inside the callback.
+    // Skip the stock check only for our actual sentinel binding.
+    var hasUnrepresentedFloatBinding: Bool {
+        guard case .macro(let current)? = getMeaning(controlToken("@currbox")),
+              current.prefix.isEmpty, current.delimiters.isEmpty, current.body.count == 1,
+              current.body[0].symbol == .control("baren@nofloatregister") else { return false }
+        return primitiveName(current.body[0]) == "baren@nofloatregister"
+    }
+
+    func validateFloatSubmission() throws {
+        guard let job = currentFloat, job.packed else {
+            throw fail("Float close requires a matching \\@endfloatbox")
+        }
+        guard case .countRegister(floatPenaltyIndex)? = getMeaning(controlToken("@floatpenalty")),
+              state.counts[floatPenaltyIndex] == job.penalty else {
+            throw fail("Changed float penalty before submission is unsupported")
+        }
+        if let register = job.register {
+            guard case .macro(let current)? = getMeaning(controlToken("@currbox")),
+                  current.prefix.isEmpty, current.delimiters.isEmpty, current.body.count == 1,
+                  current.body[0].symbol == register.tokens[1].symbol,
+                  case .characterConstant(register.number)? = getMeaning(register.tokens[1]),
+                  state.boxes[register.number] == nil, state.counts[register.number] == register.placement else {
+                throw fail("Changed float register before submission is unsupported")
+            }
+        } else {
+            guard hasUnrepresentedFloatBinding else {
+                throw fail("Rebinding an unrepresented float register is unsupported")
+            }
+        }
+    }
+
     func openFloat(at point: SourcePoint, spanning: Bool = false) throws {
         guard document else { throw fail("Float before document body") }
         guard currentFloat == nil, horizontalBoxGroups.isEmpty, measuredGroups.isEmpty else {
@@ -222,7 +279,12 @@ extension EngineJob {
         guard type > 0, type.nonzeroBitCount == 1, type <= 1 << 25 else {
             throw fail("Float type must be a single positive bit in a TeX count")
         }
-        if observesFloatQueues { try advanceLayoutProbe() }
+        guard case .countRegister(floatPenaltyIndex)? = getMeaning(controlToken("@floatpenalty")),
+              state.globalDefinitions == 0, afterAssignmentToken == nil else {
+            throw fail("A float requires an ordinary LaTeX penalty assignment")
+        }
+        let penalty: Int64 = try inHorizontalList() ? -10_002 : -10_003
+        try writeCount(floatPenaltyIndex, value: penalty, global: false)
         observesFloatQueues = true
         let normalLimits = try floatColumnLimits()
         let limits = try spanning ? spanningFloatLimits() : normalLimits
@@ -236,7 +298,12 @@ extension EngineJob {
             floatSep: glue(spanning ? 41 : 38), textSep: glue(spanning ? 42 : 39),
             inTextSep: glue(40), nextColumn: limits, minimumText: floatFraction("textfraction"),
             minimumTextRatio: floatFraction("textfraction", base: "p@"))
-        currentFloat = kind
+        currentFloat = ActiveFloat(register: placement.register, penalty: penalty)
+        if placement.register == nil {
+            // Never expose a stale caller-owned box through a class hook.
+            // This binding lasts through both callbacks, not just the body.
+            setTokenMacro("@currbox", [controlToken("baren@nofloatregister")])
+        }
         // The class can compare the original macro body with \ifx.
         setTokenMacro("@captype", typeTokens)
         emit(.beginFloat(placement, point))
