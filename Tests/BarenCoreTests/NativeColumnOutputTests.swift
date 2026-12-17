@@ -1605,6 +1605,21 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["B", "F"])
     }
 
+    func testNewpageKeepsZeroSkipButOmitsItForAZeroDepthLine() throws {
+        // Remove the final vfil and inspect the actual node just before it.
+        let doc = try inTextColumn(#"""
+        \maxdepth=0pt\noindent Ag\par\newpage
+        \maxdepth=0pt\noindent A\par\newpage
+        \maxdepth=1pt\noindent Ag\par\newpage
+        \noindent Z
+        """#, action: #"""
+        \setbox\held\vbox{\unvcopy255\unskip
+          \edef\tail{\number\lastnodetype/\number\lastskip}\typeout{LAST:\tail}}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("LAST:") },
+                       ["LAST:11/0", "LAST:1/0", "LAST:11/-65536", "LAST:1/0"])
+    }
+
     func testAddPenaltyKeepsCancellationNodesBeforeTheSelectedBreak() throws {
         let inspect = #"""
         \typeout{CUT:\thepage/\number\pagetotal/\number\dp255}%

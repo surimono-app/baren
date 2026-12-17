@@ -2,7 +2,8 @@ import XCTest
 @testable import BarenCore
 
 final class BottomFloatDepthTests: XCTestCase {
-    private func compile(_ body: String, profile: BarenEngineProfile = .dvi, builtin: Bool = false) throws -> PageDocument {
+    private func compile(_ body: String, profile: BarenEngineProfile = .dvi, builtin: Bool = false,
+                         height: Int = 144) throws -> PageDocument {
         let initial = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
@@ -13,7 +14,7 @@ final class BottomFloatDepthTests: XCTestCase {
         \newenvironment{figure}{\@float{figure}}{\end@float}
         """#
         let input = #"""
-        \documentclass{probe}\pagestyle{empty}\textwidth=180pt\textheight=144pt\parskip=0pt\parindent=0pt
+        \documentclass{probe}\pagestyle{empty}\textwidth=180pt\textheight=\#(height)pt\parskip=0pt\parindent=0pt
         \skip\footins=8pt plus2pt minus1pt \dimen\footins=85pt \count\footins=1000
         \floatsep=6pt plus1pt minus1pt \textfloatsep=10pt plus2pt minus1pt \intextsep=8pt plus1pt minus1pt
         \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
@@ -160,6 +161,48 @@ final class BottomFloatDepthTests: XCTestCase {
             XCTAssertEqual(page.runs.map(\.ySP), profile.isJapanese
                 ? [14_268_137, 14_268_137, 15_302_148, 15_302_148, 16_532_767, 17_515_807, 17_515_807]
                 : [13_077_565, 14_388_285, 14_388_285, 15_174_717, 15_174_717, 16_208_728, 16_208_728, 17_253_663, 17_253_663])
+        }
+    }
+
+    func testGlueBeforeNewpageCanRestoreTheLimitBeforeAWaitingKern() throws {
+        // With an existing glue, the initial par in newpage has already
+        // caused output. A lone kern waits for newpage's own first glue.
+        for (tail, y) in [(#"\vskip0pt"#, 10_503_455), (#"\kern0pt"#, 10_441_560),
+                          (#"\vskip0pt\kern0pt"#, 10_503_455)] {
+            let doc = try compile(#"""
+            \noindent Qg\par\kern3pt\maxdepth=1pt\relax
+            \vskip4pt plus1pt\noindent Ag\par
+            \vskip5pt plus3pt minus2pt\hrule height1pt width23pt
+            \vskip1pt plus2pt minus1pt\noindent By\par
+            \#(tail)\newpage\noindent Z\par
+            """#, height: 35)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["QgAg", "By", "Z"], tail)
+            XCTAssertEqual(doc.pages.dropFirst().first?.runs.map(\.ySP), [Int64(y), Int64(y)], tail)
+        }
+    }
+
+    func testNewpageUsesDepthFromBeforeTheEarlierBreakRestoresTheRegister() throws {
+        // LaTeX 2024-11-01 PL2. The glue of newpage forces the preceding
+        // column out before the final line reaches the next page.
+        for (height, expected) in [(35, 10_376_024), (62, 12_145_496)] {
+            let figure = height == 62 ? #"\begin{figure}[h]\noindent T\par\end{figure}"# : ""
+            for limit in [0, 1, 5] {
+                let doc = try compile(#"""
+                \noindent Qg\par\kern3pt\maxdepth=\#(limit)pt\relax
+                \#(figure)\vskip4pt plus1pt
+                \noindent Ag\par
+                \vskip5pt plus3pt minus2pt\hrule height1pt width23pt
+                \vskip1pt plus2pt minus1pt\noindent By\par
+                \typeout{PFX:before=\number\maxdepth}\newpage
+                \typeout{PFX:after=\number\maxdepth}\noindent Z\par
+                """#, height: height)
+                let first = height == 62 ? "QgTAg" : "QgAg"
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, [first, "By", "Z"])
+                let y = Int64(expected + min(limit * 65_536, 127_431))
+                XCTAssertEqual(doc.pages.dropFirst().first?.runs.map(\.ySP), [y, y])
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               ["PFX:before=\(limit * 65_536)", "PFX:after=327680"])
+            }
         }
     }
 
