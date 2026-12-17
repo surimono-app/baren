@@ -59,6 +59,85 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testNewpageWaitsForTheFirstBoxAfterLeadingInsertions() throws {
+        // TeX discards the vfil and penalty while the page has only
+        // an insertion. The note and its write stay on the first page.
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            for command in [#"\newpage"#, #"\newpage\newpage"#, #"\vskip8pt\kern1pt\newpage"#] {
+                let doc = try compile(#"""
+                \insert\footins{\hbox{Ng\write16{PFX:Ng=\thepage}}}
+                \#(command)\typeout{PFX:cut=\thepage/\number\pagetotal/\number\pagegoal}
+                \noindent Z\write16{PFX:Z=\thepage}\par\newpage\noindent V\par
+                """#, profile: profile)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ZNg", "V"], command)
+                XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), [16_674_763, 17_646_879, 17_646_879], command)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                    ["PFX:cut=1/0/8337637", "PFX:Z=1", "PFX:Ng=1"], command)
+            }
+        }
+    }
+
+    func testClearpageAfterDiscardedNewpageStillDeliversTheNoteOnce() throws {
+        for command in [#"\clearpage"#, #"\newpage\clearpage"#, #"\cleardoublepage"#] {
+            let doc = try compile(#"""
+            \insert\footins{\hbox{Ng\write16{PFX:Ng=\thepage}}}
+            \#(command)\typeout{PFX:cut=\thepage/\number\pagetotal/\number\pagegoal}
+            \noindent Z\write16{PFX:Z=\thepage}\par
+            """#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "Z"], command)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                ["PFX:Ng=1", "PFX:cut=2/0/1073741823", "PFX:Z=2"], command)
+        }
+    }
+
+    func testLeadingNoteDoesNotHideARealBoxOrRule() throws {
+        for material in [#"\hbox{}"#, #"\hrule height0pt width0pt"#, #"\vspace*{3pt}"#] {
+            let doc = try compile(#"\insert\footins{\hbox{Ng}}"# + material + #"\newpage\noindent Z\par"#,
+                                  pageSetup: #"\raggedbottom"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "Z"], material)
+        }
+        let note = #"\insert\footins{\hbox{Ng}}"#
+        let body = #"\noindent Z\par"#
+        let initial = try compile(note + body, pageSetup: #"\raggedbottom"#)
+        let discarded = try compile(note + #"\vskip8pt\kern1pt\newpage "# + body, pageSetup: #"\raggedbottom"#)
+        XCTAssertEqual(initial.pages.first?.runs.first?.ySP, 8_865_055)
+        XCTAssertEqual(discarded.pages.map { $0.runs.map(\.ySP) }, initial.pages.map { $0.runs.map(\.ySP) })
+    }
+
+    func testDeferredFloatAndWrappedPageOutputPreserveTheLeadingFootnote() throws {
+        let doc = try compile(#"""
+        \makeatletter\let\original\@opcol\def\@opcol{\typeout{PFX:sheet=\thepage}\original}\makeatother
+        \begin{figure}[p]\noindent T\write16{PFX:T=\thepage}\par\end{figure}
+        \insert\footins{\hbox{Ng\write16{PFX:Ng=\thepage}}}\newpage\clearpage
+        \noindent Z\write16{PFX:Z=\thepage}\par
+        """#, pageSetup: #"\raggedbottom"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "T", "Z"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:sheet=1", "PFX:Ng=1", "PFX:sheet=2", "PFX:T=2", "PFX:sheet=3", "PFX:Z=3"])
+    }
+
+    func testLeadingNoteAtTheEndOrBeforeAColumnSwitchShipsOnlyOnce() throws {
+        for builtin in [true, false] {
+            let end = try compile(#"\insert\footins{\hbox{Ng\write16{PFX:Ng=\thepage}}}\newpage"#, builtin: builtin)
+            XCTAssertEqual(end.pages.map { $0.runs.map(\.text).joined() }, ["Ng"])
+            XCTAssertEqual(end.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:Ng=1"])
+        }
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            let doc = try compile(#"\insert\footins{\hbox{Ng}}\newpage\twocolumn\noindent Z\par"#, profile: profile)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "Z"])
+            XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), [17_716_056, 17_716_056])
+        }
+    }
+
+    func testCustomClearCannotSilentlyConsumeAnInsertionAsAnEmptyPage() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \makeatletter\let\oldstart\@startcolumn\def\@startcolumn{\oldstart}\makeatother
+        \insert\footins{\hbox{Ng}}\clearpage\noindent Z
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("floating material or insertions"), String(describing: $0))
+        }
+    }
+
     func testClearpageEjectsTheInsertionInAnOtherwiseEmptyColumn() throws {
         let doc = try compile(#"\insert\footins{\hbox{Ng}}\clearpage\noindent Z\par"#)
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "Z"])

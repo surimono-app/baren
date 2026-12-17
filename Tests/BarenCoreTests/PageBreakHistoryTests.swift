@@ -86,9 +86,12 @@ final class PageBreakHistoryTests: XCTestCase {
         XCTAssertFalse(history.record(point(0, glue: true), cost: 1))
         history.includeLeadingMaterial(in: PageCut(writes: 1))
         XCTAssertEqual(history.best?.cut.writes, 0)
+        XCTAssertFalse(history.hasLeadingInsertion)
 
         try history.recordLeadingFootnote(point(0, notes: 1, glue: true), cost: 1)
+        XCTAssertTrue(history.hasLeadingInsertion)
         XCTAssertFalse(history.record(point(1, notes: 1), cost: 2))
+        XCTAssertFalse(history.hasLeadingInsertion)
         history.includeLeadingMaterial(in: PageCut(writes: 2, footnotes: 1))
         XCTAssertEqual(history.best?.cut.writes, 0)
     }
@@ -119,6 +122,7 @@ final class PageBreakHistoryTests: XCTestCase {
         try history.recordLeadingFootnote(point(0, notes: 1, glue: true), cost: 5)
         try history.recordLeadingFootnote(point(0, notes: 2, glue: true), cost: 20)
         history.includeLeadingMaterial(in: PageCut(writes: 1, marks: 2, footnotes: 2))
+        XCTAssertTrue(history.hasLeadingInsertion)
         XCTAssertEqual(history.best?.cut.footnotes, 2)
         XCTAssertEqual(history.best?.cut.writes, 1)
         XCTAssertNil(history.interiorBreak(before: 1))
