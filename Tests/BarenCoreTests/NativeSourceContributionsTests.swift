@@ -90,6 +90,21 @@ final class NativeSourceContributionsTests: XCTestCase {
         XCTAssertFalse(source.spliceEndsInBox)
     }
 
+    func testUnkernNeverRemovesAConsumedOrActivelyDispatchedKern() throws {
+        var source = NativeSourceContributions()
+        XCTAssertEqual(try source.before(.removeLastKern(point)), .proceed)
+        try source.appendSplice([.verticalKern(8), .verticalKern(-4)])
+        XCTAssertTrue(source.beginDrain())
+        guard case .verticalKern(8)? = try source.next() else { return XCTFail("Missing first kern") }
+        XCTAssertEqual(try source.before(.removeLastKern(point)), .proceed)
+        guard case .verticalKern(-4)? = source.tail else { return XCTFail("Removed during dispatch") }
+        source.endDrain()
+        XCTAssertEqual(try source.before(.removeLastKern(point)), .consumed)
+        XCTAssertEqual(try source.before(.removeLastKern(point)), .proceed)
+        XCTAssertFalse(source.hasSplice)
+        XCTAssertFalse(source.hasPending)
+    }
+
     func testFloatCanFollowOnlyAnUnbrokenSeriesOfSourceSkips() throws {
         let limits = FloatColumnLimits(topCount: 2, bottomCount: 1, totalCount: 3,
                                        topLimit: 0, bottomLimit: 0, floatPageMinimum: 0)

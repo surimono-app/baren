@@ -102,6 +102,68 @@ final class NativeReturnedOutputTests: XCTestCase {
         XCTAssertEqual(lines.messages.filter { $0.hasPrefix("RETURN:") }, ["RETURN:line=after"])
     }
 
+    func testUnkernOnlyChangesTheUnprocessedTailOfASplicedList() throws {
+        func run(_ tail: String, _ removal: String, observe: Bool = true) throws -> PageDocument {
+            let observation = observe ? #"""
+            \edef\T{\number\lastnodetype/\number\lastkern/\number\lastskip/\number\lastpenalty}
+            \typeout{RETURN:queued=\T}\noindent
+            """# : ""
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \makeatletter\newtoks\SavedOutput\SavedOutput=\output
+            \output{\typeout{RETURN:output=\number\outputpenalty}\shipout\box255}
+            \begin{document}
+            \setbox0=\vbox{\hbox{A}\penalty-10000\hbox{B}}
+            \setbox1=\vbox{\hbox{X}\#(tail)}
+            \noindent C\par\unvbox0\unvbox1\#(removal)
+            \#(observation) Z\par
+            \newpage\output\SavedOutput\end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi).document
+        }
+        let plain = try run("", "")
+        let baselines = plain.pages.flatMap(\.runs).map(\.ySP)
+        let last = try XCTUnwrap(baselines.last)
+        let cases: [(String, String, String, Int64)] = [
+            (#"\kern5pt"#, #"\unkern"#, "1/0/0/0", 0),
+            (#"\kern0pt"#, #"\unkern"#, "1/0/0/0", 0),
+            (#"\kern2pt\kern-5pt"#, #"\unkern"#, "12/131072/0/0", 2),
+            (#"\kern2pt\kern-5pt"#, #"\unkern\unkern"#, "1/0/0/0", 0),
+            (#"\vskip3pt"#, #"\unkern"#, "11/0/196608/0", 3),
+            (#"\penalty83"#, #"\unkern"#, "13/0/0/83", 0),
+            (#"\kern5pt\vskip3pt"#, #"\unskip\unkern"#, "1/0/0/0", 0),
+            ("", #"\kern5pt\unkern"#, "1/0/0/0", 0),
+            (#"\kern5pt"#, #"\setbox3=\hbox{Q\kern6pt\unkern}"#, "12/327680/0/0", 5),
+            (#"\kern5pt"#, #"\setbox3=\vbox{\unkern}"#, "12/327680/0/0", 5),
+            (#"\kern5pt"#, #"\mark{M}\unkern"#, "5/0/0/0", 5),
+            (#"\kern5pt"#, #"\vskip3pt\unkern"#, "11/0/196608/0", 8),
+            (#"\kern5pt"#, #"\immediate\write16{now}\unkern"#, "1/0/0/0", 0),
+            ("", #"\unkern"#, "1/0/0/0", 0)
+        ]
+        for (tail, action, observed, spacing) in cases {
+            let document = try run(tail, action)
+            let input = tail + action
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+                ["RETURN:queued=" + observed, "RETURN:output=-10000", "RETURN:output=-10000"], input)
+            XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["CA", "BXZ"], input)
+            XCTAssertEqual(document.pages.flatMap(\.runs).map(\.ySP),
+                Array(baselines.dropLast()) + [last + spacing * 65_536], input)
+        }
+        for action in [#"\noindent\unkern"#, #"\leavevmode\unkern"#] {
+            let document = try run(#"\kern5pt"#, action, observe: false)
+            XCTAssertEqual(document.pages.flatMap(\.runs).map(\.ySP),
+                Array(baselines.dropLast()) + [last + 5 * 65_536], action)
+        }
+        XCTAssertThrowsError(try run(#"\kern5pt"#, #"\penalty5\unkern"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Removing a kern from the outer vertical page builder"))
+        }
+        let write = try run(#"\write16{RETURN:shipped}\kern5pt"#, #"\unkern\unkern"#)
+        XCTAssertEqual(write.messages.filter { $0.hasPrefix("RETURN:") }, [
+            "RETURN:queued=9/0/0/0", "RETURN:output=-10000", "RETURN:output=-10000", "RETURN:shipped"
+        ])
+    }
+
     func testSourceGlueWaitsForARealPageBuilderTrigger() throws {
         let document = try compile("26-source-glue-timing.tex")
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") }, [
