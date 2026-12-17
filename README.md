@@ -156,6 +156,16 @@ The pdfTeX primitive `\pdffilemoddate` reads a file's modification time. Portabl
 
 For documents using the direct pdfTeX graphics driver, pass `--engine-profile pdftex` to both `build` and `project`. If declaring a LaTeX engine as well, use `--latex-engine pdflatex`. The Swift API uses `BarenEngineProfile.pdfTeX`. This selects `pdfoutput=1` for macro execution and loads the distribution's `pdftex.def` when requested by the graphics package. Baren records supported quarter turns in horizontal lists and boxes in its page representation. A standalone PDF still uses the print bridge. Changing output mode, raw DVI specials, vertical graphics commands, non-orthogonal matrices, scaling and general PDF primitives remain unsupported. Omitting the profile retains the existing `standard` package selection with `pdfoutput=0`.
 
+**If a PNG is reported as invalid UTF-8:** run `diagnose` with your existing settings. If the inputs include `dvips.def` and the diagnostic points to byte `0x89` at the start of a known PNG included by `graphicx`, the driver may be reading the image as TeX source. For a document intended for direct pdfTeX graphics, select the profile explicitly:
+
+```sh
+baren diagnose main.tex --texmf /path/to/texmf --latex-engine pdflatex
+baren build main.tex --texmf /path/to/texmf --latex-engine pdflatex --engine-profile pdftex -o output
+baren project main.tex --texmf /path/to/texmf --latex-engine pdflatex --engine-profile pdftex > project.json
+```
+
+This does not fix malformed TeX source or override an explicit driver in the document. The [PNG profile check](Tools/verify_graphics_profile_cli.py) compares both routes using a two-pixel image.
+
 In the explicit pdfTeX profile, Baren recognizes the default `epstopdf` / `repstopdf` request for a project EPS file. It builds the derived PDF in memory without launching any process. The supported subset uses an integer bounding box, explicit gray or RGB ink, line widths, and filled or stroked rectangles. It requires the standard `name-eps-converted-to.pdf` naming rule and a simple relative input name. A generated image inherits its source timestamp and is private to that pass. A one-image PDF form can clip that vector drawing to a smaller viewport, including a translated image inside the box. Nested forms and mixed contents are unsupported. Image matrices can scale filled rectangles independently along the two axes. Stroked rectangles require a uniform stroke scale, including under rotation and reflection. General PostScript, arbitrary PDF imports, and shell execution are unavailable. Other stream 18 requests report an error.
 
 The optional `--emit pdf` route prints the generated HTML through Linux WebKitGTK. It requires Python 3, PyGObject, WebKitGTK introspection bindings, `pypdf` 3.17 or later, and a display server; a headless setup can use `xvfb-run`. These components are not required for HTML or page JSON output. The `shape-text` helper requires Python 3 and a locally installed HarfBuzz library. Browser and printer output can differ, so validate the rendering path you intend to ship.

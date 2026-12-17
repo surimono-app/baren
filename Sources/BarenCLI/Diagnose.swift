@@ -1,9 +1,11 @@
 import Foundation
 import BarenCore
 
+let diagnoseUsage = "baren diagnose FILE.tex [--texmf DIRECTORY] [--latex-engine NAME] [--engine-profile standard|pdftex|dvi|ptex|uptex] [--font-profile bundled|computer-modern]"
+
 /// One inspection never publishes the draft generated after an operator reply.
 func diagnose(_ args: [String]) throws -> Int32 {
-    let usage = "Usage: baren diagnose FILE.tex [--texmf DIRECTORY] [--latex-engine NAME | --engine-profile standard|ptex|uptex] [--font-profile bundled|computer-modern]"
+    let usage = "Usage: " + diagnoseUsage
     guard let entry = args.first else { throw BarenError(usage) }
     let input = URL(fileURLWithPath: entry).standardizedFileURL
     var texmf: URL?, engine = EngineOptions(), font = BarenFontProfile.bundled

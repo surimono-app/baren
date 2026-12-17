@@ -1000,14 +1000,14 @@
     },
     {
       "path": "README.md",
-      "bytes": 20218,
-      "sha256": "72bb240ec34508f068f174432609e5edfefd859797fdb70c8d6754ffe8634ed8",
+      "bytes": 21056,
+      "sha256": "1c80c9ddf726f0161ee6ead2579e2b7b97f474dd5a42c4655ac153a8fe1b8d95",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCLI/Diagnose.swift",
-      "bytes": 2132,
-      "sha256": "46844240d7054195d1a14b033195cbeacaf96f171a028e3ecd9cb3e74ed37a45",
+      "bytes": 2183,
+      "sha256": "e4c4643d6da09773e03d05f14cc58867ab249327084521a27307b97db5df0bec",
       "mode": "100644"
     },
     {
@@ -1030,8 +1030,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 21926,
-      "sha256": "babf68554c96a00da419b8477987af6675c0ddc55a229fb3d2bf09eefb2a6d13",
+      "bytes": 21999,
+      "sha256": "cc0bbe95ca5a4013cf98601cba316afa0bf93d6cc2301c99bc0e7b0e1df56704",
       "mode": "100644"
     },
     {
@@ -38604,6 +38604,12 @@
       "path": "Tools/verify_graphics_drivers.py",
       "bytes": 11669,
       "sha256": "94876a5b00155c84833ae6dbc746a5a2f63b4ba3474603e7718bf88c45de1da5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_graphics_profile_cli.py",
+      "bytes": 4581,
+      "sha256": "6221319a50636520f0f3df886b0e43693c17b45f850a72c2a638f2d1c298445f",
       "mode": "100644"
     },
     {
