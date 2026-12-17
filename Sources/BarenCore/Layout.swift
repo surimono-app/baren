@@ -429,10 +429,7 @@ struct ParagraphLayout {
     private(set) var measuredBox: (width: Int64, height: Int64, depth: Int64)?
     private(set) var lastTakenHorizontalBox: (box: StoredHorizontalBox, originalMaterial: Int?)?
     private var horizontalBoxes: [OpenHorizontalBox] = []
-    private var packedParagraphPenalties: [Int64] = []
-    private var packedParagraphLines: [ParagraphWord]?
-    private var rawPackedParagraphLines: [ParagraphWord?] = []
-    private var packedParagraphSource: SourcePoint?
+    private var packedParagraph: PackedParagraph?
     private var packingLine: ParagraphWord?
     private var outerAdjustments = OuterParagraphAdjustments()
     // Retain the same resolved fragments that are painted, without running
@@ -1412,7 +1409,7 @@ struct ParagraphLayout {
             try horizontalPenalty(0, point: point)
         case let .textLineBreak(starred, extra, point), let .adjustedTextLineBreak(starred, extra, point):
             guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "There's no line here to end") }
-            if (starred || extra != nil) && (!horizontalBoxes.isEmpty || packedParagraphLines != nil) {
+            if (starred || extra != nil) && (!horizontalBoxes.isEmpty || packedParagraph != nil) {
                 throw EngineDiagnostic(point: point, reason: "A vertical adjustment inside a packed box is unsupported")
             }
             if case .textLineBreak = event { try consume(.removeLastGlue(point)) }
@@ -1817,7 +1814,7 @@ struct ParagraphLayout {
         case .beginPackedParagraph(let point): try beginPackedParagraph(at: point)
         case .storePackedParagraph(let firstID): try endPackedParagraph(firstID: firstID)
         case let .packedVerticalAdjustment(id, point):
-            guard packedParagraphLines != nil, horizontalMode, horizontalBoxes.isEmpty else {
+            guard packedParagraph != nil, horizontalMode, horizontalBoxes.isEmpty else {
                 throw EngineDiagnostic(point: point, reason: "Vertical adjustments outside a packed paragraph are unsupported")
             }
             word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
@@ -2646,7 +2643,7 @@ struct ParagraphLayout {
 
     private mutating func appendOuterAdjustment(_ id: Int, _ material: [OuterAdjustmentNode],
                                                 at point: SourcePoint) throws {
-        guard packedParagraphLines == nil, horizontalMode, horizontalBoxes.isEmpty,
+        guard packedParagraph == nil, horizontalMode, horizontalBoxes.isEmpty,
               enclosingLayouts.isEmpty, measuredBoxDepth == 0, columnWidth == nil,
               columnHeading == nil, capturingColumnHeading == nil,
               !hasFloatingMaterial, columnFootnotes.isEmpty else {
@@ -5541,7 +5538,7 @@ struct ParagraphLayout {
         // A lone skip after \noindent therefore produces no line. Two
         // skips, an indent box, or an earlier penalty still leave material.
         if classDocument, horizontalMode, !beforeDisplay, !flushingOuterVerticalBox,
-           horizontalBoxes.isEmpty, packedParagraphLines == nil,
+           horizontalBoxes.isEmpty, packedParagraph == nil,
            words.isEmpty, word.fragments.count == 1, !word.hasLeadingGap,
            word.additionalLeading.isEmpty, word.discretionary == nil,
            let only = word.fragments.first, only.flexGlue != nil, lastHorizontalGlue != nil {
@@ -5587,7 +5584,7 @@ struct ParagraphLayout {
         // With no stored codes, the normal breaker applies at any level.
         if paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty {
             guard !beforeDisplay, !centered, !flushingOuterVerticalBox, measuredBoxDepth == 0,
-                  enclosingLayouts.isEmpty, packedParagraphLines == nil, openFloat == nil, capturingColumnHeading == nil else {
+                  enclosingLayouts.isEmpty, packedParagraph == nil, openFloat == nil, capturingColumnHeading == nil else {
                 throw RomanParagraphMargins.unsupportedMaterial
             }
             protrusion = .init(codes: fontProtrusionCodes,
@@ -5599,7 +5596,7 @@ struct ParagraphLayout {
         let planner = ParagraphLinePlanner(breaker: paragraphBreaker, parameters: paragraphParameters,
                                            hyphenator: hyphenator, textFaces: textFaces,
                                            measure: measure, precedingLines: precedingLines)
-        return try planner.plan(&words, japanese: japanese, capturing: packedParagraphLines != nil, protrusion: protrusion)
+        return try planner.plan(&words, japanese: japanese, capturing: packedParagraph != nil, protrusion: protrusion)
     }
 
     @discardableResult
@@ -5630,7 +5627,7 @@ struct ParagraphLayout {
         if !flushingOuterVerticalBox, !plan.isEmpty, let observeBoxPacking {
             observeBoxPacking(.known(try plan.finalBadness(for: words, settings: paragraphParameters.lineSettings, defaultWidth: measure)))
         }
-        try outerAdjustments.beginParagraph(words, packing: packedParagraphLines != nil,
+        try outerAdjustments.beginParagraph(words, packing: packedParagraph != nil,
                                             hasInsertions: hasFloatingMaterial || !columnFootnotes.isEmpty)
         defer { outerAdjustments.endParagraph() }
         // Breaking or migrating a line may run the output routine. Finish
@@ -5707,9 +5704,9 @@ struct ParagraphLayout {
             verticalTail.clearGlue()
             observeVerticalNode(1)
             let lineMeasure = selected.measure ?? LineMeasure(indentSP: 0, widthSP: measure)
-            if packedParagraphLines != nil { packingLine = ParagraphWord() }
+            if packedParagraph != nil { packingLine = ParagraphWord() }
             if capturesNativeLines,
-               packedParagraphLines == nil, enclosingLayouts.isEmpty || retainsFloatNodes,
+               packedParagraph == nil, enclosingLayouts.isEmpty || retainsFloatNodes,
                !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
                 if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
                     capturedNativeLine = ParagraphWord()
@@ -5724,9 +5721,9 @@ struct ParagraphLayout {
             var placement = try ParagraphLinePlacement(line: selected, origin: left + lineMeasure.indentSP,
                                                        leftSkip: paragraphParameters.lineSettings.left)
             let contents = ParagraphLineContents(words, in: selected.range)
-            let rawLine = packedParagraphLines != nil && !plan.hasUnretainedDiscretionaries
+            let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries
                 ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
-                                           fallbackSource: packedParagraphSource) : nil
+                                           fallbackSource: packedParagraph?.source) : nil
             if centered { placement.center(naturalWidth: contents.naturalWidth, in: measure) }
             for i in contents.words.indices {
                 let word = contents.words[i]
@@ -5737,7 +5734,7 @@ struct ParagraphLayout {
             // removed. The selected breakpoint belongs to the untrimmed range.
             if end < words.count, let hyphen = words[end - 1].hyphenAtBreak {
                 let x = placement.x
-                if packedParagraphLines != nil { try drawFragment(hyphen, at: x, role: role) }
+                if packedParagraph != nil { try drawFragment(hyphen, at: x, role: role) }
                 if capturedNativeLine != nil {
                     // The ordinary path emits this glyph directly, so retain
                     // it here without calling drawFragment and painting twice.
@@ -5749,17 +5746,12 @@ struct ParagraphLayout {
                 pages[pages.count - 1].appendRun(run)
                 placement.addHyphen(hyphen)
             }
-            if var packed = packingLine {
-                let width = lineMeasure.indentSP + lineMeasure.widthSP
-                if width != packed.width, let point = packed.fragments.last?.source ?? packedParagraphSource {
-                    packed.fragments.append(Fragment(text: "", source: point, link: nil, size: size, width: width - packed.width))
-                }
-                packed.width = width
-                packed.height = height
-                packed.depth = depth
-                packedParagraphLines?.append(packed)
-                rawPackedParagraphLines.append(rawLine)
-                packedParagraphPenalties.append(verticalPenalty)
+            if let packed = packingLine {
+                guard packedParagraph != nil else { throw BarenError("Missing paragraph for a packed line") }
+                // Append in place so prior lines are not copied for each new line.
+                let lineSize = textFaces.active.size
+                packedParagraph?.append(packed, raw: rawLine, precedingPenalty: verticalPenalty,
+                                        measure: lineMeasure, height: height, depth: depth, size: lineSize)
                 packingLine = nil
             }
             if let captured = capturedNativeLine {
@@ -5909,7 +5901,7 @@ extension ParagraphLayout {
     // A native-column helper uses the same EngineJob, but must not consume
     // its suspended outer page while executing real TeX box primitives.
     var isMeasuringNativeColumnBox: Bool {
-        measuredBoxDepth > 0 || packedParagraphLines != nil || !enclosingLayouts.isEmpty
+        measuredBoxDepth > 0 || packedParagraph != nil || !enclosingLayouts.isEmpty
     }
 
     // Drain output returns before the suspended input token or paragraph
@@ -6301,9 +6293,7 @@ extension ParagraphLayout {
         let width = paragraphParameters.paragraphMeasureSP ?? measure
         guard width > 0 else { throw EngineDiagnostic(point: source, reason: "A packed paragraph requires a positive measure") }
         var child = try internalVerticalBox(width: width)
-        child.packedParagraphLines = []
-        child.rawPackedParagraphLines = []
-        child.packedParagraphSource = source
+        child.packedParagraph = PackedParagraph(source: source)
         child.classDocument = classDocument
         child.paperHeight = 16_383 * sp
         child.textHeight = child.paperHeight
@@ -6318,11 +6308,8 @@ extension ParagraphLayout {
 
     private mutating func endPackedParagraph(firstID: Int) throws {
         try flush()
-        guard let lines = packedParagraphLines, var enclosing = enclosingLayouts.popLast() else {
+        guard let capture = packedParagraph, var enclosing = enclosingLayouts.popLast() else {
             throw BarenError("Unbalanced paragraph capture in a vertical box")
-        }
-        guard rawPackedParagraphLines.count == lines.count else {
-            throw BarenError("Packed paragraph node lists do not match their line boxes")
         }
         guard shippedPages == 0 else { throw BarenError("Paragraph inside vertical box exceeds the permitted height") }
         copySharedState(to: &enclosing)
@@ -6331,18 +6318,13 @@ extension ParagraphLayout {
         enclosing.textFaces.adoptSelection(from: textFaces)
         enclosing.leading = leading
         enclosing.measuredParagraphLines = []
-        for (index, line) in lines.enumerated() {
+        for (index, line) in capture.lines.enumerated() {
             let id = firstID + index
-            let raw = rawPackedParagraphLines[index]
-            enclosing.storedFragmentCount += line.fragments.count + (raw?.fragments.count ?? 0)
+            enclosing.storedFragmentCount += line.fragmentCount
             guard enclosing.storedFragmentCount <= 1_000_000 else { throw BarenError("Stored box material limit exceeded") }
-            enclosing.storedBoxes[id] = line
-            enclosing.rawStoredBoxes[id] = raw
-            let writes = line.fragments.flatMap(\.deferredOperationIDs)
-            enclosing.measuredParagraphLines.append(StoredHorizontalBox(id: id, material: id, writes: writes,
-                rawWrites: raw?.fragments.flatMap(\.storedOperationIDs) ?? [],
-                precedingPenalty: packedParagraphPenalties[index], trailingAdjustments: line.verticalAdjustments,
-                width: line.width, height: line.height, depth: line.depth))
+            enclosing.storedBoxes[id] = line.packed
+            enclosing.rawStoredBoxes[id] = line.raw
+            enclosing.measuredParagraphLines.append(line.box(id: id))
         }
         self = enclosing
     }

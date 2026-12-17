@@ -2542,8 +2542,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 406407,
-      "sha256": "eb7d9ebff42083e028618b17b824e91e5a131d97560601903ce96790a434b5f9",
+      "bytes": 405329,
+      "sha256": "70cf6e4e894d88bcd820f9da16e60f1c1c97c90140a1fd5fb6d78e313f0ff3ea",
       "mode": "100644"
     },
     {
@@ -2766,6 +2766,12 @@
       "path": "Sources/BarenCore/PTeXSourceEncoding.swift",
       "bytes": 3203,
       "sha256": "4bd8d465df22760333a5981ddfe606b784b4d3004f5bdc714b0c9f0f2824c0dc",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/PackedParagraph.swift",
+      "bytes": 1889,
+      "sha256": "940562b45198a65801d340e3b317a57627647a889930d2cd64a2f42ac79de81c",
       "mode": "100644"
     },
     {
@@ -6732,6 +6738,12 @@
       "path": "Tests/BarenCoreTests/PackedHorizontalShiftTests.swift",
       "bytes": 10864,
       "sha256": "c2e14024f2076d15ec8c105eba780c205db5e35a0e3db0d250bb148c844f8580",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PackedParagraphTests.swift",
+      "bytes": 4085,
+      "sha256": "09a555d38b39fdeff818a58cdec13aee6ac96677bdeb56445fd8c54dace5de34",
       "mode": "100644"
     },
     {

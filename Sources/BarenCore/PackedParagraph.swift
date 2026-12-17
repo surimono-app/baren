@@ -1,0 +1,42 @@
+import BarenParagraph
+
+/// A paragraph in an internal vertical list keeps each line as a box.
+/// Its adjusted ink, unpackable nodes and preceding penalty belong together,
+/// even when a discretionary prevents later unboxing of the raw list.
+struct PackedParagraph {
+    struct Line {
+        let packed: ParagraphWord
+        let raw: ParagraphWord?
+        let precedingPenalty: Int64
+
+        var fragmentCount: Int { packed.fragments.count + (raw?.fragments.count ?? 0) }
+
+        func box(id: Int) -> StoredHorizontalBox {
+            StoredHorizontalBox(id: id, material: id, writes: packed.fragments.flatMap(\.deferredOperationIDs),
+                rawWrites: raw?.fragments.flatMap(\.storedOperationIDs) ?? [],
+                precedingPenalty: precedingPenalty, trailingAdjustments: packed.verticalAdjustments,
+                width: packed.width, height: packed.height, depth: packed.depth)
+        }
+    }
+
+    let source: SourcePoint
+    private(set) var lines: [Line] = []
+
+    init(source: SourcePoint) { self.source = source }
+
+    mutating func append(_ content: ParagraphWord, raw: ParagraphWord?, precedingPenalty: Int64,
+                         measure: LineMeasure, height: Int64, depth: Int64, size: Int64) {
+        var packed = content
+        // Inner paragraphs include the indent in the stored width. Pad the
+        // painted list to that width; an overfull line needs a negative kern.
+        let width = measure.indentSP + measure.widthSP
+        if width != packed.width {
+            let point = packed.fragments.last?.source ?? source
+            packed.fragments.append(Fragment(text: "", source: point, link: nil, size: size, width: width - packed.width))
+        }
+        packed.width = width
+        packed.height = height
+        packed.depth = depth
+        lines.append(Line(packed: packed, raw: raw, precedingPenalty: precedingPenalty))
+    }
+}
