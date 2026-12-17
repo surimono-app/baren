@@ -32,13 +32,20 @@ final class ConferenceFormatTests: XCTestCase {
         }
     }
 
-    func testClassesCanInspectOriginalFloatTypeTokens() throws {
-        let result = try compile(#"\begin{captiontest}X\end{captiontest}"#, classDefinitions: #"""
-            \def\typename{table}\def\expected{\typename}
-            \newenvironment{captiontest}{\@float{\typename}
-                \ifx\expected\@captype\else\errmessage{float type was retokenized}\fi}{\end@float}
-            """#)
-        XCTAssertTrue(result.document.pages.flatMap(\.runs).contains { $0.text == "X" })
+    func testClassFloatTypeExpansionDependsOnExplicitPlacement() throws {
+        // LaTeX constructs the default \@xfloat call with an \edef. An
+        // explicit placement passes the type tokens straight to \@xfloat.
+        for (placement, expected) in [("", "expanded:83"), ("[ht]", "original:83"), ("[htb]", "original:87")] {
+            let label = placement.isEmpty ? "default" : placement
+            let result = try compile(#"\begin{captiontest}X\end{captiontest}"#, classDefinitions: #"""
+                \def\typename{table}\def\original{\typename}\def\expandedtype{table}
+                \newenvironment{captiontest}{\@float{\typename}\#(placement)%
+                    \ifx\original\@captype\typeout{TYPE:original:\number\count\@currbox}\fi
+                    \ifx\expandedtype\@captype\typeout{TYPE:expanded:\number\count\@currbox}\fi}{\end@float}
+                """#)
+            XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("TYPE:") }, ["TYPE:" + expected], label)
+            XCTAssertTrue(result.document.pages.flatMap(\.runs).contains { $0.text == "X" }, label)
+        }
     }
 
     func testCustomSectionReceivesTitleAndControlsItsOwnCounter() throws {
