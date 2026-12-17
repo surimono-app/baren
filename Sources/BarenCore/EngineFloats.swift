@@ -2,7 +2,7 @@
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 // Float-related definitions are also described in Notices/LaTeX-float-format.md.
 public struct FloatColumnLimits: Sendable {
-    let topCount, bottomCount, totalCount: Int64
+    var topCount, bottomCount, totalCount: Int64
     let topLimit, bottomLimit, floatPageMinimum: Int64
     var topRatio: Int64 = 0
     var bottomRatio: Int64 = 0
@@ -14,6 +14,23 @@ public struct FloatColumnLimits: Sendable {
              floatPageMinimum: height * floatPageRatio / 65536, topRatio: topRatio, bottomRatio: bottomRatio,
              floatPageRatio: floatPageRatio)
     }
+}
+
+public enum FloatQuota: Int, Sendable {
+    // Offsets from the format's c@topnumber count register.
+    case top = 6, bottom = 4, total = 3
+
+    var registerName: String {
+        switch self {
+        case .top: "@topnum"
+        case .bottom: "@botnum"
+        case .total: "@colnum"
+        }
+    }
+}
+
+struct FloatQuotas {
+    var top, bottom, total: Int64?
 }
 
 public struct FloatPlacement: Sendable {
@@ -39,6 +56,13 @@ extension EngineJob {
         \let\outer@nobreak\@nobreaktrue
         \@nobreakfalse
       \fi}
+    """#
+
+    static let floatSuppressionDefinitions = #"""
+    \def\suppressfloats{\baren@checkfloatquota\@ifnextchar[\@flstop{\global\@colnum\z@}}
+    \def\@flstop[#1]{%
+      \if t#1\global\@topnum\z@\fi
+      \if b#1\global\@botnum\z@\fi}
     """#
 
     static let floatDefinitions = #"""
@@ -91,6 +115,68 @@ extension EngineJob {
     }
 
     var firstFloatCountRegister: Int { engineProfile.isJapanese ? 181 : 185 }
+
+    // The format reserves these three count registers separately from its
+    // c@...number defaults, which apply when the next column starts.
+    func liveFloatQuota(_ index: Int) -> FloatQuota? {
+        guard document, pageProfileActive, !engineProfile.isJapanese,
+              let quota = FloatQuota(rawValue: firstFloatCountRegister - index),
+              case .countRegister(index)? = getMeaning(controlToken(quota.registerName)) else { return nil }
+        return quota
+    }
+
+    // The next column can begin at a natural page break without any
+    // intervening figure or explicit penalty. Track its three defaults
+    // independently of the slots remaining in the current column.
+    func emitFloatDefaults(resetCurrent: Bool = false) {
+        let start = firstFloatCountRegister
+        let top = state.counts[start] ?? 2
+        let bottom = state.counts[start + 1] ?? 1
+        let total = state.counts[start + 2] ?? 3
+        emit(.outputParameter(.floatDefaults(top: top, bottom: bottom, total: total,
+                                            resetCurrent: resetCurrent), global: true))
+        if resetCurrent { publishFloatQuotas(.init(top: top, bottom: bottom, total: total)) }
+    }
+
+    var canUpdateFloatQuotas: Bool {
+        explicitOutput.activeDimensions == nil && standardOutputDimensions == nil && io.shippingPage == nil
+            && !isRunningNativeCustomOutput && !isMeasuringNativeColumn && !isPackingStandardOutputLayer
+            && !isApplyingPageCounterActions
+    }
+
+    func checkFloatQuotaContext() throws {
+        guard canUpdateFloatQuotas else {
+            throw fail("Float suppression in output callbacks is unsupported")
+        }
+        for quota in [FloatQuota.top, .bottom, .total] {
+            guard liveFloatQuota(firstFloatCountRegister - quota.rawValue) == quota else {
+                throw fail("Float suppression requires stock LaTeX column counters")
+            }
+        }
+    }
+
+    // The ordinary builder normally postpones its next-column reservations
+    // until the first contribution. A source read or write of a live quota
+    // must see those placements first, even immediately after newpage.
+    func synchronizeFloatQuotas() throws {
+        guard canUpdateFloatQuotas else { return }
+        try synchronizeOutputParameters()
+        if pageProbe?.pendingFloatReservations == true {
+            emit(.outputParameter(.synchronizeFloatQuotas, global: true))
+            try synchronizeOutputParameters()
+        }
+    }
+
+    func publishFloatQuotas(_ quotas: FloatQuotas) {
+        guard !engineProfile.isJapanese else { return }
+        for (quota, value) in [(FloatQuota.top, quotas.top), (.bottom, quotas.bottom), (.total, quotas.total)] {
+            guard let value else { continue }
+            let index = firstFloatCountRegister - quota.rawValue
+            guard case .countRegister(index)? = getMeaning(controlToken(quota.registerName)) else { continue }
+            state.counts[index] = value
+            for frame in saved.indices { saved[frame].counts[index] = value }
+        }
+    }
 
     func spanningFloatLimits() throws -> FloatColumnLimits {
         try FloatColumnLimits(topCount: Int64(state.counts[firstFloatCountRegister + 3] ?? 2), bottomCount: 0, totalCount: 0,

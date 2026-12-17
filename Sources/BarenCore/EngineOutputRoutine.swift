@@ -5,6 +5,9 @@ public enum OutputParameterAssignment: Sendable {
     case verticalPageSize(Int64)
     case columnHeight(Int64)
     case columnRoom(Int64)
+    case synchronizeFloatQuotas
+    case remainingFloatCount(FloatQuota, Int64)
+    case floatDefaults(top: Int64, bottom: Int64, total: Int64, resetCurrent: Bool)
     case currentPageGoal(Int64)
     case currentPageShrink(Int64, includingContributions: Bool)
     case holdingInserts(Int64)
@@ -146,6 +149,7 @@ struct StandardOutputTransition {
     var ships: Bool
     var writes: [ShippedTeXOperation]
     var columnDimensions: (height: Int64, room: Int64)? = nil
+    var floatQuotas: FloatQuotas? = nil
     var verticalSizeOverride: Int64? = nil
     var clearsHeadingNoBreak = false
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
@@ -216,6 +220,7 @@ extension EngineJob {
                 // assignment belongs to the short-lived output group.
                 assign(.control("if@nobreak"), .alias(.control("iffalse")), global: true)
             }
+            if let quotas = transition.floatQuotas { publishFloatQuotas(quotas) }
             if let dimensions = transition.columnDimensions {
                 updateOutputColumnDimensions(dimensions, verticalSize: transition.verticalSizeOverride)
             }

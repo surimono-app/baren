@@ -35,7 +35,7 @@ extension EngineJob {
         "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@beginfound","baren@readfound","baren@endfound","baren@packageinput","baren@freezeinput","baren@restoreinput","baren@runfileafter","baren@runtoplevelfileafter","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
         "baren@endcheck","baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
-        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@float","baren@spanningfloat","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
+        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
         "errmessage","escapechar","begingroup","endgroup","bgroup","egroup","catcode","makeatletter","makeatother",
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
@@ -408,6 +408,11 @@ extension EngineJob {
            !(afterGroupTokens[saved.count] ?? []).isEmpty {
             throw fail("Aftergroup at a live running-field boundary is unsupported")
         }
+        // A placement in this group can globally consume a slot. Let the
+        // builder update saved registers before computing local restores.
+        let localQuotas = localFloatQuotaWrites.removeValue(forKey: saved.count)
+        let restoringFloatDefaults = localFloatDefaults.remove(saved.count) != nil
+        if localQuotas != nil || restoringFloatDefaults { try synchronizeFloatQuotas() }
         guard let previous = saved.popLast() else { throw fail("Unexpected end of group") }
         let group = groups.popLast()
         guard group?.semi == semi else { throw fail("Mismatched group terminator") }
@@ -422,6 +427,14 @@ extension EngineJob {
         // TeX discards tokens saved on the outer output group when fire_up
         // returns. Inner simple/vbox groups still insert theirs normally.
         if group?.kind != .output, !deferred.isEmpty { try push(deferred) }
+        if let localQuotas {
+            for quota in localQuotas.sorted(by: { $0.rawValue > $1.rawValue }) {
+                let index = firstFloatCountRegister - quota.rawValue
+                if previous.counts[index] != state.counts[index] {
+                    emit(.outputParameter(.remainingFloatCount(quota, previous.counts[index] ?? 0), global: true))
+                }
+            }
+        }
         if localSpanningSettings.remove(saved.count + 1) != nil { spanningSettingsDirty = true }
         if state.explicitPDFMedia.width != previous.explicitPDFMedia.width {
             emit(.pdfMedia(axis: .width, value: previous.explicitPDFMedia.width, global: false))
@@ -476,6 +489,7 @@ extension EngineJob {
             emit(.packCurrentJapaneseBox)
         }
         state = previous
+        if restoringFloatDefaults { emitFloatDefaults() }
         if engineProfile.isJapanese {
             synchronizeJapaneseParagraphSettings()
             if let keys = localJapaneseCodes.removeValue(forKey: saved.count + 1) {
@@ -903,6 +917,11 @@ extension EngineJob {
             emit(.endColumnHeading)
             try advanceLayoutProbe()
             updateOutputColumnDimensions()
+            // A heading can change the defaults for the following body,
+            // but its own live quota assignments end with the heading.
+            if document, pageProfileActive, !engineProfile.isJapanese, canUpdateFloatQuotas {
+                emitFloatDefaults(resetCurrent: true)
+            }
         case "onecolumn", "twocolumn": try selectColumns(two: name == "twocolumn")
         case "DeclareOldFontCommand":
             guard canUsePreambleCommands else { throw fail("DeclareOldFontCommand can be used only in the preamble") }
@@ -1310,6 +1329,7 @@ extension EngineJob {
 
     private func executeTypesettingCommand(_ name: String, _ t: TeXToken) throws -> PrimitiveCompletion? {
         switch name {
+        case "baren@checkfloatquota": try checkFloatQuotaContext()
         case "baren@float", "baren@spanningfloat": try openFloat(at: t.point, spanning: name == "baren@spanningfloat")
         case "baren@endfloat":
             guard currentFloat != nil else { throw fail("Float close outside a float") }
@@ -1564,7 +1584,11 @@ extension EngineJob {
             if pageProfileActive { emit(.classDocument) }
             applyPageGeometry()
             if let frame = readerPageFrame { try applyReaderPageFrame(frame) }
-            if pageProfileActive { emit(.floatColumnLimits(try floatColumnLimits())) }
+            if pageProfileActive {
+                let limits = try floatColumnLimits()
+                emit(.floatColumnLimits(limits))
+                publishFloatQuotas(.init(top: limits.topCount, bottom: limits.bottomCount, total: limits.totalCount))
+            }
             try reportUnusedOptions()
             document = true; preamble = false
             assign(.control("if@noskipsec"), .alias(.control("iffalse")), global: false)
