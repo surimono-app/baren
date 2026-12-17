@@ -50,6 +50,38 @@ final class PageStatePrimitiveTests: XCTestCase {
         return try XCTUnwrap(result)
     }
 
+    func testPageRegistersIncludeDisplayTailBeforeTheNextToken() throws {
+        // latex and pdflatex, 10pt article. These are sp, read immediately
+        // after the display, at \par and again after the page builder runs.
+        let examples = [
+            (#"\[2+3\]"#, "3134805/655360"),
+            (#"\noindent T$$2+3$$"#, "2807125/196608"),
+            (#"\noindent T$$2+3\eqno(1)$$"#, "2916352/196608"),
+            (#"\noindent T$$\halign{#\cr A\cr B\cr}$$"#, "4456448/655360")
+        ]
+        for (display, expected) in examples {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}
+            \abovedisplayskip=10pt plus2pt minus5pt
+            \abovedisplayshortskip=0pt plus3pt
+            \belowdisplayshortskip=6pt plus3pt minus3pt
+            \belowdisplayskip=\abovedisplayskip
+            \def\spot#1{\typeout{PFX:#1-\number\pagetotal/\number\pageshrink}}
+            \begin{document}
+            \noindent\vrule width6pt height10pt depth3pt\par
+            \kern5pt\kern-3pt\relax\par\spot{a}
+            \#(display)\spot{d}\par\spot{b}\penalty10000\spot{c}
+            \noindent X\par\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compileSource(source, engine: profile)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               ["PFX:a-1179648/0", "PFX:d-" + expected, "PFX:b-" + expected, "PFX:c-" + expected],
+                               "\(profile) \(display)")
+            }
+        }
+    }
+
     func testVerticalParagraphBuildsTheSpacingPrefixOnce() throws {
         let directory = fixtures.deletingLastPathComponent().appendingPathComponent("page-contribution-timing")
         let expected = try JSONDecoder().decode(Reference.self,
