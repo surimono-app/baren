@@ -20,6 +20,17 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testCustomOutputReceivesSpecialVerticalAndComputedInterlinePenalties() throws {
+        let document = try compile(#"""
+        \interlinepenalty=-10018 \clubpenalty=0 \widowpenalty=0
+        \noindent A\penalty-10000 B\par
+        \penalty-10004 \noindent C\par
+        """#, routine: #"\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:o=-10018", "PFX:o=-10004", "PFX:o=-10000"])
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["A", "B", "C"])
+    }
+
     func testSingleUnboxedCutKeepsTheFollowingLineOnTheSameBuilder() throws {
         let routine = #"\typeout{PFX:o=\number\outputpenalty}\shipout\box255"#
         for gap in [#"\vskip3pt "#, #"\kern3pt "#, ""] {

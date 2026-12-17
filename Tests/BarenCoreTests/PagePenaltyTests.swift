@@ -29,6 +29,32 @@ final class PagePenaltyTests: XCTestCase {
                        ["111222333444555666777888","999"])
     }
 
+    func testSelectedStandardSpecialPenaltyCannotShipAsAnOrdinaryPage() throws {
+        let lines = #"\noindent A\penalty-10000 B\par"#
+        for penalty in [-10_001, -10_002, -10_003, -10_004, -10_018] {
+            for (body, setup) in [
+                (lines, "\\interlinepenalty=\(penalty) "),
+                ("\\noindent A\\par\\penalty\(penalty) \\noindent B\\par", ""),
+                ("\\setbox2=\\vbox{\\hbox{A}\\penalty\(penalty) \\hbox{B}}\\unvbox2", "")
+            ] {
+                XCTAssertThrowsError(try compile(body, settings: setup)) { error in
+                    XCTAssertTrue(String(describing: error).contains("LaTeX special output penalty \(penalty)"),
+                                  "\(setup)\(body): \(error)")
+                }
+            }
+        }
+        // Changing the next column's setup does not replace the standard
+        // routine's special-output branch.
+        XCTAssertThrowsError(try compile(#"A\par\penalty-10018 B"#,
+            settings: #"\makeatletter\def\@startcolumn{\typeout{NEXT}}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("LaTeX special output penalty -10018"), "\($0)")
+        }
+        // Only a vertical penalty selected for output enters the routine.
+        XCTAssertEqual(pageText(try compile(#"\penalty-10018 \noindent A\penalty-10018 B\par"#)), ["AB"])
+        XCTAssertEqual(pageText(try compile(lines, settings: #"\interlinepenalty=-10000 "#)), ["A", "B"])
+        XCTAssertEqual(pageText(try compile(#"A\clearpage B"#)), ["A", "B"])
+    }
+
     func testFiniteCostAndVerticalPackingUseTheSameGlue() throws {
         let body = #"111\par 222\par\penaltyVALUE 333\par 444\par 555"#
         let zero = try compile(body.replacingOccurrences(of: "VALUE", with: "0"), settings: #"\parskip=0pt plus 10pt "#)

@@ -104,6 +104,9 @@ enum PageBreakCost {
     static let forbidden: Int64 = 10_000
     static let awful: Int64 = (1 << 30) - 1
 
+    // LaTeX reserves values strictly below an ordinary forced break.
+    static func requiresSpecialOutput(_ penalty: Int64) -> Bool { penalty < -forbidden }
+
     // TeX uses an integer approximation to 100*(shortfall/available)^3.
     // The choice at a tie can move text across pages, so retain its rounding.
     static func badness(_ shortfall: Int64, available: Int64) -> Int64 {
