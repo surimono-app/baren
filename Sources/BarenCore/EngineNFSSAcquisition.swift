@@ -670,7 +670,7 @@ extension EngineJob {
               acquisition.request.declaredTimesFace != nil, permitsDeclaredTimesPickupContext,
               saved.count == acquisition.outerDepth + 1, groups.last?.kind == .semiSimple,
               groups.last?.semi == true, afterAssignmentToken == nil, state.globalDefinitions == 0,
-              !globalNext, !longNext, !protectedNext, !outerNext,
+              assignmentPrefixes.isEmpty,
               // The live callback can set this flag after pickup begins
               // without changing the request key. The stock loader cannot
               // reproduce the delayed series/shape queue in that case.

@@ -19,7 +19,7 @@ extension EngineJob {
         let name = "cl@" + parent
         let list = controlToken(name)
         let item = [controlToken("@elt")] + counterArgument(child)
-        if afterAssignmentToken == nil, !globalNext, !longNext, !protectedNext, !outerNext, saved.count < 512,
+        if afterAssignmentToken == nil, assignmentPrefixes.isEmpty, saved.count < 512,
            // Only the original zero-valued parameter permits this shortcut.
            state.globalDefinitions == 0, isOriginalPrimitive(controlToken("globaldefs")),
            ["begingroup", "let", "relax", "xdef", "endgroup"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),

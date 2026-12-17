@@ -6,7 +6,7 @@ extension EngineJob {
     func executeTokenRegisterAssignment(_ token: TeXToken, macro: TeXMacro) throws -> Bool {
         guard token.symbol != .control("["),
               !token.protected, !token.frozenRelax, !token.alignmentEnd,
-              !globalNext, !longNext, !protectedNext, !outerNext,
+              assignmentPrefixes.isEmpty,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               !isPackingRunningHead, !isPackingStandardOutputLayer,

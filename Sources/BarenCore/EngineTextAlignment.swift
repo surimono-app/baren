@@ -361,7 +361,7 @@ extension EngineJob {
         while saved.count >= depth {
             let token = try take("end of alignment cell")
             if token.alignmentEnd, entry.continuesSpan {
-                guard !globalNext, !longNext, !protectedNext, !outerNext else {
+                guard assignmentPrefixes.isEmpty else {
                     throw fail("Invalid assignment prefix at end of alignment entry")
                 }
                 guard token.alignmentRead == entry.identifier, !entry.active,

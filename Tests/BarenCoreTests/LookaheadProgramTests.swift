@@ -131,7 +131,7 @@ final class LookaheadProgramTests: XCTestCase {
             try ordinary { $0.assign(.control(name), .alias(.control("relax")), global: false) }
         }
         try ordinary({ _ in }, execute: false)
-        try ordinary { $0.globalNext = true }
+        try ordinary { $0.assignmentPrefixes.insert(.global) }
         try ordinary { $0.afterAssignmentToken = $0.controlToken("hook") }
         try ordinary { $0.restrictedScanDepth = 1 }
         try ordinary { $0.tracksColumnShipouts = true }

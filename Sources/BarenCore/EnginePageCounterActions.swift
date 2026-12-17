@@ -52,7 +52,7 @@ extension EngineJob {
         guard increments == 1 else {
             throw fail("The standard page counter must advance globally by one exactly once")
         }
-        guard !globalNext, !longNext, !protectedNext, !outerNext else {
+        guard assignmentPrefixes.isEmpty else {
             throw fail("An unfinished assignment prefix in the standard page counter is unsupported")
         }
     }

@@ -392,7 +392,7 @@ extension EngineJob {
     private func indexedOutputSize(_ symbols: [TeXSymbol], slot selected: Int = 6) throws -> StandardOutputSize? {
         let patterns = try Self.indexedOutputPatterns.get()
         guard symbols == standardOutputMacroSymbols(patterns[.control("normalsize")]),
-              state.globalDefinitions == 0, !globalNext, !longNext, !protectedNext, !outerNext,
+              state.globalDefinitions == 0, assignmentPrefixes.isEmpty,
               afterAssignmentToken == nil,
               sameMeaning(controlToken("@nx"), controlToken("noexpand")),
               sameMeaning(controlToken("@xp"), controlToken("expandafter")),

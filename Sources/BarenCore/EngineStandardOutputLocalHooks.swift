@@ -4,7 +4,7 @@ extension EngineJob {
     // the live commands as well as the style captured for this physical page.
     func canOmitStandardOutputFontAssignments() throws -> Bool {
         guard let style = standardOutputPageContext?.transition.standardFontLocalHookStyle,
-              state.globalDefinitions == 0, !globalNext, !longNext, !protectedNext, !outerNext,
+              state.globalDefinitions == 0, assignmentPrefixes.isEmpty,
               afterAssignmentToken == nil, state.dimensions["z@"] == 0,
               (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
               (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true),

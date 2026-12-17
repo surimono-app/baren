@@ -13,6 +13,57 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
         return doc.messages.filter { $0.hasPrefix("PFX:") }
     }
 
+    func testDefinitionPrefixesSurviveAliasesRepetitionAndExpansion() throws {
+        let body = #"""
+        \let\Across\global\let\Guarded\protected\def\More{\long\relax\long\outer}
+        \protected\long\outer\def\Expected{A}
+        \protected\long\def\Inner{A}
+        \protected\outer\def\Short{A}
+        \long\outer\def\Expandable{A}
+        \begingroup\afterassignment\Observe
+        \Guarded\Across\space\relax\More\Across\def\Actual{A}
+        \def\Local{A}\count170=2
+        \ifx\Actual\Expected\typeout{PFX:IN}\fi
+        \ifx\Local\Expected\typeout{PFX:LEAK}\fi
+        \ifx\Actual\Inner\typeout{PFX:INNER}\fi
+        \ifx\Actual\Short\typeout{PFX:SHORT}\fi
+        \ifx\Actual\Expandable\typeout{PFX:EXPANDABLE}\fi
+        \endgroup
+        \ifx\Actual\Expected\typeout{PFX:OUT}\fi
+        \ifdefined\Local\typeout{PFX:GLOBAL}\fi
+        """#
+        XCTAssertEqual(try trace(body), ["PFX:HOOK:1", "PFX:IN", "PFX:OUT"])
+    }
+
+    func testMixedMacroPrefixesRejectNonDefinitions() throws {
+        for name in ["long", "protected", "outer"] {
+            for target in [#"\count170=8"#, #"\dimen1=2pt"#, #"\toks0={}"#] {
+                let body = #"\global\"# + name + #"\relax"# + target
+                XCTAssertThrowsError(try trace(body)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Expected a macro definition"), body)
+                }
+            }
+        }
+    }
+
+    func testEffectiveScopeIsIndependentOfMacroPrefixes() throws {
+        for (value, definition, survives) in [(-1, #"\global\long\xdef"#, false),
+                                              (0, #"\long\global\edef"#, true),
+                                              (0, #"\long\edef"#, false),
+                                              (1, #"\long\edef"#, true)] {
+            let body = #"""
+            \long\def\Expected{A}
+            \begingroup\globaldefs=\#(value)\relax
+            \#(definition)\Actual{A}
+            \globaldefs=0\relax
+            \ifx\Actual\Expected\typeout{PFX:IN}\fi
+            \endgroup
+            \ifx\Actual\Expected\typeout{PFX:OUT}\fi
+            """#
+            XCTAssertEqual(try trace(body), survives ? ["PFX:IN", "PFX:OUT"] : ["PFX:IN"], definition)
+        }
+    }
+
     func testAfterAssignmentObservesTheFirstAssignmentOnly() throws {
         for (command, profile) in [
             (#"\chardef\letter=65 "#, BarenEngineProfile.dvi),

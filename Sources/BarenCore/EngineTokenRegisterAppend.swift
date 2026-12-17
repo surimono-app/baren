@@ -9,7 +9,7 @@ extension EngineJob {
     func executeTokenRegisterAppend(_ token: TeXToken) throws -> Bool {
         guard nfssBodyAcquisition == nil, token.symbol == .control("expandafter"), isOriginalPrimitive(token),
               !token.protected, !token.frozenRelax, !token.alignmentEnd,
-              !globalNext, !longNext, !protectedNext, !outerNext,
+              assignmentPrefixes.isEmpty,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               !isPackingRunningHead, !isPackingStandardOutputLayer,

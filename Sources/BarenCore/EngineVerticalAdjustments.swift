@@ -84,7 +84,7 @@ extension EngineJob {
         let continuation = engineProfile.isJapanese ? Self.japaneseBreakContinuation : []
         let ending = ["nobreak", "hfil", "break"] + continuation + ["fi"]
         guard frames.last === frame, frame.kernelTextBreak, frame.cursor == frame.tokenCount - ending.count,
-              !globalNext, !outerNext, !longNext, !protectedNext, afterAssignmentToken == nil,
+              assignmentPrefixes.isEmpty, afterAssignmentToken == nil,
               primitiveAlignmentEntry == nil, tabularCellDepth == nil else { return false }
         let tail = frame.cursor
         for (offset, name) in ending.enumerated() {

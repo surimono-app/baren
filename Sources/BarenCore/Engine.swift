@@ -294,17 +294,15 @@ final class EngineJob {
     var loader = LaTeXLoader()
     var keyContexts: [FormatKeyContext] = []
     var restrictedScanDepth = 0
-    var outerNext = false
+    var assignmentPrefixes: AssignmentPrefixes = []
     // Monotonic for this job. Once an outer meaning has existed, restored or
     // aliased definitions still take the usual check.
     private(set) var hasDefinedOuterMacro = false
-    var protectedNext = false
     var afterGroupTokens: [Int: [TeXToken]] = [:]
     var afterAssignmentToken: TeXToken?
     // Glyph registrations are global to this job, independent of TeX groups
     // and globaldefs. They do not consume the afterassignment token.
     var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
-    var longNext = false
     var seenInputs: Set<String> = []
     private(set) var inputBudget = TeXInputBudget()
     enum Branch { case scanning, thenBranch, caseBranch, elseBranch }
@@ -314,7 +312,6 @@ final class EngineJob {
     }
     var conditions: [ConditionalFrame] = []
     var csNameDepth = 0
-    var globalNext = false
     // A packed running head shares the current meanings, but has no parent
     // output-routine save stack to which persistent effects can be committed.
     var isPackingRunningHead = false
@@ -927,7 +924,7 @@ final class EngineJob {
             // These three catcodes cannot expand or denote an assignment.
             // Frozen relax and prefixed tokens retain their normal semantics.
             if case let .character(scalar, category) = token.symbol, (10...12).contains(category),
-               !token.frozenRelax, !globalNext, !longNext, !protectedNext, !outerNext {
+               !token.frozenRelax, assignmentPrefixes.isEmpty {
                 if CorkText.slot(for: scalar) != nil {
                     throw fail("Private-use input is not a T1 character slot", at: token.point)
                 }
@@ -974,7 +971,7 @@ final class EngineJob {
         guard nfssBodyAcquisition == nil else { throw fail("Unfinished NFSS body acquisition") }
         guard saved.isEmpty else { throw fail("Unclosed group") }
         guard conditions.isEmpty else { throw fail("Unclosed conditional") }
-        guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Incomplete assignment prefix") }
+        guard assignmentPrefixes.isEmpty else { throw fail("Incomplete assignment prefix") }
         try checkClassFloats()
         guard !pendingSpanningFloat else { throw fail("Unclosed spanning float") }
         guard currentFloat == nil else { throw fail("Missing float submission after \\@endfloatbox") }
@@ -1412,7 +1409,7 @@ final class EngineJob {
         }
         if ordinaryExecution, let program = m.lookahead, let body = m.body.plain,
            m.prefix.isEmpty, m.optionalFirst == nil, !m.isOuter, !m.isProtected,
-           !globalNext, !outerNext, !longNext, !protectedNext, afterAssignmentToken == nil,
+           assignmentPrefixes.isEmpty, afterAssignmentToken == nil,
            !hasDefinedOuterMacro, restrictedScanDepth == 1, primitiveAlignmentEntry == nil,
            tabularCellDepth == nil, nfssBodyAcquisition == nil, !synchronizesControlInput {
             try JobDeadline.check()

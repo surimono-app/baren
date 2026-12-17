@@ -561,10 +561,10 @@ extension EngineJob {
     // TeX's prev_depth belongs to the vertical list. A global prefix
     // is accepted and consumed, but never changes the next assignment.
     func assignInnerPreviousDepth() throws -> Int64 {
-        guard !longNext && !outerNext && !protectedNext else {
+        guard !assignmentPrefixes.hasMacroOnlyPrefix else {
             throw fail("Expected a macro definition after prefix")
         }
-        globalNext = false
+        assignmentPrefixes = []
         let depth = try scanDimension()
         if let level = verticalBoxLevels.indices.last { verticalBoxLevels[level].previousDepth = depth }
         try finishAssignment()

@@ -174,7 +174,7 @@ extension EngineJob {
         if case .active = t.symbol { return t.symbol }
         throw fail("Expected a control sequence or active character")
     }
-    func define(_ command: String, global: Bool, isLong: Bool, isProtected: Bool, isOuter: Bool) throws {
+    func define(_ command: String, global: Bool, prefixes: AssignmentPrefixes) throws {
         // Read a parameterless replacement's target and opening brace in
         // one cursor move. Parameter text and split frames keep TeX's scan.
         let pairedTarget = try scanOperandPair(.definitionHead)?.0.symbol
@@ -200,10 +200,12 @@ extension EngineJob {
         let expanding = command == "edef" || command == "xdef"
         var body = expanding ? try expandedListBody(use: .macroReplacement, balanced: true) : try groupBody(storing: true)
         if let braceDelimiter { body.append(braceDelimiter) }
-        var macro = TeXMacro(prefix: pieces[0], delimiters: Array(pieces.dropFirst()), body: body, optionalFirst: nil, isLong: isLong, isProtected: isProtected, isOuter: isOuter, parameterMarkers: parameterMarkers)
+        var macro = TeXMacro(prefix: pieces[0], delimiters: Array(pieces.dropFirst()), body: body,
+            optionalFirst: nil, isLong: prefixes.contains(.long), isProtected: prefixes.contains(.protected),
+            isOuter: prefixes.contains(.outer), parameterMarkers: parameterMarkers)
         try macro.validateDefinition(in: self)
         if currentFloat?.packed == true, target == .control("@currlist"), state.customOutputAt != nil {
-            guard command == "xdef", global, !isLong, !isProtected, !isOuter,
+            guard command == "xdef", global, !prefixes.hasMacroOnlyPrefix,
                   macro.prefix.isEmpty, macro.delimiters.isEmpty else {
                 throw fail("Custom float submission requires an ordinary global list append")
             }
@@ -532,7 +534,7 @@ extension EngineJob {
     }
     func execute(_ t: TeXToken, allowImmediateImages: Bool = true) throws {
         if t.alignmentEnd {
-            guard !globalNext, !longNext, !protectedNext, !outerNext else {
+            guard assignmentPrefixes.isEmpty else {
                 throw fail("Invalid assignment prefix at end of alignment entry")
             }
             guard let entry = primitiveAlignmentEntry,
@@ -555,7 +557,7 @@ extension EngineJob {
         // text run until it has checked the public update macro. In fallback
         // mode that macro can begin with a different assignment or characters.
         if primitiveName(t) == "baren@updatesize" {
-            try checkRunningHeadCommand("baren@updatesize", global: assignmentIsGlobal(globalNext), at: t.point)
+            try checkRunningHeadCommand("baren@updatesize", global: assignmentIsGlobal(assignmentPrefixes.contains(.global)), at: t.point)
             try updateSelectedFontSize()
             return
         }
@@ -572,27 +574,27 @@ extension EngineJob {
             switch meaning {
             case .tokenRegister, .textFont, .japaneseFont, .dimensionRegister,
                  .skipRegister, .muSkipRegister, .countRegister:
-                try checkRunningHeadGlobalAssignment(assignmentIsGlobal(globalNext), at: t.point)
+                try checkRunningHeadGlobalAssignment(assignmentIsGlobal(assignmentPrefixes.contains(.global)), at: t.point)
             default: break
             }
             switch meaning {
             case .tokenRegister(let index):
-                guard !longNext && !protectedNext && !outerNext else { throw fail("Expected a macro definition after prefix") }
-                let global = assignmentIsGlobal(globalNext)
-                globalNext = false
+                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after prefix") }
+                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
+                assignmentPrefixes = []
                 try assignTokenList(index, global: global)
                 try finishAssignment()
                 return
             case .textFont(let font):
-                guard !longNext && !protectedNext && !outerNext else { throw fail("Invalid prefix before a font selection") }
-                try selectPhysicalFont(font, global: assignmentIsGlobal(globalNext))
-                globalNext = false
+                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Invalid prefix before a font selection") }
+                try selectPhysicalFont(font, global: assignmentIsGlobal(assignmentPrefixes.contains(.global)))
+                assignmentPrefixes = []
                 try finishAssignment()
                 return
             case .japaneseFont(let font):
-                guard !longNext && !protectedNext && !outerNext else { throw fail("Invalid prefix before a font selection") }
-                let global = assignmentIsGlobal(globalNext)
-                globalNext = false
+                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Invalid prefix before a font selection") }
+                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
+                assignmentPrefixes = []
                 if font.vertical { state.japaneseVerticalFont = font } else { state.japaneseHorizontalFont = font }
                 if global {
                     for i in saved.indices {
@@ -602,13 +604,13 @@ extension EngineJob {
                 try finishAssignment()
                 return
             case .japaneseCharacterConstant(let code):
-                guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Invalid prefix before a character") }
+                guard assignmentPrefixes.isEmpty else { throw fail("Invalid prefix before a character") }
                 try emitPTeXCode(code, at: t.point)
                 return
             case .mathCharacterConstant:
                 throw fail("Math character outside a supported math list")
             case .characterConstant(let code):
-                guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Invalid prefix before a character") }
+                guard assignmentPrefixes.isEmpty else { throw fail("Invalid prefix before a character") }
                 if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) ||
                     writeNewTXMathSlot(code, at: t.point) { return }
                 if try writeEulerTextSlot(code, at: t.point) { return }
@@ -617,16 +619,16 @@ extension EngineJob {
                 else { try write(String(Unicode.Scalar(code)!), at: t.point) }
                 return
             case .dimensionRegister(let index):
-                guard !longNext && !protectedNext && !outerNext else { throw fail("Expected a macro definition after prefix") }
-                let global = assignmentIsGlobal(globalNext)
-                globalNext = false
+                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after prefix") }
+                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
+                assignmentPrefixes = []
                 try setDimension(.numbered(index), scanDimension(), global: global)
                 try finishAssignment()
                 return
             case .skipRegister(let index), .muSkipRegister(let index):
-                guard !longNext && !protectedNext && !outerNext else { throw fail("Expected a macro definition after prefix") }
-                let global = assignmentIsGlobal(globalNext)
-                globalNext = false
+                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after prefix") }
+                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
+                assignmentPrefixes = []
                 try scanOptionalEquals()
                 let register: GlueRegister
                 if case .muSkipRegister = meaning { register = .muNumbered(index) } else { register = .numbered(index) }
@@ -634,9 +636,9 @@ extension EngineJob {
                 try finishAssignment()
                 return
             case .countRegister(let index):
-                guard !longNext && !protectedNext && !outerNext else { throw fail("Expected a macro definition after long prefix") }
-                let global = assignmentIsGlobal(globalNext)
-                globalNext = false
+                guard !assignmentPrefixes.hasMacroOnlyPrefix else { throw fail("Expected a macro definition after long prefix") }
+                let global = assignmentIsGlobal(assignmentPrefixes.contains(.global))
+                assignmentPrefixes = []
                 try assignCount(index,global:global)
                 try finishAssignment()
                 return
@@ -646,19 +648,15 @@ extension EngineJob {
             }
         }
         if actsAsRelaxAfterNoexpand(t) { return }
-        if (globalNext || longNext || protectedNext || outerNext), symbol == .control("relax") || symbol.category == 10 { return }
-        let isLong = longNext
-        let isProtected = protectedNext
-        let isOuter = outerNext
-        if isLong || isProtected || isOuter {
+        let prefixes = assignmentPrefixes
+        if !prefixes.isEmpty, symbol == .control("relax") || symbol.category == 10 { return }
+        if prefixes.hasMacroOnlyPrefix {
             guard let name = symbol.name, assignmentCommand(name).acceptsMacroPrefix else {
                 throw fail("Expected a macro definition after long prefix")
             }
-            longNext = false
-            protectedNext = false
-            outerNext = false
         }
-        let explicitGlobal = globalNext; globalNext = false
+        assignmentPrefixes = []
+        let explicitGlobal = prefixes.contains(.global)
         let global = assignmentIsGlobal(explicitGlobal || symbol.name == "gdef" || symbol.name == "xdef")
         if explicitGlobal {
             guard let name = symbol.name, assignmentCommand(name).acceptsGlobalPrefix else {
@@ -742,8 +740,7 @@ extension EngineJob {
         // releases its local storage before trying the next command family.
         let completion = try executeMaterialCommand(name, t, global)
             ?? executeParameterCommand(name, t, global)
-            ?? executeDefinitionCommand(name, t, symbol, global: global, explicitGlobal: explicitGlobal,
-                isLong: isLong, isProtected: isProtected, isOuter: isOuter)
+            ?? executeDefinitionCommand(name, t, symbol, global: global, prefixes: prefixes)
             ?? executeKernelCommand(name, t, global)
             ?? executeTypesettingCommand(name, t)
             ?? executeDocumentCommand(name, global, explicitGlobal)
@@ -1024,9 +1021,13 @@ extension EngineJob {
     }
 
     private func executeDefinitionCommand(_ name: String, _ t: TeXToken, _ symbol: TeXSymbol,
-        global: Bool, explicitGlobal: Bool, isLong: Bool, isProtected: Bool, isOuter: Bool) throws -> PrimitiveCompletion? {
+        global: Bool, prefixes: AssignmentPrefixes) throws -> PrimitiveCompletion? {
+        if let prefix = AssignmentPrefixes.named(name) {
+            assignmentPrefixes = prefixes.union(prefix)
+            return .checkAssignment
+        }
         switch name {
-        case "def","gdef","edef","xdef": try define(name,global:global,isLong:isLong,isProtected:isProtected,isOuter:isOuter)
+        case "def","gdef","edef","xdef": try define(name, global: global, prefixes: prefixes)
         case "newenvironment","renewenvironment": try defineEnvironment(renew: name == "renewenvironment")
         case "baren@openenv":
             let tokens = try argument()
@@ -1034,7 +1035,7 @@ extension EngineJob {
         case "baren@envignore": try ignoreSpacesAfterEnvironment()
         case "baren@endenv": try restoreEnvironment()
         case "newcommand", "renewcommand", "providecommand", "DeclareRobustCommand":
-            if afterAssignmentToken != nil || explicitGlobal {
+            if afterAssignmentToken != nil || prefixes.contains(.global) {
                 // The kernel first assigns \let\reserved@d=* during star
                 // lookahead. A prefix or a pending token belongs there, not
                 // to the eventual definition. Keep the continuation as input.
@@ -1045,7 +1046,7 @@ extension EngineJob {
                 case "providecommand": continuation = "provide@command"
                 default: continuation = "declare@robustcommand"
                 }
-                globalNext = explicitGlobal
+                assignmentPrefixes = prefixes
                 try push([controlToken("@star@or@long"), controlToken(continuation)])
                 return .done
             }
@@ -1095,10 +1096,6 @@ extension EngineJob {
             }
             next = try singleInputToken(next)
             assign(target, meaningForLet(next), global: global)
-        case "global": globalNext = true; longNext = isLong; protectedNext = isProtected; outerNext = isOuter
-        case "long": longNext = true; globalNext = explicitGlobal; protectedNext = isProtected; outerNext = isOuter
-        case "protected": protectedNext = true; globalNext = explicitGlobal; longNext = isLong; outerNext = isOuter
-        case "outer": outerNext = true; protectedNext = isProtected; globalNext = explicitGlobal; longNext = isLong
         case "aftergroup":
             let token = try take("token after group").storedToken
             if !saved.isEmpty { afterGroupTokens[saved.count, default: []].append(token) }
