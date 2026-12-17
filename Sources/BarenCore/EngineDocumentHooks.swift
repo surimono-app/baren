@@ -229,27 +229,6 @@ extension EngineJob {
         }
     }
 
-    private func isUsableHook(_ hook: String) -> Bool {
-        if hookRegistry[hook]?.declaredReversed != nil || hookRegistry[hook]?.phase == .completed { return true }
-        if ["begindocument", "begindocument/before", "begindocument/end", "enddocument",
-            "enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end"].contains(hook) { return true }
-        if ["rmfamily", "sffamily", "ttfamily", "normalfont"].contains(hook) { return true }
-        let parts = hook.split(separator: "/", omittingEmptySubsequences: false)
-        guard let family = parts.first else { return false }
-        if parts.count == 2 {
-            if ["class", "package", "file"].contains(family) { return ["before", "after"].contains(parts[1]) }
-            if family == "include" { return ["before", "end", "after", "excluded"].contains(parts[1]) }
-            return false
-        }
-        guard parts.count >= 3 else { return false }
-        switch family {
-        case "class", "package", "file", "cmd": return ["before", "after"].contains(parts[2])
-        case "env": return ["before", "begin", "end", "after"].contains(parts[2])
-        case "include": return ["before", "end", "after", "excluded"].contains(parts[2])
-        default: return false
-        }
-    }
-
     func addToNextNamedHook(usesArguments: Bool) throws {
         let hook = try hookNameArgument()
         let code = try argument()
@@ -280,7 +259,7 @@ extension EngineJob {
         guard let registered = hookRegistry[hook] else { return }
         // Merely storing next code does not declare an arbitrary hook. It
         // remains available when NewHook later makes that hook usable.
-        guard isUsableHook(hook) else { return }
+        guard hookRegistry.reversedOrder(for: hook) != nil else { return }
         if isPackingRunningHead && !registered.nextContributions.isEmpty {
             throw fail("An effectful hook inside a running head is unsupported: " + hook)
         }
@@ -307,9 +286,7 @@ extension EngineJob {
     func declareNamedHook(reversed: Bool, withArguments: Bool) throws {
         let hook = try hookNameArgument()
         let count = withArguments ? try hookArgumentCount(argument()) : 0
-        let parts = hook.split(separator: "/")
-        let builtInInclude = parts.count == 2 && parts[0] == "include" && ["before", "end", "after", "excluded"].contains(parts[1])
-        guard hookRegistry[hook]?.declaredReversed == nil, !builtInInclude else {
+        guard hookRegistry[hook]?.declaredReversed == nil, !hookRegistry.isCompleted(hook) else {
             throw fail("LaTeX Error: Hook '" + hook + "' has already been declared")
         }
         let pending = hookRegistry[hook] ?? DocumentHook()
@@ -319,27 +296,11 @@ extension EngineJob {
         hookRegistry.declare(hook, reversed: reversed, argumentCount: count)
     }
 
-    private func registeredContributions(_ hook: String, once: Bool) throws -> [DocumentHook.Contribution] {
-        guard let registered = hookRegistry[hook], once || isUsableHook(hook) else { return [] }
-        func ordered(_ reversed: Bool) throws -> [DocumentHook.Contribution] {
-            let labels = try orderedLabels(registered.names, for: hook, reversed: reversed)
-            return registered.contributions(labels: labels, reversed: reversed)
-        }
-        if let reversed = registered.declaredReversed { return try ordered(reversed) }
-        let parts = hook.split(separator: "/", omittingEmptySubsequences: false)
-        if parts.first == "include", parts.count >= 3 {
-            // LaTeX's generic hook parser tests the third path component.
-            // A subdirectory in an include name can therefore make the hook
-            // require an explicit declaration before any stored code runs.
-            switch parts[2] {
-            case "before", "excluded": return try ordered(false)
-            case "end", "after": return try ordered(true)
-            default: return []
-            }
-        }
-        let reversed = parts.last == "after" && ["class", "package", "env", "file", "include", "cmd"].contains(parts.first ?? "")
-            || parts.first == "include" && parts.last == "end"
-        return try ordered(reversed)
+    private func registeredContributions(_ hook: String) throws -> [DocumentHook.Contribution] {
+        guard let registered = hookRegistry[hook],
+              let reversed = hookRegistry.reversedOrder(for: hook) else { return [] }
+        let labels = try orderedLabels(registered.names, for: hook, reversed: reversed)
+        return registered.contributions(labels: labels, reversed: reversed)
     }
 
     func hookInvocation(_ name: String, once: Bool = false) -> [TeXToken] {
@@ -362,18 +323,22 @@ extension EngineJob {
             try push([controlToken("baren@compilefileafter")] + braceKeyArgument(setup) + [run])
             return
         }
-        if once && hookRegistry[hook]?.phase == .completed { return }
+        let kind = DocumentHookKind(rawValue: hook)
+        if once {
+            if hookRegistry.isCompleted(hook) { return }
+            if let kind, hookRegistry.documentHook(kind)?.phase == .running { return }
+        }
         // A declared hook itself reads its arguments. LaTeX uses the count
         // supplied at the call site to discard arguments for a missing hook.
         let count = try hookRegistry[hook]?.argumentCount ?? fallbackCount.map(hookArgumentCount) ?? 0
         let arguments = try (0..<count).map { _ in try argument() }
         var tokens: [TeXToken] = []
-        if !once, let kind = DocumentHookKind(rawValue: hook) {
+        if let kind {
             if let registered = hookRegistry.documentHook(kind), registered.phase == .pending { tokens = try orderedDocumentTokens(registered, name: hook) }
         } else if fallbackCount == nil || hookRegistry[hook]?.argumentCount != nil {
             let contributions = compilation == .topLevelOnly
                 ? hookRegistry[hook]?.contributions(labels: [], reversed: true) ?? []
-                : try registeredContributions(hook, once: once)
+                : try registeredContributions(hook)
             for contribution in contributions {
                 let code = contribution.usesArguments
                     ? try replacingParameters(in: contribution.tokens, arguments: arguments) : contribution.tokens
@@ -392,7 +357,7 @@ extension EngineJob {
     }
 
     func registerDocumentHook(_ kind: DocumentHookKind) throws {
-        if kind == .begin && hookRegistry.documentHook(kind)?.phase == .completed {
+        if kind == .begin && document && hookRegistry.documentHook(kind)?.phase == .completed {
             throw fail("AtBeginDocument can be used only in the preamble")
         }
         let tokens = try argument()
@@ -406,9 +371,14 @@ extension EngineJob {
 
     func startDocumentHook(_ kind: DocumentHookKind) throws {
         let registered = hookRegistry.documentHook(kind) ?? DocumentHook()
-        guard registered.phase == .pending else { throw fail("Recursive document hook") }
-        var tokens = try orderedDocumentTokens(registered, name: kind.rawValue)
-        tokens += nextHookInvocation(kind.rawValue, arguments: [])
+        guard registered.phase != .running else { throw fail("Recursive document hook") }
+        // The document still needs its lifecycle continuations after an
+        // earlier explicit one-time call. Do not execute its code twice.
+        var tokens: [TeXToken] = []
+        if registered.phase == .pending {
+            tokens = try orderedDocumentTokens(registered, name: kind.rawValue)
+            tokens += nextHookInvocation(kind.rawValue, arguments: [])
+        }
         hookRegistry.start(kind)
         if kind == .end && (!tokens.isEmpty || hasPendingRunIn) {
             // LaTeX runs its end hook before the clearpage that finishes any

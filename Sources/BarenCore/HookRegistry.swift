@@ -73,20 +73,28 @@ struct DocumentHook {
 struct HookRegistry {
     enum Registration { case stored, runNow, cannotSupplyArguments }
 
-    private var named = [
-        "label": DocumentHook(reversed: false, argumentCount: 1),
-        "selectfont": DocumentHook(reversed: false, argumentCount: 0),
-        "expand@font@defaults": DocumentHook(reversed: false, argumentCount: 0),
-        "bfseries": DocumentHook(reversed: false, argumentCount: 0),
-        "bfseries/defaults": DocumentHook(reversed: false, argumentCount: 0),
-        "mdseries": DocumentHook(reversed: false, argumentCount: 0),
-        "mdseries/defaults": DocumentHook(reversed: false, argumentCount: 0),
-        "shipout": DocumentHook(reversed: false, argumentCount: 0),
-        "shipout/before": DocumentHook(reversed: false, argumentCount: 0),
-        "shipout/foreground": DocumentHook(reversed: false, argumentCount: 0),
-        "shipout/background": DocumentHook(reversed: false, argumentCount: 0),
-        "shipout/after": DocumentHook(reversed: false, argumentCount: 0)
-    ]
+    // A kernel declaration fixes order and arity, even before the first
+    // contribution. Generic hooks are matched by name but may be declared.
+    private static let kernelHooks: [String: DocumentHook] = {
+        var hooks = ["label": DocumentHook(reversed: false, argumentCount: 1)]
+        for name in [
+            "selectfont", "expand@font@defaults", "bfseries", "bfseries/defaults",
+            "mdseries", "mdseries/defaults", "rmfamily", "sffamily", "ttfamily", "normalfont",
+            "shipout", "shipout/before", "shipout/foreground", "shipout/background",
+            "shipout/after", "shipout/firstpage", "shipout/lastpage",
+            "begindocument", "begindocument/before", "begindocument/end", "enddocument",
+            "enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end",
+            "class/before", "package/before", "file/before", "include/before", "include/excluded"
+        ] {
+            hooks[name] = DocumentHook(reversed: false, argumentCount: 0)
+        }
+        for name in ["class/after", "package/after", "file/after", "include/end", "include/after"] {
+            hooks[name] = DocumentHook(reversed: true, argumentCount: 0)
+        }
+        return hooks
+    }()
+    private var named = HookRegistry.kernelHooks
+
     // Permanent document code and ordinary next-use code have separate
     // lifetimes, even when the hook names are the same.
     private var document: [DocumentHookKind: DocumentHook] = [:]
@@ -99,6 +107,29 @@ struct HookRegistry {
         var result = self
         result.ordering = ordering.uncached
         return result
+    }
+
+    // An explicit declaration wins. Otherwise the kernel uses the third
+    // component for both availability and order, even for nested paths.
+    // Consuming a one-time hook does not itself make the hook usable.
+    func reversedOrder(for name: String) -> Bool? {
+        if let reversed = named[name]?.declaredReversed { return reversed }
+        let parts = name.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count >= 3 else { return nil }
+        switch parts[0] {
+        case "class", "package", "file", "cmd":
+            guard ["before", "after"].contains(parts[2]) else { return nil }
+        case "env":
+            guard ["before", "begin", "end", "after"].contains(parts[2]) else { return nil }
+        case "include":
+            switch parts[2] {
+            case "before", "excluded": return false
+            case "end", "after": return true
+            default: return nil
+            }
+        default: return nil
+        }
+        return parts[2] == "after"
     }
 
     func isCompleted(_ name: String) -> Bool {
@@ -136,7 +167,9 @@ struct HookRegistry {
 
     mutating func declare(_ name: String, reversed: Bool, argumentCount: Int) {
         var pending = named[name] ?? DocumentHook()
-        pending.declaredReversed = reversed
+        // Adding code to a generic hook first activates its default order.
+        // A later NewHook keeps that order. Declaring it first bypasses it.
+        pending.declaredReversed = reversed || (named[name] != nil && reversedOrder(for: name) == true)
         pending.argumentCount = argumentCount
         named[name] = pending
         ordering.invalidate(name)
@@ -151,6 +184,13 @@ struct HookRegistry {
     }
 
     mutating func completeOnce(_ name: String) {
+        if let kind = DocumentHookKind(rawValue: name) {
+            // A manual call consumes the same code as document entry/exit.
+            // Keep next-use code until the permanent code has executed.
+            start(kind)
+            finish(kind)
+            return
+        }
         let current = named[name]
         var finished = DocumentHook(reversed: current?.declaredReversed, argumentCount: current?.argumentCount)
         finished.phase = .completed
