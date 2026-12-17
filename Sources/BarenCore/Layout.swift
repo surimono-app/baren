@@ -6769,9 +6769,7 @@ extension ParagraphLayout {
             throw BarenError("Packed paragraph node lists do not match their line boxes")
         }
         guard shippedPages == 0 else { throw BarenError("Paragraph inside vertical box exceeds the permitted height") }
-        enclosing.rawStoredBoxes = rawStoredBoxes
-        enclosing.storedBoxes = storedBoxes
-        enclosing.storedFragmentCount = storedFragmentCount
+        copySharedState(to: &enclosing)
         // Paragraph capture is not a TeX group. A font switch (or the end
         // of one) inside it also selects the face for the next paragraph.
         enclosing.textFaces.adoptSelection(from: textFaces)
@@ -6807,6 +6805,17 @@ extension ParagraphLayout {
         openFloat = (placement, source, nil, nil)
     }
 
+    /// Copy in both directions when entering and leaving an inner layout.
+    /// Box register scopes live in EngineJob, which assigns unique material IDs.
+    /// Hyphenation declarations persist even when the resulting box is discarded.
+    /// Font selection and paragraph settings have their own scope.
+    private func copySharedState(to layout: inout ParagraphLayout) {
+        layout.rawStoredBoxes = rawStoredBoxes
+        layout.storedBoxes = storedBoxes
+        layout.storedFragmentCount = storedFragmentCount
+        layout.hyphenator = hyphenator
+    }
+
     /// Both float bodies and full-width introductions are inner vertical lists.
     /// The page builder for the outer columns resumes after measuring the box.
     private func internalVerticalBox(width: Int64) throws -> ParagraphLayout {
@@ -6824,11 +6833,8 @@ extension ParagraphLayout {
         child.paragraphParameters = paragraphParameters
         child.pageGlues = pageGlues
         child.penalties = penalties
-        child.hyphenator = hyphenator
         child.spaceFactorCodes = spaceFactorCodes
-        child.rawStoredBoxes = rawStoredBoxes
-        child.storedBoxes = storedBoxes
-        child.storedFragmentCount = storedFragmentCount
+        copySharedState(to: &child)
         child.textFaces.adoptSelection(from: textFaces)
         child.fontParameters = fontParameters
         child.fontProtrusionCodes = fontProtrusionCodes
@@ -6848,9 +6854,7 @@ extension ParagraphLayout {
             throw EngineDiagnostic(point: point, reason: "Full-width column heading exceeds its vertical box")
         }
         let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingSpacing.width
-        outer.rawStoredBoxes = rawStoredBoxes
-        outer.storedBoxes = storedBoxes
-        outer.storedFragmentCount = storedFragmentCount
+        copySharedState(to: &outer)
         try resolveOuterRules(in: boxes.count, on: 0)
         outer.columnHeading = FullWidthPageTop(page: pages[0], height: height,
                                                writes: pendingIO[0] ?? [], marks: runningMarks[0] ?? [])
@@ -6886,11 +6890,7 @@ extension ParagraphLayout {
         }
         let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + pendingSpacing.width
         var enclosing = enclosingLayouts.removeLast()
-        // Register scopes live in EngineJob. Its monotonically assigned material
-        // IDs remain unique when a global box survives this inner vertical list.
-        enclosing.rawStoredBoxes = rawStoredBoxes
-        enclosing.storedBoxes = storedBoxes
-        enclosing.storedFragmentCount = storedFragmentCount
+        copySharedState(to: &enclosing)
         guard height <= enclosing.textHeight else {
             throw EngineDiagnostic(point: source, reason: "Float exceeds the column height")
         }
