@@ -71,6 +71,48 @@ final class ParagraphLineUnboxingTests: XCTestCase {
         }
     }
 
+    func testChosenPenaltySurvivesBeforeRightSkipWhenUnpackingALine() throws {
+        // The first value after removing rightskip and the one after
+        // unpenalty were checked with latex, pdflatex, platex and uplatex.
+        // A nonbreakable penalty before a zero penalty makes a missing node
+        // observable even though lastpenalty returns zero for an empty tail.
+        let probes: [(String, Int, Int)] = [
+            (#"\penalty77 "#, 77, 0),
+            (#"\penalty-500\hskip2pt "#, -500, 0),
+            (#"\penalty10000\penalty0 "#, 0, 10000),
+            (#"\penalty77\penalty16 "#, 16, 77),
+            (#"\penalty-12000\penalty22 "#, -12000, 0),
+            (#"\hskip2pt\penalty77 "#, 0, 0),
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX, .pTeX, .upTeX] {
+            for unpack in [#"\unhbox"#, #"\unhcopy"#] {
+                for (between, chosen, previous) in probes {
+                    let source = #"""
+                    \documentclass{probe}\begin{document}
+                    \setbox0=\vbox{\hsize=10pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+                    \noindent A\#(between)B\par
+                    \global\setbox1=\lastbox\unskip\unpenalty\global\setbox2=\lastbox}
+                    \ifvoid2\typeout{BREAK:void}\fi
+                    \setbox3=\hbox{\#(unpack)2\skip250=\lastskip\unskip\skip251=\lastskip
+                    \typeout{BREAK:\the\skip250/\the\skip251}%
+                    \count255=\lastpenalty\typeout{BREAK:\the\count255}\unpenalty
+                    \count255=\lastpenalty\typeout{PREV:\the\count255}}
+                    \noindent\box3\par\noindent\box1\par
+                    \end{document}
+                    """#
+                    let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                                fontProfile: .computerModern, engineProfile: profile)
+                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BREAK:") || $0.hasPrefix("PREV:") },
+                                   ["BREAK:0.0pt plus 1.0fil/0.0pt", "BREAK:\(chosen)", "PREV:\(previous)"],
+                                   "\(profile) \(unpack) \(between)")
+                    let runs = doc.pages.flatMap(\.runs)
+                    XCTAssertEqual(runs.map(\.text), ["A", "B"])
+                    XCTAssertEqual(Set(runs.map(\.ySP)).count, 2)
+                }
+            }
+        }
+    }
+
     func testUnretainedNodesStillRejectUnpackingExplicitly() throws {
         for name in ["explicit-discretionary", "automatic-hyphen", "kern-before-glue", "vertical-adjustment",
                      "inline-math", "unretained-terminal-glue"] {
