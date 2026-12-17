@@ -164,6 +164,64 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
         }
     }
 
+    func testBoundRegistersConsumeThePrefixBeforeTheCallback() throws {
+        for (definition, value, expected) in [
+            (#"\countdef\Bound=171 "#, "42 ", "42"),
+            (#"\dimendef\Bound=171 "#, "2pt ", "2.0pt"),
+            (#"\skipdef\Bound=171 "#, "2pt plus 3pt ", "2.0pt plus 3.0pt"),
+            (#"\muskipdef\Bound=171 "#, "2mu plus 3mu ", "2.0mu plus 3.0mu"),
+            (#"\toksdef\Bound=171 "#, "{text}", "text")
+        ] {
+            let body = definition + #"\let\Copy\Bound\def\watch{\typeout{PFX:IN:\the\Copy}\count170=5 }"#
+                + #"{\afterassignment\watch\global\Copy="# + value + #"\typeout{PFX:LOCAL:\the\count170}}"#
+                + #"\typeout{PFX:OUT:\the\Bound}\typeout{PFX:CALLER:\the\count170}"#
+            let result = try trace(body)
+            XCTAssertEqual(result, ["PFX:IN:" + expected, "PFX:LOCAL:5", "PFX:OUT:" + expected, "PFX:CALLER:1"], definition)
+            XCTAssertThrowsError(try trace(definition + #"\let\Copy\Bound\protected\global\Copy="# + value)) {
+                XCTAssertTrue(String(describing: $0).contains("Expected a macro definition"))
+            }
+        }
+    }
+
+    func testBoundFontSelectionsConsumeThePrefixBeforeTheNextAssignment() throws {
+        for (selector, name) in [("font", "cmr10"), ("jfont", "min10"), ("tfont", "tmin10")] {
+            let font = #"\"# + selector + #"\Bound="# + name + " at 12pt "
+            let body = font + #"\let\Copy\Bound{{\afterassignment\Observe\global\Copy\count170=2 }}"#
+                + #"\typeout{PFX:OUT:\the\count170}\typeout{PFX:FONT:\fontname\"# + selector + "}"
+            XCTAssertEqual(try trace(body, profile: .pTeX),
+                           ["PFX:HOOK:1", "PFX:OUT:1", "PFX:FONT:" + name + " at 12.0pt"], font)
+            XCTAssertThrowsError(try trace(font + #"\global\long\Bound"#, profile: .pTeX)) {
+                XCTAssertTrue(String(describing: $0).contains("Invalid prefix before a font selection"))
+            }
+        }
+    }
+
+    func testRunningHeadRejectsEffectiveGlobalBeforeScanningTheRegisterValue() throws {
+        for implicitGlobal in [false, true] {
+            let job = EngineJob(project: .memory([:]))
+            job.isPackingRunningHead = true
+            let token = job.controlToken("counter")
+            job.assign(token.symbol, .countRegister(171), global: false)
+            if implicitGlobal { job.state.globalDefinitions = 1 }
+            else { job.assignmentPrefixes.insert(.global) }
+            job.afterAssignmentToken = job.controlToken("callback")
+            try job.push([job.controlToken("unread")])
+            XCTAssertThrowsError(try job.execute(token)) { error in
+                XCTAssertTrue(String(describing: error).contains("global assignment inside a running head"))
+            }
+            XCTAssertEqual(job.afterAssignmentToken?.symbol, .control("callback"))
+            XCTAssertEqual(try job.raw()?.symbol, .control("unread"))
+        }
+    }
+
+    func testCharacterConstantsCannotTakeAnAssignmentPrefix() throws {
+        for definition in [#"\chardef\letter=32 "#, #"\kchardef\letter="C6FC "#] {
+            XCTAssertThrowsError(try trace(definition + #"\global\letter"#, profile: .pTeX)) {
+                XCTAssertTrue(String(describing: $0).contains("Invalid prefix before a character"))
+            }
+        }
+    }
+
     func testSpecializedScannersKeepTheirAssignmentBoundaries() throws {
         let assign = #"\afterassignment\Observe\global\tabskip=0pt \count170=2\relax\typeout{PFX:NEXT:\the\count170}"#
         for body in [#"\noindent $x"# + assign + #"y$\par"#,
