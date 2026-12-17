@@ -6862,8 +6862,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PrimitiveAssignmentOrderTests.swift",
-      "bytes": 13111,
-      "sha256": "f516ebd53db0ef3a429b6e53681c22026dac065acd9d7cbd7b77a702031814cf",
+      "bytes": 14135,
+      "sha256": "af085807d98fae9fb771ead73ea8f8440c25c2667e2bcac343887aaa63362230",
       "mode": "100644"
     },
     {

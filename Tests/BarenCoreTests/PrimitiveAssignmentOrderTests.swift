@@ -28,7 +28,7 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
         }
     }
 
-    func testHyphenationDeclarationFinishesBeforeTheNextAssignmentInEveryScanner() throws {
+    func testHyphenationDeclarationFinishesBeforeTheNextAssignment() throws {
         let contexts = [
             ("", ""), ("{", "}"), (#"\noindent X"#, #"Y\par"#),
             (#"\setbox0=\vbox{"#, "}"), (#"\setbox0=\vbox{\noindent X"#, #"Y\par}"#),
@@ -36,9 +36,9 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
             (#"\setbox2=\vbox{\halign{#\cr A\cr\noalign{"#, #"}B\cr}}"#)
         ]
         let commands = [#"\hyphenation{abc-def-ghij}"#, #"\global\hyphenation{abc-def-ghij}"#,
-                        #"\Alias{abc-def-ghij}"#, #"\hyphenation{}"#]
+                        #"\Alias{abc-def-ghij}"#, #"\global\Alias{abc-def-ghij}"#, #"\hyphenation{}"#]
         // LaTeX, pdfLaTeX, pLaTeX and upLaTeX all fire the hook at 1,
-        // including for the empty table update that emits no layout event.
+        // including when the empty declaration leaves the table unchanged.
         for profile in [BarenEngineProfile.dvi, .pdfTeX, .pTeX, .upTeX] {
             for (start, end) in contexts {
                 for command in commands {
@@ -47,6 +47,24 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
                     XCTAssertEqual(try trace(body, profile: profile), ["PFX:HOOK:1", "PFX:NEXT:2"], body)
                 }
             }
+        }
+    }
+
+    func testDeclarationsInBoxesMathAndNoAlignChangeTheFollowingBreaks() throws {
+        for declaration in [
+            #"\setbox0=\vbox{\hyphenation{abc-def-ghi-jkl}}"#,
+            #"\setbox0=\hbox{\hyphenation{abc-def-ghi-jkl}}"#,
+            #"\setbox0=\hbox{$a\hyphenation{abc-def-ghi-jkl}+b$}"#,
+            #"\setbox0=\vbox{\halign{#\cr A\cr\noalign{\hyphenation{abc-def-ghi-jkl}}B\cr}}"#
+        ] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \textwidth=27pt\relax\rightskip=0pt plus1fil\pretolerance=-1
+            \begin{document}\#(declaration)\noindent X abcdefghijkl Y\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "Xabc-def-ghijklY", declaration)
         }
     }
 
