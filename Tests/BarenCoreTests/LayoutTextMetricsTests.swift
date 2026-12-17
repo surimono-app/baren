@@ -49,6 +49,45 @@ final class LayoutTextMetricsTests: XCTestCase {
         XCTAssertEqual(first.cache.count, 2)
     }
 
+    func testCombiningIndependentlyMeasuredLinesCannotGrowTheCachePastItsLimit() throws {
+        var first = try bundled()
+        var second = try bundled()
+        for delta: Int64 in 1...31 {
+            try first.selectSize(size + delta, font: .bold)
+            try second.selectSize(size + delta, font: .italic)
+        }
+        var page = try bundled()
+        try page.selectSize(size, font: .slanted)
+        for line in [first, second, first] {
+            page.mergeCache(line.cache)
+            XCTAssertEqual(page.cache.count, 32)
+            XCTAssertEqual(page.active.font, .slanted)
+        }
+        // The alternative sizes still have to work after the cache fills.
+        try page.selectSize(size + 1, font: .italic)
+        let expected = try second.scaled(.italic, at: size + 1)
+        XCTAssertEqual(page.active, expected)
+        first.replaceCache(with: page.cache)
+        XCTAssertEqual(first.cache.count, 32)
+        XCTAssertEqual(first.active.font, .bold)
+    }
+
+    func testRecomputedStockFaceMatchesTheCompleteStoredMeasurements() throws {
+        let metrics = try StockTextFace.select(.regular, at: size).metrics
+        var full = LayoutTextMetrics(regular: metrics, profile: .computerModern)
+        var other = full
+        // A declared physical font can be scaled independently of the
+        // discrete optical sizes of the generic bold family.
+        for delta: Int64 in 1...31 { try full.selectSize(size + delta, font: .computerModern("cmbx10")) }
+        try other.selectSize(12 * scaledPointsPerPoint, font: .italic)
+        full.mergeCache(other.cache)
+        XCTAssertEqual(full.cache.count, 32)
+        try full.selectSize(12 * scaledPointsPerPoint, font: .italic)
+        try other.selectSize(size, font: .regular)
+        XCTAssertEqual(full.active, try other.scaled(.italic, at: 12 * scaledPointsPerPoint))
+        XCTAssertThrowsError(try full.selectSize(size + 1, font: .bold))
+    }
+
     func testOffsetsFromActiveCachedAndFallbackFacesAfterCacheFills() throws {
         var faces = try bundled()
         let regular = faces.regular

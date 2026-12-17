@@ -2,9 +2,9 @@ import BarenParagraph
 
 // Scale the bounded printable-ASCII profile once per selected size. Line
 // layout needs glyph height and depth as well as the horizontal advance.
-struct ScaledTextFace: Sendable {
+struct ScaledTextFace: Sendable, Equatable {
     let font: BarenFontFace
-    struct Glyph {
+    struct Glyph: Equatable {
         let width: Int64
         let height: Int64
         let depth: Int64
@@ -42,8 +42,26 @@ struct LayoutTextMetrics: Sendable {
     }
 
     struct Cache: Sendable {
-        fileprivate var faces: [Key: ScaledTextFace]
+        // A document may compute a different size for each token. Independent
+        // line measurements must also share this budget once installed.
+        private static let capacity = 32
+        fileprivate private(set) var faces: [Key: ScaledTextFace] = [:]
+        private var insertionOrder: [Key] = []
         var count: Int { faces.count }
+
+        fileprivate mutating func remember(_ face: ScaledTextFace, for key: Key) {
+            guard count < Self.capacity, faces[key] == nil else { return }
+            insertionOrder.append(key)
+            faces[key] = face
+        }
+
+        fileprivate mutating func merge(_ measured: Self) {
+            // Hash iteration order must not decide which sizes survive.
+            for key in measured.insertionOrder {
+                if count == Self.capacity { break }
+                if let face = measured.faces[key] { remember(face, for: key) }
+            }
+        }
     }
 
     let regular: TeXFontMetrics
@@ -56,7 +74,8 @@ struct LayoutTextMetrics: Sendable {
         self.profile = profile
         let initial = ScaledTextFace(regular, size: 10 * scaledPointsPerPoint)
         active = initial
-        cache = Cache(faces: [Key(font: .regular, size: initial.size): initial])
+        cache = Cache()
+        cache.remember(initial, for: Key(font: .regular, size: initial.size))
     }
 
     // A captured paragraph continues the surrounding selection. Unlike
@@ -71,7 +90,7 @@ struct LayoutTextMetrics: Sendable {
     }
 
     mutating func mergeCache(_ measured: Cache) {
-        cache.faces.merge(measured.faces) { current, _ in current }
+        cache.merge(measured)
     }
 
     func metrics(for font: BarenFontFace, at size: Int64) throws -> TeXFontMetrics {
@@ -97,8 +116,7 @@ struct LayoutTextMetrics: Sendable {
         if let cached = cache.faces[key] { active = cached; return }
         let selected = try metrics(for: family, at: size)
         active = ScaledTextFace(selected, size: size, font: family)
-        // A document may calculate a distinct size for every token.
-        if cache.count < 32 { cache.faces[key] = active }
+        cache.remember(active, for: key)
     }
 
     func glyphOffsets(_ text: String, at size: Int64, font: BarenFontFace = .regular) throws -> [Int64]? {
