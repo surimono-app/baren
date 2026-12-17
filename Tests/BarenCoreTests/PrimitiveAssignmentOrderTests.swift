@@ -41,10 +41,77 @@ final class PrimitiveAssignmentOrderTests: XCTestCase {
 
     func testAssignmentRecognitionDoesNotEnableOtherProfilesOrModes() {
         for profile in [BarenEngineProfile.dvi, .pdfTeX, .upTeX] {
-            XCTAssertThrowsError(try trace(#"\global\kchardef\letter=65 "#, profile: profile))
+            XCTAssertThrowsError(try trace(#"\global\kchardef\letter=65 "#, profile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Invalid assignment after global prefix"))
+            }
         }
-        XCTAssertThrowsError(try trace(#"\noindent A\global\prevdepth=1pt \par"#))
-        XCTAssertThrowsError(try trace(#"\noindent $x\prevdepth=1pt$ \par"#))
+        for body in [#"\noindent A\global\prevdepth=1pt \par"#, #"\noindent $x\prevdepth=1pt$ \par"#] {
+            XCTAssertThrowsError(try trace(body)) {
+                XCTAssertTrue(String(describing: $0).contains("Previous depth is defined only in vertical mode"))
+            }
+        }
+    }
+
+    func testResolvedCommandsUseTheCorrectCompletionPoint() throws {
+        let ordinary = [
+            #"\global\long\protected\def\BoxName#1{#1}"#,
+            #"\global\let\BoxName\relax"#,
+            #"\global\wd2=4pt "#,
+            #"\global\parindent=3pt "#,
+            #"\global\lineskip=2pt "#,
+            #"\global\thinmuskip=1mu "#,
+            #"\global\widowpenalty=30 "#,
+            #"\global\font\TitleFont=cmr10 "#,
+            #"\global\everyhbox={}"#,
+            #"\setlength{\parindent}{3pt}"#,
+            #"\addtolength{\parindent}{1pt}"#,
+            #"\makeatother"#
+        ]
+        for command in ordinary {
+            let body = #"\afterassignment\Observe"# + command + #"\count170=2\relax\typeout{PFX:NEXT:\the\count170}"#
+            XCTAssertEqual(try trace(body), ["PFX:HOOK:1", "PFX:NEXT:2"], command)
+        }
+    }
+
+    func testSpecializedScannersKeepTheirAssignmentBoundaries() throws {
+        let assign = #"\afterassignment\Observe\global\tabskip=0pt \count170=2\relax\typeout{PFX:NEXT:\the\count170}"#
+        for body in [#"\noindent $x"# + assign + #"y$\par"#,
+                     #"\setbox2=\vbox{"# + assign + "}",
+                     #"\setbox2=\vbox{\halign{#\cr A\cr\noalign{"# + assign + #"}B\cr}}"#] {
+            XCTAssertEqual(try trace(body), ["PFX:HOOK:1", "PFX:NEXT:2"], body)
+        }
+        XCTAssertThrowsError(try trace(#"\long\global\count170=4 "#)) {
+            XCTAssertTrue(String(describing: $0).contains("Expected a macro definition"))
+        }
+        XCTAssertThrowsError(try trace(#"\global\typeout{PFX:BAD}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Invalid assignment after global prefix"))
+        }
+    }
+
+    func testLoweredAndPhysicalAssignmentsExposeTheNewValueToTheirHook() throws {
+        let length = #"""
+        \def\watch{\typeout{PFX:SP:\number\parindent}}
+        \afterassignment\watch\setlength{\parindent}{3pt}
+        \afterassignment\watch\addtolength{\parindent}{1pt}
+        \setbox2=\hbox{X}\def\checkwd{\typeout{PFX:WD:\number\wd2}}
+        \afterassignment\checkwd\wd2=5pt \count170=2\relax
+        """#
+        XCTAssertEqual(try trace(length), ["PFX:SP:196608", "PFX:SP:262144", "PFX:WD:327680"])
+
+        for command in [#"\font\TitleFont=cmr10 "#, #"\jfont\TitleFont=min10 "#] {
+            let body = #"\def\watch{\ifdefined\TitleFont\typeout{PFX:NEW:\the\count170}\fi}"#
+                + #"\afterassignment\watch"# + command + #"\count170=2\relax"#
+            XCTAssertEqual(try trace(body, profile: .pTeX), ["PFX:NEW:1"], command)
+        }
+    }
+
+    func testRestrictedScannersDoNotGainUnrelatedCommands() throws {
+        XCTAssertThrowsError(try trace(#"\noindent $x\parskip=2pt y$\par"#))
+        let define = #"\newcommand{\BoxName}{A}"#
+        XCTAssertEqual(try trace(#"\setbox2=\vbox{"# + define + #"\typeout{PFX:\BoxName}}"#), ["PFX:A"])
+        XCTAssertThrowsError(try trace(#"\setbox2=\vbox{\halign{#\cr A\cr\noalign{"# + define + #"}B\cr}}"#))
+        XCTAssertThrowsError(try trace(#"\global\pdfpageresources{}"#))
+        XCTAssertThrowsError(try trace(#"\global\lpcode\font65=1 "#, profile: .pTeX))
     }
 
     func testHookCanInstallTheNextHook() throws {

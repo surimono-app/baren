@@ -651,7 +651,7 @@ extension EngineJob {
         let isProtected = protectedNext
         let isOuter = outerNext
         if isLong || isProtected || isOuter {
-            guard let name = symbol.name, ["global","long","outer","protected","def","gdef","edef","xdef"].contains(name) else {
+            guard let name = symbol.name, assignmentCommand(name).acceptsMacroPrefix else {
                 throw fail("Expected a macro definition after long prefix")
             }
             longNext = false
@@ -661,8 +661,9 @@ extension EngineJob {
         let explicitGlobal = globalNext; globalNext = false
         let global = assignmentIsGlobal(explicitGlobal || symbol.name == "gdef" || symbol.name == "xdef")
         if explicitGlobal {
-            let assignments: Set<String> = ["prevdepth","pagegoal","pageshrink","nullfont","fontdimen","hyphenchar","everyeof","everyhbox","everyvbox","everycr","output","pdfpageresources","setbox","wd","ht","dp","fam","uccode","lccode","mathcode","delcode","parshape","mag","mathchardef","read","readline","endlinechar","newlinechar","global","long","outer","protected","chardef","dimen","dimendef","count","countdef","advance","multiply","divide","def","edef","gdef","xdef","let","futurelet","escapechar","catcode","makeatletter","makeatother","sfcode","spacefactor","newdimen","newlength","setlength","addtolength","newcommand","providecommand","renewcommand"]
-            guard let name = symbol.name, name == "font" || (engineProfile == .pTeX && name == "kchardef") || assignments.contains(name) || (supportsFontCharacterWidth && FontProtrusionCode.primitives.contains(name)) || Self.interactionModePrimitives.contains(name) || (engineProfile.isJapanese && ["jfam", "kcatcode", "kansujichar", "jfont", "tfont", "font", "kanjiskip", "xkanjiskip", "autoxspacing", "noautoxspacing", "xspcode", "inhibitxspcode", "autospacing", "noautospacing", "prebreakpenalty", "postbreakpenalty", "jcharwidowpenalty"].contains(name)) || ["muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","skip","skipdef","newskip","toks","toksdef","newtoks"].contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil else { throw fail("Invalid assignment after global prefix") }
+            guard let name = symbol.name, assignmentCommand(name).acceptsGlobalPrefix else {
+                throw fail("Invalid assignment after global prefix")
+            }
         }
         if symbol == .loaderBoundary { return }
         if let cat = symbol.category {
@@ -748,13 +749,13 @@ extension EngineJob {
             ?? executeDocumentCommand(name, global, explicitGlobal)
             ?? executeExtensionCommand(name, t, symbol, global, allowImmediateImages)
         guard case .checkAssignment = completion else { return }
-        if afterAssignmentToken != nil && (Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil) {
+        if afterAssignmentToken != nil && assignmentCommand(name).completesAfterExecution {
             try finishAssignment()
         }
     }
 
-    // nil means the next family must be tried. A lowered primitive may
-    // still own the pending afterassignment token, so preserve early exits.
+    // nil tries the next family. Only a normally completed command passes
+    // through the shared assignment check.
     private enum PrimitiveCompletion { case done, checkAssignment }
 
     private func executeMaterialCommand(_ name: String, _ t: TeXToken, _ global: Bool) throws -> PrimitiveCompletion? {
@@ -832,7 +833,6 @@ extension EngineJob {
         case "wd", "ht", "dp":
             let register = try boxIndex()
             try setDimension(.box(register, BoxDimension(rawValue: name)!), scanDimension(), global: global)
-            try finishAssignment()
         case "hbox":
             let kind: GroupKind = try inHorizontalList() ? .hbox : .adjustedHBox
             if explicitOutput.hasPending || explicitOutput.tracksListTail || (state.customOutputAt != nil && kind == .adjustedHBox),
@@ -1756,7 +1756,6 @@ extension EngineJob {
             assignment += target + [TeXToken(symbol: .character(" ", 10), point: point)]
                 + quantity + [controlToken("relax")]
             try push(assignment)
-            return .done  // The lowered primitive, not this wrapper, consumes afterassignment.
         default: return nil
         }
         return .checkAssignment

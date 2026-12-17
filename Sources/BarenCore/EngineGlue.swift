@@ -24,10 +24,13 @@ enum GlueRegister: Hashable {
 }
 
 extension EngineJob {
-    static let glueParameterNames: Set<String> = [
-        "splittopskip","tabskip","rightskip","leftskip","parfillskip","spaceskip","xspaceskip","topskip","lineskip","parskip","baselineskip",
-        "abovedisplayskip", "belowdisplayskip", "abovedisplayshortskip", "belowdisplayshortskip"
+    static let glueParametersInMath: Set<String> = [
+        "tabskip", "abovedisplayskip", "belowdisplayskip", "abovedisplayshortskip", "belowdisplayshortskip"
     ]
+    static let glueParameterNames: Set<String> = glueParametersInMath.union([
+        "splittopskip", "rightskip", "leftskip", "parfillskip", "spaceskip", "xspaceskip",
+        "topskip", "lineskip", "parskip", "baselineskip"
+    ])
     static let muParameters: Set<String> = ["thinmuskip", "medmuskip", "thickmuskip"]
     var displaySkips: DisplaySkips {
         DisplaySkips(above: state.glues[.parameter("abovedisplayskip")],

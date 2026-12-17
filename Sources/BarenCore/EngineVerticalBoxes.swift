@@ -769,8 +769,8 @@ extension EngineJob {
                     case .countRegister?, .dimensionRegister?, .skipRegister?, .muSkipRegister?, .tokenRegister?, .japaneseFont?, .textFont?:
                         try execute(token)
                     default:
-                        if Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil ||
-                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "newcommand", "renewcommand", "providecommand", "DeclareRobustCommand", "global", "long", "protected", "outer", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
+                        if assignmentCommand(name).usesDispatcher(in: .verticalBox) ||
+                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "DeclareRobustCommand", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
                              "baren@afterindenttrue", "baren@afterindentfalse",
                              "setcounter", "addtocounter",
                              "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",

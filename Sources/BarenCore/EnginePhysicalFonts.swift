@@ -98,7 +98,6 @@ extension EngineJob {
             // have had a chance to reassign or shadow the selector.
             try rememberExecutedBodyFontCache(acquisition.request.key, font: font)
         }
-        try finishAssignment()
     }
 
     func selectPhysicalFont(_ font: FontInstance, global: Bool) throws {

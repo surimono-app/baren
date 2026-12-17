@@ -1,22 +1,4 @@
 extension EngineJob {
-    // TeX inserts the saved token after the next primitive assignment, even
-    // when a group ended or an unrelated command ran after its registration.
-    static let primitiveAssignments: Set<String> = [
-        "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
-        "wd", "ht", "dp", "pagegoal", "pageshrink",
-        "everyeof","everyhbox","everyvbox","everycr","output","pdfpageresources",
-        "nullfont","fontdimen","hyphenchar","lpcode","rpcode","font","jfont","tfont","prebreakpenalty","postbreakpenalty","jcharwidowpenalty","kanjiskip","xkanjiskip","xspcode","inhibitxspcode","autoxspacing","noautoxspacing","autospacing","noautospacing","parshape","kcatcode","kansujichar",
-        "mag","read","readline","endlinechar","newlinechar","def","edef","gdef","xdef","let","futurelet","catcode","sfcode","spacefactor","escapechar","advance","multiply","divide",
-        "fam","jfam","muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","uccode","lccode","mathcode","delcode","mathchardef","chardef","kchardef","prevdepth","dimen","dimendef","count","countdef","toks","toksdef","skip","skipdef","abovedisplayskip","belowdisplayskip",
-        "abovedisplayshortskip","belowdisplayshortskip","setlength","addtolength"
-    ]
-
-    func finishAssignment() throws {
-        guard let token = afterAssignmentToken else { return }
-        afterAssignmentToken = nil
-        try push([token])
-    }
-
     func installRobust(_ target: TeXSymbol, meaning: TeXMeaning, global: Bool) {
         guard let name = target.name else { return }
         let hidden = TeXSymbol.control(name + " ")
