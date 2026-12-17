@@ -199,6 +199,26 @@ final class ParagraphLineUnboxingTests: XCTestCase {
         }
     }
 
+    func testJapaneseNewlineLeavesAnActualBoxOnTheNextPackedLine() throws {
+        for (command, macro) in [(#"\\"#, true), (#"\newline "#, true), (#"\penalty-10000 "#, false)] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \begin{document}
+            \setbox0=\vbox{\hsize=35pt\relax\everyhbox{\typeout{PFX:every}}
+            \noindent Ag\#(command)\par\global\setbox1=\lastbox}
+            \setbox3=\hbox{\unhcopy1\unskip\unskip\unpenalty\global\setbox4=\lastbox}
+            \ifvoid4\typeout{PFX:void}\else\typeout{PFX:box=\number\wd4}\fi
+            \noindent\copy0\copy1\par\noindent By\par\end{document}
+            """#
+            for profile in [BarenEngineProfile.pTeX, .dvi, .upTeX, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let expected = macro && profile.isJapanese ? ["PFX:every", "PFX:box=0"] : ["PFX:void"]
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, expected, "\(command) \(profile)")
+            }
+        }
+    }
+
     func testChosenPenaltySurvivesBeforeRightSkipWhenUnpackingALine() throws {
         // The first value after removing rightskip and the one after
         // unpenalty were checked with latex, pdflatex, platex and uplatex.
