@@ -258,6 +258,92 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testExplicitPrefixResumesForParagraphWithExistingTopskipAndDepth() throws {
+        let doc = try compile(#"\hbox{A}\topskip=30pt\relax\noindent B"#,
+            routine: #"\shipout\box255"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "AB")
+        let origin = PageCoordinateOrigin.physicalOneInchSP
+        XCTAssertEqual(page.runs.map(\.xSP), [origin, origin])
+        XCTAssertEqual(page.runs.map(\.ySP), [origin + 10 * 65_536, origin + 22 * 65_536])
+    }
+
+    func testExplicitPrefixKeepsMarkAndDeferredBoxWritesOnEachShippedCopy() throws {
+        let doc = try compile(
+            #"\hbox{A\write16{PFX:box=\number\count9}}\mark{M}\vskip3pt\noindent B\write16{PFX:text=\number\count9}"#,
+            routine: #"\typeout{PFX:mark=\firstmark/\botmark}\count9=3\shipout\copy255\count9=7\shipout\box255"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "AB"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+            ["PFX:mark=M/M", "PFX:box=3", "PFX:text=3", "PFX:box=7", "PFX:text=7"])
+    }
+
+    func testExplicitPrefixDiscardDoesNotRunAnyDeferredWrites() throws {
+        let doc = try compile(
+            #"\hbox{A\write16{PFX:box}}\noindent B\write16{PFX:text}\newpage\output\SavedOutput\noindent C"#,
+            routine: #"\setbox0\box255"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["C"])
+        XCTAssertFalse(doc.messages.contains { $0.hasPrefix("PFX:") })
+    }
+
+    func testExplicitPrefixUsesOuterDepthAfterUnboxingBeforeEverypar() throws {
+        let doc = try compile(
+            #"\setbox2\vbox{\hbox{A}\vskip3pt\hbox{B}}\prevdepth=2pt\unvbox2\noindent C"#,
+            routine: #"\shipout\box255"#)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "ABC")
+        // Original latex DVI: copied internal glue for A→B (15pt),
+        // then C uses the enclosing 2pt depth, not B's 0pt depth.
+        let origin = PageCoordinateOrigin.physicalOneInchSP
+        XCTAssertEqual(page.runs.map(\.ySP), [10, 25, 35].map { origin + $0 * 65_536 })
+    }
+
+    func testExplicitPrefixFreezesTheFirstPageGoalButNotTheNextOne() throws {
+        let doc = try compile(#"\vsize=30pt\hbox{A}\vsize=100pt\hbox{B}\noindent C\par\noindent D"#,
+            routine: #"\shipout\box255"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "CD"])
+    }
+
+    func testExplicitPrefixExposesAssignedGoalBeforeEverypar() throws {
+        let doc = try compile(#"\hbox{A}\pagegoal=71pt\everypar{\typeout{PFX:goal=\the\pagegoal}}\noindent B"#,
+            routine: #"\shipout\box255"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:goal=71.0pt"])
+    }
+
+    func testExplicitPrefixRejectsRepricingEarlierBreaks() {
+        // LaTeX chooses AB / DC for the first case. A replay under the
+        // reassigned goal instead chooses A / BDC, silently moving B.
+        for body in [
+            #"\hbox{A}\hbox{B}\hbox{D}\pagegoal=15pt\noindent C"#,
+            #"\hbox{A}\hbox{B}\pagegoal=600pt\noindent C"#,
+            #"\hbox{A}\pageshrink=10pt\hbox{B}\noindent C"#
+        ] {
+            XCTAssertThrowsError(try compile(body, routine: #"\shipout\box255"#), body) { error in
+                XCTAssertTrue(String(describing: error).contains("Paragraphs on a pending custom output page"), "\(body): \(error)")
+            }
+        }
+    }
+
+    func testExplicitPrefixBreakHistoryResetsAfterForcedOutput() throws {
+        let doc = try compile(#"\hbox{A}\hbox{B}\pagegoal=70pt\penalty-10000\hbox{D}\noindent C"#,
+            routine: #"\shipout\box255"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "DC"])
+    }
+
+    func testExplicitPrefixDoesNotDropUndecidedKernsOrSavedDiscards() {
+        for body in [
+            #"\hbox{A}\kern1sp\noindent B"#,
+            #"\savingvdiscards=1\vskip5pt\hbox{A}\noindent B"#,
+            #"\savingvdiscards=1\vskip5pt\hbox{A}\savingvdiscards=0\noindent B"#,
+            #"\hbox{A}\write16{PFX:pending}\noindent B"#,
+            #"\setbox2=\vbox{\hrule height1pt width3pt\hbox{A}}\unvbox2\noindent B"#
+        ] {
+            XCTAssertThrowsError(try compile(body, routine: #"\shipout\box255"#), body) { error in
+                XCTAssertTrue(String(describing: error).contains("Paragraphs on a pending custom output page"), "\(body): \(error)")
+            }
+        }
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)

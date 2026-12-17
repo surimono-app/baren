@@ -84,6 +84,11 @@ struct ExplicitOutputState {
     var depth: Int64 = 0
     var flex = PageFlex()
     var bestBreak: (index: Int, cost: Int64)?
+    // A native handoff reconstructs earlier break costs using the final
+    // goal and the original node glue. A later goal change or a prior
+    // override of the page shrink can make that reconstruction lossy.
+    var shrinkOverridden = false
+    var hasUnreplayableBreak = false
     var deadCycles: Int64 = 0
     var activeDimensions: StandardOutputDimensions?
     var marks = TeXMarkSnapshot()
@@ -415,7 +420,7 @@ extension EngineJob {
         return true
     }
 
-    func takeExplicitPageForStandardOutput() throws -> ExplicitPageHandoff {
+    func takeExplicitPageForLayout(paragraphFailure: EngineDiagnostic? = nil) throws -> ExplicitPageHandoff {
         try advanceLayoutProbe()
         // Replay the page with its captured parameters, then restore the
         // currently assigned ones. Changing topskip/vsize/maxdepth after the
@@ -429,12 +434,12 @@ extension EngineJob {
               firstIndex > 0,
               case .glue(let top, nil) = explicitOutput.page[firstIndex - 1],
               case .box(let first) = explicitOutput.page[firstIndex] else {
-            throw fail("Restoring standard output with a pending custom page is unsupported")
+            throw paragraphFailure ?? fail("Restoring standard output with a pending custom page is unsupported")
         }
         for node in explicitOutput.page.prefix(firstIndex - 1) {
             switch node {
             case .mark, .deferredIO, .color, .positionedSpecial, .pageSpecial, .pgfDeclaration: break
-            default: throw fail("Restoring standard output with an unsupported custom-page prefix")
+            default: throw paragraphFailure ?? fail("Restoring standard output with an unsupported custom-page prefix")
             }
         }
         // Glue/kerns/whatsits use the existing native pending-material
@@ -458,6 +463,8 @@ extension EngineJob {
         explicitOutput.depth = 0
         explicitOutput.flex = PageFlex()
         explicitOutput.bestBreak = nil
+        explicitOutput.shrinkOverridden = false
+        explicitOutput.hasUnreplayableBreak = false
         explicitOutput.tracksListTail = false
         explicitOutput.lastExamined = ExplicitOutputListTail()
         return result
@@ -467,7 +474,10 @@ extension EngineJob {
         emit(.outputParameter(.verticalPageSize(handoff.goal), global: false))
         emit(.dimension("maxdepth", handoff.maxDepth))
         emit(.verticalGlue("topskip", handoff.topSkip))
-        try appendUnboxedVerticalNodes(handoff.page, restoringPreviousDepth: handoff.previousDepth, at: source)
+        // The callback can still be installed. Its boxes are already part
+        // of the page; replaying must not feed them back into capture.
+        try appendUnboxedVerticalNodes(handoff.page, restoringPreviousDepth: handoff.previousDepth,
+                                       at: source, captureOutput: false)
         emit(.outputParameter(.currentPageShrink(handoff.shrink, includingContributions: true), global: true))
         emit(.outputParameter(.verticalPageSize(state.dimensions["vsize", default: 0]), global: false))
         emit(.dimension("maxdepth", state.dimensions["maxdepth", default: 0]))
@@ -662,6 +672,8 @@ extension EngineJob {
         explicitOutput.depth = 0
         explicitOutput.flex = PageFlex()
         explicitOutput.bestBreak = nil
+        explicitOutput.shrinkOverridden = false
+        explicitOutput.hasUnreplayableBreak = false
         return skip
     }
 
@@ -675,6 +687,7 @@ extension EngineJob {
     private func considerExplicitOutputBreak(penalty: Int64, current: PackedVerticalNode,
                                             at source: SourcePoint) throws -> [PackedVerticalNode]? {
         guard penalty < PageBreakCost.forbidden else { return nil }
+        if explicitOutput.shrinkOverridden { explicitOutput.hasUnreplayableBreak = true }
         let cost = PageBreakCost.score(total: explicitOutput.total, goal: explicitOutput.goal,
                                        flex: explicitOutput.flex, penalty: penalty)
         if cost <= (explicitOutput.bestBreak?.cost ?? PageBreakCost.awful) {
@@ -726,6 +739,8 @@ extension EngineJob {
         explicitOutput.depth = 0
         explicitOutput.flex = PageFlex()
         explicitOutput.bestBreak = nil
+        explicitOutput.shrinkOverridden = false
+        explicitOutput.hasUnreplayableBreak = false
         explicitOutput.lastExamined = ExplicitOutputListTail()
         explicitOutput.deadCycles += 1
         // fire_up uses geq_word_define, including across a caller's group.
@@ -762,12 +777,27 @@ extension EngineJob {
         for case .pageSpecial(let value) in nodes { emit(value.event) }
     }
 
-    func prepareExplicitOutputText(at source: SourcePoint) throws {
+    func prepareExplicitOutputText(at source: SourcePoint, startingParagraph: Bool = false) throws {
         guard explicitOutput.tracksListTail, explicitOutput.activeDimensions == nil,
               !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return }
         _ = try buildExplicitOutput(at: source)
+        // A paragraph must be broken by the native page builder. Transfer
+        // an already-built prefix before emitting the indent or everypar.
+        // Retain the custom routine for the eventual cut, including copies
+        // and discarded pages. A trailing undecided kern is not a built page.
+        let unsupported = EngineDiagnostic(point: source, reason: "Paragraphs on a pending custom output page are unsupported")
+        if startingParagraph, explicitOutput.hasBox, explicitOutput.contributions.isEmpty,
+           !explicitOutput.hasUnreplayableBreak,
+           document, pageProfileActive, !usesBuiltinDocumentClass, !inTwoColumns,
+           state.customOutputAt != nil, state.savingVDiscards == 0, pageDiscardList.isEmpty,
+           !explicitOutput.building, !explicitOutput.clearingEmptyPage,
+           !explicitOutput.capturesNativeEmptyPage {
+            let prefix = try takeExplicitPageForLayout(paragraphFailure: unsupported)
+            try appendResumedExplicitPage(prefix, at: source)
+            return
+        }
         guard !explicitOutput.hasBox && explicitOutput.contributions.isEmpty else {
-            throw EngineDiagnostic(point: source, reason: "Paragraphs on a pending custom output page are unsupported")
+            throw unsupported
         }
         // A mark preceding the next box belongs to that next page, even if
         // the forced-output sequence has otherwise emptied its contribution list.
