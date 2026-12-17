@@ -58,6 +58,15 @@ extension EngineJob {
       \fi}
     """#
 
+    // Keep @xfloat a real, late-bound macro: classes save it with \let,
+    // intercept the raw option and delegate to the saved opener. Only the
+    // two-column path widens the box, after the whole class hook returns.
+    static let floatOpenerDefinitions = #"""
+    \def\@xfloat#1[#2]{\baren@float{#1}{#2}}
+    \def\@dbflt#1{\@ifnextchar[{\@xdblfloat{#1}}{\@xdblfloat{#1}[tp]}}
+    \def\@xdblfloat#1[#2]{\@xfloat{#1}[#2]\hsize\textwidth\linewidth\textwidth}
+    """#
+
     static let floatSuppressionDefinitions = #"""
     \def\suppressfloats{\baren@checkfloatquota\@ifnextchar[\@flstop{\global\@colnum\z@}}
     \def\@flstop[#1]{%
@@ -78,10 +87,10 @@ extension EngineJob {
       \@fpmin\dblfloatpagefraction\textheight
       \@fptop\@dblfptop\@fpsep\@dblfpsep\@fpbot\@dblfpbot
       \def\f@depth{1sp}}
-    \def\@float#1{\baren@float{#1}}
-    \def\@dblfloat{\if@twocolumn\expandafter\baren@spanningfloat\else\expandafter\@float\fi}
+    \def\@float#1{\@ifnextchar[{\@xfloat{#1}}{\edef\reserved@a{\noexpand\@xfloat{#1}[\csname fps@#1\endcsname]}\reserved@a}}
+    \def\@dblfloat{\if@twocolumn\baren@spanningfloat\expandafter\@dbflt\else\expandafter\@float\fi}
     \def\end@float{\par\@minipagefalse\outer@nobreak\ifhmode\@@par\fi\endgroup\baren@endfloat}
-    \let\end@dblfloat\end@float
+    \let\baren@stockendfloat\end@float\def\end@dblfloat{\if@twocolumn\baren@finishspan\expandafter\baren@stockendfloat\else\expandafter\end@float\fi}
     \def\caption{\baren@checkcaption\refstepcounter\@captype\@dblarg{\@caption\@captype}}
     \long\def\@caption#1[#2]#3{\par
       \addcontentsline{\csname ext@#1\endcsname}{#1}{\protect\numberline{\csname the#1\endcsname}{\ignorespaces #2}}%
@@ -195,8 +204,9 @@ extension EngineJob {
         }
         let typeTokens = try argument()
         let kind = try textValue(typeTokens)
-        let specified = try option()
-        var placementTokens = try expandList(specified ?? (spanning ? symbolList("tp", point) : []))
+        // The delimited macro already consumed the option. Do not rescan
+        // an initial bracket in the body or a nested closing bracket.
+        var placementTokens = try expandList(argument())
         if placementTokens.isEmpty || (placementTokens.count == 1 && placementTokens[0].symbol.literal == "!") {
             placementTokens += try expandList([controlToken("fps@" + kind)])
         }
@@ -230,7 +240,7 @@ extension EngineJob {
         // The class can compare the original macro body with \ifx.
         setTokenMacro("@captype", typeTokens)
         emit(.beginFloat(placement, point))
-        try push([controlToken("begingroup"), controlToken("hsize"), controlToken(spanning ? "textwidth" : "columnwidth"),
+        try push([controlToken("begingroup"), controlToken("hsize"), controlToken("columnwidth"),
                   controlToken("@parboxrestore"), controlToken("@floatboxreset")])
     }
 

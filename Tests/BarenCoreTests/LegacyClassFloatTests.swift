@@ -17,6 +17,92 @@ final class LegacyClassFloatTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testClassCanSaveAndWrapStockFloatOpener() throws {
+        // Reference: article in latex and pdflatex. A spanning figure starts
+        // at column width inside @xfloat and widens only after it returns.
+        for (columns, kind, spec, observed, width, pages) in [
+            ("", "figure", "", "bt", "wide", ["FAB", "C"]),
+            ("", "figure", " [b]", "b", "wide", ["ABF", "C"]),
+            ("", "figure", "[]", "", "wide", ["FAB", "C"]),
+            ("", "figure*", "[!]", "!", "wide", ["FAB", "C"]),
+            (#"\twocolumn"#, "figure", "[h]", "h", "col", ["AFBC"]),
+            (#"\twocolumn"#, "figure*", "", "tp", "wide", ["ABC", "F"]),
+            (#"\twocolumn"#, "figure*", " [t]", "t", "wide", ["ABC", "F"])
+        ] {
+            let doc = try compile(#"""
+            \let\saved@xfloat\@xfloat
+            \def\@xfloat#1[#2]{\typeout{PFX:pre:#1/#2}\saved@xfloat{#1}[#2]%
+              \typeout{PFX:in:\@captype:\ifdim\hsize=\columnwidth col\else wide\fi}}
+            \def\fps@figure{bt}\#(columns)\noindent A\par
+            \begin{\#(kind)}\#(spec)\typeout{PFX:body:\ifdim\hsize=\textwidth wide\else col\fi}%
+            \noindent F\end{\#(kind)}\noindent B\newpage\noindent C
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:pre:figure/\(observed)", "PFX:in:figure:col", "PFX:body:\(width)"], kind + spec)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, kind + spec)
+        }
+    }
+
+    func testSavedFloatDispatchUsesLiveOverrideBeforeCheckingOptions() throws {
+        for raw in ["t", "Q"] {
+            let doc = try compile(#"""
+            \let\saved@float\@float\let\saved@xfloat\@xfloat
+            \def\@float#1{\wrongDispatch}
+            \def\@xfloat#1[#2]{\typeout{PFX:#1/#2}\saved@xfloat{#1}[b]}
+            \noindent A\par{\saved@float{figure}[\#(raw)]\noindent F\end@float}%
+            \noindent B\newpage\noindent C
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:figure/\(raw)"])
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABF", "C"])
+        }
+    }
+
+    func testSavedStockOpenerDoesNotReenterOverrideOrRescanBody() throws {
+        let doc = try compile(#"""
+        \let\saved@xfloat\@xfloat\def\@xfloat#1[#2]{\wrongDispatch}%
+        \noindent A\par{\saved@xfloat{figure}[t]\noindent [F]\end@float}%
+        \noindent B\newpage\noindent C
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["[F]AB", "C"])
+    }
+
+    func testSpanningDispatchSurvivesCopiedAndWrappedClassOpeners() throws {
+        // Stock article: even a hand-written @xdblfloat sets the initial
+        // width in the reset, widens the body and defers F to the next page.
+        for definition in [
+            #"\def\@xdblfloat#1[#2]{\@xfloat{#1}[#2]\hsize\textwidth\linewidth\textwidth}"#,
+            #"\def\@dbflt#1[#2]{\@xfloat{#1}[#2]\hsize\textwidth\linewidth\textwidth}"#,
+            #"\let\saved@dbl\@xdblfloat\def\@xdblfloat#1[#2]{\saved@dbl{#1}[#2]}"#
+        ] {
+            let doc = try compile(#"""
+            \#(definition)
+            \let\saved@reset\@floatboxreset
+            \def\@floatboxreset{\saved@reset
+              \ifdim\hsize=\columnwidth\else\wrongResetWidth\fi
+              \ifdim\linewidth=\columnwidth\else\wrongResetLine\fi}
+            \twocolumn\noindent A\par\begin{figure*}[t]%
+            \ifdim\hsize=\textwidth\else\wrongBodyWidth\fi
+            \ifdim\linewidth=\textwidth\else\wrongBodyLine\fi
+            \noindent F\end{figure*}\noindent B\newpage\noindent C
+            """#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABC", "F"], definition)
+        }
+    }
+
+    func testOpenerCannotLoseInvalidOptionsOrAssumeCustomBoxSubmission() throws {
+        for (body, stop) in [
+            (#"\@xfloat{figure}[Q]F\end@float"#, "Invalid float placement"),
+            (#"\@xfloat{figure}[h]F\@endfloatbox"#, #"\@endfloatbox"#),
+            (#"\twocolumn\def\@xfloat#1[#2]{}\begin{figure*}F\end{figure*}"#, "Spanning float"),
+            (#"\twocolumn\@float{figure}[t]F\end@dblfloat"#, "Spanning float"),
+            (#"\twocolumn\@dblfloat{figure}[t]F\end@float"#, "Spanning float")
+        ] {
+            XCTAssertThrowsError(try compile(body)) {
+                XCTAssertTrue(String(describing: $0).contains(stop), "\($0)")
+            }
+        }
+    }
+
     func testCurrentColumnFloatSuppressionMatchesPlacementAndLiveCounters() throws {
         // Reference: latex and pdflatex article using one-letter blocks.
         // Check source-time quota reads before and after starting a new page,

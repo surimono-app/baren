@@ -35,7 +35,7 @@ extension EngineJob {
         "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@beginfound","baren@readfound","baren@endfound","baren@packageinput","baren@freezeinput","baren@restoreinput","baren@runfileafter","baren@runtoplevelfileafter","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
         "baren@endcheck","baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
-        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
+        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@finishspan","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
         "errmessage","escapechar","begingroup","endgroup","bgroup","egroup","catcode","makeatletter","makeatother",
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
@@ -1330,8 +1330,18 @@ extension EngineJob {
     private func executeTypesettingCommand(_ name: String, _ t: TeXToken) throws -> PrimitiveCompletion? {
         switch name {
         case "baren@checkfloatquota": try checkFloatQuotaContext()
-        case "baren@float", "baren@spanningfloat": try openFloat(at: t.point, spanning: name == "baren@spanningfloat")
+        case "baren@spanningfloat":
+            guard !pendingSpanningFloat, currentFloat == nil else { throw fail("Nested spanning float opener") }
+            pendingSpanningFloat = true
+        case "baren@float":
+            try openFloat(at: t.point, spanning: pendingSpanningFloat)
+        case "baren@finishspan":
+            guard pendingSpanningFloat, currentFloat != nil else {
+                throw fail("Spanning float requires a delegated stock opener")
+            }
+            pendingSpanningFloat = false
         case "baren@endfloat":
+            guard !pendingSpanningFloat else { throw fail("Spanning float requires its matching close") }
             guard currentFloat != nil else { throw fail("Float close outside a float") }
             currentFloat = nil
             // The inner float box temporarily resets if@nobreak. Read it

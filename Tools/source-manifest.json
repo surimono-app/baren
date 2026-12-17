@@ -628,8 +628,8 @@
     },
     {
       "path": "Notices/LaTeX-float-format.md",
-      "bytes": 1734,
-      "sha256": "a5b5f88d6ee32b7d1a326e0daf2ba6debcda82f9302accb34d7fbcc13c5ecd4b",
+      "bytes": 1878,
+      "sha256": "3e45406eda3832586134f72f576e219bbd89d87615bd0afe312a3aaf400c8958",
       "mode": "100644"
     },
     {
@@ -1234,8 +1234,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 137143,
-      "sha256": "faed75b80a6b0ae285c7e4bfa762c005ef340360a01316eac150a34c8c3f5a1e",
+      "bytes": 137479,
+      "sha256": "cb9a8b0c295b35c6dae6e7ad43f987f919f855f20794bc2a9f232893f4f67b60",
       "mode": "100644"
     },
     {
@@ -1306,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 34272,
-      "sha256": "5893d952f80948dce2f86c961af9066a56263e764fe09ebe8677ecf4687e8a77",
+      "bytes": 34306,
+      "sha256": "884dfce4a817e12c1773721b389ea6d631be031672c06d35011f6781588d49c5",
       "mode": "100644"
     },
     {
@@ -1390,8 +1390,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 125253,
-      "sha256": "3476c408eecf1849fd87df9e3b909ad79bc38d01279ad710e5c01f15b2d356fa",
+      "bytes": 125781,
+      "sha256": "6a87be9ca58b959609169e8d46f2825f237a100d3f816178aaf6f4cc4a6eb9d0",
       "mode": "100644"
     },
     {
@@ -1684,8 +1684,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFloats.swift",
-      "bytes": 11618,
-      "sha256": "23c2f30b9731fc3c9a23479bf4f0636cf9d07ab2067fd7fe0b8608b01b20a406",
+      "bytes": 12345,
+      "sha256": "cf0c3f31bac3ff52d5c424097fb6f1b877889fa77e63de32aa00435567c1126f",
       "mode": "100644"
     },
     {
@@ -6016,8 +6016,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/LegacyClassFloatTests.swift",
-      "bytes": 12474,
-      "sha256": "f54ab75dc748dfaa49be83cc741e8afe8fb2c953b82aba55f21f7c3cf3d3399e",
+      "bytes": 16969,
+      "sha256": "8fc58254910e6cb53a077831a09cb6d9859c9872925e9311d0558c63bbec18a3",
       "mode": "100644"
     },
     {
