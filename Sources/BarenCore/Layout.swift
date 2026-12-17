@@ -834,43 +834,17 @@ struct ParagraphLayout {
     // A nil program requests the late fields of an already selected plain style.
     var packClassHead: ((Int?, Bool, Int64, Int64, TeXMarkSnapshot, ParagraphLayout?) throws -> RunningPageMaterial)?
     private(set) var packedRunningHeads: [Int: RunningPageMaterial] = [:]
-    private var classHead: Int?
-    private var onceHeadError: String?
-    private var onceClassHead: Int?
-    // A change of column count on an empty page can carry an override
-    // across the switch. Select a layout when consuming the page, while
-    // retaining the command for validation in a compact two-column frame.
-    private var effectiveOnceHead: Int? {
-        if onceStyleCommand?.style == .headings && columnWidth != nil { return nil }
-        return onceClassHead
-    }
+    private var runningStyle = RunningPageStyle()
     private var hasChangedPlainFields: Bool {
-        guard onceStyle == nil, pageStyle == .plain, plainFolioError == nil else { return false }
+        guard runningStyle.isRegularPlain, runningStyle.selectedPlain.error == nil else { return false }
         return changedPlainFields?(twoSided && pageNumber.isMultiple(of: 2)) == true
     }
     var hasLivePageOverride: Bool {
-        (onceStyle == .headings && (effectiveOnceHead ?? 0) < 0) || hasChangedPlainFields
+        runningStyle.hasLiveOverride(twoColumns: columnWidth != nil) || hasChangedPlainFields
     }
-    private var pageStyle: PageStyle = .empty
-    private var onceStyle: PageStyle?
-    private var onceStyleCommand: (style: PageStyle, command: String, resetsTopSkip: Bool)?
-    private var unsupportedHead: String?
     private var customOutputAt: SourcePoint?
     private var holdingInserts: Int64 = 0
     private var nonhyphenatingFonts: Set<BarenFontFace> = []
-    private var normalRunningFont: BarenFontFace = .regular
-    private var slantedRunningFont: BarenFontFace = .slanted
-    private var slantedRunningSize: Int64?
-    private var outerFolioPrefix: String?
-    private var onceOuterFolioPrefix: String?
-    private var plainRunningFont: BarenFontFace?
-    private var plainSize: Int64?
-    private var plainFolioError: String?
-    private var pageStyleInk: RGBComponents?
-    private var oncePlainRunningFont: BarenFontFace?
-    private var oncePlainSize: Int64?
-    private var oncePlainFolioError: String?
-    private var pageFormat: PageNumberFormat? = .arabic
     private(set) var pageNumber: Int64 = 1
     private var savedPageNumbers: [Int: Int64] = [:]
     private(set) var shippedPages = 0
@@ -1500,8 +1474,8 @@ struct ParagraphLayout {
 
     private mutating func consumeSpecialsAndMarks(_ event: EngineEvent) throws {
         switch event {
-        case .pageStyleInk(let ink): pageStyleInk = RGBComponents(packed: ink)
-        case .pageStyleRGBInk(let ink): pageStyleInk = ink
+        case .pageStyleInk(let ink): runningStyle.ink = RGBComponents(packed: ink)
+        case .pageStyleRGBInk(let ink): runningStyle.ink = ink
         case .emptySpecial(let source):
             addMark(.positionedSpecial(.empty), source: source)
         case .hyperrefSpecial(let value):
@@ -1536,15 +1510,11 @@ struct ParagraphLayout {
             }
             addMark(.anchor(id), source: source)
         case let .outputParameter(change, global): try setOutputParameter(change, global: global)
-        case .runningHeadError(let reason): unsupportedHead = reason
-        case let .outerFolioPrefix(value, once):
-            if once { onceOuterFolioPrefix = value } else { outerFolioPrefix = value }
-        case let .plainFolioError(value, once):
-            if once { oncePlainFolioError = value } else { plainFolioError = value }
-        case let .plainFooterSize(value, once):
-            if once { oncePlainSize = value } else { plainSize = value }
-        case let .plainRunningFont(face, once):
-            if once { oncePlainRunningFont = face } else { plainRunningFont = face }
+        case .runningHeadError(let reason): runningStyle.headError = reason
+        case let .outerFolioPrefix(value, once): runningStyle[plainOnce: once].prefix = value
+        case let .plainFolioError(value, once): runningStyle[plainOnce: once].error = value
+        case let .plainFooterSize(value, once): runningStyle[plainOnce: once].size = value
+        case let .plainRunningFont(face, once): runningStyle[plainOnce: once].font = face
         case let .runningHeadingGeometry(separation, duplex):
             headSeparation = separation
             twoSided = duplex
@@ -1654,7 +1624,7 @@ struct ParagraphLayout {
             clearPageWritePending = true
             if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyWrite) }
             if pageNumber.isMultiple(of: 2) {
-                if case .clearToOddPageWithEmptyVerso = event { onceStyle = .empty; onceStyleCommand = nil }
+                if case .clearToOddPageWithEmptyVerso = event { runningStyle.insertBlankVerso() }
                 try ensurePage()
                 try shipPage(at: pages.count - 1)
                 try completePendingSheet()
@@ -1808,13 +1778,13 @@ struct ParagraphLayout {
             setFontProtrusionCode(code, for: FontProtrusionCode(name: name, size: size, slot: slot, right: right))
         case let .fontHyphenation(face, allowed):
             if allowed { nonhyphenatingFonts.remove(face) } else { nonhyphenatingFonts.insert(face) }
-        case let .normalRunningFont(face): normalRunningFont = face
+        case let .normalRunningFont(face): runningStyle.normalFont = face
         case let .slantedRunningFont(face):
-            slantedRunningFont = face
-            slantedRunningSize = nil
+            runningStyle.slantedFont = face
+            runningStyle.slantedSize = nil
         case let .sizedSlantedRunningFont(face, sizeSP):
-            slantedRunningFont = face
-            slantedRunningSize = sizeSP
+            runningStyle.slantedFont = face
+            runningStyle.slantedSize = sizeSP
         case let .beginColumnHeading(point):
             guard capturingColumnHeading == nil, openFloat == nil, enclosingLayouts.isEmpty else {
                 throw EngineDiagnostic(point: point, reason: "Nested full-width column heading")
@@ -1830,14 +1800,12 @@ struct ParagraphLayout {
             usesTopSkip = true
         case let .pageNumber(value, localDepth):
             assignPageNumber(value, localDepth: localDepth)
-        case let .pageNumberFormat(format): pageFormat = format
-        case let .pageStyle(style): pageStyle = style; classHead = nil
-        case let .thisPageStyle(style):
-            onceStyle = style; onceStyleCommand = nil; onceClassHead = nil; onceHeadError = nil
+        case let .pageNumberFormat(format): runningStyle.format = format
+        case let .pageStyle(style): runningStyle.select(style)
+        case let .thisPageStyle(style): runningStyle.selectOnce(style)
         case let .namedPageStyleOverride(style, command, reset, live):
-            onceStyle = style; onceStyleCommand = (style, command, reset)
-            onceClassHead = live; onceHeadError = nil
-        case let .onceHeadError(reason): onceHeadError = reason
+            runningStyle.selectOnce(style, command: command, resetsTopSkip: reset, head: live)
+        case let .onceHeadError(reason): runningStyle.overrideError = reason
         case let .leadingFootnote(page, height, depth, skip, source):
             try admitVerticalFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
                                                      limit: 1_073_741_823, writes: [], source: source))
@@ -1852,9 +1820,7 @@ struct ParagraphLayout {
             } else {
                 try admitVerticalFootnote(note)
             }
-        case let .classRunningHead(id, once):
-            if once { onceStyle = .headings; onceStyleCommand = nil; onceClassHead = id }
-            else { pageStyle = .headings; classHead = id }
+        case let .classRunningHead(id, once): runningStyle.setClassHead(id, once: once)
         case let .restorePageCounter(depth):
             if let old = savedPageNumbers.removeValue(forKey: depth) { pageNumber = old }
         case let .pdfMedia(axis, value, global):
@@ -4068,7 +4034,7 @@ struct ParagraphLayout {
             try beginStandardOutput(StandardOutputEntry(number: pageNumber, marks: texMarks,
                 firstColumn: isFirstColumn, penalty: value, dimensions: dimensions,
                 hasFloatingMaterial: hasFloatingMaterial,
-                hasLiveColumnFields: columnWidth != nil && ((classHead ?? 0) < 0 || (effectiveOnceHead ?? 0) < 0)))
+                hasLiveColumnFields: columnWidth != nil && runningStyle.hasLiveFieldsInTwoColumns))
         } else {
             standardOutputTransitions.append(StandardOutputTransition(penalty: value, ships: false,
                 writes: [], pageDimensions: dimensions))
@@ -4150,25 +4116,25 @@ struct ParagraphLayout {
         }
         let firstRight = headings.first?.right ?? lastRunningMark.right
         for mark in headings { lastRunningMark = RunningMark(left: mark.left ?? lastRunningMark.left, right: mark.right) }
-        let program = (onceStyle ?? pageStyle) == .headings ? (onceStyle == nil ? classHead : effectiveOnceHead) : nil
+        let program = runningStyle.program(twoColumns: columnWidth != nil)
         // A replay has no live macro environment. Adopt exactly the stored
         // frame from the first pass, including any writes in field order.
-        let replayPlain = packClassHead == nil && onceStyle == nil && pageStyle == .plain && packedRunningHeads[index] != nil
+        let replayPlain = packClassHead == nil && runningStyle.isRegularPlain && packedRunningHeads[index] != nil
         if program != nil || hasChangedPlainFields || replayPlain {
             let verso = twoSided && pageNumber.isMultiple(of: 2)
             try prepareClassHead(at: index, id: program, verso: verso, marks: outputMarks)
             guard let running = packedRunningHeads[index] else { throw BarenError("Missing running head for shipped page") }
             var composed = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
-            if let ink = pageStyleInk { composed.appendColor(.pushRGB(ink)) }
+            if let ink = runningStyle.ink { composed.appendColor(.pushRGB(ink)) }
             composed.appendContents(of: running.header, x: left, y: top - firstBaselineOffset - headSeparation)
-            if pageStyleInk != nil { composed.appendColor(.pop) }
+            if runningStyle.ink != nil { composed.appendColor(.pop) }
             composed.appendContents(of: pages[index], x: 0, y: 0)
             if let footer = running.footer {
-                if let ink = pageStyleInk { composed.appendColor(.pushRGB(ink)) }
+                if let ink = runningStyle.ink { composed.appendColor(.pushRGB(ink)) }
                 let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
                     + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + running.footerHeight)
                 composed.appendContents(of: footer, x: left, y: baseline)
-                if pageStyleInk != nil { composed.appendColor(.pop) }
+                if runningStyle.ink != nil { composed.appendColor(.pop) }
             }
             // The field lists were measured separately and the current
             // page is already packed. Both the live and replay layouts
@@ -4179,29 +4145,30 @@ struct ParagraphLayout {
             }
             writes = running.headerWrites + writes + running.footerWrites
             pages[index] = composed
-        } else if (onceStyle ?? pageStyle) == .headings {
-            if let reason = onceStyle == nil ? unsupportedHead : onceHeadError ?? unsupportedHead { throw BarenError(reason) }
+        } else if runningStyle.style == .headings {
+            if let reason = runningStyle.selectedHeadError { throw BarenError(reason) }
             let isVerso = twoSided && pageNumber.isMultiple(of: 2)
-            guard let pageFormat else { throw BarenError("Custom page number in running head") }
+            guard let pageFormat = runningStyle.format else { throw BarenError("Custom page number in running head") }
             let folio = try pageFormat.label(pageNumber)
             let text = isVerso ? lastRunningMark.left ?? RunningHeadText() : firstRight
             var heads: [GlyphRun] = []
             let y = top - firstBaselineOffset - headSeparation
-            let fields = [(RunningHeadText(text: folio), normalRunningFont, footerSize, !isVerso),
-                          (text, slantedRunningFont, slantedRunningSize ?? footerSize, isVerso)]
+            let fields = [(RunningHeadText(text: folio), runningStyle.normalFont, footerSize, !isVerso),
+                          (text, runningStyle.slantedFont, runningStyle.slantedSize ?? footerSize, isVerso)]
             for (mark, font, size, right) in fields where !mark.isEmpty {
                 heads += try runningText(mark, atRight: right, font: font, size: size, baseline: y, role: "header")
             }
-            pages[index].prependRuns(heads.sorted { $0.xSP < $1.xSP }, ink: pageStyleInk)
-        } else if (onceStyle ?? pageStyle) == .plain {
-            if let ink = pageStyleInk { pages[index].appendColor(.pushRGB(ink)) }
-            defer { if pageStyleInk != nil { pages[index].appendColor(.pop) } }
-            if let reason = onceStyle == .plain ? oncePlainFolioError : plainFolioError { throw BarenError(reason) }
-            let footerSize = (onceStyle == .plain ? oncePlainSize : plainSize) ?? self.footerSize
-            let font = (onceStyle == .plain ? oncePlainRunningFont : plainRunningFont) ?? normalRunningFont
-            guard let pageFormat else { throw BarenError("Custom page-number expansion in plain footer is unsupported") }
+            pages[index].prependRuns(heads.sorted { $0.xSP < $1.xSP }, ink: runningStyle.ink)
+        } else if runningStyle.style == .plain {
+            if let ink = runningStyle.ink { pages[index].appendColor(.pushRGB(ink)) }
+            defer { if runningStyle.ink != nil { pages[index].appendColor(.pop) } }
+            let plain = runningStyle.selectedPlain
+            if let reason = plain.error { throw BarenError(reason) }
+            let footerSize = plain.size ?? self.footerSize
+            let font = plain.font ?? runningStyle.normalFont
+            guard let pageFormat = runningStyle.format else { throw BarenError("Custom page-number expansion in plain footer is unsupported") }
             let text = try pageFormat.label(pageNumber)
-            if let prefix = onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix {
+            if let prefix = plain.prefix {
                 let verso = twoSided && pageNumber.isMultiple(of: 2)
                 let mark = verso ? lastRunningMark.left ?? RunningHeadText() : firstRight
                 let folio = RunningHeadText(text: prefix + text)
@@ -4340,45 +4307,15 @@ struct ParagraphLayout {
     private mutating func recordPhysicalPage(at index: Int, writes: [Int], outputMarks: TeXMarkSnapshot,
                                              observed: StandardOutputDimensions, fullWidthFloatPage: Bool) throws {
         let shipped = try pages[index].takeShippedOperations(writes, pageNumber: pageNumber, marks: outputMarks)
-        let effectiveStyle = onceStyle ?? (packedRunningHeads[index] == nil ? pageStyle : .headings)
-        let paragraphResetStyle: PageStyle?
-        if effectiveStyle == .empty {
-            paragraphResetStyle = .empty
-        } else if effectiveStyle == .plain, pageFormat == .arabic,
-                  (onceStyle == .plain ? oncePlainSize : plainSize) == nil,
-                  (onceStyle == .plain ? oncePlainRunningFont : plainRunningFont) == nil,
-                  (onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix) == nil,
-                  (onceStyle == .plain ? oncePlainFolioError : plainFolioError) == nil {
-            paragraphResetStyle = .plain
-        } else { paragraphResetStyle = nil }
-        let localFontHookStyle = pageStyleInk == nil ? paragraphResetStyle : nil
-        let headOnly: StandardOutputTransition.HeadOnlyStyle?
-        if onceStyle == nil && pageStyle == .headings {
-            if let id = classHead { headOnly = id >= 0 ? .program(id) : nil }
-            else { headOnly = .compact }
-        } else { headOnly = nil }
         observeBoxPacking?(.unavailable("standard physical page packing"))
-        standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
-            writes: shipped,
+        var transition = StandardOutputTransition(penalty: nil, ships: true, writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
-            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0, physicalPageIndex: physicalShipoutCount,
-            standardFontLocalHookStyle: localFontHookStyle,
-            standardParagraphResetStyle: paragraphResetStyle,
-            usesLiveEmptyFields: onceStyle == nil && pageStyle == .empty,
-            headOnlyStyle: headOnly,
-            runningFieldReset: effectiveStyle == .headings ? packedRunningHeads[index]?.fieldReset : nil,
-            runningParagraphTarget: effectiveStyle == .headings ? packedRunningHeads[index]?.paragraphTarget : nil,
-            styleOverride: effectiveOnceHead == nil ? onceStyleCommand : nil,
-            overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))
+            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0, physicalPageIndex: physicalShipoutCount)
+        runningStyle.apply(to: &transition, packed: packedRunningHeads[index], twoColumns: columnWidth != nil)
+        standardOutputTransitions.append(transition)
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
-        onceStyle = nil
-        onceStyleCommand = nil
-        onceClassHead = nil
-        onceOuterFolioPrefix = nil
-        oncePlainSize = nil
-        oncePlainRunningFont = nil
-        oncePlainFolioError = nil
+        runningStyle.consumePage()
         // TeX consults driver registers at physical shipout, after both columns.
         pages[index].mediaWidthSP = pdfMedia.width
         pages[index].mediaHeightSP = pdfMedia.height
@@ -7270,26 +7207,7 @@ extension ParagraphLayout {
         frame.frenchRunningHeads = frenchRunningHeads
         frame.classDocument = classDocument
         frame.usesTopSkip = usesTopSkip
-        frame.classHead = classHead
-        frame.onceClassHead = onceClassHead
-        frame.pageStyle = pageStyle
-        frame.onceStyle = onceStyle
-        frame.onceStyleCommand = onceStyleCommand
-        frame.unsupportedHead = unsupportedHead
-        frame.onceHeadError = onceHeadError
-        frame.normalRunningFont = normalRunningFont
-        frame.slantedRunningFont = slantedRunningFont
-        frame.slantedRunningSize = slantedRunningSize
-        frame.outerFolioPrefix = outerFolioPrefix
-        frame.onceOuterFolioPrefix = onceOuterFolioPrefix
-        frame.plainRunningFont = plainRunningFont
-        frame.plainSize = plainSize
-        frame.plainFolioError = plainFolioError
-        frame.pageStyleInk = pageStyleInk
-        frame.oncePlainRunningFont = oncePlainRunningFont
-        frame.oncePlainSize = oncePlainSize
-        frame.oncePlainFolioError = oncePlainFolioError
-        frame.pageFormat = pageFormat
+        frame.runningStyle = runningStyle
         frame.lastRunningMark = lastRunningMark
         frame.changedPlainFields = changedPlainFields
         frame.packClassHead = packClassHead
@@ -7298,13 +7216,7 @@ extension ParagraphLayout {
 
     private mutating func adoptNativeStandardOutputFrameState(_ frame: ParagraphLayout) {
         lastRunningMark = frame.lastRunningMark
-        onceStyle = frame.onceStyle
-        onceStyleCommand = frame.onceStyleCommand
-        onceClassHead = frame.onceClassHead
-        onceOuterFolioPrefix = frame.onceOuterFolioPrefix
-        oncePlainSize = frame.oncePlainSize
-        oncePlainRunningFont = frame.oncePlainRunningFont
-        oncePlainFolioError = frame.oncePlainFolioError
+        runningStyle.adoptConsumedState(from: frame.runningStyle)
     }
 
     mutating func composeNativeCustomStandardPage(_ box: StoredHorizontalBox?,
@@ -7318,11 +7230,10 @@ extension ParagraphLayout {
         // This connection transports TeX mark snapshots. Legacy preformatted
         // running strings cannot be reconstructed from a discarded source
         // page, nor replayed after @outputpage aliases firstmark to botmark.
-        let style = onceStyle ?? pageStyle
-        if style == .headings, (onceStyle == nil ? classHead : effectiveOnceHead) == nil {
+        if runningStyle.style == .headings, runningStyle.program(twoColumns: columnWidth != nil) == nil {
             throw BarenError("Legacy running marks inside custom standard output are unsupported")
         }
-        if style == .plain, (onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix) != nil {
+        if runningStyle.style == .plain, runningStyle.selectedPlain.prefix != nil {
             throw BarenError("Legacy running marks inside custom standard output are unsupported")
         }
         adoptNativeColumnMaterial(material)
