@@ -232,6 +232,36 @@ final class LegacyClassFloatTests: XCTestCase {
         }
     }
 
+    func testTrailingGlueAndKernsClearTheDepthOfLateFloatMaterial() throws {
+        // The visible descender stays in the height even when the final
+        // glue or kern is zero. A mark or penalty after it adds no depth.
+        for suffix in [#"\vskip0pt"#, #"\kern0pt\mark{T}"#, #"\kern3pt\vskip-3pt"#] {
+            for action in [#"\let\outer@nobreak\post"#, #"\aftergroup\post"#] {
+                let doc = try compile(#"""
+                \def\post{\hbox{g}\#(suffix)}%
+                \let\saved@pack\@endfloatbox
+                \def\@endfloatbox{\saved@pack\typeout{PFX:box:\number\ht\@currbox/\number\dp\@currbox}}%
+                \noindent A\par\begin{figure}[t]\noindent F\#(action)\end{figure}%
+                \noindent B\newpage\noindent C
+                """#)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:box:1361691/0"])
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FgAB", "C"])
+            }
+        }
+    }
+
+    func testLateDepthReturnsAfterFurtherBoxButMeasurementsDoNotResetIt() throws {
+        for late in [#"\hbox{g}\vskip0pt\hbox{g}"#, #"\hbox{g}\penalty500"#,
+                     #"\hbox{g}\setbox0\vbox{\vskip0pt}"#, #"\hbox{g}\mark{M}"#] {
+            XCTAssertThrowsError(try compile(#"""
+            \noindent A\par\begin{figure}[t]\noindent F\def\outer@nobreak{\#(late)}\end{figure}%
+            \noindent B\newpage\noindent C
+            """#)) { error in
+                XCTAssertTrue(String(describing: error).contains("late float material"), "\(error)")
+            }
+        }
+    }
+
     func testFinalActionMustNotHideNonzeroDepth() throws {
         for late in [#"\noindent g"#, #"\hbox{g}"#, #"\hrule width11pt height1pt depth2pt"#] {
             XCTAssertThrowsError(try compile(#"""
