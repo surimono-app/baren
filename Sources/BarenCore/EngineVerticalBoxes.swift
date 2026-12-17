@@ -395,28 +395,45 @@ extension EngineJob {
         var eligible = continuing
         // Keep material needing a separate placement or write handoff on
         // the existing path. Never change only a prefix of the source list.
+        var afterBox = false
+        var needsFollowingBox = false
         for (index, node) in contents.enumerated() {
             switch node {
             case .box(let box):
-                guard box.horizontalShift == 0, box.contentOffset == 0,
-                      box.writes.isEmpty, box.rawWrites.isEmpty else { return false }
+                guard box.horizontalShift == 0, box.contentOffset == 0 else { return false }
+                if !box.writes.isEmpty || !box.rawWrites.isEmpty {
+                    // The packed fragments own these writes. appendStoredBox
+                    // remaps them once per occurrence, even for repeated copies.
+                    guard continuing, box.rawWrites.allSatisfy(Set(box.writes).contains),
+                          box.writes.allSatisfy({ id in
+                              if case .write? = io.storedWrites[id]?.operation { return true }
+                              return false
+                          }) else { return false }
+                }
+                afterBox = true
+                needsFollowingBox = false
                 if sawBreak { boxAfterBreak = true }
             case .penalty(let value) where value <= -10_000:
                 if boxAfterBreak { eligible = true }
                 sawBreak = true
-            case .glue(_, nil), .kern:
-                // A following unbox can contribute interline glue or a
-                // fixed kern already present between two boxes. Do not
-                // open a splice on this basis or expose a new tail kind.
+            case .glue(let glue, nil):
+                // Keep every individual break opportunity. For example,
+                // paragraph glue and baseline glue can be adjacent, and
+                // a line penalty may precede the next baseline glue.
+                guard continuing, afterBox, glue.stretch.order == 0,
+                      glue.shrink.order == 0 else { return false }
+                needsFollowingBox = true
+            case .kern:
                 guard continuing, index > 0, index + 1 < contents.count,
                       case .box = contents[index - 1], case .box = contents[index + 1] else { return false }
-                if case .glue(let glue, _) = node,
-                   glue.stretch.order != 0 || glue.shrink.order != 0 { return false }
-            case .penalty, .mark, .previousDepth: break
+            case .penalty: break
+            case .mark, .previousDepth:
+                guard !needsFollowingBox else { return false }
+                afterBox = false
             default: return false
             }
         }
-        guard eligible else { return false }
+        guard eligible, !needsFollowingBox else { return false }
         guard contents.count <= 65_536 else {
             throw EngineDiagnostic(point: point, reason: "Native source contribution limit exceeded")
         }
