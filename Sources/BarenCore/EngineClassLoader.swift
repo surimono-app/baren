@@ -1029,7 +1029,7 @@ extension EngineJob {
                 if fromPathList, (try? ProjectInputs.relativePath(candidate)) == nil { continue }
                 // LaTeX retains a dotted logical name in the hook, file list
                 // and @filef@und even when TeX opens its .tex sibling.
-                if try virtualSource(candidate) != nil { return dotted ? source : candidate }
+                if try virtualSource(candidate, conditional: explicitDriver) != nil { return dotted ? source : candidate }
             }
             return nil
         }

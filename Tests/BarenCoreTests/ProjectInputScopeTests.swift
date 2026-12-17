@@ -14,6 +14,89 @@ final class ProjectInputScopeTests: XCTestCase {
         try body(project, tree)
     }
 
+    func testConditionalDirectoryIsNotAnInputFile() throws {
+        try withInputs { root, _ in
+            let main = root.appendingPathComponent("main.tex")
+            let directory = root.appendingPathComponent("selected ")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data(#"\typeout{READ:inner}"#.utf8).write(to: directory.appendingPathComponent("selected .tex"))
+            let source = #"""
+            \documentclass{baren}\makeatletter
+            \def\leaf{selected }\def\input@path{{\leaf/}}
+            \InputIfFileExists{\leaf}{\typeout{HIT:\@filef@und;}}{\wrong}
+            \makeatother\begin{document}X\end{document}
+            """#
+            try Data(source.utf8).write(to: main)
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let native = try Baren.compileProject(entry: "main.tex", root: root, engineProfile: profile)
+                XCTAssertEqual(native.document.inputs, ["main.tex", "selected /selected .tex"])
+                XCTAssertEqual(native.document.messages, [#"HIT:"selected /selected .tex" ;"#, "READ:inner"])
+                let saved = try Baren.portableProject(entry: "main.tex", root: root, engineProfile: profile)
+                XCTAssertNil(saved.files["selected "])
+                let replay = try Baren.compileProject(entry: saved.entry, files: saved.files, engineProfile: profile)
+                XCTAssertEqual(try Baren.json(native.document), try Baren.json(replay.document))
+            }
+        }
+    }
+
+    func testConditionalDirectoryOnPreferredSuffixDoesNotMaskRawFile() throws {
+        try withInputs { root, _ in
+            let folder = root.appendingPathComponent("leaf.tex")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(#"\typeout{READ:raw}"#.utf8).write(to: root.appendingPathComponent("leaf"))
+            let source = #"\documentclass{baren}\InputIfFileExists{leaf}{}{\wrong}\begin{document}X\end{document}"#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            var cache = BarenCompilationCache()
+            let first = try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
+            XCTAssertEqual(first.document.messages, ["READ:raw"])
+            try FileManager.default.removeItem(at: folder)
+            try Data(#"\typeout{READ:preferred}"#.utf8).write(to: folder)
+            let next = try cache.compileProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
+            XCTAssertFalse(cache.reusedLastCompilation)
+            XCTAssertEqual(next.document.messages, ["READ:preferred"])
+        }
+    }
+
+    func testConditionalDirectoryDoesNotChangeDistributionScope() throws {
+        try withInputs { root, tree in
+            try FileManager.default.createDirectory(at: root.appendingPathComponent("shared.tex"), withIntermediateDirectories: true)
+            let source = #"""
+            \documentclass{baren}\begin{document}
+            \IfFileExists{./shared.tex}{\wrong}{\typeout{LOCAL:absent}}
+            \InputIfFileExists{shared.tex}{\typeout{TREE:found}}{\wrong}
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            let saved = try Baren.portableProject(entry: "main.tex", root: root, texmf: tree, engineProfile: .dvi)
+            XCTAssertEqual(saved.distributionFiles, ["shared.tex"])
+            let replay = try Baren.compileProject(entry: saved.entry, files: saved.files, byteFiles: saved.byteFiles ?? [:],
+                origins: saved.origins, distributionFiles: saved.distributionFiles ?? [], engineProfile: .dvi)
+            XCTAssertEqual(replay.document.messages, ["LOCAL:absent", "TREE:found"])
+        }
+    }
+
+    func testConditionalDirectoryMissDoesNotSwallowReadErrors() throws {
+        try withInputs { root, tree in
+            let folder = root.appendingPathComponent("folder")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("escape"), withDestinationURL: tree)
+            try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: folder)
+            try Data(repeating: 65, count: ProjectInputs.fileLimit + 1).write(to: root.appendingPathComponent("large"))
+            let main = root.appendingPathComponent("main.tex")
+            for (request, reason) in [("escape", "outside project"), ("link", "regular file"), ("large", "regular file")] {
+                let source = #"\documentclass{baren}\IfFileExists{"# + request + #"}{}{}\begin{document}X\end{document}"#
+                try Data(source.utf8).write(to: main)
+                XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", root: root, engineProfile: .dvi)) {
+                    XCTAssertTrue(String(describing: $0).contains(reason), String(describing: $0))
+                }
+            }
+            let inputs = try ProjectInputs.sources(root: root, texmf: nil, engineProfile: .dvi)
+            XCTAssertThrowsError(try inputs.readIfPresent("folder"))
+            try Data(#"\documentclass{baren}\IfFileExists{folder}{}{}\begin{document}X\end{document}"#.utf8).write(to: main)
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", root: root, engineProfile: .standard))
+        }
+    }
+
     private let source = #"""
     \documentclass{baren}
     \IfFileExists{shared.tex}{\typeout{SCOPE:system-present}}{\typeout{SCOPE:system-absent}}
