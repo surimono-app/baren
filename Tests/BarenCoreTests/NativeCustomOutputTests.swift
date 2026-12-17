@@ -97,6 +97,76 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testQueuedGlueAndPenaltiesKeepEachCopiedWriteOnItsOwnPage() throws {
+        let ping = #"\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0"#
+        let packet = ping + #"\penalty-10016 "# + ping + #"\mark{M}\penalty-10018 "#
+            + #"\setbox2\hbox{}\dp2=2pt\ht2=-2pt\nointerlineskip\box2\penalty-10019 "#
+        let setup = #"\count170=0\relax\def\Stamp{before}"#
+        let routine = #"\global\advance\count170 by1\typeout{PFX:o:\number\outputpenalty:\the\count170}\shipout\box255"#
+        let write = #"\write16{PFX:w:\Stamp:\the\count170}"#
+        let next = #"\hbox{X}\vskip0pt\vskip2pt\nointerlineskip\hbox{Y"# + write
+            + #"}\penalty200 \vskip1pt\nointerlineskip\hbox{Z}"#
+        func following(_ list: String, _ command: String, fourth: String? = nil) throws -> PageDocument {
+            let body = #"\setbox4\vbox{"# + packet + #"}\setbox5\vbox{"# + list
+                + #"}\noindent A\par\unvbox4 "# + command
+                + #"\typeout{PFX:queued}\def\Stamp{after}\noindent K\par"#
+            let output = fourth.map { action in
+                routine.replacingOccurrences(of: #"\shipout\box255"#,
+                    with: #"\ifnum\count170=4\relax "# + action + #"\else\shipout\box255\fi"#)
+            } ?? routine
+            return try compile(body, routine: output, setup: setup)
+        }
+        let lead = ["PFX:queued", "PFX:o:-10016:1", "PFX:o:-10018:2", "PFX:o:-10019:3"]
+        // LaTeX DVI positions, with both copies on the same page.
+        let twice = try following(next, #"\unvcopy5\unvbox5"#)
+        XCTAssertEqual(twice.messages.filter { $0.hasPrefix("PFX:") },
+                       lead + ["PFX:o:-10000:4", "PFX:w:after:4", "PFX:w:after:4"])
+        XCTAssertEqual(twice.pages.map { $0.runs.map(\.text).joined() }, ["A", "", "", "XYZXYZK"])
+        XCTAssertEqual(twice.pages.last?.runs.map(\.ySP),
+                       [5_391_647, 5_970_547, 6_483_911, 6_931_739, 7_510_639, 8_024_003, 8_810_435])
+
+        // A break at the glue must discard both skips. The penalty between
+        // Y and Z still names the next break, once for each occurrence.
+        let split = try following(next, #"\unvcopy5\unvbox5\vsize=13pt\relax"#)
+        XCTAssertEqual(split.messages.filter { $0.hasPrefix("PFX:") }, lead + [
+            "PFX:o:10000:4", "PFX:o:200:5", "PFX:w:after:5", "PFX:o:10000:6",
+            "PFX:o:200:7", "PFX:w:after:7", "PFX:o:10000:8", "PFX:o:-10000:9"
+        ])
+        XCTAssertEqual(split.pages.map { $0.runs.map(\.text).joined() }, ["A", "", "", "X", "Y", "ZX", "Y", "Z", "K"])
+        XCTAssertEqual(try XCTUnwrap(split.pages.dropFirst(5).first).runs.map(\.ySP), [5_391_647, 5_839_475])
+
+        let deep = try following(#"\hbox{X}\vskip2pt\nointerlineskip\hbox{Y"# + write
+                                 + #"\vrule depth3pt width0pt}"#, #"\unvbox5"#)
+        XCTAssertEqual(deep.messages.filter { $0.hasPrefix("PFX:") }, lead + ["PFX:o:-10000:4", "PFX:w:after:4"])
+        XCTAssertEqual(deep.pages.last?.runs.map(\.ySP), [5_391_647, 5_970_547, 6_953_587])
+
+        let stretch = try following(#"\hbox{X}\vskip1pt plus2pt minus1pt\vskip2pt plus1pt\nointerlineskip\hbox{Y"#
+            + write + #"}\vskip2pt plus1pt\penalty-10020 \nointerlineskip\hbox{Z}"#, #"\unvbox5\vsize=25pt\relax"#)
+        XCTAssertEqual(stretch.messages.filter { $0.hasPrefix("PFX:") },
+                       lead + ["PFX:o:-10020:4", "PFX:w:after:4", "PFX:o:-10000:5"])
+        XCTAssertEqual(stretch.pages.dropFirst(3).map { $0.runs.map(\.ySP) },
+                       [[5_391_647, 6_191_732], [5_391_647, 6_178_079]])
+
+        // A write belongs to the physical page, even if the routine
+        // discards box255 or returns it to the contribution list.
+        for (action, trace) in [
+            (#"\setbox7=\box255"#, ["PFX:o:-10000:5"]),
+            (#"\unvbox255"#, ["PFX:o:10000:5", "PFX:o:10000:6", "PFX:w:after:6", "PFX:o:-10000:7"])
+        ] {
+            let changed = try following(next, #"\unvbox5\vsize=22pt\relax"#, fourth: action)
+            XCTAssertEqual(changed.messages.filter { $0.hasPrefix("PFX:") }, lead + ["PFX:o:200:4"] + trace)
+        }
+
+        let empty = try following(next + #"\hbox{}"#, #"\unvbox5"#)
+        XCTAssertEqual(empty.pages.last?.runs.map(\.ySP), [5_391_647, 5_970_547, 6_483_911, 8_056_775])
+        for unsupported in [next + #"\vskip1pt\penalty200 "#,
+                            next + #"\hbox{\closeout1}"#, next + #"\hbox{\openout1=a.txt }"#] {
+            XCTAssertThrowsError(try following(unsupported, #"\unvbox5"#)) { error in
+                XCTAssertTrue(String(describing: error).contains("Outer vertical unboxing with pending"), "\(error)")
+            }
+        }
+    }
+
     func testNaturalBreakAndReturnAfterPendingInterboxSpacing() throws {
         let ping = #"\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0"#
         let packet = ping + #"\penalty-10016 "# + ping + #"\mark{M}\penalty-10018 "#
