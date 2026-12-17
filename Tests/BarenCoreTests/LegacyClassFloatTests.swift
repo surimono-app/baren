@@ -17,6 +17,23 @@ final class LegacyClassFloatTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testInTextFloatConsumesTheHeldKernOnceBeforeReturningToVerticalMode() throws {
+        // latex and pdflatex, 10pt article. The first \par contributes only
+        // the first kern and the previous box's depth. The float consumes
+        // the remainder; the following penalty must not contribute it again.
+        let doc = try compile(#"""
+        \intextsep=12pt plus2pt minus2pt\parskip=0pt plus1pt
+        \def\spot#1{\typeout{PFX:#1-\number\pagetotal/\number\pageshrink}}
+        \noindent\vrule width6pt height10pt depth3pt\par
+        \kern5pt\kern-3pt\relax\par\spot{a}
+        \begin{figure}[h]\noindent F\end{figure}\par\spot{b}
+        \penalty10000\spot{c}\noindent X\par
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:a-1179648/0", "PFX:b-3003732/262144", "PFX:c-3003732/262144"
+        ])
+    }
+
     func testClassOwnedCurrentQueueShipsTheBodyOnlyOnDemand() throws {
         // article (latex and pdflatex): the class owns the current list
         // before the inline adjustment runs. No stock placement occurs.
