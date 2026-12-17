@@ -20,6 +20,136 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testAdjacentUnboxesPreserveSingleAndRepeatedPageBreaks() throws {
+        let ping = #"\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0"#
+        let cut = #"\penalty-10016 "#
+        let packet = ping + cut + ping + #"\mark{M}\penalty-10018 "#
+            + #"\setbox2\hbox{}\dp2=2pt\ht2=-2pt\nointerlineskip\box2\penalty-10019 "#
+        let routine = #"\typeout{PFX:o:\number\outputpenalty}\shipout\box255"#
+        // Actual TeX keeps a second list behind the unboxed cuts, including
+        // when it is empty or has no forced break of its own.
+        let following = [("", ["K"]), (#"\mark{B}"#, ["K"]), (#"\hbox{X}"#, ["XK"]),
+                         (#"\hbox{Y}\penalty-10017 "#, ["Y", "K"])]
+        for first in [cut, ping + cut, packet] {
+            for (next, suffix) in following {
+                let body = #"\setbox4\vbox{"# + first + #"}\setbox5\vbox{"# + next + "}"
+                    + #"\noindent A\par\unvbox4 \unvbox5\noindent K\par"#
+                let doc = try compile(body, routine: routine)
+                var penalties = [-10016]
+                var pages = ["A"]
+                if first == packet {
+                    penalties += [-10018, -10019]
+                    pages += ["", ""]
+                }
+                if suffix.count == 2 { penalties.append(-10017) }
+                pages += suffix
+                penalties.append(-10000)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               penalties.map { "PFX:o:\($0)" }, next)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, next)
+                for page in doc.pages where !page.runs.isEmpty {
+                    let baseline: [Int64] = page.runs.count == 2 ? [5_391_647, 6_178_079] : [5_391_647]
+                    XCTAssertEqual(page.runs.map(\.ySP), baseline, next)
+                }
+            }
+        }
+    }
+
+    func testUnboxedForcedBreaksWaitForTheNextNativePageBuilderTrigger() throws {
+        // TeX splices this entire list without building the page. In particular
+        // the first break must not divert later boxes to a second page builder.
+        let setup = #"\def\GotIt{no}"#
+        let routine = #"""
+        \typeout{PFX:o:\number\outputpenalty:\topmark/\firstmark/\botmark}%
+        \shipout\box255\ifnum\outputpenalty=-10019\relax\gdef\GotIt{yes}\fi
+        """#
+        let prefix = #"""
+        \noindent A\par
+        \setbox0\vbox{%
+          \setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0\penalty-10016
+          \setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0\mark{M}\penalty-10018
+          \setbox2\hbox{}\dp2=2pt\ht2=-2pt\nointerlineskip\box2\penalty-10019
+        }\unvbox0\typeout{PFX:post:\GotIt}
+        """#
+        let outputs = ["PFX:o:-10016://", "PFX:o:-10018:/M/M", "PFX:o:-10019:M/M/M"]
+        for (next, delayed, text, baseline) in [
+            (#"\hbox{D}"#, false, "DK", 6_178_079),
+            (#"\penalty0 "#, false, "K", 5_391_647),
+            (#"\noindent C\par"#, false, "CK", 6_178_079),
+            (#"\vskip1pt "#, true, "K", 5_391_647),
+            (#"\hrule height1pt\relax "#, true, "K", 5_839_475),
+        ] {
+            let body = prefix + next + #"\typeout{PFX:later:\GotIt}\noindent K\par"#
+            let doc = try compile(body, routine: routine, setup: setup)
+            let middle = delayed ? ["PFX:later:no"] + outputs : outputs + ["PFX:later:yes"]
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:post:no"] + middle + ["PFX:o:-10000:M/M/M"], next)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "", "", text], next)
+            XCTAssertEqual(doc.pages.last?.runs.last?.ySP, Int64(baseline), next)
+        }
+
+        // Read the list before the next builder trigger, not from inside
+        // write expansion (where TeX exposes a temporary empty list).
+        let tail = #"\edef\Observed{PFX:tail:\number\lastnodetype/\number\lastpenalty/\number\prevdepth}\typeout{\Observed}"#
+        for (change, expected, retained) in [
+            (#"\unpenalty"#, "1/0/0", false),
+            (#"\unpenalty\unpenalty"#, "1/0/0", false),
+            (#"\vskip3pt "#, "11/0/0", true),
+            (#"\vskip3pt\unskip"#, "13/-10019/0", true),
+            (#"\kern5pt\relax "#, "12/0/0", true),
+            (#"\hrule height1pt\relax "#, "3/0/-65536000", true),
+            (#"\prevdepth=7pt\relax "#, "13/-10019/458752", true),
+        ] {
+            let body = prefix + tail + change + tail + #"\typeout{PFX:later:\GotIt}\noindent K\par"#
+            let doc = try compile(body, routine: routine, setup: setup)
+            let start = ["PFX:post:no", "PFX:tail:13/-10019/0", "PFX:tail:" + expected, "PFX:later:no"]
+            let rest = retained ? outputs : Array(outputs.dropLast())
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           start + rest + ["PFX:o:-10000:M/M/M"], change)
+        }
+
+        // The first routine returns an unboxed page and more material. It
+        // must run ahead of the second contribution, not after the list.
+        let outputMarks = #"\typeout{PFX:o:\number\outputpenalty:\topmark/\firstmark/\botmark}"#
+        let nextPage = #"\noindent C\par\noindent K\par"#
+        let returning = outputMarks
+            + #"\ifnum\outputpenalty=-10016\relax\unvbox255\hbox{R}\mark{S}\else\shipout\box255\fi"#
+        let returned = try compile(prefix + nextPage, routine: returning, setup: setup)
+        XCTAssertEqual(returned.pages.map { $0.runs.map(\.text).joined() }, ["AR", "", "CK"])
+        XCTAssertEqual(returned.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:post:no", outputs[0], "PFX:o:-10018:/S/M", outputs[2], "PFX:o:-10000:M/M/M"
+        ])
+        let nested = outputMarks
+            + #"\ifnum\outputpenalty=-10018\relax\unvbox255\mark{X}\hbox{Y}\penalty-10022 \else\shipout\box255\fi"#
+        let reentered = try compile(prefix + nextPage, routine: nested, setup: setup)
+        XCTAssertEqual(reentered.pages.map { $0.runs.map(\.text).joined() }, ["A", "Y", "", "CK"])
+        XCTAssertEqual(reentered.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:post:no", outputs[0], outputs[1], "PFX:o:-10022:M/M/X",
+            "PFX:o:-10019:X/X/X", "PFX:o:-10000:X/X/X"
+        ])
+
+        let depth = #"\edef\Keep{PFX:depth:\number\prevdepth}\typeout{\Keep}"#
+        for (list, expected) in [
+            (prefix + #"\prevdepth=7pt\relax "#, "458752"),
+            (prefix.replacingOccurrences(of: #" A\par"#, with: #" g\par"#), "127431")
+        ] {
+            let body = list + depth + #"\penalty0\relax "# + depth + #"\noindent K\par"#
+            let doc = try compile(body, routine: routine, setup: setup)
+            let marker = "PFX:depth:" + expected
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:post:no", marker] + outputs + [marker, "PFX:o:-10000:M/M/M"])
+        }
+
+        // Outer lastbox is not modeled. Never steal the preceding line or
+        // silently report a void register when the contribution has a box.
+        for suffix in [#"\unpenalty"#, ""] {
+            XCTAssertThrowsError(try compile(prefix + suffix + #"\setbox4=\lastbox\noindent K\par"#,
+                                             routine: routine, setup: setup)) { error in
+                XCTAssertTrue(String(describing: error).contains("Removing the last box in vertical mode"))
+            }
+        }
+    }
+
     func testPrivateSkipMeasurementsSurviveOnlyGlobalOutputAssignments() throws {
         let setup = #"\newskip\Maximum\Maximum=2pt\newskip\Scratch\Scratch=3pt"#
         let routine = #"""

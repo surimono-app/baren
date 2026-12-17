@@ -415,6 +415,10 @@ struct ParagraphLayout {
             case .addVerticalGlue, .verticalLeaders: return 11
             case .verticalKern: return 12
             case .primitiveMark, .runningMark, .formattedRunningMark: return 5
+            case .penalty: return 13
+            case .appendStoredBox(_, _, _, _, _, let snapshot, _):
+                guard let box = snapshot?.box else { return nil }
+                return box.representedVerticalNodeType ?? (box.verticalList == nil ? 1 : 2)
             default: return 9
             }
         }
@@ -511,6 +515,28 @@ struct ParagraphLayout {
     var hasPendingNativeSourceContributions: Bool {
         !horizontalMode && pendingNativeSourceTail != nil
     }
+    var canQueueNativeBreakList: Bool {
+        recordsNativeColumnNodes && customOutputAt != nil && !horizontalMode && !boxes.isEmpty
+            && horizontalBoxes.isEmpty && measuredBoxDepth == 0 && enclosingLayouts.isEmpty
+            && !drainingNativeSourceContributions && !replayingReturnedOutput
+            && (pendingNativeSourceTail == nil || hasPendingNativeSplice) && pendingSourceSkips.isEmpty
+    }
+    private(set) var hasPendingNativeSplice = false
+
+    mutating func queueNativeSplice(_ slice: ArraySlice<EngineEvent>) throws {
+        guard canQueueNativeBreakList || hasPendingNativeSplice else {
+            throw BarenError("No current custom page for native source splice")
+        }
+        for event in slice {
+            switch event {
+            case .appendStoredBox, .primitiveMark, .penalty:
+                try appendPendingNativeSource(event)
+            default: throw BarenError("Unsupported native source splice event")
+            }
+        }
+        hasPendingNativeSplice = true
+    }
+
     var nativeSourcePageTotalBoundary: String? {
         if let outer = enclosingLayouts.last { return outer.nativeSourcePageTotalBoundary }
         return processedNativeSourceSpacing && !needPage && !boxes.isEmpty
@@ -822,7 +848,10 @@ struct ParagraphLayout {
     }
     var currentLastPenalty: Int64? {
         if !horizontalMode, !pendingSourceSkips.isEmpty { return 0 }
-        if !horizontalMode, pendingNativeSourceTail != nil { return 0 }
+        if !horizontalMode, let tail = pendingNativeSourceTail {
+            if case .penalty(let value, _) = tail { return value }
+            return 0
+        }
         guard horizontalMode else { return nil }
         // A packed span is one box node; its final internal fragment is not
         // the enclosing list's tail, even when that fragment is a penalty.
@@ -1219,7 +1248,12 @@ struct ParagraphLayout {
                     if pendingNativeSourceContributions.isEmpty { pendingNativeSourceIndex = 0 }
                 }
                 return false
-            case .removeLastPenalty: return false // The actual contribution tail is not a penalty.
+            case .removeLastPenalty:
+                if case .penalty? = pendingNativeSourceTail {
+                    pendingNativeSourceContributions.removeLast()
+                    if pendingNativeSourceContributions.isEmpty { hasPendingNativeSplice = false }
+                }
+                return false
             case .beginFloat where pendingNativeSourceContributions[pendingNativeSourceIndex...]
                 .allSatisfy({ $0.verticalSkipGlue != nil }):
                 try drainPendingNativeSourceContributions()
@@ -2953,12 +2987,23 @@ struct ParagraphLayout {
             try JobDeadline.check()
             let event = pendingNativeSourceContributions[pendingNativeSourceIndex]
             pendingNativeSourceIndex += 1
-            try consume(event)
+            if case .appendStoredBox = event {
+                // These boxes were already interline-spaced in a vbox.
+                // Restore the live outer depth, including intervening source
+                // assignments, rather than using the last inner box's depth.
+                let outer = currentPreviousDepth
+                previousDepthOverride = -1000 * sp
+                try consume(event)
+                previousDepthOverride = outer
+            } else {
+                try consume(event)
+            }
             switch event {
             case .addVerticalGlue, .verticalLeaders, .verticalKern: processedNativeSourceSpacing = true
             default: break
             }
         }
+        hasPendingNativeSplice = false
         pendingNativeSourceContributions.removeAll(keepingCapacity: true)
         pendingNativeSourceIndex = 0
     }

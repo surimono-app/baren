@@ -298,6 +298,17 @@ extension EngineJob {
             throw EngineDiagnostic(point: point, reason: "A horizontal rule is not allowed in restricted horizontal mode")
         }
         try advanceLayoutProbe()
+        if pageProbe?.hasPendingNativeSplice == true, pageProbe?.hasPendingNativeSourceContributions == true {
+            // As for unboxing, an outer rule is appended without build_page.
+            let node = try readHorizontalRule(at: point)
+            guard case let .rule(width, height, depth, _) = node else { return }
+            let box = horizontalRuleBox(width: width, height: height, depth: depth, at: point)
+            emit(.setPreviousDepth(-1000 * 65536, point))
+            try advanceLayoutProbe()
+            try appendStoredBox(box, at: point, captureOutput: false)
+            try queueNativeSpliceEvents(at: point)
+            return
+        }
         guard pageProbe?.hasPendingNativeSourceContributions != true else {
             throw EngineDiagnostic(point: point, reason: "An outer rule with pending native source contributions is unsupported")
         }
@@ -349,15 +360,76 @@ extension EngineJob {
     func expandVerticalBox(remove: Bool, at point: SourcePoint) throws {
         guard !inRestrictedHorizontalBox else { throw fail("Cannot unbox a vertical box in restricted horizontal mode") }
         try advanceLayoutProbe()
-        guard pageProbe?.hasPendingNativeSourceContributions != true else {
+        if pageProbe?.hasPendingNativeSourceContributions == true {
+            // After a splice, an adjacent unbox is more of that same list.
+            // Never force a callback just to make room for it.
+            if pageProbe?.hasPendingNativeSplice == true {
+                let contents = try verticalContents(remove: remove, at: point)
+                if try queueNativeBreakList(contents, at: point) { return }
+            }
             throw EngineDiagnostic(point: point, reason: "Outer vertical unboxing with pending native source contributions is unsupported")
         }
         let contents = try verticalContents(remove: remove, at: point)
         emit(.paragraph)
         try advanceLayoutProbe()
         if try captureExplicitOutput(contents, at: point) { return }
+        if try queueNativeBreakList(contents, at: point) { return }
         let outerDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
         try appendUnboxedVerticalNodes(contents, restoringPreviousDepth: outerDepth, at: point)
+    }
+
+    // unpackage appends a whole list. It does not call build_page between
+    // adjacent nodes, or even after the last one. A custom page which already
+    // owns ordinary lines cannot switch to the explicit-box builder halfway
+    // through the list when the first penalty ships those lines.
+    private func queueNativeBreakList(_ contents: [PackedVerticalNode], at point: SourcePoint) throws -> Bool {
+        guard document, pageProfileActive, !inTwoColumns, !usesBuiltinDocumentClass,
+              state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
+              !explicitOutput.tracksListTail, !explicitOutput.hasPending, !scanningInternalVerticalList,
+              pageProbe?.canQueueNativeBreakList == true, pageProbeIndex == events.count else { return false }
+        // Ordinary single breaks keep their existing path. Begin a splice
+        // only when a later break can ship a box after the first break.
+        var sawBreak = false
+        var boxAfterBreak = false
+        var eligible = pageProbe?.hasPendingNativeSplice == true
+        // Keep material needing a separate placement or write handoff on
+        // the existing path. Never change only a prefix of the source list.
+        for node in contents {
+            switch node {
+            case .box(let box):
+                guard box.horizontalShift == 0, box.contentOffset == 0,
+                      box.writes.isEmpty, box.rawWrites.isEmpty else { return false }
+                if sawBreak { boxAfterBreak = true }
+            case .penalty(let value) where value <= -10_000:
+                if boxAfterBreak { eligible = true }
+                sawBreak = true
+            case .penalty, .mark, .previousDepth: break
+            default: return false
+            }
+        }
+        guard eligible else { return false }
+        guard contents.count <= 65_536 else {
+            throw EngineDiagnostic(point: point, reason: "Native source contribution limit exceeded")
+        }
+        for node in contents {
+            switch node {
+            case .box(let box): try appendStoredBox(box, at: point, captureOutput: false)
+            case .mark(let mark, let whereFrom): emit(.primitiveMark(mark, whereFrom))
+            case .penalty(let value): emit(.penalty(value, point))
+            case .previousDepth: break // Inner assignments are not nodes.
+            default: throw fail("Unexpected native unbox contribution")
+            }
+        }
+        try queueNativeSpliceEvents(at: point)
+        return true
+    }
+
+    private func queueNativeSpliceEvents(at point: SourcePoint) throws {
+        guard pageProbe != nil else { throw EngineDiagnostic(point: point, reason: "Missing native page builder") }
+        // The live builder now owns the pending nodes, not yet the page.
+        // Keep the event trace but do not dispatch these nodes a second time.
+        try pageProbe?.queueNativeSplice(events[pageProbeIndex...])
+        pageProbeIndex = events.count
     }
 
     func zeroHeightAdjustmentRule(at point: SourcePoint) -> OuterAdjustmentNode {
