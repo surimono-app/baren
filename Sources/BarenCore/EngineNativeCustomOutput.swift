@@ -137,6 +137,9 @@ extension EngineJob {
             try requireEmptyCustomTextQueues(at: source)
         }
         try checkInTextRelease(release, registers: inText)
+        // Later allocations in the document must not invalidate a batch
+        // that has already met all of its shipout and release obligations.
+        retireReleasedClassFloats()
         try validateWithheldColumnDestinations()
         guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
               afterAssignmentToken == nil else {

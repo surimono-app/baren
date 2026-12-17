@@ -62,6 +62,29 @@ final class LegacyClassFloatTests: XCTestCase {
         XCTAssertEqual(copy.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:F", "PFX:F"])
     }
 
+    func testReleasedClassQueueDoesNotFreezeLaterAllocation() throws {
+        // The article kernel can extend or rotate the free list after
+        // this output routine has shipped and released the last entry.
+        let ship = #"\shipout\box\@currbox\@cons\@freelist\@currbox"#
+        for extra in [#"\extrafloats{1}"#, #"\@next\@currbox\@freelist{\@cons\@freelist\@currbox}{}"#] {
+            let doc = try classQueue(ship, body: #"\noindent A\entry{F}B\par"# + extra)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "K"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:F"])
+        }
+        let pair = try classQueue(ship, body: #"\noindent A\entry{F}\entry{G}B\par\extrafloats{2}"#)
+        XCTAssertEqual(pair.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "", "G", "K"])
+        XCTAssertEqual(pair.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:F", "PFX:G"])
+    }
+
+    func testClassQueueWithOutstandingReleaseStaysLiveAfterOutput() throws {
+        let hold = #"\shipout\box\@currbox\xdef\held{\@currbox}"#
+        let valid = try classQueue(hold, body: #"\noindent A\entry{F}B\par\@cons\@freelist\held"#)
+        XCTAssertEqual(valid.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:F"])
+        XCTAssertThrowsError(try classQueue(hold, body: #"\noindent A\entry{F}B\par\extrafloats{1}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("class float"), "\($0)")
+        }
+    }
+
     func testClassOwnedQueueRequiresTheActualBoxAndItsRelease() throws {
         for operation in [
             #"\setbox0\box\@currbox\@cons\@freelist\@currbox"#,
