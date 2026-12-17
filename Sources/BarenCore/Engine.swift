@@ -350,10 +350,9 @@ final class EngineJob {
     var localFloatGlue: [Int: Set<Int>] = [:]
     var done = false
     var branchJumps: [BranchAddress: BranchJump] = [:]
-    var steps = 0
-    static let cancellationInterval = 1024
+    var execution = ExecutionSteps()
+    static let cancellationInterval = ExecutionSteps.pollInterval
     static let conditionalNestingLimit = 512
-    var cancellationCheckAt = EngineJob.cancellationInterval
     var expansion = ExpansionBudget()
     var macroBodyCache = MacroBodyCache()
     var outputBytes = 0
@@ -583,20 +582,9 @@ final class EngineJob {
     }
 
     func spend(_ n: Int = 1) throws {
-        steps += n
-        if steps >= inputBudget.stepLimit { throw fail("TeX execution limit exceeded") }
-        if steps >= cancellationCheckAt {
-            try JobDeadline.check()
-            cancellationCheckAt = steps + Self.cancellationInterval
+        guard try execution.charge(n, limit: inputBudget.stepLimit) else {
+            throw fail("TeX execution limit exceeded")
         }
-    }
-    // A bounded literal operation checks cancellation and spends one step
-    // before advancing. Keep the next poll at its original token distance.
-    // The interval also determines source positions for later text batches.
-    func preservePollDistance(afterReading count: Int) {
-        assert(count > 0 && count <= Self.cancellationInterval)
-        cancellationCheckAt -= count - 1
-        if cancellationCheckAt <= steps { cancellationCheckAt += Self.cancellationInterval }
     }
 
     func push(_ tokens: [TeXToken]) throws {
@@ -758,7 +746,7 @@ final class EngineJob {
     private func operandPair(_ use: OperandPairUse) -> (TeXFrame, TeXToken, TeXToken)? {
         guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
               !hasDefinedOuterMacro || restrictedScanDepth == 0,
-              steps + 2 < inputBudget.stepLimit,
+              execution.available(before: inputBudget.stepLimit) >= 2,
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
               frame.cursor <= frame.tokenCount - 2 else { return nil }
         let first = frame.token(at: frame.cursor)
@@ -781,25 +769,24 @@ final class EngineJob {
 
     // Fast path. A poll or a hard limit still requires individual reads.
     func takeOperandPair(_ use: OperandPairUse = .ordinary) throws -> (TeXToken, TeXToken)? {
-        guard steps + 2 < cancellationCheckAt,
+        guard execution.untilPoll > 2,
               let (frame, first, second) = operandPair(use) else { return nil }
         try spend()
         frame.cursor += 2
         point = second.point
-        preservePollDistance(afterReading: 2)
+        execution.preservePollDistance(afterReading: 2)
         return (first, second)
     }
 
     func scanOperandPair(_ use: OperandPairUse = .ordinary) throws -> (TeXToken, TeXToken)? {
-        if steps + 2 < cancellationCheckAt { return try takeOperandPair(use) }
+        if execution.untilPoll > 2 { return try takeOperandPair(use) }
         guard operandPair(use) != nil else { return nil }
         // The ordinary reader checks the deadline at the exact operand. Only
         // after both reads succeed, account for one scanner operation and
         // retain the distance to the next poll. A hard limit never enters here.
         let first = try take("first operand")
         let second = try take("second operand")
-        steps -= 1
-        cancellationCheckAt -= 1
+        execution.combineOperandReads()
         return (first, second)
     }
 
@@ -950,7 +937,7 @@ final class EngineJob {
                 literal.append(limit - start, from: frame)
                 point = frame.appendGroupSlice(until: limit, to: &list)
                 if frame.cursor != limit { literal = ArgumentSpelling() }
-                preservePollDistance(afterReading: frame.cursor - start)
+                execution.preservePollDistance(afterReading: frame.cursor - start)
                 continue
             }
             // A plain token frame has no read actions before its end. Keep the
@@ -962,8 +949,7 @@ final class EngineJob {
                let frame = frames.last, frame.reader == nil, frame.optionExecution == nil {
                 let start = frame.cursor
                 let count = min(frame.nextBalancedArgumentStart(after: start) - start,
-                                cancellationCheckAt - steps - 1,
-                                inputBudget.stepLimit - steps - 1, 249_999 - list.count)
+                                execution.beforeNextCheck(limit: inputBudget.stepLimit), 249_999 - list.count)
                 var cursor = start
                 while cursor < start + count {
                     let token = frame.token(at: cursor)
@@ -981,7 +967,7 @@ final class EngineJob {
                     cursor += 1
                     if depth == 0 {
                         frame.cursor = cursor
-                        steps += cursor - start
+                        try spend(cursor - start)
                         point = token.point
                         return list
                     }
@@ -991,7 +977,7 @@ final class EngineJob {
                 }
                 if cursor > start {
                     frame.cursor = cursor
-                    steps += cursor - start
+                    try spend(cursor - start)
                     point = frame.token(at: cursor - 1).point
                     continue
                 }
@@ -1181,8 +1167,9 @@ final class EngineJob {
                 // character which starts a paragraph and triggers everypar.
                 if !preamble, !state.font.isNull, category != 10 || (state.tokenLists[12]?.isEmpty ?? true), let frame = frames.last {
                     while true {
-                        let untilPoll = cancellationCheckAt - steps
-                        let limit = min(untilPoll, inputBudget.stepLimit - steps - 1, Self.outputLimit - outputBytes)
+                        let untilPoll = execution.untilPoll
+                        let limit = min(untilPoll, execution.available(before: inputBudget.stepLimit),
+                                        Self.outputLimit - outputBytes)
                         guard let run = frame.appendLiteralRun(to: &pending, after: token.point,
                                                                categories: state.categories, limit: limit) else { break }
                         try spend(run.count)
@@ -1465,7 +1452,7 @@ final class EngineJob {
                 try spend()
                 let old = frame.cursor
                 point = frame.appendGroupSlice(until: old + count, to: &result)
-                preservePollDistance(afterReading: frame.cursor - old)
+                execution.preservePollDistance(afterReading: frame.cursor - old)
                 continue
             }
             guard var t = try raw() else { break }
@@ -1655,7 +1642,7 @@ final class EngineJob {
                     // and the two payloads are no longer copied and re-read.
                     try spend()
                     let reads = 12 + (args[1].isEmpty ? 0 : 1) + (args[2].isEmpty ? 0 : 1)
-                    preservePollDistance(afterReading: reads - 2)
+                    execution.preservePollDistance(afterReading: reads - 2)
                     try spend()
                     try spend()
                     // The two macros own the original argument arrays, and the tail
@@ -1671,7 +1658,7 @@ final class EngineJob {
                 if Self.cancellationInterval >= 16, args.isEmpty, let choice = selectedAssignment(body) {
                     try spend()
                     // Sixteen reads disappeared. Four remain on the frame.
-                    preservePollDistance(afterReading: 17 - choice.tests)
+                    execution.preservePollDistance(afterReading: 17 - choice.tests)
                     if choice.tests == 2 { try spend() }
                     try installTokenFrame(choice.frame, newlyAllocated: 0)
                     return
@@ -1822,7 +1809,7 @@ final class EngineJob {
                             let old = frame.cursor
                             let stop = min(end, old + Self.cancellationInterval)
                             point = frame.appendGroupSlice(until: stop, to: &found)
-                            preservePollDistance(afterReading: frame.cursor - old)
+                            execution.preservePollDistance(afterReading: frame.cursor - old)
                         }
                         continue
                     }
@@ -1842,7 +1829,7 @@ final class EngineJob {
                             let old = frame.cursor
                             let stop = min(end, old + Self.cancellationInterval)
                             point = frame.appendGroupSlice(until: stop, to: &found)
-                            preservePollDistance(afterReading: frame.cursor - old)
+                            execution.preservePollDistance(afterReading: frame.cursor - old)
                         }
                         continue
                     }
@@ -1856,7 +1843,7 @@ final class EngineJob {
                     literal.append(count, from: frame)
                     point = frame.appendGroupSlice(until: start + count, to: &found)
                     if frame.cursor != start + count { literal = ArgumentSpelling() }
-                    preservePollDistance(afterReading: frame.cursor - start)
+                    execution.preservePollDistance(afterReading: frame.cursor - start)
                     continue
                 }
             }
@@ -2352,9 +2339,9 @@ final class EngineJob {
                 try JobDeadline.check()
                 // Charge this bounded inspection, which consumes no input.
                 // Keep the next text-batch boundary at the same raw token.
-                let next = cancellationCheckAt
-                try spend()
-                cancellationCheckAt = next == Int.max ? next : next + 1
+                guard try execution.chargeInspection(limit: inputBudget.stepLimit) else {
+                    throw fail("TeX execution limit exceeded")
+                }
                 frame.indexShortRegisterText()
             }
             return true
@@ -2383,20 +2370,20 @@ final class EngineJob {
                 name.append(literal)
                 let next = frame.cursor + count
                 if next < frame.tokenCount, count < Self.cancellationInterval,
-                   !hasDefinedOuterMacro, steps + 1 < inputBudget.stepLimit {
+                   !hasDefinedOuterMacro, execution.available(before: inputBudget.stepLimit) >= 1 {
                     let end = frame.token(at: next)
                     if end.symbol == .control("endcsname"), !end.protected, !end.storedAfterNoexpand, !end.frozenRelax,
                        !end.alignmentEnd, end.alignmentRead == 0, end.spelling == .single,
                        isOriginalPrimitive(end) {
                         frame.cursor = next + 1
                         point = end.point
-                        preservePollDistance(afterReading: count + 1)
+                        execution.preservePollDistance(afterReading: count + 1)
                         break
                     }
                 }
                 frame.cursor = next
                 point = frame.token(at: next - 1).point
-                preservePollDistance(afterReading: count)
+                execution.preservePollDistance(afterReading: count)
                 continue
             }
             let token = try take("endcsname")
@@ -2445,7 +2432,7 @@ final class EngineJob {
                 // One bounded cursor jump replaces count calls to raw().
                 // No per-token scan or copy occurs during the jump.
                 try spend()
-                preservePollDistance(afterReading: count)
+                execution.preservePollDistance(afterReading: count)
                 frame.cursor += count
                 point = frame.token(at: frame.cursor - 1).point
                 continue

@@ -212,7 +212,7 @@ extension EngineJob {
             guard let combined = try result.adding(child.readGlue()) else { throw child.fail("Column top glue overflow") }
             result = combined
         }
-        try spend(child.steps)
+        try spend(child.execution.count)
         adoptFontIdentifiersAndMatches(from: child)
         return result
     }
