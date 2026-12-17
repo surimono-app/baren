@@ -51,6 +51,28 @@ struct ParagraphLineBox {
 
     var source: SourcePoint? { words.lazy.compactMap { $0.fragments.first?.source }.first }
 
+    /// Resolve the page margin only once the correct page is known. The
+    /// captured words inside a vbox are local to the unshifted line. Their
+    /// parent applies the indent later, but the reported width includes it.
+    struct HorizontalPosition {
+        let measure: LineMeasure
+        let lineOrigin: Int64
+        let paintOrigin: Int64
+        private let left: Int64
+        private let storedIndent: Int64
+
+        init(_ line: ParagraphLineBox, left: Int64, defaultWidth: Int64, packing: Bool) {
+            self.left = left
+            measure = line.selected.measure ?? LineMeasure(indentSP: 0, widthSP: defaultWidth)
+            storedIndent = packing ? measure.indentSP : 0
+            lineOrigin = left + measure.indentSP
+            paintOrigin = lineOrigin - storedIndent + (line.outerBox?.horizontalShift ?? 0)
+        }
+
+        func width(endingAt x: Int64) -> Int64 { x + storedIndent - left }
+        func excess(width: Int64) -> Int64 { width - measure.indentSP - measure.widthSP }
+    }
+
     /// The page builder records a nil contribution for visible running
     /// rules. Other outer material can be painted without a stored box.
     func widthContribution(measure: LineMeasure, paintedOuterWidth: Int64?, storedShift: Int64) -> Int64? {

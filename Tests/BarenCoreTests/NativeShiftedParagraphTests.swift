@@ -35,6 +35,10 @@ final class NativeShiftedParagraphTests: XCTestCase {
     private func compile(_ name: String) throws -> PageDocument {
         let input = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
             .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+        return try compile(input: input)
+    }
+
+    private func compile(input: String) throws -> PageDocument {
         let initial = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in
@@ -45,6 +49,34 @@ final class NativeShiftedParagraphTests: XCTestCase {
         """#
         return try Baren.compileProject(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
             maxPasses: 1, fontProfile: .computerModern).document
+    }
+
+    func testSignedIndentsFollowTheSelectedPhysicalPageMargins() throws {
+        // latex, pdflatex in DVI mode, platex and uplatex. A forced
+        // interline cut moves the second line onto the opposite margin.
+        for first in [1, 2] {
+            for packed in [false, true] {
+                let paragraph = #"""
+                \interlinepenalty=-10000\clubpenalty=0\widowpenalty=0
+                \rightskip=0pt plus1fil\pretolerance10000\relax
+                \parshape=2 -7.125pt 36pt 9.375pt 40pt
+                \noindent Ag\write16{PFX:A=\thepage}\penalty-10000 B\write16{PFX:B=\thepage}y\par
+                """#
+                let body = packed ? #"\setbox2=\vbox{"# + paragraph + #"}\unvbox2"# : paragraph
+                let source = #"""
+                \documentclass{probe}\makeatletter\@twosidetrue\makeatother
+                \pagestyle{empty}\parskip=0pt\parindent=6pt\oddsidemargin=62pt\evensidemargin=41pt
+                \begin{document}\setcounter{page}{\#(first)}
+                \#(body)
+                \end{document}
+                """#
+                let doc = try compile(input: source)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ag", "By"])
+                let starts = try doc.pages.map { try XCTUnwrap($0.runs.first?.xSP) }
+                XCTAssertEqual(starts, first == 1 ? [8_332_575, 8_037_663] : [6_956_319, 9_413_919])
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:A=\(first)", "PFX:B=\(first + 1)"])
+            }
+        }
     }
 
     func testSignedLineShiftsAndOutputOwnershipMatchTheIndependentOriginal() throws {

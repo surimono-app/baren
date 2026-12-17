@@ -76,6 +76,35 @@ final class ParagraphLineBoxTests: XCTestCase {
         XCTAssertEqual(box.widthContribution(measure: measure, paintedOuterWidth: 8, storedShift: 0), 8)
     }
 
+    func testStoredIndentIsAppliedOnceInBothCoordinateSystems() {
+        for indent: Int64 in [-9, 0, 19] {
+            let shape = LineMeasure(indentSP: indent, widthSP: 43)
+            let selected = ParagraphLinePlan.Line(range: 0..<1, measure: shape, adjustment: nil, margins: nil)
+            let line = ParagraphLineBox(selected, in: [ParagraphWord()], outerBox: nil)
+            for packed in [true, false] {
+                let position = ParagraphLineBox.HorizontalPosition(line, left: 91, defaultWidth: 100, packing: packed)
+                XCTAssertEqual(position.measure, shape)
+                XCTAssertEqual(position.lineOrigin, 91 + indent)
+                XCTAssertEqual(position.paintOrigin, packed ? 91 : 91 + indent)
+                let width = position.width(endingAt: position.paintOrigin + 44)
+                XCTAssertEqual(width, 44 + indent)
+                XCTAssertEqual(position.excess(width: width), 1)
+            }
+        }
+    }
+
+    func testStoredBoxShiftDoesNotMoveTheLineOriginOrTheMargin() {
+        var saved = StoredHorizontalBox(id: 1, material: 1, writes: [], width: 28, height: 11, depth: 2)
+        saved.placement = .paragraph(indent: -5)
+        let selected = ParagraphLinePlan.Line(range: 0..<1, measure: nil, adjustment: nil, margins: nil)
+        let line = ParagraphLineBox(selected, in: [ParagraphWord()], outerBox: saved)
+        let position = ParagraphLineBox.HorizontalPosition(line, left: 93, defaultWidth: 44, packing: false)
+        XCTAssertEqual(position.measure, LineMeasure(indentSP: 0, widthSP: 44))
+        XCTAssertEqual(position.lineOrigin, 93)
+        XCTAssertEqual(position.paintOrigin, 88)
+        XCTAssertEqual(position.width(endingAt: 88 + 28), 23)
+    }
+
     func testEditedRegisterDimensionsAndRunningRuleExtentSurvivePlacement() {
         var saved = StoredHorizontalBox(id: 1, material: 1, writes: [], width: 27, height: -3, depth: -1)
         saved.placement = .paragraph(indent: 4)
