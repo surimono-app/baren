@@ -75,8 +75,7 @@ extension EngineJob {
         let continuation = Array(body.dropFirst(5))
         // This slice becomes a new literal body array even when the following
         // replacement can share a splice. Account for that real copy as well.
-        allocated += continuation.count
-        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+        try chargeExpansion(continuation.count)
         try installMacroReplacement(continuation, arguments: arguments)
         try spend()
         try JobDeadline.check()

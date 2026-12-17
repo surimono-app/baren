@@ -43,11 +43,11 @@ final class ExpandedRegisterPrefixTests: XCTestCase {
             for target in [231, 232, 233] {
                 let fast = try job(program), normal = try job(program)
                 normal.afterAssignmentToken = normal.controlToken("defer")
-                let a = fast.allocated, b = normal.allocated
+                let a = fast.expansion.allocated, b = normal.expansion.allocated
                 let x = fast.steps, y = normal.steps
                 try fast.assignTokenList(target, global: false)
                 try normal.assignTokenList(target, global: false)
-                XCTAssertEqual(fast.allocated - a, normal.allocated - b)
+                XCTAssertEqual(fast.expansion.allocated - a, normal.expansion.allocated - b)
                 XCTAssertLessThan(fast.steps - x, normal.steps - y)
                 XCTAssertEqual(identity(fast, target), identity(normal, target))
                 XCTAssertEqual(try fast.take("tail").symbol, .control("done"))
@@ -89,15 +89,15 @@ final class ExpandedRegisterPrefixTests: XCTestCase {
                 engine.frames = [TeXFrame(copy)]
             case "short": engine.frames = [TeXFrame((1..<11).map { original.token(at: $0) })]
             case "poll": engine.cancellationCheckAt = engine.steps + 8
-            case "budget": engine.allocated = 4_999_999
+            case "budget": engine.expansion = .init(allocated: 5_000_000)
             default: break
             }
             let frame = try XCTUnwrap(engine.frames.last)
-            let position = frame.cursor, steps = engine.steps, allocated = engine.allocated
+            let position = frame.cursor, steps = engine.steps, allocated = engine.expansion.allocated
             XCTAssertNil(try engine.expandedRegisterPrefix(), scenario)
             XCTAssertEqual(frame.cursor, position)
             XCTAssertEqual(engine.steps, steps)
-            XCTAssertEqual(engine.allocated, allocated)
+            XCTAssertEqual(engine.expansion.allocated, allocated)
         }
     }
 
@@ -106,7 +106,7 @@ final class ExpandedRegisterPrefixTests: XCTestCase {
             let engine = try job(two)
             let before = identity(engine, 231)
             if cause == "work" { engine.steps = EngineJob.baseStepLimit - 3 }
-            if cause == "allocation" { engine.allocated = 4_999_999 }
+            if cause == "allocation" { engine.expansion = .init(allocated: 4_999_999) }
             if cause == "missing" {
                 let frame = try XCTUnwrap(engine.frames.last)
                 engine.frames = [TeXFrame((0..<12).map { frame.token(at: $0) })]

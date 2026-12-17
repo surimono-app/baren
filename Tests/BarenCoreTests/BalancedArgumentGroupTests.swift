@@ -461,7 +461,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
                           + parameter(1) + [character("#", category: 6), character("#", category: 6)])
         let shared = try prepare(body: body, arguments: [first, second])
         let flat = try flattenedCopy(of: shared)
-        XCTAssertEqual(shared.allocated, try XCTUnwrap(shared.frames.last).tokenCount)
+        XCTAssertEqual(shared.expansion.allocated, try XCTUnwrap(shared.frames.last).tokenCount)
         let before = shared.steps
         same(try readGroup(shared), try readGroup(flat))
         XCTAssertLessThan(shared.steps - before, flat.steps)
@@ -480,7 +480,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
             let before = shared.steps
             same(try shared.groupBody(), try flat.groupBody())
             XCTAssertLessThan(shared.steps - before, flat.steps)
-            XCTAssertEqual(shared.allocated, 0)
+            XCTAssertEqual(shared.expansion.allocated, 0)
         }
     }
 
@@ -619,7 +619,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
         let engine = job()
         let contents = Array(repeating: character("A"), count: 100)
         engine.frames = [TeXFrame(braces(contents))]
-        engine.allocated = 4_999_999
+        engine.expansion = .init(allocated: 4_999_999)
         // More than 64 slices retain a real materialized replacement. Its
         // charge is still enforced; bounded shared slices have separate tests.
         let body = (0..<65).flatMap { _ in parameter(1) }
@@ -627,7 +627,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
             body: braces(body), optionalFirst: nil))) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(engine.allocated, 5_006_501)
+        XCTAssertEqual(engine.expansion.allocated, 5_006_501)
     }
 
     func testCopyWorkStillHonorsTheExecutionLimit() throws {
@@ -710,14 +710,14 @@ final class BalancedArgumentGroupTests: XCTestCase {
         let shared = try prepare(body: braces(body), arguments: [[character("A"), character("B")]])
         let flat = try flattenedCopy(of: shared)
         XCTAssertEqual(shared.frames.last?.balancedArguments.count, occurrences)
-        XCTAssertEqual(shared.allocated, occurrences * 3 + 2)
+        XCTAssertEqual(shared.expansion.allocated, occurrences * 3 + 2)
         let actual = try readGroup(shared), expected = try readGroup(flat)
         XCTAssertEqual(actual.count, occurrences * 3)
         XCTAssertEqual(actual.count, expected.count)
         XCTAssertTrue(zip(actual, expected).allSatisfy { $0.symbol == $1.symbol && $0.point == $1.point })
         XCTAssertEqual(shared.point, flat.point)
         XCTAssertEqual(shared.frames.last?.cursor, flat.frames.last?.cursor)
-        XCTAssertEqual(shared.allocated, occurrences * 3 + 2)
+        XCTAssertEqual(shared.expansion.allocated, occurrences * 3 + 2)
     }
 
 
@@ -748,7 +748,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
         let frame = try XCTUnwrap(job.frames.last)
         XCTAssertNil(frame.verifiedGroups)
         let flat = try flattenedCopy(of: job)
-        let allocated = job.allocated
+        let allocated = job.expansion.allocated
         job.cancellationCheckAt = job.steps + 5
         flat.cancellationCheckAt = 5
         for _ in 0..<2 {
@@ -762,7 +762,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
             XCTAssertEqual(job.point, flat.point)
             XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
             XCTAssertEqual(frame.cursor, start + tokens.count + 2)
-            XCTAssertEqual(job.allocated, allocated)
+            XCTAssertEqual(job.expansion.allocated, allocated)
         }
         XCTAssertEqual(try job.raw()?.symbol, character("!").symbol)
         frame.cursor = 1
@@ -908,7 +908,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
                 let ordinary = try prepare(body: body, arguments: arguments)
                 let frame = try XCTUnwrap(fast.frames.last)
                 XCTAssertNotNil(frame.verifiedGroups)
-                XCTAssertEqual(fast.allocated, ordinary.allocated)
+                XCTAssertEqual(fast.expansion.allocated, ordinary.expansion.allocated)
                 for engine in [fast, ordinary] { engine.cancellationCheckAt = engine.steps + distance }
                 let actual = try readGroup(fast), expected = try readGroup(ordinary)
                 if distance == 1 { same(actual, expected) }
@@ -1011,7 +1011,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
             for distance in [1, 5, 1024] {
                 let fast = try indexed(body, arguments: arguments)
                 let slow = try flattenedCopy(of: fast)
-                let start = fast.steps, allocation = fast.allocated
+                let start = fast.steps, allocation = fast.expansion.allocated
                 fast.cancellationCheckAt = start + distance
                 slow.cancellationCheckAt = distance
                 let result = try fast.delimitedArgument([stop], allowParagraph: false)
@@ -1020,7 +1020,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
                 XCTAssertEqual(fast.frames.last?.cursor, slow.frames.last?.cursor)
                 XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
                 XCTAssertLessThan(fast.steps - start, slow.steps)
-                XCTAssertEqual(fast.allocated, allocation)
+                XCTAssertEqual(fast.expansion.allocated, allocation)
                 XCTAssertEqual(try fast.raw()?.symbol, tail.symbol)
             }
         }
@@ -1184,8 +1184,8 @@ final class BalancedArgumentGroupTests: XCTestCase {
         XCTAssertNil(frame.segmentedTokens)
         XCTAssertTrue(frame.balancedArguments.isEmpty)
         XCTAssertNotNil(frame.verifiedGroups)
-        XCTAssertEqual(fast.allocated, frame.tokenCount)
-        XCTAssertEqual(fast.allocated, ordinary.allocated)
+        XCTAssertEqual(fast.expansion.allocated, frame.tokenCount)
+        XCTAssertEqual(fast.expansion.allocated, ordinary.expansion.allocated)
         same(try readGroup(fast), try readGroup(ordinary))
         XCTAssertEqual(fast.point, ordinary.point)
         XCTAssertEqual(fast.cancellationCheckAt - fast.steps, ordinary.cancellationCheckAt - ordinary.steps)
@@ -1227,10 +1227,10 @@ final class BalancedArgumentGroupTests: XCTestCase {
             for engine in [fast, flat] {
                 try surround(engine, before: opening, after: closing)
                 engine.cancellationCheckAt = engine.steps + 8
-                let start = engine.steps, allocation = engine.allocated
+                let start = engine.steps, allocation = engine.expansion.allocated
                 same(try readGroup(engine), opening + body + closing)
                 XCTAssertEqual(engine.steps - start, 4 + (nested ? 2 : 0) + (engine === fast ? 1 : body.count))
-                XCTAssertEqual(engine.allocated, allocation)
+                XCTAssertEqual(engine.expansion.allocated, allocation)
                 XCTAssertEqual(engine.point.column, 900)
                 XCTAssertEqual(try engine.raw()?.symbol, character("!").symbol)
             }

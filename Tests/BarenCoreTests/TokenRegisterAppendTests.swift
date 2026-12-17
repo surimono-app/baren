@@ -89,9 +89,15 @@ final class TokenRegisterAppendTests: XCTestCase {
 
     func testAppendStillHonorsCumulativeAllocationAndGroupLimits() throws {
         let exhausted = try prepared("old")
-        exhausted.allocated = 5_000_000
-        XCTAssertThrowsError(try exhausted.executeTokenRegisterAppend(XCTUnwrap(exhausted.raw()))) {
-            XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
+        exhausted.expansion = .init(allocated: 5_000_000)
+        let first = try XCTUnwrap(exhausted.raw())
+        let frame = try XCTUnwrap(exhausted.frames.last)
+        let registerPoint = frame.token(at: frame.cursor + 4).point
+        exhausted.point = SourcePoint(file: "caller.tex", line: 2, column: 4)
+        XCTAssertNotEqual(registerPoint, exhausted.point)
+        XCTAssertThrowsError(try exhausted.executeTokenRegisterAppend(first)) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "TeX expansion limit exceeded")
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.point, registerPoint)
         }
         let fused = try prepared(String(repeating: "x", count: 249_990), tail: String(repeating: "y", count: 10))
         let original = try prepared(String(repeating: "x", count: 249_990), tail: String(repeating: "y", count: 10))

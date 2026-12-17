@@ -76,7 +76,7 @@ final class MacroAppendTests: XCTestCase {
 
     func testBulkCopiesStillConsumeCumulativeAllocationBudget() throws {
         let job = try Self.preparedAppendJob()
-        job.allocated = 4_999_999
+        job.expansion = .init(allocated: 4_999_999)
         XCTAssertThrowsError(try job.executeUnexpandedMacroAppend(job.controlToken("append"))) { error in
             XCTAssertTrue(String(describing: error).contains("TeX expansion limit exceeded"))
         }

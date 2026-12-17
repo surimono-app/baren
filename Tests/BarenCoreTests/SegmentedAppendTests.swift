@@ -168,14 +168,14 @@ final class SegmentedAppendTests: XCTestCase {
         for (length, transfers) in inputs {
             let other = try setup()
             let before = other.steps
-            other.allocated = 0
+            other.expansion = .init()
             try append(String(repeating: "A", count: length), to: other)
-            XCTAssertEqual(other.allocated, length + 37)
+            XCTAssertEqual(other.expansion.allocated, length + 37)
             // Read the target and group, transfer the payload, then assign it.
             XCTAssertEqual(other.steps - before, 1 + 2 + length + transfers + 1)
             XCTAssertEqual(try result(other).body.count, 37 + length)
         }
-        job.allocated = 5_000_000 - 2049
+        job.expansion = .init(allocated: 5_000_000 - 2049)
         XCTAssertThrowsError(try append(String(repeating: "A", count: 2049), to: job)) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
@@ -185,7 +185,7 @@ final class SegmentedAppendTests: XCTestCase {
     func testSharedPrefixAndExecutingFrameSurviveLaterAssignments() throws {
         let job = try setup()
         let prefix = try XCTUnwrap(result(job).body.plain)
-        job.allocated = 4_999_999
+        job.expansion = .init(allocated: 4_999_999)
         try append("B", to: job)
         let first = try result(job)
         let table = try XCTUnwrap(first.body.segments)
@@ -195,19 +195,19 @@ final class SegmentedAppendTests: XCTestCase {
                 XCTAssertEqual(original.baseAddress, shared.baseAddress)
             }
         }
-        XCTAssertEqual(job.allocated, 5_000_000)
+        XCTAssertEqual(job.expansion.allocated, 5_000_000)
         try job.macroCall(first)
         let frame = try XCTUnwrap(job.frames.last)
         XCTAssertTrue(frame.segmentedTokens === table)
-        XCTAssertEqual(job.allocated, 5_000_000)
+        XCTAssertEqual(job.expansion.allocated, 5_000_000)
         XCTAssertThrowsError(try append("C", to: job)) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(job.allocated, 5_000_002, "The previous short tail was copied as well")
+        XCTAssertEqual(job.expansion.allocated, 5_000_002, "The previous short tail was copied as well")
         XCTAssertTrue(try result(job).body.segments === table)
-        job.allocated = 0
+        job.expansion = .init()
         try append("C", to: job)
-        XCTAssertEqual(job.allocated, 2)
+        XCTAssertEqual(job.expansion.allocated, 2)
         XCTAssertEqual(try result(job).body.last?.symbol.literal, "C")
         XCTAssertEqual(frame.tokenCount, 38)
         for i in [37, 0, 36, 37, 2] {
@@ -221,10 +221,10 @@ final class SegmentedAppendTests: XCTestCase {
         let job = try setup()
         try append("B", to: job)
         let table = try XCTUnwrap(result(job).body.segments)
-        job.allocated = 5_000_000
+        job.expansion = .init(allocated: 5_000_000)
         try append("", to: job)
         XCTAssertTrue(try result(job).body.segments === table)
-        XCTAssertEqual(job.allocated, 5_000_000)
+        XCTAssertEqual(job.expansion.allocated, 5_000_000)
     }
 
     func testContiguousConsumerPaysOnceAndMutationDoesNotChangeAliases() throws {
@@ -235,14 +235,14 @@ final class SegmentedAppendTests: XCTestCase {
         XCTAssertEqual(saved.body.count, 39)
         XCTAssertEqual(saved.appendUnexpandedTokenCount, 38)
         XCTAssertNotNil(saved.body.segments)
-        job.allocated = 5_000_000 - saved.body.count + 1
+        job.expansion = .init(allocated: 5_000_000 - saved.body.count + 1)
         XCTAssertThrowsError(try job.macroCall(saved)) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(job.allocated, 5_000_001)
-        job.allocated = 0
+        XCTAssertEqual(job.expansion.allocated, 5_000_001)
+        job.expansion = .init()
         try job.macroCall(saved)
-        XCTAssertEqual(job.allocated, saved.body.count)
+        XCTAssertEqual(job.expansion.allocated, saved.body.count)
         let frame = try XCTUnwrap(job.frames.last)
         XCTAssertEqual(frame.tokenCount, 38)
         XCTAssertEqual(frame.token(at: 37).symbol.category, 6)
@@ -251,7 +251,7 @@ final class SegmentedAppendTests: XCTestCase {
         try updated.body.tokens(in: job).withUnsafeBufferPointer { current in
             array.withUnsafeBufferPointer { cached in XCTAssertEqual(cached.baseAddress, current.baseAddress) }
         }
-        XCTAssertEqual(job.allocated, saved.body.count)
+        XCTAssertEqual(job.expansion.allocated, saved.body.count)
         try updated.editBody(in: job) { $0.removeLast(2) }
         XCTAssertNil(updated.appendUnexpandedTokenCount)
         XCTAssertNil(updated.body.segments)
@@ -264,7 +264,7 @@ final class SegmentedAppendTests: XCTestCase {
     func testGrowingTableRemainsBoundedAndPreservesEveryEncodedToken() throws {
         let job = try setup()
         var expected = try result(job).body.map(\.symbol)
-        job.allocated = 0
+        job.expansion = .init()
         for i in 0..<400 {
             let count = (i * 7) % 19 + 1
             let suffix = (i % 13 == 0) ? "#" : "Z"
@@ -280,7 +280,7 @@ final class SegmentedAppendTests: XCTestCase {
             XCTAssertEqual(macro.body.count, expected.count)
         }
         XCTAssertEqual(try result(job).body.map(\.symbol), expected)
-        XCTAssertLessThan(job.allocated, 20 * expected.count)
+        XCTAssertLessThan(job.expansion.allocated, 20 * expected.count)
     }
 
     func testInheritedDefinitionsDoNotShareAContiguousAllocationOrCursor() throws {
@@ -288,21 +288,22 @@ final class SegmentedAppendTests: XCTestCase {
         try append("#", to: parent)
         let original = try result(parent)
         let child = EngineJob(project: .memory([:]))
+        XCTAssertGreaterThan(parent.expansion.allocated, 0)
         child.inheritTeXState(from: parent)
         let inherited = try result(child)
         XCTAssertTrue(original.body.segments === inherited.body.segments)
         let count = original.body.count
-        child.allocated = 0
+        XCTAssertEqual(child.expansion.allocated, 0)
         let materialized = try inherited.body.tokens(in: child)
-        XCTAssertEqual(child.allocated, count)
-        parent.allocated = 5_000_000 - count + 1
+        XCTAssertEqual(child.expansion.allocated, count)
+        parent.expansion = .init(allocated: 5_000_000 - count + 1)
         XCTAssertThrowsError(try original.body.tokens(in: parent))
-        XCTAssertEqual(parent.allocated, 5_000_001)
+        XCTAssertEqual(parent.expansion.allocated, 5_000_001)
         _ = try inherited.body.tokens(in: child)
-        XCTAssertEqual(child.allocated, count)
-        parent.allocated = 0
+        XCTAssertEqual(child.expansion.allocated, count)
+        parent.expansion = .init()
         let other = try original.body.tokens(in: parent)
-        XCTAssertEqual(parent.allocated, count)
+        XCTAssertEqual(parent.expansion.allocated, count)
         materialized.withUnsafeBufferPointer { a in
             other.withUnsafeBufferPointer { b in XCTAssertNotEqual(a.baseAddress, b.baseAddress) }
         }
@@ -334,13 +335,13 @@ final class SegmentedAppendTests: XCTestCase {
             let job = try self.setup()
             try self.append("#", to: job)
             let saved = try self.result(job)
-            job.allocated = 0
+            job.expansion = .init()
             withUnsafeCurrentTask { $0?.cancel() }
             do {
                 _ = try saved.body.tokens(in: job)
                 XCTFail("A cancelled copy must not be installed")
             } catch is CancellationError { }
-            XCTAssertEqual(job.allocated, 0)
+            XCTAssertEqual(job.expansion.allocated, 0)
         }
         try await task.value
     }

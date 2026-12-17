@@ -143,7 +143,7 @@ final class BranchLiteralTests: XCTestCase {
             XCTAssertEqual(try indexed.raw()?.symbol, try baseline.raw()?.symbol)
         }
         XCTAssertEqual(indexed.steps, baseline.steps)
-        XCTAssertEqual(indexed.allocated, baseline.allocated)
+        XCTAssertEqual(indexed.expansion.allocated, baseline.expansion.allocated)
         indexed.frames = [TeXFrame([token(.control("par"))])]
         XCTAssertThrowsError(try indexed.macroCall(macro)) {
             XCTAssertTrue(String(describing: $0).contains("Paragraph ended"))
@@ -229,7 +229,7 @@ final class BranchLiteralTests: XCTestCase {
 
     func testBoundedJumpsKeepStepAndAllocationLimitsAndLastSourcePosition() throws {
         let engine = try prepared(letters(64) + [token(.control("relax"))] + letters(64) + [end])
-        let allocations = engine.allocated
+        let allocations = engine.expansion.allocated
         engine.steps = EngineJob.baseStepLimit - 2
         engine.cancellationCheckAt = Int.max
         XCTAssertThrowsError(try engine.skipBranch(stopAtElse: true)) {
@@ -238,7 +238,7 @@ final class BranchLiteralTests: XCTestCase {
         XCTAssertEqual(engine.steps, EngineJob.baseStepLimit)
         XCTAssertEqual(engine.frames.last?.cursor, 64)
         XCTAssertEqual(engine.point.column, 64)
-        XCTAssertEqual(engine.allocated, allocations)
+        XCTAssertEqual(engine.expansion.allocated, allocations)
         XCTAssertEqual(EngineJob.maximumStepLimit, 8_000_000)
     }
 

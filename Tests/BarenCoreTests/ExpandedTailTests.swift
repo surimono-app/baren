@@ -57,7 +57,7 @@ final class ExpandedTailTests: XCTestCase {
 
     func testTransferKeepsAllocationAndExpandedBodyBudgets() throws {
         let job = try Self.preparedTransferJob()
-        job.allocated = 4_999_999
+        job.expansion = .init(allocated: 4_999_999)
         var result: [TeXToken] = []
         XCTAssertThrowsError(try job.transferUnexpandedMacroBody(to: &result)) { error in
             XCTAssertTrue(String(describing: error).contains("TeX expansion limit exceeded"))
@@ -74,11 +74,11 @@ final class ExpandedTailTests: XCTestCase {
     func testIneligiblePatternDoesNotConsumeInput() throws {
         let job = try Self.preparedTransferJob()
         job.frames[0].tokens[0] = job.controlToken("relax")
-        let allocated = job.allocated
+        let allocated = job.expansion.allocated
         var result: [TeXToken] = []
         XCTAssertFalse(try job.transferUnexpandedMacroBody(to: &result))
         XCTAssertEqual(job.frames[0].cursor, 0)
-        XCTAssertEqual(job.allocated, allocated)
+        XCTAssertEqual(job.expansion.allocated, allocated)
         XCTAssertTrue(result.isEmpty)
     }
 

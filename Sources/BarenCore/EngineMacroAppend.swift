@@ -148,8 +148,7 @@ extension EngineJob {
                 guard prefixCount + body.count <= 250_000 else { return try interpretOriginalBody() }
             }
         }
-        allocated += body.count
-        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+        try chargeExpansion(body.count)
         try spend(markerFree ? 1 : payload.count + 1)
         try JobDeadline.check()
 
@@ -226,8 +225,7 @@ extension EngineJob {
         point = target.point
         // The old path allocates the expanded macro body and a one-token input
         // containing the delayed opening brace. Keep that cumulative budget.
-        allocated += decodedCount + 1
-        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+        try chargeExpansion(decodedCount + 1)
         try spend(4)
         try JobDeadline.check()
         frame.cursor += 4

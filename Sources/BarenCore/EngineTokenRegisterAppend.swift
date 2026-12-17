@@ -39,8 +39,7 @@ extension EngineJob {
         // The merged token array still consumes the old prefix's allocation
         // budget. Only the generated prefix's second dispatch/scan disappears;
         // the five input tokens and the new tail retain their ordinary charge.
-        allocated += prefix.count
-        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded", at: source.point) }
+        try chargeExpansion(prefix.count, at: source.point)
         try spend(5)
         try JobDeadline.check()
         textGroupBoundary()

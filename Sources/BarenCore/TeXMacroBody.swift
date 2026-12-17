@@ -34,8 +34,7 @@ struct MacroBodyCache {
     mutating func materialize(_ source: TeXTokenSegments, in job: EngineJob) throws -> [TeXToken] {
         if let entry = entries.first(where: { $0.source === source }) { return entry.tokens }
         try JobDeadline.check()
-        job.allocated += source.count
-        guard job.allocated <= 5_000_000 else { throw job.fail("TeX expansion limit exceeded") }
+        try job.chargeExpansion(source.count)
         var tokens: [TeXToken] = []
         tokens.reserveCapacity(source.count)
         for slice in source.slices {

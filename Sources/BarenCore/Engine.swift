@@ -357,7 +357,7 @@ final class EngineJob {
     static let cancellationInterval = 1024
     static let conditionalNestingLimit = 512
     var cancellationCheckAt = EngineJob.cancellationInterval
-    var allocated = 0
+    var expansion = ExpansionBudget()
     var macroBodyCache = MacroBodyCache()
     var sourceBytes = 0
     var outputBytes = 0
@@ -650,8 +650,8 @@ final class EngineJob {
         // TeX releases a consumed macro replacement before installing the next
         // one. A loop with a tail call needs no additional return frame.
         while frames.last?.canFinishBeforeExpansion == true { frames.removeLast() }
-        allocated += newlyAllocated
-        guard allocated <= 5_000_000, frames.count < 512 else { throw fail("TeX expansion limit exceeded") }
+        try chargeExpansion(newlyAllocated)
+        guard frames.count < 512 else { throw fail("TeX expansion limit exceeded") }
         frames.append(frame)
     }
 

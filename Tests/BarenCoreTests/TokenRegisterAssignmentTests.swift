@@ -149,15 +149,15 @@ final class TokenRegisterAssignmentTests: XCTestCase {
         let call = String(repeating: "x", count: 8_000) + #"\Stop{tail}"#
         let fused = try prepared(call), original = try prepared(call)
         let fusedSteps = fused.steps, originalSteps = original.steps
-        let fusedAllocated = fused.allocated, originalAllocated = original.allocated
+        let fusedAllocated = fused.expansion.allocated, originalAllocated = original.expansion.allocated
         XCTAssertTrue(try fused.executeTokenRegisterAssignment(fused.controlToken("store"), macro: macro(fused)))
         try original.macroCall(macro(original))
         // Returning past the exhausted prefix also exposes the validated
         // argument to the ordinary balanced reader. Both paths avoid replay,
         // leaving just the ordinary scanner's fixed overhead. The fused
         // installation still charges for its actual continuation copy.
-        XCTAssertEqual(original.allocated, originalAllocated)
-        XCTAssertEqual(fused.allocated - fusedAllocated, try macro(fused).body.count - 5)
+        XCTAssertEqual(original.expansion.allocated, originalAllocated)
+        XCTAssertEqual(fused.expansion.allocated - fusedAllocated, try macro(fused).body.count - 5)
         try drainOrdinary(fused); try drainOrdinary(original)
         XCTAssertEqual(identity(fused.state.tokenLists[232] ?? []), identity(original.state.tokenLists[232] ?? []))
         XCTAssertEqual(fused.messages, original.messages)
@@ -170,7 +170,7 @@ final class TokenRegisterAssignmentTests: XCTestCase {
     func testContinuationCopyStillUsesTheCumulativeAllocationBudget() throws {
         let job = try prepared()
         let definition = try macro(job)
-        job.allocated = 5_000_000 - (definition.body.count - 5) + 1
+        job.expansion = .init(allocated: 5_000_000 - (definition.body.count - 5) + 1)
         XCTAssertThrowsError(try job.executeTokenRegisterAssignment(job.controlToken("store"), macro: definition)) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
