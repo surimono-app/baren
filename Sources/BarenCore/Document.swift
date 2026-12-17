@@ -217,6 +217,14 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var dviHyperrefDefaultA4: Bool? = nil
     /// Reader-only physical placement warnings. Omitted when none were found.
     public internal(set) var readerPaperWarnings: [ReaderPaperWarning]? = nil
+
+    /// Decoding alone does not establish that the exporter understands
+    /// the layout. Codable can discard fields from a newer format.
+    func validateExportFormat() throws {
+        guard version == 1, units == "sp" else {
+            throw BarenError("Unsupported Baren page document: expected version 1 and units sp")
+        }
+    }
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -585,6 +593,7 @@ public enum Baren {
     }
 
     public static func json(_ document: PageDocument) throws -> Data {
+        try document.validateExportFormat()
         try verifyResolvedPaint(document)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -671,6 +680,7 @@ public enum Baren {
     public static func html(_ document: PageDocument, newTX: NewTXDisplayCatalog?,
                             psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
                             bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
+        try document.validateExportFormat()
         // A caller may have decoded and edited the link table. Recompute
         // its device rectangles from the actual paint order before handing
         // a hit area to the DOM, even for repeated links to the same name.

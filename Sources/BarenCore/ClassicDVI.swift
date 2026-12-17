@@ -490,6 +490,7 @@ private struct ClassicDVIWriter {
     }
 
     mutating func encode(_ document: PageDocument) throws -> Data {
+        try document.validateExportFormat()
         guard document.rasterImages?.isEmpty != false, !document.pages.contains(where: { $0.images?.isEmpty == false }) else {
             throw error("PDF images cannot be represented by Classic DVI")
         }
