@@ -20,6 +20,63 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testUnboxedParagraphWritesFollowEveryForcedPage() throws {
+        let setup = #"\count170=0\relax"#
+        let output = #"\global\advance\count170 by1\typeout{PFX:o:\number\outputpenalty:\the\count170}"#
+        let boxes = #"""
+        \parindent=0pt
+        \setbox2=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+        \parshape=1 -1.25pt 29pt \noindent Ag\write16{PFX:box=\the\count170}\par}
+        \setbox0=\vbox{\unvcopy2\penalty-10018\unvcopy2\penalty-10019\unvcopy2}
+        \noindent C\par
+        """#
+        func check(_ input: String, _ routine: String, pages: [String], trace: [String]) throws {
+            let doc = try compile(boxes + input + #"\noindent Z\par"#, routine: output + routine, setup: setup)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, trace)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages)
+            for page in doc.pages {
+                let positions = page.runs.filter { $0.text.hasPrefix("A") }.map(\.xSP)
+                XCTAssertEqual(positions, Array(repeating: Int64(4_654_367), count: positions.count))
+            }
+        }
+        let first = "PFX:o:-10018:1", second = "PFX:o:-10019:2", last = "PFX:o:-10000:3"
+        try check(#"\unvbox0"#, #"\shipout\box255"#, pages: ["CAg", "Ag", "AgZ"],
+                  trace: [first, "PFX:box=1", second, "PFX:box=2", last, "PFX:box=3"])
+        try check(#"\unvbox0"#, #"\count170=3\shipout\copy255\count170=7\shipout\box255"#,
+                  pages: ["CAg", "CAg", "Ag", "Ag", "AgZ", "AgZ"],
+                  trace: [first, second, last].flatMap { [$0, "PFX:box=3", "PFX:box=7"] })
+        try check(#"\unvcopy0\unvbox0"#, #"\shipout\box255"#, pages: ["CAg", "Ag", "AgAg", "Ag", "AgZ"],
+                  trace: [first, "PFX:box=1", second, "PFX:box=2", "PFX:o:-10018:3", "PFX:box=3",
+                          "PFX:box=3", "PFX:o:-10019:4", "PFX:box=4", "PFX:o:-10000:5", "PFX:box=5"])
+    }
+
+    func testUnboxedFileWritesAreExpandedAtShipoutOrDiscardedWithThePage() throws {
+        for (finish, expected) in [(#"\shipout\box255"#, "box=1\nbox=2\nbox=3\n"), (#"\setbox7=\box255"#, "")] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\parindent=0pt
+            \makeatletter\newtoks\SavedOutput\SavedOutput=\output
+            \count170=0\relax
+            \output{\global\advance\count170 by1\typeout{PFX:o=\number\outputpenalty}\#(finish)}
+            \begin{document}
+            \immediate\openout5=side.dat
+            \setbox2=\vbox{\hsize=35pt\rightskip=0pt plus1fil\pretolerance=10000\relax
+            \noindent Ag\write5{box=\the\count170}\par}
+            \setbox0=\vbox{\unvcopy2\penalty-10018\unvcopy2\penalty-10019\unvcopy2}
+            \noindent C\par\unvbox0\noindent Z\par
+            \newpage\output\SavedOutput
+            \noindent Kept\par\newpage\immediate\closeout5\end{document}
+            """#
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                                  maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:o=-10018", "PFX:o=-10019", "PFX:o=-10000"], finish)
+            XCTAssertEqual(result.auxiliary.files["side.dat"], expected, finish)
+            XCTAssertFalse(result.document.messages.contains { $0.contains("box=") }, finish)
+            XCTAssertEqual(result.document.pages.map { $0.runs.map(\.text).joined() },
+                           expected.isEmpty ? ["Kept"] : ["CAg", "Ag", "AgZ", "Kept"], finish)
+        }
+    }
+
     func testAdjacentUnboxesPreserveSingleAndRepeatedPageBreaks() throws {
         let ping = #"\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0"#
         let cut = #"\penalty-10016 "#
