@@ -85,7 +85,8 @@ struct PageBreakPoint {
     var outputPenalty: Int64 { atGlue ? PageBreakCost.forbidden : penalty }
     // Page_total absorbs the held box depth when glue or a kern enters.
     // This observation is separate from the layout's baseline arithmetic.
-    var contributedDepth: Int64 = 0
+    var absorbedDepth: Int64?
+    var contributedDepth: Int64 { absorbedDepth ?? 0 }
     // Scoring and packing both start at the last baseline. At a penalty
     // following glue or a kern, even a zero-width one, the held depth
     // has joined page_total. At a break before it the depth is still held.
@@ -224,6 +225,18 @@ struct PageBreakHistory {
         if cost <= bestCost {
             bestCost = cost
             bestIndex = index
+        }
+    }
+
+    /// A float's special output unboxes the held material back onto a
+    /// fresh page builder. Recompute the depth already absorbed by glue
+    /// or a kern, without turning a break before that glue into one after.
+    mutating func remeasureAfterFloat(boxes: [PageBox], oldLimit: Int64, newLimit: Int64) {
+        for index in points.indices {
+            let count = points[index].cut.boxes
+            guard count > 0, let previous = points[index].absorbedDepth else { continue }
+            let depth = boxes[count - 1].depth
+            points[index].absorbedDepth = previous - min(depth, oldLimit) + min(depth, newLimit)
         }
     }
 

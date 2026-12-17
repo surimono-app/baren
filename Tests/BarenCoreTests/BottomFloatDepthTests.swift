@@ -91,6 +91,78 @@ final class BottomFloatDepthTests: XCTestCase {
         XCTAssertEqual(top.pages.flatMap(\.runs).map(\.text).joined(), "TA")
     }
 
+    func testHeldPageRefreezesItsMaximumDepthOnlyWhenTheFloatReturnsIt() throws {
+        // LaTeX 2024-11-01 PL2 and pLaTeX, 10pt rule with 3pt depth.
+        // Observe the returned contributions before newpage runs.
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            let checks = [("b", 851_968, 1_569_223), ("t", 786_432, 1_503_687),
+                          ("p", 786_432, 1_503_687), ("h", 2_348_372, 3_000_091)]
+            for (option, after, line) in checks {
+                let doc = try compile(#"""
+                \def\report#1{\typeout{PFX:#1=\number\pagetotal}}
+                \noindent\vrule width3pt height10pt depth3pt Qg\par
+                \maxdepth=1pt\relax\report{held}
+                \begin{figure}[\#(option)]\noindent T\par\end{figure}
+                \report{post}\maxdepth=5pt\relax
+                \noindent By\par\report{line}
+                """#, profile: profile)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               ["PFX:held=655360", "PFX:post=\(after)", "PFX:line=\(line)"], option)
+            }
+        }
+    }
+
+    func testFloatReturnsAllOfTheTrailingSkipBeforeTheNextPageTotalRead() throws {
+        for option in ["b", "t"] {
+            let doc = try compile(#"""
+            \noindent\vrule width3pt height10pt depth3pt Qg\par
+            \vskip3pt plus1pt\typeout{PFX:held=\number\pagetotal}
+            \begin{figure}[\#(option)]\noindent T\par\end{figure}
+            \typeout{PFX:post=\number\pagetotal}
+            \noindent B\par
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:held=655360", "PFX:post=1048576"], option)
+        }
+    }
+
+    func testWithoutFloatsTheSavedLimitStillControlsTheLastFootnote() throws {
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            let doc = try compile(#"""
+            \makeatletter\@maxdepth=3pt\makeatother\maxdepth=1pt\relax
+            \noindent Ag\insert\footins{\hbox{\vrule width2pt height7pt depth7pt Ng}}\par
+            \vskip5pt plus3pt minus2pt\hrule height1pt width23pt
+            \vskip1pt plus2pt minus1pt\noindent By\par
+            \newpage\noindent Z\par
+            """#, profile: profile)
+            XCTAssertEqual(doc.pages.first?.runs.map(\.ySP),
+                           [15_305_789, 15_305_789, 16_339_800, 16_339_800, 17_384_735, 17_384_735])
+        }
+    }
+
+    func testTheLastFootnoteUsesTheLimitOfItsFinalPackingBox() throws {
+        // In pLaTeX the notes are appended after the floats, in a box
+        // with the saved limit. LaTeX's top floats rebox the notes
+        // once more with the current limit, including a later assignment.
+        for profile in [BarenEngineProfile.pTeX, .upTeX, .dvi] {
+            let before = profile.isJapanese
+                ? #"\begin{figure}[b]\noindent T\par\end{figure}"#
+                : #"\noindent Qg\par\begin{figure}[t]\noindent T\par\end{figure}\maxdepth=1pt\relax"#
+            let doc = try compile(#"""
+            \#(before)
+            \noindent Ag\insert\footins{\hbox{\vrule width2pt height7pt depth7pt Ng}}\par
+            \vskip5pt plus3pt minus2pt\hrule height1pt width23pt
+            \vskip1pt plus2pt minus1pt\noindent By\par
+            \newpage\noindent Z\par
+            """#, profile: profile)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.runs.map(\.text).joined(), profile.isJapanese ? "AgByTNg" : "TQgAgByNg")
+            XCTAssertEqual(page.runs.map(\.ySP), profile.isJapanese
+                ? [14_268_137, 14_268_137, 15_302_148, 15_302_148, 16_532_767, 17_515_807, 17_515_807]
+                : [13_077_565, 14_388_285, 14_388_285, 15_174_717, 15_174_717, 16_208_728, 16_208_728, 17_253_663, 17_253_663])
+        }
+    }
+
     // LaTeX 2024-11-01 PL2. The fill at the top exposes the depth
     // cancelled by \newpage independently of the float and note positions.
     func testNewpageUsesTheCurrentDepthWithOrWithoutAFootnote() throws {

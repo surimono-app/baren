@@ -3,6 +3,29 @@ import XCTest
 @testable import BarenCore
 
 final class PendingVerticalSpacingTests: XCTestCase {
+    func testRepackingDistinguishesAnEmptyTailFromAZeroDepthAlreadyInGlue() throws {
+        var empty = PendingVerticalSpacing()
+        empty.resumeAfterFloat(heldDepth: 7)
+        XCTAssertEqual(empty.contributed.width, 0)
+        empty.appendKern(2, depth: 0)
+        empty.resumeAfterFloat(heldDepth: 5)
+        XCTAssertFalse(empty.prefix(holdingLastKern: true).excludesLastKern)
+        XCTAssertEqual(empty.prefix(holdingLastKern: true).outputDepth, 5)
+        XCTAssertEqual(empty.contributed.width, 7)
+
+        var withGlue = PendingVerticalSpacing()
+        try withGlue.appendGlue(TeXGlue(), depth: 0)
+        withGlue.resumeAfterFloat(heldDepth: 7)
+        XCTAssertEqual(withGlue.contributed.width, 7)
+        withGlue.appendKern(2, depth: 7)
+        withGlue.resumeAfterFloat(heldDepth: 5)
+        XCTAssertFalse(withGlue.prefix(holdingLastKern: true).excludesLastKern)
+        XCTAssertEqual(withGlue.prefix(holdingLastKern: true).outputDepth, 5)
+        XCTAssertEqual(withGlue.contributed.width, 7)
+        withGlue.resumeAfterFloat(heldDepth: 2)
+        XCTAssertEqual(withGlue.contributed.width, 4)
+    }
+
     func testGlueCutAndRegisterReadHoldOnlyTheLastKern() throws {
         var spacing = PendingVerticalSpacing()
         let skip = TeXGlue(widthSP: 19, shrink: .init(amountSP: 2))

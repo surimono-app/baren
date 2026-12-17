@@ -113,6 +113,9 @@ final class NativeFootnoteInsertion: Sendable {
 struct FootnoteSeparator: Sendable {
     var page = BarenPage(widthSP: 0, heightSP: 0)
     var height: Int64 = 0
+    // @makecol uses the saved @maxdepth when reboxing the insertion.
+    // Keep the output-time value for a second layout from the event log.
+    var maximumDepth: Int64?
     var skip: TeXGlue?
     var insertionRegister: Int?
     // A live packing may retain its already observed carry-time fact.
@@ -170,7 +173,7 @@ extension EngineJob {
         child.activeOutputMarks = marks
         child.state.dimensions["columnwidth"] = columnWidth
         try child.push([child.controlToken("footnoterule")])
-        var result = FootnoteSeparator()
+        var result = FootnoteSeparator(maximumDepth: state.dimensions["@maxdepth"])
         if case let .characterConstant(index)? = child.getMeaning(child.controlToken("footins")) {
             result.insertionRegister = index
             result.skip = child.glue(.numbered(index))

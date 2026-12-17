@@ -1750,8 +1750,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFootnotes.swift",
-      "bytes": 15219,
-      "sha256": "abe7e24700e8fbf285506cddcdec23a7b0fcca451cbefd8c462c0ee44b542fe3",
+      "bytes": 15435,
+      "sha256": "6dc597337303825edf0b828c5b88535d756d81edf99070b8612a0d899facf747",
       "mode": "100644"
     },
     {
@@ -2596,8 +2596,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 403032,
-      "sha256": "e6757ea692cef2bea6973ae518ca687b3f88a2db318f533158dcafb36e84a5a2",
+      "bytes": 404673,
+      "sha256": "492e6185c95254ef7f137009a44c18f829f3d27cf5d674c7eb59919acb12daf0",
       "mode": "100644"
     },
     {
@@ -2848,8 +2848,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 12688,
-      "sha256": "f09449f484821fc371236b298e56b096462d734468ae3716be4feb95efe9104e",
+      "bytes": 13386,
+      "sha256": "462e8ff79bbd6212cb9dec28493b26798d07ec780f5aa11a86f1bf9dc890fd17",
       "mode": "100644"
     },
     {
@@ -2944,8 +2944,8 @@
     },
     {
       "path": "Sources/BarenCore/PendingVerticalSpacing.swift",
-      "bytes": 3338,
-      "sha256": "1178eab604779927b68033ac16990c8a1d8e5b884e34b7af2685d651a9fcbeac",
+      "bytes": 3970,
+      "sha256": "f156387ca5b95a0f872efcc7b5d3b0cdcd6f4857bb8ef496c257a659270e39a1",
       "mode": "100644"
     },
     {
@@ -5170,8 +5170,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BottomFloatDepthTests.swift",
-      "bytes": 6576,
-      "sha256": "c9e9f2696a08d3bd762bb0909eb7a6f1340fcaf9bd8c702304714cc5154c4a12",
+      "bytes": 10408,
+      "sha256": "51f2ce15cbfec2d43d0ee6ea14bc75fd7eca8747831e0c83af0a2dffe5e9c7bd",
       "mode": "100644"
     },
     {
@@ -6910,8 +6910,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PageBreakHistoryTests.swift",
-      "bytes": 7194,
-      "sha256": "7911bbd32f5aa8d284553c74e9ab0279a24c04451a3d732b014f012936b0f4a3",
+      "bytes": 8034,
+      "sha256": "ec17f80fa9b0b5fa555ee3cf00ddca0e7d14664f5105f93b60f0f51d65266ae0",
       "mode": "100644"
     },
     {
@@ -7054,8 +7054,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PendingVerticalSpacingTests.swift",
-      "bytes": 4348,
-      "sha256": "835c1ef8e8511c163b7a10289ebf528277307ea8fe7b3845d51ff916bd536083",
+      "bytes": 5474,
+      "sha256": "908e8d13c775573688530d6385f336a913069a69616127965598a00ca6b27f8d",
       "mode": "100644"
     },
     {

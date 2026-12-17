@@ -87,7 +87,18 @@ struct ParagraphLayout {
     private var outputFootnoteSkip: TeXGlue? { placesFootnotes ? packedSeparator.skip ?? footnoteSkip : nil }
     private var outputFootnoteHeight: Int64 {
         guard placesFootnotes, let last = columnFootnotes.last else { return 0 }
-        let lastDepth = bottomFloats.isEmpty || japaneseOutput ? min(last.unboxedDepth, activeMaxDepth) : 0
+        let lastDepth: Int64
+        if !japaneseOutput && !bottomFloats.isEmpty {
+            // The last node no longer belongs to the insertion.
+            lastDepth = 0
+        } else if !japaneseOutput && !topFloats.isEmpty {
+            // @cflt unboxes the material again with the live maximum.
+            lastDepth = min(last.unboxedDepth, maxDepth)
+        } else {
+            // pLaTeX appends notes after both float lists. A plain LaTeX
+            // column with no floats also retains the @makecol box.
+            lastDepth = min(last.unboxedDepth, packedSeparator.maximumDepth ?? activeMaxDepth)
+        }
         return footnoteReserve - (footnoteSkip?.widthSP ?? 0) + (outputFootnoteSkip?.widthSP ?? 0) + packedSeparator.height - lastDepth
     }
     private var pageGoal = 155 * sp
@@ -2652,7 +2663,7 @@ struct ParagraphLayout {
                 cut.nativeNodes -= 1
             }
             let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: prefix.width,
-                                      trailingFlex: pendingSpacing.flex, atGlue: atGlue, contributedDepth: prefix.outputDepth,
+                                      trailingFlex: pendingSpacing.flex, atGlue: atGlue, absorbedDepth: prefix.absorbedDepth,
                                       hasNativePenaltyNode: hasNativePenaltyNode && recordsNativeColumnNodes)
             // In internal vertical mode, each interline penalty belongs
             // to the captured list. Only an outer list that later unboxes
@@ -2699,7 +2710,7 @@ struct ParagraphLayout {
             let outputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth) - cancelledDepth
             let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, bottomFill: true,
                                      trailingWidth: pendingSpacing.width, trailingFlex: pendingSpacing.flex,
-                                     contributedDepth: outputDepth)
+                                     absorbedDepth: outputDepth)
             guard !boxes.isEmpty else { try ship(at: end, observedAt: end); return PageBreakCost.forbidden }
             _ = recordBreak(end)
             guard let selected = breakHistory.best else { return nil }
@@ -6475,7 +6486,7 @@ extension ParagraphLayout {
         // needs a split it could wrongly ship before the float is placed.
         while let note = columnFootnotes.last, let position = note.splitAfterBox {
             let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: pendingSpacing.width,
-                                       trailingFlex: pendingSpacing.flex, contributedDepth: pendingSpacing.outputDepth)
+                                       trailingFlex: pendingSpacing.flex, absorbedDepth: pendingSpacing.outputDepth)
             guard breakMetrics.score(probe, boxes: boxes, footnotes: columnFootnotes) == PageBreakCost.awful,
                   let selected = breakHistory.finiteInteriorBreak(before: position, footnotes: 0) else {
                 throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
@@ -6591,7 +6602,8 @@ extension ParagraphLayout {
         // tail. A following addvspace cannot remove glue from before the box.
         verticalTail.clearGlue()
         let crowded = needsEmptyColumn
-        try recordFloatPlacement(crowdedGoal: crowded ? specialGoal : nil, clearsHeadingNoBreak: box.noBreak)
+        try recordFloatPlacement(crowdedGoal: crowded ? specialGoal : nil, clearsHeadingNoBreak: box.noBreak,
+                                 returningHeldPage: preceding != nil)
         let selectedHere = try considerBreak(penalties.interline, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalties.interline))
@@ -6653,8 +6665,7 @@ extension ParagraphLayout {
             bottomFloats.append(box)
             if classDocument {
                 // In the 2024-11-01 kernel, @addtobot globally sets maxdepth
-                // to zero only on admission. The already frozen page maximum
-                // and @maxdepth (restored by @makecol) are independent.
+                // to zero only on admission. @makecol restores @maxdepth.
                 maxDepth = 0
                 standardOutputTransitions.append(StandardOutputTransition(
                     penalty: nil, ships: false, writes: [], resetsBottomFloatDepth: true))
@@ -6799,9 +6810,13 @@ extension ParagraphLayout {
 
     // Publish reservations before a nested physical output can observe
     // them. A forced empty column leaves vsize at the special output goal.
-    private mutating func recordFloatPlacement(crowdedGoal: Int64? = nil, clearsHeadingNoBreak: Bool = false) throws {
-        if let crowdedGoal { pageGoal = crowdedGoal - footnoteReserve }
-        else { restoreFloatColumnGoal() }
+    private mutating func recordFloatPlacement(crowdedGoal: Int64? = nil, clearsHeadingNoBreak: Bool = false,
+                                               returningHeldPage: Bool = false) throws {
+        let depthChanged = returningHeldPage && resumeHeldPageAfterFloat()
+        if let crowdedGoal {
+            pageGoal = crowdedGoal - footnoteReserve
+            if depthChanged { breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes) }
+        } else { restoreFloatColumnGoal() }
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
             columnDimensions: outputColumnDimensions, floatQuotas: consumedFloatQuotas,
             verticalSizeOverride: crowdedGoal,
@@ -6810,14 +6825,32 @@ extension ParagraphLayout {
         try finishStandardOutput(closeEntry: false)
     }
 
+    // Only a placement from special output returns held boxes with
+    // \unvbox. The first one freezes the live maximum again, before the
+    // cuts are rescored. Reserving a float for the next column does not.
+    private mutating func resumeHeldPageAfterFloat() -> Bool {
+        guard classDocument, !needPage, !boxes.isEmpty else { return false }
+        let changed = activeMaxDepth != maxDepth
+        if changed {
+            breakHistory.remeasureAfterFloat(boxes: boxes, oldLimit: activeMaxDepth, newLimit: maxDepth)
+            activeMaxDepth = maxDepth
+        }
+        pendingSpacing.resumeAfterFloat(heldDepth: heldOutputDepth)
+        return changed
+    }
+
     private mutating func finishMarginPlacement(goal: Int64, noBreak: Bool) throws {
-        try recordFloatPlacement(crowdedGoal: needsEmptyColumn ? goal : nil)
+        try recordFloatPlacement(crowdedGoal: needsEmptyColumn ? goal : nil, returningHeldPage: !boxes.isEmpty)
         if needsEmptyColumn {
             if recordsNativeColumnNodes, !boxes.isEmpty { appendFloatPenalty(noBreak: noBreak) }
             if try ejectCrowdedFloatColumn(goal: goal) { try prepareFloatColumn() }
         } else if !boxes.isEmpty {
             if noBreak { try insertVerticalPenalty(PageBreakCost.forbidden) }
-            else { try insertParagraphPenalty(penalties.interline, ignoringDepth: true) }
+            else {
+                try insertParagraphPenalty(penalties.interline, ignoringDepth: true)
+                // The restored skip also belongs to the returned list.
+                pendingSpacing.contribute()
+            }
         }
     }
 
