@@ -261,6 +261,7 @@ final class EngineJob {
     var beginningDocument = false
     var documentInitializationStarted = false
     var frames: [TeXFrame] = []
+    var inputContext = TeXInputContext()
     var events: [EngineEvent] = []
 
     enum PageBreakOrigin: Equatable {
@@ -506,42 +507,10 @@ final class EngineJob {
         for name in ["CurrentOption", "@currname", "@currext", "@currpath", "@currnamestack", "@kernel@currpathstack"] { setTokenMacro(name, []) }
     }
 
-    // A bounded token-list scan cannot consume its caller's next token, but
-    // TeX still exposes the caller's input line to quantities and diagnostics.
-    var suspendedInputs: [[TeXFrame]] = []
-    private var lastFilePosition: SourcePoint?
-
-    private func inputPosition(_ frame: TeXFrame) -> SourcePoint? {
-        guard let reader = frame.reader else { return nil }
-        if frame.emittedEOF {
-            return SourcePoint(file: reader.file, line: reader.nextPhysicalLine, column: 1)
-        }
-        return reader.lastInputPoint
-    }
-
-    var inputLineNumber: Int {
-        for frame in frames.reversed() {
-            if let current = inputPosition(frame) { return current.line }
-        }
-        for stack in suspendedInputs.reversed() {
-            for frame in stack.reversed() {
-                if let current = inputPosition(frame) { return current.line }
-            }
-        }
-        return lastFilePosition?.line ?? 0
-    }
-
-    private func inputLocations() -> [SourcePoint] {
-        var locations = frames.reversed().compactMap(inputPosition)
-        for stack in suspendedInputs.reversed() {
-            locations += stack.reversed().compactMap(inputPosition)
-        }
-        if locations.isEmpty, let lastFilePosition { locations.append(lastFilePosition) }
-        return locations
-    }
+    var inputLineNumber: Int { inputContext.lineNumber(in: frames) }
 
     func fail(_ message: String, at origin: SourcePoint? = nil) -> EngineDiagnostic {
-        EngineDiagnostic(point: origin ?? point, reason: message, inputStack: inputLocations())
+        EngineDiagnostic(point: origin ?? point, reason: message, inputStack: inputContext.locations(in: frames))
     }
     static let baseStepLimit = TeXInputBudget.baseStepLimit
     static let maximumStepLimit = TeXInputBudget.maximumStepLimit
@@ -593,7 +562,7 @@ final class EngineJob {
         // Fresh macro/token-list expansions use pushExpansion or the shared
         // frame installer, even if their stored tokens were read in this cell.
         if let entry = primitiveAlignmentEntry, !entry.replaysTerminator,
-           entry.active, suspendedInputs.count == entry.stream {
+           entry.active, inputContext.streamDepth == entry.stream {
             for token in tokens where token.alignmentRead == entry.identifier {
                 if token.symbol.category == 1 { entry.braces -= 1 }
                 if token.symbol.category == 2 { entry.braces += 1 }
@@ -611,7 +580,7 @@ final class EngineJob {
         // likewise contributes only the fresh brace in its replacement.
         // Never undo a different entry's read or an implicit brace alias.
         if let entry = primitiveAlignmentEntry, !entry.replaysTerminator,
-           entry.active, suspendedInputs.count == entry.stream,
+           entry.active, inputContext.streamDepth == entry.stream,
            token.alignmentRead == entry.identifier {
             if token.symbol.category == 1 { entry.braces -= 1 }
             if token.symbol.category == 2 { entry.braces += 1 }
@@ -682,7 +651,7 @@ final class EngineJob {
                     }
                     try finishLoadedFile()
                 }
-                lastFilePosition = inputPosition(top)
+                inputContext.finishedReading(top)
                 if let old = top.restoreAt { state.categories["@"] = old }
             } else if let execution = top.optionExecution {
                 if try advanceOption(execution) { continue }
@@ -698,7 +667,7 @@ final class EngineJob {
             }
             frames.removeLast()
             if top.startsAlignmentEntry, let entry = primitiveAlignmentEntry {
-                entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: suspendedInputs.count)
+                entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: inputContext.streamDepth)
             }
             if let kind = top.completesDocumentHook {
                 try finishDocumentHook(kind)
@@ -1421,13 +1390,14 @@ final class EngineJob {
     func expandList(_ tokens: [TeXToken], use: ExpandedListUse = .ordinary) throws -> [TeXToken] {
         guard expansionDepth < 64 else { throw fail("Expansion nesting limit exceeded") }
         expansionDepth += 1
-        let outerPoint = point
-        suspendedInputs.append(frames)
         let oldDepth = restrictedScanDepth
         if use != .ordinary { restrictedScanDepth += 1 }
-        defer { restrictedScanDepth = oldDepth }
-        frames = []
-        defer { frames = suspendedInputs.removeLast(); point = outerPoint; expansionDepth -= 1 }
+        inputContext.suspend(&frames, at: point)
+        defer {
+            point = inputContext.resume(&frames)
+            expansionDepth -= 1
+            restrictedScanDepth = oldDepth
+        }
         try push(tokens)
         return try expandedListBody(use: use, balanced: false)
     }

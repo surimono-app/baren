@@ -66,7 +66,7 @@ extension EngineJob {
     }
 
     func switchAlignmentTemplate(_ token: inout TeXToken, entry: PrimitiveAlignmentEntry, startingArgument: Bool = false) throws -> Bool {
-        guard !token.alignmentEnd, entry.active, suspendedInputs.count == entry.stream else { return false }
+        guard !token.alignmentEnd, entry.active, inputContext.streamDepth == entry.stream else { return false }
         if !entry.replaysTerminator {
             // TeX's alignment state follows explicit input braces, including
             // braces consumed by scanners. Implicit bgroup/egroup meanings
