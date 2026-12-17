@@ -64,6 +64,7 @@ struct VerticalContributionTail {
              .changeFollowingIndent, .addVerticalGlue, .textBoundary,
              .afterHeading, .fontSelection, .fontFace,
              .paragraphParameters, .dimension, .verticalGlue, .setPreviousDepth, .fontHyphenation,
+             .hyphenationExceptions, .languageHyphenationExceptions,
              .normalRunningFont, .textFontParameter, .fontProtrusionCode:
             return .proceed
         default:

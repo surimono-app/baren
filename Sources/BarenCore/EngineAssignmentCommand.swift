@@ -60,7 +60,7 @@ extension EngineJob {
 
         case "wd", "ht", "dp", "pagegoal", "pageshrink", "prevdepth", "parshape", "spacefactor",
              "everyeof", "everyhbox", "everyvbox", "everycr", "output",
-             "nullfont", "fontdimen", "hyphenchar", "font", "fam",
+             "nullfont", "fontdimen", "hyphenchar", "hyphenation", "font", "fam",
              "mag", "read", "readline", "endlinechar", "newlinechar", "escapechar",
              "let", "futurelet", "catcode", "sfcode", "uccode", "lccode", "mathcode", "delcode",
              "mathchardef", "chardef", "advance", "multiply", "divide",
