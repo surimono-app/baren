@@ -141,10 +141,11 @@ struct LayoutTextMetrics: Sendable {
         if profile == .computerModern {
             return try StockTextFace.select(font, at: size).shape(text, at: size).width
         }
+        let selected = try metrics(for: font, at: size)
         var total: Int64 = 0
         for scalar in text.unicodeScalars {
             guard scalar.value >= 32, scalar.value <= 126,
-                  let width = regular.width(of: UInt8(scalar.value), at: size) else {
+                  let width = selected.width(of: UInt8(scalar.value), at: size) else {
                 let reason = "Glyph U+" + String(scalar.value, radix: 16, uppercase: true)
                     + " is outside the bundled printable ASCII font profile"
                 throw BarenError(reason)
