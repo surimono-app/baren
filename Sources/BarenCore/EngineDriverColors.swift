@@ -2,7 +2,7 @@ extension EngineJob {
     // The default PDF colour stack is applied in paint order. Scanning a
     // box (including a box that is never shipped) must not change the ink.
     func pdfColorStackSpecial(at source: SourcePoint) throws -> DVIColorSpecial {
-        guard !isPackingStandardOutputLayer || isPackingHyperrefPageAnchor, !isPackingRunningHead, !inMathMode else {
+        guard !isPackingRunningHead, !inMathMode else {
             throw fail("PDF color stacks in this mode are unsupported", at: source)
         }
         guard try integer() == 0 else {

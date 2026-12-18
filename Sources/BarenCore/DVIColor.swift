@@ -129,6 +129,7 @@ extension BarenPage {
 /// Resolve only after floats, page breaks, copied boxes and running heads have
 /// acquired their final paint order. The exported IR contains ordinary sRGB ink.
 struct DVIColorStack {
+    static let maximumDepth = 32768
     private var current: RGBComponents?
     private var saved: [RGBComponents?] = []
 
@@ -157,7 +158,7 @@ struct DVIColorStack {
         for step in order {
             switch step.kind {
             case "colorPush":
-                guard saved.count < 32768 else { throw BarenError("DVI color stack limit exceeded") }
+                guard saved.count < Self.maximumDepth else { throw BarenError("DVI color stack limit exceeded") }
                 saved.append(current)
                 current = step.ink ?? RGBComponents(packed: step.index)
                 physicalInk = current
