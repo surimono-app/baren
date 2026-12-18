@@ -2374,8 +2374,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalAdjustments.swift",
-      "bytes": 7758,
-      "sha256": "2058edc8d77c78e732a56513359eacb4a6a00d1b286a258d654d9d78be3f8675",
+      "bytes": 7837,
+      "sha256": "4637aeca2c8a0f8e933a83c0ddef0988c554baacccca93c1af26d3ae900abe18",
       "mode": "100644"
     },
     {
@@ -2704,8 +2704,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 383851,
-      "sha256": "a81c0503ce1c9bca8f34be25ea22ab9f759ac7d8a2469df649e59970d24fb76f",
+      "bytes": 384438,
+      "sha256": "660bccaf099ced8c6b741e9c5b2e2e65cfda064507735080ddd0430ac3fa7a4a",
       "mode": "100644"
     },
     {
@@ -6898,8 +6898,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnMaterialTests.swift",
-      "bytes": 52396,
-      "sha256": "0e7c97fe56b525e877f56125fd45b214fe42378ab45712170bc59f9dca65473c",
+      "bytes": 53023,
+      "sha256": "f28942e4689b16f68488948d6277c6548a4f0f2dc48b7a95e9647776b70edc51",
       "mode": "100644"
     },
     {
@@ -7048,8 +7048,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/OuterParagraphAdjustmentTests.swift",
-      "bytes": 29366,
-      "sha256": "d565abb3dfa6e3a75683ee3b3511e98bf7d76f334ffda0d0a699516539b42ecc",
+      "bytes": 32188,
+      "sha256": "171d6d87c7edb014d22f4226ddf43277c8913141dc90c76749a184b4e86f69ed",
       "mode": "100644"
     },
     {
@@ -7289,7 +7289,7 @@
     {
       "path": "Tests/BarenCoreTests/PackedVerticalAdjustmentTests.swift",
       "bytes": 5972,
-      "sha256": "e6452f5a08d033fe1cda0445f2d58f2c75efb73a777d4de0b125842e669c6450",
+      "sha256": "90a88c8d3742b38093a0e837fb8ad366eb9fb52bb8f6d623a83d0325f80eaff1",
       "mode": "100644"
     },
     {
@@ -7426,8 +7426,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphMigrationsTests.swift",
-      "bytes": 10523,
-      "sha256": "067068c169283e6261eb99c889fa4421c354d979249ced588e5132cc0040572c",
+      "bytes": 10629,
+      "sha256": "586a3ada348ce9136e1402860a0e7cf1bf37c65d924ffd80a5490e7f16216ed0",
       "mode": "100644"
     },
     {
@@ -28408,8 +28408,8 @@
     },
     {
       "path": "Tests/Fixtures/outer-paragraph-adjustments/expected.json",
-      "bytes": 53821,
-      "sha256": "3ecc6116bddb2a80a389c3e9e4cc78e3c1b7f102fd8a2f9a251ea07de4cee8f4",
+      "bytes": 55697,
+      "sha256": "5bc91e0de980cbab3e84abd74066397cbb0790497ca74d12302e9aac8fa4c1c9",
       "mode": "100644"
     },
     {
@@ -39670,8 +39670,8 @@
     },
     {
       "path": "Tools/verify_outer_paragraph_adjustments.py",
-      "bytes": 4408,
-      "sha256": "cd90533fa3f9c0380ec993014aea844e2dbd1985eef7b5df0e8890f61ac5742e",
+      "bytes": 4268,
+      "sha256": "df38d974c4e6b2d33a48a62dce5d64c73c814df4a01cab4c487685703dbac053",
       "mode": "100644"
     },
     {

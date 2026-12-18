@@ -1683,13 +1683,89 @@
       "sha256": "ce6d1784e399ba23d43a3b29aaf486e2a96758c8a5e4bf75aa4b14175d792fee",
       "exit": 0,
       "trace": [],
-      "errors": []
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 9782559,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 10274080,
+                "ySP": 8865055,
+                "advanceSP": 464215
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ]
+      }
     },
     "negative/nonpenalty-mark.tex": {
       "sha256": "a719bc268b8a67a2391c571473527995a5f4c6540ef2c011d5df41fb016abbfc",
       "exit": 0,
       "trace": [],
-      "errors": []
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 9782559,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 10274080,
+                "ySP": 8865055,
+                "advanceSP": 464215
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ]
+      }
     },
     "negative/nonpenalty-write.tex": {
       "sha256": "d9abac8382c35ea7fe991a73f7a2f81b5187f0869b97f22672d991f9e862d6d6",
