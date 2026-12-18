@@ -699,6 +699,7 @@ public enum Baren {
                 if PSNFSSTimesFace(rawValue: font) != nil { return "BarenPSNFSSTimesDisplay" }
                 if PSNFSSCompanion.names.contains(font) { return "BarenPSNFSSCompanionDisplay" }
                 if PSNFSSCourierFace(rawValue: font) != nil { return "BarenPSNFSSCourierDisplay" }
+                if PSNFSSHelveticaFace(rawValue: font) != nil { return "BarenPSNFSSHelveticaDisplay" }
                 if PSNFSSPalatinoFace(rawValue: font) != nil { return "BarenPSNFSSPalatinoDisplay" }
                 if font.hasPrefix("lm") || font.hasPrefix("rm-lm") { return "BarenLatinModernDisplay" }
                 if font.hasPrefix("ec") { return "BarenECDisplay" }
@@ -729,6 +730,7 @@ public enum Baren {
                                         ("BarenPSNFSSCompanionDisplay", "BarenPSNFSSCompanion-License"),
                                         ("BarenDvipsDisplay", "BarenDvips-License"),
                                         ("BarenPSNFSSCourierDisplay", "BarenPSNFSSCourier-License"),
+                                        ("BarenPSNFSSHelveticaDisplay", "BarenPSNFSSHelvetica-License"),
                                         ("BarenPSNFSSPalatinoDisplay", "BarenPSNFSSPalatino-License")] {
                 guard let names = groups[database] else { continue }
                 let data = try resource(database, "json")

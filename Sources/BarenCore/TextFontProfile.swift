@@ -194,6 +194,9 @@ struct StockTextFace {
         if case .psnfssCourier(let physical) = face {
             return StockTextFace(name: physical.rawValue, metrics: try physical.metrics())
         }
+        if case .psnfssHelvetica(let physical) = face {
+            return StockTextFace(name: physical.rawValue, metrics: try physical.metrics())
+        }
         if case .psnfssPalatino(let physical) = face {
             return StockTextFace(name: physical.rawValue, metrics: try physical.metrics())
         }
@@ -217,7 +220,7 @@ struct StockTextFace {
         case .slanted: name = "cmsl" + String(max(8, min(optical, 12)))
         case .italic: name = "cmti" + String(max(7, min(optical, 12)))
         case .smallCaps: name = "cmcsc10"
-        case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .dvips: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
+        case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
         }
         guard let chosen = try catalog.get()[name] else { throw BarenError("Missing stock TFM: " + name) }
         return chosen

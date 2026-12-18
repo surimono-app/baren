@@ -217,7 +217,7 @@ extension EngineJob {
             ((encoding == "T1" && Self.isStockTextFamily(family)) || textShapeSpecification(descriptor) != nil)) {
             let encodingSupported = descriptor == "OMS/txsy/m/n" ||
                 encoding == "OT1" && !["msa", "eur", "ppl", TXTextRing.font].contains(family) ||
-                encoding == "T1" && (["ptm", "ppl", "pcr"].contains(family) || Self.isStockTextFamily(family) ||
+                encoding == "T1" && (["ptm", "ppl", "pcr", "phv"].contains(family) || Self.isStockTextFamily(family) ||
                     NewTXFonts.declarations[family]?["T1"] != nil) ||
                 encoding == "U" && ["msa", "eur"].contains(family)
             guard fontProfile == .computerModern, encodingSupported else { throw fail("Font family " + family + " requires a supported stock text encoding") }

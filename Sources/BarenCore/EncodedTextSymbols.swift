@@ -14,6 +14,7 @@ extension BarenFontFace {
         switch self {
         case .psnfss: return "ptm"
         case .psnfssCourier: return "pcr"
+        case .psnfssHelvetica: return "phv"
         default: return nil
         }
     }

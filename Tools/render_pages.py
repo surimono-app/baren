@@ -29,6 +29,8 @@ def stock_display(assets, names=None):
             return "BarenPSNFSSCompanionDisplay"
         if name.startswith("pcr"):
             return "BarenPSNFSSCourierDisplay"
+        if name.startswith("phv"):
+            return "BarenPSNFSSHelveticaDisplay"
         if name.startswith("ppl"):
             return "BarenPSNFSSPalatinoDisplay"
         if name.startswith("ptm"):
@@ -48,6 +50,7 @@ def stock_display(assets, names=None):
                                    ("BarenPSNFSSCompanionDisplay", "BarenPSNFSSCompanion-License.txt"),
                                    ("BarenDvipsDisplay", "BarenDvips-License.txt"),
                                    ("BarenPSNFSSCourierDisplay", "BarenPSNFSSCourier-License.txt"),
+                                   ("BarenPSNFSSHelveticaDisplay", "BarenPSNFSSHelvetica-License.txt"),
                                    ("BarenPSNFSSPalatinoDisplay", "BarenPSNFSSPalatino-License.txt")]:
         requested = None if names is None else [name for name in names if catalog(name) == database]
         if requested == []:

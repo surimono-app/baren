@@ -184,6 +184,7 @@ extension BarenFontFace {
         case .psnfss(let physical): return physical.isT1
         case .psnfssPalatino: return true
         case .psnfssCourier(let physical): return physical.isT1
+        case .psnfssHelvetica(let physical): return physical.isT1
         case .computerModern(let name): return CorkText.usesEncoding(name)
         default: return false
         }

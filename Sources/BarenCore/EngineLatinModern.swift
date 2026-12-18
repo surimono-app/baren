@@ -48,7 +48,8 @@ extension EngineJob {
     }
 
     static func hasDeclaredFontFamily(_ family: String) -> Bool {
-        isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "pcr" || family == "cmtt" ||
+        isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "pcr" ||
+            family == "phv" || family == "cmtt" ||
             family == "msa" || family == "eur" || family == TXTextRing.font ||
             NewTXFonts.declarations[family] != nil
     }
@@ -94,6 +95,12 @@ extension EngineJob {
                 throw fail("Unavailable PSNFSS Courier font: " + encoding + "/" + physical)
             }
             return .psnfssCourier(face)
+        }
+        if family == "phv" {
+            guard let face = PSNFSSHelveticaFace(rawValue: physical), encoding == (face.isT1 ? "T1" : "OT1") else {
+                throw fail("Unavailable PSNFSS Helvetica font: " + encoding + "/" + physical)
+            }
+            return .psnfssHelvetica(face)
         }
         if family == "ppl" {
             guard let face = PSNFSSPalatinoFace(rawValue: physical) else {
@@ -508,7 +515,8 @@ extension EngineJob {
     private func requireStockMathMetric(_ name: String) throws {
         guard try MathFont.catalog.get()[name] == nil, try StockTextFace.catalog.get()[name] == nil,
               PSNFSSTimesFace(rawValue: name) == nil, PSNFSSPalatinoFace(rawValue: name) == nil,
-              PSNFSSCourierFace(rawValue: name) == nil, !PSNFSSCompanion.names.contains(name),
+              PSNFSSCourierFace(rawValue: name) == nil, PSNFSSHelveticaFace(rawValue: name) == nil,
+              !PSNFSSCompanion.names.contains(name),
               !JapaneseFontSelection.supportedNames.contains(name), TextCompanion.dviHeaders[name] == nil else { return }
         do { _ = try MathFont.declaredMetrics(named: name) }
         catch let error as BarenError { throw StockMathMetricUnavailable(underlying: error) }
@@ -647,7 +655,8 @@ extension EngineJob {
         let familyKey = fields[0] + "+" + fields[1]
         let preloaded: String?
         if !checkingStockMath, let candidate = Self.preloadedSymbolShapes[descriptor],
-           seen.contains(where: { $0.hasPrefix(fields[0] + "/ptm/") || $0.hasPrefix(fields[0] + "/pcr/") }) {
+           seen.contains(where: { $0.hasPrefix(fields[0] + "/ptm/") || $0.hasPrefix(fields[0] + "/pcr/") ||
+               $0.hasPrefix(fields[0] + "/phv/") }) {
             preloaded = candidate
         } else {
             preloaded = nil

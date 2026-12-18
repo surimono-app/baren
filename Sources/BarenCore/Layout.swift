@@ -707,6 +707,7 @@ struct ParagraphLayout {
         switch face {
         case .psnfss(let physical): missing = physical.missingGlyph(slot)
         case .psnfssCourier(let physical): missing = physical.missingGlyph(slot)
+        case .psnfssHelvetica(let physical): missing = physical.missingGlyph(slot)
         default: return
         }
         guard let name = missing else { return }

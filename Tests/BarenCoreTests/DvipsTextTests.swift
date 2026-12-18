@@ -24,6 +24,16 @@ final class DvipsTextTests: XCTestCase {
                        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
 
+    func testDvipsAndPSNFSSHelveticaHaveSeparateDisplayCatalogs() throws {
+        let source = #"\font\ruler=phvb \font\title=phvb7t \noindent{\ruler A}{\title A}\par\bye"#
+        let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+            byteFiles: ["phvb.tfm": try input("phvb")], fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(output.document.pages.flatMap(\.runs).map(\.texFont), ["phvb", "phvb7t"])
+        let html = try Baren.html(output.document)
+        XCTAssertTrue(html.contains("BarenDvipsHerosphvb"))
+        XCTAssertTrue(html.contains("BarenHerosphvb7t"))
+    }
+
     func testOriginalMetricsDriveGlyphsLigaturesAndDVI() throws {
         let source = #"""
         \font\ruler=phvb at 8pt

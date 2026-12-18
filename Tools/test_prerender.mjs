@@ -923,6 +923,24 @@ test('Courier uses the twelve original OT1 and T1 font names and only the select
   await assert.rejects(prerenderHTML(wrap(glyphDocument([run]))), /Unsupported TeX font or slot/);
 });
 
+test('Helvetica uses the twelve original OT1 and T1 font names and only the selected Heros outlines', async () => {
+  for (const encoding of ['7t','8t']) {
+    const names = ['r','ro','rc','b','bo','bc'].map(style => 'phv' + style + encoding);
+    const runs = names.map((texFont, index) => ({...wordRun, text:'A', texFont, texSlot:65, xSP:(index+1)*pt}));
+    const html = await prerenderHTML(wrap(glyphDocument(runs)));
+    for (const name of names) {
+      assert.ok(html.includes('font-family:BarenHeros' + name));
+      assert.ok(html.includes('data-tex-font="' + name + '"'));
+    }
+    assert.match(html, /TeX Gyre Heros 2\.609/);
+    assert.match(html, /GUST Font License/);
+    assert.doesNotMatch(html, /BarenTermes|BarenPagella|BarenCursor/);
+    assert.ok(!html.includes('BarenHerosphvr' + (encoding === '7t' ? '8t' : '7t')));
+  }
+  const run = {...wordRun, text:'A', texFont:'phvr8r', texSlot:65};
+  await assert.rejects(prerenderHTML(wrap(glyphDocument([run]))), /Unsupported TeX font or slot/);
+});
+
 test('TS1 symbols use the PSNFSS companion catalog independently of the body encoding', async () => {
   const runs = ['ptmri8c', 'pcrbo8c'].map((texFont, i) =>
     ({...wordRun, text:'•', texFont, texSlot:136, xSP:(i+1)*pt}));
