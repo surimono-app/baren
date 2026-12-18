@@ -2396,6 +2396,9 @@ struct ParagraphLayout {
             case .reserve(let reservation, let skip):
                 var admitted = note
                 admitted.reservation = reservation
+                if reservation.callerBox != nil {
+                    admitted.callerSpacing = (bodyPosition.spacing.width, bodyPosition.spacing.flex.shrink)
+                }
                 let delta = admitted.reservedHeight + skip
                 columnFootnotes.append(admitted)
                 setFootnoteReserve(footnoteReserve + delta)
@@ -6505,7 +6508,7 @@ extension ParagraphLayout {
             let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: bodyPosition.spacing.width,
                                        trailingFlex: bodyPosition.spacing.flex, absorbedDepth: bodyPosition.spacing.outputDepth)
             guard breakMetrics.score(probe, boxes: boxes, footnotes: columnFootnotes) == PageBreakCost.awful,
-                  let selected = breakHistory.finiteInteriorBreak(before: position, footnotes: 0) else {
+                  let selected = breakHistory.finiteInteriorBreak(before: position) else {
                 throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
             }
             try ship(at: selected, observedAt: probe)

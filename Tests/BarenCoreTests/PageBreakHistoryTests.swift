@@ -187,6 +187,62 @@ final class PageBreakHistoryTests: XCTestCase {
                                                               boxes: [box(20)], footnotes: &admitted))
     }
 
+    func testEarlierFootnoteStaysChargedWhenRemeasuringALaterCaller() throws {
+        let first = ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 6, depth: 0,
+                                   skip: TeXGlue(widthSP: 4), limit: 100, writes: [],
+                                   source: SourcePoint(file: "test.tex", line: 2, column: 1))
+        var later = first
+        later.reservation = .end(afterBox: 4)
+        let metrics = PageBreakMetrics(goal: 20, origin: 0, maxDepth: 2, shrinkAdjustment: 0, footnoteReserve: 16)
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 2), prefix: PageCut(), nativePrefixDelta: 0)
+        var incoming = [first, first]
+        try metrics.remeasureCarriedNote(from: [first, later], translating: cuts,
+                                         boxes: [box(8), box(21)], footnotes: &incoming)
+        XCTAssertNil(incoming[0].splitAfterBox)
+        XCTAssertEqual(incoming[1].splitAfterBox, 2)
+        XCTAssertEqual(incoming[1].insertionPenalty, -10_000)
+    }
+
+    func testMovedNotesUseTheirOwnCallersWhenTheEarlierLineAlsoMoved() throws {
+        var x = ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 6, depth: 0,
+                               skip: TeXGlue(widthSP: 4), limit: 100, writes: [],
+                               source: SourcePoint(file: "test.tex", line: 3, column: 1))
+        let admitted = [x, x]
+        x.reservation = .measured(afterBox: 3)
+        var y = x
+        y.reservation = .end(afterBox: 4)
+        let metrics = PageBreakMetrics(goal: 20, origin: 0, maxDepth: 2, shrinkAdjustment: 0, footnoteReserve: 16)
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 2), prefix: PageCut(), nativePrefixDelta: 0)
+        var incoming = admitted
+        try metrics.remeasureCarriedNote(from: [x, y], translating: cuts,
+                                         boxes: [box(17), box(21)], footnotes: &incoming)
+        guard case .measured(afterBox: 1) = incoming[0].reservation else {
+            return XCTFail("A future carry still needs the first caller")
+        }
+        XCTAssertEqual(incoming[1].splitAfterBox, 2)
+        incoming = admitted
+        // A taller topskip can also make X overflow. Splitting X here
+        // would require deferring Y, not pretending that X still fits.
+        XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [x, y], translating: cuts,
+                                                              boxes: [box(27), box(30)], footnotes: &incoming))
+    }
+
+    func testSpaceAndShrinkAfterTheLastBoxTravelWithAVerticalInsertion() throws {
+        var x = ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 6, depth: 0,
+                               skip: TeXGlue(widthSP: 4), limit: 100, writes: [],
+                               source: SourcePoint(file: "test.tex", line: 3, column: 1))
+        let full = x
+        x.reservation = .end(afterBox: 3)
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 2), prefix: PageCut(), nativePrefixDelta: 0)
+        let metrics = PageBreakMetrics(goal: 20, origin: 0, maxDepth: 2, shrinkAdjustment: 0, footnoteReserve: 10)
+        for shrink: Int64 in [1, 2] {
+            x.callerSpacing = (3, shrink)
+            var incoming = [full]
+            try metrics.remeasureCarriedNote(from: [x], translating: cuts, boxes: [box(19)], footnotes: &incoming)
+            XCTAssertEqual(incoming.first?.splitAfterBox, shrink == 2 ? nil : 1)
+        }
+    }
+
     func testHeldInsertionCostCanDisqualifyEvenAForcedCut() {
         for penalty: Int64 in [0, -10_000] {
             XCTAssertEqual(PageBreakCost.score(total: 80, goal: 80, flex: .init(), penalty: penalty,

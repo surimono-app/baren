@@ -79,6 +79,8 @@ public struct ColumnFootnote: Sendable {
     // competing. Keep the complete list until the winning break is known.
     var splitMaxDepth: Int64 = 1_073_741_823
     var floatCost: Int64 = 0
+    // Vertical contributions may lie between the last box and this note.
+    var callerSpacing: (width: Int64, shrink: Int64) = (0, 0)
     var reservation = FootnoteReservation.whole
     var splitAfterBox: Int? { reservation.splitAfterBox }
     var reservedHeight: Int64 {

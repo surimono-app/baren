@@ -152,6 +152,45 @@ final class FootnoteAdmissionTests: XCTestCase {
         }
     }
 
+    func testLaterBoxUsesTheBestInteriorBreakWithoutLosingItsCaller() throws {
+        var history = PageBreakHistory()
+        _ = history.record(PageBreakPoint(cut: PageCut(boxes: 1, footnotes: 1), penalty: 0), cost: 0)
+        let candidate = request(used: 30, classHeight: 10)
+        let first = migrated(1)
+        var next = migrated(1)
+        next.migratedFromLine = false
+        guard case .reserve(.end(2), 0) = try candidate.decide(next, admitted: [first], history: history) else {
+            return XCTFail("A later insertion does not charge a second class skip")
+        }
+
+        var otherClass = migrated(1)
+        otherClass.insertion = NativeFootnoteInsertion(register: 253, box: try XCTUnwrap(first.insertion?.box),
+                                                       operations: [:])
+        guard case .retry = try candidate.decide(next, admitted: [first, otherClass], history: history) else {
+            return XCTFail("An unlike insertion class cannot share the pending split")
+        }
+
+        // The same box in a second column must still fit the class limit.
+        next.readmit(using: FootnoteRegisters(register: 254, skip: .init(), limit: 19, emptyBox: true))
+        XCTAssertThrowsError(try candidate.decide(next, admitted: [first], history: history))
+        let other = request(used: 30, classHeight: 10, singleColumn: false)
+        guard case .retry = try other.decide(migrated(1), admitted: [first], history: history) else {
+            return XCTFail("Only a single stock column can defer this decision")
+        }
+    }
+
+    func testAnInsertionAfterAParagraphKeepsItsVerticalPosition() throws {
+        var x = migrated(1)
+        x.migratedFromLine = false
+        let result = try request().decide(x, admitted: [], history: .init())
+        guard case .reserve(.measured(afterBox: 2), 8) = result else {
+            return XCTFail("The note follows a real box, even if the source line has ended")
+        }
+        guard case .reserve(.whole, 8) = try request(boxes: 0).decide(x, admitted: [], history: .init()) else {
+            return XCTFail("A head insertion has no caller to translate")
+        }
+    }
+
     func testSelectingAPrefixRechecksTheOutputMode() throws {
         var split = migrated(2)
         split.reservation = .prefix(afterBox: 2, cut: .init(cut: 1, heightAndDepth: 10, penalty: 0))
