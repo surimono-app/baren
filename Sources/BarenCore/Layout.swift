@@ -2780,7 +2780,7 @@ struct ParagraphLayout {
         }
         recordClearWrite()
         if classDocument, usesTopSkip, needPage,
-           let prefix = try ClearPagePrefix(retaining: nativeTopSkip(height: 0)) {
+           let prefix = try ClearPagePrefix(retaining: columnTopSkip.adjustedForFirstBox(height: 0)) {
             try appendReturnedClearBox(prefix)
         }
     }
@@ -2868,7 +2868,7 @@ struct ParagraphLayout {
                 // \@doclearpage sees the empty vbox at topskip, then
                 // wraps the resulting box 255 before calling \@makecol.
                 let clear = PageBreakPoint(cut: currentCut(), penalty: -10_001,
-                                           fill: .clearInsertions(topSkip: nativeTopSkip(height: 0)))
+                                           fill: .clearInsertions(topSkip: columnTopSkip.adjustedForFirstBox(height: 0)))
                 try ship(at: clear, observedAt: clear)
                 return PageBreakCost.forbidden
             }
@@ -3559,21 +3559,21 @@ struct ParagraphLayout {
                     if beforeFirstBox, node.discardableAtPageTop { nativePrefixDelta -= 1; continue }
                     if case .line(let line) = node {
                         if beforeFirstBox {
-                            nativeColumnNodes.append(.glue(nativeTopSkip(height: line.height)))
+                            nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: line.height)))
                             nativePrefixDelta += 1
                             beforeFirstBox = false
                         }
                         nativeColumnNodes.append(.line(line.offset(x: horizontalOffset, y: offset, page: next)))
                     } else if case .box(let material) = node {
                         if beforeFirstBox {
-                            nativeColumnNodes.append(.glue(nativeTopSkip(height: material.box.height)))
+                            nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: material.box.height)))
                             nativePrefixDelta += 1
                             beforeFirstBox = false
                         }
                         nativeColumnNodes.append(node)
                     } else if case .inTextFloat(let box) = node {
                         if beforeFirstBox {
-                            nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
+                            nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: box.height)))
                             nativePrefixDelta += 1
                             beforeFirstBox = false
                         }
@@ -6071,7 +6071,7 @@ extension ParagraphLayout {
         }
         pendingIO[page, default: []].append(contentsOf: operations)
         if recordsNativeColumnNodes {
-            if first { nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height))) }
+            if first { nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: box.height))) }
             nativeColumnNodes.append(.box(NativeStoredBoxMaterial(box: box,
                 pendingOperations: operations, source: source, writeMapping: writes)))
         }
@@ -6226,7 +6226,7 @@ extension ParagraphLayout {
         let queues = NativeFloatQueues(top: topFloats.compactMap(\.nativeBox),
                                       bottom: bottomFloats.compactMap(\.nativeBox),
                                       deferred: deferredFloats.compactMap(\.nativeBox))
-        let skip = nativeTopSkip(height: box.height)
+        let skip = columnTopSkip.adjustedForFirstBox(height: box.height)
         let goal = verticalPageSize ?? bodyColumnHeight
         let dimensions = try StandardOutputDimensions(goal: goal, total: skip.widthSP + box.height,
                                                       shrink: topFlex().shrink)
@@ -6346,7 +6346,7 @@ extension ParagraphLayout {
 
     private mutating func appendNativeInterlineGlue(height: Int64, previousDepth: Int64?) {
         guard !boxes.isEmpty else {
-            if !retainsFloatNodes { nativeColumnNodes.append(.glue(nativeTopSkip(height: height))) }
+            if !retainsFloatNodes { nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: height))) }
             return
         }
         let depth = previousDepthOverride ?? previousDepth ?? 0
@@ -6359,9 +6359,8 @@ extension ParagraphLayout {
                                                stretch: glue.stretch, shrink: glue.shrink)))
     }
 
-    private func nativeTopSkip(height: Int64) -> TeXGlue {
-        let skip = pageGlues["topskip"] ?? TeXGlue(widthSP: usesTopSkip ? firstBaselineOffset : top)
-        return TeXGlue(widthSP: max(0, skip.widthSP - height), stretch: skip.stretch, shrink: skip.shrink)
+    private var columnTopSkip: TeXGlue {
+        pageGlues["topskip"] ?? TeXGlue(widthSP: usesTopSkip ? firstBaselineOffset : top)
     }
 
     // Paragraphs in an internal vertical list use the same breaker, Japanese
@@ -6682,7 +6681,7 @@ extension ParagraphLayout {
                 appendFloatPenalty(noBreak: holdHeadingBreak || box.noBreak)
                 nativeColumnNodes.append(.glue(p.inTextSep))
             } else {
-                nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
+                nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: box.height)))
             }
             if let native = box.nativeBox { nativeColumnNodes.append(.inTextFloat(native)) }
             else { nativeColumnNodes.append(.unsupported("Missing original in-text float material")) }
@@ -6972,7 +6971,7 @@ extension ParagraphLayout {
         } else {
             baseline = firstBaseline(height: 0)
             flex = try topFlex()
-            if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(nativeTopSkip(height: 0))) }
+            if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: 0))) }
         }
         if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyVBox) }
         boxes.append(PageBox(start: cut, baseline: baseline, height: 0, depth: 0, cumulativeFlex: flex, widthContribution: 0))

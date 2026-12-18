@@ -624,9 +624,7 @@ extension EngineJob {
         explicitOutput.hasBox = true
         explicitOutput.goal = state.dimensions["vsize", default: 0]
         explicitOutput.maxDepth = state.dimensions["maxdepth", default: 0]
-        let requested = glue(.parameter("topskip"))
-        let skip = TeXGlue(widthSP: max(0, requested.widthSP - firstHeight),
-                          stretch: requested.stretch, shrink: requested.shrink)
+        let skip = glue(.parameter("topskip")).adjustedForFirstBox(height: firstHeight)
         explicitOutput.total = 0
         explicitOutput.depth = 0
         explicitOutput.flex = PageFlex()

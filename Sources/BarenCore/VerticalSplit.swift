@@ -104,7 +104,7 @@ extension EngineJob {
                 continue
             case .previousDepth: continue
             }
-            let adjusted = TeXGlue(widthSP: max(0, skip.widthSP - height), stretch: skip.stretch, shrink: skip.shrink)
+            let adjusted = skip.adjustedForFirstBox(height: height)
             return retained + [.glue(adjusted)] + nodes[i...]
         }
         return retained

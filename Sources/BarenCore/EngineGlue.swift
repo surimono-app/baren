@@ -388,6 +388,12 @@ extension EngineJob {
 }
 
 extension TeXGlue {
+    /// Both topskip and splittopskip lose the first box's height from
+    /// their natural width. Even a zero-width skip keeps its flexibility.
+    func adjustedForFirstBox(height: Int64) -> Self {
+        Self(widthSP: max(0, widthSP - height), stretch: stretch, shrink: shrink)
+    }
+
     func adding(_ other: Self) -> Self? {
         func sum(_ a: Int64, _ b: Int64) -> Int64? {
             let (value, overflow) = a.addingReportingOverflow(b)
