@@ -1257,6 +1257,10 @@ extension EngineJob {
     }
 
     private func executeTypesettingCommand(_ name: String, _ t: TeXToken) throws -> PrimitiveCompletion? {
+        if engineProfile == .pdfTeX, let change = DirectPDFPrimitives.GraphicsState(rawValue: name) {
+            try executePDFGraphicsState(change, at: t.point)
+            return .checkAssignment
+        }
         switch name {
         case "baren@checkfloatquota": try checkFloatQuotaContext()
         case "baren@spanningfloat":
@@ -1335,44 +1339,7 @@ extension EngineJob {
             if try applyPDFStockDriver(material, at: t.point) { break }
             guard dviOutput.appendFirstPageMaterial(material) else { throw fail("First-page DVI material exceeds token limit") }
         case "shipout": try shipExplicitStoredBox(at: t.point)
-        case let name where engineProfile == .pdfTeX && (name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix"):
-            guard !isPackingStandardOutputLayer, !isPackingRunningHead else {
-                throw fail("PDF graphics state in a running head or shipout layer is unsupported", at: t.point)
-            }
-            // A vertical whatsit needs its own node in the page builder, with
-            // the final glue adjustment and possible transfer to box 255.
-            // Only horizontal lists retain the graphics origin through packing.
-            guard try inHorizontalList() else {
-                throw fail("PDF graphics state requires a horizontal list", at: t.point)
-            }
-            let operation: GraphicsTransformSpecial.Body
-            if name == "pdfsave" { operation = .pdfSave }
-            else if name == "pdfrestore" { operation = .end }
-            else {
-                guard try expandedOperand("PDF matrix").symbol.category == 1 else {
-                    throw fail("Expected a braced PDF matrix", at: t.point)
-                }
-                let payload = try spellTokens(expandList(groupBody()))
-                do {
-                    operation = try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point)
-                } catch {
-                    guard !pdfImages.images.isEmpty, payload.utf8.count <= 1024,
-                          let matrix = PDFRasterMatrix(payload) else { throw error }
-                    operation = .imageMatrix(matrix)
-                }
-                try observePDFDestinationFeature(.matrix, at: t.point)
-            }
-            let node = GraphicsTransformSpecial(body: operation, source: t.point)
-            emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
-        case "pdfliteral" where engineProfile == .pdfTeX:
-            guard !isPackingStandardOutputLayer, !isPackingRunningHead, !inMathMode, try inHorizontalList() else {
-                throw fail("A PDF drawing literal requires a horizontal list", at: t.point)
-            }
-            let payload = try expandedPDFText()
-            let commands = try PDFDrawing.parse(payload, at: t.point)
-            for case .hatch(let id, _) in commands { pdfResources.hatchUses.insert(id) }
-            let body = PGFSpecial.Body.pdfLiteral(commands)
-            emit(.pgfSpecial(PGFSpecial(body: body, source: t.point), t.point))
+        case "pdfliteral" where engineProfile == .pdfTeX: try executePDFLiteral(at: t.point)
         case "pdfcolorstack" where engineProfile == .pdfTeX:
             emit(.colorSpecial(try pdfColorStackSpecial(at: t.point), t.point))
         case "special": try executeSpecial(t)

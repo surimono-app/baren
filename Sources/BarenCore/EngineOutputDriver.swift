@@ -1,8 +1,14 @@
 // The direct driver installs format aliases in the order below. The
 // pdfoutput parameter also exists in DVI mode and is outside this set.
 enum DirectPDFPrimitives {
-    static let names = [
-        "pdfcolorstack", "pdfsave", "pdfrestore", "pdfsetmatrix",
+    // Declaration order is also the alias installation order.
+    enum GraphicsState: String, CaseIterable {
+        case save = "pdfsave"
+        case restore = "pdfrestore"
+        case setMatrix = "pdfsetmatrix"
+    }
+
+    static let names = ["pdfcolorstack"] + GraphicsState.allCases.map(\.rawValue) + [
         "pdflastximage", "pdflastximagepages", "pdfximage", "pdfrefximage",
         "pdflastxform", "pdfxform", "pdfrefxform",
         "pdflastobj", "pdfobj", "pdfpageresources", "pdfliteral", "pdfcatalog", "pdfdest"
@@ -96,6 +102,52 @@ extension EngineJob {
     func allowsGraphicsTransform(_ operation: GraphicsTransformSpecial) -> Bool {
         if engineProfile == .dvi { return true }
         return usesImplicitDVIPSTransforms && loader.graphicsBindings?.accepts(operation) == true
+    }
+
+    func executePDFGraphicsState(_ change: DirectPDFPrimitives.GraphicsState, at source: SourcePoint) throws {
+        guard !isPackingStandardOutputLayer, !isPackingRunningHead else {
+            throw fail("PDF graphics state in a running head or shipout layer is unsupported", at: source)
+        }
+        // A vertical whatsit needs its own node in the page builder, with
+        // the final glue adjustment and possible transfer to box 255.
+        // Only horizontal lists retain the graphics origin through packing.
+        guard try inHorizontalList() else {
+            throw fail("PDF graphics state requires a horizontal list", at: source)
+        }
+        let operation: GraphicsTransformSpecial.Body
+        switch change {
+        case .save: operation = .pdfSave
+        case .restore: operation = .end
+        case .setMatrix:
+            operation = try readPDFMatrix(at: source)
+            try observePDFDestinationFeature(.matrix, at: source)
+        }
+        let node = GraphicsTransformSpecial(body: operation, source: source)
+        emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: source), source))
+    }
+
+    private func readPDFMatrix(at source: SourcePoint) throws -> GraphicsTransformSpecial.Body {
+        guard try expandedOperand("PDF matrix").symbol.category == 1 else {
+            throw fail("Expected a braced PDF matrix", at: source)
+        }
+        let payload = try spellTokens(expandList(groupBody()))
+        do {
+            return try GraphicsTransformSpecial.pdfMatrix(payload, at: source)
+        } catch {
+            guard !pdfImages.images.isEmpty, payload.utf8.count <= 1024,
+                  let matrix = PDFRasterMatrix(payload) else { throw error }
+            return .imageMatrix(matrix)
+        }
+    }
+
+    func executePDFLiteral(at source: SourcePoint) throws {
+        guard !isPackingStandardOutputLayer, !isPackingRunningHead, !inMathMode, try inHorizontalList() else {
+            throw fail("A PDF drawing literal requires a horizontal list", at: source)
+        }
+        let commands = try PDFDrawing.parse(expandedPDFText(), at: source)
+        for case .hatch(let id, _) in commands { pdfResources.hatchUses.insert(id) }
+        let body = PGFSpecial.Body.pdfLiteral(commands)
+        emit(.pgfSpecial(PGFSpecial(body: body, source: source), source))
     }
 
     // The graphics driver also computes stock in a begin-document callback.

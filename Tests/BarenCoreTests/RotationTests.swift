@@ -19,6 +19,27 @@ final class RotationTests: XCTestCase {
             fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: reader)
     }
 
+    func testGraphicsStateAliasesUseTheOriginalPrimitiveAndRestoreBeforeText() throws {
+        let box = #"\setbox0=\hbox{A\vrule width2pt height8pt depth2pt B}\wd0=0pt"#
+        let aliases = #"\let\keep\pdfsave\let\turn\pdfsetmatrix\let\back\pdfrestore"#
+        let transform = #"\def\leftturn{0 1 -1 0}\keep\turn{\leftturn}\copy0\back Z"#
+        let actual = try direct(box + aliases + transform).pages[0]
+        let expected = try direct(box + #"\pdfsave\pdfsetmatrix{0 1 -1 0}\copy0\pdfrestore Z"#).pages[0]
+        XCTAssertEqual(actual.runs.map(\.quarterTurns), [.left, .left, nil])
+        XCTAssertEqual(actual.runs.map(\.xSP), expected.runs.map(\.xSP))
+        XCTAssertEqual(actual.runs.map(\.ySP), expected.runs.map(\.ySP))
+        XCTAssertEqual(actual.rules.count, 1)
+        XCTAssertEqual(actual.rules.map { [$0.xSP, $0.ySP, $0.widthSP, $0.heightSP] },
+                       expected.rules.map { [$0.xSP, $0.ySP, $0.widthSP, $0.heightSP] })
+        XCTAssertThrowsError(try direct(aliases + "\n\\keep\n\\turn\n0 1 -1 0\\back")) { error in
+            let diagnostic = error as? EngineDiagnostic
+            XCTAssertEqual(diagnostic?.reason, "Expected a braced PDF matrix")
+            XCTAssertEqual(diagnostic?.point.file, "main.tex")
+            XCTAssertEqual(diagnostic?.point.line, 3)
+            XCTAssertEqual(diagnostic?.point.column, 1)
+        }
+    }
+
     func testDirectGraphicsUseThePhysicalSaveOriginOfEachCopy() throws {
         let box = #"\setbox0=\hbox{A\vrule width2pt height8pt depth2pt B}\wd0=0pt"#
         let operation = #"\pdfsave\pdfsetmatrix{0 1 -1 0}\copy0\pdfrestore"#
