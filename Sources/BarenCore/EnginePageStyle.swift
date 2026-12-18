@@ -297,6 +297,15 @@ extension EngineJob {
                 guard let self else { throw BarenError("Column start outside its document") }
                 return try self.needsLiveColumnStart()
             }
+            pageProbe?.lineNumberOutput = { [weak self] in self?.state.lineNumberOutputAt }
+            pageProbe?.numberedColumn = { [weak self] first, source in
+                guard let self else { throw BarenError("Numbered column outside its document") }
+                try self.validateLineNumberOutput(at: source)
+                guard self.refs.writeEnabled else { return nil }
+                let stream = try self.auxiliaryStream()
+                let tokens = self.symbolList(first ? #"\@LN@col{1}"# : #"\@LN@col{2}"#, source)
+                return try self.queueOperation(.init(operation: .write(stream, tokens), point: source), stored: false)
+            }
             pageProbe?.applyNativeCustomOutput = { [weak self] column in
                 guard let self else { throw BarenError("Page output outside its document") }
                 return try self.applyNativeCustomOutput(column)

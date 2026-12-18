@@ -155,6 +155,7 @@ extension EngineJob {
         case "lastpenalty":
             if inWriteExpansion { return 0 }
             if scanningInternalVerticalList, let list = verticalBoxLevels.last?.nodes {
+                try requireAccessibleVerticalTail()
                 if case .penalty(let value)? = list.last { return Int(value) }
                 return 0
             }

@@ -173,6 +173,7 @@ struct TeXState {
     var plainFieldDefinitions: [String: TeXMeaning]?
     var unsupportedHead: String?
     var customOutputAt: SourcePoint?
+    var lineNumberOutputAt: SourcePoint?
     var holdingInserts: Int64 = 0
     var savingVDiscards: Int64 = 0
     var outputPenalty: Int64 = 0
@@ -422,6 +423,7 @@ final class EngineJob {
     var nativeCustomStandardOutput: NativeCustomStandardOutputContext?
     var customClearPageSelection: CustomClearPageSelection?
     var isRunningNativeCustomOutput = false
+    var appendingToHeldColumn = false
 
     static let layoutDefaults: [String: Int64] = [
         "paperwidth": 360, "paperheight": 220, "textwidth": 300, "textheight": 155,

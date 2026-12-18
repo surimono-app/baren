@@ -548,7 +548,15 @@ struct ParagraphLayout {
     }
     var hasLivePageOverride: Bool { hasLiveStyleCommand || hasChangedPlainFields }
     private var customOutputAt: SourcePoint?
-    private var holdingInserts: Int64 = 0
+    var lineNumberOutput: (() -> SourcePoint?)?
+    var numberedColumn: ((Bool, SourcePoint) throws -> Int?)?
+    private var rawHoldingInserts: Int64 = 0
+    private var holdingInserts: Int64 {
+        // The wrapper requeues a held page with -3 before the saved
+        // routine runs. Reserve notes once, at that ordinary selection.
+        get { rawHoldingInserts == 3 && lineNumberOutput?() != nil ? 0 : rawHoldingInserts }
+        set { rawHoldingInserts = newValue }
+    }
     private(set) var pageNumber: Int64 = 1
     private var savedPageNumbers: [Int: Int64] = [:]
     private(set) var shippedPages = 0
@@ -2490,6 +2498,7 @@ struct ParagraphLayout {
         }
         if openFloat != nil || capturingColumnHeading != nil { return .spacingOnly }
         if !enclosingLayouts.isEmpty { return .unavailable }
+        if lineNumberOutput?() != nil { return .numberedSpacing }
         if hasFloatingMaterial || columnWidth != nil || columnHeading != nil || !columnFootnotes.isEmpty {
             return .spacingOnly
         }
@@ -2571,13 +2580,77 @@ struct ParagraphLayout {
         return breakHistory.record(point, cost: cost)
     }
 
+    // A forced line pass returns the selected body unchanged. Only
+    // the new material joins the suspended vertical list. prev_depth
+    // belongs to the caller, even when the added line box has a depth.
+    @inline(never)
+    private mutating func performLineNumberOutput(at point: PageBreakPoint, penalty: Int64,
+                                                  source: SourcePoint) throws {
+        guard let applyNativeCustomOutput, !applyingLineNumber, enclosingLayouts.isEmpty else {
+            throw EngineDiagnostic(point: source, reason: "Nested or detached line-number output is unsupported")
+        }
+        applyingLineNumber = true
+        defer { applyingLineNumber = false }
+        advanceTeXMarks((runningMarks[pages.count - 1] ?? []).prefix(point.cut.marks))
+        let column = NativeColumnMaterial(nodes: [], destinations: [], goal: pageGoal,
+            maximumDepth: activeMaxDepth, outputPenalty: penalty,
+            selectedBoxCount: boxes.count, hasFloatingMaterial: false,
+            entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
+                penalty: penalty, dimensions: outputDimensions(at: point)),
+            hasLivePageOverride: false, layouts: try nativeColumnLayouts(includingFrame: false),
+            heldLineDepth: point.absorbedDepth == nil ? (boxes.last?.depth ?? 0) : 0)
+        let output = try applyNativeCustomOutput(column)
+        guard output.pages.isEmpty, output.pageNumber == pageNumber else {
+            throw EngineDiagnostic(point: source, reason: "A line-number pass cannot ship or renumber a page")
+        }
+        adoptNativeColumnMaterial(output.material)
+        switch output.returned {
+        case .prefix(let marks):
+            for (mark, at) in marks { addMark(mark, source: at) }
+        case let .contributions(list, suffix):
+            guard suffix.isEmpty else { throw BarenError("Unexpected line-number contribution suffix") }
+            try appendLineNumberMaterial(list)
+        }
+    }
+
+    private var applyingLineNumber = false
+
+    private mutating func appendLineNumberMaterial(_ list: [NativeOutputContribution]) throws {
+        let wasHorizontal = horizontalMode
+        horizontalMode = false
+        defer { horizontalMode = wasHorizontal }
+        let savedDepth = previousDepthOverride
+        let count = boxes.count
+        let previous = bodyPosition.previousLine, y = bodyPosition.y
+        for node in list {
+            switch node {
+            case let .box(box, writes, point): try appendReturnedOutputBox(box, writes: writes, at: point)
+            case .glue(let glue, let leader): try insertVerticalGlue(glue, leader: leader)
+            case .kern(let amount): insertVerticalKern(amount, retain: !boxes.isEmpty)
+            case .penalty(let value): try insertVerticalPenalty(value)
+            case let .mark(mark, source): addMark(mark, source: source)
+            }
+        }
+        if boxes.count == count {
+            bodyPosition.previousLine = previous
+            bodyPosition.y = y
+        } else if let previous, let last = boxes.last {
+            let baseline = last.baseline + last.depth - previous.depth
+            bodyPosition.previousLine = (baseline, previous.depth, previous.paragraphSkip)
+            bodyPosition.y = y + baseline - previous.baseline
+        }
+        previousDepthOverride = savedDepth
+    }
+
     @discardableResult
     private mutating func considerBreak(_ penalty: Int64, atGlue: Bool = false,
         hasNativePenaltyNode: Bool = false) throws -> Bool {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
-            if PageBreakCost.requiresSpecialOutput(penalty), let note = columnFootnotes.last, note.splitAfterBox != nil {
+            let numbering = LineNumberOutput.handles(penalty) ? lineNumberOutput?() : nil
+            if PageBreakCost.requiresSpecialOutput(penalty), numbering == nil,
+               let note = columnFootnotes.last, note.splitAfterBox != nil {
                 throw EngineDiagnostic(point: note.source, reason: "Special output penalty after a split insertion is unsupported")
             }
             let generation = returnedOutput.generation
@@ -2599,6 +2672,21 @@ struct ParagraphLayout {
                     throw EngineDiagnostic(point: source, reason: "Paragraph inside vertical box exceeds the permitted height")
                 }
                 return false
+            }
+            if let numbering {
+                guard !replayingReturnedOutput else {
+                    throw EngineDiagnostic(point: numbering, reason: "A line-number pass inside returned output replay is unsupported")
+                }
+                // An overfull contribution fires the best earlier break first.
+                // The penalty still belongs to the unexamined tail. Let the
+                // new page see it exactly once, with the new folio and marks.
+                if breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes) == PageBreakCost.awful,
+                   let selected = breakHistory.finiteBreak(through: boxes.count) {
+                    _ = try ship(at: selected, observedAt: point)
+                    continue
+                }
+                try performLineNumberOutput(at: point, penalty: penalty, source: numbering)
+                return true
             }
             let triggersOutput = recordBreak(point)
             guard triggersOutput, let selected = breakHistory.best else { return false }
@@ -3817,6 +3905,9 @@ struct ParagraphLayout {
         var output = PageOutputMaterial(writes: pendingIO.removeValue(forKey: index) ?? [],
                                         marks: runningMarks.removeValue(forKey: index) ?? [], outputMarks: texMarks)
         guard let columnWidth, !fullWidthFloatPage else { return output }
+        if !floatOnly, let source = lineNumberOutput?(), let id = try numberedColumn?(firstColumn == nil, source) {
+            output.writes.insert(id, at: 0)
+        }
         completedColumns += 1
         guard var first = firstColumn else {
             let containsFloats = floatOnly || hasFloatingMaterial
@@ -5709,7 +5800,8 @@ struct ParagraphLayout {
                 // A custom routine owns their meaning. An earlier
                 // adjustment can globally restore the standard
                 // routine, so check its current value here.
-                if PageBreakCost.requiresSpecialOutput(penalty), customOutputAt == nil, !boxes.isEmpty {
+                if PageBreakCost.requiresSpecialOutput(penalty), customOutputAt == nil, !boxes.isEmpty,
+                   !(LineNumberOutput.adjustment(penalty) && lineNumberOutput?() != nil) {
                     throw EngineDiagnostic(point: point,
                         reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
                 }

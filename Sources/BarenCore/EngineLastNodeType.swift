@@ -22,6 +22,7 @@ extension EngineJob {
         if inWriteExpansion { return -1 }
         guard !inMathMode else { throw fail("Lastnodetype in math mode is unsupported") }
         if scanningInternalVerticalList, let inner = verticalBoxLevels.last {
+            try requireAccessibleVerticalTail()
             for node in inner.nodes.reversed() {
                 if let type = node.lastNodeType { return type }
             }
