@@ -11,7 +11,7 @@ enum DirectPDFPrimitives {
     static let names = ["pdfcolorstack"] + GraphicsState.allCases.map(\.rawValue) + [
         "pdflastximage", "pdflastximagepages", "pdfximage", "pdfrefximage",
         "pdflastxform", "pdfxform", "pdfrefxform",
-        "pdflastobj", "pdfobj", "pdfpageresources", "pdfliteral", "pdfcatalog", "pdfdest",
+        "pdflastobj", "pdfobj", "pdfpageresources", "pdfliteral", "pdfcatalog", "pdfinfo", "pdfdest",
         "pdfstartlink", "pdfendlink", "pdflastlink"
     ]
     static let spellings = Set(names)

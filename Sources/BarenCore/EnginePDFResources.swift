@@ -25,6 +25,7 @@ struct PDFPageResources {
     // alone does not. The first compressible object consumes an additional
     // number for the stream, which holds up to 100 objects.
     var header: Header?
+    var information: [String: String] = [:]
     func objectStreamCount(including images: PDFImageWrites) -> Int {
         guard let header, header.compressObjects else { return 0 }
         // Imported PDF objects and the PNG transparency group require

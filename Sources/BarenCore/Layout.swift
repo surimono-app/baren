@@ -671,7 +671,7 @@ struct ParagraphLayout {
                             dviHeaderFiles: engine.dviHeaderFiles.isEmpty ? nil : engine.dviHeaderFiles,
                             dviPGFPrologs: engine.dviPGFPrologs.isEmpty ? nil : engine.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: engine.pdfGlyphToUnicodeMappings.isEmpty ? nil : engine.pdfGlyphToUnicodeMappings,
-                            pdfGenerateUnicode: engine.pdfGenerateUnicode)
+                            pdfGenerateUnicode: engine.pdfGenerateUnicode, pdfInfo: engine.pdfInfo)
     }
 
     private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: BarenFontFace?, source: SourcePoint?) {

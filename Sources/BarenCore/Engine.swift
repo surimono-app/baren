@@ -987,6 +987,7 @@ final class EngineJob {
         if !didFinishContents { try finishContents() }
         result.firstLaTeXCaseConversionForTimes = firstLaTeXCaseConversionForTimes
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
+        if !pdfResources.information.isEmpty { result.pdfInfo = pdfResources.information }
         result.pdfGenerateUnicode = state.pdfIntegerParameters.generateUnicode == 1 ? nil : state.pdfIntegerParameters.generateUnicode
         result.dviHeaderFiles = dviOutput.headerFiles
         result.dviPGFPrologs = dviOutput.pgfPrologs

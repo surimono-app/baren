@@ -255,7 +255,8 @@ public struct DocumentViewSpecial: Equatable, Sendable {
                             pages: pages, inputs: document.inputs, messages: document.messages,
                             dviHeaderFiles: document.dviHeaderFiles, dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: selected,
+                            pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
+                            documentView: selected,
                             dviEmptyCatalogPuts: catalogPuts.isEmpty ? nil : catalogPuts)
     }
 }
