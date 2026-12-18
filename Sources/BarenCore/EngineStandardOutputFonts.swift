@@ -518,15 +518,27 @@ extension EngineJob {
         }
         if engineProfile.isJapanese, let size = try japaneseLengthSize(symbols) { return size }
         tokens = StandardOutputFontTokens(symbols: symbols)
-        let setsCurrentSize = tokens.take(.control("@setfontsize"))
+        let legacy = tokens.take(.control("@setsize"))
+        if legacy { try requireStandardOutputFontControl("@setsize") }
+        let setsCurrentSize = legacy || tokens.take(.control("@setfontsize"))
         if setsCurrentSize {
             guard tokens.argument() == [.control("normalsize")] else { return nil }
         } else {
             guard tokens.take(.control("fontsize")) else { return nil }
         }
-        guard let sizeTokens = tokens.argument(), let baselineTokens = tokens.argument(),
-              let size = try standardOutputSizeArgument(sizeTokens),
-              let baseline = try standardOutputSizeArgument(baselineTokens),
+        // The kernel's \@setsize#1#2#3#4 passes #4 and #2 to \@setfontsize.
+        // Consume the old font selector (#3) as one unexpanded argument.
+        guard let first = tokens.argument() else { return nil }
+        if legacy {
+            // The unused argument still passes through a non-long macro scan.
+            guard let selector = tokens.argument(), !selector.contains(.control("par")) else { return nil }
+            for symbol in selector {
+                if case .macro(let macro)? = state.definitions[symbol], macro.isOuter { return nil }
+            }
+        }
+        guard let last = tokens.argument(),
+              let size = try standardOutputSizeArgument(legacy ? last : first),
+              let baseline = try standardOutputSizeArgument(legacy ? first : last),
               size > 0, size < 2048 * 65536,
               (-1_073_741_823...1_073_741_823).contains(baseline) else { return nil }
         if !setsCurrentSize, !tokens.take(.control("selectfont")) { return nil }
