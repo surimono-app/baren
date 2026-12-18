@@ -44,6 +44,37 @@ final class NativeReturnedOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testProtectedWriteUsesTheActualPageAfterTheColumnReturns() throws {
+        let input = #"""
+        \documentclass{probe}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \def\Scope{outside}
+        \output{\global\output\SavedOutput\unvbox255
+          \def\Scope{inside}
+          \protected@write{16}{}{PFX:\Scope-\thepage}
+          \protected@write\@auxout{}{\string\newlabel{line}{{2}{\thepage}}}}
+        \begin{document}
+        \noindent A\write16{PFX:body=\thepage}\newpage
+        \typeout{PFX:after=\thepage}
+        \setcounter{page}{5}\newpage\output\SavedOutput
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:after=1", "PFX:body=5", "PFX:inside-5"])
+            XCTAssertEqual(result.auxiliary.files["main.aux"], "\\newlabel{line}{{2}{5}}\n")
+            XCTAssertEqual(result.document.pages.count, 1)
+            XCTAssertEqual(result.document.pages.first?.runs.map(\.text).joined(), "A5")
+        }
+        let changed = input.replacingOccurrences(of: #"\def\Scope{inside}"#, with: #"\global\let\thepage\relax"#)
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": changed, "probe.cls": initial],
+                                              fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("Persistent layout changes"), String(describing: $0))
+        }
+    }
+
     func testReturnedSourceBoxIsShippedOnceAfterTheRoutineIsRestored() throws {
         let document = try compile("01-return-source.tex")
         XCTAssertEqual(document.pages.count, 1)
