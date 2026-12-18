@@ -201,7 +201,7 @@ public struct LineBreakSettings: Sendable, Equatable {
 public struct LineGlueAdjustment: Sendable {
     public let order: Int
     public let stretching: Bool
-    private let ratio: Double
+    private let ratio: GlueRatio
     private let valid: Bool
     private var total: Int64 = 0
     private var rounded: Int64 = 0
@@ -211,13 +211,7 @@ public struct LineGlueAdjustment: Sendable {
         stretching = shortfallSP >= 0
         let dominant = elasticity.dominant(stretching: stretching)
         order = dominant.order
-        let quotient = dominant.available == 0 ? 0 : Double(shortfallSP) / Double(dominant.available)
-        // hpack exhausts normal shrink when its signed total is smaller
-        // than the required reduction. Negative glue can make that total
-        // negative even when some individual shrink components are positive.
-        if !stretching && order == 0 && dominant.available != 0 && (dominant.available < 0 || quotient < -1) {
-            ratio = -1
-        } else { ratio = quotient }
+        ratio = GlueRatio(shortfallSP: shortfallSP, availableSP: dominant.available, limitShrink: order == 0)
     }
 
     public mutating func width(of glue: TeXGlue) throws -> Int64 {
@@ -227,9 +221,7 @@ public struct LineGlueAdjustment: Sendable {
         let (accumulated, overflow) = total.addingReportingOverflow(part.amountSP)
         guard !overflow else { throw ParagraphBreakError.inputOutsideProfile }
         total = accumulated
-        // TeX limits a single glue movement before rounding it to an integer.
-        let value = max(-1.0e9, min(1.0e9, Double(total) * ratio))
-        let new = Int64(value >= 0 ? value + 0.5 : value - 0.5)
+        let new = ratio.roundedMovement(at: total)
         let result = glue.widthSP + new - rounded
         rounded = new
         return result

@@ -15,37 +15,37 @@ final class ColumnPackingTests: XCTestCase {
     func testOrdinaryFootnotesTravelWithTheBodyBeforeTheBottomFloats() throws {
         let column = try pack(japanese: false)
         XCTAssertEqual(column.delta, 80)
-        XCTAssertEqual(try column.set.offset(column.beforeBody), 30)
+        XCTAssertEqual(column.set.offset(column.beforeBody), 30)
         let start = try XCTUnwrap(column.footnoteStart)
         // The caller moves the body and the notes by the top floats' natural 10.
-        XCTAssertEqual(try start.position(from: 100, using: column.set), 100 + 36 + 70)
-        XCTAssertEqual(try column.beforeBottomFloats.position(from: 100, using: column.set), 100 + 53 + 70)
+        XCTAssertEqual(start.position(from: 100, using: column.set), 100 + 36 + 70)
+        XCTAssertEqual(column.beforeBottomFloats.position(from: 100, using: column.set), 100 + 53 + 70)
     }
 
     func testJapaneseFootnotesFollowBothListsAndRaggedBottom() throws {
         let column = try pack(japanese: true)
         let start = try XCTUnwrap(column.footnoteStart)
-        XCTAssertEqual(try start.position(from: 100, using: column.set), 100 + 53 + 80)
-        XCTAssertEqual(try column.beforeBottomFloats.position(from: 100, using: column.set), 100 + 42 + 60)
+        XCTAssertEqual(start.position(from: 100, using: column.set), 100 + 53 + 80)
+        XCTAssertEqual(column.beforeBottomFloats.position(from: 100, using: column.set), 100 + 42 + 60)
         for japanese in [true, false] {
             let ragged = try pack(japanese: japanese, ragged: true)
             let beforeNotes = try XCTUnwrap(ragged.footnoteStart)
             XCTAssertEqual(beforeNotes.flex.fil, japanese ? 7 : 0)
-            XCTAssertEqual(try ragged.set.offset(beforeNotes.flex), japanese ? 80 : 0)
-            XCTAssertEqual(try ragged.set.offset(ragged.beforeBottomFloats.flex), 0)
+            XCTAssertEqual(ragged.set.offset(beforeNotes.flex), japanese ? 80 : 0)
+            XCTAssertEqual(ragged.set.offset(ragged.beforeBottomFloats.flex), 0)
         }
     }
 
-    func testRoundingUsesTheWholePrefixAndShrinkIsFinite() throws {
+    func testRoundingUsesTheWholePrefixAndShrinkIsFinite() {
         let unit = ColumnSpan(height: 10, flex: PageFlex(stretch: 1, shrink: 2))
         let column = ColumnPacking(goal: 31, top: unit, above: unit, body: unit, below: ColumnSpan(),
                                    notes: nil, raggedBottom: false, japanese: false)
-        XCTAssertEqual(try column.set.offset(column.top.flex), 0)
-        XCTAssertEqual(try column.set.offset(column.beforeBody), 1)
+        XCTAssertEqual(column.set.offset(column.top.flex), 0)
+        XCTAssertEqual(column.set.offset(column.beforeBody), 1)
         let tight = ColumnPacking(goal: 10, top: unit, above: unit, body: unit, below: ColumnSpan(),
                                   notes: nil, raggedBottom: true, japanese: false)
-        XCTAssertEqual(try tight.set.offset(tight.beforeBody), -4)
-        XCTAssertEqual(try tight.beforeBottomFloats.position(from: 0, using: tight.set), 24)
+        XCTAssertEqual(tight.set.offset(tight.beforeBody), -4)
+        XCTAssertEqual(tight.beforeBottomFloats.position(from: 0, using: tight.set), 24)
         XCTAssertNil(tight.footnoteStart)
     }
 

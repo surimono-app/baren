@@ -62,7 +62,7 @@ struct FloatListMetrics {
 
 struct PageGlueSet {
     private let component: KeyPath<PageFlex, Int64>
-    private let available, adjustment: Int64
+    private let ratio: GlueRatio
 
     init(delta: Int64, flex: PageFlex) {
         if delta < 0 { component = \.shrink }
@@ -70,16 +70,11 @@ struct PageGlueSet {
         else if flex.fill != 0 { component = \.fill }
         else if flex.fil != 0 { component = \.fil }
         else { component = \.stretch }
-        available = flex[keyPath: component]
-        adjustment = delta < 0 ? max(-available, delta) : delta
+        // Infinite shrink is rejected when the page flex is collected.
+        ratio = GlueRatio(shortfallSP: delta, availableSP: flex[keyPath: component], limitShrink: true)
     }
 
-    func offset(_ prefix: PageFlex) throws -> Int64 {
-        guard available != 0, adjustment != 0 else { return 0 }
-        let movement = (Double(adjustment) * (Double(prefix[keyPath: component]) / Double(available))).rounded()
-        guard let result = Int64(exactly: movement), abs(movement) <= 1_073_741_823 else {
-            throw BarenError("Vertical glue adjustment exceeds TeX's dimension range")
-        }
-        return result
+    func offset(_ prefix: PageFlex) -> Int64 {
+        ratio.roundedMovement(at: prefix[keyPath: component])
     }
 }

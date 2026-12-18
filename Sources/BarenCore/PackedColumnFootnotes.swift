@@ -9,7 +9,7 @@ struct PackedColumnFootnotes {
         guard let separator else { return nil }
         guard let start = packing.footnoteStart else { throw BarenError("Missing footnote packing position") }
         self.separator = separator
-        let initial = try packing.set.offset(start.flex)
+        let initial = packing.set.offset(start.flex)
         top = origin + start.height + initial
         adjustment = packing.delta == 0 ? nil : Adjustment(set: packing.set, prefix: start.flex, initial: initial)
     }
@@ -26,10 +26,10 @@ struct PackedColumnFootnotes {
             var offsets: [Int: Int64] = [:]
             var previous: Int64 = 0
             for (i, node) in nodes.enumerated() {
-                let current = try set.offset(prefix) - initial
+                let current = set.offset(prefix) - initial
                 if case .glue(let glue, let leader) = node {
                     try prefix.add(glue)
-                    if leader != nil, try set.offset(prefix) - initial != current {
+                    if leader != nil, set.offset(prefix) - initial != current {
                         throw BarenError("A leader in adjusted insertion glue requires retiling")
                     }
                 }

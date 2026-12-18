@@ -119,11 +119,11 @@ struct FullWidthPageTop {
         var y: Int64 = 0
         var prefix = PageFlex()
         for (i, box) in boxes.enumerated() {
-            result.appendContents(of: box.material, x: 0, y: try y + adjustment.offset(prefix))
+            result.appendContents(of: box.material, x: 0, y: y + adjustment.offset(prefix))
             y += box.height + 1 + gaps[i].widthSP
             try prefix.add(gaps[i])
         }
-        return Self(page: result, height: try y + adjustment.offset(prefix),
+        return Self(page: result, height: y + adjustment.offset(prefix),
                     writes: boxes.flatMap(\.writes), marks: [])
     }
 }
