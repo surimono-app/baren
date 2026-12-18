@@ -410,6 +410,7 @@ final class EngineJob {
     var livePageActionPending = false
     // A nonpainting shipout layer has its own box-measurement layout. It
     // must never advance the suspended document page builder.
+    var shipoutLayers: [Int: StandardShipoutLayers] = [:]
     var isPackingStandardOutputLayer = false
     var isPackingHyperrefPageAnchor = false
     // The outer page is detached while a captured native column is packed
@@ -1000,9 +1001,16 @@ final class EngineJob {
     private func finishPendingPages(_ result: inout EngineResult) throws -> PageDocument {
         guard var builder = pageProbe else { throw fail("Missing pending output page builder") }
         pageProbe = nil
-        let document = try builder.build(result, fromEvent: pageProbeIndex)
+        let document = try builder.build(result, fromEvent: pageProbeIndex) { pages in
+            for (index, layers) in self.shipoutLayers {
+                guard pages.indices.contains(index) else { throw self.fail("Missing shipout layer page") }
+                layers.compose(on: &pages[index])
+            }
+            self.shipoutLayers.removeAll()
+        }
         result.pageOutput = builder.outputHistory.records
         try applyStandardOutputTransitions(builder.takeStandardOutputTransitions())
+        guard shipoutLayers.isEmpty else { throw fail("Unplaced physical shipout layer") }
         return document
     }
 

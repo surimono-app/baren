@@ -8,7 +8,7 @@ final class ColorSpecialTests: XCTestCase {
             fontProfile: .computerModern, engineProfile: .pdfTeX)
     }
 
-    func testUnpaintedShipoutLayersRequireIndependentColorScopes() throws {
+    func testShipoutLayersRequireIndependentColorScopes() throws {
         for profile in [BarenEngineProfile.pdfTeX, .dvi] {
             let push = profile == .pdfTeX ? #"\pdfcolorstack0 push{.7 g .7 G}"# : #"\special{color push gray .7}"#
             let pop = profile == .pdfTeX ? #"\pdfcolorstack0 pop "# : #"\special{color pop}"#
@@ -31,7 +31,11 @@ final class ColorSpecialTests: XCTestCase {
             XCTAssertThrowsError(try compile(push, pop))
             XCTAssertThrowsError(try compile(pop + push))
             XCTAssertThrowsError(try compile("", push))
-            XCTAssertThrowsError(try compile(push + "X" + pop))
+            let shaded = try compile(push + "X" + pop)
+            XCTAssertEqual(shaded.pages.first?.runs.map(\.text), ["X", "A"])
+            XCTAssertNotNil(shaded.pages.first?.runs.first?.fillRGB)
+            XCTAssertNil(shaded.pages.first?.runs.last?.fillRGB)
+            XCTAssertThrowsError(try compile(push + #"\mark{X}"# + pop))
             if profile == .dvi {
                 XCTAssertThrowsError(try compile(#"\special{color gray .7}"#))
                 XCTAssertThrowsError(try compile(#"\special{ps: 0 setgray}"#))

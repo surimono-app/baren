@@ -78,9 +78,54 @@ final class StandardOutputPageTests: XCTestCase {
         try check("layer-register-allocation", pages: 1)
     }
 
-    func testPaintedOrPersistentLayerEffectsAreExplicitBoundaries() throws {
-        for name in ["layer-zero-width-ink", "layer-rule", "layer-delayed-write", "layer-save-position",
-                     "layer-global-dimension", "layer-global-layout-binding", "layer-global-box", "layer-aftergroup-ink"] {
+    func testZeroWidthAndAftergroupTextArePaintedAtTheLayerOrigin() throws {
+        // LaTeX DVI. An inch is truncated in the -1in kern and rounded
+        // in the physical origin, leaving one sp on each axis.
+        for (name, x) in [("layer-zero-width-ink", 1), ("layer-aftergroup-ink", -491520)] {
+            let page = try XCTUnwrap(compile(name).pages.first)
+            XCTAssertEqual(page.runs.map(\.text), ["X", "A", "1"])
+            XCTAssertEqual(page.runs.first?.xSP, Int64(x))
+            XCTAssertEqual(page.runs.first?.ySP, 1)
+            XCTAssertEqual(page.runs[1].xSP, 9782559)
+            XCTAssertEqual(page.runs[1].ySP, 8865055)
+        }
+    }
+
+    func testOverlaysWrapEachPhysicalPageOnceAndRespectOffsets() throws {
+        let doc = try compile("layer-zero-width-ink") { _ in
+            #"""
+            \documentclass{article}\pagestyle{empty}\hoffset=2.5pt\voffset=-1.8pt
+            \AddToHook{shipout/background}{\put(12,-34){G}}
+            \AddToHookNext{shipout/foreground}{\put(57,-80){Z}}
+            \begin{document}\twocolumn\noindent A\newpage B\newpage C\newpage D\end{document}
+            """#
+        }
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["GABZ", "GCD"])
+        for page in doc.pages {
+            XCTAssertEqual(page.runs.first?.xSP, 950273)
+            XCTAssertEqual(page.runs.first?.ySP, 2110260)
+        }
+    }
+
+    func testBackgroundAndForegroundWrapBodyRulesAndTerminalFloatPages() throws {
+        let doc = try compile("layer-zero-width-ink") { _ in
+            #"""
+            \documentclass{article}\makeatletter\pagestyle{empty}
+            \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}
+            \newenvironment{figure}{\@float{figure}}{\end@float}
+            \AddToHook{shipout/background}{G}
+            \AddToHook{shipout/foreground}{Z}
+            \begin{document}\noindent A\vrule width1pt height3pt depth0pt B\par
+            \begin{figure}[p]\noindent X\par\end{figure}\end{document}
+            """#
+        }
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["GABZ", "GXZ"])
+        XCTAssertEqual(doc.pages.first?.paintOrder?.map(\.kind), ["run", "run", "rule", "run", "run"])
+    }
+
+    func testUnsupportedLayerEffectsRemainExplicitBoundaries() throws {
+        for name in ["layer-rule", "layer-delayed-write", "layer-save-position",
+                     "layer-global-dimension", "layer-global-layout-binding", "layer-global-box"] {
             let diagnostic = try expected(name)["diagnostic"] as! String
             XCTAssertThrowsError(try compile(name), name) { error in
                 XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
