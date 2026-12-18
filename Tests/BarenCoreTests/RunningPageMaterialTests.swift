@@ -280,6 +280,45 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testFullWidthIntroductionCanSelectItsPhysicalPageStyle() throws {
+        for fields in [
+            #"\thispagestyle{plain}"#,
+            #"\thispagestyle{empty}\thispagestyle{plain}"#,
+            #"\setbox0=\vbox{\thispagestyle{plain}\noindent X\par}"#
+        ] {
+            let doc = try compile(#"""
+            \documentclass{article}\makeatletter
+            \def\ps@outer{\def\@oddhead{H\hfil}\def\@oddfoot{F\hfil}}
+            \pagestyle{outer}\begin{document}
+            \twocolumn[\noindent Title\par\#(fields)]
+            \noindent A\newpage B\newpage C\newpage D\par\end{document}
+            """#)
+            XCTAssertEqual(fieldText(doc, "header"), ["", "H"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["1", "F"])
+        }
+    }
+
+    func testInnerPageStyleSurvivesADiscardedParagraphAndAHeldFloat() throws {
+        for material in [
+            #"\setbox0=\vbox{\noindent X\thispagestyle{empty}\par}"#,
+            #"\setbox0=\vbox{\thispagestyle{empty}\noindent X\par}"#,
+            #"\thispagestyle{empty}\setbox0=\vbox{\noindent X\par}"#,
+            #"\begin{figure}[p]\noindent X\thispagestyle{empty}\par\end{figure}"#,
+            #"\begin{figure}[p]\thispagestyle{empty}\noindent X\end{figure}"#
+        ] {
+            let doc = try compile(#"""
+            \documentclass{article}\makeatletter
+            \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}
+            \newenvironment{figure}{\@float{figure}}{\end@float}
+            \begin{document}\#(material)
+            \noindent A\newpage B\end{document}
+            """#)
+            let footers = fieldText(doc, "footer")
+            XCTAssertEqual(footers.first, "")
+            XCTAssertEqual(footers.dropFirst().first, "2")
+        }
+    }
+
     private func japaneseColumns(_ body: String, preamble: String = "",
                                  engine: BarenEngineProfile = .pTeX) throws -> PageDocument {
         let cls = initial + "\n" + #"""

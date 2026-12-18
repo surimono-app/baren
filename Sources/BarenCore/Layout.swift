@@ -6016,7 +6016,7 @@ extension ParagraphLayout {
             throw BarenError("Unbalanced paragraph capture in a vertical box")
         }
         guard shippedPages == 0 else { throw BarenError("Paragraph inside vertical box exceeds the permitted height") }
-        copySharedState(to: &enclosing)
+        resumeOuterLayout(&enclosing)
         // Paragraph capture is not a TeX group. A font switch (or the end
         // of one) inside it also selects the face for the next paragraph.
         enclosing.textFaces.adoptSelection(from: textFaces)
@@ -6056,6 +6056,11 @@ extension ParagraphLayout {
         layout.storedBoxes = storedBoxes
         layout.storedFragmentCount = storedFragmentCount
         layout.hyphenator = hyphenator
+    }
+
+    private func resumeOuterLayout(_ outer: inout ParagraphLayout) {
+        copySharedState(to: &outer)
+        outer.runningStyle.adoptNestedSelection(from: runningStyle)
     }
 
     private enum VerticalBoxScope { case nested, detached }
@@ -6098,7 +6103,7 @@ extension ParagraphLayout {
             throw EngineDiagnostic(point: point, reason: "Full-width column heading exceeds its vertical box")
         }
         let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + bodyPosition.spacing.width
-        copySharedState(to: &outer)
+        resumeOuterLayout(&outer)
         try resolveOuterRules(in: boxes.count, on: 0)
         outer.columnHeading = FullWidthPageTop(page: pages[0], height: height,
                                                writes: pendingIO[0] ?? [], marks: runningMarks[0] ?? [])
@@ -6134,7 +6139,7 @@ extension ParagraphLayout {
         }
         let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + bodyPosition.spacing.width
         var enclosing = enclosingLayouts.removeLast()
-        copySharedState(to: &enclosing)
+        resumeOuterLayout(&enclosing)
         guard height <= enclosing.textHeight else {
             throw EngineDiagnostic(point: source, reason: "Float exceeds the column height")
         }

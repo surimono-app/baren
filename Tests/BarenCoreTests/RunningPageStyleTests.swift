@@ -9,6 +9,27 @@ final class RunningPageStyleTests: XCTestCase {
         return result
     }
 
+    func testNestedSelectionTransfersItsErrorAndLeavesParentFieldsInPlace() {
+        var parent = RunningPageStyle()
+        parent.setClassHead(-1, once: false)
+        parent.selectOnce(.empty)
+        var child = RunningPageStyle()
+        child.select(.plain)
+        parent.adoptNestedSelection(from: child)
+        XCTAssertEqual(parent.style, .empty)
+        child.selectOnce(.headings, head: -2)
+        child.overrideError = "nested selection"
+        parent.adoptNestedSelection(from: child)
+        XCTAssertEqual(parent.selectedHeadError, "nested selection")
+        XCTAssertEqual(parent.program(twoColumns: true), -2)
+        child.selectOnce(.plain)
+        parent.adoptNestedSelection(from: child)
+        XCTAssertNil(parent.selectedHeadError)
+        XCTAssertEqual(parent.style, .plain)
+        parent.consumePage()
+        XCTAssertEqual(parent.program(twoColumns: true), -1)
+    }
+
     func testPlainFieldsAreSelectedAsASetAndExpireTogether() {
         var style = RunningPageStyle()
         style.select(.plain)
