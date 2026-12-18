@@ -72,9 +72,7 @@ extension EngineJob {
         child.emit(.fontSelection(sizeSP: state.dimensions["fontsize", default: 655360],
                                   baselineSP: state.dimensions["baselineskip", default: 12 * 65536]))
         child.emit(.spaceFactorCodes(child.state.spaceFactorCodes))
-        child.fontShapeSpecifications = fontShapeSpecifications
-        child.latinFamilySetupTokens = latinFamilySetupTokens
-        child.latinFontAdjustments = latinFontAdjustments
+        child.fontDeclarations = fontDeclarations
         child.selectedLatinFonts = selectedLatinFonts
         child.declaredMathSizes = declaredMathSizes
         child.fontParameters = fontParameters

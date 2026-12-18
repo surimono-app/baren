@@ -645,7 +645,7 @@ extension EngineJob {
         let descriptor = request.timesPhysicalKey.descriptor
         let sizeRule = "<->" + face.rawValue
         guard textShapeSpecification(descriptor) == sizeRule,
-              !latinFontAdjustments.contains(descriptor) else { return nil }
+              !fontDeclarations.hasAdjustment(descriptor) else { return nil }
         let declarations = [("T1+ptm", [TeXToken]()), (descriptor, [controlToken(sizeRule)]),
                             (sizeRule, [TeXToken]())]
         for (name, body) in declarations {
@@ -839,7 +839,7 @@ extension EngineJob {
                 let descriptor = request.fields.joined(separator: "/")
                 guard let stock = Self.preloadedRomanAcquisitionShapes[descriptor],
                       textShapeSpecification(descriptor) ?? stock == stock,
-                      !latinFontAdjustments.contains(descriptor),
+                      !fontDeclarations.hasAdjustment(descriptor),
                       try nfssSizeRule(stock, at: request.sizeSP, descriptor: descriptor).1 == request.sizeSP else {
                     throw fail("A redefined helper during NFSS body acquisition is unsupported: @font@warning")
                 }

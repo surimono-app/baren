@@ -10,9 +10,7 @@ extension EngineJob {
         let japaneseOverrides: [TeXSymbol: TeXMeaning]
         let mathAlphabets: MathFontState.Alphabets
         let preambleOnly: [TeXSymbol]
-        let fontShapeSpecifications: [String: String]
-        let latinFamilySetupTokens: [String: [TeXToken]]
-        let latinFontAdjustments: Set<String>
+        let fontDeclarations: NFSSFontDeclarations
     }
 
     // pLaTeX's plcore.dtx adds a real box after the forced break. An
@@ -487,9 +485,7 @@ extension EngineJob {
                                  japaneseOverrides: japanese,
                                  mathAlphabets: kernel.mathFonts.alphabets,
                                  preambleOnly: kernel.preambleOnly,
-                                 fontShapeSpecifications: kernel.fontShapeSpecifications,
-                                 latinFamilySetupTokens: kernel.latinFamilySetupTokens,
-                                 latinFontAdjustments: kernel.latinFontAdjustments)
+                                 fontDeclarations: kernel.fontDeclarations)
     }
 
     private static let initialFormat: Result<TeXState, Error> = Result {
@@ -566,9 +562,7 @@ extension EngineJob {
         preambleOnly = kernel.preambleOnly
         // Preloaded NFSS declarations carry both their TeX meaning and the
         // physical selection metadata, with a separate copy for each job.
-        fontShapeSpecifications = kernel.fontShapeSpecifications
-        latinFamilySetupTokens = kernel.latinFamilySetupTokens
-        latinFontAdjustments = kernel.latinFontAdjustments
+        fontDeclarations = kernel.fontDeclarations
         state.clock = EngineClock.start()
         state.pdfCreationTime = jobPDFTime
         state.categories.profile = engineProfile

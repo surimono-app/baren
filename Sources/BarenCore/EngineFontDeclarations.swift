@@ -15,7 +15,7 @@ extension EngineJob {
     ]
 
     func textShapeSpecification(_ descriptor: String) -> String? {
-        fontShapeSpecifications[descriptor] ?? Self.preloadedTextShapes[descriptor]
+        fontDeclarations.specification(for: descriptor) ?? Self.preloadedTextShapes[descriptor]
     }
 
     func declareTextCommand(_ declaration: String) throws {
@@ -63,14 +63,19 @@ extension EngineJob {
         setTokenMacro("LastDeclaredEncoding", symbolList(name, point), global: true)
     }
 
+    private static func tracksPhysicalFamily(_ family: String, encoding: String) -> Bool {
+        hasDeclaredFontFamily(family) ||
+            (["OT1", "T1"].contains(encoding) && isStockTextFamily(family)) ||
+            isStockMathFamily(encoding: encoding, family: family)
+    }
+
     func declareFontFamily() throws {
         let encoding = try textArg(), family = try textArg(), setup = try argument()
         try validateBody(setup, parameters: 0)
         guard !availableForDefinition(.control("T@" + encoding)) else { throw fail("Unknown font encoding: " + encoding) }
-        if Self.hasDeclaredFontFamily(family) || (["OT1", "T1"].contains(encoding) && Self.isStockTextFamily(family)) ||
-            Self.isStockMathFamily(encoding: encoding, family: family) {
+        if Self.tracksPhysicalFamily(family, encoding: encoding) {
             let key = encoding + "+" + family
-            latinFamilySetupTokens[key] = setup
+            fontDeclarations.declareFamily(key, setup: setup)
         }
         setTokenMacro(encoding + "+" + family, setup, global: true)
     }
@@ -90,12 +95,9 @@ extension EngineJob {
         let spec = try textArg()
         let adjust = try argument()
         guard !availableForDefinition(.control(encoding + "+" + family)) else { throw fail("Unknown font family: " + encoding + "+" + family) }
-        let descriptor = [encoding,family,series,shape].joined(separator: "/")
-        if Self.hasDeclaredFontFamily(family) || (["OT1", "T1"].contains(encoding) && Self.isStockTextFamily(family)) ||
-            Self.isStockMathFamily(encoding: encoding, family: family) {
-            if adjust.allSatisfy({ $0.symbol.category == 10 }) { latinFontAdjustments.remove(descriptor) }
-            else { latinFontAdjustments.insert(descriptor) }
-            fontShapeSpecifications[descriptor] = spec
+        let descriptor = [encoding, family, series, shape].joined(separator: "/")
+        if Self.tracksPhysicalFamily(family, encoding: encoding) {
+            fontDeclarations.declare(descriptor, specification: spec, adjustment: adjust)
         }
         setTokenMacro(descriptor, [controlToken(spec)], global: true)
         setTokenMacro(spec, adjust, global: true)
@@ -175,7 +177,8 @@ extension EngineJob {
     }
 
     func selectRequestedFace() throws {
-        guard state.font.explicitFields || state.font.pending && (state.font.face.hasDeclaredSize || !fontShapeSpecifications.isEmpty) else { return }
+        guard state.font.explicitFields ||
+              state.font.pending && (state.font.face.hasDeclaredSize || fontDeclarations.hasShapes) else { return }
         let encoding = try textValue([controlToken("f@encoding")])
         let family = try textValue([controlToken("f@family")])
         let series = try textValue([controlToken("f@series")])
