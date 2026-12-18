@@ -108,9 +108,9 @@ struct FootnoteAdmission {
             return .reserve(.whole, skip: skip)
         }
 
-        // A lone hbox has no cut before its end. The next legal break
+        // A single intact box has no cut before its end. The next legal break
         // competes with earlier ones and a following skip can add shrink.
-        if boxCount > 0, unheldStock, singleColumn, note.isLoneHorizontalBox,
+        if boxCount > 0, unheldStock, singleColumn, note.canReserveEnd,
            canWait(for: note, admitted: notes, history: history) {
             return .reserve(.end(afterBox: boxCount), skip: skip)
         }
@@ -147,12 +147,12 @@ struct FootnoteAdmission {
 extension ColumnFootnote {
     enum BreakUse { case insertion, floatPlacement }
 
-    // A line and its own note travel together. A preceding float can
-    // return a cut between them. The same-box cut for an independent
+    // A preceding float or line adjustment can leave a cut between
+    // a line and its note. The same-box cut for an independent
     // vertical insertion is only supported during insertion admission.
     func earlierBreak(afterBox position: Int, in history: PageBreakHistory, for use: BreakUse) -> PageBreakPoint? {
         switch (origin, use) {
-        case (.afterFloat, _), (.vertical, .insertion): return history.finiteBreak(through: position)
+        case (.afterFloat, _), (.afterAdjustment, _), (.vertical, .insertion): return history.finiteBreak(through: position)
         case (.line, _), (.vertical, .floatPlacement): return history.finiteInteriorBreak(before: position)
         }
     }
@@ -160,7 +160,7 @@ extension ColumnFootnote {
     // Keep the intact list across carries. A prefix chosen provisionally
     // in the previous column need not be the split in this one.
     func carriedSplit(afterBox position: Int, room: Int64) throws -> FootnoteReservation {
-        if isLoneHorizontalBox { return .end(afterBox: position) }
+        if canReserveEnd { return .end(afterBox: position) }
         guard let nodes = material?.box.verticalList else {
             // A premeasured end with no original list can only keep its end.
             guard case .end = reservation else { throw unsupportedSplit }

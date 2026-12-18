@@ -24,6 +24,33 @@ private extension StoredHorizontalBox {
 }
 
 extension EngineJob {
+    // The adjustment belongs to the line containing \vspace. Do not
+    // flush that line or consume the token following the space.
+    func pushParagraphSpace(starred: Bool, amount: [TeXToken]) throws {
+        let command = starred ? "baren@starredadjust" : "baren@plainadjust"
+        try push([controlToken(command)] + braceKeyArgument(amount))
+    }
+
+    func executeVerticalSpace(at point: SourcePoint) throws {
+        let starred = try takeStar()
+        let amount = try argument()
+        let outer = verticalBoxLevels.isEmpty && !inMathMode && !inRestrictedHorizontalBox
+        if outer, try inHorizontalList() {
+            try pushParagraphSpace(starred: starred, amount: amount)
+            return
+        }
+        let spacing = try scanArgument(amount) { try readGlue() }
+        if starred, !usesBuiltinDocumentClass, outer,
+           let depth = pageProbe?.currentPreviousDepth {
+            try appendStarredVerticalSpace(spacing, restoring: depth, at: point)
+        } else {
+            emit(starred ? .nonDiscardableSpace(spacing) : .addVerticalGlue(spacing))
+            // Both kernel forms end in a zero skip. A following addvspace
+            // sees that final node and retains the requested space.
+            emit(.addVerticalGlue(TeXGlue()))
+        }
+    }
+
     // Packed paragraphs retain their complete internal vertical lists.
     func appendPackedVerticalAdjustment(at point: SourcePoint) throws {
         // A box inside a formula retains the enclosing math direction,

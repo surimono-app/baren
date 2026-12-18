@@ -32,6 +32,22 @@ final class FloatLayoutTests: XCTestCase {
         }
     }
 
+    func testLineSpaceAndFloatKeepTheirSourceOrder() throws {
+        let figure = #"\begin{figure}[t]X\end{figure}"#
+        let probe = #"\edef\res{\number\lastnodetype/\number\lastskip}\typeout{TAIL:\res}"#
+        for space in [#"\vspace{3pt}"#, #"\vspace*{3pt}"#] {
+            for (body, expected) in [(figure + space, "11/0"), (space + figure, "13/0")] {
+                let doc = try compile(#"\noindent A"# + body + #"B\par"# + probe + #"\noindent Q\par"#).document
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TAIL:") }, ["TAIL:" + expected], body)
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.filter { $0.text == "X" }.count, 1)
+                let first = try XCTUnwrap(runs.first { $0.text == "A" })
+                XCTAssertEqual(try XCTUnwrap(runs.first { $0.text == "B" }).ySP, first.ySP)
+                XCTAssertEqual(try XCTUnwrap(runs.first { $0.text == "Q" }).ySP - first.ySP, 983_040)
+            }
+        }
+    }
+
     func testStockFloatRespectsTheMigrationOrderOfItsLine() throws {
         let figure = #"\begin{figure}[h]\noindent X\end{figure}"#
         let mark = #"\mark{R}"#

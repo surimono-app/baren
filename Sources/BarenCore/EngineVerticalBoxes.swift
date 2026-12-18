@@ -129,11 +129,7 @@ extension EngineJob {
                 }
                 if name == "par" { break }
                 if name == "vspace" {
-                    // The adjustment belongs to the line containing \vspace.
-                    // The following token (including a space or another
-                    // adjustment) must not flush that paragraph.
-                    let command = try takeStar() ? "baren@starredadjust" : "baren@plainadjust"
-                    try push([controlToken(command)] + braceKeyArgument(try argument()))
+                    try pushParagraphSpace(starred: takeStar(), amount: argument())
                     continue
                 }
                 if FixedGlue(name, along: .vertical) != nil ||

@@ -340,6 +340,91 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(first.packedHeight, second.packedHeight)
     }
 
+    func testSpacingCanLeaveItsFollowingInsertionOnTheNextPage() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\setlength{\textheight}{24pt}
+        \begin{document}
+        \hsize=100pt\parskip=0pt\relax\skip\footins8pt\def\footnoterule{}
+        \noindent A\vspace{3pt}\insert\footins{\hbox{N}}B\par
+        \noindent Q\par\noindent Z\par
+        \end{document}
+        """#
+        let files = ["main.tex": source, "probe.cls": Self.initial]
+        let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "N", "QZ"])
+        let first = try XCTUnwrap(doc.pages.first?.runs.first)
+        let note = try XCTUnwrap(doc.pages.dropFirst().first?.runs.first)
+        XCTAssertEqual(note.ySP - first.ySP, 316_756)
+        XCTAssertEqual(doc.pages.last?.runs.first?.ySP, first.ySP)
+    }
+
+    func testSpacingCanLeaveMultipleNotesAtTheNextTopSkip() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\setlength{\textheight}{24pt}
+        \begin{document}
+        \hsize=100pt\parskip=0pt\relax\skip\footins8pt\def\footnoterule{}
+        \noindent A\vspace{3pt}\mark{m}\insert\footins{\hbox{N}}\insert\footins{\hbox{M}}B\par
+        \noindent Q\par\noindent Z\par
+        \end{document}
+        """#
+        let files = ["main.tex": source, "probe.cls": Self.initial]
+        let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "NM", "QZ"])
+        let first = try XCTUnwrap(doc.pages.first?.runs.first)
+        let notes = try XCTUnwrap(doc.pages.dropFirst().first)
+        XCTAssertEqual(notes.runs.map { $0.ySP - first.ySP }, [316_756, 764_584])
+        XCTAssertEqual(doc.pages.last?.runs.first?.ySP, first.ySP)
+    }
+
+    func testAdjustmentLetsAtomicVerticalBoxTravelWithoutMovingTheCaller() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\setlength{\textheight}{40pt}
+        \begin{document}
+        \hsize=100pt\parskip=0pt\relax\skip\footins8pt\def\footnoterule{}
+        \noindent X\par\noindent A\vspace{3pt}\insert\footins{\vbox to20pt{\hbox{V}\vfil}}B\par
+        \noindent Q\par\noindent Z\par
+        \end{document}
+        """#
+        let files = ["main.tex": source, "probe.cls": Self.initial]
+        let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["XAB", "QV", "Z"])
+        let next = try XCTUnwrap(doc.pages.dropFirst().first)
+        XCTAssertEqual(try XCTUnwrap(next.runs.last).ySP - XCTUnwrap(next.runs.first).ySP, 1_099_547)
+    }
+
+    func testLineSpaceAndFootnoteMigrateOnceInSourceOrder() throws {
+        let note = #"\insert\footins{\hbox{N}}"#
+        let probe = #"\edef\res{\number\lastnodetype/\number\lastskip}\typeout{TAIL:\res}"#
+        for space in [#"\vspace{3pt}"#, #"\vspace*{3pt}"#] {
+            for (body, expected, tail) in [
+                (note + space, ["note", "space"], "11/0"),
+                (space + note, ["space", "note"], "4/0"),
+                (space + #"\mark{m}"# + note, ["space", "mark", "note"], "4/0"),
+                (space + #"\vadjust{\vskip2pt}"#, ["space", "other"], "11/131072"),
+                (#"\vadjust{\vskip2pt}"# + space, ["other", "space"], "11/0")
+            ] {
+                let (columns, doc) = try capture(#"\skip\footins8pt\def\footnoterule{}\noindent A"# +
+                    body + #"B\par"# + probe + #"\noindent Q\par"#)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TAIL:") }, ["TAIL:" + tail], body)
+                let nodes = try XCTUnwrap(columns.first).nodes
+                let seen: [String] = nodes.compactMap {
+                    switch $0 {
+                    case .mark(.footnote, _): return "note"
+                    case .mark(.pageMark(.tex), _): return "mark"
+                    case .glue(let glue, _) where glue.widthSP == 3 * 65_536: return "space"
+                    case .glue(let glue, _) where glue.widthSP == 2 * 65_536: return "other"
+                    default: return nil
+                    }
+                }
+                XCTAssertEqual(seen, expected, body)
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(try XCTUnwrap(runs.first { $0.text == "A" }).ySP,
+                               try XCTUnwrap(runs.first { $0.text == "B" }).ySP)
+                XCTAssertEqual(runs.filter { $0.text == "N" }.count, expected.contains("note") ? 1 : 0)
+            }
+        }
+    }
+
     func testStarredSpaceRestoresDepthAndIgnoresAFollowingSecondSpace() throws {
         let (_, vertical) = try capture(#"\noindent Ag\par\vspace*{8pt}\noindent C\par"#)
         let lines = vertical.pages.flatMap(\.runs)

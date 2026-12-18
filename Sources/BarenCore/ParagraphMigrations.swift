@@ -77,7 +77,7 @@ struct PaintedLineMigrations {
     static func travelsWithNativeLine(_ mark: LayoutMark) -> Bool {
         switch mark {
         case .pageMark: return true
-        case .footnote(let note): return note.origin != .afterFloat
+        case .footnote(let note): return note.origin != .afterFloat && note.origin != .afterAdjustment
         default: return false
         }
     }
@@ -85,10 +85,34 @@ struct PaintedLineMigrations {
 
 // Outer adjustments migrate once, after their containing line enters the
 // page builder. Marks share their order: a mark after a forced adjustment
-// belongs to the next page. Floating material has a different admission path.
+// belongs to the next page. Line events retain their own admission logic.
 struct OuterParagraphAdjustments {
+    enum Scope {
+        case full, spacingOnly, unavailable
+
+        func accepts(_ nodes: [OuterAdjustmentNode]) -> Bool {
+            switch self {
+            case .full: return true
+            case .unavailable: return false
+            case .spacingOnly:
+                // A starred skip has a zero-height rule and a nonbreaking
+                // penalty, followed by the requested glue and a zero skip.
+                if nodes.count == 4, case .zeroHeightRule = nodes[0],
+                   case .penalty(PageBreakCost.forbidden) = nodes[1],
+                   case .glue = nodes[2], case .glue(let end) = nodes[3], end == TeXGlue() {
+                    return true
+                }
+                return !nodes.isEmpty && nodes.allSatisfy {
+                    if case .glue = $0 { return true }
+                    return false
+                }
+            }
+        }
+    }
+
     enum Migration {
         case adjustment(Int, SourcePoint)
+        case lineEvent
         case mark(ColumnMark, SourcePoint)
     }
 
@@ -103,23 +127,40 @@ struct OuterParagraphAdjustments {
         material[id] = nodes
     }
 
-    mutating func beginParagraph(_ words: [ParagraphWord], packing: Bool, hasInsertions: Bool) throws {
-        // Most paragraphs have no adjustment list. Avoid scanning their
-        // fragments again after making the final line selection.
-        let needed = !packing && !material.isEmpty && words.contains { word in
-            word.fragments.contains { fragment in
-                fragment.verticalAdjustment.map { material[$0] != nil } ?? false
+    mutating func beginParagraph(_ words: [ParagraphWord], packing: Bool, scope: Scope) throws {
+        extracting = false
+        guard !packing, !material.isEmpty else { return }
+        // A later token can add a float or insertion after registration.
+        // Only line spacing can interleave with those migrations. Inspect
+        // the actual paragraph, not markers registered for another list.
+        var needed = false
+        var hasInsertions = false
+        var onlySpacing = true
+        for word in words {
+            for fragment in word.fragments {
+                if let id = fragment.verticalAdjustment, let nodes = material[id] {
+                    needed = true
+                    if !Scope.spacingOnly.accepts(nodes) { onlySpacing = false }
+                }
+                switch fragment.mark {
+                case .footnote?, .float?: hasInsertions = true
+                default: break
+                }
             }
         }
-        guard needed else { extracting = false; return }
-        guard !hasInsertions, !words.contains(where: { word in
-            word.fragments.contains { fragment in
-                switch fragment.mark { case .footnote?, .float?: return true; default: return false }
-            }
-        }) else {
+        guard needed else { return }
+        guard scope != .unavailable, onlySpacing || (scope == .full && !hasInsertions) else {
             throw BarenError("Outer paragraph vertical adjustments with floating material or insertions are unsupported")
         }
         extracting = true
+    }
+
+    var hasLineEvents: Bool {
+        pending.contains { if case .lineEvent = $0 { return true }; return false }
+    }
+
+    mutating func captureLineEventIfNeeded() {
+        if extracting { pending.append(.lineEvent) }
     }
 
     mutating func capture(_ id: Int, at point: SourcePoint) throws {

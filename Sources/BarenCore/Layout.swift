@@ -2245,9 +2245,12 @@ struct ParagraphLayout {
         bodyPosition.spacing.canBreakAtGlue = true
         try admitFootnote(note)
         observeVerticalNode(4)
-        // Only a fresh contribution is known to precede the first box.
-        // Replay reserves carried notes before rebasing the lines that
-        // precede them, so its temporarily empty box list is not evidence.
+        try recordLeadingFootnoteBreak()
+    }
+
+    // The first topskip can break after an insertion that precedes all boxes.
+    // Replay needs independent proof because it reserves notes before rebasing.
+    private mutating func recordLeadingFootnoteBreak() throws {
         guard boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil else { return }
         let point = PageBreakPoint(cut: currentCut(), penalty: 0, atGlue: true)
         try breakHistory.recordLeadingFootnote(point, cost: breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes))
@@ -2421,13 +2424,22 @@ struct ParagraphLayout {
         try insertVerticalGlue(skip)
     }
 
+    private var outerAdjustmentScope: OuterParagraphAdjustments.Scope {
+        if packedParagraph != nil || !horizontalBoxes.isEmpty || measuredBoxDepth != 0 {
+            return .unavailable
+        }
+        if openFloat != nil || capturingColumnHeading != nil { return .spacingOnly }
+        if !enclosingLayouts.isEmpty { return .unavailable }
+        if hasFloatingMaterial || columnWidth != nil || columnHeading != nil || !columnFootnotes.isEmpty {
+            return .spacingOnly
+        }
+        return .full
+    }
+
     private mutating func appendOuterAdjustment(_ id: Int, _ material: [OuterAdjustmentNode],
                                                 at point: SourcePoint) throws {
-        guard packedParagraph == nil, horizontalMode, horizontalBoxes.isEmpty,
-              enclosingLayouts.isEmpty, measuredBoxDepth == 0, columnWidth == nil,
-              columnHeading == nil, capturingColumnHeading == nil,
-              !hasFloatingMaterial, columnFootnotes.isEmpty else {
-            throw EngineDiagnostic(point: point, reason: "Outer paragraph vertical adjustments require a single unframed column without insertions")
+        guard horizontalMode, outerAdjustmentScope.accepts(material) else {
+            throw EngineDiagnostic(point: point, reason: "Outer paragraph vertical adjustments require a single unframed column without insertions unless they contain only supported spacing")
         }
         try outerAdjustments.register(id, material, at: point)
         word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
@@ -2772,6 +2784,12 @@ struct ParagraphLayout {
     // positive clearpage frame calculated with the insertion's original skip.
     // Retain break scoring; this is only the placement of a proven sole note.
     private func stockEmptyFootnoteBody(at point: PageBreakPoint, separator: FootnoteSeparator?) -> Int64 {
+        // When a skip on the caller's line already ended the column,
+        // the next cut can precede the new topskip. No body or clearpage
+        // frame has been put on this sheet.
+        if point.atGlue, point.cut.boxes == 0, point.cut.footnotes > 0, placesFootnotes,
+           point.cut.footnotes == columnFootnotes.count,
+           columnFootnotes.allSatisfy({ $0.origin == .afterAdjustment }) { return 0 }
         guard let separator, classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil,
               placesFootnotes, point.cut.boxes == 0, point.cut.footnotes == 1,
               let frame = nativeFramePrefix,
@@ -3315,6 +3333,13 @@ struct ParagraphLayout {
                 to: &nativeColumnNodes, on: next, topSkip: columnTopSkip)
         } else {
             nativePrefixDelta = 0
+        }
+        // A break at the caller's own skip left just its insertions.
+        // The caller has shipped and no line will be replayed.
+        if remainder.boxes.isEmpty, !carriedNotes.isEmpty, carriedNotes.allSatisfy({
+            $0.origin == .afterAdjustment && $0.reservation.callerBox == remainder.cut.boxes
+        }) {
+            try recordLeadingFootnoteBreak()
         }
         placement.appendPaint(to: &pages[next], verticalIOFlex: &verticalIOFlex)
         pendingIO[next, default: []].append(contentsOf: remainder.writes)
@@ -4411,8 +4436,12 @@ struct ParagraphLayout {
             try outerAdjustments.capture(adjustment, at: fragment.source)
             return
         }
-        if case let .pageMark(mark)? = fragment.mark,
-           outerAdjustments.captureIfNeeded(mark, at: fragment.source) { return }
+        switch fragment.mark {
+        case let .pageMark(mark)?:
+            if outerAdjustments.captureIfNeeded(mark, at: fragment.source) { return }
+        case .float?, .footnote?: outerAdjustments.captureLineEventIfNeeded()
+        default: break
+        }
         capture?.append(fragment, at: x, gapSize: textFaces.active.size)
         if capture?.destination == .packed { return }
         let outerBaseline = bodyPosition.y
@@ -5362,7 +5391,7 @@ struct ParagraphLayout {
             observeBoxPacking(.known(try plan.finalBadness(for: words, settings: paragraphParameters.lineSettings, defaultWidth: measure)))
         }
         try outerAdjustments.beginParagraph(words, packing: packedParagraph != nil,
-                                            hasInsertions: hasFloatingMaterial || !columnFootnotes.isEmpty)
+                                            scope: outerAdjustmentScope)
         defer { outerAdjustments.endParagraph() }
         // Breaking or migrating a line may run the output routine. Finish
         // each step before allocating the next step's local material.
@@ -5532,40 +5561,67 @@ struct ParagraphLayout {
         return lastWidth
     }
 
+    private enum InsertionOrder { case ordinary, beforeAdjustment, afterAdjustment }
+
+    private mutating func admitLineEvent(_ event: PaintedLineMigrations.Event,
+                                         from line: PaintedLineMigrations.Delivery, order: InsertionOrder) throws {
+        let ordered = order != .ordinary
+        switch event.mark {
+        case .footnote(var note):
+            if order == .afterAdjustment { note.origin = .afterAdjustment }
+            try admitFootnote(note)
+            if recordsNativeColumnNodes, ordered || !PaintedLineMigrations.travelsWithNativeLine(event.mark) {
+                nativeColumnNodes.append(.mark(.footnote(note), note.source))
+            }
+            if ordered {
+                verticalTail.clearGlue()
+                observeVerticalNode(4)
+                bodyPosition.spacing.canBreakAtGlue = true
+            }
+        case let .float(box):
+            lineMigrations.beginFloatPlacement()
+            try admitFloat(box, verticalCall: false, laterMarks: line.laterMarks(than: event))
+            if ordered, box.placement.register != nil { observeStockFloatReturn() }
+        default:
+            if ordered { throw BarenError("Expected a footnote or float on the adjusted line") }
+        }
+    }
+
     private mutating func migrateLine(endingAt end: Int) throws {
         let markCount = lineMigrations.hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
         let delivery = try lineMigrations.takeLine(markCount: markCount)
-        let paintedTail = verticalTail.observed
-        for event in delivery.events {
-            switch event.mark {
-            case let .footnote(note):
-                try admitFootnote(note)
-                if !PaintedLineMigrations.travelsWithNativeLine(event.mark), recordsNativeColumnNodes {
-                    nativeColumnNodes.append(.mark(event.mark, note.source))
-                }
-            case let .float(box):
-                lineMigrations.beginFloatPlacement()
-                try admitFloat(box, verticalCall: false, laterMarks: delivery.laterMarks(than: event))
-            default: break
+        let ordered = outerAdjustments.hasLineEvents
+        if !ordered {
+            let paintedTail = verticalTail.observed
+            for event in delivery.events { try admitLineEvent(event, from: delivery, order: .ordinary) }
+            try lineMigrations.finishDelivery()
+            switch delivery.finalFloat {
+            case .stock: observeStockFloatReturn(endingWith: delivery.events.last?.mark)
+            case .noFloat: observeVerticalNode(paintedTail.type, material: paintedTail.material, penalty: paintedTail.penalty)
+            case .registerless: break
             }
         }
-        try lineMigrations.finishDelivery()
-        switch delivery.finalFloat {
-        case .stock: observeStockFloatReturn(endingWith: delivery.events.last?.mark)
-        case .noFloat: observeVerticalNode(paintedTail.type, material: paintedTail.material, penalty: paintedTail.penalty)
-        case .registerless: break
-        }
-        // TeX migrates adjustment lists after the containing line, in
-        // their original order with marks. A forced penalty may ship the
-        // page here; later lines are still in `words` and remain intact.
+        // A forced penalty can ship the page. Later lines are still
+        // in words. On mixed lines, consume each insertion at its original
+        // position among the adjustments, exactly once.
+        var events = delivery.events.makeIterator()
+        var order = InsertionOrder.beforeAdjustment
         for migration in outerAdjustments.takeLine() {
             switch migration {
             case let .adjustment(id, point):
                 let nodes = try outerAdjustments.takeMaterial(id, at: point)
                 try applyOuterAdjustment(nodes, at: point)
+                order = .afterAdjustment
             case let .mark(mark, point):
                 addMark(.pageMark(mark), source: point)
+            case .lineEvent:
+                guard let event = events.next() else { throw BarenError("Missing insertion on adjusted line") }
+                try admitLineEvent(event, from: delivery, order: order)
             }
+        }
+        if ordered {
+            guard events.next() == nil else { throw BarenError("Extra insertion on adjusted line") }
+            try lineMigrations.finishDelivery()
         }
         let breakWord = words[end - 1]
         if breakWord.lineBreakStarred { try insertVerticalPenalty(10_000) }
@@ -5967,8 +6023,10 @@ extension ParagraphLayout {
         if captureNativeColumnLines != nil { nativeColumnLines.append(packet) }
         if recordsNativeColumnNodes {
             nativeColumnNodes.append(.line(packet))
-            for mark in capturedNativeLineMigrations where PaintedLineMigrations.travelsWithNativeLine(mark) {
-                nativeColumnNodes.append(.mark(mark, source))
+            if !outerAdjustments.hasLineEvents {
+                for mark in capturedNativeLineMigrations where PaintedLineMigrations.travelsWithNativeLine(mark) {
+                    nativeColumnNodes.append(.mark(mark, source))
+                }
             }
         }
         try captureNativeParagraphLine?(packet)
