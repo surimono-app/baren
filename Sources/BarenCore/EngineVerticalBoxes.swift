@@ -82,7 +82,10 @@ extension EngineJob {
         case "box", "copy":
             let index = try boxIndex()
             let box = state.boxes[index]
-            if primitiveName(token) == "box" { takeBox(index) }
+            if primitiveName(token) == "box" {
+                if classFloats != nil { try takeClassTopFloat(index, box: box) }
+                takeBox(index)
+            }
             return box
         case "vsplit": return try splitVerticalRegister(at: token.point)
         case "lastbox": return try takeLastBox(at: token.point)

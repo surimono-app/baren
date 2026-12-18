@@ -160,6 +160,7 @@ extension EngineJob {
             }
             return result
         }()
+        try recordClassTopOutput(box)
         releaseColumnDestinations(on: page)
         // The original box is consumed before shipout hooks. A void box owns
         // no body writes, although the standard page still has its frame.

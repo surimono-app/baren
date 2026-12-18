@@ -149,9 +149,7 @@ extension EngineJob {
         let returnedList = returned.verticalList ?? []
         let prepared = try prepareReturnedOutputMaterial(returnedList, at: source)
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
-        if try checkClassFloatReturn(returnedList, from: oldState) {
-            supportedDimensions.insert("@textfloatsheight")
-        }
+        supportedDimensions.formUnion(try checkClassFloatReturn(returnedList, from: oldState))
         if column.floatQueues != nil || nativeCustomStandardOutput?.enteredColumn == true {
             guard !column.waitingFloats.isEmpty || state.dimensions["@colroom"] == state.dimensions["@colht"] else {
                 throw fail("The output routine did not restore the column room", at: source)
