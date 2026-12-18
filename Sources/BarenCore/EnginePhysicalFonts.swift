@@ -23,7 +23,7 @@ extension EngineJob {
         return try physicalFont(name).metrics
     }
 
-    private func definitionMetrics(_ name: String) throws -> TeXFontMetrics {
+    func definitionMetrics(_ name: String) throws -> TeXFontMetrics {
         let path = name + ".tfm"
         guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives,
               NFSSFontInventory.metricPaths[path] != nil, nfssFonts.externalMetrics[name] == nil,

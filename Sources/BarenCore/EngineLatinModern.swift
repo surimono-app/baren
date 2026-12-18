@@ -371,7 +371,7 @@ extension EngineJob {
         try push([controlToken("selectfont")])
     }
 
-    private func readLatinFontFamily(_ encoding: String, _ family: String) throws {
+    func readLatinFontFamily(_ encoding: String, _ family: String) throws {
         let key = encoding + "+" + family
         guard availableForDefinition(.control(key)) else { return }
         let file = (encoding + family + ".fd").lowercased()

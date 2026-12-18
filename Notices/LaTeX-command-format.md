@@ -54,6 +54,7 @@ The following mappings identify the source and scope of the ported definitions. 
 | `EngineCenter.swift`, `TextTabular.swift` | `lttab.dtx` standard column templates, boxes, and rules, connected to Swift layout; `ltmiscen.dtx` centered line breaking. |
 | `MathCM.swift`, `MathSymbols.swift`, `EngineMathFormat.swift` | `fontdef.dtx` and the generated `fontmath.ltx` supply circled operators and the small and extensible vertical arrows. Baren shares the delimiter codes between the format and the math parser. |
 | `MathLayout.swift`, `MathCM.swift` | `fontmath.ltx` standard mathematical sizes and the corresponding `ltfssbas.dtx`, `ltfsstrc.dtx`, and font-definition declarations. |
+| `EngineMathRegisterFonts.swift` | Generated `ulasy.fd` (LaTeX base, LASY font definitions) supplies the regular and bold size rules. The selected distribution provides the file and its original metrics at run time. |
 | `EngineIndex.swift` | `ltidxglo.dtx` and `ltspace.dtx` index input, margin behavior and the robust vertical-space dispatcher. The regular and starred helpers use Baren’s native paragraph and vertical-list operations. |
 | `EngineBibliography.swift` | `ltbibl.dtx` citation and bibliography commands. |
 | `EngineReferences.swift` | `ltlabels.dtx` supplies the generic `@newl@bel` namespaced record reader, embedded as `referenceRecordKernel` and installed by `EngineConditionals.swift`. Its grouping, global named definition, unexpanded payload, duplicate-label warnings and preamble-only registration retain the original macro semantics. |

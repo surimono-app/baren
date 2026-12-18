@@ -8,10 +8,15 @@ struct NFSSFontInventory {
     // Legacy declarations may be used only for inspection (e.g. a
     // line-number font in a disabled review mode). A TFM proves sizes
     // and character widths, never the availability of printable glyphs.
-    static let metricPaths = [
-        "phvb.tfm": "fonts/tfm/adobe/helvetic/phvb.tfm",
-        "ptmb.tfm": "fonts/tfm/adobe/times/ptmb.tfm"
-    ]
+    static let lasyNames: Set<String> = ["lasy5", "lasy6", "lasy7", "lasy8", "lasy9", "lasy10", "lasyb10"]
+    static let metricPaths: [String: String] = {
+        var paths = ["phvb.tfm": "fonts/tfm/adobe/helvetic/phvb.tfm",
+                     "ptmb.tfm": "fonts/tfm/adobe/times/ptmb.tfm"]
+        for name in lasyNames {
+            paths[name + ".tfm"] = "fonts/tfm/public/latex-fonts/" + name + ".tfm"
+        }
+        return paths
+    }()
     var externalMetrics: [String: (metrics: TeXFontMetrics, input: ResolvedInput)] = [:]
     private(set) var bodyHyphenation: [String: Bool] = [:]
 

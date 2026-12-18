@@ -204,7 +204,8 @@ extension EngineJob {
               let face = selection.parameters.familyFaces[index] ?? Self.defaultSymbolFaces[index] else { return nil }
         let style: MathStyle = register == "textfont" ? .text : register == "scriptfont" ? .script : .scriptscript
         let layout = MathLayout(baseSize: selection.size, metrics: try Self.fixedFontMetrics.get(), parameters: selection.parameters)
-        return try (layout.font(family: index, style: style), face + "/" + nfssSizeString(layout.requestedSize(style)))
+        return try (inspectedMathFont(layout, family: index, face: face, style: style),
+                    face + "/" + nfssSizeString(layout.requestedSize(style)))
     }
 
     func selectedFontName() throws -> String {
@@ -250,6 +251,7 @@ extension EngineJob {
             }
             if let declared = parameters.declaredSkewSlots[font.name] { return Int(declared) }
         }
+        if NFSSFontInventory.lasyNames.contains(font.name) { return -1 }
         guard try MathFont.catalog.get()[font.name] != nil || font.name == "barenroman" else {
             throw fail("Skewchar inspection of this physical math font is unsupported")
         }
