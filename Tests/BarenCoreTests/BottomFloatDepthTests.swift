@@ -259,6 +259,70 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testBreakBetweenInsertionsCanKeepTheLineAndOnlyItsFirstNote() throws {
+        for gap in [#"\vskip0pt"#, #"\vskip3pt minus2pt"#] {
+            let document = try compile(#"""
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}B\par
+                \topskip=13pt\relax\#(gap)\relax
+                \insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}}
+                \typeout{PFX:before=\thepage/\number\pagegoal}
+                \noindent D\par
+                \typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal}
+                \noindent G\par
+                """#, height: 49, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["EFABX", "DGY"])
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:before=1/1791320", "PFX:X=1", "PFX:next=2/851968/2239148", "PFX:Y=2"])
+        }
+    }
+
+    func testTrailingInsertionStillWaitsBehindASplitAtTheSameBox() throws {
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}B\par
+            \topskip=13pt\relax\vskip3pt minus2pt\relax
+            \insert\footins{\hbox{Y}}\typeout{PFX:second=\number\pagegoal}
+            \insert\footins{\hbox{U}}\typeout{PFX:third=\number\pagegoal}
+            \noindent D\par\typeout{PFX:next=\thepage/\number\pagegoal}
+            \noindent G\par
+            """#, height: 49, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EFABX", "DGYU"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:second=1791320", "PFX:third=1791320", "PFX:next=2/1791320"])
+    }
+
+    func testNoteAfterTheBreakPrecedesTheFirstBoxOfTheReturnedColumn() throws {
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}B\par
+            \topskip=13pt\relax\vskip0pt\relax\insert\footins{\hbox{Y}}
+            \nointerlineskip\hbox{W}\insert\footins{\hbox{U}}
+            \typeout{PFX:third=\thepage/\number\pagetotal/\number\pagegoal}
+            \noindent D\par
+            \typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal}
+            \noindent G\par
+            """#, height: 43, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABX", "WYU", "DG"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:third=2/1299796/950276", "PFX:next=3/1638400/1398104"])
+    }
+
+    func testNoteOnTheFarSideOfTheCutReadsTheNewClassGlueOnce() throws {
+        for (more, goal, shrink) in [(true, 1_845_932, 131_072), (false, 2_501_292, 196_608)] {
+            let skip = more ? "14pt plus3pt minus2pt" : "4pt plus1pt minus3pt"
+            let doc = try compile(#"""
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}B\par
+                \topskip=13pt\relax\vskip0pt\relax\insert\footins{\hbox{Y}}
+                \skip\footins=\#(skip)\relax\noindent D\par
+                \typeout{PFX:next=\thepage/\number\pagegoal/\number\pageshrink}
+                \noindent G\par
+                """#, height: 49, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EFABX", "DGY"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:next=2/\(goal)/\(shrink)"])
+        }
+    }
+
     func testWaitingNoteKeepsItsOwnPositionBeyondAnUnbreakableBox() throws {
         for box in [#"\hbox{Z}"#, #"\vbox{\hbox{Z}}"#] {
             let doc = try compile(#"""

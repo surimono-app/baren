@@ -17,12 +17,15 @@ final class ColumnContinuationTests: XCTestCase {
         return ColumnContinuation(remainder, notes: notes, position: position, depthOverride: depthOverride, left: 9, top: 22)
     }
 
-    func testOnlyAMovedCallerRereadsAStandardInsertionClass() throws {
+    func testAMovedClassCanPrecedeTheNextBox() throws {
         func note(_ register: Int) -> ColumnFootnote {
             var item = ColumnFootnote(page: BarenPage(widthSP: 80, heightSP: 200), height: 6, depth: 1,
                                       skip: TeXGlue(), limit: 40, writes: [],
                                       source: SourcePoint(file: "held.tex", line: 2, column: 5))
-            let box = StoredHorizontalBox(id: 1, material: -1, writes: [], width: 8, height: 6, depth: 1)
+            let line = StoredHorizontalBox(id: 3, material: -3, writes: [], width: 8, height: 6, depth: 1)
+            let box = StoredHorizontalBox(id: 1, material: -1, writes: [], verticalList: [.box(line)],
+                                          width: 8, height: 6, depth: 1)
+            item.canTransfer = true
             item.insertion = NativeFootnoteInsertion(register: register, box: box, operations: [:])
             item.reservation = .measured(afterBox: 2)
             return item
@@ -36,6 +39,12 @@ final class ColumnContinuationTests: XCTestCase {
         }
         let noLine = try makeContinuation(cut: 2, count: 2, notes: [note(254)])
         XCTAssertNil(try noLine.movedFootnoteRegister(standardOutput: true))
+        let pair = try makeContinuation(cut: 2, count: 2, notes: [note(254), note(254)])
+        XCTAssertEqual(try pair.movedFootnoteRegister(standardOutput: true), 254)
+        var split = note(254)
+        split.reservation = .end(afterBox: 2)
+        let end = try makeContinuation(cut: 2, count: 2, notes: [split])
+        XCTAssertEqual(try end.movedFootnoteRegister(standardOutput: true), 254)
     }
 
     func testCutBeforeFirstBoxPreservesLeadingSpaceEvenWhenTheTopChanges() throws {

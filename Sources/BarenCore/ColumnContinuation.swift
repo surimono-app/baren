@@ -22,9 +22,12 @@ struct ColumnContinuation {
     /// A note that moves with its caller is admitted again after output.
     /// The independent stock packing record has no line in the remainder.
     func movedFootnoteRegister(standardOutput: Bool) throws -> Int? {
-        guard !remainder.boxes.isEmpty, let caller = notes.first(where: { $0.reservation.callerBox != nil }) else {
-            return nil
-        }
+        guard let caller = notes.first(where: { $0.reservation.callerBox != nil }) else { return nil }
+        // A cut can leave all of the insertions behind even when no
+        // further body box arrived. Only a single whole stock insertion
+        // with no earlier note has an independent packing path.
+        if remainder.boxes.isEmpty, remainder.cut.footnotes == 0, notes.count == 1,
+           caller.wholeStockInsertion != nil { return nil }
         guard standardOutput, let register = caller.insertion?.register,
               notes.allSatisfy({ $0.insertion?.register == register }) else {
             throw EngineDiagnostic(point: caller.source,

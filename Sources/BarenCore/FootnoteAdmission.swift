@@ -92,7 +92,7 @@ struct FootnoteAdmission {
             // A box can arrive without a legal break (e.g. nointerlineskip).
             // Keep this caller's actual index for replay, even in that case.
             guard unheldStock, singleColumn, !beforePage, split <= boxCount, height <= note.limit,
-                  history.finiteInteriorBreak(before: split) != nil,
+                  prior.hasEarlierBreak(afterBox: split, in: history),
                   var insertion = SplitFootnoteClass(prior, reservation: prior.reservation) else {
                 throw note.unsupportedSplit
             }
@@ -139,11 +139,18 @@ struct FootnoteAdmission {
             guard let register = note.material?.register,
                   notes.allSatisfy({ $0.material?.register == register }) else { return false }
         }
-        return note.height + note.depth <= bodyHeight && history.finiteInteriorBreak(before: boxCount) != nil
+        return note.height + note.depth <= bodyHeight && note.hasEarlierBreak(afterBox: boxCount, in: history)
     }
 }
 
 extension ColumnFootnote {
+    // A line and its own insertion normally travel together. A vertical
+    // insertion can follow a cut after the same box (even at zero glue).
+    func hasEarlierBreak(afterBox position: Int, in history: PageBreakHistory) -> Bool {
+        if migratedFromLine { return history.finiteInteriorBreak(before: position) != nil }
+        return history.hasFiniteBreak(through: position)
+    }
+
     // Keep the intact list across carries. A prefix chosen provisionally
     // in the previous column need not be the split in this one.
     func carriedSplit(afterBox position: Int, room: Int64) throws -> FootnoteReservation {
