@@ -6,6 +6,10 @@ extension EngineJob {
     \DeclareRobustCommand\hspace{\@ifstar\@hspacer\@hspace}
     \def\@hspace#1{\hskip#1\relax}
     \def\@hspacer#1{\leavevmode\hbox{}\nobreak\@hspace{#1}\hskip\z@skip}
+    \let\baren@nativevspace\vspace
+    \DeclareRobustCommand\vspace{\@ifstar\@vspacer\@vspace}
+    \def\@vspace#1{\baren@nativevspace{#1}}
+    \def\@vspacer#1{\baren@nativevspace*{#1}}
     \DeclareRobustCommand\pagebreak{\@testopt{\@no@pgbk-}4}
     \DeclareRobustCommand\nopagebreak{\@testopt\@no@pgbk4}
     \def\@getpen#1{\ifcase#1 \z@\or\@lowpenalty\or\@medpenalty\or\@highpenalty\else\@M\fi}

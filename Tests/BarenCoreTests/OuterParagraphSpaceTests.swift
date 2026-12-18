@@ -19,6 +19,71 @@ final class OuterParagraphSpaceTests: XCTestCase {
         return runs
     }
 
+    private func wrappedSpace(_ wrapped: String, _ body: String) throws -> PageDocument {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\makeatletter
+        \newcount\called \newif\ifEnabled \Enabledtrue
+        \def\before{\global\advance\called1\relax}
+        \def\wrap#1#2{\expandafter\def\expandafter#2\expandafter{\expandafter
+          \ifEnabled\expandafter#1\expandafter\fi#2}}
+        \let\oldspace\vspace
+        \#(wrapped)
+        \begin{document}\#(body)
+        \typeout{VS:count=\the\called}
+        \end{document}
+        """#
+        return try Baren.compile(entry: "main.tex", files: [
+            "main.tex": source,
+            "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize\onecolumn"#
+        ], fontProfile: .computerModern)
+    }
+
+    func testVerticalSpaceCanBeWrappedByExpandingItsOriginalMeaningOnce() throws {
+        let wrap = #"\wrap\before\vspace"#
+        // LaTeX: 12pt baselines and exactly one 7pt skip. Each wrapper
+        // can run once, but the saved dispatch must still insert one skip.
+        for (setup, count) in [(wrap, 1), (wrap + wrap, 2), (wrap + #"\Enabledfalse"#, 0)] {
+            for space in [#"\vspace{7pt}"#, #"\vspace*{7pt}"#, #"\let\sym=*\vspace\sym{7pt}"#] {
+                let doc = try wrappedSpace(setup, #"\noindent A\par"# + space + #"\noindent B\par"#)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("VS:") }, ["VS:count=\(count)"])
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.map(\.text), ["A", "B"])
+                XCTAssertEqual(try XCTUnwrap(runs.last).ySP - XCTUnwrap(runs.first).ySP, 19 * 65_536)
+            }
+        }
+    }
+
+    func testWrappedSpaceAttachesToTheLineInsideAPackedParagraph() throws {
+        for (setup, count) in [(#"\wrap\before\vspace"#, 1), (#"\wrap\before\vspace\Enabledfalse"#, 0)] {
+            for space in [#"\vspace{7pt}"#, #"\vspace*{7pt}"#] {
+                let doc = try wrappedSpace(setup, #"""
+                \setbox1\vbox{\noindent A\#(space)B\par\noindent C\par}
+                \typeout{VS:h=\number\ht1}\box1
+                """#)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("VS:") }, ["VS:h=1693012", "VS:count=\(count)"])
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.map(\.text), ["A", "B", "C"])
+                XCTAssertEqual(try XCTUnwrap(runs.last).ySP - XCTUnwrap(runs.first).ySP, 19 * 65_536)
+            }
+        }
+    }
+
+    func testSavedVerticalSpaceKeepsLiveHelpersAndBoxDimensions() throws {
+        let doc = try wrappedSpace(#"\wrap\before\vspace"#, #"""
+        \setbox1\vbox{\hbox{Q}\vspace{7pt}\hbox{Z}}\typeout{VS:h=\number\ht1}\box1
+        \setbox1\vbox{\hbox{Q}\vspace*{2.125pt}\hbox{Z}}\typeout{VS:h=\number\ht1}\box1
+        {\def\@vspace#1{\typeout{VS:local=#1}}\oldspace{9pt}}
+        {\def\@vspacer#1{\typeout{VS:star=#1}}\oldspace*{8pt}}
+        \noindent A\vspace{7pt plus 1pt} B\par\noindent C\par
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("VS:") }, [
+            "VS:h=1693012", "VS:h=1373524", "VS:local=9pt", "VS:star=8pt", "VS:count=3"
+        ])
+        let runs = doc.pages.flatMap(\.runs).filter { ["A", "B", "C"].contains($0.text) }
+        XCTAssertEqual(runs.map(\.text), ["A", "B", "C"])
+        XCTAssertEqual(try XCTUnwrap(runs.last).ySP - XCTUnwrap(runs.first).ySP, 19 * 65_536)
+    }
+
     func testSpaceFollowsItsLineWithoutStartingANewParagraph() throws {
         for builtin in [false, true] {
             for command in [#"\vspace{3pt}"#, #"\vspace*{3pt}"#, #"\vspace{1pt}\vspace*{2pt}"#] {

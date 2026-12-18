@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 52580,
-      "sha256": "47b3702cd7caf934ede26af9aaf876a9249b5cd3deeb29b88a694c3837e96f37",
+      "bytes": 52711,
+      "sha256": "242e19b3f2b5a787b3b774d91ea4d797ff035b1ada13f3188691b2ab4c5856f9",
       "mode": "100644"
     },
     {
@@ -1864,8 +1864,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineIndex.swift",
-      "bytes": 1839,
-      "sha256": "861014340a1a14702edd87027a62251c903597d457d03ded1117ad541a822cc7",
+      "bytes": 2024,
+      "sha256": "11f38f1451fa707555840f86a0d6b28b5c7ccd7b99d8048e9dc6cca57628c82a",
       "mode": "100644"
     },
     {
@@ -7102,8 +7102,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/OuterParagraphSpaceTests.swift",
-      "bytes": 5059,
-      "sha256": "e890b76fc286bbf1d17b951edc637b327d99844cbab02bbcd751b13dbea63331",
+      "bytes": 8545,
+      "sha256": "472fd9655d4ec3a1677859cba0e9fa2e256e730195d4cd6213d25c94d12b4573",
       "mode": "100644"
     },
     {
