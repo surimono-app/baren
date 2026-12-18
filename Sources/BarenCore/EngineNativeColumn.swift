@@ -373,11 +373,7 @@ extension EngineJob {
         storeBox(original, in: 255, global: true)
         try applyStandardOutputTransitions([StandardOutputTransition(penalty: column.entry.penalty, ships: false,
             writes: [], pageDimensions: column.entry.dimensions)])
-        let scope = StandardOutputEntryScope(depth: saved.count, eventStart: events.count,
-            oldPage: io.shippingPage, oldMarks: activeOutputMarks, oldDimensions: standardOutputDimensions)
-        io.shippingPage = column.entry.number
-        activeOutputMarks = column.entry.marks
-        standardOutputDimensions = column.entry.dimensions
+        let scope = activateStandardOutputEntry(column.entry)
         beginGroup(.output, semi: false)
         isApplyingPageCounterActions = true
         defer {

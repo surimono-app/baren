@@ -133,17 +133,6 @@ struct StandardOutputEntry {
     var hasLiveColumnFields = false
 }
 
-// An entry callback or live paired columns keep assignments across @makecol,
-// running material and the subsequent page-counter reset. The common path
-// without a pending token does not allocate another saved state.
-struct StandardOutputEntryScope {
-    var depth: Int
-    var eventStart: Int
-    var oldPage: Int64?
-    var oldMarks: TeXMarkSnapshot?
-    var oldDimensions: StandardOutputDimensions?
-}
-
 struct StandardOutputTransition {
     var penalty: Int64?
     var ships: Bool
@@ -241,6 +230,8 @@ extension EngineJob {
         }
     }
 
+    // Keep an entry callback or a live pair of columns active across
+    // @makecol, running material and the following page-counter reset.
     func beginStandardOutputEntry(_ entry: StandardOutputEntry) throws -> StandardOutputEntryScope? {
         if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         guard state.globalDefinitions == 0 else {
@@ -249,6 +240,7 @@ extension EngineJob {
         try applyStandardOutputTransitions([StandardOutputTransition(penalty: entry.penalty, ships: false,
             writes: [], pageDimensions: entry.dimensions)])
         let livePair = engineProfile.isJapanese && entry.hasLiveColumnFields
+        // The common path needs no additional saved state.
         guard afterAssignmentToken != nil || livePair else { return nil }
         guard afterAssignmentToken == nil || !entry.hasFloatingMaterial else {
             throw fail("Pending afterassignment with floating material is unsupported")
@@ -256,11 +248,7 @@ extension EngineJob {
         guard !isApplyingPageCounterActions, saved.count < 512 else {
             throw fail("Recursive or over-nested standard-output entry actions are unsupported")
         }
-        let scope = StandardOutputEntryScope(depth: saved.count, eventStart: events.count,
-            oldPage: io.shippingPage, oldMarks: activeOutputMarks, oldDimensions: standardOutputDimensions)
-        io.shippingPage = entry.number
-        activeOutputMarks = entry.marks
-        standardOutputDimensions = entry.dimensions
+        let scope = activateStandardOutputEntry(entry)
         if tracksColumnShipouts {
             assign(.control("if@firstcolumn"), .alias(.control(entry.firstColumn ? "iftrue" : "iffalse")), global: true)
         }
@@ -310,30 +298,6 @@ extension EngineJob {
             throw error
         }
         return scope
-    }
-
-    func finishStandardOutputEntry(_ scope: StandardOutputEntryScope) throws {
-        guard saved.count == scope.depth + 1, groups.last?.kind == .output else {
-            discardStandardOutputEntry(scope)
-            throw fail("Unbalanced standard-output entry action group")
-        }
-        discardStandardOutputEntry(scope)
-    }
-
-    func discardStandardOutputEntry(_ scope: StandardOutputEntryScope) {
-        // TeX discards aftergroup tokens attached to the outer output group.
-        // Inner groups still execute theirs via the ordinary endGroup path.
-        // All supported effects here are state-only; global assignments have
-        // already updated saved states and survive this restoration.
-        while saved.count > scope.depth {
-            state = saved.removeLast()
-            _ = groups.popLast()
-            afterGroupTokens.removeValue(forKey: saved.count + 1)
-        }
-        io.shippingPage = scope.oldPage
-        activeOutputMarks = scope.oldMarks
-        standardOutputDimensions = scope.oldDimensions
-        events.removeSubrange(scope.eventStart..<events.count)
     }
 
     func captureExplicitOutput(_ nodes: [PackedVerticalNode], at source: SourcePoint) throws -> Bool {

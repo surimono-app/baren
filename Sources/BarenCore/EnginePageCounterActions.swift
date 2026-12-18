@@ -76,27 +76,11 @@ extension EngineJob {
         guard !isApplyingPageCounterActions, saved.count < 512 else {
             throw fail("Recursive or over-nested page-counter output actions are unsupported")
         }
-        let eventStart = events.count
-        let depth = saved.count
+        let scope = enterOutputAction(page: page + 1, marks: marks)
         isApplyingPageCounterActions = true
-        let oldPage = io.shippingPage
-        let oldMarks = activeOutputMarks
-        io.shippingPage = page + 1
-        activeOutputMarks = marks
         defer {
-            io.shippingPage = oldPage
-            activeOutputMarks = oldMarks
+            discardOutputAction(scope)
             isApplyingPageCounterActions = false
-            // A failed action aborts this job, but do not leave an output
-            // scope behind while the diagnostic unwinds through the caller.
-            while saved.count > depth {
-                state = saved.removeLast()
-                _ = groups.popLast()
-                afterGroupTokens.removeValue(forKey: saved.count + 1)
-            }
-            // These groups belong to the output routine, not the paragraph
-            // being resumed. Their text-boundary events must not split it.
-            events.removeSubrange(eventStart..<events.count)
         }
         // The output group contains stepcounter's inner group. Its
         // aftergroup tokens run before the output group closes. Local
@@ -107,7 +91,7 @@ extension EngineJob {
                        controlToken("@elt"), controlToken("@stpelt"),
                        controlToken("cl@page"), controlToken("endgroup")]
         if !withinOutputGroup { program.append(TeXToken(symbol: .character("}", 2), point: point)) }
-        var checkedEvents = eventStart
+        var checkedEvents = scope.eventStart
         try scanArgument(program) {
             while let token = try nextExpanded(ordinaryExecution: true) {
                 try execute(token)
@@ -125,6 +109,6 @@ extension EngineJob {
                 }
             }
         }
-        guard saved.count == depth else { throw fail("Unbalanced page-counter output action group") }
+        guard saved.count == scope.depth else { throw fail("Unbalanced page-counter output action group") }
     }
 }

@@ -63,10 +63,6 @@ extension EngineJob {
             throw fail("Standard output page with nonzero globaldefs or pending afterassignment is unsupported")
         }
         let wrappedColumn = try !expandedAction && !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
-        let depth = saved.count
-        let eventStart = events.count
-        let oldPage = io.shippingPage
-        let oldMarks = activeOutputMarks
         let ownsOutputGroup = existingOutputGroupDepth == nil && groups.last?.kind != .output
         // An exact kernel wrapper has no code after the native action. If
         // this adapter also owns its output group, the last local mark alias
@@ -75,25 +71,16 @@ extension EngineJob {
         let needsFirstMarkAlias: Bool
         if ownsOutputGroup { needsFirstMarkAlias = try wrappedColumn || !hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage") }
         else { needsFirstMarkAlias = true }
-        let context = StandardOutputPageContext(transition, outputGroupDepth: existingOutputGroupDepth ?? depth + (ownsOutputGroup ? 1 : 0),
+        let scope = enterOutputAction(page: step.number, marks: step.marks)
+        let outputDepth = existingOutputGroupDepth ?? scope.depth + (ownsOutputGroup ? 1 : 0)
+        let context = StandardOutputPageContext(transition, outputGroupDepth: outputDepth,
                                                 needsFirstMarkAlias: needsFirstMarkAlias)
         standardOutputPageContext = context
-        io.shippingPage = step.number
-        activeOutputMarks = step.marks
         isApplyingPageCounterActions = true
         if ownsOutputGroup { beginGroup(.output, semi: false) }
         defer {
-            // TeX discards aftergroup tokens belonging to its output group.
-            // Ordinary nested groups have already run theirs through endGroup.
-            while saved.count > depth {
-                state = saved.removeLast()
-                _ = groups.popLast()
-                afterGroupTokens.removeValue(forKey: saved.count + 1)
-            }
-            events.removeSubrange(eventStart..<events.count)
+            discardOutputAction(scope)
             standardOutputPageContext = nil
-            io.shippingPage = oldPage
-            activeOutputMarks = oldMarks
             isApplyingPageCounterActions = false
         }
         if expandedAction { try executeStandardOutputPageBody() }
@@ -101,7 +88,7 @@ extension EngineJob {
         guard context.phase == .finished else {
             throw fail("A standard output page must ship its packed page exactly once")
         }
-        guard saved.count == depth + (ownsOutputGroup ? 1 : 0) else {
+        guard saved.count == scope.depth + (ownsOutputGroup ? 1 : 0) else {
             throw fail("Unbalanced standard output page group")
         }
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {
