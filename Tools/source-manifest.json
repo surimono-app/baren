@@ -1114,8 +1114,8 @@
     },
     {
       "path": "Sources/BarenCore/CarriedColumnPlacement.swift",
-      "bytes": 3293,
-      "sha256": "19cfbfdea03c8feb7e6e233e622a9d74258e95da1102845b09abc4979225f6cb",
+      "bytes": 5098,
+      "sha256": "9cba808487e60688f8353f7786df9cfd732860cf996e70893d3b0865f4a2125d",
       "mode": "100644"
     },
     {
@@ -2620,8 +2620,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 407360,
-      "sha256": "de97f02e84b2b7753514363d7839d4eac9dd1590fe8da29a106db4763035a3e3",
+      "bytes": 405923,
+      "sha256": "d6d1d6c4e2665825fcf0cda5aec50171448c8cf4afc2c82da94fede0b8c39b41",
       "mode": "100644"
     },
     {
@@ -5242,8 +5242,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/CarriedColumnPlacementTests.swift",
-      "bytes": 7377,
-      "sha256": "a055426a6d23cbaa49491a661850403b0bac8b95b1e07901773fd49a5f13a2a9",
+      "bytes": 12377,
+      "sha256": "3b1f3933f2cf5670c13bfba695d99c2bbe9233307ca484db727dc81201a8d3c6",
       "mode": "100644"
     },
     {

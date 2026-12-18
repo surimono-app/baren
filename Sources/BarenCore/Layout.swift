@@ -3551,38 +3551,16 @@ struct ParagraphLayout {
             // including non-discardable leading space, to the following page.
             let offset = cut.boxes == 0 ? top - previousTop
                 : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
-            nativeColumnLines = remainder.nativeLines.map { $0.offset(x: horizontalOffset, y: offset, page: next) }
-            var nativePrefixDelta = recordsNativeColumnNodes ? customPrefix.count : 0
-            if recordsNativeColumnNodes {
-                var beforeFirstBox = cut.boxes > 0
-                for node in remainder.nativeNodes {
-                    if beforeFirstBox, node.discardableAtPageTop { nativePrefixDelta -= 1; continue }
-                    if case .line(let line) = node {
-                        if beforeFirstBox {
-                            nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: line.height)))
-                            nativePrefixDelta += 1
-                            beforeFirstBox = false
-                        }
-                        nativeColumnNodes.append(.line(line.offset(x: horizontalOffset, y: offset, page: next)))
-                    } else if case .box(let material) = node {
-                        if beforeFirstBox {
-                            nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: material.box.height)))
-                            nativePrefixDelta += 1
-                            beforeFirstBox = false
-                        }
-                        nativeColumnNodes.append(node)
-                    } else if case .inTextFloat(let box) = node {
-                        if beforeFirstBox {
-                            nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: box.height)))
-                            nativePrefixDelta += 1
-                            beforeFirstBox = false
-                        }
-                        nativeColumnNodes.append(node)
-                    } else { nativeColumnNodes.append(node) }
-                }
-            }
             let placement = try CarriedColumnPlacement(remainder, dx: horizontalOffset, dy: offset,
                                                         originY: top - firstBaselineOffset, topFlex: topFlex())
+            nativeColumnLines = placement.nativeLines(on: next)
+            let nativePrefixDelta: Int
+            if recordsNativeColumnNodes {
+                nativePrefixDelta = customPrefix.count + placement.appendNativeNodes(
+                    to: &nativeColumnNodes, on: next, topSkip: columnTopSkip)
+            } else {
+                nativePrefixDelta = 0
+            }
             placement.appendPaint(to: &pages[next], verticalIOFlex: &verticalIOFlex)
             pendingIO[next, default: []].append(contentsOf: remainder.writes)
             runningMarks[next, default: []].append(contentsOf: remainder.marks)

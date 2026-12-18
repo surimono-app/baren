@@ -126,4 +126,83 @@ final class CarriedColumnPlacementTests: XCTestCase {
         XCTAssertEqual(moved.first?.cumulativeFlex.filll, 3)
         XCTAssertEqual(moved.first?.cumulativeFlex.shrink, 8)
     }
+
+    private let source = SourcePoint(file: "probe.tex", line: 1, column: 2)
+    private let skip = TeXGlue(widthSP: 11, stretch: .init(amountSP: 2, order: 1))
+
+    private func carried(_ nodes: [NativeColumnNode], lines: [NativeParagraphLineMaterial] = [],
+                         beforeTopSkip: Bool = false) throws -> CarriedColumnPlacement {
+        var page = BarenPage(widthSP: 50, heightSP: 200)
+        var marks: [ColumnMark]?
+        var writes: [Int]?
+        let box = PageBox(start: PageCut(), baseline: 15, height: 8, depth: 0,
+                          cumulativeFlex: PageFlex(), widthContribution: 5)
+        let count = beforeTopSkip ? 0 : 1
+        let suffix = try ColumnRemainder(splitting: &page, marks: &marks, writes: &writes,
+            after: PageCut(boxes: count), boxes: Array(repeating: box, count: count + 1),
+            history: PageBreakHistory(), nativeLines: lines, nativeNodes: nodes)
+        return CarriedColumnPlacement(suffix, dx: 20, dy: -10, originY: 2, topFlex: PageFlex(fil: 2))
+    }
+
+    func testOnlyDiscardLeadingSpacingAndKeepBothViewsOfTheLineInSync() throws {
+        let line = NativeParagraphLineMaterial(width: 30, height: 8, depth: 2, shift: 3,
+            source: source, precedingPenalty: 9, deferredOperations: [22], migrations: [],
+            originX: 7, baseline: 30, pageIndex: 0) { _, _ in
+                throw BarenError("Moving a line must not reinstall its material")
+            }
+        let placement = try carried([.glue(skip), .mark(.write(21), source), .penalty(7),
+                                     .kern(1), .line(line), .kern(2)], lines: [line])
+        var nodes: [NativeColumnNode] = [.emptyWrite]
+        let delta = placement.appendNativeNodes(to: &nodes, on: 4, topSkip: skip)
+        XCTAssertEqual(delta, -2) // Three discarded, one added. The output prefix is separate.
+        guard nodes.count == 5, case .emptyWrite = nodes[0], case .mark(.write(21), _) = nodes[1],
+              case let .glue(adjusted, nil) = nodes[2], case let .line(moved) = nodes[3],
+              case .kern(2) = nodes[4] else { return XCTFail("Lost or reordered column nodes") }
+        XCTAssertEqual(adjusted, TeXGlue(widthSP: 3, stretch: skip.stretch))
+        XCTAssertEqual(NativeColumnMaterial.operations(in: nodes), [21, 22])
+        for view in [moved, try XCTUnwrap(placement.nativeLines(on: 4).first)] {
+            XCTAssertEqual(view.originX, 27)
+            XCTAssertEqual(view.baseline, 20)
+            XCTAssertEqual(view.pageIndex, 4)
+            XCTAssertEqual(view.shift, 3)
+            XCTAssertEqual(view.deferredOperations, [22])
+        }
+    }
+
+    func testStoredBoxesAndFloatsKeepTheirOriginalOccurrences() throws {
+        let stored = StoredHorizontalBox(id: 9, material: 8, writes: [4], width: 5, height: 13, depth: 0)
+        let box = NativeColumnNode.box(NativeStoredBoxMaterial(box: stored, pendingOperations: [14],
+                                                              source: source, shift: 2, writeMapping: [4: 14]))
+        let register = NativeFloatRegister(number: 5, placement: 3, tokens: [])
+        let figure = NativeColumnNode.inTextFloat(NativeFloatBox(children: [], height: 7, source: source,
+                                                                 operations: [16], register: register))
+        for firstBox in [true, false] {
+            let placement = try carried(firstBox ? [box, figure] : [figure, box])
+            var nodes: [NativeColumnNode] = []
+            XCTAssertEqual(placement.appendNativeNodes(to: &nodes, on: 2, topSkip: skip), 1)
+            guard nodes.count == 3, case let .glue(adjusted, nil) = nodes[0],
+                  case let .box(moved) = nodes[firstBox ? 1 : 2],
+                  case let .inTextFloat(carried) = nodes[firstBox ? 2 : 1] else {
+                return XCTFail("Expected one skip, one box and one float")
+            }
+            XCTAssertEqual(adjusted, TeXGlue(widthSP: firstBox ? 0 : 4, stretch: skip.stretch))
+            XCTAssertEqual(moved.box.id, 9)
+            XCTAssertEqual(moved.shift, 2)
+            XCTAssertEqual(moved.writeMapping, [4: 14])
+            XCTAssertEqual(carried.register.number, 5)
+            XCTAssertEqual(NativeColumnMaterial.operations(in: nodes), firstBox ? [14, 16] : [16, 14])
+        }
+    }
+
+    func testBreakBeforeTopskipPreservesOriginalNodesIncludingUnsupportedMaterial() throws {
+        let placement = try carried([.penalty(5), .glue(skip), .emptyVBox, .unsupported("probe")],
+                                    beforeTopSkip: true)
+        var nodes: [NativeColumnNode] = []
+        XCTAssertEqual(placement.appendNativeNodes(to: &nodes, on: 1, topSkip: TeXGlue()), 0)
+        guard nodes.count == 4, case .penalty(5) = nodes[0], case let .glue(kept, nil) = nodes[1],
+              case .emptyVBox = nodes[2], case .unsupported("probe") = nodes[3] else {
+            return XCTFail("Unexpected pruning before the first box")
+        }
+        XCTAssertEqual(kept, skip)
+    }
 }
