@@ -184,13 +184,7 @@ extension EngineJob {
         // wrapper. Don't silently skip a replacement on a stock frame.
         // Read the current meaning after output-entry actions, since an
         // afterassignment callback can replace it during this output group.
-        if try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol") {
-            throw fail("A redefined @makecol in native column output is unsupported")
-        }
-        if try !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats") {
-            throw fail("A redefined @combinefloats in native column output is unsupported")
-        }
-        if let name = try changedMarginFloatHelper(queues) {
+        if let name = try changedColumnHelper(queues) {
             throw fail("A redefined " + name + " in native column output is unsupported")
         }
         let value = state.dimensions["@maxdepth", default: 0]

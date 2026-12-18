@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 52074,
-      "sha256": "3cfcd402b4e34f26de0b257c28520417722e643de0e13268e234b51622b941cf",
+      "bytes": 52580,
+      "sha256": "47b3702cd7caf934ede26af9aaf876a9249b5cd3deeb29b88a694c3837e96f37",
       "mode": "100644"
     },
     {
@@ -1354,8 +1354,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 35730,
-      "sha256": "bf716de2c390c4ae7d517f2db8dde8c1b6c6164507bd1a5a9447b9729940fddf",
+      "bytes": 36592,
+      "sha256": "93e3b1405deeeec93714bbc8cea5b95f87c94ce377c5fd52f6a57448cd6202c3",
       "mode": "100644"
     },
     {
@@ -1918,8 +1918,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMakeColumn.swift",
-      "bytes": 2669,
-      "sha256": "00691bcb33f3a4a71c8860730b7c99dafe52c5a0801fadadbb442913daedaf6b",
+      "bytes": 4083,
+      "sha256": "3823945041b91942941f7f79e7e7f5f9eafe84027919c0758051810debb2bd19",
       "mode": "100644"
     },
     {
@@ -1984,8 +1984,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeColumn.swift",
-      "bytes": 28709,
-      "sha256": "9f28002fd295e5ba531d39e1ebae133b341975a164ebda6dd57d79520dc8245c",
+      "bytes": 28784,
+      "sha256": "0e41e2bf1f7b4c7fd6a5ab291966e14689a63e441750e0b1472a8bc6c79c9beb",
       "mode": "100644"
     },
     {
@@ -2068,8 +2068,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 42509,
-      "sha256": "789dc010a3c1efaa9387c79398ebc36f305b2f157e32e13357a3565674093002",
+      "bytes": 42134,
+      "sha256": "c17a39384c62afb4c96cf55e5a55d8a6cbb45e135493ff6e644b2eccddf9079d",
       "mode": "100644"
     },
     {
@@ -5188,8 +5188,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BottomFloatDepthTests.swift",
-      "bytes": 36532,
-      "sha256": "4be7930a1b754ece6bef1d730c7e2d72074beff61a21bf73e8abb5898cdfbe30",
+      "bytes": 40347,
+      "sha256": "91e2c8de7d77274d4981d09f2ea78b47a17e4bad1fc2274f56f6e9b06666c690",
       "mode": "100644"
     },
     {

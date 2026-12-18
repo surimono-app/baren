@@ -470,8 +470,23 @@ extension EngineJob {
             tokens.insert(contentsOf: suffix, at: tokens.count - 1)
         }
         try newline.validateDefinition(in: kernel)
+        // Load pLaTeX's column builder outside the common format. Both the
+        // installed definitions and native checks must see the same helpers.
+        let columns = TeXReader(file: "<Baren Japanese columns>", text: EngineJob.japaneseMakeColumnDefinitions)
+        kernel.frames.append(TeXFrame(columns, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
+        var japanese: [TeXSymbol: TeXMeaning] = [.control("@gnewline"): .macro(newline)]
+        for name in ["@makecol", "pltx@adjust@wd@outputbox"] {
+            let symbol = TeXSymbol.control(name)
+            guard case .macro(let macro)? = kernel.state.definitions[symbol] else {
+                throw BarenError("Missing Japanese output definition: " + name)
+            }
+            japanese[symbol] = .macro(macro)
+        }
         return KernelDefinitions(state: base, textTables: textTables,
-                                 japaneseOverrides: [.control("@gnewline"): .macro(newline)],
+                                 japaneseOverrides: japanese,
                                  alphabetFaces: kernel.alphabetFaces,
                                  alphabetFamilies: kernel.alphabetFamilies, alphabetCommands: kernel.alphabetCommands,
                                  preambleOnly: kernel.preambleOnly,
