@@ -111,6 +111,37 @@ final class InlineFormula: Sendable {
     }
 }
 
+extension MathBox {
+    func addElasticity(to total: inout LineElasticity) {
+        for space in inlineGlues { total.add(space.glue) }
+    }
+
+    /// Use the enclosing list's accumulator so successive glue widths are
+    /// rounded cumulatively, including across text and formula boundaries.
+    /// The original box can still be packed again for another line.
+    func packingGlues(using adjustment: inout LineGlueAdjustment) throws -> MathBox {
+        guard !inlineGlues.isEmpty else { return self }
+        var box = self
+        var run = 0, rule = 0, displacement: Int64 = 0
+        func moveInk(untilRun endRun: Int, untilRule endRule: Int) {
+            if displacement != 0 {
+                for i in run..<endRun { box.runs[i].xSP += displacement }
+                for i in rule..<endRule { box.rules[i].xSP += displacement }
+            }
+            run = endRun
+            rule = endRule
+        }
+        for space in inlineGlues {
+            moveInk(untilRun: space.firstFollowingRun, untilRule: space.firstFollowingRule)
+            displacement += try adjustment.width(of: space.glue) - space.glue.widthSP
+        }
+        moveInk(untilRun: box.runs.count, untilRule: box.rules.count)
+        box.widthSP += displacement
+        box.inlineGlues.removeAll()
+        return box
+    }
+}
+
 // Horizontally packed material keeps glyphs, math and marks together so that
 // its position can be decided after all glue in the enclosing list is known.
 struct Fragment: Sendable {
@@ -180,33 +211,15 @@ struct Fragment: Sendable {
 
     func addElasticity(to total: inout LineElasticity) {
         if let flexGlue { total.add(flexGlue) }
-        if let formula {
-            for space in formula.box.inlineGlues { total.add(space.glue) }
-        }
+        formula?.box.addElasticity(to: &total)
     }
 
     /// Math glyphs and rules keep their natural geometry until the surrounding
     /// line or hbox has selected one glue ratio for all its nodes.
     mutating func packInlineMath(using adjustment: inout LineGlueAdjustment) throws {
         guard let formula, !formula.box.inlineGlues.isEmpty else { return }
-        var box = formula.box
-        var run = 0, rule = 0, displacement: Int64 = 0
-        func moveInk(untilRun endRun: Int, untilRule endRule: Int) {
-            if displacement != 0 {
-                for i in run..<endRun { box.runs[i].xSP += displacement }
-                for i in rule..<endRule { box.rules[i].xSP += displacement }
-            }
-            run = endRun
-            rule = endRule
-        }
-        for space in formula.box.inlineGlues {
-            moveInk(untilRun: space.firstFollowingRun, untilRule: space.firstFollowingRule)
-            displacement += try adjustment.width(of: space.glue) - space.glue.widthSP
-        }
-        moveInk(untilRun: box.runs.count, untilRule: box.rules.count)
-        box.widthSP += displacement
-        width += displacement
-        box.inlineGlues.removeAll()
+        let box = try formula.box.packingGlues(using: &adjustment)
+        width += box.widthSP - formula.box.widthSP
         self.formula = InlineFormula(box, surround: formula.surround, closingSurround: formula.closingSurround,
                                      discardableTail: formula.discardableTail)
     }

@@ -1295,25 +1295,47 @@ final class NativeColumnOutputTests: XCTestCase {
     \belowdisplayskip=\abovedisplayskip
     """#
 
+    private let inspectDisplayRow = #"""
+    \setbox\held\vbox{\unvcopy255\unskip\unskip\setbox\displayrow\lastbox
+      \unskip\unskip\unpenalty\setbox\displayrow\lastbox
+      \typeout{ROW=\number\wd\displayrow/\number\ht\displayrow/\number\dp\displayrow}}
+    """#
+
     func testLastboxExposesTheNaturalDisplayAndTheShiftedNumberedRow() throws {
-        let inspect = #"""
-        \setbox\held\vbox{\unvcopy255\unskip\unskip\setbox\displayrow\lastbox
-          \unskip\unskip\unpenalty\setbox\displayrow\lastbox
-          \typeout{ROW=\number\wd\displayrow/\number\ht\displayrow/\number\dp\displayrow}}
-        """#
         let fraction = try inTextColumn(#"\noindent A.\[x=\frac{1}{2}\]Z."#,
-                                        action: inspect, before: displaySetup)
+                                        action: inspectDisplayRow, before: displaySetup)
         XCTAssertTrue(fraction.messages.contains("ROW=1733329/865699/449545"))
         let rule = try XCTUnwrap(fraction.pages.first?.rules.first)
         XCTAssertEqual(rule.xSP, 20_564_820)
         XCTAssertEqual(rule.ySP, 9_619_343)
 
         let numbered = try inTextColumn(#"\noindent A\par\begin{equation}x=Y\end{equation}Z."#,
-                                        action: inspect, before: displaySetup)
+                                        action: inspectDisplayRow, before: displaySetup)
         XCTAssertTrue(numbered.messages.contains("ROW=12192195/491520/163840"))
         let x = try XCTUnwrap(numbered.pages.first?.runs.first { $0.text == "x" })
         XCTAssertEqual(x.xSP, 19_217_244)
         XCTAssertEqual(x.ySP, 10_437_919)
+    }
+
+    func testShrunkDisplayMovesItsRuleAndExposesThePackedWidthToLastbox() throws {
+        // Reference LaTeX DVI and \lastbox. The first two rows shrink to
+        // fit a tag. In the last row the ink exceeds the declared 19pt.
+        for (width, tag, dimensions, x, overfull) in [
+            (46, #"\eqno(3)"#, "2686975/578893/163840", 10_119_111, false),
+            (44, #"\leqno(3)"#, "2555903/578893/163840", 10_825_445, false),
+            (19, "", "1245184/578893/0", 9_618_712, true)
+        ] {
+            let body = #"\noindent T$$\displaywidth=\#(width)pt\relax A\mskip18mu minus9mu \overline{B}\#(tag)$$Z."#
+            let doc = try inTextColumn(body, action: inspectDisplayRow, before: displaySetup)
+            XCTAssertTrue(doc.messages.contains("ROW=" + dimensions), "\(width)pt")
+            XCTAssertEqual(doc.messages.contains { $0.contains("Overfull display math") }, overfull)
+            let page = try XCTUnwrap(doc.pages.first)
+            let letter = try XCTUnwrap(page.runs.first { $0.text == "B" })
+            let rule = try XCTUnwrap(page.rules.first)
+            XCTAssertEqual(letter.xSP, Int64(x))
+            XCTAssertEqual(rule.xSP, letter.xSP)
+            XCTAssertEqual(rule.widthSP, 529_977)
+        }
     }
 
     func testSplitDisplayKeepsItsRuleAndOriginalInterlineGlue() throws {
