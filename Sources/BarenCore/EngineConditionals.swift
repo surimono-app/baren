@@ -10,6 +10,7 @@ extension EngineJob {
         let japaneseOverrides: [TeXSymbol: TeXMeaning]
         let mathAlphabets: MathFontState.Alphabets
         let preambleOnly: [TeXSymbol]
+        let hooks: HookRegistry
         let fontDeclarations: NFSSFontDeclarations
     }
 
@@ -43,12 +44,14 @@ extension EngineJob {
         // Keep one common snapshot. The class and Japanese fragments run in
         // order on the same temporary job, each exporting only its own names.
         let base = kernel.state
+        let hooks = kernel.hookRegistry
         let textTables = try kernel.readClassTextTables(after: base)
         let japanese = try kernel.readJapaneseOverrides(from: base)
         return KernelDefinitions(state: base, textTables: textTables,
                                  japaneseOverrides: japanese,
                                  mathAlphabets: kernel.mathFonts.alphabets,
                                  preambleOnly: kernel.preambleOnly,
+                                 hooks: hooks,
                                  fontDeclarations: kernel.fontDeclarations)
     }
 
@@ -463,6 +466,8 @@ extension EngineJob {
         try readFormatFragment(symbols)
         let coverage = TeXReader(file: "<Baren encoding subsets>", text: EngineJob.encodingSubsetDefinitions)
         try readFormatFragment(coverage)
+        // Precompile the package hook once, with a separate source map.
+        try readFormatFragment(TeXReader(file: "<Baren reference first aid>", text: EngineJob.referenceFirstAid))
     }
 
     // Only the external pdfTeX class adapter installs these definitions.
@@ -580,6 +585,7 @@ extension EngineJob {
         preambleOnly = kernel.preambleOnly
         // Preloaded NFSS declarations carry both their TeX meaning and the
         // physical selection metadata, with a separate copy for each job.
+        hookRegistry = kernel.hooks
         fontDeclarations = kernel.fontDeclarations
         state.clock = EngineClock.start()
         state.pdfCreationTime = jobPDFTime
