@@ -15,19 +15,19 @@ final class DisplayParagraphTests: XCTestCase {
     }
 
     func testShortSkipRequiresClearanceBeyondTheTwoQuads() throws {
-        let paragraph = DisplayParagraph(horizontal: true, width: 12, line: line)
+        let paragraph = DisplayParagraph(horizontal: true, width: 12, line: line, textQuad: 5)
         let formula = try row()
         XCTAssertEqual(formula.formulaOffset, 22)
         for indent: Int64 in [-1, 0, 1] {
             let spacing = paragraph.spacing(for: formula, skips: skips, displayIndent: indent,
-                                             paragraphIndent: 6, bracketWidth: nil, quad: 5)
+                                             paragraphIndent: 6, bracketWidth: nil)
             XCTAssertEqual(spacing.above, indent > 0 ? skips.aboveShort : skips.above)
             XCTAssertEqual(spacing.below, indent > 0 ? skips.belowShort : skips.below)
         }
     }
 
     func testImplicitParagraphAddsIndentToTheBracketWidthBeforeComparing() throws {
-        let paragraph = DisplayParagraph(horizontal: false, width: nil, line: line)
+        let paragraph = DisplayParagraph(horizontal: false, width: nil, line: line, textQuad: 5)
         let formula = try row()
         for bracket: Int64? in [nil, 7] {
             // The leading edge is 22. The normal skip still applies
@@ -35,7 +35,7 @@ final class DisplayParagraphTests: XCTestCase {
             let indent = 12 - (bracket ?? 0)
             for delta: Int64 in [-1, 0, 1] {
                 let spacing = paragraph.spacing(for: formula, skips: skips, displayIndent: delta,
-                                                paragraphIndent: indent, bracketWidth: bracket, quad: 5)
+                                                paragraphIndent: indent, bracketWidth: bracket)
                 XCTAssertEqual(spacing.above, delta > 0 ? skips.aboveShort : skips.above)
                 XCTAssertEqual(spacing.below, delta > 0 ? skips.belowShort : skips.below)
             }
@@ -43,17 +43,17 @@ final class DisplayParagraphTests: XCTestCase {
     }
 
     func testSeparateNumbersSuppressOnlyTheirOwnSkip() throws {
-        let paragraph = DisplayParagraph(horizontal: true, width: nil, line: line)
+        let paragraph = DisplayParagraph(horizontal: true, width: nil, line: line, textQuad: 5)
         let left = paragraph.spacing(for: try row(left: true), skips: skips, displayIndent: 0,
-                                     paragraphIndent: 0, bracketWidth: nil, quad: 5)
+                                     paragraphIndent: 0, bracketWidth: nil)
         XCTAssertNil(left.above)
         XCTAssertEqual(left.below, skips.below)
         let right = paragraph.spacing(for: try row(left: false), skips: skips, displayIndent: 0,
-                                      paragraphIndent: 0, bracketWidth: nil, quad: 5)
+                                      paragraphIndent: 0, bracketWidth: nil)
         XCTAssertEqual(right.above, skips.aboveShort)
         XCTAssertNil(right.below)
         let zero = paragraph.spacing(for: try row(), skips: DisplaySkips(), displayIndent: 0,
-                                     paragraphIndent: 0, bracketWidth: nil, quad: 5)
+                                     paragraphIndent: 0, bracketWidth: nil)
         XCTAssertEqual(zero.above, TeXGlue())
         XCTAssertEqual(zero.below, TeXGlue())
     }
@@ -62,9 +62,9 @@ final class DisplayParagraphTests: XCTestCase {
         var position = ColumnBodyPosition()
         position.previousLine = (40, 3, 6)
         func baseline(_ horizontal: Bool, width: Int64? = nil, bracket: Int64? = nil) throws -> Int64 {
-            let paragraph = DisplayParagraph(horizontal: horizontal, width: width, line: line)
+            let paragraph = DisplayParagraph(horizontal: horizontal, width: width, line: line, textQuad: 5)
             let spacing = paragraph.spacing(for: try row(), skips: skips, displayIndent: 0,
-                                            paragraphIndent: 0, bracketWidth: bracket, quad: 5)
+                                            paragraphIndent: 0, bracketWidth: bracket)
             return spacing.baseline(height: 8, firstBaseline: 10, position: position, interline: interline)
         }
         XCTAssertEqual(try baseline(true, width: 12), 40 + 8 + 13)
