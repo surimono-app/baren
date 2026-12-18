@@ -459,6 +459,24 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testFieldAftergroupStaysWithinItsOwnHeaderOrFooterBox() throws {
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for (preamble, message) in [("", "Aftergroup at a live running-field boundary"),
+                                       (driver, "Unexpected aftergroup or changed color driver")] {
+                for field in ["@oddhead", "@oddfoot"] {
+                    let prefix = #"\def\"# + field
+                    let pending = prefix + #"{A\hfil\aftergroup\relax}X\newpage Y"#
+                    XCTAssertThrowsError(try japaneseColumns(pending, preamble: preamble, engine: engine)) {
+                        XCTAssertTrue(String(describing: $0).contains(message), String(describing: $0))
+                    }
+                    let nested = prefix + #"{A{\aftergroup B}\hfil}X\newpage Y"#
+                    let doc = try japaneseColumns(nested, preamble: preamble, engine: engine)
+                    XCTAssertEqual(fieldText(doc, field == "@oddhead" ? "header" : "footer"), ["AB"])
+                }
+            }
+        }
+    }
+
     func testFieldColorScopeRejectsEscapingActionsAndBrokenDriverPairs() throws {
         for change in [#"\aftergroup\relax"#, #"\aftergroup\reset@color"#,
                        #"\special{color push Red}"#, #"\def\reset@color{}"#] {

@@ -427,7 +427,7 @@ extension EngineJob {
                     // state. Live Japanese fields carry spacing changes
                     // back to the page builder with their packed ink.
                     guard let font, !isPackingRunningHead,
-                          !isPackingRunningPageMaterial || (engineProfile.isJapanese && runningPageFieldDepth != nil),
+                          !isPackingRunningPageMaterial || (engineProfile.isJapanese && runningPagePacking?.field != nil),
                           afterAssignmentToken == nil else {
                         throw fail("Unsupported NFSS spacing assignment in this scope")
                     }

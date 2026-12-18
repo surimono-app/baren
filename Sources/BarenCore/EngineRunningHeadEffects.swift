@@ -13,7 +13,7 @@ extension EngineJob {
     // sequence, then run the original box commands in the normal scanner.
     // Do not grant global setbox permission to arbitrary page-style code.
     private func allowRunningMathStrut() throws -> Bool {
-        guard engineProfile.isJapanese, runningPageFieldDepth != nil,
+        guard engineProfile.isJapanese, let packing = runningPagePacking, packing.field != nil,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
               (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true),
@@ -37,7 +37,7 @@ extension EngineJob {
             operands.append(token)
         }
         try push(operands)
-        runningPageStrutRegisters.insert(index)
+        packing.recordStrut(index)
         return true
     }
 
