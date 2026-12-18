@@ -204,7 +204,10 @@ struct ParagraphLayout {
         return "Page-total observation after deferred native source spacing is unsupported"
     }
     private var replayingReturnedOutput = false
-    @PendingMaterial private var returnedOutputBreak: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
+    // A selected cut can precede the contribution that triggered it.
+    // Carry the observed dimensions through output and replay together.
+    private typealias OutputBreak = (point: PageBreakPoint, dimensions: StandardOutputDimensions)
+    @PendingMaterial private var returnedOutputBreak: OutputBreak?
     // @makecol restores maxdepth before either column is handed to @opcol.
     // Return the engine's current saved register so subsequent lines from
     // this same paragraph use it without waiting for another input event.
@@ -3102,7 +3105,7 @@ struct ParagraphLayout {
         // validate topskip shrinkage before exposing the first empty box.
         let observed = try observedAt?.insertionTopSkip.map { try leadingBoxDimensions(topSkip: $0) }
             ?? outputDimensions(at: observedAt)
-        var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)? = (point, observed)
+        var next: OutputBreak? = (point, observed)
         while let current = next {
             if let origin, current.point.penaltyOrigin === origin { selected = true }
             next = try shipOne(at: current.point, dimensions: current.dimensions)
@@ -3280,7 +3283,7 @@ struct ParagraphLayout {
     @inline(never)
     private mutating func replaySelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
                                                carriedNotes: [ColumnFootnote])
-        throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        throws -> OutputBreak? {
         guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil,
               customOutputAt == nil else {
             throw BarenError("Cannot replay a native helper in another output context")
@@ -3292,7 +3295,7 @@ struct ParagraphLayout {
     }
 
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
-        throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        throws -> OutputBreak? {
         // ltoutput dispatches a selected value below -10000 to
         // \@specialoutput. A raw penalty has no matching float or clearpage
         // action here. Check the current routine before moving marks or
@@ -3325,7 +3328,7 @@ struct ParagraphLayout {
                 guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
                     throw BarenError("A native column helper requires a single unframed column")
                 }
-                var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
+                var next: OutputBreak?
                 try applyNativeColumnOutput(column) { output in
                     try outputHistory.record(output.packed, for: columnSelection(point, dimensions),
                                              retain: retainNativeColumns)
@@ -3413,7 +3416,7 @@ struct ParagraphLayout {
     private mutating func completeSelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
         carriedNotes: [ColumnFootnote], nativeOutput: NativeColumnOutput? = nil,
         customOutput: NativeCustomOutput? = nil)
-        throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        throws -> OutputBreak? {
         let cut = point.cut
         let index = pages.count - 1
         let rebuiltDestinations = try customOutput?.rebuiltDestinations(hasCarriedNotes: !carriedNotes.isEmpty)
@@ -3441,10 +3444,8 @@ struct ParagraphLayout {
                 try resolveInsertions(to: width)
             }
         }
-        let savedPosition = bodyPosition
-        let savedPreviousDepth = bodyPosition.previousDepth(override: previousDepthOverride)
-        let previousLeft = left
-        let previousTop = top
+        let continuation = ColumnContinuation(remainder, notes: carriedNotes, position: bodyPosition,
+                                              depthOverride: previousDepthOverride, left: left, top: top)
         var carryOrigin: StockFootnoteCarryOrigin?
         if nativeOutput == nil, customOutput == nil, cut.boxes > 0, cut.footnotes == 0,
            !remainder.hasMaterial,
@@ -3458,7 +3459,7 @@ struct ParagraphLayout {
         var carryGlue: TeXGlue?
         if let nativeOutput { try installNativeColumn(nativeOutput, at: index) }
         if let customOutput {
-            try installCustomOutput(customOutput, at: index, previousDepth: savedPreviousDepth)
+            try installCustomOutput(customOutput, at: index, previousDepth: continuation.previousDepth)
         } else {
             carryGlue = try shipPage(at: index, breakPoint: point,
                 dimensions: nativeOutput?.packed.pageDimensions ?? dimensions, outputStarted: true,
@@ -3466,84 +3467,82 @@ struct ParagraphLayout {
                 carriedInsertionRegister: carryOrigin?.register)
         }
         let carry = StockFootnoteCarry(origin: carryOrigin, shippedPages: shippedPages, skipAtReadmission: carryGlue)
-        return try resumeColumn()
+        return try resumeColumn(continuation, carry: carry, returned: customOutput?.returned ?? .prefix([]))
+    }
 
-        // Rebuilding a carried list is separate from shipping the page. Keep
-        // its temporaries off the stack while the output routine is running.
-        func resumeColumn() throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
-            // An empty contribution list discards the page-local baseline below.
-            // The surrounding vertical nest still owns its depth until another box,
-            // rule or explicit assignment changes it. Unvbox only splices nodes.
-            if remainder.boxes.isEmpty { previousDepthOverride = savedPreviousDepth }
-            clearPageHistory()
-            needPage = true
-            let customPrefix: [(LayoutMark, SourcePoint)]
-            switch customOutput?.returned ?? .prefix([]) {
-            case let .contributions(nodes, suffix):
-                try returnedOutput.prepend(nodes, followedBy: suffix)
-                for id in remainder.writes { verticalIOFlex.removeValue(forKey: id) }
-                bodyPosition.previousLine = nil
-                return nil
-            case let .prefix(marks): customPrefix = marks
-            }
-            pendingMarks.insert(contentsOf: customPrefix.map { $0.0 }, at: 0)
-            if recordsNativeColumnNodes {
-                nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
-            }
-            guard remainder.hasMaterial || !carriedNotes.isEmpty else {
-                bodyPosition.previousLine = nil
-                return nil
-            }
-            // Whatsits alone do not start a new page. Keep a carried prefix on
-            // the contribution list until an actual box arrives; a later glue,
-            // clearpage, or end of input must not manufacture an empty sheet.
-            if carriedNotes.isEmpty, let prefix = try remainder.leadingMaterial() {
-                restorePrefix(prefix, at: customPrefix.count)
-                nativeColumnNodes += remainder.nativeNodes.filter { !$0.discardableAtPageTop }
-                bodyPosition.previousLine = nil
-                return nil
-            }
-            for var note in carriedNotes {
-                // An unproven transfer also clears any earlier carry.
-                note.stockCarry = carry
-                try admitFootnote(note)
-            }
-            try ensurePage()
-            let next = pages.count - 1
-            let pagePrefix = currentCut()
-            let first = remainder.boxes.first
-            let horizontalOffset = left - previousLeft
-            // A cut before topskip moves all the original vertical material,
-            // including non-discardable leading space, to the following page.
-            let offset = cut.boxes == 0 ? top - previousTop
-                : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
-            let placement = try CarriedColumnPlacement(remainder, dx: horizontalOffset, dy: offset,
-                                                        originY: top - firstBaselineOffset, topFlex: topFlex())
-            nativeColumnLines = placement.nativeLines(on: next)
-            let nativePrefixDelta: Int
-            if recordsNativeColumnNodes {
-                nativePrefixDelta = customPrefix.count + placement.appendNativeNodes(
-                    to: &nativeColumnNodes, on: next, topSkip: columnTopSkip)
-            } else {
-                nativePrefixDelta = 0
-            }
-            placement.appendPaint(to: &pages[next], verticalIOFlex: &verticalIOFlex)
-            pendingIO[next, default: []].append(contentsOf: remainder.writes)
-            runningMarks[next, default: []].append(contentsOf: remainder.marks)
-            if first != nil {
-                let cuts = placement.appendBoxes(to: &boxes, prefix: pagePrefix, nativePrefixDelta: nativePrefixDelta)
-                hasBody = true
-                bodyPosition = savedPosition.translated(by: offset)
-                let metrics = breakMetrics
-                try metrics.remeasureCarriedNote(from: carriedNotes, translating: cuts,
-                                                 boxes: boxes, footnotes: &columnFootnotes)
-                if let output = breakHistory.replay(remainder.points, translating: cuts,
-                                                    using: metrics, boxes: boxes, footnotes: columnFootnotes) {
-                    return (output.selected, outputDimensions(at: output.observed))
-                }
-            }
+    // Keep the work of rebuilding a carried list off the stack until
+    // the output routine has finished with the selected prefix.
+    @inline(never)
+    private mutating func resumeColumn(_ continuation: ColumnContinuation, carry: StockFootnoteCarry?,
+                                       returned: NativeOutputReturn) throws -> OutputBreak? {
+        let remainder = continuation.remainder
+        let carriedNotes = continuation.notes
+        // An empty contribution list discards the page-local baseline below.
+        // The surrounding vertical nest still owns its depth until another box,
+        // rule or explicit assignment changes it. Unvbox only splices nodes.
+        if remainder.boxes.isEmpty { previousDepthOverride = continuation.previousDepth }
+        clearPageHistory()
+        needPage = true
+        let customPrefix: [(LayoutMark, SourcePoint)]
+        switch returned {
+        case let .contributions(nodes, suffix):
+            try returnedOutput.prepend(nodes, followedBy: suffix)
+            for id in remainder.writes { verticalIOFlex.removeValue(forKey: id) }
+            bodyPosition.previousLine = nil
+            return nil
+        case let .prefix(marks): customPrefix = marks
+        }
+        pendingMarks.insert(contentsOf: customPrefix.map { $0.0 }, at: 0)
+        if recordsNativeColumnNodes {
+            nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
+        }
+        guard remainder.hasMaterial || !carriedNotes.isEmpty else {
+            bodyPosition.previousLine = nil
             return nil
         }
+        // Whatsits alone do not start a new page. Keep a carried prefix on
+        // the contribution list until an actual box arrives; a later glue,
+        // clearpage, or end of input must not manufacture an empty sheet.
+        if carriedNotes.isEmpty, let prefix = try remainder.leadingMaterial() {
+            restorePrefix(prefix, at: customPrefix.count)
+            nativeColumnNodes += remainder.nativeNodes.filter { !$0.discardableAtPageTop }
+            bodyPosition.previousLine = nil
+            return nil
+        }
+        for var note in carriedNotes {
+            // An unproven transfer also clears any earlier carry.
+            note.stockCarry = carry
+            try admitFootnote(note)
+        }
+        try ensurePage()
+        let next = pages.count - 1
+        let pagePrefix = currentCut()
+        let placement = try continuation.placement(left: left, top: top, originY: top - firstBaselineOffset,
+            firstBaseline: { firstBaseline(height: $0) }, topFlex: topFlex())
+        nativeColumnLines = placement.nativeLines(on: next)
+        let nativePrefixDelta: Int
+        if recordsNativeColumnNodes {
+            nativePrefixDelta = customPrefix.count + placement.appendNativeNodes(
+                to: &nativeColumnNodes, on: next, topSkip: columnTopSkip)
+        } else {
+            nativePrefixDelta = 0
+        }
+        placement.appendPaint(to: &pages[next], verticalIOFlex: &verticalIOFlex)
+        pendingIO[next, default: []].append(contentsOf: remainder.writes)
+        runningMarks[next, default: []].append(contentsOf: remainder.marks)
+        if !remainder.boxes.isEmpty {
+            let cuts = placement.appendBoxes(to: &boxes, prefix: pagePrefix, nativePrefixDelta: nativePrefixDelta)
+            hasBody = true
+            bodyPosition = continuation.position.translated(by: placement.dy)
+            let metrics = breakMetrics
+            try metrics.remeasureCarriedNote(from: carriedNotes, translating: cuts,
+                                             boxes: boxes, footnotes: &columnFootnotes)
+            if let output = breakHistory.replay(remainder.points, translating: cuts,
+                                                using: metrics, boxes: boxes, footnotes: columnFootnotes) {
+                return (output.selected, outputDimensions(at: output.observed))
+            }
+        }
+        return nil
     }
 
     private mutating func restorePrefix(_ prefix: CarriedPagePrefix, at index: Int) {
@@ -5904,7 +5903,7 @@ extension ParagraphLayout {
     // continues. A forced break is handed back to ship's loop, so a routine
     // that returns its own box cannot recurse on the Swift call stack.
     private mutating func replayReturnedOutputContributions() throws
-        -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        -> OutputBreak? {
         guard returnedOutput.hasPending else { return nil }
         let wasHorizontal = horizontalMode
         let previousReplay = replayingReturnedOutput

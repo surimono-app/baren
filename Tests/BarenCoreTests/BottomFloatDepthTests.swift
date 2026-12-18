@@ -32,6 +32,27 @@ final class BottomFloatDepthTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
     }
 
+    func testCarriedLineNoteAndRuleMoveTogetherToTheEvenPage() throws {
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent \rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}B\par
+            \noindent D\par\noindent G\par
+            """#, height: 38, pageSetup: #"""
+            \raggedbottom\makeatletter\@twosidetrue\makeatother
+            \oddsidemargin=20pt\evensidemargin=42pt\topskip=10pt\relax
+            """#)
+        // The two sides differ by 22pt. The note and its rule must follow
+        // the shifted text even though the break was before the insertion.
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABDX", "G"])
+        let page = try XCTUnwrap(doc.pages.dropFirst().first)
+        XCTAssertEqual(doc.pages.map { $0.runs.first?.xSP }, [6_047_007, 7_488_799, 6_047_007])
+        XCTAssertEqual(page.runs.last?.xSP, 7_488_799)
+        XCTAssertEqual(page.rules.map(\.xSP), [7_488_799])
+        XCTAssertEqual(page.rules.map(\.ySP), [10_055_627])
+        XCTAssertEqual(page.runs.map(\.ySP), [8_996_127, 8_996_127, 9_782_559, 10_700_063])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:X=") }, ["PFX:X=2"])
+    }
+
     func testLiveMakecolKeepsTheFormatsFootnoteAndFloatOrder() throws {
         // Actual LaTeX and pLaTeX routines, saved and called by a wrapper.
         let wrapper = #"""
