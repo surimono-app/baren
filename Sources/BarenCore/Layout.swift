@@ -281,35 +281,22 @@ struct ParagraphLayout {
 
     var emptyCustomClearPageBlocker: String? { clearPageBlocker(allowDeferred: false) }
 
+    private var pendingColumnFloats: PendingColumnFloats {
+        PendingColumnFloats(top: topFloats, bottom: bottomFloats, deferred: deferredFloats)
+    }
+
     var canTransferDeferredFloats: Bool {
-        needPage && columnWidth == nil && enclosingLayouts.isEmpty
-            && !(topFloats.isEmpty && bottomFloats.isEmpty && deferredFloats.isEmpty)
-            && (topFloats + bottomFloats + deferredFloats).allSatisfy { !$0.placement.spanning && $0.nativeBox != nil }
+        needPage && columnWidth == nil && enclosingLayouts.isEmpty && pendingColumnFloats.canTransfer
             && !lineMigrations.hasFloats && inTextKinds.isEmpty && clearPageBlocker(allowDeferred: true) == nil
     }
 
-    private var marginFloatDestinations: [String] {
-        (topFloats + bottomFloats).flatMap { $0.material.anchors.map(\.id) }
-    }
-
-    var deferredFloatDestinations: [String] {
-        (topFloats + bottomFloats + deferredFloats).flatMap { $0.material.anchors.map(\.id) }
-    }
-
-    var deferredFloatTransferProblem: EngineDiagnostic? {
-        for item in topFloats + bottomFloats + deferredFloats {
-            if let native = item.nativeBox,
-               let reason = NativeColumnMaterial.unsupportedNodes([.inTextFloat(native)]).first {
-                return EngineDiagnostic(point: item.source, reason: "Incomplete native column material: " + reason)
-            }
-        }
-        return nil
-    }
+    var deferredFloatDestinations: [String] { pendingColumnFloats.destinations }
+    var deferredFloatTransferProblem: EngineDiagnostic? { pendingColumnFloats.transferProblem }
 
     private func clearPageBlocker(allowDeferred: Bool) -> String? {
         if nativeSource.hasPending { return "pending native source contributions" }
         if horizontalMode || !boxes.isEmpty || (!needPage && hasBody) { return "paragraph or page boxes" }
-        if (!allowDeferred && (!topFloats.isEmpty || !bottomFloats.isEmpty || !deferredFloats.isEmpty)) || !spanningTop.isEmpty
+        if (!allowDeferred && !pendingColumnFloats.isEmpty) || !spanningTop.isEmpty
             || !columnFootnotes.isEmpty || openFloat != nil { return "floating material or insertions" }
         if firstColumn != nil || columnHeading != nil || capturingColumnHeading != nil { return "column material" }
         for mark in pendingMarks {
@@ -616,10 +603,8 @@ struct ParagraphLayout {
         !inTextKinds.isEmpty || hasUnplacedFloats
     }
     private var hasUnplacedFloats: Bool {
-        openFloat != nil || !deferredFloats.isEmpty || !spanningTop.isEmpty
-            || lineMigrations.hasFloats
-            || !topFloats.isEmpty || !bottomFloats.isEmpty
-            || firstColumn?.hasFloatingMaterial == true
+        openFloat != nil || !pendingColumnFloats.isEmpty || !spanningTop.isEmpty
+            || lineMigrations.hasFloats || firstColumn?.hasFloatingMaterial == true
     }
     private var topReserve: Int64 = 0
     private var bottomReserve: Int64 = 0
@@ -3099,23 +3084,15 @@ struct ParagraphLayout {
         // The margin queues move into this output group. Waiting boxes
         // are only borrowed: the next column still owns their original
         // operations. Never expose a partial selection of either group.
-        var margins: NativeFloatQueues?
-        var waiting: [NativeFloatBox] = []
-        let customWaiting = useCustomOutput && point.bottomFill && topFloats.isEmpty && bottomFloats.isEmpty
-        if (useLiveColumn && !useCustomOutput) || customWaiting, hasUnplacedFloats, columnWidth == nil,
+        let pending = pendingColumnFloats
+        let queues: NativeFloatQueues?
+        let customWaiting = useCustomOutput && point.bottomFill && !pending.hasMargins
+        if (useLiveColumn && !useCustomOutput) || customWaiting, !pending.isEmpty, columnWidth == nil,
            openFloat == nil, !lineMigrations.hasFloats, spanningTop.isEmpty, firstColumn == nil,
            columnFootnotes.isEmpty || transfersNotes {
-            func register(_ item: TypesetFloat) throws -> NativeFloatBox {
-                guard !item.placement.spanning, let box = item.nativeBox else {
-                    throw EngineDiagnostic(point: item.source, reason: "A float has no single-column register")
-                }
-                return box
-            }
-            if !topFloats.isEmpty || !bottomFloats.isEmpty {
-                margins = try NativeFloatQueues(top: topFloats.map(register),
-                    bottom: bottomFloats.map(register), deferred: [])
-            }
-            waiting = try deferredFloats.map(register)
+            queues = try pending.nativeQueues()
+        } else {
+            queues = nil
         }
         return NativeColumnMaterial(nodes: split.body, destinations: split.destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.outputPenalty,
@@ -3129,10 +3106,10 @@ struct ParagraphLayout {
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: split.suffix, suffixBoxCount: boxes.count - cut.boxes,
             suffixDeferredOperations: split.suffixOperations,
-            floatQueues: margins, marginDestinations: margins == nil ? [] : marginFloatDestinations,
+            floatQueues: queues?.margins, marginDestinations: queues == nil ? [] : pending.marginDestinations,
             footnotes: transfersNotes ? columnFootnotes : [], wrapsClearedInsertions: point.insertionTopSkip != nil,
-            waitingFloats: waiting,
-            waitingDestinations: waiting.isEmpty ? [] : deferredFloats.flatMap { $0.material.anchors.map(\.id) })
+            waitingFloats: queues?.deferred ?? [],
+            waitingDestinations: queues == nil ? [] : pending.waitingDestinations)
     }
 
     private mutating func prepareSelectedColumn(_ selection: FootnoteSelection) throws
@@ -3261,7 +3238,7 @@ struct ParagraphLayout {
         for anchor in pages[index].anchors.dropFirst(prefix.anchors) {
             anchorNames.remove(anchor.id)
         }
-        anchorNames.subtract(marginFloatDestinations)
+        anchorNames.subtract(pendingColumnFloats.marginDestinations)
         for anchor in packed.page.anchors {
             guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
                 throw BarenError("Empty or duplicate destination in the returned native column: " + anchor.id)
@@ -6043,10 +6020,9 @@ extension ParagraphLayout {
         guard canTransferDeferredFloats, let applyNativeCustomOutput else {
             throw EngineDiagnostic(point: source, reason: "Cannot transfer the pending float column")
         }
-        if let problem = deferredFloatTransferProblem { throw problem }
-        let queues = NativeFloatQueues(top: topFloats.compactMap(\.nativeBox),
-                                      bottom: bottomFloats.compactMap(\.nativeBox),
-                                      deferred: deferredFloats.compactMap(\.nativeBox))
+        let pending = pendingColumnFloats
+        if let problem = pending.transferProblem { throw problem }
+        let queues = try pending.nativeQueues()
         let skip = columnTopSkip.adjustedForFirstBox(height: box.height)
         let goal = verticalPageSize ?? bodyColumnHeight
         let dimensions = try StandardOutputDimensions(goal: goal, total: skip.widthSP + box.height,
@@ -6057,7 +6033,7 @@ extension ParagraphLayout {
                   .box(NativeStoredBoxMaterial(box: box, pendingOperations: [], source: source))]
         // Check the retained nodes against the actual provisional paint in
         // the same order in which the registers are exposed to @doclearpage.
-        let destinations = deferredFloatDestinations
+        let destinations = pending.destinations
         let column = NativeColumnMaterial(nodes: nodes, destinations: destinations, goal: goal,
             maximumDepth: activeMaxDepth, outputPenalty: -10_001, selectedBoxCount: 1, hasFloatingMaterial: true,
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: true,

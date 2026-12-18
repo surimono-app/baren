@@ -25,6 +25,44 @@ final class NativeColumnMaterialTests: XCTestCase {
         return (columns, try XCTUnwrap(job.renderedDocument))
     }
 
+    func testCapturedMarginsTransferWritesWhileWaitingRegistersStayWithTheirPage() throws {
+        let setup = #"""
+        \makeatletter
+        \textheight=96pt\newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        let waiting = #"\begin{figure}[t]\noindent P\rule{2pt}{85pt}\label{later}\write16{FL=P/\thepage}\end{figure}"#
+        let top = #"\begin{figure}[t]\noindent T\label{top}\write16{FL=T/\thepage}\end{figure}"#
+        let helper = #"\let\original\@makecol\def\@makecol{\original}"#
+        let custom = #"\edef\savedOutput{\the\output}\output{\savedOutput}"#
+
+        for (program, first) in [(helper, top), (custom, "")] {
+            let body = #"\noindent A\par"# + first + waiting + #"\noindent B\par\clearpage"#
+            let (columns, document) = try capture(body, preamble: setup + program)
+            let column = try XCTUnwrap(columns.first)
+            XCTAssertEqual(column.waitingDestinations, ["later"])
+            let pending = column.waitingFloats.flatMap(\.operations)
+            // Each box contains the label's auxiliary write and a stream write.
+            XCTAssertEqual(pending.count, 2)
+            XCTAssertTrue(Set(column.deferredOperations).isDisjoint(with: pending))
+            if first.isEmpty {
+                XCTAssertNil(column.floatQueues)
+                XCTAssertTrue(column.marginDestinations.isEmpty)
+                XCTAssertNotNil(column.standardFrameLayout)
+            } else {
+                XCTAssertEqual(column.marginDestinations, ["top"])
+                let margins = try XCTUnwrap(column.floatQueues)
+                let writes = margins.top.flatMap(\.operations)
+                XCTAssertEqual(writes.count, 2)
+                XCTAssertEqual(column.deferredOperations, writes)
+                XCTAssertTrue(margins.deferred.isEmpty)
+            }
+            XCTAssertEqual(document.pages.map { $0.anchors.map(\.id) }, [first.isEmpty ? [] : ["top"], ["later"]])
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("FL=") },
+                           first.isEmpty ? ["FL=P/2"] : ["FL=T/1", "FL=P/2"])
+        }
+    }
+
     func testCapturingStockFootnotesDoesNotTransferTheRegister() throws {
         let (columns, document) = try capture(
             #"\noindent A\insert\footins{\hbox{X\write16{NOTE=\thepage}}}\par\clearpage"#,
