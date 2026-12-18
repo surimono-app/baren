@@ -244,7 +244,7 @@ extension EngineJob {
             writes: [], pageDimensions: entry.dimensions)])
         // Both columns share a physical page. Keep the output group open
         // for the running fields, including a pair selected before the switch.
-        let livePair = entry.hasLiveColumnFields
+        let livePair = try entry.hasLiveColumnFields || observesPairedColumn()
         // The common path needs no additional saved state.
         guard afterAssignmentToken != nil || livePair else { return nil }
         guard afterAssignmentToken == nil || !entry.hasFloatingMaterial else {

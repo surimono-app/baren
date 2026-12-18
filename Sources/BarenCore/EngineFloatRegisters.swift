@@ -27,6 +27,57 @@ extension EngineJob {
         lastFloatQueues = current
     }
 
+    // fancyhdr saves the kernel builder and prepends three local observations.
+    // Match the complete program and its live dependencies, independent of
+    // package name. A different branch or extra tokens require a real box.
+    private static let pairedColumnObserver = [
+        "ifvoid", "footins", "f@nch@footnotefalse", "else", "f@nch@footnotetrue", "fi",
+        "let", "f@nch@topfloat", "@toplist", "let", "f@nch@botfloat", "@botlist", "latex@makecol"
+    ].map(TeXSymbol.control)
+
+    func observesPairedColumn() throws -> Bool {
+        guard inTwoColumns, !usesBuiltinDocumentClass, !engineProfile.isJapanese,
+              state.customOutputAt == nil,
+              case .macro(let program)? = getMeaning(controlToken("@makecol")),
+              program.body.count == Self.pairedColumnObserver.count,
+              standardOutputMacroSymbols(.macro(program)) == Self.pairedColumnObserver,
+              ["ifvoid", "iffalse", "iftrue", "else", "fi", "let"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+              try hasKernelMeaning(controlToken("latex@makecol"), named: "@makecol"),
+              try hasKernelMeaning(controlToken("footins"), named: "footins") else { return false }
+        for value in ["false", "true"] {
+            let setter = controlToken("f@nch@footnote" + value)
+            guard standardOutputMacroSymbols(getMeaning(setter)) ==
+                [.control("let"), .control("iff@nch@footnote"), .control("if" + value)] else { return false }
+        }
+        return true
+    }
+
+    // The first column closes its own output group. Only the second one's
+    // assignments survive until the running fields of the physical page.
+    func observePairedColumn(_ queues: FloatQueueOccupancy, hasFootnotes: Bool) throws {
+        guard groups.last?.kind == .output, state.globalDefinitions == 0, afterAssignmentToken == nil,
+              case .characterConstant(let insertion)? = getMeaning(controlToken("footins")),
+              state.boxes[insertion] == nil,
+              primitiveName(controlToken("baren@unexposedfloatlist")) == "baren@unexposedfloatlist" else {
+            throw fail("Unsupported footnote register or scope for paired column observations")
+        }
+        assign(.control("iff@nch@footnote"), .alias(.control(hasFootnotes ? "iftrue" : "iffalse")), global: false)
+        for (name, target, published, selected) in [
+            ("@toplist", "f@nch@topfloat", lastFloatQueues.top, queues.top),
+            ("@botlist", "f@nch@botfloat", lastFloatQueues.bottom, queues.bottom)
+        ] {
+            // One layout event can admit a float and close the column. Check
+            // the last published list, then capture the actual selection.
+            let expected = published ? unexposedFloatList(name) : []
+            let token = controlToken(name)
+            let definition = TeXMacro(prefix: [], delimiters: [], body: expected, optionalFirst: nil)
+            guard sameMeaning(getMeaning(token), .macro(definition), leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("A changed " + name + " cannot be observed in a paired column")
+            }
+            setTokenMacro(target, selected ? unexposedFloatList(name) : [])
+        }
+    }
+
     static let floatAllocationDefinitions = #"""
     \def\@toplist{}
     \def\@botlist{}

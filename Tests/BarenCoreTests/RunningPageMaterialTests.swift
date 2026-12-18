@@ -219,6 +219,67 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    private func observedColumns(_ body: String, change: String = "") throws -> PageDocument {
+        let setup = #"""
+        \documentclass{probe}\makeatletter\twocolumn
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \newif\iff@nch@footnote
+        \let\latex@makecol\@makecol
+        \def\@makecol{%
+          \ifvoid\footins\f@nch@footnotefalse\else\f@nch@footnotetrue\fi
+          \let\f@nch@topfloat\@toplist
+          \let\f@nch@botfloat\@botlist
+          \latex@makecol}
+        \def\status{\ifx\f@nch@topfloat\@empty t\else T\fi
+          \ifx\f@nch@botfloat\@empty b\else B\fi
+          \iff@nch@footnote F\else f\fi}
+        \def\ps@observe{\def\@oddhead{\status\hfil}\def\@oddfoot{\hfil\status}}
+        \pagestyle{observe}
+        \def\note{\insert\footins{\hbox{Note}}}
+        \def\footnoterule{}
+        \begin{document}
+        """#
+        return try Baren.compile(entry: "main.tex", files: [
+            "probe.cls": initial, "main.tex": setup + change + body + #"\end{document}"#
+        ], fontProfile: .computerModern, engineProfile: .pdfTeX)
+    }
+
+    func testColumnObserversSeeOnlyTheSelectedColumnAndExpireWithIt() throws {
+        let doc = try observedColumns(#"""
+        \begin{figure}[t]X\end{figure}A\note\newpage B\newpage
+        C\newpage\begin{figure}[t]Y\end{figure}D\note\newpage
+        \typeout{outer=\iff@nch@footnote F\else f\fi,\ifdefined\f@nch@topfloat T\else t\fi}
+        E\newpage\begin{figure}[b]Z\end{figure}F\newpage
+        G\newpage H\par
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["tbf", "TbF", "tBf", "tbf"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["tbf", "TbF", "tBf", "tbf"])
+        XCTAssertTrue(doc.messages.contains("outer=f,t"))
+    }
+
+    func testEmptyRightColumnAndFloatPageUseDifferentBuilders() throws {
+        let empty = try observedColumns(#"\begin{figure}[t]X\end{figure}A\note\clearpage"#)
+        XCTAssertEqual(fieldText(empty, "header"), ["tbf"])
+        // A float-only column uses @makefcolumn, not the observer. Its two
+        // unassigned captures both compare unequal to the empty macro.
+        let only = try observedColumns(#"A\newpage\begin{figure}[p]X\end{figure}\clearpage"#)
+        XCTAssertEqual(fieldText(only, "header"), ["TBf"])
+    }
+
+    func testColumnObserversRefuseOtherProgramsAndUnrepresentedRegisters() throws {
+        for change in [#"\def\latex@makecol{}"#, #"\def\f@nch@footnotetrue{}"#,
+                       #"\def\@combinefloats{}"#, #"\def\@toplist{changed}"#,
+                       #"\g@addto@macro\@makecol{\typeout{after}}"#] {
+            XCTAssertThrowsError(try observedColumns(#"\noindent A\newpage B"#, change: change), change)
+        }
+        XCTAssertThrowsError(try observedColumns(#"""
+        \noindent A\newpage\begin{figure}[t]X\end{figure}B
+        """#, change: #"\def\status{\f@nch@topfloat}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("pending float list"), String(describing: $0))
+        }
+    }
+
     private func japaneseColumns(_ body: String, preamble: String = "",
                                  engine: BarenEngineProfile = .pTeX) throws -> PageDocument {
         let cls = initial + "\n" + #"""
