@@ -1324,14 +1324,14 @@
     },
     {
       "path": "Sources/BarenCore/EncodedTextSymbols.swift",
-      "bytes": 10639,
-      "sha256": "d5390fcfed72ef3abc94d059816845bdbab68b1f197e89c8e618dd4eb07efd60",
+      "bytes": 11882,
+      "sha256": "faecdce451097e55555e7d574f4735996f188336ae8b97a1ba72b2bd7bcc8b8d",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 122065,
-      "sha256": "dc1294b76231f22448ad17896052a9708a982770be22fcb11792e2f82f194ab2",
+      "bytes": 122935,
+      "sha256": "002204810d4940dc054f728a63ae70f01cac279b6f9b1a83fc25b553714638ce",
       "mode": "100644"
     },
     {
@@ -1810,8 +1810,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontDeclarations.swift",
-      "bytes": 14508,
-      "sha256": "0c7dae2b357674cb4d783d5dd109255b38d8ed92495e4e2a08874aa3fb9d9a13",
+      "bytes": 14545,
+      "sha256": "f53ae41110bcdc510ec1c3c31ab2290d2ff8774ead2fb5e1b4fe38836f91f88a",
       "mode": "100644"
     },
     {
@@ -1954,8 +1954,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 44187,
-      "sha256": "b0d555d639fb0872156c9332624860f4a4b302d8593b013110948fbf76c189ce",
+      "bytes": 45263,
+      "sha256": "5e43d9faa6f0502b7fcfd106b37108133b66b0d12927cae42bbc5cf9322487cf",
       "mode": "100644"
     },
     {
@@ -7410,6 +7410,12 @@
       "path": "Tests/BarenCoreTests/PSNFSSPalatinoTests.swift",
       "bytes": 6467,
       "sha256": "e83b36f20f3bd126f644bdb9e2b1bdf9543b2f916295db3216d08047ef4c963a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PSNFSSSymbolTests.swift",
+      "bytes": 3858,
+      "sha256": "8fa714aedf67b72820c8bccde308d1227e3b16739ed635a77aa2d03027b08371",
       "mode": "100644"
     },
     {
@@ -32112,6 +32118,36 @@
       "path": "Tests/Fixtures/psnfss-palatino/unsupported/ts1.tex",
       "bytes": 286,
       "sha256": "fd0e586e51821fc4fb6141fe2bf93aa11722558f36add425b288fe470e2e8b54",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/psnfss-symbols/omlpcr.fd",
+      "bytes": 577,
+      "sha256": "855c4a0b45f3562fdf157d312ab0668b31c173be32f7953ff965eeca6b776e1e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/psnfss-symbols/omlptm.fd",
+      "bytes": 577,
+      "sha256": "b101f81475d4be132a5c026baebef399842656b4c325149738112ea4266409c0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/psnfss-symbols/omspcr.fd",
+      "bytes": 576,
+      "sha256": "08a51fbfcea47656f54f9d2bd8fd6faf2478f05153c3a58e6f97f173cb4ba601",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/psnfss-symbols/omsptm.fd",
+      "bytes": 576,
+      "sha256": "caff911da7d389e7043c57f155d96370527ed1fed91faa8f8da6ba19aaff1173",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/psnfss-symbols/ot1ptm.fd",
+      "bytes": 961,
+      "sha256": "9c5beb0652c0f26a78269825fea061968682671d11e2a16513d1a602bf248400",
       "mode": "100644"
     },
     {

@@ -21,10 +21,10 @@ extension EngineJob {
     // \DeclareFontShape defines a shared macro named by the size rule.
     // A second shape (even in an unmapped family) or a local definition can
     // change that macro. Check its live meaning only on a fresh selection.
-    func hasFontShapeAdjustment(_ descriptor: String) -> Bool {
+    func hasFontShapeAdjustment(_ descriptor: String, fallback: String? = nil) -> Bool {
         let declared = fontDeclarations.specification(for: descriptor)
         guard let spec = declared ?? Self.preloadedTextShapes[descriptor] ??
-                Self.preloadedRomanAcquisitionShapes[descriptor] else { return false }
+                Self.preloadedRomanAcquisitionShapes[descriptor] ?? fallback else { return false }
         guard let meaning = getMeaning(controlToken(spec)) else {
             // The compact fallback table can lack a corresponding TeX macro.
             return declared != nil
