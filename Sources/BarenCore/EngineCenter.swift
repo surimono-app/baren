@@ -2,15 +2,12 @@
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 extension EngineJob {
     func centerParagraphs() throws {
-        if let lineBreak = getMeaning(controlToken("@centercr")) {
-            assign(.control("\\"), lineBreak, global: false)
-        }
-        try setDimension("parindent", 0, global: false)
-        let flush = TeXGlue(stretch: TeXGluePart(amountSP: 65536, order: 1))
-        storeGlue(.parameter("rightskip"), flush, global: false)
-        storeGlue(.parameter("leftskip"), flush, global: false)
-        storeGlue(.parameter("parfillskip"), .init(), global: false)
-        try writeIntegerParameter("finalhyphendemerits", 0, global: false)
+        // The class may give \@flushglue finite stretch just while
+        // centering, then restore it before the paragraph is broken.
+        // Use the live assignments, including the two independent scans.
+        try push(["let", "\\", "@centercr", "rightskip", "@flushglue",
+                  "leftskip", "@flushglue", "finalhyphendemerits", "z@",
+                  "parindent", "z@", "parfillskip", "z@skip"].map(controlToken))
     }
 
     // Run the same LaTeX list code in the outer vertical list and a packed
