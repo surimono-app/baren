@@ -63,6 +63,48 @@ final class NativeColumnMaterialTests: XCTestCase {
         }
     }
 
+    func testHelperProbeCanStopAShipoutBeforeCustomOutputTakesPriority() throws {
+        struct Stop: Error {}
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \makeatletter\let\oldcol\@makecol\def\@makecol{\oldcol}\makeatother
+        \edef\savedOutput{\the\output}\output{\savedOutput}
+        \begin{document}A\par\penalty-10000\relax B\end{document}
+        """#
+        for stopAtProbe in [true, false] {
+            let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source, "probe.cls": Self.initial]),
+                                fontProfile: .computerModern)
+            try job.advanceLayoutProbe()
+            var steps: [String] = []
+            let original = try XCTUnwrap(job.pageProbe?.needsNativeColumnOutput)
+            job.pageProbe?.needsNativeColumnOutput = { occupancy in
+                steps.append("probe")
+                XCTAssertTrue(try original(occupancy))
+                if stopAtProbe { throw Stop() }
+                return true
+            }
+            job.pageProbe?.needsLiveColumnStart = {
+                steps.append("start")
+                return true
+            }
+            job.pageProbe?.captureNativeColumnMaterial = { column in
+                steps.append("capture")
+                XCTAssertNotNil(column.standardFrameLayout)
+            }
+            job.pageProbe?.applyNativeColumnOutput = { _, _ in
+                steps.append("helper")
+                throw Stop()
+            }
+            job.pageProbe?.applyNativeCustomOutput = { _ in
+                steps.append("custom")
+                throw Stop()
+            }
+            XCTAssertThrowsError(try job.run("main.tex")) { XCTAssertTrue($0 is Stop, "\($0)") }
+            // An explicit output routine short-circuits the start probe.
+            XCTAssertEqual(steps, stopAtProbe ? ["probe"] : ["probe", "capture", "custom"])
+        }
+    }
+
     func testCapturingStockFootnotesDoesNotTransferTheRegister() throws {
         let (columns, document) = try capture(
             #"\noindent A\insert\footins{\hbox{X\write16{NOTE=\thepage}}}\par\clearpage"#,

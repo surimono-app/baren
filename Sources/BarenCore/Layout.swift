@@ -3072,22 +3072,21 @@ struct ParagraphLayout {
     // construction off the ordinary shipout stack, even in release builds.
     @inline(never)
     private func selectedColumnMaterial(_ selection: FootnoteSelection, dimensions: StandardOutputDimensions,
-                                        useLiveColumn: Bool, useCustomOutput: Bool) throws -> NativeColumnMaterial {
+                                        route: NativeColumnRoute) throws -> NativeColumnMaterial {
         let point = selection.point
         let cut = point.cut
         let index = pages.count - 1
-        let transfersNotes = useLiveColumn && !useCustomOutput && placesFootnotes
+        let transfersNotes = route == .helper && placesFootnotes
         let split = try NativeColumnSplit(at: selection, nodes: nativeColumnNodes, writes: pendingIO[index] ?? [],
             anchors: pages[index].anchors, frameAnchors: nativeFramePrefix?.anchors ?? 0,
             inTextRegisters: inTextRegisters, transferredNotes: transfersNotes ? columnFootnotes : nil,
-            customOutput: useCustomOutput)
+            route: route)
         // The margin queues move into this output group. Waiting boxes
         // are only borrowed: the next column still owns their original
         // operations. Never expose a partial selection of either group.
         let pending = pendingColumnFloats
         let queues: NativeFloatQueues?
-        let customWaiting = useCustomOutput && point.bottomFill && !pending.hasMargins
-        if (useLiveColumn && !useCustomOutput) || customWaiting, !pending.isEmpty, columnWidth == nil,
+        if route.exposesFloats(pending, bottomFill: point.bottomFill), columnWidth == nil,
            openFloat == nil, !lineMigrations.hasFloats, spanningTop.isEmpty, firstColumn == nil,
            columnFootnotes.isEmpty || transfersNotes {
             queues = try pending.nativeQueues()
@@ -3103,7 +3102,7 @@ struct ParagraphLayout {
                 hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty),
             hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
-            standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
+            standardFrameLayout: route == .custom ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: split.suffix, suffixBoxCount: boxes.count - cut.boxes,
             suffixDeferredOperations: split.suffixOperations,
             floatQueues: queues?.margins, marginDestinations: queues == nil ? [] : pending.marginDestinations,
@@ -3112,8 +3111,7 @@ struct ParagraphLayout {
             waitingDestinations: queues == nil ? [] : pending.waitingDestinations)
     }
 
-    private mutating func prepareSelectedColumn(_ selection: FootnoteSelection) throws
-        -> (carriedNotes: [ColumnFootnote], useLiveColumn: Bool, useCustomOutput: Bool) {
+    private mutating func prepareSelectedColumn(_ selection: FootnoteSelection) throws -> NativeColumnRoute {
         let point = selection.point
         let cut = point.cut
         let index = pages.count - 1
@@ -3138,12 +3136,16 @@ struct ParagraphLayout {
             if case .glue(_, .some) = $0 { return true }
             return false
         }
-        let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false)
+        // Probe the helper even when a custom routine will take priority.
+        // A changed helper can itself require diagnostics before shipout.
+        let needsHelper = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false)
             // A two-column page owns a single header and footer. Keep
             // both halves on the normal pairing path until physical output.
             || mustPackLeaders || (columnWidth == nil && hasLivePageOverride)
-        let useCustomOutput = try (customOutputAt != nil || needsLiveColumnStart?() == true) && applyNativeCustomOutput != nil
-        return (carriedNotes, useLiveColumn, useCustomOutput)
+        if try (customOutputAt != nil || needsLiveColumnStart?() == true) && applyNativeCustomOutput != nil {
+            return .custom
+        }
+        return needsHelper ? .helper : .stock
     }
 
     private func columnSelection(_ point: PageBreakPoint, _ dimensions: StandardOutputDimensions)
@@ -3185,15 +3187,15 @@ struct ParagraphLayout {
            PageBreakCost.requiresSpecialOutput(point.outputPenalty), point.insertionTopSkip == nil {
             throw BarenError("LaTeX special output penalty \(point.outputPenalty) without a matching output action is unsupported")
         }
-        let (carriedNotes, useLiveColumn, useCustomOutput) = try prepareSelectedColumn(selection)
+        let route = try prepareSelectedColumn(selection)
+        let carriedNotes = selection.carriedNotes
         if outputHistory.hasReplayColumn(at: pages.count - 1) {
             return try replaySelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
         }
-        if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
-            let column = try selectedColumnMaterial(selection, dimensions: dimensions,
-                useLiveColumn: useLiveColumn, useCustomOutput: useCustomOutput)
+        if captureNativeColumnMaterial != nil || route != .stock {
+            let column = try selectedColumnMaterial(selection, dimensions: dimensions, route: route)
             try captureNativeColumnMaterial?(column)
-            if useCustomOutput, let applyNativeCustomOutput {
+            if route == .custom, let applyNativeCustomOutput {
                 guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
                     throw BarenError("A custom native output handoff requires a single unframed column")
                 }
@@ -3201,7 +3203,7 @@ struct ParagraphLayout {
                 return try completeSelectedColumn(at: point, dimensions: dimensions,
                     carriedNotes: carriedNotes, customOutput: output)
             }
-            if useLiveColumn, let applyNativeColumnOutput {
+            if route == .helper, let applyNativeColumnOutput {
                 if let customOutputAt {
                     throw EngineDiagnostic(point: customOutputAt, reason: "Custom TeX output routine is not supported at page output")
                 }

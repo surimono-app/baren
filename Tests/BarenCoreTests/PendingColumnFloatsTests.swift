@@ -34,6 +34,23 @@ final class PendingColumnFloatsTests: XCTestCase {
         XCTAssertEqual(pending.destinations, ["fig-3", "fig-1", "fig-4", "fig-2"])
     }
 
+    func testCustomRouteExposesOnlyWaitingFloatsAtBottomFill() {
+        let empty = PendingColumnFloats(top: [], bottom: [], deferred: [])
+        let waiting = PendingColumnFloats(top: [], bottom: [], deferred: [figure(4)])
+        let top = PendingColumnFloats(top: [figure(1)], bottom: [], deferred: waiting.deferred)
+        let bottom = PendingColumnFloats(top: [], bottom: [figure(2)], deferred: [])
+        for fill in [false, true] {
+            for pending in [empty, waiting, top, bottom] {
+                XCTAssertFalse(NativeColumnRoute.stock.exposesFloats(pending, bottomFill: fill))
+                XCTAssertEqual(NativeColumnRoute.helper.exposesFloats(pending, bottomFill: fill), !pending.isEmpty)
+            }
+            XCTAssertFalse(NativeColumnRoute.custom.exposesFloats(empty, bottomFill: fill))
+            XCTAssertFalse(NativeColumnRoute.custom.exposesFloats(top, bottomFill: fill))
+            XCTAssertFalse(NativeColumnRoute.custom.exposesFloats(bottom, bottomFill: fill))
+            XCTAssertEqual(NativeColumnRoute.custom.exposesFloats(waiting, bottomFill: fill), fill)
+        }
+    }
+
     func testEmptyAndDeferredOnlyHaveNoMarginQueue() throws {
         let empty = PendingColumnFloats(top: [], bottom: [], deferred: [])
         XCTAssertTrue(empty.isEmpty)
