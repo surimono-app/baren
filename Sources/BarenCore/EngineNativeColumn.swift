@@ -387,7 +387,14 @@ extension EngineJob {
         let waiting = try exposeWaitingFloats(column.waitingFloats, boxes: waitingBoxes)
         // box255 exists before this first assignment, so a chained
         // afterassignment can inspect it and then the real outputbox transfer.
-        let program = [controlToken("let"), controlToken("par"), controlToken("@@par"), controlToken("@makecol")]
+        var program = [controlToken("let"), controlToken("par"), controlToken("@@par")]
+        if column.wrapsClearedInsertions {
+            // Follow the nonempty-footins branch of \@doclearpage.
+            // Box 255 must be packed before the wrapping vbox runs.
+            program += [controlToken("setbox"), controlToken("@cclv"), controlToken("vbox")]
+            program += braceKeyArgument([controlToken("box"), controlToken("@cclv"), controlToken("vfil")])
+        }
+        program.append(controlToken("@makecol"))
         try scanArgument(program) {
             while let token = try nextExpanded(ordinaryExecution: true) {
                 if token.symbol.category == 10 { continue }

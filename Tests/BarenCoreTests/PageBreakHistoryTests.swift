@@ -12,13 +12,29 @@ final class PageBreakHistoryTests: XCTestCase {
                 cumulativeFlex: PageFlex(fil: 1), widthContribution: 1)
     }
 
+    func testOnlyAGenuineInsertionClearCanSynthesizeAnOuterBox() {
+        let glue = TeXGlue(widthSP: 10)
+        var clear = point(0, penalty: -10_001, notes: 1)
+        XCTAssertNil(clear.insertionTopSkip)
+        clear.fill = .clearInsertions(topSkip: glue)
+        XCTAssertEqual(clear.insertionTopSkip?.widthSP, 10)
+        XCTAssertEqual(clear.selectedBoxCount, 1)
+        XCTAssertEqual(clear.cut.boxes, 0)
+        for var invalid in [point(1, penalty: -10_001, notes: 1), point(0, penalty: -10_001),
+                            point(0, penalty: -10_000, notes: 1), point(0, penalty: -10_001, notes: 1, glue: true)] {
+            invalid.fill = .clearInsertions(topSkip: glue)
+            XCTAssertNil(invalid.insertionTopSkip)
+            XCTAssertEqual(invalid.selectedBoxCount, invalid.cut.boxes)
+        }
+    }
+
     func testNewpageKeepsARealZeroSkipWhenThePreviousDepthIsPositive() {
-        XCTAssertNil(NewPageFill(previousDepth: 0, maxDepth: 1).depthSkip)
-        XCTAssertNil(NewPageFill(previousDepth: -1, maxDepth: 5).depthSkip)
-        XCTAssertEqual(NewPageFill(previousDepth: 1, maxDepth: 0).depthSkip, 0)
-        XCTAssertEqual(NewPageFill(previousDepth: 8, maxDepth: 3).depthSkip, -3)
-        XCTAssertEqual(NewPageFill(previousDepth: 2, maxDepth: 5).depthSkip, -2)
-        XCTAssertEqual(NewPageFill(previousDepth: 2, maxDepth: -1).depthSkip, 1)
+        XCTAssertNil(ColumnFill.newPage(previousDepth: 0, maxDepth: 1).depthSkip)
+        XCTAssertNil(ColumnFill.newPage(previousDepth: -1, maxDepth: 5).depthSkip)
+        XCTAssertEqual(ColumnFill.newPage(previousDepth: 1, maxDepth: 0).depthSkip, 0)
+        XCTAssertEqual(ColumnFill.newPage(previousDepth: 8, maxDepth: 3).depthSkip, -3)
+        XCTAssertEqual(ColumnFill.newPage(previousDepth: 2, maxDepth: 5).depthSkip, -2)
+        XCTAssertEqual(ColumnFill.newPage(previousDepth: 2, maxDepth: -1).depthSkip, 1)
     }
 
     func testReturnedCutsKeepTheDifferenceBetweenHeldAndAbsorbedZeroDepth() {
@@ -29,7 +45,7 @@ final class PageBreakHistoryTests: XCTestCase {
         afterGlue.absorbedDepth = 0
         _ = history.record(afterGlue, cost: 2)
         var forced = point(2)
-        forced.newPageFill = NewPageFill(previousDepth: 3, maxDepth: 2)
+        forced.fill = ColumnFill.newPage(previousDepth: 3, maxDepth: 2)
         forced.absorbedDepth = 0
         _ = history.record(forced, cost: 2)
 

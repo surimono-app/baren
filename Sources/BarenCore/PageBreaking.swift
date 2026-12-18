@@ -73,22 +73,37 @@ struct PageBox {
     var outerPreviousDepth: Int64 { preservedPreviousDepth ?? depth }
 }
 
-/// The negative skip in LaTeX's \newpage is scanned before the
-/// page builder can choose a prior break and run the output routine.
-/// Keep a real zero skip distinct from the absence of a skip.
-struct NewPageFill {
-    let depthSkip: Int64?
+/// LaTeX ends both columns with vfil, but only clearpage wraps
+/// the insertion-only page in box 255 before adding that glue.
+enum ColumnFill {
+    case newPage(skip: Int64?)
+    case clearInsertions(topSkip: TeXGlue)
 
-    init(previousDepth: Int64, maxDepth: Int64) {
-        depthSkip = previousDepth > 0 ? -min(previousDepth, maxDepth) : nil
+    // The negative skip is scanned before a prior break can run output.
+    // Keep a real zero skip distinct from the absence of a skip.
+    static func newPage(previousDepth: Int64, maxDepth: Int64) -> Self {
+        .newPage(skip: previousDepth > 0 ? -min(previousDepth, maxDepth) : nil)
+    }
+
+    var depthSkip: Int64? {
+        guard case .newPage(let skip) = self else { return nil }
+        return skip
     }
 }
 
 struct PageBreakPoint {
     var cut: PageCut
     let penalty: Int64
-    var newPageFill: NewPageFill?
-    var bottomFill: Bool { newPageFill != nil }
+    var fill: ColumnFill?
+    var bottomFill: Bool { fill != nil }
+    var insertionTopSkip: TeXGlue? {
+        guard case .clearInsertions(let skip) = fill, penalty == -10_001,
+              cut.boxes == 0, cut.footnotes > 0, !atGlue else { return nil }
+        return skip
+    }
+    // A clearpage-generated empty vbox is visible in box 255, but
+    // doesn't advance the source cut or the carried contribution suffix.
+    var selectedBoxCount: Int { cut.boxes + (insertionTopSkip == nil ? 0 : 1) }
     var trailingWidth: Int64 = 0
     var trailingFlex = PageFlex()
     // A glue breakpoint costs zero, but TeX exposes inf_penalty after
@@ -98,7 +113,7 @@ struct PageBreakPoint {
     // Page_total absorbs the held box depth when glue or a kern enters.
     // This observation is separate from the layout's baseline arithmetic.
     var absorbedDepth: Int64?
-    var contributedDepth: Int64 { (absorbedDepth ?? 0) + (newPageFill?.depthSkip ?? 0) }
+    var contributedDepth: Int64 { (absorbedDepth ?? 0) + (fill?.depthSkip ?? 0) }
     // Scoring and packing both start at the last baseline. At a penalty
     // following glue or a kern, even a zero-width one, the held depth
     // has joined page_total. At a break before it the depth is still held.

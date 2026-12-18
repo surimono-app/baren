@@ -2745,8 +2745,8 @@ struct ParagraphLayout {
         return HeldInsertions(notes: notes, prefix: prefix, native: native, dimensions: dimensions)
     }
 
-    private func leadingBoxDimensions() throws -> StandardOutputDimensions {
-        try StandardOutputDimensions(goal: pageGoal, total: max(0, firstBaselineOffset),
+    private func leadingBoxDimensions(topSkip: TeXGlue? = nil) throws -> StandardOutputDimensions {
+        try StandardOutputDimensions(goal: pageGoal, total: topSkip?.widthSP ?? max(0, firstBaselineOffset),
                                      shrink: currentPageShrink + topFlex().shrink)
     }
 
@@ -2806,17 +2806,30 @@ struct ParagraphLayout {
         // TeX freezes the goal on an insertion but still discards glue
         // and penalties until a box or rule arrives. Keep the insertion
         // and its writes for the next line or the empty box of clearpage.
-        if waitForFirstBox && hasLeadingInsertionOnly {
-            pendingSpacing.canBreakAtGlue = false
-            return -PageBreakCost.forbidden
+        if hasLeadingInsertionOnly {
+            if waitForFirstBox {
+                pendingSpacing.canBreakAtGlue = false
+                return -PageBreakCost.forbidden
+            }
+            // placesFootnotes excludes held insertions. A two-column
+            // heading can supply an ordinary box before the clear.
+            if classDocument, placesFootnotes, customOutputAt == nil,
+               columnHeading == nil || firstBaselineOffset <= 0 {
+                // \@doclearpage sees the empty vbox at topskip, then
+                // wraps the resulting box 255 before calling \@makecol.
+                let clear = PageBreakPoint(cut: currentCut(), penalty: -10_001,
+                                           fill: .clearInsertions(topSkip: nativeTopSkip(height: 0)))
+                try ship(at: clear, observedAt: clear)
+                return PageBreakCost.forbidden
+            }
         }
         // The first glue can trigger an earlier output that restores
         // maxdepth. Only the page's held depth is measured after that break.
-        let fill = NewPageFill(previousDepth: previousDepthOverride ?? boxes.last?.outerPreviousDepth ?? 0,
-                               maxDepth: maxDepth)
+        let previous = previousDepthOverride ?? boxes.last?.outerPreviousDepth ?? 0
+        let fill = ColumnFill.newPage(previousDepth: previous, maxDepth: maxDepth)
         if pendingSpacing.canBreakAtGlue { try considerBreak(0, atGlue: true) }
         if !needPage, shippedPages < pages.count {
-            let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, newPageFill: fill,
+            let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, fill: fill,
                                      trailingWidth: pendingSpacing.width, trailingFlex: pendingSpacing.flex,
                                      absorbedDepth: heldOutputDepth)
             guard !boxes.isEmpty else { try ship(at: end, observedAt: end); return PageBreakCost.forbidden }
@@ -2851,7 +2864,7 @@ struct ParagraphLayout {
             return total(at: last) + (point?.widthFromBaseline ?? 0)
         }
         let body = last.map { $0.baseline + $0.depth - (top - firstBaselineOffset) } ?? ifEmpty
-        return body + (point?.trailingWidth ?? 0) + (point?.newPageFill?.depthSkip ?? 0)
+        return body + (point?.trailingWidth ?? 0) + (point?.fill?.depthSkip ?? 0)
     }
 
     // A stock whole insertion can exhaust the room before any body arrives.
@@ -3038,7 +3051,11 @@ struct ParagraphLayout {
         // the original penalty there, rewriting its value to inf_penalty.
         let origin = trackingTailPenalty ? try breakHistory.trackTailPenalty() : nil
         var selected = false
-        var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)? = (point, outputDimensions(at: observedAt))
+        // The insertion-only clear and the held-insertion path both
+        // validate topskip shrinkage before exposing the first empty box.
+        let observed = try observedAt?.insertionTopSkip.map { try leadingBoxDimensions(topSkip: $0) }
+            ?? outputDimensions(at: observedAt)
+        var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)? = (point, observed)
         while let current = next {
             if let origin, current.point.penaltyOrigin === origin { selected = true }
             next = try shipOne(at: current.point, dimensions: current.dimensions)
@@ -3077,7 +3094,11 @@ struct ParagraphLayout {
                 throw BarenError("The selected column lost a migrated footnote mark")
             }
         }
-        if let fill = point.newPageFill {
+        if let skip = point.insertionTopSkip {
+            originalNodes.append(.emptyWrite)
+            originalNodes.append(.glue(skip))
+            originalNodes.append(.emptyVBox)
+        } else if let fill = point.fill {
             if let skip = fill.depthSkip { originalNodes.append(.glue(TeXGlue(widthSP: skip))) }
             originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
         }
@@ -3087,7 +3108,7 @@ struct ParagraphLayout {
             default: return count
             }
         }
-        if representedBoxes != cut.boxes {
+        if representedBoxes != point.selectedBoxCount {
             originalNodes.append(.unsupported("The selected native column contains an unrepresented outer box"))
         }
         if originalNodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }),
@@ -3146,7 +3167,7 @@ struct ParagraphLayout {
         }
         return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.outputPenalty,
-            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats
+            selectedBoxCount: point.selectedBoxCount, hasFloatingMaterial: hasUnplacedFloats
                 || (!columnFootnotes.isEmpty && !transfersNotes),
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
                 penalty: point.outputPenalty, dimensions: dimensions,
@@ -3157,7 +3178,8 @@ struct ParagraphLayout {
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
             suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [],
             floatQueues: margins, marginDestinations: margins == nil ? [] : marginFloatDestinations,
-            footnotes: transfersNotes ? columnFootnotes : [], waitingFloats: waiting,
+            footnotes: transfersNotes ? columnFootnotes : [], wrapsClearedInsertions: point.insertionTopSkip != nil,
+            waitingFloats: waiting,
             waitingDestinations: waiting.isEmpty ? [] : deferredFloats.flatMap { $0.material.anchors.map(\.id) })
     }
 
@@ -3179,7 +3201,7 @@ struct ParagraphLayout {
         advanceTeXMarks((runningMarks[index] ?? []).prefix(cut.marks))
         if let captureNativeColumnLines {
             try captureNativeColumnLines(NativeColumnLineSlice(lines: Array(nativeColumnLines.prefix(cut.nativeLines)),
-                selectedBoxCount: cut.boxes, goal: pageGoal, maximumDepth: activeMaxDepth,
+                selectedBoxCount: point.selectedBoxCount, goal: pageGoal, maximumDepth: activeMaxDepth,
                 outputPenalty: point.outputPenalty,
                 hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty))
         }
@@ -3202,7 +3224,7 @@ struct ParagraphLayout {
         let cut = point.cut
         return .init(sheet: pages.count - 1, number: pageNumber, profile: textFaces.profile,
             penalty: point.outputPenalty, goal: dimensions.goal, total: dimensions.total, shrink: dimensions.shrink,
-            boxes: cut.boxes, footnotes: cut.footnotes, runs: cut.runs, rules: cut.rules,
+            boxes: point.selectedBoxCount, footnotes: cut.footnotes, runs: cut.runs, rules: cut.rules,
             anchors: cut.anchors, marks: cut.marks, writes: cut.writes)
     }
 
@@ -3230,7 +3252,7 @@ struct ParagraphLayout {
         // calling a column observer. A selected cut need not have a source
         // token (e.g. a penalty computed between two lines).
         if classDocument, enclosingLayouts.isEmpty, customOutputAt == nil,
-           PageBreakCost.requiresSpecialOutput(point.outputPenalty) {
+           PageBreakCost.requiresSpecialOutput(point.outputPenalty), point.insertionTopSkip == nil {
             throw BarenError("LaTeX special output penalty \(point.outputPenalty) without a matching output action is unsupported")
         }
         let (carriedNotes, useLiveColumn, useCustomOutput) = try prepareSelectedColumn(at: point)

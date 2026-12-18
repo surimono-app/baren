@@ -90,6 +90,60 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testClearpageWrapsBox255BeforePackingALeadingNote() throws {
+        // Read back the nested vbox without consuming the actual box 255.
+        // The empty clearpage write precedes topskip and an empty vbox.
+        let doc = try compile(#"""
+        \makeatletter\newbox\saved\newbox\bodybox
+        \let\original\@makecol\def\@makecol{%
+          \typeout{PFX:make=\thepage/\number\outputpenalty/\number\pagetotal/\number\pagegoal/\number\pageshrink}%
+          \typeout{PFX:box=\number\wd255/\number\ht255/\number\dp255}%
+          \setbox\saved=\vbox{\unvcopy255\relax
+            \edef\tail{\number\lastnodetype/\the\lastskip}\typeout{PFX:tail=\tail}%
+            \unskip\edef\tail{\number\lastnodetype/\the\lastskip}\typeout{PFX:under=\tail}%
+            \setbox\bodybox=\lastbox\relax
+            \typeout{PFX:inner=\number\wd\bodybox/\number\ht\bodybox/\number\dp\bodybox}%
+            \ifvbox\bodybox
+              \setbox0=\vbox{\unvcopy\bodybox\relax
+                \edef\tail{\number\lastnodetype/\the\lastskip}\typeout{PFX:child=\tail}%
+                \setbox2=\lastbox\relax\edef\tail{\number\lastnodetype/\the\lastskip}\typeout{PFX:top=\tail}%
+                \unskip\edef\tail{\number\lastnodetype/\the\lastskip}\typeout{PFX:prefix=\tail}}%
+            \fi}%
+          \original}\makeatother
+        \insert\footins{\hbox{Ng}}\clearpage\noindent Z\par
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ng", "Z"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) }, [[17_716_056, 17_716_056], [17_646_879]])
+        XCTAssertEqual(doc.pages.first?.rules.map(\.ySP), [17_071_620])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:make=1/-10001/655360/8337637/65536", "PFX:box=0/8337637/0",
+            "PFX:tail=11/0.0pt plus 1.0fil", "PFX:under=2/0.0pt",
+            "PFX:inner=0/8337637/0", "PFX:child=2/0.0pt",
+            "PFX:top=11/10.0pt", "PFX:prefix=9/0.0pt",
+            "PFX:make=2/-10000/655360/9437184/0", "PFX:box=11796480/9437184/0",
+            "PFX:tail=11/0.0pt plus 1.0fil", "PFX:under=1/0.0pt", "PFX:inner=11796480/447828/0"
+        ])
+    }
+
+    func testARealPartnerClosesTheLeftOrRightLeadingInsertion() throws {
+        for right in [false, true] {
+            let prefix = right ? #"\noindent A\par\newpage"# : ""
+            let doc = try compile(#"\twocolumn "# + prefix
+                + #"\insert\footins{\hbox{Ng\write16{NOTE=\thepage}}}\clearpage\noindent Z\par"#,
+                pageSetup: #"\raggedbottom"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, [right ? "ANg" : "Ng", "Z"])
+            XCTAssertEqual(doc.pages.first?.rules.first?.xSP, right ? 15_025_439 : 8_799_519)
+            XCTAssertEqual(doc.pages.first?.rules.first?.ySP, 17_002_429)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NOTE=") }, ["NOTE=1"])
+        }
+    }
+
+    func testClearpageChecksTopskipShrinkBeforeItExposesAnEmptyVBox() throws {
+        XCTAssertThrowsError(try compile(#"\topskip=10pt minus1fil\insert\footins{\hbox{Ng}}\clearpage"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Infinite glue shrinkage"), String(describing: $0))
+        }
+    }
+
     func testLeadingNoteDoesNotHideARealBoxOrRule() throws {
         for material in [#"\hbox{}"#, #"\hrule height0pt width0pt"#, #"\vspace*{3pt}"#] {
             let doc = try compile(#"\insert\footins{\hbox{Ng}}"# + material + #"\newpage\noindent Z\par"#,
@@ -135,6 +189,20 @@ final class BottomFloatDepthTests: XCTestCase {
         \insert\footins{\hbox{Ng}}\clearpage\noindent Z
         """#)) {
             XCTAssertTrue(String(describing: $0).contains("floating material or insertions"), String(describing: $0))
+        }
+    }
+
+    func testClearpageKeepsASingleTopFloatAboveTheLeadingNote() throws {
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            let doc = try compile(#"""
+            \insert\footins{\hbox{Ng\write16{PFX:Ng=\thepage}}}
+            \begin{figure}[t]\hbox{F\write16{PFX:F=\thepage}}\end{figure}
+            \clearpage\noindent Z\par
+            """#, profile: profile)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FNg", "Z"])
+            XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), [8_919_667, 17_650_520, 17_650_520])
+            XCTAssertEqual(doc.pages.first?.rules.map(\.ySP), [17_006_084])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:F=1", "PFX:Ng=1"])
         }
     }
 
