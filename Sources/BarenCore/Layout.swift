@@ -2362,6 +2362,9 @@ struct ParagraphLayout {
 
     private mutating func admitVerticalFootnote(_ note: ColumnFootnote) throws {
         try ensurePage()
+        // Finishing a vertical insertion runs the page builder. Glue and
+        // kern nodes before the insertion are now visible to register reads.
+        bodyPosition.spacing.contribute()
         verticalTail.clearGlue()
         bodyPosition.spacing.canBreakAtGlue = true
         try admitFootnote(note)
