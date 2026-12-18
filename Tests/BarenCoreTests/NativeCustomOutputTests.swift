@@ -20,6 +20,70 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testFinalOutputDrainsQueuedBreaksBeforeTheNullBox() throws {
+        // Kernel enddocument/afterlastpage, with the first box shipped,
+        // discarded or returned by the first invocation of the routine.
+        for (first, count, pages) in [
+            (#"\shipout\box255"#, 1, ["A", "X", "Y", ""]),
+            (#"\setbox0\box255"#, 2, ["A", "Y", ""]),
+            (#"\unvbox255"#, 2, ["A", "XY", ""])
+        ] {
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \AddToHook{enddocument/afterlastpage}{%
+              \output{\typeout{PFX:o:\number\outputpenalty:\number\deadcycles:\topmark-\firstmark-\botmark}%
+                \ifnum\outputpenalty=-10016 \#(first)\else\shipout\box255\fi}%
+              \setbox4\vbox{\hbox{X}\penalty-10016 \mark{M}\nointerlineskip
+                \hbox{Y\write16{PFX:w:Y}}\penalty-10018 }%
+              \write16{PFX:front}\unvbox4 \write16{PFX:back}\typeout{PFX:queued}}
+            \begin{document}\noindent A\write16{PFX:W:A}\end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern).document
+            var expected = ["PFX:W:A", "PFX:queued", "PFX:o:-10016:1:--"]
+            if first == #"\shipout\box255"# { expected.append("PFX:front") }
+            expected.append("PFX:o:-10018:\(count):-M-M")
+            if first == #"\unvbox255"# { expected.append("PFX:front") }
+            expected += ["PFX:w:Y", "PFX:o:-1073741824:1:M-M-M", "PFX:back"]
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, expected, first)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, first)
+        }
+    }
+
+    func testUnshippedFinalListCannotSucceedWithPendingMaterial() throws {
+        for routine in [#"\unvbox255"#, #"\setbox0\box255"#] {
+            let source = #"""
+            \documentclass{probe}
+            \AddToHook{enddocument/afterlastpage}{%
+              \output{\#(routine)}\setbox4\vbox{\hbox{X}}\unvbox4}
+            \begin{document}A\end{document}
+            """#
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
+                files: ["main.tex": source, "probe.cls": initial], maxPasses: 1, fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("Repeated custom output at document end"), "\($0)")
+            }
+        }
+    }
+
+    func testUnboxingBehindAWriteWaitsForTheNextPageBuilderTrigger() throws {
+        // A leading write belongs to the first page, even when an unvcopy
+        // is followed immediately by unboxing the same register.
+        let write = #"\write16{PFX:front}"#
+        let color = #"\special{color push rgb 0 0 0}\special{color pop}"#
+        for prefix in [write, write + color, color] {
+            let doc = try compile(#"""
+            \setbox4\vbox{\hbox{X}\penalty-10016 \mark{M}\nointerlineskip
+              \hbox{Y\write16{PFX:Y}}\penalty-10018 }%
+            \#(prefix)\unvcopy4 \unvbox4 \typeout{PFX:queued}\hbox{A}
+            """#, routine: #"\typeout{PFX:o:\number\outputpenalty}\shipout\box255"#)
+            var expected = ["PFX:queued", "PFX:o:-10016"]
+            if prefix != color { expected.append("PFX:front") }
+            expected += ["PFX:o:-10018", "PFX:Y", "PFX:o:-10016", "PFX:o:-10018", "PFX:Y", "PFX:o:-10000"]
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, expected, prefix)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["X", "Y", "X", "Y", "A"], prefix)
+        }
+    }
+
     func testPackedInterlinePenaltiesOnlyTriggerOutputWhenUnboxed() throws {
         let document = try compile(#"""
         \parindent=0pt\parskip=0pt

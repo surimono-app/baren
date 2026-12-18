@@ -262,6 +262,16 @@ extension EngineJob {
         let contents = try verticalContents(remove: remove, at: point)
         emit(.paragraph)
         try advanceLayoutProbe()
+        if !contents.isEmpty, state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
+           pageProbe?.canTransferPrefixBeforeUnboxing == true {
+            // Moving only the boxes would either strand the leading nodes
+            // or build the first break before the next page-builder trigger.
+            let prefix = try detachEmptyOutputPrefix(at: point)
+            guard try captureExplicitOutput(prefix + contents, at: point) else {
+                throw fail("Cannot transfer pending nodes before vertical unboxing", at: point)
+            }
+            return
+        }
         if try captureExplicitOutput(contents, at: point) { return }
         if try queueNativeBreakList(contents, at: point) { return }
         let outerDepth = pageProbe?.currentPreviousDepth ?? InterlineGap.ignoredDepth

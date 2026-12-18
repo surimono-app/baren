@@ -252,6 +252,12 @@ struct ParagraphLayout {
         return pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
     }
 
+    // Unboxing appends after every pending node. Move them together only
+    // when the entire prefix can be represented on an empty custom page.
+    var canTransferPrefixBeforeUnboxing: Bool {
+        !pendingMarks.isEmpty && !placedFloats.hasMargins && canCaptureEmptyCustomClearPage
+    }
+
     var canCaptureEmptyCustomClearPage: Bool { emptyCustomClearPageBlocker == nil }
 
     // The compact built-in class does not initialize the LaTeX column boxes.
