@@ -580,6 +580,11 @@ extension EngineJob {
             case "yoko" where engineProfile.isJapanese:
                 guard try lastNodeType() == -1 else { throw fail("Use \\yoko at top of list") }
             case "relax", "par": break
+            case "baren@maybeitalic":
+                // LaTeX's closing font-command check is conditional on
+                // nonvertical mode. A paragraph break inside the argument
+                // leaves no horizontal tail to correct in the enclosing box.
+                break
             default:
                 if let fill = FixedGlue(name, along: .vertical) {
                     verticalBoxLevels[level].nodes.append(.glue(fill.value))
