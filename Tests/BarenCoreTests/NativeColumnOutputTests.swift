@@ -1565,6 +1565,24 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testCrowdedFirstBoxKeepsTheShrinkOfItsAdjustedTopSkip() throws {
+        // The helper clears twice. TeX returns the final empty box when
+        // the adjusted topskip can shrink to zero, giving a third page.
+        for (skip, observed, pages) in [
+            ("2sp plus 3sp minus 2sp", "2/2", ["", "FB", ""]),
+            ("-2sp plus 4sp", "0/0", ["", "FB", ""]),
+            ("10pt plus 3pt minus 2pt", "655360/131072", ["", "FB"])
+        ] {
+            let doc = try inTextColumn(#"""
+            \topskip=\#(skip)\relax\global\@colroom=12pt\relax
+            \begin{figure}[h]\noindent F\end{figure}
+            \noindent B
+            """#, action: #"\typeout{EMPTY=\number\pagetotal/\number\pageshrink}"#)
+            XCTAssertEqual(doc.messages.first { $0.hasPrefix("EMPTY=") }, "EMPTY=" + observed, skip)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, skip)
+        }
+    }
+
     func testEmptyColumnAfterHereFloatInsertsTheBaselineGlueOnce() throws {
         let doc = try inTextColumn(#"""
         \global\@colroom=14pt\relax\intextsep=0pt\relax

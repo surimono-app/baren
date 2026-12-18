@@ -1293,6 +1293,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EmptyColumnBox.swift",
+      "bytes": 2017,
+      "sha256": "e67e63786738f3195b95b3a49e76ad85009d8b9748f71be8646c6e2806748657",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EncodedTextSymbols.swift",
       "bytes": 10639,
       "sha256": "d5390fcfed72ef3abc94d059816845bdbab68b1f197e89c8e618dd4eb07efd60",
@@ -2686,8 +2692,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 380817,
-      "sha256": "b847476009d129c5591feeaab3e73aeabd09c475a1248764a3edb5a534fbe83e",
+      "bytes": 380500,
+      "sha256": "45fd2b0dda5058009d2668ca8e05a672151e2495edb09ffc5f93ac75a6fee310",
       "mode": "100644"
     },
     {
@@ -5697,6 +5703,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/EmptyColumnBoxTests.swift",
+      "bytes": 4167,
+      "sha256": "521227b2faf4d7902560640d16c29624f2e3f3f99fd6ae49f1caea33569f8ade",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/EncodingSubsetTests.swift",
       "bytes": 2720,
       "sha256": "530b3871ecb27c80e5989b0563250c8e6b0b3b8ecbd638aeea26f7348dfcd7f9",
@@ -6850,8 +6862,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 115004,
-      "sha256": "e0e9615285e9d3be3e49cfbf3df07d41a60a4ab63b01e2bbe2a16792121ee480",
+      "bytes": 115937,
+      "sha256": "549625b29da44da588eabbfe94883d4efd0159c702c34baaf113bb4ce55e7eca",
       "mode": "100644"
     },
     {
