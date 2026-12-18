@@ -45,16 +45,25 @@ struct PageCut {
     var footnotes = 0
     var nativeLines = 0
     var nativeNodes = 0
+}
 
-    func rebased(from cut: PageCut, adding prefix: PageCut, nativePrefixDelta: Int = 0) -> PageCut {
-        // A resumed page can begin with nonpainting output material as well
-        // as header glyphs. Retained breakpoints must include those writes,
-        // rules and marks before counting the rebased body suffix.
-        PageCut(boxes: boxes - cut.boxes, runs: runs - cut.runs + prefix.runs,
-                rules: rules - cut.rules + prefix.rules, painted: painted - cut.painted + prefix.painted,
-                anchors: anchors - cut.anchors + prefix.anchors, writes: writes - cut.writes + prefix.writes,
-                marks: marks - cut.marks + prefix.marks, footnotes: footnotes - cut.footnotes,
-                nativeLines: nativeLines - cut.nativeLines, nativeNodes: nativeNodes - cut.nativeNodes + nativePrefixDelta)
+/// Box starts and retained breakpoints refer to the same pre-shipout
+/// indices. Rebase both using the actual prefix of the receiving column.
+struct PageCutTranslation {
+    let cut: PageCut
+    let prefix: PageCut
+    let nativePrefixDelta: Int
+
+    func boxPosition(_ original: Int) -> Int { original - cut.boxes }
+
+    func apply(to old: PageCut) -> PageCut {
+        // The prefix contributes paint and nonpainting material but no
+        // body boxes. Native nodes also reflect discarded leading space.
+        PageCut(boxes: boxPosition(old.boxes), runs: old.runs - cut.runs + prefix.runs,
+                rules: old.rules - cut.rules + prefix.rules, painted: old.painted - cut.painted + prefix.painted,
+                anchors: old.anchors - cut.anchors + prefix.anchors, writes: old.writes - cut.writes + prefix.writes,
+                marks: old.marks - cut.marks + prefix.marks, footnotes: old.footnotes - cut.footnotes,
+                nativeLines: old.nativeLines - cut.nativeLines, nativeNodes: old.nativeNodes - cut.nativeNodes + nativePrefixDelta)
     }
 }
 
@@ -193,6 +202,26 @@ struct PageBreakMetrics {
         box.baseline - origin + max(0, box.depth - maxDepth)
     }
 
+    /// The receiving column reserved the whole note before moving its
+    /// caller. Only the insertion penalty can change here. The page goal
+    /// and reserved height stay fixed while the cuts are rescored.
+    func remeasureCarriedNote(from originals: [ColumnFootnote], translating cuts: PageCutTranslation,
+                             boxes: [PageBox], footnotes: inout [ColumnFootnote]) throws {
+        guard let note = originals.first, let original = note.splitAfterBox else { return }
+        let position = cuts.boxPosition(original)
+        guard position > 0, position <= boxes.count, footnotes.count == 1 else {
+            throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
+        }
+        let line = boxes[position - 1]
+        let used = total(at: line) + min(line.depth, maxDepth)
+        let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + shrinkAdjustment
+        let needsSplit = note.height + note.depth > 0 && used > goal + shrink
+        if needsSplit, note.tentativeBreak != nil {
+            throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
+        }
+        footnotes[0].splitAfterBox = needsSplit ? position : nil
+    }
+
     static func reservedByNotes(_ notes: ArraySlice<ColumnFootnote>) -> Int64 {
         notes.reduce(notes.first?.skip.widthSP ?? 0) { $0 + $1.reservedHeight }
     }
@@ -289,6 +318,22 @@ struct PageBreakHistory {
             guard count > 0 else { continue }
             points[index].absorbedDepth = min(boxes[count - 1].depth, maxDepth)
         }
+    }
+
+    /// Record every retained breakpoint in the new frame. The first
+    /// trigger freezes both the chosen cut and the observation at which
+    /// output fired. Keep later points for the following column.
+    mutating func replay(_ suffix: [PageBreakPoint], translating cuts: PageCutTranslation,
+                         using metrics: PageBreakMetrics, boxes: [PageBox], footnotes: [ColumnFootnote])
+        -> (selected: PageBreakPoint, observed: PageBreakPoint)? {
+        var first: (selected: PageBreakPoint, observed: PageBreakPoint)?
+        for var point in suffix {
+            point.cut = cuts.apply(to: point.cut)
+            let cost = metrics.score(point, boxes: boxes, footnotes: footnotes)
+            let triggered = record(point, cost: cost)
+            if triggered, first == nil, let best { first = (best, point) }
+        }
+        return first
     }
 
     // Float admission and restoration of the column goal both change the

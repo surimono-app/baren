@@ -89,13 +89,15 @@ struct CarriedColumnPlacement {
         return nodes.count - start - remainder.nativeNodes.count
     }
 
-    func appendBoxes(to boxes: inout [PageBox], prefix: PageCut, nativePrefixDelta: Int) {
+    func appendBoxes(to boxes: inout [PageBox], prefix: PageCut, nativePrefixDelta: Int) -> PageCutTranslation {
+        let cuts = PageCutTranslation(cut: remainder.cut, prefix: prefix, nativePrefixDelta: nativePrefixDelta)
         for var box in remainder.boxes {
-            box.start = box.start.rebased(from: remainder.cut, adding: prefix, nativePrefixDelta: nativePrefixDelta)
+            box.start = cuts.apply(to: box.start)
             box.cumulativeFlex = moved(box.cumulativeFlex)
             box.baseline += dy
             boxes.append(box)
         }
+        return cuts
     }
 }
 

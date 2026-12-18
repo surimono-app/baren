@@ -102,6 +102,87 @@ final class PageBreakHistoryTests: XCTestCase {
         XCTAssertTrue(history.bestIsLatest)
     }
 
+    func testReplayFreezesTheFirstSelectionButKeepsTheEntireSuffix() throws {
+        var history = PageBreakHistory()
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 2, runs: 2, rules: 3, painted: 5, anchors: 2,
+                                                   writes: 1, marks: 1, footnotes: 1, nativeLines: 1, nativeNodes: 5),
+                                      prefix: PageCut(runs: 1, rules: 2, painted: 3, anchors: 1, writes: 1, marks: 2),
+                                      nativePrefixDelta: -1)
+        let metrics = PageBreakMetrics(goal: 100, origin: 0, maxDepth: 6, shrinkAdjustment: 0, footnoteReserve: 0)
+        let boxes = [box(30), box(99, depth: 3), box(120)]
+        let a = PageBreakPoint(cut: PageCut(boxes: 3, runs: 8, rules: 4, painted: 12, anchors: 4,
+                                             writes: 2, marks: 3, footnotes: 1, nativeLines: 2, nativeNodes: 8), penalty: 0, atGlue: true)
+        var b = a
+        b.cut.boxes += 1
+        b.atGlue = false
+        b.absorbedDepth = 3
+        b.penaltyOrigin = PageBreakPoint.PenaltyOrigin()
+        var last = b.cut
+        last.boxes += 1
+        // A negative skip at the final forced break makes it fit again.
+        let c = PageBreakPoint(cut: last, penalty: -10_000, trailingWidth: -25)
+        let output = try XCTUnwrap(history.replay([a, b, c], translating: cuts,
+                                                  using: metrics, boxes: boxes, footnotes: []))
+        let selected = output.selected.cut
+        XCTAssertEqual(selected.boxes, 1)
+        XCTAssertEqual(selected.runs, 7)
+        XCTAssertEqual(selected.rules, 3)
+        XCTAssertEqual(selected.painted, 10)
+        XCTAssertEqual(selected.anchors, 3)
+        XCTAssertEqual(selected.footnotes, 0)
+        XCTAssertEqual(selected.writes, 2)
+        XCTAssertEqual(selected.marks, 4)
+        XCTAssertEqual(selected.nativeLines, 1)
+        XCTAssertEqual(selected.nativeNodes, 2)
+        XCTAssertEqual(output.observed.cut.boxes, 2)
+        XCTAssertEqual(output.observed.contributedDepth, 3)
+        XCTAssertTrue(output.observed.penaltyOrigin === b.penaltyOrigin)
+        XCTAssertEqual(history.best?.cut.boxes, 3)
+        XCTAssertEqual(history.suffix(after: selected).map { $0.cut.boxes }, [2, 3])
+    }
+
+    func testReplayKeepsANontriggeringPointAndEarlierLeadingBreak() throws {
+        var history = PageBreakHistory()
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 1), prefix: PageCut(), nativePrefixDelta: 0)
+        let metrics = PageBreakMetrics(goal: 100, origin: 0, maxDepth: 6, shrinkAdjustment: 0, footnoteReserve: 0)
+        _ = history.record(point(0, glue: true), cost: 0)
+        XCTAssertNil(history.replay([point(2, penalty: 10)], translating: cuts,
+                                    using: metrics, boxes: [box(20)], footnotes: []))
+        XCTAssertEqual(history.best?.cut.boxes, 0)
+        XCTAssertEqual(history.suffix(after: PageCut()).first?.penalty, 10)
+        let output = try XCTUnwrap(history.replay([point(3)], translating: cuts,
+                                                  using: metrics, boxes: [box(20), box(101)], footnotes: []))
+        XCTAssertEqual(output.selected.cut.boxes, 0)
+        XCTAssertEqual(output.observed.cut.boxes, 2)
+    }
+
+    func testCarriedNoteReconsidersItsCallerBeforeReplayingTheCuts() throws {
+        var note = ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 4, depth: 1,
+                                  skip: TeXGlue(shrink: .init(amountSP: 2)), limit: 100, writes: [],
+                                  source: SourcePoint(file: "test.tex", line: 1, column: 1))
+        note.splitAfterBox = 3
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 2), prefix: PageCut(), nativePrefixDelta: 0)
+        let metrics = PageBreakMetrics(goal: 90, origin: 5, maxDepth: 2, shrinkAdjustment: 1, footnoteReserve: 5)
+        var admitted = [note]
+        // Total height through the caller is 94. One unit of overflow remains.
+        let lines = [box(95, depth: 4), box(109)]
+        try metrics.remeasureCarriedNote(from: [note], translating: cuts, boxes: lines, footnotes: &admitted)
+        XCTAssertEqual(admitted[0].splitAfterBox, 1)
+        note.tentativeBreak = VerticalBreak(cut: 1, heightAndDepth: 2, penalty: 1)
+        XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [note], translating: cuts,
+                                                              boxes: lines, footnotes: &admitted))
+        XCTAssertEqual(admitted[0].splitAfterBox, 1)
+        // A tentative split is no longer needed if the whole note now fits.
+        try metrics.remeasureCarriedNote(from: [note], translating: cuts,
+                                         boxes: [box(94, depth: 4)], footnotes: &admitted)
+        XCTAssertNil(admitted[0].splitAfterBox)
+        XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [note], translating: cuts,
+                                                              boxes: [], footnotes: &admitted))
+        admitted.append(note)
+        XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [note], translating: cuts,
+                                                              boxes: [box(20)], footnotes: &admitted))
+    }
+
     func testForcedCutsFitThroughTheLastAvailableUnitOfShrink() {
         let flex = PageFlex(shrink: 4)
         for penalty: Int64 in [-10_000, -10_018] {

@@ -3565,42 +3565,20 @@ struct ParagraphLayout {
             pendingIO[next, default: []].append(contentsOf: remainder.writes)
             runningMarks[next, default: []].append(contentsOf: remainder.marks)
             if first != nil {
-                placement.appendBoxes(to: &boxes, prefix: pagePrefix, nativePrefixDelta: nativePrefixDelta)
+                let cuts = placement.appendBoxes(to: &boxes, prefix: pagePrefix, nativePrefixDelta: nativePrefixDelta)
                 hasBody = true
                 previousLine = savedPrevious
                 previousLine?.baseline += offset
                 cursor = savedCursor + offset
                 pendingSpacing = savedPendingSpacing
                 processedNativeSourceSpacing = savedProcessedNativeSourceSpacing
-                // The fresh column reserved the whole note before its lines
-                // were rebased. Measure its caller in the new frame before
-                // replaying any breakpoints that include this insertion.
-                if let note = carriedNotes.first, let original = note.splitAfterBox {
-                    let position = original - cut.boxes
-                    guard position > 0, position <= boxes.count, columnFootnotes.count == 1 else {
-                        throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
-                    }
-                    let line = boxes[position - 1]
-                    let used = total(at: line) + min(line.depth, activeMaxDepth)
-                    let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + pageShrinkAdjustment
-                    let needsSplit = note.height + note.depth > 0 && used > pageGoal + shrink
-                    if needsSplit, note.tentativeBreak != nil {
-                        throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
-                    }
-                    columnFootnotes[0].splitAfterBox = needsSplit ? position : nil
+                let metrics = breakMetrics
+                try metrics.remeasureCarriedNote(from: carriedNotes, translating: cuts,
+                                                 boxes: boxes, footnotes: &columnFootnotes)
+                if let output = breakHistory.replay(remainder.points, translating: cuts,
+                                                    using: metrics, boxes: boxes, footnotes: columnFootnotes) {
+                    return (output.selected, outputDimensions(at: output.observed))
                 }
-                var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
-                for var candidate in remainder.points {
-                    candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
-                    let triggersOutput = recordBreak(candidate)
-                    // TeX contributes material after the chosen break back to
-                    // the builder. A forced or overfull breakpoint can fire again
-                    // before the next token (including a page counter read).
-                    if next == nil, triggersOutput, let selected = breakHistory.best {
-                        next = (selected, outputDimensions(at: candidate))
-                    }
-                }
-                return next
             }
             return nil
         }

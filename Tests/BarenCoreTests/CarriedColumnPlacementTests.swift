@@ -56,7 +56,9 @@ final class CarriedColumnPlacementTests: XCTestCase {
         XCTAssertEqual(next.paintOrder?.map(\.index), [0, 0, 1, 2, 3, 4, 1])
 
         var moved: [PageBox] = []
-        placement.appendBoxes(to: &moved, prefix: PageCut(runs: 1, painted: 1), nativePrefixDelta: -1)
+        let cuts = placement.appendBoxes(to: &moved, prefix: PageCut(runs: 1, painted: 1), nativePrefixDelta: -1)
+        XCTAssertEqual(cuts.boxPosition(2), 1)
+        XCTAssertEqual(cuts.apply(to: start).nativeNodes, 1)
         let box = try XCTUnwrap(moved.first)
         XCTAssertEqual(box.baseline, 30)
         XCTAssertEqual(box.start.rules, 3)
@@ -121,7 +123,7 @@ final class CarriedColumnPlacementTests: XCTestCase {
         func unexpected() throws -> PageFlex { throw BarenError("Read topskip twice") }
         let placement = try CarriedColumnPlacement(suffix, dx: 0, dy: 17, originY: 10, topFlex: unexpected())
         var moved: [PageBox] = []
-        placement.appendBoxes(to: &moved, prefix: PageCut(), nativePrefixDelta: 0)
+        _ = placement.appendBoxes(to: &moved, prefix: PageCut(), nativePrefixDelta: 0)
         XCTAssertEqual(moved.first?.baseline, 32)
         XCTAssertEqual(moved.first?.cumulativeFlex.filll, 3)
         XCTAssertEqual(moved.first?.cumulativeFlex.shrink, 8)
