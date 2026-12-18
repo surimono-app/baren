@@ -2422,7 +2422,7 @@ struct ParagraphLayout {
                 if recordsNativeColumnNodes {
                     if case .glue(_, .some)? = nativeColumnNodes.last {
                         // Keep the leader and cancel its glue separately.
-                        nativeColumnNodes.append(.glue(negatedVerticalGlue(retained)))
+                        nativeColumnNodes.append(.glue(retained.negatedForVerticalList))
                     } else if case .glue? = nativeColumnNodes.last { nativeColumnNodes.removeLast() }
                     else { nativeColumnNodes.append(.unsupported("Coalesced vertical glue has no original tail node")) }
                 }
@@ -2444,7 +2444,7 @@ struct ParagraphLayout {
         guard let cancel = skip.adding(TeXGlue(widthSP: depth)) else {
             throw BarenError("Vertical glue arithmetic overflow")
         }
-        try insertVerticalGlue(negatedVerticalGlue(cancel))
+        try insertVerticalGlue(cancel.negatedForVerticalList)
         try insertVerticalPenalty(penalty)
         if depth != 0 { try insertVerticalGlue(TeXGlue(widthSP: depth)) }
         try insertVerticalGlue(skip)
@@ -6278,12 +6278,6 @@ extension ParagraphLayout {
         bodyPosition.spacing.canBreakAtGlue = true
     }
 
-    private func negatedVerticalGlue(_ glue: TeXGlue) -> TeXGlue {
-        TeXGlue(widthSP: -glue.widthSP,
-            stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
-            shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
-    }
-
     // Special output assigns vsize from colroom before the held material
     // reaches build_page again. A manually shortened vsize only governs the
     // initial cut, never a fresh penalty following an admitted here-float.
@@ -6385,23 +6379,14 @@ extension ParagraphLayout {
         let p = box.placement
         try ensurePage()
         let page = pages.count - 1
-        let gap = hasBody ? p.inTextSep.widthSP : max(0, firstBaselineOffset - box.height)
-        let y = priorBottom + bodyPosition.spacing.width + gap
+        let start: InTextFloatStart = hasBody
+            ? .following(separation: p.inTextSep, noBreak: holdHeadingBreak || box.noBreak, penalty: penalties.interline)
+            : .first(height: box.height, baselineOffset: firstBaselineOffset, topSkip: columnTopSkip)
+        let y = priorBottom + bodyPosition.spacing.width + start.width
         let cut = currentCut()
-        if recordsNativeColumnNodes {
-            if hasBody {
-                appendFloatPenalty(noBreak: holdHeadingBreak || box.noBreak)
-                nativeColumnNodes.append(.glue(p.inTextSep))
-            } else {
-                nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: box.height)))
-            }
-            if let native = box.nativeBox { nativeColumnNodes.append(.inTextFloat(native)) }
-            else { nativeColumnNodes.append(.unsupported("Missing original in-text float material")) }
-        }
+        if recordsNativeColumnNodes { start.append(box.nativeBox, to: &nativeColumnNodes) }
         var flex = (preceding?.cumulativeFlex ?? PageFlex()) + bodyPosition.spacing.flex
-        // The first box replaces the leading intextsep with topskip.
-        // Reducing its natural width for a tall box keeps both flex terms.
-        try flex.add(hasBody ? p.inTextSep : columnTopSkip)
+        try flex.add(start.glue)
         pages[page].appendContents(of: box.material, x: left, y: y)
         pendingIO[page, default: []].append(contentsOf: box.writes)
         let bottom = y + box.height
@@ -6439,36 +6424,12 @@ extension ParagraphLayout {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalties.interline))
         }
         guard !needPage else { return }
-        if recordsNativeColumnNodes {
-            nativeColumnNodes.append(.glue(p.inTextSep))
-            if verticalCall {
-                let skip = pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip)
-                nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
-            }
-        }
-        try bodyPosition.spacing.setFloatSeparation(p.inTextSep, depth: heldOutputDepth,
-                                                    cancellingWidth: verticalCall ? paragraphSkip : 0,
-                                                    cancellingGlue: verticalCall ? pageGlues["parskip"] : nil)
-        // On return from the float output routine TeX runs the builder
-        // before the caller can observe (or change) the page registers.
-        bodyPosition.spacing.contribute()
-        // The penalty already provided this cut. Neither following glue node
-        // introduces a second break that retains the in-text gap on page one.
-        bodyPosition.spacing.canBreakAtGlue = false
+        let end = InTextFloatEnd(separation: p.inTextSep,
+                                 paragraph: verticalCall ? (paragraphSkip, pageGlues["parskip"]) : nil)
+        if recordsNativeColumnNodes { end.append(to: &nativeColumnNodes) }
+        try end.apply(to: &bodyPosition.spacing, depth: heldOutputDepth)
         bodyPosition.y = bottom + p.inTextSep.widthSP
         if crowded, try ejectCrowdedFloatColumn(goal: specialGoal, afterHere: true) { try prepareFloatColumn() }
-    }
-
-    // The held list was unboxed in a fresh output group. Its prevdepth
-    // is ignored, so addpenalty cancels just the last nonzero skip.
-    private mutating func appendFloatPenalty(noBreak: Bool) {
-        if !noBreak, case .glue(let skip, _)? = nativeColumnNodes.last, skip.widthSP != 0 {
-            nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
-            nativeColumnNodes.append(.penalty(penalties.interline))
-            nativeColumnNodes.append(.glue(skip))
-        } else {
-            nativeColumnNodes.append(.penalty(noBreak ? PageBreakCost.forbidden : penalties.interline))
-        }
     }
 
     private func admission(for box: TypesetFloat) -> FloatAdmission {
@@ -6646,7 +6607,9 @@ extension ParagraphLayout {
     private mutating func finishMarginPlacement(goal: Int64, noBreak: Bool) throws {
         try recordFloatPlacement(crowdedGoal: needsEmptyColumn ? goal : nil, returningHeldPage: !boxes.isEmpty)
         if needsEmptyColumn {
-            if recordsNativeColumnNodes, !boxes.isEmpty { appendFloatPenalty(noBreak: noBreak) }
+            if recordsNativeColumnNodes, !boxes.isEmpty {
+                nativeColumnNodes.appendFloatPenalty(penalties.interline, noBreak: noBreak)
+            }
             if try ejectCrowdedFloatColumn(goal: goal) { try prepareFloatColumn() }
         } else if !boxes.isEmpty {
             if noBreak { try insertVerticalPenalty(PageBreakCost.forbidden) }
