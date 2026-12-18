@@ -978,14 +978,7 @@ extension EngineJob {
                 // The ordinary resolver uses this second physical cache.
                 // Retain the acquired size when a later selection restores
                 // the original pickup macro or the surrounding group ends.
-                let key = request.timesPhysicalKey
-                let expected = NFSSPhysicalFont(name: font.name, sizeSP: font.size, hyphen: 45, skew: nil)
-                if let cached = selectedLatinFonts[key] {
-                    guard cached == expected else { throw fail("Unsupported declared T1 Times pickup font cache") }
-                } else {
-                    guard selectedLatinFonts.count < 4096 else { throw fail("NFSS font instance limit exceeded") }
-                    selectedLatinFonts[key] = expected
-                }
+                try retainDeclaredTimesSelection(font, for: request)
             } else {
                 guard font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") else {
                     throw fail("A nonroman physical font during NFSS pickup is unsupported")

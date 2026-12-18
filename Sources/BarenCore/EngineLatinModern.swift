@@ -527,13 +527,12 @@ extension EngineJob {
         }
         // Validate the result of substitutions as well as direct requests.
         if let error = unsupportedNewTXMapping(result.name, for: descriptor) { throw error }
-        nfssFonts.record(FontInstance(name: result.name, size: result.sizeSP))
-        try checkRetainedBodyFontPolicy(FontInstance(name: result.name, size: result.sizeSP))
-        // NFSS keeps an already loaded encoding/family/series/shape/size
-        // instance even if a later declaration changes its shape. This cache
-        // is observable TeX state, so eviction would change font selection.
-        guard selectedLatinFonts.count < 4096 || selectedLatinFonts[key] != nil else { throw fail("NFSS font instance limit exceeded") }
-        selectedLatinFonts[key] = result
+        // Policy checks inspect all loaded fonts, including this one, before
+        // attempting to publish a selector. A failed publication stops the job.
+        let instance = FontInstance(name: result.name, size: result.sizeSP)
+        nfssFonts.record(instance)
+        try checkRetainedBodyFontPolicy(instance)
+        try cacheLatinFont(result, for: key)
         return result
     }
 
