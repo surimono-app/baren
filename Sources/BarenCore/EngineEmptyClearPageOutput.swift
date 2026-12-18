@@ -252,7 +252,7 @@ extension EngineJob {
     func finishCustomOutput(at source: SourcePoint) throws {
         guard state.customOutputAt != nil else { return }
         try advanceLayoutProbe()
-        guard !explicitOutput.hasPending, pageProbe?.canCaptureEmptyCustomClearPage == true else {
+        guard pageProbe?.canCaptureEmptyCustomClearPage == true else {
             throw EngineDiagnostic(point: source, reason: "Pending page material at custom document end is unsupported")
         }
         let prefix = try detachEmptyOutputPrefix(at: source)
@@ -264,7 +264,10 @@ extension EngineJob {
             throw fail("Changed final dead cycle reset is unsupported")
         }
         explicitOutput.deadCycles = 0
-        guard !prefix.isEmpty else { return }
+        // A final hook can unbox more material onto the contribution list.
+        // Append the tail to that same list so earlier breaks and their
+        // deferred writes run before the terminal output.
+        guard explicitOutput.hasPending || !prefix.isEmpty else { return }
         let empty = StoredHorizontalBox(id: allocateBoxID(), material: -1, writes: [],
                                         width: state.dimensions["hsize", default: 0], height: 0, depth: 0)
         let fill = TeXGlue(stretch: TeXGluePart(amountSP: 65_536, order: 2))
@@ -437,7 +440,7 @@ extension EngineJob {
         try deliverEmptyClearPage(prefix: prefix, write: write, box: box, at: source)
     }
 
-    private func detachEmptyOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
+    func detachEmptyOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
         let prefix = try pageProbe?.takeEmptyCustomOutputPrefix(at: source) ?? []
         if !prefix.isEmpty {
             // These operations previously belonged to the outer contribution
