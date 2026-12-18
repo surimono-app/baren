@@ -2020,15 +2020,22 @@ struct ParagraphLayout {
         let displayMeasure = parameters.displayWidthOverrideSP ?? line.widthSP
         let displayIndent = parameters.displayIndentOverrideSP ?? line.indentSP
         let displayLeft = left + displayIndent
-        let number = try parameters.equationNumber?.typeset(sizeSP: size, metrics: textFaces.regular, parameters: parameters)
-        let fontQuad = textFaces.regular.quad(at: size)
-        let row = try DisplayMathRow(formula: formula, measure: displayMeasure, number: number,
-                                     quad: fontQuad ?? size, usesDisplaySkips: skips != nil)
+        let row: DisplayMathRow
+        do {
+            let number = try parameters.equationNumber?.typeset(sizeSP: size, metrics: textFaces.regular,
+                                                               parameters: parameters)
+            row = try DisplayMathRow(formula: formula, measure: displayMeasure, number: number,
+                                      usesDisplaySkips: skips != nil)
+        } catch let error as BarenError {
+            throw EngineDiagnostic(point: point, reason: error.description)
+        } catch ParagraphBreakError.inputOutsideProfile {
+            throw EngineDiagnostic(point: point, reason: "Display formula glue outside the supported range")
+        }
         let firstHeight = row.firstHeight
         var baseline = bodyPosition.y + firstHeight
         var below: TeXGlue?
         if let skips {
-            let quad = fontQuad ?? 0
+            let quad = textFaces.regular.quad(at: size) ?? 0
             // An empty horizontal list has TeX's -max_dimen pre-display size.
             let emptyHorizontalList = startedInHorizontalMode && lastWidth == nil
             let bracketLine = startedInHorizontalMode ? nil : parameters.verticalBracketWidthSP

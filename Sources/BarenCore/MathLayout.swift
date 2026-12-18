@@ -356,6 +356,17 @@ struct MathLayout {
     enum SymbolParameter: Int {
         case num1, num2, num3, denom1, denom2, axis, xHeight, quad, sup1, sup2, sup3, sub1, sub2, supDrop, subDrop, delimiterDisplay, delimiterText
     }
+    // TeX reserves a math quad beside an equation number. The symbol
+    // family has its own optical sizes, independent of the text face.
+    func equationNumberQuad() throws -> Int64 {
+        guard parameters.usesComputerModern else { return symbolParameter(.quad, .text) }
+        let symbols = try font(family: 2, style: .text)
+        guard let quad = symbols.metrics.quad(at: symbols.size) else {
+            throw BarenError("The selected symbol font has no math quad for an equation number")
+        }
+        return quad
+    }
+
     func tabularAxis() throws -> Int64 {
         guard parameters.usesComputerModern else { return symbolParameter(.axis, .text) }
         let symbols = try font(family: 2, style: .text)
