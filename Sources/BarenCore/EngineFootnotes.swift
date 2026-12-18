@@ -12,6 +12,24 @@ struct StockFootnoteCarryOrigin: Sendable, Equatable {
     let precedingPenalty: Int64
 }
 
+// A replay can identify the sheet and insertion without reading the
+// live registers again. Only a real read may supply a packing record.
+struct StockFootnoteCarry: Sendable {
+    let origin: StockFootnoteCarryOrigin
+    private let skipAtReadmission: TeXGlue?
+
+    init?(origin: StockFootnoteCarryOrigin?, shippedPages: Int, skipAtReadmission: TeXGlue?) {
+        guard let origin, origin.precedingSheet == shippedPages else { return nil }
+        self.origin = origin
+        self.skipAtReadmission = skipAtReadmission
+    }
+
+    func packing(frozenGoal: Int64) -> StockFootnoteCarryPacking? {
+        guard let skipAtReadmission else { return nil }
+        return StockFootnoteCarryPacking(origin: origin, frozenGoal: frozenGoal, skipAtReadmission: skipAtReadmission)
+    }
+}
+
 struct StockFootnoteCarryPacking: Sendable {
     let origin: StockFootnoteCarryOrigin
     let frozenGoal: Int64
@@ -56,8 +74,7 @@ public struct ColumnFootnote: Sendable {
     var canTransfer = false
     var material: NativeFootnoteInsertion? { canTransfer ? insertion : nil }
     var migratedFromLine = false
-    var stockCarryOrigin: StockFootnoteCarryOrigin?
-    var stockCarrySkip: TeXGlue?
+    var stockCarry: StockFootnoteCarry?
     // A tentative insertion changes the goal while earlier breaks are
     // competing. Keep the complete list until the winning break is known.
     var splitMaxDepth: Int64 = 1_073_741_823
@@ -93,6 +110,12 @@ public struct ColumnFootnote: Sendable {
 
     var insertionPenalty: Int64 {
         tentativeBreak?.penalty ?? (splitAfterBox == nil ? 0 : -PageBreakCost.forbidden)
+    }
+
+    var wholeStockInsertion: NativeFootnoteInsertion? {
+        guard !migratedFromLine, isLoneHorizontalBox, writes.isEmpty,
+              splitAfterBox == nil, tentativeBreak == nil else { return nil }
+        return material
     }
 
     // Counting the painted boxes alone is insufficient. Even a trailing

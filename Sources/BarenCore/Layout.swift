@@ -2930,9 +2930,8 @@ struct ParagraphLayout {
               point.trailingWidth == 0, point.contributedDepth == 0,
               !hasUnplacedFloats, inTextKinds.isEmpty,
               columnFootnotes.count == 1, let note = columnFootnotes.first,
-              !note.migratedFromLine, note.isLoneHorizontalBox, note.writes.isEmpty,
-              note.splitAfterBox == nil, note.tentativeBreak == nil,
-              let origin = note.stockCarryOrigin, origin.precedingSheet == shippedPages,
+              note.wholeStockInsertion != nil,
+              let origin = note.stockCarry?.origin, origin.precedingSheet == shippedPages,
               let observed = packedSeparator.stockCarryPacking, observed.origin == origin,
               observed.frozenGoal == pageGoal, pageGoal > 0, pageGoal == columnPackingGoal,
               packedSeparator.insertionRegister == origin.register,
@@ -3031,10 +3030,8 @@ struct ParagraphLayout {
         if placesFootnotes {
             var live = try makeFootnoteSeparator?(measure, texMarks)
             if live != nil, cut.boxes == 0, cut.footnotes == 1, columnFootnotes.count == 1,
-               let note = columnFootnotes.first, let origin = note.stockCarryOrigin,
-               let skip = note.stockCarrySkip {
-                live?.stockCarryPacking = StockFootnoteCarryPacking(
-                    origin: origin, frozenGoal: pageGoal, skipAtReadmission: skip)
+               let packing = columnFootnotes.first?.stockCarry?.packing(frozenGoal: pageGoal) {
+                live?.stockCarryPacking = packing
             }
             packedSeparator = outputHistory.separator(live)
         }
@@ -3453,9 +3450,7 @@ struct ParagraphLayout {
            !remainder.hasMaterial,
            classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil, enclosingLayouts.isEmpty,
            !hasUnplacedFloats, inTextKinds.isEmpty, holdingInserts <= 0,
-           carriedNotes.count == 1, let note = carriedNotes.first, !note.migratedFromLine,
-           note.isLoneHorizontalBox, note.writes.isEmpty, note.splitAfterBox == nil,
-           note.tentativeBreak == nil, let material = note.material {
+           carriedNotes.count == 1, let material = carriedNotes.first?.wholeStockInsertion {
             carryOrigin = StockFootnoteCarryOrigin(register: material.register, boxID: material.box.id,
                 precedingSheet: shippedPages + 1, precedingBoxes: cut.boxes,
                 precedingPenalty: point.outputPenalty)
@@ -3470,7 +3465,7 @@ struct ParagraphLayout {
                 nativeColumnDimensions: nativeOutput.map { ($0.packed.height, $0.packed.depth) },
                 carriedInsertionRegister: carryOrigin?.register)
         }
-        if carryOrigin?.precedingSheet != shippedPages { carryOrigin = nil; carryGlue = nil }
+        let carry = StockFootnoteCarry(origin: carryOrigin, shippedPages: shippedPages, skipAtReadmission: carryGlue)
         return try resumeColumn()
 
         // Rebuilding a carried list is separate from shipping the page. Keep
@@ -3509,10 +3504,8 @@ struct ParagraphLayout {
                 return nil
             }
             for var note in carriedNotes {
-                // Replay identifies the owner but cannot invent a skip read.
-                // An unproven transfer also clears any previous authority.
-                note.stockCarryOrigin = carryOrigin
-                note.stockCarrySkip = carryGlue
+                // An unproven transfer also clears any earlier carry.
+                note.stockCarry = carry
                 try admitFootnote(note)
             }
             try ensurePage()
