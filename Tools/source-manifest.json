@@ -2134,8 +2134,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePackedParagraph.swift",
-      "bytes": 4600,
-      "sha256": "068548d02cd2970cf385cbeecbcd64746f35bb7338f92b5c928929fd125404de",
+      "bytes": 4755,
+      "sha256": "1aa66dfc6f67d3eff5d7217657506b9fb137338697b8a3cfede703f9d8244d16",
       "mode": "100644"
     },
     {
@@ -7450,8 +7450,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PackedParagraphSpaceTests.swift",
-      "bytes": 5243,
-      "sha256": "15a832045c00ec6a7ca17ebe60d5a28d07056642abf9c4a0bf0002f36e770114",
+      "bytes": 7954,
+      "sha256": "f352ed4f61325589c03097a720d607ddf3637189d65743869456bb8599ed5af1",
       "mode": "100644"
     },
     {

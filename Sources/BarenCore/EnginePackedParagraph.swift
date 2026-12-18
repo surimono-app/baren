@@ -14,7 +14,9 @@ extension InternalVerticalMode {
         default: break
         }
         switch name {
-        case "noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "vrule",
+        // A control space starts a paragraph even at the top of a vbox.
+        // Ordinary category-10 spaces are still discarded in vertical mode.
+        case "noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "vrule", " ",
              "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular":
             return true
         default: return FixedGlue(name, along: .horizontal) != nil
