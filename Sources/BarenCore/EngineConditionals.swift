@@ -21,9 +21,38 @@ extension EngineJob {
         try JobDeadline.initializeShared(makeKernelDefinitions)
     }
 
+    // Drain one source, including its expansions, before starting the next.
+    // Each fragment keeps its own file identity and initial line number.
+    private func readFormatFragment(_ reader: TeXReader) throws {
+        guard frames.isEmpty else { throw BarenError("Pending input before format fragment") }
+        frames.append(TeXFrame(reader, restoreAt: nil))
+        while let token = try raw() {
+            if try !expandOne(token) { try execute(token) }
+        }
+        guard frames.isEmpty else { throw BarenError("Incomplete format fragment") }
+    }
+
     private static func makeKernelDefinitions() throws -> KernelDefinitions {
         let kernel = EngineJob(project: try ProjectInputs(files: [:]))
         kernel.state.categories["@"] = 11
+        for source in coreFormatSources() { try kernel.readFormatFragment(source) }
+        kernel.installFormatRegistersAndSymbols()
+        try kernel.readSupplementaryFormat()
+        try kernel.initializeMathVersions()
+
+        // Keep one common snapshot. The class and Japanese fragments run in
+        // order on the same temporary job, each exporting only its own names.
+        let base = kernel.state
+        let textTables = try kernel.readClassTextTables(after: base)
+        let japanese = try kernel.readJapaneseOverrides(from: base)
+        return KernelDefinitions(state: base, textTables: textTables,
+                                 japaneseOverrides: japanese,
+                                 mathAlphabets: kernel.mathFonts.alphabets,
+                                 preambleOnly: kernel.preambleOnly,
+                                 fontDeclarations: kernel.fontDeclarations)
+    }
+
+    private static func coreFormatSources() -> [TeXReader] {
         let definitions = ##"""
         \let\@typeset@protect\relax\def\set@typeset@protect{\let\protect\@typeset@protect}
         \let\protect\relax
@@ -375,117 +404,97 @@ extension EngineJob {
             EngineJob.pickupFontDefinitions, EngineJob.floatSuppressionDefinitions, EngineJob.floatOpenerDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
-        for reader in [
+        return [
             TeXReader(file: "<Baren kernel>", text: prelude),
             TeXReader(file: "<Baren expl3 list support>", text: listSupport),
             TeXReader(file: "<Baren kernel>", text: formatDefinitions, firstLine: templateLine),
             TeXReader(file: "<Baren command definitions>", text: EngineJob.commandDefinitionContinuations),
-        ] {
-            kernel.frames.append(TeXFrame(reader, restoreAt: nil))
-            while let token = try kernel.raw() {
-                if try !kernel.expandOne(token) { try kernel.execute(token) }
-            }
-        }
+        ]
+    }
+
+    private func installFormatRegistersAndSymbols() {
         var floatList: [TeXToken] = []
         for index in 0..<52 {
             let letter = String(Unicode.Scalar(65 + index % 26)!)
-            let token = kernel.controlToken("bx@" + String(repeating: letter, count: index < 26 ? 1 : 2))
-            kernel.assign(token.symbol, .characterConstant(252 - index), global: true)
-            floatList += [kernel.controlToken("@elt"), token]
+            let token = controlToken("bx@" + String(repeating: letter, count: index < 26 ? 1 : 2))
+            assign(token.symbol, .characterConstant(252 - index), global: true)
+            floatList += [controlToken("@elt"), token]
         }
-        kernel.setTokenMacro("@freelist", floatList)
-        kernel.setTokenMacro("c_novalue_tl", kernel.noValueTokens())
-        kernel.setTokenMacro("@backslashchar", kernel.symbolList("\\", kernel.point))
-        kernel.setTokenMacro("@charlb", kernel.symbolList("{", kernel.point))
-        kernel.setTokenMacro("@charrb", kernel.symbolList("}", kernel.point))
-        kernel.setTokenMacro("@percentchar", kernel.symbolList("%", kernel.point))
+        setTokenMacro("@freelist", floatList)
+        setTokenMacro("c_novalue_tl", noValueTokens())
+        setTokenMacro("@backslashchar", symbolList("\\", point))
+        setTokenMacro("@charlb", symbolList("{", point))
+        setTokenMacro("@charrb", symbolList("}", point))
+        setTokenMacro("@percentchar", symbolList("%", point))
         for name in EncodedTextSymbol.commandNames {
-            kernel.assign(.control("baren@stock@OT1\\" + name), .alias(.control(name)), global: true)
+            assign(.control("baren@stock@OT1\\" + name), .alias(.control(name)), global: true)
         }
+    }
+
+    private func readSupplementaryFormat() throws {
         // The format saves accent meanings after the encoding dispatch macros
         // exist. Earlier aliases would be undefined and poison output hooks.
         let cork = TeXReader(file: "<Baren T1 format>", text: CorkText.definitions + "\n" +
             #"\let\@acci\'\let\@accii\`\let\@acciii\="#)
-        kernel.frames.append(TeXFrame(cork, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
-        }
+        try readFormatFragment(cork)
         // Keep the old format reader and its generated postlude tokens at
         // their existing source points. This bounded extension has its own
         // source identity and is installed after those definitions exist.
         let bodyShapes = TeXReader(file: "<Baren body typewriter shapes>",
                                    text: EngineJob.bodyTypewriterShapeDefinitions)
-        kernel.frames.append(TeXFrame(bodyShapes, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
-        }
+        try readFormatFragment(bodyShapes)
         // latex.ltx selects the empty style before any document class.
         // The initial meanings are observable through ifx and renewcommand.
         // Give the setup its own reader to preserve saved source positions.
         let initialStyle = TeXReader(file: "<Baren initial page style>", text: #"\ps@empty"#)
-        kernel.frames.append(TeXFrame(initialStyle, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
-        }
+        try readFormatFragment(initialStyle)
         // Keep the earlier kernel, including its generated math definitions,
         // at the same positions in source maps.
         let symbols = TeXReader(file: "<Baren supplementary symbols>", text: EngineJob.supplementarySymbolDefinitions)
-        kernel.frames.append(TeXFrame(symbols, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
-        }
+        try readFormatFragment(symbols)
         let coverage = TeXReader(file: "<Baren encoding subsets>", text: EngineJob.encodingSubsetDefinitions)
-        kernel.frames.append(TeXFrame(coverage, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
-        }
-        // These definitions belong to the external pdfTeX class adapter.
-        // Keep the pre-class, compact and Japanese command sets unchanged.
-        try kernel.initializeMathVersions()
-        let base = kernel.state
+        try readFormatFragment(coverage)
+    }
+
+    // Only the external pdfTeX class adapter installs these definitions.
+    private func readClassTextTables(after base: TeXState) throws -> [TeXSymbol: TeXMeaning] {
         let tables = TeXReader(file: "<Baren text tables>", text: EngineJob.textTabularDefinitions)
-        kernel.frames.append(TeXFrame(tables, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
-        }
-        let additions = kernel.state.definitions.entries.lazy.filter { base.definitions[$0.key] == nil }
+        try readFormatFragment(tables)
+        let additions = state.definitions.entries.lazy.filter { base.definitions[$0.key] == nil }
         let textTables = Dictionary(uniqueKeysWithValues: additions.map { ($0.key, $0.value) })
         let names = ["baren@endformattabular", "baren@formattabular", "endtabular*", "tabular*",
                      "extracolsep", "@tabular", "@tabarray", "@array", "cline", "@cline"]
         guard Set(textTables.keys) == Set(names.map(TeXSymbol.control)) else {
             throw BarenError("Overlapping or incomplete text table definitions")
         }
+        return textTables
+    }
+
+    private func readJapaneseOverrides(from base: TeXState) throws -> [TeXSymbol: TeXMeaning] {
         // Derive both forms from the same kernel definition, keeping the
         // helpers as tokens so local redefinitions still take effect.
         guard case .macro(var newline)? = base.definitions[.control("@gnewline")],
               let closing = newline.body.last, closing.symbol == .control("fi") else {
             throw BarenError("Missing kernel newline conditional")
         }
-        try newline.editBody(in: kernel) { tokens in
-            let suffix = japaneseBreakContinuation.map { TeXToken(symbol: .control($0), point: closing.point) }
+        try newline.editBody(in: self) { tokens in
+            let suffix = Self.japaneseBreakContinuation.map { TeXToken(symbol: .control($0), point: closing.point) }
             tokens.insert(contentsOf: suffix, at: tokens.count - 1)
         }
-        try newline.validateDefinition(in: kernel)
+        try newline.validateDefinition(in: self)
         // Load pLaTeX's column builder outside the common format. Both the
         // installed definitions and native checks must see the same helpers.
         let columns = TeXReader(file: "<Baren Japanese columns>", text: EngineJob.japaneseMakeColumnDefinitions)
-        kernel.frames.append(TeXFrame(columns, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
-        }
+        try readFormatFragment(columns)
         var japanese: [TeXSymbol: TeXMeaning] = [.control("@gnewline"): .macro(newline)]
         for name in ["@makecol", "pltx@adjust@wd@outputbox"] {
             let symbol = TeXSymbol.control(name)
-            guard case .macro(let macro)? = kernel.state.definitions[symbol] else {
+            guard case .macro(let macro)? = state.definitions[symbol] else {
                 throw BarenError("Missing Japanese output definition: " + name)
             }
             japanese[symbol] = .macro(macro)
         }
-        return KernelDefinitions(state: base, textTables: textTables,
-                                 japaneseOverrides: japanese,
-                                 mathAlphabets: kernel.mathFonts.alphabets,
-                                 preambleOnly: kernel.preambleOnly,
-                                 fontDeclarations: kernel.fontDeclarations)
+        return japanese
     }
 
     private static let initialFormat: Result<TeXState, Error> = Result {
