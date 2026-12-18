@@ -61,12 +61,54 @@ struct CarriedColumnPlacement {
         page.anchors.append(contentsOf: remainder.anchors.map { $0.offset(byX: dx, y: dy) })
     }
 
+    func nativeLines(on page: Int) -> [NativeParagraphLineMaterial] {
+        remainder.nativeLines.map { $0.offset(x: dx, y: dy, page: page) }
+    }
+
+    /// Return the change in the original node count. The caller accounts
+    /// separately for any prefix returned by the output routine.
+    func appendNativeNodes(to nodes: inout [NativeColumnNode], on page: Int, topSkip: TeXGlue) -> Int {
+        let start = nodes.count
+        var needsTopSkip = remainder.cut.boxes > 0
+        for node in remainder.nativeNodes {
+            if needsTopSkip {
+                if node.discardableAtPageTop { continue }
+                if let height = node.carriedBoxHeight {
+                    nodes.append(.glue(topSkip.adjustedForFirstBox(height: height)))
+                    needsTopSkip = false
+                }
+            }
+            if case .line(let line) = node {
+                nodes.append(.line(line.offset(x: dx, y: dy, page: page)))
+            } else {
+                // Stored boxes and floats use local coordinates. Keep the
+                // original occurrence and its pending copies intact.
+                nodes.append(node)
+            }
+        }
+        return nodes.count - start - remainder.nativeNodes.count
+    }
+
     func appendBoxes(to boxes: inout [PageBox], prefix: PageCut, nativePrefixDelta: Int) {
         for var box in remainder.boxes {
             box.start = box.start.rebased(from: remainder.cut, adding: prefix, nativePrefixDelta: nativePrefixDelta)
             box.cumulativeFlex = moved(box.cumulativeFlex)
             box.baseline += dy
             boxes.append(box)
+        }
+    }
+}
+
+private extension NativeColumnNode {
+    /// The synthetic empty vbox belongs to the clear or float output
+    /// program. Only a carried line, stored box or in-text float starts
+    /// the body when resuming an existing column.
+    var carriedBoxHeight: Int64? {
+        switch self {
+        case .line(let line): return line.height
+        case .box(let material): return material.box.height
+        case .inTextFloat(let box): return box.height
+        case .glue, .kern, .penalty, .mark, .emptyWrite, .emptyVBox, .unsupported: return nil
         }
     }
 }
