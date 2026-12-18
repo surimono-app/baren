@@ -9,6 +9,7 @@ struct ParagraphLinePlacement {
     private let initial: LineGlueAdjustment?
     private let margins: RomanMarginPacking?
     private var linkBox: PDFLinkBox?
+    private(set) var openLink: PDFLinkContinuation?
 
     init(line: ParagraphLinePlan.Line, origin: Int64, leftSkip: TeXGlue) throws {
         initial = line.adjustment
@@ -16,6 +17,18 @@ struct ParagraphLinePlacement {
         var live = line.margins?.adjustment ?? line.adjustment
         x = origin + (try live?.width(of: leftSkip) ?? 0) - (line.margins?.left ?? 0)
         adjustment = live
+    }
+
+    // A running link spans the whole line box before leftskip and after
+    // rightskip. Bind fresh boundaries to the selected line, without
+    // introducing nodes into the paragraph that participates in breaking.
+    mutating func linkEdge(_ link: PDFLinkContinuation, start: Bool, line: ParagraphLineBox, size: Int64) -> Fragment {
+        let point = link.source
+        if start { openLink = PDFLinkContinuation(link.action, at: point) }
+        if linkBox == nil { linkBox = PDFLinkBox() }
+        let node = PDFLinkBoundary(start: start ? link.action : nil, source: point, box: linkBox,
+                                   height: line.height, depth: line.depth, continuation: link)
+        return Fragment(mark: .pdfLink(node), text: "", source: point, link: nil, size: size, width: 0)
     }
 
     mutating func center(naturalWidth: Int64, in measure: Int64) {
@@ -37,7 +50,12 @@ struct ParagraphLinePlacement {
     mutating func place(_ original: Fragment, height: Int64, depth: Int64) throws
         -> (fragment: Fragment, x: Int64, width: Int64) {
         var fragment = original
-        if fragment.verticalRule != nil { fragment.bindPDFLink(to: &linkBox) }
+        if fragment.verticalRule != nil {
+            if case .pdfLink(let link) = fragment.mark, link.box == nil {
+                openLink = link.start.map { PDFLinkContinuation($0, at: link.source) }
+            }
+            fragment.bindPDFLink(to: &linkBox)
+        }
         fragment.resolveRule(height: height, depth: depth)
         if fragment.formula != nil, var live = adjustment {
             try fragment.packInlineMath(using: &live)

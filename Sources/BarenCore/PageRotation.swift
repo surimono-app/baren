@@ -195,6 +195,11 @@ enum PageRotation {
         }
         for step in order {
             try JobDeadline.check()
+            // A box inserted after line breaking may itself need another
+            // rectangle. Never skip it between a pair of continued edges.
+            if let open = links.continuation, step.kind != "rule" || page.rules[step.index].pdfLink == nil {
+                throw EngineDiagnostic(point: open.source, reason: "Intervening material in a PDF link continuation")
+            }
             let vectorImage = step.kind == "path" && imagePaths.contains(step.index)
             if imageMatrix != nil, !vectorImage,
                step.kind != "rule" || page.rules[step.index].pgf?.isPagePlacement != true {

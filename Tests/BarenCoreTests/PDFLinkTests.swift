@@ -106,6 +106,64 @@ final class PDFLinkTests: XCTestCase {
         XCTAssertThrowsError(try document.classicDVI())
     }
 
+    func testRunningLinkUsesEachLineMeasureAndNotTheLastGlyphOrLeftSkip() throws {
+        let text = #"\noindent X"# + start + #"AB\hfil\break CD"# + end + #"E\par\noindent "# + target + "X"
+        for (setup, expected) in [
+            (#"\hsize=89pt\pdflinkmargin1pt "#, [[9225504, 14697759, 8351691, 8930591],
+                                                    [8733983, 9838994, 9138123, 9717023]]),
+            (#"\hsize=103pt\leftskip=6pt\rightskip=7pt\pdflinkmargin0pt "#,
+             [[9684256, 15549727, 8417227, 8865055], [8799519, 10166674, 9203659, 9651487]]),
+            (#"\hsize=96pt\parshape 2 5pt 92pt 12pt 61pt\pdflinkmargin.75pt "#,
+             [[9569568, 15205663, 8368075, 8914207], [9536799, 10609042, 9154507, 9700639]])
+        ] as [(String, [[Int64]])] {
+            let doc = try compile(setup + text)
+            let page = try XCTUnwrap(doc.pages.first)
+            let links = try XCTUnwrap(page.pdfLinks)
+            XCTAssertEqual(links.map { [$0.leftSP, $0.rightSP, $0.topSP, $0.bottomSP] }, expected, setup)
+            XCTAssertEqual(links.map(\.target), ["Hfootnote.1", "Hfootnote.1"])
+            XCTAssertEqual(links.first?.appearance, links.last?.appearance)
+            XCTAssertEqual(page.runs.map(\.text).joined(), "XABCDEX")
+            XCTAssertTrue(page.rules.isEmpty)
+        }
+    }
+
+    func testRunningLinkRebindsHeightAndSurvivesCopiedParagraphBoxes() throws {
+        let content = #"\noindent X"# + start + #"A\hfil\break\vrule width1pt height23pt depth5pt C\hfil\break D"# + end + "E"
+        let text = #"\pdflinkmargin1pt\setbox0=\vbox{\hsize=89pt "# + content +
+                   #"\par}\noindent\copy0\box0\par\noindent "# + target + "X"
+        for scale in [nil, 80, 113, 200] as [Int?] {
+            let reader = scale.map { ReaderPageLayout(paperWidthMM: 210, paperHeightMM: 297,
+                marginsMM: .init(top: 10.125, right: 8.5, bottom: 11.25, left: 15.75), textScalePercent: $0) }
+            let doc = try compile(text, reader: reader)
+            let links = try XCTUnwrap(doc.pages.first?.pdfLinks)
+            XCTAssertEqual(links.count, 6)
+            let pt = 65536.0 * Double(scale ?? 100) / 100
+            for link in links.enumerated().filter({ $0.offset % 3 == 1 }).map(\.element) {
+                XCTAssertEqual(Double(link.bottomSP - link.topSP), 30 * pt, accuracy: 1)
+                XCTAssertEqual(Double(link.rightSP - link.leftSP), 91 * pt, accuracy: 1)
+            }
+        }
+    }
+
+    func testRunningLinksCannotSilentlySkipInterveningPageMaterial() throws {
+        let small = #"\vsize=26pt\@colht=26pt\@colroom=26pt\textheight=26pt\hsize=90pt "#
+        let content = #"\noindent AA"# + start + #"bb\hfil\break cc\hfil\break dd\hfil\break ee"# +
+                      end + #"X\par\noindent "# + target + "X"
+        XCTAssertThrowsError(try compile(#"\makeatletter"# + small + content)) {
+            XCTAssertTrue(String(describing: $0).contains("PDF link across physical pages"), String(describing: $0))
+        }
+        XCTAssertThrowsError(try compile(#"\noindent "# + start + #"X\hfil\break Y"# + target)) {
+            XCTAssertTrue(String(describing: $0).contains("Unclosed PDF link"))
+        }
+        for material in [#"\hbox{Z}"#, #"\hbox{\kern0pt}"#] {
+            let adjusted = #"\setbox0=\vbox{\noindent A"# + start + #"B\vadjust{"# + material +
+                           #"}\hfil\break C"# + end + #"X\par}\noindent\box0 "# + target + "Y"
+            XCTAssertThrowsError(try compile(adjusted)) {
+                XCTAssertTrue(String(describing: $0).contains("packed vertical adjustment"))
+            }
+        }
+    }
+
     func testSavedBoxCopiesUseTheirEditedDimensionsAndTheShipoutMargin() throws {
         let document = try compile(#"\pdflinkmargin4pt\setbox0=\hbox{Y"# + start + "K" + end +
             #"Z}\ht0=11pt\dp0=7pt\noindent A\copy0 B\box0 C\pdflinkmargin1pt\par\noindent "# + target + "X")

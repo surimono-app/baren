@@ -71,8 +71,8 @@ extension PDFLinkAnnotation.Appearance {
 
 // Two adjacent hboxes can have identical baselines and dimensions.
 // pdfTeX creates a separate rectangle in each box for a running link.
-// Give only boxes with a link an identity, and reject a span that would
-// require continuation rectangles instead of fusing them into one hit.
+// Paragraph lines bind their own continuation rectangles. Reject
+// endpoints in separate nested boxes to keep their hit areas distinct.
 final class PDFLinkBox: Sendable, Equatable {
     static func == (lhs: PDFLinkBox, rhs: PDFLinkBox) -> Bool { lhs === rhs }
 }
@@ -84,6 +84,20 @@ extension Fragment {
         boundary.box = owner
         mark = .pdfLink(boundary)
     }
+}
+
+// Pair the two synthetic edges of one line break by identity. A copy or
+// split of the containing list must not turn an orphan edge into a link.
+final class PDFLinkContinuation: Sendable, Equatable {
+    let action: PDFLinkBoundary.Start
+    let source: SourcePoint
+
+    init(_ action: PDFLinkBoundary.Start, at source: SourcePoint) {
+        self.action = action
+        self.source = source
+    }
+
+    static func == (lhs: PDFLinkContinuation, rhs: PDFLinkContinuation) -> Bool { lhs === rhs }
 }
 
 /// A link is a pair of nonpainting whatsits. Both positions follow the
@@ -98,6 +112,7 @@ public struct PDFLinkBoundary: Sendable, Equatable {
     var box: PDFLinkBox?
     var height: Int64?
     var depth: Int64?
+    var continuation: PDFLinkContinuation?
 }
 
 extension EngineJob {
@@ -148,6 +163,7 @@ final class PackedPDFLink: Sendable, Equatable {
 
 struct PDFLinkShipout {
     private var pending: (start: PDFLinkBoundary.Start, x: Int64, y: Int64, height: Int64, depth: Int64, box: PDFLinkBox?, point: SourcePoint)?
+    private(set) var continuation: PDFLinkContinuation?
     private var result: [PDFLinkAnnotation] = []
 
     mutating func consume(_ node: PDFLinkBoundary, atX x: Int64, y: Int64, margin: Int64) throws {
@@ -155,6 +171,10 @@ struct PDFLinkShipout {
             throw EngineDiagnostic(point: node.source, reason: "Missing PDF link box dimensions")
         }
         if let start = node.start {
+            guard continuation === node.continuation else {
+                throw EngineDiagnostic(point: node.source, reason: "Separated PDF link continuation")
+            }
+            continuation = nil
             guard pending == nil else { throw EngineDiagnostic(point: node.source, reason: "Unsupported nested PDF links") }
             pending = (start, x, y, height, depth, node.box, node.source)
             return
@@ -172,9 +192,15 @@ struct PDFLinkShipout {
         result.append(PDFLinkAnnotation(target: open.start.target, leftSP: left, topSP: top, rightSP: right,
                                         bottomSP: bottom, appearance: open.start.appearance))
         pending = nil
+        continuation = node.continuation
     }
 
     func finish() throws -> [PDFLinkAnnotation]? {
+        // A running link can also cover the next page's header boxes.
+        // The intervening shipout structure is not available here.
+        if let open = continuation {
+            throw EngineDiagnostic(point: open.source, reason: "PDF link across physical pages is unsupported")
+        }
         if let open = pending {
             throw EngineDiagnostic(point: open.point, reason: "Unclosed PDF link at page boundary")
         }
