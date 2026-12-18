@@ -388,6 +388,24 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(doc.pages.last?.runs.first?.ySP, first.ySP)
     }
 
+    func testSpaceBetweenTwoInsertionsCanSeparateTheirPages() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\setlength{\textheight}{30pt}
+        \begin{document}
+        \hsize=100pt\parskip=0pt\relax\skip\footins8pt\def\footnoterule{}
+        \noindent A\vspace{3pt}\insert\footins{\hbox{N}}\vspace{2pt}\insert\footins{\hbox{M}}B\par
+        \noindent Q\par\noindent Z\par
+        \end{document}
+        """#
+        let files = ["main.tex": source, "probe.cls": Self.initial]
+        let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABN", "QM", "Z"])
+        let first = try XCTUnwrap(doc.pages.first?.runs.first)
+        // Baselines from the corresponding LaTeX DVI, relative to A.
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map { $0.ySP - first.ySP },
+                       [0, 0, 1_168_724, 0, 1_099_547, 0])
+    }
+
     func testAdjustmentLetsAtomicVerticalBoxTravelWithoutMovingTheCaller() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}\setlength{\textheight}{40pt}
