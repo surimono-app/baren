@@ -43,13 +43,13 @@ extension EngineJob {
         guard field("@oddhead"), field("@oddfoot"),
               !duplex || field("@evenhead") && field("@evenfoot") else { return false }
         let id: Int
-        if overridesPlain, let known = liveStyleWithPlainID {
+        if overridesPlain, let known = liveRegularFieldID {
             id = known
         } else {
             guard liveRunningPageStyleCount < 256 else { return false }
             liveRunningPageStyleCount += 1
             id = -liveRunningPageStyleCount
-            if overridesPlain { liveStyleWithPlainID = id }
+            if overridesPlain { liveRegularFieldID = id }
         }
         state.pageStyle = .headings
         state.classHeadID = id
@@ -217,8 +217,9 @@ extension EngineJob {
             }
             // A one-page style is installed inside the output group. Its
             // selected ID need not be the document's persistent heading ID.
-            let plain = state.pageStyle == .plain && liveStyleWithPlainID == id
-            guard id == state.classHeadID || (!indexed && (plain || livePageOverrides[id] != nil)) else {
+            let regular = liveRegularFieldID == id && (state.pageStyle == .plain
+                || (state.pageStyle == .empty && nativeCustomStandardOutput?.activeFieldGroup != nil))
+            guard id == state.classHeadID || (!indexed && (regular || livePageOverrides[id] != nil)) else {
                 throw fail("Running style changed before page packaging")
             }
             fieldReset = RunningFieldReset(classHeadID: state.classHeadID, indexed: indexed,

@@ -354,7 +354,7 @@ extension EngineJob {
             }
             pageProbe?.packClassHead = { [weak self] id, even, number, width, marks, measurement in
                 guard let self else { throw BarenError("Running head outside its document") }
-                return try self.packRunningPage(id: id ?? self.changedPlainFieldID(), even: even, page: number, width: width,
+                return try self.packRunningPage(id: id ?? self.changedRegularFieldID(), even: even, page: number, width: width,
                                                 marks: marks, measurement: measurement)
             }
         }
@@ -479,7 +479,7 @@ extension EngineJob {
             }
             // A one-page headings program can introduce its own footer even
             // if the persistent page style has no running fields at all.
-            if style == .plain, !reset, let id = state.classHeadID, id == liveStyleWithPlainID {
+            if style == .plain, !reset, let id = state.classHeadID, id == liveRegularFieldID {
                 let override = try livePageOverrideID(command)
                 emit(.classRunningHead(override, once: true))
                 return
@@ -582,9 +582,9 @@ extension EngineJob {
         }
     }
 
-    private func changedPlainFieldID() throws -> Int {
+    func changedRegularFieldID() throws -> Int {
         guard supportsLiveRunningProfile, !inTwoColumns else {
-            throw fail("Changed plain running fields require a live single-column page")
+            throw fail("Changed running fields require a live single-column page")
         }
         // The equation reset is executed while packing only the indexed
         // fields. A late replacement must not inspect the caller's values
@@ -592,10 +592,10 @@ extension EngineJob {
         if try hasLocalEquationReset() {
             throw fail("A live array paragraph reset with nonstandard running material is unsupported")
         }
-        if let id = liveStyleWithPlainID { return id }
+        if let id = liveRegularFieldID { return id }
         guard liveRunningPageStyleCount < 256 else { throw fail("Too many live running page styles") }
         liveRunningPageStyleCount += 1
-        liveStyleWithPlainID = -liveRunningPageStyleCount
+        liveRegularFieldID = -liveRunningPageStyleCount
         return -liveRunningPageStyleCount
     }
 

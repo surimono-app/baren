@@ -46,7 +46,11 @@ extension EngineJob {
         // A live class style expands the fields from the current output
         // group at the physical action. A detached stock frame cannot do so.
         let usePageStyle = output.frame.hasLiveStyleCommand
-        let liveFields = usePageStyle || ((output.acceptsFloatPages || output.enteredColumn)
+        // Some classes install the regular fields directly after selecting
+        // the empty style. Never replace an explicit one-page choice.
+        let changedEmptyFieldID = output.frame.usesRegularEmptyStyle && !emptyRunningMaterial
+            ? try changedRegularFieldID() : nil
+        let liveFields = changedEmptyFieldID != nil || usePageStyle || ((output.acceptsFloatPages || output.enteredColumn)
             && (output.frame.hasLivePageOverride || (state.classHeadID ?? 0) < 0))
         let fixedFields = liveFields ? [] : ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot"]
         let frameControls = frameNames + fixedFields + ["ps@plain", "ps@empty", "ps@headings", "thepage", "if@twoside",
@@ -143,7 +147,8 @@ extension EngineJob {
                 material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
                 replacements: replacements, allowNavigation: true,
                 destinationsAtWrites: recovered, number: number, marks: marks,
-                dimensions: dimensions, physicalCount: material.physicalShipoutCount)
+                dimensions: dimensions, physicalCount: material.physicalShipoutCount,
+                changedEmptyFieldID: changedEmptyFieldID)
             if usePageStyle {
                 guard afterGroupTokens[saved.count, default: []].isEmpty else {
                     throw fail("After-group tokens in a live custom page style are unsupported")

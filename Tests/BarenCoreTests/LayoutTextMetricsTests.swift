@@ -119,7 +119,7 @@ final class LayoutTextMetricsTests: XCTestCase {
         try frame.consume(.fontFace(.bold))
         _ = try frame.composeNativeCustomStandardPage(nil, material: material, writes: [], replacements: [:],
             allowNavigation: false, destinationsAtWrites: [:], number: 1, marks: TeXMarkSnapshot(),
-            dimensions: StandardOutputDimensions(goal: 20 * size, total: 0), physicalCount: 0)
+            dimensions: StandardOutputDimensions(goal: 20 * size, total: 0), physicalCount: 0, changedEmptyFieldID: nil)
         let point = SourcePoint(file: "frame.tex", line: 1, column: 1)
         let next = try frame.build(EngineResult(events: [.text("B", point), .paragraph], inputs: [], messages: []))
         XCTAssertEqual(next.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.texFont), ["cmbx10"])

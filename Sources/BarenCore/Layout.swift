@@ -509,6 +509,7 @@ struct ParagraphLayout {
         guard runningStyle.isRegularPlain, runningStyle.selectedPlain.error == nil else { return false }
         return changedPlainFields?(twoSided && pageNumber.isMultiple(of: 2)) == true
     }
+    var usesRegularEmptyStyle: Bool { runningStyle.isRegularEmpty }
     var hasLiveStyleCommand: Bool {
         runningStyle.hasLiveOverride(twoColumns: columnWidth != nil)
     }
@@ -5726,9 +5727,15 @@ extension ParagraphLayout {
         material: ParagraphLayout, writes: [Int], replacements: [Int: Int],
         allowNavigation: Bool, destinationsAtWrites: [Int: String],
         number: Int64, marks: TeXMarkSnapshot, dimensions: StandardOutputDimensions,
-        physicalCount: Int) throws -> (BarenPage, StandardOutputTransition) {
+        physicalCount: Int, changedEmptyFieldID: Int?) throws -> (BarenPage, StandardOutputTransition) {
         guard pages.isEmpty, columnWidth == nil, enclosingLayouts.isEmpty else {
             throw BarenError("Invalid detached standard physical frame")
+        }
+        // Re-read late fields on every physical page. The regular style
+        // stays empty, so a later reset or one-page command still wins.
+        if let changedEmptyFieldID {
+            guard runningStyle.isRegularEmpty else { throw BarenError("Unexpected regular page fields") }
+            runningStyle.setClassHead(changedEmptyFieldID, once: true)
         }
         // This connection transports TeX mark snapshots. Legacy preformatted
         // running strings cannot be reconstructed from a discarded source
