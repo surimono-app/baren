@@ -149,12 +149,13 @@ final class PDFImageTests: XCTestCase {
     }
 
     func testVectorImageMatrixAppliesOnlyToTheImageAndBothCrops() throws {
-        let doc = try vectorForm(#"""
+        let body = #"""
         \setbox0=\hbox{\kern-2pt\lower3pt\hbox{\pdfrefximage1}}
         \wd0=12pt\ht0=5pt\dp0=0pt\pdfxform0
         \setbox0=\hbox to0pt{\pdfrefxform2\hss}
         \noindent\pdfsave\pdfsetmatrix{2 0 0 3}\copy0\pdfrestore\box0 Z
-        """#)
+        """#
+        let doc = try vectorForm(body)
         let z = try XCTUnwrap(doc.pages.first?.runs.first)
         let paths = try XCTUnwrap(doc.pages.first?.paths)
         XCTAssertEqual(paths.map { $0.clips.count }, [2, 2])
@@ -165,6 +166,11 @@ final class PDFImageTests: XCTestCase {
         XCTAssertEqual(paths[1].segments.first?.pointsSP, [x - 2 * unit, y + 3 * unit])
         XCTAssertEqual(doc.pages[0].paintOrder?.map(\.kind), ["path", "path", "run"])
         XCTAssertNil(doc.pages[0].images)
+
+        let alias = #"\let\stretchtile\pdfsetmatrix"#
+            + body.replacingOccurrences(of: #"\pdfsetmatrix"#, with: #"\stretchtile"#)
+        let copied = try XCTUnwrap(vectorForm(alias).pages.first?.paths)
+        XCTAssertEqual(copied.map { $0.segments.map(\.pointsSP) }, paths.map { $0.segments.map(\.pointsSP) })
     }
 
     func testVectorStrokeAndFillUseSeparateImageMatrixConstraints() throws {
