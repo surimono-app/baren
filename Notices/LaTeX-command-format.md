@@ -12,6 +12,20 @@ Baren maintains the modified definitions and is the contact for changes and bug 
 
 The original backend used as a test input is separately documented in [LaTeX3/README.md](LaTeX3/README.md), with its complete original source snapshot.
 
+## Reference labels in older cleveref packages
+
+`EngineReferenceFirstAid.swift` adapts the classic cleveref contribution
+from [First Aid v1.1j](https://github.com/latex3/latex2e/blob/release-2024-11-01-PL2/required/firstaid/latex2e-first-aid-for-external-files.dtx)
+(2024-11-24, Copyright © 2020–2024 The LaTeX Project and individual
+authors, LPPL 1.3c or later). The [complete original distribution](LaTeX-base/README.md)
+includes the First Aid bundle under `required/firstaid`. The generated
+`latex2e-first-aid-for-external-files.ltx` used as a reference has SHA-256
+`2faf06b0bb920e6c410749177a57fc996be3e8fc56b14814e49f1ade0c7a8701`.
+Baren installs this single version-checked package hook in its compact
+format. Its readers share the five-field selector and its writers share
+the page-number and prefix logic. The version mismatch message is shorter.
+The package and its counter and alias definitions still come from the input.
+
 ## Copying commands
 
 The definitions in `EngineCommandCopy.swift` are adapted from the LaTeX base

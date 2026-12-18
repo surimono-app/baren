@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 52930,
-      "sha256": "0294e8c11f6ae46e4a7243f3b1cad15de8776df73b98f52d5b47aebda03e08b3",
+      "bytes": 53866,
+      "sha256": "ecf4fc8790fe95a412d2a51276cc8214378f86d698a2c039fd7ef3379d3a1724",
       "mode": "100644"
     },
     {
@@ -1438,8 +1438,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 36495,
-      "sha256": "6a20e07eaaf4ffa6cbd60621da6dceb68c7c68f098df2da9043698ef9b74bd39",
+      "bytes": 36837,
+      "sha256": "e63cf23cc079b34e91b73900eb2f9e7365d04343974724f9f399a4435f05f609",
       "mode": "100644"
     },
     {
@@ -2202,6 +2202,12 @@
       "path": "Sources/BarenCore/EngineProtection.swift",
       "bytes": 8662,
       "sha256": "bb6f7f6eb26e2b0295fc5584ed350f30fdf203b117dd87b3fd6820c86c813d73",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/EngineReferenceFirstAid.swift",
+      "bytes": 3122,
+      "sha256": "907825affaf50e3003841589be34bbd77a8b989a5d2a841798b0df76d5c7601a",
       "mode": "100644"
     },
     {
@@ -7848,6 +7854,12 @@
       "path": "Tests/BarenCoreTests/ReaderPaperWarningTests.swift",
       "bytes": 7023,
       "sha256": "2bc6b4ef86460ef95dc10f4c189967d4e32d16f71442c1ec85ceb25f5c3231fa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ReferenceFirstAidTests.swift",
+      "bytes": 4505,
+      "sha256": "588b47c5a210d6332bf20c7bf4ed2c1e985877589f5b4e8149c86cd9ea0477d7",
       "mode": "100644"
     },
     {
