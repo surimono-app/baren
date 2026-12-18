@@ -21,6 +21,58 @@ final class PackedParagraphSpaceTests: XCTestCase {
         return result
     }
 
+    func testControlSpaceStartsARealParagraphInVerticalBoxes() throws {
+        // Original latex with 12pt indentation, 4pt paragraph glue and 12pt baselines.
+        let samples: [(String, String, String, Int64?)] = [
+            (#"\ A B"#, "447828/0/1", "AB", nil),
+            (#"\ \\Notice"#, "786432/0/1", "Notice", nil),
+            (#"\noindent P\par\myspace{}\\Notice"#, "2282836/0/2", "PNotice", 1835008),
+            (#"\noindent P\par\ \par\noindent N"#, "2544980/0/3", "PN", 2097152),
+            (#"\mymacro{}\ \ifhmode H\else V\fi X"#, "447828/0/1", "HX", nil)
+        ]
+        for (body, dimensions, letters, distance) in samples {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \newcount\called
+            \let\myspace\ %
+            \def\mymacro{\ }
+            \begin{document}
+            \setbox1=\vbox{\hsize=240pt\parskip=4pt\parindent=12pt
+              \everypar{\global\advance\called1\relax}\#(body)\par}
+            \typeout{\number\ht1/\number\dp1/\the\called}
+            \noindent\box1\par\end{document}
+            """#
+            let files = ["main.tex": source, "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize\onecolumn"#]
+            let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+            XCTAssertEqual(doc.messages, [dimensions], body)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), letters, body)
+            if let distance {
+                let first = try XCTUnwrap(runs.first)
+                let next = try XCTUnwrap(runs.dropFirst().first)
+                XCTAssertEqual(next.ySP - first.ySP, distance, body)
+            }
+        }
+    }
+
+    func testControlSpaceRetainsItsWidthWithoutAHookOrIndent() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\makeatletter
+        \let\blank= \@sptoken
+        \let\myspace\ %
+        \begin{document}
+        \setbox1=\vbox{\hsize=240pt\parindent=0pt
+          \ A\par\@sptoken\noindent B\par\blank\noindent C\par\myspace D\par}
+        \noindent\box1\par\end{document}
+        """#
+        let files = ["main.tex": source, "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize\onecolumn"#]
+        let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text), ["A", "B", "C", "D"])
+        let x = try XCTUnwrap(runs.first { $0.text == "B" }?.xSP)
+        XCTAssertEqual(runs.map { $0.xSP - x }, [218453, 0, 0, 218453])
+    }
+
     func testEndOfLineAndConsecutiveSpacesRemainWithTheParagraph() throws {
         for builtin in [false, true] {
             for body in [#"g\vspace{3pt}"# + "\n", #"g\vspace*{3pt} "#,
