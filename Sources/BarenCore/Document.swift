@@ -84,6 +84,7 @@ public struct PageRule: Codable, Sendable {
         set { verticalSpecialGluePrefix = newValue.map(VerticalSpecialGluePrefix.init) }
     }
     var rotationAnchorID: String? = nil
+    var pdfLink: PackedPDFLink? = nil
     // Nonpainting shipout nodes use the same translations as surrounding ink.
     // They are removed before a page is exported and are never JSON metadata.
     var deferredIO: Int? = nil
@@ -145,6 +146,8 @@ public struct BarenPage: Codable, Sendable {
     public internal(set) var paths: [PagePath]? = nil
     public internal(set) var images: [PageImage]? = nil
     public internal(set) var dviBoxRanges: [DVIBoxRange]? = nil
+    public internal(set) var pdfLinks: [PDFLinkAnnotation]? = nil
+    var pdfLinkMargin: Int64 = 0
     // Anchors need a chronological order while page cuts and enclosing boxes
     // can still move them. This records why tracking began, not page contents.
     // An order needed only for anchors is omitted from the final public IR.
@@ -153,7 +156,7 @@ public struct BarenPage: Codable, Sendable {
     var pendingHatches: [Int: HatchReference] = [:]
 
     enum CodingKeys: String, CodingKey {
-        case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths, images, dviBoxRanges
+        case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths, images, dviBoxRanges, pdfLinks
     }
 }
 
@@ -515,6 +518,9 @@ public enum Baren {
             }
         }
         for page in document.pages {
+            for link in page.pdfLinks ?? [] where !shippedNames.contains(link.target) {
+                throw BarenError("Unresolved PDF link: \(link.target)")
+            }
             for run in page.runs {
                 guard let target = run.link, target.hasPrefix("#") else { continue }
                 // Preserve conservative String duplicate rejection, but require

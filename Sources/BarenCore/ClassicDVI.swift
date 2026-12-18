@@ -8,6 +8,9 @@ extension PageDocument {
     /// DVI v2 shipout of encoded glyphs, horizontal JFMs, rules and typed dvips paths.
     /// A driver operation with no equivalent in this writer is a diagnostic.
     public func classicDVI() throws -> Data {
+        guard !pages.contains(where: { $0.pdfLinks != nil }) else {
+            throw BarenError("Classic DVI: direct PDF link annotations are unsupported")
+        }
         var writer = ClassicDVIWriter()
         let result = try writer.encode(self)
         guard writer.hyperref?.links == dviHyperrefLinks else {

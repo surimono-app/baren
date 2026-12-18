@@ -38,6 +38,10 @@ struct PDFPageResources {
 
     var reserved = 0
     var lastObject = 0
+    // pdfTeX reserves an annotation object while scanning a start, even
+    // in a discarded box. Copies receive their extra objects at shipout.
+    var linkReservations = 0
+    var lastLink: Int? = 0
     var references: [Kind: Int] = [:]
     var objects: [Int: Object] = [:]
     var hatches: [Int: HatchPattern] = [:]

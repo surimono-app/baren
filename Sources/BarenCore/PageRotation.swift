@@ -136,7 +136,7 @@ enum PageRotation {
     static func resolve(_ pages: inout [BarenPage], imagePaths: [Int: Set<Int>]) throws {
         for index in pages.indices {
             guard pages[index].anchorOnlyPaintOrder
-                || pages[index].rules.contains(where: { $0.pgf?.isPagePlacement == true || $0.rotationAnchorID != nil }) else { continue }
+                || pages[index].rules.contains(where: { $0.pgf?.isPagePlacement == true || $0.rotationAnchorID != nil || $0.pdfLink != nil }) else { continue }
             try resolve(&pages[index], imagePaths: imagePaths[index] ?? [])
         }
     }
@@ -155,7 +155,7 @@ enum PageRotation {
 
     private static func resolve(_ page: inout BarenPage, imagePaths: Set<Int>) throws {
         guard let order = page.paintOrder else {
-            guard !page.rules.contains(where: { $0.pgf?.isPagePlacement == true }) else {
+            guard !page.rules.contains(where: { $0.pgf?.isPagePlacement == true || $0.pdfLink != nil }) else {
                 throw BarenError("Rotation nodes require a physical paint order")
             }
             // Unrotated anchors need no painting order. Their carriers stayed
@@ -173,8 +173,9 @@ enum PageRotation {
         var ruleIndices: [Int] = []
         for rule in page.rules {
             ruleIndices.append(rules.count)
-            if rule.pgf?.isPagePlacement != true && rule.rotationAnchorID == nil { rules.append(rule) }
+            if rule.pgf?.isPagePlacement != true && rule.rotationAnchorID == nil && rule.pdfLink == nil { rules.append(rule) }
         }
+        var links = PDFLinkShipout()
         var anchorIndices: [String: Int] = [:]
         for (index, anchor) in page.anchors.enumerated() {
             guard anchorIndices.updateValue(index, forKey: anchor.id) == nil else { throw BarenError("Duplicate rotation destination anchor: " + anchor.id) }
@@ -300,6 +301,11 @@ enum PageRotation {
                         transform = prior.transform
                         imageMatrix = prior.imageMatrix
                     }
+                } else if let marker = rule.pdfLink {
+                    guard saved.isEmpty else {
+                        throw EngineDiagnostic(point: marker.boundary.source, reason: "PDF link in a graphics transform is unsupported")
+                    }
+                    try links.consume(marker.boundary, atX: rule.xSP, y: rule.ySP, margin: page.pdfLinkMargin)
                 } else if let id = rule.rotationAnchorID {
                     if let index = anchorIndices[id] {
                         let p = try transform.point(rule.xSP, rule.ySP)
@@ -328,6 +334,7 @@ enum PageRotation {
             let reason = saved.last!.scale == nil ? "Unclosed graphics rotation at page boundary" : "Unclosed graphics scale at page boundary"
             throw EngineDiagnostic(point: saved.last!.source, reason: reason)
         }
+        page.pdfLinks = try links.finish()
         page.rules = rules
         page.images = images.isEmpty ? nil : images
         page.paintOrder = page.anchorOnlyPaintOrder && images.isEmpty ? nil : painted

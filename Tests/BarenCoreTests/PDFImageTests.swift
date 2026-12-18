@@ -16,6 +16,20 @@ final class PDFImageTests: XCTestCase {
                                         readerLayout: layout).document
     }
 
+    func testDiscardedAndCopiedLinksReserveObjectsWhenScanned() throws {
+        let link = #"\pdfstartlink goto name{dest}\relax B\pdfendlink "#
+        let image = #"\pdfximage{tile.png}\typeout{ID=\the\pdflastximage/\the\pdflastlink}\noindent\pdfdest name{dest}xyz\relax A"#
+        let initial = #"\typeout{INIT=\the\pdflastlink}"#
+        // Original pdflatex reserves one number per scanned link, even
+        // for a discarded box. Copies don't reserve until physical output.
+        let dropped = try compile(initial + #"\setbox0=\hbox{"# + link + "}" + image)
+        XCTAssertEqual(dropped.messages, ["INIT=0", "ID=2/1"])
+        let copied = try compile(initial + #"\setbox0=\hbox{"# + link + link + #"}\noindent\copy0\box0"# + image)
+        XCTAssertEqual(copied.messages, ["INIT=0", "ID=3/2"])
+        XCTAssertEqual(copied.pages.first?.pdfLinks?.count, 4)
+        XCTAssertThrowsError(try compile(#"\noindent X\newpage\noindent A"# + link + #"\typeout{\the\pdflastlink}"# + image))
+    }
+
     func testPendingBitmapUsesTheSideChosenAtPhysicalOutput() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}\makeatletter\@twosidetrue\makeatother

@@ -89,6 +89,7 @@ public indirect enum EngineEvent: Sendable {
     case pageBreak
     case emptySpecial(SourcePoint)
     case hyperrefSpecial(DVIHyperrefSpecial)
+    case pdfLink(PDFLinkBoundary)
 
     static func positionedSpecial(_ value: PositionedDVISpecial, _ source: SourcePoint) -> Self {
         switch value {

@@ -1,4 +1,4 @@
-public enum PDFMediaAxis: Sendable { case width, height }
+public enum PDFMediaAxis: Sendable { case width, height, linkMargin }
 
 /// Assignments to these pdfTeX primitives have ordinary TeX group scope.
 struct PDFMediaRegisters: Equatable {

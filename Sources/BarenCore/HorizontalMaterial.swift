@@ -29,6 +29,7 @@ enum LayoutMark: Sendable {
     indirect case float(TypesetFloat)
     indirect case pageMark(ColumnMark)
     case positionedSpecial(PositionedDVISpecial)
+    indirect case pdfLink(PDFLinkBoundary)
     case color(DVIColorSpecial)
     indirect case pgf(PGFSpecial)
     case dviPaper(DVIPaperSpecial)
@@ -177,6 +178,15 @@ struct Fragment: Sendable {
     mutating func resolveRule(height: Int64, depth: Int64) {
         guard let spec = verticalRule else { return }
         let up = spec.height ?? height, down = spec.depth ?? depth
+        // Running links take the same parent-box dimensions as a rule,
+        // including edits to a saved box. They never contribute ink.
+        if case .pdfLink(var link) = mark {
+            link.height = up
+            link.depth = down
+            mark = .pdfLink(link)
+            verticalRule = nil
+            return
+        }
         var box = MathBox(widthSP: width)
         if width > 0 && up + down > 0 {
             box.addRule(MathRule(xSP: 0, ySP: -up, widthSP: width, heightSP: up + down))
@@ -271,7 +281,7 @@ struct HorizontalLeaderPacking {
                         throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
                     }
                 }
-                if fragment.formula?.box.rules.contains(where: { $0.rotationAnchorID != nil }) == true {
+                if fragment.formula?.box.rules.contains(where: { $0.rotationAnchorID != nil || $0.pdfLink != nil }) == true {
                     throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
                 }
                 if fragment.formula?.box.rules.contains(where: { $0.dviHyperref != nil }) == true {

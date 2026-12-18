@@ -1,0 +1,183 @@
+/// A named GoTo annotation in page coordinates. The four edges are absolute
+/// so a reader frame can round each edge once. Absence of a PDF appearance
+/// entry is distinct from explicitly selecting a zero-width border.
+public struct PDFLinkAnnotation: Codable, Equatable, Sendable {
+    public struct Appearance: Codable, Equatable, Sendable {
+        public internal(set) var borderWidthBP: Int?
+        public internal(set) var highlight: String?
+        public internal(set) var color: [Double]?
+        public internal(set) var flags: Int?
+    }
+
+    public let target: String
+    public let leftSP, topSP, rightSP, bottomSP: Int64
+    public let appearance: Appearance
+
+    func mapEdges(_ transform: (Int64) -> Int64) -> Self {
+        Self(target: target, leftSP: transform(leftSP), topSP: transform(topSP),
+             rightSP: transform(rightSP), bottomSP: transform(bottomSP), appearance: appearance)
+    }
+
+    static func validName(_ name: String) -> Bool {
+        !name.isEmpty && name.utf8.count <= 256 &&
+            !["pages", "baren-paper-style", "baren-document", "baren-document-view"].contains(name) &&
+            name.utf8.allSatisfy { byte in
+                switch byte {
+                // hyperref uses a literal '*' for unnumbered headings.
+                case 42, 45, 46, 48...57, 58, 65...90, 95, 97...122: return true
+                default: return false
+                }
+            }
+    }
+}
+
+extension PDFLinkAnnotation.Appearance {
+    static func parse(_ text: String) -> Self? {
+        guard let words = PDFWords.read(text) else { return nil }
+        var remaining = words[...], result = Self()
+        func take(_ word: String) -> Bool {
+            guard remaining.first == word else { return false }
+            remaining.removeFirst()
+            return true
+        }
+        func component() -> Double? {
+            guard let token = remaining.popFirst(), token.utf8.count <= 16,
+                  token.utf8.allSatisfy({ $0 == 46 || (48...57).contains($0) }),
+                  let value = Double(token), (0...1).contains(value) else { return nil }
+            return value
+        }
+        while let key = remaining.popFirst() {
+            switch key {
+            case "/Border" where result.borderWidthBP == nil:
+                guard take("["), take("0"), take("0"), let width = remaining.popFirst(),
+                      width == "0" || width == "1", take("]") else { return nil }
+                result.borderWidthBP = width == "0" ? 0 : 1
+            case "/H" where result.highlight == nil:
+                guard let value = remaining.popFirst(), ["/N", "/I", "/O", "/P"].contains(value) else { return nil }
+                result.highlight = String(value.dropFirst())
+            case "/C" where result.color == nil:
+                guard take("["), let red = component(), let green = component(), let blue = component(),
+                      take("]") else { return nil }
+                result.color = [red, green, blue]
+            case "/F" where result.flags == nil:
+                guard take("4") else { return nil }
+                result.flags = 4
+            default: return nil
+            }
+        }
+        return result
+    }
+}
+
+// Two adjacent hboxes can have identical baselines and dimensions.
+// pdfTeX creates a separate rectangle in each box for a running link.
+// Give only boxes with a link an identity, and reject a span that would
+// require continuation rectangles instead of fusing them into one hit.
+final class PDFLinkBox: Sendable, Equatable {
+    static func == (lhs: PDFLinkBox, rhs: PDFLinkBox) -> Bool { lhs === rhs }
+}
+
+extension Fragment {
+    mutating func bindPDFLink(to owner: inout PDFLinkBox?) {
+        guard case .pdfLink(var boundary) = mark, boundary.box == nil else { return }
+        if owner == nil { owner = PDFLinkBox() }
+        boundary.box = owner
+        mark = .pdfLink(boundary)
+    }
+}
+
+/// A link is a pair of nonpainting whatsits. Both positions follow the
+/// containing box, including glue, copies and any subsequent page break.
+public struct PDFLinkBoundary: Sendable, Equatable {
+    struct Start: Sendable, Equatable {
+        let target: String
+        let appearance: PDFLinkAnnotation.Appearance
+    }
+    let start: Start?
+    let source: SourcePoint
+    var box: PDFLinkBox?
+    var height: Int64?
+    var depth: Int64?
+}
+
+extension EngineJob {
+    func scanPDFLink(start: Bool, at source: SourcePoint) throws -> PDFLinkBoundary {
+        guard document, !isPackingStandardOutputLayer, !isPackingRunningHead,
+              !isPackingRunningPageMaterial, !inMathMode, try inHorizontalList() else {
+            throw fail("A PDF link requires a horizontal list", at: source)
+        }
+        guard start else { return PDFLinkBoundary(start: nil, source: source) }
+        // Reserve before expanding the attributes. The previous last-link
+        // number remains visible to the scanner until the action is complete.
+        guard pdfResources.linkReservations < 65_535 else {
+            throw fail("PDF link reservation limit exceeded", at: source)
+        }
+        let number: Int?
+        if pageProbe?.physicalShipoutCount == 0, !dviOutput.firstHookChecked, pdfCatalogView?.destination == nil {
+            number = pdfResources.reserved + pdfResources.linkReservations + pdfImages.count +
+                pdfResources.hatches.count + pdfResources.objectStreamCount(including: pdfImages.written) + 1
+        } else { number = nil }
+        pdfResources.linkReservations += 1
+        let style = try glueKeyword("attr") ? try expandedPDFText() : ""
+        guard let appearance = PDFLinkAnnotation.Appearance.parse(style) else {
+            throw fail("Unsupported PDF link attributes", at: source)
+        }
+        guard try glueKeyword("goto"), try glueKeyword("name") else {
+            throw fail("Unsupported PDF link action or dimensions", at: source)
+        }
+        let target = try expandedPDFText()
+        guard PDFLinkAnnotation.validName(target) else {
+            throw fail("Unsupported PDF link destination name", at: source)
+        }
+        // The optional window keywords consume leading spaces even when
+        // absent. Both require an external file action in pdfTeX.
+        guard try !glueKeyword("newwindow"), try !glueKeyword("nonewwindow") else {
+            throw fail("Unsupported window option on a local PDF link", at: source)
+        }
+        pdfResources.lastLink = number
+        return PDFLinkBoundary(start: .init(target: target, appearance: appearance), source: source)
+    }
+}
+
+/// Keep the instruction out of the inline size of ordinary page rules.
+final class PackedPDFLink: Sendable, Equatable {
+    static func == (lhs: PackedPDFLink, rhs: PackedPDFLink) -> Bool { lhs.boundary == rhs.boundary }
+    let boundary: PDFLinkBoundary
+    init(_ boundary: PDFLinkBoundary) { self.boundary = boundary }
+}
+
+struct PDFLinkShipout {
+    private var pending: (start: PDFLinkBoundary.Start, x: Int64, y: Int64, height: Int64, depth: Int64, box: PDFLinkBox?, point: SourcePoint)?
+    private var result: [PDFLinkAnnotation] = []
+
+    mutating func consume(_ node: PDFLinkBoundary, atX x: Int64, y: Int64, margin: Int64) throws {
+        guard let height = node.height, let depth = node.depth else {
+            throw EngineDiagnostic(point: node.source, reason: "Missing PDF link box dimensions")
+        }
+        if let start = node.start {
+            guard pending == nil else { throw EngineDiagnostic(point: node.source, reason: "Unsupported nested PDF links") }
+            pending = (start, x, y, height, depth, node.box, node.source)
+            return
+        }
+        guard let open = pending else {
+            throw EngineDiagnostic(point: node.source, reason: "PDF link end without a shipped start")
+        }
+        guard open.box == node.box, open.y == y, open.height == height, open.depth == depth else {
+            throw EngineDiagnostic(point: node.source, reason: "PDF link crosses unsupported lines or boxes")
+        }
+        let left = open.x - margin, right = x + margin, top = y - height - margin, bottom = y + depth + margin
+        guard left < right, top < bottom, result.count < 65_535 else {
+            throw EngineDiagnostic(point: node.source, reason: "Invalid PDF link rectangle or too many links")
+        }
+        result.append(PDFLinkAnnotation(target: open.start.target, leftSP: left, topSP: top, rightSP: right,
+                                        bottomSP: bottom, appearance: open.start.appearance))
+        pending = nil
+    }
+
+    func finish() throws -> [PDFLinkAnnotation]? {
+        if let open = pending {
+            throw EngineDiagnostic(point: open.point, reason: "Unclosed PDF link at page boundary")
+        }
+        return result.isEmpty ? nil : result
+    }
+}

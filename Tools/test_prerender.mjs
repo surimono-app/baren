@@ -221,6 +221,33 @@ test('invalid PNG payloads, placements and missing paint operations are rejected
   await assert.rejects(render({...leaf,images:[],paintOrder:[]}), /Unused PNG/);
 });
 
+test('direct PDF links preserve the annotation edges and a forward destination without splitting the text', async () => {
+  const edge = {target:'Hfootnote.1', leftSP:5*pt+1, topSP:8*pt+2, rightSP:13*pt+2, bottomSP:15*pt+3,
+    appearance:{borderWidthBP:1, color:[1,0,0], highlight:'I'}};
+  const page = {widthSP:200*pt, heightSP:100*pt, anchors:[], runs:[], rules:[]};
+  const linked = l => wrap({...doc, pages:[{...page, pdfLinks:[l]},
+    {...page, anchors:[{id:'Hfootnote.1', xSP:pt, ySP:pt}]}]});
+  const html = await prerenderHTML(linked(edge));
+  assert.match(html, /href="#Hfootnote\.1"/);
+  assert.match(html, /aria-label="Go to page 2"/);
+  assert.match(html, /data-baren-pdf-link=/);
+  assert.match(html, /data-baren-pdf-anchor-sp="65536 65536"/);
+  assert.match(html, /stroke="rgb\(255,0,0\)"/);
+  const rect = html.match(/<rect [^>]*class="baren-pdf-hit"[^>]*>/)[0];
+  for (const [attr, sp] of Object.entries({x:edge.leftSP, y:edge.topSP, width:8*pt+1, height:7*pt+1})) {
+    assert.ok(rect.includes(attr + '="' + sp/pt + '"'));
+  }
+  assert.match(html, /@media print\{\.baren-pdf-hit:not\(\.baren-print-link\)\{stroke:none\}\}/);
+  const print = await prerenderHTML(linked({...edge, appearance:{...edge.appearance, flags:4}}));
+  assert.match(print, /class="baren-pdf-hit baren-print-link"/);
+  const none = await prerenderHTML(linked({...edge, appearance:{borderWidthBP:0}}));
+  assert.match(none, /stroke="none"/);
+  for (const change of [{target:'missing'}, {target:'https://example.org'}, {topSP:16*pt}, {leftSP:1.5},
+    {appearance:{flags:8}}, {appearance:{color:[1,2,3]}}, {appearance:{highlight:'X'}}, {action:'external'}]) {
+    await assert.rejects(prerenderHTML(linked({...edge, ...change})), /Invalid (?:sp: )?PDF link/);
+  }
+});
+
 test('hdvips URI links keep the literal target and reject mixed or unsafe fields', async () => {
   const mark = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
   const sample = (uri, override = {}) => {

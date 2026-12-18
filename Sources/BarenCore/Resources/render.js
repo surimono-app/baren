@@ -51,6 +51,50 @@
     if (s.startsWith("#")) return s.length > 1 ? "#" + encodeURIComponent(s.slice(1)) : null;
     return /^(https?:\/\/|mailto:)/i.test(s) ? s : null;
   };
+  // Direct-PDF edges are already in the same top-down frame as the page.
+  // Do not infer a link's height from the glyph outlines or split the text.
+  function directPDFLinks(doc, hasPDFLinks) {
+    const targets = new Map();
+    if (hasPDFLinks) {
+      doc.pages.forEach((p, index) => {
+        for (const a of p.anchors || []) {
+          if (typeof a.id !== "string" || targets.has(a.id)) throw new Error("Invalid PDF link target table");
+          targets.set(a.id, index + 1);
+        }
+      });
+    }
+    return (svg, links) => {
+      if (links === undefined) return;
+      if (!Array.isArray(links) || !links.length || links.length > 65535) throw new Error("Invalid PDF links");
+      for (const link of links) {
+        const {target, appearance, leftSP, topSP, rightSP, bottomSP} = link || {};
+        const {borderWidthBP = 1, color = [0, 0, 0], highlight = "I", flags} = appearance || {};
+        const page = targets.get(target);
+        if (!page || typeof target !== "string" || !target.length || target.length > 256 ||
+            /[^A-Za-z0-9*:._-]/.test(target) ||
+            ["pages", "baren-document", "baren-document-view", "baren-paper-style"].includes(target) ||
+            !appearance || typeof appearance !== "object" || Array.isArray(appearance) ||
+            Object.keys(appearance).some(k => !["borderWidthBP", "color", "highlight", "flags"].includes(k)) ||
+            Object.keys(link).some(k => !["target", "appearance", "leftSP", "topSP", "rightSP", "bottomSP"].includes(k)) ||
+            ![0, 1].includes(borderWidthBP) || !["N", "I", "O", "P"].includes(highlight) ||
+            (flags !== undefined && flags !== 4) || !Array.isArray(color) || color.length !== 3 ||
+            color.some(value => !Number.isFinite(value) || value < 0 || value > 1)) {
+          throw new Error("Invalid PDF link");
+        }
+        const left = unit(leftSP, "PDF link left"), top = unit(topSP, "PDF link top");
+        const width = unit(rightSP, "PDF link right") - left, height = unit(bottomSP, "PDF link bottom") - top;
+        if (width <= 0 || height <= 0) throw new Error("Invalid PDF link rectangle");
+        const href = "#" + encodeURIComponent(target);
+        const a = make("a", {href, "aria-label":"Go to page " + page, "data-baren-pdf-link":JSON.stringify(link)});
+        a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
+        const stroke = borderWidthBP ? "rgb(" + color.map(c => Math.round(c * 255)).join(",") + ")" : "none";
+        a.append(make("rect", {x:left, y:top, width, height, fill:"transparent", "pointer-events":"all",
+          stroke, "stroke-width":borderWidthBP * PT_PER_IN / 72, class:flags === 4 ? "baren-pdf-hit baren-print-link" : "baren-pdf-hit"}));
+        svg.append(a);
+      }
+    };
+  }
+
   // Named destinations from the 600 dpi driver use PDF coordinates and
   // arbitrary byte names. Reserve separate, safe fragment ids. Keep a map
   // back to the exact bytes (including the empty name) on each SVG target.
@@ -295,6 +339,8 @@
     }
     const occupiedIDs = new Set(doc.pages.flatMap(page => (page.anchors || []).map(anchor => String(anchor.id))));
     const driver = driverTargets(doc, occupiedIDs);
+    const hasPDFLinks = doc.pages.some(p => p.pdfLinks !== undefined);
+    const addPDFLinks = directPDFLinks(doc, hasPDFLinks);
     // Put each original PNG in one definition. A manuscript may ship an
     // object many times. Never copy a data URL for each placement.
     const rasters = new Map();
@@ -360,6 +406,9 @@
       sheet.append(svg);
       for (const a of page.anchors || []) {
         const anchor = make("g", {id: String(a.id), transform:"translate(" + unit(a.xSP,"x") + " " + unit(a.ySP,"y") + ")"});
+        // A direct PDF uses the same TeX coordinate frame for every
+        // destination, including those with no incoming link on this page.
+        if (hasPDFLinks) anchor.setAttribute("data-baren-pdf-anchor-sp", a.xSP + " " + a.ySP);
         svg.append(anchor);
       }
       for (const {id, row} of driver.targets.get(idx + 1) || []) {
@@ -701,6 +750,7 @@
       if (placed.size !== images.length) throw new Error("Missing image in paint order");
       retainEmptyPrintLines();
       for (const hit of hitAreas) addLink(hit);
+      addPDFLinks(svg, page.pdfLinks);
       output.append(sheet);
     });
     if (rasters.size !== Object.keys(rasterTable).length) throw new Error("Unused PNG resource");
@@ -710,7 +760,9 @@
     const css = s => "size:" + s.w/PT_PER_IN + "in " + s.h/PT_PER_IN + "in;margin:0";
     const fontCSS = [...fontStyles.values()].join("\n") +
       ".baren-print-glyph{display:none}@media print{.baren-screen-glyph{display:none}.baren-print-glyph{display:inline}}";
-    const documentCSS = fontCSS + (doc.dviHyperrefLinks ? "@media print{.baren-hdvips-hit{stroke:none}}" : "") +
+    const documentCSS = fontCSS +
+      (hasPDFLinks ? "@media print{.baren-pdf-hit:not(.baren-print-link){stroke:none}}" : "") +
+      (doc.dviHyperrefLinks ? "@media print{.baren-hdvips-hit{stroke:none}}" : "") +
       (sizes.size === 0 ? "" : "@page{" + css(sizes.values().next().value) + "}" +
       [...sizes.values()].map(s => "@page " + s.name + "{" + css(s) + "}").join(""));
     style.textContent = documentCSS;

@@ -64,6 +64,14 @@ const result = pages.map((page,index) => {
             }
             link.hdvipsLink = data;
         }
+        if (a.hasAttribute('data-baren-pdf-link')) {
+            const data = JSON.parse(a.getAttribute('data-baren-pdf-link'));
+            if (link.hdvipsLink || !data || typeof data.target !== 'string' ||
+                href !== '#' + encodeURIComponent(data.target) ||
+                !document.getElementById(data.target)?.hasAttribute('data-baren-pdf-anchor-sp'))
+                throw Error('Invalid PDF link target');
+            link.pdfLink = data;
+        }
         return link;
     });
     const anchors = Array.from(page.querySelectorAll('[id]'), el => {
@@ -73,7 +81,15 @@ const result = pages.map((page,index) => {
             const matrix = el.getScreenCTM();
             if (matrix) { x = matrix.e; y = matrix.f; }
         }
-        return {id:el.id, x:x-box.left, y:y-box.top};
+        const anchor = {id:el.id, x:x-box.left, y:y-box.top};
+        const raw = el.getAttribute('data-baren-pdf-anchor-sp');
+        if (raw !== null) {
+            const xy = raw.split(' ').map(Number);
+            if (xy.length !== 2 || xy.join(' ') !== raw || !xy.every(Number.isSafeInteger))
+                throw Error('Invalid PDF link destination');
+            anchor.pdfSP = xy;
+        }
+        return anchor;
     });
     const driverDestinations = Array.from(page.querySelectorAll('[data-baren-dest-hex]'), el => {
         const bp = name => {
@@ -100,7 +116,9 @@ const result = pages.map((page,index) => {
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
         hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
         hdvipsNavigation:JSON.parse(page.getAttribute('data-baren-hdvips-navigation')),
-        namedDestinations: (metrics?.anchors || []).map(anchor => anchor.id),
+        namedDestinations: metrics?.anchors?.map(anchor => anchor.id) ??
+            anchors.filter(anchor => anchor.pdfSP).map(anchor => anchor.id),
+        mediaHeightSP:metrics?.mediaHeightSP ?? metrics?.heightSP,
         logicalWidthBP:metrics ? toBP(metrics.widthSP) : box.width*.75,
         logicalHeightBP:metrics ? toBP(metrics.heightSP) : box.height*.75,
         mediaWidthBP:metrics ? toBP(metrics.mediaWidthSP ?? metrics.widthSP) : box.width*.75,
@@ -112,6 +130,7 @@ const heightBP = 3 * Math.ceil((Math.max(...result.map(p => p.height)) * .75 + 1
 const printStyle = document.createElement('style');
 printStyle.textContent = '@media print { @page { size: '+widthBP+'pt '+heightBP+'pt; margin:0; } ' +
     'html, body {width:'+widthBP+'pt!important; min-width:'+widthBP+'pt!important;}' +
+    '.baren-pdf-hit{stroke:none!important;}' +
     '[data-baren-page]{page:auto!important;break-before:auto!important;page-break-before:auto!important;' +
     'break-after:auto!important;page-break-after:auto!important;}'+
     '[data-baren-page]+[data-baren-page]{break-before:page!important;page-break-before:always!important;} }';
@@ -932,6 +951,69 @@ def install_driver_link(writer, index, data, names):
     written[NameObject('/Border')] = ArrayObject(FloatObject(n) for n in (0, 0, width))
 
 
+def pdftex_bp(sp):
+    """pdfTeX divide_scaled(..., one_hundred_bp, 5), in thousandths of a bp."""
+    return (-1 if sp < 0 else 1) * ((abs(sp) * 100000 + 3289088) // 6578176) / 1000
+
+
+def pdftex_point(x, y, height):
+    # PageCoordinateOrigin.texPosition: the driver's rounded inch is one sp
+    # larger than the inch scanned by TeX. Convert before flipping the y axis.
+    if (type(height) is not int or not 0 < height <= 4000 * 65536
+            or any(type(n) is not int or abs(n) > 2 ** 40 for n in (x, y))):
+        raise ValueError('Invalid PDF link coordinates')
+    return pdftex_bp(x - 1), pdftex_bp(height - (y - 1))
+
+
+def install_pdftex_link(writer, index, link, targets, height):
+    """Preserve the named GoTo action and only the explicitly specified attributes."""
+    from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject,
+                               NumberObject, RectangleObject, TextStringObject)
+    from urllib.parse import quote
+
+    data = link['pdfLink']
+    error = 'Invalid PDF link annotation'
+    if (not isinstance(data, dict) or 'hdvipsLink' in link
+            or set(data) != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
+        raise ValueError(error)
+    name, style = data['target'], data['appearance']
+    if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9*:._-]{1,256}', name)
+            or name in ('pages', 'baren-document', 'baren-document-view', 'baren-paper-style')
+            or name not in targets or link['href'] != '#' + quote(name, safe='*')
+            or not isinstance(style, dict) or set(style) - {'borderWidthBP', 'highlight', 'color', 'flags'}):
+        raise ValueError(error)
+    left, top = pdftex_point(data['leftSP'], data['topSP'], height)
+    right, bottom = pdftex_point(data['rightSP'], data['bottomSP'], height)
+    if data['leftSP'] >= data['rightSP'] or data['topSP'] >= data['bottomSP']:
+        raise ValueError(error)
+    annotation = DictionaryObject({
+        NameObject('/Type'): NameObject('/Annot'), NameObject('/Subtype'): NameObject('/Link'),
+        NameObject('/Rect'): RectangleObject((left, bottom, right, top)),
+        NameObject('/A'): DictionaryObject({NameObject('/S'): NameObject('/GoTo'),
+                                          NameObject('/D'): TextStringObject(name)}),
+    })
+    if 'borderWidthBP' in style:
+        width = style['borderWidthBP']
+        if type(width) is not int or width not in (0, 1):
+            raise ValueError(error)
+        annotation[NameObject('/Border')] = ArrayObject(NumberObject(n) for n in (0, 0, width))
+    if 'highlight' in style:
+        if style['highlight'] not in ('N', 'I', 'O', 'P'):
+            raise ValueError(error)
+        annotation[NameObject('/H')] = NameObject('/' + style['highlight'])
+    if 'flags' in style:
+        if type(style['flags']) is not int or style['flags'] != 4:
+            raise ValueError(error)
+        annotation[NameObject('/F')] = NumberObject(4)
+    if 'color' in style:
+        color = style['color']
+        if (not isinstance(color, list) or len(color) != 3
+                or not all(type(n) in (int, float) and 0 <= n <= 1 for n in color)):
+            raise ValueError(error)
+        annotation[NameObject('/C')] = ArrayObject(FloatObject(n) for n in color)
+    writer.add_annotation(page_number=index, annotation=annotation)
+
+
 def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     """Keep WebKit's page streams; restore page boundaries and navigable links."""
     try:
@@ -963,6 +1045,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     if 'pdf_glyph_unicode_plan' in report:
         report['pdf_glyph_unicode_applied'] = glyph_summary
     destinations = {}
+    pdf_targets = set()
     tops = []
     for index, (page, measured) in enumerate(zip(writer.pages,pages)):
         old = page.mediabox
@@ -988,7 +1071,15 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
         for anchor in measured.get('anchors', []):
             if anchor['id'] in destinations:
                 raise ValueError('Duplicate destination: ' + anchor['id'])
-            destinations[anchor['id']] = (index, anchor['x']*.75, h-anchor['y']*.75)
+            if 'pdfSP' in anchor:
+                xy = anchor['pdfSP']
+                if anchor['id'] not in names or not isinstance(xy, list) or len(xy) != 2:
+                    raise ValueError('Invalid PDF link destination')
+                x, y = pdftex_point(*xy, measured.get('mediaHeightSP'))
+                pdf_targets.add(anchor['id'])
+                destinations[anchor['id']] = (index, x, y)
+            else:
+                destinations[anchor['id']] = (index, anchor['x']*.75, h-anchor['y']*.75)
     # Only compiler-declared targets become public PDF destinations. Other DOM
     # ids (including SVG clip paths) are still available for local HTML links.
     if names:
@@ -1032,11 +1123,16 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
                 item for item in page['/Annots'] if item.get_object().get('/Subtype') != '/Link'
             )
     driver_names = {item['nameHex']: i for i, page in enumerate(pages) for item in page.get('driverDestinations', [])}
-    links = driver_links = 0
+    links = driver_links = pdf_links = 0
     for index, measured in enumerate(pages):
         left, top = tops[index]
         for link in measured['links']:
             href = link['href']
+            if 'pdfLink' in link:
+                install_pdftex_link(writer, index, link, pdf_targets, measured.get('mediaHeightSP'))
+                links += 1
+                pdf_links += 1
+                continue
             if 'hdvipsLink' in link:
                 payload = link['hdvipsLink']
                 valid_target = (payload['uri'] == href if isinstance(payload, dict) and 'uri' in payload
@@ -1076,6 +1172,8 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
         writer.write(stream)
     if driver_links:
         report['pdf_hdvips_links'] = driver_links
+    if pdf_links:
+        report['pdf_pdftex_links'] = pdf_links
     report['pdf_link_annotations'] = links
     report['pdf_pages'] = len(pages)
 

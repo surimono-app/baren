@@ -119,6 +119,9 @@ extension EngineJob {
             if name == "pdfdestmargin" { try observePDFDestinationFeature(.margin, at: point) }
             if name == "pdflinkmargin" { try observePDFDestinationFeature(.linkMargin, at: point) }
         }
+        if engineProfile == .pdfTeX, name == "pdflinkmargin" {
+            emit(.pdfMedia(axis: .linkMargin, value: d, global: global))
+        }
         if engineProfile.usesPDFTeXFormat, name == "pdfpagewidth" || name == "pdfpageheight" {
             let key = name == "pdfpagewidth" ? \PDFMediaRegisters.width : \PDFMediaRegisters.height
             state.explicitPDFMedia[keyPath: key] = d
@@ -432,6 +435,9 @@ extension EngineJob {
         if localSpanningSettings.remove(saved.count + 1) != nil { spanningSettingsDirty = true }
         if state.explicitPDFMedia.width != previous.explicitPDFMedia.width {
             emit(.pdfMedia(axis: .width, value: previous.explicitPDFMedia.width, global: false))
+        }
+        if engineProfile == .pdfTeX, state.dimensions["pdflinkmargin"] != previous.dimensions["pdflinkmargin"] {
+            emit(.pdfMedia(axis: .linkMargin, value: previous.dimensions["pdflinkmargin"], global: false))
         }
         if state.explicitPDFMedia.height != previous.explicitPDFMedia.height {
             emit(.pdfMedia(axis: .height, value: previous.explicitPDFMedia.height, global: false))
@@ -1593,6 +1599,9 @@ extension EngineJob {
             let value = try integer()
             state[keyPath: key] = value
             if global { for i in saved.indices { saved[i][keyPath: key] = value } }
+        case "pdfstartlink", "pdfendlink":
+            guard engineProfile == .pdfTeX else { throw fail("PDF links require direct PDF output", at: t.point) }
+            emit(.pdfLink(try scanPDFLink(start: name == "pdfstartlink", at: t.point)))
         case "pdfdest" where engineProfile == .pdfTeX:
             let id = try scanPDFDestination(at: t.point)
             if try !queueExplicitOutputNode(.destination(id, t.point), at: t.point) {

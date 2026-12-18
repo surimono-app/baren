@@ -1,0 +1,114 @@
+"""Check direct PDF named GoTo actions independently of the CSS layout grid."""
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('baren_pdftex_links', ROOT / 'Sources/BarenCLI/Resources/webkit_pdf.py')
+bridge = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bridge)
+
+
+class PDFTeXLinkTests(unittest.TestCase):
+    def setUp(self):
+        from pypdf import PdfWriter
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.raw = Path(folder.name) / 'raw.pdf'
+        self.output = Path(folder.name) / 'output.pdf'
+        writer = PdfWriter()
+        for _ in range(2):
+            writer.add_blank_page(width=600, height=844)
+        writer.write(self.raw)
+        # Measured integer edges from pdfTeX's single-line link with a 1pt
+        # margin. DOM rectangles here are deliberately unusable for printing.
+        self.data = dict(target='part*:test', leftSP=10163035, rightSP=10621788, topSP=8351691,
+                         bottomSP=8930591, appearance=dict(borderWidthBP=0, color=[1, 0, 0], highlight='I', flags=4))
+        self.record = dict(href='#part*%3Atest', pdfLink=self.data, rect=[0, 0, 0, 0])
+        page = dict(width=790, height=1110, mediaHeightBP=55380990 / 65536 * 72 / 72.27, mediaHeightSP=55380990)
+        self.report = dict(pages=[
+            dict(page, anchors=[], links=[self.record]),
+            dict(page, anchors=[dict(id='part*:test', x=0, y=0, pdfSP=[8799519, 9651487])],
+                 links=[], namedDestinations=['part*:test']),
+        ])
+
+    def write(self):
+        from pypdf import PdfReader
+        bridge.finalize_logical_pdf(self.raw, self.output, self.report)
+        return PdfReader(self.output)
+
+    def test_cross_page_target_uses_tex_coordinates_and_physical_sheet(self):
+        self.check_cross_page_target()
+
+    def check_cross_page_target(self):
+        doc = self.write()
+        self.assertEqual(self.report['pdf_link_annotations'], 1)
+        self.assertEqual(self.report['pdf_pdftex_links'], 1)
+        link = doc.pages[0]['/Annots'][0].get_object()
+        self.assertNotIn('/Dest', link)
+        self.assertEqual(link['/A'], {'/S': '/GoTo', '/D': 'part*:test'})
+        self.assertEqual(link['/Rect'], [154.496, 706.129, 161.47, 714.929])
+        self.assertEqual(link['/H'], '/I')
+        self.assertEqual(link['/F'], 4)
+        self.assertEqual(link['/C'], [1, 0, 0])
+        self.assertEqual(link['/Border'], [0, 0, 0])
+        target = doc.named_destinations['part*:test']
+        self.assertEqual(doc.get_destination_page_number(target), 1)
+        self.assertEqual([target.left, target.top], [133.768, 695.17])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is required to run the page measurement callback')
+    def test_static_html_measurement_keeps_named_target_without_page_json(self):
+        # Static HTML only has the sheet, <a> and <g> attributes. Execute the
+        # real WebKit callback and feed its JSON into the normal PDF writer.
+        program = r"""
+const {body, data} = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const measure = new Function('document', 'requestAnimationFrame', 'inspectSelection', body);
+global.SVGGraphicsElement = class {};
+const box = () => ({left:0, top:0, width:790, height:1110, right:790, bottom:1110});
+const node = attrs => ({id:attrs.id, getBoundingClientRect:box, hasAttribute:k => k in attrs,
+                       getAttribute:k => attrs[k] ?? null});
+const a = node({href:'#part*%3Atest', 'data-baren-pdf-link':JSON.stringify(data)});
+const dest = node({id:data.target, 'data-baren-pdf-anchor-sp':'8799519 9651487'});
+const pages = [{'a':[a]}, {'[id]':[dest]}].map(children => ({
+    ...node({'data-baren-sheet-sp':'39000000 52099153 39000000 55380990'}),
+    querySelectorAll:q => children[q] ?? []
+}));
+const doc = {fonts:[], images:[], documentElement:{dataset:{}},
+    querySelectorAll:q => q === '[data-baren-page]' ? pages : [],
+    getElementById:id => id === dest.id ? dest : null, head:{append() {}}, createElement:() => ({})};
+measure(doc, done => done(), false).then(report => console.log(report));
+"""
+        result = subprocess.run(['node', '-e', program], text=True, capture_output=True, timeout=15, check=True,
+                                input=json.dumps(dict(body=bridge.MEASURE_PAGES, data=self.data)))
+        self.report = json.loads(result.stdout)
+        self.check_cross_page_target()
+
+    def test_absent_attributes_stay_absent(self):
+        self.data['appearance'] = {}
+        link = self.write().pages[0]['/Annots'][0].get_object()
+        self.assertFalse({'/F', '/H', '/Border', '/C', '/Dest'} & set(link))
+
+    def test_only_the_supported_goto_shape_is_accepted(self):
+        for changes in [dict(uri='x'), dict(topSP=True), dict(leftSP=10163035.25), dict(rightSP=10163035),
+                        dict(bottomSP=8351691), dict(topSP=2**40 + 1), dict(target='missing'), dict(target='pages'),
+                        dict(appearance=[]), dict(appearance={'/A': {}}), dict(appearance=dict(flags=True)),
+                        dict(appearance=dict(flags=8)), dict(appearance=dict(borderWidthBP=True)),
+                        dict(appearance=dict(borderWidthBP=2)), dict(appearance=dict(highlight='X')),
+                        dict(appearance=dict(color=[0, 1])), dict(appearance=dict(color=[0, None, 1])),
+                        dict(appearance=dict(color=[True, 0, 0])), dict(appearance=dict(color=[float('nan'), 1, 1]))]:
+            self.record['pdfLink'] = dict(self.data, **changes)
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'Invalid PDF link'):
+                self.write()
+        self.record['pdfLink'] = self.data
+        for changes in [dict(href='https://example.org/'), dict(href='#other'), dict(hdvipsLink={})]:
+            self.report['pages'][0]['links'] = [dict(self.record, **changes)]
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'Invalid PDF link'):
+                self.write()
+        self.report['pages'][0]['links'] = [self.record]
+        self.report['pages'][1]['anchors'][0].pop('pdfSP')
+        with self.assertRaisesRegex(ValueError, 'Invalid PDF link'):
+            self.write()
