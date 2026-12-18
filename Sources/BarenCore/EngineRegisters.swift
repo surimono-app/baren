@@ -131,6 +131,11 @@ extension EngineJob {
         if case .characterConstant(let code)? = getMeaning(token) { return code }
         if case .japaneseCharacterConstant(let code)? = getMeaning(token) { return code }
         switch primitiveName(token) {
+        case "pdflastlink" where engineProfile == .pdfTeX:
+            guard let number = pdfResources.lastLink else {
+                throw fail("PDF link object number is unavailable after shipout or a catalog open action", at: token.point)
+            }
+            return number
         case "pdflastobj" where engineProfile == .pdfTeX: return pdfResources.lastObject
         case "pdflastximage" where engineProfile == .pdfTeX: return pdfImages.lastImage
         case "pdflastximagepages" where engineProfile == .pdfTeX: return pdfImages.lastImage == 0 ? 0 : 1

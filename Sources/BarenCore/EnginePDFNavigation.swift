@@ -35,15 +35,7 @@ extension EngineJob {
             throw fail("Unsupported PDF destination context", at: source)
         }
         let name = try expandedPDFText()
-        guard !name.isEmpty, name.utf8.count <= 256,
-              !["pages", "baren-paper-style", "baren-document", "baren-document-view"].contains(name),
-              name.utf8.allSatisfy({ byte in
-                  switch byte {
-                  // hyperref uses a literal '*' for unnumbered headings (section*.1).
-                  case 42, 45, 46, 48...57, 58, 65...90, 95, 97...122: return true
-                  default: return false
-                  }
-              }), try glueKeyword("xyz"), try !glueKeyword("zoom") else {
+        guard PDFLinkAnnotation.validName(name), try glueKeyword("xyz"), try !glueKeyword("zoom") else {
             throw fail("Unsupported PDF named destination", at: source)
         }
         try observePDFDestinationFeature(.target, at: source)

@@ -8,6 +8,7 @@ struct ParagraphLinePlacement {
     private var adjustment: LineGlueAdjustment?
     private let initial: LineGlueAdjustment?
     private let margins: RomanMarginPacking?
+    private var linkBox: PDFLinkBox?
 
     init(line: ParagraphLinePlan.Line, origin: Int64, leftSkip: TeXGlue) throws {
         initial = line.adjustment
@@ -36,6 +37,7 @@ struct ParagraphLinePlacement {
     mutating func place(_ original: Fragment, height: Int64, depth: Int64) throws
         -> (fragment: Fragment, x: Int64, width: Int64) {
         var fragment = original
+        if fragment.verticalRule != nil { fragment.bindPDFLink(to: &linkBox) }
         fragment.resolveRule(height: height, depth: depth)
         if fragment.formula != nil, var live = adjustment {
             try fragment.packInlineMath(using: &live)

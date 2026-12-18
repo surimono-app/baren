@@ -226,7 +226,7 @@ struct PGFDriver {
                 }
                 if picture || !pdfStack.isEmpty {
                     guard state.pdfHatch == nil else { throw error("PDF hatch on a rule is unsupported") }
-                    guard marker.rotationAnchorID == nil, marker.documentView == nil,
+                    guard marker.rotationAnchorID == nil, marker.pdfLink == nil, marker.documentView == nil,
                           marker.dviPaper == nil, marker.positionedSpecial == nil, marker.deferredIO == nil, !marker.savesPosition else {
                         throw error("Positioned metadata inside a PGF text box is unsupported")
                     }

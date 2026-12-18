@@ -43,6 +43,7 @@ struct ParagraphLayout {
     private var japaneseParagraphSettingsWereUsed = false
     private var japaneseParagraphSettings = JapaneseSpacing(latinCodes: [:], japaneseCodes: [:])
     private var pdfMedia = PDFMediaRegisters()
+    private var pdfLinkMargin: Int64 = 0
     private var paperWidth = 360 * sp
     private var paperHeight = 220 * sp
     private var textWidth = 300 * sp
@@ -735,7 +736,7 @@ struct ParagraphLayout {
         if let open = horizontalBoxes.last {
             if open.isDiscretionaryList {
                 switch event {
-                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .anchor, .inlineAnchor:
+                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .anchor, .inlineAnchor:
                     throw EngineDiagnostic(point: open.source, reason: "Improper discretionary list")
                 default: break
                 }
@@ -757,7 +758,7 @@ struct ParagraphLayout {
             // events too, even when the box is later discarded.
             case .hyphenationExceptions, .languageHyphenationExceptions,
                  .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .fontProtrusionCode, .dimension, .pdfMedia, .outputParameter,
-                 .verticalGlue, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
+                 .verticalGlue, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .adjustedTextLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
                  .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .outerParagraphMaterial, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
@@ -822,7 +823,7 @@ struct ParagraphLayout {
              .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .encodedText, .ot1Text, .text,
              .link, .indent, .paragraph:
             try consumeText(event)
-        case .pageStyleInk, .pageStyleRGBInk, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial,
+        case .pageStyleInk, .pageStyleRGBInk, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial,
              .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .outputParameter,
              .runningHeadError, .outerFolioPrefix, .plainFolioError, .plainFooterSize, .plainRunningFont,
              .runningHeadingGeometry, .primitiveMark, .runningMark, .formattedRunningMark:
@@ -1054,6 +1055,12 @@ struct ParagraphLayout {
         case .pageStyleRGBInk(let ink): runningStyle.ink = ink
         case .emptySpecial(let source):
             addMark(.positionedSpecial(.empty), source: source)
+        case .pdfLink(let node):
+            guard horizontalMode else {
+                throw EngineDiagnostic(point: node.source, reason: "PDF link outside a horizontal list")
+            }
+            addMark(.pdfLink(node), source: node.source)
+            word.fragments[word.fragments.count - 1].verticalRule = (nil, nil)
         case .hyperrefSpecial(let value):
             addMark(.positionedSpecial(.hyperref(value)), source: value.source)
         case let .colorSpecial(instruction, source):
@@ -1915,7 +1922,7 @@ struct ParagraphLayout {
         for part in math.rules {
             pages[page].rules.append(PageRule(
                 xSP: origin + part.xSP, ySP: baseline + part.ySP,
-                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, dviHyperref: part.dviHyperref, rotationAnchorID: part.rotationAnchorID,
+                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, dviHyperref: part.dviHyperref, rotationAnchorID: part.rotationAnchorID, pdfLink: part.pdfLink,
                 deferredIO: part.deferredIO, savesPosition: part.savesPosition
             ))
         }
@@ -2154,6 +2161,11 @@ struct ParagraphLayout {
     private mutating func placeMark(_ mark: LayoutMark, at x: Int64, y: Int64) {
         let page = pages.count - 1
         switch mark {
+        case .pdfLink(let node):
+            pages[page].trackPaintOrder(forAnchorsOnly: true)
+            let index = pages[page].rules.count
+            pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
+            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, pdfLink: PackedPDFLink(node)))
         case .positionedSpecial(let value):
             pages[page].trackPaintOrder()
             let index = pages[page].rules.count
@@ -3740,6 +3752,7 @@ struct ParagraphLayout {
         // TeX consults driver registers at physical shipout, after both columns.
         pages[index].mediaWidthSP = pdfMedia.width
         pages[index].mediaHeightSP = pdfMedia.height
+        pages[index].pdfLinkMargin = pdfLinkMargin
         shippedPages += 1
         // A direct double-width float page bypasses the ordinary @opcol
         // path. Its previously established top/bottom column limits survive.
@@ -4144,7 +4157,7 @@ struct ParagraphLayout {
             }
             guard fragment.link == nil, fragment.formula?.box.destinations.isEmpty != false,
                   fragment.formula?.box.rules.contains(where: {
-                      $0.rotationAnchorID != nil || $0.dviEmptySpecial != nil || $0.dviHyperref != nil
+                      $0.rotationAnchorID != nil || $0.pdfLink != nil || $0.dviEmptySpecial != nil || $0.dviHyperref != nil
                   }) != true else {
                 throw EngineDiagnostic(point: source, reason: "A link, special or destination in vertical leaders is unsupported")
             }
@@ -4195,7 +4208,7 @@ struct ParagraphLayout {
                 output.placeMark(.anchor(name), at: x, y: output.bodyPosition.y + fragment.shiftedBaselineSP)
             }
             switch fragment.mark {
-            case .positionedSpecial, .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
+            case .positionedSpecial, .pdfLink, .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
                 try output.drawFragment(fragment, at: x, role: role, capture: &noCapture)
                 continue
             default: break
@@ -4228,7 +4241,7 @@ struct ParagraphLayout {
                     japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
-        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID) }
+        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID, pdfLink: $0.pdfLink) }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
         guard box.destinationIDs == page.anchors.map(\.id), page.runs.allSatisfy({ $0.link == nil }) else {
             throw BarenError("Unrepresentable navigation in a packed math box")
@@ -4619,6 +4632,7 @@ struct ParagraphLayout {
         page.appendContents(of: content, x: shipped.x, y: shipped.y)
         page.mediaWidthSP = pdfMedia.width
         page.mediaHeightSP = pdfMedia.height
+        page.pdfLinkMargin = pdfLinkMargin
         let writes = try page.takeShippedOperations(shipped.writeOrder, pageNumber: pageNumber, marks: shipped.marks)
         pages.append(page)
         shippedPages += 1
@@ -4632,6 +4646,7 @@ struct ParagraphLayout {
         switch axis {
         case .width: pdfMedia.width = value
         case .height: pdfMedia.height = value
+        case .linkMargin: pdfLinkMargin = value ?? 0
         }
         // A float or packed paragraph temporarily owns a separate layout.
         // TeX global assignments survive its return to the enclosing page.
@@ -5706,6 +5721,7 @@ extension ParagraphLayout {
         child.paperWidth = paperWidth
         child.paperHeight = paperHeight
         child.pdfMedia = pdfMedia
+        child.pdfLinkMargin = pdfLinkMargin
         child.savedPageNumbers = savedPageNumbers
         child.nativeCustomPhysicalPageOffset = physicalShipoutCount
         return child

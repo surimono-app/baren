@@ -54,7 +54,7 @@ struct NativeSourceContributions {
         guard hasPending, !isDraining else { return .proceed }
         switch event {
         case .verticalKern, .primitiveMark, .runningMark, .formattedRunningMark,
-             .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial,
+             .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial,
              .deferredIO, .inlineAnchor, .anchor:
             try append(event)
         case .horizontalKern(let amount, _):

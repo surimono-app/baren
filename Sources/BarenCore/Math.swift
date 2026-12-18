@@ -33,6 +33,7 @@ public struct MathRule: Sendable, Equatable {
     var deferredIO: Int? = nil
     var savesPosition = false
     var rotationAnchorID: String? = nil
+    var pdfLink: PackedPDFLink? = nil
 }
 
 /// In an inline formula, TeX exposes the glue between outer math atoms to

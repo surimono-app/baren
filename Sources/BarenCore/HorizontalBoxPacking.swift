@@ -34,6 +34,7 @@ struct HorizontalBoxPacking {
     // The caller retains a separate raw list for unboxing. Only fix the
     // painted widths, leaving rule dimensions open for a measured box.
     func resolve(_ content: inout ParagraphWord, retainingRunningRules: Bool) throws -> Int64 {
+        var linkBox: PDFLinkBox?
         var cumulative = adjustment
         var used: Int64 = 0
         for index in content.fragments.indices {
@@ -45,6 +46,7 @@ struct HorizontalBoxPacking {
                 } else { content.fragments[index].width = try cumulative.width(of: glue) }
                 content.fragments[index].flexGlue = nil
             }
+            if content.fragments[index].verticalRule != nil { content.fragments[index].bindPDFLink(to: &linkBox) }
             if !retainingRunningRules { content.fragments[index].resolveRule(height: content.height, depth: content.depth) }
             try content.fragments[index].packInlineMath(using: &cumulative)
             used += content.fragments[index].width
