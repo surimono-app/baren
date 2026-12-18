@@ -2349,9 +2349,8 @@ struct ParagraphLayout {
         var flex = last.cumulativeFlex + bodyPosition.spacing.flex
         if paragraph, !flushingOuterVerticalBox,
            let glue = activeParagraphGlue ?? pageGlues["parskip"] { try flex.add(glue) }
-        if let override = previousDepthOverride, override <= InterlineGap.ignoredDepth { return flex }
-        let gap = interline.gap(previousDepth: previousDepthOverride ?? last.depth, height: height)
-        if let glue = pageGlues[gap.register] { try flex.add(glue) }
+        if let gap = interline.gap(previousDepth: previousDepthOverride ?? last.depth, height: height),
+           let glue = pageGlues[gap.register] { try flex.add(glue) }
         return flex
     }
 

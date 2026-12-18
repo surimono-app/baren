@@ -5,24 +5,24 @@ struct InterlineSpacing {
     var lineSkip = scaledPointsPerPoint
     var limit: Int64 = 0
 
-    func gap(previousDepth: Int64, height: Int64) -> InterlineGap {
-        InterlineGap(baseline: leading, previousDepth: previousDepth, height: height, limit: limit)
+    func gap(previousDepth: Int64, height: Int64) -> InterlineGap? {
+        guard previousDepth > InterlineGap.ignoredDepth else { return nil }
+        return InterlineGap(baseline: leading, previousDepth: previousDepth, height: height, limit: limit)
     }
 
     // An explicit prevdepth controls the glue, not the actual bottom of
     // the preceding box. With no override this is also the display path.
     func distance(previousDepth: Int64, height: Int64, override: Int64? = nil) -> Int64 {
         let combined = previousDepth + height
-        if let override, override <= InterlineGap.ignoredDepth { return combined }
         switch gap(previousDepth: override ?? previousDepth, height: height) {
+        case nil: return combined
         case .baseline(let width): return combined + width
         case .lineSkip: return combined + lineSkip
         }
     }
 
     func nativeGlue(previousDepth: Int64, height: Int64, registers: [String: TeXGlue]) -> TeXGlue? {
-        guard previousDepth > InterlineGap.ignoredDepth else { return nil }
-        return gap(previousDepth: previousDepth, height: height)
+        gap(previousDepth: previousDepth, height: height)?
             .glue(baseline: registers["baselineskip"] ?? TeXGlue(widthSP: leading),
                   lineSkip: registers["lineskip"] ?? TeXGlue(widthSP: lineSkip))
     }
@@ -31,7 +31,7 @@ struct InterlineSpacing {
     // contributes the selected register itself, including its saved width.
     func afterHereFloat(registers: [String: TeXGlue]) -> TeXGlue {
         switch gap(previousDepth: 0, height: 0) {
-        case .baseline: return registers["baselineskip"] ?? TeXGlue(widthSP: leading)
+        case .baseline, nil: return registers["baselineskip"] ?? TeXGlue(widthSP: leading)
         case .lineSkip: return registers["lineskip"] ?? TeXGlue(widthSP: lineSkip)
         }
     }
