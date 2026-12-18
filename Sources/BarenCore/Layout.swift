@@ -2375,70 +2375,31 @@ struct ParagraphLayout {
     }
 
     private mutating func admitFootnote(_ note: ColumnFootnote) throws {
-        let height = note.height + note.depth
         while true {
-            let first = columnFootnotes.isEmpty
-            if first, note.skip.shrink.order != 0, note.skip.shrink.amountSP != 0 {
-                throw EngineDiagnostic(point: note.source, reason: "Infinite shrink in insertion glue")
-            }
-            let added = height + (first ? note.skip.widthSP : 0)
-            let classHeight = footnoteReserve - (footnoteSkip?.widthSP ?? 0) + height
-            let available = needPage ? bodyColumnHeight - footnoteReserve : pageGoal
-            let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + bodyPosition.spacing.width } ?? 0
-            let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + bodyPosition.spacing.flex.shrink
-                + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment
-            guard columnFootnotes.last?.splitAfterBox == nil else {
-                throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
-            }
-            // A lone hbox has no cut before the end. TeX retains it, marks
-            // the insertion class as split and lets the next legal break
-            // compete with earlier ones. A following skip can add shrink.
-            // With a nonpositive natural height TeX accepts the note
-            // directly, even if the body has already exceeded the goal.
-            let fits = height <= 0 || added <= available - used + shrink
-            let wholeLine = first && note.migratedFromLine && !boxes.isEmpty
-                && used > available + shrink && holdingInserts <= 0 && columnWidth == nil
-                && customOutputAt == nil && note.isLoneHorizontalBox
-            if classHeight <= note.limit && (fits || wholeLine) {
+            let request = FootnoteAdmission(
+                bodyHeight: bodyColumnHeight, available: needPage ? bodyColumnHeight - footnoteReserve : pageGoal,
+                used: boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + bodyPosition.spacing.width } ?? 0,
+                shrink: (boxes.last?.cumulativeFlex.shrink ?? 0) + bodyPosition.spacing.flex.shrink
+                    + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment,
+                classHeightBefore: footnoteReserve - (footnoteSkip?.widthSP ?? 0), boxCount: boxes.count,
+                beforePage: needPage, unheldStock: holdingInserts <= 0 && customOutputAt == nil,
+                singleColumn: columnWidth == nil)
+            switch try request.decide(note, admitted: columnFootnotes, history: breakHistory) {
+            case .reserve(let reservation, let skip):
                 var admitted = note
-                admitted.splitAfterBox = fits ? nil : boxes.count
-                admitted.tentativeBreak = nil
-                columnFootnotes.append(admitted)
-                footnoteReserve += added
-                if !needPage {
-                    pageGoal -= added
-                    columnPackingGoal -= added
-                }
-                return
-            }
-            // \insert can find an interior breakpoint before the page
-            // builder has selected a column break. Reserve only the prefix.
-            // If an earlier break wins, the caller carries the original
-            // insertion intact. Never publish that prefix as a complete note.
-            if !needPage, note.migratedFromLine, !note.singleBox, height <= bodyColumnHeight,
-               classHeight <= note.limit, holdingInserts <= 0, customOutputAt == nil,
-               breakHistory.finiteInteriorBreak(before: boxes.count, footnotes: columnFootnotes.count) != nil,
-               let nodes = note.material?.box.verticalList {
-                let skip = first ? note.skip.widthSP : 0
-                let split = try VerticalBreak.select(nodes, target: available - used - skip, maxDepth: note.splitMaxDepth)
-                let delta = skip + split.heightAndDepth
-                var admitted = note
-                admitted.splitAfterBox = boxes.count
-                admitted.tentativeBreak = split
+                admitted.reservation = reservation
+                let delta = admitted.reservedHeight + skip
                 columnFootnotes.append(admitted)
                 footnoteReserve += delta
-                pageGoal -= delta
-                columnPackingGoal -= delta
+                if !needPage {
+                    pageGoal -= delta
+                    columnPackingGoal -= delta
+                }
                 return
+            case .retry(let earlier):
+                // Re-evaluate against the new column after rebasing the lines.
+                try ship(at: earlier)
             }
-            // A complete note can travel with its line when the builder has a
-            // legal earlier break. Re-evaluate against the new column's goal,
-            // existing insertions and glue after the carried lines are rebased.
-            guard note.singleBox, classHeight <= note.limit, height <= bodyColumnHeight,
-                  let earlier = breakHistory.interiorBreak(before: boxes.count) else {
-                throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
-            }
-            try ship(at: earlier)
         }
     }
 
@@ -3237,8 +3198,8 @@ struct ParagraphLayout {
         -> (carriedNotes: [ColumnFootnote], useLiveColumn: Bool, useCustomOutput: Bool) {
         let cut = point.cut
         let index = pages.count - 1
-        if let selected = columnFootnotes.prefix(cut.footnotes).last, selected.tentativeBreak != nil {
-            throw EngineDiagnostic(point: selected.source, reason: "Footnote insertion requires splitting or deferral to another column")
+        if let selected = columnFootnotes.prefix(cut.footnotes).last, selected.reservation.prefix != nil {
+            throw selected.unsupportedSplit
         }
         let carriedNotes = Array(columnFootnotes.dropFirst(cut.footnotes))
         if !carriedNotes.isEmpty {

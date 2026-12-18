@@ -212,14 +212,16 @@ struct PageBreakMetrics {
         guard position > 0, position <= boxes.count, footnotes.count == 1 else {
             throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
         }
+        // Readmission on the empty column must have reserved the whole box.
+        guard footnotes[0].reservation.prefix == nil else { throw note.unsupportedSplit }
         let line = boxes[position - 1]
         let used = total(at: line) + min(line.depth, maxDepth)
         let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + shrinkAdjustment
         let needsSplit = note.height + note.depth > 0 && used > goal + shrink
-        if needsSplit, note.tentativeBreak != nil {
-            throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
+        if needsSplit, note.reservation.prefix != nil {
+            throw note.unsupportedSplit
         }
-        footnotes[0].splitAfterBox = needsSplit ? position : nil
+        footnotes[0].reservation = needsSplit ? .end(afterBox: position) : .whole
     }
 
     static func reservedByNotes(_ notes: ArraySlice<ColumnFootnote>) -> Int64 {
