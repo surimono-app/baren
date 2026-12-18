@@ -141,6 +141,9 @@ extension EngineJob {
         let declarations: [(String, String, String)] = [
             (#"\@setfontsize\normalsize\@xpt\@xiipt\abovedisplayskip 10\p@ \@plus2\p@ \@minus5\p@\abovedisplayshortskip \z@ \@plus3\p@\belowdisplayshortskip 6\p@ \@plus3\p@ \@minus3\p@\belowdisplayskip \abovedisplayskip\let\@listi\@listI"#, "10pt", "12pt"),
             (#"\@setfontsize\normalsize\@xipt{13.6}\abovedisplayskip 11\p@ \@plus3\p@ \@minus6\p@\abovedisplayshortskip \z@ \@plus3\p@\belowdisplayshortskip 6.5\p@ \@plus3.5\p@ \@minus3\p@\belowdisplayskip \abovedisplayskip\let\@listi\@listI"#, "10.95pt", "13.6pt"),
+            // A 12pt preprint style copies the full display skip before
+            // setting the two short skips. Match the complete token list.
+            (#"\@setfontsize\normalsize\@xiipt{14pt}\abovedisplayskip 12\p@ \@plus3\p@ \@minus7\p@\belowdisplayskip\abovedisplayskip\abovedisplayshortskip\z@ plus3\p@\belowdisplayshortskip 6.5\p@ \@plus3.5\p@ \@minus3\p@\let\@listi\@listI"#, "12pt", "14pt"),
             (#"\@setfontsize\normalsize\@xiipt{14.5}\abovedisplayskip 12\p@ \@plus3\p@ \@minus7\p@\abovedisplayshortskip \z@ \@plus3\p@\belowdisplayshortskip 6.5\p@ \@plus3.5\p@ \@minus3\p@\belowdisplayskip \abovedisplayskip\let\@listi\@listI"#, "12pt", "14.5pt")
         ]
         return try declarations.map { (try standardOutputFontSymbols($0.0), texDimension($0.1)!, texDimension($0.2)!) }

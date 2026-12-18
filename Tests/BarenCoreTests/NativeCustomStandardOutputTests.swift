@@ -73,6 +73,96 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testNamedStyleUsesItsLateDefinitionOnlyForTheFirstPhysicalPage() throws {
+        func run(_ column: String, definition: String) throws -> PageDocument {
+            let src = #"""
+            \documentclass{probe}\makeatletter
+            \def\ps@notice{\def\@oddhead{H\hfil}\def\@oddfoot{\hfil F\thepage\hfil}}
+            \newtoks\SavedOutput\SavedOutput=\output
+            \output{\#(column)\setbox0=\copy\@outputbox\@outputpage\setbox\@outputbox=\box0\@outputpage}
+            \begin{document}\thispagestyle{notice}\#(definition)
+            \noindent A\write16{PFX:w=\thepage}\par\newpage\noindent B
+            \newpage\output\SavedOutput\end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": src, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern).document
+        }
+        let late = #"\def\ps@notice{\def\@oddhead{L\hfil}\def\@oddfoot{\hfil Z\thepage\hfil}}"#
+        for column in [#"\setbox\@outputbox=\box255"#, #"\@makecol"#] {
+            let doc = try run(column, definition: late)
+            // article.cls, two copies of each column. The first two
+            // physical pages share an output group but not a page style.
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["LAZ1", "A2", "B3", "B4"])
+            XCTAssertEqual(doc.pages.first?.runs.map(\.xSP), [8_799_519, 8_799_519, 19_740_390, 20_140_888])
+            XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), [6_571_295, 8_865_055, 46_220_575, 46_220_575])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:w=1", "PFX:w=2"])
+            XCTAssertThrowsError(try run(column, definition: #"\def\ps@notice{\aftergroup\relax}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("After-group tokens"), "\($0)")
+            }
+        }
+    }
+
+    func testRawShipoutLeavesAStylePendingForTheNextStandardPage() throws {
+        for (action, before, expected) in [
+            (#"\shipout\box255"#, #"\output\SavedOutput"#, ["LAZ1", "B2", "C3"]),
+            (#"\global\output\SavedOutput\shipout\box255"#, "", ["A", "LBZ1", "C2"]),
+            (#"\global\output\SavedOutput\shipout\copy255\shipout\box255"#, "", ["A", "A", "LBZ1", "C2"])
+        ] {
+            let src = #"""
+            \documentclass{probe}\makeatletter
+            \def\ps@notice{\def\@oddhead{L\hfil}\def\@oddfoot{\hfil Z\thepage\hfil}}
+            \newtoks\SavedOutput\SavedOutput=\output
+            \output{\#(action)}
+            \begin{document}\thispagestyle{notice}\#(before)
+            \noindent A\newpage\noindent B\newpage\noindent C
+            \newpage\output\SavedOutput\end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": src, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern).document
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, expected)
+        }
+    }
+
+    func testTwelvePointPreprintSizeUsesTheDeclaredBaselineAndRejectsExtraWork() throws {
+        let normal = #"""
+        \def\normalsize{%
+          \@setfontsize\normalsize\@xiipt{14pt}%
+          \abovedisplayskip 12\p@ \@plus3\p@ \@minus7\p@
+          \belowdisplayskip \abovedisplayskip
+          \abovedisplayshortskip \z@ plus3\p@
+          \belowdisplayshortskip 6.5\p@ \@plus3.5\p@ \@minus3\p@
+          \let\@listi\@listI}
+        """#
+        func run(_ definition: String, robust: Bool) throws -> PageDocument {
+            let base = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize"#
+            XCTAssertTrue(initial.hasPrefix(base))
+            let cls = initial.replacingOccurrences(of: base,
+                with: definition + #"\normalsize"# + (robust ? #"\MakeRobust\normalsize"# : ""))
+            let src = #"""
+            \documentclass{probe}\makeatletter
+            \def\ps@badge{\def\@oddhead{H\hfil}\def\@oddfoot{\hfil\thepage\hfil}}
+            \newtoks\SavedOutput\SavedOutput=\output\output{\@makecol\@outputpage}
+            \begin{document}\thispagestyle{badge}
+            \noindent A\par\noindent B\newpage\noindent C\newpage\output\SavedOutput\end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": src, "probe.cls": cls],
+                maxPasses: 1, fontProfile: .computerModern).document
+        }
+        for robust in [false, true] {
+            let doc = try run(normal, robust: robust)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["HAB1", "C2"])
+            XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), [6_571_295, 8_865_055, 9_782_559, 46_220_575])
+            XCTAssertEqual(Set(doc.pages.flatMap(\.runs).map(\.sizeSP)), [12 * 65_536])
+            XCTAssertThrowsError(try run(#"\def\@xiipt{11}"# + normal, robust: robust)) {
+                XCTAssertTrue(String(describing: $0).contains("redefined @xiipt"), "\($0)")
+            }
+            let changed = normal.dropLast() + #"\typeout{Changed}}"#
+            XCTAssertThrowsError(try run(String(changed), robust: robust)) {
+                XCTAssertTrue(String(describing: $0).contains("redefined normalsize"), "\($0)")
+            }
+        }
+    }
+
     func testMarkSnapshotSurvivesTheDetachedFrameAndCallerReturn() throws {
         let doc = try compile("two-marks")
         XCTAssertEqual(doc.pages.count, 1)

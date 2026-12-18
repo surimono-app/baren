@@ -503,9 +503,10 @@ struct ParagraphLayout {
         guard runningStyle.isRegularPlain, runningStyle.selectedPlain.error == nil else { return false }
         return changedPlainFields?(twoSided && pageNumber.isMultiple(of: 2)) == true
     }
-    var hasLivePageOverride: Bool {
-        runningStyle.hasLiveOverride(twoColumns: columnWidth != nil) || hasChangedPlainFields
+    var hasLiveStyleCommand: Bool {
+        runningStyle.hasLiveOverride(twoColumns: columnWidth != nil)
     }
+    var hasLivePageOverride: Bool { hasLiveStyleCommand || hasChangedPlainFields }
     private var customOutputAt: SourcePoint?
     private var holdingInserts: Int64 = 0
     private(set) var pageNumber: Int64 = 1

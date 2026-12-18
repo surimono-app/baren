@@ -441,7 +441,7 @@ extension EngineJob {
         guard let style else {
             guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
             if once, (!inTwoColumns || engineProfile.isJapanese),
-               (state.classHeadID ?? 0) < 0 || hasBoxedFooterOverride(setup),
+               state.customOutputAt != nil || (state.classHeadID ?? 0) < 0 || hasBoxedFooterOverride(setup),
                let id = try liveHeadingOverrideID("ps@" + name) {
                 // A live one-page override is a command,
                 // not preformatted running text. Resolve it at physical
