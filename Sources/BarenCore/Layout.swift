@@ -87,7 +87,8 @@ struct ParagraphLayout {
     // packing goals. Its outer frame and nominal room remain unchanged.
     private var enlargement = ColumnEnlargement()
     private var enlargementRequests: [ColumnEnlargement.Request] = []
-    private var footnoteReserve: Int64 = 0
+    private var insertions = InsertionTotals()
+    private var footnoteReserve: Int64 { insertions.reserved }
     private var footnoteSkip: TeXGlue? { columnFootnotes.first?.skip }
     // TeX still reserves space for insertions while choosing the break. A
     // positive holdinginserts leaves their nodes in box 255 at output time.
@@ -247,7 +248,7 @@ struct ParagraphLayout {
     private var currentPageShrink: Int64 {
         (boxes.last?.cumulativeFlex.shrink ?? 0) + bodyPosition.spacing.contributed.shrink
             + (activeParagraphGlue?.shrink.amountSP ?? 0)
-            + (footnoteSkip?.shrink.amountSP ?? 0) + pageShrinkAdjustment
+            + insertions.flex.shrink + pageShrinkAdjustment
     }
 
     var pageGoalAssignmentBoundary: String? {
@@ -2275,11 +2276,11 @@ struct ParagraphLayout {
         }
         let last = request.boxes == 0 ? nil : boxes[request.boxes - 1]
         let used = last.map { total(at: $0) + min($0.depth, activeMaxDepth) + request.spacing } ?? 0
-        let notes = columnFootnotes.prefix(request.notes)
-        let adjustment = request.notes == columnFootnotes.count
-            ? 0 : footnoteReserve - PageBreakMetrics.reservedByNotes(notes)
+        let totals = request.notes == columnFootnotes.count
+            ? insertions : InsertionTotals(columnFootnotes.prefix(request.notes))
+        let adjustment = footnoteReserve - totals.reserved
         let shrink = (last?.cumulativeFlex.shrink ?? 0) + request.shrink
-            + (notes.first?.skip.shrink.amountSP ?? 0) + pageShrinkAdjustment
+            + totals.flex.shrink + pageShrinkAdjustment
         try enlargement.add(request.amount, to: packedColumnHeight,
                             available: pageGoal + adjustment - used + shrink, at: request.source)
         enlargementRequests.append(request)
@@ -2306,34 +2307,40 @@ struct ParagraphLayout {
         try breakHistory.recordLeadingFootnote(point, cost: breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes))
     }
 
-    private mutating func setFootnoteReserve(_ value: Int64) {
-        if !needPage {
-            pageGoal += footnoteReserve - value
-            columnPackingGoal += footnoteReserve - value
+    private mutating func updateInsertionTotals(appending note: ColumnFootnote? = nil) {
+        let previous = footnoteReserve
+        if let note {
+            columnFootnotes.append(note)
+            insertions.append(note)
+        } else {
+            insertions = InsertionTotals(columnFootnotes[...])
         }
-        footnoteReserve = value
+        if !needPage {
+            pageGoal += previous - footnoteReserve
+            columnPackingGoal += previous - footnoteReserve
+        }
     }
 
     private mutating func admitFootnote(_ note: ColumnFootnote) throws {
         while true {
+            let prior = insertions.height(for: note)
+            let addedShrink = prior == nil ? note.skip.shrink.amountSP : 0
             let request = FootnoteAdmission(
                 bodyHeight: bodyColumnHeight, available: needPage ? bodyColumnHeight - footnoteReserve : pageGoal,
                 used: boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + bodyPosition.spacing.width } ?? 0,
                 shrink: (boxes.last?.cumulativeFlex.shrink ?? 0) + bodyPosition.spacing.flex.shrink
-                    + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment,
-                classHeightBefore: footnoteReserve - (footnoteSkip?.widthSP ?? 0), boxCount: boxes.count,
+                    + insertions.flex.shrink + addedShrink + pageShrinkAdjustment,
+                classHeightBefore: prior, boxCount: boxes.count,
                 beforePage: needPage, unheldStock: holdingInserts <= 0 && customOutputAt == nil,
                 singleColumn: columnWidth == nil)
             switch try request.decide(note, admitted: columnFootnotes, history: breakHistory) {
-            case .reserve(let reservation, let skip):
+            case .reserve(let reservation, _):
                 var admitted = note
                 admitted.reservation = reservation
                 if reservation.callerBox != nil {
                     admitted.callerSpacing = (bodyPosition.spacing.width, bodyPosition.spacing.flex.shrink)
                 }
-                let delta = admitted.reservedHeight + skip
-                columnFootnotes.append(admitted)
-                setFootnoteReserve(footnoteReserve + delta)
+                updateInsertionTotals(appending: admitted)
                 return
             case .retry(let earlier):
                 // Re-evaluate against the new column after rebasing the lines.
@@ -2552,7 +2559,8 @@ struct ParagraphLayout {
 
     private var breakMetrics: PageBreakMetrics {
         PageBreakMetrics(goal: pageGoal, origin: top - firstBaselineOffset, maxDepth: activeMaxDepth,
-                         shrinkAdjustment: pageShrinkAdjustment, footnoteReserve: footnoteReserve, enlargement: enlargement)
+                         shrinkAdjustment: pageShrinkAdjustment, footnoteReserve: footnoteReserve,
+                         enlargement: enlargement, insertionFlex: insertions.flex)
     }
 
     private func total(at box: PageBox) -> Int64 {
@@ -2661,7 +2669,7 @@ struct ParagraphLayout {
         pendingIO.removeValue(forKey: index)
         pages.removeLast()
         columnFootnotes.removeAll(keepingCapacity: true)
-        footnoteReserve = 0
+        insertions = InsertionTotals()
         clearPageHistory()
         needPage = true
         bodyPosition.previousLine = nil
@@ -3028,7 +3036,7 @@ struct ParagraphLayout {
                 + (observed?.contributedDepth ?? bodyPosition.spacing.outputDepth),
             shrink: (count == 0 ? 0 : boxes[count - 1].cumulativeFlex.shrink)
                 + (observed?.trailingFlex.shrink ?? bodyPosition.spacing.flex.shrink)
-                + (footnoteSkip?.shrink.amountSP ?? 0) + pageShrinkAdjustment)
+                + insertions.flex.shrink + pageShrinkAdjustment)
     }
 
     @discardableResult
@@ -3104,7 +3112,7 @@ struct ParagraphLayout {
         let carriedNotes = selection.carriedNotes
         if !carriedNotes.isEmpty {
             columnFootnotes.removeLast(carriedNotes.count)
-            setFootnoteReserve(PageBreakMetrics.reservedByNotes(columnFootnotes[...]))
+            updateInsertionTotals()
         }
         advanceTeXMarks((runningMarks[index] ?? []).prefix(cut.marks))
         if let captureNativeColumnLines {
@@ -3241,7 +3249,7 @@ struct ParagraphLayout {
         // The returned output box now owns the only physical occurrences.
         // Stock shipout must not append the provisional notes a second time.
         columnFootnotes.removeAll(keepingCapacity: true)
-        footnoteReserve = 0
+        insertions = InsertionTotals()
         if let material = nativeOutput.material { adoptNativeColumnMaterial(material.wrappedValue) }
         try setDimension("maxdepth", packed.maximumDepth)
     }
@@ -3430,7 +3438,7 @@ struct ParagraphLayout {
             try breakMetrics.remeasureCarriedNote(from: carriedNotes, translating: cuts,
                                                   boxes: boxes, footnotes: &columnFootnotes)
             if let last = columnFootnotes.last, last.reservation.prefix != nil || last.reservation.isWaiting {
-                setFootnoteReserve(PageBreakMetrics.reservedByNotes(columnFootnotes[...]))
+                updateInsertionTotals()
             }
             for request in continuation.enlargements { try admitEnlargement(request) }
             if let output = breakHistory.replay(remainder.points, translating: cuts,
@@ -3771,7 +3779,7 @@ struct ParagraphLayout {
             try setDimension("maxdepth", restoreStandardOutputMaximumDepth(placedQueues, placesFootnotes))
         }
         columnFootnotes.removeAll(keepingCapacity: true)
-        footnoteReserve = 0
+        insertions = InsertionTotals()
         enlargement = ColumnEnlargement()
         enlargementRequests.removeAll(keepingCapacity: true)
         if var material = try takePageMaterial(at: index, fullWidthFloatPage: fullWidthFloatPage, floatOnly: floatOnly) {

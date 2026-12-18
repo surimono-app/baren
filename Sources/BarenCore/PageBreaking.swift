@@ -232,6 +232,32 @@ enum PageBreakCost {
     }
 }
 
+/// TeX reserves a skip for each insertion register, even for an empty
+/// first box. Prefixes are rebuilt after a cut, never from output order.
+struct InsertionTotals {
+    private var heights: [Int?: Int64] = [:]
+    private(set) var reserved: Int64 = 0
+    private(set) var flex = PageFlex()
+
+    init(_ notes: ArraySlice<ColumnFootnote> = []) {
+        for note in notes { append(note) }
+    }
+
+    func height(for note: ColumnFootnote) -> Int64? { heights[note.insertion?.register] }
+
+    mutating func append(_ note: ColumnFootnote) {
+        // Synthetic notes without a register belong to one anonymous class.
+        let key = note.insertion?.register
+        if heights[key] == nil {
+            reserved += note.skip.widthSP
+            flex.addValidated(note.skip)
+        }
+        let amount = note.reservedHeight
+        heights[key, default: 0] += amount
+        reserved += amount
+    }
+}
+
 /// Measurements frozen for one scoring pass. Computing a cost does not
 /// modify the page or execute the output routine. Pass the boxes and notes
 /// of that same column, before its goal or footnote reserve changes.
@@ -242,6 +268,7 @@ struct PageBreakMetrics {
     let shrinkAdjustment: Int64
     let footnoteReserve: Int64
     var enlargement = ColumnEnlargement()
+    var insertionFlex: PageFlex?
 
     func total(at box: PageBox) -> Int64 {
         // TeX holds the final depth separately, up to maxdepth.
@@ -249,18 +276,25 @@ struct PageBreakMetrics {
     }
 
     static func reservedByNotes(_ notes: ArraySlice<ColumnFootnote>) -> Int64 {
-        notes.reduce(notes.first?.skip.widthSP ?? 0) { $0 + $1.reservedHeight }
+        InsertionTotals(notes).reserved
     }
 
     func score(_ point: PageBreakPoint, boxes: [PageBox], footnotes: [ColumnFootnote]) -> Int64 {
         let notes = footnotes.prefix(point.cut.footnotes)
-        let noteDelta = notes.count == footnotes.count ? 0 : footnoteReserve - Self.reservedByNotes(notes)
-        let adjustedGoal = goal - enlargement.extra + point.cut.enlargement.extra + noteDelta
+        // The current cut is scored after every contribution. Only an
+        // earlier cut needs to reconstruct its own insertion classes.
+        let noteDelta: Int64
         var flex = point.trailingFlex
+        if notes.count == footnotes.count, let insertionFlex {
+            noteDelta = 0
+            flex = flex + insertionFlex
+        } else {
+            let prefix = InsertionTotals(notes)
+            noteDelta = notes.count == footnotes.count ? 0 : footnoteReserve - prefix.reserved
+            flex = flex + prefix.flex
+        }
+        let adjustedGoal = goal - enlargement.extra + point.cut.enlargement.extra + noteDelta
         flex.shrink += shrinkAdjustment
-        // Admission of the first insertion checks its shrink order. Its
-        // glue enters the page builder exactly once, even with several notes.
-        if let skip = notes.first?.skip { flex.addValidated(skip) }
         // The live column owns the split decision. Its last admission
         // can be different from the original after a suffix is replayed.
         let split = enlargement.split && point.cut.enlargement.insertions == enlargement.insertions
