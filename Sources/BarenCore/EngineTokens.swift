@@ -211,6 +211,8 @@ public struct EngineResult: Sendable {
     public var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
     /// Final raw pdfgentounicode value. The format default (1) is omitted.
     public var pdfGenerateUnicode: Int64? = nil
+    /// Supported PDF information keys without the leading slash and their decoded values.
+    public var pdfInfo: [String: String]? = nil
     // The public event replay uses the expansions captured at each original shipout.
     var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
     var pageOutput = PageOutputRecords()

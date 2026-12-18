@@ -114,6 +114,7 @@ const result = pages.map((page,index) => {
     }
     const toBP = sp => sp / 65536 * 72 / 72.27;
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
+        pdfInfo:JSON.parse(page.getAttribute('data-baren-pdf-info')),
         hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
         hdvipsNavigation:JSON.parse(page.getAttribute('data-baren-hdvips-navigation')),
         namedDestinations: metrics?.anchors?.map(anchor => anchor.id) ??
@@ -951,6 +952,19 @@ def install_driver_link(writer, index, data, names):
     written[NameObject('/Border')] = ArrayObject(FloatObject(n) for n in (0, 0, width))
 
 
+def pdftex_information(fields):
+    """Allow only the supported PDF text fields, independently of the renderer."""
+    names = {'Author', 'Title', 'Subject', 'Creator', 'Keywords', 'Producer', 'TemplateVersion'}
+    error = 'Invalid PDF document information'
+    if not isinstance(fields, dict) or not fields or set(fields) - names:
+        raise ValueError(error)
+    for value in fields.values():
+        if (not isinstance(value, str) or len(value) > 1024 or re.search(r'[\x00-\x1f\x7f\ud800-\udfff]', value)
+                or not value.isascii() and len(value.encode('utf-16-be')) > 1022):
+            raise ValueError(error)
+    return {'/' + key: value for key, value in fields.items()}
+
+
 def pdftex_bp(sp):
     """pdfTeX divide_scaled(..., one_hundred_bp, 5), in thousandths of a bp."""
     return (-1 if sp < 0 else 1) * ((abs(sp) * 100000 + 3289088) // 6578176) / 1000
@@ -1105,6 +1119,12 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     install_driver_navigation(writer, pages, report)
     for index, page in enumerate(pages):
         info = page.get('hdvipsDocInfo')
+        if page.get('pdfInfo') is not None:
+            if index or info is not None:
+                raise ValueError('Conflicting PDF document information')
+            metadata = pdftex_information(page['pdfInfo'])
+            writer.add_metadata(metadata)
+            report['pdf_info_fields'] = sorted(metadata)
         if info is None:
             continue
         if index:

@@ -51,6 +51,18 @@
     if (s.startsWith("#")) return s.length > 1 ? "#" + encodeURIComponent(s.slice(1)) : null;
     return /^(https?:\/\/|mailto:)/i.test(s) ? s : null;
   };
+  function directPDFInfo(fields) {
+    if (fields === undefined) return;
+    const names = ["Author", "Title", "Subject", "Creator", "Keywords", "Producer", "TemplateVersion"];
+    if (!fields || typeof fields !== "object" || Array.isArray(fields) || !Object.keys(fields).length ||
+        Object.entries(fields).some(([key, value]) => !names.includes(key) || typeof value !== "string" ||
+          /[\x00-\x1f\x7f]/.test(value) || /[\ud800-\udfff]/u.test(value) ||
+          value.length > (/[^\x20-\x7e]/.test(value) ? 511 : 1024))) {
+      throw new Error("Invalid PDF document information");
+    }
+    return JSON.stringify(fields);
+  }
+
   // Direct-PDF edges are already in the same top-down frame as the page.
   // Do not infer a link's height from the glyph outlines or split the text.
   function directPDFLinks(doc, hasPDFLinks) {
@@ -339,6 +351,8 @@
     }
     const occupiedIDs = new Set(doc.pages.flatMap(page => (page.anchors || []).map(anchor => String(anchor.id))));
     const driver = driverTargets(doc, occupiedIDs);
+    const pdfInfo = directPDFInfo(doc.pdfInfo);
+    if (pdfInfo && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF document information");
     const hasPDFLinks = doc.pages.some(p => p.pdfLinks !== undefined);
     const addPDFLinks = directPDFLinks(doc, hasPDFLinks);
     // Put each original PNG in one definition. A manuscript may ship an
@@ -399,6 +413,7 @@
       firstSheet ??= sheet;
       sheet.className = "page"; sheet.dataset.barenPage = String(idx + 1);
       sheet.dataset.bitmapOrigin = bitmapOrigin;
+      if (pdfInfo && idx === 0) sheet.setAttribute("data-baren-pdf-info", pdfInfo);
       if (driver.documentInfo && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", driver.documentInfo);
       sheet.setAttribute("aria-label", "Page " + (idx + 1));
       sheet.style.cssText = "width:" + w/PT_PER_IN + "in;height:" + h/PT_PER_IN + "in;page:" + pageName;

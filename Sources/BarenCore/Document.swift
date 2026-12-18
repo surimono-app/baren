@@ -209,6 +209,8 @@ public struct PageDocument: Codable, Sendable {
     /// Final raw pdfgentounicode value, after the final auxiliary replay.
     /// The format default (1) is omitted, preserving legacy JSON documents.
     public internal(set) var pdfGenerateUnicode: Int64? = nil
+    /// Explicit direct-PDF document text, keyed by the PDF name without its leading slash.
+    public internal(set) var pdfInfo: [String: String]? = nil
     /// Final DOCVIEW fields selected in physical shipout order.
     public internal(set) var documentView: DocumentView? = nil
     /// One-based physical page numbers of shipped empty Catalog PUT declarations.
@@ -399,7 +401,8 @@ public enum Baren {
                                         dviHeaderFiles: document.dviHeaderFiles,
                                         dviPGFPrologs: document.dviPGFPrologs,
                                         pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                                        pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView,
+                                        pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
+                                        documentView: document.documentView,
                                         dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
             }
             document = try job.resolveOutputMedia(document)
@@ -454,6 +457,7 @@ public enum Baren {
         // the completed job's registrations, not the probe's earlier snapshot.
         document.pdfGlyphToUnicodeMappings = result.pdfGlyphToUnicodeMappings.isEmpty ? nil : result.pdfGlyphToUnicodeMappings
         document.pdfGenerateUnicode = result.pdfGenerateUnicode
+        document.pdfInfo = result.pdfInfo
         return document
     }
 

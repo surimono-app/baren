@@ -221,6 +221,20 @@ test('invalid PNG payloads, placements and missing paint operations are rejected
   await assert.rejects(render({...leaf,images:[],paintOrder:[]}), /Unused PNG/);
 });
 
+test('direct document information is text and is attached once to the first sheet', async () => {
+  const pdfInfo = {Title:'本文 📄', Author:'A "B"', Subject:'<a> & </script>', TemplateVersion:'2027.1'};
+  const html = await prerenderHTML(wrap({...doc, pdfInfo}));
+  assert.equal((html.match(/data-baren-pdf-info=/g) || []).length, 1);
+  const attribute = html.match(/data-baren-pdf-info="([^"]+)"/)[1].replaceAll('&quot;', '"')
+    .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  assert.deepEqual(JSON.parse(attribute), pdfInfo);
+  assert.ok(!html.includes('<a> & </script>'));
+  for (const invalid of [{}, null, [], {Title:3}, {Title:'x'.repeat(1025)}, {Title:'字'.repeat(512)},
+                          {Title:'\ud800'}, {Subject:'\n'}, {Author:'a\0b'}, {OpenAction:'x'}]) {
+    await assert.rejects(prerenderHTML(wrap({...doc, pdfInfo:invalid})), /Invalid PDF document information/);
+  }
+});
+
 test('direct PDF links preserve the annotation edges and a forward destination without splitting the text', async () => {
   const edge = {target:'Hfootnote.1', leftSP:5*pt+1, topSP:8*pt+2, rightSP:13*pt+2, bottomSP:15*pt+3,
     appearance:{borderWidthBP:1, color:[1,0,0], highlight:'I'}};

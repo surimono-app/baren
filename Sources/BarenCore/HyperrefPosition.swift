@@ -14,6 +14,23 @@ struct HyperrefStringBytes: Hashable, Sendable {
         }
         self.bytes = bytes
     }
+
+    // Common, unambiguous subset of PDFDocEncoding and UTF-8, or a
+    // well-formed UTF-16BE string with the PDF byte order mark.
+    var documentText: String? {
+        if bytes.starts(with: [0xfe, 0xff]) {
+            guard bytes.count > 2, bytes.count.isMultiple(of: 2) else { return nil }
+            let units = stride(from: 2, to: bytes.count, by: 2).map {
+                UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1])
+            }
+            guard units.allSatisfy({ $0 >= 32 && $0 != 127 }),
+                  String(decoding: units, as: UTF16.self).utf16.elementsEqual(units) else { return nil }
+            return String(decoding: units, as: UTF16.self)
+        } else if !bytes.allSatisfy({ (32...126).contains($0) }) {
+            return nil
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
 }
 
 enum HyperrefPositionCommand: Equatable, Sendable {
@@ -137,19 +154,8 @@ struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
     }
 
     static func checkedText(_ hex: String) throws -> HyperrefStringBytes {
-        let error = BarenError("Invalid hdvips document text")
         let value = try HyperrefStringBytes(hex: hex)
-        let bytes = value.bytes
-        if bytes.starts(with: [0xfe, 0xff]) {
-            guard bytes.count > 2, bytes.count.isMultiple(of: 2) else { throw error }
-            let units = stride(from: 2, to: bytes.count, by: 2).map {
-                UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1])
-            }
-            guard units.allSatisfy({ $0 >= 32 && $0 != 127 }),
-                  String(decoding: units, as: UTF16.self).utf16.elementsEqual(units) else { throw error }
-        } else if !bytes.allSatisfy({ (32...126).contains($0) }) {
-            throw error
-        }
+        guard value.documentText != nil else { throw BarenError("Invalid hdvips document text") }
         return value
     }
 
