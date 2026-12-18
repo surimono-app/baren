@@ -46,14 +46,6 @@ public struct FloatPlacement: Sendable {
     let minimumTextRatio: Int64
 }
 
-// The engine holds the register identity, never a second copy of the ink
-// or writes. The layout owns the material throughout the close callback.
-struct ActiveFloat {
-    let register: NativeFloatRegister?
-    let penalty: Int64
-    var packed = false
-}
-
 extension EngineJob {
     // A real float closes a vbox. If the saved action starts a paragraph,
     // finish it before the simulated box group restores the outer baseline.
@@ -227,8 +219,7 @@ extension EngineJob {
     private var floatPenaltyIndex: Int { engineProfile.isJapanese ? 167 : 171 }
 
     var packedFloatRegister: Int? {
-        guard let currentFloat, currentFloat.packed else { return nil }
-        return currentFloat.register?.number
+        floatConstruction.packedBox?.register?.number
     }
 
     // A class may temporarily check an ordinary box inside the callback.
@@ -241,7 +232,7 @@ extension EngineJob {
     }
 
     func validateFloatSubmission() throws {
-        guard let job = currentFloat, job.packed else {
+        guard let job = floatConstruction.packedBox else {
             throw fail("Float close requires a matching \\@endfloatbox")
         }
         guard case .countRegister(floatPenaltyIndex)? = getMeaning(controlToken("@floatpenalty")),
@@ -263,10 +254,35 @@ extension EngineJob {
         }
     }
 
-    func openFloat(at point: SourcePoint, spanning: Bool = false) throws {
+    // Callers must run validateFloatSubmission before handing off the box. The
+    // class-owned path has already populated the register at this point.
+    func releasePackedFloat() throws {
+        guard floatConstruction.submit() else {
+            throw fail("Float close requires a matching \\@endfloatbox")
+        }
+    }
+
+    func submitFloat() throws {
+        guard !floatConstruction.awaitingSpanClose else { throw fail("Spanning float requires its matching close") }
+        try checkClassFloats()
+        try validateFloatSubmission()
+        try releasePackedFloat()
+        // The inner float box temporarily resets if@nobreak. Read it
+        // only after that group has closed and resolve any here placement
+        // before a following expansion can observe the old flag.
+        let noBreak = sameMeaning(controlToken("if@nobreak"), controlToken("iftrue"))
+        emit(.endFloat(noBreak: noBreak))
+        // Synchronize live single-column registers. The layout admits
+        // vertical calls now, but keeps inline calls on their line.
+        // Builtin and two-column floats do not reserve TeX registers.
+        if noBreak || (!usesBuiltinDocumentClass && !inTwoColumns) { try advanceLayoutProbe() }
+    }
+
+    func openFloat(at point: SourcePoint) throws {
+        let spanning = floatConstruction.awaitingSpanClose
         try checkClassFloats(allowAppend: true)
         guard document else { throw fail("Float before document body") }
-        guard currentFloat == nil, horizontalBoxGroups.isEmpty, measuredGroups.isEmpty else {
+        guard !floatConstruction.hasBox, horizontalBoxGroups.isEmpty, measuredGroups.isEmpty else {
             throw fail("A float requires outer paragraph mode")
         }
         let typeTokens = try argument()
@@ -307,7 +323,9 @@ extension EngineJob {
             floatSep: glue(spanning ? 41 : 38), textSep: glue(spanning ? 42 : 39),
             inTextSep: glue(40), nextColumn: limits, minimumText: floatFraction("textfraction"),
             minimumTextRatio: floatFraction("textfraction", base: "p@"))
-        currentFloat = ActiveFloat(register: placement.register, penalty: penalty)
+        guard floatConstruction.open(register: placement.register, penalty: penalty) else {
+            throw fail("A float requires outer paragraph mode")
+        }
         if placement.register == nil {
             // Never expose a stale caller-owned box through a class hook.
             // This binding lasts through both callbacks, not just the body.

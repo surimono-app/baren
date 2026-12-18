@@ -140,7 +140,7 @@ extension EngineJob {
         if refs.emitted.insert(key).inserted {
             placeLabel()
         } else if refs.writeEnabled, try state.customOutputAt != nil || needsLiveColumnStart() || needsLiveNativeColumnOutput()
-                    || (currentFloat != nil && !refs.withheld.contains(key)) {
+                    || (floatConstruction.hasBox && !refs.withheld.contains(key)) {
             // A natural cut or a float queue can read several definitions ahead. Keep all
             // later occurrences pending, even after a discard, so the first
             // actual write in the returned column owns the destination.

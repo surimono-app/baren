@@ -1306,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 121274,
-      "sha256": "dc0488c7d6da4381c9e7af5fd34acce64e1243819e269037c03045daa2daab0a",
+      "bytes": 121055,
+      "sha256": "4f0a133d9608bef0263536f525432b67b6803cad55083d43e9f39d343da0bdbf",
       "mode": "100644"
     },
     {
@@ -1480,8 +1480,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 115716,
-      "sha256": "6e13f997d3b868e420ad0bc7c16ffdd0d75caadd8ec91905930742a55252a86f",
+      "bytes": 114671,
+      "sha256": "27c0020657b5191af219c964ad71dadbf2330dfc3a83739c4c090f3c55d1c2bc",
       "mode": "100644"
     },
     {
@@ -1774,8 +1774,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFloats.swift",
-      "bytes": 16520,
-      "sha256": "9fef07584bf9b9402dd0cbca2d3b03be38db1b3fd032c632683e5dc65c203047",
+      "bytes": 17562,
+      "sha256": "f0eb8e455993f35f29972cdc158bfda8d813f39800a136ac48b6009f02a5ab2b",
       "mode": "100644"
     },
     {
@@ -2158,8 +2158,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineReferences.swift",
-      "bytes": 10762,
-      "sha256": "d34af1b7224a532d993487ea8a28c6d24e9ef2c31efb5b1fc58fe98f1f3006af",
+      "bytes": 10767,
+      "sha256": "23a97bb1aa1d343945eb0473f60ecc420fa9fac67da2827d8825efd52e551f37",
       "mode": "100644"
     },
     {
@@ -2410,8 +2410,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineWaitingFloats.swift",
-      "bytes": 21550,
-      "sha256": "fd4b81f91cf13ae9f8b4fb27944658daef6713ef30ca42518e7949f7967b41b9",
+      "bytes": 21586,
+      "sha256": "99edf28c4626f00d8985b05c19c1dcdcbea81be0c794365ea212c0317acb0d07",
       "mode": "100644"
     },
     {
@@ -2448,6 +2448,12 @@
       "path": "Sources/BarenCore/FloatAdmission.swift",
       "bytes": 3798,
       "sha256": "6460f5928c262f0ab54f4895f204068b9d6e4ed6a6f2cacf399a644249d1a91a",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/FloatConstruction.swift",
+      "bytes": 1843,
+      "sha256": "72b276ec67c102be8b07781527c4e72d9f831a8974ca309b19c2527825923c9d",
       "mode": "100644"
     },
     {
@@ -6204,6 +6210,12 @@
       "path": "Tests/BarenCoreTests/FloatAdmissionTests.swift",
       "bytes": 7008,
       "sha256": "6fbb503b1614fc20269ac23ad625aff24a46fdbb7435d629bd47bc60a979a32e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/FloatConstructionTests.swift",
+      "bytes": 2480,
+      "sha256": "36f19141c5419de6e372758dacf90f810389f8996b1472dd1104f725d8610485",
       "mode": "100644"
     },
     {
