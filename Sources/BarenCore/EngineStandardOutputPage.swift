@@ -8,6 +8,7 @@ final class StandardOutputPageContext {
     let outputGroupDepth: Int
     let needsFirstMarkAlias: Bool
     var phase = Phase.pending
+    var holdsLegacyPage = false
     var usesIndexedSize = false
     var localParagraphUpdate: String?
 
@@ -119,9 +120,7 @@ extension EngineJob {
         guard context.phase == .pending else {
             throw fail("A standard output page must ship its packed page exactly once")
         }
-        guard state.definitions[.control("shipout")] == nil else {
-            throw fail("An explicit shipout definition during standard page output is unsupported")
-        }
+        let legacyAction = try legacyShipoutAction()
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Standard output page with nonzero globaldefs or pending afterassignment is unsupported")
         }
@@ -167,6 +166,11 @@ extension EngineJob {
         // performed during reset cannot stand in for the physical vpack.
         lastBoxPacking = .unavailable("standard physical page packing")
         try checkStandardShipoutContinuation()
+        if let legacyAction {
+            try executeLegacyShipout(legacyAction, context: context)
+            try checkStandardShipoutContinuation()
+            lastBoxPacking = .unavailable("standard physical page packing")
+        }
         try resetStandardTypesetProtection()
         try executeStandardOutputHook("shipout/before")
         try checkStandardShipoutContinuation()

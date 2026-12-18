@@ -34,10 +34,13 @@ extension EngineJob {
 
     // The native output adapter owns the already packed physical box.
     // It cannot be inspected as if it were an empty user register.
-    func boxIndex(deferBranchAt depth: Int? = nil, inspecting: Bool = false) throws -> Int {
+    func boxIndex(deferBranchAt depth: Int? = nil, inspecting: Bool = false, testingType: Bool = false) throws -> Int {
         let index = try countIndex(deferBranchAt: depth)
         if !inspecting, index == packedFloatRegister {
             throw fail("Copying, moving or replacing a pending float box is unsupported")
+        }
+        if index == 255, standardOutputPageContext?.holdsLegacyPage == true, !testingType {
+            throw fail("Direct access to the legacy shipout box is unsupported")
         }
         if index == 44, standardOutputPageContext?.phase == .shipping {
             throw fail("Direct access to the physical shipout box is unsupported")
