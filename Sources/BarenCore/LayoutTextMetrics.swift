@@ -11,6 +11,7 @@ struct ScaledTextFace: Sendable, Equatable {
     }
     let size: Int64
     let space: Int64
+    let quad: Int64
     let extraSpace: Int64
     let spaceStretch: Int64
     let spaceShrink: Int64
@@ -20,6 +21,7 @@ struct ScaledTextFace: Sendable, Equatable {
         self.font = font
         self.size = size
         let glue = metrics.interwordGlue(at: size)
+        self.quad = metrics.quad(at: size) ?? 0
         self.extraSpace = metrics.extraSpace(at: size) ?? 0
         self.space = glue?.space ?? 0
         self.spaceStretch = glue?.stretch ?? 0

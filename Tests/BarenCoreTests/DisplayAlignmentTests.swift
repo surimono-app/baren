@@ -161,6 +161,63 @@ final class DisplayAlignmentTests: XCTestCase {
         XCTAssertEqual(t.sizeSP, 5 * 65536)
     }
 
+    func testDisplaySkipsUseTheTextFontSelectedAtTheEndOfTheParagraph() throws {
+        // Reference LaTeX at the last width that uses the full skips. In
+        // the mixed cases the final glyph and the selected font differ.
+        let cases: [(Int, String, Int)] = [
+            (8, "T", 3_450_156),
+            (9, #"\bfseries T"#, 4_217_373),
+            (10, #"\ttfamily T"#, 3_932_127),
+            (12, "T", 4_769_697),
+            (10, #"T\bfseries"#, 4_452_793),
+            (10, #"{\ttfamily T}"#, 3_801_087),
+            (10, #"T\fontsize{12pt}{20pt}\selectfont"#, 4_604_049),
+            (10, #"T\fontsize{12pt}{20pt}"#, 4_145_333),
+            (10, #"T\fontseries{bx}"#, 4_059_597)
+        ]
+        for (size, text, threshold) in cases {
+            for delta in [0, 1] {
+                let result = try compile(#"""
+                \fontsize{\#(size)pt}{20pt}\selectfont
+                \abovedisplayskip=8pt\abovedisplayshortskip=3pt
+                \belowdisplayskip=7pt\belowdisplayshortskip=4pt
+                \noindent \#(text)$$\displaywidth=\#(threshold + delta)sp\relax A$$Z\par
+                """#)
+                let page = try XCTUnwrap(result.document.pages.first)
+                let before = try XCTUnwrap(page.runs.first { $0.text == "T" })
+                let formula = try XCTUnwrap(page.runs.first { $0.text == "A" })
+                let after = try XCTUnwrap(page.runs.first { $0.text == "Z" })
+                let label = "\(size)pt \(text) +\(delta)sp"
+                XCTAssertEqual(formula.ySP - before.ySP, (delta == 0 ? 28 : 23) * 65_536, label)
+                XCTAssertEqual(after.ySP - formula.ySP, (delta == 0 ? 27 : 24) * 65_536, label)
+            }
+        }
+    }
+
+    func testChangingTheTextFaceAfterParagraphClosureCannotMoveTheDisplay() throws {
+        let point = SourcePoint(file: "display.tex", line: 1, column: 1)
+        let skips = DisplaySkips(above: TeXGlue(widthSP: 8 * 65_536),
+                                 aboveShort: TeXGlue(widthSP: 3 * 65_536))
+        var parameters = MathParameters(usesComputerModern: true)
+        parameters.displayWidthOverrideSP = 4_059_598
+        for (before, after, distance) in [(BarenFontFace.regular, BarenFontFace.bold, 23),
+                                          (.bold, .regular, 28)] {
+            var layout = try ParagraphLayout.start(profile: .computerModern)
+            let events: [EngineEvent] = [
+                .fontSelection(sizeSP: 10 * 65_536, baselineSP: 20 * 65_536),
+                .indent(false, point), .text("T", point), .fontFace(before),
+                .beginDisplayMath(implicitParagraph: true, verticalBracketWidthSP: nil, point),
+                .fontFace(after), .configuredDisplayMath("A", point, skips, parameters),
+                .paragraph
+            ]
+            let document = try layout.build(EngineResult(events: events, inputs: [], messages: []))
+            let runs = document.pages.flatMap(\.runs)
+            let first = try XCTUnwrap(runs.first { $0.text == "T" })
+            let formula = try XCTUnwrap(runs.first { $0.text == "A" })
+            XCTAssertEqual(formula.ySP - first.ySP, Int64(distance) * 65_536)
+        }
+    }
+
     func testEquationNumberUsesTheSymbolQuadAtTheOneSpBoundary() throws {
         // Reference LaTeX. At 8pt and 9pt the optical symbol font has a
         // wider quad than the scaled 10pt face. At 12pt the text face

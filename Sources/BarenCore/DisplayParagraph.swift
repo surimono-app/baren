@@ -6,9 +6,10 @@ struct DisplayParagraph {
     let horizontal: Bool
     let width: Int64?
     let line: LineMeasure
+    let textQuad: Int64
 
     func spacing(for row: DisplayMathRow, skips: DisplaySkips, displayIndent: Int64,
-                 paragraphIndent: Int64, bracketWidth: Int64?, quad: Int64) -> DisplaySpacing {
+                 paragraphIndent: Int64, bracketWidth: Int64?) -> DisplaySpacing {
         // TeX uses -max_dimen for a horizontal list with no visible material.
         let entry: DisplaySpacing.Entry
         if width != nil { entry = .afterLine }
@@ -17,7 +18,7 @@ struct DisplayParagraph {
         else { entry = .indent }
         let precedingWidth = width ?? (bracketWidth ?? 0) + paragraphIndent
         let short = !row.leftNumber &&
-            (entry == .emptyList || displayIndent + row.formulaOffset > precedingWidth + 2 * quad)
+            (entry == .emptyList || displayIndent + row.formulaOffset > precedingWidth + 2 * textQuad)
         let before = short ? skips.aboveShort : skips.above
         let after = short ? skips.belowShort : skips.below
         return DisplaySpacing(entry: entry,

@@ -1979,7 +1979,10 @@ struct ParagraphLayout {
     private mutating func prepareDisplayParagraph() throws -> DisplayParagraph {
         let horizontal = horizontalMode
         let width = try flush(beforeDisplay: true)
-        return DisplayParagraph(horizontal: horizontal, width: width, line: currentDisplayLine)
+        // pre_display_size uses the current text font after line breaking.
+        // Reading it when the formula is placed can see a later selection.
+        return DisplayParagraph(horizontal: horizontal, width: width, line: currentDisplayLine,
+                                textQuad: textFaces.active.quad)
     }
 
     private mutating func placeMath(_ source: String, at point: SourcePoint, skips: DisplaySkips? = nil,
@@ -2022,8 +2025,7 @@ struct ParagraphLayout {
         if let skips {
             let spacing = paragraph.spacing(for: row, skips: skips, displayIndent: displayIndent,
                                             paragraphIndent: paragraphIndent,
-                                            bracketWidth: parameters.verticalBracketWidthSP,
-                                            quad: textFaces.regular.quad(at: size) ?? 0)
+                                            bracketWidth: parameters.verticalBracketWidthSP)
             if hasBody, let above = spacing.above {
                 try bodyPosition.spacing.addFlex(of: above)
                 if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(above)) }
