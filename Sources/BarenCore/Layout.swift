@@ -5353,13 +5353,14 @@ struct ParagraphLayout {
         }
 
         var lastWidth: Int64 = 0
+        var runningLink: PDFLinkContinuation?
         for (number, selected) in plan.enumerated() {
             let start = selected.range.lowerBound, end = selected.range.upperBound
             let penalty = try breakBeforeLine(number, start: start)
             let line = ParagraphLineBox(selected, in: words, outerBox: flushingOuterVerticalBox ? nativeOuterStoredBox?.box : nil)
             try positionBaseline(for: line)
             lastWidth = try paintLine(line, number: number, in: plan, beginsNewParagraph: beginsNewParagraph,
-                                      verticalPenalty: penalty, role: role)
+                                      verticalPenalty: penalty, role: role, runningLink: &runningLink)
             try migrateLine(endingAt: end)
         }
         bodyPosition.previousLine?.paragraphSkip = paragraphSkip
@@ -5439,7 +5440,8 @@ struct ParagraphLayout {
     // also runs the page builder and the output routine between lines.
     @inline(never)
     private mutating func paintLine(_ line: ParagraphLineBox, number: Int, in plan: ParagraphLinePlan,
-                                    beginsNewParagraph: Bool, verticalPenalty: Int64, role: String) throws -> Int64 {
+                                    beginsNewParagraph: Bool, verticalPenalty: Int64, role: String,
+                                    runningLink: inout PDFLinkContinuation?) throws -> Int64 {
         let height = line.height, depth = line.depth
         let boxStart = currentCut()
         let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
@@ -5458,7 +5460,21 @@ struct ParagraphLayout {
         let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries
             ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
                                        fallbackSource: packedParagraph?.source) : nil
+        if let open = runningLink {
+            let start = placement.linkEdge(open, start: true, line: line, size: size)
+            try drawFragment(start, at: position.paintOrigin, role: role, capture: &capture)
+        }
         try paintLineContents(contents, of: line, using: &placement, role: role, capture: &capture)
+        runningLink = placement.openLink
+        if number + 1 < plan.count, let open = runningLink {
+            // A packed vadjust can splice sibling hboxes between these
+            // lines, including boxes with a nonempty list but zero ink.
+            guard capture?.word.verticalAdjustments.isEmpty != false else {
+                throw EngineDiagnostic(point: open.source, reason: "PDF link across a packed vertical adjustment is unsupported")
+            }
+            let end = placement.linkEdge(open, start: false, line: line, size: size)
+            try drawFragment(end, at: position.paintOrigin + position.measure.widthSP, role: role, capture: &capture)
+        }
         try finishLineCapture(capture, for: line, lineMeasure: position.measure, packedRaw: rawLine,
                               penalty: verticalPenalty, lineCount: plan.count)
         let x = try placement.endPosition(final: contents.isFinal, settings: paragraphParameters.lineSettings)

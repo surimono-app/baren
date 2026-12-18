@@ -2800,8 +2800,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 378579,
-      "sha256": "d9ec04ff941237877c6aa01b3cbc4041b7e8e4d3d2383a689b2c765023231d8c",
+      "bytes": 379634,
+      "sha256": "28667662c279e81cb7f440b6eee8442769f2419f5c92f7072938e7fb28bdd30f",
       "mode": "100644"
     },
     {
@@ -3004,8 +3004,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFLinkAnnotation.swift",
-      "bytes": 8831,
-      "sha256": "31363a174283eb5fcc44b82ef28aefca309ea55d8f297793fd397c28a18b8654",
+      "bytes": 9970,
+      "sha256": "d4d41d24d1fb9ed7b08e4379e7a1c48bf35c64dbcc972a97e4be9e51f356e6dd",
       "mode": "100644"
     },
     {
@@ -3142,8 +3142,8 @@
     },
     {
       "path": "Sources/BarenCore/PageRotation.swift",
-      "bytes": 19881,
-      "sha256": "540436963bc3d8cb8bb222abdd9f1ea20d8b3aa0f6674c05d8c478c837af5b2a",
+      "bytes": 20271,
+      "sha256": "37aa0cea06f04900b78af12e57860e5c391bbea68f32b24a81e895cc946deccd",
       "mode": "100644"
     },
     {
@@ -3184,8 +3184,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphLinePlacement.swift",
-      "bytes": 2743,
-      "sha256": "55472eff09dfcea7048b724a6bddb3d36bc311f9bf4a98215b89f2ddfb1c703f",
+      "bytes": 3793,
+      "sha256": "db0478dda65cb84143e191b5a8f19b0e36b3a359e338f7829d121afbb9c599be",
       "mode": "100644"
     },
     {
@@ -7432,8 +7432,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFLinkTests.swift",
-      "bytes": 11957,
-      "sha256": "8e211e19fccf28854174153abda90a8208082a42e5bdfc41e49b6352df7d9631",
+      "bytes": 15600,
+      "sha256": "f683c522582d8a47f36ec59dedba4755ad794147fae2ef102c8360cc76a573ae",
       "mode": "100644"
     },
     {
