@@ -100,7 +100,7 @@ extension EngineJob {
             // The token-list command accepts the prefix. Its handler
             // requires the direct pdfTeX profile and validates the contents.
             return .primitive
-        case _ where FontProtrusionCode.primitives.contains(name):
+        case _ where name == "efcode" || FontProtrusionCode.primitives.contains(name):
             return profilePrimitive(supportsFontCharacterWidth)
         default:
             // Layout glues such as baselineskip also have a dimension

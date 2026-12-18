@@ -55,12 +55,7 @@ extension EngineJob {
         engineProfile.usesPDFTeXPrimitives && fontProfile == .computerModern
     }
 
-    // e-TeX reads a physical font identifier followed by a character code.
-    // This is a read-only internal dimension, not a glyph or an assignment.
-    func fontCharacterWidth(deferBranchAt depth: Int?) throws -> Int64 {
-        guard supportsFontCharacterWidth else {
-            throw fail("Fontcharwd requires stock fonts and a pdfTeX-compatible engine")
-        }
+    func physicalFontOperand(_ purpose: String, depth: Int?) throws -> TextFont {
         let token = try expandedOperand("font identifier", deferBranchAt: depth)
         let font: TextFont
         if case .textFont(let selected)? = getMeaning(token) {
@@ -73,8 +68,18 @@ extension EngineJob {
         } else if primitiveName(token) == "nullfont" {
             font = ("nullfont", .null, 0)
         } else {
-            throw fail("Fontcharwd requires a font identifier", at: token.point)
+            throw fail(purpose + " requires a font identifier", at: token.point)
         }
+        return font
+    }
+
+    // e-TeX reads a physical font identifier followed by a character code.
+    // This is a read-only internal dimension, not a glyph or an assignment.
+    func fontCharacterWidth(deferBranchAt depth: Int?) throws -> Int64 {
+        guard supportsFontCharacterWidth else {
+            throw fail("Fontcharwd requires stock fonts and a pdfTeX-compatible engine")
+        }
+        let font = try physicalFontOperand("Fontcharwd", depth: depth)
         let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
         // The TX ring table contains only slot 13, but the source TFM has
         // slots 0...127. Never report an unmeasured character as absent.

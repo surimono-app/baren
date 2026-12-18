@@ -78,6 +78,7 @@ extension EngineJob {
         case .magnification: return state.magnification
         case .parameter(let name):
             if name == "pdfprotrudechars" { return state.paragraph.protrusionLevel }
+            if name == "pdfadjustspacing" { return state.paragraph.expansionLevel }
             if name == "pdfoutput" { return engineProfile == .pdfTeX ? 1 : 0 }
             if let key = PDFTeXIntegerParameters.parameters[name] { return state.pdfIntegerParameters[keyPath: key] }
             if name == "globaldefs" { return state.globalDefinitions }
@@ -216,6 +217,9 @@ extension EngineJob {
         case "sfcode":
             let code = try categoryOperand(deferBranchAt: depth).value
             return state.spaceFactorCodes[code] ?? defaultSpaceFactorCode(code)
+        case "efcode":
+            let key = try expansionCharacter(depth: depth)
+            return expansionCodes[key, default: 1000]
         case "lpcode", "rpcode":
             let key = try protrusionCodeOperand(primitiveName(token)!, depth: depth)
             return Int(fontProtrusionCodes[key, default: 0])

@@ -438,6 +438,7 @@ final class EngineJob {
     var jobPDFTime = PDFCreationTime.start()
     var fontParameters: [FontInstance: [Int: Int64]] = [:]
     var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
+    var expansionCodes: [ExpansionCharacter: Int] = [:]
     var checkedTimesProtrusionMetricSizes: Set<Int64> = []
     var checkedDistributionStockTimesMetric = false
     var firstLaTeXCaseConversionForTimes: EngineDiagnostic?

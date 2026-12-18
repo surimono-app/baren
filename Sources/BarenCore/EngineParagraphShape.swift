@@ -15,6 +15,7 @@ public struct ParagraphParameters: Sendable, Equatable {
     var lineSettings = LineBreakSettings()
     var usesLineSettings = false
     var protrusionLevel: Int64 = 0
+    var expansionLevel: Int64 = 0
     var paragraphMeasureSP: Int64?
     var space = TeXGlue()
     var sentenceSpace = TeXGlue()
