@@ -53,6 +53,10 @@ final class NativeColumnHandoffTests: XCTestCase {
         XCTAssertLessThan(MemoryLayout<LayoutMark>.stride, MemoryLayout<TypesetFloat>.stride)
     }
 
+    func testVerticalNodesDoNotReserveAStoredBoxPerEntry() {
+        XCTAssertLessThan(MemoryLayout<NativeColumnNode>.stride, MemoryLayout<NativeStoredBoxMaterial>.stride)
+    }
+
     private struct StoppedAfterColumn: Error {}
     private struct Reference: Decodable {
         struct Case: Decodable { let firstColumnTrace: [String] }
