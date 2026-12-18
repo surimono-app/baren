@@ -680,12 +680,15 @@ extension EngineJob {
                 guard try lastNodeType() == -1 else { throw fail("Use \\yoko at top of list") }
             case "relax", "par": break
             default:
-                if let fill = FixedGlue(name, along: .vertical) {
+                let fill = FixedGlue(rawValue: name)
+                if let fill, fill.axis == .vertical {
                     verticalBoxLevels[level].nodes.append(.glue(fill.value))
                     break
                 }
                 let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)
-                    || ["noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "hfil", "hfill", "hss", "vrule", "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
+                    || fill?.axis == .horizontal
+                    || ["noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "vrule",
+                        "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
                 if isText {
                     if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
                     var trailing: [(starred: Bool, glue: TeXGlue, point: SourcePoint)] = []

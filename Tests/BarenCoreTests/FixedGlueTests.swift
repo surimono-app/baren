@@ -58,6 +58,54 @@ final class FixedGlueTests: XCTestCase {
         XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.text).joined(), "AB")
     }
 
+    func testNegativeFilCanStartAParagraphInsideAVerticalBox() throws {
+        for engine in [BarenEngineProfile.dvi, .pdfTeX, .pTeX, .upTeX] {
+            for (setup, skip) in [("", #"\hfilneg"#),
+                                  (#"\let\savedskip\hfilneg\def\hfilneg{X}"#, #"\savedskip"#)] {
+                let source = #"""
+                \documentclass{baren}\pagestyle{empty}
+                \begin{document}
+                \begingroup\#(setup)
+                \global\setbox4=\vbox{\hsize=90pt\parindent=7pt\#(skip)
+                  \edef\trace{FILL=\number\gluestretch\lastskip/\number\gluestretchorder\lastskip}
+                  \typeout{\trace}\hskip0pt plus1fill\relax B\par}
+                \endgroup
+                \noindent Q\box4 Z\par
+                \end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                             fontProfile: .computerModern, engineProfile: engine)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FILL=") }, ["FILL=-65536/1"])
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.map(\.text).joined(), "QBZ")
+                let start = try XCTUnwrap(runs.first { $0.text == "Q" })
+                let inner = try XCTUnwrap(runs.first { $0.text == "B" })
+                // The reference places B flush with the end of the 90pt box.
+                XCTAssertEqual(inner.xSP - start.xSP, 5_943_751)
+                XCTAssertEqual(inner.ySP, start.ySP)
+            }
+        }
+    }
+
+    func testNegativeFilMovesInkWhenOtherSkipsHaveTheSameOrder() throws {
+        for (body, distance) in [(#"\hfil B"#, Int64(968_478)),
+                                 (#"\hskip0pt plus2fil\relax B"#, 3_456_115),
+                                 (#"B\hfil C"#, -3_533_479)] {
+            let source = #"""
+            \documentclass{baren}\pagestyle{empty}
+            \begin{document}
+            \setbox4=\vtop{\hsize=90pt\parindent=7pt\hfilneg \#(body)\par}
+            \noindent Q\box4 Z\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+            let runs = doc.pages.flatMap(\.runs)
+            let start = try XCTUnwrap(runs.first { $0.text == "Q" })
+            let inner = try XCTUnwrap(runs.first { $0.text == "B" })
+            XCTAssertEqual(inner.xSP - start.xSP, distance, body)
+        }
+    }
+
     func testMathAcceptsOnlyHorizontalFillAndKeepsLastSkipInPoints() throws {
         let job = EngineJob(project: .memory([:]))
         var captured: [ScannedMathGlue] = []
