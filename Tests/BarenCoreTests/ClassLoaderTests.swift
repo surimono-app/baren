@@ -520,16 +520,36 @@ final class ClassLoaderTests: XCTestCase {
             \typeout{OPTIONS=[\csname opt@atbegshi-ltx.sty\endcsname]}
             \makeatother\begin{document}X\end{document}
             """#
-            let result = try evaluate(source, files)
-            XCTAssertEqual(result.inputs, ["main.tex", "atbegshi-ltx.sty"])
-            XCTAssertEqual(result.messages, ["LOADED=atbegshi-ltx:44", old ? "OLD=yes" : "OLD=no", "ACTUAL=yes", "OPTIONS=[]"])
+            for profile in [BarenEngineProfile.standard, .pdfTeX, .dvi] {
+                var inputs = files
+                inputs["main.tex"] = source
+                let result = try TeXEngine.evaluate(entry: "main.tex", files: inputs, engineProfile: profile)
+                XCTAssertEqual(result.inputs, ["main.tex", "atbegshi-ltx.sty"])
+                XCTAssertEqual(result.messages, ["LOADED=atbegshi-ltx:44", old ? "OLD=yes" : "OLD=no", "ACTUAL=yes", "OPTIONS=[]"])
+            }
         }
         for options in [#"\usepackage[foo]{atbegshi}"#,
                         #"\PassOptionsToPackage{foo}{atbegshi}\usepackage{atbegshi}"#,
                         #"\PassOptionsToPackage{foo}{atbegshi-ltx}\usepackage{atbegshi}"#] {
-            XCTAssertThrowsError(try evaluate(#"\documentclass{baren}"# + options + #"\begin{document}X\end{document}"#, files)) {
-                XCTAssertTrue(String(describing: $0).contains("foo"), String(describing: $0))
+            var inputs = files
+            inputs["main.tex"] = #"\documentclass{baren}"# + options + #"\begin{document}X\end{document}"#
+            for profile in [BarenEngineProfile.standard, .pdfTeX, .dvi] {
+                XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: inputs, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("foo"), String(describing: $0))
+                }
             }
+        }
+    }
+
+    func testPDFFormatSubstitutionDoesNotChangeJapanesePackageSelection() throws {
+        let files = [
+            "main.tex": #"\documentclass{baren}\usepackage{atbegshi}\begin{document}X\end{document}"#,
+            "atbegshi.sty": #"\ProvidesPackage{atbegshi}"#,
+            "atbegshi-ltx.sty": #"\unexpectedFormatSubstitution"#
+        ]
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: profile)
+            XCTAssertEqual(result.inputs, ["main.tex", "atbegshi.sty"])
         }
     }
 
