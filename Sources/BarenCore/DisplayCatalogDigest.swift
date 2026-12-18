@@ -1,9 +1,11 @@
-#if !os(WASI)
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
-// Pin locally generated display files before parsing any embedded font data.
-// This native path also runs in a statically linked Linux CLI, with no
-// additional package or system library. SHA-256, FIPS 180-4 sections 4–6.
+// Verify display catalogs and physical font inputs without depending on
+// system libraries. SHA-256, FIPS 180-4 sections 4–6.
 enum DisplayCatalogDigest {
     private static let rounds: [UInt32] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -53,7 +55,13 @@ enum DisplayCatalogDigest {
             }
             for (i, word) in [a, b, c, d, e, f, g, h].enumerated() { state[i] &+= word }
         }
-        return state.map { String(format: "%08x", $0) }.joined()
+        let hex = Array("0123456789abcdef".utf8)
+        var result: [UInt8] = []
+        for word in state {
+            for shift in stride(from: 28, through: 0, by: -4) {
+                result.append(hex[Int((word >> shift) & 15)])
+            }
+        }
+        return String(decoding: result, as: UTF8.self)
     }
 }
-#endif

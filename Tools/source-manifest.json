@@ -531,6 +531,12 @@
       "mode": "100644"
     },
     {
+      "path": "Notices/Dvips.md",
+      "bytes": 2996,
+      "sha256": "05cfe6673b074621dc891a30593a26146a78dfb901290fe2925b54aa9711f27b",
+      "mode": "100644"
+    },
+    {
       "path": "Notices/EC-display-sources.sha256",
       "bytes": 6793,
       "sha256": "adb1063bf3149b5f14997cc83d3fcd954ef6ea44f4a3e38337e131d44b4f3434",
@@ -678,6 +684,12 @@
       "path": "Notices/Latin-Modern/README-Latin-Modern.TXT",
       "bytes": 33548,
       "sha256": "7cac4a4a78985ccb1ed429bb2eddf32eeb2e413c94493c7b268385bb7b525250",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/MANIFEST-BarenDvips.sha256",
+      "bytes": 1077,
+      "sha256": "4017a55a12c9a2d285146e9f0191dd9f0fd6f765b781cb56cac871035a9baa44",
       "mode": "100644"
     },
     {
@@ -844,8 +856,8 @@
     },
     {
       "path": "Notices/README.md",
-      "bytes": 4903,
-      "sha256": "b2f0c8f2e2b709119d7fca46329a176e29b8fba9d0726ebe84ac71ec8119a5e9",
+      "bytes": 5085,
+      "sha256": "3c7a53abc0f8e1f74019af88907ce827b2d7fef156a76bd1eb8b4bba9ecc7008",
       "mode": "100644"
     },
     {
@@ -1030,8 +1042,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 7117,
-      "sha256": "814ede55fffc479a6be89c67150cf27e1cb65c1dba6c73f08ce03765e9a58645",
+      "bytes": 7169,
+      "sha256": "fd8c4f6c6a64b0d819bd0f4f92590d0e4da2ec6cbe1f47e83f2c9ad635713955",
       "mode": "100644"
     },
     {
@@ -1162,8 +1174,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 27863,
-      "sha256": "6fec2cbe04015635325f522883f6c6aada18ef28bdd3da9df880f46938dfe499",
+      "bytes": 28411,
+      "sha256": "56e0c153eba162344b216afcabe85bace1852dc18e2ea5c67ca9d7f850bbf13e",
       "mode": "100644"
     },
     {
@@ -1276,8 +1288,8 @@
     },
     {
       "path": "Sources/BarenCore/DisplayCatalogDigest.swift",
-      "bytes": 3205,
-      "sha256": "1801393a4c86015eb88ef9f01dcb874b7de41c83f2aa17db0f074202995152a4",
+      "bytes": 3391,
+      "sha256": "f37d2f8e609131b2ce2abec0f841e1a9268387c6467918337cd96866d4001087",
       "mode": "100644"
     },
     {
@@ -1294,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 45312,
-      "sha256": "9c9f4d09f59606bd7c8c84576e20d7fdffddd2806593e4c5182a67603fa20334",
+      "bytes": 45475,
+      "sha256": "e9ae0a00fc2defb92c32b4f598b01d180cf837ec20fd4d052ccc10790d035df9",
       "mode": "100644"
     },
     {
@@ -1308,6 +1320,18 @@
       "path": "Sources/BarenCore/Dvips600Motion.swift",
       "bytes": 2715,
       "sha256": "d87db7be51d416bd215e4c86f398b29ecdcccd11d587446e9df57da8f2cce3f0",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/DvipsGlyphDimensions.swift",
+      "bytes": 8571,
+      "sha256": "51978d902238d3902ac3c95ba541d36855af7fa4b7e935487e7cfa5ec37d6e25",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/DvipsTextFace.swift",
+      "bytes": 2845,
+      "sha256": "cf34c2633139bacdbc72dc7569cf946e8aabb071efb53b408f95de713f9d6fae",
       "mode": "100644"
     },
     {
@@ -1840,8 +1864,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontSelection.swift",
-      "bytes": 24406,
-      "sha256": "6f38b92e650f49b7131b526ae75d23b502f35ecacac8b660eae7b818a29df562",
+      "bytes": 24646,
+      "sha256": "14ce3bcdb3cf470c3de67d685d7a3b6075190b8054dddcc87558eae50aaa5e7e",
       "mode": "100644"
     },
     {
@@ -2194,8 +2218,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePhysicalFonts.swift",
-      "bytes": 7113,
-      "sha256": "ded440a541446271a900802c6fb5a4e54502a3a05adf42a194fda011eb30124e",
+      "bytes": 7356,
+      "sha256": "7eeaad440d6b1af10ecebf9cd073271358aba24a10a34c81dfbc51d5085ac2ba",
       "mode": "100644"
     },
     {
@@ -2908,8 +2932,8 @@
     },
     {
       "path": "Sources/BarenCore/NFSSFontInventory.swift",
-      "bytes": 2342,
-      "sha256": "1c22edaeca6f691db6f27ce7003eaa9b571b03b4e004d1e795bdb578cc970d1a",
+      "bytes": 2364,
+      "sha256": "9d14faf6d8c1ea909c7d33d6ac5af1da3a01c55951140db9de8e4cd25a914395",
       "mode": "100644"
     },
     {
@@ -2974,8 +2998,8 @@
     },
     {
       "path": "Sources/BarenCore/OT1TextAccent.swift",
-      "bytes": 15612,
-      "sha256": "4fd8f1d3a53bacd314a292f666f99e30fbcf4d3578f329844c85a83393081dc4",
+      "bytes": 15710,
+      "sha256": "cb2925425ca6ae93bf6712bb60c7a1ba908bce9e9cf328171e1b56126141d05f",
       "mode": "100644"
     },
     {
@@ -3300,6 +3324,18 @@
       "path": "Sources/BarenCore/Resources/BarenCompanionMetrics.bin",
       "bytes": 147456,
       "sha256": "2a2f76a26206a87701c97bc55a9c2f951c74459dbabec695073d03680b286b17",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenDvips-License.txt",
+      "bytes": 2400,
+      "sha256": "8b7d8cde45bf4ec0a8a40390c9255892569ff6ca714c44440922de36fc3c2291",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenDvipsDisplay.json",
+      "bytes": 229920,
+      "sha256": "75b04b1c123d1b1d3aed4fc6b0ad77c9c0f84b30a3660270573efa0c2e1492a2",
       "mode": "100644"
     },
     {
@@ -5422,8 +5458,8 @@
     },
     {
       "path": "Sources/BarenCore/TextCompanion.swift",
-      "bytes": 9085,
-      "sha256": "735468a34976e739709ebeb50938a65efd7f9d0f5679bfadc925b36f13beb185",
+      "bytes": 9093,
+      "sha256": "7dc50cc1114ee417f9813594247650ffea23a852232f4eefdada367fa4c2d79b",
       "mode": "100644"
     },
     {
@@ -5434,8 +5470,8 @@
     },
     {
       "path": "Sources/BarenCore/TextFontProfile.swift",
-      "bytes": 14390,
-      "sha256": "a4ac360d9ad3dc3fce981f81bfc6442a6390e3d99f05604f61a1047154865426",
+      "bytes": 14919,
+      "sha256": "164fc18936d496f79b4bb9ff6542d3f55d7a7af2fba8ae3354b763f735228a00",
       "mode": "100644"
     },
     {
@@ -5970,6 +6006,12 @@
       "path": "Tests/BarenCoreTests/Dvips600MotionTests.swift",
       "bytes": 4422,
       "sha256": "223e0a9cd163e0ea3094e174f6a4694da3c0d7fd731c29812942e353f002fe90",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/DvipsTextTests.swift",
+      "bytes": 7269,
+      "sha256": "a7c686a857a560a7d81e7ca739b3138077fdc69c9de41c5b7c519288aa908ef1",
       "mode": "100644"
     },
     {
@@ -38991,6 +39033,12 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/build_dvips_display.py",
+      "bytes": 3814,
+      "sha256": "ecbea4f2607aa5ff4360b90766c48c9dd285fa4627fa08621077423acf7d3cc3",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/build_ec_text.py",
       "bytes": 6967,
       "sha256": "3a9b18ae143c8244f9a500f86f344ee6e8869853c97ecb404dffa2b984da85ac",
@@ -39058,8 +39106,8 @@
     },
     {
       "path": "Tools/build_psnfss_times.py",
-      "bytes": 13187,
-      "sha256": "0edb1dec7388169f971429ad091036908907f196895a85fad7c1b6d4609a9e66",
+      "bytes": 13377,
+      "sha256": "14b9d48d77f6b7ab42de66485895a2e8d9553f8fd8e608eb6c31f42d687878ab",
       "mode": "100755"
     },
     {
@@ -39106,8 +39154,8 @@
     },
     {
       "path": "Tools/compare_tex_document.py",
-      "bytes": 28237,
-      "sha256": "6cea369314b9b53bdbcf8ef7b021632a61f3b8ae64e594698dedbbf71abe202a",
+      "bytes": 28267,
+      "sha256": "50ecd37b67c49959c4fd2f2c95dacd466bf1e1dffb0343d03e30e6c6ed94c89b",
       "mode": "100755"
     },
     {
@@ -39208,8 +39256,8 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 13819,
-      "sha256": "8fffbd24313309e80686f0649a641372c2f2d90631758a17257c7021f0f40768",
+      "bytes": 13984,
+      "sha256": "e79f7ec3b8dd7bd761210a9baf7fb77893d4153d54780716f64dfea00d50b00d",
       "mode": "100755"
     },
     {
@@ -39244,8 +39292,8 @@
     },
     {
       "path": "Tools/render_pages.py",
-      "bytes": 8626,
-      "sha256": "9a8308be2f5dff989adaf206057f46c1035360b0f21cbbc31b75e6ed3d0bae86",
+      "bytes": 8786,
+      "sha256": "9510030bf273c9cff94693063a5a18b2a3b7b60c0f1f7fa9d065555ed42445a0",
       "mode": "100644"
     },
     {
@@ -39312,6 +39360,12 @@
       "path": "Tools/test_dvi_reexport.py",
       "bytes": 2770,
       "sha256": "36cc7779d24e7934ec1d7e01cc55bcbddc6fcdc2eb7c732b16c533cb87dc3167",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_dvips_display.py",
+      "bytes": 2750,
+      "sha256": "279b9a725afc1c4efd1b0ef6f9fffb160d84713aa3ed42113b7da7a2ea5124b3",
       "mode": "100644"
     },
     {
@@ -39418,8 +39472,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 60994,
-      "sha256": "31805d4bcfb09ad7eb845d98cf986d825f01cbb6e89ffdbeb8caabf1172ac1cd",
+      "bytes": 61732,
+      "sha256": "75ddeaae0c7f79d933208252f82c87c132d49eb37f716de73356a0ba9718c4c1",
       "mode": "100644"
     },
     {

@@ -12,6 +12,9 @@ extension EngineJob {
             }
             return try (face, Self.metrics(for: face, regular: Self.fixedFontMetrics.get()))
         }
+        if let loaded = nfssFonts.externalMetrics[name], let face = loaded.face {
+            return (.dvips(face), loaded.metrics)
+        }
         guard let face = BarenFontFace(rawValue: name), face.hasDeclaredSize else {
             throw fail("Unavailable physical text font: " + name)
         }
@@ -32,7 +35,8 @@ extension EngineJob {
         let metrics: TeXFontMetrics
         do { metrics = try TeXFontMetrics(data: input.file.originalBytes) }
         catch { throw fail("Invalid physical font metric: " + path) }
-        nfssFonts.externalMetrics[name] = (metrics, input)
+        let face = DvipsTextFace(name: name, data: input.file.originalBytes, metrics: metrics)
+        nfssFonts.externalMetrics[name] = (metrics, input, face)
         return metrics
     }
 
