@@ -41,6 +41,34 @@ class PDFTeXLinkTests(unittest.TestCase):
         bridge.finalize_logical_pdf(self.raw, self.output, self.report)
         return PdfReader(self.output)
 
+    def test_bookmarks_use_actions_and_visible_counts_without_annotations(self):
+        first = self.report['pages'][0]
+        first['links'] = []
+        first['pdfOutlines'] = [dict(title=title, target='part*:test', count=count)
+                                for title, count in [('A', 2), ('B', -1), ('深い', 0), ('C', 0), ('D', 0)]]
+        doc = self.write()
+        root = doc.trailer['/Root']['/Outlines']
+        self.assertEqual((root['/Count'], root['/First']['/Count'], root['/First']['/First']['/Count']), (4, 2, -1))
+        leaf = root['/First']['/First']['/First']
+        self.assertEqual(leaf['/Title'], '深い')
+        self.assertNotIn('/Count', leaf)
+        self.assertEqual(leaf['/A'], {'/S': '/GoTo', '/D': 'part*:test'})
+        self.assertNotIn('/Dest', leaf)
+        self.assertEqual(self.report['pdf_pdftex_outlines'], 5)
+
+    def test_invalid_bookmarks_cannot_disappear(self):
+        first, second = self.report['pages']
+        item = dict(target='part*:test', title='T', count=0)
+        for bad in [[], [dict(item, count=1)], [dict(item, target='missing')], [dict(item, title='\x00')],
+                    [dict(item, action='/Launch')], [dict(item, count=True)], [dict(item, count=-1)] * 65 + [item]]:
+            first['pdfOutlines'] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'Invalid PDF outline'):
+                self.write()
+        first.pop('pdfOutlines')
+        second['pdfOutlines'] = [item]
+        with self.assertRaisesRegex(ValueError, 'Invalid PDF outline'):
+            self.write()
+
     def test_page_destination_survives_without_links(self):
         page, other = self.report['pages']
         page['links'] = []

@@ -235,6 +235,21 @@ test('direct document information is text and is attached once to the first shee
   }
 });
 
+test('direct PDF bookmarks keep named actions and reject invalid preorder trees', async () => {
+  const pages = [{widthSP:200*pt, heightSP:100*pt, anchors:[{id:'page.1', xSP:pt, ySP:pt}], runs:[], rules:[]}];
+  const first = {target:'page.1', title:'Parent', count:-1};
+  const last = {target:'page.1', title:'項目 <1>', count:0};
+  const build = entries => prerenderHTML(wrap({...doc, pages, pdfXYZDestinations:true, pdfOutlines:entries}));
+  const html = await build([first, last]);
+  const encoded = html.match(/data-baren-pdf-outlines="([^"]+)"/)[1];
+  assert.deepEqual(JSON.parse(encoded.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>')),
+    [first, last]);
+  for (const bad of [[], [first], [{...last, target:'missing'}], [{...last, action:'X'}], [{...last, count:0.5}],
+      [{...last, title:'\0'}], [...Array(65).fill(first), last]]) {
+    await assert.rejects(build(bad), /PDF outline/);
+  }
+});
+
 test('direct PDF page destinations retain sp coordinates without link annotations', async () => {
   const pages = [{widthSP:200*pt, heightSP:100*pt, anchors:[{id:'page.1', xSP:pt, ySP:pt-1}], runs:[], rules:[]}];
   const html = await prerenderHTML(wrap({...doc, pages, pdfXYZDestinations:true}));

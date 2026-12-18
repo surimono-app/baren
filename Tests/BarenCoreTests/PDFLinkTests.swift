@@ -21,6 +21,68 @@ final class PDFLinkTests: XCTestCase {
                                         fontProfile: .computerModern, engineProfile: profile, readerLayout: reader).document
     }
 
+    func testOutlineTracksImmediateChildrenAcrossDiscardedBoxesAndForwardPages() throws {
+        let entries = #"""
+        \let\bookmark\pdfoutline\def\dest{Hfootnote.1}
+        \setbox0=\hbox{\bookmark goto name{\dest}count-2{A (B) C}}
+        \def\dest{later}
+        \bookmark goto name{\dest}count1{<FEFF03A9>}
+        \bookmark goto name{\dest}{(Leaf)}
+        \bookmark goto name{\dest}count0{end}
+        \noindent \pdfdest name{Hfootnote.1}xyz\relax X\newpage\noindent Y\pdfdest name{later}xyz\relax
+        """#
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let reader = scale.map { ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                marginsMM: .init(top: 8.125, right: 10.5, bottom: 7.25, left: 12.75), textScalePercent: $0) }
+            let result = try compile(entries, reader: reader)
+            let items = try XCTUnwrap(result.pdfOutlines)
+            XCTAssertEqual(items.map(\.target), ["Hfootnote.1", "later", "later", "later"])
+            XCTAssertEqual(items.map(\.title), ["A (B) C", "Ω", "Leaf", "end"])
+            XCTAssertEqual(items.map(\.count), [-2, 1, 0, 0])
+            XCTAssertEqual(result.pages.count, 2)
+            XCTAssertEqual(result.pdfXYZDestinations, true)
+            XCTAssertEqual(try JSONDecoder().decode(PageDocument.self, from: Baren.json(result)).pdfOutlines, items)
+        }
+    }
+
+    func testOutlineObjectReservationsAgreeWithCompressedAndPlainPDFs() throws {
+        let entry = #"\pdfoutline goto name{Hfootnote.1}{T}"#
+        let check = #"\setbox0=\hbox{"# + start + "X" + end + #"}\typeout{ID=\the\pdflastlink}\noindent "# + target + "Y"
+        // pdfTeX writes the action and title immediately, sharing one
+        // destination across all entries. Streams hold 100 objects each.
+        for (n, compressed, number) in [(1, true, 6), (1, false, 5), (50, true, 153), (51, true, 157)] {
+            let setup = compressed ? "" : #"\pdfobjcompresslevel=0 "#
+            let result = try compile(setup + String(repeating: entry, count: n) + check)
+            XCTAssertTrue(result.messages.contains("ID=\(number)"))
+        }
+    }
+
+    func testOutlineReservesEachNamedDestinationOnce() throws {
+        let doc = try compile(#"""
+        \pdfobjcompresslevel=0
+        \pdfoutline goto name{a}count-1{Parent}
+        \pdfoutline goto name{b}{Child}
+        \setbox0=\hbox{\pdfstartlink goto name{a}\relax B\pdfendlink}
+        \typeout{ID=\the\pdflastlink}
+        \noindent X\pdfdest name{a}xyz\relax Y\pdfdest name{b}xyz\relax
+        """#)
+        XCTAssertTrue(doc.messages.contains("ID=9"))
+    }
+
+    func testInvalidOutlinesFailInsteadOfDroppingTheActionOrItsTitle() throws {
+        let valid = #"\pdfoutline goto name{Hfootnote.1}"#
+        let text = #"\noindent "# + target + "Z"
+        for code in [#"\pdfoutline attr{/C[1 0 0]}goto name{Hfootnote.1}{T}"#,
+                     #"\pdfoutline goto name{missing}{T}"#, #"\pdfoutline goto page1{/Fit}{T}"#,
+                     #"\pdfoutline user{a}{T}"#, valid + "count-1{T}", valid + "count65536{T}",
+                     valid + "{<FEFFD800>}", valid + "{a) /Flag (b}", valid + "{(A)(B)}", valid + "{}",
+                     String(repeating: valid + "count1{T}", count: 65) + valid + "{K}"] {
+            XCTAssertThrowsError(try compile(code + text), code)
+        }
+        XCTAssertThrowsError(try compile(valid + "{T}X", profile: .dvi))
+        XCTAssertNil(try compile("X").pdfOutlines)
+    }
+
     func testForwardDestinationUsesTheLineBoxAndTheExactGoToAction() throws {
         let document = try compile(#"\pdflinkmargin1pt\noindent ABC"# + start + "1" + end +
                                    #"Y\par\noindent "# + target + "X")
