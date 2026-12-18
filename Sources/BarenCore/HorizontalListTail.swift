@@ -8,15 +8,21 @@ extension ParagraphWord {
     var endsInPackedBox: Bool { hasPackedBox(endingAt: fragments.count) }
     var exposedTrailingGlue: TeXGlue? { endsInPackedBox ? nil : trailingGlue }
 
-    var lastKernSP: Int64 {
+    // An expandable test can read the list while the final ligature
+    // program is still open. Only a settled run has a boundary node.
+    private func boundaryKern() throws -> Int64? {
+        guard let last = fragments.last, !last.needsStockMeasurement, let slot = last.stockTail?.slot else {
+            return nil
+        }
+        let stock = try StockTextFace.select(last.font, at: last.size)
+        return try stock.rightBoundaryKernNode(after: slot, at: last.size)
+    }
+
+    func lastKernSP() throws -> Int64 {
         if endsInPackedBox { return 0 }
         if let last = fragments.last {
             if last.explicitKern { return last.width }
-            if !last.needsStockMeasurement, let slot = last.stockTail?.slot,
-               let stock = try? StockTextFace.select(last.font, at: last.size) {
-                return (try? stock.rightBoundaryKern(after: slot, at: last.size)) ?? 0
-            }
-            return 0
+            return try boundaryKern() ?? 0
         }
         return leadingEndsInKern ? additionalLeading.last?.widthSP ?? 0 : 0
     }
@@ -46,11 +52,7 @@ extension ParagraphWord {
             _ = try takeLeadingKern()
             return .leading
         }
-        if let last = fragments.last, !last.needsStockMeasurement,
-           let slot = last.stockTail?.slot,
-           let stock = try? StockTextFace.select(last.font, at: last.size),
-           let boundary = stock.metrics.rightBoundaryCharacter,
-           case .kern? = stock.metrics.pairAction(after: slot, before: boundary) {
+        if try boundaryKern() != nil {
             // A zero-dimensional kern is still a node. In particular,
             // a small font size can round a nonzero TFM kern to 0 sp.
             throw EngineDiagnostic(point: point, reason: "Removing a font boundary kern from a horizontal list is unsupported")

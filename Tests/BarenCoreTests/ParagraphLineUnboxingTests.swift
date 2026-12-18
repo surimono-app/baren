@@ -284,6 +284,45 @@ final class ParagraphLineUnboxingTests: XCTestCase {
         }
     }
 
+    func testRightBoundaryKernIsVisibleOnlyOnceTheTextRunHasEnded() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \font\ec=ecrm1000 at10pt
+        \setbox0=\hbox{\ec ''\ifdim\lastkern=0sp \typeout{K:open}\else\typeout{K:early}\fi}
+        \setbox0=\hbox{\ec ''\edef\shown{\number\lastkern}\typeout{K:closed=\shown}}
+        \typeout{K:width=\number\wd0}
+        \setbox0=\hbox{\ec A\edef\shown{\number\lastkern}\typeout{K:A=\shown}}
+        \font\smallface=ecrm1000 at1sp
+        \setbox0=\hbox{\smallface ''\edef\shown{\number\lastkern}\typeout{K:tiny=\shown}}
+        \noindent Z\par\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                    fontProfile: .computerModern)
+        // Reference LaTeX expands the conditional while the word is still
+        // open. Executing edef ends the run before reading the same tail.
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("K:") }, [
+            "K:open", "K:closed=54600", "K:width=273000", "K:A=0", "K:tiny=0"
+        ])
+    }
+
+    func testRepeatedKernReadsDoNotCloseTheRunOrSeePastGlue() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \font\ec=ecrm1000 at10pt
+        \setbox0=\hbox{\ec ''\ifdim\lastkern=0sp \else\bad\fi\ifdim\lastkern=0sp \else\bad\fi
+            \relax\edef\shown{\number\lastkern}\typeout{K:later=\shown}}
+        \typeout{K:later-width=\number\wd0}
+        \setbox0=\hbox{\ec ''\hskip2pt\edef\shown{\number\lastkern/\number\lastskip}\typeout{K:glue=\shown}}
+        \typeout{K:glue-width=\number\wd0}
+        \noindent Z\par\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                    fontProfile: .computerModern)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("K:") }, [
+            "K:later=54600", "K:later-width=273000", "K:glue=0/131072", "K:glue-width=404072"
+        ])
+    }
+
     func testZeroDimensionFontBoundaryKernRemainsAnExplicitBoundary() throws {
         // ecrm1000's closing-quote boundary action remains a kern even when
         // its width rounds to zero at 1 sp. Do not treat it as absent.

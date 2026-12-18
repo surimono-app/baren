@@ -464,9 +464,9 @@ struct ParagraphLayout {
         if let last = word.fragments.last { return last.horizontalPenalty ?? 0 }
         return hasTrailingParagraphPenalty ? words.last!.breakPenalty : 0
     }
-    var currentLastKern: Int64? {
+    func currentLastKern() throws -> Int64? {
         if !horizontalMode { return verticalTail.pendingKern(native: nativeSource.tail) }
-        return word.lastKernSP
+        return try word.lastKernSP()
     }
     private var spaceFactorCodes: [UInt32: Int] = [:]
     private var frenchRunningHeads = false

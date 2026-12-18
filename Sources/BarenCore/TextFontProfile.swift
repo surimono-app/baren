@@ -276,8 +276,13 @@ struct StockTextFace {
     }
 
     func rightBoundaryKern(after slot: UInt8, at size: Int64) throws -> Int64 {
+        try rightBoundaryKernNode(after: slot, at: size) ?? 0
+    }
+
+    // A kern that scales to zero still occupies the tail of the list.
+    func rightBoundaryKernNode(after slot: UInt8, at size: Int64) throws -> Int64? {
         guard let boundary = metrics.rightBoundaryCharacter,
-              let action = metrics.pairAction(after: slot, before: boundary) else { return 0 }
+              let action = metrics.pairAction(after: slot, before: boundary) else { return nil }
         guard case .kern(let raw) = action else { throw BarenError("Unsupported TFM boundary ligature in " + name) }
         guard let kern = TeXFontMetrics.scaleFixWord(raw, sizeSP: size) else { throw BarenError("Invalid TFM boundary kern") }
         return kern
