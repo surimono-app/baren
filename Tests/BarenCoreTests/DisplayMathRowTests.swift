@@ -10,15 +10,29 @@ final class DisplayMathRowTests: XCTestCase {
 
     private func row(_ formula: MathBox, measure: Int64, left: Bool = false,
                      tagWidth: Int64 = 5) throws -> DisplayMathRow {
-        let number = DisplayMathRow.Number(box: box("N", width: tagWidth, height: 14), left: left)
-        return try DisplayMathRow(formula: formula, measure: measure, number: number, quad: 7,
+        let number = DisplayMathRow.Number(box: box("N", width: tagWidth, height: 14), left: left, symbolQuad: 7)
+        return try DisplayMathRow(formula: formula, measure: measure, number: number,
                                   usesDisplaySkips: true)
+    }
+
+    func testEquationQuadUsesCompactParametersAndFailsForAnUnknownPhysicalFamily() throws {
+        let metrics = try EngineJob.fixedFontMetrics.get()
+        let compact = MathLayout(baseSize: 524_288, metrics: metrics, parameters: MathParameters())
+        XCTAssertEqual(try compact.equationNumberQuad(), 524_289)
+        let stock = MathLayout(baseSize: 524_288, metrics: metrics,
+                               parameters: MathParameters(usesComputerModern: true))
+        XCTAssertEqual(try stock.equationNumberQuad(), 557_064)
+        let unknown = MathParameters(usesComputerModern: true, familyFaces: [2: "OMS/missing/m/n"])
+        let missing = MathLayout(baseSize: 524_288, metrics: metrics, parameters: unknown)
+        XCTAssertThrowsError(try missing.equationNumberQuad()) {
+            XCTAssertTrue(String(describing: $0).contains("OMS/missing/m/n"))
+        }
     }
 
     func testOddSpaceRoundsUpOnlyForASpacedDisplay() throws {
         let formula = box("X", width: 20)
         for spaced in [true, false] {
-            let display = try DisplayMathRow(formula: formula, measure: 31, number: nil, quad: 7,
+            let display = try DisplayMathRow(formula: formula, measure: 31, number: nil,
                                              usesDisplaySkips: spaced)
             XCTAssertEqual(display.shift, spaced ? 6 : 5)
             XCTAssertEqual(display.formulaOffset, display.shift)
@@ -88,9 +102,9 @@ final class DisplayMathRowTests: XCTestCase {
     }
 
     func testCompactNumberedRowKeepsTheLowerHalfOfOddAvailableSpace() throws {
-        let number = DisplayMathRow.Number(box: box("N", width: 5), left: false)
+        let number = DisplayMathRow.Number(box: box("N", width: 5), left: false, symbolQuad: 7)
         let compact = try DisplayMathRow(formula: box("X", width: 20), measure: 41, number: number,
-                                         quad: 7, usesDisplaySkips: false)
+                                         usesDisplaySkips: false)
         XCTAssertEqual(compact.shift, 10)
         XCTAssertEqual(compact.box.widthSP, 31)
         XCTAssertEqual(try row(box("X", width: 20), measure: 41).shift, 11)

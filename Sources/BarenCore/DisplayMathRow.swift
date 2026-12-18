@@ -8,6 +8,7 @@ struct DisplayMathRow {
     struct Number {
         let box: MathBox
         let left: Bool
+        let symbolQuad: Int64
     }
 
     let box: MathBox
@@ -21,8 +22,8 @@ struct DisplayMathRow {
     var trailingNumber: MathBox? { leftNumber ? nil : separate }
     var firstHeight: Int64 { leadingNumber?.ascentSP ?? box.ascentSP }
 
-    init(formula: MathBox, measure: Int64, number: Number?, quad: Int64, usesDisplaySkips: Bool) throws {
-        let fit = try Self.fit(formula, measure: measure, number: number, quad: quad)
+    init(formula: MathBox, measure: Int64, number: Number?, usesDisplaySkips: Bool) throws {
+        let fit = try Self.fit(formula, measure: measure, number: number)
         residualOverfull = fit.overfull
         leftNumber = number?.left == true
         let available = measure - fit.formula.widthSP
@@ -50,11 +51,11 @@ struct DisplayMathRow {
         box = row
     }
 
-    private static func fit(_ formula: MathBox, measure: Int64, number: Number?, quad: Int64) throws
+    private static func fit(_ formula: MathBox, measure: Int64, number: Number?) throws
         -> (formula: MathBox, sharesRow: Bool, overfull: Bool) {
         // TeX reserves one quad in addition to the number. A zero-width
         // number explicitly requests a separate row, even with room left.
-        let reserved = number.map { $0.box.widthSP + quad } ?? 0
+        let reserved = number.map { $0.box.widthSP + $0.symbolQuad } ?? 0
         let hasWidth = (number?.box.widthSP ?? 0) != 0
         let excess = formula.widthSP + reserved - measure
         guard excess > 0 else { return (formula, hasWidth, false) }
@@ -79,6 +80,7 @@ extension EquationNumber {
         local.scannedGlues = scannedGlues
         let tag = try DisplayMath.typeset(source, sizeSP: sizeSP, metrics: metrics,
                                            presentation: .inline, parameters: local)
-        return DisplayMathRow.Number(box: tag, left: left)
+        let layout = MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters)
+        return try DisplayMathRow.Number(box: tag, left: left, symbolQuad: layout.equationNumberQuad())
     }
 }

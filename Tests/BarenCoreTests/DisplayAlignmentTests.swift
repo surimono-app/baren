@@ -161,6 +161,29 @@ final class DisplayAlignmentTests: XCTestCase {
         XCTAssertEqual(t.sizeSP, 5 * 65536)
     }
 
+    func testEquationNumberUsesTheSymbolQuadAtTheOneSpBoundary() throws {
+        // Reference LaTeX. At 8pt and 9pt the optical symbol font has a
+        // wider quad than the scaled 10pt face. At 12pt the text face
+        // and symbol face also have different quads.
+        for (size, threshold) in [(8, 1_686_120), (9, 1_835_359), (10, 1_984_289), (12, 2_347_631)] {
+            for (command, separate) in [(#"\eqno"#, 20), (#"\leqno"#, -20)] {
+                for width in [threshold - 1, threshold] {
+                    let result = try compile(#"""
+                    \fontsize{\#(size)pt}{20pt}\selectfont
+                    \abovedisplayskip=8pt\abovedisplayshortskip=3pt
+                    \belowdisplayskip=7pt\belowdisplayshortskip=4pt
+                    \noindent T$$\displaywidth=\#(width)sp\relax A\#(command)(1)$$Z\par
+                    """#)
+                    let page = try XCTUnwrap(result.document.pages.first)
+                    let body = try XCTUnwrap(page.runs.first { $0.text == "A" })
+                    let number = try XCTUnwrap(page.runs.first { $0.text == "1" })
+                    let expected = width == threshold ? 0 : separate * 65_536
+                    XCTAssertEqual(number.ySP - body.ySP, Int64(expected), "\(size)pt \(command) \(width)sp")
+                }
+            }
+        }
+    }
+
     func testWideEquationNumbersStayWithTheirFormulaOnSeparateLines() throws {
         let result = try compile(#"""
         \hsize=60pt\textheight=70pt
