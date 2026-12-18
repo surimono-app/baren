@@ -32,6 +32,69 @@ final class BottomFloatDepthTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
     }
 
+    func testLiveMakecolKeepsTheFormatsFootnoteAndFloatOrder() throws {
+        // Actual LaTeX and pLaTeX routines, saved and called by a wrapper.
+        let wrapper = #"""
+        \makeatletter
+        \let\maker\@makecol\def\@makecol{%
+          \typeout{PFX:call=\thepage/\number\outputpenalty}%
+          \let\savedbottom\@textbottom\maker
+          \ifx\savedbottom\@textbottom\else\typeout{PFX:lost-bottom}\fi}
+        \makeatother
+        """#
+        let body = #"""
+        \noindent Ag\write16{PFX:A=\thepage}\insert\footins{\hbox{N\write16{PFX:N=\thepage}}}\par
+        \vskip5pt plus3pt minus2pt\hrule height1pt width23pt
+        \vskip1pt plus2pt minus1pt\noindent By\write16{PFX:B=\thepage}\par
+        """#
+        let end = #"\noindent Z\write16{PFX:Z=\thepage}\par"#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX, .pTeX, .upTeX] {
+            let japanese = profile.isJapanese
+            func checkedColumn(_ input: String, setup: String) throws -> PageDocument {
+                let live = try compile(wrapper + input, profile: profile, pageSetup: setup)
+                let stock = try compile(input, profile: profile, pageSetup: setup)
+                XCTAssertEqual(live.pages.map { $0.runs.map(\.ySP) }, stock.pages.map { $0.runs.map(\.ySP) })
+                XCTAssertEqual(live.pages.map { $0.rules.map(\.ySP) }, stock.pages.map { $0.rules.map(\.ySP) })
+                XCTAssertEqual(live.messages.filter { $0.hasPrefix("PFX:") && !$0.hasPrefix("PFX:call=") },
+                               stock.messages.filter { $0.hasPrefix("PFX:") })
+                return live
+            }
+            let ragged = try checkedColumn(body + #"\penalty-10000 "# + end,
+                setup: #"\raggedbottom\makeatletter\def\@texttop{\vskip3pt plus2pt minus1pt}\makeatother"#)
+            let first = try XCTUnwrap(ragged.pages.first)
+            XCTAssertEqual(first.runs.map(\.ySP), [9_061_663, 9_061_663, 10_095_674, 10_095_674,
+                                                 japanese ? 17_646_879 : 11_195_221])
+            XCTAssertEqual(first.rules.last?.ySP, japanese ? 17_002_443 : 10_550_785)
+
+            let bottom = #"\begin{figure}[b]\noindent T\write16{PFX:T=\thepage}\par\end{figure}"#
+            let doc = try checkedColumn(bottom + body + #"\newpage "# + end, setup: #"\raggedbottom"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, [japanese ? "AgByTN" : "AgByNT", "Z"])
+            XCTAssertEqual(doc.pages.first?.runs.suffix(2).map(\.ySP),
+                           japanese ? [16_674_171, 17_646_879] : [16_543_099, 17_646_287])
+            let writes = japanese ? ["PFX:T=1", "PFX:N=1"] : ["PFX:N=1", "PFX:T=1"]
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:call=1/-10000", "PFX:A=1", "PFX:B=1"
+            ] + writes + ["PFX:call=2/-10000", "PFX:Z=2"])
+        }
+    }
+
+    func testJapaneseOutputWidthHookRunsOnlyInTheJapaneseFormat() throws {
+        let hook = #"""
+        \makeatletter\def\pltx@adjust@wd@outputbox{\typeout{PFX:width=\thepage}}\makeatother
+        """#
+        for profile in [BarenEngineProfile.dvi, .pTeX, .upTeX] {
+            let doc = try compile(hook + #"\noindent A\par\newpage\noindent B\par"#, profile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           profile.isJapanese ? ["PFX:width=1", "PFX:width=2"] : [])
+        }
+        for builtin in [false, true] {
+            XCTAssertThrowsError(try compile(hook + (builtin ? "" : #"\twocolumn "#) + #"\noindent A"#,
+                                             profile: .pTeX, builtin: builtin)) { error in
+                XCTAssertTrue(String(describing: error).contains("pltx@adjust@wd@outputbox"), "\(error)")
+            }
+        }
+    }
+
     func testRaggedColumnPutsFootnotesOnTheCorrectSideOfTheFill() throws {
         let setup = #"\raggedbottom\makeatletter\def\@texttop{\vskip3pt plus2pt minus1pt}\makeatother"#
         for profile in [BarenEngineProfile.dvi, .pTeX] {

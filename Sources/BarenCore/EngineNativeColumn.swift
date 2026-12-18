@@ -184,13 +184,16 @@ extension EngineJob {
         return index
     }
 
-    // Only helpers reached by the selected lists can affect this column.
-    // While recording references the break is unknown, so consider both.
-    func changedMarginFloatHelper(_ queues: FloatQueueOccupancy?) throws -> String? {
+    // Use one list for deciding when to run the real column builder and
+    // for rejecting changes on frames that only support stock output.
+    func changedColumnHelper(_ queues: FloatQueueOccupancy?) throws -> String? {
+        var names = ["@makecol", "@combinefloats"]
+        if engineProfile.isJapanese { names.append("pltx@adjust@wd@outputbox") }
+        // Only helpers reached by selected lists can affect this column.
+        // While recording references the break is unknown, so consider both.
         let top = queues?.top ?? true
         let bottom = queues?.bottom ?? true
-        guard top || bottom else { return nil }
-        var names = ["@comflelt"]
+        if top || bottom { names.append("@comflelt") }
         if top { names += ["@cflt", "topfigrule"] }
         if bottom { names += ["@cflb", "botfigrule"] }
         for name in names {
@@ -221,9 +224,7 @@ extension EngineJob {
         if io.needsDestinationRecovery(refs.withheld) { return true }
         if let id = state.classHeadID, id < 0 { return true }
         if afterAssignmentToken != nil { return true }
-        return try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol")
-            || !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats")
-            || changedMarginFloatHelper(queues) != nil
+        return try changedColumnHelper(queues) != nil
     }
 
     // Natural page selection can read a second definition before the

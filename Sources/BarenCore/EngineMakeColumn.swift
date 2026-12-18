@@ -1,6 +1,32 @@
 // LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 extension EngineJob {
+    // Expand shared fragments in the format, not through additional macros:
+    // a saved @makecol must keep its meaning even if a helper is redefined.
+    private static let attachColumnFloats = #"""
+      \let\@elt\relax
+      \xdef\@freelist{\@freelist\@midlist}%
+      \global\let\@midlist\@empty
+      \@combinefloats
+    """#
+
+    private static let attachedFootnoteContents =
+        #"\color@begingroup\normalcolor\footnoterule\unvbox\footins\color@endgroup"#
+
+    private static func finishOutputBox(afterUnboxing: String) -> String {
+        #"""
+          \ifvbox\@kludgeins
+            \errmessage{An enlarged-page insertion in an explicit make-column call is unsupported}%
+          \fi
+          \setbox\@outputbox\vbox to\@colht{%
+            \@texttop
+            \dimen@\dp\@outputbox
+            \unvbox\@outputbox\#(afterUnboxing)
+            \vskip-\dimen@
+            \@textbottom}%
+        """#
+    }
+
     // Keep a real, saveable meaning for the kernel column builder. A caller
     // supplies actual box registers; the ordinary box primitives preserve
     // child lists, delayed writes, callbacks and local/global assignments.
@@ -20,20 +46,30 @@ extension EngineJob {
       \ifvoid\footins \setbox\@outputbox\box\@cclv
       \else \setbox\@outputbox\vbox{\boxmaxdepth\@maxdepth
         \unvbox\@cclv\vskip\skip\footins
-        \color@begingroup\normalcolor\footnoterule\unvbox\footins\color@endgroup}\fi
-      \let\@elt\relax
-      \xdef\@freelist{\@freelist\@midlist}%
-      \global\let\@midlist\@empty
-      \@combinefloats
-      \ifvbox\@kludgeins
-        \errmessage{An enlarged-page insertion in an explicit make-column call is unsupported}%
+        \#(attachedFootnoteContents)}\fi
+    \#(attachColumnFloats)
+    \#(finishOutputBox(afterUnboxing: ""))
+      \global\maxdepth\@maxdepth}
+    """#
+
+    // Japanese horizontal output, adapted from pLaTeX plcore.dtx.
+    // See Notices/pLaTeX-footnotes.txt for its terms. The direction helper
+    // remains a live control sequence. Vertical writing is unsupported.
+    static let japaneseMakeColumnDefinitions = #"""
+    \def\pltx@adjust@wd@outputbox{%
+      \ifydir\else\errmessage{Vertical output columns are unsupported}\fi}
+    \gdef\@makecol{%
+      \setbox\@outputbox\box\@cclv
+    \#(attachColumnFloats)
+      \let\pltx@textbottom\@textbottom
+      \ifvoid\footins\else
+        \setbox\@outputbox\vbox{\boxmaxdepth\@maxdepth
+          \unvbox\@outputbox\@textbottom\vskip\skip\footins
+          \#(attachedFootnoteContents)}%
+        \let\@textbottom\relax
       \fi
-      \setbox\@outputbox\vbox to\@colht{%
-        \@texttop
-        \dimen@\dp\@outputbox
-        \unvbox\@outputbox
-        \vskip-\dimen@
-        \@textbottom}%
+    \#(finishOutputBox(afterUnboxing: #"\pltx@adjust@wd@outputbox"#))
+      \let\@textbottom\pltx@textbottom
       \global\maxdepth\@maxdepth}
     """#
 
