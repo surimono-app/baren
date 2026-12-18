@@ -410,7 +410,6 @@ struct ParagraphLayout {
     private(set) var lastTakenHorizontalBox: (box: StoredHorizontalBox, originalMaterial: Int?)?
     private var horizontalBoxes: [OpenHorizontalBox] = []
     private var packedParagraph: PackedParagraph?
-    private var lineCapture: ParagraphLineCapture?
     private var outerAdjustments = OuterParagraphAdjustments()
     // Retain the same resolved fragments that are painted, without running
     // mark/write migration a second time. This is distinct from the inner
@@ -4230,7 +4229,8 @@ struct ParagraphLayout {
         }
         var output = self
         output.bodyPosition.y = stored.contentOffset
-        output.lineCapture = nil
+        // A stored box already owns its fragments, so do not capture them again.
+        var noCapture: ParagraphLineCapture?
         output.pages = [BarenPage(widthSP: 0, heightSP: 0)]
         var x: Int64 = 0
         let allowAnchors = role == "footnote" || allowNavigation || mathCapture
@@ -4250,19 +4250,19 @@ struct ParagraphLayout {
             }
             switch fragment.mark {
             case .positionedSpecial, .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
-                try output.drawFragment(fragment, at: x, role: role)
+                try output.drawFragment(fragment, at: x, role: role, capture: &noCapture)
                 continue
             default: break
             }
             if role == "footnote", fragment.mark?.deferredOperationID != nil { continue }
             if allowAnchors, case .anchor = fragment.mark {
-                try output.drawFragment(fragment, at: x, role: role)
+                try output.drawFragment(fragment, at: x, role: role, capture: &noCapture)
                 continue
             }
             guard fragment.mark == nil, role == "footnote" || allowNavigation || fragment.link == nil else {
                 throw BarenError("A link, mark or write inside a math box is unsupported")
             }
-            try output.drawFragment(fragment, at: x, role: role)
+            try output.drawFragment(fragment, at: x, role: role, capture: &noCapture)
             x += fragment.width
         }
         var page = output.pages[0]
@@ -4396,18 +4396,18 @@ struct ParagraphLayout {
     }
 
     private mutating func paintWord(_ word: ParagraphWord, using placement: inout ParagraphLinePlacement,
-                                    height: Int64, depth: Int64, role: String) throws {
+                                    height: Int64, depth: Int64, role: String, capture: inout ParagraphLineCapture?) throws {
         var cursor = DVIBoxCursor()
-        let track = trackDVIBoxes && lineCapture?.destination != .packed && !word.packedSpans.isEmpty
+        let track = trackDVIBoxes && capture?.destination != .packed && !word.packedSpans.isEmpty
         for (index, original) in word.fragments.enumerated() {
             let tag = track ? try cursor.box(at: index, in: word) : nil
             let runStart = tag == nil ? 0 : (pages.last?.runs.count ?? 0)
             let ruleStart = tag == nil ? 0 : (pages.last?.rules.count ?? 0)
             let (fragment, x, width) = try placement.place(original, height: height, depth: depth)
             if let leader = fragment.leader {
-                try drawLeader(leader, from: x, width: width, role: role, point: fragment.source)
+                try drawLeader(leader, from: x, width: width, role: role, point: fragment.source, capture: &capture)
             } else {
-                try drawFragment(fragment, at: x, role: role)
+                try drawFragment(fragment, at: x, role: role, capture: &capture)
             }
             if let tag, let page = pages.indices.last {
                 for r in runStart..<pages[page].runs.count { pages[page].runs[r].dviBox = tag }
@@ -4416,25 +4416,27 @@ struct ParagraphLayout {
         }
     }
 
-    private mutating func drawLeader(_ leader: HorizontalLeader, from start: Int64, width: Int64, role: String, point: SourcePoint) throws {
+    private mutating func drawLeader(_ leader: HorizontalLeader, from start: Int64, width: Int64, role: String,
+                                     point: SourcePoint, capture: inout ParagraphLineCapture?) throws {
         let parts = try leaderPacking.expand(leader, from: start, width: width, origin: left, point: point, size: size)
         var x = start
         for fragment in parts {
-            try drawFragment(fragment, at: x, role: role)
+            try drawFragment(fragment, at: x, role: role, capture: &capture)
             x += fragment.width
         }
     }
 
-    private mutating func drawFragment(_ fragment: Fragment, at x: Int64, role: String) throws {
+    private mutating func drawFragment(_ fragment: Fragment, at x: Int64, role: String,
+                                       capture: inout ParagraphLineCapture?) throws {
         if let adjustment = fragment.verticalAdjustment {
-            if lineCapture?.retainAdjustment(adjustment) == true { return }
+            if capture?.retainAdjustment(adjustment) == true { return }
             try outerAdjustments.capture(adjustment, at: fragment.source)
             return
         }
         if case let .pageMark(mark)? = fragment.mark,
            outerAdjustments.captureIfNeeded(mark, at: fragment.source) { return }
-        lineCapture?.append(fragment, at: x, gapSize: textFaces.active.size)
-        if lineCapture?.destination == .packed { return }
+        capture?.append(fragment, at: x, gapSize: textFaces.active.size)
+        if capture?.destination == .packed { return }
         let outerBaseline = bodyPosition.y
         bodyPosition.y += fragment.shiftedBaselineSP
         defer { bodyPosition.y = outerBaseline }
@@ -5436,27 +5438,25 @@ struct ParagraphLayout {
 
     // Keep the capture work separate from the text loop. A prebuilt
     // outer box still needs interline glue but already owns its material.
-    private mutating func beginLineCapture(origin: Int64, height: Int64) {
-        if packedParagraph != nil {
-            lineCapture = ParagraphLineCapture(.packed)
-        } else if capturesNativeLines, enclosingLayouts.isEmpty || retainsFloatNodes,
-                  !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
-            if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
-                lineCapture = ParagraphLineCapture(.native(origin: origin))
-            }
-            if recordsNativeColumnNodes {
-                appendNativeInterlineGlue(height: height, previousDepth: bodyPosition.previousLine?.depth)
-            }
+    private mutating func beginLineCapture(origin: Int64, height: Int64) -> ParagraphLineCapture? {
+        if packedParagraph != nil { return ParagraphLineCapture(.packed) }
+        guard capturesNativeLines, enclosingLayouts.isEmpty || retainsFloatNodes,
+              !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil else { return nil }
+        if recordsNativeColumnNodes {
+            appendNativeInterlineGlue(height: height, previousDepth: bodyPosition.previousLine?.depth)
         }
+        if flushingOuterVerticalBox, nativeOuterStoredBox != nil { return nil }
+        return ParagraphLineCapture(.native(origin: origin))
     }
 
     private mutating func paintLineContents(_ contents: ParagraphLineContents, of line: ParagraphLineBox,
-                                            using placement: inout ParagraphLinePlacement, role: String) throws {
+                                            using placement: inout ParagraphLinePlacement, role: String,
+                                            capture: inout ParagraphLineCapture?) throws {
         if centered { placement.center(naturalWidth: contents.naturalWidth, in: measure) }
         for i in contents.words.indices {
             let word = contents.words[i]
             if i > contents.words.startIndex { try placement.addSpace(before: word) }
-            try paintWord(word, using: &placement, height: line.height, depth: line.depth, role: role)
+            try paintWord(word, using: &placement, height: line.height, depth: line.depth, role: role, capture: &capture)
         }
         // Contents is a slice of these same words with leading discardables
         // removed. The selected breakpoint belongs to the untrimmed range.
@@ -5465,7 +5465,7 @@ struct ParagraphLayout {
             // An explicit or automatic hyphen is a text fragment,
             // with no mark or adjustment. It bypasses paintWord, so
             // include its advance exactly once in either retained list.
-            lineCapture?.append(hyphen, at: x, gapSize: textFaces.active.size)
+            capture?.append(hyphen, at: x, gapSize: textFaces.active.size)
             let run = GlyphRun(text: hyphen.text, xSP: x, ySP: bodyPosition.y, sizeSP: hyphen.size,
                                advanceSP: hyphen.width, role: role, link: hyphen.link, source: hyphen.source,
                                fontFace: hyphen.font == .regular ? nil : hyphen.font)
@@ -5475,10 +5475,10 @@ struct ParagraphLayout {
     }
 
     @inline(never)
-    private mutating func finishLineCapture(_ line: ParagraphLineBox, lineMeasure: LineMeasure,
-                                            packedRaw: ParagraphWord?, penalty: Int64, lineCount: Int) throws {
-        if let capture = lineCapture {
-            lineCapture = nil
+    private mutating func finishLineCapture(_ capture: ParagraphLineCapture?, for line: ParagraphLineBox,
+                                            lineMeasure: LineMeasure, packedRaw: ParagraphWord?,
+                                            penalty: Int64, lineCount: Int) throws {
+        if let capture {
             switch capture.destination {
             case .packed:
                 guard packedParagraph != nil else { throw BarenError("Missing paragraph for a packed line") }
@@ -5516,20 +5516,17 @@ struct ParagraphLayout {
         observeVerticalNode(1)
         let position = ParagraphLineBox.HorizontalPosition(line, left: left, defaultWidth: measure,
                                                             packing: packedParagraph != nil)
-        beginLineCapture(origin: position.lineOrigin, height: height)
+        var capture = beginLineCapture(origin: position.lineOrigin, height: height)
         lineMigrations.beginLine()
-        defer {
-            lineCapture = nil
-            lineMigrations.endLine()
-        }
+        defer { lineMigrations.endLine() }
         var placement = try ParagraphLinePlacement(line: line.selected, origin: position.paintOrigin,
                                                    leftSkip: paragraphParameters.lineSettings.left)
         let contents = ParagraphLineContents(words, in: line.selected.range)
         let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries
             ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
                                        fallbackSource: packedParagraph?.source) : nil
-        try paintLineContents(contents, of: line, using: &placement, role: role)
-        try finishLineCapture(line, lineMeasure: position.measure, packedRaw: rawLine,
+        try paintLineContents(contents, of: line, using: &placement, role: role, capture: &capture)
+        try finishLineCapture(capture, for: line, lineMeasure: position.measure, packedRaw: rawLine,
                               penalty: verticalPenalty, lineCount: plan.count)
         let x = try placement.endPosition(final: contents.isFinal, settings: paragraphParameters.lineSettings)
         let lastWidth = position.width(endingAt: x)
