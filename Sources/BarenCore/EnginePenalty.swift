@@ -24,13 +24,19 @@ public struct PagePenalties: Equatable, Sendable {
 
 extension EngineJob {
     func isIntegerParameter(_ name: String) -> Bool {
-        if name == "pdfprotrudechars" { return supportsFontCharacterWidth }
+        if name == "pdfprotrudechars" || name == "pdfadjustspacing" { return supportsFontCharacterWidth }
         return (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil)) || name == "globaldefs" || EngineClock.keys[name] != nil || ["savingvdiscards", "holdinginserts", "outputpenalty", "maxdeadcycles", "deadcycles"].contains(name) || name == "tracinglostchars" || name == "delimiterfactor" || PagePenalties.parameters[name] != nil || ParagraphParameters.integers[name] != nil
     }
 
     func writeIntegerParameter(_ name: String, _ value: Int64, global: Bool) throws {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
         runningPagePacking?.recordValue(name, global: global)
+        if name == "pdfadjustspacing" {
+            state.paragraph.expansionLevel = value
+            if global { for i in saved.indices { saved[i].paragraph.expansionLevel = value } }
+            emit(.paragraphParameters(state.paragraph))
+            return
+        }
         if name == "pdfprotrudechars" {
             guard value <= 0 || readerPageFrame == nil else { throw fail("Margin protrusion with Reader layout is unsupported") }
             guard value <= 0 || (!isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer &&

@@ -41,7 +41,8 @@ extension EngineJob {
     ]).union(FixedGlue.names).union(["baren@keyvalerror", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","moveright","moveleft","unhbox","unhcopy","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
-        if name == "fontcharwd" || name == "pdfprotrudechars" || FontProtrusionCode.primitives.contains(name) {
+        if name == "fontcharwd" || name == "pdfprotrudechars" || name == "pdfadjustspacing"
+            || name == "efcode" || FontProtrusionCode.primitives.contains(name) {
             return supportsFontCharacterWidth
         }
         if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
@@ -1040,6 +1041,7 @@ extension EngineJob {
             guard (1...32_767).contains(value) else { throw fail("Space factor must be in 1...32767") }
             emit(.setSpaceFactor(value, t.point))
         case "lpcode", "rpcode": try assignProtrusionCode(name)
+        case "efcode": try assignExpansionCode()
         case "hyphenchar": try assignBodyFontHyphenCharacter()
         case "fontdimen":
             let (number, font) = try textFontParameter(deferBranchAt: nil)
