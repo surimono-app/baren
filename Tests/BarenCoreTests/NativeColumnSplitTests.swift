@@ -6,13 +6,13 @@ final class NativeColumnSplitTests: XCTestCase {
 
     private func split(_ point: PageBreakPoint, nodes: [NativeColumnNode] = [],
                        writes: [Int] = [], anchors: [String] = [], frame: Int = 0,
-                       notes: [ColumnFootnote]? = nil, custom: Bool = false,
+                       notes: [ColumnFootnote]? = nil, route: NativeColumnRoute = .helper,
                        registers: [NativeFloatRegister] = []) throws -> NativeColumnSplit {
         let selected = try FootnoteSelection(at: point, notes: notes ?? [], allowsWaiting: true)
         return try NativeColumnSplit(at: selected, nodes: nodes, writes: writes,
             anchors: anchors.map { PageAnchor(id: $0, xSP: 1, ySP: 1) }, frameAnchors: frame,
             inTextRegisters: registers, transferredNotes: notes.map { Array($0.prefix(selected.point.cut.footnotes)) },
-            customOutput: custom)
+            route: route)
     }
 
     func testOnlyCustomOutputReceivesTheSuffixAndRewrittenPenalty() throws {
@@ -29,7 +29,7 @@ final class NativeColumnSplitTests: XCTestCase {
         XCTAssertTrue(ordinary.suffix.isEmpty)
         XCTAssertTrue(ordinary.suffixOperations.isEmpty)
 
-        let output = try split(point, nodes: nodes, writes: [10, 20], anchors: anchors, custom: true)
+        let output = try split(point, nodes: nodes, writes: [10, 20], anchors: anchors, route: .custom)
         XCTAssertEqual(output.destinations, ["frame", "body"])
         XCTAssertEqual(output.suffixOperations, [20])
         XCTAssertEqual(NativeColumnMaterial.operations(in: output.suffix), [20])
@@ -42,12 +42,12 @@ final class NativeColumnSplitTests: XCTestCase {
     func testOnlyAnEarlierRealPenaltyCanBeRewritten() throws {
         // A current source penalty is appended by the caller after output.
         let real = PageBreakPoint(cut: PageCut(), penalty: -50, hasNativePenaltyNode: true)
-        XCTAssertTrue(try split(real, custom: true).suffix.isEmpty)
+        XCTAssertTrue(try split(real, route: .custom).suffix.isEmpty)
 
         // A synthetic break with the same penalty as a following node
         // does not give the output routine ownership of that node.
         let synthetic = PageBreakPoint(cut: PageCut(), penalty: -50)
-        let output = try split(synthetic, nodes: [.penalty(-50)], custom: true)
+        let output = try split(synthetic, nodes: [.penalty(-50)], route: .custom)
         guard case .penalty(-50) = output.suffix.first else { return XCTFail("Changed an unrelated penalty") }
     }
 
@@ -60,7 +60,7 @@ final class NativeColumnSplitTests: XCTestCase {
 
     func testBottomFillFollowsTheBodyAndReturnsOnlyTheForcedPenalty() throws {
         let point = PageBreakPoint(cut: PageCut(nativeNodes: 1), penalty: -10_000, fill: .newPage(skip: -3))
-        let output = try split(point, nodes: [.kern(15)], custom: true)
+        let output = try split(point, nodes: [.kern(15)], route: .custom)
         guard output.body.count == 3, case .kern(15) = output.body[0],
               case .glue(let depth, _) = output.body[1], case .glue(let fill, _) = output.body[2],
               output.suffix.count == 1, case .penalty(let penalty) = output.suffix.first else {
@@ -131,7 +131,7 @@ final class NativeColumnSplitTests: XCTestCase {
         let good = try split(point, nodes: nodes, writes: [5], anchors: ["frame"], registers: [register])
         XCTAssertTrue(NativeColumnMaterial.unsupportedNodes(good.body).isEmpty)
         let bad = try split(point, nodes: nodes, writes: [3], anchors: ["frame"], frame: 1,
-                            custom: true, registers: [other])
+                            route: .custom, registers: [other])
         XCTAssertTrue(bad.destinations.isEmpty)
         XCTAssertEqual(NativeColumnMaterial.unsupportedNodes(bad.body), [
             "The selected column's in-text float writes do not match the page",

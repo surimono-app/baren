@@ -1,3 +1,22 @@
+enum NativeColumnRoute {
+    /// Standard placement can be observed without moving any registers.
+    case stock
+    /// A live @makecol takes notes and margin boxes and borrows waiting boxes.
+    case helper
+    /// An output routine receives box 255 and the contribution suffix.
+    /// It may borrow waiting boxes just before \clearpage.
+    case custom
+
+    func exposesFloats(_ pending: PendingColumnFloats, bottomFill: Bool) -> Bool {
+        guard !pending.isEmpty else { return false }
+        switch self {
+        case .stock: return false
+        case .helper: return true
+        case .custom: return bottomFill && !pending.hasMargins
+        }
+    }
+}
+
 // Immutable view of a native column at a chosen page break. Body
 // ownership ends at the cut. Only custom output sees the contributions
 // that must be returned after the output routine finishes.
@@ -9,7 +28,7 @@ struct NativeColumnSplit {
 
     init(at selection: FootnoteSelection, nodes: [NativeColumnNode], writes: [Int],
          anchors: [PageAnchor], frameAnchors: Int, inTextRegisters: [NativeFloatRegister],
-         transferredNotes: [ColumnFootnote]?, customOutput: Bool) throws {
+         transferredNotes: [ColumnFootnote]?, route: NativeColumnRoute) throws {
         let point = selection.point
         let cut = point.cut
         let prefix = nodes.prefix(cut.nativeNodes)
@@ -22,12 +41,12 @@ struct NativeColumnSplit {
         Self.appendFill(at: point, to: &selected)
         Self.validate(&selected, at: point, writes: writes, registers: inTextRegisters)
         destinations = anchors.prefix(cut.anchors).dropFirst(frameAnchors).map(\.id)
-        if customOutput, frameAnchors != 0 {
+        if route == .custom, frameAnchors != 0 {
             selected.append(.unsupported("A destination in the custom page frame is unsupported"))
         }
         body = selected
-        suffix = customOutput ? Self.returnedNodes(from: nodes, at: point) : []
-        suffixOperations = customOutput ? Array(writes.dropFirst(cut.writes)) : []
+        suffix = route == .custom ? Self.returnedNodes(from: nodes, at: point) : []
+        suffixOperations = route == .custom ? Array(writes.dropFirst(cut.writes)) : []
     }
 
     // TeX has already moved these insertions out of box 255. Direct
