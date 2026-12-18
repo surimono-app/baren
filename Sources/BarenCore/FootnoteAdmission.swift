@@ -3,7 +3,7 @@
 /// A prefix is provisional. The original list stays intact until shipout.
 enum FootnoteReservation: Sendable {
     case whole
-    // A full note remeasured with a sibling at the same caller.
+    // A full note with a known caller. A sibling can still split this class.
     case measured(afterBox: Int)
     case end(afterBox: Int)
     case prefix(afterBox: Int, cut: VerticalBreak)
@@ -20,6 +20,11 @@ enum FootnoteReservation: Sendable {
         case .whole, .measured: return nil
         case .end(let position), .prefix(let position, _), .waiting(let position, _): return position
         }
+    }
+
+    var callerBox: Int? {
+        if case .measured(let position) = self { return position }
+        return splitAfterBox
     }
 
     var prefix: VerticalBreak? {
@@ -68,7 +73,7 @@ struct FootnoteAdmission {
             guard unheldStock, singleColumn, !beforePage, split == boxCount,
                   prior.reservation.prefix == nil, let material = note.material,
                   prior.material?.register == material.register, height <= note.limit,
-                  history.finiteInteriorBreak(before: split, footnotes: 0) != nil else {
+                  history.finiteInteriorBreak(before: split) != nil else {
                 throw note.unsupportedSplit
             }
             return .reserve(.waiting(afterBox: split, penalty: prior.insertionPenalty + note.floatCost), skip: 0)
@@ -76,13 +81,17 @@ struct FootnoteAdmission {
         guard classHeightBefore + height <= note.limit else { throw note.unsupportedSplit }
         let skip = first ? note.skip.widthSP : 0
         // TeX accepts a nonpositive insertion even on an overfull page.
-        if height <= 0 || height + skip <= available - used + shrink { return .reserve(.whole, skip: skip) }
+        if height <= 0 || height + skip <= available - used + shrink {
+            if !beforePage, boxCount > 0, unheldStock, singleColumn, note.insertion != nil {
+                return .reserve(.measured(afterBox: boxCount), skip: skip)
+            }
+            return .reserve(.whole, skip: skip)
+        }
 
         // A lone hbox has no cut before its end. The next legal break
         // competes with earlier ones and a following skip can add shrink.
-        if first, note.migratedFromLine, boxCount > 0, unheldStock, singleColumn, note.isLoneHorizontalBox,
-           used > available + shrink || (height <= bodyHeight
-               && history.finiteInteriorBreak(before: boxCount, footnotes: 0) != nil) {
+        if boxCount > 0, unheldStock, singleColumn, note.isLoneHorizontalBox,
+           canWait(for: note, admitted: notes, history: history) {
             return .reserve(.end(afterBox: boxCount), skip: skip)
         }
 
@@ -99,9 +108,36 @@ struct FootnoteAdmission {
         }
         return .retry(after: earlier)
     }
+
+    private func canWait(for note: ColumnFootnote, admitted notes: [ColumnFootnote],
+                         history: PageBreakHistory) -> Bool {
+        if notes.isEmpty {
+            guard note.migratedFromLine else { return false }
+            if used > available + shrink { return true }
+        } else {
+            // The first note may have fitted. Any later note, including
+            // one contributed vertically, can be the one to split the class.
+            guard let register = note.material?.register,
+                  notes.allSatisfy({ $0.material?.register == register }) else { return false }
+        }
+        return note.height + note.depth <= bodyHeight && history.finiteInteriorBreak(before: boxCount) != nil
+    }
 }
 
 extension ColumnFootnote {
+    // Keep the intact list across carries. A prefix chosen provisionally
+    // in the previous column need not be the split in this one.
+    func carriedSplit(afterBox position: Int, room: Int64) throws -> FootnoteReservation {
+        if isLoneHorizontalBox { return .end(afterBox: position) }
+        guard let nodes = material?.box.verticalList else {
+            // A premeasured end with no original list can only keep its end.
+            guard case .end = reservation else { throw unsupportedSplit }
+            return .end(afterBox: position)
+        }
+        let cut = try VerticalBreak.select(nodes, target: room, maxDepth: splitMaxDepth)
+        return cut.cut == nodes.count ? .end(afterBox: position) : .prefix(afterBox: position, cut: cut)
+    }
+
     var unsupportedSplit: EngineDiagnostic {
         EngineDiagnostic(point: source, reason: "Footnote insertion requires splitting or deferral to another column")
     }
@@ -137,7 +173,10 @@ struct FootnoteSelection {
         var carried = Array(notes.dropFirst(adjusted.cut.footnotes))
         // The original marks for just these notes belong to the shipped
         // line. Later notes still have their original callers in the suffix.
-        for i in 0..<held.count { carried[i].migratedFromLine = false }
+        for i in 0..<held.count {
+            carried[i].migratedFromLine = false
+            carried[i].reservation = .whole
+        }
         carriedNotes = carried
     }
 }

@@ -207,52 +207,40 @@ struct PageBreakMetrics {
     /// their caller. Re-evaluate them in source order with the new baseline.
     func remeasureCarriedNote(from originals: [ColumnFootnote], translating cuts: PageCutTranslation,
                              boxes: [PageBox], footnotes: inout [ColumnFootnote]) throws {
-        guard let split = originals.firstIndex(where: { $0.splitAfterBox != nil && !$0.reservation.isWaiting }),
-              let original = originals[split].splitAfterBox else { return }
-        // A previous carry may have fitted X but split Y on the same line.
-        // Move the caller of both notes even if just Y is still split.
-        var first = split
-        while first > 0, case .measured(let line) = originals[first - 1].reservation, line == original {
-            first -= 1
+        guard let first = originals.first, originals.contains(where: { $0.reservation.callerBox != nil }) else { return }
+        guard footnotes.count == originals.count, footnotes.allSatisfy({ $0.reservation.prefix == nil }) else {
+            throw first.unsupportedSplit
         }
-        let note = originals[first]
-        let position = cuts.boxPosition(original)
-        guard position > 0, position <= boxes.count else {
-            throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
-        }
-        guard footnotes.count == originals.count,
-              footnotes.allSatisfy({ $0.reservation.prefix == nil }),
-              originals.dropFirst(split + 1).allSatisfy({ $0.reservation.isWaiting && $0.splitAfterBox == original }) else {
-            throw note.unsupportedSplit
-        }
-
-        let line = boxes[position - 1]
-        let used = total(at: line) + min(line.depth, maxDepth)
-        let shrink = line.cumulativeFlex.shrink + footnotes[0].skip.shrink.amountSP + shrinkAdjustment
-        // Earlier notes were admitted before this caller and are already
-        // charged to the receiving goal. Only the split suffix is retested.
-        var room = goal + footnotes[first...].reduce(0) { $0 + $1.reservedHeight } - used
-        for i in first..<footnotes.count {
+        let skip = footnotes[0].skip
+        var available = goal + footnoteReserve - skip.widthSP
+        for i in originals.indices {
+            let note = originals[i]
             let height = footnotes[i].height + footnotes[i].depth
-            if height <= 0 || height <= room + shrink {
-                footnotes[i].reservation = .measured(afterBox: position)
-                room -= height
+            guard let original = note.reservation.callerBox else {
+                // An insertion without a moving caller was already admitted
+                // at the head of this column.
+                available -= height
                 continue
             }
+            let position = cuts.boxPosition(original)
+            guard position > 0, position <= boxes.count else {
+                throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
+            }
+            let line = boxes[position - 1]
+            let room = available - total(at: line) - min(line.depth, maxDepth) - note.callerSpacing.width
+            let shrink = line.cumulativeFlex.shrink + skip.shrink.amountSP + shrinkAdjustment
+                + note.callerSpacing.shrink
+            footnotes[i].callerSpacing = note.callerSpacing
+            if height <= 0 || height <= room + shrink {
+                footnotes[i].reservation = .measured(afterBox: position)
+                available -= height
+                continue
+            }
+
             // A second split before the final note would require holding
             // a new suffix. Never count it as fitting in this column.
-            guard i == footnotes.count - 1, note.reservation.prefix == nil else { throw note.unsupportedSplit }
-            // A waiting sibling still owns the intact list, even if a
-            // previous carry provisionally chose a prefix for that sibling.
-            if i > first, !footnotes[i].isLoneHorizontalBox {
-                guard let nodes = footnotes[i].material?.box.verticalList else { throw note.unsupportedSplit }
-                let cut = try VerticalBreak.select(nodes, target: room, maxDepth: footnotes[i].splitMaxDepth)
-                if cut.cut != nodes.count {
-                    footnotes[i].reservation = .prefix(afterBox: position, cut: cut)
-                    return
-                }
-            }
-            footnotes[i].reservation = .end(afterBox: position)
+            guard i == footnotes.count - 1 else { throw note.unsupportedSplit }
+            footnotes[i].reservation = try note.carriedSplit(afterBox: position, room: room)
         }
     }
 
@@ -330,8 +318,12 @@ struct PageBreakHistory {
         return best
     }
 
+    func finiteInteriorBreak(before boxCount: Int) -> PageBreakPoint? {
+        bestCost < PageBreakCost.awful ? interiorBreak(before: boxCount) : nil
+    }
+
     func finiteInteriorBreak(before boxCount: Int, footnotes: Int) -> PageBreakPoint? {
-        guard bestCost < PageBreakCost.awful, let point = interiorBreak(before: boxCount),
+        guard let point = finiteInteriorBreak(before: boxCount),
               point.cut.footnotes == footnotes else { return nil }
         return point
     }

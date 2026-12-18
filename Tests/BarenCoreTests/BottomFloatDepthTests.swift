@@ -184,6 +184,41 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testLaterInsertionCanBeTheFirstOneThatDoesNotFit() throws {
+        let y = #"\insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}}"#
+        let z = #"\insert\footins{\hbox{Z\write16{PFX:Z=\thepage}}}"#
+        let examples = [(48, y, 1_725_784, "ABDXY"), (55, y + z, 1_736_708, "ABDXYZ")]
+        for (height, remaining, goal, middle) in examples {
+            for inline in [true, false] {
+                let doc = try compile(#"""
+                    \noindent E\par\noindent F\par\penalty0\relax
+                    \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}\#(inline ? remaining : "")B\par
+                    \topskip=13pt\relax \#(inline ? "" : remaining)
+                    \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal}
+                    \noindent D\par\typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal}\noindent G\par
+                    """#, height: height, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+                let detail = "height=\(height), inline=\(inline)"
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", middle, "G"], detail)
+                let events = ["PFX:before=1/2228224/\(goal)", "PFX:next=2/1638400/\(goal)", "PFX:X=2", "PFX:Y=2"]
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               events + (height == 55 ? ["PFX:Z=2"] : []), detail)
+            }
+        }
+    }
+
+    func testTheNextCallerWaitsBeforeLeavingAnEarlierNoteOnThePage() throws {
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}B\par
+            \topskip=13pt\relax\noindent H\insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}}\par
+            \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal}
+            \noindent D\par\noindent G\par
+            """#, height: 38, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:before=2/1638400/1070424", "PFX:X=2", "PFX:Y=3"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABX", "HY", "DG"])
+    }
+
     func testCarriedLineNoteAndRuleMoveTogetherToTheEvenPage() throws {
         let doc = try compile(#"""
             \noindent E\par\noindent F\par\penalty0\relax
