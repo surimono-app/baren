@@ -1087,6 +1087,9 @@ final class EngineJob {
             }
         }
         var encoding = symbol.encoding
+        if encoding == .ts1, let family = state.font.face.psnfssFamily {
+            encoding = try psnfssCompanion(symbol, family: family, at: point)
+        }
         if (encoding == .oml || encoding == .oms), !state.font.face.isCork,
            let family = state.font.face.psnfssFamily {
             // Resolve the live family substitution at the requested size.

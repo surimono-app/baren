@@ -144,12 +144,14 @@ export async function prerenderHTML(inputHTML, options = {}) {
   }
   const local = options.newTXCatalog == null ? null : await readNewTX(options.newTXCatalog);
   let notices = license + addNewTX(cm, pageDocument, physicalFonts, local);
+  const isPSCompanion = name => /^(?:pcr|ptm).*8c$/.test(name);
   for (const [file, notice, accepts] of [
     ["cm-display.json", "AMS-Fonts-OFL.txt", name => !/^(?:ec|tc|ptm|ppl|pcr|(?:rm-)?lm)/.test(name)],
     ["BarenCompanionDisplay.json", "EC-Fonts-License.txt", name => name.startsWith("tc")],
     ["BarenECDisplay.json", "EC-Fonts-License.txt", name => name.startsWith("ec")],
-    ["BarenPSNFSSTimesDisplay.json", "BarenPSNFSSTimes-License.txt", name => name.startsWith("ptm")],
-    ["BarenPSNFSSCourierDisplay.json", "BarenPSNFSSCourier-License.txt", name => name.startsWith("pcr")],
+    ["BarenPSNFSSTimesDisplay.json", "BarenPSNFSSTimes-License.txt", name => name.startsWith("ptm") && !isPSCompanion(name)],
+    ["BarenPSNFSSCourierDisplay.json", "BarenPSNFSSCourier-License.txt", name => name.startsWith("pcr") && !isPSCompanion(name)],
+    ["BarenPSNFSSCompanionDisplay.json", "BarenPSNFSSCompanion-License.txt", isPSCompanion],
     ["BarenPSNFSSPalatinoDisplay.json", "BarenPSNFSSPalatino-License.txt", name => name.startsWith("ppl")],
     ["BarenLatinModernDisplay.json", "BarenLatinModern-License.txt", name => /^(?:rm-)?lm/.test(name)],
   ]) {

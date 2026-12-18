@@ -6,6 +6,7 @@ public enum StockTextEncoding: Equatable, Sendable {
     case oml, oms, ts1, amsa, euler, lms, newTXLettersA
     case newTXCompanion(font: String, sizeSP: Int64)
     case psnfssMathSymbol(font: String, sizeSP: Int64)
+    case psnfssCompanion(font: String, sizeSP: Int64)
 }
 
 extension BarenFontFace {
@@ -78,6 +79,9 @@ struct EncodedTextSymbol: Sendable {
             }
             return EncodedTextGlyph(font: name, slot: slot, text: text, width: width, height: height,
                                     depth: depth, ot1ItalicCorrection: metrics.italicCorrection(of: slot, at: size))
+        }
+        if case let .psnfssCompanion(name, companionSize) = encoding {
+            return try PSNFSSCompanion.glyph(self, name: name, family: face.psnfssFamily, size: companionSize)
         }
         if case let .psnfssMathSymbol(name, symbolSize) = encoding {
             let letters = (slot == 60 || slot == 62) && name.hasPrefix("cmmi")

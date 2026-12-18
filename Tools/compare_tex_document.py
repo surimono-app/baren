@@ -147,7 +147,7 @@ class PhysicalDVI(Importer):
             # Page IR retains the original virtual slot. Only compare slots whose
             # exact VF bytecode has been compiled into the distributed renderer.
             manifests = ('MANIFEST-BarenPSNFSSTimes.sha256', 'MANIFEST-BarenPSNFSSPalatino.sha256',
-                         'MANIFEST-BarenPSNFSSCourier.sha256')
+                         'MANIFEST-BarenPSNFSSCourier.sha256', 'MANIFEST-BarenPSNFSSCompanion.sha256')
             known = {Path(p).name: digest for manifest in manifests
                      for digest, p in (line.split() for line in (ROOT/'Notices'/manifest).read_text().splitlines())
                      if p.endswith('.vf')}

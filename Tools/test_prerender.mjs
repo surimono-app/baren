@@ -846,6 +846,20 @@ test('Courier uses the twelve original OT1 and T1 font names and only the select
   await assert.rejects(prerenderHTML(wrap(glyphDocument([run]))), /Unsupported TeX font or slot/);
 });
 
+test('TS1 symbols use the PSNFSS companion catalog independently of the body encoding', async () => {
+  const runs = ['ptmri8c', 'pcrbo8c'].map((texFont, i) =>
+    ({...wordRun, text:'•', texFont, texSlot:136, xSP:(i+1)*pt}));
+  const html = await prerenderHTML(wrap(glyphDocument(runs)));
+  assert.match(html, /font-family:BarenTermesptmri8c/);
+  assert.match(html, /font-family:BarenCursorpcrbo8c/);
+  assert.match(html, /data-tex-slot="136"/);
+  assert.match(html, /GUST Font License/);
+  assert.doesNotMatch(html, /BarenTermesptmr7t|BarenCursorpcrbo8t/);
+  const invalid = change => prerenderHTML(wrap(glyphDocument([{...runs[0], ...change}])));
+  await assert.rejects(invalid({texFont:'pcrri8c'}), /Unsupported TeX font or slot/);
+  await assert.rejects(invalid({text:'A', texSlot:65}), /Missing TeX glyph outline/);
+});
+
 test('all eight T1 Palatino faces use embedded Pagella derivatives and preserve glyph origins', async () => {
   const fonts = ['pplr8t','pplri8t','pplro8t','pplrc8t','pplb8t','pplbi8t','pplbo8t','pplbc8t'];
   const runs = fonts.flatMap((texFont, index) => [
