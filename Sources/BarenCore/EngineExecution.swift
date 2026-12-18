@@ -889,7 +889,7 @@ extension EngineJob {
             if inMathMode, try !hasKernelMeaning(controlToken("@nomath"), named: "@gobble") {
                 throw fail("Invalid math version switch: " + version)
             }
-            guard mathVersionNames.contains(version) else { throw fail("Invalid math version switch: " + version) }
+            guard mathFonts.versionNames.contains(version) else { throw fail("Invalid math version switch: " + version) }
             state.mathVersion = version
             setTokenMacro("math@version", symbolList(version, point))
             setTokenMacro("glb@currsize", [], global: true)

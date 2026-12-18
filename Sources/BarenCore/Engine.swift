@@ -209,23 +209,8 @@ final class EngineJob {
     var normalRunningRequestSP: Int64 = 655360
     var standardOutputFontSnapshot: StandardOutputFontSnapshot?
     var normalRunningFrenchSpacing = false
-    // A version request is local. NFSS changes the physical family registers
-    // globally only when glb@settings executes (also on group restoration).
-    var appliedMathVersion = "normal"
-    var installedVersionProgram: NFSSMathVersion?
-    var mathVersionDefaults: NFSSMathVersion?
-    var mathVersionNames = ["normal", "bold"]
-    // Declared symbol families have one index in every version. Dynamically
-    // allocated selectors instead draw from their own version's counter.
-    var versionAlphabets: [String: [String: Int]] = [:]
+    var mathFonts = MathFontState()
     var temporaryAlphabetStarts: [String: Int] = [:]
-    var lastRecordedMathSizes: NFSSMathSizes?
-    var lastMathFontSettings: (size: Int64, parameters: MathParameters)?
-    var symbolFaces = EngineJob.defaultSymbolFaces
-    var boldSymbolFaces = [0: "OT1/cmr/bx/n", 1: "OML/cmm/b/it", 2: "OMS/cmsy/b/n", 3: "OMX/cmex/m/n"]
-    var alphabetFaces: [String: [String: String]] = [:]
-    var alphabetFamilies: [String: Int] = [:]
-    var alphabetCommands: Set<String> = []
     var classHeadPrograms: [([TeXToken], [TeXToken])] = []
     var liveRunningPageStyleCount = 0
     // Ordinary fields share a late-bound ID. Indexed journal heads use
@@ -513,18 +498,7 @@ final class EngineJob {
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
-        appliedMathVersion = parent.appliedMathVersion
-        installedVersionProgram = parent.installedVersionProgram
-        mathVersionDefaults = parent.mathVersionDefaults
-        mathVersionNames = parent.mathVersionNames
-        versionAlphabets = parent.versionAlphabets
-        symbolFaces = parent.symbolFaces
-        boldSymbolFaces = parent.boldSymbolFaces
-        alphabetFaces = parent.alphabetFaces
-        alphabetFamilies = parent.alphabetFamilies
-        alphabetCommands = parent.alphabetCommands
-        lastMathFontSettings = parent.lastMathFontSettings
-        lastRecordedMathSizes = parent.lastRecordedMathSizes
+        mathFonts = parent.mathFonts
         lastBoxPacking = parent.lastBoxPacking
         savedPosition = parent.savedPosition
         fontHyphenCharacters = parent.fontHyphenCharacters

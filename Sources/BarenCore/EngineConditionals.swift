@@ -8,9 +8,7 @@ extension EngineJob {
         let state: TeXState
         let textTables: [TeXSymbol: TeXMeaning]
         let japaneseOverrides: [TeXSymbol: TeXMeaning]
-        let alphabetFaces: [String: [String: String]]
-        let alphabetFamilies: [String: Int]
-        let alphabetCommands: Set<String>
+        let mathAlphabets: MathFontState.Alphabets
         let preambleOnly: [TeXSymbol]
         let fontShapeSpecifications: [String: String]
         let latinFamilySetupTokens: [String: [TeXToken]]
@@ -487,8 +485,7 @@ extension EngineJob {
         }
         return KernelDefinitions(state: base, textTables: textTables,
                                  japaneseOverrides: japanese,
-                                 alphabetFaces: kernel.alphabetFaces,
-                                 alphabetFamilies: kernel.alphabetFamilies, alphabetCommands: kernel.alphabetCommands,
+                                 mathAlphabets: kernel.mathFonts.alphabets,
                                  preambleOnly: kernel.preambleOnly,
                                  fontShapeSpecifications: kernel.fontShapeSpecifications,
                                  latinFamilySetupTokens: kernel.latinFamilySetupTokens,
@@ -557,15 +554,13 @@ extension EngineJob {
         state = try Self.initialFormat.get()
         let kernel = try Self.kernelConditionals.get()
         if case .macro(let normal)? = state.definitions[.control("mv@normal")] {
-            mathVersionDefaults = normal.mathVersionProgram
+            mathFonts.defaults = normal.mathVersionProgram
         }
         if engineProfile.isJapanese {
             for (symbol, meaning) in kernel.japaneseOverrides { assign(symbol, meaning, global: true) }
             assign(.control("e@mathgroup@top"), .characterConstant(256), global: true)
         }
-        alphabetFaces = kernel.alphabetFaces
-        alphabetFamilies = kernel.alphabetFamilies
-        alphabetCommands = kernel.alphabetCommands
+        mathFonts.alphabets = kernel.mathAlphabets
         // The begin-document hook disables the registered control sequences,
         // while aliases saved earlier retain their original macro bodies.
         preambleOnly = kernel.preambleOnly

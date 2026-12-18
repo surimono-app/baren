@@ -23,9 +23,9 @@ final class MathFontInstallationTests: XCTestCase {
         XCTAssertThrowsError(try job.run("main.tex")) { error in
             XCTAssertEqual((error as? BarenError)?.description, "Unavailable math font for family 0: OT1/ztmcm/m/n")
         }
-        XCTAssertNil(job.installedVersionProgram)
-        XCTAssertNil(job.lastMathFontSettings)
-        XCTAssertNil(job.lastRecordedMathSizes)
+        XCTAssertNil(job.mathFonts.installed.program)
+        XCTAssertNil(job.mathFonts.lastSettings)
+        XCTAssertNil(job.mathFonts.lastSizes)
     }
 
     func testFailedBoldSetupPreservesInstalledVersionAndPendingRequest() throws {
@@ -40,8 +40,8 @@ final class MathFontInstallationTests: XCTestCase {
             XCTAssertEqual((error as? BarenError)?.description, "Unavailable math font for family 1: OML/ztmcm/m/it")
         }
         XCTAssertEqual(job.state.mathVersion, "bold")
-        XCTAssertEqual(job.appliedMathVersion, "normal")
-        let entries = try XCTUnwrap(job.installedVersionProgram).entries
+        XCTAssertEqual(job.mathFonts.installed.name, "normal")
+        let entries = try XCTUnwrap(job.mathFonts.installed.program).entries
         XCTAssertEqual(entries.first { $0.selector == .symbol("letters", 1) }?.face, "OML/cmm/m/it")
         XCTAssertFalse(job.fontIdentifiers.loaded.contains("OT1/cmr/bx/n/10"))
     }
@@ -58,7 +58,7 @@ final class MathFontInstallationTests: XCTestCase {
         job.state.dimensions["fontsize"] = 9 * 65_536
         job.assign(.control("f@size"), .characterConstant(9), global: true)
         try job.recordMathFontSettings(stock)
-        let originalSizes = try XCTUnwrap(job.lastRecordedMathSizes)
+        let originalSizes = try XCTUnwrap(job.mathFonts.lastSizes)
         let before = job.fontIdentifiers
         let local = FontInstance(name: "cmtt10", size: 655_360)
         job.state.localMathTextFontZero = local
@@ -74,9 +74,9 @@ final class MathFontInstallationTests: XCTestCase {
         XCTAssertThrowsError(try job.recordMathFontSettings(request)) { error in
             XCTAssertEqual((error as? BarenError)?.description, "Unavailable math font for family 1: OML/ztmcm/m/it")
         }
-        XCTAssertEqual(job.lastMathFontSettings?.size, 9 * 65_536)
-        XCTAssertEqual(job.lastMathFontSettings?.parameters, stock)
-        XCTAssertEqual(job.lastRecordedMathSizes, originalSizes)
+        XCTAssertEqual(job.mathFonts.lastSettings?.size, 9 * 65_536)
+        XCTAssertEqual(job.mathFonts.lastSettings?.parameters, stock)
+        XCTAssertEqual(job.mathFonts.lastSizes, originalSizes)
         XCTAssertEqual(job.fontIdentifiers.loaded, before.loaded)
         XCTAssertEqual(job.fontIdentifiers.names, before.names)
         XCTAssertFalse(scriptKeys.contains { job.fontIdentifiers.mayHaveMathRomanSelector($0) })
@@ -89,9 +89,9 @@ final class MathFontInstallationTests: XCTestCase {
         // Only a complete setup may clear overrides and publish the optical substitution.
         request.familyFaces = [:]
         try job.recordMathFontSettings(request)
-        XCTAssertEqual(job.lastMathFontSettings?.size, 10 * 65_536)
-        XCTAssertEqual(job.lastMathFontSettings?.parameters, request)
-        XCTAssertEqual(job.lastRecordedMathSizes, sizes)
+        XCTAssertEqual(job.mathFonts.lastSettings?.size, 10 * 65_536)
+        XCTAssertEqual(job.mathFonts.lastSettings?.parameters, request)
+        XCTAssertEqual(job.mathFonts.lastSizes, sizes)
         XCTAssertTrue(scriptKeys.allSatisfy { job.fontIdentifiers.mayHaveMathRomanSelector($0) })
         XCTAssertEqual(job.fontIdentifiers.names[FontInstance(name: "cmr7", size: 458_752)], scriptKeys[1])
         for scope in job.saved + [job.state] {
@@ -435,9 +435,9 @@ extension MathFontInstallationTests {
                 XCTAssertEqual(($0 as? BarenError)?.description, "Unsupported Latin Modern font " + unavailable)
             }
             XCTAssertNotEqual(job.state.counts[200], 123)
-            XCTAssertNil(job.installedVersionProgram)
-            XCTAssertNil(job.lastMathFontSettings)
-            XCTAssertNil(job.lastRecordedMathSizes)
+            XCTAssertNil(job.mathFonts.installed.program)
+            XCTAssertNil(job.mathFonts.lastSettings)
+            XCTAssertNil(job.mathFonts.lastSizes)
             XCTAssertNil(job.selectedLatinFonts[NFSSSelectionKey(descriptor: face, size: 7 * 65_536)])
             XCTAssertFalse(job.fontIdentifiers.loaded.contains(face + "/7"))
             XCTAssertFalse(job.nfssFonts.physical.contains { $0.name == unavailable })
@@ -462,7 +462,7 @@ extension MathFontInstallationTests {
                 let symbolKey = NFSSSelectionKey(descriptor: "OMS/cmsy/m/n", size: 7 * 65_536)
                 XCTAssertNil(job.selectedLatinFonts[operatorKey])
                 if symbols == missing { XCTAssertNil(job.selectedLatinFonts[symbolKey]) }
-                XCTAssertNil(job.installedVersionProgram)
+                XCTAssertNil(job.mathFonts.installed.program)
                 XCTAssertNotEqual(job.state.counts[200], 123)
             }
             let operatorKey = NFSSSelectionKey(descriptor: "OT1/cmr/m/n", size: 7 * 65_536)
@@ -474,7 +474,7 @@ extension MathFontInstallationTests {
             XCTAssertNil(job.selectedLatinFonts[NFSSSelectionKey(descriptor: "OMS/cmsy/m/n", size: 7 * 65_536)])
             XCTAssertNil(job.selectedLatinFonts[operatorKey])
             XCTAssertFalse(job.fontIdentifiers.loaded.contains("OT1/cmr/m/n/7"))
-            XCTAssertNil(job.installedVersionProgram)
+            XCTAssertNil(job.mathFonts.installed.program)
             XCTAssertNotEqual(job.state.counts[200], 123)
 
             // An already selected 7pt operator remains the physical owner
@@ -487,7 +487,7 @@ extension MathFontInstallationTests {
             }
             XCTAssertEqual(warm.selectedLatinFonts[operatorKey], cachedOperator)
             XCTAssertFalse(warm.fontIdentifiers.loaded.contains("OT1/cmr/m/n/7"))
-            XCTAssertNil(warm.installedVersionProgram)
+            XCTAssertNil(warm.mathFonts.installed.program)
             XCTAssertNotEqual(warm.state.counts[200], 123)
         }
     }

@@ -2,7 +2,8 @@ extension EngineJob {
     static let defaultSymbolFaces = [0: "OT1/cmr/m/n", 1: "OML/cmm/m/it", 2: "OMS/cmsy/m/n", 3: "OMX/cmex/m/n"]
 
     func mathFamily(named name: String) throws -> Int {
-        guard case .characterConstant(let index)? = state.definitions[.control("sym" + name)], symbolFaces[index] != nil else {
+        guard case .characterConstant(let index)? = state.definitions[.control("sym" + name)],
+              mathFonts.symbolFaces[index] != nil else {
             throw fail("Unknown symbol font: " + name)
         }
         return index
@@ -37,20 +38,20 @@ extension EngineJob {
         let target = try register(argument())
         guard target.hasPrefix("sym"), target.count > 3,
               case .characterConstant(let index)? = state.definitions[.control(target)],
-              (0..<16).contains(index), index == symbolFaces.count,
+              (0..<16).contains(index), index == mathFonts.symbolFaces.count,
               Int64(index) <= state.counts[18, default: 3],
-              symbolFaces[index] == nil else {
+              mathFonts.symbolFaces[index] == nil else {
             throw fail("Expected an unused, sequential four-bit symbol font group")
         }
         let name = String(target.dropFirst(3))
-        guard let defaults = mathVersionDefaults else { throw fail("Uninitialized math versions") }
+        guard let defaults = mathFonts.defaults else { throw fail("Uninitialized math versions") }
         guard !defaults.entries.contains(where: { entry in
             if case .symbol(let existing, _) = entry.selector { return existing == name }
             return false
         }) else { throw fail("Symbol font name is already registered: " + name) }
         let face = try readMathFace()
-        symbolFaces[index] = face
-        boldSymbolFaces[index] = face
+        mathFonts.symbolFaces[index] = face
+        mathFonts.boldSymbolFaces[index] = face
         try updateMathVersions(.symbol(name, index), face: face)
     }
 
@@ -58,13 +59,13 @@ extension EngineJob {
         guard !document else { throw fail("Symbol font declarations can be used only in the preamble") }
         let name = try textArg(), version = setVersion ? try textArg() : "normal"
         let face = try readMathFace()
-        guard mathVersionNames.contains(version) else { throw fail("Unknown math version: " + version) }
+        guard mathFonts.versionNames.contains(version) else { throw fail("Unknown math version: " + version) }
         let index: Int
         if !availableForDefinition(.control("sym" + name)) {
             // A raw chardef or a let alias has a number, but no entry
             // under this name in the kernel's symbol font list.
             index = try mathFamily(named: name)
-            if let defaults = mathVersionDefaults,
+            if let defaults = mathFonts.defaults,
                !defaults.entries.contains(where: { $0.selector == .symbol(name, index) }) {
                 throw fail("Unknown symbol font: " + name)
             }
@@ -73,8 +74,8 @@ extension EngineJob {
             index = try allocateMathGroup()
             assign(.control("sym" + name), .characterConstant(index), global: true)
         }
-        if version == "normal" { symbolFaces[index] = face }
-        if !setVersion || version == "bold" { boldSymbolFaces[index] = face }
+        if version == "normal" { mathFonts.symbolFaces[index] = face }
+        if !setVersion || version == "bold" { mathFonts.boldSymbolFaces[index] = face }
         try updateMathVersions(.symbol(name, index), face: face, only: setVersion ? version : nil)
     }
 
@@ -88,7 +89,7 @@ extension EngineJob {
             // one installed by euscript's mathscr option. Keep the independent
             // math-alphabet registration and symbol-font binding distinct.
             let checked = TeXSymbol.control(name + "  ")
-            if alphabetFaces[name] == nil {
+            if mathFonts.alphabets.faces[name] == nil {
                 if !isDefined(checked) {
                     assign(checked, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
                 }
@@ -96,23 +97,23 @@ extension EngineJob {
                     throw fail("Math alphabet already defined: " + name)
                 }
             }
-            if alphabetFaces.removeValue(forKey: name) != nil {
+            if mathFonts.alphabets.faces.removeValue(forKey: name) != nil {
                 try updateMathVersions(.alphabet(name), face: nil)
-                for version in mathVersionNames { versionAlphabets[version]?.removeValue(forKey: name) }
+                for version in mathFonts.versionNames { mathFonts.allocations[version]?.removeValue(forKey: name) }
             }
-            alphabetFamilies[name] = family
+            mathFonts.alphabets.families[name] = family
         } else {
             let version = command == "SetMathAlphabet" ? try textArg() : "normal"
             let face = try readMathFace()
-            guard mathVersionNames.contains(version) else { throw fail("Unknown math version: " + version) }
-            if command == "SetMathAlphabet" && alphabetFaces[name] == nil {
-                if alphabetFamilies[name] != nil {
+            guard mathFonts.versionNames.contains(version) else { throw fail("Unknown math version: " + version) }
+            if command == "SetMathAlphabet" && mathFonts.alphabets.faces[name] == nil {
+                if mathFonts.alphabets.families[name] != nil {
                     throw fail("SetMathAlphabet on a symbol-font alphabet is unsupported: " + name)
                 }
                 throw fail("Undefined math alphabet: " + name)
             }
             if command == "SetMathAlphabet" {
-                alphabetFaces[name, default: [:]][version] = face
+                mathFonts.alphabets.faces[name, default: [:]][version] = face
                 try updateMathVersions(.alphabet(name), face: face, only: version)
                 return
             }
@@ -120,15 +121,14 @@ extension EngineJob {
             guard wasAvailable || hasCurrentMathAlphabetSelector(name) else {
                 throw fail("Math alphabet already defined: " + name)
             }
-            let preserveWrapper = !wasAvailable && alphabetFaces[name] != nil
-            alphabetFamilies.removeValue(forKey: name)
-            alphabetFaces[name] = ["normal": face, "bold": face]
+            let preserveWrapper = !wasAvailable && mathFonts.alphabets.faces[name] != nil
+            mathFonts.alphabets.families.removeValue(forKey: name)
+            mathFonts.alphabets.faces[name] = ["normal": face, "bold": face]
             try updateMathVersions(.alphabet(name), face: face)
             // Redeclaring an independent alphabet changes its font versions.
             // The original format leaves a user-replaced public wrapper intact.
             if preserveWrapper { return }
         }
-        alphabetCommands.insert(name)
         let body = [controlToken("baren@mathalphabet")] + counterArgument(name)
         installRobust(target, meaning: .macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)), global: true)
     }
@@ -137,9 +137,8 @@ extension EngineJob {
         let name = try textArg()
         let index: Int
         var forwarded: [TeXToken] = []
-        if let allocated = alphabetFamilies[name] { index = allocated }
-        else if let allocated = versionAlphabets[appliedMathVersion]?[name] { index = allocated }
-        else if alphabetFaces[name] != nil {
+        if let allocated = mathFonts.family(for: name) { index = allocated }
+        else if mathFonts.alphabets.faces[name] != nil {
             // Installing an independent alphabet also picks three fonts,
             // even if the surrounding math size is already active.
             try checkOmittedBodyFontHelpers(["pickup@font", "define@newfont"])
@@ -152,12 +151,12 @@ extension EngineJob {
             // The first use can allocate a family after the size hook ran.
             // Install its three names immediately, before scanning the body.
             if engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern,
-               let installed = lastMathFontSettings {
+               let installed = mathFonts.lastSettings {
                 let parameters = try currentMathFontParameters()
                 let layout = MathLayout(baseSize: installed.size, metrics: try Self.fixedFontMetrics.get(),
                                         parameters: parameters)
                 try registerMathFontIdentifiers(layout, parameters: parameters, only: index)
-                lastMathFontSettings?.parameters = parameters
+                mathFonts.lastSettings?.parameters = parameters
             }
         } else { throw fail("Undefined math alphabet: " + name) }
         // pLaTeX nests the Japanese and Latin alphabet commands. Each one
