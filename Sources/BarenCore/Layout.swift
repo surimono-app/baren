@@ -5285,7 +5285,9 @@ struct ParagraphLayout {
                 word.emptyDiscardableSegment = words.last?.endsWithExplicitPenalty == true
             }
         }
-        if word.fragments.isEmpty, word.leadingEndsInKern, case .japaneseMetric? = word.glueBreakOrigin,
+        // A trailing explicit kern keeps the preceding glue on the list.
+        // It can be discarded only if TeX breaks before that material.
+        if word.fragments.isEmpty, word.leadingEndsInKern,
            let point = words.last?.fragments.last?.source {
             appendGap(0, at: point)
             word.emptyDiscardableSegment = true
@@ -5307,6 +5309,11 @@ struct ParagraphLayout {
     private mutating func planParagraph(beforeDisplay: Bool, precedingLines: Int) throws -> ParagraphLinePlan {
         let japanese = japaneseParagraphSettingsWereUsed && words.contains { $0.hasUnboxedJapanese || $0.japaneseBoundary != nil }
         if japanese { try adjustJapaneseParagraph() }
+        // The outer vertical list also uses this path to position a single
+        // box. No paragraph skips are inserted in that case.
+        if !flushingOuterVerticalBox {
+            try ParagraphShrink.validate(words, settings: paragraphParameters.lineSettings)
+        }
         let protrusion: ParagraphLinePlanner.Protrusion?
         // With no stored codes, the normal breaker applies at any level.
         if paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty {
