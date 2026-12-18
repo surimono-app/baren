@@ -65,6 +65,22 @@ final class DocumentLifecycleTests: XCTestCase {
         let late = #"\AtEndDocument{\AddToHook{enddocument/afterlastpage}{\typeout{PFX:LATE}}}"#
         XCTAssertEqual(try messages(check + late + main), before + ["PFX:LATE", "PFX:RESTORED:O"])
 
+        // The saved auxiliary group may run while a class constructs an
+        // output box. The hook after the group still sees the outer scope.
+        let packed = #"""
+        \long\def\packed#1\@checkend#2\clearpage#3\endgroup{%
+          #1\@checkend{#2}\clearpage\typeout{PFX:FLUSHED}%
+          \setbox4\vbox{\def\Shade{V}#3\endgroup\typeout{PFX:RESTORED:\Shade}}%
+          \typeout{PFX:OUTER:\Shade}}
+        \AtEndDocument{\packed}
+        """#
+        let packedBefore = ["PFX:CHECK:document", "PFX:WRITE:O", "PFX:FLUSHED"]
+        XCTAssertEqual(try messages(check + packed), packedBefore +
+                       ["PFX:RESTORED:V", "PFX:OUTER:O"])
+        XCTAssertEqual(try messages(check + late + packed + hooks), packedBefore +
+                       ["PFX:LAST:V", "PFX:LATE", "PFX:AUX:A", "PFX:INFO:A", "PFX:RESTORED:V",
+                        "PFX:OUTER:O", "PFX:END:O"])
+
         // A class that replaces the auxiliary group does not run the
         // hooks inside that group. The hook following it still runs once.
         let replace = #"""
