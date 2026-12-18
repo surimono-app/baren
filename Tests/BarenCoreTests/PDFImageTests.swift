@@ -30,6 +30,13 @@ final class PDFImageTests: XCTestCase {
         XCTAssertThrowsError(try compile(#"\noindent X\newpage\noindent A"# + link + #"\typeout{\the\pdflastlink}"# + image))
     }
 
+    func testImmediateOutlineAffectsImageObjectNumberAndFreezesPDFVersion() throws {
+        let entry = #"\pdfoutline goto name{a}{A}"#
+        let text = #"\pdfximage{tile.png}\typeout{IMAGE=\the\pdflastximage}\noindent X\pdfdest name{a}xyz\relax"#
+        XCTAssertEqual(try compile(entry + text).messages, ["IMAGE=6"])
+        XCTAssertThrowsError(try compile(entry + #"\pdfminorversion=4 "# + entry + text))
+    }
+
     func testPendingBitmapUsesTheSideChosenAtPhysicalOutput() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}\makeatletter\@twosidetrue\makeatother

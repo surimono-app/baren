@@ -26,6 +26,12 @@ struct PDFPageResources {
     // number for the stream, which holds up to 100 objects.
     var header: Header?
     var information: [String: String] = [:]
+    var outlines: [PDFOutline] = []
+    var outlineBytes = 0
+    var outlineDestinations: Set<String> = []
+    // A named GoTo action references the destination once per unique name.
+    // The outline node, action and title each reserve one object per item.
+    var outlineObjects: Int { 3 * outlines.count + outlineDestinations.count }
     // One entry for every physical hpdftex wrapper. A disabled page anchor
     // is a real wrapper with no destination, not a missing shipout.
     var hyperrefPageAnchors: [PageAnchor?] = []
@@ -36,7 +42,7 @@ struct PDFPageResources {
         let written = images.formCount + (header.compressImports ? images.importedDictionaries : 0)
         // /Page and /Resources are compressible. The page content stream
         // is not. Parents and fonts are only reserved until finalization.
-        let total = objects.count + written + 2 * images.pages
+        let total = objects.count + written + 2 * (images.pages + outlines.count)
         return (total + 99) / 100
     }
 
@@ -159,7 +165,7 @@ extension EngineJob {
         // Restrict numbering to the initial reservations. Once output starts
         // the writer can also allocate objects for fonts, pages and images.
         // An open action allocates writer objects while being scanned.
-        if !immediate, preamble, pdfImages.count == 0, pdfResources.hatches.isEmpty,
+        if !immediate, preamble, pdfResources.outlines.isEmpty, pdfImages.count == 0, pdfResources.hatches.isEmpty,
            pdfCatalogView?.destination == nil, pdfResources.references.isEmpty,
            pdfResources.reserved < PDFPageResources.Kind.allCases.count, try glueKeyword("reserveobjnum") {
             if let next = try nextExpanded(), !isScannedSpace(next) { try putBackExpanded(next) }

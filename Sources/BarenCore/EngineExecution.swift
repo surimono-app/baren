@@ -1607,6 +1607,8 @@ extension EngineJob {
             if try !queueExplicitOutputNode(.destination(id, t.point), at: t.point) {
                 emit(.anchor(id, t.point))
             }
+        case "pdfoutline" where engineProfile == .pdfTeX:
+            try scanPDFOutline(at: t.point)
         case "pdfinfo" where engineProfile == .pdfTeX:
             try scanPDFInfo(at: t.point)
         case "pdfcatalog" where engineProfile == .pdfTeX:

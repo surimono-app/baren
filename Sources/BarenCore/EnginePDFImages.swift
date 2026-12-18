@@ -108,7 +108,7 @@ extension EngineJob {
         }
         if shipped > 0 {
             guard !pattern, pdfResources.reserved == 0, pdfResources.hatches.isEmpty,
-                  pdfResources.linkReservations == 0,
+                  pdfResources.linkReservations == 0, pdfResources.outlines.isEmpty,
                   pdfDestinationFeatures.intersection([.target, .link]).isEmpty,
                   !isRunningNativeCustomOutput, !isMeasuringNativeColumn,
                   !isApplyingPageCounterActions, standardOutputDimensions == nil,
@@ -119,7 +119,8 @@ extension EngineJob {
         }
         let written = pdfImages.written
         let streams = pdfResources.objectStreamCount(including: written)
-        return pdfResources.reserved + pdfResources.linkReservations + streams + count + written.count + written.pageObjects + 1
+        let previous = pdfResources.reserved + pdfResources.linkReservations + pdfResources.outlineObjects
+        return previous + streams + count + written.count + written.pageObjects + 1
     }
 
     private func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {

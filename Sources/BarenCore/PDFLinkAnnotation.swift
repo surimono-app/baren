@@ -114,7 +114,7 @@ extension EngineJob {
         }
         let number: Int?
         if pageProbe?.physicalShipoutCount == 0, !dviOutput.firstHookChecked, pdfCatalogView?.destination == nil {
-            number = pdfResources.reserved + pdfResources.linkReservations + pdfImages.count +
+            number = pdfResources.reserved + pdfResources.linkReservations + pdfResources.outlineObjects + pdfImages.count +
                 pdfResources.hatches.count + pdfResources.objectStreamCount(including: pdfImages.written) + 1
         } else { number = nil }
         pdfResources.linkReservations += 1

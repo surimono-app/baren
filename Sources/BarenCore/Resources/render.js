@@ -51,16 +51,49 @@
     if (s.startsWith("#")) return s.length > 1 ? "#" + encodeURIComponent(s.slice(1)) : null;
     return /^(https?:\/\/|mailto:)/i.test(s) ? s : null;
   };
+  function validPDFText(value) {
+    return typeof value === "string" && !/[\x00-\x1f\x7f]/.test(value) && !/[\ud800-\udfff]/u.test(value) &&
+      value.length <= (/[^\x20-\x7e]/.test(value) ? 511 : 1024);
+  }
+
+  function validPDFTarget(target) {
+    return typeof target === "string" && target.length && target.length <= 256 && !/[^A-Za-z0-9*:._-]/.test(target) &&
+      !["pages", "baren-document", "baren-document-view", "baren-paper-style"].includes(target);
+  }
+
   function directPDFInfo(fields) {
     if (fields === undefined) return;
     const names = ["Author", "Title", "Subject", "Creator", "Keywords", "Producer", "TemplateVersion"];
     if (!fields || typeof fields !== "object" || Array.isArray(fields) || !Object.keys(fields).length ||
-        Object.entries(fields).some(([key, value]) => !names.includes(key) || typeof value !== "string" ||
-          /[\x00-\x1f\x7f]/.test(value) || /[\ud800-\udfff]/u.test(value) ||
-          value.length > (/[^\x20-\x7e]/.test(value) ? 511 : 1024))) {
+        Object.entries(fields).some(([key, value]) => !names.includes(key) || !validPDFText(value))) {
       throw new Error("Invalid PDF document information");
     }
     return JSON.stringify(fields);
+  }
+
+  function directPDFOutlines(doc) {
+    const items = doc.pdfOutlines;
+    if (items === undefined) return;
+    if (!doc.pdfXYZDestinations || !Array.isArray(items) || !items.length || items.length > 65535 ||
+        doc.dviHyperrefDestinations !== undefined) throw new Error("Invalid PDF outlines");
+    const names = new Set(), remaining = [];
+    for (const page of doc.pages) for (const {id} of page.anchors || []) {
+      if (names.has(id)) throw new Error("Invalid PDF outline target table");
+      names.add(id);
+    }
+    let size = 0;
+    for (const item of items) {
+      const {target, title, count} = item || {};
+      if (!validPDFTarget(target) || !names.has(target) || !validPDFText(title) || !title ||
+          !Number.isInteger(count) || Math.abs(count) > 65535 || Object.keys(item).length !== 3 ||
+          (size += target.length + title.length + 32) > 4194304) throw new Error("Invalid PDF outline");
+      if (remaining.length) --remaining[remaining.length - 1];
+      if (count) remaining.push(Math.abs(count));
+      if (remaining.length > 64) throw new Error("Excessive PDF outline depth");
+      while (remaining.at(-1) === 0) remaining.pop();
+    }
+    if (remaining.length) throw new Error("Incomplete PDF outline tree");
+    return JSON.stringify(items);
   }
 
   // Direct-PDF edges are already in the same top-down frame as the page.
@@ -82,9 +115,7 @@
         const {target, appearance, leftSP, topSP, rightSP, bottomSP} = link || {};
         const {borderWidthBP = 1, color = [0, 0, 0], highlight = "I", flags} = appearance || {};
         const page = targets.get(target);
-        if (!page || typeof target !== "string" || !target.length || target.length > 256 ||
-            /[^A-Za-z0-9*:._-]/.test(target) ||
-            ["pages", "baren-document", "baren-document-view", "baren-paper-style"].includes(target) ||
+        if (!page || !validPDFTarget(target) ||
             !appearance || typeof appearance !== "object" || Array.isArray(appearance) ||
             Object.keys(appearance).some(k => !["borderWidthBP", "color", "highlight", "flags"].includes(k)) ||
             Object.keys(link).some(k => !["target", "appearance", "leftSP", "topSP", "rightSP", "bottomSP"].includes(k)) ||
@@ -354,6 +385,7 @@
     const pdfInfo = directPDFInfo(doc.pdfInfo);
     if (pdfInfo && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF document information");
     if (doc.pdfXYZDestinations !== undefined && doc.pdfXYZDestinations !== true) throw new Error("Invalid PDF destinations");
+    const pdfOutlines = directPDFOutlines(doc);
     const hasPDFLinks = doc.pages.some(p => p.pdfLinks !== undefined);
     const addPDFLinks = directPDFLinks(doc, hasPDFLinks);
     // Put each original PNG in one definition. A manuscript may ship an
@@ -414,6 +446,7 @@
       firstSheet ??= sheet;
       sheet.className = "page"; sheet.dataset.barenPage = String(idx + 1);
       sheet.dataset.bitmapOrigin = bitmapOrigin;
+      if (pdfOutlines && idx === 0) sheet.setAttribute("data-baren-pdf-outlines", pdfOutlines);
       if (pdfInfo && idx === 0) sheet.setAttribute("data-baren-pdf-info", pdfInfo);
       if (driver.documentInfo && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", driver.documentInfo);
       sheet.setAttribute("aria-label", "Page " + (idx + 1));

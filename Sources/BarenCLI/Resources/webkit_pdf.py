@@ -115,6 +115,7 @@ const result = pages.map((page,index) => {
     const toBP = sp => sp / 65536 * 72 / 72.27;
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
         pdfInfo:JSON.parse(page.getAttribute('data-baren-pdf-info')),
+        pdfOutlines:JSON.parse(page.getAttribute('data-baren-pdf-outlines')),
         hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
         hdvipsNavigation:JSON.parse(page.getAttribute('data-baren-hdvips-navigation')),
         namedDestinations: metrics?.anchors?.map(anchor => anchor.id) ??
@@ -741,41 +742,25 @@ def driver_text(field, error):
     return value
 
 
-def install_driver_navigation(writer, pages, report):
-    """Use byte destinations from the same name tree as the shipped DVI."""
-    from pypdf.generic import ArrayObject, ByteStringObject, DictionaryObject, NameObject, NumberObject
+def write_outline_tree(writer, entries, error, *, direct):
+    """Both drivers declare direct child counts in preorder, with signed openness."""
+    from pypdf.generic import ByteStringObject, DictionaryObject, NameObject, NumberObject, TextStringObject
 
-    error = 'Invalid hdvips navigation'
-    if any(page.get('hdvipsNavigation') is not None for page in pages[1:]):
-        raise ValueError(error)
-    data = pages[0].get('hdvipsNavigation') if pages else None
-    if data is None:
-        return
-    if not isinstance(data, dict) or set(data) - {'outlines', 'labels'}:
-        raise ValueError(error)
-    outlines = data.get('outlines')
-    if not isinstance(outlines, list) or len(outlines) > 65535 or not (outlines or 'labels' in data):
-        raise ValueError(error)
-    names = {row['nameHex'] for page in pages for row in page.get('driverDestinations', [])}
     # A stack of (parent, remaining direct children) uses the pdfmark
     # preorder. Compute visible descendants separately for PDF /Count.
     stack = []
     parents = []
     nodes = []
-    for item in outlines:
-        if not isinstance(item, dict) or set(item) != {'nameHex', 'titleHex', 'count'}:
-            raise ValueError(error)
-        key, count = item['nameHex'], item['count']
-        if (not isinstance(key, str) or not key or key not in names or b'\0' in bytes.fromhex(key)
-                or type(count) is not int or abs(count) > 65535):
-            raise ValueError(error)
-        title = driver_text(item['titleHex'], error)
-        if not title:
-            raise ValueError(error)
+    for count, title, key in entries:
         parent = stack[-1][0] if stack else None
         entry = writer.add_outline_item(title=title, page_number=None,
                                         parent=None if parent is None else nodes[parent], is_open=count >= 0)
-        entry.get_object()[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(key))
+        if direct:
+            entry.get_object()[NameObject('/A')] = DictionaryObject({
+                NameObject('/S'): NameObject('/GoTo'), NameObject('/D'): TextStringObject(key),
+            })
+        else:
+            entry.get_object()[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(key))
         if stack:
             stack[-1][1] -= 1
         if count:
@@ -792,7 +777,7 @@ def install_driver_navigation(writer, pages, report):
         visible = [0] * len(nodes)
         total = 0
         for i in reversed(range(len(nodes))):
-            count = visible[i] if outlines[i]['count'] >= 0 else -visible[i]
+            count = visible[i] if entries[i][0] >= 0 else -visible[i]
             entry = nodes[i].get_object()
             if count:
                 entry[NameObject('/Count')] = NumberObject(count)
@@ -803,7 +788,65 @@ def install_driver_navigation(writer, pages, report):
             else:
                 visible[parents[i]] += 1 + max(0, count)
         writer.get_outline_root()[NameObject('/Count')] = NumberObject(total)
-        report['pdf_hdvips_outlines'] = len(nodes)
+    return len(nodes)
+
+
+def install_pdftex_outlines(writer, pages, targets, report):
+    error = 'Invalid PDF outline'
+    if any(page.get('pdfOutlines') is not None for page in pages[1:]):
+        raise ValueError(error)
+    items = pages[0].get('pdfOutlines') if pages else None
+    if items is None:
+        return
+    if (not isinstance(items, list) or not 1 <= len(items) <= 65535
+            or any(p.get('hdvipsNavigation') is not None for p in pages)):
+        raise ValueError(error)
+    entries = []
+    size = 0
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {'target', 'title', 'count'}:
+            raise ValueError(error)
+        key, title, count = item['target'], item['title'], item['count']
+        if (not valid_pdftex_target(key, targets) or not valid_pdftex_text(title) or not title
+                or type(count) is not int or abs(count) > 65535):
+            raise ValueError(error)
+        size += len(key) + len(title.encode('utf-8')) + 32
+        if size > 4194304:
+            raise ValueError(error)
+        entries.append((count, title, key))
+    report['pdf_pdftex_outlines'] = write_outline_tree(writer, entries, error, direct=True)
+
+
+def install_driver_navigation(writer, pages, report):
+    """Use byte destinations from the same name tree as the shipped DVI."""
+    from pypdf.generic import ArrayObject, ByteStringObject, DictionaryObject, NameObject, NumberObject
+
+    error = 'Invalid hdvips navigation'
+    if any(page.get('hdvipsNavigation') is not None for page in pages[1:]):
+        raise ValueError(error)
+    data = pages[0].get('hdvipsNavigation') if pages else None
+    if data is None:
+        return
+    if not isinstance(data, dict) or set(data) - {'outlines', 'labels'}:
+        raise ValueError(error)
+    outlines = data.get('outlines')
+    if not isinstance(outlines, list) or len(outlines) > 65535 or not (outlines or 'labels' in data):
+        raise ValueError(error)
+    names = {row['nameHex'] for page in pages for row in page.get('driverDestinations', [])}
+    entries = []
+    for item in outlines:
+        if not isinstance(item, dict) or set(item) != {'nameHex', 'titleHex', 'count'}:
+            raise ValueError(error)
+        key, count = item['nameHex'], item['count']
+        if (not isinstance(key, str) or not key or key not in names or b'\0' in bytes.fromhex(key)
+                or type(count) is not int or abs(count) > 65535):
+            raise ValueError(error)
+        title = driver_text(item['titleHex'], error)
+        if not title:
+            raise ValueError(error)
+        entries.append((count, title, key))
+    if entries:
+        report['pdf_hdvips_outlines'] = write_outline_tree(writer, entries, error, direct=False)
     if 'labels' in data:
         labels = data['labels']
         if not isinstance(labels, list) or not 1 <= len(labels) <= 4096:
@@ -952,6 +995,18 @@ def install_driver_link(writer, index, data, names):
     written[NameObject('/Border')] = ArrayObject(FloatObject(n) for n in (0, 0, width))
 
 
+def valid_pdftex_text(value):
+    return (isinstance(value, str) and len(value) <= 1024
+            and not re.search(r'[\x00-\x1f\x7f\ud800-\udfff]', value)
+            and (value.isascii() or len(value.encode('utf-16-be')) <= 1022))
+
+
+def valid_pdftex_target(name, targets):
+    return (isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9*:._-]{1,256}', name)
+            and name not in ('pages', 'baren-document', 'baren-document-view', 'baren-paper-style')
+            and name in targets)
+
+
 def pdftex_information(fields):
     """Allow only the supported PDF text fields, independently of the renderer."""
     names = {'Author', 'Title', 'Subject', 'Creator', 'Keywords', 'Producer', 'TemplateVersion'}
@@ -959,8 +1014,7 @@ def pdftex_information(fields):
     if not isinstance(fields, dict) or not fields or set(fields) - names:
         raise ValueError(error)
     for value in fields.values():
-        if (not isinstance(value, str) or len(value) > 1024 or re.search(r'[\x00-\x1f\x7f\ud800-\udfff]', value)
-                or not value.isascii() and len(value.encode('utf-16-be')) > 1022):
+        if not valid_pdftex_text(value):
             raise ValueError(error)
     return {'/' + key: value for key, value in fields.items()}
 
@@ -991,9 +1045,7 @@ def install_pdftex_link(writer, index, link, targets, height):
             or set(data) != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
         raise ValueError(error)
     name, style = data['target'], data['appearance']
-    if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9*:._-]{1,256}', name)
-            or name in ('pages', 'baren-document', 'baren-document-view', 'baren-paper-style')
-            or name not in targets or link['href'] != '#' + quote(name, safe='*')
+    if (not valid_pdftex_target(name, targets) or link['href'] != '#' + quote(name, safe='*')
             or not isinstance(style, dict) or set(style) - {'borderWidthBP', 'highlight', 'color', 'flags'}):
         raise ValueError(error)
     left, top = pdftex_point(data['leftSP'], data['topSP'], height)
@@ -1117,6 +1169,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
                 writer.add_named_destination_array(title, dest.dest_array)
     report['pdf_named_destinations'] = len(names) + install_driver_destinations(writer, pages)
     install_driver_navigation(writer, pages, report)
+    install_pdftex_outlines(writer, pages, pdf_targets, report)
     for index, page in enumerate(pages):
         info = page.get('hdvipsDocInfo')
         if page.get('pdfInfo') is not None:

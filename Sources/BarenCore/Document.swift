@@ -223,6 +223,7 @@ public struct PageDocument: Codable, Sendable {
     /// Physical positions for pdfTeX XYZ destinations use the scanned TeX
     /// inch. Set on the final document, after any Reader transformations.
     public internal(set) var pdfXYZDestinations: Bool? = nil
+    public internal(set) var pdfOutlines: [PDFOutline]? = nil
     /// Reader-only physical placement warnings. Omitted when none were found.
     public internal(set) var readerPaperWarnings: [ReaderPaperWarning]? = nil
 
@@ -414,6 +415,10 @@ public enum Baren {
             if job.pdfDestinationFeatures.contains(.namedXYZ), document.pages.contains(where: { !$0.anchors.isEmpty }) {
                 document.pdfXYZDestinations = true
             }
+            if !job.pdfResources.outlines.isEmpty {
+                document.pdfOutlines = job.pdfResources.outlines
+                document.pdfXYZDestinations = true
+            }
             try verifyNavigation(document)
             try document.resolveHyperrefDestinations()
             try document.bindImages(job.pdfImages)
@@ -527,6 +532,7 @@ public enum Baren {
                 }
             }
         }
+        if let items = document.pdfOutlines { try PDFOutline.check(items, targets: shippedNames) }
         for page in document.pages {
             for link in page.pdfLinks ?? [] where !shippedNames.contains(link.target) {
                 throw BarenError("Unresolved PDF link: \(link.target)")
