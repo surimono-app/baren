@@ -2476,8 +2476,8 @@
     },
     {
       "path": "Sources/BarenCore/HorizontalMaterial.swift",
-      "bytes": 12233,
-      "sha256": "2c18c25c0e5e708341e389abb65d152ef46764d9e9e899432cbf6131aa08bd19",
+      "bytes": 12772,
+      "sha256": "074968d6bd997c0b497d4f99fc346417b571723a2002c3d59b20d83a52fd5bbf",
       "mode": "100644"
     },
     {
@@ -2650,8 +2650,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 394290,
-      "sha256": "e7fc41a4a9bbb316526d28e12fe64c0495fbebc2b76741a238e59f5cddac2dfe",
+      "bytes": 394041,
+      "sha256": "d2152ed4daa336d0ae7b798b98c797856693ec9b7c27fd61afd405b711189eec",
       "mode": "100644"
     },
     {
@@ -6322,8 +6322,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/InlineMathGlueTests.swift",
-      "bytes": 4332,
-      "sha256": "55a7f919a91d30661f85a85c166503bf3a1c1b2343e8a8826d314f5348ebd0e5",
+      "bytes": 7793,
+      "sha256": "688213b1d635303a4c2862d08344a60900f0a7d7dc5b88a0e9ef70d751e23f34",
       "mode": "100644"
     },
     {
@@ -6766,8 +6766,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 113732,
-      "sha256": "f2f62d6f7915cef1a5eeb17e54063efc79daad2eee8e269c3859ef9f0cba4d3f",
+      "bytes": 115004,
+      "sha256": "e0e9615285e9d3be3e49cfbf3df07d41a60a4ab63b01e2bbe2a16792121ee480",
       "mode": "100644"
     },
     {

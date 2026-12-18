@@ -2047,12 +2047,9 @@ struct ParagraphLayout {
         if tag != nil && tagWidth == 0 { separateTag = true }
         if let target {
             var elasticity = LineElasticity()
-            for space in math.inlineGlues { elasticity.add(space.glue) }
+            math.addElasticity(to: &elasticity)
             var adjustment = LineGlueAdjustment(shortfallSP: target - math.widthSP, elasticity: elasticity)
-            var fragment = Fragment(formula: InlineFormula(math, surround: 0), text: "", source: point,
-                                    link: nil, size: size, width: math.widthSP)
-            try fragment.packInlineMath(using: &adjustment)
-            math = fragment.formula!.box
+            math = try math.packingGlues(using: &adjustment)
             residualOverfull = math.widthSP > target
             // hpack's declared width remains the requested measure even when
             // finite shrink is exhausted and some ink protrudes beyond it.

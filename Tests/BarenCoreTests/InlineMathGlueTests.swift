@@ -1,3 +1,4 @@
+import BarenParagraph
 import XCTest
 @testable import BarenCore
 
@@ -14,6 +15,74 @@ final class InlineMathGlueTests: XCTestCase {
     private func offsets(_ page: BarenPage) throws -> [Int64] {
         let start = try XCTUnwrap(page.runs.first).xSP
         return page.runs.map { $0.xSP - start }
+    }
+
+    private func ink(_ text: String) -> MathBox {
+        let run = MathRun(text: text, xSP: 0, ySP: 0, sizeSP: 10, advanceSP: 4)
+        var ink = MathBox(widthSP: 4, ascentSP: 8, descentSP: 2, runs: [run])
+        ink.addRule(MathRule(xSP: 1, ySP: -3, widthSP: 2, heightSP: 1))
+        return ink
+    }
+
+    func testPackingSharesRoundingAcrossTextAndRulesAndLeavesTheOriginalIntact() throws {
+        let gap = TeXGlue(widthSP: 2, stretch: .init(amountSP: 1), shrink: .init(amountSP: 1))
+        var box = ink("A")
+        for letter in ["B", "C"] {
+            box.appendMathSpace(gap, collect: true)
+            box.place(ink(letter), x: box.widthSP, y: 0)
+        }
+        var total = LineElasticity()
+        total.add(gap)
+        box.addElasticity(to: &total)
+        var stretch = LineGlueAdjustment(shortfallSP: 2, elasticity: total)
+        // The preceding text used the first rounded sp. After the next
+        // gap the cumulative change is still 1sp. Only C moves.
+        XCTAssertEqual(try stretch.width(of: gap), 3)
+        let packed = try box.packingGlues(using: &stretch)
+        XCTAssertEqual(packed.widthSP, 17)
+        XCTAssertEqual(packed.runs.map(\.xSP), [0, 6, 13])
+        XCTAssertEqual(packed.rules.map(\.xSP), [1, 7, 14])
+        XCTAssertEqual(packed.paintOrder, box.paintOrder)
+        XCTAssertTrue(packed.inlineGlues.isEmpty)
+        XCTAssertEqual(try packed.packingGlues(using: &stretch), packed)
+
+        var fractional = LineGlueAdjustment(shortfallSP: -2, elasticity: total)
+        XCTAssertEqual(try fractional.width(of: gap), 1)
+        let rounded = try box.packingGlues(using: &fractional)
+        XCTAssertEqual(rounded.widthSP, 15)
+        XCTAssertEqual(rounded.runs.map(\.xSP), [0, 6, 11])
+        XCTAssertEqual(rounded.rules.map(\.xSP), [1, 7, 12])
+
+        var shrink = LineGlueAdjustment(shortfallSP: -6, elasticity: total)
+        XCTAssertEqual(try shrink.width(of: gap), 1)
+        let smaller = try box.packingGlues(using: &shrink)
+        XCTAssertEqual(smaller.widthSP, 14)
+        XCTAssertEqual(smaller.runs.map(\.xSP), [0, 5, 10])
+        XCTAssertEqual(smaller.rules.map(\.xSP), [1, 6, 11])
+        XCTAssertEqual(box.widthSP, 16)
+        XCTAssertEqual(box.runs.map(\.xSP), [0, 6, 12])
+        XCTAssertEqual(box.inlineGlues.count, 2)
+    }
+
+    func testTrailingGlueResizesOnlyTheFormulaInsideAFragment() throws {
+        var box = ink("A")
+        box.appendMathSpace(TeXGlue(widthSP: 2, stretch: .init(amountSP: 1)), collect: true)
+        let original = InlineFormula(box, surround: 2, closingSurround: 3, discardableTail: true)
+        var fragment = Fragment(formula: original, text: "", source: SourcePoint(file: "line.tex", line: 1, column: 1),
+                                link: nil, size: 10, width: 11)
+        var total = LineElasticity()
+        fragment.addElasticity(to: &total)
+        var adjustment = LineGlueAdjustment(shortfallSP: 3, elasticity: total)
+        try fragment.packInlineMath(using: &adjustment)
+        let packed = try XCTUnwrap(fragment.formula)
+        XCTAssertEqual(packed.box.widthSP, 9)
+        XCTAssertEqual(packed.box.runs, box.runs)
+        XCTAssertEqual(packed.box.rules, box.rules)
+        XCTAssertEqual(fragment.width, 14)
+        XCTAssertEqual(packed.surround, 2)
+        XCTAssertEqual(packed.closingSurround, 3)
+        XCTAssertTrue(packed.discardableTail)
+        XCTAssertEqual(original.box.widthSP, 6)
     }
 
     func testStandaloneMathReturnsNaturalGeometryAndRejectsAnInvalidGlueOrder() throws {
