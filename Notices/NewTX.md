@@ -50,16 +50,22 @@ catalog, add [txfonts.tar.xz](https://ftp.math.utah.edu/pub/tex/historic/systems
 are needed by the `ntxsyc` virtual font. See [TX fonts](https://ctan.org/pkg/txfonts)
 for the original package. [NewTX-display.json](NewTX-display.json) pins
 the additional paths and SHA-256 values. The builder reads those files and
-the 24 metric inputs. It does not download or install anything.
+the 28 metric inputs, including four T1 text faces. It does not download or install anything.
 
 ```sh
 python3 Tools/build_newtx_display.py /path/to/texmf --output /path/to/newtx-local.json
 ```
 
-Tested with fontTools 4.57.0 and 4.69.1. Choose a new output path outside
-the source tree. Both versions produced 3,136,599 bytes with SHA-256
-`b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b`. A mismatch stops
-generation. The builder checks the physical font and encoding named by the
+Choose a new output path outside the source tree. With fontTools 4.69.1
+the 28-face catalog is 3,861,655 bytes with SHA-256
+`16abd3b07ded490b9af9abbad05fa4a0cd0b44ed1b47043580e050ad31945ddb`.
+A mismatch stops generation. Exporters also accept the previous 24-face
+catalog (3,136,599 bytes, SHA-256
+`b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b`)
+for its original faces. Regenerate it to use T1 Regular, Bold, Italic and
+BoldItalic with tabular lining figures.
+
+The builder checks the physical font and encoding named by the
 map. For each supported single-glyph VF packet it resolves the font, slot
 and horizontal movement in 12.20 units. It converts Type 1 geometry to SVG
 paths and locally named OpenType variants for selectable text.

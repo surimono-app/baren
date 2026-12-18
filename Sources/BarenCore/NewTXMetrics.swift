@@ -9,12 +9,14 @@ import Foundation
 enum NewTXFonts {
     static let termes = Set(["ntx-Regular-tlf-ot1", "ntx-Bold-tlf-ot1", "ntx-Italic-tlf-ot1",
                            "ntx-BoldItalic-tlf-ot1", "ntxth-Italic-tlf-ot1"])
+    static let t1 = Set(["ntx-Regular-tlf-t1", "ntx-Bold-tlf-t1", "ntx-Italic-tlf-t1", "ntx-BoldItalic-tlf-t1"])
     static let heros = Set(["rm-qhvr", "rm-qhvb", "rm-qhvri", "rm-qhvbi"])
     static let companion = Set(["ts1-qtmr", "ts1-qtmb", "ts1-qtmri", "ts1-qtmbi"])
     static let math = Set(["ntxmi1", "ntxmi15", "ntxmi17", "ntxmia", "ntxsy", "ntxsy5", "ntxsy7",
                            "ntxsyc", "ntxsym", "ntxexx", "ntxexa"])
     static let ot1 = termes.union(heros)
-    static let names = ot1.union(companion).union(math)
+    static let legacyNames = ot1.union(companion).union(math)
+    static let names = legacyNames.union(t1)
     // A physical name is not interchangeable with an NFSS family. In
     // particular, the same family uses a different face for TS1 symbols.
     static let declarations: [String: [String: Set<String>]] = [

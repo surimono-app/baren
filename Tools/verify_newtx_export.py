@@ -33,7 +33,11 @@ def verify(cli, path, root):
             raise ValueError(f"Unexpected command result {proc.returncode}: {error[:160]}")
 
     catalog = load_catalog(path)
-    (root / "main.tex").write_text(SOURCE, encoding="utf-8")
+    t1 = "ntx-Regular-tlf-t1"
+    with_t1 = t1 in catalog["faces"]
+    expanded = SOURCE.replace(r"\end{document}", r"\font\demo=ntx-Regular-tlf-t1 at 10pt\demo fi\char196\end{document}")
+    entry = root / "main.tex"
+    entry.write_text(expanded if with_t1 else SOURCE, encoding="utf-8")
     build = [cli, "build", "main.tex", "--font-profile", "computer-modern", "-o", "build"]
     supplied = ["--newtx-catalog", path]
     run(build + supplied)
@@ -44,12 +48,17 @@ def verify(cli, path, root):
     summary = [(r["texFont"], r["sizeSP"], r["texSlot"]) for p in document["pages"] for r in p["runs"]]
     expected = [("ntx-Regular-tlf-ot1", 589820, slot) for slot in (65, 86, 12)]
     expected += [("ts1-qtmr", 524290, 132), ("cmr10", 655360, 90)]
+    if with_t1:
+        expected += [(t1, 655360, slot) for slot in (28, 196)]
     if summary != expected:
         raise ValueError("Unexpected physical NewTX glyphs")
     saved = (html.read_bytes(), pages.read_bytes(), (output / "current").resolve())
     run(build, "catalog required")
     run(build + supplied + supplied, "Supply one")
     run(build + ["--newtx-catalog", pages], "Unexpected NewTX")
+    if not with_t1:
+        entry.write_text(expanded, encoding="utf-8")
+        run(build + supplied, "Missing NewTX display face " + t1)
     if saved != (html.read_bytes(), pages.read_bytes(), (output / "current").resolve()):
         raise ValueError("Failed build changed the previous export")
 

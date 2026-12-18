@@ -1,8 +1,12 @@
 {
   "fonts/tfm/public/newtx/ntx-Bold-tlf-ot1.tfm": "edb5294668620b7e5513d0d8f205bce3532d3a1c2ebb59bdad7ecdb101c40658",
+  "fonts/tfm/public/newtx/ntx-Bold-tlf-t1.tfm": "ddcac21a4ab38c75a8e768fd70f88d3cdc1ad9f16450324ff674e73b3e6e07d1",
   "fonts/tfm/public/newtx/ntx-BoldItalic-tlf-ot1.tfm": "f7f3c661af582014f3ca82dd42507142b10f12ee5fceefaf99c766ecce6b1d18",
+  "fonts/tfm/public/newtx/ntx-BoldItalic-tlf-t1.tfm": "18cb98fd56b3e8581be60dc75044648cb6888bb8a27a5b598f81f810f4c3b129",
   "fonts/tfm/public/newtx/ntx-Italic-tlf-ot1.tfm": "23324b077f097ef16a6d72494653601410c1cfb31798422658c011c6634b8e88",
+  "fonts/tfm/public/newtx/ntx-Italic-tlf-t1.tfm": "19c742901fee33675005d78cf4e311e66e4b7ac51964129126cca111e7a6eed3",
   "fonts/tfm/public/newtx/ntx-Regular-tlf-ot1.tfm": "3857bbb8c55e4b9095eeaa469ad97d2768898d13e9a7de0558465d51e50b631a",
+  "fonts/tfm/public/newtx/ntx-Regular-tlf-t1.tfm": "1fbbe1b1757ccb7c1c07d8b365681c6e8a28e7e58be14ec8f0143b3c8c820c12",
   "fonts/tfm/public/newtx/ntxexa.tfm": "29bc40e01b1adfe155cadc160ece77075aa82a57682b6e593be6e1b5fd9b530a",
   "fonts/tfm/public/newtx/ntxexx.tfm": "4feb0afe976a3732434e50f4f18068bdb04ca2c0af75d0fb7f4c6375ff659669",
   "fonts/tfm/public/newtx/ntxmi1.tfm": "bf4a45f2fd81a75d193015de40470e3dc4af6789b5032e91bf26570a28643fc4",

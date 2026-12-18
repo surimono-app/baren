@@ -70,7 +70,11 @@ async function readNewTX(path) {
   // Read at most one extra byte. The path must come from the caller, never
   // from manuscript data or font scripts in a previously exported page.
   const file = await open(path, "r");
-  const length = 3136599;
+  const digests = new Map([
+    [3861655, "16abd3b07ded490b9af9abbad05fa4a0cd0b44ed1b47043580e050ad31945ddb"],
+    [3136599, "b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b"],
+  ]);
+  const length = Math.max(...digests.keys());
   const data = Buffer.alloc(length + 1);
   let total = 0;
   try {
@@ -83,8 +87,7 @@ async function readNewTX(path) {
     await file.close();
   }
   const bytes = data.subarray(0, total);
-  if (total !== length || createHash("sha256").update(bytes).digest("hex") !==
-      "b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b") {
+  if (!digests.has(total) || createHash("sha256").update(bytes).digest("hex") !== digests.get(total)) {
     throw new Error("Unexpected NewTX display catalog. See Notices/NewTX.md");
   }
   return JSON.parse(bytes.toString("utf8"));

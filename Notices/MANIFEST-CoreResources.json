@@ -147,8 +147,8 @@
     {
       "path": "Sources/BarenCore/Resources/BarenNewTXMetrics.bin",
       "symbol": "BarenNewTXMetrics_bin",
-      "bytes": 94095,
-      "sha256": "83fa72550b0b85f2d423b6753e529dc7f51bab27fadbbaacc1e592ffa8c5020c"
+      "bytes": 140202,
+      "sha256": "22ee3b2710af3ac0d7d3469ee0382151774065be5c699a83bd426fe158b50b06"
     },
     {
       "path": "Sources/BarenCore/Resources/barenbold.tfm",

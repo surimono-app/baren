@@ -724,26 +724,26 @@
     },
     {
       "path": "Notices/MANIFEST-CoreResources.json",
-      "bytes": 69467,
-      "sha256": "24ba62ff73caf4569def43a123879b551b2c8a8249f501dddff030f0983a8fe1",
+      "bytes": 69468,
+      "sha256": "310bb74e1c5e7e62eb3cbeb4b31ecc483a1eb4ad1d475dc5c72de95b08533160",
       "mode": "100644"
     },
     {
       "path": "Notices/NewTX-display.json",
-      "bytes": 5249,
-      "sha256": "b878f8049f67a3a0c1286f58a114d4e71abd8d9d1e50756cdf71dc2c74c2c755",
+      "bytes": 5359,
+      "sha256": "8760c61806ae27c15f87b3def188179795e47568b2ef9ae0f4fbe3f46085f8aa",
       "mode": "100644"
     },
     {
       "path": "Notices/NewTX-metrics.json",
-      "bytes": 2677,
-      "sha256": "0bea28ff916ead0b4681a653f733c8f375912399a6a4a11c4e9ba5beb140020d",
+      "bytes": 3152,
+      "sha256": "7ed06bd5ad53021ca37c88ca897387fb550448bc9dac1c4da8e9cbe609f40d45",
       "mode": "100644"
     },
     {
       "path": "Notices/NewTX.md",
-      "bytes": 5424,
-      "sha256": "effd05e1cf7923d52bf8dcde20be1762a65a67ac4efec18a55cfd9b24a5a431e",
+      "bytes": 5695,
+      "sha256": "36ebcc4ede5ff8d7924d23bf550212b4d60b9771d9665bf719d2bfff074ec058",
       "mode": "100644"
     },
     {
@@ -1234,8 +1234,8 @@
     },
     {
       "path": "Sources/BarenCore/CorkText.swift",
-      "bytes": 14738,
-      "sha256": "b4f855392d1869af105738722eb715e2d6185936917cd1c4c7f431c1acfe5a33",
+      "bytes": 14782,
+      "sha256": "37551ce5ed4858704a506c5b34f3a4d544df43c5fff55409c2df9d4b7ffbf4e7",
       "mode": "100644"
     },
     {
@@ -1336,8 +1336,8 @@
     },
     {
       "path": "Sources/BarenCore/ECTextFonts.swift",
-      "bytes": 9741,
-      "sha256": "211ebc97024586f2b98c1265614df22508c17ef663f51b2997da7b630c877133",
+      "bytes": 9736,
+      "sha256": "5594c52e92c38b4d89ad96570761d7afab3893dfd4710717d818a8d8fc99fe51",
       "mode": "100644"
     },
     {
@@ -2986,8 +2986,8 @@
     },
     {
       "path": "Sources/BarenCore/NewTXDisplayCatalog.swift",
-      "bytes": 2338,
-      "sha256": "906b0b3bdc01a240cec30f470b0cd219f3aa0d5d2c84c9b0a64b79e44a78ebab",
+      "bytes": 2993,
+      "sha256": "0b9ed7ef3d4cbbf465d7009bfa6c16116e7f4dcbb530b31c469aa9675f8ae178",
       "mode": "100644"
     },
     {
@@ -2998,8 +2998,8 @@
     },
     {
       "path": "Sources/BarenCore/NewTXMetrics.swift",
-      "bytes": 3349,
-      "sha256": "1e3e4b3e27dd6fb6ea4b366dc20f2519f23dc78910ac7eb690667274bcae144e",
+      "bytes": 3513,
+      "sha256": "714cdfe3968ed492d1fc13961d113670a41eec6c60ad4d7ae1729edadcd9f7e0",
       "mode": "100644"
     },
     {
@@ -3142,8 +3142,8 @@
     },
     {
       "path": "Sources/BarenCore/PackedResources.swift",
-      "bytes": 1612376,
-      "sha256": "69a097a05f0d1def9d1f24c8724fe4b07facfb8705a0baa27947bc36eb1e156e",
+      "bytes": 1678461,
+      "sha256": "1ba4ba52bf9c7262c5cb96134411ca69cea7372b74ccfa7548c2a1dc31a8b56b",
       "mode": "100644"
     },
     {
@@ -3382,8 +3382,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/BarenNewTXMetrics.bin",
-      "bytes": 94095,
-      "sha256": "83fa72550b0b85f2d423b6753e529dc7f51bab27fadbbaacc1e592ffa8c5020c",
+      "bytes": 140202,
+      "sha256": "22ee3b2710af3ac0d7d3469ee0382151774065be5c699a83bd426fe158b50b06",
       "mode": "100644"
     },
     {
@@ -7336,14 +7336,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/NewTXMetricsTests.swift",
-      "bytes": 3477,
-      "sha256": "e1dd5348f99112ff8106c43ba721f76006d9f3d9d6bffd21e610927bb0c5cd98",
+      "bytes": 3764,
+      "sha256": "e45cf24b174b31fbe560c21e7880d51d2048d4daa4770a9e2a3e5381b35daa53",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/NewTXPhysicalTests.swift",
-      "bytes": 2554,
-      "sha256": "51bedfb98916ef280543f942c682634ec981b3134bf6b8759062810c28019aed",
+      "bytes": 3731,
+      "sha256": "306dd444d66516b05a57a69e8c39f6ea7f39f133ec79007553a9456198a64ba1",
       "mode": "100644"
     },
     {
@@ -39088,8 +39088,8 @@
     },
     {
       "path": "Tools/build_newtx_display.py",
-      "bytes": 5442,
-      "sha256": "66b594986bc5462198355784b32c40a783baa447afd31801178bc29ddb3665ba",
+      "bytes": 5947,
+      "sha256": "d671d0c963a24847115ccc147ffea64e983c4a2247ca9b70c8f5ec9480df125d",
       "mode": "100644"
     },
     {
@@ -39244,8 +39244,8 @@
     },
     {
       "path": "Tools/newtx_catalog.py",
-      "bytes": 690,
-      "sha256": "9229f3bc8bc12fb0b17afcb0356bd0756058ca9fde60cc2bb7681fc07a30da8d",
+      "bytes": 825,
+      "sha256": "d7a6952ced7ad08c417f78693fd748e6e9256abb47c0fc5a2d13de7ccf22022e",
       "mode": "100644"
     },
     {
@@ -39274,8 +39274,8 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 13984,
-      "sha256": "e79f7ec3b8dd7bd761210a9baf7fb77893d4153d54780716f64dfea00d50b00d",
+      "bytes": 14153,
+      "sha256": "5e79054c64fa3a75de6bca4e3e2bf452c6c7864d2bafa02a231252253decd2a2",
       "mode": "100755"
     },
     {
@@ -39424,8 +39424,8 @@
     },
     {
       "path": "Tools/test_newtx_display.py",
-      "bytes": 5036,
-      "sha256": "4b45d3430071b928f969f3c3bc39495970f23846ecd4681bed46ba9575e886e5",
+      "bytes": 5147,
+      "sha256": "0c0d88a7eef9815e0d3630635c28100d450340ba23d062c407ac5990f78183b0",
       "mode": "100644"
     },
     {
@@ -40102,8 +40102,8 @@
     },
     {
       "path": "Tools/verify_newtx_export.py",
-      "bytes": 4105,
-      "sha256": "828c2edff2df477c6f207b37257ffaa236785f256d50e91737adb4e2e5946a77",
+      "bytes": 4552,
+      "sha256": "e826602556b3870aafc22d739e8248495b48b6feb52aed6a495a3264fe2200a8",
       "mode": "100644"
     },
     {
