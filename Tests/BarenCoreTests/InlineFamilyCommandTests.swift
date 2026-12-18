@@ -87,6 +87,28 @@ final class InlineFamilyCommandTests: XCTestCase {
         XCTAssertEqual(runs.map(\.texFont), ["cmbx10", "cmr10", "cmtt10", "cmtt10", "cmtt10"])
     }
 
+    func testExpandedParagraphEndInPackedTextCommandDoesNotCorrectTheNextLine() throws {
+        for (command, height, font) in [("textbf", 1236082, "cmbx10"), ("textit", 1234260, "cmti10")] {
+            let doc = try compile(#"""
+            \def\finish{\par}
+            \setbox4=\vbox{\hsize=220pt\parskip=0pt plus1pt\baselineskip=12pt\centering
+              \\#(command){Sea\finish}\par Z\par}
+            \typeout{BOX=\number\ht4/\number\dp4}
+            \box4
+            """#)
+            XCTAssertEqual(doc.messages, ["BOX=\(height)/0"])
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text), ["S", "e", "a", "Z"])
+            XCTAssertEqual(runs.map(\.texFont), [font, font, font, "cmr10"])
+        }
+    }
+
+    func testTextFontArgumentStillRejectsALiteralParagraph() throws {
+        XCTAssertThrowsError(try compile(#"\setbox4=\vbox{\textbf{Sea\par}Z\par}\box4"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Paragraph ended"), "\($0)")
+        }
+    }
+
     func testUnavailableFamilyAndUndefinedContentStillFail() {
         XCTAssertThrowsError(try compile(#"\textsf{a\unknowncommand b}"#)) {
             XCTAssertTrue(String(describing: $0).contains(#"\unknowncommand"#))

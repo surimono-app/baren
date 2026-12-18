@@ -241,7 +241,10 @@ extension EngineJob {
     /// LaTeX text commands suppress a correction when the argument starts or
     /// ends with \nocorr. The closing check uses the surrounding font shape.
     func enterInlineTextFont() throws {
-        let face = try argument(), body = try argument()
+        // The public command eventually passes the unexpanded contents
+        // to LaTeX's non-long text command. Expansions can still end a line
+        // or the paragraph once the body starts executing.
+        let face = try argument(), body = try argument(allowParagraph: false)
         let beginsWithNoCorr = body.first?.symbol.name == "nocorr"
         let endsWithNoCorr = body.last?.symbol.name == "nocorr"
         let check = controlToken("baren@maybeitalic")
