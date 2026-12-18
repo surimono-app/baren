@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "font": "TeX Gyre Cursor",
+  "upstreamVersion": "2.609",
+  "files": [
+    {
+      "name": "tg_cursor-TDS_distr-2_609-31_03_2026.zip",
+      "bytes": 2237277,
+      "sha256": "284d034ab3e40c3047ea2a4dafe2518552dd6f9c4569c3ddb59580b56a69db15",
+      "url": "https://www.gust.org.pl/projects/e-foundry/tex-gyre/cursor/tg_cursor-TDS_distr-2_609-31_03_2026.zip"
+    }
+  ],
+  "archiveFonts": [
+    {
+      "name": "texgyrecursor-bold.otf",
+      "bytes": 110296,
+      "sha256": "24ea5c7e04bdf0bb4497033cf315592f36e88e2383d957da52fac3a7bc928fa3"
+    },
+    {
+      "name": "texgyrecursor-bolditalic.otf",
+      "bytes": 106300,
+      "sha256": "277ff0392d919380ece6a933459c54de7d41b0fac6421d3df8b5b9d7f0664b24"
+    },
+    {
+      "name": "texgyrecursor-italic.otf",
+      "bytes": 104032,
+      "sha256": "0d96350455e66f954bd77d18fb57878528d0d7c929ae75c98b7e36adb0acc5c2"
+    },
+    {
+      "name": "texgyrecursor-regular.otf",
+      "bytes": 101268,
+      "sha256": "de19cc984eb51b7280bf0f8e9d8df5f8a465286ff6506cf0b824b4205061906b"
+    }
+  ]
+}

@@ -48,7 +48,7 @@ extension EngineJob {
     }
 
     static func hasDeclaredFontFamily(_ family: String) -> Bool {
-        isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "cmtt" ||
+        isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "pcr" || family == "cmtt" ||
             family == "msa" || family == "eur" || family == TXTextRing.font ||
             NewTXFonts.declarations[family] != nil
     }
@@ -62,7 +62,7 @@ extension EngineJob {
             (encoding == "OMX" && family == "cmex")
     }
 
-    func declaredTextFace(_ physical: String, family: String) throws -> BarenFontFace {
+    func declaredTextFace(_ physical: String, family: String, encoding: String) throws -> BarenFontFace {
         if let supported = NewTXFonts.declarations[family] {
             guard supported["OT1"]?.contains(physical) == true else {
                 throw fail("Unavailable NewTX text font mapping: " + family + "/" + physical)
@@ -88,6 +88,12 @@ extension EngineJob {
         if Self.isStockTextFamily(family) {
             guard try StockTextFace.catalog.get()[physical] != nil else { throw fail("Missing stock TFM: " + physical) }
             return .computerModern(physical)
+        }
+        if family == "pcr" {
+            guard let face = PSNFSSCourierFace(rawValue: physical), encoding == (face.isT1 ? "T1" : "OT1") else {
+                throw fail("Unavailable PSNFSS Courier font: " + encoding + "/" + physical)
+            }
+            return .psnfssCourier(face)
         }
         if family == "ppl" {
             guard let face = PSNFSSPalatinoFace(rawValue: physical) else {
@@ -502,6 +508,7 @@ extension EngineJob {
     private func requireStockMathMetric(_ name: String) throws {
         guard try MathFont.catalog.get()[name] == nil, try StockTextFace.catalog.get()[name] == nil,
               PSNFSSTimesFace(rawValue: name) == nil, PSNFSSPalatinoFace(rawValue: name) == nil,
+              PSNFSSCourierFace(rawValue: name) == nil,
               !JapaneseFontSelection.supportedNames.contains(name), TextCompanion.dviHeaders[name] == nil else { return }
         do { _ = try MathFont.declaredMetrics(named: name) }
         catch let error as BarenError { throw StockMathMetricUnavailable(underlying: error) }
@@ -758,7 +765,7 @@ extension EngineJob {
             return (slanted ? .slanted : .regular, nil)
         }
         let physical = try latinPhysicalFont(descriptor, at: size)
-        return try (declaredTextFace(physical.name, family: family), physical.sizeSP)
+        return try (declaredTextFace(physical.name, family: family, encoding: encoding), physical.sizeSP)
     }
 
     func addDeclaredMathFonts(to parameters: inout MathParameters) throws {

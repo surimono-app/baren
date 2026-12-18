@@ -6,6 +6,17 @@ import BarenParagraph
 /// Input markers are internal only: Page IR and copied text use the logical
 /// character below, while widths, ligatures and kerns use the original slot.
 enum CorkText {
+    static func usesEncoding(_ name: String) -> Bool {
+        ECTextFonts.names.contains(name) || PSNFSSTimesFace(rawValue: name)?.isT1 == true ||
+            PSNFSSPalatinoFace(rawValue: name) != nil || PSNFSSCourierFace(rawValue: name)?.isT1 == true
+    }
+
+    static func missingVirtualGlyph(_ slot: UInt8, in name: String) -> String? {
+        PSNFSSTimesFace(rawValue: name)?.missingGlyph(slot) ??
+            PSNFSSPalatinoFace(rawValue: name)?.missingGlyph(slot) ??
+            PSNFSSCourierFace(rawValue: name)?.missingGlyph(slot)
+    }
+
     static let markerBase: UInt32 = 0xF0000
     static func slot(for scalar: Unicode.Scalar) -> UInt8? {
         guard (markerBase..<(markerBase + 256)).contains(scalar.value) else { return nil }

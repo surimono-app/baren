@@ -84,7 +84,7 @@ class PhysicalFont:
             self.license = dict(copyright_text=info['Copyright'], license_text=self.notice,
                                 license_url='')
         else:
-            match = re.fullmatch(r'(\w+) ([A-Za-z]+-[A-Za-z]+) "\s*(?:(\.[0-9]+) SlantFont )?TeXBase1Encoding ReEncodeFont" <8r.enc\s*', line)
+            match = re.fullmatch(r'(\w+) ([A-Za-z]+(?:-[A-Za-z]+)?) "\s*(?:(\.[0-9]+) SlantFont )?TeXBase1Encoding ReEncodeFont" <8r.enc\s*', line)
             if not match or match[2] not in family.face_names:
                 raise ValueError(f'Unsupported encoding or font transform in {line}')
             path = termes / (family.outline_stem + '-' + family.face_names[match[2]] + '.otf')
@@ -192,6 +192,9 @@ def build(tree, termes, target, family=TIMES):
         prefix = family.display_prefix if termes is not None else 'BarenLocalNimbus'
         aliases = {('t1pt', 23): ['\u200b'], ('t1pt', 26): ['\u0237'],
                    ('t1pt', 32): ['\u2423'], ('t1pt', 223): ['\u1e9e']} if cork else {}
+        if not cork and family.directory == 'courier':
+            # Courier's OT1 slot 32 draws a visible space using three rules.
+            aliases[('cmr', 32)] = ['\u2423']
         result[name] = display_face('t1pt' if cork else 'cmr', prefix + name, glyphs, slots, None, {}, {}, aliases,
                                     **physical.license)
         result[name]['upstreamWarnings'] = missing

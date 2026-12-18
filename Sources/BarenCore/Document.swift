@@ -674,6 +674,7 @@ public enum Baren {
             var used: [String: String] = [:]
             func catalog(_ font: String) -> String {
                 if PSNFSSTimesFace(rawValue: font) != nil { return "BarenPSNFSSTimesDisplay" }
+                if PSNFSSCourierFace(rawValue: font) != nil { return "BarenPSNFSSCourierDisplay" }
                 if PSNFSSPalatinoFace(rawValue: font) != nil { return "BarenPSNFSSPalatinoDisplay" }
                 if font.hasPrefix("lm") || font.hasPrefix("rm-lm") { return "BarenLatinModernDisplay" }
                 if font.hasPrefix("ec") { return "BarenECDisplay" }
@@ -701,6 +702,7 @@ public enum Baren {
                                         ("BarenECDisplay", "EC-Fonts-License"),
                                         ("BarenLatinModernDisplay", "BarenLatinModern-License"),
                                         ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License"),
+                                        ("BarenPSNFSSCourierDisplay", "BarenPSNFSSCourier-License"),
                                         ("BarenPSNFSSPalatinoDisplay", "BarenPSNFSSPalatino-License")] {
                 guard let names = groups[database] else { continue }
                 let data = try resource(database, "json")

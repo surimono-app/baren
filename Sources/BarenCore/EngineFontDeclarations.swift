@@ -217,14 +217,14 @@ extension EngineJob {
             ((encoding == "T1" && Self.isStockTextFamily(family)) || textShapeSpecification(descriptor) != nil)) {
             let encodingSupported = descriptor == "OMS/txsy/m/n" ||
                 encoding == "OT1" && !["msa", "eur", "ppl", TXTextRing.font].contains(family) ||
-                encoding == "T1" && (["ptm", "ppl"].contains(family) || Self.isStockTextFamily(family)) ||
+                encoding == "T1" && (["ptm", "ppl", "pcr"].contains(family) || Self.isStockTextFamily(family)) ||
                 encoding == "U" && ["msa", "eur"].contains(family)
             guard fontProfile == .computerModern, encodingSupported else { throw fail("Font family " + family + " requires a supported stock text encoding") }
             let physical = try latinPhysicalFont(descriptor, at: state.font.sizeSP)
             if !Self.isStockTextFamily(family), !NewTXFonts.ot1.contains(physical.name),
                physical.sizeSP != state.font.sizeSP { throw fail("Fixed-size NFSS text is unsupported") }
             state.font.declaredSizeSP = physical.sizeSP
-            let face = try declaredTextFace(physical.name, family: family)
+            let face = try declaredTextFace(physical.name, family: family, encoding: encoding)
             if state.font.face != face || state.dimensions["fontsize"] != physical.sizeSP {
                 state.font.pending = true
             }
