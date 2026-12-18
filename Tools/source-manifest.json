@@ -2422,8 +2422,8 @@
     },
     {
       "path": "Sources/BarenCore/FootnoteAdmission.swift",
-      "bytes": 6139,
-      "sha256": "6da769812aa7dcec63919a9b16e809a0ba50797345bb56464bd5e200b8e0fee2",
+      "bytes": 6423,
+      "sha256": "8810cb8f5708ddcf8b25aaa010cd36cc3fdaacb8a8d091b1152ada9891d3cab2",
       "mode": "100644"
     },
     {
@@ -2926,8 +2926,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 19041,
-      "sha256": "ab2df48d15994c109c29fc7172cb6c2cbedab14083409532422c06f5a93ea0e0",
+      "bytes": 19797,
+      "sha256": "4445f37ee477f606481b71e9946e802a8d3482687f0a817aa2b2ae9db36bddd5",
       "mode": "100644"
     },
     {
@@ -6106,8 +6106,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FootnoteAdmissionTests.swift",
-      "bytes": 8914,
-      "sha256": "c98d06f5e7ada8f3c13adb977a4524c89ba9d71db876fadfc148e5315a90e9f5",
+      "bytes": 11402,
+      "sha256": "04ea8fe6fc63da60df5073e5184b668344461d06f315b5d4d9e93568630cf402",
       "mode": "100644"
     },
     {

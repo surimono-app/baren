@@ -3,6 +3,8 @@
 /// A prefix is provisional. The original list stays intact until shipout.
 enum FootnoteReservation: Sendable {
     case whole
+    // A full note remeasured with a sibling at the same caller.
+    case measured(afterBox: Int)
     case end(afterBox: Int)
     case prefix(afterBox: Int, cut: VerticalBreak)
     // Further insertions in a split class change the cost, not the goal.
@@ -15,7 +17,7 @@ enum FootnoteReservation: Sendable {
 
     var splitAfterBox: Int? {
         switch self {
-        case .whole: return nil
+        case .whole, .measured: return nil
         case .end(let position), .prefix(let position, _), .waiting(let position, _): return position
         }
     }
@@ -27,7 +29,7 @@ enum FootnoteReservation: Sendable {
 
     var penalty: Int64 {
         switch self {
-        case .whole: return 0
+        case .whole, .measured: return 0
         case .end: return -PageBreakCost.forbidden
         case .prefix(_, let cut): return cut.penalty
         case .waiting(_, let penalty): return penalty
@@ -124,6 +126,9 @@ struct FootnoteSelection {
         }
         let held = notes[adjusted.cut.footnotes..<seen]
         if let note = held.first, !allowsWaiting || adjusted.cut.footnotes == 0 { throw note.unsupportedSplit }
+        if !allowsWaiting, let note = notes.prefix(adjusted.cut.footnotes).last, note.reservation.prefix != nil {
+            throw note.unsupportedSplit
+        }
         point = adjusted
         heldMarkIDs = try held.filter(\.migratedFromLine).map { note in
             guard let material = note.material else { throw note.unsupportedSplit }

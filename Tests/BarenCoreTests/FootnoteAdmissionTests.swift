@@ -117,6 +117,49 @@ final class FootnoteAdmissionTests: XCTestCase {
         XCTAssertThrowsError(try request(boxes: 3).decide(next, admitted: [first], history: history))
     }
 
+    func testAnotherCarryRemeasuresBothNotesAtTheTranslatedCaller() throws {
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 1), prefix: PageCut(), nativePrefixDelta: 0)
+        func box(_ baseline: Int64) -> PageBox {
+            PageBox(start: PageCut(), baseline: baseline, height: 1, depth: 0,
+                    cumulativeFlex: PageFlex(fil: 1), widthContribution: 1)
+        }
+        for lines in 1...2 {
+            var first = migrated(1)
+            var second = migrated(lines)
+            first.reservation = .end(afterBox: 3)
+            second.reservation = .waiting(afterBox: 3, penalty: -10_000)
+            let metrics = PageBreakMetrics(goal: 20, origin: 0, maxDepth: 2, shrinkAdjustment: 0,
+                                           footnoteReserve: 18 + second.height)
+            let admitted = [migrated(1), migrated(lines)]
+            var middle = admitted
+            try metrics.remeasureCarriedNote(from: [first, second], translating: cuts,
+                                             boxes: [box(5), box(26)], footnotes: &middle)
+            XCTAssertNil(middle[0].splitAfterBox)
+            XCTAssertEqual(middle[1].splitAfterBox, 2)
+
+            var final = admitted
+            try metrics.remeasureCarriedNote(from: middle, translating: cuts,
+                                             boxes: [box(26)], footnotes: &final)
+            XCTAssertNil(final[0].splitAfterBox)
+            XCTAssertEqual(final[1].splitAfterBox, 1)
+            XCTAssertEqual(final[1].reservedHeight, 10)
+            XCTAssertEqual(final[1].insertionPenalty, lines == 1 ? -10_000 : 0)
+            // The first insertion no longer fits either. Do not quietly
+            // keep the full pair when another split would be necessary.
+            final = admitted
+            XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: middle, translating: cuts,
+                                                                  boxes: [box(45)], footnotes: &final))
+        }
+    }
+
+    func testSelectingAPrefixRechecksTheOutputMode() throws {
+        var split = migrated(2)
+        split.reservation = .prefix(afterBox: 2, cut: .init(cut: 1, heightAndDepth: 10, penalty: 0))
+        let point = PageBreakPoint(cut: PageCut(boxes: 2, footnotes: 1), penalty: 0)
+        XCTAssertThrowsError(try FootnoteSelection(at: point, notes: [split], allowsWaiting: false))
+        XCTAssertNoThrow(try FootnoteSelection(at: point, notes: [split], allowsWaiting: true))
+    }
+
     func testSelectionValidatesCountsAndSeparatesHeldMarksFromLaterCallers() throws {
         var first = migrated(1)
         first.reservation = .end(afterBox: 2)
