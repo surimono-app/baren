@@ -2,14 +2,18 @@
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 // Adapted from LaTeX base ltidxglo.dtx / ltspace.dtx. See Notices/LaTeX-command-format.md.
 extension EngineJob {
-    static let indexDefinitions = ##"""
-    \DeclareRobustCommand\hspace{\@ifstar\@hspacer\@hspace}
-    \def\@hspace#1{\hskip#1\relax}
-    \def\@hspacer#1{\leavevmode\hbox{}\nobreak\@hspace{#1}\hskip\z@skip}
+    // A separate source keeps later kernel locations stable for editor navigation.
+    static let verticalSpaceDefinitions = #"""
     \let\baren@nativevspace\vspace
     \DeclareRobustCommand\vspace{\@ifstar\@vspacer\@vspace}
     \def\@vspace#1{\baren@nativevspace{#1}}
     \def\@vspacer#1{\baren@nativevspace*{#1}}
+    """#
+
+    static let indexDefinitions = ##"""
+    \DeclareRobustCommand\hspace{\@ifstar\@hspacer\@hspace}
+    \def\@hspace#1{\hskip#1\relax}
+    \def\@hspacer#1{\leavevmode\hbox{}\nobreak\@hspace{#1}\hskip\z@skip}
     \DeclareRobustCommand\pagebreak{\@testopt{\@no@pgbk-}4}
     \DeclareRobustCommand\nopagebreak{\@testopt\@no@pgbk4}
     \def\@getpen#1{\ifcase#1 \z@\or\@lowpenalty\or\@medpenalty\or\@highpenalty\else\@M\fi}

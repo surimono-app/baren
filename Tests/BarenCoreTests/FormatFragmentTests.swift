@@ -19,6 +19,8 @@ final class FormatFragmentTests: XCTestCase {
         let job = try initialized(.standard)
         for (name, file, line) in [
             ("renew@command", "<Baren command definitions>", 2),
+            ("@vspace", "<Baren vertical space>", 3),
+            ("@vspacer", "<Baren vertical space>", 4),
             ("shape@n@it", "<Baren body typewriter shapes>", 1),
             ("group_align_safe_begin:", "<Baren expl3 list support>", 6),
             ("aa", "<Baren T1 format>", 1),
