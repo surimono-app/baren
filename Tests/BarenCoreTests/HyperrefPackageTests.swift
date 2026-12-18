@@ -6,7 +6,8 @@ final class HyperrefPackageTests: XCTestCase {
     // A small self-contained macro driver exercises the normal loader, output
     // routine and first-page hook, without requiring a host TeX installation.
     private func compile(_ preamble: String = "", scale: Int? = nil,
-                         profile: BarenEngineProfile = .dvi, info: String = DVIHyperrefSpecial.defaultInfo,
+                         profile: BarenEngineProfile = .dvi, direct: Bool = false,
+                         info: String = DVIHyperrefSpecial.defaultInfo,
                          body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#) throws -> PageDocument {
         let source = #"""
         \documentclass{proof}\usepackage{hyperref}\pagestyle{empty}
@@ -28,12 +29,19 @@ final class HyperrefPackageTests: XCTestCase {
         \def\AtBeginShipout#1{\AddToHook{shipout/before}{#1}}
         \def\AtBeginShipoutFirst{\@expl@@@shipout@add@firstpage@material@@Nn\AtBeginShipoutFirst}
         """#
+        let file = direct ? "hpdftex.def" : "hdvips.def"
         let style = #"""
         \ProvidesPackage{hyperref}\RequirePackage{atbegshi}
         \AtBeginShipout{\setbox\AtBeginShipoutBox=\vbox{\offinterlineskip\Hy@EveryPageBoxHook\box\AtBeginShipoutBox}}
-        \AtBeginShipoutFirst{\Hy@FirstPageHook}\input{hdvips.def}
+        \AtBeginShipoutFirst{\Hy@FirstPageHook}\input{\#(file)}
         """#
-        let driver = #"""
+        let driver = direct ? #"""
+        \def\Hy@FirstPageHook{\pdfinfo{/Author(A)/Title(One)}\global\let\Hy@FirstPageHook\@empty}
+        \def\point#1{\pdfdest name{#1}xyz\relax}
+        \def\Hy@EveryPageBoxHook{\vbox to0pt{\kern\voffset\kern\topmargin\kern-1bp\relax
+          \hbox to0pt{\kern\hoffset\kern\ifodd\c@page\oddsidemargin\else\evensidemargin\fi\kern-1bp\relax
+          \point{page.\thepage}\hss}\vss}}
+        """# : #"""
         \def\Hy@FirstPageHook{\begingroup\def\local{inside}\special{\#(DVIHyperrefSpecial.setup)}%
           \special{\#(info)}\special{\#(DVIHyperrefSpecial.prolog)}%
           \special{papersize=614.295pt,794.96999pt}\endgroup}
@@ -42,11 +50,50 @@ final class HyperrefPackageTests: XCTestCase {
           \special{ps:SDict begin [/View [/XYZ H.V]/Dest (#1) cvn /DEST pdfmark end}}
         """#
         let files = ["main.tex": source, "proof.cls": format, "hyperref.sty": style, "atbegshi-ltx.sty": shim,
-                     "hdvips.def": driver, "l3backend-dvips.def": #"\AddToHook{shipout/firstpage}{\special{header=l3backend-dvips.pro}}"#]
+                     file: driver, "l3backend-dvips.def": #"\AddToHook{shipout/firstpage}{\special{header=l3backend-dvips.pro}}"#]
         let layout = scale.map { ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
             marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: $0) }
         return try Baren.compileProject(entry: "main.tex", files: files, fontProfile: .computerModern,
                                         engineProfile: profile, readerLayout: layout).document
+    }
+
+    func testDirectPDFPageAnchorUsesTheShippedPageRegisterAndLiveMargins() throws {
+        let document = try compile(#"\evensidemargin=20pt"#, profile: .pdfTeX, direct: true)
+        XCTAssertEqual(document.pdfInfo, ["Author": "A", "Title": "One"])
+        XCTAssertNil(document.dviHyperrefDestinations)
+        XCTAssertEqual(document.pdfXYZDestinations, true)
+        XCTAssertEqual(document.pages.map { $0.anchors.map(\.id) }, [["page.1", "a"], ["page.2", "b"]])
+        // TeX's -1bp kern is 65,781sp. PageIR's one-inch origin is 4,736,287sp.
+        XCTAssertEqual(document.pages.map { $0.anchors.first?.xSP }, [8_733_738, 5_981_226])
+        XCTAssertEqual(document.pages.map { $0.anchors.first?.ySP }, [5_719_082, 5_719_082])
+    }
+
+    func testDirectPDFAnchorFollowsReaderGeometryOrCanBeDisabled() throws {
+        let body = #"\noindent A\newpage\noindent B"#
+        for percent in [80, 113, 200] {
+            let result = try compile(scale: percent, profile: .pdfTeX, direct: true, body: body)
+            XCTAssertEqual(result.pdfXYZDestinations, true)
+            XCTAssertEqual(result.pages.map { $0.anchors.map(\.id) }, [["page.1"], ["page.2"]])
+            for page in result.pages {
+                let anchor = try XCTUnwrap(page.anchors.first)
+                let glyph = try XCTUnwrap(page.runs.first)
+                XCTAssertEqual(Double(glyph.xSP - anchor.xSP), 65781 * Double(percent) / 100, accuracy: 1)
+            }
+        }
+        let disabled = try compile(#"\let\Hy@EveryPageBoxHook\@empty"#, profile: .pdfTeX, direct: true, body: body)
+        XCTAssertTrue(disabled.pages.allSatisfy { $0.anchors.isEmpty })
+        XCTAssertNil(disabled.pdfXYZDestinations)
+        XCTAssertEqual(disabled.pdfInfo?["Title"], "One")
+    }
+
+    func testDirectWrapperRejectsMaterialItCannotPreserve() throws {
+        for change in [#"\def\point#1{X\pdfdest name{#1}xyz}"#,
+                       #"\def\point#1{\pdfdest name{#1}xyz\pdfdest name{other}xyz}"#,
+                       #"\def\Hy@FirstPageHook{\special{ignored}}"#,
+                       #"\def\Hy@EveryPageBoxHook{\kern2pt}"#,
+                       #"\let\original\Hy@EveryPageBoxHook\def\Hy@EveryPageBoxHook{\original\original}"#] {
+            XCTAssertThrowsError(try compile(change, profile: .pdfTeX, direct: true, body: "X"), change)
+        }
     }
 
     func testDriverRunsAtPhysicalShipoutWithOneFirstPageAndTwoPatches() throws {
@@ -219,7 +266,9 @@ final class HyperrefPackageTests: XCTestCase {
         let prefix = #"\hoffset7pt\voffset-3pt\evensidemargin42pt"#
         for scale in [nil, 80, 137, 200] as [Int?] {
             let result = try compile(prefix + patch, scale: scale)
+            let direct = try compile(prefix, scale: scale, profile: .pdfTeX, direct: true)
             XCTAssertEqual(result.pages.count, 2)
+            XCTAssertEqual(direct.pages.count, 2)
             for (index, page) in result.pages.enumerated() {
                 let box = try XCTUnwrap(page.rules.first { $0.dviHyperref?.kind == .rectangle })
                 var x: Int64 = 8_733_738 + (index.isMultiple(of: 2) ? 14 : -6) * 65_536
@@ -236,6 +285,9 @@ final class HyperrefPackageTests: XCTestCase {
                 }
                 XCTAssertEqual(box.xSP, x)
                 XCTAssertEqual(box.ySP, y)
+                let anchor = try XCTUnwrap(direct.pages[index].anchors.first)
+                XCTAssertEqual(anchor.xSP, x)
+                XCTAssertEqual(anchor.ySP, y)
             }
         }
     }

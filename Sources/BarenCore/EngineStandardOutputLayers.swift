@@ -132,14 +132,14 @@ extension EngineJob {
         attachBoxPackingObserver()
         pageProbeIndex = firstEvent
         isPackingStandardOutputLayer = true
-        isPackingHDvipsPageAnchor = pageAnchor
+        isPackingHyperrefPageAnchor = pageAnchor
         defer {
             events.removeSubrange(firstEvent..<events.count)
             pageProbe = oldLayout
             pageProbeIndex = oldIndex
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
-            isPackingHDvipsPageAnchor = false
+            isPackingHyperrefPageAnchor = false
             isPackingStandardOutputLayer = false
         }
         let captured = try pack()
@@ -177,8 +177,9 @@ extension EngineJob {
         }
         guard captured.writes.isEmpty, captured.rawWrites.isEmpty,
               let layout = pageProbe else { throw fail("Delayed I/O in a standard shipout layer is unsupported") }
-        let page = try layout.storedBoxPage(captured, role: "body")
-        guard page.runs.isEmpty, page.anchors.isEmpty, page.paths?.isEmpty != false else {
+        let page = try layout.storedBoxPage(captured, role: "body", allowNavigation: pageAnchor && engineProfile == .pdfTeX)
+        guard page.runs.isEmpty, page.anchors.isEmpty || (pageAnchor && engineProfile == .pdfTeX),
+              page.images?.isEmpty != false, page.paths?.isEmpty != false else {
             throw fail("Painted or observable material in a standard shipout layer is unsupported")
         }
         return page
@@ -196,8 +197,12 @@ extension EngineJob {
         while pageProbeIndex < events.count {
             let event = events[pageProbeIndex]
             switch event {
+            case .anchor, .setSpaceFactor:
+                guard isPackingHyperrefPageAnchor && engineProfile == .pdfTeX else {
+                    throw fail("Painted or observable material in a standard shipout layer is unsupported")
+                }
             case .hyperrefSpecial, .penalty(10_000, _), .colorSpecial:
-                guard isPackingHDvipsPageAnchor else {
+                guard isPackingHyperrefPageAnchor else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
             case .pgfSpecial(let instruction, _):

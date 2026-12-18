@@ -37,6 +37,14 @@ extension EngineJob {
         let pages = try document.pages.enumerated().map { index, original in
             var page = original
             try attachHDvipsPrefix(to: &page, at: index, count: document.pages.count)
+            if usesHPDFTeXPackage || !pdfResources.hyperrefPageAnchors.isEmpty {
+                guard pdfResources.hyperrefPageAnchors.count == document.pages.count else {
+                    throw fail("Missing hpdftex declarations at physical shipout")
+                }
+                if let target = pdfResources.hyperrefPageAnchors[index] {
+                    page.anchors.insert(target, at: 0)
+                }
+            }
             let width = readerPageFrame != nil ? page.widthSP : (dviPaper?.width ?? page.mediaWidthSP ?? paper.width ?? page.widthSP)
             let height = readerPageFrame != nil ? page.heightSP : (dviPaper?.height ?? page.mediaHeightSP ?? paper.height ?? page.heightSP)
             guard width > 0, height > 0 else {

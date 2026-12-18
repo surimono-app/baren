@@ -353,6 +353,7 @@
     const driver = driverTargets(doc, occupiedIDs);
     const pdfInfo = directPDFInfo(doc.pdfInfo);
     if (pdfInfo && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF document information");
+    if (doc.pdfXYZDestinations !== undefined && doc.pdfXYZDestinations !== true) throw new Error("Invalid PDF destinations");
     const hasPDFLinks = doc.pages.some(p => p.pdfLinks !== undefined);
     const addPDFLinks = directPDFLinks(doc, hasPDFLinks);
     // Put each original PNG in one definition. A manuscript may ship an
@@ -423,7 +424,7 @@
         const anchor = make("g", {id: String(a.id), transform:"translate(" + unit(a.xSP,"x") + " " + unit(a.ySP,"y") + ")"});
         // A direct PDF uses the same TeX coordinate frame for every
         // destination, including those with no incoming link on this page.
-        if (hasPDFLinks) anchor.setAttribute("data-baren-pdf-anchor-sp", a.xSP + " " + a.ySP);
+        if (hasPDFLinks || doc.pdfXYZDestinations) anchor.setAttribute("data-baren-pdf-anchor-sp", a.xSP + " " + a.ySP);
         svg.append(anchor);
       }
       for (const {id, row} of driver.targets.get(idx + 1) || []) {

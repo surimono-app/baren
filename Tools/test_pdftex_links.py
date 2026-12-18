@@ -41,6 +41,17 @@ class PDFTeXLinkTests(unittest.TestCase):
         bridge.finalize_logical_pdf(self.raw, self.output, self.report)
         return PdfReader(self.output)
 
+    def test_page_destination_survives_without_links(self):
+        page, other = self.report['pages']
+        page['links'] = []
+        other['anchors'][0]['id'] = 'page.2'
+        other['namedDestinations'] = ['page.2']
+        doc = self.write()
+        target = doc.named_destinations['page.2']
+        self.assertEqual(doc.get_destination_page_number(target), 1)
+        self.assertEqual([target.left, target.top], [133.768, 695.17])
+        self.assertFalse(any(p.get('/Annots') for p in doc.pages))
+
     def test_cross_page_target_uses_tex_coordinates_and_physical_sheet(self):
         self.check_cross_page_target()
 

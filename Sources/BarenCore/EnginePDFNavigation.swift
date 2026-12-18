@@ -8,6 +8,7 @@ struct PDFDestinationFeatures: OptionSet {
     static let matrix = Self(rawValue: 4)
     static let link = Self(rawValue: 8)
     static let linkMargin = Self(rawValue: 16)
+    static let namedXYZ = Self(rawValue: 32)
 }
 
 // Only typed navigation settings reach the output document. Other catalog
@@ -29,7 +30,7 @@ extension EngineJob {
     // Each box keeps its own node. The enclosing list determines the final
     // page and coordinates. An unused box contributes no destination.
     func scanPDFDestination(at source: SourcePoint) throws -> String {
-        guard document, !isPackingStandardOutputLayer, !isPackingRunningHead,
+        guard document, !isPackingStandardOutputLayer || isPackingHyperrefPageAnchor, !isPackingRunningHead,
               !isPackingRunningPageMaterial, !inMathMode,
               try glueKeyword("name") else {
             throw fail("Unsupported PDF destination context", at: source)
@@ -38,7 +39,7 @@ extension EngineJob {
         guard PDFLinkAnnotation.validName(name), try glueKeyword("xyz"), try !glueKeyword("zoom") else {
             throw fail("Unsupported PDF named destination", at: source)
         }
-        try observePDFDestinationFeature(.target, at: source)
+        try observePDFDestinationFeature([.target, .namedXYZ], at: source)
         return name
     }
 

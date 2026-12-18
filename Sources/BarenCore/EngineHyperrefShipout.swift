@@ -1,4 +1,4 @@
-// LaTeX-derived shipout handling for the finite hdvips profile.
+// LaTeX-derived shipout handling for the supported hdvips and hpdftex profiles.
 // See Notices/LaTeX-command-format.md and Notices/Hyperref-driver.md.
 struct HDvipsPagePatch {
     let declaration: DVIHyperrefSpecial
@@ -11,6 +11,15 @@ extension EngineJob {
             && loader.loaded["hyperref.sty"] != nil && inputBudget.loadedTeXSources.contains("hdvips.def")
     }
 
+    var usesHPDFTeXPackage: Bool {
+        engineProfile == .pdfTeX && loader.loaded["hyperref.sty"] != nil
+            && inputBudget.loadedTeXSources.contains("hpdftex.def")
+    }
+
+    var hyperrefPagePatchCount: Int {
+        usesHPDFTeXPackage ? pdfResources.hyperrefPageAnchors.count : dviOutput.hdvipsPagePatches.count
+    }
+
     // Standard selects DVI-mode packages. Only a loaded hdvips driver
     // enables their finite position protocol on this profile.
     var acceptsHDvipsPositions: Bool {
@@ -20,8 +29,9 @@ extension EngineJob {
     // The pinned wrapper rebuilds the vbox around its original, unmodified
     // contents. Execute the prefix in a real local group. No callback may
     // replace the physical page, access it as a void register or add ink.
-    func runHDvipsBoxPrefix(at source: SourcePoint) throws {
-        let failure = "Unsupported hdvips shipout box wrapper"
+    func runHyperrefBoxPrefix(at source: SourcePoint) throws {
+        let direct = usesHPDFTeXPackage
+        let failure = "Unsupported " + (direct ? "hpdftex" : "hdvips") + " shipout box wrapper"
         guard assignmentPrefixes.isEmpty, afterAssignmentToken == nil,
               state.globalDefinitions == 0, state.boxes[44] == nil, saved.count < 510,
               state.tokenLists[Self.everyVBoxRegister]?.isEmpty != false else { throw fail(failure, at: source) }
@@ -39,10 +49,11 @@ extension EngineJob {
         try scanArgument([body[0]]) { try drainStandardOutputActions(allowParagraphReset: true) }
         var patch: DVIHyperrefSpecial?
         var anchor: [PageRule] = []
+        var destination: PageAnchor?
         try scanArgument([body[1]]) {
             try scanStandardOutputActions { token in
                 switch primitiveName(token) {
-                case "special":
+                case "special" where !direct:
                     guard assignmentPrefixes.isEmpty,
                           afterAssignmentToken == nil else { throw fail(failure, at: token.point) }
                     let text = try spellTokens(expandList(argument()))
@@ -50,8 +61,22 @@ extension EngineJob {
                         throw fail("Unsupported hdvips page declaration", at: token.point)
                     }
                     patch = DVIHyperrefSpecial(pagePrefix: false, offset: offset, at: token.point)
-                case "vbox" where patch != nil && anchor.isEmpty:
-                    anchor = try packHDvipsPageAnchor(at: token.point)
+                case "vbox" where (direct || patch != nil) && anchor.isEmpty && destination == nil:
+                    let page = try packHyperrefPageAnchor(at: token.point)
+                    if direct {
+                        guard page.anchors.count == 1, let target = page.anchors.first,
+                              page.rules.count == 1, let node = page.rules.first,
+                              node.rotationAnchorID == target.id, node.xSP == target.xSP, node.ySP == target.ySP,
+                              node.widthSP == 0, node.heightSP == 0 else {
+                            throw fail("Unsupported hpdftex page anchor", at: token.point)
+                        }
+                        let kinds = (page.paintOrder ?? []).map(\.kind)
+                        guard kinds == ["rule"] || kinds == ["colorPush", "rule", "colorPop"] else {
+                            throw fail("Unbalanced hpdftex page anchor color", at: token.point)
+                        }
+                        destination = target.offset(byX: PageCoordinateOrigin.physicalOneInchSP + x,
+                                                    y: PageCoordinateOrigin.physicalOneInchSP + y)
+                    } else { anchor = try hdvipsPageAnchorRules(page, at: token.point) }
                 case "advance", "begingroup", "def", "edef", "escapechar", "fontencoding",
                      "futurelet", "global", "let", "relax", "xdef":
                     try execute(token)
@@ -64,27 +89,29 @@ extension EngineJob {
                 }
             }
         }
-        guard let patch, primitiveName(body[2]) == "box", try hasKernelMeaning(body[3], named: "ShipoutBox"),
+        guard direct || patch != nil, primitiveName(body[2]) == "box", try hasKernelMeaning(body[3], named: "ShipoutBox"),
               saved.count == depth + 1, groups.last?.kind == .vbox, conditions.count == conditionDepth,
               afterGroupTokens[saved.count]?.isEmpty != false, afterAssignmentToken == nil,
               assignmentPrefixes.isEmpty, state.globalDefinitions == 0,
-              dviOutput.hdvipsPagePatches.count < 4096 else { throw fail(failure, at: source) }
+              hyperrefPagePatchCount < 4096 else { throw fail(failure, at: source) }
         try endGroup(semi: false)
         // The reset and its restoration are private to this wrapper.
         events.removeSubrange(mark...)
-        dviOutput.hdvipsPagePatches.append(HDvipsPagePatch(declaration: patch, anchor: anchor))
+        if let patch {
+            dviOutput.hdvipsPagePatches.append(HDvipsPagePatch(declaration: patch, anchor: anchor))
+        } else {
+            pdfResources.hyperrefPageAnchors.append(destination)
+        }
     }
 
-    // The package uses a vbox to 0pt with three vertical kerns, an
-    // empty-width hbox and vss. Let the ordinary packer evaluate the live
-    // offsets and odd/even margins. The only shipped content can be one
-    // ordered H.S / H.R / DEST triple at the same point.
-    private func packHDvipsPageAnchor(at source: SourcePoint) throws -> [PageRule] {
-        let error = "Unsupported hdvips page anchor"
+    // The live zero-sized vbox determines the offsets and odd/even margins.
+    // Each driver checks its own navigation nodes after packing.
+    private func packHyperrefPageAnchor(at source: SourcePoint) throws -> BarenPage {
+        let error = "Unsupported " + (usesHPDFTeXPackage ? "hpdftex" : "hdvips") + " page anchor"
         guard state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
               assignmentPrefixes.isEmpty,
               afterAssignmentToken == nil else { throw fail(error, at: source) }
-        let page = try captureStandardOutputLayer(pageAnchor: true) {
+        return try captureStandardOutputLayer(pageAnchor: true) {
             let box = try packVerticalBox(.vbox)
             guard box.width == 0, box.height == 0, box.depth == 0, box.horizontalShift == 0,
                   let nodes = box.verticalList, nodes.count == 5,
@@ -96,6 +123,10 @@ extension EngineJob {
             else { throw fail(error, at: source) }
             return box
         }
+    }
+
+    private func hdvipsPageAnchorRules(_ page: BarenPage, at source: SourcePoint) throws -> [PageRule] {
+        let error = "Unsupported hdvips page anchor"
         var order = page.paintOrder ?? []
         // color.sty may wrap the nonpainting triple in a local color
         // push/pop pair. No persistent color or other ink can escape.
@@ -119,12 +150,13 @@ extension EngineJob {
 
     // LaTeX builds the first-page special list inside an hbox. Run the
     // actual package macros and check every expanded declaration, in order.
-    func runHDvipsFirstPage(_ contributions: [DocumentHook.Contribution]) throws -> [String] {
-        let failure = "Unsupported hdvips first-page material"
+    func runHyperrefFirstPage(_ contributions: [DocumentHook.Contribution]) throws -> [String] {
+        let direct = usesHPDFTeXPackage
+        let failure = "Unsupported " + (direct ? "hpdftex" : "hdvips") + " first-page material"
         guard standardOutputPageContext?.phase == .shipping, saved.count < 510,
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
-              dviOutput.hdvipsPagePatches.count == 1, dviOutput.hdvipsFirstPage == nil else { throw fail(failure) }
-        let required = [DVIHyperrefSpecial.setup, DVIHyperrefSpecial.defaultInfo, DVIHyperrefSpecial.prolog]
+              hyperrefPagePatchCount == 1, dviOutput.hdvipsFirstPage == nil else { throw fail(failure) }
+        let required = direct ? [] : [DVIHyperrefSpecial.setup, DVIHyperrefSpecial.defaultInfo, DVIHyperrefSpecial.prolog]
         var info: HDvipsDocumentInfo?
         var step = 0, headers: [String] = []
         let depth = saved.count, conditionDepth = conditions.count
@@ -134,7 +166,8 @@ extension EngineJob {
             try scanArgument(contribution.tokens) {
                 try scanStandardOutputActions { token in
                     switch primitiveName(token) {
-                    case "special":
+                    case "pdfinfo" where direct: try execute(token)
+                    case "special" where !direct:
                         guard assignmentPrefixes.isEmpty else { throw fail(failure) }
                         let text = try spellTokens(expandList(argument()))
                         if step == 1 && !text.utf8.elementsEqual(DVIHyperrefSpecial.defaultInfo.utf8) {

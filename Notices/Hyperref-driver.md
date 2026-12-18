@@ -1,11 +1,12 @@
 # Hyperref driver declarations
 
-Baren recognizes and regenerates a fixed subset of the DVI declarations
+Baren recognizes a fixed subset of the DVI and direct PDF declarations
 produced by the [Hyperref Bundle](https://github.com/latex3/hyperref),
 v7.01l (2024-11-05). The complete source is available from
 [CTAN](https://ctan.org/pkg/hyperref). These are the reference files in the
 test distribution, with SHA-256 checksums.
 
+- `hpdftex.def` from `hyperref.dtx`, option `pdftex`, `c5d4e2194b20ce6e01f9032fe69d82687491c6073d9a69a0c086e25922109fcf`.
 - `hdvips.def` from `hyperref.dtx`, option `dvips`, `1935d501dee9b1f804feb76402c2502838392e075d7b12f3b63442e2b38ae14b`.
 - `pdfmark.def` from `hyperref.dtx`, `6bfdb0517f83d1803f9f35b9fd0889dab48c0dfe3d0f071728c8a98e56256950`.
 

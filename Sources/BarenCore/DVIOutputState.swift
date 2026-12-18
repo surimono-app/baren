@@ -60,8 +60,8 @@ extension EngineJob {
         let reversed = registered.declaredReversed ?? false
         let labels = try orderedLabels(registered.names, for: name, reversed: reversed)
         let contributions = registered.contributions(labels: labels, reversed: reversed) + registered.nextContributions
-        let headers = usesHDvipsPackage
-            ? try runHDvipsFirstPage(contributions)
+        let headers = usesHDvipsPackage || usesHPDFTeXPackage
+            ? try runHyperrefFirstPage(contributions)
             : try standardDVIHeaders(contributions)
         // A normal hook remains available for later manual invocations, but
         // its next-use contributions have been consumed by this invocation.
