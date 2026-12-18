@@ -1,34 +1,85 @@
-// The painted line and its native packet must describe the same order.
-// Keep the existing indirect LayoutMark payloads: neither a footnote nor a
-// float needs to be copied into a second, independently ordered list.
+// Keep the indirect LayoutMark payloads in source order. A native line
+// records every migration, even when its node reaches the column later.
 struct PaintedLineMigrations {
     struct Event {
         let mark: LayoutMark
         let marksBefore: Int
     }
 
+    enum FloatReturn { case noFloat, stock, registerless }
+
+    struct Delivery {
+        let events: [Event]
+        let finalFloat: FloatReturn
+        let markCount: Int
+
+        // The count belongs to the original page. An earlier insertion
+        // may have shipped that page by the time we admit this float.
+        func laterMarks(than event: Event) -> Int { markCount - event.marksBefore }
+    }
+
     private(set) var events: [Event] = []
     private var lineStart: Int?
-    private(set) var hasFloats = false
+    private var lastFloat: FloatReturn = .noFloat
+    private enum Phase { case collecting, beforeFirstFloat, delivering }
+    private var phase: Phase = .collecting
+    var hasFloats: Bool { phase == .beforeFirstFloat || lastFloat != .noFloat }
 
     mutating func beginLine() { lineStart = events.count }
     mutating func endLine() { lineStart = nil }
 
     mutating func append(_ mark: LayoutMark, marksBefore: Int) {
+        let captured: LayoutMark
         switch mark {
-        case .float: hasFloats = true
-        case .footnote: break
+        case .float(let box):
+            lastFloat = box.placement.register == nil ? .registerless : .stock
+            captured = mark
+        case .footnote(var note):
+            // The final painted line determines the origin. The source
+            // fragment does not yet know which floats share that line.
+            note.origin = lastFloat == .noFloat ? .line : .afterFloat
+            captured = .footnote(note)
         case .pageMark:
             // Vertical page marks are not part of the next horizontal line.
             guard lineStart != nil else { return }
+            captured = mark
         default: return
         }
-        events.append(Event(mark: mark, marksBefore: marksBefore))
+        events.append(Event(mark: captured, marksBefore: marksBefore))
     }
 
     var nativeMarks: [LayoutMark] {
         guard let lineStart, lineStart < events.count else { return [] }
         return events[lineStart...].map(\.mark)
+    }
+
+    // Detach before the page builder can run. The original line still
+    // blocks an early column handoff until its first float is admitted.
+    mutating func takeLine(markCount: Int) throws -> Delivery {
+        guard phase == .collecting else { throw BarenError("Nested paragraph line migration is unsupported") }
+        let line = Delivery(events: events, finalFloat: lastFloat, markCount: markCount)
+        self = Self()
+        phase = line.finalFloat == .noFloat ? .delivering : .beforeFirstFloat
+        return line
+    }
+
+    mutating func beginFloatPlacement() { phase = .delivering }
+
+    mutating func finishDelivery() throws {
+        guard phase == .delivering, events.isEmpty else {
+            throw BarenError("Undelivered paragraph material during line migration")
+        }
+        phase = .collecting
+    }
+
+    // Float placement supplies its own box. A subsequent note contributes
+    // its native mark only at admission, possibly in another column.
+    static func travelsWithNativeLine(_ mark: LayoutMark) -> Bool {
+        switch mark {
+        case .pageMark: return true
+        case .footnote(let note): return note.origin != .afterFloat
+        default: return false
+        }
     }
 }
 
