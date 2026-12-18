@@ -1,5 +1,6 @@
 // The direct driver installs format aliases in the order below. The
-// pdfoutput parameter also exists in DVI mode and is outside this set.
+// pdfoutput parameter is outside this set. In DVI mode pdfinfo also
+// exists, but it only warns and scans its argument.
 enum DirectPDFPrimitives {
     // Declaration order is also the alias installation order.
     enum GraphicsState: String, CaseIterable {
