@@ -85,7 +85,21 @@ extension EngineJob {
         }
         var declarations: [Int] = []
         var seen: Set<Int> = []
+        // Inspect only the final box list. Color instructions in discarded
+        // boxes do not participate. Without painted content a balanced
+        // scope restores the incoming color and has no observable effect.
+        var colorDepth = 0
         for step in page.paintOrder ?? [] {
+            if step.kind == "colorPush" {
+                guard colorDepth < DVIColorStack.maximumDepth else { throw fail("Color stack limit in a shipout layer") }
+                colorDepth += 1
+                continue
+            }
+            if step.kind == "colorPop" {
+                guard colorDepth > 0 else { throw fail("Color stack underflow in a shipout layer") }
+                colorDepth -= 1
+                continue
+            }
             guard step.kind == "rule", page.rules.indices.contains(step.index), seen.insert(step.index).inserted,
                   let marker = page.rules[step.index].pgf else {
                 throw fail("Painted or observable material in a standard shipout layer is unsupported")
@@ -105,6 +119,7 @@ extension EngineJob {
             default: throw fail("Unsupported special in a standard shipout layer")
             }
         }
+        guard colorDepth == 0 else { throw fail("Unbalanced Color stack in a shipout layer") }
         guard seen.count == page.rules.count else {
             throw fail("Painted or observable material in a standard shipout layer is unsupported")
         }
@@ -201,7 +216,13 @@ extension EngineJob {
                 guard isPackingHyperrefPageAnchor && engineProfile == .pdfTeX else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
-            case .hyperrefSpecial, .penalty(10_000, _), .colorSpecial:
+            case .text(let text, _) where text.allSatisfy({ $0 == " " }):
+                // A delimiter left by a driver command can become interword
+                // glue. Let the normal builder measure it, even in an hbox.
+                break
+            case .colorSpecial:
+                break
+            case .hyperrefSpecial, .penalty(10_000, _):
                 guard isPackingHyperrefPageAnchor else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }

@@ -86,6 +86,15 @@ extension EngineJob {
             return
         }
         if isPackingStandardOutputLayer {
+            if engineProfile != .pdfTeX, let color = try driverColorSpecial(payload, at: token.point) {
+                switch color {
+                case .push, .pushRGB, .pop:
+                    emit(.colorSpecial(color, token.point))
+                    return
+                default:
+                    throw fail("Only scoped colors are supported in a standard shipout layer", at: token.point)
+                }
+            }
             guard let declaration = try PGFSpecial.layerDeclaration(payload, at: token.point) else {
                 throw fail("Painted or observable material in a standard shipout layer is unsupported")
             }

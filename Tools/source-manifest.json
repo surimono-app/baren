@@ -1234,8 +1234,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIColor.swift",
-      "bytes": 11059,
-      "sha256": "20fdfca62591100d40a5c894dae38c5671e5582281956187875297b892b1c6d5",
+      "bytes": 11107,
+      "sha256": "e3330bd9298faecc01e331fa5ae03dc60a8b3644d8d8acfe43b9579ffab12b4f",
       "mode": "100644"
     },
     {
@@ -1504,8 +1504,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDriverColors.swift",
-      "bytes": 5290,
-      "sha256": "596c13ff01d8ff723bcdc03aee2e597400741f86ac277354bf934b15dbc61a21",
+      "bytes": 5228,
+      "sha256": "2e8fbcac52f3ae39886f480119da4be72711be70e29e155a68532dea13b90f8d",
       "mode": "100644"
     },
     {
@@ -2290,8 +2290,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSpecials.swift",
-      "bytes": 6153,
-      "sha256": "ca36a70779b3e16ef344edbfd1ce1d8b0b87a40e99365cfbe8e7d0ab4af8323e",
+      "bytes": 6588,
+      "sha256": "a13576cde22456918281f0fba23fc78eaab5b37343df25db5338e23bcd96098a",
       "mode": "100644"
     },
     {
@@ -2308,8 +2308,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputLayers.swift",
-      "bytes": 13736,
-      "sha256": "1a532b60e4481db9f3964c9be2793d0252131ed82077efdf4166b6484aaa6afa",
+      "bytes": 14818,
+      "sha256": "67722dddd2ece9bfa2ecb65f53173f940c8024a602bdc3e30f32e419aa883515",
       "mode": "100644"
     },
     {
@@ -5734,8 +5734,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ColorSpecialTests.swift",
-      "bytes": 8126,
-      "sha256": "2bf0bdbfe6ed066a255aad274b9feedc127ed47beae586e421cadfe770286ca2",
+      "bytes": 10217,
+      "sha256": "2b99892f6cd695e1f4ce7d52b1810ab5f41f0b66ae390a540432927a69cc2a06",
       "mode": "100644"
     },
     {

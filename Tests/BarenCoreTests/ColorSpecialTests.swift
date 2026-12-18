@@ -8,6 +8,41 @@ final class ColorSpecialTests: XCTestCase {
             fontProfile: .computerModern, engineProfile: .pdfTeX)
     }
 
+    func testUnpaintedShipoutLayersRequireIndependentColorScopes() throws {
+        for profile in [BarenEngineProfile.pdfTeX, .dvi] {
+            let push = profile == .pdfTeX ? #"\pdfcolorstack0 push{.7 g .7 G}"# : #"\special{color push gray .7}"#
+            let pop = profile == .pdfTeX ? #"\pdfcolorstack0 pop "# : #"\special{color pop}"#
+            func compile(_ background: String, _ foreground: String = "") throws -> PageDocument {
+                let source = #"""
+                \documentclass{baren}\pagestyle{empty}
+                \AddToHook{shipout/background}{\#(background)}
+                \AddToHook{shipout/foreground}{\#(foreground)}
+                \begin{document}\noindent A\newpage B\end{document}
+                """#
+                return try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                         fontProfile: .computerModern, engineProfile: profile)
+            }
+            let discarded = #"\setbox0=\hbox{"# + push + "}"
+            let colorGroup = #"\def\resetink{"# + pop + #"}\hbox{"# + push + #"\aftergroup\resetink}"#
+            let doc = try compile(discarded + push + push + pop + pop, colorGroup)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text), ["A", "B"])
+            XCTAssertTrue(runs.allSatisfy { $0.fillRGB == nil })
+            XCTAssertThrowsError(try compile(push, pop))
+            XCTAssertThrowsError(try compile(pop + push))
+            XCTAssertThrowsError(try compile("", push))
+            XCTAssertThrowsError(try compile(push + "X" + pop))
+            if profile == .dvi {
+                XCTAssertThrowsError(try compile(#"\special{color gray .7}"#))
+                XCTAssertThrowsError(try compile(#"\special{ps: 0 setgray}"#))
+                XCTAssertNoThrow(try compile(#"\special{color push rgb .1 .2 .3}"# + pop))
+            } else {
+                XCTAssertThrowsError(try compile(#"\pdfcolorstack0 set{0 g}"#))
+                XCTAssertThrowsError(try compile(#"\pdfcolorstack0 current"#))
+            }
+        }
+    }
+
     func testPDFStackFollowsPaintedBoxesAndPages() throws {
         let doc = try pdf(#"""
         \def\p{pu}\let\S\pdfcolorstack
