@@ -12,6 +12,26 @@ final class PageBreakHistoryTests: XCTestCase {
                 cumulativeFlex: PageFlex(fil: 1), widthContribution: 1)
     }
 
+    func testClearPrefixMatchesTheOrdinaryVerticalSplitAtZero() throws {
+        let source = SourcePoint(file: "main.tex", line: 1, column: 1)
+        for width: Int64 in [-1, 0, 1, 655_360] {
+            for shrink: Int64 in [0, 1, 655_359, 655_360, 655_361] {
+                let top = TeXGlue(widthSP: width, stretch: .init(amountSP: 42, order: 2),
+                                  shrink: .init(amountSP: shrink))
+                let nodes: [PackedVerticalNode] = [.deferredIO(1, savesPosition: false, source),
+                                                   .glue(top), .box(.emptyVerticalBox(id: 2))]
+                let cut = try VerticalBreak.select(nodes, target: 0, maxDepth: 327_680)
+                let returned = try ClearPagePrefix(retaining: top)
+                XCTAssertEqual(returned == nil ? 1 : nodes.count, cut.cut)
+                if let returned {
+                    XCTAssertEqual(returned.topSkip.widthSP, width)
+                    XCTAssertEqual(returned.flex.shrink, shrink)
+                    XCTAssertEqual(returned.flex.fill, 42)
+                }
+            }
+        }
+    }
+
     func testOnlyAGenuineInsertionClearCanSynthesizeAnOuterBox() {
         let glue = TeXGlue(widthSP: 10)
         var clear = point(0, penalty: -10_001, notes: 1)

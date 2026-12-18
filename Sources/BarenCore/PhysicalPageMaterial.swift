@@ -1,5 +1,17 @@
 import BarenParagraph
 
+extension BarenPage {
+    /// Translate the assembled body as one object. Driver whatsits, images
+    /// and positions are still represented by rules at this stage. Paint
+    /// order and the relative coordinates of each box stay unchanged.
+    mutating func moveColumnMaterial(byX dx: Int64) {
+        guard dx != 0 else { return }
+        for i in runs.indices { runs[i] = runs[i].offset(byX: dx, y: 0) }
+        for i in rules.indices { rules[i] = rules[i].offset(byX: dx, y: 0) }
+        for i in anchors.indices { anchors[i] = anchors[i].offset(byX: dx, y: 0) }
+    }
+}
+
 /// Operations waiting for a complete page, before running heads and
 /// footers contribute their own material.
 struct PageOutputMaterial {

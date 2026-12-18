@@ -38,6 +38,132 @@ final class ClearPageDepthTests: XCTestCase {
         XCTAssertEqual(expected.exit, 0)
         XCTAssertEqual(try compile(source(name)).messages.filter { $0.hasPrefix("CLEARDEPTH:") }, expected.trace, name)
     }
+    private func splitClearPage(_ body: String, top: String = "10pt minus10pt") throws -> PageDocument {
+        try compile(#"""
+        \documentclass{article}\pagestyle{empty}\textwidth=180pt\textheight=144pt
+        \parskip=0pt\parindent=0pt\raggedbottom\topskip=\#(top)\relax
+        \def\readpage{\edef\probe{\number\prevdepth/\number\lastnodetype/\number\lastpenalty}%
+          \typeout{SPLIT:\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink/\probe}}
+        \begin{document}
+        \#(body)
+        \end{document}
+        """#)
+    }
+
+    func testSplitToZeroReturnsTheEmptyBoxOnlyWhenTheTopGlueCanShrinkEnough() throws {
+        // The first breakpoint follows the write. A feasible forced break
+        // after the empty vbox beats it, keeping both the glue and the box.
+        let body = #"\clearpage\readpage\noindent A\par\readpage"#
+        let short = try splitClearPage(body, top: "10pt minus9.99pt")
+        XCTAssertEqual(short.pages.map { $0.runs.map(\.ySP) }, [[8_865_055]])
+        XCTAssertEqual(short.messages.first { $0.hasPrefix("SPLIT:") }, "SPLIT:1/0/1073741823/0/0/13/10000")
+        let equal = try splitClearPage(body)
+        XCTAssertEqual(equal.pages.map { $0.runs.map(\.ySP) }, [[9_651_487]])
+        XCTAssertEqual(equal.messages.filter { $0.hasPrefix("SPLIT:") }, [
+            "SPLIT:1/655360/9437184/655360/0/13/10000",
+            "SPLIT:1/1441792/9437184/655360/0/1/0"
+        ])
+        let zero = try splitClearPage(#"\topskip=0pt\relax"# + body)
+        XCTAssertEqual(zero.pages.map { $0.runs.map(\.ySP) }, [[8_996_127]])
+        XCTAssertEqual(zero.messages.first { $0.hasPrefix("SPLIT:") }, "SPLIT:1/0/9437184/0/0/13/10000")
+    }
+
+    func testTheReturnedBoxFreezesHeightAndOnlyARealEjectShipsItAlone() throws {
+        for after in [#"\topskip=18pt\relax"#, #"\vsize=35pt\relax"#] {
+            let doc = try splitClearPage(#"\clearpage"# + after + #"\readpage\noindent A\par"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) }, [[9_651_487]])
+            XCTAssertEqual(doc.messages.first { $0.hasPrefix("SPLIT:") }, "SPLIT:1/655360/9437184/655360/0/13/10000")
+        }
+        let again = try splitClearPage(#"\clearpage\clearpage\noindent A\par"#)
+        XCTAssertEqual(again.pages.map { $0.runs.map(\.ySP) }, [[], [9_651_487]])
+        let next = try splitClearPage(#"\clearpage\newpage\noindent A\par"#)
+        XCTAssertEqual(next.pages.map { $0.runs.map(\.ySP) }, [[], [8_865_055]])
+        let last = try splitClearPage(#"\noindent Q\par\clearpage"#)
+        XCTAssertEqual(last.pages.map { $0.runs.map(\.ySP) }, [[8_865_055], []])
+    }
+
+    func testClearPrefixDoesNotFreezeTheMarginBeforePageRenumbering() throws {
+        func duplex(_ body: String) throws -> [Int64] {
+            try compile(#"""
+            \documentclass[twoside]{article}\pagestyle{empty}\textwidth=180pt
+            \oddsidemargin=20pt\evensidemargin=42pt\topskip=10pt minus10pt
+            \begin{document}\#(body)\end{document}
+            """#).pages.flatMap { $0.runs.map(\.xSP) }
+        }
+        XCTAssertEqual(try duplex(#"\clearpage\setcounter{page}{4}\noindent A"#), [7_488_799])
+        XCTAssertEqual(try duplex(#"\noindent Q\par\clearpage\setcounter{page}{1}\noindent A"#),
+                       [6_047_007, 6_047_007])
+        XCTAssertEqual(try duplex(#"\clearpage{\count0=2 }\noindent A"#), [6_047_007])
+    }
+
+    func testChangingSidesMovesEarlierPositionsAndBothHeldColumnsTogether() throws {
+        func duplex(_ body: String) throws -> PageDocument {
+            try compile(#"""
+            \documentclass[twoside]{article}\pagestyle{empty}\textwidth=180pt
+            \oddsidemargin=20pt\evensidemargin=42pt\topskip=10pt minus10pt
+            \begin{document}\#(body)\end{document}
+            """#)
+        }
+        let page = try duplex(#"""
+        \clearpage\pdfsavepos\write16{POS:\the\pdflastxpos/\the\pdflastypos}%
+        \setcounter{page}{4}\noindent A\par
+        """#)
+        XCTAssertEqual(page.messages.filter { $0.hasPrefix("POS:") }, ["POS:7488798/46515936"])
+        let marked = try duplex(#"\clearpage\hypertarget{spot}{}\setcounter{page}{4}\noindent A\par"#)
+        XCTAssertEqual(marked.pages.first?.anchors.map(\.xSP), [7_488_799])
+        let columns = try duplex(#"""
+        \twocolumn\noindent A\par\newpage\setcounter{page}{4}\noindent B\par
+        """#)
+        XCTAssertEqual(columns.pages.map { $0.runs.map(\.xSP) }, [[7_488_799, 13_714_719]])
+    }
+
+    func testLateRenumberingMovesEarlierBodyAndLinkBeforeComposingTheEvenHead() throws {
+        let page = try XCTUnwrap(compile(#"""
+        \documentclass[twoside]{article}\textwidth=180pt
+        \oddsidemargin=20pt\evensidemargin=42pt
+        \makeatletter
+        \def\ps@fields{\def\@oddhead{O\hfil}\def\@evenhead{E\hfil}%
+          \let\@oddfoot\@empty\let\@evenfoot\@empty}
+        \pagestyle{fields}\makeatother
+        \begin{document}
+        \noindent\href{https://example.com}{A}\par
+        \setcounter{page}{4}\noindent B\par\end{document}
+        """#).pages.first)
+        let head = page.runs.filter { $0.role == "header" }
+        XCTAssertEqual(head.map(\.text), ["E"])
+        XCTAssertEqual(head.map(\.xSP), [7_488_799])
+        let body = page.runs.filter { $0.role == "body" }
+        XCTAssertEqual(body.map(\.text), ["A", "B"])
+        XCTAssertEqual(body.map(\.xSP), [7_488_799, 7_488_799])
+        XCTAssertEqual(body.first?.link, "https://example.com")
+    }
+
+    func testClearPrefixRespectsOddPageAndSpacingAfterTheBreak() throws {
+        let odd = try compile(#"""
+        \documentclass[twoside]{article}\pagestyle{empty}
+        \begin{document}\topskip=0pt\noindent Q\par\cleardoublepage\noindent A\end{document}
+        """#)
+        XCTAssertEqual(odd.pages.map { $0.runs.map(\.ySP) }, [[8_657_523], [], [8_657_523]])
+        let space = try splitClearPage(#"\topskip=0pt\clearpage\vspace{1cm}\noindent A"#)
+        XCTAssertEqual(space.pages.map { $0.runs.map(\.ySP) }, [[10_860_806]])
+    }
+
+    func testTerminalClearPrefixDoesNotShipPostDocumentWhatsits() throws {
+        func after(_ body: String) throws -> PageDocument {
+            try compile(#"""
+            \documentclass{article}\pagestyle{empty}\topskip=10pt minus10pt
+            \AddToHook{enddocument/afterlastpage}{\#(body)}
+            \begin{document}\noindent Q\par\end{document}
+            """#)
+        }
+        let unshipped = try after(#"\mark{M}\special{color push rgb 0 0 1}\special{color pop}\write16{TAIL:late}\immediate\write16{TAIL:now}"#)
+        XCTAssertEqual(unshipped.pages.count, 1)
+        XCTAssertEqual(unshipped.messages.filter { $0.hasPrefix("TAIL:") }, ["TAIL:now"])
+        let shipped = try after(#"\write16{TAIL:\thepage}\noindent Z\par\newpage"#)
+        XCTAssertEqual(shipped.pages.map { $0.runs.map(\.ySP) }, [[8_865_055], [9_651_487]])
+        XCTAssertEqual(shipped.messages.filter { $0.hasPrefix("TAIL:") }, ["TAIL:2"])
+    }
+
     func testAnEjectedPageDoesNotResetTheOuterVerticalNest() throws {
         // Traced before and after unboxing B on the new page. The distance
         // from B to Z also distinguishes baselineskip, lineskip and no glue.

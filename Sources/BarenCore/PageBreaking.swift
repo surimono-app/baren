@@ -58,6 +58,24 @@ struct PageCut {
     }
 }
 
+// \@doclearpage splits box 255 to zero. The ordinary empty column is
+// a write followed by topskip and an empty vbox. The break just after
+// the write costs zero; only a feasible forced end can beat that.
+// Keep the original glue for the new page, not the zero-size split.
+struct ClearPagePrefix {
+    let topSkip: TeXGlue
+    let flex: PageFlex
+
+    init?(retaining topSkip: TeXGlue) throws {
+        var flex = PageFlex()
+        try flex.add(topSkip)
+        guard PageBreakCost.score(total: topSkip.widthSP, goal: 0, flex: flex,
+                                  penalty: -PageBreakCost.forbidden) < 0 else { return nil }
+        self.topSkip = topSkip
+        self.flex = flex
+    }
+}
+
 struct PageBox {
     var start: PageCut
     var baseline: Int64

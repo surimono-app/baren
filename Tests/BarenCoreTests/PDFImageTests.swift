@@ -16,6 +16,29 @@ final class PDFImageTests: XCTestCase {
                                         readerLayout: layout).document
     }
 
+    func testPendingBitmapUsesTheSideChosenAtPhysicalOutput() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\makeatletter\@twosidetrue\makeatother
+        \oddsidemargin=20pt\evensidemargin=42pt
+        \begin{document}\pdfximage{tile.png}\noindent\pdfrefximage1\par
+        \setcounter{page}{4}\noindent A\end{document}
+        """#
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": cls],
+            byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+            engineProfile: .pdfTeX).document
+        let page = try XCTUnwrap(doc.pages.first)
+        let image = try XCTUnwrap(page.images?.first)
+        XCTAssertEqual(image.topLeft.xSP, 7_488_799)
+        XCTAssertEqual(image.bottomLeft.xSP, 7_488_799)
+        XCTAssertEqual(page.runs.last?.xSP, image.topLeft.xSP)
+    }
+
     func testVectorAndRasterOccupyDistinctNumbersInPaintOrder() throws {
         let src = #"""
         \documentclass{baren}\pagestyle{empty}

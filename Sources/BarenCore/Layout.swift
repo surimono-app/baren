@@ -164,6 +164,7 @@ struct ParagraphLayout {
     private var topSpacing: Int64?
     private var pendingMarks: [LayoutMark] = []
     private var clearPageWritePending = false
+    private var hasReturnedClearBox = false
     private var standardOutputTransitions: [StandardOutputTransition] = []
     // The engine consumes complete physical-page effects before layout can
     // build a later page from the same paragraph or float flush.
@@ -664,6 +665,7 @@ struct ParagraphLayout {
         try drainSourceSkips()
         try flush()
         if pages.isEmpty && !classDocument { try ensurePage() }
+        try discardTerminalClearBox()
         if holdsLeadingInsertions {
             // No following box can trigger shipout of this returned list.
             _ = try takeHeldInsertions()
@@ -1446,7 +1448,9 @@ struct ParagraphLayout {
         case .endColumnHeading: try finishColumnHeading()
         case let .columnWidth(width): columnWidth = width
         case let .columnSeparatorRule(width): columnRule = width
-        case let .columnMargins(odd, even): columnMargins = (odd, even); left = odd
+        case let .columnMargins(odd, even):
+            columnMargins = (odd, even)
+            if needPage, firstColumn == nil { left = physicalColumnLeft }
         case let .textAreaTopOffset(value):
             firstBaselineOffset = value
             usesTopSkip = true
@@ -2775,6 +2779,49 @@ struct ParagraphLayout {
             texMarks.advance(EmptyCollection<TeXPageMark>())
         }
         recordClearWrite()
+        if classDocument, usesTopSkip, needPage,
+           let prefix = try ClearPagePrefix(retaining: nativeTopSkip(height: 0)) {
+            try appendReturnedClearBox(prefix)
+        }
+    }
+
+    private mutating func appendReturnedClearBox(_ prefix: ClearPagePrefix) throws {
+        try ensurePage()
+        let start = currentCut()
+        cursor = top - firstBaselineOffset + prefix.topSkip.widthSP
+        if recordsNativeColumnNodes {
+            nativeColumnNodes.append(.glue(prefix.topSkip))
+            nativeColumnNodes.append(.emptyVBox)
+            nativeColumnNodes.append(.penalty(PageBreakCost.forbidden))
+        }
+        boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0,
+                             cumulativeFlex: prefix.flex, widthContribution: 0))
+        hasReturnedClearBox = true
+        hasBody = true
+        previousLine = (cursor, 0, 0)
+        lastBodyDepth = 0
+        pendingSpacing.canBreakAtGlue = false
+    }
+
+    private var onlyReturnedClearBox: Bool {
+        hasReturnedClearBox && !needPage && boxes.count == 1 && columnFootnotes.isEmpty
+            && firstColumn == nil && columnHeading == nil && !hasFloatingMaterial
+    }
+
+    // The terminal special penalty does not run @makecol. A subsequent
+    // explicit eject can ship the empty box, but marks and deferred writes
+    // alone never cause a sheet to ship. Immediate writes ran in the engine.
+    private mutating func discardTerminalClearBox() throws {
+        guard onlyReturnedClearBox else { return }
+        // ensurePage created a single working column after the shipped
+        // prefix. A held first column or an outstanding float is excluded.
+        guard pages.count == shippedPages + 1 else { throw BarenError("Invalid final clearpage column") }
+        let index = pages.count - 1
+        for id in pendingIO.removeValue(forKey: index) ?? [] { verticalIOFlex.removeValue(forKey: id) }
+        runningMarks.removeValue(forKey: index)
+        pages.removeLast()
+        clearPageHistory()
+        needPage = true
     }
 
     private mutating func recordClearWrite() {
@@ -2847,6 +2894,7 @@ struct ParagraphLayout {
     }
 
     private mutating func clearPageHistory() {
+        hasReturnedClearBox = false
         processedNativeSourceSpacing = false
         pageShrinkAdjustment = 0
         activeParagraphGlue = nil
@@ -3995,6 +4043,12 @@ struct ParagraphLayout {
         packedFootnoteTop = nil
         packedInsertionGlue = nil
         if var material = try takePageMaterial(at: index, fullWidthFloatPage: fullWidthFloatPage, floatOnly: floatOnly) {
+            // A returned clearpage box can open a column before a counter
+            // assignment. LaTeX selects the side at physical output, after
+            // combining the columns and before composing the running heads.
+            let origin = physicalColumnLeft
+            pages[index].moveColumnMaterial(byX: origin - left)
+            left = origin
             // The stock single column has zero depth. A changed colht sets
             // the height of its output box, independently of the frozen vsize.
             let stockHeight = !floatOnly && columnWidth == nil ? assignedColumnHeight : nil
@@ -4127,11 +4181,18 @@ struct ParagraphLayout {
         inTextFloatHeight = 0
     }
 
+    private var physicalColumnLeft: Int64 {
+        guard let margins = columnMargins else { return left }
+        return pageNumber.isMultiple(of: 2) ? margins.even : margins.odd
+    }
+
     private mutating func ensurePage(preparingFloats: Bool = true) throws {
         if preparingFloats { try prepareFloatColumn() }
         try validate()
         guard needPage || pages.isEmpty else { return }
-        if let margins = columnMargins { left = pageNumber.isMultiple(of: 2) ? margins.even : margins.odd }
+        // Both columns, including any leading whatsits, must use a single
+        // provisional origin until the physical sheet is ready to ship.
+        if firstColumn == nil { left = physicalColumnLeft }
         guard pages.count < 4096 else { throw BarenError("Page limit exceeded") }
         pages.append(BarenPage(widthSP: paperWidth, heightSP: paperHeight))
         let defaultGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset))
