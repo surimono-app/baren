@@ -45,8 +45,9 @@ extension EngineJob {
         }
         // A live class style expands the fields from the current output
         // group at the physical action. A detached stock frame cannot do so.
-        let liveFields = (output.acceptsFloatPages || output.enteredColumn)
-            && (output.frame.hasLivePageOverride || (state.classHeadID ?? 0) < 0)
+        let usePageStyle = output.frame.hasLiveStyleCommand
+        let liveFields = usePageStyle || ((output.acceptsFloatPages || output.enteredColumn)
+            && (output.frame.hasLivePageOverride || (state.classHeadID ?? 0) < 0))
         let fixedFields = liveFields ? [] : ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot"]
         let frameControls = frameNames + fixedFields + ["ps@plain", "ps@empty", "ps@headings", "thepage", "if@twoside",
             "normalsfcodes", "normalcolor", "default@color", "hbox", "vbox", "box",
@@ -134,11 +135,21 @@ extension EngineJob {
                     verticalBoxLevels.append(level)
                 }
             }
+            // The one-page setup belongs to the physical page, not to
+            // the whole output routine. A second @outputpage can run in
+            // this very group and must see the original fields.
+            if usePageStyle { beginGroup(.semiSimple, semi: true) }
             let result = try output.frame.composeNativeCustomStandardPage(box,
                 material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
                 replacements: replacements, allowNavigation: true,
                 destinationsAtWrites: recovered, number: number, marks: marks,
                 dimensions: dimensions, physicalCount: material.physicalShipoutCount)
+            if usePageStyle {
+                guard afterGroupTokens[saved.count, default: []].isEmpty else {
+                    throw fail("After-group tokens in a live custom page style are unsupported")
+                }
+                try endGroup(semi: true)
+            }
             guard !liveFields || verticalBoxLevels.isEmpty else {
                 throw fail("Unbalanced box while packing a live float page")
             }
