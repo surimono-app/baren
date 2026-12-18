@@ -213,7 +213,7 @@ final class EngineJob {
     var liveRunningPageStyleCount = 0
     // Ordinary fields share a late-bound ID. Indexed journal heads use
     // their own first-page reset and are not interchangeable with this ID.
-    var liveStyleWithPlainID: Int?
+    var liveRegularFieldID: Int?
     var livePageOverrides: [Int: String] = [:]
     // A document build consumes its finished pages directly. Only an
     // event result needs the helper's returned columns for later replay.

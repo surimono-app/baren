@@ -34,6 +34,7 @@ struct RunningPageStyle {
     var format: PageNumberFormat? = .arabic
 
     var style: PageStyle { next.style ?? regular }
+    var isRegularEmpty: Bool { next.style == nil && regular == .empty }
     var isRegularPlain: Bool { next.style == nil && regular == .plain }
     var selectedPlain: PlainFolioFields { next.style == .plain ? next.plain : regularPlain }
     var selectedHeadError: String? { next.style == nil ? headError : overrideError ?? headError }
@@ -112,7 +113,7 @@ struct RunningPageStyle {
         }
         transition.standardParagraphResetStyle = reset
         transition.standardFontLocalHookStyle = ink == nil ? reset : nil
-        transition.usesLiveEmptyFields = next.style == nil && regular == .empty
+        transition.usesLiveEmptyFields = isRegularEmpty
         transition.headOnlyStyle = headOnlyStyle
         transition.runningFieldReset = resolved == .headings ? packed?.fieldReset : nil
         transition.runningParagraphTarget = resolved == .headings ? packed?.paragraphTarget : nil

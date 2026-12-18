@@ -102,6 +102,41 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testLateRegularFieldsOnEmptyStyleRespectPhysicalPageBoundaries() throws {
+        func run(_ first: String, _ later: String, column: String = #"\@makecol"#, duplex: Bool = false) throws -> PageDocument {
+            let setup = duplex ? #"\@twosidetrue"# : ""
+            let even = duplex ? #"\def\@evenhead{E\thepage\hfil}\def\@evenfoot{\hfil V\thepage\hfil}"# : ""
+            let src = #"""
+            \documentclass{probe}\makeatletter\#(setup)\pagestyle{empty}
+            \def\ps@notice{\def\@oddhead{L\hfil}\def\@oddfoot{\hfil Z\thepage\hfil}}
+            \newtoks\SavedOutput\SavedOutput=\output
+            \output{\#(column)\setbox0=\copy\@outputbox\@outputpage\setbox\@outputbox=\box0\@outputpage}
+            \begin{document}
+            \#(even)\def\@oddhead{H\thepage\hfil}\def\@oddfoot{\hfil R\thepage\hfil}\#(first)
+            \noindent A\write16{PFX:w=\thepage}\par\newpage
+            \#(later)\noindent B\newpage\output\SavedOutput\end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": src, "probe.cls": initial],
+                maxPasses: duplex ? 3 : 1, fontProfile: .computerModern).document
+        }
+        // Two physical actions per output group, compared with article.cls.
+        let newFields = #"\def\@oddhead{Q\hfil}\def\@oddfoot{\hfil S\thepage\hfil}"#
+        let updated = try run(#"\thispagestyle{notice}"#, newFields)
+        XCTAssertEqual(updated.pages.map { $0.runs.map(\.text).joined() }, ["LAZ1", "H2AR2", "QBS3", "QBS4"])
+        XCTAssertEqual(updated.pages[1].runs.map(\.xSP), [8_799_519, 9_291_040, 8_799_519, 19_699_430, 20_181_848])
+        XCTAssertEqual(updated.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:w=1", "PFX:w=2"])
+        let booklet = try run(#"\thispagestyle{notice}"#, newFields, duplex: true)
+        XCTAssertEqual(booklet.pages.map { $0.runs.map(\.text).joined() }, ["LAZ1", "E2AV2", "QBS3", "E4BV4"])
+        XCTAssertEqual(booklet.pages[3].runs.map(\.xSP), [8_799_519, 9_245_529, 8_799_519, 19_694_878, 20_186_399])
+        let blank = try run(#"\thispagestyle{empty}"#, #"\thispagestyle{empty}"#, column: #"\setbox\@outputbox=\box255"#)
+        XCTAssertEqual(blank.pages.map { $0.runs.map(\.text).joined() }, ["A", "H2AR2", "B", "H4BR4"])
+        let reset = try run(#"\thispagestyle{plain}"#, #"\pagestyle{empty}"#)
+        XCTAssertEqual(reset.pages.map { $0.runs.map(\.text).joined() }, ["A1", "H2AR2", "B", "B"])
+        XCTAssertThrowsError(try run("", #"\def\@oddfoot{\missingfooter}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("missingfooter"), "\($0)")
+        }
+    }
+
     func testRawShipoutLeavesAStylePendingForTheNextStandardPage() throws {
         for (action, before, expected) in [
             (#"\shipout\box255"#, #"\output\SavedOutput"#, ["LAZ1", "B2", "C3"]),
