@@ -216,7 +216,7 @@ extension EngineJob {
             switch event {
             case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
                  .dimension, .verticalGlue, .paragraphParameters, .pagePenalties, .fontFace, .fontSelection,
-                 .fontHyphenation, .textFontParameter, .spaceFactorCodes, .outputParameter,
+                 .fontHyphenation, .textFontParameter, .spaceFactorCodes, .outputParameter, .floatGlue,
                  .pageNumber, .restorePageCounter, .pdfMedia, .directShipout:
                 break
             case .hyphenationExceptions, .languageHyphenationExceptions:

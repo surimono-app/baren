@@ -901,7 +901,7 @@ extension EngineJob {
         case _ where ["skip", "muskip"].contains(name) || Self.glueParameterNames.contains(name) || Self.muParameters.contains(name):
             guard let register = try glueRegister(t) else { throw fail("Expected glue register") }
             try scanOptionalEquals()
-            storeGlue(register, try readGlue(mu: register.isMu), global: global)
+            try assignGlue(register, try readGlue(mu: register.isMu), global: global)
         case "pdfpageresources" where engineProfile == .pdfTeX:
             try assignTokenList(Self.pdfPageResourcesRegister, global: global)
         case "everyeof", "everyhbox", "everyvbox", "everycr", "output":

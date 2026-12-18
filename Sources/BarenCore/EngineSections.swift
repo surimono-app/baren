@@ -84,7 +84,7 @@ extension EngineJob {
         // The first assignment precedes the setter and owns a pending
         // afterassignment token. Its result is tested *after* the setter.
         func run(_ commands: [TeXToken], assigning value: TeXGlue) throws {
-            storeGlue(skip, value, global: assignmentIsGlobal(false))
+            try assignGlue(skip, value, global: assignmentIsGlobal(false))
             try scanArgument(commands) {
                 try finishAssignment()
                 while let token = try nextExpanded(ordinaryExecution: true) {

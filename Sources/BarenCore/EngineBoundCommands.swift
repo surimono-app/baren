@@ -20,7 +20,7 @@ extension EngineJob {
             let register: GlueRegister
             if case .muSkipRegister = meaning { register = .muNumbered(index) }
             else { register = .numbered(index) }
-            storeGlue(register, try readGlue(mu: register.isMu), global: global)
+            try assignGlue(register, try readGlue(mu: register.isMu), global: global)
         case .textFont(let font):
             // The physical font's policy can reject this selection. Keep
             // the explicit prefix until the selector has returned.
