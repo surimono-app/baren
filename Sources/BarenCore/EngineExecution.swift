@@ -853,7 +853,7 @@ extension EngineJob {
             updateOutputColumnDimensions()
             // A heading can change the defaults for the following body,
             // but its own live quota assignments end with the heading.
-            if document, pageProfileActive, !engineProfile.isJapanese, canUpdateFloatQuotas {
+            if tracksColumnQuotas {
                 emitFloatDefaults(resetCurrent: true)
             }
         case "onecolumn", "twocolumn": try selectColumns(two: name == "twocolumn")
