@@ -8,7 +8,7 @@ private func figure(_ id: Int, spanning: Bool = false, stored: Bool = true, vali
                                   topLimit: 0, bottomLimit: 0, floatPageMinimum: 0)
     let register = NativeFloatRegister(number: id, placement: 17, tokens: [])
     let placement = FloatPlacement(type: 1, spanning: spanning, options: options, boxWidth: nil, register: register,
-                                   topGlue: TeXGlue(), separationGlue: TeXGlue(), bottomGlue: TeXGlue(),
+                                   pageSkips: .init(),
                                    floatSep: TeXGlue(), textSep: TeXGlue(), inTextSep: TeXGlue(widthSP: gap),
                                    nextColumn: quota, minimumText: 0, minimumTextRatio: 0)
     var page = BarenPage(widthSP: 100, heightSP: 200)
