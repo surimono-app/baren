@@ -3418,24 +3418,7 @@ struct ParagraphLayout {
         throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
         let cut = point.cut
         let index = pages.count - 1
-        var rebuiltDestinations: [String]?
-        if let customOutput, !customOutput.returnedMaterial.isEmpty {
-            guard let suffix = customOutput.contributionSuffix, carriedNotes.isEmpty else {
-                throw BarenError("Incomplete native contribution suffix after custom output")
-            }
-            var rebuilt: [String] = []
-            for node in suffix {
-                switch node {
-                case .box(let box, _, _): rebuilt += try customOutput.material.nativeColumnDestinations(in: box)
-                case .mark(.anchor(let id), _): rebuilt.append(id)
-                default: break
-                }
-            }
-            guard customOutput.verticalPageSize > 0 else {
-                throw BarenError("Returned native output material requires a positive page goal")
-            }
-            rebuiltDestinations = rebuilt
-        }
+        let rebuiltDestinations = try customOutput?.rebuiltDestinations(hasCarriedNotes: !carriedNotes.isEmpty)
         let remainder = try ColumnRemainder(splitting: &pages[index],
             marks: &runningMarks[index], writes: &pendingIO[index], after: cut,
             boxes: boxes, history: breakHistory, nativeLines: nativeColumnLines,
@@ -3501,13 +3484,15 @@ struct ParagraphLayout {
             if remainder.boxes.isEmpty { previousDepthOverride = savedPreviousDepth }
             clearPageHistory()
             needPage = true
-            if let customOutput, !customOutput.returnedMaterial.isEmpty {
-                try returnedOutput.prepend(customOutput.returnedMaterial, followedBy: customOutput.contributionSuffix ?? [])
+            let customPrefix: [(LayoutMark, SourcePoint)]
+            switch customOutput?.returned ?? .prefix([]) {
+            case let .contributions(nodes, suffix):
+                try returnedOutput.prepend(nodes, followedBy: suffix)
                 for id in remainder.writes { verticalIOFlex.removeValue(forKey: id) }
                 previousLine = nil
                 return nil
+            case let .prefix(marks): customPrefix = marks
             }
-            let customPrefix = customOutput?.returnedPrefix ?? []
             pendingMarks.insert(contentsOf: customPrefix.map { $0.0 }, at: 0)
             if recordsNativeColumnNodes {
                 nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
@@ -6189,7 +6174,7 @@ extension ParagraphLayout {
         resetColumnFloats()
         deferredFloats.removeAll(keepingCapacity: true)
         let output = try applyNativeCustomOutput(column)
-        guard output.returnedMaterial.isEmpty, output.customOutputAt == customOutputAt,
+        guard case let .prefix(prefix) = output.returned, output.customOutputAt == customOutputAt,
               let frame = output.standardFrameLayout, !output.pages.isEmpty else {
             throw EngineDiagnostic(point: source, reason: "Unsupported returned material in deferred float output")
         }
@@ -6215,7 +6200,7 @@ extension ParagraphLayout {
         verticalPageSize = output.verticalPageSize
         clearPageHistory()
         previousDepthOverride = 0
-        for (mark, point) in output.returnedPrefix { addMark(mark, source: point) }
+        for (mark, point) in prefix { addMark(mark, source: point) }
     }
 
     private mutating func deliverNativeLine(_ original: ParagraphWord, originX: Int64, measure: LineMeasure,

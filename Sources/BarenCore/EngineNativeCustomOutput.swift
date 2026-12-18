@@ -145,37 +145,9 @@ extension EngineJob {
               afterAssignmentToken == nil else {
             throw fail("Unbalanced groups or pending assignment in a custom native output routine", at: source)
         }
-        // Nonpainting nodes return ahead of the unprocessed contribution
-        // suffix. They must neither create a page nor execute their writes
-        // until an actual subsequent physical page ships.
+        // Prepare each returned operation once, preserving its source and ID.
         let returnedList = returned.verticalList ?? []
-        let hasReturnedMaterial = returnedList.contains { node in
-            switch node {
-            case .box, .rule, .glue, .kern, .penalty, .previousDepth, .destination: return true
-            default: return false
-            }
-        }
-        let returnedMaterial = try hasReturnedMaterial
-            ? prepareReturnedOutputMaterial(returnedList, at: source) : []
-        var prefix: [(LayoutMark, SourcePoint)] = []
-        for node in hasReturnedMaterial ? [] : returnedList {
-            switch node {
-            case let .mark(mark, point): prefix.append((.pageMark(.tex(mark)), point))
-            case let .deferredIO(id, savesPosition, point):
-                let copies = try copyStoredOperations([id], stored: false)
-                guard let copy = copies[id] else { throw fail("Missing returned output operation", at: point) }
-                prefix.append((savesPosition ? .savePosition(copy) : .write(copy), point))
-            case let .color(color, point): prefix.append((.color(color), point))
-            case .destination: throw fail("Returning a destination from a custom output routine is unsupported")
-            case let .positionedSpecial(value, point): prefix.append((.positionedSpecial(value), point))
-            case .pageSpecial(let value): prefix.append((value.mark, value.source))
-            case .pgfDeclaration(let special): prefix.append((.pgf(special), special.source))
-            default:
-                // Returning a box, glue or penalty can reenter output before
-                // the suspended paragraph resumes. Do not silently flatten it.
-                throw fail("Returned material from a custom native output routine is unsupported", at: source)
-            }
-        }
+        let prepared = try prepareReturnedOutputMaterial(returnedList, at: source)
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
         if try checkClassFloatReturn(returnedList, from: oldState) {
             supportedDimensions.insert("@textfloatsheight")
@@ -204,13 +176,13 @@ extension EngineJob {
             throw fail("Persistent layout changes in a custom native output routine are unsupported", at: source)
         }
         guard var material = pageProbe else { throw fail("Missing custom native output layout", at: source) }
-        let contributionSuffix = try hasReturnedMaterial
-            ? prepareNativeContributionSuffix(column, in: &material, at: source) : nil
-        return NativeCustomOutput(pages: try material.nativeCustomOutputPages(), returnedPrefix: prefix, material: material,
+        let result = try prepared.finish {
+            try prepareNativeContributionSuffix(column, in: &material, at: source)
+        }
+        return NativeCustomOutput(pages: try material.nativeCustomOutputPages(), returned: result, material: material,
             pageNumber: material.pageNumber, maximumDepth: state.dimensions["maxdepth", default: 0],
             verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt,
-            standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil,
-            returnedMaterial: returnedMaterial, contributionSuffix: contributionSuffix)
+            standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil)
     }
 
     // The suspended paragraph owns named layout parameters and the format's
