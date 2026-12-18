@@ -55,39 +55,6 @@ extension EngineEvent {
     }
 }
 
-// A vbox retains its original list, independently of later wd/ht/dp edits.
-struct InternalVerticalMode {
-    let group: Int
-    var previousParagraphLines = 0
-    var paragraph = false
-    var lastSkip = TeXGlue()
-    var previousDepth: Int64 = InterlineGap.ignoredDepth
-    var packingNodes = false
-    // Scoped to the interpreter frame, not the TeX group saved by the
-    // loader. A finished child box must not mark its parent or siblings.
-    var usedPackedTimesLoader = false
-    // The TeX save stack can clear the pending field while leaving an
-    // observed result (such as a global definition) in this evaluation.
-    var earlierEagerFontRequest: SourcePoint?
-    var nodes: [PackedVerticalNode] = []
-}
-
-enum PackedVerticalNode: Sendable {
-    case box(StoredHorizontalBox)
-    case rule(width: Int64?, height: Int64, depth: Int64, point: SourcePoint)
-    case glue(TeXGlue, leader: VerticalLeader? = nil)
-    case kern(Int64)
-    case penalty(Int64)
-    case previousDepth(Int64)
-    case mark(TeXPageMark, SourcePoint)
-    case deferredIO(Int, savesPosition: Bool, SourcePoint)
-    case color(DVIColorSpecial, SourcePoint)
-    case positionedSpecial(PositionedDVISpecial, SourcePoint)
-    case destination(String, SourcePoint, sourcePDFBox: Bool = false)
-    case pageSpecial(VerticalPageSpecial)
-    case pgfDeclaration(PGFSpecial)
-}
-
 extension EngineJob {
     func updateStrut(baseline: Int64) {
         // TeX first rounds each decimal coefficient to 16.16, and then
@@ -140,7 +107,7 @@ extension EngineJob {
     }
 
     private func packedParagraph(_ first: TeXToken, boxDepth: Int,
-                                 trailingSpace: inout [(starred: Bool, glue: TeXGlue, point: SourcePoint)]) throws -> [StoredHorizontalBox] {
+                                 trailingSpace: inout [InternalVerticalMode.Space]) throws -> [StoredHorizontalBox] {
         let outerHBoxes = horizontalBoxGroups.count
         let level = verticalBoxLevels.count - 1
         verticalBoxLevels[level].previousParagraphLines = 0
@@ -169,7 +136,7 @@ extension EngineJob {
                         continue
                     }
                     let spacing = try scanArgument(argument()) { try readGlue() }
-                    trailingSpace.append((starred, spacing, token.point))
+                    trailingSpace.append(.init(starred: starred, glue: spacing, point: token.point))
                     continue
                 }
                 if FixedGlue(name, along: .vertical) != nil ||
@@ -514,17 +481,8 @@ extension EngineJob {
         // For \setbox, TeX inserts the saved token inside the new group,
         // ahead of \everyvbox. Assignments in the body may install another.
         if completingAssignment { try finishAssignment() }
-        func appendBox(_ child: StoredHorizontalBox) {
-            let previousDepth = verticalBoxLevels[level].previousDepth
-            if let spacing = interlineGlue(after: previousDepth, before: child.height) {
-                verticalBoxLevels[level].nodes.append(.glue(spacing))
-            }
-            verticalBoxLevels[level].nodes.append(.box(child))
-            verticalBoxLevels[level].previousDepth = child.depth
-        }
         while true {
-            if case .glue(let last, _) = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].lastSkip = last }
-            else { verticalBoxLevels[level].lastSkip = TeXGlue() }
+            verticalBoxLevels[level].refreshLastSkip()
             let token = try expandedOperand("end of vbox", ordinaryExecution: true)
             try checkStandardOutputLayerToken(token)
             let name = primitiveName(token) ?? ""
@@ -537,13 +495,15 @@ extension EngineJob {
                 // The LaTeX kernel defines \null as an ordinary empty hbox.
                 try push([controlToken("hbox")] + braceKeyArgument([]))
             case "box", "copy", "hbox", "vbox", "vtop", "vsplit", "lastbox":
-                if let child = try boxOperand(token, hboxGroup: .adjustedHBox) { appendBox(child) }
+                if let child = try boxOperand(token, hboxGroup: .adjustedHBox) {
+                    verticalBoxLevels[level].contribute(.box(child), interline: interlineGlue)
+                }
             case "moveright", "moveleft":
                 let amount = try readDimension()
                 let operand = try expandedNonRelaxOperand("horizontally shifted box")
                 if var child = try boxOperand(operand, hboxGroup: .adjustedHBox) {
                     child.horizontalShift = name == "moveright" ? amount : -amount
-                    appendBox(child)
+                    verticalBoxLevels[level].contribute(.box(child), interline: interlineGlue)
                 }
             case "setbox":
                 try executeNestedBoxAssignment(token)
@@ -631,39 +591,23 @@ extension EngineJob {
                 }
             case "halign":
                 for node in try horizontalAlignment(at: token.point) {
-                    if case .box(let row) = node { appendBox(row) }
-                    else if case .previousDepth(let depth) = node { verticalBoxLevels[level].previousDepth = depth }
-                    else {
-                        verticalBoxLevels[level].nodes.append(node)
-                        if case .rule = node { verticalBoxLevels[level].previousDepth = InterlineGap.ignoredDepth }
-                    }
+                    verticalBoxLevels[level].contribute(node, interline: interlineGlue)
                 }
             case "unvbox", "unvcopy":
                 verticalBoxLevels[level].nodes += try verticalContents(remove: name == "unvbox", at: token.point)
             case "pagediscards", "splitdiscards":
                 verticalBoxLevels[level].nodes += try takeSavedVerticalDiscards(page: name == "pagediscards")
             case "hrule":
-                verticalBoxLevels[level].nodes.append(try readHorizontalRule(at: token.point))
-                verticalBoxLevels[level].previousDepth = InterlineGap.ignoredDepth
+                let rule = try readHorizontalRule(at: token.point)
+                verticalBoxLevels[level].contribute(rule, interline: interlineGlue)
             case "kern": verticalBoxLevels[level].nodes.append(.kern(try readDimension()))
             case "vspace":
                 let starred = try takeStar()
                 let spacing = try scanArgument(argument()) { try readGlue() }
-                // The starred form emits a zero-height rule and a no-break
-                // penalty, then restores the previous depth. Both forms end in
-                // zero glue, observable through the depth of a packed box.
-                if starred {
-                    verticalBoxLevels[level].nodes.append(.rule(width: nil, height: 0, depth: 0, point: token.point))
-                    verticalBoxLevels[level].nodes.append(.penalty(10_000))
-                }
-                verticalBoxLevels[level].nodes.append(.glue(spacing))
-                verticalBoxLevels[level].nodes.append(.glue(TeXGlue()))
-            case "unpenalty":
-                if case .penalty? = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].nodes.removeLast() }
-            case "unkern":
-                if case .kern? = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].nodes.removeLast() }
-            case "unskip":
-                if case .glue? = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].nodes.removeLast() }
+                verticalBoxLevels[level].appendSpace(.init(starred: starred, glue: spacing, point: token.point))
+            case "unpenalty": verticalBoxLevels[level].removeLast(.penalty)
+            case "unkern": verticalBoxLevels[level].removeLast(.kern)
+            case "unskip": verticalBoxLevels[level].removeLast(.glue)
             case "addpenalty":
                 try push([controlToken("baren@inneraddpenalty")] + braceKeyArgument(try argument()))
             case "baren@coalescevspace":
@@ -691,10 +635,10 @@ extension EngineJob {
                         "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
                 if isText {
                     if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
-                    var trailing: [(starred: Bool, glue: TeXGlue, point: SourcePoint)] = []
+                    var trailing: [InternalVerticalMode.Space] = []
                     for line in try packedParagraph(token, boxDepth: boxDepth, trailingSpace: &trailing) {
                         if line.precedingPenalty != 0 { verticalBoxLevels[level].nodes.append(.penalty(line.precedingPenalty)) }
-                        appendBox(line)
+                        verticalBoxLevels[level].contribute(.box(line), interline: interlineGlue)
                         // TeX appends adjustment lists without changing the
                         // previous depth of the paragraph line itself.
                         for id in line.trailingAdjustments {
@@ -704,14 +648,7 @@ extension EngineJob {
                             verticalBoxLevels[level].nodes += nodes
                         }
                     }
-                    for space in trailing {
-                        if space.starred {
-                            verticalBoxLevels[level].nodes.append(.rule(width: nil, height: 0, depth: 0, point: space.point))
-                            verticalBoxLevels[level].nodes.append(.penalty(10_000))
-                        }
-                        verticalBoxLevels[level].nodes.append(.glue(space.glue))
-                        verticalBoxLevels[level].nodes.append(.glue(TeXGlue()))
-                    }
+                    for space in trailing { verticalBoxLevels[level].appendSpace(space) }
                 } else if token.symbol.category == 1 || token.symbol.category == 2 || ["begingroup", "endgroup", "bgroup", "egroup"].contains(name) {
                     try execute(token)
                 } else {
