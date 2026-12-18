@@ -877,7 +877,7 @@ struct ParagraphLayout {
         case .spaceFactorCodes(let values): spaceFactorCodes = values
         case .verticalKern(let amount):
             guard !horizontalMode else { throw BarenError("A vertical kern requires vertical mode") }
-            insertVerticalKern(amount, retain: !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil)
+            insertSourceKern(amount)
         case let .setPreviousDepth(value, point):
             guard !horizontalMode else { throw EngineDiagnostic(point: point, reason: "Previous depth is defined only in vertical mode") }
             previousDepthOverride = value
@@ -2359,6 +2359,10 @@ struct ParagraphLayout {
     }
 
     private var heldOutputDepth: Int64 { min(boxes.last?.depth ?? 0, activeMaxDepth) }
+
+    private mutating func insertSourceKern(_ amount: Int64) {
+        insertVerticalKern(amount, retain: !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil)
+    }
 
     // Both source and replayed kern nodes update the last-node registers
     // even when discarded. Only the source can belong to a captured box.
@@ -5619,7 +5623,7 @@ struct ParagraphLayout {
                 try applyOuterAdjustment(nodes, at: point)
                 order = .afterAdjustment
             case let .mark(mark, point):
-                addMark(.pageMark(mark), source: point)
+                appendAdjustmentMark(mark, at: point)
             case .lineEvent:
                 guard let event = events.next() else { throw BarenError("Missing insertion on adjusted line") }
                 try admitLineEvent(event, from: delivery, order: order)
@@ -5634,6 +5638,11 @@ struct ParagraphLayout {
         if let extra = breakWord.lineBreakExtra { try insertVerticalGlue(extra) }
     }
 
+    private mutating func appendAdjustmentMark(_ mark: ColumnMark, at source: SourcePoint) {
+        bodyPosition.spacing.contribute()
+        addMark(.pageMark(mark), source: source)
+    }
+
     private mutating func applyOuterAdjustment(_ nodes: [OuterAdjustmentNode], at point: SourcePoint) throws {
         for node in nodes {
             switch node {
@@ -5644,8 +5653,13 @@ struct ParagraphLayout {
                 // vertical skip it is visible to the next read,
                 // even if no following penalty consumes it.
                 bodyPosition.spacing.contribute()
+            case let .kern(amount):
+                insertSourceKern(amount)
+                // build_page examines prior nodes, but a trailing kern
+                // waits for the next contribution before changing pagetotal.
+                bodyPosition.spacing.contribute(holdingLastKern: true)
             case let .mark(mark, source):
-                addMark(.pageMark(.tex(mark)), source: source)
+                appendAdjustmentMark(.tex(mark), at: source)
             case let .spacer(snapshot):
                 let box = snapshot.box
                 // Even an empty hbox has a synthetic gap after packing.

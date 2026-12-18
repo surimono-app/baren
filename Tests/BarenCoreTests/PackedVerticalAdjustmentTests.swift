@@ -103,7 +103,7 @@ final class PackedVerticalAdjustmentTests: XCTestCase {
         }
     }
 
-    func testOuterParagraphRejectsAKernAndBoxInAnAdjustment() throws {
+    func testOuterParagraphRejectsAVisibleBoxEvenAfterAKern() throws {
         XCTAssertThrowsError(try compile("outer-paragraph")) { error in
             XCTAssertTrue(String(describing: error).contains("Outer paragraph vertical adjustments support only penalties and plain glue"), String(describing: error))
         }

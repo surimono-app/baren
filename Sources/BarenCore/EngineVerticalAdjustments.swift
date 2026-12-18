@@ -4,6 +4,7 @@ public enum OuterAdjustmentNode: Sendable {
     case penalty(Int64)
     case mark(TeXPageMark, SourcePoint)
     case glue(TeXGlue)
+    case kern(Int64)
     case zeroHeightRule(Int)
     case spacer(StoredBoxSnapshot)
 }
@@ -97,6 +98,7 @@ extension EngineJob {
         switch node {
         case let .penalty(value): return .penalty(value)
         case let .glue(glue, nil): return .glue(glue)
+        case let .kern(width): return .kern(width)
         case let .mark(mark, source): return .mark(mark, source)
         case let .box(child) where child.canBeAdjustmentSpacer:
             knownBoxMaterials[child.material] = child
@@ -104,7 +106,7 @@ extension EngineJob {
         case let .rule(nil, 0, 0, source):
             return zeroHeightAdjustmentRule(at: source)
         default:
-            throw fail("Outer paragraph vertical adjustments support only penalties and plain glue, marks, empty spacers or zero-height running rules", at: point)
+            throw fail("Outer paragraph vertical adjustments support only penalties and plain glue, kerns, marks, empty spacers or zero-height running rules", at: point)
         }
     }
 

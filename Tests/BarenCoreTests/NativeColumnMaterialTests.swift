@@ -340,6 +340,18 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(first.packedHeight, second.packedHeight)
     }
 
+    func testAdjustmentKernsRemainDistinctInTheNativeColumn() throws {
+        let (columns, doc) = try capture(#"\noindent A\vadjust{\kern1sp\kern-3pt\kern4pt}B\par\noindent Q\par"#)
+        let column = try XCTUnwrap(columns.first)
+        let widths = column.nodes.compactMap { node -> Int64? in
+            guard case .kern(let width) = node else { return nil }
+            return width
+        }
+        XCTAssertEqual(widths, [1, -3 * 65_536, 4 * 65_536])
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(try XCTUnwrap(page.runs.last).ySP - XCTUnwrap(page.runs.first).ySP, 13 * 65_536 + 1)
+    }
+
     func testSpacingCanLeaveItsFollowingInsertionOnTheNextPage() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}\setlength{\textheight}{24pt}

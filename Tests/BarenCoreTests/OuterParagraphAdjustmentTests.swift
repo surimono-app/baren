@@ -389,17 +389,23 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
         }
     }
 
-    func testPlainAdjustmentGlueMovesOnlyTheFollowingLine() throws {
-        let original = try compile("negative/nonpenalty-glue")
-        XCTAssertEqual(texts(original), ["AB"])
+    func testAdjustmentGlueKernAndMarkKeepTheOriginalLine() throws {
         let data = try Data(contentsOf: fixtures.appendingPathComponent("expected.json"))
         let expected = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let cases = try XCTUnwrap(expected["cases"] as? [String: [String: Any]])
-        let reference = try XCTUnwrap(cases["negative/nonpenalty-glue.tex"]?["referenceDocument"] as? [String: Any])
-        let pages = try XCTUnwrap(reference["pages"] as? [[String: Any]])
-        XCTAssertEqual(original.pages.count, pages.count)
-        let glyphs = try XCTUnwrap(pages.first?["runs"] as? [[String: Any]])
-        XCTAssertEqual(original.pages.first?.runs.map(\.ySP), glyphs.compactMap { $0["ySP"] as? Int64 })
+        for name in ["negative/nonpenalty-glue", "negative/nonpenalty-kern", "negative/nonpenalty-mark"] {
+            let doc = try compile(name)
+            let reference = try XCTUnwrap(cases[name + ".tex"]?["referenceDocument"] as? [String: Any])
+            let pages = try XCTUnwrap(reference["pages"] as? [[String: Any]])
+            XCTAssertEqual(doc.pages.count, pages.count)
+            let glyphs = try XCTUnwrap(pages.first?["runs"] as? [[String: Any]])
+            XCTAssertEqual(doc.pages.first?.runs.map(\.xSP), glyphs.compactMap { $0["xSP"] as? Int64 })
+            XCTAssertEqual(doc.pages.first?.runs.map(\.ySP), glyphs.compactMap { $0["ySP"] as? Int64 })
+            XCTAssertEqual(texts(doc), ["AB"])
+        }
+    }
+
+    func testPlainAdjustmentGlueMovesOnlyTheFollowingLine() throws {
         for (material, extra) in [(#"\vskip1pt"#, 1), (#"\penalty10000\vskip3pt plus2pt minus1pt"#, 3),
                                   (#"\vskip5pt\penalty10000\vskip-2pt"#, 3), (#"\vskip-1pt"#, -1)] {
             let input = #"\documentclass{probe}\begin{document}\noindent A\vadjust{"# + material
@@ -469,6 +475,47 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
         XCTAssertEqual(kern.positions.last, try XCTUnwrap(empty.positions.last) + 3 * 65536)
     }
 
+    func testAdjustmentKernWaitsForOneMoreNodeWithoutChangingPreviousDepth() throws {
+        let probe = #"\edef\result{\number\lastnodetype/\number\lastkern/\number\prevdepth/\number\pagetotal}\typeout{TAIL=\result}"#
+        for (material, expected) in [
+            (#"\kern0pt"#, "12/0/127431/655360"),
+            (#"\kern3pt"#, "12/196608/127431/655360"),
+            (#"\kern-2pt"#, "12/-131072/127431/655360"),
+            (#"\kern1pt\kern2pt"#, "12/131072/127431/848327"),
+            (#"\vskip2pt\kern1pt"#, "12/65536/127431/913863"),
+            (#"\kern1pt\vskip2pt"#, "11/0/127431/979399"),
+            (#"\kern3pt\penalty10000"#, "13/0/127431/979399"),
+            (#"\kern3pt\mark{M}"#, "5/0/127431/979399"),
+            (#"\kern1pt}\vadjust{\kern2pt"#, "12/131072/127431/848327")
+        ] {
+            let body = #"g\vadjust{"# + material + #"}a\par"# + probe + #"\noindent Q\par"#
+            let document = try adjusted(body)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("TAIL=") }, ["TAIL=" + expected], material)
+            XCTAssertEqual(texts(document), ["gaQ"], material)
+        }
+    }
+
+    func testKernBeforeALineMarkIsNoLongerHeldForTheNextSkip() throws {
+        let probe = #"\edef\result{\number\lastnodetype/\number\lastkern/\number\prevdepth/\number\pagetotal}\typeout{TAIL=\result}"#
+        for mark in [#"\vadjust{\kern3pt\mark{M}}"#, #"\vadjust{\kern3pt}\mark{M}"#] {
+            let first = try adjusted("g" + mark + #"a\par"# + probe + #"\noindent Q\par"#)
+            XCTAssertTrue(first.messages.contains("TAIL=5/0/127431/979399"), mark)
+            let second = try adjusted("g" + mark + #"\vadjust{\vskip2pt}a\par"# + probe + #"\noindent Q\par"#)
+            XCTAssertTrue(second.messages.contains("TAIL=11/0/127431/1110471"), mark)
+            let page = try XCTUnwrap(second.pages.first)
+            XCTAssertEqual(try XCTUnwrap(page.runs.last).ySP - XCTUnwrap(page.runs.first).ySP, 17 * 65_536, mark)
+        }
+    }
+
+    func testMarkIncludesThePreviousKernInThePageBreakCost() throws {
+        // At 24pt the first two lines would fit if the mark incorrectly
+        // let the following glue break before the 3pt kern.
+        for material in [#"\vadjust{\kern3pt\mark{M}\vskip2pt}"#, #"\vadjust{\kern3pt}\mark{M}\vadjust{\vskip2pt}"#] {
+            let body = #"U\par\noindent g"# + material + #"a\par\noindent Q\par\noindent R\par\noindent Z\par"#
+            XCTAssertEqual(texts(try adjusted(body, height: 24)), ["U", "ga", "QR", "Z"], material)
+        }
+    }
+
     func testFinalAdjustmentGlueIsVisibleToLastskipAndAddvspace() throws {
         for (skip, amount, gap) in [(5, 8, 8), (5, 2, 5), (-2, 8, 8)] {
             let doc = try adjusted(#"A\vadjust{\vskip\#(skip)pt}B\par\edef\capture{\the\lastskip}\typeout{BAREN-LAST=\capture}\addvspace{\#(amount)pt}\noindent C\par\noindent D"#)
@@ -533,7 +580,7 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
     }
 
     func testOtherMaterialIsDiagnosedInsteadOfDropped() throws {
-        for material in [#"\kern1pt"#, #"\mark{M}\write16{must-not-ship}"#,
+        for material in [#"\kern1pt\hbox{visible}"#, #"\mark{M}\write16{must-not-ship}"#,
                          #"\write16{must-not-ship}"#, #"\hbox{visible}"#] {
             let input = #"\documentclass{probe}\begin{document}A\vadjust{"# + material + #"}B\end{document}"#
             XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],

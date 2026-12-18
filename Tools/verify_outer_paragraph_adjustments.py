@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare outer paragraph adjustment penalties and glue with pinned original DVI data."""
+"""Compare outer paragraph penalties, glue, kerns and marks with pinned original DVI data."""
 import argparse
 import json
 from pathlib import Path
@@ -14,7 +14,7 @@ FIXTURES = ROOT / 'Tests/Fixtures/outer-paragraph-adjustments'
 BOUNDARIES = {
     **{f'negative/nonpenalty-{kind}.tex':
        'Outer paragraph vertical adjustments support only penalties and plain glue'
-       for kind in ('kern', 'mark', 'write', 'box')},
+       for kind in ('write', 'box')},
     'negative/restricted-hbox.tex': 'Vertical adjustments outside a packed paragraph are unsupported',
     'negative/vertical-mode.tex': 'Vertical adjustments outside a packed paragraph are unsupported',
     'negative/footnote.tex': 'Outer paragraph vertical adjustments with floating material or insertions are unsupported',
@@ -46,15 +46,14 @@ if __name__ == '__main__':
                         fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
                         trace_prefix='BAREN-OUTER-ADJ:', zero_page_cases=expected['zeroPageCases'],
                         require_reference_format=True, latex_engine=args.latex_engine,
-                        scope='Penalty and glue adjustment lists migrate after their actual containing lines in '
-                              'an outer single unframed column. Marks migrate in encounter order with the '
-                              'adjustments; deferred writes stay inside the original line and execute once '
-                              'per actual shipout. Empty lists and multiple penalties are retained without '
-                              'manufacturing blank pages. Leaders, boxes, marks, kerns and writes inside '
-                              'an adjustment list remain unsupported, as do restricted horizontal mode, '
-                              'vertical mode, columns and insertion ownership. '
-                              'Penalties below -10000 that trigger the standard LaTeX special output protocol '
-                              'are diagnosed; an ordinary -10000 forced break and raw custom output remain supported.')
+                        scope='Migrate penalties, glue, kerns and marks after their containing lines in '
+                              'an outer single unframed column. Preserve encounter order and ship delayed '
+                              'writes in the original line once per shipout. Empty lists and consecutive '
+                              'penalties do not manufacture blank pages. Visible boxes, writes within the '
+                              'adjustment, restricted horizontal mode and vertical mode remain unsupported. '
+                              'Columns and insertions allow only supported spacing. Standard LaTeX special '
+                              'output penalties below -10000 remain diagnosed. Ordinary forced breaks and '
+                              'raw custom output retain their separate handling.')
         if args.latex_engine == 'latex':
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected)
         else:

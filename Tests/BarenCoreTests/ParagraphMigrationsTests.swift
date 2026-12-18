@@ -76,6 +76,8 @@ final class ParagraphMigrationsTests: XCTestCase {
         XCTAssertFalse(scope.accepts([rule, guardPenalty, skip, skip]))
         XCTAssertFalse(scope.accepts([rule, guardPenalty, skip]))
         XCTAssertFalse(scope.accepts([skip, .penalty(0)]))
+        XCTAssertFalse(scope.accepts([.kern(0)]))
+        XCTAssertFalse(scope.accepts([skip, .kern(1)]))
         XCTAssertFalse(scope.accepts([]))
     }
 
