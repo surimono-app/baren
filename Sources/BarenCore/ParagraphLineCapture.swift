@@ -27,7 +27,7 @@ struct ParagraphLineCapture {
             localX = x
         case .native(let origin):
             switch fragment.mark {
-            case .footnote?, .float?, .pageMark?:
+            case .enlargement?, .footnote?, .float?, .pageMark?:
                 // placeMark handles these once outside the line box.
                 return
             default:

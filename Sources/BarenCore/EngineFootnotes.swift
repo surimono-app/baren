@@ -227,8 +227,24 @@ struct FootnoteSeparator: Sendable {
 }
 
 extension EngineJob {
-    func insertColumnFootnote(at point: SourcePoint) throws {
+    func insertColumnMaterial(at point: SourcePoint) throws {
         let index = try countIndex()
+        // ltoutput's unstarred enlargement is an insertion with one
+        // negative skip. Its box is consumed, never painted as a note.
+        if index == 200, case .characterConstant(200)? = getMeaning(controlToken("@kludgeins")) {
+            guard !inRestrictedHorizontalBox, verticalBoxLevels.isEmpty,
+                  state.counts[index] == 1000, state.numberedDimensions[index] == 1_073_741_823,
+                  glue(.numbered(index)) == TeXGlue(), state.boxes[index] == nil else {
+                throw fail("Unsupported enlarged-page insertion context", at: point)
+            }
+            let box = try packVerticalBox(.insertion)
+            guard let nodes = box.verticalList, nodes.count == 1,
+                  case .glue(let skip, nil) = nodes[0], box.height == skip.widthSP, box.depth == 0 else {
+                throw fail("An enlarged-page insertion requires a single vertical skip", at: point)
+            }
+            emit(.columnEnlargement(-box.height, point))
+            return
+        }
         guard case let .characterConstant(assigned)? = getMeaning(controlToken("footins")), index == assigned,
               !inRestrictedHorizontalBox, verticalBoxLevels.isEmpty else {
             throw fail("Unsupported insertion class or nested insertion")

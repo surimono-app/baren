@@ -34,6 +34,48 @@ struct PageFlex: Sendable, Equatable {
     }
 }
 
+/// An insertion can freeze the goal even for zero extra space. Store
+/// cumulative values at each cut so an earlier break can carry the suffix.
+struct ColumnEnlargement {
+    struct Request {
+        let amount: Int64
+        let boxes, notes: Int
+        let spacing, shrink: Int64
+        let source: SourcePoint
+
+        func after(_ cut: PageCut) -> Self {
+            // Leading vertical space is discarded before the next topskip.
+            let leading = boxes == cut.boxes
+            return Self(amount: amount, boxes: boxes - cut.boxes, notes: notes - cut.footnotes,
+                        spacing: leading ? 0 : spacing, shrink: leading ? 0 : shrink, source: source)
+        }
+    }
+
+    private(set) var insertions = 0
+    private(set) var extra: Int64 = 0
+    private(set) var split = false
+    var isEmpty: Bool { insertions == 0 }
+
+    mutating func add(_ amount: Int64, to height: Int64, available: Int64, at point: SourcePoint) throws {
+        // A single skip has no internal break. TeX packs the whole
+        // insertion in this case but holds any later ones of that class.
+        guard !split else {
+            throw EngineDiagnostic(point: point, reason: "A further enlargement after a split insertion is unsupported")
+        }
+        split = amount < 0 && -amount > available
+        let next = extra + amount
+        guard abs(next) <= 1_073_741_823, abs(height + next) <= 1_073_741_823 else {
+            throw EngineDiagnostic(point: point, reason: "Enlarged column height is out of range")
+        }
+        insertions += 1
+        extra = next
+    }
+
+    func after(_ prefix: Self) -> Self {
+        Self(insertions: insertions - prefix.insertions, extra: extra - prefix.extra)
+    }
+}
+
 struct PageCut {
     var boxes = 0
     var runs = 0
@@ -43,6 +85,7 @@ struct PageCut {
     var writes = 0
     var marks = 0
     var footnotes = 0
+    var enlargement = ColumnEnlargement()
     var nativeLines = 0
     var nativeNodes = 0
 }
@@ -63,6 +106,7 @@ struct PageCutTranslation {
                 rules: old.rules - cut.rules + prefix.rules, painted: old.painted - cut.painted + prefix.painted,
                 anchors: old.anchors - cut.anchors + prefix.anchors, writes: old.writes - cut.writes + prefix.writes,
                 marks: old.marks - cut.marks + prefix.marks, footnotes: old.footnotes - cut.footnotes,
+                enlargement: old.enlargement.after(cut.enlargement),
                 nativeLines: old.nativeLines - cut.nativeLines, nativeNodes: old.nativeNodes - cut.nativeNodes + nativePrefixDelta)
     }
 }
@@ -197,6 +241,7 @@ struct PageBreakMetrics {
     let maxDepth: Int64
     let shrinkAdjustment: Int64
     let footnoteReserve: Int64
+    var enlargement = ColumnEnlargement()
 
     func total(at box: PageBox) -> Int64 {
         // TeX holds the final depth separately, up to maxdepth.
@@ -209,13 +254,17 @@ struct PageBreakMetrics {
 
     func score(_ point: PageBreakPoint, boxes: [PageBox], footnotes: [ColumnFootnote]) -> Int64 {
         let notes = footnotes.prefix(point.cut.footnotes)
-        let adjustedGoal = goal + (notes.count == footnotes.count ? 0 : footnoteReserve - Self.reservedByNotes(notes))
+        let noteDelta = notes.count == footnotes.count ? 0 : footnoteReserve - Self.reservedByNotes(notes)
+        let adjustedGoal = goal - enlargement.extra + point.cut.enlargement.extra + noteDelta
         var flex = point.trailingFlex
         flex.shrink += shrinkAdjustment
         // Admission of the first insertion checks its shrink order. Its
         // glue enters the page builder exactly once, even with several notes.
         if let skip = notes.first?.skip { flex.addValidated(skip) }
-        let insertionPenalty = notes.last?.insertionPenalty ?? 0
+        // The live column owns the split decision. Its last admission
+        // can be different from the original after a suffix is replayed.
+        let split = enlargement.split && point.cut.enlargement.insertions == enlargement.insertions
+        let insertionPenalty = (notes.last?.insertionPenalty ?? 0) - (split ? PageBreakCost.forbidden : 0)
         // Leading marks and writes can create a cut before the first box.
         if point.cut.boxes == 0 {
             return PageBreakCost.score(total: point.trailingWidth, goal: adjustedGoal,

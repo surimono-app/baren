@@ -117,7 +117,7 @@ struct ParagraphLineContents {
                       !fragment.endsJapaneseBox, !fragment.isInlineMathBoundary,
                       fragment.formula == nil else { return nil }
                 switch fragment.mark {
-                case .footnote?, .float?, .pageMark?: return nil
+                case .enlargement?, .footnote?, .float?, .pageMark?: return nil
                 default: break
                 }
                 // Empty breaker segments are not TeX kern nodes. A real

@@ -407,6 +407,7 @@ extension EngineJob {
             EngineJob.pickupFontDefinitions, EngineJob.floatSuppressionDefinitions, EngineJob.floatOpenerDefinitions,
             EngineJob.plainSpaceAdjustment, EngineJob.deferredHereFloatDefinitions,
             EngineJob.loadedVersionDefinition,
+            Self.pageEnlargementDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         return [
@@ -417,6 +418,20 @@ extension EngineJob {
             TeXReader(file: "<Baren command definitions>", text: EngineJob.commandDefinitionContinuations),
         ]
     }
+
+    // ltoutput.dtx. Append after the other format sources so their
+    // saved token locations stay stable when the command is added.
+    private static let pageEnlargementDefinitions = #"""
+        \count\@kludgeins=1000 \dimen\@kludgeins=1073741823sp
+        \def\enlargethispage{\@ifstar{\@enlargepage{\hbox{\kern\p@}}}{\@enlargepage\@empty}}
+        \def\@enlargepage#1#2{%
+          \@tempskipa#2\relax
+          \ifdim\@tempskipa>.5\maxdimen
+            \errmessage{Suggested extra height dangerously large}%
+          \else\ifdim\vsize<.5\maxdimen
+            \@bsphack\insert\@kludgeins{#1\vskip-\@tempskipa}\@esphack
+          \else\errmessage{Page height already too large}\fi\fi}
+        """#
 
     private func installFormatRegistersAndSymbols() {
         var floatList: [TeXToken] = []
