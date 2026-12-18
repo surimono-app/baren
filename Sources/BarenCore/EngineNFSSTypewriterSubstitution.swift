@@ -43,7 +43,7 @@ extension EngineJob {
     func beginTypewriterBodySubstitution(_ acquisition: NFSSBodyAcquisition) throws {
         try checkTypewriterSubstitutionProgram(acquisition.request)
         let keys = Set([acquisition.request.key, typewriterSubstitutionTarget(acquisition.request).key])
-        guard acquiredBodyFonts.count + keys.filter({ acquiredBodyFonts[$0] == nil }).count <= 4096 else {
+        guard nfssFonts.canRegister(keys) else {
             throw fail("NFSS body font instance limit exceeded")
         }
         var acquisition = acquisition
@@ -52,7 +52,7 @@ extension EngineJob {
         let (name, size) = try nfssSizeRule(specification, at: target.sizeSP,
                                           descriptor: target.fields.joined(separator: "/"))
         let instance = FontInstance(name: String(name), size: size)
-        if !knownNFSSPhysicalFonts.contains(instance) { acquisition.newSubstitutionFont = instance }
+        if !nfssFonts.physical.contains(instance) { acquisition.newSubstitutionFont = instance }
         acquisition.stage = .typewriterSubstitution
         nfssBodyAcquisition = acquisition
         // The source program owns both the nested loader group and its
@@ -81,8 +81,7 @@ extension EngineJob {
         guard font == FontInstance(name: physical.name, size: physical.sizeSP) else {
             throw fail("Changing the typewriter substitution result is unsupported")
         }
-        knownNFSSPhysicalFonts.insert(font)
-        bodyAcquisitionHyphenPolicies[font.name] = (0...255).contains(fontHyphenCharacters[font, default: 45])
+        nfssFonts.recordAcquisition(font, hyphen: fontHyphenCharacters[font, default: 45])
         try rememberExecutedBodyFontCache(acquisition.request.key, font: font)
         acquisition.font = font
         nfssBodyAcquisition = acquisition

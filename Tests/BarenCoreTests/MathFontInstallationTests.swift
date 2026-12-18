@@ -440,7 +440,7 @@ extension MathFontInstallationTests {
             XCTAssertNil(job.lastRecordedMathSizes)
             XCTAssertNil(job.selectedLatinFonts[NFSSSelectionKey(descriptor: face, size: 7 * 65_536)])
             XCTAssertFalse(job.fontIdentifiers.loaded.contains(face + "/7"))
-            XCTAssertFalse(job.knownNFSSPhysicalFonts.contains { $0.name == unavailable })
+            XCTAssertFalse(job.nfssFonts.physical.contains { $0.name == unavailable })
         }
     }
 

@@ -738,7 +738,7 @@ extension EngineJob {
         let name = descriptor + "/" + sizeText
         let symbol = TeXSymbol.control(name)
         if state.nativeNFSSFontCaches.contains(symbol),
-           case .textFont(let font)? = getMeaning(controlToken(name)), acquiredBodyFonts[name] == font {
+           case .textFont(let font)? = getMeaning(controlToken(name)), nfssFonts.body[name] == font {
             // A completed body acquisition has already run its family setup.
             // Its font selector has no user code. The final normal-size font
             // must still equal the physical face saved for this output page.

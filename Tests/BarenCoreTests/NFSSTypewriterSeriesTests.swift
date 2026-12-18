@@ -62,16 +62,16 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
     func testEverySubstitutionCacheKeyRetainsTheInstanceLimit() throws {
         let engine = EngineJob(project: .memory(["main.tex": .text("")]))
         let font = FontInstance(name: "cmtt9", size: 9 * 65536)
-        for index in 0..<4095 { engine.acquiredBodyFonts["prior/\(index)"] = font }
+        for index in 0..<4095 { XCTAssertTrue(engine.nfssFonts.register(font, as: "prior/\(index)")) }
         try engine.rememberNativeBodyFontCache("OT1/cmtt/bx/n/9", font: font)
-        XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
+        XCTAssertEqual(engine.nfssFonts.body.count, 4096)
         XCTAssertThrowsError(try engine.rememberNativeBodyFontCache("OT1/cmtt/m/n/9", font: font)) {
             XCTAssertTrue(String(describing: $0).contains("NFSS body font instance limit exceeded"))
         }
-        XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
+        XCTAssertEqual(engine.nfssFonts.body.count, 4096)
         XCTAssertNil(engine.getMeaning(engine.controlToken("OT1/cmtt/m/n/9")))
         try engine.rememberNativeBodyFontCache("OT1/cmtt/bx/n/9", font: font)
-        XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
+        XCTAssertEqual(engine.nfssFonts.body.count, 4096)
     }
 
     func testExecutedCacheRegistrationPreservesScopedInvalidation() throws {
@@ -83,7 +83,7 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
         engine.beginGroup(.simple, semi: false)
         engine.assign(symbol, .textFont(font), global: true)
         try engine.rememberExecutedBodyFontCache(name, font: font)
-        XCTAssertEqual(engine.acquiredBodyFonts[name], font)
+        XCTAssertEqual(engine.nfssFonts.body[name], font)
         XCTAssertTrue(engine.state.nativeNFSSFontCaches.contains(symbol))
         XCTAssertTrue(engine.saved.allSatisfy { $0.nativeNFSSFontCaches.contains(symbol) })
 
@@ -123,7 +123,7 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
             }
             XCTAssertFalse(engine.state.nativeNFSSFontCaches.contains(symbol))
             XCTAssertTrue(engine.saved.allSatisfy { !$0.nativeNFSSFontCaches.contains(symbol) })
-            XCTAssertEqual(engine.acquiredBodyFonts.count, 1)
+            XCTAssertEqual(engine.nfssFonts.body.count, 1)
             try engine.endGroup(semi: false)
             guard case .textFont(let restored)? = engine.getMeaning(engine.controlToken(name)) else {
                 return XCTFail("The callback's global definition was lost")
@@ -144,7 +144,7 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
         // The current and nearest saved selectors agree; the outer one must
         // still survive when both caller groups eventually close.
         XCTAssertThrowsError(try engine.rememberExecutedBodyFontCache(name, font: font))
-        XCTAssertTrue(engine.acquiredBodyFonts.isEmpty)
+        XCTAssertTrue(engine.nfssFonts.body.isEmpty)
         try engine.endGroup(semi: false)
         try engine.endGroup(semi: false)
         guard case .textFont(let restored)? = engine.getMeaning(engine.controlToken(name)) else {
@@ -157,16 +157,19 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
         let engine = EngineJob(project: .memory(["main.tex": .text("")]))
         let name = "OT1/cmtt/m/n/9", symbol = TeXSymbol.control(name)
         let font = FontInstance(name: "cmtt9", size: 9 * 65536)
-        for index in 0..<4096 { engine.acquiredBodyFonts["prior/\(index)"] = font }
+        for index in 0..<4095 { XCTAssertTrue(engine.nfssFonts.register(font, as: "prior/\(index)")) }
+        let withOneSlot = engine.nfssFonts
+        XCTAssertTrue(engine.nfssFonts.register(font, as: "prior/4095"))
         engine.assign(symbol, .textFont(font), global: true)
         XCTAssertThrowsError(try engine.rememberExecutedBodyFontCache(name, font: font)) {
             XCTAssertTrue(String(describing: $0).contains("NFSS body font instance limit exceeded"))
         }
-        XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
+        XCTAssertEqual(engine.nfssFonts.body.count, 4096)
         XCTAssertFalse(engine.state.nativeNFSSFontCaches.contains(symbol))
-        engine.acquiredBodyFonts.removeValue(forKey: "prior/0")
+        XCTAssertNil(engine.nfssFonts.body[name])
+        engine.nfssFonts = withOneSlot
         try engine.rememberExecutedBodyFontCache(name, font: font)
         try engine.rememberExecutedBodyFontCache(name, font: font)
-        XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
+        XCTAssertEqual(engine.nfssFonts.body.count, 4096)
     }
 }
