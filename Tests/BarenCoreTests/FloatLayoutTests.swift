@@ -18,6 +18,52 @@ final class FloatLayoutTests: XCTestCase {
         ])
     }
 
+    func testInterlinePenaltyInAFloatCannotTriggerTheOuterPageBuilder() throws {
+        for placement in ["h", "t", "b"] {
+            func document(_ penalty: Int) throws -> PageDocument {
+                try compile(#"""
+                \noindent X\par\begin{figure}[\#(placement)]
+                \interlinepenalty=\#(penalty)\relax\noindent A\\B\\C\par
+                \end{figure}\noindent Y\par
+                """#).document
+            }
+            let regular = try document(0)
+            XCTAssertEqual(regular.pages.count, 1)
+            XCTAssertEqual(regular.pages.flatMap(\.runs).map(\.text).sorted(), ["A", "B", "C", "X", "Y"])
+            // The line-number package uses penalties below the ordinary
+            // forced break threshold. Both kinds stay inside the float.
+            for penalty in [-10_000, -32_000, -80_000] {
+                let result = try document(penalty)
+                XCTAssertEqual(result.pages.count, regular.pages.count, placement)
+                let actual = result.pages.flatMap(\.runs)
+                let expected = regular.pages.flatMap(\.runs)
+                XCTAssertEqual(actual.map(\.text), expected.map(\.text), placement)
+                XCTAssertEqual(actual.map(\.xSP), expected.map(\.xSP), placement)
+                XCTAssertEqual(actual.map(\.ySP), expected.map(\.ySP), placement)
+            }
+        }
+    }
+
+    func testColumnHeadingKeepsForcedCuts() throws {
+        let heading = #"\twocolumn[{\interlinepenalty=-32000\relax\noindent A\\B\\C\par}]\noindent X\par"#
+        let result = try compile(heading).document
+        XCTAssertEqual(result.pages.count, 1)
+        XCTAssertEqual(result.pages.flatMap(\.runs).map(\.text).sorted(), ["A", "B", "C", "X"])
+    }
+
+    func testTallFloatCannotBypassTheHeightLimit() {
+        let source = #"\begin{figure}[t]\baselineskip=1500pt\noindent A\\B\\C\par\end{figure}"#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Float exceeds"), String(describing: $0))
+        }
+    }
+
+    func testOrdinaryParagraphKeepsItsForcedPageBreaks() throws {
+        let body = #"\interlinepenalty=-10000\clubpenalty=0\widowpenalty=0\noindent A\\B\\C\par"#
+        let pages = try compile(body).document.pages
+        XCTAssertEqual(pages.map { $0.runs.map(\.text).joined() }, ["A", "B", "C"])
+    }
+
     func testStockFloatReturnsAForbiddenPenaltyAfterItsPlacement() throws {
         let probe = #"\edef\snap{\number\lastnodetype/\number\lastpenalty/\the\lastskip}\typeout{TAIL:\snap}"#
         let before = #"\noindent A\par\vskip6pt plus1pt minus.5pt\relax"#
