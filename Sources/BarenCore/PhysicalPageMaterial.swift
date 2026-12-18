@@ -1,5 +1,18 @@
 import BarenParagraph
 
+// A column can produce zero, one or several physical sheets. Count the
+// pages that remain after removing any provisional paint. Logical page
+// numbers and two-column breaks do not affect this limit.
+enum PhysicalPageLimit {
+    static func allows(_ additional: Int = 1, after existing: Int) -> Bool {
+        existing >= 0 && additional >= 0 && additional <= 4_096 - existing
+    }
+
+    static func check(_ additional: Int = 1, after existing: Int) throws {
+        guard allows(additional, after: existing) else { throw BarenError("Page limit exceeded") }
+    }
+}
+
 extension BarenPage {
     /// Translate the assembled body as one object. Driver whatsits, images
     /// and positions are still represented by rules at this stage. Paint

@@ -99,6 +99,68 @@ final class NativeOutputReturnTests: XCTestCase {
         XCTAssertEqual(job.io.pending.count, 2)
     }
 
+    private func shipped(_ pages: [[String]], returning material: NativeOutputReturn = .prefix([]),
+                         frame: Bool = true, custom: Bool = true) throws -> NativeCustomOutput {
+        let metrics = try TeXFontMetrics(data: Data(PackageResources.barenroman_tfm))
+        let layout = ParagraphLayout(metrics: metrics)
+        let result = pages.map { ids in
+            var page = BarenPage(widthSP: 100, heightSP: 100)
+            page.anchors = ids.map { PageAnchor(id: $0, xSP: 0, ySP: 0) }
+            return page
+        }
+        return NativeCustomOutput(pages: result, returned: material, material: layout,
+            pageNumber: 3, maximumDepth: 2, verticalPageSize: 10,
+            customOutputAt: custom ? source : nil, standardFrameLayout: frame ? layout : nil)
+    }
+
+    func testDeferredClearRequiresAnUnchangedRoutineFrameAndShippedPages() throws {
+        let point = SourcePoint(file: "clear.tex", line: 9, column: 4)
+        let output = try shipped([[], []], returning: .prefix([(.write(3), source)]))
+        let prefix = try output.deferredFloatPrefix(matching: source, at: point)
+        XCTAssertEqual(prefix.map { $0.0.deferredOperationID }, [3])
+        XCTAssertEqual(prefix.map { $0.1 }, [source])
+        XCTAssertThrowsError(try output.deferredFloatPrefix(matching: point, at: point))
+        XCTAssertThrowsError(try output.deferredFloatPrefix(matching: nil, at: point))
+        let standard = try shipped([[]], custom: false)
+        XCTAssertTrue(try standard.deferredFloatPrefix(matching: nil, at: point).isEmpty)
+        XCTAssertThrowsError(try standard.deferredFloatPrefix(matching: source, at: point))
+        let contributions = NativeOutputReturn.contributions([.kern(0)], suffix: [])
+        for invalid in try [shipped([]), shipped([[]], frame: false), shipped([[]], returning: contributions)] {
+            XCTAssertThrowsError(try invalid.deferredFloatPrefix(matching: source, at: point)) {
+                XCTAssertEqual(($0 as? EngineDiagnostic)?.point, point)
+            }
+        }
+    }
+
+    func testPageLimitAllowsZeroOrMultipleAdditionalSheetsWithinCapacity() throws {
+        try PhysicalPageLimit.check(after: 4095)
+        try PhysicalPageLimit.check(2, after: 4094)
+        try PhysicalPageLimit.check(0, after: 4096)
+        for (count, existing) in [(1, 4096), (2, 4095), (Int.max, 1), (-1, 0), (0, -1)] {
+            XCTAssertThrowsError(try PhysicalPageLimit.check(count, after: existing)) {
+                XCTAssertEqual(($0 as? BarenError)?.description, "Page limit exceeded")
+            }
+        }
+    }
+
+    func testDestinationsAreUniqueAcrossAllShippedPagesAndEarlierOutput() throws {
+        var names: Set<String> = ["old"]
+        try shipped([]).registerShippedDestinations(in: &names)
+        try shipped([["first"], [], ["last"]]).registerShippedDestinations(in: &names)
+        XCTAssertEqual(names, ["old", "first", "last"])
+        for pages in [[[""]], [["old"]], [["new", "new"]], [["new"], ["new"]]] {
+            let result = try shipped(pages)
+            var ordinary = names
+            XCTAssertThrowsError(try result.registerShippedDestinations(in: &ordinary)) {
+                XCTAssertTrue($0 is BarenError)
+            }
+            var deferred = names
+            XCTAssertThrowsError(try result.registerShippedDestinations(in: &deferred, deferredAt: source)) {
+                XCTAssertEqual(($0 as? EngineDiagnostic)?.point, self.source)
+            }
+        }
+    }
+
     func testOnlyReinstalledSuffixContributesRebuiltDestinations() throws {
         let metrics = try TeXFontMetrics(data: Data(PackageResources.barenroman_tfm))
         func output(_ returned: NativeOutputReturn, goal: Int64 = 10) -> NativeCustomOutput {

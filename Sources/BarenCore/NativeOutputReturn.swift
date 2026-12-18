@@ -34,6 +34,34 @@ enum NativeOutputReturn {
 }
 
 extension NativeCustomOutput {
+    // A clearpage consumes the whole waiting list. It cannot return a
+    // contribution suffix, change the routine, or discard the final page.
+    @inline(never)
+    func deferredFloatPrefix(matching routine: SourcePoint?, at source: SourcePoint) throws
+        -> [(LayoutMark, SourcePoint)] {
+        guard case let .prefix(prefix) = returned, customOutputAt == routine,
+              standardFrameLayout != nil, !pages.isEmpty else {
+            throw EngineDiagnostic(point: source, reason: "Unsupported returned material in deferred float output")
+        }
+        return prefix
+    }
+
+    /// The caller has already removed its provisional destinations. Insert
+    /// only the physical occurrences, including moves across page boundaries.
+    func registerShippedDestinations(in names: inout Set<String>, deferredAt source: SourcePoint? = nil) throws {
+        for page in pages {
+            for anchor in page.anchors {
+                guard !anchor.id.isEmpty, names.insert(anchor.id).inserted else {
+                    if let source {
+                        throw EngineDiagnostic(point: source,
+                            reason: "Empty or duplicate destination in deferred float output: " + anchor.id)
+                    }
+                    throw BarenError("Empty or duplicate destination in custom native output: " + anchor.id)
+                }
+            }
+        }
+    }
+
     /// Only destinations in the reinstalled suffix are registered again.
     /// A mark prefix leaves the ordinary carried column in control of them.
     func rebuiltDestinations(hasCarriedNotes: Bool) throws -> [String]? {
