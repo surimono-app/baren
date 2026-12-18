@@ -409,6 +409,7 @@ extension EngineJob {
             TeXReader(file: "<Baren kernel>", text: prelude),
             TeXReader(file: "<Baren expl3 list support>", text: listSupport),
             TeXReader(file: "<Baren kernel>", text: formatDefinitions, firstLine: templateLine),
+            TeXReader(file: "<Baren vertical space>", text: EngineJob.verticalSpaceDefinitions),
             TeXReader(file: "<Baren command definitions>", text: EngineJob.commandDefinitionContinuations),
         ]
     }
