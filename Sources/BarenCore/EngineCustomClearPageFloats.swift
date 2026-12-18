@@ -135,6 +135,22 @@ extension EngineJob {
         queue.checks += 1
     }
 
+    // ltoutput.dtx, adapted for Baren under LPPL-1.3c-or-later.
+    // A class may run the rejection branch itself inside its output box.
+    // Promote only h and !h. The box count survives the output group while
+    // the scratch count and warning prefix retain their ordinary TeX scope.
+    static let deferredHereFloatDefinitions = #"""
+    \def\@resethfps{%
+      \let\reserved@a\@empty
+      \ifnum\@fpstype=\@ne
+        \def\reserved@a{!}\@fpstype 17 %
+      \fi
+      \ifnum\@fpstype=17 %
+        \global\advance\count\@currbox\tw@
+        \@latex@warning@no@line{`\reserved@a h' float specifier changed to `\reserved@a ht'}%
+      \fi}
+    """#
+
     // ltoutput.dtx: the real list program runs in the live output group,
     // including the slot, height and type checks that reserve the next column.
     static let nextFloatColumnDefinitions = #"""

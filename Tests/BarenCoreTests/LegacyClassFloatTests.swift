@@ -19,6 +19,53 @@ final class LegacyClassFloatTests: XCTestCase {
         ], fontProfile: .computerModern, engineProfile: engine)
     }
 
+    func testClassMayPromoteADeferredHereFloatInsideAnOutputBox() throws {
+        // The type occupies the high bits. Only h and !h gain t; neither
+        // the local scratch count nor its warning prefix escapes the box.
+        for (placement, during, flags, prefix) in [
+            (1, 17, 35, "!"), (17, 17, 51, ""), (3, 3, 35, nil),
+            (19, 19, 51, nil), (18, 18, 50, nil), (24, 24, 56, nil)
+        ] as [(Int, Int, Int, String?)] {
+            let doc = try compile(#"""
+            \chardef\@currbox=47 \count47=\#(32 + placement)\relax
+            \@fpstype=27 \def\reserved@a{Z}%
+            \def\@latex@warning@no@line#1{\typeout{PFX:warning:\reserved@a:\the\count47}}%
+            \setbox4\vbox{\@setfloattypecounts\@resethfps
+              \typeout{PFX:during:\the\@fpstype:\the\count47}}%
+            \typeout{PFX:after:\the\@fpstype:\the\count47:\reserved@a}\noindent A
+            """#)
+            var expected = prefix.map { ["PFX:warning:\($0):\(flags)"] } ?? []
+            expected += ["PFX:during:\(during):\(flags)", "PFX:after:27:\(flags):Z"]
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, expected, "\(placement)")
+        }
+    }
+
+    func testNativeDeferralDoesNotSkipAChangedPlacementHelper() throws {
+        for (placement, name) in [("h", "@resethfps"), ("t", "@resethfps"),
+                                  ("h", "@latex@warning@no@line"), ("!h", "@latex@warning"),
+                                  ("h", "GenericWarning")] {
+            XCTAssertThrowsError(try compile(#"""
+            \expandafter\def\csname \#(name)\endcsname{\typeout{PFX:changed}}%
+            \noindent A\par\global\@colroom=1pt\global\@topnum=0\relax
+            \begin{figure}[\#(placement)]\noindent F\end{figure}
+            \noindent B
+            """#)) {
+                XCTAssertTrue(String(describing: $0).contains("Changed \(name)"), "\($0)")
+            }
+        }
+    }
+
+    func testDeferredTopFloatDoesNotConsultTheHereWarning() throws {
+        let doc = try compile(#"""
+        \def\@latex@warning@no@line#1{\typeout{PFX:changed}}%
+        \noindent A\par\global\@colroom=1pt\global\@topnum=0\relax
+        \begin{figure}[t]\noindent F\end{figure}
+        \noindent B
+        """#)
+        XCTAssertFalse(doc.messages.contains("PFX:changed"))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined().filter { $0 == "F" }, "F")
+    }
+
     func testInTextFloatConsumesTheHeldKernOnceBeforeReturningToVerticalMode() throws {
         // latex and pdflatex, 10pt article. The first \par contributes only
         // the first kern and the previous box's depth. The float consumes

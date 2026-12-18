@@ -1,6 +1,16 @@
 extension EngineJob {
     func deferNativeFloatRegister(_ register: NativeFloatRegister, at source: SourcePoint) throws {
+        // A replacement can perform observable work even when the
+        // placement already includes a top or bottom alternative.
+        guard try hasKernelMeaning(controlToken("@resethfps"), named: "@resethfps") else {
+            throw fail("Changed @resethfps in native float deferral is unsupported", at: source)
+        }
         guard register.placement != register.deferredPlacement else { return }
+        for name in ["@latex@warning@no@line", "@latex@warning", "GenericWarning"] {
+            guard try hasKernelMeaning(controlToken(name), named: name) else {
+                throw fail("Changed \(name) in native float deferral is unsupported", at: source)
+            }
+        }
         guard state.counts[register.number] == register.placement,
               case .characterConstant(register.number)? = getMeaning(register.tokens[1]) else {
             throw fail("A waiting float register has changed", at: source)
