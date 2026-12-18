@@ -281,6 +281,9 @@ struct NativeCustomOutput {
     let pageNumber: Int64
     let maximumDepth: Int64
     let verticalPageSize: Int64
+    // The chosen column already owns any selected insertions. Apply the
+    // setting restored at output group exit only when the builder resumes.
+    let holdingInserts: Int64
     let customOutputAt: SourcePoint?
     @ColumnSnapshot var standardFrameLayout: ParagraphLayout? = nil
 }

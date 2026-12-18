@@ -61,7 +61,7 @@ extension EngineJob {
         }
         switch measurement.target {
         case .dimension(let register): try setDimension(register, amount, global: measurement.global)
-        case .glue(let register): storeGlue(register, TeXGlue(widthSP: amount), global: measurement.global)
+        case .glue(let register): try assignGlue(register, TeXGlue(widthSP: amount), global: measurement.global)
         }
     }
 }

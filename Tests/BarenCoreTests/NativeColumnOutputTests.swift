@@ -553,6 +553,35 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.ySP), [10_110_239, 43_606_649])
     }
 
+    func testCustomOutputChangesInsertionHandlingForTheNextColumnOnly() throws {
+        func changing(_ initial: Int, to next: Int, global: Bool = true) throws -> PageDocument {
+            let prefix = global ? #"\global"# : ""
+            let setup = #"""
+            \newtoks\originaloutput\originaloutput=\output
+            \holdinginserts=\#(initial)\relax
+            \output{\#(prefix)\holdinginserts=\#(next)\relax\global\output\originaloutput\shipout\box255}
+            """#
+            return try footnoteColumn(before: setup, body: #"\noindent A\newpage\noindent B\chapterNote{X}"#)
+        }
+        // The change escapes the output group and affects the resumed
+        // page builder, including a return to the saved standard routine.
+        let placed = try changing(1, to: 0)
+        XCTAssertEqual(placed.pages.map { $0.runs.map(\.text).joined() }, ["A", "BX"])
+        XCTAssertEqual(placed.messages.filter { $0.hasPrefix("SHIP=") }, ["SHIP=X/1"])
+        XCTAssertThrowsError(try changing(0, to: 1)) { error in
+            XCTAssertTrue(String(describing: error).contains("separate ownership handoff"), "\(error)")
+        }
+        // A local change must be undone before the next column, whether
+        // that means placing the note or retaining the ownership check.
+        let restored = try changing(0, to: 1, global: false)
+        XCTAssertEqual(restored.pages.map { $0.runs.map(\.text).joined() }, ["A", "BX"])
+        XCTAssertEqual(restored.pages.flatMap(\.runs).map(\.ySP), placed.pages.flatMap(\.runs).map(\.ySP))
+        XCTAssertEqual(restored.messages.filter { $0.hasPrefix("SHIP=") }, ["SHIP=X/1"])
+        XCTAssertThrowsError(try changing(1, to: 0, global: false)) { error in
+            XCTAssertTrue(String(describing: error).contains("separate ownership handoff"), "\(error)")
+        }
+    }
+
     func testMissingOrRetainedInsertionRegistersAreNotSilentlyDiscarded() throws {
         for (setup, action, diagnostic) in [
             (#"\setbox\footins=\vbox{\hbox{Existing}}"#, "", "original insertion boxes"),

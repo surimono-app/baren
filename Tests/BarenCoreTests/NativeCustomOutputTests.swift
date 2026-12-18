@@ -503,6 +503,78 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testChangedInsertionModeReachesTheUnselectedSuffix() throws {
+        let setup = #"""
+        \def\chapterNote#1{\insert\footins{\hbox{#1\write16{PFX:SHIP:#1/\thepage}}}}
+        \def\footnoterule{\kern-3pt\hrule width36pt height1pt\kern2pt}
+        \skip\footins=10pt \dimen\footins=100pt \holdinginserts=1\relax
+        """#
+        let routine = #"\typeout{PFX:first:\number\outputpenalty:\the\holdinginserts}"#
+            + #"\global\output\SavedOutput\global\holdinginserts=0\relax"#
+        // The note is already on the contribution list when the builder
+        // chooses the earlier penalty. It belongs to the following page.
+        let body = #"\global\vsize=31pt \global\@colht=\vsize \global\@colroom=\vsize "#
+            + #"\noindent A\par\penalty-500 \noindent B\chapterNote{X}\par\noindent C\par\noindent D\par"#
+        let doc = try compile(body, routine: routine + #"\shipout\box255"#, setup: setup)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "BX", "CD"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.ySP), [5_391_647, 8_865_055, 9_968_243, 8_865_055, 9_651_487])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:first:-500:1", "PFX:SHIP:X/1"])
+
+        // A selected insertion must not disappear when the routine
+        // returns the column. That ownership transfer is still unsupported.
+        XCTAssertThrowsError(try compile(#"\noindent A\chapterNote{X}\newpage\noindent B"#,
+                                         routine: routine + #"\unvbox255"#, setup: setup)) {
+            XCTAssertTrue(String(describing: $0).contains("footnote insertion has no native column node handoff"), "\($0)")
+        }
+    }
+
+    func testDetachedFloatSkipAssignmentsDoNotMoveSubsequentStockFloats() throws {
+        func positions(_ placement: String, base: Int, local: Bool) throws -> [Int64] {
+            let setup = #"""
+            \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+            \newenvironment{figure}{\@float{figure}}{\end@float}
+            \@fptop=\#(base)pt\textfloatsep=\#(base)pt\relax
+            """#
+            let body = #"\noindent A\newpage\begin{figure}[\#(placement)]\noindent F\end{figure}\noindent B\clearpage"#
+            let change = local ? #"\@fptop=51pt\textfloatsep=61pt"# : ""
+            let routine = change + #"\global\output\SavedOutput\shipout\box255"#
+            let pages = try compile(body, routine: routine, setup: setup).pages
+            XCTAssertEqual(pages.map { $0.runs.map(\.text).joined() }, placement == "p" ? ["A", "B", "F"] : ["A", "FB"])
+            return pages.flatMap(\.runs).map(\.ySP)
+        }
+
+        // A float page reads @fptop, while a top float displaces the text
+        // below it by textfloatsep. Check that both controls are observable.
+        for placement in ["p", "t"] {
+            let reference = try positions(placement, base: 2, local: false)
+            XCTAssertEqual(try positions(placement, base: 2, local: true), reference)
+            let shifted = try positions(placement, base: 32, local: false)
+            XCTAssertEqual(try XCTUnwrap(shifted.last) - XCTUnwrap(reference.last), 30 * 65_536)
+        }
+    }
+
+    func testCustomOutputRestoresFloatSkipsButKeepsGlobalInsertionChanges() throws {
+        let setup = #"\holdinginserts=0\relax\@fptop=2pt\relax"#
+        let body = #"\noindent A\write16{PFX:w:\the\holdinginserts:\number\@fptop}\newpage"#
+            + #"\typeout{PFX:t:\the\holdinginserts:\number\@fptop}\noindent B\newpage\noindent C"#
+        let read = #"\typeout{PFX:o:\number\outputpenalty:\the\holdinginserts:\number\@fptop}"#
+        let routine = read + #"\ifnum\holdinginserts>0 \global\holdinginserts=0 \else\global\holdinginserts=1 \fi"#
+            + #"\@fptop=3pt\relax\begingroup\@fptop=4pt\relax\endgroup"# + read + #"\shipout\box255"#
+        let doc = try compile(body, routine: routine, setup: setup)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "B", "C"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10000:0:131072", "PFX:o:-10000:1:196608", "PFX:w:1:196608", "PFX:t:1:131072",
+            "PFX:o:-10000:1:131072", "PFX:o:-10000:0:196608",
+            "PFX:o:-10000:0:131072", "PFX:o:-10000:1:196608"
+        ])
+        for assignment in [#"\global\@fptop=3pt"#, #"\global\skip43=3pt"#,
+                           #"\global\advance\@fptop by1pt"#, #"\globaldefs=1\@fptop=2pt"#] {
+            XCTAssertThrowsError(try compile(body, routine: assignment + #"\relax\shipout\box255"#, setup: setup)) {
+                XCTAssertTrue(String(describing: $0).contains("Outer layout material"), String(describing: $0))
+            }
+        }
+    }
+
     func testPrivateSkipMeasurementsSurviveOnlyGlobalOutputAssignments() throws {
         let setup = #"\newskip\Maximum\Maximum=2pt\newskip\Scratch\Scratch=3pt"#
         let routine = #"""

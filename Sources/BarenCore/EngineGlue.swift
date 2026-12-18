@@ -18,6 +18,11 @@ enum GlueRegister: Hashable {
     case parameter(String)
     case muNumbered(Int)
     case muParameter(String)
+    var floatSkipIndex: Int? {
+        if case .numbered(let index) = self, (38...48).contains(index) { return index }
+        return nil
+    }
+
     var isMu: Bool {
         switch self { case .muNumbered, .muParameter: return true; default: return false }
     }
@@ -71,6 +76,16 @@ extension EngineJob {
         return gap.glue(baseline: baseline, lineSkip: glue(.parameter("lineskip")))
     }
 
+    // Check scope while it is still known. A detached output layout
+    // can consume local float skips and their restorations, but cannot
+    // update the suspended builder's skip table on a global assignment.
+    func assignGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) throws {
+        if global, isRunningNativeCustomOutput, register.floatSkipIndex != nil {
+            throw fail("Outer layout material from a custom native output routine is unsupported")
+        }
+        storeGlue(register, value, global: global)
+    }
+
     func storeGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) {
         installGlue(register, value.forAssignment, global: global)
     }
@@ -83,7 +98,7 @@ extension EngineJob {
 
     private func installGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) {
         runningPagePacking?.recordGlue(register, global: global)
-        if document, case .numbered(let index) = register, (38...48).contains(index) {
+        if document, let index = register.floatSkipIndex {
             if !global && !saved.isEmpty { localFloatGlue[saved.count, default: []].insert(index) }
             emit(.floatGlue(index, value))
         }
@@ -378,7 +393,7 @@ extension EngineJob {
         let value: TeXGlue
         if command == "advance" { value = try addGlue(old, readGlue(mu: register.isMu)) }
         else { value = try scaledGlue(old, factor: Int64(integer()), divide: command == "divide") }
-        storeGlue(register, value, global: global)
+        try assignGlue(register, value, global: global)
     }
 
     // An argument to setlength is a closed token list. Scanning in isolation

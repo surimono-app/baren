@@ -109,7 +109,7 @@ final class NativeOutputReturnTests: XCTestCase {
             return page
         }
         return NativeCustomOutput(pages: result, returned: material, material: layout,
-            pageNumber: 3, maximumDepth: 2, verticalPageSize: 10,
+            pageNumber: 3, maximumDepth: 2, verticalPageSize: 10, holdingInserts: 0,
             customOutputAt: custom ? source : nil, standardFrameLayout: frame ? layout : nil)
     }
 
@@ -165,7 +165,8 @@ final class NativeOutputReturnTests: XCTestCase {
         let metrics = try TeXFontMetrics(data: Data(PackageResources.barenroman_tfm))
         func output(_ returned: NativeOutputReturn, goal: Int64 = 10) -> NativeCustomOutput {
             NativeCustomOutput(pages: [], returned: returned, material: ParagraphLayout(metrics: metrics),
-                               pageNumber: 1, maximumDepth: 2, verticalPageSize: goal, customOutputAt: nil)
+                               pageNumber: 1, maximumDepth: 2, verticalPageSize: goal,
+                               holdingInserts: 0, customOutputAt: nil)
         }
         XCTAssertNil(try output(.prefix([])).rebuiltDestinations(hasCarriedNotes: true))
         let returned = NativeOutputReturn.contributions([.mark(.anchor("new"), source)],
