@@ -717,6 +717,57 @@ final class ClassLoaderTests: XCTestCase {
         }
     }
 
+    func testOneShotVersionSelectorEndsWithItsOwnPackageEvenWithoutADate() throws {
+        let result = try evaluate(#"""
+        \documentclass{baren}\makeatletter
+        \usepackage{once}
+        \@ifpackagelater{once}{2024/05/01}{\def\destination{top}}{\def\destination{bottom}}
+        \typeout{link=\destination}
+        \begin{document}X\end{document}
+        """#, ["once.sty": #"""
+        \ProvidesPackage{once}[2024-05-01]
+        \AtEndOfPackage{\typeout{end}}
+        \let\saved@test\@ifl@ter
+        \def\@ifl@ter#1#2#3#4#5{\typeout{check=#2.#1[#3]}\let\@ifl@ter\saved@test}
+        """#])
+        XCTAssertEqual(result.messages, ["end", "check=once.sty[]", "link=top"])
+    }
+
+    func testPhysicalVersionSelectorsSeeNestedNamesAndDecideWarnings() throws {
+        let result = try evaluate(#"""
+        \documentclass{host}[2023/01/02]
+        \begin{document}X\end{document}
+        """#, [
+            "host.cls": #"""
+            \ProvidesClass{host}[2023/01/02]
+            \let\saved@test\@ifl@ter
+            \def\@ifl@ter#1#2#3{\typeout{check=#2.#1[#3]}\saved@test#1{#2}{#3}}
+            \RequirePackage{inside}[2024/11/02]
+            \typeout{back=\@currname}
+            """#,
+            "inside.sty": #"""
+            \ProvidesPackage{inside}[2024/11/01]
+            \AtEndOfPackage{\expandafter\def\csname ver@inside.sty\endcsname{2024-11-02}}
+            """#
+        ])
+        XCTAssertEqual(result.messages, ["check=inside.sty[2024/11/02]", "back=host", "check=host.cls[2023/01/02]"])
+    }
+
+    func testMinimumDateReportsTheFinalVersionOnce() throws {
+        let result = try evaluate(#"""
+        \documentclass{baren}\usepackage{updated}[2024/11/02]
+        \begin{document}X\end{document}
+        """#, ["updated.sty": #"""
+        \ProvidesPackage{updated}[2024/11/02]
+        \AtEndOfPackage{\expandafter\def\csname ver@updated.sty\endcsname{2024-11-01}}
+        """#])
+        XCTAssertEqual(result.messages.count, 1)
+        let warning = try XCTUnwrap(result.messages.first)
+        XCTAssertTrue(warning.contains("updated.sty"))
+        XCTAssertTrue(warning.contains("2024/11/02"))
+        XCTAssertTrue(warning.contains("2024-11-01"))
+    }
+
     func testFormatAndDeclaredFileDates() throws {
         let result = try evaluate(#"\documentclass{outer}[2030/01/01]\begin{document}X\end{document}"#, [
             "outer.cls": #"\NeedsTeXFormat{LaTeX2e}[2024/11/01]\NeedsTeXFormat{LaTeX2e}[2024-11-02]\ProvidesClass{outer}[2024/04/01 sample]\typeout{VER=\csname ver@outer.cls\endcsname}"#

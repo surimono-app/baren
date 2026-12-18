@@ -545,7 +545,13 @@ extension EngineJob {
         loader.pendingFiles.append((file, loader.filenameContexts.count))
         var tokens = [controlToken("@pushfilename"), controlToken("xdef"), controlToken("@currname")]
         tokens += braceKeyArgument(literalTokens(file.basename))
-        tokens += [controlToken("baren@startfile"), controlToken("@popfilename"), controlToken("baren@finishfilename")]
+        tokens += [controlToken("baren@startfile"), controlToken("baren@checkloadedversion")]
+        let date = file.minimum.flatMap { $0.hasPrefix("=") ? nil : $0 } ?? ""
+        if !date.isEmpty, releaseDate(date) == nil {
+            throw fail("Invalid class or package release date: " + date)
+        }
+        tokens += braceKeyArgument(literalTokens(date))
+        tokens += [controlToken("@popfilename"), controlToken("baren@finishfilename")]
         try push(tokens)
     }
 
@@ -617,7 +623,6 @@ extension EngineJob {
                 if let value = getMeaning(current) { assign(.control(field + alias), value, global: true) }
             }
         }
-        try checkVersion(file.identity, minimum: file.minimum)
         if file.identity == "graphics.sty" { captureGraphicsTransforms() }
     }
 
