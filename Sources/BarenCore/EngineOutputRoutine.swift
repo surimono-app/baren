@@ -403,6 +403,14 @@ extension EngineJob {
         try appendUnboxedVerticalNodes(handoff.contributions, restoringPreviousDepth: handoff.previousDepth, at: source)
     }
 
+    // Only consult the ordinary page builder after checking explicit
+    // output and the pending contribution list. A custom routine may
+    // have returned material the ordinary builder has never seen.
+    var standardOutputListTail: VerticalContributionTail.Node? {
+        guard !explicitOutput.tracksListTail, state.customOutputAt == nil else { return nil }
+        return pageProbe?.standardVerticalTail
+    }
+
     var explicitOutputListTail: ExplicitOutputListTail? {
         guard explicitOutput.tracksListTail, explicitOutput.activeDimensions == nil,
               !inMathMode, !scanningInternalVerticalList, !inRestrictedHorizontalBox,

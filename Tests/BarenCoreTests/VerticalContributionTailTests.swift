@@ -66,6 +66,19 @@ final class VerticalContributionTailTests: XCTestCase {
         XCTAssertEqual(tail.before(.removeLastGlue(point)), .proceed)
     }
 
+    func testUnknownKernAndKnownEmptyTailAreDistinct() {
+        typealias Node = VerticalContributionTail.Node
+        XCTAssertNil(Node(nil).standardKern)
+        XCTAssertNil(Node(12).standardKern)
+        XCTAssertEqual(Node(-1).standardKern, 0)
+        let kern = Node(12, penalty: 42, kern: -5)
+        XCTAssertEqual(kern.standardKern, -5)
+        XCTAssertEqual(kern.standardPenalty, 0)
+        let penalty = Node(13, penalty: 42, kern: -5)
+        XCTAssertEqual(penalty.standardKern, 0)
+        XCTAssertEqual(penalty.standardPenalty, 42)
+    }
+
     func testPendingBoxKeepsItsCapturedNodeType() {
         let tail = VerticalContributionTail()
         func type(_ box: StoredHorizontalBox?) -> Int? {
