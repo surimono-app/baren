@@ -310,6 +310,21 @@ final class HyperrefMaterialTests: XCTestCase {
         _ = try doc.classicDVI()
     }
 
+    func testParagraphFormulaAndVerticalMarkersFollowShipoutAcrossModes() throws {
+        let doc = try compile(#"""
+        \setup\setbox0=\vbox{\ptarget{X}\hbox{discard}}
+        \setbox0=\vbox{\ptarget{C}\hbox{tail}}
+        \setbox1=\hbox{$x\ptarget{B}$}
+        \noindent A\ptarget{A}\box1\par\newpage\box0
+        """#)
+        let markers = doc.pages.map { page in
+            page.rules.compactMap(\.dviHyperref).filter { $0.kind == .destination }.compactMap(\.nameHex)
+        }
+        XCTAssertEqual(markers, [["41", "42"], ["43"]])
+        XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.page), [1, 1, 2])
+        XCTAssertNoThrow(try doc.classicDVI())
+    }
+
     func testRepeatedMathDestinationUsesTheLastShippedCopy() throws {
         let doc = try compile(#"\setup\setbox0=\hbox{$x\ptarget{eq}$}\noindent\copy0\newpage\noindent\box0"#)
         XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.page), [2])

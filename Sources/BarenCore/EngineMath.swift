@@ -500,26 +500,7 @@ extension EngineJob {
             }
             if name == "special" {
                 guard deferredOperations.count < 65_536 else { throw fail("Deferred math operation limit exceeded") }
-                let payload = try specialPayload(at: token)
-                let operation: DeferredMathOperation
-                if payload.isEmpty {
-                    guard !isPackingRunningHead else {
-                        throw fail("An empty special in a running head is unsupported", at: token.point)
-                    }
-                    operation = .emptySpecial
-                } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: token.point) {
-                    guard !isPackingRunningHead else {
-                        throw fail("A hyperref position in a running head is unsupported", at: token.point)
-                    }
-                    operation = .hyperref(value)
-                } else if let value = try pageSpecial(payload, at: token.point) {
-                    switch value {
-                    case .paper(let paper): operation = .paper(paper)
-                    case .view(let view): operation = .view(view)
-                    }
-                } else {
-                    throw fail("Unsupported math special: " + String(payload.prefix(160)), at: token.point)
-                }
+                let operation = try readMathSpecial(token)
                 fragment = "\\barenio " + String(deferredOperations.count) + " "
                 deferredOperations.append(operation)
             } else if name == "pdfsavepos" || name == "write" || name == "openout" || name == "closeout" {
