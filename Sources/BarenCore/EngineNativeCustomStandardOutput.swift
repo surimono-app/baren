@@ -97,7 +97,7 @@ extension EngineJob {
         }
         let register = try scanArgument([controlToken("@outputbox")]) { try countIndex() }
         let box = state.boxes[register]
-        guard box == nil || box!.depth > -65_536_000 else {
+        guard box == nil || box!.depth > InterlineGap.ignoredDepth else {
             throw fail("Returned native column depth at or below -1000pt is unsupported")
         }
         var recovered: [Int: String] = [:]

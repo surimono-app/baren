@@ -11,7 +11,7 @@ struct ColumnBodyPosition {
     var processedNativeSourceSpacing = false
 
     func previousDepth(override: Int64?) -> Int64 {
-        override ?? previousLine?.depth ?? (-1000 * scaledPointsPerPoint)
+        override ?? previousLine?.depth ?? InterlineGap.ignoredDepth
     }
 
     func translated(by offset: Int64) -> Self {
