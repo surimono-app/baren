@@ -255,7 +255,7 @@ struct ParagraphLayout {
     // Unboxing appends after every pending node. Move them together only
     // when the entire prefix can be represented on an empty custom page.
     var canTransferPrefixBeforeUnboxing: Bool {
-        !pendingMarks.isEmpty && !placedFloats.hasMargins && canCaptureEmptyCustomClearPage
+        !pendingMarks.isEmpty && !placedFloats.hasMargins && clearPageBlocker(allowDeferred: false) == nil
     }
 
     var canCaptureEmptyCustomClearPage: Bool { emptyCustomClearPageBlocker == nil }
@@ -269,7 +269,9 @@ struct ParagraphLayout {
             && canCaptureEmptyCustomClearPage
     }
 
-    var emptyCustomClearPageBlocker: String? { clearPageBlocker(allowDeferred: false) }
+    var emptyCustomClearPageBlocker: String? {
+        clearPageBlocker(allowDeferred: false, allowLeadingDestination: true)
+    }
 
     private var pendingColumnFloats: PendingColumnFloats {
         PendingColumnFloats(top: placedFloats.top, bottom: placedFloats.bottom, deferred: deferredFloats)
@@ -283,7 +285,7 @@ struct ParagraphLayout {
     var deferredFloatDestinations: [String] { pendingColumnFloats.destinations }
     var deferredFloatTransferProblem: EngineDiagnostic? { pendingColumnFloats.transferProblem }
 
-    private func clearPageBlocker(allowDeferred: Bool) -> String? {
+    private func clearPageBlocker(allowDeferred: Bool, allowLeadingDestination: Bool = false) -> String? {
         if nativeSource.hasPending { return "pending native source contributions" }
         if horizontalMode || !boxes.isEmpty || (!needPage && hasBody) { return "paragraph or page boxes" }
         if (!allowDeferred && !pendingColumnFloats.isEmpty) || !spanningTop.isEmpty
@@ -296,6 +298,9 @@ struct ParagraphLayout {
                 if case .object = special.body { continue }
                 return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
             case .dviPaper, .documentView: continue
+            // Only a prefix before the first box transfers both views
+            // of this node. A retained top skip already has a position.
+            case .leadingDestination(_, afterTopSpace: nil) where allowLeadingDestination && needPage: continue
             case .anchor, .leadingDestination: return "a destination anchor; pending nodes: " + emptyCustomOutputPendingKinds
             default: return "a layout mark; pending nodes: " + emptyCustomOutputPendingKinds
             }
@@ -330,15 +335,25 @@ struct ParagraphLayout {
     // behind can make a later float replay a write from a clearpage.
     private mutating func detachPendingMarks() {
         guard !pendingMarks.isEmpty else { return }
+        // The name belongs to the detached node until it reaches a
+        // physical page. The output routine can return or discard it.
         if boxes.isEmpty, needPage || pages.isEmpty {
+            var leading = Set<String>()
+            for mark in pendingMarks {
+                if case .leadingDestination(let name, afterTopSpace: nil) = mark {
+                    leading.insert(name)
+                    anchorNames.remove(name)
+                }
+            }
             // Empty-column transfers validate the entire pending prefix.
             // A carried prefix can also have non-discardable native nodes.
-            // Keep insertions and destinations under their own ownership.
+            // Keep insertions and unrelated destinations under their own ownership.
             nativeColumnNodes.removeAll { node in
                 guard case .mark(let mark, _) = node else { return false }
                 switch mark {
                 case .pageMark(.tex), .write, .savePosition, .color, .positionedSpecial,
                      .pgf, .dviPaper, .documentView: return true
+                case .anchor(let name): return leading.contains(name)
                 default: return false
                 }
             }
@@ -351,6 +366,8 @@ struct ParagraphLayout {
         for mark in pendingMarks {
             switch mark {
             case .pageMark(.tex(let value)): nodes.append(.mark(value, source))
+            case .leadingDestination(let name, afterTopSpace: nil):
+                nodes.append(.destination(name, source, sourcePDFBox: true))
             case .write(let id): nodes.append(.deferredIO(id, savesPosition: false, source))
             case .savePosition(let id): nodes.append(.deferredIO(id, savesPosition: true, source))
             case .positionedSpecial(let value): nodes.append(.positionedSpecial(value, source))

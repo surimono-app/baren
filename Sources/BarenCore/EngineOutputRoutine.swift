@@ -566,6 +566,11 @@ extension EngineJob {
                 } else {
                     try savePageDiscard(item)
                 }
+            // An unpositioned vertical destination can move through the
+            // empty clearpage callback. Label/write ownership and arbitrary
+            // output programs still require a separate handoff.
+            case .destination(_, _, true) where explicitOutput.clearingEmptyPage:
+                explicitOutput.page.append(item)
             case .destination:
                 throw fail("A destination in a custom output page is unsupported")
             case .mark, .deferredIO, .color, .positionedSpecial, .pageSpecial, .pgfDeclaration:
