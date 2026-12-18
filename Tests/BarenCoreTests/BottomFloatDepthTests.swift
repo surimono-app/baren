@@ -219,6 +219,59 @@ final class BottomFloatDepthTests: XCTestCase {
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABX", "HY", "DG"])
     }
 
+    func testCarriedCallerRereadsTheClassSkipAfterThePageWasOutput() throws {
+        let x = #"\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}"#
+        let y = #"\insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}}"#
+        let cases = [(38, x, 1_518_252, 1_256_108, 0), (48, x + y, 1_725_784, 1_463_640, 0),
+                     (38, x, 1_518_252, 1_256_108, 1), (48, x + y, 1_725_784, 1_463_640, 2)]
+        for (height, notes, old, new, holding) in cases {
+            let doc = try compile(#"""
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}A\#(notes)B\par
+                \typeout{PFX:start=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+                \topskip=13pt\relax\skip\footins=12pt minus2pt\relax
+                \holdinginserts=\#(holding)\relax
+                \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+                \noindent D\par\typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+                \holdinginserts=0\relax\noindent G\par
+                """#, height: height, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            let events = ["PFX:start=1/2228224/\(old)/65536", "PFX:before=1/2228224/\(old)/65536",
+                          "PFX:next=2/1638400/\(new)/131072", "PFX:X=2"]
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, events + (height == 48 ? ["PFX:Y=2"] : []))
+        }
+    }
+
+    func testLargerSkipAfterMovingALineHoldsOnlyTheThirdInsertion() throws {
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}%
+            \insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}}\insert\footins{\hbox{Z\write16{PFX:Z=\thepage}}}B\par
+            \topskip=13pt\relax\skip\footins=12pt minus2pt\relax
+            \noindent D\par\typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+            \noindent G\par
+            """#, height: 36, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABXY", "DZ", "G"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:X=2", "PFX:Y=2", "PFX:next=3/851968/1125036/131072", "PFX:Z=3"])
+    }
+
+    func testMovedLineChecksClassScalingAndHeightOnReadmission() throws {
+        let prefix = #"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}B\par
+            """#
+        let rejected = "A redefined, scaled or occupied held footnote register is unsupported"
+        for (change, reason) in [
+            (#"\count\footins=900"#, rejected),
+            (#"\dimen\footins=1pt"#, "Footnote insertion requires splitting or deferral to another column")
+        ] {
+            let body = prefix + change + #"\relax\noindent D\par\noindent G\par"#
+            XCTAssertThrowsError(try compile(body, height: 38, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)) {
+                XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, reason, "\(change) \($0)")
+            }
+        }
+    }
+
     func testCarriedLineNoteAndRuleMoveTogetherToTheEvenPage() throws {
         let doc = try compile(#"""
             \noindent E\par\noindent F\par\penalty0\relax

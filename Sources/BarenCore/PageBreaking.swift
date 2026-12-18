@@ -213,12 +213,14 @@ struct PageBreakMetrics {
         }
         let skip = footnotes[0].skip
         var available = goal + footnoteReserve - skip.widthSP
+        var waiting: (register: Int, penalty: Int64)?
         for i in originals.indices {
             let note = originals[i]
             let height = footnotes[i].height + footnotes[i].depth
             guard let original = note.reservation.callerBox else {
                 // An insertion without a moving caller was already admitted
                 // at the head of this column.
+                guard waiting == nil else { throw note.unsupportedSplit }
                 available -= height
                 continue
             }
@@ -231,16 +233,32 @@ struct PageBreakMetrics {
             let shrink = line.cumulativeFlex.shrink + skip.shrink.amountSP + shrinkAdjustment
                 + note.callerSpacing.shrink
             footnotes[i].callerSpacing = note.callerSpacing
+            if let prior = waiting {
+                guard note.material?.register == prior.register else { throw note.unsupportedSplit }
+                let cost = prior.penalty + note.floatCost
+                footnotes[i].reservation = .waiting(afterBox: position, penalty: cost)
+                waiting = (prior.register, cost)
+                continue
+            }
             if height <= 0 || height <= room + shrink {
                 footnotes[i].reservation = .measured(afterBox: position)
                 available -= height
                 continue
             }
 
-            // A second split before the final note would require holding
-            // a new suffix. Never count it as fitting in this column.
-            guard i == footnotes.count - 1 else { throw note.unsupportedSplit }
-            footnotes[i].reservation = try note.carriedSplit(afterBox: position, room: room)
+            let choice = try note.carriedSplit(afterBox: position, room: room)
+            if i + 1 < footnotes.count {
+                // A larger class skip or topskip can move the first
+                // non-fitting note earlier. Keep each following insertion
+                // intact for the next column, with its own floating cost.
+                // Keep the existing rejection if the very first note
+                // would still split with the caller in a fresh column.
+                guard i > 0, case .end = choice, let register = note.material?.register else {
+                    throw note.unsupportedSplit
+                }
+                waiting = (register, choice.penalty)
+            }
+            footnotes[i].reservation = choice
         }
     }
 

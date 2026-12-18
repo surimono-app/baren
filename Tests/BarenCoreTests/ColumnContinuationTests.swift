@@ -2,7 +2,8 @@ import XCTest
 @testable import BarenCore
 
 final class ColumnContinuationTests: XCTestCase {
-    private func makeContinuation(cut: Int, count: Int, depthOverride: Int64? = 11) throws -> ColumnContinuation {
+    private func makeContinuation(cut: Int, count: Int, depthOverride: Int64? = 11,
+                                  notes: [ColumnFootnote] = []) throws -> ColumnContinuation {
         let boxes = (0..<count).map { index in
             PageBox(start: PageCut(boxes: index), baseline: Int64(index + 1) * 30,
                     height: 8, depth: 1, cumulativeFlex: PageFlex(), widthContribution: 9)
@@ -13,7 +14,28 @@ final class ColumnContinuationTests: XCTestCase {
         let remainder = try ColumnRemainder(splitting: &page, marks: &marks, writes: &writes,
             after: PageCut(boxes: cut), boxes: boxes, history: PageBreakHistory(), nativeLines: [], nativeNodes: [])
         let position = ColumnBodyPosition(y: 65, previousLine: (60, 1, 7))
-        return ColumnContinuation(remainder, notes: [], position: position, depthOverride: depthOverride, left: 9, top: 22)
+        return ColumnContinuation(remainder, notes: notes, position: position, depthOverride: depthOverride, left: 9, top: 22)
+    }
+
+    func testOnlyAMovedCallerRereadsAStandardInsertionClass() throws {
+        func note(_ register: Int) -> ColumnFootnote {
+            var item = ColumnFootnote(page: BarenPage(widthSP: 80, heightSP: 200), height: 6, depth: 1,
+                                      skip: TeXGlue(), limit: 40, writes: [],
+                                      source: SourcePoint(file: "held.tex", line: 2, column: 5))
+            let box = StoredHorizontalBox(id: 1, material: -1, writes: [], width: 8, height: 6, depth: 1)
+            item.insertion = NativeFootnoteInsertion(register: register, box: box, operations: [:])
+            item.reservation = .measured(afterBox: 2)
+            return item
+        }
+        let moved = try makeContinuation(cut: 1, count: 2, notes: [note(254)])
+        XCTAssertEqual(try moved.movedFootnoteRegister(standardOutput: true), 254)
+        XCTAssertThrowsError(try moved.movedFootnoteRegister(standardOutput: false))
+        let mixed = try makeContinuation(cut: 1, count: 2, notes: [note(254), note(253)])
+        XCTAssertThrowsError(try mixed.movedFootnoteRegister(standardOutput: true)) { error in
+            XCTAssertTrue(error is EngineDiagnostic)
+        }
+        let noLine = try makeContinuation(cut: 2, count: 2, notes: [note(254)])
+        XCTAssertNil(try noLine.movedFootnoteRegister(standardOutput: true))
     }
 
     func testCutBeforeFirstBoxPreservesLeadingSpaceEvenWhenTheTopChanges() throws {

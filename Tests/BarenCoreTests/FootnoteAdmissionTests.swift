@@ -179,6 +179,41 @@ final class FootnoteAdmissionTests: XCTestCase {
         }
     }
 
+    func testResplittingALaterSiblingChargesFloatingCostsInOrder() throws {
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 1), prefix: PageCut(), nativePrefixDelta: 0)
+        let metrics = PageBreakMetrics(goal: 0, origin: 0, maxDepth: 2, shrinkAdjustment: 0, footnoteReserve: 48)
+        let line = PageBox(start: PageCut(), baseline: 25, height: 8, depth: 0,
+                           cumulativeFlex: PageFlex(), widthContribution: 6)
+        let admitted = (0..<4).map { _ in migrated(1) }
+        var originals = admitted
+        for i in 0..<3 { originals[i].reservation = .measured(afterBox: 2) }
+        originals[3].reservation = .end(afterBox: 2)
+        originals[2].floatCost = 16_000
+        originals[3].floatCost = 5_000
+        var incoming = admitted
+        try metrics.remeasureCarriedNote(from: originals, translating: cuts, boxes: [line], footnotes: &incoming)
+        XCTAssertEqual(incoming.map(\.insertionPenalty), [0, -10_000, 6_000, 11_000])
+        XCTAssertEqual(incoming.map(\.reservedHeight), [10, 10, 0, 0])
+        XCTAssertEqual(PageBreakMetrics.reservedByNotes(incoming[...]), 28)
+        func forcedBreak(_ count: Int) -> Int64 {
+            PageBreakCost.score(total: 10, goal: 10, flex: .init(), penalty: -10_000,
+                                insertionPenalty: incoming[count - 1].insertionPenalty)
+        }
+        XCTAssertEqual(forcedBreak(3), -10_000)
+        XCTAssertEqual(forcedBreak(4), PageBreakCost.awful)
+
+        var unknown = originals
+        unknown[3].reservation = .whole
+        var other = originals
+        other[3].insertion = NativeFootnoteInsertion(register: 253, box: try XCTUnwrap(originals[3].insertion?.box),
+                                                     operations: [:])
+        for invalid in [unknown, other] {
+            incoming = admitted
+            XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: invalid, translating: cuts,
+                                                                  boxes: [line], footnotes: &incoming))
+        }
+    }
+
     func testAnInsertionAfterAParagraphKeepsItsVerticalPosition() throws {
         var x = migrated(1)
         x.migratedFromLine = false

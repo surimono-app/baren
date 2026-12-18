@@ -267,6 +267,34 @@ final class NativeColumnMaterialTests: XCTestCase {
 }
 
 extension NativeColumnMaterialTests {
+    func testReadmittingAMovedLineUsesOneObservationForBothNotes() throws {
+        let preamble = #"""
+        \raggedbottom\textwidth=180pt\textheight=48pt\parskip=0pt\parindent=0pt\topskip=10pt
+        \skip\footins=8pt plus2pt minus1pt \dimen\footins=85pt \count\footins=1000
+        \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
+        """#
+        let body = #"""
+        \noindent E\par\noindent F\par\penalty0\relax
+        \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}\insert\footins{\hbox{Y}}B\par
+        \topskip=13pt\relax\skip\footins=12pt minus2pt\relax
+        \noindent D\par\noindent G\par
+        """#
+        var replayed: PageDocument?
+        let (_, live) = try capture(body, preamble: preamble) { result in
+            let observations = result.pageOutput.heldFootnotes
+            XCTAssertEqual(observations.map(\.count), [2])
+            XCTAssertEqual(observations.first?.registers.skip.widthSP, 12 * 65_536)
+            replayed = try self.replayStockCarry(result)
+            var missing = result
+            missing.pageOutput.heldFootnotes.removeAll()
+            XCTAssertThrowsError(try self.replayStockCarry(missing))
+        }
+        let replay = try XCTUnwrap(replayed)
+        XCTAssertEqual(live.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABXY", "DG"])
+        XCTAssertEqual(live.pages.map { $0.runs.map(\.ySP) }, replay.pages.map { $0.runs.map(\.ySP) })
+        XCTAssertEqual(live.pages.map { $0.rules.map(\.ySP) }, replay.pages.map { $0.rules.map(\.ySP) })
+    }
+
     func testHeldFootnoteReadmissionsReplayAtTheOriginalBreaks() throws {
         let preamble = #"""
         \raggedbottom\textwidth=180pt\textheight=144pt\parskip=0pt\parindent=0pt
