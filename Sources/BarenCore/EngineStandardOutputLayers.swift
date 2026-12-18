@@ -170,6 +170,7 @@ extension EngineJob {
         let oldIndex = pageProbeIndex
         let firstEvent = events.count
         let oldState = state
+        let firstLayerBox = nextStoredBoxID
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldGroupDepth = saved.count
@@ -195,12 +196,7 @@ extension EngineJob {
         guard state.dimensions == oldState.dimensions, state.numberedDimensions == oldState.numberedDimensions,
               state.glues == oldState.glues, state.paragraph == oldState.paragraph,
               state.font.hasSameNativeOutputState(as: oldState.font),
-              state.spaceFactorCodes == oldState.spaceFactorCodes,
-              state.boxes.keys.count == oldState.boxes.keys.count,
-              state.boxes.allSatisfy({ key, box in
-                  guard let old = oldState.boxes[key] else { return false }
-                  return box.id == old.id && box.width == old.width && box.height == old.height && box.depth == old.depth
-              }) else {
+              state.spaceFactorCodes == oldState.spaceFactorCodes else {
             throw fail("Persistent layout or box changes in a standard shipout layer are unsupported")
         }
         // Rebinding a register can change the next page without changing its
@@ -222,6 +218,7 @@ extension EngineJob {
         }
         guard captured.writes.isEmpty, captured.rawWrites.isEmpty,
               let layout = pageProbe else { throw fail("Delayed I/O in a standard shipout layer is unsupported") }
+        try publishLayerBoxes(from: layout, previous: oldState, allocated: firstLayerBox..<nextStoredBoxID)
         let page = try layout.storedBoxPage(captured, role: "body", allowNavigation: pageAnchor && engineProfile == .pdfTeX)
         guard (!pageAnchor || page.runs.isEmpty), page.anchors.isEmpty || (pageAnchor && engineProfile == .pdfTeX),
               page.images?.isEmpty != false, page.paths?.isEmpty != false else {
@@ -236,6 +233,7 @@ extension EngineJob {
     private func standardOutputLayerLayout(pageAnchor: Bool) throws -> ParagraphLayout {
         var layout = try ParagraphLayout.start(profile: fontProfile, japaneseOutput: engineProfile.isJapanese)
         guard !pageAnchor else { return layout }
+        if let shipoutBoxes { try layout.borrowShipoutBoxes(shipoutBoxes) }
         try layout.consume(.fontFace(state.font.face))
         try layout.consume(.fontSelection(sizeSP: state.dimensions["fontsize", default: 655360],
                                           baselineSP: state.dimensions["baselineskip", default: 12 * 65536]))
@@ -247,6 +245,41 @@ extension EngineJob {
             }
         }
         return layout
+    }
+
+    private func publishLayerBoxes(from layout: ParagraphLayout, previous: TeXState,
+                                   allocated: Range<Int>) throws {
+        let unsupported = "Persistent layout or box changes in a standard shipout layer are unsupported"
+        guard previous.boxes.keys.allSatisfy({ state.boxes[$0] != nil }) else { throw fail(unsupported) }
+        var pending: [StoredHorizontalBox] = []
+        for (register, box) in state.boxes {
+            if let old = previous.boxes[register], box.id == old.id, box.width == old.width,
+               box.height == old.height, box.depth == old.depth { continue }
+            guard !isPackingHyperrefPageAnchor, shipoutBoxes != nil,
+                  let list = box.verticalList else { throw fail(unsupported) }
+            // Empty vboxes share the enclosing builder's immutable sentinel.
+            if list.isEmpty, box.material == StoredHorizontalBox.emptyVerticalMaterial,
+               allocated.contains(box.id) { continue }
+            guard allocated.contains(box.material) else { throw fail(unsupported) }
+            pending.append(box)
+        }
+        guard let shipoutBoxes, !pending.isEmpty else { return }
+        var roots: Set<Int> = []
+        while let box = pending.popLast() {
+            guard allocated.contains(box.material), roots.insert(box.material).inserted else { continue }
+            guard box.writes.isEmpty, box.rawWrites.isEmpty, box.trailingAdjustments.isEmpty else {
+                throw fail(unsupported)
+            }
+            for node in box.verticalList ?? [] {
+                switch node {
+                case .box(let child): pending.append(child)
+                case .glue(_, nil), .kern, .penalty, .previousDepth: break
+                default: throw fail(unsupported)
+                }
+            }
+        }
+        let boxes = try layout.runningBoxContents(roots.sorted(), allocated: allocated, materials: knownBoxMaterials)
+        shipoutBoxes.additions.append(boxes)
     }
 
     func checkStandardOutputLayerToken(_ token: TeXToken) throws {
