@@ -331,8 +331,11 @@ extension EngineJob {
                     self.discardStandardOutputEntry(scope)
                 }
             }
-            pageProbe?.applyPhysicalOutput = { [weak self] transitions in
+            pageProbe?.applyPhysicalOutput = { [weak self] transitions, boxes in
                 guard let self else { throw BarenError("Page output outside its document") }
+                guard self.shipoutBoxes == nil else { throw self.fail("Nested physical box transfer") }
+                self.shipoutBoxes = boxes
+                defer { self.shipoutBoxes = nil }
                 try self.applyStandardOutputTransitions(transitions)
                 guard transitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) else { return nil }
                 return self.glue(.parameter("topskip"))

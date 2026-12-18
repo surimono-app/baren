@@ -29,6 +29,15 @@ struct RunningBoxContents: Sendable {
     fileprivate var raw: [Int: ParagraphWord] = [:]
 }
 
+// The active layout is detached during the callback. Let layers borrow
+// the original material and publish only newly reachable global boxes.
+final class ShipoutBoxTransfer {
+    fileprivate let original: RunningBoxContents
+    var additions: [RunningBoxContents] = []
+
+    fileprivate init(original: RunningBoxContents) { self.original = original }
+}
+
 struct ParagraphLayout {
     var observeBoxPacking: ((BoxPackingObservation) -> Void)?
     private var textFaces: LayoutTextMetrics
@@ -153,7 +162,7 @@ struct ParagraphLayout {
     private var standardOutputTransitions: [StandardOutputTransition] = []
     // The engine consumes complete physical-page effects before layout can
     // build a later page from the same paragraph or float flush.
-    var applyPhysicalOutput: (([StandardOutputTransition]) throws -> TeXGlue?)?
+    var applyPhysicalOutput: (([StandardOutputTransition], ShipoutBoxTransfer) throws -> TeXGlue?)?
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
     var endStandardOutput: ((Int?) throws -> FootnoteRegisters?)?
     var abortStandardOutput: (() -> Void)?
@@ -3482,10 +3491,12 @@ struct ParagraphLayout {
     private mutating func finishStandardOutput(closeEntry: Bool = true,
                                                carriedInsertionRegister: Int? = nil) throws -> FootnoteRegisters? {
         if let applyPhysicalOutput {
-            if let skip = try applyPhysicalOutput(takeStandardOutputTransitions()) {
+            let boxes = ShipoutBoxTransfer(original: RunningBoxContents(packed: storedBoxes, raw: rawStoredBoxes))
+            if let skip = try applyPhysicalOutput(takeStandardOutputTransitions(), boxes) {
                 pageGlues["topskip"] = skip
                 try setDimension("topskip", skip.widthSP)
             }
+            for addition in boxes.additions { try installRunningBoxes(addition) }
         } else if standardOutputTransitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) {
             throw BarenError("A one-page top skip reset requires the live physical output builder")
         }
@@ -3515,6 +3526,12 @@ struct ParagraphLayout {
             }
         }
         return result
+    }
+
+    mutating func borrowShipoutBoxes(_ boxes: ShipoutBoxTransfer) throws {
+        storedBoxes = boxes.original.packed
+        rawStoredBoxes = boxes.original.raw
+        for addition in boxes.additions { try installRunningBoxes(addition) }
     }
 
     private mutating func installRunningBoxes(_ contents: RunningBoxContents) throws {

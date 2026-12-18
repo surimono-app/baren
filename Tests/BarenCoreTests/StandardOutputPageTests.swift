@@ -123,6 +123,60 @@ final class StandardOutputPageTests: XCTestCase {
         XCTAssertEqual(doc.pages.first?.paintOrder?.map(\.kind), ["run", "run", "rule", "run", "run"])
     }
 
+    func testGlobalLayerVBoxSurvivesCopiesReplacementsAndUnboxing() throws {
+        // The foreground hook executes first but its contents paint last.
+        // The body can still use the previous page's box before the hook runs.
+        for (use, expected) in [(#"\noindent B\copy\rulerbox\par"#, "2XB1X"),
+                                (#"\unvcopy\rulerbox\noindent B\par"#, "2X1XB"),
+                                (#"\unvbox\rulerbox\noindent B\par"#, "2X1XB")] {
+            let doc = try compile("layer-global-box") { _ in
+                #"""
+                \documentclass{article}\pagestyle{empty}\newbox\rulerbox
+                \AddToHook{shipout/foreground}{\global\setbox\rulerbox=\vbox{%
+                  \offinterlineskip\hbox{\thepage}\kern2pt\hbox{X}}}
+                \AddToHook{shipout/background}{\copy\rulerbox}
+                \begin{document}\noindent A\newpage\#(use)\end{document}
+                """#
+            }
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["1XA", expected])
+        }
+    }
+
+    func testLayerBoxKeepsDescendantsAndDoesNotPublishDiscardedLocalBoxes() throws {
+        let doc = try compile("layer-global-box") { _ in
+            #"""
+            \documentclass{article}\pagestyle{empty}\newbox\rulerbox\newbox\insidebox
+            \AddToHookNext{shipout/background}{%
+              \setbox\insidebox=\hbox{S}%
+              \global\setbox\rulerbox=\vbox{\copy\insidebox\box\insidebox}\copy\rulerbox}
+            \begin{document}\noindent A\newpage
+            \unvcopy\rulerbox\noindent B\ifvoid\insidebox\else BAD\fi\par\end{document}
+            """#
+        }
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["SSA", "SSB"])
+        let empty = try compile("layer-global-box") { _ in
+            #"""
+            \documentclass{article}\pagestyle{empty}\newbox\keep
+            \AddToHookNext{shipout/background}{\global\setbox\keep=\vbox{}}
+            \begin{document}\noindent A\newpage\unvcopy\keep\noindent
+            \ifvbox\keep B\else BAD\fi\end{document}
+            """#
+        }
+        XCTAssertEqual(empty.pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+        for body in [#"\hbox{X}\write16{later}"#, #"\hbox{X\write16{later}}"#,
+                     #"\hbox{X}\mark{M}"#, #"\hrule\hbox{X}"#] {
+            XCTAssertThrowsError(try compile("layer-global-box") { _ in
+                #"""
+                \documentclass{article}\newbox\keep
+                \AddToHook{shipout/background}{\global\setbox\keep=\vbox{\#(body)}}
+                \begin{document}A\end{document}
+                """#
+            }) { error in
+                XCTAssertTrue(String(describing: error).contains("Painted or observable material"), "\(body): \(error)")
+            }
+        }
+    }
+
     func testUnsupportedLayerEffectsRemainExplicitBoundaries() throws {
         for name in ["layer-rule", "layer-delayed-write", "layer-save-position",
                      "layer-global-dimension", "layer-global-layout-binding", "layer-global-box"] {
