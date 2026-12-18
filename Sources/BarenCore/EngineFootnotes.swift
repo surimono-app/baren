@@ -78,9 +78,9 @@ public struct ColumnFootnote: Sendable {
     // A tentative insertion changes the goal while earlier breaks are
     // competing. Keep the complete list until the winning break is known.
     var splitMaxDepth: Int64 = 1_073_741_823
-    var splitAfterBox: Int? = nil
-    var tentativeBreak: VerticalBreak?
-    var reservedHeight: Int64 { tentativeBreak?.heightAndDepth ?? (height + depth) }
+    var reservation = FootnoteReservation.whole
+    var splitAfterBox: Int? { reservation.splitAfterBox }
+    var reservedHeight: Int64 { reservation.prefix?.heightAndDepth ?? (height + depth) }
     // The split depth caps only the insertion's own vbox. The standard
     // output routine unboxes it and sees the last node's original depth.
     var unboxedDepth: Int64 {
@@ -108,13 +108,11 @@ public struct ColumnFootnote: Sendable {
         }
     }
 
-    var insertionPenalty: Int64 {
-        tentativeBreak?.penalty ?? (splitAfterBox == nil ? 0 : -PageBreakCost.forbidden)
-    }
+    var insertionPenalty: Int64 { reservation.penalty }
 
     var wholeStockInsertion: NativeFootnoteInsertion? {
         guard !migratedFromLine, isLoneHorizontalBox, writes.isEmpty,
-              splitAfterBox == nil, tentativeBreak == nil else { return nil }
+              splitAfterBox == nil else { return nil }
         return material
     }
 

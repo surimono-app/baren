@@ -160,7 +160,7 @@ final class PageBreakHistoryTests: XCTestCase {
         var note = ColumnFootnote(page: BarenPage(widthSP: 100, heightSP: 200), height: 4, depth: 1,
                                   skip: TeXGlue(shrink: .init(amountSP: 2)), limit: 100, writes: [],
                                   source: SourcePoint(file: "test.tex", line: 1, column: 1))
-        note.splitAfterBox = 3
+        note.reservation = .end(afterBox: 3)
         let cuts = PageCutTranslation(cut: PageCut(boxes: 2), prefix: PageCut(), nativePrefixDelta: 0)
         let metrics = PageBreakMetrics(goal: 90, origin: 5, maxDepth: 2, shrinkAdjustment: 1, footnoteReserve: 5)
         var admitted = [note]
@@ -168,7 +168,7 @@ final class PageBreakHistoryTests: XCTestCase {
         let lines = [box(95, depth: 4), box(109)]
         try metrics.remeasureCarriedNote(from: [note], translating: cuts, boxes: lines, footnotes: &admitted)
         XCTAssertEqual(admitted[0].splitAfterBox, 1)
-        note.tentativeBreak = VerticalBreak(cut: 1, heightAndDepth: 2, penalty: 1)
+        note.reservation = .prefix(afterBox: 3, cut: VerticalBreak(cut: 1, heightAndDepth: 2, penalty: 1))
         XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [note], translating: cuts,
                                                               boxes: lines, footnotes: &admitted))
         XCTAssertEqual(admitted[0].splitAfterBox, 1)
@@ -178,6 +178,10 @@ final class PageBreakHistoryTests: XCTestCase {
         XCTAssertNil(admitted[0].splitAfterBox)
         XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [note], translating: cuts,
                                                               boxes: [], footnotes: &admitted))
+        admitted = [note]
+        XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [note], translating: cuts,
+                                                              boxes: [box(20)], footnotes: &admitted))
+        XCTAssertEqual(admitted[0].reservedHeight, 2)
         admitted.append(note)
         XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [note], translating: cuts,
                                                               boxes: [box(20)], footnotes: &admitted))
@@ -262,7 +266,7 @@ final class PageBreakHistoryTests: XCTestCase {
         XCTAssertEqual(metrics.score(point(1, notes: 2), boxes: boxes, footnotes: notes), PageBreakCost.awful)
         XCTAssertEqual(metrics.score(point(1, notes: 2), boxes: [box(87)], footnotes: notes), 100)
         var split = note
-        split.tentativeBreak = VerticalBreak(cut: 1, heightAndDepth: 6, penalty: 17)
+        split.reservation = .prefix(afterBox: 1, cut: VerticalBreak(cut: 1, heightAndDepth: 6, penalty: 17))
         XCTAssertEqual(metrics.score(point(1, notes: 2), boxes: [box(87)], footnotes: [note, split]), 117)
     }
 
