@@ -1,7 +1,7 @@
 // TeX's vertical breakpoint cost for the finite, line-box page profile.
 // Stretch of any infinite order gives badness zero. An overfull candidate
 // with inadequate shrink makes the best earlier candidate take effect.
-struct PageFlex: Sendable {
+struct PageFlex: Sendable, Equatable {
     var stretch: Int64 = 0
     var fil: Int64 = 0
     var fill: Int64 = 0

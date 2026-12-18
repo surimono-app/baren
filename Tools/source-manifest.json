@@ -1113,6 +1113,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/CarriedColumnPlacement.swift",
+      "bytes": 3293,
+      "sha256": "19cfbfdea03c8feb7e6e233e622a9d74258e95da1102845b09abc4979225f6cb",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/CarriedPagePrefix.swift",
       "bytes": 3256,
       "sha256": "6a3d6cf6d61777d21831a78b9b04c2de9e891607541fac176cd1ca3d88ea7bfa",
@@ -2614,8 +2620,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 410143,
-      "sha256": "3d0ecdb8c10210519f70ee33e5f0ce7d68109a8924c106e61c79e8303b44164e",
+      "bytes": 407296,
+      "sha256": "85375108c18497d852398fa7c791c662e9fbe2b1e46f94a6258950d2ecefe927",
       "mode": "100644"
     },
     {
@@ -2866,8 +2872,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 15511,
-      "sha256": "3200237b55d7d8be470866a72d3aeabe18635aa1074c4807be5ba34ffde55fcd",
+      "bytes": 15522,
+      "sha256": "2f954e25fc7fac7b002f235f7696eca0679e12117a5a49e5af52e0c33e8b8866",
       "mode": "100644"
     },
     {
@@ -5232,6 +5238,12 @@
       "path": "Tests/BarenCoreTests/BundledPhysicalFontTests.swift",
       "bytes": 1570,
       "sha256": "79143dfd799585de84b189a1896b0fe705c0db1227a95ec0d76bbe38668ed774",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/CarriedColumnPlacementTests.swift",
+      "bytes": 7377,
+      "sha256": "a055426a6d23cbaa49491a661850403b0bac8b95b1e07901773fd49a5f13a2a9",
       "mode": "100644"
     },
     {
