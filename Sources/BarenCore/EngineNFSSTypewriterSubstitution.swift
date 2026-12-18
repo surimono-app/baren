@@ -11,16 +11,11 @@ extension EngineJob {
         let descriptor = request.fields.joined(separator: "/"), specification = "<->ssub*cmtt/m/" + request.fields[3]
         guard request.fields[0] == "OT1", request.fields[1] == "cmtt", request.fields[2] == "bx",
               ["n", "it"].contains(request.fields[3]),
-              textShapeSpecification(descriptor) == specification,
-              !fontDeclarations.hasAdjustment(descriptor) else {
+              textShapeSpecification(descriptor) == specification else {
             throw fail("This typewriter body substitution is unsupported")
         }
-        for (name, body) in [(descriptor, [controlToken(specification)]), (specification, [TeXToken]())] {
-            let token = controlToken(name)
-            let expected = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil))
-            guard sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
-                throw fail("An altered typewriter body substitution declaration is unsupported")
-            }
+        guard matchesPlainFontShape(descriptor, specification: specification) else {
+            throw fail("An altered typewriter body substitution declaration is unsupported")
         }
         let target = typewriterSubstitutionTarget(request)
         guard let spec = textShapeSpecification(target.fields.joined(separator: "/")) else {
@@ -29,7 +24,7 @@ extension EngineJob {
         let (expression, size) = try nfssSizeRule(spec, at: target.sizeSP,
                                                 descriptor: target.fields.joined(separator: "/"))
         guard !expression.contains("*"), !expression.isEmpty, size == request.sizeSP,
-              !fontDeclarations.hasAdjustment(target.fields.joined(separator: "/")),
+              !hasFontShapeAdjustment(target.fields.joined(separator: "/")),
               try hasFiniteBodyFontSetup(family: "cmtt") else {
             throw fail("A nested or size-changing typewriter body substitution is unsupported")
         }

@@ -482,7 +482,7 @@ extension EngineJob {
         let descriptor = "OT1/cmr/m/n"
         guard let spec = fontDeclarations.specification(for: descriptor),
               !availableForDefinition(.control("OT1+cmr")),
-              !fontDeclarations.hasAdjustment(descriptor),
+              !hasFontShapeAdjustment(descriptor),
               fontDeclarations.familySetup["OT1+cmr", default: []].isEmpty else { return nil }
         for style in [MathStyle.text, .script, .scriptscript] {
             let size = layout.requestedSize(style)
@@ -580,8 +580,7 @@ extension EngineJob {
             ["m", "bx"].contains(request.fields[2]) && request.fields[3] == "n"
         let typewriter = request.fields[0] == "OT1" && request.fields[1] == "cmtt" &&
             request.fields[2] == "m" && ["n", "it"].contains(request.fields[3])
-        guard (typewriter || roman),
-              !fontDeclarations.hasAdjustment(descriptor),
+        guard typewriter || roman,
               let spec = textShapeSpecification(descriptor) ?? Self.preloadedRomanAcquisitionShapes[descriptor] else {
             throw fail("This direct NFSS body font declaration is unsupported")
         }
@@ -605,13 +604,9 @@ extension EngineJob {
         // declaration dictionaries. Both programs execute during extraction.
         let familyKey = "OT1+" + request.fields[1]
         let setupTokens = try finiteBodyFamilySetupTokens(familyKey)
-        for (name, body) in [(familyKey, setupTokens),
-                              (descriptor, [controlToken(spec)]), (spec, [TeXToken]())] {
-            let token = controlToken(name)
-            let expected = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil))
-            guard sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
-                throw fail("A redefined NFSS declaration program during body acquisition is unsupported: " + descriptor)
-            }
+        guard matchesFontMacro(familyKey, body: setupTokens),
+              matchesPlainFontShape(descriptor, specification: spec) else {
+            throw fail("A redefined NFSS declaration program during body acquisition is unsupported: " + descriptor)
         }
         _ = try physicalFont(name)
         guard try hasFiniteBodyFontSetup(family: request.fields[1]) else {
@@ -632,7 +627,7 @@ extension EngineJob {
         }
         try readLatinFontFamily(fields[0], fields[1])
         let familyKey = fields[0] + "+" + fields[1]
-        guard !fontDeclarations.hasAdjustment(descriptor) else {
+        guard !hasFontShapeAdjustment(descriptor) else {
             throw fail("Unsupported NFSS font shape adjustment: " + descriptor)
         }
         guard let spec = textShapeSpecification(descriptor) else {
