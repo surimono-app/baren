@@ -1114,10 +1114,10 @@ final class EngineJob {
             encoding = .psnfssMathSymbol(font: font.name, sizeSP: font.sizeSP)
         }
         if symbol.encoding == .ts1, case .computerModern(let name) = state.font.face,
-           NewTXFonts.termes.contains(name) {
+           let expectedEncoding = NewTXFonts.termesEncoding(of: name) {
             // TS1 selects its own shape and multiplier at the NFSS request,
             // independently of the current text TFM's physical size.
-            guard try textValue([controlToken("f@encoding")]) == "OT1",
+            guard try textValue([controlToken("f@encoding")]) == expectedEncoding,
                   try textValue([controlToken("f@family")]) == "ntxtlf" else {
                 throw fail("Unavailable TS1 companion for " + name, at: point)
             }

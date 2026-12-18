@@ -15,12 +15,13 @@ enum NewTXFonts {
     static let math = Set(["ntxmi1", "ntxmi15", "ntxmi17", "ntxmia", "ntxsy", "ntxsy5", "ntxsy7",
                            "ntxsyc", "ntxsym", "ntxexx", "ntxexa"])
     static let ot1 = termes.union(heros)
+    static let text = ot1.union(t1)
     static let legacyNames = ot1.union(companion).union(math)
     static let names = legacyNames.union(t1)
     // A physical name is not interchangeable with an NFSS family. In
     // particular, the same family uses a different face for TS1 symbols.
     static let declarations: [String: [String: Set<String>]] = [
-        "ntxtlf": ["OT1": termes, "TS1": companion],
+        "ntxtlf": ["OT1": termes, "T1": t1, "TS1": companion],
         "minntx": ["OT1": termes],
         "qhv": ["OT1": heros],
         "ntxmi": ["OML": ["ntxmi1", "ntxmi15", "ntxmi17"]],
@@ -31,6 +32,13 @@ enum NewTXFonts {
         "ntxsym": ["U": ["ntxsym"]],
         "ntxsyc": ["U": ["ntxsyc"]]
     ]
+
+    /// The TS1 companion is selected only for the corresponding Termes face.
+    /// A primitive font switch alone does not establish an NFSS request.
+    static func termesEncoding(of name: String) -> String? {
+        if t1.contains(name) { return "T1" }
+        return termes.contains(name) ? "OT1" : nil
+    }
 
     static let metrics = Result { try decode(PackageResources.BarenNewTXMetrics_bin) }
 
