@@ -2636,20 +2636,21 @@ struct ParagraphLayout {
 
     private mutating func appendReturnedClearBox(_ prefix: ClearPagePrefix) throws {
         try ensurePage()
-        let start = currentCut()
-        bodyPosition.y = top - firstBaselineOffset + prefix.topSkip.widthSP
-        if recordsNativeColumnNodes {
-            nativeColumnNodes.append(.glue(prefix.topSkip))
-            nativeColumnNodes.append(.emptyVBox)
-            nativeColumnNodes.append(.penalty(PageBreakCost.forbidden))
-        }
-        boxes.append(PageBox(start: start, baseline: bodyPosition.y, height: 0, depth: 0,
-                             cumulativeFlex: prefix.flex, widthContribution: 0))
+        let empty = EmptyColumnBox(returning: prefix, from: top - firstBaselineOffset)
+        appendEmptyColumnBox(empty)
+        bodyPosition.y = empty.baseline
         hasReturnedClearBox = true
-        hasBody = true
         bodyPosition.previousLine = (bodyPosition.y, 0, 0)
         lastBodyDepth = 0
         bodyPosition.spacing.canBreakAtGlue = false
+    }
+
+    // Both callers ensure the page exists before we capture the cut.
+    private mutating func appendEmptyColumnBox(_ empty: EmptyColumnBox) {
+        let box = empty.record(startingAt: currentCut(), native: recordsNativeColumnNodes,
+                               nodes: &nativeColumnNodes)
+        boxes.append(box)
+        hasBody = true
     }
 
     private var onlyReturnedClearBox: Bool {
@@ -6528,31 +6529,27 @@ extension ParagraphLayout {
         guard (needPage || goal != nil), needsEmptyColumn else { return false }
         try ensurePage(preparingFloats: false)
         if let goal { pageGoal = goal - footnoteReserve }
-        let cut = currentCut()
-        let baseline: Int64
-        let flex: PageFlex
-        if let last = boxes.last {
-            // An actual here-box, unlike an unboxed held list, sets
-            // prevdepth to zero before the kernel appends its empty vbox.
-            if afterHere {
-                let gap = interline.afterHereFloat(registers: pageGlues)
-                if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(gap)) }
-                try bodyPosition.spacing.appendGluePreservingDepth(gap)
-            }
-            baseline = last.baseline + last.depth + bodyPosition.spacing.width
-            flex = last.cumulativeFlex + bodyPosition.spacing.flex
-        } else {
-            baseline = firstBaseline(height: 0)
-            flex = try topFlex()
-            if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: 0))) }
-        }
-        if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyVBox) }
-        boxes.append(PageBox(start: cut, baseline: baseline, height: 0, depth: 0, cumulativeFlex: flex, widthContribution: 0))
-        bodyPosition.spacing.consumeGeometry()
-        hasBody = true
+        try closeCrowdedColumn(afterHere: afterHere)
         if warnings.count < 100 { warnings.append("Text page " + String(pageNumber) + " contains only floats") }
         try ship(at: PageBreakPoint(cut: currentCut(), penalty: -10_000))
         return true
+    }
+
+    // Drop the temporary PageBox and spacing from the stack before ship()
+    // can start another column on the same thread.
+    @inline(never)
+    private mutating func closeCrowdedColumn(afterHere: Bool) throws {
+        let empty: EmptyColumnBox
+        if let last = boxes.last {
+            // An actual here-box, unlike an unboxed held list, sets
+            // prevdepth to zero before the kernel appends its empty vbox.
+            let gap = afterHere ? interline.afterHereFloat(registers: pageGlues) : nil
+            empty = try EmptyColumnBox(after: last, spacing: bodyPosition.spacing, extraGap: gap)
+        } else {
+            empty = try EmptyColumnBox(firstBaseline: firstBaseline(height: 0), topSkip: columnTopSkip)
+        }
+        appendEmptyColumnBox(empty)
+        bodyPosition.spacing.consumeGeometry()
     }
 
     private mutating func flushFloatPages(inClearOutput: Bool = false, heldMarks: TeXMarkSnapshot? = nil) throws {
