@@ -270,15 +270,13 @@ struct NativeColumnOutput {
 // already-painted native page is only a provisional source of original nodes.
 struct NativeCustomOutput {
     let pages: [BarenPage]
-    let returnedPrefix: [(LayoutMark, SourcePoint)]
+    let returned: NativeOutputReturn
     @ColumnSnapshot var material: ParagraphLayout
     let pageNumber: Int64
     let maximumDepth: Int64
     let verticalPageSize: Int64
     let customOutputAt: SourcePoint?
     @ColumnSnapshot var standardFrameLayout: ParagraphLayout? = nil
-    var returnedMaterial: [NativeOutputContribution] = []
-    var contributionSuffix: [NativeOutputContribution]? = nil
 }
 
 // Output-group material rejoins the outer contribution list after the group

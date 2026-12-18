@@ -2002,8 +2002,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeCustomOutput.swift",
-      "bytes": 16964,
-      "sha256": "ac414c8f410a2f67923a5faf00910a4d99893c2bb3b0bad88f85bc7170fd5bc9",
+      "bytes": 15082,
+      "sha256": "4b79a5498bc0c417b5797327fa057fe9cb89bc570d70a5d4f7124526080c9dea",
       "mode": "100644"
     },
     {
@@ -2134,8 +2134,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineReturnedOutputMaterial.swift",
-      "bytes": 6577,
-      "sha256": "f9273f43a131b990d206828621915567f7e0d03d8b76de1ee62c34067c7176ba",
+      "bytes": 6575,
+      "sha256": "2b668bef267e4fa66ace9235e74bddffb7189b7bd19164bc9e2d8e8331c030d3",
       "mode": "100644"
     },
     {
@@ -2620,8 +2620,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 403351,
-      "sha256": "86969fd059f61ca41d19e4a59ab9c2ad17f251815d33197e9fdf868b8514cc42",
+      "bytes": 402610,
+      "sha256": "7b0ff22c78c1d683f7e6fe677f7bd7a4bf829083d07d1b565c10e918eb5c8174",
       "mode": "100644"
     },
     {
@@ -2716,8 +2716,14 @@
     },
     {
       "path": "Sources/BarenCore/NativeColumnMaterial.swift",
-      "bytes": 13306,
-      "sha256": "57ff2c2322d2326c4419c11b477f544135500110bf2a0b649e36a73306a0ad17",
+      "bytes": 13171,
+      "sha256": "2573bd76be0ab99cdcd07c8592399132958e34a9f20fd32b6409b93f3df4cf70",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/NativeOutputReturn.swift",
+      "bytes": 2411,
+      "sha256": "ca983222c9b88583a3f19db5d356070046c996f135590bac364caa13d1d55e94",
       "mode": "100644"
     },
     {
@@ -6642,6 +6648,12 @@
       "path": "Tests/BarenCoreTests/NativeOuterBoxTests.swift",
       "bytes": 10714,
       "sha256": "0baa4f79d34ae6679b5e64de2d3e9fed526bda98b2ecaa86578c2d7caf733fc6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NativeOutputReturnTests.swift",
+      "bytes": 6846,
+      "sha256": "ddb7a95349c5b195d9dff0c7e62ec2e5ea3e17fe5fc9c3eb912bfdb888e3980e",
       "mode": "100644"
     },
     {

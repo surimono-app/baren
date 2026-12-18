@@ -1,7 +1,7 @@
 extension EngineJob {
     func prepareReturnedOutputMaterial(_ list: [PackedVerticalNode], at source: SourcePoint) throws
-        -> [NativeOutputContribution] {
-        var result: [NativeOutputContribution] = []
+        -> NativeOutputReturn.Builder {
+        var result = NativeOutputReturn.Builder()
         for node in list {
             try JobDeadline.check()
             switch node {
