@@ -32,6 +32,34 @@ final class BottomFloatDepthTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
     }
 
+    func testMarkAfterInlineFigureRestoresBreakBeforeFollowingSkip() throws {
+        let body = #"""
+            \noindent Q\write16{PFX:Q=\thepage}\par
+            \noindent A\begin{figure}[h]\noindent X\write16{PFX:FIG=\thepage}\end{figure}\mark{R}B\par
+            \vskip7pt plus1pt minus2pt\relax
+            \noindent A\par\typeout{PFX:line=\thepage/\number\pagetotal/\number\pageshrink}
+            \noindent D\par\noindent E\par
+            """#
+        let doc = try compile(body, height: 42, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["QABX", "ADE"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:Q=1", "PFX:FIG=1", "PFX:line=2/655360/0"])
+    }
+
+    func testAddvspaceAfterAFloatCannotRemoveTheSkipBeforeIt() throws {
+        let prefix = #"\noindent Q\par\vskip6pt plus1pt minus.5pt\relax\begin{figure}[t]\noindent X\end{figure}"#
+        // The intervening special output leaves a penalty. Both skips
+        // survive, even if the second one is smaller than the first.
+        for (space, distance) in [(4, 22), (14, 32)] {
+            let doc = try compile(prefix + #"\addvspace{\#(space)pt}\noindent A\par"#,
+                                  pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.runs.map(\.text).joined(), "XQA")
+            let q = try XCTUnwrap(page.runs.first { $0.text == "Q" })
+            let a = try XCTUnwrap(page.runs.first { $0.text == "A" })
+            XCTAssertEqual(a.ySP - q.ySP, Int64(distance) * 65_536)
+        }
+    }
+
     func testCarriedLineNoteAndRuleMoveTogetherToTheEvenPage() throws {
         let doc = try compile(#"""
             \noindent E\par\noindent F\par\penalty0\relax

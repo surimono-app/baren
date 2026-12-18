@@ -18,6 +18,54 @@ final class FloatLayoutTests: XCTestCase {
         ])
     }
 
+    func testStockFloatReturnsAForbiddenPenaltyAfterItsPlacement() throws {
+        let probe = #"\edef\snap{\number\lastnodetype/\number\lastpenalty/\the\lastskip}\typeout{TAIL:\snap}"#
+        let before = #"\noindent A\par\vskip6pt plus1pt minus.5pt\relax"#
+        // The returned special penalty remains visible even when the float
+        // is deferred. Removing a pending skip exposes that penalty again.
+        for option in ["h", "t", "b", "p", "!htbp"] {
+            let figure = #"\begin{figure}[\#(option)]\noindent X\end{figure}"#
+            let doc = try compile(before + figure + probe + #"\vskip3pt\relax"# + probe
+                + #"\unskip"# + probe + #"\noindent Z"#).document
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TAIL:") },
+                           ["TAIL:13/10000/0.0pt", "TAIL:11/0/3.0pt", "TAIL:13/10000/0.0pt"], option)
+        }
+    }
+
+    func testStockFloatRespectsTheMigrationOrderOfItsLine() throws {
+        let figure = #"\begin{figure}[h]\noindent X\end{figure}"#
+        let mark = #"\mark{R}"#
+        let note = #"\insert\footins{\hbox{N}}"#
+        let probe = #"\edef\snap{\number\lastnodetype/\number\lastpenalty}\typeout{TAIL:\snap}"#
+        for (body, expected) in [(figure, "13/10000"), (mark + figure, "13/10000"),
+                                 (note + figure, "13/10000"), (figure + mark, "5/0"),
+                                 (figure + note, "4/0"), (figure + #"\write16{OUT}"#, "13/10000"),
+                                 (figure + #"B\hfil\break C"#, "1/0")] {
+            let doc = try compile(#"\noindent Q\par\noindent A"# + body + #"B\par"# + probe
+                + #"\noindent Z"#, preamble: #"\skip\footins=8pt\def\footnoterule{}"#).document
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TAIL:") }, ["TAIL:" + expected], body)
+        }
+    }
+
+    func testStockFloatReturnAtTheTopAndAfterMultipleFigures() throws {
+        let probe = #"\edef\snap{\number\lastnodetype/\number\lastpenalty}\typeout{TAIL:\snap}"#
+        let top = #"\begin{figure}[t]T\end{figure}"#
+        let deferred = #"\begin{figure}[p]P\end{figure}"#
+        let mark = #"\mark{R}"#
+        for (body, expected) in [(top, "13/10000"), (#"\hbox{A}\penalty-10000 "# + deferred, "13/10000"),
+                                 (#"\noindent A"# + top + mark + deferred + #"B\par"#, "13/10000"),
+                                 (#"\noindent A"# + deferred + top + mark + #"B\par"#, "5/0")] {
+            let doc = try compile(body + probe + #"\noindent Z"#).document
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TAIL:") }, ["TAIL:" + expected], body)
+        }
+        let adjustment = #"\vadjust{\penalty17 }"#
+        for mixed in [adjustment + top, top + adjustment] {
+            XCTAssertThrowsError(try compile(#"\noindent A"# + mixed + #"B\par"# + probe)) {
+                XCTAssertTrue(String(describing: $0).contains("vertical adjustments with floating material"), "\($0)")
+            }
+        }
+    }
+
     func testFloatAfterCarriedNoteChecksTheNewColumn() throws {
         for vertical in [true, false] {
             let figure = #"\begin{figure}[h]G\end{figure}"#

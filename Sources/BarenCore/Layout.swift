@@ -5816,11 +5816,16 @@ struct ParagraphLayout {
         // Pending floats are visible during the entire note pass, but
         // are no longer pending when the first float is admitted.
         lineMigrations = PaintedLineMigrations()
+        // Only the final float can identify which output path returned
+        // this line. Keep the existing model for registerless floats.
+        var lastFloatWasRegistered = false
         for event in events {
             if case let .float(box) = event.mark {
                 try admitFloat(box, verticalCall: false, laterMarks: markCount - event.marksBefore)
+                lastFloatWasRegistered = box.placement.register != nil
             }
         }
+        if lastFloatWasRegistered { observeStockFloatReturn(endingWith: events.last?.mark) }
         // TeX migrates adjustment lists after the containing line, in
         // their original order with marks. A forced penalty may ship the
         // page here; later lines are still in `words` and remain intact.
@@ -6466,7 +6471,29 @@ extension ParagraphLayout {
             if followsSpace { ignoreFollowingSpaces = true }
         } else {
             try admitFloat(box, verticalCall: true)
+            if box.placement.register != nil { observeStockFloatReturn() }
         }
+    }
+
+    private mutating func observeStockFloatReturn(endingWith migration: LayoutMark? = nil) {
+        guard customOutputAt == nil else { return }
+        // TeX puts the special output penalty back as an unbreakable
+        // penalty. A mark or insertion later on the same line follows it
+        // even though we admitted all the notes before any of the floats.
+        verticalTail.clearGlue()
+        switch migration {
+        case .pageMark:
+            observeVerticalNode(5)
+        case .footnote:
+            observeVerticalNode(4)
+        default:
+            observeVerticalNode(13, penalty: PageBreakCost.forbidden)
+            bodyPosition.spacing.canBreakAtGlue = false
+            return
+        }
+        // Marks and insertions, unlike a penalty, allow a break at
+        // the next glue. The float's own trailing gap disabled it.
+        bodyPosition.spacing.canBreakAtGlue = true
     }
 
     private func negatedVerticalGlue(_ glue: TeXGlue) -> TeXGlue {
