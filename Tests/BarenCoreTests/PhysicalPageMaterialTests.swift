@@ -86,7 +86,7 @@ final class PhysicalPageMaterialTests: XCTestCase {
         let quota = FloatColumnLimits(topCount: 2, bottomCount: 1, totalCount: 3,
                                       topLimit: 0, bottomLimit: 0, floatPageMinimum: 0)
         let placement = FloatPlacement(type: 1, spanning: true, options: "t", boxWidth: nil, register: nil,
-                                       topGlue: TeXGlue(), separationGlue: TeXGlue(), bottomGlue: TeXGlue(),
+                                       pageSkips: .init(),
                                        floatSep: TeXGlue(), textSep: TeXGlue(), inTextSep: TeXGlue(),
                                        nextColumn: quota, minimumText: 0, minimumTextRatio: 0)
         let boxes = [1, 2].map { id in

@@ -69,7 +69,7 @@ final class ParagraphMigrationsTests: XCTestCase {
                                       topLimit: 0, bottomLimit: 0, floatPageMinimum: 0)
         let register = registered ? NativeFloatRegister(number: 253, placement: 17, tokens: []) : nil
         let placement = FloatPlacement(type: 1, spanning: false, options: "t", boxWidth: nil, register: register,
-                                       topGlue: TeXGlue(), separationGlue: TeXGlue(), bottomGlue: TeXGlue(),
+                                       pageSkips: .init(),
                                        floatSep: TeXGlue(), textSep: TeXGlue(), inTextSep: TeXGlue(),
                                        nextColumn: quota, minimumText: 0, minimumTextRatio: 0)
         return TypesetFloat(material: note.page, height: 10, placement: placement, noBreak: false,

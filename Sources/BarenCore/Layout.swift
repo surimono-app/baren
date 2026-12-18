@@ -6455,7 +6455,7 @@ extension ParagraphLayout {
     private mutating func prepareSpanningPage() throws {
         guard reconsiderSpanningFloats else { return }
         while let group = selectFloatPage(forced: false, spanning: true) {
-            try shipFloatPage(group, spanning: true)
+            try shipFloatPage(group)
         }
         reconsiderSpanningFloats = false
         reserveSpanningFloats()
@@ -6600,7 +6600,7 @@ extension ParagraphLayout {
             spanningTop.removeAll(keepingCapacity: true)
             spanningReserve = 0
             while let group = selectFloatPage(forced: true, spanning: true) {
-                try shipFloatPage(group, spanning: true, resolvedMarks: heldMarks)
+                try shipFloatPage(group, resolvedMarks: heldMarks)
             }
             if deferredFloats.first.map({ $0.height > textHeight }) == true {
                 throw BarenError("Deferred float no longer fits the page height")
@@ -6677,57 +6677,14 @@ extension ParagraphLayout {
         try shipPage(at: pages.count - 1, dimensions: emptyColumn)
     }
 
-    // Each rejected float prevents a later float of the same type from
-    // overtaking it. A different type can still fill the remaining space.
-    private func selectFloatPage(forced: Bool, spanning: Bool = false) -> [Int]? {
-        var blocked: Set<Int64> = []
-        for (start, first) in deferredFloats.enumerated() {
-            let p = first.placement
-            if p.spanning != spanning || first.height > (spanning ? textHeight : bodyColumnHeight)
-                || blocked.contains(p.type) || (!forced && !p.options.contains("p")) {
-                blocked.insert(p.type)
-                continue
-            }
-            var group = [start], rejected = blocked
-            var height = first.height
-            for i in deferredFloats.indices.dropFirst(start + 1) {
-                let candidate = deferredFloats[i], kind = candidate.placement.type
-                let addition = (floatGlues[spanning ? 47 : 44] ?? p.separationGlue).widthSP + candidate.height
-                if candidate.placement.spanning == spanning, !rejected.contains(kind), forced || candidate.placement.options.contains("p"),
-                   height + addition <= (spanning ? textHeight : bodyColumnHeight) {
-                    group.append(i)
-                    height += addition
-                } else { rejected.insert(kind) }
-            }
-            let limits = (spanning ? spanningLimits : placedFloats.limits) ?? p.nextColumn
-            if forced || height > limits.floatPageMinimum { return group }
-            blocked.insert(p.type)
-        }
-        return nil
+    private func selectFloatPage(forced: Bool, spanning: Bool = false) -> FloatPagePlan? {
+        let limits = spanning ? spanningLimits : placedFloats.limits
+        return FloatPagePlan.select(from: deferredFloats, spanning: spanning, forced: forced,
+                                    height: spanning ? textHeight : bodyColumnHeight,
+                                    minimum: limits?.floatPageMinimum, glues: floatGlues)
     }
 
-    private mutating func shipFloatPage(_ selected: [Int], spanning: Bool = false,
-                                        resolvedMarks: TeXMarkSnapshot? = nil) throws {
-        let group = selected.map { deferredFloats[$0] }
-        let p = group[0].placement
-        let register = spanning ? 46 : 43
-        let topGlue = floatGlues[register] ?? p.topGlue
-        let separation = floatGlues[register + 1] ?? p.separationGlue
-        let bottomGlue = floatGlues[register + 2] ?? p.bottomGlue
-        var elasticity = LineElasticity()
-        var natural = topGlue.widthSP + bottomGlue.widthSP
-        elasticity.add(topGlue)
-        elasticity.add(bottomGlue)
-        for (i, box) in group.enumerated() {
-            // The kernel marks a double-column float with a 1sp box depth.
-            natural += box.height + (spanning ? 1 : 0)
-            if i > 0 {
-                natural += separation.widthSP
-                elasticity.add(separation)
-            }
-        }
-        let height = spanning ? textHeight : bodyColumnHeight
-        var adjustment = LineGlueAdjustment(shortfallSP: height - natural, elasticity: elasticity)
+    private mutating func shipFloatPage(_ plan: FloatPagePlan, resolvedMarks: TeXMarkSnapshot? = nil) throws {
         // A float page ships the selected boxes only. Page declarations on
         // the outer list stay ahead of the next body box. Those *in* the
         // float travel with its own material and must not be deferred.
@@ -6739,17 +6696,11 @@ extension ParagraphLayout {
         }
         try ensurePage(preparingFloats: false)
         let page = pages.count - 1
-        var y = try top - firstBaselineOffset + adjustment.width(of: topGlue)
-        for (i, box) in group.enumerated() {
-            if i > 0 { y += try adjustment.width(of: separation) }
-            pages[page].appendContents(of: box.material, x: left, y: y)
-            y += box.height + (spanning ? 1 : 0)
-            pendingIO[page, default: []].append(contentsOf: box.writes)
-        }
-        try releaseStockFloatRegisters?(group.compactMap(\.placement.register), [])
-        let taken = Set(selected)
-        deferredFloats = deferredFloats.enumerated().compactMap { taken.contains($0.offset) ? nil : $0.element }
-        try shipPage(at: page, fullWidthFloatPage: spanning, floatOnly: true, resolvedMarks: resolvedMarks)
+        try plan.place(in: &pages[page], x: left, top: top - firstBaselineOffset,
+                       writes: &pendingIO[page, default: []])
+        try releaseStockFloatRegisters?(plan.registers, [])
+        plan.removeSelected(from: &deferredFloats)
+        try shipPage(at: page, fullWidthFloatPage: plan.spanning, floatOnly: true, resolvedMarks: resolvedMarks)
         clearPageHistory()
         needPage = true
         bodyPosition.previousLine = nil

@@ -10,7 +10,7 @@ final class FloatAdmissionTests: XCTestCase {
         let limits = FloatColumnLimits(topCount: topQuota, bottomCount: 2, totalCount: totalQuota,
             topLimit: topLimit, bottomLimit: bottomLimit, floatPageMinimum: 40)
         let p = FloatPlacement(type: 1, spanning: spanning, options: options, boxWidth: nil, register: nil,
-            topGlue: TeXGlue(), separationGlue: TeXGlue(), bottomGlue: TeXGlue(),
+            pageSkips: .init(),
             floatSep: TeXGlue(widthSP: 3), textSep: TeXGlue(widthSP: textGap), inTextSep: TeXGlue(widthSP: hereGap),
             nextColumn: limits, minimumText: 20, minimumTextRatio: 0)
         return FloatAdmission(placement: p, height: 10, limits: limits, available: room,
