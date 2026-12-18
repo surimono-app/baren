@@ -1330,23 +1330,8 @@ extension EngineJob {
             try push([controlToken("@nobreaktrue")])
             state.tokenLists[12] = [controlToken("baren@afterheadingpar")]
         case "vspace":
-            let starred = try takeStar()
-            let amount = try argument()
-            let nativeStar = starred && !usesBuiltinDocumentClass && verticalBoxLevels.isEmpty
-                && !inMathMode && !inRestrictedHorizontalBox
-            if nativeStar, try inHorizontalList() {
-                try push([controlToken("baren@starredadjust")] + braceKeyArgument(amount))
-                return .done
-            }
-            let spacing = try scanArgument(amount) { try readGlue() }
-            if nativeStar, let depth = pageProbe?.currentPreviousDepth {
-                try appendStarredVerticalSpace(spacing, restoring: depth, at: t.point)
-            } else {
-                emit(starred ? .nonDiscardableSpace(spacing) : .addVerticalGlue(spacing))
-                // Both kernel forms end in a zero skip. A following addvspace
-                // sees that final node and retains the requested space.
-                emit(.addVerticalGlue(TeXGlue()))
-            }
+            try executeVerticalSpace(at: t.point)
+            return .done
         case "cleardoublepage", "newpage", "clearpage":
             try sectionAwarePageBreak(controlToken(name))
         case "baren@clearpage":

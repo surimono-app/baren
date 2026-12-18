@@ -24,7 +24,7 @@ final class ParagraphMigrationsTests: XCTestCase {
         try state.register(7, [], at: point)
         XCTAssertThrowsError(try state.register(7, [], at: point))
         XCTAssertFalse(state.captureIfNeeded(mark, at: point))
-        try state.beginParagraph([marker(5), marker(7)], packing: false, hasInsertions: false)
+        try state.beginParagraph([marker(5), marker(7)], packing: false, scope: .full)
         XCTAssertTrue(state.captureIfNeeded(mark, at: point))
         try state.capture(5, at: point)
         XCTAssertTrue(state.captureIfNeeded(mark, at: point))
@@ -47,21 +47,56 @@ final class ParagraphMigrationsTests: XCTestCase {
         var state = OuterParagraphAdjustments()
         try state.register(5, [], at: point)
         for (word, packing) in [(marker(5), true), (marker(6), false)] {
-            try state.beginParagraph([word], packing: packing, hasInsertions: true)
+            try state.beginParagraph([word], packing: packing, scope: .unavailable)
             XCTAssertFalse(state.captureIfNeeded(mark, at: point))
             XCTAssertThrowsError(try state.capture(5, at: point))
             state.endParagraph()
         }
-        XCTAssertThrowsError(try state.beginParagraph([marker(5)], packing: false, hasInsertions: true))
+        XCTAssertThrowsError(try state.beginParagraph([marker(5)], packing: false, scope: .unavailable))
         var mixed = marker(5)
         mixed.fragments.append(Fragment(mark: .footnote(note), text: "", source: point, link: nil,
                                         size: 655_360, width: 0))
-        XCTAssertThrowsError(try state.beginParagraph([mixed], packing: false, hasInsertions: false))
-        try state.beginParagraph([marker(5)], packing: false, hasInsertions: false)
+        XCTAssertThrowsError(try state.beginParagraph([mixed], packing: false, scope: .full))
+        try state.beginParagraph([marker(5)], packing: false, scope: .full)
         XCTAssertThrowsError(try state.capture(6, at: point))
         try state.capture(5, at: point)
         state.endParagraph()
         XCTAssertTrue(state.takeLine().isEmpty)
+    }
+
+    func testRestrictedScopesAcceptOnlySpacingAndTheCompleteStarredForm() {
+        let scope = OuterParagraphAdjustments.Scope.spacingOnly
+        let rule = OuterAdjustmentNode.zeroHeightRule(7)
+        let guardPenalty = OuterAdjustmentNode.penalty(10_000)
+        let skip = OuterAdjustmentNode.glue(TeXGlue(widthSP: 17))
+        let end = OuterAdjustmentNode.glue(TeXGlue())
+        XCTAssertTrue(scope.accepts([skip, end]))
+        XCTAssertTrue(scope.accepts([rule, guardPenalty, skip, end]))
+        XCTAssertFalse(scope.accepts([rule, .penalty(-10_000), skip, end]))
+        XCTAssertFalse(scope.accepts([rule, guardPenalty, skip, skip]))
+        XCTAssertFalse(scope.accepts([rule, guardPenalty, skip]))
+        XCTAssertFalse(scope.accepts([skip, .penalty(0)]))
+        XCTAssertFalse(scope.accepts([]))
+    }
+
+    func testSpacingScopeChecksTheCurrentParagraphAndRejectsMixedMaterial() throws {
+        var state = OuterParagraphAdjustments()
+        try state.register(1, [.glue(TeXGlue()), .penalty(0)], at: point)
+        try state.register(2, [.glue(TeXGlue(widthSP: 7)), .glue(TeXGlue())], at: point)
+        XCTAssertThrowsError(try state.beginParagraph([marker(1)], packing: false, scope: .spacingOnly))
+        XCTAssertThrowsError(try state.beginParagraph([marker(2)], packing: false, scope: .unavailable))
+        var mixed = marker(2)
+        mixed.fragments.append(Fragment(mark: .footnote(note), text: "", source: point, link: nil,
+                                        size: 655_360, width: 0))
+        try state.beginParagraph([mixed], packing: false, scope: .spacingOnly)
+        state.captureLineEventIfNeeded()
+        XCTAssertTrue(state.hasLineEvents)
+        state.endParagraph()
+        XCTAssertFalse(state.hasLineEvents)
+        try state.beginParagraph([marker(2)], packing: false, scope: .spacingOnly)
+        try state.capture(2, at: point)
+        XCTAssertEqual(state.takeLine().count, 1)
+        state.endParagraph()
     }
 
     private func figure(registered: Bool = false) -> TypesetFloat {
@@ -147,7 +182,7 @@ final class ParagraphMigrationsTests: XCTestCase {
         try state.register(1, [], at: point)
         var word = marker(1)
         word.fragments.append(Fragment(mark: .float(box), text: "", source: point, link: nil, size: 655_360, width: 0))
-        XCTAssertThrowsError(try state.beginParagraph([word], packing: false, hasInsertions: false))
+        XCTAssertThrowsError(try state.beginParagraph([word], packing: false, scope: .full))
     }
 
     func testNativeLineExcludesEarlierFootnotesVerticalMarksAndWrites() {

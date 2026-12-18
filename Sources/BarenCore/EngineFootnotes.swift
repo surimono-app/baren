@@ -73,9 +73,9 @@ public struct ColumnFootnote: Sendable {
     var insertion: NativeFootnoteInsertion?
     var canTransfer = false
     var material: NativeFootnoteInsertion? { canTransfer ? insertion : nil }
-    // A float can introduce a break after the caller's line and
-    // before its insertion. That note's mark travels with the note.
-    enum Origin: Sendable { case vertical, line, afterFloat }
+    // A float or adjustment can introduce a break between a line and
+    // its insertion. The note's mark must travel with the note.
+    enum Origin: Sendable { case vertical, line, afterFloat, afterAdjustment }
     var origin: Origin = .vertical
     var migratedFromLine: Bool { origin != .vertical }
     var stockCarry: StockFootnoteCarry?
@@ -141,10 +141,22 @@ public struct ColumnFootnote: Sendable {
 
     // Counting the painted boxes alone is insufficient. Even a trailing
     // skip or penalty can be a legal place to split an insertion.
-    var isLoneHorizontalBox: Bool {
+    private var soleBox: StoredHorizontalBox? {
         guard let list = material?.box.verticalList, list.count == 1,
-              case .box(let line) = list[0] else { return false }
-        return line.verticalList == nil
+              case .box(let box) = list[0] else { return nil }
+        return box
+    }
+
+    var isLoneHorizontalBox: Bool {
+        guard let box = soleBox else { return false }
+        return box.verticalList == nil
+    }
+
+    // A nested vbox is also indivisible when a line adjustment gives
+    // us a cut before this insertion. Carry the outer list intact.
+    var canReserveEnd: Bool {
+        guard let box = soleBox else { return false }
+        return box.verticalList == nil || origin == .afterAdjustment
     }
 }
 

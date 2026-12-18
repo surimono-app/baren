@@ -235,15 +235,15 @@ final class FootnoteAdmissionTests: XCTestCase {
         }
     }
 
-    func testOnlyAnInsertionAfterAFloatCanUseItsCutToAdmitAnotherFloat() throws {
+    func testInsertionAfterAFloatOrAdjustmentCanUseTheInterveningCut() throws {
         var history = PageBreakHistory()
         _ = history.record(PageBreakPoint(cut: PageCut(boxes: 2), penalty: 0), cost: 5)
         var insertion = migrated(1)
-        for origin: ColumnFootnote.Origin in [.line, .afterFloat, .vertical] {
+        for origin: ColumnFootnote.Origin in [.line, .afterFloat, .afterAdjustment, .vertical] {
             insertion.origin = origin
             XCTAssertEqual(insertion.earlierBreak(afterBox: 2, in: history, for: .insertion) != nil, origin != .line)
             XCTAssertEqual(insertion.earlierBreak(afterBox: 2, in: history, for: .floatPlacement) != nil,
-                           origin == .afterFloat)
+                           origin == .afterFloat || origin == .afterAdjustment)
             XCTAssertNil(insertion.earlierBreak(afterBox: 1, in: history, for: .floatPlacement))
             XCTAssertEqual(insertion.earlierBreak(afterBox: 3, in: history, for: .floatPlacement)?.cut.boxes, 2)
         }

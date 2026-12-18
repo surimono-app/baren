@@ -260,9 +260,9 @@ struct PageBreakHistory {
         }
     }
 
-    // Only fresh leading insertions can establish this provisional cut.
-    // Readmitting a note from an earlier column also starts with no boxes,
-    // but that note belongs to a break which has already been selected.
+    // A fresh leading insertion or the proven notes left behind by a
+    // caller's own adjustment can establish this provisional cut. Other
+    // replays start with no boxes even when a body line precedes the note.
     var hasLeadingInsertion: Bool {
         points.count == 1 && points[0].atGlue && points[0].cut.boxes == 0 && points[0].cut.footnotes > 0
     }
