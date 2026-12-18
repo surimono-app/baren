@@ -3138,6 +3138,7 @@ struct ParagraphLayout {
         savedPageNumbers = output.material.savedPageNumbers
         try setDimension("maxdepth", output.maximumDepth)
         verticalPageSize = output.verticalPageSize
+        holdingInserts = output.holdingInserts
     }
 
     private mutating func installCustomOutput(_ customOutput: NativeCustomOutput, at index: Int,

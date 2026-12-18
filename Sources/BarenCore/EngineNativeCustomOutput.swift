@@ -169,7 +169,6 @@ extension EngineJob {
               state.raggedBottom == oldState.raggedBottom,
               state.pageStyle == oldState.pageStyle, state.classHeadID == oldState.classHeadID,
               state.plainFolio == oldState.plainFolio, state.pageFormat == oldState.pageFormat,
-              state.holdingInserts == oldState.holdingInserts,
               state.font.hasSameNativeOutputState(as: oldState.font),
               state.spaceFactorCodes == oldState.spaceFactorCodes,
               fontHyphenCharacters == oldHyphenCharacters else {
@@ -181,7 +180,8 @@ extension EngineJob {
         }
         return NativeCustomOutput(pages: try material.nativeCustomOutputPages(), returned: result, material: material,
             pageNumber: material.pageNumber, maximumDepth: state.dimensions["maxdepth", default: 0],
-            verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt,
+            verticalPageSize: state.dimensions["vsize", default: 0],
+            holdingInserts: state.holdingInserts, customOutputAt: state.customOutputAt,
             standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil)
     }
 

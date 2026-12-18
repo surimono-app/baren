@@ -553,6 +553,25 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.ySP), [10_110_239, 43_606_649])
     }
 
+    func testCustomOutputChangesInsertionHandlingForTheNextColumnOnly() throws {
+        func changing(_ initial: Int, to next: Int) throws -> PageDocument {
+            let setup = #"""
+            \newtoks\originaloutput\originaloutput=\output
+            \holdinginserts=\#(initial)\relax
+            \output{\global\holdinginserts=\#(next)\relax\global\output\originaloutput\shipout\box255}
+            """#
+            return try footnoteColumn(before: setup, body: #"\noindent A\newpage\noindent B\chapterNote{X}"#)
+        }
+        // The change escapes the output group and affects the resumed
+        // page builder, including a return to the saved standard routine.
+        let placed = try changing(1, to: 0)
+        XCTAssertEqual(placed.pages.map { $0.runs.map(\.text).joined() }, ["A", "BX"])
+        XCTAssertEqual(placed.messages.filter { $0.hasPrefix("SHIP=") }, ["SHIP=X/1"])
+        XCTAssertThrowsError(try changing(0, to: 1)) { error in
+            XCTAssertTrue(String(describing: error).contains("separate ownership handoff"), "\(error)")
+        }
+    }
+
     func testMissingOrRetainedInsertionRegistersAreNotSilentlyDiscarded() throws {
         for (setup, action, diagnostic) in [
             (#"\setbox\footins=\vbox{\hbox{Existing}}"#, "", "original insertion boxes"),

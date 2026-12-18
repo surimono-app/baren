@@ -503,6 +503,31 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testChangedInsertionModeReachesTheUnselectedSuffix() throws {
+        let setup = #"""
+        \def\chapterNote#1{\insert\footins{\hbox{#1\write16{PFX:SHIP:#1/\thepage}}}}
+        \def\footnoterule{\kern-3pt\hrule width36pt height1pt\kern2pt}
+        \skip\footins=10pt \dimen\footins=100pt \holdinginserts=1\relax
+        """#
+        let routine = #"\typeout{PFX:first:\number\outputpenalty:\the\holdinginserts}"#
+            + #"\global\output\SavedOutput\global\holdinginserts=0\relax"#
+        // The note is already on the contribution list when the builder
+        // chooses the earlier penalty. It belongs to the following page.
+        let body = #"\global\vsize=31pt \global\@colht=\vsize \global\@colroom=\vsize "#
+            + #"\noindent A\par\penalty-500 \noindent B\chapterNote{X}\par\noindent C\par\noindent D\par"#
+        let doc = try compile(body, routine: routine + #"\shipout\box255"#, setup: setup)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "BX", "CD"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.ySP), [5_391_647, 8_865_055, 9_968_243, 8_865_055, 9_651_487])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:first:-500:1", "PFX:SHIP:X/1"])
+
+        // A selected insertion must not disappear when the routine
+        // returns the column. That ownership transfer is still unsupported.
+        XCTAssertThrowsError(try compile(#"\noindent A\chapterNote{X}\newpage\noindent B"#,
+                                         routine: routine + #"\unvbox255"#, setup: setup)) {
+            XCTAssertTrue(String(describing: $0).contains("footnote insertion has no native column node handoff"), "\($0)")
+        }
+    }
+
     func testPrivateSkipMeasurementsSurviveOnlyGlobalOutputAssignments() throws {
         let setup = #"\newskip\Maximum\Maximum=2pt\newskip\Scratch\Scratch=3pt"#
         let routine = #"""
