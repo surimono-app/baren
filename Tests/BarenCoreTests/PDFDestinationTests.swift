@@ -17,6 +17,70 @@ final class PDFDestinationTests: XCTestCase {
                                         fontProfile: .computerModern, engineProfile: profile).document
     }
 
+    private func clearWithDestinations(_ brk: String, before: String = "", after: String = #"\noindent X"#) throws -> PageDocument {
+        try compile(#"""
+        \pdfpagewidth=\paperwidth \pdfpageheight=\paperheight
+        \makeatletter\newcount\calls
+        \let\Primary\@makefcolumn
+        \def\@makefcolumn#1{\Primary#1\global\advance\calls1\typeout{AT:call=\number\calls}}
+        \#(before)%
+        \write16{AT:before=\number\calls}%
+        \pdfsavepos\pdfdest name{first}xyz\relax
+        \write16{AT:pos=\the\pdflastxpos,\the\pdflastypos}%
+        \pdfdest name{second}xyz\relax
+        \#(brk)%
+        \typeout{AT:after=\number\calls}
+        \let\@makefcolumn\Primary
+        \#(after)
+        """#)
+    }
+
+    func testLeadingDestinationsReturnWithTheirSavePositionAndWritesFromEmptyClear() throws {
+        // pdfLaTeX at the same 8.5 by 11 inch page size. The full-width
+        // heading moves the returned whatsits to the first column below it.
+        for (brk, y, calls) in [(#"\clearpage"#, 43_889_459, 1), (#"\onecolumn"#, 43_889_459, 1),
+                               (#"\twocolumn"#, 43_889_459, 1), (#"\clearpage\clearpage"#, 43_889_459, 2),
+                               (#"\twocolumn[{\noindent H}]"#, 43_441_631, 1)] {
+            let doc = try clearWithDestinations(brk)
+            XCTAssertEqual(doc.pages.count, 1, brk)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.anchors.map(\.id), ["first", "second"], brk)
+            for anchor in page.anchors {
+                XCTAssertEqual(PageCoordinateOrigin.texPosition(anchor.xSP), 8_799_518, brk)
+                XCTAssertEqual(page.heightSP - PageCoordinateOrigin.texPosition(anchor.ySP), Int64(y), brk)
+            }
+            let events = (1...calls).map { "AT:call=\($0)" }
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("AT:") },
+                           events + ["AT:after=\(calls)", "AT:before=\(calls)", "AT:pos=8799518,\(y)"], brk)
+        }
+    }
+
+    func testLeadingDestinationsBelongToTheNextPhysicalPageOnly() throws {
+        let doc = try clearWithDestinations(#"\clearpage"#, before: #"\noindent A\par\newpage"#,
+                                            after: #"\noindent X\newpage\noindent\hyperlink{first}{Y}"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [[], ["first", "second"], []])
+        XCTAssertThrowsError(try clearWithDestinations(#"\clearpage"#, after: #"\noindent X\pdfdest name{first}xyz\relax"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), String(describing: $0))
+        }
+    }
+
+    func testSavedAndDiscardedEmptyOutputBoxesOwnTheirDestinations() throws {
+        let destination = #"\pdfdest name{first}xyz\relax "#
+        let capture = destination + #"\newtoks\saved\saved=\output\output{\global\setbox9\box255}\clearpage\output=\saved "#
+        let used = try compile(capture + #"\noindent X\box9"#)
+        XCTAssertEqual(used.pages.flatMap(\.anchors).map(\.id), ["first"])
+        let discarded = try compile(capture + #"\noindent X"#)
+        XCTAssertTrue(discarded.pages.flatMap(\.anchors).isEmpty)
+        let reclaimed = try compile(capture + destination + #"\noindent X"#)
+        XCTAssertEqual(reclaimed.pages.flatMap(\.anchors).map(\.id), ["first"])
+        XCTAssertThrowsError(try compile(capture + #"\box9\noindent X"# + destination)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), String(describing: $0))
+        }
+        let trailing = try compile(#"\noindent X\newpage"# + destination + #"\clearpage"#)
+        XCTAssertEqual(trailing.pages.count, 1)
+        XCTAssertTrue(trailing.pages.flatMap(\.anchors).isEmpty)
+    }
+
     func testExpandedNameAndPositionOnTheShippedPage() throws {
         let doc = try compile(#"""
         \pdfdest name{document.1}xyz\relax
