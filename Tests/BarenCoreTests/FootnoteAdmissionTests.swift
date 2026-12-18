@@ -59,7 +59,7 @@ final class FootnoteAdmissionTests: XCTestCase {
         insertion.insertion = NativeFootnoteInsertion(register: 254, box: box, operations: [:])
         insertion.singleBox = lines == 1
         insertion.canTransfer = true
-        insertion.migratedFromLine = true
+        insertion.origin = .line
         return insertion
     }
 
@@ -162,7 +162,7 @@ final class FootnoteAdmissionTests: XCTestCase {
         let candidate = request(used: 30, classHeight: 10)
         let first = migrated(1)
         var next = migrated(1)
-        next.migratedFromLine = false
+        next.origin = .vertical
         guard case .reserve(.end(2), 0) = try candidate.decide(next, admitted: [first], history: history) else {
             return XCTFail("A later insertion does not charge a second class skip")
         }
@@ -235,9 +235,52 @@ final class FootnoteAdmissionTests: XCTestCase {
         }
     }
 
+    func testOnlyAnInsertionAfterAFloatCanUseItsCutToAdmitAnotherFloat() throws {
+        var history = PageBreakHistory()
+        _ = history.record(PageBreakPoint(cut: PageCut(boxes: 2), penalty: 0), cost: 5)
+        var insertion = migrated(1)
+        for origin: ColumnFootnote.Origin in [.line, .afterFloat, .vertical] {
+            insertion.origin = origin
+            XCTAssertEqual(insertion.earlierBreak(afterBox: 2, in: history, for: .insertion) != nil, origin != .line)
+            XCTAssertEqual(insertion.earlierBreak(afterBox: 2, in: history, for: .floatPlacement) != nil,
+                           origin == .afterFloat)
+            XCTAssertNil(insertion.earlierBreak(afterBox: 1, in: history, for: .floatPlacement))
+            XCTAssertEqual(insertion.earlierBreak(afterBox: 3, in: history, for: .floatPlacement)?.cut.boxes, 2)
+        }
+    }
+
+    func testAnInsertionAfterAFloatBecomesALeadingNoteIfItsLineWasShipped() throws {
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 2), prefix: PageCut(), nativePrefixDelta: 0)
+        let metrics = PageBreakMetrics(goal: 20, origin: 0, maxDepth: 2, shrinkAdjustment: 0, footnoteReserve: 28)
+        var head = migrated(1)
+        head.origin = .afterFloat
+        var later = migrated(1)
+        let fresh = [head, later]
+        head.reservation = .end(afterBox: 2)
+        later.reservation = .measured(afterBox: 3)
+
+        // The leading note consumes ten units. With two units of shrink
+        // the later note fits exactly at 22 and must split at 23.
+        for baseline: Int64 in [22, 23] {
+            let next = PageBox(start: PageCut(), baseline: baseline, height: 1, depth: 0,
+                               cumulativeFlex: PageFlex(), widthContribution: 1)
+            var admitted = fresh
+            try metrics.remeasureCarriedNote(from: [head, later], translating: cuts,
+                                             boxes: [next], footnotes: &admitted)
+            XCTAssertNil(admitted[0].reservation.callerBox)
+            XCTAssertTrue(admitted[0].migratedFromLine)
+            XCTAssertEqual(admitted[1].reservation.callerBox, 1)
+            XCTAssertEqual(admitted[1].splitAfterBox, baseline == 22 ? nil : 1)
+            var attached = head
+            attached.origin = .line
+            XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [attached, later], translating: cuts,
+                                                                 boxes: [next], footnotes: &admitted))
+        }
+    }
+
     func testAnInsertionAfterAParagraphKeepsItsVerticalPosition() throws {
         var x = migrated(1)
-        x.migratedFromLine = false
+        x.origin = .vertical
         let result = try request().decide(x, admitted: [], history: .init())
         guard case .reserve(.measured(afterBox: 2), 8) = result else {
             return XCTFail("The note follows a real box, even if the source line has ended")

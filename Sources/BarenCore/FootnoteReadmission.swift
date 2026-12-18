@@ -38,7 +38,7 @@ private struct FootnoteReadmission {
 
     mutating func decide(_ note: ColumnFootnote, height: Int64, index: Int, count: Int) throws -> FootnoteReservation? {
         guard let original = note.reservation.callerBox,
-              note.migratedFromLine || original != cuts.cut.boxes else {
+              note.origin == .line || original != cuts.cut.boxes else {
             // A vertical insertion after the cut, before the next box,
             // now belongs to the head. The old preceding box has shipped.
             guard waiting == nil else { throw note.unsupportedSplit }

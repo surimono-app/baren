@@ -1473,7 +1473,7 @@ struct ParagraphLayout {
             }
             if horizontalMode {
                 var migrated = note
-                migrated.migratedFromLine = true
+                migrated.origin = .line
                 addMark(.footnote(migrated), source: note.source)
             } else {
                 try admitVerticalFootnote(note)
@@ -2322,8 +2322,9 @@ struct ParagraphLayout {
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, documentView: special))
-        case .footnote:
-            lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
+        case .footnote(var note):
+            if lineMigrations.hasFloats { note.origin = .afterFloat }
+            lineMigrations.append(.footnote(note), marksBefore: runningMarks[page]?.count ?? 0)
             observeVerticalNode(4)
         case .float:
             lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
@@ -5778,30 +5779,35 @@ struct ParagraphLayout {
     }
 
     private mutating func migrateLine(endingAt end: Int) throws {
-        // Preserve the stock admission phases for now. Read the mark
-        // boundary before a note can ship and rebase the current page.
+        // Capture the mark boundary before any insertion can ship a page.
         let events = lineMigrations.events
-        let markCount = lineMigrations.hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
-        // Footnote placement may rebase a page and replay retained marks.
-        // Preserve the tail selected by this line's actual migration order.
+        let hasFloats = lineMigrations.hasFloats
+        let markCount = hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
         let migratedTail = verticalTail.observed
-        for event in events {
-            if case let .footnote(note) = event.mark { try admitFootnote(note) }
-        }
-        observeVerticalNode(migratedTail.type, material: migratedTail.material, penalty: migratedTail.penalty)
-        // Pending floats are visible during the entire note pass, but
-        // are no longer pending when the first float is admitted.
-        lineMigrations = PaintedLineMigrations()
-        // Only the final float can identify which output path returned
-        // this line. Keep the existing model for registerless floats.
         var lastFloatWasRegistered = false
         for event in events {
-            if case let .float(box) = event.mark {
+            switch event.mark {
+            case let .footnote(note):
+                try admitFootnote(note)
+                // A preceding float can ship the original line before
+                // this insertion arrives. Its mark follows admission.
+                if note.origin == .afterFloat, recordsNativeColumnNodes {
+                    nativeColumnNodes.append(.mark(event.mark, note.source))
+                }
+            case let .float(box):
+                // Keep pending floats visible until the first admission.
+                if lineMigrations.hasFloats { lineMigrations = PaintedLineMigrations() }
                 try admitFloat(box, verticalCall: false, laterMarks: markCount - event.marksBefore)
                 lastFloatWasRegistered = box.placement.register != nil
+            default: break
             }
         }
-        if lastFloatWasRegistered { observeStockFloatReturn(endingWith: events.last?.mark) }
+        if !hasFloats { lineMigrations = PaintedLineMigrations() }
+        if lastFloatWasRegistered {
+            observeStockFloatReturn(endingWith: events.last?.mark)
+        } else if !hasFloats {
+            observeVerticalNode(migratedTail.type, material: migratedTail.material, penalty: migratedTail.penalty)
+        }
         // TeX migrates adjustment lists after the containing line, in
         // their original order with marks. A forced penalty may ship the
         // page here; later lines are still in `words` and remain intact.
@@ -6231,6 +6237,9 @@ extension ParagraphLayout {
                 // admitFloat will insert its actual box at the placement
                 // point, or keep it on a separately guarded queue.
                 if case .float = mark { continue }
+                // The insertion after a float is emitted only once it
+                // reaches the builder, possibly in a different column.
+                if case let .footnote(note) = mark, note.origin == .afterFloat { continue }
                 nativeColumnNodes.append(.mark(mark, source))
             }
         }
@@ -6454,8 +6463,7 @@ extension ParagraphLayout {
     private mutating func observeStockFloatReturn(endingWith migration: LayoutMark? = nil) {
         guard customOutputAt == nil else { return }
         // TeX puts the special output penalty back as an unbreakable
-        // penalty. A mark or insertion later on the same line follows it
-        // even though we admitted all the notes before any of the floats.
+        // penalty. A mark or insertion later on the same line follows it.
         verticalTail.clearGlue()
         switch migration {
         case .pageMark:
@@ -6518,7 +6526,7 @@ extension ParagraphLayout {
             let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: bodyPosition.spacing.width,
                                        trailingFlex: bodyPosition.spacing.flex, absorbedDepth: bodyPosition.spacing.outputDepth)
             guard breakMetrics.score(probe, boxes: boxes, footnotes: columnFootnotes) == PageBreakCost.awful,
-                  let selected = breakHistory.finiteInteriorBreak(before: position) else {
+                  let selected = note.earlierBreak(afterBox: position, in: breakHistory, for: .floatPlacement) else {
                 throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
             }
             try ship(at: selected, observedAt: probe)

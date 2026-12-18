@@ -401,6 +401,84 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testNoteAfterHereFloatCanMoveAcrossItsTrailingBreak() throws {
+        let note = #"\insert\footins{\hbox{N\write16{PFX:N=\thepage}}}"#
+        let figure = #"\begin{figure}[h]\noindent X\write16{PFX:FIG=\thepage}\end{figure}"#
+        for before in [true, false] {
+            let document = try compile(#"""
+                \noindent Q\par\noindent A\#(before ? note + figure : figure + note)B\par
+                \edef\probe{\number\lastnodetype/\number\lastpenalty}
+                \typeout{PFX:tail=\probe}
+                \vskip7pt plus1pt minus2pt\relax
+                \noindent A\par\typeout{PFX:line=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+                \noindent D\par\noindent E\par
+                """#, height: 54, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() },
+                           before ? ["QABXN", "ADE"] : ["QABX", "ADEN"])
+            let expected = before
+                ? ["PFX:tail=13/10000", "PFX:line=1/4183380/2566828/327680", "PFX:FIG=1", "PFX:N=1"]
+                : ["PFX:tail=4/0", "PFX:FIG=1", "PFX:line=2/655360/2566828/65536", "PFX:N=2"]
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") }, expected)
+        }
+    }
+
+    func testNotesOnBothSidesOfAHereFloatKeepTheCorrectCaller() throws {
+        let first = #"\insert\footins{\hbox{N\write16{PFX:N=\thepage}}}"#
+        let second = #"\insert\footins{\hbox{O\write16{PFX:O=\thepage}}}"#
+        let figure = #"\begin{figure}[h]\noindent X\write16{PFX:FIG=\thepage}\end{figure}"#
+        for before in [true, false] {
+            let document = try compile(#"""
+                \noindent Q\par\noindent A\#(before ? first + figure : figure + first)\#(second)B\par
+                \vskip7pt plus1pt minus2pt\relax
+                \noindent A\par\noindent D\par\noindent E\par
+                """#, height: 54, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() },
+                           before ? ["QABXN", "ADEO"] : ["QABX", "ADNO", "E"])
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:FIG=1", before ? "PFX:N=1" : "PFX:N=2", "PFX:O=2"])
+        }
+    }
+
+    func testAFollowingFloatMayShipTheLineBetweenTwoLiveNotes() throws {
+        // LaTeX breaks before the first note, between them, or after
+        // both figures. Each figure and note must still write once.
+        for (height, pages, messages) in [
+            (54, ["QABX", "ZNO", "ADE"], ["C1", "X1", "C2", "Z2", "N2", "O2", "C3"]),
+            (61, ["QABXN", "ZADO", "E"], ["C1", "X1", "N1", "C2", "Z2", "O2", "C3"]),
+            (82, ["QABXZN", "ADEO"], ["C1", "X1", "Z1", "N1", "C2", "O2"])
+        ] {
+            let doc = try compile(#"""
+                \makeatletter\let\origmakecol\@makecol
+                \def\@makecol{\typeout{PFX:C\thepage}\origmakecol}\makeatother
+                \noindent Q\par\noindent A%
+                \begin{figure}[h]\noindent X\write16{PFX:X\thepage}\end{figure}%
+                \insert\footins{\hbox{N\write16{PFX:N\thepage}}}%
+                \begin{figure}[h]\noindent Z\write16{PFX:Z\thepage}\end{figure}%
+                \insert\footins{\hbox{O\write16{PFX:O\thepage}}}B\par
+                \vskip7pt plus1pt minus2pt\relax
+                \noindent A\par\noindent D\par\noindent E\par
+                """#, height: height, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, "height \(height)")
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           messages.map { "PFX:" + $0 }, "height \(height)")
+        }
+    }
+
+    func testNoteAfterHereFloatTransfersExactlyOnceInLiveColumnOutput() throws {
+        let doc = try compile(#"""
+            \makeatletter\let\origmakecol\@makecol
+            \def\@makecol{\typeout{PFX:column=\thepage}\origmakecol}\makeatother
+            \noindent Q\par\noindent A%
+            \begin{figure}[h]\noindent X\write16{PFX:FIG=\thepage}\end{figure}%
+            \insert\footins{\hbox{N\write16{PFX:N=\thepage}}}B\par
+            \vskip7pt plus1pt minus2pt\relax
+            \noindent A\par\noindent D\par\noindent E\par
+            """#, height: 54, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["QABX", "ADEN"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:column=1", "PFX:FIG=1", "PFX:column=2", "PFX:N=2"])
+    }
+
     func testCarriedLineNoteAndRuleMoveTogetherToTheEvenPage() throws {
         let doc = try compile(#"""
             \noindent E\par\noindent F\par\penalty0\relax

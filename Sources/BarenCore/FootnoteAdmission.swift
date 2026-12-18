@@ -92,7 +92,7 @@ struct FootnoteAdmission {
             // A box can arrive without a legal break (e.g. nointerlineskip).
             // Keep this caller's actual index for replay, even in that case.
             guard unheldStock, singleColumn, !beforePage, split <= boxCount, height <= note.limit,
-                  prior.hasEarlierBreak(afterBox: split, in: history),
+                  prior.earlierBreak(afterBox: split, in: history, for: .insertion) != nil,
                   var insertion = SplitFootnoteClass(prior, reservation: prior.reservation) else {
                 throw note.unsupportedSplit
             }
@@ -139,16 +139,22 @@ struct FootnoteAdmission {
             guard let register = note.material?.register,
                   notes.allSatisfy({ $0.material?.register == register }) else { return false }
         }
-        return note.height + note.depth <= bodyHeight && note.hasEarlierBreak(afterBox: boxCount, in: history)
+        return note.height + note.depth <= bodyHeight
+            && note.earlierBreak(afterBox: boxCount, in: history, for: .insertion) != nil
     }
 }
 
 extension ColumnFootnote {
-    // A line and its own insertion normally travel together. A vertical
-    // insertion can follow a cut after the same box (even at zero glue).
-    func hasEarlierBreak(afterBox position: Int, in history: PageBreakHistory) -> Bool {
-        if migratedFromLine { return history.finiteInteriorBreak(before: position) != nil }
-        return history.hasFiniteBreak(through: position)
+    enum BreakUse { case insertion, floatPlacement }
+
+    // A line and its own note travel together. A preceding float can
+    // return a cut between them. The same-box cut for an independent
+    // vertical insertion is only supported during insertion admission.
+    func earlierBreak(afterBox position: Int, in history: PageBreakHistory, for use: BreakUse) -> PageBreakPoint? {
+        switch (origin, use) {
+        case (.afterFloat, _), (.vertical, .insertion): return history.finiteBreak(through: position)
+        case (.line, _), (.vertical, .floatPlacement): return history.finiteInteriorBreak(before: position)
+        }
     }
 
     // Keep the intact list across carries. A prefix chosen provisionally
@@ -200,7 +206,7 @@ struct FootnoteSelection {
         // The original marks for just these notes belong to the shipped
         // line. Later notes still have their original callers in the suffix.
         for i in 0..<held.count {
-            carried[i].migratedFromLine = false
+            carried[i].origin = .vertical
             carried[i].reservation = .whole
         }
         carriedNotes = carried

@@ -282,9 +282,9 @@ struct PageBreakHistory {
     }
 
     // A contribution can follow a break without an intervening box.
-    func hasFiniteBreak(through boxCount: Int) -> Bool {
-        guard bestCost < PageBreakCost.awful, let best else { return false }
-        return best.cut.boxes > 0 && best.cut.boxes <= boxCount
+    func finiteBreak(through boxCount: Int) -> PageBreakPoint? {
+        guard bestCost < PageBreakCost.awful, let best, best.cut.boxes > 0, best.cut.boxes <= boxCount else { return nil }
+        return best
     }
 
     func finiteInteriorBreak(before boxCount: Int, footnotes: Int) -> PageBreakPoint? {
