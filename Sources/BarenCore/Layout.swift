@@ -3091,79 +3091,11 @@ struct ParagraphLayout {
         let point = selection.point
         let cut = point.cut
         let index = pages.count - 1
-        var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
         let transfersNotes = useLiveColumn && !useCustomOutput && placesFootnotes
-        if transfersNotes {
-            // Each insertion migrated from a line must belong to the selected
-            // prefix. Direct vertical insertions have no line mark. Neither is
-            // part of box 255 after TeX has extracted the insertion list.
-            let ids = columnFootnotes.compactMap { $0.material?.box.id }
-            guard Set(ids).count == cut.footnotes, cut.footnotes == columnFootnotes.count else {
-                throw BarenError("The selected footnotes require distinct original insertion boxes")
-            }
-            let migrated = columnFootnotes.filter(\.migratedFromLine).compactMap { $0.material?.box.id }
-            var cursor = (migrated + selection.heldMarkIDs).makeIterator()
-            try originalNodes.removeAll { node in
-                guard case .mark(.footnote(let note), _) = node else { return false }
-                guard let original = note.material, cursor.next() == original.box.id else {
-                    throw EngineDiagnostic(point: note.source, reason: "A migrated footnote has no selected insertion")
-                }
-                return true
-            }
-            guard cursor.next() == nil else {
-                throw BarenError("The selected column lost a migrated footnote mark")
-            }
-        }
-        if let skip = point.insertionTopSkip {
-            originalNodes.append(.emptyWrite)
-            originalNodes.append(.glue(skip))
-            originalNodes.append(.emptyVBox)
-        } else if let fill = point.fill {
-            if let skip = fill.depthSkip { originalNodes.append(.glue(TeXGlue(widthSP: skip))) }
-            originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
-        }
-        let representedBoxes = originalNodes.reduce(0) { count, node in
-            switch node {
-            case .line, .box, .inTextFloat, .emptyVBox: return count + 1
-            default: return count
-            }
-        }
-        if representedBoxes != point.selectedBoxCount {
-            originalNodes.append(.unsupported("The selected native column contains an unrepresented outer box"))
-        }
-        if originalNodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }),
-           NativeColumnMaterial.operations(in: originalNodes) != Array((pendingIO[index] ?? []).prefix(cut.writes)) {
-            originalNodes.append(.unsupported("The selected column's in-text float writes do not match the page"))
-        }
-        if !inTextRegisters.isEmpty {
-            let selected = originalNodes.compactMap { node -> Int? in
-                if case .inTextFloat(let box) = node { return box.register.number }
-                return nil
-            }
-            if selected != inTextRegisters.map(\.number) {
-                originalNodes.append(.unsupported("An in-text float outside the selected column is unsupported"))
-            }
-        }
-        // Transfer only the selected source destinations to the output
-        // routine. Material after the cut is still pending.
-        let destinations = pages[index].anchors.prefix(cut.anchors).dropFirst(nativeFramePrefix?.anchors ?? 0).map(\.id)
-        if useCustomOutput, (nativeFramePrefix?.anchors ?? 0) != 0 {
-            originalNodes.append(.unsupported("A destination in the custom page frame is unsupported"))
-        }
-        var contributionSuffix = useCustomOutput ? Array(nativeColumnNodes.dropFirst(cut.nativeNodes)) : []
-        if useCustomOutput, point.bottomFill {
-            // A synthetic \newpage still ends with a selected forced
-            // penalty. After fire_up it follows any returned material
-            // and prevents a second break at the next paragraph's glue.
-            contributionSuffix.append(.penalty(PageBreakCost.forbidden))
-        }
-        if point.hasNativePenaltyNode, !point.atGlue,
-           case .penalty(let value)? = contributionSuffix.first, value == point.penalty {
-            // An earlier remembered penalty may be selected only after
-            // later material overflows. It rejoins the contribution list
-            // with inf_penalty, just like a currently selected penalty.
-            contributionSuffix[0] = .penalty(PageBreakCost.forbidden)
-        }
+        let split = try NativeColumnSplit(at: selection, nodes: nativeColumnNodes, writes: pendingIO[index] ?? [],
+            anchors: pages[index].anchors, frameAnchors: nativeFramePrefix?.anchors ?? 0,
+            inTextRegisters: inTextRegisters, transferredNotes: transfersNotes ? columnFootnotes : nil,
+            customOutput: useCustomOutput)
         // The margin queues move into this output group. Waiting boxes
         // are only borrowed: the next column still owns their original
         // operations. Never expose a partial selection of either group.
@@ -3185,7 +3117,7 @@ struct ParagraphLayout {
             }
             waiting = try deferredFloats.map(register)
         }
-        return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
+        return NativeColumnMaterial(nodes: split.body, destinations: split.destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.outputPenalty,
             selectedBoxCount: point.selectedBoxCount, hasFloatingMaterial: hasUnplacedFloats
                 || (!columnFootnotes.isEmpty && !transfersNotes),
@@ -3195,8 +3127,8 @@ struct ParagraphLayout {
             hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
-            contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
-            suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [],
+            contributionSuffix: split.suffix, suffixBoxCount: boxes.count - cut.boxes,
+            suffixDeferredOperations: split.suffixOperations,
             floatQueues: margins, marginDestinations: margins == nil ? [] : marginFloatDestinations,
             footnotes: transfersNotes ? columnFootnotes : [], wrapsClearedInsertions: point.insertionTopSkip != nil,
             waitingFloats: waiting,
