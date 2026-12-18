@@ -8,7 +8,7 @@ final class FootnoteAdmissionTests: XCTestCase {
             source: SourcePoint(file: "note.tex", line: 1, column: 1))
     }
 
-    private func request(used: Int64 = 20, classHeight: Int64 = 0, boxes: Int = 2,
+    private func request(used: Int64 = 20, classHeight: Int64? = nil, boxes: Int = 2,
                          beforePage: Bool = false, stock: Bool = true, singleColumn: Bool = true) -> FootnoteAdmission {
         FootnoteAdmission(bodyHeight: 50, available: 36, used: used, shrink: 2, classHeightBefore: classHeight,
             boxCount: boxes, beforePage: beforePage, unheldStock: stock, singleColumn: singleColumn)
@@ -25,6 +25,79 @@ final class FootnoteAdmissionTests: XCTestCase {
             return XCTFail("A second skip was charged")
         }
         XCTAssertThrowsError(try later.decide(note(18, limit: 27), admitted: [first], history: .init()))
+    }
+
+    func testInterleavedInsertionClassesHaveIndependentSkipsLimitsAndCutCosts() throws {
+        func box(_ index: Int, height: Int64, order: Int = 0) -> ColumnFootnote {
+            var value = note(height, limit: 10, order: order)
+            value.insertion = NativeFootnoteInsertion(register: index, box: .emptyVerticalBox(id: index), operations: [:])
+            return value
+        }
+        let first = box(199, height: 0)
+        let second = box(254, height: 10)
+        let third = box(199, height: 10, order: 1)
+        var totals = InsertionTotals([first])
+        XCTAssertEqual(totals.height(for: third), 0)
+        XCTAssertNil(totals.height(for: second))
+        XCTAssertThrowsError(try request().decide(box(254, height: 1, order: 1), admitted: [first], history: .init()))
+        guard case .reserve(.whole, 8) = try request(classHeight: totals.height(for: second), singleColumn: false)
+            .decide(second, admitted: [first], history: .init()) else { return XCTFail("Missing second class skip") }
+        totals.append(second)
+        guard case .reserve(.whole, 0) = try request(classHeight: totals.height(for: third), singleColumn: false)
+            .decide(third, admitted: [first, second], history: .init()) else { return XCTFail("Duplicate skip") }
+        totals.append(third)
+        let notes = [first, second, third]
+        var layout = ParagraphLayout(metrics: try TeXFontMetrics(data: Data(PackageResources.barenroman_tfm)))
+        try layout.consume(.classDocument)
+        let goal: Int64 = 100 * 65_536
+        try layout.consume(.dimension("textheight", goal))
+        for (item, reserved, shrink) in [(first, 8, 2), (second, 26, 4), (third, 36, 4)] {
+            try layout.consume(.columnFootnote(item))
+            XCTAssertEqual(layout.currentPageDimensions.goal, goal - Int64(reserved))
+            XCTAssertEqual(layout.currentPageDimensions.shrink, Int64(shrink))
+        }
+        try layout.consume(.columnEnlargement(10, first.source))
+        XCTAssertEqual(layout.currentPageDimensions.goal, goal - 26)
+
+        XCTAssertEqual(totals.reserved, 36)
+        XCTAssertEqual(totals.flex.shrink, 4)
+        XCTAssertEqual((0...3).map { PageBreakMetrics.reservedByNotes(notes.prefix($0)) }, [0, 8, 26, 36])
+        XCTAssertThrowsError(try request(classHeight: totals.height(for: second))
+            .decide(second, admitted: notes, history: .init()))
+
+        let metrics = PageBreakMetrics(goal: 20, origin: 0, maxDepth: 0, shrinkAdjustment: 0,
+                                       footnoteReserve: totals.reserved, insertionFlex: totals.flex)
+        for (count, width) in [56, 50, 34, 24].enumerated() {
+            var point = PageBreakPoint(cut: PageCut(footnotes: count), penalty: 0, trailingWidth: Int64(width))
+            XCTAssertLessThan(metrics.score(point, boxes: [], footnotes: notes), PageBreakCost.awful)
+            point.trailingWidth += 1
+            XCTAssertEqual(metrics.score(point, boxes: [], footnotes: notes), PageBreakCost.awful)
+        }
+    }
+
+    func testOnePendingSplitCannotCarryAnotherInsertionClass() throws {
+        var first = migrated(1)
+        first.reservation = .end(afterBox: 2)
+        var other = migrated(1)
+        other.insertion = NativeFootnoteInsertion(register: 199, box: try XCTUnwrap(first.insertion?.box),
+                                                   operations: [:])
+        let same = migrated(1)
+        var history = PageBreakHistory()
+        _ = history.record(PageBreakPoint(cut: PageCut(boxes: 1), penalty: 0), cost: 0)
+        guard case .reserve(.waiting, 0) = try request(classHeight: 10).decide(same, admitted: [first], history: history) else {
+            return XCTFail("The same register must wait for its split")
+        }
+        XCTAssertThrowsError(try request().decide(other, admitted: [first], history: history))
+        var incoming = [migrated(1), other]
+        let metrics = PageBreakMetrics(goal: 10, origin: 0, maxDepth: 0, shrinkAdjustment: 0, footnoteReserve: 36)
+        let cuts = PageCutTranslation(cut: PageCut(boxes: 1), prefix: PageCut(), nativePrefixDelta: 0)
+        let line = PageBox(start: PageCut(), baseline: 5, height: 5, depth: 0,
+                           cumulativeFlex: PageFlex(), widthContribution: 6)
+        var control = [migrated(1), same]
+        try metrics.remeasureCarriedNote(from: [first, same], translating: cuts, boxes: [line], footnotes: &control)
+        XCTAssertEqual(control[0].reservation.callerBox, 1)
+        XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: [first, other], translating: cuts,
+                                                              boxes: [line], footnotes: &incoming))
     }
 
     func testInsertionGlueIsValidatedAtTheStartOfTheClass() throws {

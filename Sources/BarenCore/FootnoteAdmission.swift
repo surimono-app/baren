@@ -73,7 +73,7 @@ struct FootnoteAdmission {
     let available: Int64
     let used: Int64
     let shrink: Int64
-    let classHeightBefore: Int64
+    let classHeightBefore: Int64?
     let boxCount: Int
     let beforePage: Bool
     let unheldStock: Bool
@@ -81,7 +81,7 @@ struct FootnoteAdmission {
 
     func decide(_ note: ColumnFootnote, admitted notes: [ColumnFootnote],
                 history: PageBreakHistory) throws -> Decision {
-        let first = notes.isEmpty
+        let first = classHeightBefore == nil
         if first, note.skip.shrink.order != 0, note.skip.shrink.amountSP != 0 {
             throw EngineDiagnostic(point: note.source, reason: "Infinite shrink in insertion glue")
         }
@@ -98,7 +98,7 @@ struct FootnoteAdmission {
             }
             return .reserve(try insertion.hold(note, afterBox: boxCount), skip: 0)
         }
-        guard classHeightBefore + height <= note.limit else { throw note.unsupportedSplit }
+        guard (classHeightBefore ?? 0) + height <= note.limit else { throw note.unsupportedSplit }
         let skip = first ? note.skip.widthSP : 0
         // TeX accepts a nonpositive insertion even on an overfull page.
         if height <= 0 || height + skip <= available - used + shrink {
@@ -118,6 +118,7 @@ struct FootnoteAdmission {
         // If an earlier break wins, its caller takes the intact note with
         // it. A selected prefix must never be published as a complete note.
         if !beforePage, note.migratedFromLine, !note.singleBox, height <= bodyHeight, unheldStock,
+           notes.allSatisfy({ $0.insertion?.register == note.insertion?.register }),
            history.finiteInteriorBreak(before: boxCount, footnotes: notes.count) != nil,
            let nodes = note.material?.box.verticalList {
             let cut = try VerticalBreak.select(nodes, target: available - used - skip, maxDepth: note.splitMaxDepth)

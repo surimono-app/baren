@@ -4,7 +4,12 @@ extension PageBreakMetrics {
     func remeasureCarriedNote(from originals: [ColumnFootnote], translating cuts: PageCutTranslation,
                              boxes: [PageBox], footnotes: inout [ColumnFootnote]) throws {
         guard let first = originals.first, originals.contains(where: { $0.reservation.callerBox != nil }) else { return }
-        guard footnotes.count == originals.count, footnotes.allSatisfy({ $0.reservation.prefix == nil }) else {
+        // Replaying a split class uses one skip and one waiting list.
+        // Whole paired-column insertions return above without a caller.
+        let register = first.insertion?.register
+        guard footnotes.count == originals.count,
+              originals.allSatisfy({ $0.insertion?.register == register }),
+              footnotes.allSatisfy({ $0.insertion?.register == register && $0.reservation.prefix == nil }) else {
             throw first.unsupportedSplit
         }
 
