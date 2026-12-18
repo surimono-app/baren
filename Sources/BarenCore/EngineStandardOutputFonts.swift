@@ -542,6 +542,16 @@ extension EngineJob {
               size > 0, size < 2048 * 65536,
               (-1_073_741_823...1_073_741_823).contains(baseline) else { return nil }
         if !setsCurrentSize, !tokens.take(.control("selectfont")) { return nil }
+        if setsCurrentSize, !legacy, !tokens.finished() {
+            // Some classes replace normalsize without resetting list
+            // parameters. The display skips are local to the output vbox.
+            // Validate their complete syntax and the live unit bindings
+            // before omitting those otherwise unobservable assignments.
+            guard tokens.glue("abovedisplayskip"), tokens.glue("abovedisplayshortskip"),
+                  tokens.take(.control("belowdisplayskip")), tokens.take(.control("abovedisplayskip")),
+                  tokens.glue("belowdisplayshortskip"), tokens.finished() else { return nil }
+            return StandardOutputSize(requestSP: size, baselineSP: baseline, stock: true)
+        }
         guard tokens.finished() else { return nil }
         return StandardOutputSize(requestSP: size, baselineSP: baseline, stock: false)
     }
