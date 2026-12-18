@@ -7,12 +7,25 @@ struct VerticalContributionTail {
     struct Node {
         let type: Int?
         let material: Int?
-        let penalty: Int64?
+        // A node can carry either a kern or a penalty. A missing value
+        // on that particular node is unknown, not necessarily zero.
+        private let value: Int64?
+        var penalty: Int64? { type == 13 ? value : nil }
+        var kern: Int64? { type == 12 ? value : nil }
 
-        init(_ type: Int?, material: Int? = nil, penalty: Int64? = nil) {
+        init(_ type: Int?, material: Int? = nil, penalty: Int64? = nil, kern: Int64? = nil) {
             self.type = type
             self.material = material
-            self.penalty = type == 13 ? penalty : nil
+            switch type {
+            case 12: value = kern
+            case 13: value = penalty
+            default: value = nil
+            }
+        }
+
+        var standardKern: Int64? {
+            guard let type else { return nil }
+            return type == 12 ? kern : 0
         }
 
         var standardPenalty: Int64? {

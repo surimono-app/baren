@@ -151,8 +151,7 @@ extension EngineJob {
             try advanceLayoutProbe()
             if let tail = explicitOutputListTail { return Int(tail.penalty) }
             if let penalty = pageProbe?.currentLastPenalty { return Int(penalty) }
-            if !explicitOutput.tracksListTail, state.customOutputAt == nil,
-               let penalty = pageProbe?.standardVerticalPenalty { return Int(penalty) }
+            if let penalty = standardOutputListTail?.standardPenalty { return Int(penalty) }
             throw fail("Last penalty in the outer vertical page builder is unsupported")
         case "prevgraf":
             if inWriteExpansion { return 0 }

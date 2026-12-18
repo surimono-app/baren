@@ -101,9 +101,9 @@ struct ParagraphLayout {
     // The page builder remembers the last contribution examined, even if
     // it was dropped at the top of the page. A returned custom list may
     // have additional material that has not been modeled as a source node.
-    var standardVerticalPenalty: Int64? {
+    var standardVerticalTail: VerticalContributionTail.Node? {
         guard !horizontalMode, !nativeSource.hasPending, returnedOutput.generation == 0 else { return nil }
-        return verticalTail.observed.standardPenalty
+        return verticalTail.observed
     }
 
     var currentLastNodeType: Int? {
@@ -114,7 +114,13 @@ struct ParagraphLayout {
         horizontalMode ? nil : verticalTail.lastBoxMaterial(native: nativeSource.tail)
     }
 
-    private mutating func observeVerticalNode(_ type: Int?, material: Int? = nil, penalty: Int64? = nil) {
+    private mutating func observeVerticalNode(_ type: Int?, material: Int? = nil, penalty: Int64? = nil,
+                                              kern: Int64? = nil) {
+        observeVerticalNode(.init(type, material: material, penalty: penalty, kern: kern))
+    }
+
+    private mutating func observeVerticalNode(_ node: VerticalContributionTail.Node) {
+        let type = node.type
         // TeX's vpack counts the preceding child's depth into the height
         // on glue or kern, even if its width is zero. Remember the box
         // boundary, not the last node type: marks, writes and penalties
@@ -123,7 +129,7 @@ struct ParagraphLayout {
             let boundary = boxes.count
             openFloat?.zeroDepthThrough = boundary
         }
-        verticalTail.observed = .init(type, material: material, penalty: penalty)
+        verticalTail.observed = node
         if type != 12 { bodyPosition.spacing.endKernLookahead() }
         if type == 1 || type == 3 { bodyPosition.processedNativeSourceSpacing = false }
     }
@@ -2358,7 +2364,7 @@ struct ParagraphLayout {
     // even when discarded. Only the source can belong to a captured box.
     private mutating func insertVerticalKern(_ amount: Int64, retain: Bool) {
         verticalTail.clearGlue()
-        observeVerticalNode(12)
+        observeVerticalNode(12, kern: amount)
         guard retain else { return }
         if recordsNativeColumnNodes { nativeColumnNodes.append(.kern(amount)) }
         bodyPosition.spacing.appendKern(amount, depth: heldOutputDepth)
@@ -5597,7 +5603,7 @@ struct ParagraphLayout {
             try lineMigrations.finishDelivery()
             switch delivery.finalFloat {
             case .stock: observeStockFloatReturn(endingWith: delivery.events.last?.mark)
-            case .noFloat: observeVerticalNode(paintedTail.type, material: paintedTail.material, penalty: paintedTail.penalty)
+            case .noFloat: observeVerticalNode(paintedTail)
             case .registerless: break
             }
         }
