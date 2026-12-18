@@ -217,8 +217,44 @@ final class PagePenaltyTests: XCTestCase {
         XCTAssertNoThrow(try compile(#"\vskip0pt minus 1fil 111"#))
     }
 
+    func testTopskipMinimumAppliesBetweenTheDocumentHooksOnly() throws {
+        let settings = #"""
+        \topskip=0pt plus1fil minus5pt\relax
+        \AtBeginDocument{\typeout{PFX:hook=\the\topskip}\topskip=-3pt plus1pt minus2pt\relax}
+        \AddToHook{begindocument/end}{\typeout{PFX:end=\the\topskip}\topskip=-5pt plus1pt\relax}
+        """#
+        let document = try compile(#"""
+        \typeout{PFX:start=\the\topskip}
+        \topskip=0pt plus3pt minus2pt\relax\typeout{PFX:body=\the\topskip}A
+        """#, settings: settings)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:hook=0.0pt plus 1.0fil minus 5.0pt", "PFX:end=0.00002pt",
+            "PFX:start=-5.0pt plus 1.0pt", "PFX:body=0.0pt plus 3.0pt minus 2.0pt"
+        ])
+    }
+
+    func testTopskipReplacesTheWholeGlueOnlyBelowOneScaledPoint() throws {
+        for (value, expected) in [
+            ("0pt plus1fil minus5pt", "0.00002pt"),
+            ("1sp plus2pt minus1pt", "0.00002pt plus 2.0pt minus 1.0pt"),
+            ("13.25pt plus2pt minus1.25pt", "13.25pt plus 2.0pt minus 1.25pt")
+        ] {
+            let document = try compile(#"\typeout{PFX:\the\topskip}A"#, settings: #"\topskip=\#(value)\relax"#)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:" + expected], value)
+        }
+    }
+
+    func testTopskipMinimumReachesTheFirstEmptyBoxAndDiscardsStretch() throws {
+        let body = #"\hbox{}\noindent A\par"#
+        let fromPreamble = try compile(body, settings: #"\topskip=0pt plus1fil minus5pt\relax"#)
+        let fromBody = try compile(#"\topskip=0pt\relax"# + body)
+        let baseline = texDimension("1in")! + 12 * 65_536
+        XCTAssertEqual(fromPreamble.pages.first?.runs.first?.ySP, baseline + 1)
+        XCTAssertEqual(fromBody.pages.first?.runs.first?.ySP, baseline)
+    }
+
     func testZeroTopskipPlacesTheTopOfTheFirstGlyphAtTheTextOrigin() throws {
-        let document = try compile("X", settings: #"\topskip=0pt "#)
+        let document = try compile(#"\topskip=0pt X"#)
         let first = try XCTUnwrap(document.pages[0].runs.first)
         let metrics = try TeXFontMetrics(data: Data(PackageResources.barenroman_tfm))
         let ink = try XCTUnwrap(metrics.height(of: 88, at: 10 * 65_536))

@@ -162,11 +162,18 @@ extension EngineJob {
         }
     }
 
-    // The kernel saves maxdepth after begindocument, before the /end hook.
-    // Each @makecol restores this register globally, including a left column
-    // which is held until the right column reaches physical shipout.
-    func snapshotStandardOutputMaximumDepth() {
+    // ltfiles.dtx initializes these after begindocument, before its /end
+    // hook. Later assignments, including the /end hook's, are unrestricted.
+    func initializeOutputRegisters() {
         guard pageProfileActive else { return }
+        // \twocolumn[...] needs a positive topskip to detect a blank column.
+        // The kernel replaces the whole glue, including stretch and shrink.
+        let top = GlueRegister.parameter("topskip")
+        if glue(top).widthSP < 1 {
+            storeGlue(top, TeXGlue(widthSP: 1), global: true)
+        }
+        // Each @makecol restores this register globally, even for a left
+        // column held until the right column reaches physical shipout.
         let value = state.dimensions["maxdepth", default: 0]
         state.dimensions["@maxdepth"] = value
         for index in saved.indices { saved[index].dimensions["@maxdepth"] = value }

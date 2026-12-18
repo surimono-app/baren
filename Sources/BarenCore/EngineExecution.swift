@@ -1601,7 +1601,7 @@ extension EngineJob {
         case "baren@endinfo": try useNamedHookOnce("enddocument/info")
         case "baren@afterend": try useNamedHookOnce("enddocument/end")
         case "baren@begindocumentend":
-            snapshotStandardOutputMaximumDepth()
+            initializeOutputRegisters()
             // A derived class may replace individual header/footer macros after
             // its base class ran pagestyle (for example proc.cls after article).
             if state.pageStyle == .plain { try selectCenteredFolioFont(once: false) }
