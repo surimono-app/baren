@@ -96,7 +96,7 @@ extension EngineJob {
                     (try Self.standardOutputFontSymbols(#"\pdfcolorstack\@pdfcolorstack pop\relax"#)) else { return false }
             return Self.pdfColorOperands(literal) != nil
         }
-        guard engineProfile.isJapanese, isOriginalPrimitive(controlToken("special")),
+        guard engineProfile.isJapanese || engineProfile == .dvi, isOriginalPrimitive(controlToken("special")),
               standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
                   (try Self.standardOutputFontSymbols(#"\special{color push \current@color}\aftergroup\reset@color"#)),
               standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==

@@ -359,6 +359,57 @@ final class RunningPageMaterialTests: XCTestCase {
     \def\default@color{ Black}
     """#
 
+    func testLatinDVIProtectsTheBodyColorFromHeaderAndFooterChanges() throws {
+        func render(_ change: String = "", _ reader: ReaderPageLayout? = nil) throws -> PageDocument {
+            let source = #"""
+            \documentclass{probe}\makeatletter\@twosidetrue
+            \#(driver)
+            \def\default@color{gray 0}\let\current@color\default@color
+            \def\XC@default@color{D}\def\XC@current@color{C}
+            \let\XC@bcolor\relax\let\XC@mcolor\relax\let\XC@ecolor\relax
+            \def\XC@display{\XC@bcolor\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+            \protected\def\normalcolor{\let\current@color\default@color
+              \let\XC@current@color\XC@default@color\XC@display}
+            \def\ps@fields{%
+              \def\@oddhead{{\def\current@color{rgb 1 0 0}\set@color H}\hfil\XC@current@color\thepage}%
+              \def\@oddfoot{{\def\current@color{rgb 0 1 0}\set@color F}\hfil\XC@current@color\thepage}%
+              \def\@evenhead{{\def\current@color{rgb 1 0 0}\set@color A}\hfil\XC@current@color\thepage}%
+              \def\@evenfoot{{\def\current@color{rgb 0 1 0}\set@color B}\hfil\XC@current@color\thepage}}
+            \pagestyle{fields}\begin{document}
+            \#(change)
+            \noindent\special{color push rgb 0 0 1}P\newpage
+            \noindent Q\special{color pop}\par
+            \typeout{AFTER:\XC@current@color}
+            \end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi, readerLayout: reader).document
+        }
+        for percent in [nil, 80, 113, 200] as [Int?] {
+            let reader = percent.map { ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                marginsMM: .init(top: 12.125, right: 13.375, bottom: 19.5, left: 14.875), textScalePercent: $0) }
+            let doc = try render("", reader)
+            XCTAssertEqual(fieldText(doc, "header"), ["HD1", "AD2"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["FD1", "BD2"])
+            for page in doc.pages {
+                XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000, 0, 0, 255, 0x00ff00, 0, 0])
+            }
+            XCTAssertTrue(doc.messages.contains("AFTER:C"))
+            // The classic writer emits resolved ink changes, flattening
+            // the input driver's push/pop pairs into direct RGB specials.
+            let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+            let ink = bytes.components(separatedBy: "color rgb ").dropFirst().map { String($0.prefix(11)) }
+            let one = ["1.0 0.0 0.0", "0.0 0.0 0.0", "0.0 0.0 1.0", "0.0 1.0 0.0", "0.0 0.0 0.0"]
+            XCTAssertEqual(ink, one + one)
+        }
+        for change in [#"\def\set@color{\special{color push gray 0}}"#, #"\def\reset@color{}"#,
+                       #"\def\default@color{unknown}"#, #"\def\XC@display{\set@color}"#] {
+            XCTAssertThrowsError(try render(change)) {
+                XCTAssertTrue(String(describing: $0).contains("changed paragraph or color helper"), "\($0)")
+            }
+        }
+    }
+
     func testPDFColorStackRestoresTheBodyInkAfterLocalFieldColors() throws {
         func render(_ changes: String = "", reader: ReaderPageLayout? = nil) throws -> PageDocument {
             let source = #"""
