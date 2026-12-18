@@ -195,7 +195,7 @@ final class EngineJob {
     var refs = ReferenceState()
     var latinFamilySetupTokens: [String: [TeXToken]] = [:]
     var latinFontAdjustments: Set<String> = []
-    var selectedLatinFonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
+    var selectedLatinFonts = NFSSPhysicalSelections()
     var nfssFonts = NFSSFontInventory()
     var fontIdentifiers = FontIdentifiers()
     var pdfLastMatch: [ArraySlice<UInt8>?] = []

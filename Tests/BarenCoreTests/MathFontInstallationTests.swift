@@ -481,7 +481,7 @@ extension MathFontInstallationTests {
             // even if the live declaration now names an unsupported mapping.
             let warm = try probe(stockSymbolFixture(symbols: missing, preamble: unsupported, body: body), profile: engine)
             let cachedOperator = NFSSPhysicalFont(name: "cmr7", sizeSP: 7 * 65_536, hyphen: 45, skew: nil)
-            warm.selectedLatinFonts[operatorKey] = cachedOperator
+            try warm.cacheLatinFont(cachedOperator, for: operatorKey)
             XCTAssertThrowsError(try warm.run("main.tex")) {
                 XCTAssertEqual(($0 as? BarenError)?.description, "Unsupported Latin Modern font " + unavailable)
             }
