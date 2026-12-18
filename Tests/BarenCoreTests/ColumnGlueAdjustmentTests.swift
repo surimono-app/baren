@@ -2,6 +2,26 @@ import XCTest
 @testable import BarenCore
 
 final class ColumnGlueAdjustmentTests: XCTestCase {
+    func testFirstBoxOnlyReducesNaturalWidth() throws {
+        let skip = TeXGlue(widthSP: 10, stretch: .init(amountSP: 6, order: 3), shrink: .init(amountSP: 2))
+        for (height, expected): (Int64, Int64) in [(0, 10), (3, 7), (10, 0), (12, 0), (-2, 12)] {
+            let adjusted = skip.adjustedForFirstBox(height: height)
+            XCTAssertEqual(adjusted, TeXGlue(widthSP: expected, stretch: skip.stretch, shrink: skip.shrink))
+            var flex = PageFlex()
+            try flex.add(adjusted)
+            XCTAssertEqual(flex, PageFlex(filll: 6, shrink: 2))
+        }
+        XCTAssertEqual(TeXGlue(widthSP: -3).adjustedForFirstBox(height: -5).widthSP, 2)
+    }
+
+    func testZeroWidthTopSkipStillRequiresPageShrinkValidation() {
+        let skip = TeXGlue(widthSP: 10, shrink: .init(amountSP: 1, order: 1))
+        let adjusted = skip.adjustedForFirstBox(height: 12)
+        XCTAssertEqual(adjusted, TeXGlue(shrink: skip.shrink))
+        var flex = PageFlex()
+        XCTAssertThrowsError(try flex.add(adjusted))
+    }
+
     private func box(_ start: PageCut, _ flex: PageFlex) -> PageBox {
         PageBox(start: start, baseline: 100, height: 10, depth: 2, cumulativeFlex: flex, widthContribution: 90)
     }
