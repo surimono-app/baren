@@ -106,8 +106,7 @@ extension EngineJob {
         }
     }
 
-    private func packedParagraph(_ first: TeXToken, boxDepth: Int,
-                                 trailingSpace: inout [InternalVerticalMode.Space]) throws -> [StoredHorizontalBox] {
+    private func packedParagraph(_ first: TeXToken, boxDepth: Int) throws -> [StoredHorizontalBox] {
         let outerHBoxes = horizontalBoxGroups.count
         let level = verticalBoxLevels.count - 1
         verticalBoxLevels[level].previousParagraphLines = 0
@@ -130,13 +129,11 @@ extension EngineJob {
                 }
                 if name == "par" { break }
                 if name == "vspace" {
-                    let starred = try takeStar()
-                    if starred, !usesBuiltinDocumentClass {
-                        try push([controlToken("baren@starredadjust")] + braceKeyArgument(try argument()))
-                        continue
-                    }
-                    let spacing = try scanArgument(argument()) { try readGlue() }
-                    trailingSpace.append(.init(starred: starred, glue: spacing, point: token.point))
+                    // The adjustment belongs to the line containing \vspace.
+                    // The following token (including a space or another
+                    // adjustment) must not flush that paragraph.
+                    let command = try takeStar() ? "baren@starredadjust" : "baren@plainadjust"
+                    try push([controlToken(command)] + braceKeyArgument(try argument()))
                     continue
                 }
                 if FixedGlue(name, along: .vertical) != nil ||
@@ -144,15 +141,6 @@ extension EngineJob {
                     try push([token])
                     break
                 }
-            }
-            if !trailingSpace.isEmpty && name != "relax" {
-                // For in-paragraph material keep the existing vspace path.
-                // A final adjustment instead belongs on the enclosing vlist.
-                for space in trailingSpace {
-                    emit(space.starred ? .nonDiscardableSpace(space.glue) : .addVerticalGlue(space.glue))
-                    emit(.addVerticalGlue(TeXGlue()))
-                }
-                trailingSpace.removeAll(keepingCapacity: true)
             }
             if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
@@ -635,8 +623,7 @@ extension EngineJob {
                         "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
                 if isText {
                     if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
-                    var trailing: [InternalVerticalMode.Space] = []
-                    for line in try packedParagraph(token, boxDepth: boxDepth, trailingSpace: &trailing) {
+                    for line in try packedParagraph(token, boxDepth: boxDepth) {
                         if line.precedingPenalty != 0 { verticalBoxLevels[level].nodes.append(.penalty(line.precedingPenalty)) }
                         verticalBoxLevels[level].contribute(.box(line), interline: interlineGlue)
                         // TeX appends adjustment lists without changing the
@@ -648,7 +635,6 @@ extension EngineJob {
                             verticalBoxLevels[level].nodes += nodes
                         }
                     }
-                    for space in trailing { verticalBoxLevels[level].appendSpace(space) }
                 } else if token.symbol.category == 1 || token.symbol.category == 2 || ["begingroup", "endgroup", "bgroup", "egroup"].contains(name) {
                     try execute(token)
                 } else {

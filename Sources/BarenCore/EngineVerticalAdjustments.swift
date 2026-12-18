@@ -26,10 +26,13 @@ private extension StoredHorizontalBox {
 extension EngineJob {
     // Packed paragraphs retain their complete internal vertical lists.
     func appendPackedVerticalAdjustment(at point: SourcePoint) throws {
-        guard !inRestrictedHorizontalBox, innerMathList == nil else {
+        // A box inside a formula retains the enclosing math direction,
+        // but observeMathBox leaves math mode while building its contents.
+        // Only the inner paragraph may attach an adjustment to its own line.
+        let packed = verticalBoxLevels.last?.paragraph == true
+        guard !inRestrictedHorizontalBox, innerMathList == nil || (packed && !inMathMode) else {
             throw fail("Vertical adjustments outside a packed paragraph are unsupported", at: point)
         }
-        let packed = verticalBoxLevels.last?.paragraph == true
         if !packed {
             guard verticalBoxLevels.isEmpty, try inHorizontalList() else {
                 throw fail("Vertical adjustments outside a packed paragraph are unsupported", at: point)

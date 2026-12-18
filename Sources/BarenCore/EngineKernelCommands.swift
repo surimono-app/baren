@@ -2,13 +2,22 @@
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 // Baren adaptations of LaTeX base ltdefns.dtx. See Notices/LaTeX-command-format.md.
 extension EngineJob {
+    // ltspace.dtx. Keep the space factor and an existing word space
+    // intact when attaching the skip to the current line.
+    static let plainSpaceAdjustment = #"""
+    \def\baren@plainadjust#1{%
+      \@bsphack
+      \vadjust{\@restorepar\@vspace@calcify{#1}\vskip\z@skip}%
+      \@esphack}
+    """#
+
     // ltspace.dtx. The zero-skip test expands while TeX is still
     // scanning preceding glue unless that scan has been terminated.
     // For a retained skip the outer builder owns the depth cancellation.
     static let addPenaltyDefinitions = #"""
     \def\baren@starredadjust#1{%
       \@bsphack
-      \vadjust{\@restorepar\hrule height\z@\nobreak\vskip#1\relax\vskip\z@skip}%
+      \vadjust{\@restorepar\hrule height\z@\nobreak\@vspace@calcify{#1}\vskip\z@skip}%
       \@esphack}
     \let\baren@nativelistpenalty\addpenalty
     \protected\def\addpenalty#1{%
