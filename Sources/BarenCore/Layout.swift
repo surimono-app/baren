@@ -4210,59 +4210,20 @@ struct ParagraphLayout {
         spaceFactor = 1000
         lastHorizontalGlue = leaderGlue
         try settleStockGlyphs()
-        guard word.boxNestingDepth < 512 else {
-            throw EngineDiagnostic(point: open.source, reason: "Stored horizontal box nesting limit exceeded (512 levels)")
-        }
-        if word.boxNestingDepth >= 64, word.fragments.contains(where: { $0.mark?.deferredOperationID != nil }) {
-            throw EngineDiagnostic(point: open.source, reason: "Stored horizontal box nesting with deferred writes exceeds 64 levels")
-        }
-        let natural = word.width
-        let target: Int64
-        switch open.width {
-        case .natural: target = natural
-        case .to(let width): target = width
-        case .spread(let delta): target = natural + delta
-        }
-        var elasticity = LineElasticity()
-        for fragment in word.fragments { fragment.addElasticity(to: &elasticity) }
-        let boxAdjustment = open.alignmentAdjustment ?? LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
-        if open.alignmentAdjustment == nil {
-            observeBoxPacking?(.known(try elasticity.packingBadness(shortfallSP: target - natural, hasNodes: !word.fragments.isEmpty)))
-        } else {
-            observeBoxPacking?(.unavailable("alignment row packing"))
-        }
-        var adjustment = boxAdjustment
+        let packing = try HorizontalBoxPacking(word, width: open.width, alignment: open.alignmentAdjustment,
+                                               at: open.source, observe: observeBoxPacking)
+        let target = packing.target
         var content = word
         let rawContent = content
-        var runningRules: [Int: (height: Int64?, depth: Int64?)] = [:]
-        var directIndex = 0
-        while directIndex < content.fragments.count {
-            if let nested = content.packedSpans[directIndex] { directIndex += nested.count; continue }
-            if let spec = content.fragments[directIndex].verticalRule { runningRules[directIndex] = spec }
-            directIndex += 1
-        }
+        var runningRules = content.directRunningRules()
         word = open.outerWord
         if !open.wasHorizontal {
             horizontalMode = false
             try prepareOuterBoxBaselineGlue()
         }
-        var used: Int64 = 0
         let storesOuterBox = horizontalBoxes.last?.measurement != nil && horizontalBoxes.last?.isDiscretionaryList == false
         if storesOuterBox { horizontalBoxes[horizontalBoxes.count - 1].rawBox = content }
-        for index in content.fragments.indices {
-            if let glue = content.fragments[index].flexGlue {
-                // pTeX ships implicit kanji spacing with its own rounding
-                // for each occurrence. Ordinary glue accumulates its rounding.
-                if content.fragments[index].automaticJapaneseGlue {
-                    var single = boxAdjustment
-                    content.fragments[index].width = try single.width(of: glue)
-                } else { content.fragments[index].width = try adjustment.width(of: glue) }
-                content.fragments[index].flexGlue = nil
-            }
-            if !storesOuterBox { content.fragments[index].resolveRule(height: content.height, depth: content.depth) }
-            try content.fragments[index].packInlineMath(using: &adjustment)
-            used += content.fragments[index].width
-        }
+        let used = try packing.resolve(&content, retainingRunningRules: storesOuterBox)
         if let glue = leaderGlue {
             guard !content.fragments.contains(where: { $0.leader != nil }) else {
                 throw EngineDiagnostic(point: open.source, reason: "Nested leaders are unsupported")

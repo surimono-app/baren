@@ -75,6 +75,35 @@ final class BoxPackingBadnessTests: XCTestCase {
         XCTAssertEqual(try first.observedBoxPackingBadness(), 12)
     }
 
+    func testSpreadRoundsAcrossGlueWithoutChangingTheRaisedNestedBox() throws {
+        // Run offsets and first rule from the LaTeX article DVI, in sp.
+        let cases: [(String, String, [Int64], Int64)] = [
+            ("", "0/2084412/524288/0", [0, 491_521, 1_507_330, 2_102_617, 2_575_933], 1_114_114),
+            ("spread1sp", "0/2084413/524288/0", [0, 491_521, 1_507_331, 2_102_618, 2_575_934], 1_114_114),
+            ("spread-2sp", "0/2084410/524288/0", [0, 491_521, 1_507_329, 2_102_615, 2_575_931], 1_114_113),
+            ("spread-4pt", "30/1822268/524288/0", [0, 491_521, 1_332_567, 1_840_473, 2_313_789], 1_026_733)
+        ]
+        for (width, trace, offsets, ruleX) in cases {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \begin{document}
+            \setbox1=\hbox{\vrule width2pt height5pt depth1pt\kern2pt}
+            \def\gap{\hskip2pt plus3pt minus2pt\relax}
+            \setbox0=\hbox \#(width){A\gap\raise3pt\copy1\gap B\gap C}
+            \edef\trace{\number\badness/\number\wd0/\number\ht0/\number\dp0}\typeout{BOX:\trace}
+            \noindent X\copy0 Y\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BOX:") }, ["BOX:" + trace], width)
+            let page = try XCTUnwrap(doc.pages.first)
+            let origin = try XCTUnwrap(page.runs.first?.xSP)
+            XCTAssertEqual(page.runs.map(\.text).joined(), "XABCY", width)
+            XCTAssertEqual(page.runs.map { $0.xSP - origin }, offsets, width)
+            XCTAssertEqual(page.rules.map { $0.xSP - origin }, [ruleX], width)
+        }
+    }
+
     func testUnknownPackingFailsUntilARealBoxReplacesIt() throws {
         let job = EngineJob(project: try ProjectInputs(files: [:]))
         job.lastBoxPacking = .unavailable("unmodeled math packing")
