@@ -674,10 +674,16 @@ struct ParagraphLayout {
     }
 
     private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: BarenFontFace?, source: SourcePoint?) {
-        guard slot <= 32, case .psnfss(let physical) = face, let name = physical.missingGlyph(slot),
-              warnings.count < 100 else { return }
+        guard slot <= 32, let face, warnings.count < 100 else { return }
+        let missing: String?
+        switch face {
+        case .psnfss(let physical): missing = physical.missingGlyph(slot)
+        case .psnfssCourier(let physical): missing = physical.missingGlyph(slot)
+        default: return
+        }
+        guard let name = missing else { return }
         let whereSeen = source.map { " at " + $0.file + ":" + String($0.line) } ?? ""
-        let message = "Missing glyph " + name + " in " + physical.rawValue + whereSeen + " (upstream VF draws a rule)"
+        let message = "Missing glyph " + name + " in " + face.rawValue + whereSeen + " (upstream VF draws a rule)"
         if !warnings.contains(message) { warnings.append(message) }
     }
 

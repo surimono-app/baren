@@ -42,7 +42,7 @@ public struct OT1TextAccent: Sendable {
         }
         let font = try StockTextFace.select(face, at: size)
         func glyph(_ slot: UInt8, _ text: String) throws -> EncodedTextGlyph {
-            if cork, let missing = PSNFSSTimesFace(rawValue: font.name)?.missingGlyph(slot) ?? PSNFSSPalatinoFace(rawValue: font.name)?.missingGlyph(slot) {
+            if cork, let missing = CorkText.missingVirtualGlyph(slot, in: font.name) {
                 throw BarenError("Original PSNFSS virtual font has no glyph: " + missing)
             }
             guard let w = font.metrics.width(of: slot, at: size),
@@ -202,9 +202,10 @@ extension EngineJob {
             let smallSize = layout.requestedSize(.scriptscript)
             if state.font.face.hasDeclaredSize {
                 let family = try textField("family")
-                let descriptor = try [textField("encoding"), family, textField("series"), textField("shape")].joined(separator: "/")
+                let encoding = try textField("encoding")
+                let descriptor = try [encoding, family, textField("series"), textField("shape")].joined(separator: "/")
                 let physical = try latinPhysicalFont(descriptor, at: smallSize)
-                accent.raisedComma = try .init(face: declaredTextFace(physical.name, family: family), size: physical.sizeSP)
+                accent.raisedComma = try .init(face: declaredTextFace(physical.name, family: family, encoding: encoding), size: physical.sizeSP)
             } else {
                 accent.raisedComma = .init(face: state.font.face, size: StockTextFace.canonicalSize(smallSize))
             }

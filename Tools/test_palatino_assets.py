@@ -102,7 +102,7 @@ class PalatinoAssetsTests(unittest.TestCase):
         self.assertIn('Pagella 2.501', notice)
         self.assertIn('GUST Font License', notice)
         self.assertIn('not claimed to be identical', notice)
-        with self.assertRaises(KeyError):
+        with self.assertRaisesRegex(ValueError, 'Unsupported TeX font or slot: pplr7t'):
             stock_display(ASSETS, ['pplr7t'])
 
 

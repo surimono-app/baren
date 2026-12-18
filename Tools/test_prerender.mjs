@@ -828,6 +828,24 @@ test('Latin Modern sterling uses the real OT1 slot above 127 and selectable text
   assert.match(html, /BarenLM/);
 });
 
+test('Courier uses the twelve original OT1 and T1 font names and only the selected Cursor outlines', async () => {
+  for (const encoding of ['7t','8t']) {
+    const names = ['r','ro','rc','b','bo','bc'].map(style => 'pcr' + style + encoding);
+    const runs = names.map((texFont, index) => ({...wordRun, text:'A', texFont, texSlot:65, xSP:(index+1)*pt}));
+    const html = await prerenderHTML(wrap(glyphDocument(runs)));
+    for (const name of names) {
+      assert.ok(html.includes('font-family:BarenCursor' + name));
+      assert.ok(html.includes('data-tex-font="' + name + '"'));
+    }
+    assert.match(html, /TeX Gyre Cursor 2\.609/);
+    assert.match(html, /GUST Font License/);
+    assert.doesNotMatch(html, /BarenTermes|BarenPagella/);
+    assert.ok(!html.includes('BarenCursorpcrr' + (encoding === '7t' ? '8t' : '7t')));
+  }
+  const run = {...wordRun, text:'A', texFont:'pcrr8r', texSlot:65};
+  await assert.rejects(prerenderHTML(wrap(glyphDocument([run]))), /Unsupported TeX font or slot/);
+});
+
 test('all eight T1 Palatino faces use embedded Pagella derivatives and preserve glyph origins', async () => {
   const fonts = ['pplr8t','pplri8t','pplro8t','pplrc8t','pplb8t','pplbi8t','pplbo8t','pplbc8t'];
   const runs = fonts.flatMap((texFont, index) => [

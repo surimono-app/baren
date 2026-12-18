@@ -10,6 +10,8 @@ from zipfile import ZipFile
 from fontTools.tfmLib import TFM
 from fontTools.ttLib import TTFont
 
+from render_pages import stock_display
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'Sources/BarenCore/Resources'
 NOTICES = ROOT / 'Notices'
@@ -43,6 +45,15 @@ class CourierAssetsTests(unittest.TestCase):
             for kind in ('tfm', 'vf'):
                 self.assertIn(f'fonts/{kind}/adobe/courier/{name}.{kind}', self.pins)
 
+    def test_html_selects_only_requested_faces_and_includes_the_notice(self):
+        fonts, notice = stock_display(ASSETS, ['pcrr7t', 'pcrbo8t'])
+        self.assertEqual(set(fonts), {'pcrr7t', 'pcrbo8t'})
+        self.assertIn('TeX Gyre Cursor 2.609', notice)
+        self.assertIn('GUST Font License', notice)
+        self.assertNotIn('TeX Gyre Pagella', notice)
+        with self.assertRaisesRegex(ValueError, 'Unsupported TeX font or slot: pcrr8r'):
+            stock_display(ASSETS, ['pcrr8r'])
+
     def test_cursor_archive_and_outline_sources_match_the_recorded_input(self):
         source = NOTICES / 'PSNFSS-Courier'
         meta = json.loads((source / 'sources.json').read_bytes())
@@ -75,7 +86,7 @@ class CourierAssetsTests(unittest.TestCase):
                 visible = {n for n, path in enumerate(face['paths']) if path}
                 # T1 slot 23 is the zero-width compound word mark.
                 self.assertEqual(visible, set(tfm.chars) - ({23} if cork else set()))
-                self.assertIn('␣' if cork else ' ', face['slots'][32])
+                self.assertIn('␣', face['slots'][32])
                 for variant, encoded in enumerate(face['fonts']):
                     font = TTFont(BytesIO(base64.b64decode(encoded)))
                     self.assertEqual(font['name'].getDebugName(6), 'BarenCursor' + name + 'v' + str(variant))

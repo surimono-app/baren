@@ -183,6 +183,7 @@ extension BarenFontFace {
         switch self {
         case .psnfss(let physical): return physical.isT1
         case .psnfssPalatino: return true
+        case .psnfssCourier(let physical): return physical.isT1
         case .computerModern(let name): return ECTextFonts.names.contains(name)
         default: return false
         }
