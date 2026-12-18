@@ -157,21 +157,15 @@ final class MacroForwardingBorrowTests: XCTestCase {
     }
 
     func testCancellationCheckedWithoutWaitingForRawCheckpoint() async throws {
-        let ready = AsyncStream<Void>.makeStream()
-        let resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let job = EngineJob(project: .memory(["main.tex": .text("")]))
             let body = [TeXToken(symbol: .character("#", 6), point: job.point),
                         TeXToken(symbol: .character("1", 12), point: job.point)]
             job.cancellationCheckAt = Int.max
-            ready.continuation.yield(())
-            ready.continuation.finish()
-            resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
+            defer { XCTAssertTrue(job.frames.isEmpty) }
             try job.installMacroReplacement(body, arguments: [[job.controlToken("relax")]])
         }
-        for await _ in ready.stream { break }
-        task.cancel()
-        resume.signal()
         do { _ = try await task.value; XCTFail("Cancelled shared replacement completed") }
         catch is CancellationError { }
     }

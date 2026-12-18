@@ -202,27 +202,47 @@ final class SourceTreeAndJobTests: XCTestCase {
         XCTAssertEqual(result.auxiliary.files["columns.txt"], "A-1\nB-1\nC-2\n")
     }
 
-    func testCancellingOneJobDoesNotChangeAnotherOrItsRetry() async throws {
-        let ready = AsyncStream<Void>.makeStream()
+    func testCancellingOneJobDoesNotChangeAnotherOrItsRetry() throws {
+        let wrote = expectation(description: "First job wrote its partial file")
+        let stopped = expectation(description: "First job stopped")
         let resume = DispatchSemaphore(value: 0)
         let cancelled = Task.detached {
+            defer { stopped.fulfill() }
             let source = #"\immediate\openout0=same.txt \immediate\write0{partial}\def\longwork{\relax\longwork}\longwork"#
-            return try Baren.compileProject(entry:"main.tex",files:["main.tex":source]) { event in
+            do {
+                _ = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source]) { event in
+                    if case .wroteVirtualFile("same.txt") = event {
+                        wrote.fulfill()
+                        XCTAssertEqual(resume.wait(timeout: .now() + 10), .success)
+                    }
+                }
+                XCTFail("Cancelled job completed")
+            } catch is CancellationError {
+                // Expected once the second job has written the same path.
+            } catch {
+                XCTFail("Unexpected error before cancellation: \(error)")
+            }
+        }
+
+        // Run the observer on the test thread. The first job can be paused
+        // in a synchronous callback even with just one cooperative worker.
+        let source = #"\immediate\openout0=same.txt \immediate\write0{complete}\immediate\closeout0 Ok"#
+        let completed: CompilationOutput
+        do {
+            defer {
+                // Also release the first job if the observer exits early.
+                cancelled.cancel()
+                resume.signal()
+                wait(for: [stopped], timeout: 10)
+            }
+            wait(for: [wrote], timeout: 10)
+            completed = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source]) { event in
                 if case .wroteVirtualFile("same.txt") = event {
-                    ready.continuation.yield(())
-                    ready.continuation.finish()
-                    resume.wait()
+                    cancelled.cancel()
+                    resume.signal()
                 }
             }
         }
-        for await _ in ready.stream { break }
-        let source = #"\immediate\openout0=same.txt \immediate\write0{complete}\immediate\closeout0 Ok"#
-        let other = Task.detached { try Baren.compileProject(entry:"main.tex",files:["main.tex":source]) }
-        cancelled.cancel()
-        resume.signal()
-        do { _ = try await cancelled.value; XCTFail("Cancelled job completed") }
-        catch is CancellationError { }
-        let completed = try await other.value
         let retry = try Baren.compileProject(entry:"main.tex",files:["main.tex":source])
         XCTAssertEqual(completed.auxiliary.files, ["same.txt":"complete\n"])
         XCTAssertEqual(completed.auxiliary.files, retry.auxiliary.files)

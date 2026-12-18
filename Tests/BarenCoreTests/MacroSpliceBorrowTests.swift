@@ -206,17 +206,15 @@ final class MacroSpliceBorrowTests: XCTestCase {
         XCTAssertTrue(engine.frames.isEmpty)
     }
     func testCancellationCheckedBeforeSpliceInstallation() async throws {
-        let ready = AsyncStream<Void>.makeStream(), resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let engine = EngineJob(project: .memory(["main.tex": .text("")]))
             let body = [engine.controlToken("relax"), TeXToken(symbol: .character("#", 6), point: engine.point),
                         TeXToken(symbol: .character("1", 12), point: engine.point)]
             engine.cancellationCheckAt = Int.max
-            ready.continuation.yield(()); ready.continuation.finish(); resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
+            defer { XCTAssertTrue(engine.frames.isEmpty) }
             try engine.installMacroReplacement(body, arguments: [[engine.controlToken("relax")]])
         }
-        for await _ in ready.stream { break }
-        task.cancel(); resume.signal()
         do { _ = try await task.value; XCTFail("Cancelled splice completed") } catch is CancellationError { }
     }
 }

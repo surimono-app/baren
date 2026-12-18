@@ -151,7 +151,6 @@ final class TokenRegisterAppendTests: XCTestCase {
     }
 
     func testCancellationIsCheckedBeforeCopyingWithoutRawCheckpoint() async throws {
-        let ready = AsyncStream<Void>.makeStream(), resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let job = EngineJob(project: .memory(["main.tex": .text("")]))
             job.state.definitions[.control("storage")] = .tokenRegister(231)
@@ -162,12 +161,10 @@ final class TokenRegisterAppendTests: XCTestCase {
                 TeXToken(symbol: .character("}", 2), point: job.point)])
             job.frames = [frame]
             job.cancellationCheckAt = Int.max
-            ready.continuation.yield(()); ready.continuation.finish(); resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
             defer { XCTAssertEqual(frame.cursor, 0) }
             _ = try job.executeTokenRegisterAppend(job.controlToken("expandafter"))
         }
-        for await _ in ready.stream { break }
-        task.cancel(); resume.signal()
         do { _ = try await task.value; XCTFail("Cancelled token-register append completed") }
         catch is CancellationError { }
     }

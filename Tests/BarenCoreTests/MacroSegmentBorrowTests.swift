@@ -283,16 +283,15 @@ final class MacroSegmentBorrowTests: XCTestCase {
     }
 
     func testCancellationStopsBeforeConstructingASegmentedFrame() async throws {
-        let ready = AsyncStream<Void>.makeStream(), resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let engine = EngineJob(project: .memory(["main.tex": .text("")]))
             let marker = TeXToken(symbol: .character("#", 6), point: engine.point)
             let number = TeXToken(symbol: .character("1", 12), point: engine.point)
-            ready.continuation.yield(()); ready.continuation.finish(); resume.wait()
+            engine.cancellationCheckAt = Int.max
+            withUnsafeCurrentTask { $0?.cancel() }
+            defer { XCTAssertTrue(engine.frames.isEmpty) }
             try engine.installMacroReplacement([marker, number, marker, number], arguments: [Array(repeating: engine.controlToken("relax"), count: 32)])
         }
-        for await _ in ready.stream { break }
-        task.cancel(); resume.signal()
         do { _ = try await task.value; XCTFail("Cancelled segmented replacement completed") } catch is CancellationError { }
     }
 

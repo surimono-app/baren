@@ -161,7 +161,6 @@ final class LiteralMacroAppendTests: XCTestCase {
     }
 
     func testCancellationIsCheckedBeforeConsumingThePattern() async throws {
-        let ready = AsyncStream<Void>.makeStream(), resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let engine = EngineJob(project: .memory(["main.tex": .text("")]))
             engine.state.definitions[.control("Target")] = .macro(TeXMacro(
@@ -172,12 +171,10 @@ final class LiteralMacroAppendTests: XCTestCase {
                 TeXToken(symbol: .character("}", 2), point: engine.point)])
             engine.frames = [frame]
             engine.cancellationCheckAt = Int.max
-            ready.continuation.yield(()); ready.continuation.finish(); resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
             defer { XCTAssertEqual(frame.cursor, 0) }
             _ = try engine.executeLiteralMacroAppend(engine.controlToken("expandafter"))
         }
-        for await _ in ready.stream { break }
-        task.cancel(); resume.signal()
         do { _ = try await task.value; XCTFail("Cancelled append completed") } catch is CancellationError { }
     }
 }
