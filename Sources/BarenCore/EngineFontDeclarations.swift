@@ -18,6 +18,35 @@ extension EngineJob {
         fontDeclarations.specification(for: descriptor) ?? Self.preloadedTextShapes[descriptor]
     }
 
+    // \DeclareFontShape defines a shared macro named by the size rule.
+    // A second shape (even in an unmapped family) or a local definition can
+    // change that macro. Check its live meaning only on a fresh selection.
+    func hasFontShapeAdjustment(_ descriptor: String) -> Bool {
+        let declared = fontDeclarations.specification(for: descriptor)
+        guard let spec = declared ?? Self.preloadedTextShapes[descriptor] ??
+                Self.preloadedRomanAcquisitionShapes[descriptor] else { return false }
+        guard let meaning = getMeaning(controlToken(spec)) else {
+            // The compact fallback table can lack a corresponding TeX macro.
+            return declared != nil
+        }
+        guard case .macro(let macro) = meaning, macro.prefix.isEmpty, macro.delimiters.isEmpty,
+              macro.optionalFirst == nil, macro.documentArguments == nil, !macro.isOuter else { return true }
+        return !macro.body.isEmpty
+    }
+
+    func matchesFontMacro(_ name: String, body: [TeXToken]) -> Bool {
+        let token = controlToken(name)
+        let expected = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil))
+        return sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol)
+    }
+
+    // A direct body pickup requires both links of the declaration to have
+    // their expected meanings, including the empty adjustment program.
+    func matchesPlainFontShape(_ descriptor: String, specification: String) -> Bool {
+        matchesFontMacro(descriptor, body: [controlToken(specification)]) &&
+            matchesFontMacro(specification, body: [])
+    }
+
     func declareTextCommand(_ declaration: String) throws {
         guard !document else { throw fail(declaration + " can be used only in the preamble") }
         let target = TeXSymbol.control(try register(argument()))
@@ -97,7 +126,7 @@ extension EngineJob {
         guard !availableForDefinition(.control(encoding + "+" + family)) else { throw fail("Unknown font family: " + encoding + "+" + family) }
         let descriptor = [encoding, family, series, shape].joined(separator: "/")
         if Self.tracksPhysicalFamily(family, encoding: encoding) {
-            fontDeclarations.declare(descriptor, specification: spec, adjustment: adjust)
+            fontDeclarations.declare(descriptor, specification: spec)
         }
         setTokenMacro(descriptor, [controlToken(spec)], global: true)
         setTokenMacro(spec, adjust, global: true)
