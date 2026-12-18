@@ -17,6 +17,14 @@ extension EngineJob {
         case "char": return try mathCharacterFragment(eightBitCharacterCode())
         case "$": return "\\mathchar 36 " // LaTeX's mathdollar is fixed to the operators family.
         case "leavevmode": return ""  // Already in horizontal math mode.
+        case "unhbox", "unhcopy":
+            // LaTeX's \leavevmode expands even in math. TeX returns from
+            // unpackage on a void register before checking list types.
+            let index = try boxIndex()
+            guard state.boxes[index] == nil else {
+                throw fail("Cannot unbox a nonvoid box in math mode")
+            }
+            return ""
         case "baren@mathalphabet":
             try selectMathAlphabet()
             return ""
