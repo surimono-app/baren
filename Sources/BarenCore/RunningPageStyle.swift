@@ -96,6 +96,14 @@ struct RunningPageStyle {
         next = SinglePageStyle()
     }
 
+    // A one-page selection is global in LaTeX, even inside a box that
+    // will be held or discarded. Other fields stay local to that box.
+    mutating func adoptNestedSelection(from child: Self) {
+        guard child.next.style != nil else { return }
+        next = child.next
+        overrideError = child.overrideError
+    }
+
     mutating func adoptConsumedState(from detached: Self) {
         next = detached.next
     }

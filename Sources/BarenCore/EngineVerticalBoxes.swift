@@ -428,6 +428,12 @@ extension EngineJob {
         // and replay it while packing a vertical box in its output routine.
         case "baren@afterlastpage", "baren@afteraux", "baren@endinfo":
             return true
+        // The one-page command publishes a global selection, even before
+        // the first paragraph. Do not publish from a detached output box.
+        case "thispagestyle", "baren@checkonceempty", "baren@checkoncefolio":
+            return document && state.globalDefinitions == 0 && standardOutputDimensions == nil
+                && !isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer
+                && !isMeasuringNativeColumn && !isRunningNativeCustomOutput
         case "begin", "end", "baren@openenv", "baren@envignore", "baren@endenv",
              "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments",
              "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments",
