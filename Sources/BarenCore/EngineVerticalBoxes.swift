@@ -266,7 +266,7 @@ extension EngineJob {
         emit(.paragraph)
         try advanceLayoutProbe()
         if !contents.isEmpty, state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
-           pageProbe?.canTransferPrefixBeforeUnboxing == true {
+           !hasReservedClassColumn, pageProbe?.canTransferPrefixBeforeUnboxing == true {
             // Moving only the boxes would either strand the leading nodes
             // or build the first break before the next page-builder trigger.
             let prefix = try detachEmptyOutputPrefix(at: point)

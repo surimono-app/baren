@@ -97,6 +97,9 @@ struct ExplicitOutputState {
     var marks = TeXMarkSnapshot()
     var building = false
     var clearingEmptyPage = false
+    // A class may call its clear-page selector once more immediately
+    // after printing the last reserved column. This is not a new page.
+    var followupFloatClear: SourcePoint?
     // A native page can hand its genuinely empty clear-page tail to this
     // builder without redefining the document's output token register.
     var capturesNativeEmptyPage = false
@@ -301,6 +304,7 @@ extension EngineJob {
     }
 
     func captureExplicitOutput(_ nodes: [PackedVerticalNode], at source: SourcePoint) throws -> Bool {
+        if hasReservedClassColumn { return false }
         guard state.customOutputAt != nil || explicitOutput.capturesNativeEmptyPage,
               explicitOutput.activeDimensions == nil,
               pageProbe?.canCaptureExplicitOutput == true else { return false }
@@ -649,6 +653,7 @@ extension EngineJob {
         guard let program = state.tokenLists[Self.outputRegister], program.first?.symbol.category == 1 else {
             throw fail("A custom output routine must contain a balanced group")
         }
+        explicitOutput.followupFloatClear = nil
         let list = explicitOutput.page
         let box = try packVerticalNodes(list, to: .to(explicitOutput.goal), maxDepth: explicitOutput.maxDepth, at: source)
         storeBox(box, in: 255, global: true)
