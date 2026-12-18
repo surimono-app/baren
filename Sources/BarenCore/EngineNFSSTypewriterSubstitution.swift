@@ -40,14 +40,17 @@ extension EngineJob {
             "GenericInfo", "GenericWarning", "on@line", "MessageBreak"])
     }
 
-    func beginTypewriterBodySubstitution(_ acquisition: NFSSBodyAcquisition) throws {
-        try checkTypewriterSubstitutionProgram(acquisition.request)
-        let keys = Set([acquisition.request.key, typewriterSubstitutionTarget(acquisition.request).key])
-        guard nfssFonts.canRegister(keys) else {
+    func checkSubstitutionCapacity(_ request: NFSSBodyFontRequest, target: NFSSBodyFontRequest) throws {
+        guard nfssFonts.canRegister([request.key, target.key]) else {
             throw fail("NFSS body font instance limit exceeded")
         }
-        var acquisition = acquisition
+    }
+
+    func beginTypewriterBodySubstitution(_ acquisition: NFSSBodyAcquisition) throws {
+        try checkTypewriterSubstitutionProgram(acquisition.request)
         let target = typewriterSubstitutionTarget(acquisition.request)
+        try checkSubstitutionCapacity(acquisition.request, target: target)
+        var acquisition = acquisition
         let specification = textShapeSpecification(target.fields.joined(separator: "/"))!
         let (name, size) = try nfssSizeRule(specification, at: target.sizeSP,
                                           descriptor: target.fields.joined(separator: "/"))

@@ -59,6 +59,53 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
         }
     }
 
+    func testSubstitutionChecksBothKeysBeforePublishingEither() throws {
+        let request = #"\fontfamily{cmtt}\fontseries{bx}\fontshape{n}\fontsize{9}{11}\selectfont"#
+        func makeJob(_ body: String) -> EngineJob {
+            let main = #"\documentclass{probe}\pagestyle{empty}\begin{document}"# + body + #"\end{document}"#
+            let initial = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize"#
+            return EngineJob(project: .memory(["main.tex": .text(main), "probe.cls": .text(initial)]),
+                             fontProfile: .computerModern)
+        }
+        let target = "OT1/cmtt/m/n/9"
+        let requested = "OT1/cmtt/bx/n/9"
+        let initial = makeJob("")
+        _ = try initial.run("main.tex")
+        XCTAssertNil(initial.nfssFonts.body[target])
+        XCTAssertNil(initial.nfssFonts.body[requested])
+        func prepared(available: Int, prefix: String = "") -> EngineJob {
+            let engine = makeJob(prefix + request)
+            let font = FontInstance(name: "cmr10", size: 655_360)
+            let count = NFSSFontInventory.bodyLimit - initial.nfssFonts.body.count - available
+            for i in 0..<count {
+                XCTAssertTrue(engine.nfssFonts.register(font, as: "prior/\(i)"))
+            }
+            return engine
+        }
+
+        let full = prepared(available: 1)
+        XCTAssertThrowsError(try full.run("main.tex")) {
+            XCTAssertTrue(String(describing: $0).contains("NFSS body font instance limit exceeded"), "\($0)")
+        }
+        for name in [requested, target] {
+            XCTAssertNil(full.nfssFonts.body[name])
+            XCTAssertFalse(full.state.nativeNFSSFontCaches.contains(.control(name)))
+            if case .textFont? = full.getMeaning(full.controlToken(name)) {
+                XCTFail("Published an incomplete substitution for \(name)")
+            }
+        }
+        XCTAssertEqual(full.nfssFonts.body.count, 4095)
+
+        // If the regular face was already selected, only one new slot is needed.
+        for prefix in ["", #"\fontfamily{cmtt}\fontseries{m}\fontshape{n}\fontsize{9}{11}\selectfont"#] {
+            let job = prepared(available: 2, prefix: prefix)
+            _ = try job.run("main.tex")
+            XCTAssertEqual(job.nfssFonts.body.count, 4096)
+            XCTAssertEqual(job.nfssFonts.body[target], FontInstance(name: "cmtt9", size: 9 * 65_536))
+            XCTAssertEqual(job.nfssFonts.body[requested], job.nfssFonts.body[target])
+        }
+    }
+
     func testEverySubstitutionCacheKeyRetainsTheInstanceLimit() throws {
         let engine = EngineJob(project: .memory(["main.tex": .text("")]))
         let font = FontInstance(name: "cmtt9", size: 9 * 65536)
