@@ -29,6 +29,88 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         return try XCTUnwrap(cases[name + ".tex"], name)
     }
 
+    func testClassSelectsDeferredBoxesAfterAnInTextFloat() throws {
+        // Run the same program with article.cls to check the vertical
+        // placements and deferred writes on the last physical page.
+        let source = #"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \newtoks\SavedOutput\SavedOutput=\output
+        \def\entry#1{\begin{figure}[ht]\noindent #1\write16{PFX:#1}\end{figure}}
+        \def\end@float{\@endfloatbox\@largefloatcheck\@cons\@currlist\@currbox
+          \vadjust{\setbox0\vbox to1986sp{\vfil}\nointerlineskip\copy0\penalty-10019 }\@Esphack}
+        \def\place#1{\box#1\vskip\floatsep}
+        \begin{document}
+        \textfloatsep=20pt\floatsep=6pt
+        \@toproom=200pt\@colroom=\@colht
+        \output{\typeout{PFX:o:\number\outputpenalty}%
+          \ifnum\outputpenalty=-10019
+            \shipout\box255
+            \@next\@currbox\@currlist{\ifx\@midlist\@empty
+            \global\advance\@colnum\m@ne
+            \global\advance\@textfloatsheight\ht\@currbox
+            \global\advance\@textfloatsheight2\intextsep
+            \@cons\@midlist\@currbox
+            \vskip\intextsep\unvbox\@currbox\penalty\interlinepenalty\vskip\intextsep
+            \else \@resethfps\@cons\@deferlist\@currbox\fi}{\errmessage{empty list}}%
+          \else\ifx\@deferlist\@empty
+            \setbox\@outputbox\vbox{\let\@elt\place\@toplist\unskip\vskip\textfloatsep\unvbox255}%
+            \@outputpage
+            \xdef\@freelist{\@freelist\@toplist}\global\let\@toplist\@empty
+            \global\@colroom\@colht\global\@toproom=200pt\global\vsize\@colht
+          \else
+            \shipout\box255
+            \xdef\@freelist{\@freelist\@midlist}\global\let\@midlist\@empty\global\@textfloatsheight\z@
+            \global\let\@toplist\@deferlist\global\let\@deferlist\@empty
+            \def\@elt#1{\global\advance\@colroom-\ht#1\global\advance\@toproom-\ht#1}%
+            \@toplist
+            \global\advance\@colroom-\textfloatsep\global\advance\@toproom-\textfloatsep
+            \global\advance\@colroom-\floatsep\global\advance\@toproom-\floatsep
+            \global\vsize\@colroom
+          \fi\fi}
+        \noindent A\entry{F}\entry{G}\entry{H} B\par\noindent K\par\newpage\noindent M\write16{PFX:M}\par\newpage
+        \output\SavedOutput\end{document}
+        """#
+        let cls = initial + "\n" + #"""
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{htbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        func run(_ input: String) throws -> PageDocument {
+            let tex = input.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": tex, "probe.cls": cls],
+                maxPasses: 1, fontProfile: .computerModern).document
+        }
+        let doc = try run(source)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "", "K", "GHM"])
+        XCTAssertEqual(doc.pages.last?.runs.map(\.ySP), [8_657_523, 9_837_171, 11_803_251])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:o:-10019", "PFX:o:-10019", "PFX:F", "PFX:o:-10019", "PFX:o:-10000",
+            "PFX:o:-10000", "PFX:G", "PFX:H", "PFX:M"
+        ])
+        let single = source.replacingOccurrences(of: #"\entry{H}"#, with: "")
+            .replacingOccurrences(of: #"\global\advance\@colroom-\floatsep\global\advance\@toproom-\floatsep"#, with: "")
+        let secondPage = single.replacingOccurrences(of: #"\@outputpage"#,
+            with: #"\@outputpage\setbox\@outputbox\vbox{\hbox{X}}\@outputpage"#)
+        let pages = try run(secondPage)
+        XCTAssertEqual(pages.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "K", "GM", "X"])
+        XCTAssertEqual(pages.messages.filter { $0 == "PFX:G" }, ["PFX:G"])
+        for (original, replacement) in [
+            (#"\noindent M\write16{PFX:M}\par\newpage"#, ""),
+            (#"\box#1\vskip"#, #"\setbox0\box#1\vskip"#),
+            (#"\box#1\vskip"#, #"\copy#1\vskip"#),
+            (#"\box#1\vskip"#, #"\ht#1=1pt\box#1\vskip"#),
+            (#"\@freelist\@toplist"#, #"\@freelist\@toplist\@toplist"#),
+            (#"\global\advance\@toproom-\floatsep"#, ""),
+            (#"\global\let\@toplist\@deferlist"#, #"\global\let\@toplist\@empty"#),
+            (#"\@outputpage"#, #"\setbox0\box\@outputbox"#)
+        ] {
+            let altered = source.replacingOccurrences(of: original, with: replacement)
+            XCTAssertNotEqual(altered, source)
+            XCTAssertThrowsError(try run(altered), original) {
+                XCTAssertTrue(String(describing: $0).contains("class float"), "\($0)")
+            }
+        }
+    }
+
     func testActualOutputBoxUsesTheStandardPhysicalFrame() throws {
         let doc = try compile("main")
         XCTAssertEqual(doc.pages.count, 1)
