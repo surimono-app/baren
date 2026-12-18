@@ -51,7 +51,7 @@ extension EngineJob {
             if isApplyingPageCounterActions, !inRestrictedHorizontalBox { return TeXGlue() }
             try advanceLayoutProbe()
             if let tail = explicitOutputListTail { return TeXGlue(widthSP: tail.kern) }
-            guard let value = pageProbe?.currentLastKern ?? standardOutputListTail?.standardKern else {
+            guard let value = try pageProbe?.currentLastKern() ?? standardOutputListTail?.standardKern else {
                 throw fail("Lastkern in the outer vertical page builder is unsupported")
             }
             return TeXGlue(widthSP: value)
