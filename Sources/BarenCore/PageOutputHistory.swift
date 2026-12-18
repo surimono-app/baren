@@ -114,7 +114,7 @@ struct PageOutputHistory {
 
     /// One observation per returned insertion list, including consecutive
     /// clears of the same box. Only the first note reserves the class skip.
-    mutating func heldFootnoteRegisters(for notes: [ColumnFootnote], live: FootnoteRegisters?) throws -> FootnoteRegisters? {
+    mutating func readmissionRegisters(for notes: [ColumnFootnote], live: FootnoteRegisters?) throws -> FootnoteRegisters? {
         guard let note = notes.first else { return nil }
         guard let source = note.insertion else {
             // Synthetic leadingFootnote events have no register identity.

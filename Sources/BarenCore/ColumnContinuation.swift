@@ -19,6 +19,20 @@ struct ColumnContinuation {
         self.top = top
     }
 
+    /// A note that moves with its caller is admitted again after output.
+    /// The independent stock packing record has no line in the remainder.
+    func movedFootnoteRegister(standardOutput: Bool) throws -> Int? {
+        guard !remainder.boxes.isEmpty, let caller = notes.first(where: { $0.reservation.callerBox != nil }) else {
+            return nil
+        }
+        guard standardOutput, let register = caller.insertion?.register,
+              notes.allSatisfy({ $0.insertion?.register == register }) else {
+            throw EngineDiagnostic(point: caller.source,
+                reason: "Readmitting moved footnotes requires standard output and one insertion class")
+        }
+        return register
+    }
+
     func placement(left newLeft: Int64, top newTop: Int64, originY: Int64,
                    firstBaseline: (Int64) -> Int64, topFlex: @autoclosure () throws -> PageFlex)
         rethrows -> CarriedColumnPlacement {

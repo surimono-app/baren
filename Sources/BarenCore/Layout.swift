@@ -2801,7 +2801,7 @@ struct ParagraphLayout {
     }
 
     private mutating func resumeHeldInsertions(_ held: HeldInsertions, live: FootnoteRegisters?) throws {
-        let registers = try outputHistory.heldFootnoteRegisters(for: held.notes, live: live)
+        let registers = try outputHistory.readmissionRegisters(for: held.notes, live: live)
         restorePrefix(held.prefix, at: 0)
         nativeColumnNodes.insert(contentsOf: held.native, at: 0)
         recordClearWrite()
@@ -3426,24 +3426,30 @@ struct ParagraphLayout {
                 precedingSheet: shippedPages + 1, precedingBoxes: cut.boxes,
                 precedingPenalty: point.outputPenalty)
         }
-        var carryGlue: TeXGlue?
+        // Holding inserts affects the outgoing material. The page builder
+        // still reads the class registers when a caller returns with its note.
+        let moved = try continuation.movedFootnoteRegister(standardOutput: customOutput == nil)
+        var live: FootnoteRegisters?
         if let nativeOutput { try installNativeColumn(nativeOutput, at: index) }
         if let customOutput {
             try installCustomOutput(customOutput, at: index, previousDepth: continuation.previousDepth)
         } else {
-            carryGlue = try shipPage(at: index, breakPoint: point,
+            live = try shipPage(at: index, breakPoint: point,
                 dimensions: nativeOutput?.packed.pageDimensions ?? dimensions, outputStarted: true,
                 nativeColumnDimensions: nativeOutput.map { ($0.packed.height, $0.packed.depth) },
-                carriedInsertionRegister: carryOrigin?.register)
+                carriedInsertionRegister: moved ?? carryOrigin?.register)
         }
-        let carry = StockFootnoteCarry(origin: carryOrigin, shippedPages: shippedPages, skipAtReadmission: carryGlue)
-        return try resumeColumn(continuation, carry: carry, returned: customOutput?.returned ?? .prefix([]))
+        let carry = StockFootnoteCarry(origin: carryOrigin, shippedPages: shippedPages, skipAtReadmission: live?.skip)
+        let registers = moved == nil ? nil : try outputHistory.readmissionRegisters(for: carriedNotes, live: live)
+        return try resumeColumn(continuation, carry: carry, registers: registers,
+                                returned: customOutput?.returned ?? .prefix([]))
     }
 
     // Keep the work of rebuilding a carried list off the stack until
     // the output routine has finished with the selected prefix.
     @inline(never)
     private mutating func resumeColumn(_ continuation: ColumnContinuation, carry: StockFootnoteCarry?,
+                                       registers: FootnoteRegisters?,
                                        returned: NativeOutputReturn) throws -> OutputBreak? {
         let remainder = continuation.remainder
         let carriedNotes = continuation.notes
@@ -3481,6 +3487,7 @@ struct ParagraphLayout {
         }
         for var note in carriedNotes {
             // An unproven transfer also clears any earlier carry.
+            if let registers { note.readmit(using: registers) }
             note.stockCarry = carry
             try admitFootnote(note)
         }
@@ -3506,7 +3513,7 @@ struct ParagraphLayout {
             bodyPosition = continuation.position.translated(by: placement.dy)
             try breakMetrics.remeasureCarriedNote(from: carriedNotes, translating: cuts,
                                                   boxes: boxes, footnotes: &columnFootnotes)
-            if columnFootnotes.last?.reservation.prefix != nil {
+            if let last = columnFootnotes.last, last.reservation.prefix != nil || last.reservation.isWaiting {
                 setFootnoteReserve(PageBreakMetrics.reservedByNotes(columnFootnotes[...]))
             }
             if let output = breakHistory.replay(remainder.points, translating: cuts,
@@ -3808,7 +3815,7 @@ struct ParagraphLayout {
                                   outputStarted: Bool = false, floatOnly: Bool = false,
                                   nativeColumnDimensions: (height: Int64, depth: Int64)? = nil,
                                   resolvedMarks: TeXMarkSnapshot? = nil,
-                                  carriedInsertionRegister: Int? = nil) throws -> TeXGlue? {
+                                  carriedInsertionRegister: Int? = nil) throws -> FootnoteRegisters? {
         // Native page/frame adapters do not yet expose all of their TeX
         // packaging operations. An observer must not see the previous line
         // or an unrelated explicit box as the result of standard output.
@@ -3880,7 +3887,7 @@ struct ParagraphLayout {
         let registers = try finishStandardOutput(closeEntry: !floatOnly,
                                                   carriedInsertionRegister: carriedInsertionRegister)
         outputCompleted = true
-        return registers?.skip
+        return registers
     }
 
     // A first column retains its own writes and marks. Only a complete
