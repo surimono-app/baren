@@ -1828,8 +1828,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineGlue.swift",
-      "bytes": 21497,
-      "sha256": "3ee4a6cb062f2c6e682a54943b8ce7780fa7c46c77299451eab5e271d29c25f0",
+      "bytes": 22316,
+      "sha256": "2bfe6cb10be19fbfa4870bfcc90ec661bd58c876d592a8687abc7e9d4f01aff4",
       "mode": "100644"
     },
     {
@@ -2326,8 +2326,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 26726,
-      "sha256": "9c12cbee5fb181039aefbad9a404a9421ee95f26bfe6a5e9f33ace0793aa6c87",
+      "bytes": 26679,
+      "sha256": "09a69de40886e41b4e24e9b020dde4ff65287ea92d9339f0d933dc51d44a30af",
       "mode": "100644"
     },
     {
@@ -6318,6 +6318,12 @@
       "path": "Tests/BarenCoreTests/GlobalDefinitionsTests.swift",
       "bytes": 3676,
       "sha256": "4699063486d29f359eb6044e559e176f87f63e3a78dd93c387dfd2174db36a1a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/GlueAssignmentOrderTests.swift",
+      "bytes": 4158,
+      "sha256": "8af90d555b277b721480df3876a07169989430c4a8f6c7eb16842a7c8b3152f9",
       "mode": "100644"
     },
     {

@@ -308,7 +308,7 @@ extension EngineJob {
             if name == "tabskip" {
                 try scanOptionalEquals()
                 let value = try readGlue()
-                storeGlue(.parameter("tabskip"), value, global: assignmentIsGlobal(false))
+                storePreambleTabSkip(value)
             } else if name == "cr" || name == "crcr" || token.symbol.category == 4 {
                 if !parameter && column.before.isEmpty && token.symbol.category == 4 && preamble.repeatFrom == nil {
                     preamble.repeatFrom = preamble.columns.count

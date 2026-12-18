@@ -72,6 +72,16 @@ extension EngineJob {
     }
 
     func storeGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) {
+        installGlue(register, value.forAssignment, global: global)
+    }
+
+    // TeX's get_preamble_token installs tabskip directly rather than
+    // passing it through the ordinary assignment processor.
+    func storePreambleTabSkip(_ value: TeXGlue) {
+        installGlue(.parameter("tabskip"), value, global: assignmentIsGlobal(false))
+    }
+
+    private func installGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) {
         runningPagePacking?.recordGlue(register, global: global)
         if document, case .numbered(let index) = register, (38...48).contains(index) {
             if !global && !saved.isEmpty { localFloatGlue[saved.count, default: []].insert(index) }
@@ -388,6 +398,14 @@ extension EngineJob {
 }
 
 extension TeXGlue {
+    // TeX's trap_zero_glue applies when a register is assigned, including
+    // arithmetic results. Raw nodes and partially zero values retain their
+    // orders, which e-TeX can inspect even for a zero coefficient.
+    fileprivate var forAssignment: Self {
+        guard widthSP == 0, stretch.amountSP == 0, shrink.amountSP == 0 else { return self }
+        return Self()
+    }
+
     /// Negating a skip reverses all three amounts, never the orders
     /// (even for a component whose current amount is zero).
     var negated: Self {
