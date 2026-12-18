@@ -1816,8 +1816,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineGlue.swift",
-      "bytes": 21172,
-      "sha256": "1240607f835ce613bb3dc44138082670359670e0ee291d3c6739b145604f9959",
+      "bytes": 21648,
+      "sha256": "3a9e0f169559ba0d069a0678623a3f66834287603e3054b1481b9db2f0c2fef1",
       "mode": "100644"
     },
     {
@@ -2038,8 +2038,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineOutputRoutine.swift",
-      "bytes": 40508,
-      "sha256": "fb81dda28fc2ffccba417057e84a465f343d50d106c82a691129443c40711a13",
+      "bytes": 40203,
+      "sha256": "62f54f2c36fd924a4d4de29c67fb702d7054e739afa6e85b1c7b63046e4c0d46",
       "mode": "100644"
     },
     {
@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 27330,
-      "sha256": "d70cb9b48d59ec152b80947cd55f6035c0a2b29754f6a0b338b6d23ddab26726",
+      "bytes": 26726,
+      "sha256": "9c12cbee5fb181039aefbad9a404a9421ee95f26bfe6a5e9f33ace0793aa6c87",
       "mode": "100644"
     },
     {
@@ -2368,8 +2368,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 50610,
-      "sha256": "94bea53f1b133bf422763dd533afd386e77f4783cef7a3ced2ef244e18a9328b",
+      "bytes": 50457,
+      "sha256": "5c2e1b3d70fffbef6cb6867f17a99bbfd2f114bab8c532624e9b31ee05c89b47",
       "mode": "100644"
     },
     {
@@ -2490,6 +2490,12 @@
       "path": "Sources/BarenCore/HyperrefPosition.swift",
       "bytes": 16515,
       "sha256": "a6d39f491c04bbfed250cf9dade69d85c010958581697b1cab2bd6bf710e4205",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/InterlineGap.swift",
+      "bytes": 904,
+      "sha256": "08135f965fe0b08fab7e9f8d80a9b7566742529157c8282c2c56a0ecc1057ce8",
       "mode": "100644"
     },
     {
@@ -6360,6 +6366,12 @@
       "path": "Tests/BarenCoreTests/InteractionModeTests.swift",
       "bytes": 2287,
       "sha256": "c6e5d7cd180c5f802fc80678ed7556993b332ec24e5347a2ed1036ad4f3d29fc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/InterlineGapTests.swift",
+      "bytes": 2708,
+      "sha256": "f48050ed906b4b747b8b8176b47ded2ab61418d83bcdb20a11381cc549af31f0",
       "mode": "100644"
     },
     {
