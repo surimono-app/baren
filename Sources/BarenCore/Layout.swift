@@ -3257,33 +3257,36 @@ struct ParagraphLayout {
         try setDimension("maxdepth", packed.maximumDepth)
     }
 
+    // Both output paths replace the provisional paint with the pages
+    // actually shipped by TeX. The surrounding column and mark prefix
+    // still belong to their respective callers. During clearpage the
+    // output program must run without these snapshots on its stack.
+    @inline(never)
+    private mutating func adoptCustomOutputPages(_ output: NativeCustomOutput) throws {
+        pages.append(contentsOf: output.pages)
+        shippedPages += output.pages.count
+        adoptNativeColumnMaterial(output.material)
+        if let frame = output.standardFrameLayout { adoptNativeStandardOutputFrameState(frame) }
+        pageNumber = output.pageNumber
+        savedPageNumbers = output.material.savedPageNumbers
+        try setDimension("maxdepth", output.maximumDepth)
+        verticalPageSize = output.verticalPageSize
+    }
+
     private mutating func installCustomOutput(_ customOutput: NativeCustomOutput, at index: Int,
         previousDepth savedPreviousDepth: Int64) throws {
         guard index == shippedPages, pages.count == shippedPages + 1 else {
             throw BarenError("A custom native output handoff has an unexpected pending physical page")
         }
         for anchor in pages[index].anchors { anchorNames.remove(anchor.id) }
-        for page in customOutput.pages {
-            for anchor in page.anchors {
-                guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
-                    throw BarenError("Empty or duplicate destination in custom native output: " + anchor.id)
-                }
-            }
-        }
+        try customOutput.registerShippedDestinations(in: &anchorNames)
         // The routine owns box255 and its writes. Never ship the painted
         // source page as well, even when the routine deliberately ships none.
         pages.removeLast()
         pendingIO.removeValue(forKey: index)
         runningMarks.removeValue(forKey: index)
-        guard pages.count + customOutput.pages.count <= 4096 else { throw BarenError("Page limit exceeded") }
-        pages.append(contentsOf: customOutput.pages)
-        shippedPages += customOutput.pages.count
-        adoptNativeColumnMaterial(customOutput.material)
-        if let frame = customOutput.standardFrameLayout { adoptNativeStandardOutputFrameState(frame) }
-        pageNumber = customOutput.pageNumber
-        savedPageNumbers = customOutput.material.savedPageNumbers
-        try setDimension("maxdepth", customOutput.maximumDepth)
-        verticalPageSize = customOutput.verticalPageSize
+        try PhysicalPageLimit.check(customOutput.pages.count, after: pages.count)
+        try adoptCustomOutputPages(customOutput)
         customOutputAt = customOutput.customOutputAt
         // The live make-column program already returned the registers.
         // Do not release them again or charge their height to a later page.
@@ -3924,7 +3927,7 @@ struct ParagraphLayout {
         // Both columns, including any leading whatsits, must use a single
         // provisional origin until the physical sheet is ready to ship.
         if firstColumn == nil { left = physicalColumnLeft }
-        guard pages.count < 4096 else { throw BarenError("Page limit exceeded") }
+        try PhysicalPageLimit.check(after: pages.count)
         pages.append(BarenPage(widthSP: paperWidth, heightSP: paperHeight))
         let defaultGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset))
         columnPackingGoal = defaultGoal - topReserve - bottomReserve - footnoteReserve
@@ -4822,7 +4825,7 @@ struct ParagraphLayout {
             throw EngineDiagnostic(point: shipped.source,
                 reason: "Direct shipout requires an empty outer native page")
         }
-        guard pages.count < 4096 else { throw BarenError("Page limit exceeded") }
+        try PhysicalPageLimit.check(after: pages.count)
         let box = StoredHorizontalBox(id: shipped.material, material: shipped.material,
             writes: [], packedHeight: shipped.packedHeight,
             width: shipped.width, height: shipped.height, depth: shipped.depth)
@@ -5989,7 +5992,7 @@ extension ParagraphLayout {
     }
 
     mutating func appendNativeCustomStandardPage(_ page: BarenPage, number: Int64) throws {
-        guard pages.count == shippedPages, canCaptureExplicitOutput, pages.count < 4096 else {
+        guard pages.count == shippedPages, canCaptureExplicitOutput, PhysicalPageLimit.allows(after: pages.count) else {
             throw BarenError("Unprocessed material before a custom standard physical page")
         }
         pages.append(page)
@@ -6020,6 +6023,26 @@ extension ParagraphLayout {
         guard canTransferDeferredFloats, let applyNativeCustomOutput else {
             throw EngineDiagnostic(point: source, reason: "Cannot transfer the pending float column")
         }
+        let column = try deferredFloatColumn(write: write, box: box, at: source)
+        detachPendingMarks()
+        resetColumnFloats()
+        deferredFloats.removeAll(keepingCapacity: true)
+        let output = try applyNativeCustomOutput(column)
+        let prefix = try output.deferredFloatPrefix(matching: customOutputAt, at: source)
+        try PhysicalPageLimit.check(output.pages.count, after: pages.count)
+        // The helper may have moved, discarded or duplicated any box.
+        // Only destinations on physical pages belong to this document.
+        anchorNames.subtract(column.destinations)
+        try output.registerShippedDestinations(in: &anchorNames, deferredAt: source)
+        try adoptCustomOutputPages(output)
+        clearPageHistory()
+        previousDepthOverride = 0
+        for (mark, point) in prefix { addMark(mark, source: point) }
+    }
+
+    @inline(never)
+    private mutating func deferredFloatColumn(write: Int, box: StoredHorizontalBox,
+                                             at source: SourcePoint) throws -> NativeColumnMaterial {
         let pending = pendingColumnFloats
         if let problem = pending.transferProblem { throw problem }
         let queues = try pending.nativeQueues()
@@ -6033,45 +6056,13 @@ extension ParagraphLayout {
                   .box(NativeStoredBoxMaterial(box: box, pendingOperations: [], source: source))]
         // Check the retained nodes against the actual provisional paint in
         // the same order in which the registers are exposed to @doclearpage.
-        let destinations = pending.destinations
-        let column = NativeColumnMaterial(nodes: nodes, destinations: destinations, goal: goal,
+        return NativeColumnMaterial(nodes: nodes, destinations: pending.destinations, goal: goal,
             maximumDepth: activeMaxDepth, outputPenalty: -10_001, selectedBoxCount: 1, hasFloatingMaterial: true,
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: true,
                 penalty: -10_001, dimensions: dimensions, hasFloatingMaterial: true),
             hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: try nativeStandardOutputFrameLayout(), floatQueues: queues)
-        detachPendingMarks()
-        resetColumnFloats()
-        deferredFloats.removeAll(keepingCapacity: true)
-        let output = try applyNativeCustomOutput(column)
-        guard case let .prefix(prefix) = output.returned, output.customOutputAt == customOutputAt,
-              let frame = output.standardFrameLayout, !output.pages.isEmpty else {
-            throw EngineDiagnostic(point: source, reason: "Unsupported returned material in deferred float output")
-        }
-        guard pages.count + output.pages.count <= 4096 else { throw BarenError("Page limit exceeded") }
-        // The helper may have moved, discarded or duplicated any box.
-        // Only destinations on physical pages belong to this document.
-        anchorNames.subtract(destinations)
-        for page in output.pages {
-            for anchor in page.anchors {
-                guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
-                    throw EngineDiagnostic(point: source,
-                        reason: "Empty or duplicate destination in deferred float output: " + anchor.id)
-                }
-            }
-        }
-        pages += output.pages
-        shippedPages += output.pages.count
-        adoptNativeColumnMaterial(output.material)
-        adoptNativeStandardOutputFrameState(frame)
-        pageNumber = output.pageNumber
-        savedPageNumbers = output.material.savedPageNumbers
-        try setDimension("maxdepth", output.maximumDepth)
-        verticalPageSize = output.verticalPageSize
-        clearPageHistory()
-        previousDepthOverride = 0
-        for (mark, point) in prefix { addMark(mark, source: point) }
     }
 
     private mutating func deliverNativeLine(_ original: ParagraphWord, originX: Int64, measure: LineMeasure,

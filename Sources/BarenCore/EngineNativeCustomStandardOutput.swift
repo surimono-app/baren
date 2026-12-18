@@ -90,7 +90,8 @@ extension EngineJob {
             }
         }
         try advanceNativeCustomOutputProbe()
-        guard var material = pageProbe, material.canCaptureExplicitOutput, material.physicalShipoutCount < 4096,
+        guard var material = pageProbe, material.canCaptureExplicitOutput,
+              PhysicalPageLimit.allows(after: material.physicalShipoutCount),
               let dimensions = explicitOutput.activeDimensions else {
             throw fail("Unprocessed material before a custom standard physical page")
         }
