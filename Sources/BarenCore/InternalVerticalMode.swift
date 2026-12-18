@@ -48,8 +48,7 @@ struct InternalVerticalMode {
     }
 
     // In vertical mode \vspace* restores prevdepth after its rule.
-    // Splicing a paragraph adjustment also preserves the line's depth.
-    // Neither path needs a rule transition here. The final zero glue
+    // Appending directly avoids a rule transition. The final zero glue
     // remains observable through \unskip and the packed box depth.
     mutating func appendSpace(_ space: Space) {
         if space.starred {

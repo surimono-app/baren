@@ -1396,8 +1396,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 35829,
-      "sha256": "59fd77ae647824c92d95ad590ab9deae3104aa0f76943ed4065188a3a877f171",
+      "bytes": 35873,
+      "sha256": "e37d8ad132004ecd8bb7f2c287f348455650a1cbae2c3b2cc1edc94f351dfe5f",
       "mode": "100644"
     },
     {
@@ -1894,8 +1894,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineKernelCommands.swift",
-      "bytes": 19843,
-      "sha256": "24f026c68ecaa4dbff49ddf7ef38c2f928a1853db0ef8c6bb0678d00239b4738",
+      "bytes": 20157,
+      "sha256": "81ef4e2e64b1357b9a30a576434819efae120a80b1801059d9ab668bc525d579",
       "mode": "100644"
     },
     {
@@ -2374,14 +2374,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalAdjustments.swift",
-      "bytes": 6280,
-      "sha256": "e1b7c3209ff267c46d0cc63474658928b5556c59937e7cdc7d9e368172943e4e",
+      "bytes": 6533,
+      "sha256": "01f95303b5b54fd620672c34a3733917e440ea61ff094bfd440d2ec1efc973a7",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 46650,
-      "sha256": "44afcad46aa55b253d53759bea205252f3c98ec808e8f95a506b769523834190",
+      "bytes": 45816,
+      "sha256": "fa6ee77dc84de74c73d746780d5152724919b24bc136a8ae05ab11e15eeccc1d",
       "mode": "100644"
     },
     {
@@ -2536,8 +2536,8 @@
     },
     {
       "path": "Sources/BarenCore/InternalVerticalMode.swift",
-      "bytes": 3320,
-      "sha256": "43fc95fe3883f3512c9be9642749e6aa60b4dece92a6bc00e1fe9cedc1861487",
+      "bytes": 3250,
+      "sha256": "c5ab3048cf8d14b955d984548ebb0ff95705e97937c4bc993694e3a4cff91a0e",
       "mode": "100644"
     },
     {
@@ -7260,6 +7260,12 @@
       "path": "Tests/BarenCoreTests/PackedHorizontalShiftTests.swift",
       "bytes": 13822,
       "sha256": "edb02ec8f329fadfb17e2129bf40504961ab5cce84c2496ecbc59186e4a8306c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PackedParagraphSpaceTests.swift",
+      "bytes": 5243,
+      "sha256": "15a832045c00ec6a7ca17ebe60d5a28d07056642abf9c4a0bf0002f36e770114",
       "mode": "100644"
     },
     {
