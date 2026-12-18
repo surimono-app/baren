@@ -6,6 +6,7 @@ struct PaintedLineMigrations {
         let marksBefore: Int
     }
 
+    enum InsertionOrder { case ordinary, beforeAdjustment, afterAdjustment }
     enum FloatReturn { case noFloat, stock, registerless }
 
     struct Delivery {
@@ -194,5 +195,42 @@ struct OuterParagraphAdjustments {
     mutating func endParagraph() {
         extracting = false
         pending.removeAll(keepingCapacity: true)
+    }
+}
+
+// Adjustments and marks come from the paragraph. The painted line supplies
+// a separate stream of insertions. Pair the two lazily so a page break
+// cannot move a later insertion ahead of its marker or consume it twice.
+struct AdjustedLineMigrations {
+    enum Step {
+        case adjustment(Int, SourcePoint)
+        case mark(ColumnMark, SourcePoint)
+        case insertion(PaintedLineMigrations.Event, PaintedLineMigrations.InsertionOrder)
+    }
+
+    private var markers: Array<OuterParagraphAdjustments.Migration>.Iterator
+    private var insertions: Array<PaintedLineMigrations.Event>.Iterator
+    private var order = PaintedLineMigrations.InsertionOrder.beforeAdjustment
+
+    init(markers: [OuterParagraphAdjustments.Migration], insertions: [PaintedLineMigrations.Event]) {
+        self.markers = markers.makeIterator()
+        self.insertions = insertions.makeIterator()
+    }
+
+    mutating func next() throws -> Step? {
+        guard let marker = markers.next() else {
+            guard insertions.next() == nil else { throw BarenError("Extra insertion on adjusted line") }
+            return nil
+        }
+        switch marker {
+        case let .adjustment(id, point):
+            order = .afterAdjustment
+            return .adjustment(id, point)
+        case let .mark(mark, point):
+            return .mark(mark, point)
+        case .lineEvent:
+            guard let event = insertions.next() else { throw BarenError("Missing insertion on adjusted line") }
+            return .insertion(event, order)
+        }
     }
 }

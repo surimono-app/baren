@@ -5571,10 +5571,9 @@ struct ParagraphLayout {
         return lastWidth
     }
 
-    private enum InsertionOrder { case ordinary, beforeAdjustment, afterAdjustment }
-
     private mutating func admitLineEvent(_ event: PaintedLineMigrations.Event,
-                                         from line: PaintedLineMigrations.Delivery, order: InsertionOrder) throws {
+                                         from line: PaintedLineMigrations.Delivery,
+                                         order: PaintedLineMigrations.InsertionOrder) throws {
         let ordered = order != .ordinary
         switch event.mark {
         case .footnote(var note):
@@ -5611,28 +5610,22 @@ struct ParagraphLayout {
             case .registerless: break
             }
         }
-        // A forced penalty can ship the page. Later lines are still
-        // in words. On mixed lines, consume each insertion at its original
-        // position among the adjustments, exactly once.
-        var events = delivery.events.makeIterator()
-        var order = InsertionOrder.beforeAdjustment
-        for migration in outerAdjustments.takeLine() {
-            switch migration {
+        // A forced penalty can ship the page. Detach only this line, and
+        // keep later material in the paragraph until its own line is painted.
+        var line = AdjustedLineMigrations(markers: outerAdjustments.takeLine(),
+                                          insertions: ordered ? delivery.events : [])
+        while let step = try line.next() {
+            switch step {
             case let .adjustment(id, point):
                 let nodes = try outerAdjustments.takeMaterial(id, at: point)
                 try applyOuterAdjustment(nodes, at: point)
-                order = .afterAdjustment
             case let .mark(mark, point):
                 appendAdjustmentMark(mark, at: point)
-            case .lineEvent:
-                guard let event = events.next() else { throw BarenError("Missing insertion on adjusted line") }
+            case let .insertion(event, order):
                 try admitLineEvent(event, from: delivery, order: order)
             }
         }
-        if ordered {
-            guard events.next() == nil else { throw BarenError("Extra insertion on adjusted line") }
-            try lineMigrations.finishDelivery()
-        }
+        if ordered { try lineMigrations.finishDelivery() }
         let breakWord = words[end - 1]
         if breakWord.lineBreakStarred { try insertVerticalPenalty(10_000) }
         if let extra = breakWord.lineBreakExtra { try insertVerticalGlue(extra) }

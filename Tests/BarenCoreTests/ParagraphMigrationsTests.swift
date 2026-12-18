@@ -113,6 +113,43 @@ final class ParagraphMigrationsTests: XCTestCase {
                             writes: [], source: point, naturalWidth: 100)
     }
 
+    func testSpacingPairsOnlyInsertionsAndDoesNotAdvanceOnMarks() throws {
+        let first = PaintedLineMigrations.Event(mark: .footnote(note), marksBefore: 1)
+        let second = PaintedLineMigrations.Event(mark: .float(figure()), marksBefore: 2)
+        let third = PaintedLineMigrations.Event(mark: .footnote(note), marksBefore: 3)
+        var cursor = AdjustedLineMigrations(
+            markers: [.mark(mark, point), .lineEvent, .adjustment(5, point), .lineEvent,
+                      .mark(mark, point), .adjustment(7, point), .lineEvent],
+            insertions: [first, second, third])
+        guard case .mark? = try cursor.next(),
+              case .insertion(let a, .beforeAdjustment)? = try cursor.next(),
+              case .adjustment(5, _)? = try cursor.next(),
+              case .insertion(let b, .afterAdjustment)? = try cursor.next(),
+              case .mark? = try cursor.next(),
+              case .adjustment(7, _)? = try cursor.next(),
+              case .insertion(let c, .afterAdjustment)? = try cursor.next() else {
+            return XCTFail("Spacing, marks and insertions must retain source order")
+        }
+        XCTAssertEqual([a.marksBefore, b.marksBefore, c.marksBefore], [1, 2, 3])
+        XCTAssertNil(try cursor.next())
+    }
+
+    func testAdjustedLineRejectsUnpairedMarkersAndInsertionsWhenReached() throws {
+        let event = PaintedLineMigrations.Event(mark: .footnote(note), marksBefore: 0)
+        var missing = AdjustedLineMigrations(markers: [.adjustment(2, point), .lineEvent], insertions: [])
+        guard case .adjustment(2, _)? = try missing.next() else { return XCTFail("Lost earlier adjustment") }
+        XCTAssertThrowsError(try missing.next()) {
+            XCTAssertEqual(($0 as? BarenError)?.description, "Missing insertion on adjusted line")
+        }
+
+        var extra = AdjustedLineMigrations(markers: [.lineEvent, .mark(mark, point)], insertions: [event, event])
+        guard case .insertion? = try extra.next() else { return XCTFail("Lost first insertion") }
+        guard case .mark? = try extra.next() else { return XCTFail("Lost trailing mark") }
+        XCTAssertThrowsError(try extra.next()) {
+            XCTAssertEqual(($0 as? BarenError)?.description, "Extra insertion on adjusted line")
+        }
+    }
+
     func testDeliveryFreezesMarkCountsAndKeepsPendingFloatVisibility() throws {
         var line = PaintedLineMigrations()
         line.beginLine()
