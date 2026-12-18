@@ -34,7 +34,7 @@ extension EngineJob {
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldState = state
-        let oldHyphenCharacters = fontHyphenCharacters
+        let oldHyphenation = outputFontHyphenation
         let oldMarks = activeOutputMarks
         let scopeDepth = saved.count
         pageProbe = column.layouts.measurement
@@ -181,7 +181,7 @@ extension EngineJob {
               state.plainFolio == oldState.plainFolio, state.pageFormat == oldState.pageFormat,
               state.font.hasSameNativeOutputState(as: oldState.font),
               state.spaceFactorCodes == oldState.spaceFactorCodes,
-              fontHyphenCharacters == oldHyphenCharacters else {
+              outputFontHyphenation.preserves(oldHyphenation) else {
             throw fail("Persistent layout changes in a custom native output routine are unsupported", at: source)
         }
         guard var material = pageProbe else { throw fail("Missing custom native output layout", at: source) }
