@@ -559,6 +559,15 @@ extension EngineJob {
         try kernelConditionals.get().state.definitions[.control(name)]
     }
 
+    // New dimensions follow the format's last dimen (count 11), skipping
+    // the region allocated backwards for insertions from count 20.
+    func isAllocatedOutputDimension(_ index: Int) throws -> Bool {
+        let format = try Self.kernelConditionals.get().state
+        guard let firstLimit = format.counts[11], Int64(index) > firstLimit,
+              Int64(index) <= state.counts[11, default: 0], Self.formatDimensions[index] == nil else { return false }
+        return index >= 256 || Int64(index) < state.counts[20, default: 0]
+    }
+
     static let kernelCountRegisters: Result<Set<Int>, Error> = Result {
         Set(try kernelConditionals.get().state.definitions.entries.compactMap { _, meaning -> Int? in
             if case .countRegister(let index) = meaning { return index }

@@ -155,6 +155,70 @@ final class NativeEmptyClearPageTests: XCTestCase {
         }
     }
 
+    func testClearPageResetsAnAllocatedDimensionBeforeKernelDelegation() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \newdimen\heldsize \heldsize=13pt \let\savedoutput\@specialoutput
+        \def\@specialoutput{\global\heldsize\z@
+          \ifnum\outputpenalty<-\@Mi
+            \ifnum\outputpenalty>-\@Miv\global\heldsize=1pt\fi
+          \fi\savedoutput}
+        \def\check{\typeout{SIZE=\number\heldsize}}
+        \begin{document}
+        \noindent A\par\newpage\check
+        {\heldsize=7pt\clearpage\check}\check
+        \heldsize=19pt\twocolumn[\noindent H]\check
+        \noindent B\par\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SIZE=") },
+                       ["SIZE=851968", "SIZE=0", "SIZE=0", "SIZE=0"])
+        XCTAssertEqual(doc.pages.count, 2)
+    }
+
+    func testEntryAssignmentSelectsTheLiveSpecialOutputBeforeTheReset() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \newdimen\heldsize\heldsize=17pt\let\savedoutput\@specialoutput
+        \def\install{\typeout{ENTRY=\number\outputpenalty}%
+          \def\@specialoutput{\global\heldsize\z@\savedoutput}}
+        \begin{document}
+        \afterassignment\install\clearpage\typeout{SIZE=\number\heldsize}
+        X\par\heldsize=11pt\clearpage\typeout{SIZE=\number\heldsize}
+        Y\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SIZE=") || $0.hasPrefix("ENTRY=") },
+                       ["ENTRY=-10001", "SIZE=0", "SIZE=720896"])
+        XCTAssertEqual(doc.pages.count, 2)
+        let changed = source.replacingOccurrences(of: #"\z@\savedoutput"#, with: #"\z@\relax"#)
+        XCTAssertThrowsError(try compile(changed)) {
+            XCTAssertTrue(String(describing: $0).contains("redefined @specialoutput"), "\($0)")
+        }
+    }
+
+    func testClearPageRejectsNonDelegatingOrObservableSpecialBranches() {
+        for body in [
+            #"\global\heldsize\z@\ifnum\outputpenalty<-\@M\typeout{ACTIVE}\fi\savedoutput"#,
+            #"\global\heldsize\z@\ifnum\outputpenalty<-\@Mi\else\typeout{ELSE}\fi\savedoutput"#,
+            #"\global\heldsize\z@\ifnum\outputpenalty<-\@Mi\or\fi\savedoutput"#,
+            #"\global\heldsize\z@\savedoutput\typeout{END}"#,
+            #"\global\heldsize\z@\relax"#,
+            #"\global\@colroom\z@\savedoutput"#,
+            #"\global\heldsize\p@\savedoutput"#,
+            #"\heldsize\z@\savedoutput"#
+        ] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \newdimen\heldsize\let\savedoutput\@specialoutput
+            \def\@specialoutput{\#(body)}
+            \begin{document}\clearpage X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), body) {
+                XCTAssertTrue(String(describing: $0).contains("redefined @specialoutput"), "\($0)")
+            }
+        }
+    }
+
     func testChangedSpecialAndClearProgramsRemainExplicitBoundaries() throws {
         for helper in ["@specialoutput", "@doclearpage"] {
             let source = #"\documentclass{article}\begin{document}\makeatletter\let\OriginalMake\@makefcolumn\def\@makefcolumn#1{\OriginalMake#1}\def\"#

@@ -2,6 +2,22 @@
 // output routine. Check delegation at placement time, while the relevant
 // meanings are live. A real page still executes the entire custom routine.
 extension EngineJob {
+    // A class can keep track of held insertions in a private dimension.
+    // The clear-page penalty is distinct from the penalties that hold
+    // those insertions. Inspect the selected branch without expanding a
+    // saved copy of the entire output program or running user code here.
+    func clearPageDimensionReset() throws -> Int? {
+        let token = controlToken("@specialoutput")
+        if case .macro(let macro)? = getMeaning(token),
+           macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+           macro.documentArguments == nil, !macro.isOuter, !macro.isDocumentCommandWrapper,
+           macro.body.count <= 8192 {
+            var branch = FloatOutputBranch(job: self, input: Array(macro.body.reversed()))
+            if let index = try branch.resetBeforeClearPage() { return index }
+        }
+        return nil
+    }
+
     func requireStockFloatOutput(held: Bool, vertical: Bool, at source: SourcePoint) throws {
         guard let program = state.tokenLists[Self.outputRegister],
               program.count >= 2, program.count <= 8192,
@@ -155,6 +171,7 @@ private struct FloatOutputBranch {
                 if nested == 0 { return name }
                 nested -= 1
             } else if name == "else", nested == 0 { return name }
+            else if name == "or", nested == 0 { return nil }
         }
         return nil
     }
@@ -178,6 +195,27 @@ private struct FloatOutputBranch {
             guard try skipFalseBranch() == "fi" else { return false }
         }
         return false
+    }
+
+    // Accept a single global reset to the kernel's zero dimension and a
+    // tail call to the original helper. The only optional conditional is
+    // false at -10001. In particular, no unmodeled true arm is discarded.
+    mutating func resetBeforeClearPage() throws -> Int? {
+        guard let prefix = try raw(), job.primitiveName(prefix) == "global",
+              let target = try raw(), case .dimensionRegister(let index)? = job.getMeaning(target),
+              try job.isAllocatedOutputDimension(index),
+              let zero = try raw(), case .dimensionRegister(12)? = job.getMeaning(zero),
+              job.state.dimensions["z@"] == 0, var tail = try raw() else { return nil }
+        if job.primitiveName(tail) == "ifnum" {
+            guard let lhs = try raw(), job.primitiveName(lhs) == "outputpenalty",
+                  try raw()?.symbol == .character("<", 12), try raw()?.symbol == .character("-", 12),
+                  let rhs = try raw(), case .mathCharacterConstant(let bound)? = job.getMeaning(rhs),
+                  bound >= 10_001, try skipFalseBranch() == "fi",
+                  let next = try raw() else { return nil }
+            tail = next
+        }
+        guard input.isEmpty, try job.hasKernelMeaning(tail, named: "@specialoutput") else { return nil }
+        return index
     }
 
     mutating func delegates(to stock: [TeXToken], held: Bool, vertical: Bool) throws -> Bool {

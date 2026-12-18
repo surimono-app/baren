@@ -308,7 +308,7 @@ extension EngineJob {
     // runs physical writes and shipout hooks, and advances the page counter.
     func withNativeColumnOutput<Result>(_ column: NativeColumnMaterial, at source: SourcePoint,
         consume: (StoredHorizontalBox, ParagraphLayout) throws -> Result) throws -> Result {
-        if column.entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
+        if column.entry.penalty == -10_001 { try prepareNativeClearPage(atEntry: false) }
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
         }

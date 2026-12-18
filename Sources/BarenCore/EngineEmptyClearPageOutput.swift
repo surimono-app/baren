@@ -237,8 +237,16 @@ extension EngineJob {
         "@testwrongwidth", "@bitor", "@xbitor"
     ]
 
-    func validateNativeClearPageHelpers() throws {
-        for name in ["@specialoutput", "@doclearpage", "@makefcolumn", "@tryfcolumn"] {
+    // Only the real entry may perform a wrapper's global assignment.
+    // Other callers preflight helpers or transfer already selected boxes.
+    func prepareNativeClearPage(atEntry: Bool) throws {
+        if try !hasKernelMeaning(controlToken("@specialoutput"), named: "@specialoutput") {
+            guard atEntry, state.outputPenalty == -10_001, let index = try clearPageDimensionReset() else {
+                throw fail("A redefined @specialoutput in native clearpage output is unsupported")
+            }
+            try setDimension(.numbered(index), 0, global: true)
+        }
+        for name in ["@doclearpage", "@makefcolumn", "@tryfcolumn"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A redefined " + name + " in native clearpage output is unsupported")
             }
@@ -319,7 +327,7 @@ extension EngineJob {
                       !explicitOutput.hasPending, pageProbe?.canFlushEmptyBuiltinPage == true else {
                     throw fail("Box callbacks with the built-in document class are unsupported")
                 }
-                try validateNativeClearPageHelpers()
+                try prepareNativeClearPage(atEntry: false)
                 emit(.flushFloats)
                 return
             }
