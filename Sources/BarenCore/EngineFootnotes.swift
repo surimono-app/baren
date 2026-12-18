@@ -73,7 +73,11 @@ public struct ColumnFootnote: Sendable {
     var insertion: NativeFootnoteInsertion?
     var canTransfer = false
     var material: NativeFootnoteInsertion? { canTransfer ? insertion : nil }
-    var migratedFromLine = false
+    // A float can introduce a break after the caller's line and
+    // before its insertion. That note's mark travels with the note.
+    enum Origin: Sendable { case vertical, line, afterFloat }
+    var origin: Origin = .vertical
+    var migratedFromLine: Bool { origin != .vertical }
     var stockCarry: StockFootnoteCarry?
     // A tentative insertion changes the goal while earlier breaks are
     // competing. Keep the complete list until the winning break is known.
