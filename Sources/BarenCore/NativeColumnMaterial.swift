@@ -101,6 +101,7 @@ struct NativeColumnMaterial {
     // footins is separate from box 255. Its writes are still pending copies
     // until the original insertion lists have been packed and checked.
     var footnotes: [ColumnFootnote] = []
+    var wrapsClearedInsertions = false
     // The following boxes remain in the placement queue. In particular
     // deferredOperations must not transfer their pending writes to box 255.
     var waitingFloats: [NativeFloatBox] = []

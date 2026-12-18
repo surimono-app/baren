@@ -113,6 +113,29 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertLessThan(emptyWrite, topSkip)
     }
 
+    func testInsertionOnlyClearKeepsThePhysicalColumnAndReplaysItsOwnBox() throws {
+        let preamble = #"""
+        \makeatletter\let\kernelcolumn\@makecol
+        \def\@makecol{\kernelcolumn}\raggedbottom
+        \skip\footins=8pt \dimen\footins=85pt \count\footins=1000
+        \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
+        """#
+        let source = #"\insert\footins{\hbox{Ng\write16{NOTE=\thepage}}}\clearpage\noindent Z\par"#
+        var replay: PageDocument?
+        let (columns, live) = try capture(source, preamble: preamble) { result in
+            replay = try self.replayStockCarry(result)
+        }
+        XCTAssertEqual(columns.map(\.wrapsClearedInsertions), [true, false])
+        XCTAssertEqual(columns.map(\.selectedBoxCount), [1, 1])
+        XCTAssertEqual(columns.map(\.outputPenalty), [-10_001, -10_000])
+        let clear = try XCTUnwrap(columns.first)
+        XCTAssertEqual(clear.nodes.filter { if case .emptyVBox = $0 { return true }; return false }.count, 1)
+        let second = try XCTUnwrap(columns.last)
+        XCTAssertEqual(second.nodes.filter { if case .emptyWrite = $0 { return true }; return false }.count, 1)
+        XCTAssertEqual(live.messages.filter { $0.hasPrefix("NOTE=") }, ["NOTE=1"])
+        try assertSamePages(live, XCTUnwrap(replay))
+    }
+
     func testOuterHBoxKeepsCompleteMaterial() throws {
         let (columns, _) = try capture(#"\hbox{A}\noindent B\par"#)
         let column = try XCTUnwrap(columns.first)
