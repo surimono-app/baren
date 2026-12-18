@@ -1360,14 +1360,14 @@
     },
     {
       "path": "Sources/BarenCore/EncodedTextSymbols.swift",
-      "bytes": 12128,
-      "sha256": "52fff3070a4660f3c0adbe8822e4d19eb88789d1191b60bc674cee91057ce5ec",
+      "bytes": 12156,
+      "sha256": "1bf9b927096abd5fe15579de7394a60b6d8836002ca4c2001362f7d620ac5f2c",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 123671,
-      "sha256": "9edb4cf52ae46422b2dee7f0c2f9bc8c2a7f113b1ca34ea09d45bf67a6e1fcc7",
+      "bytes": 123708,
+      "sha256": "813d78ff51955264a062c1221744d4cf5d5ef82620e4752d895b7963e74452f7",
       "mode": "100644"
     },
     {
@@ -1846,8 +1846,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontDeclarations.swift",
-      "bytes": 14545,
-      "sha256": "f53ae41110bcdc510ec1c3c31ab2290d2ff8774ead2fb5e1b4fe38836f91f88a",
+      "bytes": 14615,
+      "sha256": "9601f3e5617723a9c2c468e0d29d0e03485e64599855722a9358858bf86170d8",
       "mode": "100644"
     },
     {
@@ -1990,8 +1990,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 45302,
-      "sha256": "b4b26b28000eb98898a666648ff4f50e477bbd41fe3f0fdd2fe7ad046594c7e3",
+      "bytes": 45344,
+      "sha256": "ddae7cf4b90ad8c25edb6bc7479adc0f5d38e321a82bb8c9047100740221ed41",
       "mode": "100644"
     },
     {
@@ -2878,8 +2878,8 @@
     },
     {
       "path": "Sources/BarenCore/MathCM.swift",
-      "bytes": 13166,
-      "sha256": "fb2dd805ceb5ef2958f698fbfa2b739a29581bf9e54cbcb202faf180ddb9a5bd",
+      "bytes": 13198,
+      "sha256": "763fbcf95af7be93687dcb5b5b90f9d907c60569315b4fef1ed96154394479b5",
       "mode": "100644"
     },
     {
@@ -2998,8 +2998,8 @@
     },
     {
       "path": "Sources/BarenCore/NewTXMetrics.swift",
-      "bytes": 3513,
-      "sha256": "714cdfe3968ed492d1fc13961d113670a41eec6c60ad4d7ae1729edadcd9f7e0",
+      "bytes": 3875,
+      "sha256": "a86ef332656d96ede5877d69b18d494179ef86f40db307b9e913780d60b07f1d",
       "mode": "100644"
     },
     {
@@ -7318,8 +7318,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NewTXDeclarationTests.swift",
-      "bytes": 3694,
-      "sha256": "92dd1c84bd2a401af1f847e0c61e1c96f8842e07e2246f7daea127d925184238",
+      "bytes": 6460,
+      "sha256": "10bae965743088393aa4d79f70a5ce964648ade8c2c832960bb9d4d990f42c82",
       "mode": "100644"
     },
     {

@@ -60,8 +60,57 @@ final class NewTXDeclarationTests: XCTestCase {
         XCTAssertThrowsError(try compile("", #"\font\demo=ntx-Regular-tlf-ot1\demo\textdagger"#))
     }
 
+    func testT1ScalingCompanionsAndReturnToOT1() throws {
+        let doc = try compile(#"""
+        \DeclareFontFamily{OT1}{ntxtlf}{}
+        \DeclareFontShape{OT1}{ntxtlf}{m}{n}{<->ntx-Regular-tlf-ot1}{}
+        \DeclareFontFamily{T1}{ntxtlf}{}
+        \DeclareFontShape{T1}{ntxtlf}{m}{n}{<->s*[.875]ntx-Regular-tlf-t1}{}
+        \DeclareFontShape{T1}{ntxtlf}{b}{it}{<->ntx-BoldItalic-tlf-t1}{}
+        \DeclareFontFamily{TS1}{ntxtlf}{}
+        \DeclareFontShape{TS1}{ntxtlf}{m}{n}{<->s*[.8]ts1-qtmr}{}
+        \DeclareFontShape{TS1}{ntxtlf}{b}{it}{<->ts1-qtmbi}{}
+        """#, #"""
+        {\usefont{T1}{ntxtlf}{m}{n}fi\textdagger{\usefont{T1}{ntxtlf}{b}{it}B\textsection\textdagger}%
+        {\usefont{OT1}{ntxtlf}{m}{n}fi\textdagger}\textdagger\char196}fi
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        let rm = "ntx-Regular-tlf-t1"
+        // T1 has its own section sign. The dagger still selects TS1.
+        let bi = "ntx-BoldItalic-tlf-t1"
+        XCTAssertEqual(runs.map(\.texFont), [rm, "ts1-qtmr", bi, bi, "ts1-qtmbi", "ntx-Regular-tlf-ot1",
+                                            "ts1-qtmr", "ts1-qtmr", rm, "cmr10"])
+        XCTAssertEqual(runs.map(\.texSlot), [28, 132, 66, 159, 132, 12, 132, 132, 196, 12])
+        XCTAssertEqual(runs.map(\.text), ["fi", "†", "B", "§", "†", "fi", "†", "†", "Ä", "fi"])
+        XCTAssertEqual(runs.map(\.sizeSP), [573440, 524290, 655360, 655360, 655360, 655360,
+                                           524290, 524290, 573440, 655360])
+        XCTAssertNoThrow(try doc.classicDVI())
+        XCTAssertThrowsError(try compile("", #"\font\demo=ntx-Regular-tlf-t1\demo\textdagger"#))
+    }
+
+    func testT1OperatorsKeepLogicalText() throws {
+        let doc = try compile(#"""
+        \DeclareFontFamily{T1}{ntxtlf}{}
+        \DeclareFontShape{T1}{ntxtlf}{m}{n}{<->ntx-Regular-tlf-t1}{}
+        \DeclareSymbolFont{operators}{T1}{ntxtlf}{m}{n}
+        """#, #"$1^{2_3}$"#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.texFont), Array(repeating: "ntx-Regular-tlf-t1", count: 3))
+        XCTAssertEqual(runs.map(\.texSlot), [49, 50, 51])
+        XCTAssertEqual(runs.map(\.text), ["1", "2", "3"])
+    }
+
+    func testT1RefusesMismatchedFamiliesAndEncodings() {
+        for (family, name) in [("ntxtlf", "ntx-Regular-tlf-ot1"), ("minntx", "ntx-Regular-tlf-t1"),
+                               ("ntxtlf", "ts1-qtmr"), ("cmr", "ntx-Regular-tlf-t1")] {
+            XCTAssertThrowsError(try compile(
+                #"\DeclareFontFamily{T1}{"# + family + #"}{}\DeclareFontShape{T1}{"# + family + #"}{m}{n}{<->"# + name + "}{}",
+                #"\usefont{T1}{"# + family + "}{m}{n}A"), family + "/" + name)
+        }
+    }
+
     func testNoImplicitFamilyOrEncodingAliases() {
-        for (family, font) in [("ntxtlf", "cmr10"), ("ntxtlf", "rm-qhvr"), ("qhv", "ntx-Regular-tlf-ot1"),
+        for (family, font) in [("ntxtlf", "ntx-Regular-tlf-t1"), ("ntxtlf", "cmr10"), ("ntxtlf", "rm-qhvr"), ("qhv", "ntx-Regular-tlf-ot1"),
                                 ("cmr", "ntx-Regular-tlf-ot1"), ("ntxmi", "ntxmi1"), ("ntxtlf", "ts1-qtmr")] {
             XCTAssertThrowsError(try compile(
                 #"\DeclareFontFamily{OT1}{"# + family + #"}{}\DeclareFontShape{OT1}{"# + family + #"}{m}{n}{<->"# + font + "}{}",

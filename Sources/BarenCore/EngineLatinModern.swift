@@ -64,7 +64,7 @@ extension EngineJob {
 
     func declaredTextFace(_ physical: String, family: String, encoding: String) throws -> BarenFontFace {
         if let supported = NewTXFonts.declarations[family] {
-            guard supported["OT1"]?.contains(physical) == true else {
+            guard encoding == "OT1" || encoding == "T1", supported[encoding]?.contains(physical) == true else {
                 throw fail("Unavailable NewTX text font mapping: " + family + "/" + physical)
             }
             return .computerModern(physical)

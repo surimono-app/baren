@@ -118,7 +118,7 @@ struct MathFont {
 
     func textForAlphabetSlot(_ slot: UInt8) -> String {
         if EulerRomanText.names.contains(name) { return EulerRomanText.characters[Int(slot)] ?? "" }
-        if ECTextFonts.names.contains(name) || name.hasPrefix("cmtt") {
+        if ECTextFonts.names.contains(name) || NewTXFonts.t1.contains(name) || name.hasPrefix("cmtt") {
             return StockTextGlyph(slot: slot, text: String(Unicode.Scalar(slot)), width: 0).logicalText(in: name)
         }
         if ["lmsy", "lmbsy", "cmsy", "cmbsy"].contains(where: { name.hasPrefix($0) }) && (65...90).contains(slot) {

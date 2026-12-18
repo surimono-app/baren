@@ -99,7 +99,8 @@ struct EncodedTextSymbol: Sendable {
                                     depth: depth, explicitSize: symbolSize)
         }
         if case let .newTXCompanion(name, companionSize) = encoding {
-            guard case .computerModern(let surrounding) = face, NewTXFonts.termes.contains(surrounding),
+            guard case .computerModern(let surrounding) = face,
+                  NewTXFonts.termesEncoding(of: surrounding) != nil,
                   NewTXFonts.companion.contains(name), (1..<(1 << 27)).contains(companionSize),
                   let metrics = try NewTXFonts.lookup(name),
                   let width = metrics.width(of: slot, at: companionSize),
