@@ -543,7 +543,7 @@ extension EngineJob {
         // Finish the old sheet while its output routine is active. The
         // class's initial column selection also executes a clearpage. Its
         // empty output must not pick up later preamble redefinitions.
-        let resetQuotas = document && pageProfileActive && !engineProfile.isJapanese && canUpdateFloatQuotas
+        let resetQuotas = tracksColumnQuotas
         if !document || tracksColumnShipouts || resetQuotas { try advanceLayoutProbe() }
         usesColumnGeometry = true
         // The LaTeX column output routine starts paragraphs fully justified.
@@ -561,7 +561,9 @@ extension EngineJob {
         guard case .countRegister(let columnNumber)? = getMeaning(controlToken("col@number")) else {
             throw fail("Column switching requires a col@number count register")
         }
-        try writeCount(columnNumber, value: two ? 2 : 1, global: true)
+        // The kernel sets the widths and switches globally, but assigns
+        // \col@number in the current group.
+        try writeCount(columnNumber, value: two ? 2 : 1, global: false)
         assign(.control("if@twocolumn"), .alias(.control(two ? "iftrue" : "iffalse")), global: true)
         // Both commands call \@floatplacement even when clearing the old
         // column did not ship anything (for example on an empty page).

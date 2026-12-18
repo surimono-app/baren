@@ -2,7 +2,9 @@ import XCTest
 @testable import BarenCore
 
 final class LegacyClassFloatTests: XCTestCase {
-    private func compile(_ body: String) throws -> PageDocument {
+    private let quotaEngines: [BarenEngineProfile] = [.standard, .dvi, .pdfTeX, .pTeX, .upTeX]
+
+    private func compile(_ body: String, engine: BarenEngineProfile = .standard) throws -> PageDocument {
         try Baren.compile(entry: "main.tex", files: [
             "main.tex": #"\documentclass{floatprobe}\pagestyle{empty}\makeatletter\begin{document}"# +
                 body + #"\end{document}"#,
@@ -14,7 +16,7 @@ final class LegacyClassFloatTests: XCTestCase {
             \newenvironment{figure}{\@float{figure}}{\end@float}
             \newenvironment{figure*}{\@dblfloat{figure}}{\end@dblfloat}
             """#
-        ], fontProfile: .computerModern)
+        ], fontProfile: .computerModern, engineProfile: engine)
     }
 
     func testInTextFloatConsumesTheHeldKernOnceBeforeReturningToVerticalMode() throws {
@@ -589,7 +591,13 @@ final class LegacyClassFloatTests: XCTestCase {
     }
 
     func testCurrentColumnFloatSuppressionMatchesPlacementAndLiveCounters() throws {
-        // Reference: latex and pdflatex article using one-letter blocks.
+        for engine in quotaEngines {
+            try checkSuppressionAndLiveCounters(engine)
+        }
+    }
+
+    private func checkSuppressionAndLiveCounters(_ engine: BarenEngineProfile) throws {
+        // One-letter blocks in the stock single-column output routine.
         // Check source-time quota reads before and after starting a new page,
         // not just the final placement of the figure.
         for (command, whereTo, pages, set, placed, next) in [
@@ -608,11 +616,11 @@ final class LegacyClassFloatTests: XCTestCase {
                 \rep{begin}\noindent A\par\#(command)\rep{set}
                 \begin{figure}[\#(whereTo)]\noindent F\end{figure}\rep{placed}
                 \noindent B\newpage\rep{next}\noindent C
-                """#)
-            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, "\(command)/\(whereTo)")
+                """#, engine: engine)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, "\(engine.rawValue)/\(command)/\(whereTo)")
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
                 ["PFX:begin:2/1/3", "PFX:set:\(set)", "PFX:placed:\(placed)", "PFX:next:\(next)"],
-                "\(command)/\(whereTo)")
+                "\(engine.rawValue)/\(command)/\(whereTo)")
         }
     }
 
@@ -685,20 +693,45 @@ final class LegacyClassFloatTests: XCTestCase {
         }
     }
 
+    func testColumnCountIsLocalWhileRemainingFloatSlotsResetGlobally() throws {
+        for engine in quotaEngines {
+            let doc = try compile(#"""
+            \def\rep{\typeout{PFX:\the\col@number/\the\@topnum/\the\@botnum/\the\@colnum/\the\c@dbltopnumber}}
+            \c@dbltopnumber=9 \rep
+            {\c@topnumber=1 \c@bottomnumber=4 \c@totalnumber=5 \twocolumn\rep}\rep
+            \noindent A\newpage\rep\noindent B
+            \col@number=2 {\onecolumn\rep}\rep\noindent C
+            """#, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:1/2/1/3/9", "PFX:2/1/4/5/9", "PFX:1/1/4/5/9",
+                "PFX:1/2/1/3/9", "PFX:1/2/1/3/9", "PFX:2/2/1/3/9"
+            ], engine.rawValue)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "C"], engine.rawValue)
+        }
+    }
+
     func testColumnSwitchReinitializesQuotasEvenOnEmptyPage() throws {
+        for engine in quotaEngines { try checkColumnSwitchQuotas(engine) }
+    }
+
+    private func checkColumnSwitchQuotas(_ engine: BarenEngineProfile) throws {
         for change in [#"\onecolumn"#, #"\twocolumn"#] {
             let doc = try compile(#"""
             \setcounter{topnumber}{4}\setcounter{bottomnumber}{3}\setcounter{totalnumber}{6}
             \suppressfloats\#(change)
             \typeout{PFX:\the\@topnum/\the\@botnum/\the\@colnum}
             \noindent A\par\begin{figure}[t]\noindent F\end{figure}\noindent B
-            """#)
-            XCTAssertTrue(doc.messages.contains("PFX:4/3/6"), "\(change) \(doc.messages)")
-            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FAB"], change)
+            """#, engine: engine)
+            XCTAssertTrue(doc.messages.contains("PFX:4/3/6"), "\(engine.rawValue) \(change) \(doc.messages)")
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FAB"], "\(engine.rawValue) \(change)")
         }
     }
 
     func testNaturalColumnBreakUsesUpdatedDefaultsWithoutChangingCurrentQuotas() throws {
+        for engine in quotaEngines { try checkDefaultQuotasAfterNaturalBreak(engine) }
+    }
+
+    private func checkDefaultQuotasAfterNaturalBreak(_ engine: BarenEngineProfile) throws {
         for (set, expected) in [
             (#"\setcounter{topnumber}{0}"#, "0/1/3"),
             (#"{\c@topnumber=0 }"#, "2/1/3"),
@@ -708,14 +741,18 @@ final class LegacyClassFloatTests: XCTestCase {
             \def\rep#1{\typeout{PFX:#1:\the\@topnum/\the\@botnum/\the\@colnum}}
             \#(set)\rep{current}\noindent A\par\vspace{260pt}\noindent B\par
             \noindent C\par\noindent D\par\noindent E\par\noindent F\par\rep{next}\noindent G
-            """#)
-            XCTAssertEqual(doc.pages.count, 2)
-            XCTAssertTrue(doc.messages.contains("PFX:current:2/1/3"), "\(set) \(doc.messages)")
-            XCTAssertTrue(doc.messages.contains("PFX:next:" + expected), "\(set) \(doc.messages)")
+            """#, engine: engine)
+            XCTAssertEqual(doc.pages.count, 2, engine.rawValue)
+            XCTAssertTrue(doc.messages.contains("PFX:current:2/1/3"), "\(engine.rawValue) \(set) \(doc.messages)")
+            XCTAssertTrue(doc.messages.contains("PFX:next:" + expected), "\(engine.rawValue) \(set) \(doc.messages)")
         }
     }
 
     func testNextColumnDefaultsDoNotRepricePendingTwoColumnReservations() throws {
+        for engine in quotaEngines { try checkPendingColumnDefaults(engine) }
+    }
+
+    private func checkPendingColumnDefaults(_ engine: BarenEngineProfile) throws {
         for (wait, expected, current) in [
             ("", "FCDE", "2/1/3"),
             (#"\par\suppressfloats[t]\begin{figure}[t]\noindent K\end{figure}"#, "KFCDE", "1/1/2")
@@ -726,15 +763,19 @@ final class LegacyClassFloatTests: XCTestCase {
                 \twocolumn\noindent A\newpage\noindent B\#(wait)\newpage
                 \setcounter{\#(counter)}{0}\rep{set}\noindent C\par
                 \begin{figure}[t]\noindent F\end{figure}\noindent D\newpage\rep{next}\noindent E
-                """#)
-                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", expected])
-                XCTAssertTrue(doc.messages.contains("PFX:set:" + current), "\(counter) \(doc.messages)")
-                XCTAssertTrue(doc.messages.contains("PFX:next:" + next), "\(counter) \(doc.messages)")
+                """#, engine: engine)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", expected], engine.rawValue)
+                XCTAssertTrue(doc.messages.contains("PFX:set:" + current), "\(engine.rawValue) \(counter) \(doc.messages)")
+                XCTAssertTrue(doc.messages.contains("PFX:next:" + next), "\(engine.rawValue) \(counter) \(doc.messages)")
             }
         }
     }
 
     func testFullWidthHeadingResetsCurrentQuotasButKeepsDefaultChanges() throws {
+        for engine in quotaEngines { try checkFullWidthHeadingQuotas(engine) }
+    }
+
+    private func checkFullWidthHeadingQuotas(_ engine: BarenEngineProfile) throws {
         for (change, expected, quotas) in [
             ("", ["TitleFABC"], "2/1/3"),
             (#"\suppressfloats"#, ["TitleFABC"], "2/1/3"),
@@ -746,23 +787,27 @@ final class LegacyClassFloatTests: XCTestCase {
             \typeout{PFX:\the\@topnum/\the\@botnum/\the\@colnum}
             \noindent A\par\begin{figure}[t]\noindent F\end{figure}
             \noindent B\newpage\noindent C
-            """#)
-            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, expected, change)
-            XCTAssertTrue(doc.messages.contains("PFX:" + quotas), "\(change) \(doc.messages)")
+            """#, engine: engine)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, expected, "\(engine.rawValue) \(change)")
+            XCTAssertTrue(doc.messages.contains("PFX:" + quotas), "\(engine.rawValue) \(change) \(doc.messages)")
         }
     }
 
     func testFullWidthHeadingReadsPriorQuotasBeforeInitializingBody() throws {
-        let doc = try compile(#"""
-        \suppressfloats\twocolumn[Title\typeout{PFX:inside:\the\@colnum}]
-        \typeout{PFX:after:\the\@colnum}\noindent A
-        """#)
-        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:inside:0", "PFX:after:3"])
+        for engine in quotaEngines {
+            let doc = try compile(#"""
+            \suppressfloats\twocolumn[Title\typeout{PFX:inside:\the\@colnum}]
+            \typeout{PFX:after:\the\@colnum}\noindent A
+            """#, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:inside:0", "PFX:after:3"], engine.rawValue)
+        }
     }
 
     func testSuppressionRequiresCanonicalCounters() throws {
-        XCTAssertThrowsError(try compile(#"\countdef\@topnum=241 \suppressfloats[t]\noindent A"#)) {
-            XCTAssertTrue(String(describing: $0).contains("stock LaTeX column counters"), "\($0)")
+        for engine in quotaEngines {
+            XCTAssertThrowsError(try compile(#"\countdef\@topnum=241 \suppressfloats[t]\noindent A"#, engine: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("stock LaTeX column counters"), "\(engine.rawValue) \($0)")
+            }
         }
     }
 

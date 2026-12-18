@@ -279,8 +279,8 @@ extension EngineJob {
             if !global && !saved.isEmpty { localFloatQuotaWrites[saved.count, default: []].insert(quota) }
             emit(.outputParameter(.remainingFloatCount(quota, value), global: true))
         }
-        let changesDefaults = document && pageProfileActive && !engineProfile.isJapanese
-            && (firstFloatCountRegister ... firstFloatCountRegister + 2).contains(index) && canUpdateFloatQuotas
+        let changesDefaults = tracksColumnQuotas
+            && (firstFloatCountRegister ... firstFloatCountRegister + 2).contains(index)
         // Resolve the reservations belonging to a preceding break before
         // changing the defaults for the column after it.
         if changesDefaults { try synchronizeFloatQuotas() }

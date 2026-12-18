@@ -147,12 +147,14 @@ extension EngineJob {
             floatPageRatio: floatFraction("floatpagefraction", base: "p@"))
     }
 
+    // Both formats use the same offsets from c@topnumber. In Japanese
+    // LaTeX the entire block starts four count registers earlier.
     var firstFloatCountRegister: Int { engineProfile.isJapanese ? 181 : 185 }
 
     // The format reserves these three count registers separately from its
     // c@...number defaults, which apply when the next column starts.
     func liveFloatQuota(_ index: Int) -> FloatQuota? {
-        guard document, pageProfileActive, !engineProfile.isJapanese,
+        guard document, pageProfileActive,
               let quota = FloatQuota(rawValue: firstFloatCountRegister - index),
               case .countRegister(index)? = getMeaning(controlToken(quota.registerName)) else { return nil }
         return quota
@@ -170,6 +172,8 @@ extension EngineJob {
                                             resetCurrent: resetCurrent), global: true))
         if resetCurrent { publishFloatQuotas(.init(top: top, bottom: bottom, total: total)) }
     }
+
+    var tracksColumnQuotas: Bool { document && pageProfileActive && canUpdateFloatQuotas }
 
     var canUpdateFloatQuotas: Bool {
         explicitOutput.activeDimensions == nil && standardOutputDimensions == nil && io.shippingPage == nil
@@ -201,7 +205,6 @@ extension EngineJob {
     }
 
     func publishFloatQuotas(_ quotas: FloatQuotas) {
-        guard !engineProfile.isJapanese else { return }
         for (quota, value) in [(FloatQuota.top, quotas.top), (.bottom, quotas.bottom), (.total, quotas.total)] {
             guard let value else { continue }
             let index = firstFloatCountRegister - quota.rawValue

@@ -53,14 +53,23 @@ final class PTeXTests: XCTestCase {
     }
 
     func testColumnSwitchRespectsAClassCountAliasAndRejectsANonRegister() throws {
-        let doc = try compile(#"""
+        // \col@number is assigned locally. The similarly named \@colnum
+        // is a global float limit, reloaded by \@floatplacement.
+        let source = #"""
         \documentclass{probe}\makeatletter
-        \countdef\col@number=242 \@colnum=7
+        \countdef\col@number=242 \count242=19 \@colnum=7
         \begin{document}
-        {\twocolumn}\typeout{COLS=\the\count242,\the\@colnum}
+        \typeout{START=\the\count242,\the\@colnum}
+        {\twocolumn\typeout{INSIDE=\the\count242,\the\@colnum}}
+        \typeout{COLS=\the\count242,\the\@colnum}
         \noindent 日\par\end{document}
-        """#)
-        XCTAssertTrue(doc.messages.contains("COLS=2,7"), "\(doc.messages)")
+        """#
+        for engine in [BarenEngineProfile.standard, .dvi, .pdfTeX, .pTeX, .upTeX] {
+            let body = engine.isJapanese ? source : source.replacingOccurrences(of: "日", with: "A")
+            let doc = try Baren.compile(entry: "paper.tex", files: ["paper.tex": body, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(doc.messages, ["START=19,3", "INSIDE=2,3", "COLS=19,3"], engine.rawValue)
+        }
         XCTAssertThrowsError(try compile(#"\documentclass{probe}\makeatletter\def\col@number{X}\twocolumn\begin{document}A\end{document}"#)) {
             XCTAssertTrue(String(describing: $0).contains("col@number count register"))
         }
