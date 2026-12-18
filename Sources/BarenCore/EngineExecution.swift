@@ -8,18 +8,6 @@ import Foundation
 #endif
 
 extension EngineJob {
-    func specialPayload(at token: TeXToken) throws -> String {
-        guard engineProfile == .pdfTeX else {
-            return try spellTokens(expandList(argument()))
-        }
-        // pdfTeX still creates a whatsit (which affects box layout), but
-        // there is no driver operation to perform for a truly empty list.
-        guard try expandList(generalText()).isEmpty else {
-            throw fail("DVI specials are unsupported in the pdftex profile", at: token.point)
-        }
-        return ""
-    }
-
     static let builtins: Set<String> = Set(["RemoveFromHook", "baren@addhookcode", "baren@addhookargs", "baren@removehookcode", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "baren@usenexthook", "baren@unexposedfloatlist","mark","marks","topmark","firstmark","botmark","splitfirstmark","splitbotmark","topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks","unpenalty", "insert", "pagegoal", "pagetotal", "pageshrink", "prevgraf", "IfBlankTF", "baren@atdocument", "baren@include", "baren@setpartlist", "baren@partcurrent", "NewHook", "NewReversedHook", "NewHookWithArguments", "NewReversedHookWithArguments", "DeclareHookRule", "DeclareDefaultHookRule", "ClearHookRule", "UseOneTimeHook", "UseOneTimeHookWithArguments", "AddToHookWithArguments", "UseHookWithArguments", "baren@declaredaccent", "baren@recordlabel", "baren@newsocket", "baren@newsocketplug", "baren@setsocketplug", "baren@checkcitation", "ifvoid", "sffamily", "year", "month", "day", "AddToHook", "UseHook", "time", "char", "fontname", "fontdimen", "font", "unskip", "baren@removeindent", "setbox", "box", "copy", "wd", "ht", "dp", "mag", "baren@onceplainfont", "baren@plainfont", "parshape", "parshapeindent", "parshapelength", "parshapedimen", "settowidth", "settoheight", "settodepth",
         "baren@fpparse", "baren@fpdecimal",
         "baren@executeunknownkey", "baren@checkkeyhook",
@@ -1406,62 +1394,7 @@ extension EngineJob {
             emit(.pgfSpecial(PGFSpecial(body: body, source: t.point), t.point))
         case "pdfcolorstack" where engineProfile == .pdfTeX:
             emit(.colorSpecial(try pdfColorStackSpecial(at: t.point), t.point))
-        case "special":
-            let payload = try specialPayload(at: t)
-            if isPackingHDvipsPageAnchor {
-                if let ink = try driverColorSpecial(payload, at: t.point) {
-                    emit(.colorSpecial(ink, t.point))
-                } else if let marker = try DVIHyperrefSpecial.parse(payload, at: t.point) {
-                    emit(.hyperrefSpecial(marker))
-                } else {
-                    throw fail("Unsupported special in hdvips page anchor", at: t.point)
-                }
-                break
-            }
-            if isPackingStandardOutputLayer {
-                guard let declaration = try PGFSpecial.layerDeclaration(payload, at: t.point) else {
-                    throw fail("Painted or observable material in a standard shipout layer is unsupported")
-                }
-                // A declaration in a discarded box or an unplaced leader
-                // must never become a document prolog. The layer adapter
-                // records only nodes that reach its final packed list.
-                emit(.pgfSpecial(declaration, t.point))
-                break
-            }
-            if payload.isEmpty {
-                guard !isPackingRunningHead, !inMathMode else {
-                    throw fail("An empty special in this mode is unsupported", at: t.point)
-                }
-                if try !queueExplicitOutputNode(.positionedSpecial(.empty, t.point), at: t.point) {
-                    emit(.positionedSpecial(.empty, t.point))
-                }
-            } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: t.point) {
-                guard !isPackingRunningHead, !inMathMode else {
-                    throw fail("A hyperref position in this mode is unsupported", at: t.point)
-                }
-                if try !queueExplicitOutputNode(.positionedSpecial(.hyperref(value), t.point), at: t.point) {
-                    emit(.positionedSpecial(.hyperref(value), t.point))
-                }
-            } else if let value = try pageSpecial(payload, at: t.point) {
-                // A declaration alone does not start a custom page. Leave
-                // it on the outer list until a box chooses an output path.
-                // A live explicit page already owns its vertical material.
-                if try !explicitOutput.hasPending || !queueExplicitOutputNode(.pageSpecial(value), at: t.point) {
-                    emit(value.event)
-                }
-            } else if let instruction = try driverColorSpecial(payload, at: t.point) {
-                emit(.colorSpecial(instruction, t.point))
-            } else if payload.hasPrefix("PSfile=") {
-                emit(.pgfSpecial(try epsSpecial(payload, at: t.point), t.point))
-            } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {
-                if case .pageTransform(let operation) = instruction.body, !allowsGraphicsTransform(operation) {
-                    let kind = operation.body.isScale ? "scale" : "rotation"
-                    throw fail("Graphics \(kind) special requires the latex DVI profile", at: t.point)
-                }
-                emit(.pgfSpecial(instruction, t.point))
-            } else {
-                throw fail("Unsupported DVI special: " + String(payload.prefix(160)))
-            }
+        case "special": try executeSpecial(t)
         case "@startsection": try startSection(at: t.point)
         case "baren@startsection": try startSection(at: t.point, finishPending: false)
         case "baren@endsection": emit(.endSection)

@@ -34,6 +34,21 @@ final class VerticalPageSpecialTests: XCTestCase {
         XCTAssertEqual(document.documentView?.destination?.page, 1, file: file, line: line)
     }
 
+    func testListSpecialsRetainTheirIdentityAcrossModes() throws {
+        let material = #"\special{}"# + paper + view + catalog
+        for body in [material + #"\hbox{A}"#,
+                     #"\vbox{"# + material + #"\hbox{A}}"#,
+                     #"\hbox{$"# + material + #"A$}"#] {
+            let doc = try compile(body)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.mediaWidthSP, texDimension("90mm"), body)
+            XCTAssertEqual(page.mediaHeightSP, texDimension("120mm"), body)
+            XCTAssertEqual(doc.documentView?.pageMode, .useThumbs, body)
+            XCTAssertEqual(doc.dviEmptyCatalogPuts, [1], body)
+            XCTAssertEqual(page.rules.filter { $0.dviEmptySpecial != nil }.count, 1, body)
+        }
+    }
+
     func testOnlyTheTypesetMathChoiceCanSelectPageSettings() throws {
         let choice = #"\mathchoice{"# + paper + "D}{" + catalog + "T}{" + view + #"S}{\special{}Q}"#
         let text = try compile("$a" + choice + "b$")
