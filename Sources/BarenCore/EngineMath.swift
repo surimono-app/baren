@@ -342,8 +342,8 @@ extension EngineJob {
                 default: break
                 }
             }
-            // A label also occupies the incoming list even when it is
-            // recorded outside the formula or auxiliary writes are disabled.
+            // The label command can expand a hook before its record
+            // appears, even with auxiliary writes disabled.
             if name == "label" || name == "baren@recordlabel" { hasLabelMaterial = true }
             if name == "begin" || name == "end" {
                 let environmentTokens = try argument()
@@ -506,7 +506,17 @@ extension EngineJob {
                 try queueMathRule(at: token.point)
                 continue
             }
-            if name == "special" {
+            if name == "baren@recordlabel" || (name == "label" && !hasLabelHook) {
+                guard assignmentPrefixes.isEmpty else { throw fail("Invalid assignment before math label") }
+                var nodes: [DeferredMathOperation] = []
+                try defineLabel(at: token.point) { nodes.append($0) }
+                fragment = ""
+                for operation in nodes {
+                    guard deferredOperations.count < 65_536 else { throw fail("Deferred math operation limit exceeded") }
+                    fragment += "\\barenio " + String(deferredOperations.count) + " "
+                    deferredOperations.append(operation)
+                }
+            } else if name == "special" {
                 guard deferredOperations.count < 65_536 else { throw fail("Deferred math operation limit exceeded") }
                 let operation = try readMathSpecial(token)
                 fragment = "\\barenio " + String(deferredOperations.count) + " "
@@ -621,7 +631,7 @@ extension EngineJob {
                 capturedBoxes.append(box)
             } else if let name, assignmentCommand(name).usesDispatcher(in: .math) ||
                         (engineProfile.usesPDFTeXPrimitives && name == "pdfglyphtounicode") ||
-                        ["relax", "mathversion", "glb@settings", "aftergroup", "afterassignment", "setcounter", "addtocounter", "ref", "pageref", "label", "baren@recordlabel", "typeout", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
+                        ["relax", "mathversion", "glb@settings", "aftergroup", "afterassignment", "setcounter", "addtocounter", "ref", "pageref", "label", "typeout", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
                 try execute(token)
                 continue
             } else if symbol.category == 7 { fragment = "^" }

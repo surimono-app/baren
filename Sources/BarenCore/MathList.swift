@@ -59,6 +59,7 @@ enum MathSpace {
 // the validated data out of the formula string. Only an index is inserted
 // there, and only the selected mathchoice branch reaches the backend.
 enum DeferredMathOperation: Equatable, Sendable {
+    case destination(String)
     case stream(id: Int, savesPosition: Bool)
     case emptySpecial
     indirect case hyperref(DVIHyperrefSpecial)
@@ -68,6 +69,7 @@ enum DeferredMathOperation: Equatable, Sendable {
     func rule(at x: Int64) -> MathRule {
         var rule = MathRule(xSP: x, ySP: 0, widthSP: 0, heightSP: 0)
         switch self {
+        case .destination(let id): rule.rotationAnchorID = id
         case let .stream(id, savesPosition):
             rule.deferredIO = id
             rule.savesPosition = savesPosition
