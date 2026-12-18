@@ -298,7 +298,7 @@ extension EngineJob {
         // The public UseHook macro is not the kernel's compiled call site.
         try scanArgument([]) {
             try useNamedHook(hook)
-            guard hook == "shipout/before", usesHDvipsPackage else {
+            guard hook == "shipout/before", usesHDvipsPackage || usesHPDFTeXPackage else {
                 try drainStandardOutputActions()
                 return
             }
@@ -315,22 +315,22 @@ extension EngineJob {
                 localShipoutPageDepth = nil
                 state.counts[0] = oldPage
             }
-            let count = dviOutput.hdvipsPagePatches.count
+            let count = hyperrefPagePatchCount
             try scanStandardOutputActions { token in
                 if primitiveName(token) == "setbox" {
                     let target = try nonspace("shipout box")
                     if target.symbol == .control("AtBeginShipoutBox"),
                        try hasKernelMeaning(target, named: "ShipoutBox") {
-                        try runHDvipsBoxPrefix(at: token.point)
+                        try runHyperrefBoxPrefix(at: token.point)
                         return
                     }
                     try push([target])
                 }
                 try execute(token)
             }
-            guard dviOutput.hdvipsPagePatches.count == count + 1, localShipoutPageDepth == saved.count,
+            guard hyperrefPagePatchCount == count + 1, localShipoutPageDepth == saved.count,
                   state.counts[0] == page else {
-                throw fail("Expected one hdvips wrapper per physical shipout")
+                throw fail("Expected one " + (usesHPDFTeXPackage ? "hpdftex" : "hdvips") + " wrapper per physical shipout")
             }
         }
     }

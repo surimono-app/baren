@@ -75,7 +75,7 @@ extension EngineJob {
 
     func executeSpecial(_ token: TeXToken) throws {
         let payload = try specialPayload(at: token)
-        if isPackingHDvipsPageAnchor {
+        if isPackingHyperrefPageAnchor && engineProfile != .pdfTeX {
             if let ink = try driverColorSpecial(payload, at: token.point) {
                 emit(.colorSpecial(ink, token.point))
             } else if let marker = try DVIHyperrefSpecial.parse(payload, at: token.point) {

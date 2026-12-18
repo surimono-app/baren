@@ -411,7 +411,7 @@ final class EngineJob {
     // A nonpainting shipout layer has its own box-measurement layout. It
     // must never advance the suspended document page builder.
     var isPackingStandardOutputLayer = false
-    var isPackingHDvipsPageAnchor = false
+    var isPackingHyperrefPageAnchor = false
     // The outer page is detached while a captured native column is packed
     // and its live helper executes in a separate measurement layout.
     var isMeasuringNativeColumn = false

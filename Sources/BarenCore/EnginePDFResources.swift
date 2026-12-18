@@ -26,6 +26,9 @@ struct PDFPageResources {
     // number for the stream, which holds up to 100 objects.
     var header: Header?
     var information: [String: String] = [:]
+    // One entry for every physical hpdftex wrapper. A disabled page anchor
+    // is a real wrapper with no destination, not a missing shipout.
+    var hyperrefPageAnchors: [PageAnchor?] = []
     func objectStreamCount(including images: PDFImageWrites) -> Int {
         guard let header, header.compressObjects else { return 0 }
         // Imported PDF objects and the PNG transparency group require

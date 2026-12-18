@@ -220,6 +220,9 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
     public internal(set) var dviHyperrefLinks: [DVIHyperrefLink]? = nil
     public internal(set) var dviHyperrefDefaultA4: Bool? = nil
+    /// Physical positions for pdfTeX XYZ destinations use the scanned TeX
+    /// inch. Set on the final document, after any Reader transformations.
+    public internal(set) var pdfXYZDestinations: Bool? = nil
     /// Reader-only physical placement warnings. Omitted when none were found.
     public internal(set) var readerPaperWarnings: [ReaderPaperWarning]? = nil
 
@@ -408,6 +411,9 @@ public enum Baren {
             document = try job.resolveOutputMedia(document)
             try verifyResolvedPaint(document)
             if let frame { document = try frame.physicalDocument(document) }
+            if job.pdfDestinationFeatures.contains(.namedXYZ), document.pages.contains(where: { !$0.anchors.isEmpty }) {
+                document.pdfXYZDestinations = true
+            }
             try verifyNavigation(document)
             try document.resolveHyperrefDestinations()
             try document.bindImages(job.pdfImages)

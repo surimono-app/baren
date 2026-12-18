@@ -235,6 +235,14 @@ test('direct document information is text and is attached once to the first shee
   }
 });
 
+test('direct PDF page destinations retain sp coordinates without link annotations', async () => {
+  const pages = [{widthSP:200*pt, heightSP:100*pt, anchors:[{id:'page.1', xSP:pt, ySP:pt-1}], runs:[], rules:[]}];
+  const html = await prerenderHTML(wrap({...doc, pages, pdfXYZDestinations:true}));
+  assert.match(html, /data-baren-pdf-anchor-sp="65536 65535"/);
+  assert.doesNotMatch(await prerenderHTML(wrap({...doc, pages})), /data-baren-pdf-anchor-sp=/);
+  await assert.rejects(prerenderHTML(wrap({...doc, pages, pdfXYZDestinations:1})), /Invalid PDF destinations/);
+});
+
 test('direct PDF links preserve the annotation edges and a forward destination without splitting the text', async () => {
   const edge = {target:'Hfootnote.1', leftSP:5*pt+1, topSP:8*pt+2, rightSP:13*pt+2, bottomSP:15*pt+3,
     appearance:{borderWidthBP:1, color:[1,0,0], highlight:'I'}};
