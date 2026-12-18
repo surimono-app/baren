@@ -28,3 +28,29 @@ extension TeXGlue {
             && (0...3).contains(stretch.order) && (0...3).contains(shrink.order)
     }
 }
+
+/// TeX stores the ratio when the box is packed. Apply it to the
+/// cumulative glue at each output position, in that order. Dividing
+/// the prefix by the available glue first can change a half-sp tie.
+package struct GlueRatio: Sendable {
+    private let factor: Double
+
+    package init(shortfallSP: Int64, availableSP: Int64, limitShrink: Bool) {
+        guard availableSP != 0 else { factor = 0; return }
+        let quotient = Double(shortfallSP) / Double(availableSP)
+        // A negative normal shrink total can still contain positive
+        // individual components. Exhaust the normal shrink in that case.
+        if shortfallSP < 0 && limitShrink && (availableSP < 0 || quotient < -1) {
+            factor = -1
+        } else { factor = quotient }
+    }
+
+    package func roundedMovement(at accumulatedSP: Int64) -> Int64 {
+        // TeX's vet_glue bounds the movement of this position, leaving
+        // the unrounded cumulative glue intact for the next one.
+        let value = max(-1.0e9, min(1.0e9, Double(accumulatedSP) * factor))
+        // Web2C adds the signed half before truncation. For example,
+        // 49 * (1 / 98) is just below 0.5, but adding 0.5 yields 1.
+        return Int64(value >= 0 ? value + 0.5 : value - 0.5)
+    }
+}

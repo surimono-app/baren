@@ -24,8 +24,8 @@ struct ColumnSpan {
         Self(height: lhs.height + rhs.height, flex: lhs.flex + rhs.flex)
     }
 
-    func position(from origin: Int64, using set: PageGlueSet) throws -> Int64 {
-        try origin + height + set.offset(flex)
+    func position(from origin: Int64, using set: PageGlueSet) -> Int64 {
+        origin + height + set.offset(flex)
     }
 }
 

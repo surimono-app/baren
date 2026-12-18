@@ -6,14 +6,14 @@ struct ColumnGlueAdjustment {
     let beforeBody: PageFlex
     let set: PageGlueSet
 
-    private func movement(at prefix: PageFlex) throws -> Int64 {
-        try top + set.offset(beforeBody + prefix)
+    private func movement(at prefix: PageFlex) -> Int64 {
+        top + set.offset(beforeBody + prefix)
     }
 
     /// Apply once, while this column still has its own page. The caller
     /// assembles floats and pairs columns only after selecting the cut.
     func apply(to page: inout BarenPage, after frame: PageCut, through cut: PageCut, boxes: [PageBox],
-               verticalIOFlex: [Int: PageFlex]) throws {
+               verticalIOFlex: [Int: PageFlex]) {
         // A vertical special or write can precede the first box, or follow
         // glue after a box. It has its own position in the vertical list.
         func independentPrefix(_ rule: PageRule) -> PageFlex? {
@@ -22,7 +22,7 @@ struct ColumnGlueAdjustment {
 
         assert(cut.boxes <= boxes.count && frame.rules <= cut.rules)
         for i in 0..<cut.boxes {
-            let dy = try movement(at: boxes[i].cumulativeFlex)
+            let dy = movement(at: boxes[i].cumulativeFlex)
             if dy == 0 { continue }
             let start = boxes[i].start
             let end = i + 1 < cut.boxes ? boxes[i + 1].start : cut
@@ -41,7 +41,7 @@ struct ColumnGlueAdjustment {
         for k in frame.rules..<cut.rules {
             let rule = page.rules[k]
             guard let prefix = independentPrefix(rule) else { continue }
-            page.rules[k] = rule.offset(byX: 0, y: try movement(at: prefix))
+            page.rules[k] = rule.offset(byX: 0, y: movement(at: prefix))
         }
     }
 }

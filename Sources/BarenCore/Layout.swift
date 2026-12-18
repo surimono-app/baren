@@ -2871,8 +2871,8 @@ struct ParagraphLayout {
         let packing = try measureColumn(at: point, separator: separator).packing
         let notes = try PackedColumnFootnotes(separator: separator, packing: packing, origin: top - firstBaselineOffset)
         if let adjustment = packing.bodyAdjustment {
-            try adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
-                                 through: cut, boxes: boxes, verticalIOFlex: verticalIOFlex)
+            adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
+                             through: cut, boxes: boxes, verticalIOFlex: verticalIOFlex)
         }
         return notes
     }
@@ -6376,7 +6376,7 @@ extension ParagraphLayout {
         var cursor = packing.top
         for (i, box) in topBoxes.enumerated() {
             if i > 0 { cursor = try cursor + ColumnSpan(above.floatGap) }
-            let y = try cursor.position(from: pageTop, using: packing.set)
+            let y = cursor.position(from: pageTop, using: packing.set)
             placed.appendContents(of: box.material, x: left, y: y)
             cursor.height += box.height
         }
@@ -6385,7 +6385,7 @@ extension ParagraphLayout {
         cursor = packing.beforeBottomFloats
         for (i, box) in bottomBoxes.enumerated() {
             cursor = try cursor + ColumnSpan(i == 0 ? below.textGap : below.floatGap)
-            let y = try cursor.position(from: pageTop, using: packing.set)
+            let y = cursor.position(from: pageTop, using: packing.set)
             placed.appendContents(of: box.material, x: left, y: y)
             cursor.height += box.height
         }
