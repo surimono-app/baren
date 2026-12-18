@@ -4004,12 +4004,6 @@ struct ParagraphLayout {
         columnLimits = limits
     }
 
-    // LaTeX's @flsetnum lifts exactly zero, not a negative count. The
-    // cumulative limit is raised upon actual admission, never on a probe.
-    private func hasFloatSlot(_ used: Int, limit: Int64, forced: Bool) -> Bool {
-        used < limit || (forced && used == limit)
-    }
-
     private mutating func resetColumnFloats() {
         consumedFloatQuotas = FloatQuotas()
         assignedColumnHeight = nil
@@ -6566,15 +6560,9 @@ extension ParagraphLayout {
             try recordFloatPlacement()
             return
         }
-        let flexible = p.options.contains("!")
         let preceding = boxes.last
         let priorBottom = preceding.map { $0.baseline + $0.depth } ?? top - firstBaselineOffset
         let natural = priorBottom - (top - firstBaselineOffset) + bodyPosition.spacing.width
-        let minimumText = columnWidth == nil ? p.minimumText : bodyColumnHeight * p.minimumTextRatio / 65536
-        let used = max(natural, inTextFloatHeight + (flexible ? 0 : minimumText))
-        let limits = columnLimits ?? p.nextColumn
-        let blocked = deferredFloats.contains { $0.placement.type == p.type }
-        let atBottom = bottomFloats.contains { $0.placement.type == p.type }
         let liveStart = try needsLiveColumnStart?() == true
         if customOutputAt != nil || liveStart, applyNativeCustomOutput != nil {
             guard let requireStockFloatOutput, p.register != nil, columnFootnotes.isEmpty else {
@@ -6591,25 +6579,22 @@ extension ParagraphLayout {
             standardOutputTransitions.append(StandardOutputTransition(penalty: verticalCall ? -10_003 : -10_002,
                                                                       ships: false, writes: []))
         }
-        let count = admittedFloatCount
-        let available = currentColumnRoom - footnoteReserve
-        if blocked || !hasFloatSlot(count, limit: limits.totalCount, forced: flexible) {
+        switch admission(for: box).incoming(natural: natural, inTextHeight: inTextFloatHeight) {
+        case .here:
+            return try placeHere(box, following: preceding, priorBottom: priorBottom,
+                                 verticalCall: verticalCall, specialGoal: specialGoal)
+        case .deferred:
             if let register = p.register { try deferStockFloatRegister?(register, box.source) }
             deferredFloats.append(box)
-            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || box.noBreak)
-            return
+        case .margin(let margin):
+            reserve(box, at: margin)
         }
-        guard p.options.contains("h"), !atBottom,
-              used + p.inTextSep.widthSP + box.height < available else {
-            let afterHereTest = p.options.contains("h") && !atBottom ? used + p.inTextSep.widthSP : used
-            if !reserveAtMargin(box, used: afterHereTest, mayMoveHereToTop: false) {
-                if let register = p.register { try deferStockFloatRegister?(register, box.source) }
-                deferredFloats.append(box)
-            }
-            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || box.noBreak)
-            return
-        }
+        try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || box.noBreak)
+    }
 
+    private mutating func placeHere(_ box: TypesetFloat, following preceding: PageBox?, priorBottom: Int64,
+                                    verticalCall: Bool, specialGoal: Int64) throws {
+        let p = box.placement
         try ensurePage()
         let page = pages.count - 1
         let gap = hasBody ? p.inTextSep.widthSP : max(0, firstBaselineOffset - box.height)
@@ -6698,27 +6683,24 @@ extension ParagraphLayout {
         }
     }
 
-    private mutating func reserveAtMargin(_ box: TypesetFloat, used: Int64, mayMoveHereToTop: Bool) -> Bool {
+    private func admission(for box: TypesetFloat) -> FloatAdmission {
         let p = box.placement
-        let limits = columnLimits ?? p.nextColumn
-        let hereOnly = p.options.filter { $0 != "!" } == "h"
-        let permitTop = p.options.contains("t") || (mayMoveHereToTop && hereOnly)
-        let flexible = p.options.contains("!")
-        let count = admittedFloatCount
-        guard hasFloatSlot(count, limit: limits.totalCount, forced: flexible) else { return false }
-        let topGap = topFloats.isEmpty ? p.textSep.widthSP : p.floatSep.widthSP
-        let bottomGap = bottomFloats.isEmpty ? p.textSep.widthSP : p.floatSep.widthSP
-        let available = currentColumnRoom - footnoteReserve
-        let topAttempt = permitTop && hasFloatSlot(topFloats.count, limit: limits.topCount, forced: flexible)
-        let required = used + box.height + (topAttempt ? topGap : 0)
-        if topAttempt && !inTextKinds.contains(p.type) && !bottomFloats.contains(where: { $0.placement.type == p.type }),
-           required < available, flexible || topReserve + box.height < limits.topLimit {
+        let minimum = columnWidth == nil ? p.minimumText : bodyColumnHeight * p.minimumTextRatio / 65536
+        return FloatAdmission(placement: p, height: box.height, limits: columnLimits ?? p.nextColumn,
+            available: currentColumnRoom - footnoteReserve, minimumText: minimum,
+            totalCount: admittedFloatCount, topCount: topFloats.count, bottomCount: bottomFloats.count,
+            topReserve: topReserve, bottomReserve: bottomReserve,
+            queued: deferredFloats.contains { $0.placement.type == p.type }, inText: inTextKinds.contains(p.type),
+            atBottom: bottomFloats.contains { $0.placement.type == p.type })
+    }
+
+    private mutating func reserve(_ box: TypesetFloat, at margin: FloatAdmission.Margin) {
+        switch margin {
+        case .top(let topGap):
             topFloats.append(box)
             consumeFloatQuota(.top)
             topReserve += topGap + box.height
-        } else if p.options.contains("b"), required + bottomGap < available,
-                  hasFloatSlot(bottomFloats.count, limit: limits.bottomCount, forced: flexible),
-                  flexible || bottomReserve + box.height < limits.bottomLimit {
+        case .bottom(let bottomGap):
             bottomFloats.append(box)
             if classDocument {
                 // In the 2024-11-01 kernel, @addtobot globally sets maxdepth
@@ -6729,13 +6711,12 @@ extension ParagraphLayout {
             }
             consumeFloatQuota(.bottom)
             bottomReserve += bottomGap + box.height
-        } else { return false }
+        }
         if !needPage {
             pageGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset)) - topReserve - bottomReserve - footnoteReserve
             columnPackingGoal = pageGoal
             breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes)
         }
-        return true
     }
 
     private mutating func placeMarginalFloats(at page: Int, breakPoint: PageBreakPoint?) throws {
@@ -6822,10 +6803,11 @@ extension ParagraphLayout {
             let waiting = deferredFloats
             deferredFloats.removeAll(keepingCapacity: true)
             for box in waiting {
-                let minimumText = columnWidth == nil ? box.placement.minimumText : bodyColumnHeight * box.placement.minimumTextRatio / 65536
-                let used = box.placement.options.contains("!") ? 0 : minimumText
-                if box.placement.spanning || deferredFloats.contains(where: { $0.placement.type == box.placement.type })
-                    || !reserveAtMargin(box, used: used, mayMoveHereToTop: true) { deferredFloats.append(box) }
+                if let margin = admission(for: box).waiting() {
+                    reserve(box, at: margin)
+                } else {
+                    deferredFloats.append(box)
+                }
             }
             // A room assignment in the source *after* the prior output
             // must not create a column before the next float is admitted.
