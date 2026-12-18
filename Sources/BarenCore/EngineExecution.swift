@@ -44,11 +44,7 @@ extension EngineJob {
         if name == "fontcharwd" || name == "pdfprotrudechars" || FontProtrusionCode.primitives.contains(name) {
             return supportsFontCharacterWidth
         }
-        if engineProfile == .pdfTeX, name == "pdfcolorstack" || name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" ||
-            name == "pdfcatalog" || name == "pdfdest" || name == "pdfliteral" || name == "pdfobj" ||
-            name == "pdflastobj" || name == "pdfpageresources" || name == "pdfximage" ||
-            name == "pdflastximage" || name == "pdflastximagepages" || name == "pdfrefximage" ||
-            name == "pdfxform" || name == "pdflastxform" || name == "pdfrefxform" { return true }
+        if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
         if engineProfile.usesPDFTeXPrimitives,
            name == "pdfoutput" || name == "pdffilesize" || name == "pdffilemoddate" || name == "pdfglyphtounicode" ||
            name == "pdftexversion" || name == "pdftexrevision" || name == "pdfstrcmp" ||
