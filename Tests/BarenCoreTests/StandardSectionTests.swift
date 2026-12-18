@@ -15,6 +15,21 @@ final class StandardSectionTests: XCTestCase {
         ])
     }
 
+    func testDisplayedHeadingsRunTheCurrentParagraphEndBeforeLeavingTheirStyle() throws {
+        let setup = #"""
+        \makeatletter
+        \let\savedpar\@@par
+        \def\@@par{\ifhmode\typeout{PFX:heading=\the\interlinepenalty}\fi\savedpar}
+        \makeatother
+        """#
+        let doc = try compile(setup, #"\s{One}Body.\par\s*{Two}More."#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:heading=10000", "PFX:heading=10000"])
+        let original = try compile("", #"\s{One}Body.\par\s*{Two}More."#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.xSP), original.pages.flatMap(\.runs).map(\.xSP))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.ySP), original.pages.flatMap(\.runs).map(\.ySP))
+    }
+
     func testIndentFirstAliasesApplyToNumberedAndStarredSections() throws {
         let preamble = #"\makeatletter\let\@afterindentfalse\@afterindenttrue\makeatother"#
         for start in [#"\s{Heading}"#, #"\s*{Heading}"#, #"\s{One}\s*{Two}"#] {

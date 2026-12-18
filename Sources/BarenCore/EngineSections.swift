@@ -206,7 +206,9 @@ extension EngineJob {
                 + indentTokens + [controlToken("relax")]
             if numbered { heading.append(controlToken("@svsec")) }
             heading += [close, controlToken("interlinepenalty"), controlToken("@M")]
-            heading += title + [controlToken("baren@endsection"), close, controlToken("endgroup")]
+            // The stock compositor closes the paragraph inside the style
+            // group. Packages can wrap @@par to inspect or mark its last line.
+            heading += title + [controlToken("@@par"), controlToken("baren@endsection"), close, controlToken("endgroup")]
         } else {
             // Capture the section number at the declaration. The title, mark
             // and contents write execute when the next outer paragraph starts.
