@@ -14,8 +14,7 @@ final class LanguageAllocationTests: XCTestCase {
     }
 
     private func source(_ name: String) throws -> String {
-        try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        try ArticleFixture.compactSource(at: fixtures.appendingPathComponent(name + ".tex"))
     }
 
     private func compare(_ name: String) throws {

@@ -87,8 +87,7 @@ final class PDFUnicodeGenerationMetadataTests: XCTestCase {
             .appendingPathComponent("Fixtures/pdf-unicode-generation")
         let data = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures.appendingPathComponent("portable-expected.json"))) as! [String: Any]
         for (name, record) in data["cases"] as! [String: [String: Any]] {
-            let source = try String(contentsOf: fixtures.appendingPathComponent("portable").appendingPathComponent(name), encoding: .utf8)
-                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            let source = try ArticleFixture.compactSource(at: fixtures.appendingPathComponent("portable").appendingPathComponent(name))
             let output = try Baren.compile(entry: name, files: [name: source], fontProfile: .computerModern)
             let expected = (record["finalGenerateUnicode"] as! NSNumber).int64Value
             XCTAssertEqual(output.pdfGenerateUnicode ?? 1, expected, name)

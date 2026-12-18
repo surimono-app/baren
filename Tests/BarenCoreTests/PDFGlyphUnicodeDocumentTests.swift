@@ -79,8 +79,7 @@ final class PDFGlyphUnicodeDocumentTests: XCTestCase {
     func testFinalAuxiliaryReplayReplacesTheEarlierPageProbeTable() throws {
         let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/pdf-glyph-unicode-boundaries/auxiliary-replay.tex")
-        let source = try String(contentsOf: fixtures, encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: fixtures)
         let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source])
         XCTAssertEqual(output.auxiliary.status, .stable)
         XCTAssertEqual(output.document.pdfGlyphToUnicodeMappings, ["A": .destination(hexadecimal: "0042")])
@@ -111,8 +110,7 @@ final class PDFGlyphUnicodeDocumentTests: XCTestCase {
             .appendingPathComponent("Fixtures/pdf-glyph-unicode")
         let records = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures.appendingPathComponent("expected.json"))) as! [String: Any]
         for (name, record) in records["cases"] as! [String: [String: Any]] where record["exit"] as! Int == 0 {
-            let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
-                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            let source = try ArticleFixture.compactSource(at: fixtures.appendingPathComponent(name))
             let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
             let expected = (record["mappings"] as! [String: Any]).mapValues {
                 $0 is NSNull ? PDFGlyphUnicodeMapping.suppressed : .destination(hexadecimal: $0 as! String)

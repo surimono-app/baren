@@ -40,10 +40,9 @@ final class OutputFormatRegisterTests: XCTestCase {
     func testOutputFormatAliasesAndScopedPlacementMatchPinnedLaTeX() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-format-registers")
-        let input = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
-        let source = input.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
         let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("BAREN:") }, expected)
         XCTAssertEqual(document.pages.count, 1)
@@ -68,10 +67,9 @@ extension OutputFormatRegisterTests {
     func testLineSpacingInPackedBoxesMatchesPinnedLaTeX() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/vertical-line-spacing")
-        let input = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
-        let source = input.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
         let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("SPACING:") }, expected)
     }
@@ -96,10 +94,9 @@ extension OutputFormatRegisterTests {
     func testLastBoxDetachesOnlyTheInternalVerticalTail() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/vertical-lastbox")
-        let input = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
-        let source = input.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
         let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("TAIL:") }, expected)
     }

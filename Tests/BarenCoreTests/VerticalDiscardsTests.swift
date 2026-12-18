@@ -12,8 +12,7 @@ final class VerticalDiscardsTests: XCTestCase {
         let data = try Data(contentsOf: fixtures.appendingPathComponent("expected.json"))
         let expected = try JSONSerialization.jsonObject(with: data) as! [String: [String: Any]]
         for name in expected.keys.sorted() {
-            let source = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
-                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            let source = try ArticleFixture.compactSource(at: fixtures.appendingPathComponent(name + ".tex"))
                 // article selects 10/12 at document start; the small test
                 // class has a 13pt default baseline. Match the oracle setup.
                 .replacingOccurrences(of: #"\begin{document}"#,

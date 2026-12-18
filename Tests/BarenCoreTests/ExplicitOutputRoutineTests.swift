@@ -6,8 +6,7 @@ final class ExplicitOutputRoutineTests: XCTestCase {
     func testForcedOutputCapturesBoxesMarksAndRestoresTheOutputGroup() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-routine-capture")
-        let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
         let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
@@ -77,8 +76,7 @@ extension ExplicitOutputRoutineTests {
     private func checkOutputFixture(_ name: String, prefix: String, pages: Int, text: String, setup: String = "") throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-routine-" + name)
-        let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
         let prepared = source.replacingOccurrences(of: #"\begin{document}"#, with: #"\begin{document}"# + setup)
@@ -91,8 +89,7 @@ extension ExplicitOutputRoutineTests {
     func testCustomOutputTailUsesContributionsThenThePageBuilderCache() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-routine-tail")
-        let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
         let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
@@ -110,8 +107,7 @@ extension ExplicitOutputRoutineTests {
     func testPendingCustomPageDimensionsRemainVisible() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-routine-page-queries")
-        let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
         XCTAssertEqual(doc.messages, ["SEM-PENDING=2621440/655360"])
     }
@@ -121,8 +117,7 @@ extension ExplicitOutputRoutineTests {
             .deletingLastPathComponent().appendingPathComponent("Fixtures")
         for (name, prefix) in [("shipout", "SHIP:"), ("trigger", "TRIGGER:"), ("trigger-box", "BOXTRIGGER:")] {
             let root = fixtures.appendingPathComponent("output-routine-" + name)
-            let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
             let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
                 .split(separator: "\n").map(String.init)
             let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
@@ -136,8 +131,7 @@ extension ExplicitOutputRoutineTests {
             .deletingLastPathComponent().appendingPathComponent("Fixtures")
         for (name, prefix) in [("depth", "DEPTH:"), ("prior-marks", "PRIOR:"), ("contributions", "CONTRIB:")] {
             let root = fixtures.appendingPathComponent("output-routine-" + name)
-            let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
             let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
                 .split(separator: "\n").map(String.init)
             let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
@@ -149,8 +143,7 @@ extension ExplicitOutputRoutineTests {
     func testFormatOutputBoxesHaveIndependentStorage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-format-boxes")
-        let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
         let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
@@ -161,8 +154,7 @@ extension ExplicitOutputRoutineTests {
     func testReturnedMaterialRunsBeforeTheFollowingInputAndOutputPenaltyIsGlobal() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-routine-return")
-        let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent("main.tex"))
         let expected = try String(contentsOf: root.appendingPathComponent("expected.txt"), encoding: .utf8)
             .split(separator: "\n").map(String.init)
         let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
