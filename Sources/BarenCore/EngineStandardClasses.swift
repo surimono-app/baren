@@ -11,6 +11,16 @@ extension EngineJob {
     \def\@setsize#1#2#3#4{\@setfontsize#1{#4}{#2}}
     """#
 
+    static let loadedVersionDefinition = #"""
+    % Run the live version test after the file and its hooks, while its
+    % name is still current. Even an empty date is observable: packages
+    % such as fontenc temporarily replace the selector for one call.
+    \def\baren@checkloadedversion#1{%
+      \@ifl@ter\@currext{\@currname}{#1}{}{%
+        \@latex@warning@no@line{Requested \@currname.\@currext\space
+          version #1 exceeds declared version \csname ver@\@currname.\@currext\endcsname}}}
+    """#
+
     static let mathScriptAliasDefinitions = #"""
     \let\sp=^
     \let\sb=_
