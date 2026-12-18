@@ -106,57 +106,6 @@ extension EngineJob {
         }
     }
 
-    private func packedParagraph(_ first: TeXToken, boxDepth: Int) throws -> [StoredHorizontalBox] {
-        let outerHBoxes = horizontalBoxGroups.count
-        let level = verticalBoxLevels.count - 1
-        verticalBoxLevels[level].previousParagraphLines = 0
-        verticalBoxLevels[level].paragraph = true
-        defer { verticalBoxLevels[level].paragraph = false }
-        emit(.beginPackedParagraph(first.point))
-        try push([first])
-        while true {
-            let token = try take("paragraph in a vertical box", ordinaryExecution: true)
-            if try expandOne(token) { continue }
-            let name = primitiveName(token)
-            if saved.count == boxDepth, token.symbol.category == 2 || name == "egroup" {
-                try push([token])
-                break
-            }
-            if horizontalBoxGroups.count == outerHBoxes {
-                if let name, name == "center" || name == "endcenter" {
-                    try expandCenterList(name)
-                    continue
-                }
-                if name == "par" { break }
-                if name == "vspace" {
-                    try pushParagraphSpace(starred: takeStar(), amount: argument())
-                    continue
-                }
-                if FixedGlue(name, along: .vertical) != nil ||
-                    ["hrule", "vskip", "unvbox", "unvcopy", "pagediscards", "splitdiscards", "addpenalty"].contains(name) {
-                    try push([token])
-                    break
-                }
-            }
-            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
-               try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
-            try execute(token)
-        }
-        let firstID = nextStoredBoxID
-        emit(.storePackedParagraph(firstID: firstID))
-        try advanceLayoutProbe()
-        guard let lines = pageProbe?.measuredParagraphLines else { throw fail("Missing packed paragraph") }
-        verticalBoxLevels[level].previousParagraphLines = lines.count
-        nextStoredBoxID += lines.count
-        try resetParagraphShape()
-        guard innerMathList != nil else { return lines }
-        return lines.map { original in
-            var line = original
-            line.mathDirection = true
-            return line
-        }
-    }
-
     func readVerticalLeader(_ name: String, at source: SourcePoint) throws -> (TeXGlue, VerticalLeader)? {
         let operand = try expandedNonRelaxOperand("vertical leader box or rule")
         let tile: VerticalLeader.Tile
@@ -470,7 +419,7 @@ extension EngineJob {
             let token = try expandedOperand("end of vbox", ordinaryExecution: true)
             try checkStandardOutputLayerToken(token)
             let name = primitiveName(token) ?? ""
-            if saved.count == boxDepth, token.symbol.category == 2 || name == "egroup" { break }
+            if verticalBoxLevels[level].closes(at: saved.count, category: token.symbol.category, name: name) { break }
             try checkRunningHeadToken(token)
             switch name {
             case "center", "endcenter":
@@ -608,29 +557,10 @@ extension EngineJob {
                 guard try lastNodeType() == -1 else { throw fail("Use \\yoko at top of list") }
             case "relax", "par": break
             default:
-                let fill = FixedGlue(rawValue: name)
-                if let fill, fill.axis == .vertical {
+                if let fill = FixedGlue(name, along: .vertical) {
                     verticalBoxLevels[level].nodes.append(.glue(fill.value))
-                    break
-                }
-                let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)
-                    || fill?.axis == .horizontal
-                    || ["noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "vrule",
-                        "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
-                if isText {
-                    if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
-                    for line in try packedParagraph(token, boxDepth: boxDepth) {
-                        if line.precedingPenalty != 0 { verticalBoxLevels[level].nodes.append(.penalty(line.precedingPenalty)) }
-                        verticalBoxLevels[level].contribute(.box(line), interline: interlineGlue)
-                        // TeX appends adjustment lists without changing the
-                        // previous depth of the paragraph line itself.
-                        for id in line.trailingAdjustments {
-                            guard let nodes = packedVerticalAdjustments.removeValue(forKey: id) else {
-                                throw fail("Missing packed vertical adjustment")
-                            }
-                            verticalBoxLevels[level].nodes += nodes
-                        }
-                    }
+                } else if InternalVerticalMode.startsParagraph(category: token.symbol.category, name: name) {
+                    try appendPackedParagraph(token, level: level)
                 } else if token.symbol.category == 1 || token.symbol.category == 2 || ["begingroup", "endgroup", "bgroup", "egroup"].contains(name) {
                     try execute(token)
                 } else {

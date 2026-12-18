@@ -1,0 +1,105 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
+// The same delimiter ends a packed paragraph and its containing list.
+// Only the vertical interpreter consumes it. Nested groups close normally.
+extension InternalVerticalMode {
+    func closes(at depth: Int, category: Int?, name: String?) -> Bool {
+        depth == group && (category == 2 || name == "egroup")
+    }
+
+    static func startsParagraph(category: Int?, name: String) -> Bool {
+        switch category {
+        case 3, 11, 12, 16, 17, 18, 19: return true
+        default: break
+        }
+        switch name {
+        case "noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "vrule",
+             "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular":
+            return true
+        default: return FixedGlue(name, along: .horizontal) != nil
+        }
+    }
+
+    // These commands resume vertical processing with the same token.
+    // A literal par ends the paragraph without putting anything back.
+    static func endsParagraph(before name: String?) -> Bool {
+        switch name {
+        case "hrule", "vskip", "unvbox", "unvcopy", "pagediscards", "splitdiscards", "addpenalty":
+            return true
+        default: return FixedGlue(name, along: .vertical) != nil
+        }
+    }
+}
+
+extension EngineJob {
+    func appendPackedParagraph(_ first: TeXToken, level: Int) throws {
+        if !verticalBoxLevels[level].nodes.isEmpty {
+            let skip = glue(.parameter("parskip"))
+            verticalBoxLevels[level].nodes.append(.glue(skip))
+        }
+        for line in try packedParagraph(first, level: level) {
+            if line.precedingPenalty != 0 {
+                verticalBoxLevels[level].nodes.append(.penalty(line.precedingPenalty))
+            }
+            verticalBoxLevels[level].contribute(.box(line), interline: interlineGlue)
+            // TeX appends adjustment lists without changing the
+            // previous depth of the paragraph line itself.
+            for id in line.trailingAdjustments {
+                guard let nodes = packedVerticalAdjustments.removeValue(forKey: id) else {
+                    throw fail("Missing packed vertical adjustment")
+                }
+                verticalBoxLevels[level].nodes += nodes
+            }
+        }
+    }
+
+    private func packedParagraph(_ first: TeXToken, level: Int) throws -> [StoredHorizontalBox] {
+        let outerHBoxes = horizontalBoxGroups.count
+        verticalBoxLevels[level].previousParagraphLines = 0
+        verticalBoxLevels[level].paragraph = true
+        defer { verticalBoxLevels[level].paragraph = false }
+        emit(.beginPackedParagraph(first.point))
+        try push([first])
+        while true {
+            let token = try take("paragraph in a vertical box", ordinaryExecution: true)
+            if try expandOne(token) { continue }
+            let name = primitiveName(token)
+            if verticalBoxLevels[level].closes(at: saved.count, category: token.symbol.category, name: name) {
+                try push([token])
+                break
+            }
+            if horizontalBoxGroups.count == outerHBoxes {
+                if let name, name == "center" || name == "endcenter" {
+                    try expandCenterList(name)
+                    continue
+                }
+                if name == "par" { break }
+                if name == "vspace" {
+                    try pushParagraphSpace(starred: takeStar(), amount: argument())
+                    continue
+                }
+                if InternalVerticalMode.endsParagraph(before: name) {
+                    try push([token])
+                    break
+                }
+            }
+            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
+               try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
+            try execute(token)
+        }
+        let firstID = nextStoredBoxID
+        emit(.storePackedParagraph(firstID: firstID))
+        try advanceLayoutProbe()
+        guard let lines = pageProbe?.measuredParagraphLines else { throw fail("Missing packed paragraph") }
+        verticalBoxLevels[level].previousParagraphLines = lines.count
+        nextStoredBoxID += lines.count
+        try resetParagraphShape()
+        guard innerMathList != nil else { return lines }
+        return lines.map { original in
+            var line = original
+            line.mathDirection = true
+            return line
+        }
+    }
+}

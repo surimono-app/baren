@@ -2,6 +2,54 @@ import XCTest
 @testable import BarenCore
 
 final class InternalVerticalModeTests: XCTestCase {
+    func testParagraphBoundaryPredicatesUseTheOwningGroup() {
+        let mode = InternalVerticalMode(group: 3, packingNodes: true)
+        for (category, name) in [(2, ""), (0, "egroup")] {
+            XCTAssertTrue(mode.closes(at: 3, category: category, name: name))
+            XCTAssertFalse(mode.closes(at: 4, category: category, name: name))
+        }
+        XCTAssertFalse(mode.closes(at: 3, category: 1, name: nil))
+        for category in [3, 11, 12, 16, 17, 18, 19] {
+            XCTAssertTrue(InternalVerticalMode.startsParagraph(category: category, name: ""))
+        }
+        for command in FixedGlue.allCases {
+            XCTAssertEqual(InternalVerticalMode.startsParagraph(category: nil, name: command.rawValue),
+                           command.axis == .horizontal)
+            XCTAssertEqual(InternalVerticalMode.endsParagraph(before: command.rawValue),
+                           command.axis == .vertical)
+        }
+        XCTAssertTrue(InternalVerticalMode.startsParagraph(category: nil, name: "unhcopy"))
+        XCTAssertTrue(InternalVerticalMode.endsParagraph(before: "unvcopy"))
+        XCTAssertFalse(InternalVerticalMode.startsParagraph(category: nil, name: "prevdepth"))
+        XCTAssertFalse(InternalVerticalMode.endsParagraph(before: "vspace"))
+        XCTAssertFalse(InternalVerticalMode.endsParagraph(before: "par"))
+        XCTAssertFalse(InternalVerticalMode.endsParagraph(before: nil))
+    }
+
+    func testPackedParagraphAcrossNestedBracesAndAnAliasedEndGroup() throws {
+        for (lead, height) in [("", 1_693_012), (#"\penalty0"#, 1_955_156)] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \begin{document}
+            \let\finish\egroup\setbox7=\vbox\bgroup
+              \baselineskip=12pt\parskip=4pt\relax\#(lead)
+              \noindent g\vadjust{\kern3pt}{a}B\par\noindent Q\finish
+            \edef\sample{\number\ht7/\number\dp7}\typeout{BOX:\sample}\box7
+            \end{document}
+            """#
+            let files = ["main.tex": source, "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\onecolumn"#]
+            let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+            // A leading node adds one parskip. The adjustment contributes
+            // 3pt after the line without changing the depth used for Q.
+            XCTAssertTrue(doc.messages.contains("BOX:\(height)/127431"), lead)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            XCTAssertEqual(runs.map(\.text).joined(), "gaBQ")
+            let first = try XCTUnwrap(runs.first)
+            XCTAssertTrue(runs.dropLast().allSatisfy { $0.ySP == first.ySP })
+            XCTAssertEqual(try XCTUnwrap(runs.last).ySP - first.ySP, 19 * 65_536)
+        }
+    }
+
     private let point = SourcePoint(file: "box.tex", line: 5, column: 2)
     private let gap = TeXGlue(widthSP: 30, stretch: .init(amountSP: 2, order: 1))
 
