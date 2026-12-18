@@ -1063,6 +1063,8 @@ extension EngineJob {
             guard textShapeSpecification(request.fields.joined(separator: "/")) == "<->ssub*cmtt/m/" + request.fields[3],
                   let physical = try? directBodyPhysicalFont(target),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
+            // Neither global selector may be published until both fit.
+            try checkSubstitutionCapacity(request, target: target)
             try rememberNativeBodyFontCache(target.key, font: font)
         }
         try rememberNativeBodyFontCache(request.key, font: font)
