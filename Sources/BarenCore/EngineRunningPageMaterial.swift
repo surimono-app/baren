@@ -6,7 +6,7 @@ enum RunningSloppyReset: Sendable { case standard, stretch, fuzz }
 struct RunningFieldReset: Sendable {
     let classHeadID: Int?
     let indexed: Bool
-    let localEquations: Bool
+    let localReset: LocalParagraphReset?
     let sloppy: RunningSloppyReset
 }
 
@@ -198,7 +198,7 @@ extension EngineJob {
             throw fail("Suppressed font resets in live running material are unsupported")
         }
         let indexed = try hasIndexedRunningHeads()
-        let equations = try (indexed || engineProfile.isJapanese) && hasLocalEquationReset()
+        let localReset = try (indexed || engineProfile.isJapanese) ? localParagraphReset() : nil
         let sloppy = try runningSloppyReset()
         // In the stock program protect=noexpand suppresses robust sloppy.
         // The simplified float reset would instead overwrite live tolerance.
@@ -232,12 +232,12 @@ extension EngineJob {
                 throw fail("Running style changed before page packaging")
             }
             fieldReset = RunningFieldReset(classHeadID: state.classHeadID, indexed: indexed,
-                localEquations: equations, sloppy: sloppy)
+                localReset: localReset, sloppy: sloppy)
         } else { fieldReset = nil }
         let colored = try hasRunningDriverColor()
         for name in ["@arrayparboxrestore", "@parboxrestore", "normalcolor"] {
             if colored && name == "normalcolor" { continue }
-            if equations && name == "@arrayparboxrestore" { continue }
+            if localReset != nil && name == "@arrayparboxrestore" { continue }
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A changed paragraph or color helper in live running material is unsupported")
             }

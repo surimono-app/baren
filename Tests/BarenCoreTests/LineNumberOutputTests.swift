@@ -159,6 +159,43 @@ final class LineNumberOutputTests: XCTestCase {
         }
     }
 
+    func testPageResetLocallyDisablesLineNumbersWithOrWithoutEquationReset() throws {
+        let setup = #"""
+        \newif\ifLineNumbers
+        \def\nolinenumbers{\LineNumbersfalse\let\@@par\@@@par
+          \ifx\@par\linenumberpar\let\@par\@@@par\fi
+          \ifx\par\linenumberpar\let\par\@@@par\fi}
+        \edef\@arrayparboxrestore{\noexpand\ifLineNumbers\noexpand\nolinenumbers\noexpand\fi
+          \unexpanded\expandafter{\@arrayparboxrestore}}
+        """#
+        let equation = #"""
+        \newif\ifingather@\newif\ifinalign@
+        \def\default@tag{\let\tag\dft@tag}
+        \expandafter\def\expandafter\@arrayparboxrestore\expandafter{\@arrayparboxrestore
+          \ingather@false\inalign@false\default@tag
+          \let\spread@equation\@spread@equation\let\reset@equation\@empty
+          \def\print@eqnum{\tagform@\theequation}%
+          \def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}}
+        """#
+        let body = #"""
+        \LineNumberstrue\thispagestyle{plain}
+        \noindent A\write16{PFX:page=\ifLineNumbers on\else off\fi}.\par
+        \clearpage\typeout{PFX:body=\ifLineNumbers on\else off\fi}
+        """#
+        for equations in ["", equation] {
+            let input = equations + "\n" + setup + "\n" + body
+            let doc = try compile(input)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:page=off", "PFX:body=on"])
+            for replacement in [#"\def\nolinenumbers{\global\LineNumbersfalse}"#,
+                                #"\def\LineNumbersfalse{\global\let\ifLineNumbers\iffalse}"#] {
+                let changed = input.replacingOccurrences(of: #"\thispagestyle"#, with: replacement + #"\thispagestyle"#)
+                XCTAssertThrowsError(try compile(changed)) {
+                    XCTAssertTrue(String(describing: $0).contains("nonstandard running material"), String(describing: $0))
+                }
+            }
+        }
+    }
+
     func testOnlyReservedPenaltiesInvokeTheLineProgram() {
         for value: Int64 in [-11_111, -11_112, -32_000, -99_999, -187_999] {
             XCTAssertTrue(LineNumberOutput.handles(value))
