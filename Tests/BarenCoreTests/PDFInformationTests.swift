@@ -4,10 +4,10 @@ import XCTest
 
 final class PDFInformationTests: XCTestCase {
     private func compile(_ preamble: String, body: String = "X", profile: BarenEngineProfile = .pdfTeX,
-                         reader: ReaderPageLayout? = nil) throws -> PageDocument {
+                         reader: ReaderPageLayout? = nil, font: BarenFontProfile = .bundled) throws -> PageDocument {
         let text = "\\documentclass{probe}\n" + preamble + "\n\\begin{document}\n" + body + "\n\\end{document}"
         return try Baren.compileProject(entry: "main.tex", files: ["main.tex": text, "probe.cls": ""],
-                                        engineProfile: profile, readerLayout: reader).document
+                                        fontProfile: font, engineProfile: profile, readerLayout: reader).document
     }
 
     func testInformationIsExpandedOnceAndSurvivesUnusedBoxesAndPageConversion() throws {
@@ -40,6 +40,38 @@ final class PDFInformationTests: XCTestCase {
         }
     }
 
+    func testDVIWarnsForEachInfoAndExpandsTheArgumentWithoutWritingPDFMetadata() throws {
+        let warning = #"pdfTeX warning (\pdfinfo): not allowed in DVI mode (\pdfoutput <= 0); ignoring it"#
+        let setup = #"""
+        \ifpdfprimitive\pdfinfo\else\bad\fi
+        \let\savedinfo\pdfinfo
+        \savedinfo{/TemplateVersion (2027.1)}
+        \ExplSyntaxOn
+        \typeout{output=\the\tex_pdfoutput:D}
+        \tex_pdfinfo:D{\csname createdbyinfo\endcsname}
+        \ExplSyntaxOff
+        \ifcsname createdbyinfo\endcsname\else\bad\fi
+        """#
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            // In DVI mode pdfTeX scans even text that is not a PDF dictionary.
+            let doc = try compile(setup, body: #"A\pdfinfo{plain text}B"#, profile: profile, font: .computerModern)
+            XCTAssertNil(doc.pdfInfo)
+            XCTAssertEqual(doc.messages, [warning, "output=0", warning, warning])
+            let plain = try compile("", body: "AB", profile: profile, font: .computerModern)
+            XCTAssertEqual(try doc.classicDVI(), try plain.classicDVI())
+            XCTAssertThrowsError(try compile(#"\pdfinfo{/Author(\unknowncontrol)}"#, profile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("unknowncontrol"))
+            }
+            XCTAssertThrowsError(try compile(#"\pdfinfo X"#, profile: profile))
+            for change in [#"\pdfoutput=1"#, #"\ExplSyntaxOn\tex_pdfoutput:D=1\ExplSyntaxOff"#] {
+                XCTAssertThrowsError(try compile(change + #"\pdfinfo{/Title(A)}"#, profile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("Only DVI-mode"))
+                }
+            }
+            XCTAssertThrowsError(try compile(#"\pdfcatalog{/PageMode/UseNone}"#, profile: profile))
+        }
+    }
+
     func testInformationStartsFreshOnEachAuxiliaryPass() throws {
         let source = #"""
         \documentclass{probe}\pdfinfo{/Title(Only once)}
@@ -69,7 +101,7 @@ final class PDFInformationTests: XCTestCase {
         XCTAssertThrowsError(try compile(#"\pdfinfo{/Title(A)}\pdfinfo{/Title(B)}"#)) {
             XCTAssertTrue(String(describing: $0).contains("duplicate PDF document information"))
         }
-        for profile in [BarenEngineProfile.dvi, .standard, .upTeX, .pTeX] {
+        for profile in [BarenEngineProfile.upTeX, .pTeX] {
             XCTAssertThrowsError(try compile(#"\pdfinfo{/Title(A)}"#, profile: profile))
         }
     }

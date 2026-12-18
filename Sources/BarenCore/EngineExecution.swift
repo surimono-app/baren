@@ -46,7 +46,7 @@ extension EngineJob {
         }
         if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
         if engineProfile.usesPDFTeXPrimitives,
-           name == "pdfoutput" || name == "pdffilesize" || name == "pdffilemoddate" || name == "pdfglyphtounicode" ||
+           name == "pdfoutput" || name == "pdfinfo" || name == "pdffilesize" || name == "pdffilemoddate" || name == "pdfglyphtounicode" ||
            name == "pdftexversion" || name == "pdftexrevision" || name == "pdfstrcmp" ||
            name == "pdfmatch" || name == "pdflastmatch" ||
            PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil { return true }
@@ -1609,7 +1609,7 @@ extension EngineJob {
             }
         case "pdfoutline" where engineProfile == .pdfTeX:
             try scanPDFOutline(at: t.point)
-        case "pdfinfo" where engineProfile == .pdfTeX:
+        case "pdfinfo" where engineProfile.usesPDFTeXPrimitives:
             try scanPDFInfo(at: t.point)
         case "pdfcatalog" where engineProfile == .pdfTeX:
             try scanPDFCatalog(at: t.point)

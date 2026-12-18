@@ -2,6 +2,13 @@
 // boxes that will never ship. Store text only, never an arbitrary dictionary.
 extension EngineJob {
     func scanPDFInfo(at source: SourcePoint) throws {
+        // pdfTeX in DVI mode warns *before* scanning the expanded general
+        // text. Expansion still has observable effects, including errors.
+        guard engineProfile == .pdfTeX else {
+            try recordTranscript(#"pdfTeX warning (\pdfinfo): not allowed in DVI mode (\pdfoutput <= 0); ignoring it"#)
+            _ = try expandedPDFTokens()
+            return
+        }
         let payload = try expandedPDFText()
         do {
             try pdfResources.addInformation(payload)

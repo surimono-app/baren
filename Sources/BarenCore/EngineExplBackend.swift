@@ -7,8 +7,9 @@ extension EngineJob {
     func installExplEngineIdentity() {
         let engine = engineProfile.isJapanese ? engineProfile.rawValue : "pdftex"
         setTokenMacro("c_sys_engine_str", symbolList(engine, point))
-        if engineProfile == .pdfTeX {
-            for name in ["pdfoutput"] + DirectPDFPrimitives.names {
+        if engineProfile.usesPDFTeXPrimitives {
+            let names = engineProfile == .pdfTeX ? DirectPDFPrimitives.names : ["pdfinfo"]
+            for name in ["pdfoutput"] + names {
                 assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
             }
         }
