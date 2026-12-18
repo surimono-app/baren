@@ -157,7 +157,14 @@ struct Fragment: Sendable {
     var japaneseSpacingAdjustment = false
     var japanese: JapaneseGlyph? = nil
     var paragraphIndent = false
-    var encodedGlyph: EncodedTextGlyph? = nil
+    // Keep overprint and accent metrics out of every ordinary text, glue
+    // and rule fragment. Once packed, boxes and lines share a frozen value.
+    final class Encoded: Sendable {
+        let glyph: EncodedTextGlyph
+        init(_ glyph: EncodedTextGlyph) { self.glyph = glyph }
+    }
+    var encoded: Encoded? = nil
+    var encodedGlyph: EncodedTextGlyph? { encoded?.glyph }
     var stockTail: StockTextGlyph? = nil
     var needsStockMeasurement = false
     var origins: [(offset: Int, point: SourcePoint)] = []

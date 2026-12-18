@@ -25,6 +25,14 @@ final class PageTextTests: XCTestCase {
         XCTAssertEqual(source.flexGlue, glue)
     }
 
+    func testOrdinaryFragmentsDoNotReserveAnInlineOverprint() {
+        let fragment = Fragment(text: "A", source: point, link: nil, size: size, width: 20)
+        XCTAssertNil(fragment.encodedGlyph)
+        let storage = MemoryLayout.stride(ofValue: fragment.encoded)
+        XCTAssertEqual(storage, MemoryLayout<UnsafeRawPointer>.stride)
+        XCTAssertNil(MemoryLayout<Fragment>.offset(of: \.encodedGlyph))
+    }
+
     func testOverprintPreservesOrderAtTheSuppliedBaselineAndTheOuterRole() throws {
         for after in [false, true] {
             var page = BarenPage(widthSP: 500, heightSP: 600)
@@ -33,8 +41,11 @@ final class PageTextTests: XCTestCase {
             glyph.overprint = .init(slot: 19, x: -2, y: -7, width: 4, font: "accent", size: 44, afterBase: after)
             glyph.originX = 3
             glyph.paintWidth = 17
-            let fragment = Fragment(encodedGlyph: glyph, role: "caption", font: .italic, text: "", source: point,
+            let fragment = Fragment(encoded: .init(glyph), role: "caption", font: .italic, text: "", source: point,
                                     link: "#alpha", size: 40, width: 20)
+            glyph.overprint = nil
+            glyph.originX = 0
+            glyph.paintWidth = nil
             try page.appendText(fragment, at: 100, baseline: 220, role: "header", textFaces: faces())
             XCTAssertEqual(page.paintOrder, [PaintStep(kind: "run", index: 0), PaintStep(kind: "run", index: 1)])
             XCTAssertEqual(page.runs.compactMap(\.texSlot), after ? [65, 19] : [19, 65])
