@@ -450,7 +450,7 @@ extension EngineJob {
     }
 
     func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false, completingAssignment: Bool = false,
-                         insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
+                         returningLegacyPage: Bool = false, insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
         let requested: HorizontalBoxWidth
         if adjustment { requested = .natural } else { requested = try scanBoxExtent() }
         let first = try expandedNonRelaxOperand("opening brace of vbox")
@@ -473,7 +473,23 @@ extension EngineJob {
             let token = try expandedOperand("end of vbox", ordinaryExecution: true)
             try checkStandardOutputLayerToken(token)
             let name = primitiveName(token) ?? ""
-            if verticalBoxLevels[level].closes(at: saved.count, category: token.symbol.category, name: name) { break }
+            if verticalBoxLevels[level].closes(at: saved.count, category: token.symbol.category, name: name) {
+                if returningLegacyPage { throw fail("A legacy wrapper dropped the original page") }
+                break
+            }
+            // Only the last box of this outermost wrapper may consume the
+            // opaque page. Pack the prefix independently. A live prevdepth
+            // would insert glue depending on the unknown page height.
+            if returningLegacyPage, name == "box" {
+                guard case .natural = requested, saved.count == boxDepth,
+                      verticalBoxLevels[level].previousDepth <= InterlineGap.ignoredDepth,
+                      state.dimensions["boxmaxdepth", default: 1_073_741_823] == 1_073_741_823,
+                      try isLegacyPageRegister(nonspace("legacy page register")),
+                      try nonspace("end of legacy wrapper").symbol.category == 2 else {
+                    throw fail("A legacy wrapper must return the original page without interline glue")
+                }
+                break
+            }
             try checkRunningHeadToken(token)
             switch name {
             case "center", "endcenter":

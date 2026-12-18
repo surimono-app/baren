@@ -121,9 +121,11 @@ extension EngineJob {
             let a = try conditionalCharacter(), b = try conditionalCharacter()
             truth = name == "if" ? a.code == b.code : a.category == b.category
         case "ifvoid", "ifhbox", "ifvbox":
-            let index = try boxIndex(deferBranchAt: conditions.count, inspecting: true)
+            let index = try boxIndex(deferBranchAt: conditions.count, inspecting: true, testingType: true)
             let box = state.boxes[index]
-            if index == packedFloatRegister { truth = name == "ifvbox" }
+            if index == packedFloatRegister || (index == 255 && standardOutputPageContext?.holdsLegacyPage == true) {
+                truth = name == "ifvbox"
+            }
             else if name == "ifvoid" { truth = box == nil }
             else { truth = box.map { ($0.verticalList != nil) == (name == "ifvbox") } ?? false }
         case "ifinner":

@@ -317,6 +317,10 @@ extension EngineJob {
                 default:
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
+            case .beginPackedParagraph, .storePackedParagraph:
+                guard standardOutputPageContext?.holdsLegacyPage == true else {
+                    throw fail("Painted or observable material in a standard shipout layer is unsupported")
+                }
             case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
                  .beginHorizontalBox, .endHorizontalBox, .endHorizontalLeader, .positionedRegisterBoxes, .appendStoredBox,
                  .unpackHorizontalBox, .horizontalKern, .horizontalGlue, .horizontalGap,
