@@ -17,3 +17,9 @@ The upstream copyright statement is Copyright (C) 1993–2025 The LaTeX Project 
 - [LPPL 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/) and [retained license text](LPPL-1.3c.tex)
 
 The standard footnote, superscript, and box-interface macros in `EngineFootnotes.swift` also contain ports from LaTeX base. The local `minipage` insertion text is adapted from `ltboxes.dtx` and its alphabetic mark from `ltfloat.dtx`. Japanese-format footnotes derive from pLaTeX and retain its BSD 3-Clause terms. Their original copyright and license statements are in [pLaTeX-footnotes.txt](pLaTeX-footnotes.txt).
+
+The deferred here-float helper in `EngineCustomClearPageFloats.swift` adapts
+`\@resethfps` from `ltoutput.dtx`. It retains LaTeX's local placement count,
+global box-register update and warning for h-only and !h-only requests.
+Class-owned output runs the macro. The native placement path verifies that
+the live helper still has its kernel meaning before applying the transition.
