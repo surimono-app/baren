@@ -1,3 +1,15 @@
+// The direct driver installs format aliases in the order below. The
+// pdfoutput parameter also exists in DVI mode and is outside this set.
+enum DirectPDFPrimitives {
+    static let names = [
+        "pdfcolorstack", "pdfsave", "pdfrestore", "pdfsetmatrix",
+        "pdflastximage", "pdflastximagepages", "pdfximage", "pdfrefximage",
+        "pdflastxform", "pdfxform", "pdfrefxform",
+        "pdflastobj", "pdfobj", "pdfpageresources", "pdfliteral", "pdfcatalog", "pdfdest"
+    ]
+    static let spellings = Set(names)
+}
+
 /// Only the special tokens in the driver's paired macros select implicit
 /// transforms. The captured source positions follow aliases and copied boxes.
 struct GraphicsDriverBindings {

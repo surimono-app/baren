@@ -11,6 +11,41 @@ final class LaTeXEngineTests: XCTestCase {
         }
     }
 
+    func testDirectDriverNamesAliasesAndOriginals() throws {
+        let names = [
+            "pdfsave", "pdfrestore", "pdfsetmatrix", "pdfliteral", "pdfcolorstack",
+            "pdfdest", "pdfcatalog", "pdfpageresources", "pdfobj", "pdflastobj",
+            "pdfximage", "pdfrefximage", "pdflastximage", "pdflastximagepages",
+            "pdfxform", "pdfrefxform", "pdflastxform"
+        ]
+        for profile: BarenEngineProfile in [.standard, .dvi, .pTeX, .upTeX, .pdfTeX] {
+            var source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\ExplSyntaxOn"#
+            for name in names + ["pdfoutput"] {
+                source += #"""
+                \typeout{DEF:\#(name):\ifdefined\\#(name) Y\else N\fi/\ifdefined\tex_\#(name):D Y\else N\fi}
+                """# + "\n"
+                if profile == .pdfTeX {
+                    source += #"""
+                    \typeout{PRIM:\#(name):\ifpdfprimitive\\#(name) Y\else N\fi/%
+                      \ifpdfprimitive\tex_\#(name):D Y\else N\fi/%
+                      \ifx\\#(name)\tex_\#(name):D Y\else N\fi}
+                    """# + "\n"
+                }
+            }
+            source += #"\ExplSyntaxOff\noindent A\par\end{document}"#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            let flags = profile == .pdfTeX ? "Y/Y" : "N/N"
+            // Exercise Baren's existing DVI driver boundary. The parameter
+            // is visible there even without the direct driver aliases.
+            let output = profile == .standard || profile == .dvi ? "Y/N" : flags
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("DEF:") },
+                           names.map { "DEF:\($0):\(flags)" } + ["DEF:pdfoutput:\(output)"], "\(profile)")
+            let identities = profile == .pdfTeX ? (names + ["pdfoutput"]).map { "PRIM:\($0):Y/N/Y" } : []
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PRIM:") }, identities, "\(profile)")
+        }
+    }
+
     func testDirectGraphicsPrimitivesOnlyExistInTheirOwnProfile() throws {
         let source = #"""
         \documentclass{baren}\pagestyle{empty}\begin{document}
