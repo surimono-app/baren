@@ -1354,8 +1354,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineCenter.swift",
-      "bytes": 7196,
-      "sha256": "58a6772dc8b89f8f512242623514c429c8465ff983ad915e37ec0b4de9718507",
+      "bytes": 7089,
+      "sha256": "6761151ef4293f354b38704e6a0fa1deff5e2943f9ee453a423c8819a621501a",
       "mode": "100644"
     },
     {
@@ -7294,8 +7294,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PackedCenterTests.swift",
-      "bytes": 8195,
-      "sha256": "d17ea2a35d641d58f49dac45064ae377c877e368cdfd6dc89bbd56711d7dccff",
+      "bytes": 9678,
+      "sha256": "929e501713f1450788d59fbfb4f3a1edb1e61219cb4d80f4d600b80e52e87c34",
       "mode": "100644"
     },
     {

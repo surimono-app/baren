@@ -22,6 +22,33 @@ final class PackedCenterTests: XCTestCase {
                                         fontProfile: .computerModern)
     }
 
+    func testCenteringCopiesTheCurrentFlushGlueBeforeTheClassRestoresIt() throws {
+        // With finite stretch the spaces between the three words participate
+        // in justification. With fil stretch only the two margins stretch.
+        for (setup, stretch, shift) in [
+            (#"\@flushglue=0pt plus .3\hsize\relax"#, 6_783_045, 145_662),
+            (#"\skip47=0pt plus 120pt\skipdef\@flushglue=47 "#, 7_864_320, 125_909),
+            (#"\def\@flushglue{0pt plus 120pt\relax}"#, 7_864_320, 125_909)
+        ] {
+            let output = try evaluate(#"""
+            \documentclass{article}\makeatletter\pagestyle{empty}\textwidth=345pt
+            \begin{document}
+            {\centering Steel wheel set\par}
+            {\#(setup)\centering\def\@flushglue{0pt plus 1fil}%
+             \typeout{PFX:\number\gluestretch\leftskip/\number\gluestretch\rightskip}%
+             Steel wheel set\par}
+            \setbox4\vbox{\#(setup)\centering Steel wheel set\par}\box4
+            {\centering Steel wheel set\par}
+            \end{document}
+            """#)
+            XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:\(stretch)/\(stretch)"], setup)
+            let x = output.document.pages.flatMap(\.runs).filter { $0.text.hasPrefix("S") }.map(\.xSP)
+            let origin = try XCTUnwrap(x.first)
+            XCTAssertEqual(x.map { origin - $0 }, [0, Int64(shift), Int64(shift), 0], setup)
+        }
+    }
+
     func testCenterUsesLivePenaltiesOnBothSidesOfTheList() throws {
         for (start, end, expected) in [(-10000, 0, ["A", "BC"]), (0, -10000, ["AB", "C"]),
                                        (-10000, -10000, ["A", "B", "C"]), (0, 0, ["ABC"])] {
