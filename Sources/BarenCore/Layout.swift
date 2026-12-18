@@ -2422,7 +2422,7 @@ struct ParagraphLayout {
                 if recordsNativeColumnNodes {
                     if case .glue(_, .some)? = nativeColumnNodes.last {
                         // Keep the leader and cancel its glue separately.
-                        nativeColumnNodes.append(.glue(retained.negatedForVerticalList))
+                        nativeColumnNodes.append(.glue(retained.negated))
                     } else if case .glue? = nativeColumnNodes.last { nativeColumnNodes.removeLast() }
                     else { nativeColumnNodes.append(.unsupported("Coalesced vertical glue has no original tail node")) }
                 }
@@ -2444,7 +2444,7 @@ struct ParagraphLayout {
         guard let cancel = skip.adding(TeXGlue(widthSP: depth)) else {
             throw BarenError("Vertical glue arithmetic overflow")
         }
-        try insertVerticalGlue(cancel.negatedForVerticalList)
+        try insertVerticalGlue(cancel.negated)
         try insertVerticalPenalty(penalty)
         if depth != 0 { try insertVerticalGlue(TeXGlue(widthSP: depth)) }
         try insertVerticalGlue(skip)

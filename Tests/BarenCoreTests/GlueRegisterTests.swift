@@ -1,3 +1,4 @@
+import BarenParagraph
 import Foundation
 import XCTest
 @testable import BarenCore
@@ -5,6 +6,22 @@ import XCTest
 final class GlueRegisterTests: XCTestCase {
     private func evaluate(_ source: String) throws -> [String] {
         try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source]).messages
+    }
+
+    func testNegatingGluePreservesEachOrderAndTheRegister() {
+        for width: Int64 in [-1_073_741_823, 0, 1_073_741_823] {
+            for order in 0...3 {
+                let stretch: Int64 = width == 0 ? 0 : (width > 0 ? 7 : -7)
+                let glue = TeXGlue(widthSP: width, stretch: .init(amountSP: stretch, order: order),
+                                   shrink: .init(amountSP: -11, order: 3 - order))
+                let opposite = TeXGlue(widthSP: -width, stretch: .init(amountSP: -stretch, order: order),
+                                       shrink: .init(amountSP: 11, order: 3 - order))
+                XCTAssertEqual(glue.negated, opposite)
+                XCTAssertEqual(glue.negated.negated, glue)
+                XCTAssertEqual(NamedMathSpace.negativeThin.read(glue), opposite)
+                for kind in [NamedMathSpace.thin, .medium, .thick] { XCTAssertEqual(kind.read(glue), glue) }
+            }
+        }
     }
 
     func testFixtureMatchesPdfTeXTrace() throws {

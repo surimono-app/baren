@@ -1822,8 +1822,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineGlue.swift",
-      "bytes": 21883,
-      "sha256": "7afdaff0fd034eb658a14d05f674a5c1dacb34a821dc8b79e93acd11bbe9ae31",
+      "bytes": 21998,
+      "sha256": "00e5c879556fa017c3b91fd97980c726acaf648717a6db0070c78dc30d0a491c",
       "mode": "100644"
     },
     {
@@ -2194,8 +2194,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSections.swift",
-      "bytes": 12406,
-      "sha256": "b8ca97b59e820f57edeb299ea48fad7213d8676b3fdb197aeff0f2baaed419e5",
+      "bytes": 12105,
+      "sha256": "4b5ec80d9e4fed0c773ab5dbec1d2ee2fb0f4a0b0a510ca30e915487c44aebd8",
       "mode": "100644"
     },
     {
@@ -2500,8 +2500,8 @@
     },
     {
       "path": "Sources/BarenCore/InTextFloatSpacing.swift",
-      "bytes": 3184,
-      "sha256": "49b74f4a3f2554a920929813ae607bce9e8aa4451f455ea84204bc80fb59e03a",
+      "bytes": 3154,
+      "sha256": "b9df955c3955ab76779c33f5ee43e154e02ce0dbe09cd703e9747a7b407d48bf",
       "mode": "100644"
     },
     {
@@ -2680,8 +2680,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 387287,
-      "sha256": "f0067f13188169b9097142af0d7f9db606394e28a1402443d196511d332825e8",
+      "bytes": 387257,
+      "sha256": "4516f3990259029f05967dc90968a96500132d0d715d37502b48696a518e6691",
       "mode": "100644"
     },
     {
@@ -2752,8 +2752,8 @@
     },
     {
       "path": "Sources/BarenCore/MathList.swift",
-      "bytes": 22562,
-      "sha256": "d3844f319f63dff32797cfee61dcf65efb819b193edf588d151919cff80127d0",
+      "bytes": 22336,
+      "sha256": "e870d1a5af4fe8cc03fa4ac63c5e441ed949d3be4e1a7dde3a281f1df8f338ed",
       "mode": "100644"
     },
     {
@@ -2824,8 +2824,8 @@
     },
     {
       "path": "Sources/BarenCore/NativeSourceContributions.swift",
-      "bytes": 5772,
-      "sha256": "366daf9287c3f1f16aa018d987bb016f87e5fd1fdb512392937038d180f1d31c",
+      "bytes": 5538,
+      "sha256": "125a519f3e8d025ec5fa918331a224012a0f7855455dbc0aa3d789c059e1d813",
       "mode": "100644"
     },
     {
@@ -6250,8 +6250,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/GlueRegisterTests.swift",
-      "bytes": 2876,
-      "sha256": "2feb24bdf61bbd08f719fe159df6d63ce3e808c50eb0b66e74a34a8497c0ae7d",
+      "bytes": 3843,
+      "sha256": "d6ca0fafe2af00e386b40fb21af98088d35ac2a817220341cf6483d86b4c0960",
       "mode": "100644"
     },
     {

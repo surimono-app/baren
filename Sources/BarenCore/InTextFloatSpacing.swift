@@ -46,7 +46,7 @@ struct InTextFloatEnd {
         nodes.append(.glue(separation))
         if let paragraph {
             let skip = paragraph.glue ?? TeXGlue(widthSP: paragraph.width)
-            nodes.append(.glue(skip.negatedForVerticalList))
+            nodes.append(.glue(skip.negated))
         }
     }
 
@@ -65,7 +65,7 @@ extension Array where Element == NativeColumnNode {
     // is ignored, so addpenalty cancels just the last nonzero skip.
     mutating func appendFloatPenalty(_ penalty: Int64, noBreak: Bool) {
         if !noBreak, case .glue(let skip, _)? = last, skip.widthSP != 0 {
-            append(.glue(skip.negatedForVerticalList))
+            append(.glue(skip.negated))
             append(.penalty(penalty))
             append(.glue(skip))
         } else {

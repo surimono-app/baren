@@ -64,11 +64,6 @@ extension EngineJob {
     // calls the false setter. Packages may alias the latter to the former
     // or wrap either one. Preserve the fast path for an unmodified kernel.
     private func sectionSpacing(_ before: TeXGlue) throws -> (spacing: TeXGlue, indent: Bool) {
-        func reversed(_ glue: TeXGlue) -> TeXGlue {
-            TeXGlue(widthSP: -glue.widthSP,
-                    stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
-                    shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
-        }
         let negative = before.widthSP < 0
         let enable = controlToken("@afterindenttrue")
         let disable = controlToken("@afterindentfalse")
@@ -77,7 +72,7 @@ extension EngineJob {
            try !negative || hasKernelMeaning(disable, named: "@afterindentfalse") {
             state.indentAfterHeading = !negative
             assign(.control("if@afterindent"), .alias(.control(negative ? "iffalse" : "iftrue")), global: false)
-            return (negative ? reversed(before) : before, !negative)
+            return (negative ? before.negated : before, !negative)
         }
         flushText()
         let depth = saved.count, branches = conditions.count, first = events.count
@@ -113,7 +108,7 @@ extension EngineJob {
         }
         try run([controlToken("relax"), enable], assigning: before)
         let tested = glue(skip)
-        if tested.widthSP < 0 { try run([disable], assigning: reversed(tested)) }
+        if tested.widthSP < 0 { try run([disable], assigning: tested.negated) }
         guard events.count >= first, saved.count == depth, conditions.count == branches,
               assignmentPrefixes.isEmpty else {
             throw fail("Incomplete section indentation action")
