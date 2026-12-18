@@ -269,7 +269,7 @@ extension EngineJob {
     }
 
     private func substitutedName(_ name: String, ext: String) -> String {
-        if ext == "sty", name == "atbegshi", engineProfile == .dvi || engineProfile == .standard {
+        if ext == "sty", name == "atbegshi", engineProfile.usesPDFTeXFormat || engineProfile == .dvi {
             return "atbegshi-ltx"
         }
         return name

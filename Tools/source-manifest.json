@@ -1414,8 +1414,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineClassLoader.swift",
-      "bytes": 50909,
-      "sha256": "77d850855502674e367b543da41d8efc32d69151feb4ff5055fdcef5b55b6f22",
+      "bytes": 50913,
+      "sha256": "556637d6098aa56f444adb076eabeb8c714b913d72915a54fdb19a9ab388a4da",
       "mode": "100644"
     },
     {
@@ -5692,8 +5692,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClassLoaderTests.swift",
-      "bytes": 38178,
-      "sha256": "e1e63ccdc9ea59920cab7344d346d3be7ecde71c67d18bdf1343bb01bf0b3b0b",
+      "bytes": 39231,
+      "sha256": "b05c904bb0233a81591bc530e20b8ba1e32ac8763d8add52bb9ed27c31b47b74",
       "mode": "100644"
     },
     {
