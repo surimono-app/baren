@@ -12,10 +12,14 @@ public struct PDFLinkAnnotation: Codable, Equatable, Sendable {
     public let target: String
     public let leftSP, topSP, rightSP, bottomSP: Int64
     public let appearance: Appearance
+    /// pdfTeX can emit a degenerate /Rect for an intervening number box.
+    /// Preserve it for PDF export without creating a browser hit target.
+    public internal(set) var zeroAreaContinuation: Bool? = nil
 
     func mapEdges(_ transform: (Int64) -> Int64) -> Self {
         Self(target: target, leftSP: transform(leftSP), topSP: transform(topSP),
-             rightSP: transform(rightSP), bottomSP: transform(bottomSP), appearance: appearance)
+             rightSP: transform(rightSP), bottomSP: transform(bottomSP), appearance: appearance,
+             zeroAreaContinuation: zeroAreaContinuation)
     }
 
     static func validName(_ name: String) -> Bool {
@@ -74,6 +78,10 @@ extension PDFLinkAnnotation.Appearance {
 // Paragraph lines bind their own continuation rectangles. Reject
 // endpoints in separate nested boxes to keep their hit areas distinct.
 final class PDFLinkBox: Sendable, Equatable {
+    let isLineNumber: Bool
+
+    init(isLineNumber: Bool = false) { self.isLineNumber = isLineNumber }
+
     static func == (lhs: PDFLinkBox, rhs: PDFLinkBox) -> Bool { lhs === rhs }
 }
 
@@ -186,11 +194,14 @@ struct PDFLinkShipout {
             throw EngineDiagnostic(point: node.source, reason: "PDF link crosses unsupported lines or boxes")
         }
         let left = open.x - margin, right = x + margin, top = y - height - margin, bottom = y + depth + margin
-        guard left < right, top < bottom, result.count < 65_535 else {
+        let degenerate = left == right || top == bottom
+        guard left <= right, top <= bottom, result.count < 65_535,
+              !degenerate || (node.box?.isLineNumber == true && node.continuation != nil && margin == 0) else {
             throw EngineDiagnostic(point: node.source, reason: "Invalid PDF link rectangle or too many links")
         }
         result.append(PDFLinkAnnotation(target: open.start.target, leftSP: left, topSP: top, rightSP: right,
-                                        bottomSP: bottom, appearance: open.start.appearance))
+                                        bottomSP: bottom, appearance: open.start.appearance,
+                                        zeroAreaContinuation: degenerate ? true : nil))
         pending = nil
         continuation = node.continuation
     }

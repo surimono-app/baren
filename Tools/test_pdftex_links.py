@@ -131,8 +131,19 @@ measure(doc, done => done(), false).then(report => console.log(report));
         link = self.write().pages[0]['/Annots'][0].get_object()
         self.assertFalse({'/F', '/H', '/Border', '/C', '/Dest'} & set(link))
 
+    def test_line_number_without_margin_preserves_an_empty_annotation(self):
+        self.data.update(zeroAreaContinuation=True, rightSP=self.data['leftSP'], bottomSP=self.data['topSP'])
+        link = self.write().pages[0]['/Annots'][0].get_object()
+        left, bottom, right, top = link['/Rect']
+        self.assertEqual(left, right)
+        self.assertEqual(bottom, top)
+        for change in [dict(zeroAreaContinuation=1), dict(leftSP=self.data['rightSP'] + 1)]:
+            self.record['pdfLink'] = dict(self.data, **change)
+            with self.assertRaisesRegex(ValueError, 'Invalid PDF link'):
+                self.write()
+
     def test_only_the_supported_goto_shape_is_accepted(self):
-        for changes in [dict(uri='x'), dict(topSP=True), dict(leftSP=10163035.25), dict(rightSP=10163035),
+        for changes in [dict(uri='x'), dict(zeroAreaContinuation=True), dict(topSP=True), dict(leftSP=10163035.25), dict(rightSP=10163035),
                         dict(bottomSP=8351691), dict(topSP=2**40 + 1), dict(target='missing'), dict(target='pages'),
                         dict(appearance=[]), dict(appearance={'/A': {}}), dict(appearance=dict(flags=True)),
                         dict(appearance=dict(flags=8)), dict(appearance=dict(borderWidthBP=True)),
