@@ -4,9 +4,12 @@
 struct StandardShipoutLayers {
     var background: BarenPage?
     var foreground: BarenPage?
+    var legacyPrefix: BarenPage?
 
     func compose(on page: inout BarenPage) {
-        if let background {
+        // The original box already contains the legacy prefix by the time
+        // the kernel wraps it in its own background and foreground.
+        for case let background? in [legacyPrefix, background] {
             page.trackPaintOrder()
             let body = (page.paintOrder ?? []).map { $0.rebased(runs: background.runs.count, rules: 0) }
             page.paintOrder = (background.paintOrder ?? []) + body
@@ -68,7 +71,7 @@ extension EngineJob {
         guard !["pdfhorigin", "pdfvorigin", "pdfvariable"].contains(where: { isDefined(.control($0)) }) else {
             throw fail("A nonstandard backend origin in a standard shipout layer is unsupported")
         }
-        var page = try captureStandardOutputLayer {
+        let page = try captureStandardOutputLayer {
             let fuzz = state.dimensions["vfuzz", default: 6554]
             let badness = state.paragraph.verticalBadness
             // The original outer vbox suppresses packing warnings; its first
@@ -98,6 +101,17 @@ extension EngineJob {
                 while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
             }
             return captured
+        }
+        return try registerShipoutLayer(page, at: background ? \.background : \.foreground,
+                                         pageIndex: pageIndex)
+    }
+
+    @discardableResult
+    func registerShipoutLayer(_ contents: BarenPage, at slot: WritableKeyPath<StandardShipoutLayers, BarenPage?>,
+                              pageIndex: Int?) throws -> [Int] {
+        var page = contents
+        if slot == \.legacyPrefix, !page.rules.isEmpty {
+            throw fail("Painted material other than text in a legacy shipout wrapper is unsupported")
         }
         page.trackPaintOrder()
         var declarations: [Int] = []
@@ -129,7 +143,7 @@ extension EngineJob {
                 // Only the final background list precedes this page's ink.
                 // Definitions from dropped boxes or future pages cannot paint it.
                 // PGF uses its dvips driver for both standard and explicit DVI jobs.
-                guard let pageIndex, background, engineProfile == .dvi || engineProfile == .standard else {
+                guard let pageIndex, slot == \.background, engineProfile == .dvi || engineProfile == .standard else {
                     throw fail("PGF hatch declarations require a DVI background layer", at: marker.source)
                 }
                 do { try dviOutput.registerHatch(id, cell: cell, page: pageIndex) }
@@ -149,7 +163,6 @@ extension EngineJob {
             let x = origin + state.dimensions["hoffset", default: 0]
             let y = origin + state.dimensions["voffset", default: 0]
             page.runs = page.runs.map { $0.offset(byX: x, y: y) }
-            let slot: WritableKeyPath<StandardShipoutLayers, BarenPage?> = background ? \.background : \.foreground
             guard shipoutLayers[pageIndex]?[keyPath: slot] == nil else { throw fail("Repeated shipout layer") }
             shipoutLayers[pageIndex, default: StandardShipoutLayers()][keyPath: slot] = page
         }
@@ -293,6 +306,8 @@ extension EngineJob {
         flushText()
         while pageProbeIndex < events.count {
             let event = events[pageProbeIndex]
+            let legacy = !isPackingHyperrefPageAnchor && standardOutputPageContext?.holdsLegacyPage == true
+            let inParagraph = legacy && pageProbe?.isPackingLayerParagraph == true
             switch event {
             case .anchor, .setSpaceFactor:
                 guard isPackingHyperrefPageAnchor && engineProfile == .pdfTeX else {
@@ -300,14 +315,25 @@ extension EngineJob {
                 }
             case .text(let text, _):
                 let spaces = text.allSatisfy { $0 == " " }
-                guard spaces || (!isPackingHyperrefPageAnchor && pageProbe?.isPackingBoxText == true) else {
+                guard spaces || inParagraph || (!isPackingHyperrefPageAnchor && pageProbe?.isPackingBoxText == true) else {
                     throw fail("Unboxed text in a standard shipout layer is unsupported")
                 }
             case .fontFace, .fontSelection:
                 guard !isPackingHyperrefPageAnchor else { throw fail("Font selection in a page anchor is unsupported") }
             case .colorSpecial:
                 break
-            case .hyperrefSpecial, .penalty(10_000, _):
+            case .penalty(10_000, _) where isPackingHyperrefPageAnchor:
+                break
+            case .takeLastHorizontalBox, .penalty, .pagePenalties, .controlSpace:
+                guard inParagraph else { throw fail("Paragraph material outside a legacy layer box is unsupported") }
+            case .inlineMath(let source, _, let parameters):
+                // A centered LaTeX parbox is returned to its hbox as one
+                // captured vcenter. Leave general formulas outside this path.
+                guard legacy, pageProbe?.isPackingBoxText == true, source == "\\barenvcenter 0 ",
+                      parameters.capturedBoxes.count == 1 else {
+                    throw fail("Unsupported math in a shipout layer")
+                }
+            case .hyperrefSpecial:
                 guard isPackingHyperrefPageAnchor else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
@@ -318,7 +344,7 @@ extension EngineJob {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
             case .beginPackedParagraph, .storePackedParagraph:
-                guard standardOutputPageContext?.holdsLegacyPage == true else {
+                guard legacy else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
             case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
