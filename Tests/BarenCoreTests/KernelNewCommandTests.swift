@@ -12,8 +12,7 @@ final class KernelNewCommandTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("Fixtures/kernel-new-command")
     }
     private func compile(_ name: String, profile: BarenEngineProfile) throws -> PageDocument {
-        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: fixtures.appendingPathComponent(name))
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source],
                                  fontProfile: .computerModern, engineProfile: profile)
     }

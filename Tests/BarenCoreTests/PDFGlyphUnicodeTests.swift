@@ -66,8 +66,7 @@ final class PDFGlyphUnicodeTests: XCTestCase {
     func testAuxiliaryReplayRetainsPersistentRegistrations() throws {
         let path = fixtures.deletingLastPathComponent()
             .appendingPathComponent("pdf-glyph-unicode-boundaries/auxiliary-replay.tex")
-        let source = try String(contentsOf: path, encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: path)
         let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source])
         XCTAssertEqual(output.auxiliary.status, .stable)
         XCTAssertTrue(output.auxiliary.files["main.aux"]?.contains(#"\pdfglyphtounicode{A}{0042}"#) == true)

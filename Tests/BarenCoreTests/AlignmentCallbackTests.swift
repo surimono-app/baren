@@ -4,8 +4,7 @@ import XCTest
 final class AlignmentCallbackTests: XCTestCase {
     private func compileFixture(_ name: String) throws -> CompilationOutput {
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: tests.appendingPathComponent("Fixtures/noalign-callbacks/\(name).tex"))
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: tests.appendingPathComponent("Fixtures/noalign-callbacks/\(name).tex"))
         return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
 

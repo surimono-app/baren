@@ -12,8 +12,7 @@ final class DocumentLifecycleTests: XCTestCase {
         let expected = try XCTUnwrap(JSONSerialization.jsonObject(with:
             Data(contentsOf: fixtures.appendingPathComponent("expected.json"))) as? [String: Any])
         let cases = try XCTUnwrap(expected["cases"] as? [String: [String: Any]])
-        let source = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: fixtures.appendingPathComponent(name + ".tex"))
         let package = try String(contentsOf: fixtures.appendingPathComponent("lifecycle-probe.sty"), encoding: .utf8)
         let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "lifecycle-probe.sty": package],
                                          fontProfile: .computerModern)
@@ -91,8 +90,7 @@ final class DocumentLifecycleTests: XCTestCase {
             "end-replaced-empty": "Document end macro returned without terminating document"
         ]
         for (name, diagnostic) in expected {
-            let source = try String(contentsOf: fixtures.appendingPathComponent("negative/" + name + ".tex"), encoding: .utf8)
-                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            let source = try ArticleFixture.compactSource(at: fixtures.appendingPathComponent("negative/" + name + ".tex"))
             XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source])) { error in
                 XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
             }

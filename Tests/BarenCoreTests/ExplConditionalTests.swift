@@ -13,8 +13,7 @@ final class ExplConditionalTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("Fixtures/expl-conditionals")
         let reference = try JSONDecoder().decode(Reference.self,
             from: Data(contentsOf: root.appendingPathComponent("expected.json")))
-        let source = try String(contentsOf: root.appendingPathComponent(name + ".tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: root.appendingPathComponent(name + ".tex"))
         let output = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
         XCTAssertEqual(output.messages.filter { $0.hasPrefix("BAREN-COND:") }, reference.cases[name]?.trace)
     }

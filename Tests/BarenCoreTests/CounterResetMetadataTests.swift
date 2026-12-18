@@ -79,8 +79,7 @@ final class CounterResetMetadataTests: XCTestCase {
     func testResetExpansionScopeAndAssignmentCallbacksMatchTheOriginalKernel() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/counter-reset")
-        let fixture = try String(contentsOf: folder.appendingPathComponent("list-expansion-scope.tex"), encoding: .utf8)
-        let source = fixture.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: folder.appendingPathComponent("list-expansion-scope.tex"))
         let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
         let frozen = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("expected.json")))
             as! [String: [String: Any]]

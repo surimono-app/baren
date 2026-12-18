@@ -42,8 +42,7 @@ final class FormatInitializationTests: XCTestCase {
         let names = ["already-defined": "alreadyUsed", "reserved-end": "endReserved",
                      "reserved-relax": "relax", "saved-error": "savedName"]
         for (fixture, name) in names {
-            let source = try String(contentsOf: fixtures.appendingPathComponent("negative/" + fixture + ".tex"), encoding: .utf8)
-                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            let source = try ArticleFixture.compactSource(at: fixtures.appendingPathComponent("negative/" + fixture + ".tex"))
             XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source])) { error in
                 let message = String(describing: error)
                 XCTAssertTrue(message.contains("LaTeX error: Command \\" + name + " already defined."), message)

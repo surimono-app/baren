@@ -4,8 +4,7 @@ import XCTest
 final class RuleLeaderTests: XCTestCase {
     private func compileFixture(_ name: String) throws -> CompilationOutput {
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: tests.appendingPathComponent("Fixtures/rule-leaders/\(name).tex"))
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+        let source = try ArticleFixture.compactSource(at: tests.appendingPathComponent("Fixtures/rule-leaders/\(name).tex"))
         return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
 
