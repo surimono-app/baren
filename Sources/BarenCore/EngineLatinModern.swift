@@ -480,10 +480,10 @@ extension EngineJob {
     // merely to preserve its unsupported mapping on a failed formula.
     private func existingStockOperatorMappingError(at layout: MathLayout) -> EngineDiagnostic? {
         let descriptor = "OT1/cmr/m/n"
-        guard let spec = fontShapeSpecifications[descriptor],
+        guard let spec = fontDeclarations.specification(for: descriptor),
               !availableForDefinition(.control("OT1+cmr")),
-              !latinFontAdjustments.contains(descriptor),
-              latinFamilySetupTokens["OT1+cmr", default: []].isEmpty else { return nil }
+              !fontDeclarations.hasAdjustment(descriptor),
+              fontDeclarations.familySetup["OT1+cmr", default: []].isEmpty else { return nil }
         for style in [MathStyle.text, .script, .scriptscript] {
             let size = layout.requestedSize(style)
             if selectedLatinFonts[NFSSSelectionKey(descriptor: descriptor, size: size)] != nil { continue }
@@ -559,7 +559,7 @@ extension EngineJob {
     // A new textual NFSS key must see the current shape declaration even if
     // another spelling of the same numeric size was acquired earlier.
     private func finiteBodyFamilySetupTokens(_ name: String) throws -> [TeXToken] {
-        if let tokens = latinFamilySetupTokens[name] { return tokens }
+        if let tokens = fontDeclarations.familySetup[name] { return tokens }
         if name == "OT1+cmr", case .macro(let macro)? = try Self.kernelControlMeaning(name) {
             return try macro.body.tokens(in: self)
         }
@@ -581,7 +581,7 @@ extension EngineJob {
         let typewriter = request.fields[0] == "OT1" && request.fields[1] == "cmtt" &&
             request.fields[2] == "m" && ["n", "it"].contains(request.fields[3])
         guard (typewriter || roman),
-              !latinFontAdjustments.contains(descriptor),
+              !fontDeclarations.hasAdjustment(descriptor),
               let spec = textShapeSpecification(descriptor) ?? Self.preloadedRomanAcquisitionShapes[descriptor] else {
             throw fail("This direct NFSS body font declaration is unsupported")
         }
@@ -632,7 +632,7 @@ extension EngineJob {
         }
         try readLatinFontFamily(fields[0], fields[1])
         let familyKey = fields[0] + "+" + fields[1]
-        guard !latinFontAdjustments.contains(descriptor) else {
+        guard !fontDeclarations.hasAdjustment(descriptor) else {
             throw fail("Unsupported NFSS font shape adjustment: " + descriptor)
         }
         guard let spec = textShapeSpecification(descriptor) else {
@@ -648,7 +648,7 @@ extension EngineJob {
             }
             let font = FontInstance(name: name, size: actual)
             try registerFontIdentifier(font, named: descriptor + "/" + nfssSizeString(size))
-            let setup = try latinFamilySetup(latinFamilySetupTokens[familyKey] ?? [], selecting: font)
+            let setup = try latinFamilySetup(fontDeclarations.familySetup[familyKey] ?? [], selecting: font)
             return initializedNFSSFont(name, size: actual, setup: setup)
         }
         if let split = expression.firstIndex(of: "*") {
@@ -767,7 +767,7 @@ extension EngineJob {
     }
 
     func addDeclaredMathFonts(to parameters: inout MathParameters) throws {
-        guard !fontShapeSpecifications.isEmpty || !parameters.familyFaces.isEmpty else { return }
+        guard fontDeclarations.hasShapes || !parameters.familyFaces.isEmpty else { return }
         let selected = Self.defaultSymbolFaces.merging(parameters.familyFaces) { _, replacement in replacement }
         let descriptors = Set(selected.values.filter { descriptor in
             let fields = descriptor.split(separator: "/")

@@ -193,8 +193,7 @@ final class EngineJob {
     let project: ProjectInputs
     let io = TeXFileState()
     var refs = ReferenceState()
-    var latinFamilySetupTokens: [String: [TeXToken]] = [:]
-    var latinFontAdjustments: Set<String> = []
+    var fontDeclarations = NFSSFontDeclarations()
     var selectedLatinFonts = NFSSPhysicalSelections()
     var nfssFonts = NFSSFontInventory()
     var fontIdentifiers = FontIdentifiers()
@@ -203,7 +202,6 @@ final class EngineJob {
     var fontHyphenCharacters: [FontInstance: Int] = [:]
     var emittedFontHyphenation: [BarenFontFace: Bool] = [:]
     var declaredMathSizes: [Int64: NFSSMathSizes] = [:]
-    var fontShapeSpecifications: [String: String] = [:]
     var loadingFontFamilies: Set<String> = []
     var normalRunningSize: Int64 = 655360
     var normalRunningRequestSP: Int64 = 655360

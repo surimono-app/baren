@@ -26,6 +26,20 @@ final class ClassRunningHeadTests: XCTestCase {
         XCTAssertEqual(replayed.pages.map { $0.runs.map(\.xSP) }, document.pages.map { $0.runs.map(\.xSP) })
     }
 
+    func testClassRunningHeadUsesTheDeclaredFaceAtShipout() throws {
+        let declaration = #"""
+        \DeclareFontFamily{OT1}{cmss}{}
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss12}{}
+        """#
+        let body = #"\pagestyle{journal}\def\leftmark{\usefont{OT1}{cmss}{m}{n}Q}X"#
+        let files = ["main.tex": #"\documentclass{baren}"# + definitions + declaration +
+                     #"\begin{document}"# + body + #"\end{document}"#]
+        let document = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        let runs = try XCTUnwrap(document.pages.first).runs
+        XCTAssertEqual(runs.first { $0.role == "header" && $0.text == "Q" }?.texFont, "cmss12")
+        XCTAssertEqual(runs.first { $0.role == "body" && $0.text == "X" }?.texFont, "cmr10")
+    }
+
     func testUnsupportedCustomMaterialReportsOnlyWhenShipped() throws {
         let skipped = source(#"\pagestyle{other}\thispagestyle{empty}A"#)
         XCTAssertEqual(try Baren.compile(entry: "main.tex", files: skipped).pages.count, 1)

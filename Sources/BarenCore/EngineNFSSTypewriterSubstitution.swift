@@ -12,7 +12,7 @@ extension EngineJob {
         guard request.fields[0] == "OT1", request.fields[1] == "cmtt", request.fields[2] == "bx",
               ["n", "it"].contains(request.fields[3]),
               textShapeSpecification(descriptor) == specification,
-              !latinFontAdjustments.contains(descriptor) else {
+              !fontDeclarations.hasAdjustment(descriptor) else {
             throw fail("This typewriter body substitution is unsupported")
         }
         for (name, body) in [(descriptor, [controlToken(specification)]), (specification, [TeXToken]())] {
@@ -29,7 +29,7 @@ extension EngineJob {
         let (expression, size) = try nfssSizeRule(spec, at: target.sizeSP,
                                                 descriptor: target.fields.joined(separator: "/"))
         guard !expression.contains("*"), !expression.isEmpty, size == request.sizeSP,
-              !latinFontAdjustments.contains(target.fields.joined(separator: "/")),
+              !fontDeclarations.hasAdjustment(target.fields.joined(separator: "/")),
               try hasFiniteBodyFontSetup(family: "cmtt") else {
             throw fail("A nested or size-changing typewriter body substitution is unsupported")
         }
