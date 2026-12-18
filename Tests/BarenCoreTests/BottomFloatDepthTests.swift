@@ -663,6 +663,23 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testNegativeSeparationCannotMakeAnOversizeFloatFit() throws {
+        let setup = #"\raggedbottom\topskip=10pt\relax\textfloatsep=-4pt\intextsep=-4pt\relax"#
+        for (option, fit) in [("!h", "QX"), ("!t", "XQ"), ("!b", "QX")] {
+            let body = #"""
+                \noindent\rule[-2pt]{0pt}{2pt}Q\par
+                \begin{figure}[\#(option)]\noindent\rule{0pt}{10pt}X\write16{PFX:X=\thepage}\par\end{figure}
+                \clearpage\noindent Z\par
+                """#
+            // 10pt topskip + 2pt depth + 10pt figure. The 4pt overlap comes later.
+            for (height, pages, number) in [(22, ["Q", "X", "Z"], 2), (23, [fit, "Z"], 1)] {
+                let doc = try compile(body, height: height, pageSetup: setup)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, "\(option) \(height)")
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:X=") }, ["PFX:X=\(number)"], option)
+            }
+        }
+    }
+
     func testSecondBottomFigureUsesOnlyTheExistingBottomGap() throws {
         let setup = #"\raggedbottom\topskip=10pt\relax\setcounter{bottomnumber}{2}\renewcommand{\bottomfraction}{.9}"#
         for option in ["b", "tb", "htb", "!tb", "!htbp"] {

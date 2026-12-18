@@ -5,12 +5,13 @@ final class FloatAdmissionTests: XCTestCase {
     private func candidate(_ options: String, room: Int64 = 100, topLimit: Int64 = 80,
                            bottomLimit: Int64 = 70, topQuota: Int64 = 2, totalQuota: Int64 = 4,
                            top: Int = 0, bottom: Int = 0, queued: Bool = false, inText: Bool = false,
-                           atBottom: Bool = false, spanning: Bool = false, textGap: Int64 = 8) -> FloatAdmission {
+                           atBottom: Bool = false, spanning: Bool = false, textGap: Int64 = 8,
+                           hereGap: Int64 = 5) -> FloatAdmission {
         let limits = FloatColumnLimits(topCount: topQuota, bottomCount: 2, totalCount: totalQuota,
             topLimit: topLimit, bottomLimit: bottomLimit, floatPageMinimum: 40)
         let p = FloatPlacement(type: 1, spanning: spanning, options: options, boxWidth: nil, register: nil,
             topGlue: TeXGlue(), separationGlue: TeXGlue(), bottomGlue: TeXGlue(),
-            floatSep: TeXGlue(widthSP: 3), textSep: TeXGlue(widthSP: textGap), inTextSep: TeXGlue(widthSP: 5),
+            floatSep: TeXGlue(widthSP: 3), textSep: TeXGlue(widthSP: textGap), inTextSep: TeXGlue(widthSP: hereGap),
             nextColumn: limits, minimumText: 20, minimumTextRatio: 0)
         return FloatAdmission(placement: p, height: 10, limits: limits, available: room,
             minimumText: 20, totalCount: top + bottom + (inText ? 1 : 0), topCount: top, bottomCount: bottom,
@@ -78,6 +79,18 @@ final class FloatAdmissionTests: XCTestCase {
             .incoming(natural: 0, inTextHeight: 0), .margin(.bottom(gap: 3)))
     }
 
+    func testBoxNeedsRoomBeforeEvenANegativeGap() {
+        for (specifier, placement) in [("t", FloatAdmission.Margin.top(gap: -4)), ("b", .bottom(gap: -4))] {
+            let exact = candidate(specifier, room: 30, textGap: -4)
+            XCTAssertEqual(exact.incoming(natural: 0, inTextHeight: 0), .deferred)
+            XCTAssertNil(exact.waiting())
+            let extra = candidate(specifier, room: 31, textGap: -4)
+            XCTAssertEqual(extra.incoming(natural: 0, inTextHeight: 0), .margin(placement))
+            XCTAssertEqual(extra.waiting(), placement)
+        }
+        XCTAssertEqual(candidate("h", room: 30, hereGap: -4).incoming(natural: 0, inTextHeight: 0), .deferred)
+        XCTAssertEqual(candidate("h", room: 31, hereGap: -4).incoming(natural: 0, inTextHeight: 0), .here)
+    }
     func testFailedHereAttemptKeepsItsGapForTheBottomTest() {
         // With a negative margin gap the bottom can still fit after
         // a failed here test. Its required space is 20 + 5 + 10 - 3.
