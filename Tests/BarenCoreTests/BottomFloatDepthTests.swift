@@ -99,6 +99,91 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testNoteWaitsForTheNextBreakBeforeReadingTheNewTopskip() throws {
+        // The line is only 34pt down the page, but the insertion needs
+        // more than the remaining 4pt. Its penalty is not a break yet.
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent \rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}B\par
+            \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal}
+            \topskip=13pt\relax
+            \noindent D\par\typeout{PFX:next=\thepage/\number\pagetotal}
+            \noindent G\par
+            """#, height: 38, pageSetup: #"""
+            \raggedbottom\makeatletter\@twosidetrue\makeatother
+            \oddsidemargin=20pt\evensidemargin=42pt\topskip=10pt\relax
+            """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:before=1/2228224/1518252", "PFX:next=2/1638400", "PFX:X=2"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABX", "DG"])
+        let page = try XCTUnwrap(doc.pages.dropFirst().first)
+        XCTAssertEqual(page.runs.first?.xSP, 7_488_799)
+        XCTAssertEqual(page.runs.map(\.ySP), [9_061_663, 9_061_663, 10_033_779])
+        XCTAssertEqual(page.rules.map(\.ySP), [9_389_343])
+    }
+
+    func testInsertionsBehindASplitWaitWithoutReservingHeightTwice() throws {
+        // A later insertion contributes its floating penalty, not its
+        // height. A subsequent skip can save the first insertion only.
+        let setup = #"\raggedbottom\topskip=10pt\relax"#
+        let cases: [(Bool, Int, String, [String], String)] = [
+            (true, 0, "", ["EF", "ABXY", "DG"], "2"),
+            (false, 0, "", ["EF", "ABXY", "DG"], "2"),
+            (true, 0, #"\nobreak\vskip0pt minus18pt\penalty-80\relax"#, ["EFABX", "DY", "G"], "1"),
+            (true, 20_000, #"\nobreak\vskip0pt minus18pt\penalty-80\relax"#, ["EF", "ABDXY", "G"], "2")
+        ]
+        for (sameLine, cost, tail, pages, first) in cases {
+            let second = #"\insert\footins{\floatingpenalty\#(cost)\hbox{Y\write16{PFX:Y=\thepage}}}"#
+            let doc = try compile(#"""
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}\#(sameLine ? second : "")B\par
+                \topskip=13pt\relax \#(sameLine ? "" : second)
+                \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal}
+                \#(tail)\noindent D\par\noindent G\par
+                """#, height: 38, pageSetup: setup)
+            let example = "sameLine=\(sameLine) cost=\(cost) tail=\(tail)"
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, example)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:before=1/2228224/1518252", "PFX:X=" + first, "PFX:Y=2"], example)
+        }
+    }
+
+    func testWaitingInsertionLeavesItsMarkWithThePrintedLineInLiveOutput() throws {
+        let doc = try compile(#"""
+            \makeatletter\let\origmakecol\@makecol
+            \def\@makecol{\typeout{PFX:column=\thepage}\origmakecol}\makeatother
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X\write16{PFX:X=\thepage}}}%
+            \insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}}B\par
+            \topskip=13pt\relax\nobreak\vskip0pt minus18pt\penalty-80\relax
+            \noindent D\par\noindent G\par
+            """#, height: 38, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EFABX", "DY", "G"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:column=1", "PFX:X=1", "PFX:column=2", "PFX:Y=2", "PFX:column=3"])
+    }
+
+    func testCarriedInsertionDiscardsOnlyAnEmptyTrailingSkipAtTheWinningCut() throws {
+        let setup = #"\raggedbottom\topskip=10pt\relax"#
+        func run(_ tail: String) throws -> PageDocument {
+            try compile(#"""
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}%
+                \insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}\vskip2pt\relax\#(tail)}B\par
+                \topskip=13pt\relax\noindent D\par\typeout{PFX:goal=\number\pagegoal}\noindent G\par
+                """#, height: 35, pageSetup: setup)
+        }
+        let doc = try run("")
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABXY", "DG"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:goal=873816", "PFX:Y=2"])
+        XCTAssertEqual(doc.pages.dropFirst().first?.runs.map(\.ySP), [9_061_663, 9_061_663, 10_033_779, 10_481_607])
+        for tail in [#"\hbox{Z}"#, #"\write16{PFX:tail=\thepage}"#] {
+            XCTAssertThrowsError(try run(tail), tail) {
+                XCTAssertTrue(String(describing: $0).contains("splitting or deferral"), String(describing: $0))
+            }
+        }
+    }
+
     func testCarriedLineNoteAndRuleMoveTogetherToTheEvenPage() throws {
         let doc = try compile(#"""
             \noindent E\par\noindent F\par\penalty0\relax

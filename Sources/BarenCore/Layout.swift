@@ -2374,6 +2374,14 @@ struct ParagraphLayout {
         try breakHistory.recordLeadingFootnote(point, cost: breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes))
     }
 
+    private mutating func setFootnoteReserve(_ value: Int64) {
+        if !needPage {
+            pageGoal += footnoteReserve - value
+            columnPackingGoal += footnoteReserve - value
+        }
+        footnoteReserve = value
+    }
+
     private mutating func admitFootnote(_ note: ColumnFootnote) throws {
         while true {
             let request = FootnoteAdmission(
@@ -2390,11 +2398,7 @@ struct ParagraphLayout {
                 admitted.reservation = reservation
                 let delta = admitted.reservedHeight + skip
                 columnFootnotes.append(admitted)
-                footnoteReserve += delta
-                if !needPage {
-                    pageGoal -= delta
-                    columnPackingGoal -= delta
-                }
+                setFootnoteReserve(footnoteReserve + delta)
                 return
             case .retry(let earlier):
                 // Re-evaluate against the new column after rebasing the lines.
@@ -3078,8 +3082,9 @@ struct ParagraphLayout {
     // These snapshots include the full paragraph builder. Keep their
     // construction off the ordinary shipout stack, even in release builds.
     @inline(never)
-    private func selectedColumnMaterial(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
+    private func selectedColumnMaterial(_ selection: FootnoteSelection, dimensions: StandardOutputDimensions,
                                         useLiveColumn: Bool, useCustomOutput: Bool) throws -> NativeColumnMaterial {
+        let point = selection.point
         let cut = point.cut
         let index = pages.count - 1
         var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
@@ -3093,7 +3098,7 @@ struct ParagraphLayout {
                 throw BarenError("The selected footnotes require distinct original insertion boxes")
             }
             let migrated = columnFootnotes.filter(\.migratedFromLine).compactMap { $0.material?.box.id }
-            var cursor = migrated.makeIterator()
+            var cursor = (migrated + selection.heldMarkIDs).makeIterator()
             try originalNodes.removeAll { node in
                 guard case .mark(.footnote(let note), _) = node else { return false }
                 guard let original = note.material, cursor.next() == original.box.id else {
@@ -3194,20 +3199,18 @@ struct ParagraphLayout {
             waitingDestinations: waiting.isEmpty ? [] : deferredFloats.flatMap { $0.material.anchors.map(\.id) })
     }
 
-    private mutating func prepareSelectedColumn(at point: PageBreakPoint) throws
+    private mutating func prepareSelectedColumn(_ selection: FootnoteSelection) throws
         -> (carriedNotes: [ColumnFootnote], useLiveColumn: Bool, useCustomOutput: Bool) {
+        let point = selection.point
         let cut = point.cut
         let index = pages.count - 1
-        if let selected = columnFootnotes.prefix(cut.footnotes).last, selected.reservation.prefix != nil {
-            throw selected.unsupportedSplit
+        if let selected = columnFootnotes.prefix(cut.footnotes).last, let prefix = selected.reservation.prefix {
+            columnFootnotes[cut.footnotes - 1] = try selected.committingPrefix(prefix, in: self)
         }
-        let carriedNotes = Array(columnFootnotes.dropFirst(cut.footnotes))
+        let carriedNotes = selection.carriedNotes
         if !carriedNotes.isEmpty {
             columnFootnotes.removeLast(carriedNotes.count)
-            let remainingReserve = PageBreakMetrics.reservedByNotes(columnFootnotes[...])
-            pageGoal += footnoteReserve - remainingReserve
-            columnPackingGoal += footnoteReserve - remainingReserve
-            footnoteReserve = remainingReserve
+            setFootnoteReserve(PageBreakMetrics.reservedByNotes(columnFootnotes[...]))
         }
         advanceTeXMarks((runningMarks[index] ?? []).prefix(cut.marks))
         if let captureNativeColumnLines {
@@ -3255,8 +3258,11 @@ struct ParagraphLayout {
             nativeOutput: NativeColumnOutput(replaying: packed))
     }
 
-    private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
+    private mutating func shipOne(at selected: PageBreakPoint, dimensions: StandardOutputDimensions)
         throws -> OutputBreak? {
+        let selection = try FootnoteSelection(at: selected, notes: columnFootnotes,
+            allowsWaiting: holdingInserts <= 0 && customOutputAt == nil && columnWidth == nil)
+        let point = selection.point
         // ltoutput dispatches a selected value below -10000 to
         // \@specialoutput. A raw penalty has no matching float or clearpage
         // action here. Check the current routine before moving marks or
@@ -3266,12 +3272,12 @@ struct ParagraphLayout {
            PageBreakCost.requiresSpecialOutput(point.outputPenalty), point.insertionTopSkip == nil {
             throw BarenError("LaTeX special output penalty \(point.outputPenalty) without a matching output action is unsupported")
         }
-        let (carriedNotes, useLiveColumn, useCustomOutput) = try prepareSelectedColumn(at: point)
+        let (carriedNotes, useLiveColumn, useCustomOutput) = try prepareSelectedColumn(selection)
         if outputHistory.hasReplayColumn(at: pages.count - 1) {
             return try replaySelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
         }
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
-            let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
+            let column = try selectedColumnMaterial(selection, dimensions: dimensions,
                 useLiveColumn: useLiveColumn, useCustomOutput: useCustomOutput)
             try captureNativeColumnMaterial?(column)
             if useCustomOutput, let applyNativeCustomOutput {
@@ -3495,11 +3501,13 @@ struct ParagraphLayout {
             let cuts = placement.appendBoxes(to: &boxes, prefix: pagePrefix, nativePrefixDelta: nativePrefixDelta)
             hasBody = true
             bodyPosition = continuation.position.translated(by: placement.dy)
-            let metrics = breakMetrics
-            try metrics.remeasureCarriedNote(from: carriedNotes, translating: cuts,
-                                             boxes: boxes, footnotes: &columnFootnotes)
+            try breakMetrics.remeasureCarriedNote(from: carriedNotes, translating: cuts,
+                                                  boxes: boxes, footnotes: &columnFootnotes)
+            if columnFootnotes.last?.reservation.prefix != nil {
+                setFootnoteReserve(PageBreakMetrics.reservedByNotes(columnFootnotes[...]))
+            }
             if let output = breakHistory.replay(remainder.points, translating: cuts,
-                                                using: metrics, boxes: boxes, footnotes: columnFootnotes) {
+                                                using: breakMetrics, boxes: boxes, footnotes: columnFootnotes) {
                 return (output.selected, outputDimensions(at: output.observed))
             }
         }
