@@ -176,14 +176,13 @@ final class SingleTokenDelimiterTests: XCTestCase {
     }
 
     func testCancellationIsCheckedByTheOrdinaryTokenReads() async throws {
-        let ready = AsyncStream<Void>.makeStream(), resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let engine = EngineJob(project: .memory(["main.tex": .text("")]))
             let tokens = (1...10).map { TeXToken(symbol: .character("A", 11),
                 point: SourcePoint(file: "argument.tex", line: 7, column: $0)) }
             engine.frames = [TeXFrame(tokens)]
             engine.cancellationCheckAt = 3
-            ready.continuation.yield(()); ready.continuation.finish(); resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
             do {
                 _ = try engine.delimitedArgument([TeXToken(symbol: .character("!", 12), point: tokens.last!.point)], allowParagraph: true)
                 XCTFail("Cancelled argument scanner completed")
@@ -193,8 +192,6 @@ final class SingleTokenDelimiterTests: XCTestCase {
                 XCTAssertEqual(engine.point, tokens[1].point)
             }
         }
-        for await _ in ready.stream { break }
-        task.cancel(); resume.signal()
         try await task.value
     }
 }

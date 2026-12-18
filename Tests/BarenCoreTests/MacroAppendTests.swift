@@ -119,19 +119,15 @@ final class MacroAppendTests: XCTestCase {
     }
 
     func testCancellationIsCheckedBeforeBulkCopyWithoutWaitingForRawCheckpoint() async throws {
-        let ready = AsyncStream<Void>.makeStream()
-        let resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let job = try Self.preparedAppendJob()
             job.cancellationCheckAt = Int.max
-            ready.continuation.yield(())
-            ready.continuation.finish()
-            resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
+            defer {
+                XCTAssertEqual(try job.meaning(of: job.controlToken("result")), "macro:->A")
+            }
             return try job.executeUnexpandedMacroAppend(job.controlToken("append"))
         }
-        for await _ in ready.stream { break }
-        task.cancel()
-        resume.signal()
         do { _ = try await task.value; XCTFail("Cancelled bulk append completed") }
         catch is CancellationError { }
     }

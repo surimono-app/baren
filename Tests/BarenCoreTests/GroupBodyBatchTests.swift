@@ -111,13 +111,12 @@ final class GroupBodyBatchTests: XCTestCase {
     }
 
     func testCancellationStopsAtTheExistingReadCheckpoint() async throws {
-        let ready = AsyncStream<Void>.makeStream(), resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let engine = EngineJob(project: .memory(["main.tex": .text("")]))
             let tokens = (1...10).map { TeXToken(symbol: .character("A", 11), point: SourcePoint(file: "argument.tex", line: 1, column: $0)) }
             engine.frames = [TeXFrame(tokens)]
             engine.cancellationCheckAt = 3
-            ready.continuation.yield(()); ready.continuation.finish(); resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
             do { _ = try engine.groupBody(); XCTFail("Cancelled scanner completed") }
             catch is CancellationError {
                 XCTAssertEqual(engine.steps, 3)
@@ -125,8 +124,6 @@ final class GroupBodyBatchTests: XCTestCase {
                 XCTAssertEqual(engine.point, tokens[1].point)
             }
         }
-        for await _ in ready.stream { break }
-        task.cancel(); resume.signal()
         try await task.value
     }
 

@@ -98,20 +98,17 @@ final class ExpandedTailTests: XCTestCase {
     }
 
     func testCancellationIsCheckedBeforeTransfer() async throws {
-        let ready = AsyncStream<Void>.makeStream()
-        let resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let job = try Self.preparedTransferJob()
             job.cancellationCheckAt = Int.max
-            ready.continuation.yield(())
-            ready.continuation.finish()
-            resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
             var result: [TeXToken] = []
+            defer {
+                XCTAssertTrue(result.isEmpty)
+                XCTAssertEqual(job.frames.last?.cursor, 0)
+            }
             return try job.transferUnexpandedMacroBody(to: &result)
         }
-        for await _ in ready.stream { break }
-        task.cancel()
-        resume.signal()
         do { _ = try await task.value; XCTFail("Cancelled transfer completed") }
         catch is CancellationError { }
     }

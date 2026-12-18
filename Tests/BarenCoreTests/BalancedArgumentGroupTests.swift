@@ -670,7 +670,6 @@ final class BalancedArgumentGroupTests: XCTestCase {
     }
 
     func testCancellationIsCheckedBeforeAnArgumentCopy() async throws {
-        let ready = AsyncStream<Void>.makeStream(), resume = DispatchSemaphore(value: 0)
         let task = Task.detached {
             let engine = EngineJob(project: .memory(["main.tex": .text("")]))
             let point = SourcePoint(file: "input.tex", line: 1, column: 1)
@@ -683,12 +682,10 @@ final class BalancedArgumentGroupTests: XCTestCase {
                 TeXToken(symbol: .character("1", 12), point: point), close], optionalFirst: nil))
             _ = try engine.raw()
             engine.cancellationCheckAt = Int.max
-            ready.continuation.yield(()); ready.continuation.finish(); resume.wait()
+            withUnsafeCurrentTask { $0?.cancel() }
             do { _ = try engine.groupBody(); XCTFail("Cancelled argument copy completed") }
             catch is CancellationError { XCTAssertEqual(engine.frames.last?.cursor, 1) }
         }
-        for await _ in ready.stream { break }
-        task.cancel(); resume.signal()
         try await task.value
     }
     func testBalancedSegmentLookupHandlesLiteralGapsAndCursorRewinds() throws {
