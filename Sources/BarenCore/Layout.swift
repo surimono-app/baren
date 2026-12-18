@@ -3420,25 +3420,8 @@ struct ParagraphLayout {
         throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
         let cut = point.cut
         let index = pages.count - 1
-        // Save every suffix using the original cut before the helper's box
-        // changes any glyph, rule, paint or delayed-operation counts.
-        let remainingBoxes = Array(boxes.dropFirst(cut.boxes))
-        let remainingNativeLines = Array(nativeColumnLines.dropFirst(cut.nativeLines))
-        let remainingNativeNodes = Array(nativeColumnNodes.dropFirst(cut.nativeNodes))
-        let remainingPoints = breakHistory.suffix(after: cut)
-        let remainingRuns = Array(pages[index].runs.dropFirst(cut.runs))
-        let remainingRules = Array(pages[index].rules.dropFirst(cut.rules))
-        let remainingOrder = pages[index].paintOrder.map { Array($0.dropFirst(cut.painted)) }
-        let remainingAnchorOnlyOrder = pages[index].anchorOnlyPaintOrder
-        pages[index].paintOrder?.removeSubrange(cut.painted...)
-        let remainingAnchors = Array(pages[index].anchors.dropFirst(cut.anchors))
-        let remainingMarks = Array((runningMarks[index] ?? []).dropFirst(cut.marks))
-        runningMarks[index]?.removeSubrange(cut.marks...)
-        let remainingWrites = Array((pendingIO[index] ?? []).dropFirst(cut.writes))
+        var rebuiltDestinations: [String]?
         if let customOutput, !customOutput.returnedMaterial.isEmpty {
-            // The engine has rebuilt the complete suffix from original
-            // nodes, retaining each pending operation. Discard the old paint
-            // only after that ownership handoff has succeeded.
             guard let suffix = customOutput.contributionSuffix, carriedNotes.isEmpty else {
                 throw BarenError("Incomplete native contribution suffix after custom output")
             }
@@ -3450,19 +3433,17 @@ struct ParagraphLayout {
                 default: break
                 }
             }
-            guard rebuilt == remainingAnchors.map(\.id) else {
-                throw BarenError("The rebuilt contribution suffix lost or reordered a destination")
-            }
-            // Replay registers these names at their new positions.
-            anchorNames.subtract(rebuilt)
             guard customOutput.verticalPageSize > 0 else {
                 throw BarenError("Returned native output material requires a positive page goal")
             }
+            rebuiltDestinations = rebuilt
         }
-        pages[index].runs.removeSubrange(cut.runs...)
-        pages[index].rules.removeSubrange(cut.rules...)
-        pages[index].anchors.removeSubrange(cut.anchors...)
-        pendingIO[index]?.removeSubrange(cut.writes...)
+        let remainder = try ColumnRemainder(splitting: &pages[index],
+            marks: &runningMarks[index], writes: &pendingIO[index], after: cut,
+            boxes: boxes, history: breakHistory, nativeLines: nativeColumnLines,
+            nativeNodes: nativeColumnNodes, rebuiltDestinations: rebuiltDestinations)
+        // Replay registers these names at their new positions.
+        if let rebuiltDestinations { anchorNames.subtract(rebuiltDestinations) }
         // Native output packs the original rule nodes itself. Only the
         // stock painter consumes the provisional ink for this column.
         if nativeOutput == nil && customOutput == nil {
@@ -3490,8 +3471,7 @@ struct ParagraphLayout {
         let previousTop = top
         var carryOrigin: StockFootnoteCarryOrigin?
         if nativeOutput == nil, customOutput == nil, cut.boxes > 0, cut.footnotes == 0,
-           remainingBoxes.isEmpty, remainingWrites.isEmpty, remainingMarks.isEmpty, remainingAnchors.isEmpty,
-           remainingRuns.isEmpty, remainingRules.isEmpty, (remainingOrder?.isEmpty ?? true),
+           !remainder.hasMaterial,
            classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil, enclosingLayouts.isEmpty,
            !hasUnplacedFloats, inTextKinds.isEmpty, holdingInserts <= 0,
            carriedNotes.count == 1, let note = carriedNotes.first, !note.migratedFromLine,
@@ -3520,13 +3500,13 @@ struct ParagraphLayout {
             // An empty contribution list discards the page-local baseline below.
             // The surrounding vertical nest still owns its depth until another box,
             // rule or explicit assignment changes it. Unvbox only splices nodes.
-            if remainingBoxes.isEmpty { previousDepthOverride = savedPreviousDepth }
+            if remainder.boxes.isEmpty { previousDepthOverride = savedPreviousDepth }
             clearPageHistory()
             needPage = true
             if let customOutput, !customOutput.returnedMaterial.isEmpty {
                 nativeOutputReturnGeneration += 1
                 let retainedSuffix = customOutput.contributionSuffix ?? []
-                for id in remainingWrites { verticalIOFlex.removeValue(forKey: id) }
+                for id in remainder.writes { verticalIOFlex.removeValue(forKey: id) }
                 let pending = returnedOutputContributions.count - returnedOutputContributionIndex
                 guard customOutput.returnedMaterial.count + retainedSuffix.count <= 65_536 - pending else {
                     throw BarenError("Returned native output material limit exceeded")
@@ -3542,21 +3522,16 @@ struct ParagraphLayout {
             if recordsNativeColumnNodes {
                 nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
             }
-            guard !remainingBoxes.isEmpty || !remainingWrites.isEmpty || !remainingMarks.isEmpty
-                    || !remainingAnchors.isEmpty || !remainingRuns.isEmpty || !remainingRules.isEmpty
-                    || !(remainingOrder?.isEmpty ?? true) || !carriedNotes.isEmpty else {
+            guard remainder.hasMaterial || !carriedNotes.isEmpty else {
                 previousLine = nil
                 return nil
             }
             // Whatsits alone do not start a new page. Keep a carried prefix on
             // the contribution list until an actual box arrives; a later glue,
             // clearpage, or end of input must not manufacture an empty sheet.
-            if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
-               let prefix = try CarriedPagePrefix(rules: remainingRules, ruleOffset: cut.rules,
-                                                  order: remainingOrder, anchors: remainingAnchors,
-                                                  pageMarks: remainingMarks) {
+            if carriedNotes.isEmpty, let prefix = try remainder.leadingMaterial() {
                 restorePrefix(prefix, at: customPrefix.count)
-                nativeColumnNodes += remainingNativeNodes.filter { !$0.discardableAtPageTop }
+                nativeColumnNodes += remainder.nativeNodes.filter { !$0.discardableAtPageTop }
                 previousLine = nil
                 return nil
             }
@@ -3570,17 +3545,17 @@ struct ParagraphLayout {
             try ensurePage()
             let next = pages.count - 1
             let pagePrefix = currentCut()
-            let first = remainingBoxes.first
+            let first = remainder.boxes.first
             let horizontalOffset = left - previousLeft
             // A cut before topskip moves all the original vertical material,
             // including non-discardable leading space, to the following page.
             let offset = cut.boxes == 0 ? top - previousTop
                 : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
-            nativeColumnLines = remainingNativeLines.map { $0.offset(x: horizontalOffset, y: offset, page: next) }
+            nativeColumnLines = remainder.nativeLines.map { $0.offset(x: horizontalOffset, y: offset, page: next) }
             var nativePrefixDelta = recordsNativeColumnNodes ? customPrefix.count : 0
             if recordsNativeColumnNodes {
                 var beforeFirstBox = cut.boxes > 0
-                for node in remainingNativeNodes {
+                for node in remainder.nativeNodes {
                     if beforeFirstBox, node.discardableAtPageTop { nativePrefixDelta -= 1; continue }
                     if case .line(let line) = node {
                         if beforeFirstBox {
@@ -3606,21 +3581,21 @@ struct ParagraphLayout {
                     } else { nativeColumnNodes.append(node) }
                 }
             }
-            if let remainingOrder {
-                pages[next].trackPaintOrder(forAnchorsOnly: remainingAnchorOnlyOrder)
+            if let order = remainder.order {
+                pages[next].trackPaintOrder(forAnchorsOnly: remainder.anchorOnlyOrder)
                 let ruleOffset = pages[next].rules.count - cut.rules
                 let runOffset = pages[next].runs.count - cut.runs
-                pages[next].paintOrder?.append(contentsOf: remainingOrder.map {
+                pages[next].paintOrder?.append(contentsOf: order.map {
                     $0.rebased(runs: runOffset, rules: ruleOffset)
                 })
             }
-            pages[next].runs.append(contentsOf: remainingRuns.map { $0.offset(byX: horizontalOffset, y: offset) })
+            pages[next].runs.append(contentsOf: remainder.runs.map { $0.offset(byX: horizontalOffset, y: offset) })
             // Whatsits before the first carried box precede the new topskip.
             // TeX discards intervening leading glue while retaining those nodes;
             // moving them relative to the old box baseline would retain that glue.
-            let leadingRules = first.map { max(0, $0.start.rules - cut.rules) } ?? remainingRules.count
+            let leadingRules = first.map { max(0, $0.start.rules - cut.rules) } ?? remainder.rules.count
             var leadingVerticalIDs: Set<Int> = []
-            for (position, rule) in remainingRules.enumerated() {
+            for (position, rule) in remainder.rules.enumerated() {
                 if position < leadingRules, rule.positionedSpecialVerticalFlex != nil {
                     var placed = rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP)
                     placed.positionedSpecialVerticalFlex = PageFlex()
@@ -3633,25 +3608,25 @@ struct ParagraphLayout {
             }
             if cut.boxes > 0, let first {
                 let newFirstFlex = try topFlex()
-                let firstCarriedRule = pages[next].rules.count - remainingRules.count
-                for position in min(leadingRules, remainingRules.count)..<remainingRules.count {
+                let firstCarriedRule = pages[next].rules.count - remainder.rules.count
+                for position in min(leadingRules, remainder.rules.count)..<remainder.rules.count {
                     let index = firstCarriedRule + position
                     if let prefix = pages[next].rules[index].positionedSpecialVerticalFlex {
                         pages[next].rules[index].positionedSpecialVerticalFlex = prefix - first.cumulativeFlex + newFirstFlex
                     }
                 }
-                for rule in remainingRules {
+                for rule in remainder.rules {
                     if let id = rule.deferredIO, !leadingVerticalIDs.contains(id), let prefix = verticalIOFlex[id] {
                         verticalIOFlex[id] = prefix - first.cumulativeFlex + newFirstFlex
                     }
                 }
             }
-            pages[next].anchors.append(contentsOf: remainingAnchors.map { $0.offset(byX: horizontalOffset, y: offset) })
-            pendingIO[next, default: []].append(contentsOf: remainingWrites)
-            runningMarks[next, default: []].append(contentsOf: remainingMarks)
+            pages[next].anchors.append(contentsOf: remainder.anchors.map { $0.offset(byX: horizontalOffset, y: offset) })
+            pendingIO[next, default: []].append(contentsOf: remainder.writes)
+            runningMarks[next, default: []].append(contentsOf: remainder.marks)
             if let first {
                 let firstFlex = try cut.boxes == 0 ? first.cumulativeFlex : topFlex()
-                for var box in remainingBoxes {
+                for var box in remainder.boxes {
                     box.start = box.start.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
                     box.cumulativeFlex = box.cumulativeFlex - first.cumulativeFlex + firstFlex
                     box.baseline += offset
@@ -3681,7 +3656,7 @@ struct ParagraphLayout {
                     columnFootnotes[0].splitAfterBox = needsSplit ? position : nil
                 }
                 var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
-                for var candidate in remainingPoints {
+                for var candidate in remainder.points {
                     candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
                     let triggersOutput = recordBreak(candidate)
                     // TeX contributes material after the chosen break back to
