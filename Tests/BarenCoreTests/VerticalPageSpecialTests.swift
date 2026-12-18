@@ -120,6 +120,43 @@ final class VerticalPageSpecialTests: XCTestCase {
         XCTAssertEqual(tail.dviEmptyCatalogPuts, [1])
     }
 
+    func testNestedSpecialUsesTheActiveBindingAndStaysInItsBox() throws {
+        let definitions = #"\let\savedSpecial\special\def\sizePair{90mm,120mm}"#
+        let box = #"\setbox2=\vbox{\vbox{\savedSpecial{papersize=\sizePair}\hbox{N}}}"#
+        let discarded = try compile(box + #"\hbox{A}"#, preamble: definitions)
+        XCTAssertNil(discarded.pages.first?.mediaWidthSP)
+        XCTAssertEqual(discarded.pages.flatMap(\.runs).map(\.text).joined(), "A")
+        let shipped = try compile(box + #"\box2"#, preamble: definitions)
+        XCTAssertEqual(shipped.pages.first?.mediaWidthSP, texDimension("90mm"))
+        XCTAssertEqual(shipped.pages.first?.mediaHeightSP, texDimension("120mm"))
+        XCTAssertEqual(shipped.pages.flatMap(\.runs).map(\.text).joined(), "N")
+    }
+
+    func testPackedDispatcherAdmitsCounterAndRegisterBindingsOnlyInScope() throws {
+        let bindings = #"\countdef\tally=74\tally=11\relax\let\skipPage\newpage"#
+        let doc = try compile(#"""
+        \setbox7=\vbox{\setcounter{figure}{2}\tally=5\relax
+            \begingroup\advance\tally by3\relax\typeout{INNER:\number\tally}\endgroup
+            \typeout{BOX:\number\tally}\hbox{A}}
+        \typeout{OUTER:\number\tally/\arabic{figure}}\box7
+        """#, preamble: bindings)
+        XCTAssertEqual(doc.messages, ["INNER:8", "BOX:5", "OUTER:11/2"])
+        XCTAssertThrowsError(try compile(#"\vbox{\skipPage\hbox{B}}"#, preamble: bindings)) { error in
+            XCTAssertTrue(String(describing: error).contains(#"Unsupported material in a packed vbox: \skipPage"#),
+                          String(describing: error))
+        }
+    }
+
+    func testUnsupportedNestedSpecialAndCommandNeverDisappear() {
+        for (material, detail) in [(#"\special{unknown-payload}"#, #"\special (unknown-payload)"#),
+                                   (#"\unknowncommand"#, #"\unknowncommand"#)] {
+            XCTAssertThrowsError(try compile(#"\setbox0=\vbox{\vbox{"# + material + #"}}\hbox{A}"#)) { error in
+                XCTAssertTrue(String(describing: error).contains("Unsupported material in a packed vbox: " + detail),
+                              String(describing: error))
+            }
+        }
+    }
+
     func testNativeOutputRoutineCanReturnTheSourceColumnWithItsDeclarations() throws {
         let preamble = #"\newtoks\SavedOutput\SavedOutput=\output\output{\unvbox255}"#
         let doc = try compile(paper + view + catalog + #"\noindent A\newpage\output\SavedOutput"#, preamble: preamble)

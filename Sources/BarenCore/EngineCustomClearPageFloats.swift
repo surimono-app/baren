@@ -15,6 +15,22 @@ final class CustomClearPageSelection {
 }
 
 extension EngineJob {
+    func enterCustomFloatPage(at source: SourcePoint, kind: GroupKind, level: Int) throws {
+        guard let output = nativeCustomStandardOutput, isRunningNativeCustomOutput,
+              kind == .output, level == 0, !inTwoColumns else {
+            throw EngineDiagnostic(point: source, reason: "Unsupported material in a packed vbox: \\@opcol")
+        }
+        if !output.acceptsFloatPages {
+            if let queue = customClearPageSelection, queue.active {
+                guard !output.enteredColumn else { throw fail("Multiple text columns before deferred float output") }
+                try validateCustomWaitingQueues(queue, beforeSelection: true, at: source)
+            } else {
+                try requireEmptyCustomTextQueues(at: source)
+            }
+        }
+        output.enteredColumn = true
+    }
+
     func beginWaitingColumn(_ column: NativeColumnMaterial, in layout: inout ParagraphLayout,
                             emptyWrite: () throws -> PackedVerticalNode, at source: SourcePoint) throws {
         guard !column.waitingFloats.isEmpty else { return }
