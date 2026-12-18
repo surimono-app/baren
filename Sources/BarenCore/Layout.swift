@@ -2160,22 +2160,21 @@ struct ParagraphLayout {
         if horizontalMode {
             word.fragments.append(Fragment(mark: mark, text: "", source: source, link: nil, size: size, width: 0))
         } else if needPage || pages.isEmpty {
-            pendingMarks.append(mark)
+            if classDocument, case .anchor(let id) = mark {
+                pendingMarks.append(.leadingDestination(id, afterTopSpace: topSpacing))
+            } else {
+                pendingMarks.append(mark)
+            }
         } else {
             if let id = mark.deferredOperationID {
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
                 verticalIOFlex[id] = (boxes.last?.cumulativeFlex ?? PageFlex()) + bodyPosition.spacing.flex
                 placeMark(mark, at: left, y: bottom + bodyPosition.spacing.width)
-            } else if case .positionedSpecial = mark {
+            } else if mark.usesVerticalPosition {
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
                 placeMark(mark, at: left, y: bottom + bodyPosition.spacing.width)
                 pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex =
                     (boxes.last?.cumulativeFlex ?? PageFlex()) + bodyPosition.spacing.flex
-            } else if openFloat != nil, case .anchor = mark {
-                // A float packs a natural vertical list. A label following
-                // its caption sits below the entire last box and any glue.
-                let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
-                placeMark(mark, at: left, y: bottom + bodyPosition.spacing.width)
             } else {
                 placeMark(mark, at: left, y: bodyPosition.previousLine?.baseline ?? bodyPosition.y)
             }

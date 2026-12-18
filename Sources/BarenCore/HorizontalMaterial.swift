@@ -40,6 +40,15 @@ enum LayoutMark: Sendable {
     case anchor(String)
     case leadingDestination(String, afterTopSpace: Int64?)
 
+    // Both use a zero-ink carrier at the vertical cursor. A paragraph
+    // takes care of the inline case with the line's own baseline.
+    var usesVerticalPosition: Bool {
+        switch self {
+        case .positionedSpecial, .anchor: return true
+        default: return false
+        }
+    }
+
     var deferredOperationID: Int? {
         switch self {
         case .write(let id), .savePosition(let id): return id
