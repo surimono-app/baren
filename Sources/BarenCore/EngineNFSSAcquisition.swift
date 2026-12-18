@@ -650,10 +650,29 @@ extension EngineJob {
         return FontInstance(name: face.rawValue, size: request.sizeSP)
     }
 
+    func loadPackedTimesFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {
+        guard (kind == .vbox || kind == .vtop), !adjustment,
+              try isOriginalPackedTimesDefinitionLoader(token) else {
+            throw EngineDiagnostic(point: token.point,
+                                   reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
+        }
+        // A request in an enclosing box may have published an
+        // observable effect consumed in this new box. Reject only
+        // the cold loader, not unrelated warm or unobserved boxes.
+        if let earlier = verticalBoxLevels.lazy.compactMap(\.earlierEagerFontRequest).first {
+            throw fail("An earlier eager font request in a packed Times box is unsupported", at: earlier)
+        }
+        // The same loader used by the ordinary dispatcher, without
+        // that dispatcher's unrelated text and alignment bookkeeping.
+        try loadFontShape()
+        nfssBodyAcquisition?.hasRunPackedTimesLoader = true
+        verticalBoxLevels[level].usedPackedTimesLoader = true
+    }
+
     // Internal vertical lists use a narrower dispatcher than the main
     // interpreter. Admit the live loader only from the original grouped
     // definition of a verified Times cache miss, never a vbox file load.
-    func isOriginalPackedTimesDefinitionLoader(_ token: TeXToken) throws -> Bool {
+    private func isOriginalPackedTimesDefinitionLoader(_ token: TeXToken) throws -> Bool {
         func sameSourceToken(_ actual: TeXToken, _ expected: TeXToken) -> Bool {
             actual.symbol == expected.symbol && actual.point == expected.point &&
                 actual.protected == expected.protected && actual.frozenRelax == expected.frozenRelax

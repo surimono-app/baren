@@ -395,6 +395,37 @@ extension EngineJob {
         return depth
     }
 
+    // This is the fallback after vertical primitives and paragraph starts.
+    // Only these bindings and commands can use the ordinary interpreter.
+    private func canExecuteInVerticalBox(_ token: TeXToken, name: String) -> Bool {
+        if token.symbol.category == 1 || token.symbol.category == 2 { return true }
+        switch name {
+        case "begingroup", "endgroup", "bgroup", "egroup": return true
+        default: break
+        }
+        switch getMeaning(token) {
+        case .countRegister?, .dimensionRegister?, .skipRegister?, .muSkipRegister?,
+             .tokenRegister?, .japaneseFont?, .textFont?:
+            return true
+        default: break
+        }
+        if assignmentCommand(name).usesDispatcher(in: .verticalBox) { return true }
+        switch name {
+        case "begin", "end", "baren@openenv", "baren@envignore", "baren@endenv",
+             "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments",
+             "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments",
+             "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
+             "baren@afterindenttrue", "baren@afterindentfalse", "setcounter", "addtocounter":
+            return true
+        case "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",
+             "upshape", "itshape", "slshape", "scshape", "fontsize", "selectfont", "baren@fontrequest",
+             "fontencoding", "fontfamily", "fontseries", "fontshape", "baren@selectfontafterrequest",
+             "baren@nfssbodyloaded", "baren@nfssbodyselected", "baren@capturefixedtextfont", "baren@updatesize":
+            return true
+        default: return false
+        }
+    }
+
     func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false, completingAssignment: Bool = false,
                          insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
         let requested: HorizontalBoxWidth
@@ -441,22 +472,7 @@ extension EngineJob {
             case "setbox":
                 try executeNestedBoxAssignment(token)
             case "try@load@fontshape":
-                guard (kind == .vbox || kind == .vtop), !adjustment,
-                      try isOriginalPackedTimesDefinitionLoader(token) else {
-                    throw EngineDiagnostic(point: token.point,
-                                           reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
-                }
-                // A request in an enclosing box may have published an
-                // observable effect consumed in this new box. Reject only
-                // the cold loader, not unrelated warm or unobserved boxes.
-                if let earlier = verticalBoxLevels.lazy.compactMap(\.earlierEagerFontRequest).first {
-                    throw fail("An earlier eager font request in a packed Times box is unsupported", at: earlier)
-                }
-                // The same loader used by the ordinary dispatcher, without
-                // that dispatcher's unrelated text and alignment bookkeeping.
-                try loadFontShape()
-                nfssBodyAcquisition?.hasRunPackedTimesLoader = true
-                verticalBoxLevels[level].usedPackedTimesLoader = true
+                try loadPackedTimesFontShape(token, kind: kind, adjustment: adjustment, level: level)
             case "shipout":
                 try shipExplicitStoredBox(at: token.point)
             case "baren@standardoutputpage":
@@ -465,19 +481,7 @@ extension EngineJob {
                 guard kind == .output, level == 0 else { throw fail("Nested waiting float selection is unsupported") }
                 try checkWaitingSelection(at: token.point)
             case "baren@floatpageentry":
-                guard let output = nativeCustomStandardOutput, isRunningNativeCustomOutput,
-                      kind == .output, level == 0, !inTwoColumns else {
-                    throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: \\@opcol")
-                }
-                if !output.acceptsFloatPages {
-                    if let queue = customClearPageSelection, queue.active {
-                        guard !output.enteredColumn else { throw fail("Multiple text columns before deferred float output") }
-                        try validateCustomWaitingQueues(queue, beforeSelection: true, at: token.point)
-                    } else {
-                        try requireEmptyCustomTextQueues(at: token.point)
-                    }
-                }
-                output.enteredColumn = true
+                try enterCustomFloatPage(at: token.point, kind: kind, level: level)
             case "pdfdest" where engineProfile == .pdfTeX:
                 let id = try scanPDFDestination(at: token.point)
                 let sourcePDFBox = (kind == .vbox || kind == .vtop) && !adjustment
@@ -501,27 +505,8 @@ extension EngineJob {
                 let color = try pdfColorStackSpecial(at: token.point)
                 verticalBoxLevels[level].nodes.append(.color(color, token.point))
             case "special":
-                let payload = try specialPayload(at: token)
-                if payload.isEmpty {
-                    guard !isPackingRunningHead else {
-                        throw fail("An empty special in a running head is unsupported", at: token.point)
-                    }
-                    verticalBoxLevels[level].nodes.append(.positionedSpecial(.empty, token.point))
-                } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: token.point) {
-                    guard !isPackingRunningHead else {
-                        throw fail("A hyperref position in a running head is unsupported", at: token.point)
-                    }
-                    verticalBoxLevels[level].nodes.append(.positionedSpecial(.hyperref(value), token.point))
-                } else if let value = try pageSpecial(payload, at: token.point) {
-                    verticalBoxLevels[level].nodes.append(.pageSpecial(value))
-                } else if let instruction = try driverColorSpecial(payload, at: token.point) {
-                    verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
-                } else if let special = try PGFSpecial.parse(payload, at: token.point),
-                          case .object = special.body {
-                    verticalBoxLevels[level].nodes.append(.pgfDeclaration(special))
-                } else {
-                    throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: " + token.symbol.notation + " (" + String(payload.prefix(160)) + ")")
-                }
+                let node = try readPackedVerticalSpecial(token)
+                verticalBoxLevels[level].nodes.append(node)
             case "halign":
                 for node in try horizontalAlignment(at: token.point) {
                     verticalBoxLevels[level].contribute(node, interline: interlineGlue)
@@ -561,26 +546,11 @@ extension EngineJob {
                     verticalBoxLevels[level].nodes.append(.glue(fill.value))
                 } else if InternalVerticalMode.startsParagraph(category: token.symbol.category, name: name) {
                     try appendPackedParagraph(token, level: level)
-                } else if token.symbol.category == 1 || token.symbol.category == 2 || ["begingroup", "endgroup", "bgroup", "egroup"].contains(name) {
+                } else if canExecuteInVerticalBox(token, name: name) {
                     try execute(token)
                 } else {
-                    switch getMeaning(token) {
-                    case .countRegister?, .dimensionRegister?, .skipRegister?, .muSkipRegister?, .tokenRegister?, .japaneseFont?, .textFont?:
-                        try execute(token)
-                    default:
-                        if assignmentCommand(name).usesDispatcher(in: .verticalBox) ||
-                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
-                             "baren@afterindenttrue", "baren@afterindentfalse",
-                             "setcounter", "addtocounter",
-                             "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",
-                             "upshape", "itshape", "slshape", "scshape", "fontsize", "selectfont", "baren@fontrequest",
-                             "fontencoding", "fontfamily", "fontseries", "fontshape",
-                             "baren@selectfontafterrequest", "baren@nfssbodyloaded", "baren@nfssbodyselected", "baren@capturefixedtextfont", "baren@updatesize"].contains(name) {
-                            try execute(token)
-                        } else {
-                            throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
-                        }
-                    }
+                    throw EngineDiagnostic(point: token.point,
+                                           reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
                 }
             }
             guard verticalBoxLevels[level].nodes.count <= 65536 else { throw fail("Vertical box material limit exceeded") }

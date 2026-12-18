@@ -27,6 +27,34 @@ enum VerticalPageSpecial: Sendable {
 }
 
 extension EngineJob {
+    // A box retains the driver instruction, including its source,
+    // until the box is discarded or shipped.
+    func readPackedVerticalSpecial(_ token: TeXToken) throws -> PackedVerticalNode {
+        let payload = try specialPayload(at: token)
+        if payload.isEmpty {
+            guard !isPackingRunningHead else {
+                throw fail("An empty special in a running head is unsupported", at: token.point)
+            }
+            return .positionedSpecial(.empty, token.point)
+        } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: token.point) {
+            guard !isPackingRunningHead else {
+                throw fail("A hyperref position in a running head is unsupported", at: token.point)
+            }
+            return .positionedSpecial(.hyperref(value), token.point)
+        } else if let value = try pageSpecial(payload, at: token.point) {
+            return .pageSpecial(value)
+        } else if let instruction = try driverColorSpecial(payload, at: token.point) {
+            return .color(instruction, token.point)
+        } else if let special = try PGFSpecial.parse(payload, at: token.point),
+                  case .object = special.body {
+            return .pgfDeclaration(special)
+        } else {
+            let reason = "Unsupported material in a packed vbox: " + token.symbol.notation
+                + " (" + String(payload.prefix(160)) + ")"
+            throw EngineDiagnostic(point: token.point, reason: reason)
+        }
+    }
+
     func pageSpecial(_ payload: String, at source: SourcePoint) throws -> VerticalPageSpecial? {
         if let paper = try dviPaperSpecial(payload, at: source) {
             guard !isPackingRunningHead else {
