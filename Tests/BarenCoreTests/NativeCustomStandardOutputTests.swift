@@ -332,6 +332,45 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testLocalDisplayGlueDoesNotReplaceNormalSizeOrLeakIntoShipout() throws {
+        let tail = #"""
+        \abovedisplayskip 7\p@ \@plus 2\p@ \@minus 5\p@
+        \abovedisplayshortskip \z@ \@plus 3\p@
+        \belowdisplayskip \abovedisplayskip
+        \belowdisplayshortskip 4\p@ \@plus 3\p@ \@minus 3\p@
+        """#
+        func run(_ suffix: String, change: String = "", baseline: String = #"\@xipt"#) throws -> PageDocument {
+            let src = #"""
+            \documentclass{probe}\makeatletter
+            \renewcommand\normalsize{\@setfontsize\normalsize\@xpt\#(baseline)\#(suffix)}
+            \begin{document}
+            \normalsize
+            \typeout{Size=\number\baselineskip}
+            \abovedisplayskip 19pt
+            \noindent A\par\noindent B\par\#(change)\newpage
+            \typeout{After=\the\abovedisplayskip}
+            \noindent C\par\end{document}
+            """#
+            return try Baren.compile(entry: "main.tex", files: ["main.tex": src, "probe.cls": initial],
+                                     fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        let normal = try run(tail)
+        XCTAssertEqual(normal.pages.count, 2)
+        XCTAssertTrue(normal.messages.contains("Size=717619"))
+        XCTAssertTrue(normal.messages.contains("After=19.0pt"))
+        let other = try run(tail.replacingOccurrences(of: #"7\p@"#, with: #"6.125\p@"#), baseline: "{12.25}")
+        XCTAssertTrue(other.messages.contains("Size=802816"))
+        XCTAssertThrowsError(try run(tail + #"\typeout{extra}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("redefined normalsize"), "\($0)")
+        }
+        XCTAssertThrowsError(try run(tail, change: #"\def\@plus{minus}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("redefined @plus"), "\($0)")
+        }
+        XCTAssertThrowsError(try run(tail, change: #"\let\belowdisplayskip\parskip"#)) {
+            XCTAssertTrue(String(describing: $0).contains("normal-size parameters"), "\($0)")
+        }
+    }
+
     func testTwelvePointPreprintSizeUsesTheDeclaredBaselineAndRejectsExtraWork() throws {
         let normal = #"""
         \def\normalsize{%
