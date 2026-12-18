@@ -290,6 +290,48 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testLegacyOutputSizeUsesTheFourthArgumentAndLeavesTheOldFontSelectorUnexpanded() throws {
+        func run(_ body: String, beforePage: String = "", profile: BarenEngineProfile = .pdfTeX) throws -> PageDocument {
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \def\normalsize{\#(body)}
+            \def\ps@badge{\def\@oddhead{H\hfil}\def\@oddfoot{\hfil\thepage\hfil}}
+            \newtoks\SavedOutput\SavedOutput=\output\output{\@makecol\@outputpage}
+            \pagestyle{plain}\begin{document}\thispagestyle{badge}
+            \normalsize\noindent A\par\noindent B\par\#(beforePage)\newpage
+            \noindent C\par{\fontsize{9}{11}\selectfont\noindent D\par\newpage}%
+            \output\SavedOutput\end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+        }
+        let ten = #"\@setsize\normalsize{11pt}\xpt\@xpt"#
+        let twelve = #"\@setsize\normalsize{14pt}{\undefinedA\undefinedB}\@xiipt"#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (definition, points, secondLine) in [(ten, 10, 9_585_951), (twelve, 12, 9_782_559)] {
+                let pages = try run(definition, profile: profile).pages
+                XCTAssertEqual(pages.map { $0.runs.map(\.text).joined() }, ["HAB1", "CD2"])
+                let first = try XCTUnwrap(pages.first), second = try XCTUnwrap(pages.last)
+                XCTAssertEqual(first.runs.map(\.ySP), [6_571_295, 8_865_055, Int64(secondLine), 46_220_575])
+                let size = Int64(points * 65_536)
+                XCTAssertEqual(first.runs.map(\.sizeSP), [size, size, size, size])
+                XCTAssertEqual(second.runs.map(\.sizeSP), [size, 9 * 65_536, size])
+            }
+        }
+        for (change, diagnostic) in [
+            (#"\def\@setsize#1#2#3#4{\relax}"#, "redefined @setsize"),
+            (#"\def\@setfontsize#1#2#3{\relax}"#, "redefined @setfontsize"),
+            (#"\def\@xpt{14}"#, "redefined normalsize"),
+            (#"\def\normalsize{\@setsize\normalsize{11pt}{\relax\par}\@xpt}"#, "redefined normalsize"),
+            (#"\def\normalsize{\@setsize\normalsize{11pt}\outerfont\@xpt}\outer\def\outerfont{}"#, "redefined normalsize"),
+            (#"\def\normalsize{\@setsize\normalsize{11pt}\xpt\@xpt\typeout{Extra}}"#, "redefined normalsize")
+        ] {
+            XCTAssertThrowsError(try run(ten, beforePage: change)) {
+                XCTAssertTrue(String(describing: $0).contains(diagnostic), "\($0)")
+            }
+        }
+    }
+
     func testTwelvePointPreprintSizeUsesTheDeclaredBaselineAndRejectsExtraWork() throws {
         let normal = #"""
         \def\normalsize{%
