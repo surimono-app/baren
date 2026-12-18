@@ -28,6 +28,11 @@ final class PGFStandardPrologTests: XCTestCase {
             "}\\special{" + texPayload + "}}\\begin{document}A\\newpage B\\end{document}"
         let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
         XCTAssertEqual(document.dviPGFPrologs, [18, 18, 18, 18])
+        let mixed = source.replacingOccurrences(of: "background}{", with: "background}{X")
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": mixed],
+                                               fontProfile: .computerModern)) { error in
+            XCTAssertTrue(String(describing: error).contains("mixed driver declarations"))
+        }
         let bytes = try document.classicDVI()
         let needle = Data(payload.utf8)
         var offset = bytes.startIndex

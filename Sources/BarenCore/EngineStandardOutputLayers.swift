@@ -1,5 +1,21 @@
 // LaTeX-derived box grouping follows latex.ltx's shipout picture overlay.
 // See Notices/LaTeX-command-format.md for the original source and license.
+
+struct StandardShipoutLayers {
+    var background: BarenPage?
+    var foreground: BarenPage?
+
+    func compose(on page: inout BarenPage) {
+        if let background {
+            page.trackPaintOrder()
+            let body = (page.paintOrder ?? []).map { $0.rebased(runs: background.runs.count, rules: 0) }
+            page.paintOrder = (background.paintOrder ?? []) + body
+            page.runs.insert(contentsOf: background.runs, at: 0)
+        }
+        if let foreground { page.appendContents(of: foreground, x: 0, y: 0) }
+    }
+}
+
 extension EngineJob {
     private func standardOutputLayerTokens(_ source: String) throws -> [TeXToken] {
         var categories = TeXCategories()
@@ -23,8 +39,8 @@ extension EngineJob {
     }
 
     // Execute real box groups so assignments, mode tests and aftergroup keep
-    // their ordinary TeX lifetime. Only an empty painted list is admitted;
-    // this is not an implementation of arbitrary page overlay drawing.
+    // their ordinary TeX lifetime. Keep the shipped text separate from
+    // the page builder until headers, columns and footers are complete.
     func executeStandardOutputLayer(_ name: String, pageIndex: Int?) throws -> [Int] {
         let background = name == "shipout/background"
         let before = controlToken("@kernel@before@shipout@background")
@@ -52,7 +68,7 @@ extension EngineJob {
         guard !["pdfhorigin", "pdfvorigin", "pdfvariable"].contains(where: { isDefined(.control($0)) }) else {
             throw fail("A nonstandard backend origin in a standard shipout layer is unsupported")
         }
-        let page = try captureStandardOutputLayer {
+        var page = try captureStandardOutputLayer {
             let fuzz = state.dimensions["vfuzz", default: 6554]
             let badness = state.paragraph.verticalBadness
             // The original outer vbox suppresses packing warnings; its first
@@ -83,6 +99,7 @@ extension EngineJob {
             }
             return captured
         }
+        page.trackPaintOrder()
         var declarations: [Int] = []
         var seen: Set<Int> = []
         // Inspect only the final box list. Color instructions in discarded
@@ -90,6 +107,7 @@ extension EngineJob {
         // scope restores the incoming color and has no observable effect.
         var colorDepth = 0
         for step in page.paintOrder ?? [] {
+            if step.kind == "run" { continue }
             if step.kind == "colorPush" {
                 guard colorDepth < DVIColorStack.maximumDepth else { throw fail("Color stack limit in a shipout layer") }
                 colorDepth += 1
@@ -123,6 +141,18 @@ extension EngineJob {
         guard seen.count == page.rules.count else {
             throw fail("Painted or observable material in a standard shipout layer is unsupported")
         }
+        if !page.runs.isEmpty {
+            guard let pageIndex, page.rules.isEmpty else {
+                throw fail("Layer text requires a physical page without mixed driver declarations")
+            }
+            let origin = PageCoordinateOrigin.physicalOneInchSP
+            let x = origin + state.dimensions["hoffset", default: 0]
+            let y = origin + state.dimensions["voffset", default: 0]
+            page.runs = page.runs.map { $0.offset(byX: x, y: y) }
+            let slot: WritableKeyPath<StandardShipoutLayers, BarenPage?> = background ? \.background : \.foreground
+            guard shipoutLayers[pageIndex]?[keyPath: slot] == nil else { throw fail("Repeated shipout layer") }
+            shipoutLayers[pageIndex, default: StandardShipoutLayers()][keyPath: slot] = page
+        }
         // Exact setup declarations have no native painted output. Preserve
         // their shipped order (including duplicates) for classic DVI.
         return declarations
@@ -143,7 +173,7 @@ extension EngineJob {
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldGroupDepth = saved.count
-        pageProbe = try ParagraphLayout.start(profile: fontProfile, japaneseOutput: engineProfile.isJapanese)
+        pageProbe = try standardOutputLayerLayout(pageAnchor: pageAnchor)
         attachBoxPackingObserver()
         pageProbeIndex = firstEvent
         isPackingStandardOutputLayer = true
@@ -164,7 +194,7 @@ extension EngineJob {
         }
         guard state.dimensions == oldState.dimensions, state.numberedDimensions == oldState.numberedDimensions,
               state.glues == oldState.glues, state.paragraph == oldState.paragraph,
-              state.font.selections == oldState.font.selections,
+              state.font.hasSameNativeOutputState(as: oldState.font),
               state.spaceFactorCodes == oldState.spaceFactorCodes,
               state.boxes.keys.count == oldState.boxes.keys.count,
               state.boxes.allSatisfy({ key, box in
@@ -193,11 +223,30 @@ extension EngineJob {
         guard captured.writes.isEmpty, captured.rawWrites.isEmpty,
               let layout = pageProbe else { throw fail("Delayed I/O in a standard shipout layer is unsupported") }
         let page = try layout.storedBoxPage(captured, role: "body", allowNavigation: pageAnchor && engineProfile == .pdfTeX)
-        guard page.runs.isEmpty, page.anchors.isEmpty || (pageAnchor && engineProfile == .pdfTeX),
+        guard (!pageAnchor || page.runs.isEmpty), page.anchors.isEmpty || (pageAnchor && engineProfile == .pdfTeX),
               page.images?.isEmpty != false, page.paths?.isEmpty != false else {
             throw fail("Painted or observable material in a standard shipout layer is unsupported")
         }
         return page
+    }
+
+    // NFSS and font switches emit deltas. Initialize the separate box
+    // builder with the actual output-routine font and spacing.
+    @inline(never)
+    private func standardOutputLayerLayout(pageAnchor: Bool) throws -> ParagraphLayout {
+        var layout = try ParagraphLayout.start(profile: fontProfile, japaneseOutput: engineProfile.isJapanese)
+        guard !pageAnchor else { return layout }
+        try layout.consume(.fontFace(state.font.face))
+        try layout.consume(.fontSelection(sizeSP: state.dimensions["fontsize", default: 655360],
+                                          baselineSP: state.dimensions["baselineskip", default: 12 * 65536]))
+        try layout.consume(.spaceFactorCodes(state.spaceFactorCodes))
+        for (instance, parameters) in fontParameters {
+            for (number, value) in parameters {
+                try spend()
+                try layout.consume(.textFontParameter(instance.name, instance.size, number, value))
+            }
+        }
+        return layout
     }
 
     func checkStandardOutputLayerToken(_ token: TeXToken) throws {
@@ -216,10 +265,13 @@ extension EngineJob {
                 guard isPackingHyperrefPageAnchor && engineProfile == .pdfTeX else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
-            case .text(let text, _) where text.allSatisfy({ $0 == " " }):
-                // A delimiter left by a driver command can become interword
-                // glue. Let the normal builder measure it, even in an hbox.
-                break
+            case .text(let text, _):
+                let spaces = text.allSatisfy { $0 == " " }
+                guard spaces || (!isPackingHyperrefPageAnchor && pageProbe?.isPackingBoxText == true) else {
+                    throw fail("Unboxed text in a standard shipout layer is unsupported")
+                }
+            case .fontFace, .fontSelection:
+                guard !isPackingHyperrefPageAnchor else { throw fail("Font selection in a page anchor is unsupported") }
             case .colorSpecial:
                 break
             case .hyperrefSpecial, .penalty(10_000, _):

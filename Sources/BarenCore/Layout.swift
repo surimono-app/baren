@@ -508,6 +508,7 @@ struct ParagraphLayout {
         canCaptureExplicitOutput && pendingMarks.isEmpty && enclosingLayouts.isEmpty
     }
 
+    var isPackingBoxText: Bool { measuredBoxDepth > 0 || !horizontalBoxes.isEmpty }
     var currentSpaceFactor: Int? { horizontalMode ? spaceFactor : nil }
     private var horizontalMode = false
     private var resumesAfterDisplay = false
@@ -629,7 +630,8 @@ struct ParagraphLayout {
         textFaces = LayoutTextMetrics(regular: metrics, profile: profile)
     }
 
-    mutating func build(_ engine: EngineResult, fromEvent: Int = 0) throws -> PageDocument {
+    mutating func build(_ engine: EngineResult, fromEvent: Int = 0,
+                        composeLayers: ((inout [BarenPage]) throws -> Void)? = nil) throws -> PageDocument {
         firstLaTeXCaseConversionForTimes = engine.firstLaTeXCaseConversionForTimes
         outputHistory.prepareReplay(engine.pageOutput, liveHeads: packClassHead != nil,
                                     liveTops: makeColumnTopGlue != nil, liveSeparators: makeFootnoteSeparator != nil,
@@ -652,6 +654,9 @@ struct ParagraphLayout {
         }
         try flushFloatPages()
         try outputHistory.validateReplay()
+        // Only completed physical pages receive overlays. Include them in
+        // the ordinary glyph budget and apply ink in final paint order.
+        try composeLayers?(&pages)
         if textFaces.profile == .computerModern {
             var glyphBudget = 250_000
             for i in pages.indices { pages[i] = try expandStockText(in: pages[i], budget: &glyphBudget) }

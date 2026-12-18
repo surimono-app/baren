@@ -1342,8 +1342,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 123189,
-      "sha256": "e97d570403e4f48f736d2d2253b4232110b105850d188fca642aee7760919625",
+      "bytes": 123629,
+      "sha256": "d3ed16c601111335ba1e43b265fa6855086af05909c8dd7356ab60dccab6918c",
       "mode": "100644"
     },
     {
@@ -2308,8 +2308,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputLayers.swift",
-      "bytes": 14818,
-      "sha256": "67722dddd2ece9bfa2ecb65f53173f940c8024a602bdc3e30f32e419aa883515",
+      "bytes": 17467,
+      "sha256": "16358f4666745ab1b624292f7c1d8aff7a364db051941acc696c177b4f519a4d",
       "mode": "100644"
     },
     {
@@ -2800,8 +2800,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 379831,
-      "sha256": "e63a8100f664d5d9b9aa7a14defeef19c976c7f91d44903e498034d97e103250",
+      "bytes": 380182,
+      "sha256": "cdd162a256438a3d30915d72813ea9e91e5d94659392ecfc553d94f41734ee08",
       "mode": "100644"
     },
     {
@@ -5734,8 +5734,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ColorSpecialTests.swift",
-      "bytes": 10217,
-      "sha256": "2b99892f6cd695e1f4ce7d52b1810ab5f41f0b66ae390a540432927a69cc2a06",
+      "bytes": 10483,
+      "sha256": "b35a06e2bde98718b03e3fd13c8beb2a92438ba20b95f9098b4356104c5e23bd",
       "mode": "100644"
     },
     {
@@ -7516,8 +7516,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PGFStandardPrologTests.swift",
-      "bytes": 2397,
-      "sha256": "ca622bdb2428e04c3a572e2f531b906fa80e087476c597ccf84fef4c2e4ff8c0",
+      "bytes": 2772,
+      "sha256": "452840d1b7b60b3cfcf31dadffe508179bf20c59c5935b6b725b82bd70f1843e",
       "mode": "100644"
     },
     {
@@ -8008,8 +8008,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StandardOutputPageTests.swift",
-      "bytes": 13389,
-      "sha256": "72caf6c523299c0c7ee9fcaad5171c5662cbf4f7881f0243f9e393a6c6bf4b65",
+      "bytes": 15570,
+      "sha256": "dd6bbe9edc6187fec4990e5ce0c54e7aec9c2f66de109ca3325b34e69c7e91bb",
       "mode": "100644"
     },
     {
@@ -34072,8 +34072,8 @@
     },
     {
       "path": "Tests/Fixtures/standard-output-page/expected.json",
-      "bytes": 125908,
-      "sha256": "510e3a1f8996b85153c2829e557f2eae59c983de5cefff91d4bd1f38c88a831d",
+      "bytes": 125714,
+      "sha256": "cdf107d2bbfba3c1a65a9da0515725d16f322202a49aab0b6d572f4a36707a02",
       "mode": "100644"
     },
     {

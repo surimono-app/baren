@@ -3358,8 +3358,7 @@
         "exit": 0,
         "trace": [],
         "errors": []
-      },
-      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+      }
     },
     "layer-delayed-write.tex": {
       "sha256": "2b59441e9edb1e1a9ef027ce642c201bc6318da4227b980249ad7da9b22fe2f3",
@@ -3451,8 +3450,7 @@
         "exit": 0,
         "trace": [],
         "errors": []
-      },
-      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+      }
     },
     "layer-pgf-prologs.tex": {
       "sha256": "5060d36659535c7739c324024c01d715b5868b1606434a8a2ec89b8af46251f2",
