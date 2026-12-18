@@ -31,24 +31,10 @@ extension EngineJob {
         return token
     }
 
-    func scanLeaderGlue() throws -> TeXGlue {
-        let token = try expandedNonRelaxOperand("horizontal leader glue")
-        switch primitiveName(token) {
-        case "hskip": return try readGlue()
-        case "hfil", "hfilneg":
-            return .init(stretch: .init(amountSP: primitiveName(token) == "hfil" ? 65_536 : -65_536, order: 1))
-        case "hfill": return .init(stretch: .init(amountSP: 65_536, order: 2))
-        case "hss":
-            let fil = TeXGluePart(amountSP: 65_536, order: 1)
-            return .init(stretch: fil, shrink: fil)
-        default: throw EngineDiagnostic(point: token.point, reason: "Expected horizontal glue after a leader box")
-        }
-    }
-
     func appendStoredLeader(_ operand: TeXToken, alignment: LeaderAlignment, at source: SourcePoint) throws {
         // A void box leaves the following glue for ordinary processing.
         guard let box = try boxOperand(operand) else { return }
-        let glue = try scanLeaderGlue()
+        let glue = try scanLeaderGlue(.horizontal)
         emit(.beginHorizontalBox(.to(box.width), leader: true, source))
         try appendStoredBox(box, at: source)
         emit(.endHorizontalLeader(glue, alignment))

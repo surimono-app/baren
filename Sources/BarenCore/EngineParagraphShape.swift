@@ -50,7 +50,9 @@ extension EngineJob {
         }
         let companion = fontProfile == .computerModern && name.map { EncodedTextSymbol.named[$0] != nil || EncodedTextSymbol.composites.contains($0) } == true
         let table = name == "baren@begintabular" && pageProfileActive && !usesBuiltinDocumentClass
-        guard explicit || character || companion || table || ["char", "rule", "vrule", "discretionary", "-", "quad", "hskip", "hfil", "hfill", "hss", "hfilneg", "unhbox", "unhcopy", " ", "(", "href", "hyperlink"].contains(name) else { return false }
+        guard explicit || character || companion || table || FixedGlue(name, along: .horizontal) != nil ||
+              ["char", "rule", "vrule", "discretionary", "-", "quad", "hskip", "unhbox", "unhcopy", " ",
+               "(", "href", "hyperlink"].contains(name) else { return false }
         if pageProbeIndex == events.count, pageProbe?.currentSpaceFactor != nil { return false }
         try advanceLayoutProbe()
         guard pageProbe?.currentSpaceFactor == nil else { return false }

@@ -14,8 +14,8 @@ extension EngineJob {
         endgroup endinput endlinechar eqno errmessage escapechar everycr everydisplay everyeof everyhbox
         everymath everypar everyvbox exhyphenpenalty expandafter expanded fam fi finalhyphendemerits floatingpenalty font
         fontcharwd fontdimen fontname futurelet gdef global globaldefs glueexpr glueshrink glueshrinkorder gluestretch
-        gluestretchorder gluetomu badness halign hangafter hangindent hbadness hbox hfil hfill hfilneg
-        hfuzz hoffset holdinginserts hrule hsize hskip hss ht hyphenation hyphenchar hyphenpenalty if ifcase ifcat
+        gluestretchorder gluetomu badness halign hangafter hangindent hbadness hbox
+        hfuzz hoffset holdinginserts hrule hsize hskip ht hyphenation hyphenchar hyphenpenalty if ifcase ifcat
         ifcsname ifdefined ifdim ifeof iffalse iffontchar ifhbox ifhmode ifincsname ifinner ifmmode
         ifnum ifodd ifpdfprimitive iftrue ifvbox ifvmode ifvoid ifx ignorespaces immediate indent
         input inputlineno insert interlinepenalty jobname kern language lastbox lastkern lastskip lastnodetype lccode leaders cleaders xleaders
@@ -33,9 +33,10 @@ extension EngineJob {
         scriptstyle setbox sfcode skewchar skip skipdef spacefactor spaceskip span special splitmaxdepth splittopskip string
         tabskip textfont textstyle the thickmuskip thinmuskip time toks toksdef tolerance topskip tracinglostchars
         uccode uchyph underline unexpanded unhbox unhcopy unless unkern unpenalty unskip unvbox unvcopy uppercase
-        vadjust vbadness vbox vfil vfill vfilneg vfuzz voffset vrule vsize vskip vsplit vss vtop wd widowpenalty
+        vadjust vbadness vbox vfuzz voffset vrule vsize vskip vsplit vtop wd widowpenalty
         write xdef xspaceskip year
         """.split(whereSeparator: { $0.isWhitespace }).map(String.init)).union([" ", "/", "-"]).union(pdfAbsoluteConditionCodes.keys)
+        .union(FixedGlue.names)
         .union(PDFTeXMargins.names).union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)
 
     func isOriginalPrimitive(_ token: TeXToken) -> Bool {

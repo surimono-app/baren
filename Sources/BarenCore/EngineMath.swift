@@ -57,10 +57,6 @@ extension EngineJob {
         case "mkern":
             mathLastKernSP = try readDimension(mu: true)
             return muKern(mathLastKernSP)
-        case "hfil", "hfill", "hfilneg", "hss":
-            let fil = TeXGluePart(amountSP: command == "hfilneg" ? -65_536 : 65_536,
-                                  order: command == "hfill" ? 2 : 1)
-            return capture(TeXGlue(stretch: fil, shrink: command == "hss" ? fil : .init()), mu: false)
         case "hskip", "mskip":
             let mu = command == "mskip"
             return try capture(readGlue(mu: mu), mu: mu)
@@ -85,7 +81,8 @@ extension EngineJob {
             let thickness = command == "abovewithdelims" ? String(try readDimension()) + "sp " : ""
             return "\\" + command + " " + delimiters + thickness
         default:
-            return nil
+            guard let fill = FixedGlue(command, along: .horizontal) else { return nil }
+            return capture(fill.value, mu: false)
         }
     }
     private func effectiveMathCode(_ code: Int) -> Int {
