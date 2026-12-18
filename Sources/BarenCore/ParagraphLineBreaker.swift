@@ -78,11 +78,31 @@ struct ParagraphLineBreaker {
                 current.endsWithExplicitPenalty = next.endsWithExplicitPenalty
                 merged.append(current)
             }
+            if end < words.count, end > start, fontProfile == .computerModern,
+               words[end - 1].hyphenAdjustment != nil {
+                try applyHyphenKern(to: &merged[merged.count - 1])
+            }
             lineEnds.append(merged.count)
             start = end
         }
         words = merged
         return lineEnds
+    }
+
+    // The breaker shaped the pre-break spelling with its hyphen. Rejoin
+    // just the selected prefix (possibly after a previous cut in this word)
+    // before computing the kern. Keep the hyphen's own advance unchanged.
+    private func applyHyphenKern(to word: inout ParagraphWord) throws {
+        guard word.isAutomaticHyphen, let hyphen = word.hyphenAtBreak,
+              let last = word.fragments.last, !last.text.isEmpty else { return }
+        let face = try StockTextFace.select(last.font, at: last.size)
+        let joined = try face.shape(last.text + hyphen.text, at: last.size)
+        let kern = joined.width - last.width - hyphen.width
+        if kern != 0 {
+            word.fragments.append(Fragment(explicitKern: true, text: "", source: hyphen.source,
+                                           link: nil, size: hyphen.size, width: kern))
+            word.width += kern
+        }
     }
 
     // Materialise only the alternatives selected by the paragraph breaker.
