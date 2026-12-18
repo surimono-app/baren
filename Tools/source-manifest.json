@@ -628,8 +628,8 @@
     },
     {
       "path": "Notices/LaTeX-float-format.md",
-      "bytes": 3167,
-      "sha256": "e7d8add6a3ef217039546797a1c14bd2d118399c40d6ae44541eec481a7c2beb",
+      "bytes": 3436,
+      "sha256": "cbc1eb93919e3cf2b3cbf1a69d2de9f2f63c958d4b532f5e1b360eed632a4af6",
       "mode": "100644"
     },
     {
@@ -2680,8 +2680,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 387257,
-      "sha256": "4516f3990259029f05967dc90968a96500132d0d715d37502b48696a518e6691",
+      "bytes": 383520,
+      "sha256": "bc82089a02b33bf27175aa2d7e3031ef215a7390a326ba504fe8fff4e0262eb8",
       "mode": "100644"
     },
     {
@@ -3084,6 +3084,12 @@
       "path": "Sources/BarenCore/PhysicalPageMaterial.swift",
       "bytes": 5653,
       "sha256": "b219cd1ba0424f1ed8143fdd2936022d6e1f2084aa39f789b1e5b5027caf1c45",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/PlacedColumnFloats.swift",
+      "bytes": 5640,
+      "sha256": "fdf93ab6737d80de7cbb6e2e552f171d527727a13d55e24f969739f701a47570",
       "mode": "100644"
     },
     {
@@ -7342,8 +7348,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PendingColumnFloatsTests.swift",
-      "bytes": 4942,
-      "sha256": "ad9c97fe99e9a5f947c2e2e64a389a710e068b5fcffccda4c76c8891aff127c9",
+      "bytes": 9219,
+      "sha256": "9d472be70b506b2486173ed65541c8290da81c8a33f37e52552bfb162bf7fd08",
       "mode": "100644"
     },
     {

@@ -56,7 +56,7 @@ struct ParagraphLayout {
     private var packedColumnHeight: Int64 { assignedColumnHeight ?? bodyColumnHeight }
     private var roomBeforeReservations: Int64?
     private var currentColumnRoom: Int64 {
-        (roomBeforeReservations ?? bodyColumnHeight) - topReserve - bottomReserve
+        (roomBeforeReservations ?? bodyColumnHeight) - placedFloats.reservedHeight
     }
     var outputColumnDimensions: (height: Int64, room: Int64) {
         enclosingLayouts.last?.outputColumnDimensions ?? (packedColumnHeight, currentColumnRoom)
@@ -86,10 +86,10 @@ struct ParagraphLayout {
     private var outputFootnoteHeight: Int64 {
         guard placesFootnotes, let last = columnFootnotes.last else { return 0 }
         let lastDepth: Int64
-        if !japaneseOutput && !bottomFloats.isEmpty {
+        if !japaneseOutput && !placedFloats.bottom.isEmpty {
             // The last node no longer belongs to the insertion.
             lastDepth = 0
-        } else if !japaneseOutput && !topFloats.isEmpty {
+        } else if !japaneseOutput && !placedFloats.top.isEmpty {
             // @cflt unboxes the material again with the live maximum.
             lastDepth = min(last.unboxedDepth, maxDepth)
         } else {
@@ -262,7 +262,7 @@ struct ParagraphLayout {
         // The full-width argument to \twocolumn is an inner vertical list.
         // Its boxes must not enter the outer custom output page builder.
         guard capturingColumnHeading == nil, !horizontalMode, boxes.isEmpty, needPage || !hasBody,
-              topFloats.isEmpty, bottomFloats.isEmpty, columnFootnotes.isEmpty, !nativeSource.hasPending else { return false }
+              !placedFloats.hasMargins, columnFootnotes.isEmpty, !nativeSource.hasPending else { return false }
         return pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
     }
 
@@ -280,12 +280,12 @@ struct ParagraphLayout {
     var emptyCustomClearPageBlocker: String? { clearPageBlocker(allowDeferred: false) }
 
     private var pendingColumnFloats: PendingColumnFloats {
-        PendingColumnFloats(top: topFloats, bottom: bottomFloats, deferred: deferredFloats)
+        PendingColumnFloats(top: placedFloats.top, bottom: placedFloats.bottom, deferred: deferredFloats)
     }
 
     var canTransferDeferredFloats: Bool {
         needPage && columnWidth == nil && enclosingLayouts.isEmpty && pendingColumnFloats.canTransfer
-            && !lineMigrations.hasFloats && inTextKinds.isEmpty && clearPageBlocker(allowDeferred: true) == nil
+            && !lineMigrations.hasFloats && !placedFloats.hasInText && clearPageBlocker(allowDeferred: true) == nil
     }
 
     var deferredFloatDestinations: [String] { pendingColumnFloats.destinations }
@@ -583,31 +583,23 @@ struct ParagraphLayout {
     var admitInTextFloatRegister: ((NativeFloatRegister, [NativeFloatRegister]) throws -> Void)?
     var releaseStockFloatRegisters: (([NativeFloatRegister], [NativeFloatRegister]) throws -> Void)?
     var deferStockFloatRegister: ((NativeFloatRegister, SourcePoint) throws -> Void)?
-    private var inTextRegisters: [NativeFloatRegister] = []
+    private var placedFloats = PlacedColumnFloats()
     private var spanningTop: [TypesetFloat] = []
     var floatQueueOccupancy: FloatQueueOccupancy {
         enclosingLayouts.last?.floatQueueOccupancy ?? FloatQueueOccupancy(
-            top: !topFloats.isEmpty, bottom: !bottomFloats.isEmpty, spanningTop: !spanningTop.isEmpty)
+            top: !placedFloats.top.isEmpty, bottom: !placedFloats.bottom.isEmpty, spanningTop: !spanningTop.isEmpty)
     }
     private var spanningReserve: Int64 = 0
     private var spanningLimits: FloatColumnLimits?
     private var reconsiderSpanningFloats = false
-    private var inTextKinds: [Int64] = []
-    private var inTextFloatHeight: Int64 = 0
     private var floatGlues: [Int: TeXGlue] = [:]
-    private var topFloats: [TypesetFloat] = []
-    private var bottomFloats: [TypesetFloat] = []
     private var hasFloatingMaterial: Bool {
-        !inTextKinds.isEmpty || hasUnplacedFloats
+        placedFloats.hasInText || hasUnplacedFloats
     }
     private var hasUnplacedFloats: Bool {
         openFloat != nil || !pendingColumnFloats.isEmpty || !spanningTop.isEmpty
             || lineMigrations.hasFloats || firstColumn?.hasFloatingMaterial == true
     }
-    private var topReserve: Int64 = 0
-    private var bottomReserve: Int64 = 0
-    private var columnLimits: FloatColumnLimits?
-    private var consumedFloatQuotas = FloatQuotas()
     private var nextLimits: FloatColumnLimits?
     private var reconsiderFloats = false
     private var lastBodyDepth: Int64 = 0
@@ -873,7 +865,7 @@ struct ParagraphLayout {
         case let .spanningFloatLimits(limits):
             try updateSpanningLimits(limits)
         case let .floatColumnLimits(limits):
-            if columnLimits == nil { columnLimits = limits }
+            placedFloats.installIfNeeded(limits)
             nextLimits = limits
         case let .beginFloat(placement, point): try beginFloat(placement, point)
         case .endFloatBody:
@@ -2788,7 +2780,7 @@ struct ParagraphLayout {
     // or a bottom float instead consume that depth before their own glue.
     // Use the same body height to adjust the lines and place the floats.
     private func packedBodyHeight(_ last: PageBox?, at point: PageBreakPoint?, ifEmpty: Int64) -> Int64 {
-        if let last, !placesFootnotes && bottomFloats.isEmpty {
+        if let last, !placesFootnotes && placedFloats.bottom.isEmpty {
             return total(at: last) + (point?.widthFromBaseline ?? 0)
         }
         let body = last.map { $0.baseline + $0.depth - (top - firstBaselineOffset) } ?? ifEmpty
@@ -2806,7 +2798,7 @@ struct ParagraphLayout {
               point.cut.runs == frame.runs, point.cut.rules == frame.rules, point.cut.painted == frame.painted,
               point.cut.writes == frame.writes, point.cut.marks == frame.marks, point.cut.anchors == frame.anchors,
               point.trailingWidth == 0, point.contributedDepth == 0,
-              !hasUnplacedFloats, inTextKinds.isEmpty,
+              !hasUnplacedFloats, !placedFloats.hasInText,
               columnFootnotes.count == 1, let note = columnFootnotes.first,
               note.wholeStockInsertion != nil,
               let origin = note.stockCarry?.origin, origin.precedingSheet == shippedPages,
@@ -2936,10 +2928,10 @@ struct ParagraphLayout {
             try ColumnPacking.Footnotes(skip: $0, totalHeight: outputFootnoteHeight, notes: columnFootnotes)
         }
         let start = try ColumnSpan(columnTopGlue)
-        let above = try FloatListMetrics(topFloats, active: floatGlues)
-        let below = try FloatListMetrics(bottomFloats, active: floatGlues)
+        let above = try FloatListMetrics(placedFloats.top, active: floatGlues)
+        let below = try FloatListMetrics(placedFloats.bottom, active: floatGlues)
         let goal, height: Int64
-        if placesFootnotes || !topFloats.isEmpty || !bottomFloats.isEmpty {
+        if placesFootnotes || placedFloats.hasMargins {
             goal = packedColumnHeight
             // Both packing and margin placement see the same empty
             // clearpage box, including its frozen height and vfil.
@@ -3000,7 +2992,7 @@ struct ParagraphLayout {
         let transfersNotes = route == .helper && placesFootnotes
         let split = try NativeColumnSplit(at: selection, nodes: nativeColumnNodes, writes: pendingIO[index] ?? [],
             anchors: pages[index].anchors, frameAnchors: nativeFramePrefix?.anchors ?? 0,
-            inTextRegisters: inTextRegisters, transferredNotes: transfersNotes ? columnFootnotes : nil,
+            inTextRegisters: placedFloats.inTextRegisters, transferredNotes: transfersNotes ? columnFootnotes : nil,
             route: route)
         // The margin queues move into this output group. Waiting boxes
         // are only borrowed: the next column still owns their original
@@ -3213,7 +3205,7 @@ struct ParagraphLayout {
         customOutputAt = customOutput.customOutputAt
         // The live make-column program already returned the registers.
         // Do not release them again or charge their height to a later page.
-        resetInTextFloats()
+        placedFloats.clearInText()
         // fire_up changes the page list, not the surrounding vertical
         // nest's prev_depth. The routine has its own internal sentinel.
         previousDepthOverride = savedPreviousDepth
@@ -3238,8 +3230,7 @@ struct ParagraphLayout {
             // The standard routine unboxes the body and insertions, and
             // appends the selected margin floats as boxes. They all count
             // toward the final width, without resizing a float's contents.
-            var minimum = topFloats.reduce(Int64(0)) { max($0, $1.naturalWidth) }
-            minimum = bottomFloats.reduce(minimum) { max($0, $1.naturalWidth) }
+            var minimum = placedFloats.maximumMarginWidth
             if placesFootnotes {
                 minimum = max(minimum, packedSeparator.fixedWidth)
                 for note in columnFootnotes { minimum = max(minimum, note.insertion?.box.width ?? measure) }
@@ -3256,7 +3247,7 @@ struct ParagraphLayout {
         if nativeOutput == nil, customOutput == nil, cut.boxes > 0, cut.footnotes == 0,
            !remainder.hasMaterial,
            classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil, enclosingLayouts.isEmpty,
-           !hasUnplacedFloats, inTextKinds.isEmpty, holdingInserts <= 0,
+           !hasUnplacedFloats, !placedFloats.hasInText, holdingInserts <= 0,
            carriedNotes.count == 1, let material = carriedNotes.first?.wholeStockInsertion {
             carryOrigin = StockFootnoteCarryOrigin(register: material.register, boxID: material.box.id,
                 precedingSheet: shippedPages + 1, precedingBoxes: cut.boxes,
@@ -3429,7 +3420,7 @@ struct ParagraphLayout {
         case .columnHeight(let value):
             if enclosingLayouts.isEmpty { assignedColumnHeight = value }
         case .columnRoom(let value):
-            if enclosingLayouts.isEmpty { roomBeforeReservations = value + topReserve + bottomReserve }
+            if enclosingLayouts.isEmpty { roomBeforeReservations = value + placedFloats.reservedHeight }
         case .synchronizeFloatQuotas:
             if enclosingLayouts.isEmpty { try prepareFloatColumn() }
         case let .floatDefaults(top, bottom, total, resetCurrent):
@@ -3437,23 +3428,10 @@ struct ParagraphLayout {
                 nextLimits?.topCount = top
                 nextLimits?.bottomCount = bottom
                 nextLimits?.totalCount = total
-                if resetCurrent {
-                    columnLimits?.topCount = top
-                    columnLimits?.bottomCount = bottom
-                    columnLimits?.totalCount = total
-                }
+                if resetCurrent { placedFloats.setDefaultCounts(top: top, bottom: bottom, total: total) }
             }
         case .remainingFloatCount(let quota, let value):
-            if enclosingLayouts.isEmpty {
-                // Admission compares counts with cumulative limits. Preserve
-                // already placed floats; only change additional capacity.
-                let count = admittedFloatCount
-                switch quota {
-                case .top: columnLimits?.topCount = Int64(topFloats.count) + value
-                case .bottom: columnLimits?.bottomCount = Int64(bottomFloats.count) + value
-                case .total: columnLimits?.totalCount = Int64(count) + value
-                }
-            }
+            if enclosingLayouts.isEmpty { placedFloats.setRemaining(quota, to: value) }
         case .currentPageGoal(let value):
             if enclosingLayouts.isEmpty, !boxes.isEmpty || !columnFootnotes.isEmpty { pageGoal = value }
         case let .currentPageShrink(value, includingContributions):
@@ -3689,8 +3667,7 @@ struct ParagraphLayout {
             }
         }
         if !floatOnly, nativeColumnDimensions == nil, let releaseStockFloatRegisters {
-            let margins = (topFloats + bottomFloats).compactMap(\.placement.register)
-            try releaseStockFloatRegisters(inTextRegisters + margins, inTextRegisters)
+            try releaseStockFloatRegisters(placedFloats.registersForRelease, placedFloats.inTextRegisters)
         }
         let placedQueues = floatQueueOccupancy
         if placeMargins, !japaneseOutput {
@@ -3739,7 +3716,7 @@ struct ParagraphLayout {
             firstColumn = HeldPageColumn(page: pages.removeLast(), material: output, hasFloatingMaterial: containsFloats)
             resetColumnFloats()
             standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
-                columnDimensions: outputColumnDimensions, floatQuotas: initialFloatQuotas))
+                columnDimensions: outputColumnDimensions, floatQuotas: placedFloats.initialQuotas))
             return nil
         }
         firstColumn = nil
@@ -3785,7 +3762,7 @@ struct ParagraphLayout {
             reconsiderSpanningFloats = columnWidth != nil
             resetColumnFloats()
             standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
-                columnDimensions: outputColumnDimensions, floatQuotas: initialFloatQuotas))
+                columnDimensions: outputColumnDimensions, floatQuotas: placedFloats.initialQuotas))
         }
     }
 
@@ -3793,49 +3770,12 @@ struct ParagraphLayout {
         enclosingLayouts.last?.pendingFloatReservations ?? (reconsiderFloats && (reconsiderSpanningFloats || !deferredFloats.isEmpty))
     }
 
-    private var admittedFloatCount: Int {
-        topFloats.count + bottomFloats.count + inTextKinds.count
-    }
-
-    private var initialFloatQuotas: FloatQuotas? {
-        guard let limits = columnLimits else { return nil }
-        return FloatQuotas(top: limits.topCount, bottom: limits.bottomCount, total: limits.totalCount)
-    }
-
-    // Only the registers actually decremented by a placement are globally
-    // assigned. A forced (!) placement raises a spent quota to one first.
-    private mutating func consumeFloatQuota(_ margin: FloatQuota? = nil) {
-        guard var limits = columnLimits else { return }
-        if margin == .top {
-            limits.topCount = max(limits.topCount, Int64(topFloats.count))
-            consumedFloatQuotas.top = limits.topCount - Int64(topFloats.count)
-        }
-        if margin == .bottom {
-            limits.bottomCount = max(limits.bottomCount, Int64(bottomFloats.count))
-            consumedFloatQuotas.bottom = limits.bottomCount - Int64(bottomFloats.count)
-        }
-        limits.totalCount = max(limits.totalCount, Int64(admittedFloatCount))
-        consumedFloatQuotas.total = limits.totalCount - Int64(admittedFloatCount)
-        columnLimits = limits
-    }
-
     private mutating func resetColumnFloats() {
-        consumedFloatQuotas = FloatQuotas()
         assignedColumnHeight = nil
         roomBeforeReservations = nil
-        columnLimits = columnWidth == nil ? nextLimits : nextLimits?.forColumn(height: bodyColumnHeight)
-        topFloats.removeAll(keepingCapacity: true)
-        bottomFloats.removeAll(keepingCapacity: true)
-        resetInTextFloats()
-        topReserve = 0
-        bottomReserve = 0
+        let limits = columnWidth == nil ? nextLimits : nextLimits?.forColumn(height: bodyColumnHeight)
+        placedFloats.reset(limits: limits)
         reconsiderFloats = true
-    }
-
-    private mutating func resetInTextFloats() {
-        inTextKinds.removeAll(keepingCapacity: true)
-        inTextRegisters.removeAll(keepingCapacity: true)
-        inTextFloatHeight = 0
     }
 
     private var physicalColumnLeft: Int64 {
@@ -3853,7 +3793,7 @@ struct ParagraphLayout {
         try PhysicalPageLimit.check(after: pages.count)
         pages.append(BarenPage(widthSP: paperWidth, heightSP: paperHeight))
         let defaultGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset))
-        columnPackingGoal = defaultGoal - topReserve - bottomReserve - footnoteReserve
+        columnPackingGoal = defaultGoal - placedFloats.reservedHeight - footnoteReserve
         pageGoal = verticalPageSize.map { $0 - footnoteReserve } ?? columnPackingGoal
         activeMaxDepth = maxDepth
         bodyPosition.y = top
@@ -6233,7 +6173,7 @@ extension ParagraphLayout {
             box.nativeBox = NativeFloatBox(children: nativeColumnNodes, height: height,
                 source: source, operations: box.writes, register: register)
         }
-        let waiting = enclosing.deferredFloats.count + enclosing.topFloats.count + enclosing.bottomFloats.count
+        let waiting = enclosing.deferredFloats.count + enclosing.placedFloats.marginCount
         guard waiting < 1024 else { throw BarenError("Too many pending floats") }
         // @endfloatbox closes an actual natural vbox. A following special
         // output may change the observation again while admitting the float.
@@ -6334,7 +6274,7 @@ extension ParagraphLayout {
         // With a held page the first special penalty set vsize to
         // maxdimen. With no boxes that penalty was discarded.
         let specialGoal: Int64 = !boxes.isEmpty
-            ? 1_073_741_823 : verticalPageSize ?? (bodyColumnHeight - topReserve - bottomReserve)
+            ? 1_073_741_823 : verticalPageSize ?? (bodyColumnHeight - placedFloats.reservedHeight)
         advanceFloatMarks(laterMarks: laterMarks)
         let p = box.placement
         if p.spanning {
@@ -6361,7 +6301,7 @@ extension ParagraphLayout {
             standardOutputTransitions.append(StandardOutputTransition(penalty: verticalCall ? -10_003 : -10_002,
                                                                       ships: false, writes: []))
         }
-        switch admission(for: box).incoming(natural: natural, inTextHeight: inTextFloatHeight) {
+        switch admission(for: box).incoming(natural: natural, inTextHeight: placedFloats.inTextHeight) {
         case .here:
             return try placeHere(box, following: preceding, priorBottom: priorBottom,
                                  verticalCall: verticalCall, specialGoal: specialGoal)
@@ -6398,15 +6338,10 @@ extension ParagraphLayout {
         // A here-float consumes the heading's no-break state just as the
         // kernel's addtocurcol does before appending the float box.
         cancelHeadingIndentSuppression()
-        inTextKinds.append(p.type)
-        consumeFloatQuota()
         if let register = p.register {
-            try admitInTextFloatRegister?(register, inTextRegisters)
-            inTextRegisters.append(register)
+            try admitInTextFloatRegister?(register, placedFloats.inTextRegisters)
         }
-        // The kernel adds the box and both intextsep skips to
-        // @textfloatsheight before admitting the next float in this column.
-        inTextFloatHeight += box.height + 2 * p.inTextSep.widthSP
+        placedFloats.placeInText(box)
         // The output routine inserts the box between lines but preserves the
         // outer paragraph's prevdepth, including across an explicit page break.
         bodyPosition.previousLine = (bottom - lastBodyDepth, lastBodyDepth, verticalCall ? paragraphSkip : 0)
@@ -6435,41 +6370,28 @@ extension ParagraphLayout {
     private func admission(for box: TypesetFloat) -> FloatAdmission {
         let p = box.placement
         let minimum = columnWidth == nil ? p.minimumText : bodyColumnHeight * p.minimumTextRatio / 65536
-        return FloatAdmission(placement: p, height: box.height, limits: columnLimits ?? p.nextColumn,
-            available: currentColumnRoom - footnoteReserve, minimumText: minimum,
-            totalCount: admittedFloatCount, topCount: topFloats.count, bottomCount: bottomFloats.count,
-            topReserve: topReserve, bottomReserve: bottomReserve,
-            queued: deferredFloats.contains { $0.placement.type == p.type }, inText: inTextKinds.contains(p.type),
-            atBottom: bottomFloats.contains { $0.placement.type == p.type })
+        return placedFloats.admission(for: box, available: currentColumnRoom - footnoteReserve,
+                                      minimumText: minimum, queued: deferredFloats.contains { $0.placement.type == p.type })
     }
 
     private mutating func reserve(_ box: TypesetFloat, at margin: FloatAdmission.Margin) {
-        switch margin {
-        case .top(let topGap):
-            topFloats.append(box)
-            consumeFloatQuota(.top)
-            topReserve += topGap + box.height
-        case .bottom(let bottomGap):
-            bottomFloats.append(box)
-            if classDocument {
-                // In the 2024-11-01 kernel, @addtobot globally sets maxdepth
-                // to zero only on admission. @makecol restores @maxdepth.
-                maxDepth = 0
-                standardOutputTransitions.append(StandardOutputTransition(
-                    penalty: nil, ships: false, writes: [], resetsBottomFloatDepth: true))
-            }
-            consumeFloatQuota(.bottom)
-            bottomReserve += bottomGap + box.height
+        placedFloats.reserve(box, at: margin)
+        if classDocument, case .bottom = margin {
+            // In the 2024-11-01 kernel, @addtobot globally sets maxdepth
+            // to zero only on admission. @makecol restores @maxdepth.
+            maxDepth = 0
+            standardOutputTransitions.append(StandardOutputTransition(
+                penalty: nil, ships: false, writes: [], resetsBottomFloatDepth: true))
         }
         if !needPage {
-            pageGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset)) - topReserve - bottomReserve - footnoteReserve
+            pageGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset)) - placedFloats.reservedHeight - footnoteReserve
             columnPackingGoal = pageGoal
             breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes)
         }
     }
 
     private mutating func placeMarginalFloats(at page: Int, breakPoint: PageBreakPoint?) throws {
-        let topBoxes = topFloats, bottomBoxes = bottomFloats
+        let topBoxes = placedFloats.top, bottomBoxes = placedFloats.bottom
         guard !topBoxes.isEmpty || !bottomBoxes.isEmpty else { return }
         let body = pages[page]
         var placed = BarenPage(widthSP: body.widthSP, heightSP: body.heightSP)
@@ -6537,7 +6459,7 @@ extension ParagraphLayout {
         }
         reconsiderSpanningFloats = false
         reserveSpanningFloats()
-        columnLimits = nextLimits?.forColumn(height: bodyColumnHeight)
+        placedFloats.updateAfterSpanning(nextLimits, height: bodyColumnHeight)
     }
 
     private mutating func prepareFloatColumn() throws {
@@ -6560,7 +6482,7 @@ extension ParagraphLayout {
             }
             // A room assignment in the source *after* the prior output
             // must not create a column before the next float is admitted.
-            let placed = !topFloats.isEmpty || !bottomFloats.isEmpty
+            let placed = placedFloats.hasMargins
             if placed || !spanningTop.isEmpty || columnHeading != nil {
                 if placed { try recordFloatPlacement() }
                 try ejectCrowdedFloatColumn()
@@ -6583,10 +6505,9 @@ extension ParagraphLayout {
             if depthChanged { breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes) }
         } else { restoreFloatColumnGoal() }
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
-            columnDimensions: outputColumnDimensions, floatQuotas: consumedFloatQuotas,
+            columnDimensions: outputColumnDimensions, floatQuotas: placedFloats.takeConsumedQuotas(),
             verticalSizeOverride: crowdedGoal,
             clearsHeadingNoBreak: clearsHeadingNoBreak))
-        consumedFloatQuotas = FloatQuotas()
         try finishStandardOutput(closeEntry: false)
     }
 
@@ -6662,11 +6583,7 @@ extension ParagraphLayout {
         // right partner, after which the clearpage routine runs again.
         repeat {
             try prepareFloatColumn()
-            deferredFloats = topFloats + bottomFloats + deferredFloats
-            topFloats.removeAll(keepingCapacity: true)
-            bottomFloats.removeAll(keepingCapacity: true)
-            topReserve = 0
-            bottomReserve = 0
+            deferredFloats = placedFloats.takeMargins() + deferredFloats
             while let group = selectFloatPage(forced: true) {
                 try shipFloatPage(group, resolvedMarks: heldMarks)
                 try prepareSpanningPage()
@@ -6782,7 +6699,7 @@ extension ParagraphLayout {
                     height += addition
                 } else { rejected.insert(kind) }
             }
-            let limits = (spanning ? spanningLimits : columnLimits) ?? p.nextColumn
+            let limits = (spanning ? spanningLimits : placedFloats.limits) ?? p.nextColumn
             if forced || height > limits.floatPageMinimum { return group }
             blocked.insert(p.type)
         }
