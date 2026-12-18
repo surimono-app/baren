@@ -139,7 +139,10 @@ struct ParagraphWord: Sendable {
     }
 
     var trailingGlue: TeXGlue? {
-        if let last = fragments.last { return last.flexGlue }
+        if let last = fragments.last {
+            guard let glue = last.flexGlue, !endsInPackedBox else { return nil }
+            return glue
+        }
         if leadingEndsInKern { return nil }
         return additionalLeading.last ?? (hasLeadingGap ? leadingGlue : nil)
     }

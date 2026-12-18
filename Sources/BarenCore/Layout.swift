@@ -896,13 +896,13 @@ struct ParagraphLayout {
             if word.endsInPackedBox { break }
             if word.fragments.last?.horizontalPenalty != nil {
                 word.fragments.removeLast()
-                lastHorizontalGlue = word.exposedTrailingGlue
+                lastHorizontalGlue = word.trailingGlue
             // Removing a retained hbox tail must not also remove an older
             // paragraph penalty after an unhbox empties the current word.
             } else if hasTrailingParagraphPenalty {
                 word = words.removeLast()
                 word.clearParagraphPenalty()
-                lastHorizontalGlue = word.exposedTrailingGlue
+                lastHorizontalGlue = word.trailingGlue
             }
         case .removeLastKern(let point):
             guard horizontalMode else {
@@ -911,7 +911,7 @@ struct ParagraphLayout {
             try settleStockGlyphs()
             switch try word.removeLastKern(at: point) {
             case .fragment:
-                lastHorizontalGlue = word.exposedTrailingGlue
+                lastHorizontalGlue = word.trailingGlue
                 nextTextStartsFragment = true
             case .leading: lastHorizontalGlue = word.trailingGlue
             case .none: break
@@ -928,42 +928,12 @@ struct ParagraphLayout {
                 }
                 break
             }
-            if let last = word.fragments.last, last.flexGlue != nil {
-                let prefix = word.leaderPrefixExtents.removeValue(forKey: word.fragments.count - 1)
-                word.width -= last.width
-                word.fragments.removeLast()
-                if last.japaneseSpacingAdjustment && !last.automaticJapaneseGlue,
-                   word.fragments.last?.japanese != nil, word.fragments.last?.endsJapaneseBox == false {
-                    // Unboxing exposes the actual JFM node. Removing it
-                    // must also suppress its regeneration on the next pack.
-                    word.fragments[word.fragments.count - 1].suppressesTrailingJFM = true
-                }
-                if let prefix {
-                    word.height = prefix.height
-                    word.depth = prefix.depth
-                } else if last.verticalRule != nil || last.leader != nil {
-                    let height = (last.verticalRule?.height ?? last.leader?.height ?? 0) - last.shiftedBaselineSP
-                    let depth = (last.verticalRule?.depth ?? last.leader?.depth ?? 0) + last.shiftedBaselineSP
-                    // Removing a shorter leader cannot change either maximum.
-                    // Zero dimensions also cannot lower the nonnegative extent.
-                    if (height > 0 && height >= word.height) || (depth > 0 && depth >= word.depth) {
-                        try recomputeHorizontalExtents()
-                    }
-                }
-            } else if word.fragments.isEmpty, lastHorizontalGlue != nil {
+            if word.fragments.isEmpty, lastHorizontalGlue != nil {
                 if !word.additionalLeading.isEmpty { word.additionalLeading.removeLast() }
-                else {
-                    word.clearLeadingGap()
-                }
+                else { word.clearLeadingGap() }
                 if horizontalBoxes.isEmpty { try undoRemovedGlueBreak() }
-            } else if !horizontalBoxes.isEmpty, let last = word.fragments.last,
-                      !last.endsJapaneseBox, let glyph = last.japanese,
-                      case .glue? = try glyph.font.pairAdjustment(from: glyph.code, to: 0) {
-                // pTeX has already appended the trailing JFM glue when
-                // \unskip arrives. We compute it later during packing.
-                // Suppress only this side of the pair, retaining the
-                // character for automatic mixed-script spacing.
-                word.fragments[word.fragments.count - 1].suppressesTrailingJFM = true
+            } else {
+                try word.removeTrailingGlue(insideBox: !horizontalBoxes.isEmpty, using: textFaces)
             }
             lastHorizontalGlue = word.trailingGlue
         default: throw BarenError("Unexpected layout event in consumeTailRemoval")
@@ -3948,48 +3918,9 @@ struct ParagraphLayout {
         word.packedSpans = word.packedSpans.filter { $0.key < start }
         word.leaderPrefixExtents = word.leaderPrefixExtents.filter { $0.key < start }
         word.width -= content.width
-        try recomputeHorizontalExtents()
+        try word.recomputeHorizontalExtents(using: textFaces)
         nextTextStartsFragment = true
         lastHorizontalGlue = word.trailingGlue
-    }
-
-    private mutating func recomputeHorizontalExtents() throws {
-        word.leaderPrefixExtents.removeAll()
-        word.height = 0
-        word.depth = 0
-        word.boxNestingDepth = 0
-        var index = 0
-        while index < word.fragments.count {
-            if let span = word.packedSpans[index] {
-                word.height = max(word.height, span.height)
-                word.depth = max(word.depth, span.depth)
-                word.boxNestingDepth = max(word.boxNestingDepth, (span.raw?.boxNestingDepth ?? 0) + 1)
-                index += span.count
-                continue
-            }
-            let fragment = word.fragments[index]
-            var height: Int64 = 0, depth: Int64 = 0
-            if let glyph = fragment.encodedGlyph { height = glyph.height; depth = glyph.depth }
-            else if let japanese = fragment.japanese {
-                let metric = try japanese.font.metrics().dimensions(of: japanese.font.metricCode(japanese.code), at: japanese.font.sizeSP)
-                height = metric.heightSP; depth = metric.depthSP
-            } else if let leader = fragment.leader { height = leader.height; depth = leader.depth }
-            else if let box = fragment.formula?.box { height = box.ascentSP; depth = box.descentSP }
-            else if let rule = fragment.verticalRule { height = rule.height ?? 0; depth = rule.depth ?? 0 }
-            else if !fragment.text.isEmpty {
-                let tfm = try textFaces.metrics(for: fragment.font, at: fragment.size)
-                let slots = try textFaces.profile == .computerModern
-                    ? StockTextFace.select(fragment.font, at: fragment.size).shape(fragment.text, at: fragment.size).glyphs.map(\.slot)
-                    : Array(fragment.text.utf8)
-                for slot in slots {
-                    height = max(height, tfm.height(of: slot, at: fragment.size) ?? 0)
-                    depth = max(depth, tfm.depth(of: slot, at: fragment.size) ?? 0)
-                }
-            }
-            word.height = max(word.height, height - fragment.shiftedBaselineSP)
-            word.depth = max(word.depth, depth + fragment.shiftedBaselineSP)
-            index += 1
-        }
     }
 
     private mutating func unpackHorizontalBox(_ id: Int, writes: [Int: Int], at point: SourcePoint) throws {
@@ -4093,7 +4024,7 @@ struct ParagraphLayout {
             word.width += content.width
             word.height = max(word.height, content.height)
             word.depth = max(word.depth, content.depth)
-            lastHorizontalGlue = word.exposedTrailingGlue
+            lastHorizontalGlue = word.trailingGlue
         }
         nextTextStartsFragment = true
         ignoreFollowingSpaces = false
