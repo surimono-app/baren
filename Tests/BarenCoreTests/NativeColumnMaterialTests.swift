@@ -113,6 +113,36 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertLessThan(emptyWrite, topSkip)
     }
 
+    func testHeadingClearRecordsItsFirstBoxBeforeTheBreakForReplay() throws {
+        let preamble = #"""
+        \textwidth=180pt\textheight=144pt\parskip=0pt\parindent=0pt
+        \skip\footins=8pt \dimen\footins=85pt \count\footins=1000
+        \def\footnoterule{\kern-3pt\hrule width22pt height1pt\kern2pt}
+        \flushbottom\makeatletter\def\@texttop{\vskip4pt plus1fill}\makeatother
+        """#
+        for vertical in [true, false] {
+            let mode = vertical ? "" : #"\noindent"#
+            let source = #"\twocolumn[H]\insert\footins{\hbox{Ng\write16{NOTE=\thepage}}}"#
+                + mode + #"\clearpage\noindent Z\par"#
+            var replay: PageDocument?
+            let (_, live) = try capture(source, preamble: preamble) { result in
+                let boxes = result.events.indices.filter {
+                    if case .emptyBox = result.events[$0] { return true }
+                    return false
+                }
+                XCTAssertEqual(boxes.count, vertical ? 1 : 0)
+                if let index = boxes.first {
+                    guard case .pageBreak? = result.events.dropFirst(index + 1).first else {
+                        return XCTFail("Expected the empty hbox before newpage")
+                    }
+                }
+                replay = try self.replayStockCarry(result)
+            }
+            XCTAssertEqual(live.messages.filter { $0.hasPrefix("NOTE=") }, ["NOTE=1"])
+            try assertSamePages(live, XCTUnwrap(replay))
+        }
+    }
+
     func testInsertionOnlyClearKeepsThePhysicalColumnAndReplaysItsOwnBox() throws {
         let preamble = #"""
         \makeatletter\let\kernelcolumn\@makecol

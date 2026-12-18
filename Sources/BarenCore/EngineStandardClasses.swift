@@ -469,6 +469,15 @@ extension EngineJob {
         }
     }
 
+    // Record the actual empty hbox in the event stream before newpage.
+    // Checking after the paragraph flush loses the distinction between
+    // an insertion in vertical mode and one followed by an empty \noindent.
+    private func prepareHeadingClear(at source: SourcePoint) throws {
+        guard document, tracksColumnShipouts, state.customOutputAt == nil else { return }
+        try advanceLayoutProbe()
+        if pageProbe?.needsHeadingBoxBeforeClear == true { emit(.emptyBox(source)) }
+    }
+
     func performPageBreak(_ command: TeXToken) throws {
         if command.symbol.name == "cleardoublepage" { try checkColumnClearpageMeaning() }
         if explicitOutput.hasPending {
@@ -478,6 +487,7 @@ extension EngineJob {
         if document && pageProfileActive { emit(.floatColumnLimits(try floatColumnLimits())) }
         cancelHeadingEveryPar()
         let name = command.symbol.name
+        if name != "newpage" { try prepareHeadingClear(at: command.point) }
         if name != "newpage", try state.customOutputAt != nil || needsLiveColumnStart() {
             // Resolve earlier contributions before the two adjacent output
             // penalties can share registers. No unrelated newpage may borrow
@@ -526,6 +536,7 @@ extension EngineJob {
         if heading != nil, !document { throw fail("Full-width column heading before document body") }
         if document {
             cancelHeadingEveryPar()
+            try prepareHeadingClear(at: point)
             emitPageBreak(.columnSwitch(toTwo: two))
         }
         try flushCurrentOutput(at: point)

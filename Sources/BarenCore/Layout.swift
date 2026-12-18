@@ -668,7 +668,7 @@ struct ParagraphLayout {
             // No following box can trigger shipout of this returned list.
             _ = try takeHeldInsertions()
         } else {
-            try finishPage()
+            try finishPage(.clearPage)
         }
         guard !nativeSource.hasPending else {
             throw BarenError("Unprocessed native source contributions at document completion")
@@ -1407,7 +1407,7 @@ struct ParagraphLayout {
         cancelHeadingIndentSuppression()
         try flush()
         horizontalMode = false
-        let penalty = try finishPage(waitForFirstBox: true)
+        let penalty = try finishPage(.newPage)
         // newpage ends in a penalty even when the page builder had no
         // material to ship. Its non-glue tail replaces any empty
         // paragraph skip or discarded top glue observed beforehand.
@@ -2698,12 +2698,16 @@ struct ParagraphLayout {
         !needPage && boxes.isEmpty && !columnFootnotes.isEmpty && breakHistory.hasLeadingInsertion
     }
 
+    // At an insertion-only break pagetotal is zero. The kernel tests
+    // vertical mode before \clearpage ends the paragraph with \newpage.
+    // The full-width title applies to both columns of its first sheet.
+    var needsHeadingBoxBeforeClear: Bool {
+        classDocument && columnHeading != nil && !horizontalMode
+            && hasLeadingInsertionOnly && firstBaselineOffset > 0
+    }
+
     private var holdsLeadingInsertions: Bool {
-        // After \twocolumn[...] the kernel inserts an empty hbox
-        // before \newpage when pagetotal is smaller than topskip.
-        // This column already owns a real box when clearpage fires.
         classDocument && hasLeadingInsertionOnly && holdingInserts > 0
-            && (columnHeading == nil || firstBaselineOffset <= 0)
     }
 
     private struct HeldInsertions {
@@ -2760,7 +2764,7 @@ struct ParagraphLayout {
             // The empty vbox in \clearpage supplies the first box missing
             // from a leading insertion. A direct odd-page clear also closes
             // its preceding text here, without a separate newpage event.
-            if !afterNewPage || hasLeadingInsertionOnly { try finishPage() }
+            if !afterNewPage || hasLeadingInsertionOnly { try finishPage(.clearPage) }
             try clearStandardOutput()
         }
         if afterNewPage || returningInsertions {
@@ -2800,21 +2804,20 @@ struct ParagraphLayout {
         }
     }
 
+    private enum PageEjection { case newPage, clearPage }
+
     @discardableResult
-    private mutating func finishPage(waitForFirstBox: Bool = false) throws -> Int64? {
+    private mutating func finishPage(_ kind: PageEjection) throws -> Int64? {
         try drainPendingNativeSourceContributions()
         // TeX freezes the goal on an insertion but still discards glue
         // and penalties until a box or rule arrives. Keep the insertion
         // and its writes for the next line or the empty box of clearpage.
         if hasLeadingInsertionOnly {
-            if waitForFirstBox {
+            if kind == .newPage {
                 pendingSpacing.canBreakAtGlue = false
                 return -PageBreakCost.forbidden
             }
-            // placesFootnotes excludes held insertions. A two-column
-            // heading can supply an ordinary box before the clear.
-            if classDocument, placesFootnotes, customOutputAt == nil,
-               columnHeading == nil || firstBaselineOffset <= 0 {
+            if classDocument, placesFootnotes, customOutputAt == nil {
                 // \@doclearpage sees the empty vbox at topskip, then
                 // wraps the resulting box 255 before calling \@makecol.
                 let clear = PageBreakPoint(cut: currentCut(), penalty: -10_001,
