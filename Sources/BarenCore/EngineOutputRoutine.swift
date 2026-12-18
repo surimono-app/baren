@@ -236,7 +236,6 @@ extension EngineJob {
     // Keep an entry callback or a live pair of columns active across
     // @makecol, running material and the following page-counter reset.
     func beginStandardOutputEntry(_ entry: StandardOutputEntry) throws -> StandardOutputEntryScope? {
-        if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         guard state.globalDefinitions == 0 else {
             throw fail("Standard-output entry actions with nonzero globaldefs are unsupported")
         }
@@ -246,7 +245,10 @@ extension EngineJob {
         // for the running fields, including a pair selected before the switch.
         let livePair = try entry.hasLiveColumnFields || observesPairedColumn()
         // The common path needs no additional saved state.
-        guard afterAssignmentToken != nil || livePair else { return nil }
+        guard afterAssignmentToken != nil || livePair else {
+            if entry.penalty == -10_001 { try prepareNativeClearPage(atEntry: true) }
+            return nil
+        }
         guard afterAssignmentToken == nil || !entry.hasFloatingMaterial else {
             throw fail("Pending afterassignment with floating material is unsupported")
         }
@@ -295,9 +297,9 @@ extension EngineJob {
                 throw fail("Chained afterassignment during standard page output is unsupported")
             }
             // Entry actions run before the clear-page helpers. Recheck their
-            // current meanings rather than trusting the snapshot taken before
-            // afterassignment ran: its callback can replace a live helper.
-            if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
+            // current meanings here. The afterassignment callback can
+            // replace a live helper or change its scratch dimension.
+            if entry.penalty == -10_001 { try prepareNativeClearPage(atEntry: true) }
         } catch {
             discardStandardOutputEntry(scope)
             throw error
