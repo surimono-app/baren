@@ -172,7 +172,8 @@ extension EngineJob {
                     trailingSpace.append((starred, spacing, token.point))
                     continue
                 }
-                if ["hrule", "vskip", "vfil", "vfill", "vss", "vfilneg", "unvbox", "unvcopy", "pagediscards", "splitdiscards", "addpenalty"].contains(name) {
+                if FixedGlue(name, along: .vertical) != nil ||
+                    ["hrule", "vskip", "unvbox", "unvcopy", "pagediscards", "splitdiscards", "addpenalty"].contains(name) {
                     try push([token])
                     break
                 }
@@ -227,18 +228,7 @@ extension EngineJob {
             guard let layout = pageProbe else { throw fail("Missing vertical leader material", at: source) }
             tile = .box(box, LeaderAlignment(name), weight: try layout.verticalLeaderWeight(box, at: source))
         }
-        let token = try expandedNonRelaxOperand("vertical leader glue")
-        let skip: TeXGlue
-        switch primitiveName(token) {
-        case "vskip": skip = try readGlue()
-        case "vfil", "vfill", "vfilneg", "vss":
-            let keyword = primitiveName(token)
-            let part = TeXGluePart(amountSP: keyword == "vfilneg" ? -65_536 : 65_536,
-                                   order: keyword == "vfill" ? 2 : 1)
-            skip = TeXGlue(stretch: part, shrink: keyword == "vss" ? part : .init())
-        default: throw fail("Vertical leaders require vertical glue", at: token.point)
-        }
-        return (skip, VerticalLeader(tile, at: source))
+        return (try scanLeaderGlue(.vertical), VerticalLeader(tile, at: source))
     }
 
     private func appendVerticalLeader(_ leader: VerticalLeader, start: Int64, span: Int64,
@@ -683,9 +673,6 @@ extension EngineJob {
                     verticalBoxLevels[level].nodes.append(.glue(glue, leader: leader))
                 }
             case "vskip": verticalBoxLevels[level].nodes.append(.glue(try readGlue()))
-            case "vfil", "vfill", "vss", "vfilneg":
-                let part = TeXGluePart(amountSP: name == "vfilneg" ? -65536 : 65536, order: name == "vfill" ? 2 : 1)
-                verticalBoxLevels[level].nodes.append(.glue(TeXGlue(stretch: part, shrink: name == "vss" ? part : .init())))
             case "mark", "marks": verticalBoxLevels[level].nodes.append(.mark(try readMark(name), token.point))
             case "penalty": verticalBoxLevels[level].nodes.append(.penalty(Int64(try integer())))
             case "prevdepth": _ = try assignInnerPreviousDepth()
@@ -693,6 +680,10 @@ extension EngineJob {
                 guard try lastNodeType() == -1 else { throw fail("Use \\yoko at top of list") }
             case "relax", "par": break
             default:
+                if let fill = FixedGlue(name, along: .vertical) {
+                    verticalBoxLevels[level].nodes.append(.glue(fill.value))
+                    break
+                }
                 let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)
                     || ["noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "hfil", "hfill", "hss", "vrule", "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
                 if isText {

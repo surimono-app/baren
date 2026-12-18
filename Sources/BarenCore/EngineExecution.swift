@@ -32,10 +32,10 @@ extension EngineJob {
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
         "sqrt","root","of","sqrtsign","left","right","radical","vrule","lbrace","rbrace","lfloor","rfloor","lceil","rceil",
         "langle","rangle","vert","Vert","|","backslash",
-        "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@beginfound","baren@readfound","baren@endfound","baren@packageinput","baren@freezeinput","baren@restoreinput","baren@runfileafter","baren@runtoplevelfileafter","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
+        "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@beginfound","baren@readfound","baren@endfound","baren@packageinput","baren@freezeinput","baren@restoreinput","baren@runfileafter","baren@runtoplevelfileafter","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
         "baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
-        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@endfloatbody","baren@endfloatinner","baren@nofloatregister","baren@packfloat","baren@checklargefloat","baren@finishspan","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
+        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@endfloatbody","baren@endfloatinner","baren@nofloatregister","baren@packfloat","baren@checklargefloat","baren@finishspan","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
         "errmessage","escapechar","begingroup","endgroup","bgroup","egroup","catcode","makeatletter","makeatother",
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
@@ -50,7 +50,7 @@ extension EngineJob {
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","baren@addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
-    ]).union(["baren@keyvalerror", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","moveright","moveleft","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
+    ]).union(FixedGlue.names).union(["baren@keyvalerror", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","moveright","moveleft","unhbox","unhcopy","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
         if name == "fontcharwd" || name == "pdfprotrudechars" || FontProtrusionCode.primitives.contains(name) {
@@ -523,7 +523,7 @@ extension EngineJob {
             }
         }
         if let box = horizontalBoxGroups.removeValue(forKey: saved.count + 1) {
-            if let alignment = box.leader { emit(.endHorizontalLeader(try scanLeaderGlue(), alignment)) }
+            if let alignment = box.leader { emit(.endHorizontalLeader(try scanLeaderGlue(.horizontal), alignment)) }
             else { emit(.endHorizontalBox(nil)) }
         }
         if let assignment = storedBoxGroups.removeValue(forKey: saved.count + 1) {
@@ -690,9 +690,8 @@ extension EngineJob {
         case "baren@tocmkern": emit(.horizontalKern(try contentsMathKern(), t.point))
         case "leaders", "cleaders", "xleaders":
             if try !inHorizontalList() {
-                if let (glue, leader) = try readVerticalLeader(name, at: t.point),
-                   try !queueExplicitOutputNode(.glue(glue, leader: leader), at: t.point) {
-                    emit(.verticalLeaders(glue, leader))
+                if let (glue, leader) = try readVerticalLeader(name, at: t.point) {
+                    try appendVerticalSkip(glue, leader: leader, at: t.point)
                 }
                 return .done
             }
@@ -713,7 +712,7 @@ extension EngineJob {
                     else if try glueKeyword("depth") { depth = try readDimension() }
                     else { break }
                 }
-                emit(.horizontalRuleLeader(height: height, depth: depth, glue: try scanLeaderGlue(), t.point))
+                emit(.horizontalRuleLeader(height: height, depth: depth, glue: try scanLeaderGlue(.horizontal), t.point))
             default: throw fail("Horizontal leaders require a box or rule")
             }
         case "/": emit(.italicCorrection(t.point))
@@ -787,9 +786,6 @@ extension EngineJob {
             emit(.inlineRule(width: width, height: height, raise: lift, t.point))
             emit(.completedNaturalBoxPack)
         case "hskip": emit(.horizontalGlue(try readGlue(), t.point))
-        case "hfil", "hfill", "hfilneg", "hss":
-            let fil = TeXGluePart(amountSP: name == "hfilneg" ? -65_536 : 65_536, order: name == "hfill" ? 2 : 1)
-            emit(.horizontalGlue(TeXGlue(stretch: fil, shrink: name == "hss" ? fil : .init()), t.point))
         case "kern":
             let value = try readDimension()
             if try !queueExplicitOutputNode(.kern(value), at: t.point) { emit(.horizontalKern(value, t.point)) }
@@ -818,14 +814,13 @@ extension EngineJob {
         case "prevdepth":
             guard !inMathMode else { throw fail("Previous depth is defined only in vertical mode") }
             emit(.setPreviousDepth(try scanDimension(), t.point))
-        case "vskip":
-            let value = try readGlue()
-            if try !queueExplicitOutputNode(.glue(value), at: t.point) { emit(.addVerticalGlue(value)) }
-        case "vfil", "vfill", "vfilneg", "vss":
-            let part = TeXGluePart(amountSP: name == "vfilneg" ? -65_536 : 65_536, order: name == "vfill" ? 2 : 1)
-            let value = TeXGlue(stretch: part, shrink: name == "vss" ? part : .init())
-            if try !queueExplicitOutputNode(.glue(value), at: t.point) { emit(.addVerticalGlue(value)) }
-        default: return nil
+        case "vskip": try appendVerticalSkip(readGlue(), at: t.point)
+        default:
+            guard let fill = FixedGlue(rawValue: name) else { return nil }
+            switch fill.axis {
+            case .horizontal: emit(.horizontalGlue(fill.value, t.point))
+            case .vertical: try appendVerticalSkip(fill.value, at: t.point)
+            }
         }
         return .checkAssignment
     }
