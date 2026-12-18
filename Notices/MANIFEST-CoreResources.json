@@ -20,7 +20,8 @@
     "Sources/BarenCore/JapaneseTables/uptex-fonts-LICENSE.txt",
     "Notices/jlreq-LICENSE.txt",
     "Sources/BarenCore/Resources/BarenPSNFSSPalatino-License.txt",
-    "Sources/BarenCore/Resources/BarenPSNFSSCourier-License.txt"
+    "Sources/BarenCore/Resources/BarenPSNFSSCourier-License.txt",
+    "Sources/BarenCore/Resources/BarenPSNFSSCompanion-License.txt"
   ],
   "resources": [
     {
@@ -1752,6 +1753,12 @@
       "sha256": "a9a74c4db1159cb128fef806f0a0cd8cde53c9e2a5987c36271692ba240584d6"
     },
     {
+      "path": "Sources/BarenCore/Resources/pcrb8c.tfm",
+      "symbol": "pcrb8c_tfm",
+      "bytes": 1268,
+      "sha256": "ea70ce3dd9a60e53446b7ae9e62c97bd0dc0be45417a16e4666f9fa59275329d"
+    },
+    {
       "path": "Sources/BarenCore/Resources/pcrb8t.tfm",
       "symbol": "pcrb8t_tfm",
       "bytes": 1384,
@@ -1776,6 +1783,12 @@
       "sha256": "02f729806eedbef0d669634c478ed954cde2ddc0bb590ff355dbff66b388afcc"
     },
     {
+      "path": "Sources/BarenCore/Resources/pcrbo8c.tfm",
+      "symbol": "pcrbo8c_tfm",
+      "bytes": 1376,
+      "sha256": "b5b1aee780ced55bd587e09ba2b0f65d1b1d075cd27d08cf42c772621b5077c1"
+    },
+    {
       "path": "Sources/BarenCore/Resources/pcrbo8t.tfm",
       "symbol": "pcrbo8t_tfm",
       "bytes": 1632,
@@ -1786,6 +1799,12 @@
       "symbol": "pcrr7t_tfm",
       "bytes": 960,
       "sha256": "1388f235f7f54d28db4af569ee32821869aefbef29ee622c7e30b2e41dbda87c"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pcrr8c.tfm",
+      "symbol": "pcrr8c_tfm",
+      "bytes": 1268,
+      "sha256": "03c370d1baa81f70c0ff70f6e574953151e8211bfd76e8ad9965e0bfd3fdd263"
     },
     {
       "path": "Sources/BarenCore/Resources/pcrr8t.tfm",
@@ -1810,6 +1829,12 @@
       "symbol": "pcrro7t_tfm",
       "bytes": 1116,
       "sha256": "887283a55854480ed6e33c6de630e94c6bedfb64c9d7b894d6ea4f9637574444"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pcrro8c.tfm",
+      "symbol": "pcrro8c_tfm",
+      "bytes": 1344,
+      "sha256": "232609fbf4c9438cd8ac6234d08675b0ddaa325980ca50e9901dda715a1cd0c4"
     },
     {
       "path": "Sources/BarenCore/Resources/pcrro8t.tfm",
@@ -1872,6 +1897,12 @@
       "sha256": "a615b1aec84d04818ce5a26bcb854f0b5620812374d113e7263cc62b727eb4de"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmb8c.tfm",
+      "symbol": "ptmb8c_tfm",
+      "bytes": 1340,
+      "sha256": "cdd86cb916a4f445c5e57669b9694627baed45b5bf4c7f5e49c122dd26459ca1"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmb8t.tfm",
       "symbol": "ptmb8t_tfm",
       "bytes": 6880,
@@ -1896,6 +1927,12 @@
       "sha256": "f9649f1a4d564693fd52835b7bd9def8a0d0a8ad8abd1ed3c7f8246949e15e26"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmbi8c.tfm",
+      "symbol": "ptmbi8c_tfm",
+      "bytes": 1420,
+      "sha256": "5aaf925ad37ca783f5bc8ec55710da9b64c84e61a605ce48c93ff604b5e6ea83"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmbi8t.tfm",
       "symbol": "ptmbi8t_tfm",
       "bytes": 6784,
@@ -1908,6 +1945,12 @@
       "sha256": "38e07f279ea150117ee19cf92265989f32a346f77de7089fd5bca6b42a46bb88"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmbo8c.tfm",
+      "symbol": "ptmbo8c_tfm",
+      "bytes": 1440,
+      "sha256": "c11b32de1db1820de5672827a1041c9b0ce29fa2559b36b7f8f2c45c5d989d0a"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmbo8t.tfm",
       "symbol": "ptmbo8t_tfm",
       "bytes": 7004,
@@ -1918,6 +1961,12 @@
       "symbol": "ptmr7t_tfm",
       "bytes": 2124,
       "sha256": "1ca2496e79881aae2e9f7eeb36a51e4d51ef9c7700c57d8f008fc32a2ed0bfda"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ptmr8c.tfm",
+      "symbol": "ptmr8c_tfm",
+      "bytes": 1352,
+      "sha256": "552911c1fb8d947f5c66f79b9c8eba9831cf310f678cfa4444c598e274704efc"
     },
     {
       "path": "Sources/BarenCore/Resources/ptmr8t.tfm",
@@ -1944,6 +1993,12 @@
       "sha256": "8c5b2e8eb57987c20fac30f8f647133e2dcfea899a08f11971a51a8740267fd4"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmri8c.tfm",
+      "symbol": "ptmri8c_tfm",
+      "bytes": 1428,
+      "sha256": "5a3cd8f963c08869e7220c02181980565198d8333620975070debb5881ed023d"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmri8t.tfm",
       "symbol": "ptmri8t_tfm",
       "bytes": 6944,
@@ -1954,6 +2009,12 @@
       "symbol": "ptmro7t_tfm",
       "bytes": 2212,
       "sha256": "4f641bc2706314c93484b275e246a63193a756bd99ab1ee847606a2938453843"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ptmro8c.tfm",
+      "symbol": "ptmro8c_tfm",
+      "bytes": 1440,
+      "sha256": "0c0f259b3efc347938acccb70c9f6126deea8ce400562ad815e9bcbddcb6df30"
     },
     {
       "path": "Sources/BarenCore/Resources/ptmro8t.tfm",

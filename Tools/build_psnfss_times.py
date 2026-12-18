@@ -120,13 +120,14 @@ class PhysicalFont:
         return 1000 * self.scale * self.chars[slot]['width']
 
 
-def build(tree, termes, target, family=TIMES):
+def build(tree, termes, target, family=TIMES, *, companion=None):
     inputs = {}
     def source(relative):
         inputs[relative] = tree/relative
         return tree/relative
-    ot1 = encoding(source('fonts/enc/dvips/base/7t.enc'))
-    t1 = encoding(source('fonts/enc/dvips/base/ec.enc'))
+    if companion is None:
+        ot1 = encoding(source('fonts/enc/dvips/base/7t.enc'))
+        t1 = encoding(source('fonts/enc/dvips/base/ec.enc'))
     base = encoding(source('fonts/enc/dvips/base/8r.enc'))
     map_file = 'psnfss/psnfss.map' if termes is not None else 'tetex/ps2pk35.map'
     fontmap = source('fonts/map/dvips/' + map_file).read_text('ascii')
@@ -136,7 +137,12 @@ def build(tree, termes, target, family=TIMES):
     result = {}
     for name in family.names:
         cork = name.endswith('8t')
-        vector = t1 if cork else ot1
+        if companion is not None:
+            if not name.endswith('8c') or termes is None:
+                raise ValueError('TS1 requires an 8c face and explicit outlines')
+            vector = ['tsone' + str(slot) for slot in range(256)]
+        else:
+            vector = t1 if cork else ot1
         raw = source(f'fonts/tfm/adobe/{family.directory}/{name}.tfm')
         vf = source(f'fonts/vf/adobe/{family.directory}/{name}.vf')
         try:
@@ -166,7 +172,7 @@ def build(tree, termes, target, family=TIMES):
             fonts[index] = PhysicalFont(physical, scale, inputs, fontmap, base, tree, termes, family)
         for node in (n for n in nodes if n[0] == 'CHARACTER'):
             slot = int(node[2], 8)
-            label = vector[slot] if cork else {138: 'Lslash', 170: 'lslash'}.get(slot, vector[slot])
+            label = vector[slot] if cork or companion is not None else {138: 'Lslash', 170: 'lslash'}.get(slot, vector[slot])
             if cork and label in glyphs: label += '.slot' + str(slot)
             if label == '.notdef' or label in glyphs:
                 raise ValueError(f'Missing or duplicate logical encoding label: {name}/{slot}')
@@ -195,8 +201,14 @@ def build(tree, termes, target, family=TIMES):
         if not cork and family.directory == 'courier':
             # Courier's OT1 slot 32 draws a visible space using three rules.
             aliases[('cmr', 32)] = ['\u2423']
-        result[name] = display_face('t1pt' if cork else 'cmr', prefix + name, glyphs, slots, None, {}, {}, aliases,
-                                    **physical.license)
+        variant = 't1pt' if cork else 'cmr'
+        if companion is not None:
+            if not companion.keys() <= chars.keys() or companion.keys() & missing.keys():
+                raise ValueError('Missing TS1 companion slot: ' + name)
+            variant = 'ts1'
+            aliases = {(variant, k): [v] for k, v in companion.items()}
+            slots = [label if i in companion else '.notdef' for i, label in enumerate(slots)]
+        result[name] = display_face(variant, prefix + name, glyphs, slots, None, {}, {}, aliases, **physical.license)
         result[name]['upstreamWarnings'] = missing
         if termes is None:
             notices.update(face.notice for face in fonts.values())

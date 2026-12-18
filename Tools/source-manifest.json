@@ -687,6 +687,12 @@
       "mode": "100644"
     },
     {
+      "path": "Notices/MANIFEST-BarenPSNFSSCompanion.sha256",
+      "bytes": 4178,
+      "sha256": "e28d5d7962165bd28f0e67cca855c27d1921bd2c93b72eb57191a0de70b7ff50",
+      "mode": "100644"
+    },
+    {
       "path": "Notices/MANIFEST-BarenPSNFSSCourier.sha256",
       "bytes": 3792,
       "sha256": "0f123ad2434c0f9d3562887ef45e554a3989c5adc6f380c06e9752203b65f92c",
@@ -706,8 +712,8 @@
     },
     {
       "path": "Notices/MANIFEST-CoreResources.json",
-      "bytes": 67357,
-      "sha256": "2cd807ee2d7677ae7de80495939d5f3e30d9b66888e7438d50b218e2f54b3e12",
+      "bytes": 69467,
+      "sha256": "24ba62ff73caf4569def43a123879b551b2c8a8249f501dddff030f0983a8fe1",
       "mode": "100644"
     },
     {
@@ -738,6 +744,12 @@
       "path": "Notices/PGF-standard-prologs.md",
       "bytes": 3183,
       "sha256": "0f22520b665e951fff76a7d794c0dc96ada85a57556ee76db618896695e6f358",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/PSNFSS-Companion.md",
+      "bytes": 1949,
+      "sha256": "c02e20f4de7918ae7eb324e78325c397b343f4f08cdc83e68a75eafe3bea3049",
       "mode": "100644"
     },
     {
@@ -832,8 +844,8 @@
     },
     {
       "path": "Notices/README.md",
-      "bytes": 4755,
-      "sha256": "f87e85abcd54caa242027f1aa63e9179cc09855f51d529a3b935daae1fc5dda5",
+      "bytes": 4903,
+      "sha256": "b2f0c8f2e2b709119d7fca46329a176e29b8fba9d0726ebe84ac71ec8119a5e9",
       "mode": "100644"
     },
     {
@@ -1018,8 +1030,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 6899,
-      "sha256": "95cf5ace8a58ed0a8c8ad4c5d3c5d2c88523160e54edd06e63a7dace8b16ebb5",
+      "bytes": 7117,
+      "sha256": "814ede55fffc479a6be89c67150cf27e1cb65c1dba6c73f08ce03765e9a58645",
       "mode": "100644"
     },
     {
@@ -3070,8 +3082,8 @@
     },
     {
       "path": "Sources/BarenCore/PackedResources.swift",
-      "bytes": 1591160,
-      "sha256": "37fe6cafc8a380fc18c4ca67416515af580937a3cb7ae38241f4cbae19335cb5",
+      "bytes": 1612376,
+      "sha256": "69a097a05f0d1def9d1f24c8724fe4b07facfb8705a0baa27947bc36eb1e156e",
       "mode": "100644"
     },
     {
@@ -3300,6 +3312,18 @@
       "path": "Sources/BarenCore/Resources/BarenNewTXMetrics.bin",
       "bytes": 94095,
       "sha256": "83fa72550b0b85f2d423b6753e529dc7f51bab27fadbbaacc1e592ffa8c5020c",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenPSNFSSCompanion-License.txt",
+      "bytes": 2349,
+      "sha256": "6e4d39cfca9363df8140902f4f9e1622af6a194f26ef47fe92e92fad1fddf855",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenPSNFSSCompanionDisplay.json",
+      "bytes": 398901,
+      "sha256": "980d6ef5f7b29992ca2b457532c3eb76b01554fbf2cdd0f067ab2ea60f4ee234",
       "mode": "100644"
     },
     {
@@ -5001,6 +5025,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Resources/pcrb8c.tfm",
+      "bytes": 1268,
+      "sha256": "ea70ce3dd9a60e53446b7ae9e62c97bd0dc0be45417a16e4666f9fa59275329d",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Resources/pcrb8t.tfm",
       "bytes": 1384,
       "sha256": "9c5b72c4b03532ed2f0b9d776a0e4866ddfcf4521b22732ace379671c534841d",
@@ -5025,6 +5055,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Resources/pcrbo8c.tfm",
+      "bytes": 1376,
+      "sha256": "b5b1aee780ced55bd587e09ba2b0f65d1b1d075cd27d08cf42c772621b5077c1",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Resources/pcrbo8t.tfm",
       "bytes": 1632,
       "sha256": "aecd6d98ee30457efb739ee2f3880f2f57f1a3e20d81c8fdf9491821ffa5622b",
@@ -5034,6 +5070,12 @@
       "path": "Sources/BarenCore/Resources/pcrr7t.tfm",
       "bytes": 960,
       "sha256": "1388f235f7f54d28db4af569ee32821869aefbef29ee622c7e30b2e41dbda87c",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pcrr8c.tfm",
+      "bytes": 1268,
+      "sha256": "03c370d1baa81f70c0ff70f6e574953151e8211bfd76e8ad9965e0bfd3fdd263",
       "mode": "100644"
     },
     {
@@ -5058,6 +5100,12 @@
       "path": "Sources/BarenCore/Resources/pcrro7t.tfm",
       "bytes": 1116,
       "sha256": "887283a55854480ed6e33c6de630e94c6bedfb64c9d7b894d6ea4f9637574444",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pcrro8c.tfm",
+      "bytes": 1344,
+      "sha256": "232609fbf4c9438cd8ac6234d08675b0ddaa325980ca50e9901dda715a1cd0c4",
       "mode": "100644"
     },
     {
@@ -5121,6 +5169,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmb8c.tfm",
+      "bytes": 1340,
+      "sha256": "cdd86cb916a4f445c5e57669b9694627baed45b5bf4c7f5e49c122dd26459ca1",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmb8t.tfm",
       "bytes": 6880,
       "sha256": "8db0355b7f542b672e33e2cf79ff50a8b99cf2fdba851d65bc223255a4fbbb67",
@@ -5145,6 +5199,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmbi8c.tfm",
+      "bytes": 1420,
+      "sha256": "5aaf925ad37ca783f5bc8ec55710da9b64c84e61a605ce48c93ff604b5e6ea83",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmbi8t.tfm",
       "bytes": 6784,
       "sha256": "621f955dfc0fc17a58ac78b7d1fc051bc2148ebb26e59cb921bdcf9d400b1f35",
@@ -5157,6 +5217,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmbo8c.tfm",
+      "bytes": 1440,
+      "sha256": "c11b32de1db1820de5672827a1041c9b0ce29fa2559b36b7f8f2c45c5d989d0a",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmbo8t.tfm",
       "bytes": 7004,
       "sha256": "cae742c6119aa344c88207c3a5e835c53b78854a3400007e01a13c1e22468c28",
@@ -5166,6 +5232,12 @@
       "path": "Sources/BarenCore/Resources/ptmr7t.tfm",
       "bytes": 2124,
       "sha256": "1ca2496e79881aae2e9f7eeb36a51e4d51ef9c7700c57d8f008fc32a2ed0bfda",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ptmr8c.tfm",
+      "bytes": 1352,
+      "sha256": "552911c1fb8d947f5c66f79b9c8eba9831cf310f678cfa4444c598e274704efc",
       "mode": "100644"
     },
     {
@@ -5193,6 +5265,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Resources/ptmri8c.tfm",
+      "bytes": 1428,
+      "sha256": "5a3cd8f963c08869e7220c02181980565198d8333620975070debb5881ed023d",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ptmri8t.tfm",
       "bytes": 6944,
       "sha256": "2cd0884fb2fe1c3ad5a318216f5b70dbd5581a5a2f7ffcc0610f0b73a766cb07",
@@ -5202,6 +5280,12 @@
       "path": "Sources/BarenCore/Resources/ptmro7t.tfm",
       "bytes": 2212,
       "sha256": "4f641bc2706314c93484b275e246a63193a756bd99ab1ee847606a2938453843",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ptmro8c.tfm",
+      "bytes": 1440,
+      "sha256": "0c0f259b3efc347938acccb70c9f6126deea8ce400562ad815e9bcbddcb6df30",
       "mode": "100644"
     },
     {
@@ -38883,9 +38967,15 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/build_psnfss_companion.py",
+      "bytes": 3591,
+      "sha256": "dc2605e8526b009ee046701f22b730882be00f5332a9af67523137dc1706a3ca",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/build_psnfss_courier.py",
-      "bytes": 2438,
-      "sha256": "b3db64a2704b855f6b21a08b94cbd68b041a8837718e1af3321e41202c667f39",
+      "bytes": 2443,
+      "sha256": "8613f6e5e7ea04193291ea2b556331716de24a564bcb5d175ac2c8e941b3975a",
       "mode": "100644"
     },
     {
@@ -38896,8 +38986,8 @@
     },
     {
       "path": "Tools/build_psnfss_times.py",
-      "bytes": 12471,
-      "sha256": "62e0b8687f8dcdf82f8c37af069c9c79e40196694a4483ca2fb4e5375482cf2f",
+      "bytes": 13187,
+      "sha256": "0edb1dec7388169f971429ad091036908907f196895a85fad7c1b6d4609a9e66",
       "mode": "100755"
     },
     {
@@ -39118,8 +39208,8 @@
     },
     {
       "path": "Tools/test_courier_assets.py",
-      "bytes": 4802,
-      "sha256": "1f81fa44f619f7dcc306f0cd94107cdd880f068d0bfa86a501c3345dd279c266",
+      "bytes": 4807,
+      "sha256": "cad7d6a06fe28f72d0978d00d4d5931098cbfb99d0a2b754a8f75f7f6a09dce1",
       "mode": "100644"
     },
     {
@@ -39246,6 +39336,12 @@
       "path": "Tools/test_prerender.mjs",
       "bytes": 55967,
       "sha256": "a64045c4e8ed829bc113a89219eb33ccdc89a3b870dcc25d2ff807a1888741c2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_psnfss_companion_assets.py",
+      "bytes": 2781,
+      "sha256": "e1de2235ecde5665956fc3947ec5a4a41b1ee313d096709070953bfe6c5c3e0d",
       "mode": "100644"
     },
     {

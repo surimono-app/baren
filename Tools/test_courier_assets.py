@@ -73,7 +73,7 @@ class CourierAssetsTests(unittest.TestCase):
 
     def test_logical_slots_and_missing_glyphs_follow_the_original_encoding(self):
         self.assertEqual(set(self.catalog), NAMES)
-        self.assertEqual({p.stem for p in ASSETS.glob('pcr*.tfm')}, NAMES)
+        self.assertEqual({p.stem for p in ASSETS.glob('pcr*[78]t.tfm')}, NAMES)
         for name, face in self.catalog.items():
             with self.subTest(font=name):
                 cork = name.endswith('8t')

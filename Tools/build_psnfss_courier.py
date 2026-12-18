@@ -33,7 +33,7 @@ def main():
         recorded = ROOT / 'Notices' / MANIFEST
         if args.check:
             expected = {name + '.tfm' for name in COURIER.names} | {COURIER.display_file}
-            actual = {path.name for pattern in ('pcr*.tfm', 'BarenPSNFSSCourier*Display.json')
+            actual = {path.name for pattern in ('pcr*[78]t.tfm', 'BarenPSNFSSCourier*Display.json')
                       for path in args.output.glob(pattern)}
             if actual != expected or {p.name for p in generated.iterdir()} != expected:
                 raise SystemExit('Unexpected Courier asset set')
