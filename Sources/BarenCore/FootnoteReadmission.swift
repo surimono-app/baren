@@ -37,8 +37,10 @@ private struct FootnoteReadmission {
     var waiting: SplitFootnoteClass?
 
     mutating func decide(_ note: ColumnFootnote, height: Int64, index: Int, count: Int) throws -> FootnoteReservation? {
-        guard let original = note.reservation.callerBox else {
-            // A head insertion has no line to translate.
+        guard let original = note.reservation.callerBox,
+              note.migratedFromLine || original != cuts.cut.boxes else {
+            // A vertical insertion after the cut, before the next box,
+            // now belongs to the head. The old preceding box has shipped.
             guard waiting == nil else { throw note.unsupportedSplit }
             available -= height
             return nil
