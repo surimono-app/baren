@@ -95,11 +95,8 @@ struct NativeSourceContributions {
         // The kernel's @xaddvskip appends cancellation and replacement
         // nodes. Keep the old node: unskip can expose either predecessor
         // before a real page-builder trigger processes this contribution.
-        let cancellation = TeXGlue(widthSP: -last.widthSP,
-            stretch: .init(amountSP: -last.stretch.amountSP, order: last.stretch.order),
-            shrink: .init(amountSP: -last.shrink.amountSP, order: last.shrink.order))
         try requireSpace(for: 2)
-        events.append(.addVerticalGlue(cancellation))
+        events.append(.addVerticalGlue(last.negated))
         events.append(.addVerticalGlue(replacement))
     }
 

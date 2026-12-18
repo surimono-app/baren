@@ -396,7 +396,9 @@ extension EngineJob {
 }
 
 extension TeXGlue {
-    var negatedForVerticalList: Self {
+    /// Negating a skip reverses all three amounts, never the orders
+    /// (even for a component whose current amount is zero).
+    var negated: Self {
         Self(widthSP: -widthSP,
              stretch: .init(amountSP: -stretch.amountSP, order: stretch.order),
              shrink: .init(amountSP: -shrink.amountSP, order: shrink.order))

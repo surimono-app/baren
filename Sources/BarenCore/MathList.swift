@@ -46,9 +46,7 @@ enum NamedMathSpace {
     }
 
     func read(_ glue: TeXGlue) -> TeXGlue {
-        guard self == .negativeThin else { return glue }
-        return TeXGlue(widthSP: -glue.widthSP, stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
-                       shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
+        self == .negativeThin ? glue.negated : glue
     }
 }
 
