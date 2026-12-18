@@ -86,6 +86,51 @@ final class RuleLeaderTests: XCTestCase {
         XCTAssertTrue(result.document.pages.flatMap(\.runs).map(\.text).joined().contains("Afterthealignment."))
     }
 
+    func testRemovedLeaderWithoutSavedExtentsKeepsTheNestedBoxIntact() throws {
+        let point = SourcePoint(file: "leader.tex", line: 1, column: 1)
+        let metrics = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
+        var word = ParagraphWord()
+        let inner = Fragment(flexGlue: TeXGlue(widthSP: 7), text: "", source: point, link: nil, size: 655_360, width: 7)
+        let leader = Fragment(verticalRule: (20, 12), flexGlue: TeXGlue(widthSP: 3), text: "",
+                              source: point, link: nil, size: 655_360, width: 3)
+        word.fragments = [inner, leader]
+        word.packedSpans[0] = .init(count: 1, height: 9, depth: 1, raw: nil, material: nil,
+                                    boxHeight: 7, boxDepth: 3, shift: -2, runningRules: [:])
+        word.height = 20
+        word.depth = 12
+        word.width = 10
+        XCTAssertTrue(word.leaderPrefixExtents.isEmpty)
+        XCTAssertEqual(word.trailingGlue, TeXGlue(widthSP: 3))
+        try word.removeTrailingGlue(insideBox: true, using: metrics)
+        XCTAssertEqual([word.width, word.height, word.depth], [7, 9, 1])
+        XCTAssertEqual(word.boxNestingDepth, 1)
+        XCTAssertNil(word.trailingGlue)
+        try word.removeTrailingGlue(insideBox: true, using: metrics)
+        XCTAssertEqual(word.fragments.count, 1)
+        XCTAssertEqual(word.width, 7)
+    }
+
+    func testUnskipRestoresRaisedAndLoweredExtentsAfterRemovingSuccessiveLeaders() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\begin{document}
+        \def\measure#1{\typeout{PFX:#1=\number\wd2/\number\ht2/\number\dp2}}
+        \setbox0=\hbox{\vrule width2pt height7pt depth3pt}
+        \setbox1=\hbox{\copy0\leaders\hrule height12pt depth4pt\hskip8pt}
+        \setbox2=\hbox{\unhcopy1\unskip}\measure{copy}
+        \setbox2=\hbox{\raise2pt\copy0\leaders\hrule height12pt depth4pt\hskip8pt\unskip}\measure{raise}
+        \setbox2=\hbox{\lower3pt\copy0\leaders\hrule height9pt depth8pt\hskip4pt\leaders\hrule height20pt depth4pt\hskip6pt\unskip}\measure{one}
+        \setbox2=\hbox{\lower3pt\copy0\leaders\hrule height9pt depth8pt\hskip4pt\leaders\hrule height20pt depth4pt\hskip6pt\unskip\unskip}\measure{two}
+        Z
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        // Width, height and depth in sp from reference LaTeX, article, 10 pt.
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:copy=131072/458752/196608", "PFX:raise=131072/589824/65536",
+            "PFX:one=393216/589824/524288", "PFX:two=131072/262144/393216"
+        ])
+    }
+
     func testQuadIsRemovableGlueInASavedBox() throws {
         let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex":
             #"\documentclass{baren}\newbox\proofbox\begin{document}\setbox\proofbox=\hbox{A\quad\skip0=\lastskip\typeout{BAREN-GLUE:\the\skip0}\unskip B}\typeout{BAREN-BOX:\number\wd\proofbox}\box\proofbox\end{document}"#], fontProfile: .computerModern)
