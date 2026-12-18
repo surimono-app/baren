@@ -32,7 +32,7 @@ extension EngineJob {
     // A custom style supplies actual TeX programs. Resolve the selected field
     // control again at every physical output, including its outermost macro.
     func selectLiveRunningPage(once: Bool, overridesPlain: Bool = false) -> Bool {
-        guard !once, (!inTwoColumns || engineProfile.isJapanese), supportsLiveRunningProfile else { return false }
+        guard !once, supportsLiveRunningProfile else { return false }
         func field(_ name: String) -> Bool {
             guard case .macro(let macro)? = getMeaning(controlToken(name)),
                   macro.prefix.isEmpty, macro.delimiters.isEmpty,
@@ -162,7 +162,7 @@ extension EngineJob {
         guard -id > 0, -id <= liveRunningPageStyleCount, let measurement,
               groups.indices.contains(outputDepth - 1), groups[outputDepth - 1].kind == .output,
               groups.dropFirst(outputDepth).allSatisfy({ $0.kind == .simple || $0.kind == .semiSimple }),
-              (!inTwoColumns || engineProfile.isJapanese), supportsLiveRunningProfile,
+              supportsLiveRunningProfile,
               !isPackingRunningPageMaterial, !isPackingRunningHead, !isMeasuringNativeColumn,
               !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
               !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty,
