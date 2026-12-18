@@ -460,22 +460,13 @@ struct ParagraphLayout {
         if !horizontalMode { return verticalTail.pendingPenalty(native: nativeSource.tail) }
         // A packed span is one box node; its final internal fragment is not
         // the enclosing list's tail, even when that fragment is a penalty.
-        if word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count }) { return 0 }
+        if word.endsInPackedBox { return 0 }
         if let last = word.fragments.last { return last.horizontalPenalty ?? 0 }
         return hasTrailingParagraphPenalty ? words.last!.breakPenalty : 0
     }
     var currentLastKern: Int64? {
         if !horizontalMode { return verticalTail.pendingKern(native: nativeSource.tail) }
-        if word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count }) { return 0 }
-        if let last = word.fragments.last {
-            if last.explicitKern { return last.width }
-            if !last.needsStockMeasurement, let slot = last.stockTail?.slot,
-               let stock = try? StockTextFace.select(last.font, at: last.size) {
-                return (try? stock.rightBoundaryKern(after: slot, at: last.size)) ?? 0
-            }
-            return 0
-        }
-        return word.leadingEndsInKern ? word.additionalLeading.last?.widthSP ?? 0 : 0
+        return word.lastKernSP
     }
     private var spaceFactorCodes: [UInt32: Int] = [:]
     private var frenchRunningHeads = false
@@ -902,48 +893,28 @@ struct ParagraphLayout {
         case .removeLastPenalty(let point):
             guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Removing a penalty from the outer vertical page builder is unsupported") }
             // A terminal box stays intact: unpenalty never enters its list.
-            if word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count }) { break }
+            if word.endsInPackedBox { break }
             if word.fragments.last?.horizontalPenalty != nil {
                 word.fragments.removeLast()
-                lastHorizontalGlue = word.trailingGlue
+                lastHorizontalGlue = word.exposedTrailingGlue
             // Removing a retained hbox tail must not also remove an older
             // paragraph penalty after an unhbox empties the current word.
             } else if hasTrailingParagraphPenalty {
                 word = words.removeLast()
-                word.endsWithExplicitPenalty = false
-                word.breakPenalty = 0
-                word.lineBreakExtra = nil
-                word.lineBreakStarred = false
-                if word.emptyDiscardableSegment {
-                    word.emptyDiscardableSegment = false
-                    word.fragments.removeAll()
-                }
-                lastHorizontalGlue = word.trailingGlue
+                word.clearParagraphPenalty()
+                lastHorizontalGlue = word.exposedTrailingGlue
             }
         case .removeLastKern(let point):
             guard horizontalMode else {
                 throw EngineDiagnostic(point: point, reason: "Removing a kern from the outer vertical page builder is unsupported")
             }
             try settleStockGlyphs()
-            // A nested hbox is one node; its internal tail is never exposed.
-            if word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count }) { break }
-            if let last = word.fragments.last, last.explicitKern {
-                word.fragments.removeLast()
-                word.width -= last.width
-                lastHorizontalGlue = word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count })
-                    ? nil : word.trailingGlue
+            switch try word.removeLastKern(at: point) {
+            case .fragment:
+                lastHorizontalGlue = word.exposedTrailingGlue
                 nextTextStartsFragment = true
-            } else if word.fragments.isEmpty, word.leadingEndsInKern {
-                _ = try word.takeLeadingKern()
-                lastHorizontalGlue = word.trailingGlue
-            } else if let last = word.fragments.last, !last.needsStockMeasurement,
-                      let slot = last.stockTail?.slot,
-                      let stock = try? StockTextFace.select(last.font, at: last.size),
-                      let boundary = stock.metrics.rightBoundaryCharacter,
-                      case .kern? = stock.metrics.pairAction(after: slot, before: boundary) {
-                // A zero-dimensional kern is still a node. In particular,
-                // a small font size can round a nonzero TFM kern to 0 sp.
-                throw EngineDiagnostic(point: point, reason: "Removing a font boundary kern from a horizontal list is unsupported")
+            case .leading: lastHorizontalGlue = word.trailingGlue
+            case .none: break
             }
         case .removeLastGlue(let point):
             if !horizontalMode {
@@ -4122,8 +4093,7 @@ struct ParagraphLayout {
             word.width += content.width
             word.height = max(word.height, content.height)
             word.depth = max(word.depth, content.depth)
-            lastHorizontalGlue = word.packedSpans.contains(where: { $0.key + $0.value.count == word.fragments.count })
-                ? nil : word.trailingGlue
+            lastHorizontalGlue = word.exposedTrailingGlue
         }
         nextTextStartsFragment = true
         ignoreFollowingSpaces = false
@@ -4661,7 +4631,7 @@ struct ParagraphLayout {
            word.additionalLeading.count + (word.hasLeadingGap ? 1 : 0) <= 1 {
             let index = words.count - 1
             if words[index].endsWithExplicitPenalty, words[index].breakPenalty == 0 { return }
-            if words[index].packedSpans.contains(where: { $0.key + $0.value.count == words[index].fragments.count }) { return }
+            if words[index].endsInPackedBox { return }
             if let last = words[index].fragments.last, let correction = try kern(after: last) {
                 // sw@slant reinserts the trailing glue *after* the correction.
                 // Before ordinary glue, TeX breaks at the kern and drops it
@@ -4687,7 +4657,7 @@ struct ParagraphLayout {
         }
         guard count > lift else { return }
         let end = count - lift
-        guard !word.packedSpans.contains(where: { $0.key + $0.value.count == end }),
+        guard !word.hasPackedBox(endingAt: end),
               let correction = try kern(after: word.fragments[end-1]) else { return }
         word.fragments.insert(correction, at: end)
         word.leaderPrefixExtents.removeAll()
