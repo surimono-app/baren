@@ -37,10 +37,10 @@ extension EngineJob {
         let oldHyphenCharacters = fontHyphenCharacters
         let oldMarks = activeOutputMarks
         let scopeDepth = saved.count
-        pageProbe = column.measurementLayout
+        pageProbe = column.layouts.measurement
         pageProbeIndex = firstEvent
-        nativeCustomStandardOutput = column.standardFrameLayout.map {
-            NativeCustomStandardOutputContext(frame: $0, state: oldState)
+        nativeCustomStandardOutput = column.layouts.standardFrame.map {
+            NativeCustomStandardOutputContext(frame: $0.wrappedValue, state: oldState)
         }
         isRunningNativeCustomOutput = true
         defer {

@@ -2996,8 +2996,7 @@ struct ParagraphLayout {
                 penalty: point.outputPenalty, dimensions: dimensions,
                 hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty),
             hasLivePageOverride: hasLivePageOverride,
-            measurementLayout: try nativeColumnMeasurementLayout(),
-            standardFrameLayout: route == .custom ? try nativeStandardOutputFrameLayout() : nil,
+            layouts: try nativeColumnLayouts(includingFrame: route == .custom),
             contributionSuffix: split.suffix, suffixBoxCount: boxes.count - cut.boxes,
             suffixDeferredOperations: split.suffixOperations,
             floatQueues: queues?.margins, marginDestinations: queues == nil ? [] : pending.marginDestinations,
@@ -5727,8 +5726,7 @@ extension ParagraphLayout {
     }
 
     private func nativeColumnMeasurementLayout() throws -> ParagraphLayout {
-        var child = try internalVerticalBox(width: measure)
-        child.enclosingLayouts.removeAll()
+        var child = try internalVerticalBox(width: measure, scope: .detached)
         child.interline = interline
         child.paragraphIndent = paragraphIndent
         child.paragraphSkip = paragraphSkip
@@ -5742,11 +5740,14 @@ extension ParagraphLayout {
         return child
     }
 
-    // A fresh layout carries only the physical frame and running-material
-    // state. It never retains the suspended page, contribution list or output
-    // callbacks. Box material is adopted from the live executor at shipout.
-    private func nativeStandardOutputFrameLayout() throws -> ParagraphLayout {
-        var frame = try nativeColumnMeasurementLayout()
+    /// Measure from detached material once. The optional physical frame
+    /// starts with the same font cache and stored boxes. Neither layout
+    /// owns the suspended page or its output routine.
+    @inline(never)
+    private func nativeColumnLayouts(includingFrame: Bool) throws -> NativeColumnMaterial.Layouts {
+        var layouts = NativeColumnMaterial.Layouts(measurement: try nativeColumnMeasurementLayout())
+        guard includingFrame else { return layouts }
+        var frame = layouts.measurement
         frame.textWidth = textWidth
         frame.textHeight = textHeight
         frame.columnMargins = columnMargins
@@ -5765,7 +5766,8 @@ extension ParagraphLayout {
         frame.lastRunningMark = lastRunningMark
         frame.changedPlainFields = changedPlainFields
         frame.packClassHead = packClassHead
-        return frame
+        layouts.standardFrame = ColumnSnapshot(wrappedValue: frame)
+        return layouts
     }
 
     private mutating func adoptNativeStandardOutputFrameState(_ frame: ParagraphLayout) {
@@ -5897,8 +5899,7 @@ extension ParagraphLayout {
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: true,
                 penalty: -10_001, dimensions: dimensions, hasFloatingMaterial: true),
             hasLivePageOverride: hasLivePageOverride,
-            measurementLayout: try nativeColumnMeasurementLayout(),
-            standardFrameLayout: try nativeStandardOutputFrameLayout(), floatQueues: queues)
+            layouts: try nativeColumnLayouts(includingFrame: true), floatQueues: queues)
     }
 
     private mutating func deliverNativeLine(_ original: ParagraphWord, originX: Int64, measure: LineMeasure,
@@ -6046,11 +6047,13 @@ extension ParagraphLayout {
         layout.hyphenator = hyphenator
     }
 
-    /// Both float bodies and full-width introductions are inner vertical lists.
-    /// The page builder for the outer columns resumes after measuring the box.
-    private func internalVerticalBox(width: Int64) throws -> ParagraphLayout {
+    private enum VerticalBoxScope { case nested, detached }
+
+    /// Floats, paragraphs and column introductions resume the outer list.
+    /// An output measurement must never see the suspended page builder.
+    private func internalVerticalBox(width: Int64, scope: VerticalBoxScope = .nested) throws -> ParagraphLayout {
         var child = try Self.start(profile: textFaces.profile, japaneseOutput: japaneseOutput)
-        child.enclosingLayouts = [self]
+        if scope == .nested { child.enclosingLayouts = [self] }
         child.observeBoxPacking = observeBoxPacking
         child.classDocument = true
         child.textWidth = width

@@ -41,6 +41,12 @@ final class NativeColumnMaterialTests: XCTestCase {
             let (columns, document) = try capture(body, preamble: setup + program)
             let column = try XCTUnwrap(columns.first)
             XCTAssertEqual(column.waitingDestinations, ["later"])
+            let measurement = column.layouts.measurement
+            XCTAssertEqual(measurement.outputColumnDimensions.height, 4_000 * 65_536)
+            XCTAssertEqual(measurement.pageNumber, column.entry.number)
+            XCTAssertNil(measurement.captureNativeColumnMaterial)
+            XCTAssertNil(measurement.applyNativeCustomOutput)
+            XCTAssertNil(measurement.applyNativeColumnOutput)
             let pending = column.waitingFloats.flatMap(\.operations)
             // Each box contains the label's auxiliary write and a stream write.
             XCTAssertEqual(pending.count, 2)
@@ -48,8 +54,14 @@ final class NativeColumnMaterialTests: XCTestCase {
             if first.isEmpty {
                 XCTAssertNil(column.floatQueues)
                 XCTAssertTrue(column.marginDestinations.isEmpty)
-                XCTAssertNotNil(column.standardFrameLayout)
+                let frame = try XCTUnwrap(column.layouts.standardFrame).wrappedValue
+                XCTAssertEqual(frame.outputColumnDimensions.height, 96 * 65_536)
+                XCTAssertEqual(frame.pageNumber, measurement.pageNumber)
+                XCTAssertNil(frame.captureNativeColumnMaterial)
+                XCTAssertNil(frame.applyNativeCustomOutput)
+                XCTAssertNil(frame.applyNativeColumnOutput)
             } else {
+                XCTAssertNil(column.layouts.standardFrame)
                 XCTAssertEqual(column.marginDestinations, ["top"])
                 let margins = try XCTUnwrap(column.floatQueues)
                 let writes = margins.top.flatMap(\.operations)
@@ -89,7 +101,7 @@ final class NativeColumnMaterialTests: XCTestCase {
             }
             job.pageProbe?.captureNativeColumnMaterial = { column in
                 steps.append("capture")
-                XCTAssertNotNil(column.standardFrameLayout)
+                XCTAssertNotNil(column.layouts.standardFrame)
             }
             job.pageProbe?.applyNativeColumnOutput = { _, _ in
                 steps.append("helper")
@@ -181,6 +193,52 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(markIndices.last, lineIndex + 1)
         XCTAssertFalse(column.nodes.contains { if case .mark(.pageMark(.running), _) = $0 { return true }; return false })
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("PAIRED:") }, ["PAIRED:{LEFT}{FIRST}/{LEFT}{SECOND}"])
+    }
+
+    func testDeferredFloatGetsADetachedPageFrameAtClearpage() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \textheight=96pt\pagestyle{empty}
+        \begin{document}
+        \let\OldSelect\@xtryfc
+        \def\@xtryfc#1{\OldSelect#1}
+        \begin{figure}[p]\hbox{F\write16{FL=\thepage}}\end{figure}
+        \clearpage
+        \let\@xtryfc\OldSelect
+        \noindent X\end{document}
+        """#
+        let files = ["main.tex": source, "probe.cls": Self.initial]
+        let job = EngineJob(project: try ProjectInputs(files: files), fontProfile: .computerModern)
+        try job.advanceLayoutProbe()
+        let original = try XCTUnwrap(job.pageProbe?.applyNativeCustomOutput)
+        var observed = 0
+        job.pageProbe?.applyNativeCustomOutput = { column in
+            if column.outputPenalty == -10_001, column.floatQueues?.deferred.count == 1 {
+                observed += 1
+                var frame = try XCTUnwrap(column.layouts.standardFrame).wrappedValue
+                var measurement = column.layouts.measurement
+                XCTAssertEqual(measurement.outputColumnDimensions.height, 4_000 * 65_536)
+                XCTAssertNil(frame.applyNativeCustomOutput)
+                XCTAssertNil(measurement.applyNativeCustomOutput)
+                // A nested layout reports its enclosing column dimensions,
+                // so these edits would be hidden if the parent survived.
+                try measurement.consume(.dimension("textheight", 52 * 65_536))
+                XCTAssertEqual(measurement.outputColumnDimensions.height, 52 * 65_536)
+                XCTAssertEqual(frame.outputColumnDimensions.height, 96 * 65_536)
+                try frame.consume(.dimension("textheight", 83 * 65_536))
+                XCTAssertEqual(frame.outputColumnDimensions.height, 83 * 65_536)
+                XCTAssertEqual(column.layouts.standardFrame?.wrappedValue.outputColumnDimensions.height, 96 * 65_536)
+                XCTAssertEqual(column.layouts.measurement.outputColumnDimensions.height, 4_000 * 65_536)
+            }
+            return try original(column)
+        }
+        _ = try job.run("main.tex")
+        XCTAssertEqual(observed, 1)
+        let document = try XCTUnwrap(job.renderedDocument)
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["F", "X"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("FL=") }, ["FL=1"])
     }
 
     func testClearpageRetainsItsEmptyWriteBeforeTheFollowingTopskip() throws {
