@@ -300,13 +300,8 @@ final class EngineJob {
     // A packed running head shares the current meanings, but has no parent
     // output-routine save stack to which persistent effects can be committed.
     var isPackingRunningHead = false
-    var isPackingRunningPageMaterial = false
-    var runningPageFieldDepth: Int?
-    var runningPageStrutRegisters: Set<Int> = []
-    var runningPageColorDepth: Int?
-    var runningPageBaselineRegister: Int?
-    var runningPageResetAssignment: String?
-    var runningPageResetTargets: Set<String> = []
+    var runningPagePacking: RunningPagePacking?
+    var isPackingRunningPageMaterial: Bool { runningPagePacking != nil }
     var pdfResources = PDFPageResources()
     var pdfImages = PDFImageStore()
     var pdfCatalogView: DocumentView?
@@ -1102,13 +1097,7 @@ final class EngineJob {
     func assign(_ target: TeXSymbol, _ value: TeXMeaning, global requestedGlobal: Bool,
                 applyingGlobalDefinitions: Bool = true) {
         let global = applyingGlobalDefinitions ? assignmentIsGlobal(requestedGlobal) : requestedGlobal
-        if isPackingRunningPageMaterial, global, let name = target.name,
-           runningPageResetTargets.contains(name), runningPageResetAssignment == nil {
-            // A global assignment of an equal outer meaning still changes the
-            // physical frame's reset meaning. Do not infer absence of effects
-            // from comparing only the state before and after the field box.
-            runningPageResetAssignment = name
-        }
+        runningPagePacking?.recordMeaning(target, global: global)
         if tracksColumnShipouts, target == .control("dbltopfraction") || target == .control("dblfloatpagefraction") {
             markSpanningSettingsChanged(global: global)
         }

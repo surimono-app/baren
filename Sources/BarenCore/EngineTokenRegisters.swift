@@ -80,7 +80,7 @@ extension EngineJob {
     }
 
     func storeTokenList(_ index: Int, _ tokens: [TeXToken], global: Bool) {
-        if index == 12 { recordRunningPageResetValue("everypar", global: global) }
+        if index == 12 { runningPagePacking?.recordValue("everypar", global: global) }
         state.tokenLists[index] = tokens
         if global { for i in saved.indices { saved[i].tokenLists[index] = tokens } }
     }

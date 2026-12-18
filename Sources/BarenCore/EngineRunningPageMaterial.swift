@@ -25,82 +25,6 @@ struct RunningPageMaterial: Sendable {
 }
 
 extension EngineJob {
-    // These resets occur once around the original physical frame, whereas
-    // the finite renderer initializes the two isolated field lists. A local
-    // definition is restored by its box; a global one cannot be replayed by
-    // initializing the second list again, including an equal-value assignment.
-    static let runningPageResetControls: Set<String> = [
-        "protect", "@typeset@protect", "set@typeset@protect", "label", "index", "glossary", "@gobble",
-        "normalfont", "normalfont ", "reset@font", "normalsize", "normalsize ", "normalsfcodes",
-        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax", "kanjiskip", "xkanjiskip",
-        "lineskip", "lineskiplimit", "baselineskip", "hbox", "vbox", "vfil", "box", "dp",
-        "hb@xt@", "headheight", "textwidth", "footskip",
-        // The adapted @parboxrestore in EngineFloats initializes these
-        // controls. Track both sides of its lets: a changed @@par would
-        // otherwise replace the first field's saved par meaning at reset.
-        "if@nobreak", "if@noskipsec", "par", "iffalse", "@@par",
-        "parindent", "parskip", "everypar", "linewidth", "hsize", "@totalleftmargin",
-        "leftskip", "rightskip", "parfillskip", "z@",
-        "normallineskip", "normallineskiplimit", "normalbaselineskip",
-        "tolerance", "hbadness", "emergencystretch", "hfuzz", "vfuzz",
-        // normalfont/normalsize also overwrite observable NFSS metadata.
-        // Comparing physical font state alone cannot detect a global macro
-        // assignment which a repeated reset would erase before the footer.
-        "f@encoding", "f@family", "f@series", "f@shape", "f@size", "f@baselineskip", "f@linespread",
-        "cf@encoding", "enc@update", "size@update",
-        "@currsize", "@listi", "@listI", "baselinestretch", "encodingdefault", "familydefault",
-        "seriesdefault", "shapedefault", "rmdefault", "selectfont", "fontsize", "fontencoding",
-        "set@fontsize", "@setfontsize", "@nomath", "@@enc@update", "@defaultfamilyhook", "@empty",
-        "strutbox", "@height", "@depth", "@width", "@vpt", "@vipt", "@viipt", "@viiipt", "@ixpt",
-        "@xivpt", "@xviipt", "@xxpt", "@xxvpt", "@xpt", "@xipt", "@xiipt", "p@", "@plus", "@minus",
-        "abovedisplayskip", "abovedisplayshortskip", "belowdisplayskip", "belowdisplayshortskip"
-    ]
-
-    // The live paragraph path executes the original array reset and the class's
-    // normal-size selector. Neither an equal-value assignment nor an alias
-    // must replace one of the temporary frame meanings between the fields.
-    static let fieldParagraphResetControls: Set<String> = [
-        "language", "document@default@language", "@normalcr", "\\", "sloppy", "sloppy ",
-        "@newlistfalse", "if@newlist", "@@if@newlist",
-        "@rightskip", "@flushglue", "z@skip",
-        "@dischyph", "@acci", "@accii", "@acciii", "-", "'", "`", "=", "@resetactivechars",
-        "ingather@false", "ifingather@", "inalign@false", "ifinalign@", "default@tag", "tag",
-        "dft@tag", "spread@equation", "@spread@equation", "reset@equation", "print@eqnum", "incr@eqnum",
-        "@xsetfontsize", "@typesizes", "@currsizeindex", "@adjustvertspacing", "@xp", "@nx",
-        "bigskipamount", "medskipamount", "smallskipamount", "jot", "@tempa", "def", "noexpand"
-    ]
-
-    // Use storage identities as well as control meanings. A global write of
-    // the original outer value still replaces the temporary frame value and
-    // must survive the field group in TeX; comparing final values misses it.
-    static let runningPageResetValueControls: Set<String> = [
-        "parindent", "hsize", "linewidth", "@totalleftmargin", "lineskiplimit",
-        "emergencystretch", "hfuzz", "vfuzz", "tolerance", "hbadness", "everypar",
-        "parskip", "leftskip", "rightskip", "parfillskip", "baselineskip", "lineskip",
-        "normalbaselineskip", "kanjiskip", "xkanjiskip", "abovedisplayskip", "abovedisplayshortskip",
-        "belowdisplayskip", "belowdisplayshortskip"
-    ]
-
-    // Include values read by the second field's reset as well as its
-    // assignment targets. A numbered write can bypass the original name.
-    static let fieldResetSkips = [11: "z@skip", 23: "@flushglue", 24: "smallskipamount",
-                                    25: "medskipamount", 26: "bigskipamount", 29: "@rightskip"]
-
-    func recordRunningPageResetValue(_ name: String, global: Bool) {
-        guard isPackingRunningPageMaterial, global, runningPageResetAssignment == nil else { return }
-        if Self.runningPageResetValueControls.contains(name)
-            || (Self.fieldParagraphResetControls.contains(name) && runningPageResetTargets.contains(name)) {
-            runningPageResetAssignment = name
-        }
-    }
-
-    func recordRunningPageResetSpaceFactor(_ code: UInt32, global: Bool) {
-        if isPackingRunningPageMaterial, global, runningPageResetAssignment == nil,
-           [46, 63, 33, 58, 59, 44].contains(code) {
-            runningPageResetAssignment = "sfcode " + String(code)
-        }
-    }
-
     var supportsLiveRunningProfile: Bool {
         !usesBuiltinDocumentClass && fontProfile == .computerModern
     }
@@ -277,7 +201,7 @@ extension EngineJob {
                     throw fail("Changed running-field reset helper during page output: " + helper)
                 }
             }
-            for (index, name) in Self.fieldResetSkips.sorted(by: { $0.key < $1.key }) {
+            for (index, name) in RunningPagePacking.fieldResetSkips.sorted(by: { $0.key < $1.key }) {
                 guard case .skipRegister(index)? = getMeaning(controlToken(name)) else {
                     throw fail("Changed running-field skip during page output: " + name)
                 }
@@ -313,25 +237,20 @@ extension EngineJob {
         }
         let fieldNames = ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot", "@thehead", "@thefoot", "if@twoside"]
         let fieldMeanings = fieldNames.map { getMeaning(controlToken($0)) }
-        var resetControls = replayParagraph ? Self.runningPageResetControls.union(Self.fieldParagraphResetControls)
-                                    : Self.runningPageResetControls
-        if colored {
-            resetControls.formUnion(["default@color", "current@color", "set@color", "reset@color",
-                                     "special", "aftergroup", "XC@display", "XC@default@color",
-                                     "XC@current@color", "XC@bcolor", "XC@mcolor", "XC@ecolor"])
-        }
-        if let target = paragraphTarget {
+        if paragraphTarget != nil {
             guard !replayParagraph, isOriginalPrimitive(controlToken("noexpand")) else {
                 throw fail("Unsupported paragraph reset in indexed or modified running fields")
             }
-            // Even a global assignment equal to the outer definition would
-            // overwrite the local relaxation shared by the physical fields.
-            resetControls.insert(target.name)
-            resetControls.formUnion(["noexpand", "par@updaterelative", "parindent@update", "parskip@update",
-                                     "parfillskip@update", "scr@parindent", "scr@parskip", "scr@parfillskip",
-                                     "f@parindent", "f@parskip", "f@parfillskip"])
         }
-        let resetNames = resetControls.sorted()
+        // The class can restore the format register between document
+        // entry and shipout. Keep the validated storage identity while
+        // packing both fields, even through a temporary local alias.
+        guard case .skipRegister(let baseline)? = getMeaning(controlToken("normalbaselineskip")) else {
+            throw fail("Expected a normal baseline register for running material")
+        }
+        let packing = RunningPagePacking(baselineRegister: baseline, replayParagraph: replayParagraph,
+                                         colored: colored, paragraphTarget: paragraphTarget?.name)
+        let resetNames = packing.resetTargets.sorted()
         let resetMeanings = resetNames.map { getMeaning(controlToken($0)) }
         func requireUnchangedFields() throws {
             for (name, meaning) in zip(fieldNames, fieldMeanings) {
@@ -340,7 +259,7 @@ extension EngineJob {
                     throw fail("A running-field definition changed during physical page packaging")
                 }
             }
-            guard runningPageResetAssignment == nil else {
+            guard packing.resetAssignment == nil else {
                 throw fail("A running-page reset helper changed during physical page packaging")
             }
             for (name, meaning) in zip(resetNames, resetMeanings) {
@@ -350,12 +269,6 @@ extension EngineJob {
                 }
             }
             try validateStandardOutputFonts(runningParagraphTarget: paragraphTarget)
-        }
-        // The class can restore the format register between document
-        // entry and shipout. Keep the validated storage identity while
-        // packing both fields, even through a temporary local alias.
-        guard case .skipRegister(let baseline)? = getMeaning(controlToken("normalbaselineskip")) else {
-            throw fail("Expected a normal baseline register for running material")
         }
         let scopeDepth = saved.count
         let persistent = saved[scopeDepth - 1]
@@ -375,10 +288,7 @@ extension EngineJob {
         pageProbeIndex = eventStart
         io.shippingPage = page
         activeOutputMarks = marks
-        runningPageBaselineRegister = baseline
-        runningPageResetTargets = resetControls
-        isPackingRunningPageMaterial = true
-        runningPageResetAssignment = nil
+        runningPagePacking = packing
         isMeasuringNativeColumn = true
         isRunningNativeCustomOutput = false
         defer {
@@ -389,12 +299,7 @@ extension EngineJob {
             activeOutputMarks = oldMarks
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
-            isPackingRunningPageMaterial = false
-            runningPageStrutRegisters.removeAll()
-            runningPageResetTargets = []
-            runningPageBaselineRegister = nil
-            runningPageFieldDepth = nil
-            runningPageResetAssignment = nil
+            runningPagePacking = nil
             isMeasuringNativeColumn = false
             isRunningNativeCustomOutput = oldCustom
             emittedFontHyphenation = oldEmittedHyphenation
@@ -441,9 +346,8 @@ extension EngineJob {
             reset += symbolList("0pt", source) + controls(["baselineskip"])
             reset += footer ? controls(["footskip"]) : symbolList("0pt", source)
             reset += controls(["relax"])
-            runningPageFieldDepth = saved.count + 1
-            runningPageColorDepth = colored ? saved.count + 2 : nil
-            defer { runningPageFieldDepth = nil; runningPageColorDepth = nil }
+            packing.beginField(at: saved.count + 1)
+            defer { packing.endField() }
             let widthTokens = symbolList("to \(width)sp", source)
             // color@hbox surrounds a second, fixed-width box. Japanese
             // spacing is resolved when that inner list closes, before the
@@ -542,11 +446,11 @@ extension EngineJob {
             })
         }
         let globalBoxes: RunningBoxContents?
-        if runningPageStrutRegisters.isEmpty {
+        if packing.strutRegisters.isEmpty {
             globalBoxes = nil
         } else {
             var roots: [Int] = []
-            for index in runningPageStrutRegisters.sorted() {
+            for index in packing.strutRegisters.sorted() {
                 guard let box = restored.boxes[index], box.width == 0, box.verticalList == nil,
                       box.writes.isEmpty, box.rawWrites.isEmpty, box.trailingAdjustments.isEmpty,
                       (firstFieldBox..<nextStoredBoxID).contains(box.material) else {

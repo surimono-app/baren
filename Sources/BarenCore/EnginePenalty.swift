@@ -30,7 +30,7 @@ extension EngineJob {
 
     func writeIntegerParameter(_ name: String, _ value: Int64, global: Bool) throws {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
-        recordRunningPageResetValue(name, global: global)
+        runningPagePacking?.recordValue(name, global: global)
         if name == "pdfprotrudechars" {
             guard value <= 0 || readerPageFrame == nil else { throw fail("Margin protrusion with Reader layout is unsupported") }
             guard value <= 0 || (!isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer &&

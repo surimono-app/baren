@@ -98,7 +98,7 @@ extension EngineJob {
         if document, name == "maxdepth" { try synchronizeFloatQuotas() }
         guard state.dimensions[name] != nil else { throw fail("Undefined length register " + name) }
         guard (-1_073_741_823...1_073_741_823).contains(d) else { throw fail("Dimension overflow") }
-        recordRunningPageResetValue(name, global: global)
+        runningPagePacking?.recordValue(name, global: global)
         if appliedReaderPageFrame, let frame = readerPageFrame {
             if name == "paperwidth" && d != frame.logicalWidth || name == "paperheight" && d != frame.logicalHeight {
                 throw fail("Changing the paper size inside a document with a fixed reader layout is unsupported")
@@ -401,22 +401,22 @@ extension EngineJob {
         if isPackingRunningHead, saved.count == 1, !(afterGroupTokens[1] ?? []).isEmpty {
             throw fail("Aftergroup at the outer running-head box boundary is unsupported")
         }
-                if isPackingRunningPageMaterial, let depth = runningPageColorDepth,
-           saved.count == depth || (saved.count == depth + 1 && horizontalBoxGroups[saved.count] != nil) {
-            // The driver's group must pop the default color. A nested
-            // fixed-width field may additionally pop its own local colors.
+        if let boundary = runningPagePacking?.field?.boundary(
+            at: saved.count, horizontalBox: horizontalBoxGroups[saved.count] != nil
+        ) {
             let queue = afterGroupTokens[saved.count] ?? []
-            guard (saved.count != depth || !queue.isEmpty),
-                  queue.allSatisfy({ $0.symbol == .control("reset@color") && !$0.protected && !$0.frozenRelax }),
-                  try hasRunningDVIPSColor() else {
-                throw fail("Unexpected aftergroup or changed color driver in a running field")
+            switch boundary {
+            case .field:
+                guard queue.isEmpty else { throw fail("Aftergroup at a live running-field boundary is unsupported") }
+            case .driver, .coloredBox:
+                // The driver's group must pop the default color. A nested
+                // fixed-width field may additionally pop its own local colors.
+                guard (boundary != .driver || !queue.isEmpty),
+                      queue.allSatisfy({ $0.symbol == .control("reset@color") && !$0.protected && !$0.frozenRelax }),
+                      try hasRunningDVIPSColor() else {
+                    throw fail("Unexpected aftergroup or changed color driver in a running field")
+                }
             }
-        }
-        if isPackingRunningPageMaterial, let depth = runningPageFieldDepth,
-           saved.count == depth || (runningPageColorDepth == nil && saved.count == depth + 1 &&
-                                    horizontalBoxGroups[saved.count] != nil),
-           !(afterGroupTokens[saved.count] ?? []).isEmpty {
-            throw fail("Aftergroup at a live running-field boundary is unsupported")
         }
         // A placement in this group can globally consume a slot. Let the
         // builder update saved registers before computing local restores.
@@ -1045,7 +1045,7 @@ extension EngineJob {
             try scanOptionalEquals()
             let value = try integer()
             guard (0...32_767).contains(value) else { throw fail("Space-factor code out of range") }
-            recordRunningPageResetSpaceFactor(code, global: global)
+            runningPagePacking?.recordSpaceFactor(code, global: global)
             state.spaceFactorCodes[code] = value
             if global { for i in saved.indices { saved[i].spaceFactorCodes[code] = value } }
             emit(.spaceFactorCodes(state.spaceFactorCodes))

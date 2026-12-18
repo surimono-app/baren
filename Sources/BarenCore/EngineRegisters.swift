@@ -181,9 +181,9 @@ extension EngineJob {
         case "currentgrouptype":
             // The fixed-width field is a real nested hbox. The surrounding
             // page groups and their absolute nesting level remain synthetic.
-            if isPackingRunningPageMaterial {
-                guard let depth = runningPageColorDepth ?? runningPageFieldDepth,
-                      groups.count == depth + 1, groups.last?.kind == .hbox else {
+            if let packing = runningPagePacking {
+                guard let field = packing.field,
+                      groups.count == field.boxDepth, groups.last?.kind == .hbox else {
                     throw fail("Physical frame group observation in live running material is unsupported")
                 }
             }
