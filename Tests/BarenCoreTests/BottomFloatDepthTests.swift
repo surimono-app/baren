@@ -32,6 +32,45 @@ final class BottomFloatDepthTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
     }
 
+    func testFirstHereFloatKeepsTopskipFlexEvenWhenItsNaturalGapIsZero() throws {
+        let here = #"\begin{figure}[h]\noindent X\end{figure}"#
+        let later = #"\begin{figure}[p]\noindent X\end{figure}"#
+        let read = #"\typeout{PFX:S=\number\pageshrink}"#
+        // \intextsep contributes 1pt shrink after X, and before it only
+        // when another box already supplied the top glue. A deferred
+        // float contributes nothing until the first line arrives.
+        for (prefix, figure, first, next) in [("", here, 4, 4), (#"\hbox{K}"#, here, 5, 5),
+                                               (#"\mark{R}"#, here, 4, 4), (#"\vspace*{0pt}"#, here, 5, 5),
+                                               (#"\vspace{5pt minus7pt}"#, here, 4, 4), ("", later, 0, 3)] {
+            let doc = try compile(prefix + figure + read + #"\noindent A\par"# + read,
+                pageSetup: #"\raggedbottom\topskip=10pt plus2pt minus3pt\relax"#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:S=") },
+                           ["PFX:S=\(first * 65_536)", "PFX:S=\(next * 65_536)"], prefix + figure)
+        }
+        let noGap = try compile(here + read + #"\noindent A\par"#,
+            pageSetup: #"\raggedbottom\topskip=4pt minus6pt\relax"#)
+        XCTAssertEqual(noGap.messages.filter { $0.hasPrefix("PFX:S=") }, ["PFX:S=458752"])
+    }
+
+    func testFirstHereFloatSharesStretchWithItsSeparators() throws {
+        let body = #"""
+            \begin{figure}[h]\noindent X\end{figure}
+            \noindent A\par\penalty-10000\relax\noindent Z\par
+            """#
+        // Reference DVI. The bottom line is fixed, but a first-order
+        // stretch at the top absorbs all space above the figure.
+        for (stretch, y) in [("2pt", 11_399_114), ("1fil", 12_666_143)] {
+            let doc = try compile(body, height: 88, pageSetup:
+                #"\flushbottom\topskip=10pt plus\#(stretch) minus3pt\relax"#)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.runs.map(\.text).joined(), "XA")
+            XCTAssertEqual(page.runs.map(\.ySP), [Int64(y), 13_976_863], stretch)
+        }
+        XCTAssertThrowsError(try compile(body, pageSetup: #"\topskip=10pt minus1fil\relax"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Infinite glue shrinkage"), "\($0)")
+        }
+    }
+
     func testMarkAfterInlineFigureRestoresBreakBeforeFollowingSkip() throws {
         let body = #"""
             \noindent Q\write16{PFX:Q=\thepage}\par

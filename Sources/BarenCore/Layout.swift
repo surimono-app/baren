@@ -6626,7 +6626,9 @@ extension ParagraphLayout {
             else { nativeColumnNodes.append(.unsupported("Missing original in-text float material")) }
         }
         var flex = (preceding?.cumulativeFlex ?? PageFlex()) + bodyPosition.spacing.flex
-        if hasBody { try flex.add(p.inTextSep) }
+        // The first box replaces the leading intextsep with topskip.
+        // Reducing its natural width for a tall box keeps both flex terms.
+        try flex.add(hasBody ? p.inTextSep : columnTopSkip)
         pages[page].appendContents(of: box.material, x: left, y: y)
         pendingIO[page, default: []].append(contentsOf: box.writes)
         let bottom = y + box.height
