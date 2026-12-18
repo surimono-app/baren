@@ -430,6 +430,13 @@ extension EngineJob {
         setTokenMacro("@percentchar", symbolList("%", point))
         for name in EncodedTextSymbol.commandNames {
             assign(.control("baren@stock@OT1\\" + name), .alias(.control(name)), global: true)
+            // A package can install a PDF-string encoding dispatcher.
+            // Keep the original TS1 default for other encodings, while
+            // allowing a declared T1 symbol or a new default to win.
+            if let symbol = TextCompanion.named[name], PSNFSSCompanion.supportedSlots.contains(symbol.slot),
+               availableForDefinition(.control("?\\" + name)) {
+                assign(.control("?\\" + name), .alias(.control(name)), global: true)
+            }
         }
     }
 

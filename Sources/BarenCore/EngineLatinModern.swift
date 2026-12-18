@@ -508,7 +508,7 @@ extension EngineJob {
     private func requireStockMathMetric(_ name: String) throws {
         guard try MathFont.catalog.get()[name] == nil, try StockTextFace.catalog.get()[name] == nil,
               PSNFSSTimesFace(rawValue: name) == nil, PSNFSSPalatinoFace(rawValue: name) == nil,
-              PSNFSSCourierFace(rawValue: name) == nil,
+              PSNFSSCourierFace(rawValue: name) == nil, !PSNFSSCompanion.names.contains(name),
               !JapaneseFontSelection.supportedNames.contains(name), TextCompanion.dviHeaders[name] == nil else { return }
         do { _ = try MathFont.declaredMetrics(named: name) }
         catch let error as BarenError { throw StockMathMetricUnavailable(underlying: error) }

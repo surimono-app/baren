@@ -36,6 +36,17 @@ class PSNFSSCompanionAssetsTests(unittest.TestCase):
         for ext in ('8c.vf', '8c.tfm'):
             self.assertEqual({Path(k).stem for k in pins if k.endswith(ext)}, NAMES)
 
+    def test_render_catalog_keeps_companions_separate(self):
+        from render_pages import stock_display
+        names = {'pcrbo8c', 'ptmri8c', 'ptmr7t'}
+        faces, notice = stock_display(RES, names)
+        self.assertEqual(set(faces), names)
+        self.assertEqual(faces['ptmri8c']['id'], 'BarenTermesptmri8c')
+        self.assertEqual(faces['pcrbo8c']['id'], 'BarenCursorpcrbo8c')
+        self.assertIn('GUST Font License', notice)
+        with self.assertRaisesRegex(ValueError, 'Unsupported TeX font or slot'):
+            stock_display(RES, {'pcrri8c'})
+
     def test_display_slots_and_cmaps_are_restricted_to_selected_symbols(self):
         data = json.loads((RES / DISPLAY).read_bytes())
         self.assertEqual(set(data), NAMES)
