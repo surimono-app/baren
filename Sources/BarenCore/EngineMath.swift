@@ -183,7 +183,7 @@ extension EngineJob {
         // NFSS can release a local selector at the end of a nested
         // formula. TeX keeps its physical registers until another selector
         // reuses the slot. The outer list may still reference that number.
-        if !settingFamilies, let installed = lastMathFontSettings {
+        if !settingFamilies, let installed = mathFonts.lastSettings {
             for (family, face) in installed.parameters.familyFaces where geometry.familyFaces[family] == nil {
                 geometry.familyFaces[family] = face
             }
@@ -201,8 +201,8 @@ extension EngineJob {
         geometry.declaredSizes = declaredMathSizes[requested]
         // A restoration hook can typeset a box while the surrounding text
         // still has a different size. Its math uses the installed registers.
-        if !settingFamilies, let installed = lastMathFontSettings,
-           installed.size != state.dimensions["fontsize"], let sizes = lastRecordedMathSizes {
+        if !settingFamilies, let installed = mathFonts.lastSettings,
+           installed.size != state.dimensions["fontsize"], let sizes = mathFonts.lastSizes {
             geometry.declaredSizes = sizes
         }
         try addDeclaredMathFonts(to: &geometry)
@@ -434,7 +434,7 @@ extension EngineJob {
                 }
                 // A dynamically allocated alphabet remains available after the
                 // shift. Only glb@settings installs sizes and clears invalidation.
-                lastMathFontSettings?.parameters = geometry
+                mathFonts.lastSettings?.parameters = geometry
                 // Keep the shift-local override out of the installed NFSS settings.
                 geometry.localTextFontZero = state.localMathTextFontZero
                 geometry.thinMuGlue = glue(.muParameter("thinmuskip"))

@@ -199,7 +199,7 @@ extension EngineJob {
         }
         let active = try (inMathMode && !installedOnly)
             ? (size: state.dimensions["fontsize", default: 655360], parameters: currentMathFontParameters())
-            : lastMathFontSettings
+            : mathFonts.lastSettings
         guard let selection = active,
               let face = selection.parameters.familyFaces[index] ?? Self.defaultSymbolFaces[index] else { return nil }
         let style: MathStyle = register == "textfont" ? .text : register == "scriptfont" ? .script : .scriptscript
@@ -241,7 +241,7 @@ extension EngineJob {
             throw fail("Skewchar inspection requires a selected math family or nullfont")
         }
         guard let font = try selectedMathFamily(register, depth: depth) else { return -1 }
-        let parameters = try inMathMode ? currentMathFontParameters() : lastMathFontSettings?.parameters
+        let parameters = try inMathMode ? currentMathFontParameters() : mathFonts.lastSettings?.parameters
         if let parameters {
             for faces in parameters.declaredFonts.values {
                 for face in [faces.text, faces.script, faces.scriptscript] where face.name == font.name && face.sizeSP == font.size {

@@ -231,12 +231,12 @@ extension EngineJob {
         try prepareMathSizes(requested)
         // Resolve against the requested version. On failure keep the markers
         // of the last installation; the TeX version request itself is not undone.
-        let previous = (appliedMathVersion, installedVersionProgram)
+        let previous = mathFonts.installed
         do {
             try activateMathVersion()
             try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
         } catch {
-            (appliedMathVersion, installedVersionProgram) = previous
+            mathFonts.installed = previous
             throw error
         }
         // Run the live hook through the ordinary scanner. Avoid manufacturing
@@ -261,15 +261,15 @@ extension EngineJob {
             state.localMathTextFontZero = nil
             for i in saved.indices { saved[i].localMathTextFontZero = nil }
         }
-        lastMathFontSettings = (size, parameters)
+        mathFonts.lastSettings = (size, parameters)
         if let current = getMeaning(controlToken("f@size")) { assign(.control("glb@currsize"), current, global: true) }
         let sizes = NFSSMathSizes(text: layout.requestedSize(.text), script: layout.requestedSize(.script),
                                   scriptscript: layout.requestedSize(.scriptscript))
-        if lastRecordedMathSizes != sizes {
+        if mathFonts.lastSizes != sizes {
             for (name, value) in [("tf@size", sizes.text), ("sf@size", sizes.script), ("ssf@size", sizes.scriptscript)] {
                 setTokenMacro(name, symbolList(nfssSizeString(value), point), global: true)
             }
-            lastRecordedMathSizes = sizes
+            mathFonts.lastSizes = sizes
         }
     }
 

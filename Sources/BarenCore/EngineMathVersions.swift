@@ -64,20 +64,20 @@ extension EngineJob {
         assign(.control("mv@" + version), .macro(macro), global: true)
         // A declaration after a preamble box schedules a fresh setup. The
         // packed box retains its old glyphs, even when a family is reused.
-        if installedVersionProgram != nil, appliedMathVersion == version {
+        if mathFonts.installed.program != nil, mathFonts.installed.name == version {
             setTokenMacro("glb@currsize", [], global: true)
         }
     }
 
     private func refreshVersionList() throws {
-        try spend(2 * mathVersionNames.count)
-        setTokenMacro("version@list", mathVersionNames.flatMap {
+        try spend(2 * mathFonts.versionNames.count)
+        setTokenMacro("version@list", mathFonts.versionNames.flatMap {
             [controlToken("version@elt"), controlToken("mv@" + $0)]
         }, global: true)
     }
 
     private func refreshMathGroups() {
-        guard let defaults = mathVersionDefaults else { return }
+        guard let defaults = mathFonts.defaults else { return }
         var groups: [TeXToken] = [], alphabets: [TeXToken] = []
         for entry in defaults.entries {
             switch entry.selector {
@@ -96,22 +96,25 @@ extension EngineJob {
     func initializeMathVersions() throws {
         let families = Self.mathFamilies.sorted { $0.value < $1.value }
         let independent = ["mathbf", "mathsf", "mathit", "mathtt"]
-        guard state.counts[10, default: 0] >= 138, Set(independent) == Set(alphabetFaces.keys),
-              Set(families.map(\.value)) == Set(symbolFaces.keys), Set(symbolFaces.keys) == Set(boldSymbolFaces.keys) else {
+        guard state.counts[10, default: 0] >= 138, Set(independent) == Set(mathFonts.alphabets.faces.keys),
+              Set(families.map(\.value)) == Set(mathFonts.symbolFaces.keys),
+              Set(mathFonts.symbolFaces.keys) == Set(mathFonts.boldSymbolFaces.keys) else {
             throw fail("Inconsistent kernel math groups or count registers")
         }
         assign(.control("e@mathgroup@top"), .characterConstant(16), global: true)
         assign(.control("c@localmathalphabets"), .countRegister(136), global: true)
         try writeCount(136, value: 2, global: true)
         for (version, register) in [("normal", 137), ("bold", 138)] {
-            let faces = version == "normal" ? symbolFaces : boldSymbolFaces
+            let faces = version == "normal" ? mathFonts.symbolFaces : mathFonts.boldSymbolFaces
             var program = NFSSMathVersion()
             for (name, index) in families {
                 guard let face = faces[index] else { throw fail("Incomplete initial symbol fonts") }
                 program.put(.symbol(name, index), face: face)
             }
             for name in independent {
-                guard let face = alphabetFaces[name]?[version] else { throw fail("Incomplete initial math alphabet") }
+                guard let face = mathFonts.alphabets.faces[name]?[version] else {
+                    throw fail("Incomplete initial math alphabet")
+                }
                 program.put(.alphabet(name), face: face)
             }
             setTokenMacro("mv@" + version + "@reset", [], global: true)
@@ -119,7 +122,7 @@ extension EngineJob {
             assign(.control("c@mv@" + version), .countRegister(register), global: true)
             try writeCount(register, value: Int64(families.count), global: true)
             try installVersion(version, program: program)
-            if version == "normal" { mathVersionDefaults = program }
+            if version == "normal" { mathFonts.defaults = program }
         }
         refreshMathGroups()
         try refreshVersionList()
@@ -136,31 +139,32 @@ extension EngineJob {
     func declareMathVersion() throws {
         // Preamble commands are still active during the begin-document
         // hook, where fontaxes copies normal and bold with \let.
-        guard (!document || hookRegistry.documentHook(.begin)?.phase == .running), let defaults = mathVersionDefaults else {
+        guard (!document || hookRegistry.documentHook(.begin)?.phase == .running),
+              let defaults = mathFonts.defaults else {
             throw fail("DeclareMathVersion can be used only in the preamble")
         }
         let name = try textArg()
         guard !name.isEmpty else { throw fail("Expected a math version name") }
-        if !mathVersionNames.contains(name) {
+        if !mathFonts.versionNames.contains(name) {
             let counter = TeXSymbol.control("c@mv@" + name)
             guard availableForDefinition(counter), try hasKernelMeaning(controlToken("newcount"), named: "newcount") else {
                 throw fail("Unsupported math version counter allocation: " + name)
             }
             try allocateRegister(counter, counter: 10, meaning: TeXMeaning.countRegister)
-            mathVersionNames.append(name)
+            mathFonts.versionNames.append(name)
             try refreshVersionList()
             setTokenMacro("mv@" + name + "@reset", [])
         }
         setTokenMacro("g__nfss_frozen_mv_" + name + "_tl", [])
         try writeCount(versionCounter(name), value: Int64(defaults.symbolCount), global: true)
         try installVersion(name, program: defaults)
-        versionAlphabets.removeValue(forKey: name)
+        mathFonts.allocations.removeValue(forKey: name)
     }
 
     // A declaration updates the defaults and all existing versions. A
     // Set... command edits only its named version, even after a \let copy.
     func updateMathVersions(_ selector: NFSSMathVersion.Selector, face: String?, only: String? = nil) throws {
-        guard var defaults = mathVersionDefaults else { return }
+        guard var defaults = mathFonts.defaults else { return }
         let newSymbol: Bool
         if case .symbol = selector {
             newSymbol = !defaults.entries.contains { $0.selector == selector }
@@ -171,10 +175,10 @@ extension EngineJob {
         }
         if only == nil {
             edit(&defaults)
-            mathVersionDefaults = defaults
+            mathFonts.defaults = defaults
             refreshMathGroups()
         }
-        for version in only.map({ [$0] }) ?? mathVersionNames {
+        for version in only.map({ [$0] }) ?? mathFonts.versionNames {
             var program = try versionProgram(version)
             edit(&program)
             try installVersion(version, program: program)
@@ -189,22 +193,26 @@ extension EngineJob {
     // A later \let does not replace the installed fonts or selectors until
     // the next size/version setup, including a surrounding group's restore.
     func activateMathVersion() throws {
-        appliedMathVersion = state.mathVersion
-        if mathVersionDefaults != nil, !isDefined(.control("mv@" + appliedMathVersion + "@reset")) {
-            throw fail("Missing math version reset: " + appliedMathVersion)
+        let version = state.mathVersion
+        if mathFonts.defaults != nil, !isDefined(.control("mv@" + version + "@reset")) {
+            throw fail("Missing math version reset: " + version)
         }
-        installedVersionProgram = mathVersionDefaults == nil ? nil : try versionProgram(appliedMathVersion)
+        let program = mathFonts.defaults == nil ? nil : try versionProgram(version)
+        mathFonts.installed = .init(name: version, program: program)
     }
 
     func versionFaces() throws -> [Int: String] {
-        guard mathVersionDefaults != nil else { return appliedMathVersion == "normal" ? symbolFaces : boldSymbolFaces }
-        let program = try installedVersionProgram ?? versionProgram(appliedMathVersion)
+        let installed = mathFonts.installed
+        guard mathFonts.defaults != nil else {
+            return installed.name == "normal" ? mathFonts.symbolFaces : mathFonts.boldSymbolFaces
+        }
+        let program = try installed.program ?? versionProgram(installed.name)
         var faces: [Int: String] = [:]
         for entry in program.entries {
             switch entry.selector {
             case let .symbol(_, index): faces[index] = entry.face
             case .alphabet(let name):
-                if let index = versionAlphabets[appliedMathVersion]?[name], alphabetFaces[name] != nil {
+                if let index = mathFonts.allocations[installed.name]?[name], mathFonts.alphabets.faces[name] != nil {
                     faces[index] = entry.face
                 }
             }
@@ -213,7 +221,7 @@ extension EngineJob {
     }
 
     func allocateVersionAlphabet(_ name: String) throws -> Int {
-        let version = appliedMathVersion
+        let version = mathFonts.installed.name
         guard version == state.mathVersion else {
             throw fail("Cannot allocate a math alphabet during a deferred version switch")
         }
@@ -231,7 +239,7 @@ extension EngineJob {
             temporaryAlphabetStarts[version] = next
         }
         try writeCount(register, value: Int64(next + 1), global: true)
-        versionAlphabets[version, default: [:]][name] = next
+        mathFonts.allocations[version, default: [:]][name] = next
         return next
     }
 
@@ -242,7 +250,7 @@ extension EngineJob {
         if !document, groups.contains(where: { $0.kind == .mathShift }) { return }
         for version in temporaryAlphabetStarts.keys.sorted() {
             guard let start = temporaryAlphabetStarts[version] else { continue }
-            versionAlphabets[version] = versionAlphabets[version]?.filter { $0.value < start }
+            mathFonts.allocations[version] = mathFonts.allocations[version]?.filter { $0.value < start }
             try writeCount(versionCounter(version), value: Int64(start), global: true)
         }
         temporaryAlphabetStarts.removeAll()
