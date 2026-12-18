@@ -68,6 +68,15 @@ public struct LineElasticity: Sendable, Equatable {
         return v
     }
 
+    /// The measured list fits if its finite shrink covers the shortfall
+    /// or a higher order has a nonzero signed total. Equal and opposite
+    /// glues of the same order cancel before this decision.
+    package func canShrink(by required: Int64) throws -> Bool {
+        guard valid else { throw ParagraphBreakError.inputOutsideProfile }
+        let capacity = dominant(stretching: false)
+        return capacity.order != 0 || required <= capacity.available
+    }
+
     func dominant(stretching: Bool) -> (order: Int, available: Int64) {
         let v = stretching ? stretch : shrink
         if v.3 != 0 { return (3, v.3) }

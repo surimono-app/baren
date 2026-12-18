@@ -2012,79 +2012,29 @@ struct ParagraphLayout {
             // or implicit paragraph to transfer into a real output routine.
             nativeColumnNodes.append(.unsupported("Unspaced display has no native column handoff"))
         }
-        var math: MathBox
-        do { math = try DisplayMath.displayList(source, sizeSP: size, metrics: textFaces.regular, parameters: parameters) }
+        let formula: MathBox
+        do { formula = try DisplayMath.displayList(source, sizeSP: size, metrics: textFaces.regular, parameters: parameters) }
         catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
         try ensurePage()
         let lowerLimit = min(paperHeight, top - firstBaselineOffset + textHeight)
         let displayMeasure = parameters.displayWidthOverrideSP ?? line.widthSP
         let displayIndent = parameters.displayIndentOverrideSP ?? line.indentSP
         let displayLeft = left + displayIndent
-        var tag: MathBox?
-        var separateTag = false
-        if let number = parameters.equationNumber {
-            var tagParameters = parameters
-            tagParameters.scannedGlues = number.scannedGlues
-            tag = try DisplayMath.typeset(number.source, sizeSP: size, metrics: textFaces.regular,
-                                          presentation: .inline, parameters: tagParameters)
-        }
-        let tagWidth = tag?.widthSP ?? 0
-        let reserved = tag == nil ? 0 : tagWidth + (textFaces.regular.quad(at: size) ?? size)
-        var target: Int64?
-        var residualOverfull = false
-        if math.widthSP + reserved > displayMeasure {
-            let shrink = math.inlineGlues.reduce(Int64(0)) { $0 + ($1.glue.shrink.order == 0 ? $1.glue.shrink.amountSP : 0) }
-            let infinite = (1...3).contains { order in
-                math.inlineGlues.reduce(Int64(0)) { $0 + ($1.glue.shrink.order == order ? $1.glue.shrink.amountSP : 0) } != 0
-            }
-            if tagWidth != 0 && (math.widthSP - shrink + reserved <= displayMeasure || infinite) {
-                target = displayMeasure - reserved
-            } else {
-                separateTag = tag != nil
-                if math.widthSP > displayMeasure { target = displayMeasure }
-            }
-        }
-        if tag != nil && tagWidth == 0 { separateTag = true }
-        if let target {
-            var elasticity = LineElasticity()
-            math.addElasticity(to: &elasticity)
-            var adjustment = LineGlueAdjustment(shortfallSP: target - math.widthSP, elasticity: elasticity)
-            math = try math.packingGlues(using: &adjustment)
-            residualOverfull = math.widthSP > target
-            // hpack's declared width remains the requested measure even when
-            // finite shrink is exhausted and some ink protrudes beyond it.
-            math.widthSP = target
-        }
-        let available = displayMeasure - math.widthSP
-        var offset = skips == nil ? available / 2 : (available + 1) / 2
-        var displayOffset = offset
-        let leftTag = parameters.equationNumber?.left == true
-        if let tag, !separateTag {
-            if offset < 2 * tag.widthSP {
-                offset = (displayMeasure - math.widthSP - tag.widthSP + 1) / 2
-                if math.startsWithGlue { offset = 0 }
-            }
-            if leftTag { offset = available - offset }
-            var row = MathBox()
-            // The right-numbered row retains its shift separately from
-            // its natural width, which \lastbox can observe.
-            displayOffset = leftTag ? 0 : offset
-            if leftTag { row.place(tag, x: 0, y: 0) }
-            row.place(math, x: offset - displayOffset, y: 0)
-            if !leftTag { row.place(tag, x: displayMeasure - displayOffset - tag.widthSP, y: 0) }
-            math = row
-        }
-        let firstHeight = separateTag && leftTag ? tag!.ascentSP : math.ascentSP
+        let number = try parameters.equationNumber?.typeset(sizeSP: size, metrics: textFaces.regular, parameters: parameters)
+        let fontQuad = textFaces.regular.quad(at: size)
+        let row = try DisplayMathRow(formula: formula, measure: displayMeasure, number: number,
+                                     quad: fontQuad ?? size, usesDisplaySkips: skips != nil)
+        let firstHeight = row.firstHeight
         var baseline = bodyPosition.y + firstHeight
         var below: TeXGlue?
         if let skips {
-            let quad = textFaces.regular.quad(at: size) ?? 0
+            let quad = fontQuad ?? 0
             // An empty horizontal list has TeX's -max_dimen pre-display size.
             let emptyHorizontalList = startedInHorizontalMode && lastWidth == nil
             let bracketLine = startedInHorizontalMode ? nil : parameters.verticalBracketWidthSP
             let precedingWidth = lastWidth ?? bracketLine.map { $0 + paragraphIndent } ?? paragraphIndent
-            let short = parameters.equationNumber?.left != true && (emptyHorizontalList || displayIndent + offset > precedingWidth + 2 * quad)
-            let aboveGlue = separateTag && leftTag ? nil : ((short ? skips.aboveShort : skips.above) ?? TeXGlue())
+            let short = !row.leftNumber && (emptyHorizontalList || displayIndent + row.formulaOffset > precedingWidth + 2 * quad)
+            let aboveGlue = row.leadingNumber != nil ? nil : ((short ? skips.aboveShort : skips.above) ?? TeXGlue())
             let above = aboveGlue?.widthSP ?? 0
             if hasBody, let aboveGlue {
                 try bodyPosition.spacing.addFlex(of: aboveGlue)
@@ -2113,19 +2063,20 @@ struct ParagraphLayout {
             }
         }
         baseline += bodyPosition.spacing.width
-        if separateTag && leftTag, let tag {
+        let math = row.box
+        if let tag = row.leadingNumber {
             try appendDisplayMathBox(tag, x: displayLeft, baseline: baseline,
                                      precedingPenalty: penalties.beforeDisplay, at: point)
             try insertVerticalPenalty(10_000)
             baseline += baselineDistance(previousDepth: tag.descentSP, height: math.ascentSP)
         }
-        if residualOverfull || math.widthSP > measure || baseline + math.descentSP > lowerLimit {
+        if row.residualOverfull || math.widthSP > measure || baseline + math.descentSP > lowerLimit {
             warnings.append("Overfull display math at " + point.file + ":" + String(point.line))
         }
-        try appendDisplayMathBox(math, x: displayLeft + displayOffset, baseline: baseline,
-                                 precedingPenalty: separateTag && leftTag ? 10_000 : penalties.beforeDisplay, at: point)
+        try appendDisplayMathBox(math, x: displayLeft + row.shift, baseline: baseline,
+                                 precedingPenalty: row.leadingNumber != nil ? 10_000 : penalties.beforeDisplay, at: point)
         var lastDepth = math.descentSP
-        if separateTag && !leftTag, let tag {
+        if let tag = row.trailingNumber {
             try insertVerticalPenalty(10_000)
             baseline += baselineDistance(previousDepth: math.descentSP, height: tag.ascentSP)
             try appendDisplayMathBox(tag, x: displayLeft + displayMeasure - tag.widthSP, baseline: baseline,
