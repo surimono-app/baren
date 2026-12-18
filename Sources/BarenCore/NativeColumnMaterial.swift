@@ -3,7 +3,9 @@
 // so @makecol, lastbox and vsplit can inspect and repack the original list.
 enum NativeColumnNode: Sendable {
     case line(NativeParagraphLineMaterial)
-    case box(NativeStoredBoxMaterial)
+    // Most entries are lines, spacing or penalties. Only an actual box
+    // needs room for a register snapshot and its pending write mapping.
+    indirect case box(NativeStoredBoxMaterial)
     case inTextFloat(NativeFloatBox)
     case glue(TeXGlue, leader: VerticalLeader? = nil)
     case kern(Int64)
