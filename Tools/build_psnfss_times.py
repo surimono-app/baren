@@ -84,7 +84,7 @@ class PhysicalFont:
             self.license = dict(copyright_text=info['Copyright'], license_text=self.notice,
                                 license_url='')
         else:
-            match = re.fullmatch(r'(\w+) ([A-Za-z]+-[A-Za-z]+) "\s*(?:(\.[0-9]+) SlantFont )?TeXBase1Encoding ReEncodeFont" <8r.enc\s*', line)
+            match = re.fullmatch(r'(\w+) ([A-Za-z]+(?:-[A-Za-z]+)?) "\s*(?:(\.[0-9]+) SlantFont )?TeXBase1Encoding ReEncodeFont" <8r.enc\s*', line)
             if not match or match[2] not in family.face_names:
                 raise ValueError(f'Unsupported encoding or font transform in {line}')
             path = termes / (family.outline_stem + '-' + family.face_names[match[2]] + '.otf')
