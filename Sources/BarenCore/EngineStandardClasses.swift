@@ -52,7 +52,7 @@ extension EngineJob {
         % A native command under the public name would capture itself and
         % recurse after that name is redefined (for example by wrapfig).
         \def\clearpage{\baren@clearpage}
-        \chardef\voidb@x=10
+        \chardef\voidb@x=10 \def\leavevmode{\unhbox\voidb@x}
         \chardef\@ne=1 \chardef\tw@=2 \chardef\@xxxii=32
         \def\nfss@catcodes{\makeatletter
           \catcode32=9\relax\catcode9=9\relax\catcode13=9\relax

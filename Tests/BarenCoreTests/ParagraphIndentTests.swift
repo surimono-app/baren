@@ -19,6 +19,64 @@ final class ParagraphIndentTests: XCTestCase {
         return try XCTUnwrap(doc.pages.first).runs
     }
 
+    func testEveryparSeesTheTwoKernelTokensBeforeLeavevmodeText() throws {
+        // The hook can consume \unhbox and its register without eating the
+        // first two tokens of the paragraph. A saved alias works the same way.
+        let source = #"""
+        \documentclass{baren}\makeatletter\pagestyle{empty}
+        \let\go\leavevmode\def\canonical{\unhbox\voidb@x}
+        \def\grab#1#2{\typeout{PFX:\string#1-\string#2}}
+        \begin{document}
+        \ifx\leavevmode\canonical\typeout{PFX:match}\fi
+        \immediate\write16{PFX:write:\leavevmode Z}
+        {\everypar{\grab}\leavevmode ABC\par
+         \setbox4\vbox{\go DEF\par}\box4}
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:match", #"PFX:write:\unhbox \voidb@x Z"#,
+                        #"PFX:\unhbox-\voidb@x"#, #"PFX:\unhbox-\voidb@x"#])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABCDEF")
+    }
+
+    func testLeavevmodeReadsItsBoxAtExecutionTime() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter\pagestyle{empty}
+        \begin{document}
+        {\chardef\voidb@x=34 \everypar{\setbox34=\hbox{Q}}\leavevmode A\par
+         \ifvoid34\typeout{PFX:empty}\fi}
+        {\def\unhbox#1{K}\leavevmode B\par}
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:empty"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "QAKB")
+    }
+
+    func testLeavevmodeInMathRequiresAVoidBox() throws {
+        let start = #"\documentclass{baren}\makeatletter\pagestyle{empty}\begin{document}"#
+        func compile(_ body: String) throws -> PageDocument {
+            try Baren.compile(entry: "main.tex", files: ["main.tex": start + body + #"\end{document}"#],
+                              fontProfile: .computerModern)
+        }
+        let doc = try compile(#"$a\mbox{b}\leavevmode c\unhcopy32 d$"#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "abcd")
+        let display = try compile(#"\[a\leavevmode b\]"#)
+        XCTAssertEqual(display.pages.flatMap(\.runs).map(\.text).joined(), "ab")
+        let choice = try compile(#"$\mathchoice{\leavevmode a}{\leavevmode b}{c}{d}$"#)
+        XCTAssertEqual(choice.pages.flatMap(\.runs).map(\.text).joined(), "b")
+
+        // An empty hbox or vbox still has a nonvoid representation.
+        for box in [#"\hbox{}"#, #"\hbox{X}"#, #"\vbox{}"#] {
+            for command in [#"\unhbox32 "#, #"\unhcopy32 "#] {
+                XCTAssertThrowsError(try compile(#"\setbox32"# + box + "$a" + command + "b$")) {
+                    XCTAssertTrue(String(describing: $0).contains("nonvoid box in math mode"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testAutomaticExplicitInlineAndScopedIndentation() throws {
         let runs = try fixture()
         XCTAssertEqual(runs.prefix(4).map(\.xSP), [30,25,34,30].map { $0*sp })
