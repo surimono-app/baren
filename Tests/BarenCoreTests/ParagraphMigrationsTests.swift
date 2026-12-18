@@ -64,15 +64,73 @@ final class ParagraphMigrationsTests: XCTestCase {
         XCTAssertTrue(state.takeLine().isEmpty)
     }
 
-    func testPendingFloatKeepsItsMarkOffsetAndExcludesAdjustments() throws {
+    private func figure(registered: Bool = false) -> TypesetFloat {
         let quota = FloatColumnLimits(topCount: 2, bottomCount: 1, totalCount: 3,
                                       topLimit: 0, bottomLimit: 0, floatPageMinimum: 0)
-        let placement = FloatPlacement(type: 1, spanning: false, options: "t", boxWidth: nil, register: nil,
+        let register = registered ? NativeFloatRegister(number: 253, placement: 17, tokens: []) : nil
+        let placement = FloatPlacement(type: 1, spanning: false, options: "t", boxWidth: nil, register: register,
                                        topGlue: TeXGlue(), separationGlue: TeXGlue(), bottomGlue: TeXGlue(),
                                        floatSep: TeXGlue(), textSep: TeXGlue(), inTextSep: TeXGlue(),
                                        nextColumn: quota, minimumText: 0, minimumTextRatio: 0)
-        let box = TypesetFloat(material: note.page, height: 10, placement: placement, noBreak: false,
-                               writes: [], source: point, naturalWidth: 100)
+        return TypesetFloat(material: note.page, height: 10, placement: placement, noBreak: false,
+                            writes: [], source: point, naturalWidth: 100)
+    }
+
+    func testDeliveryFreezesMarkCountsAndKeepsPendingFloatVisibility() throws {
+        var line = PaintedLineMigrations()
+        line.beginLine()
+        line.append(.footnote(note), marksBefore: 2)
+        line.append(.float(figure()), marksBefore: 2)
+        line.append(.pageMark(mark), marksBefore: 2)
+        line.append(.float(figure(registered: true)), marksBefore: 3)
+        line.append(.footnote(note), marksBefore: 3)
+        let native = line.nativeMarks
+        XCTAssertEqual(native.map(PaintedLineMigrations.travelsWithNativeLine), [true, false, true, false, false])
+        line.endLine()
+
+        let delivery = try line.takeLine(markCount: 3)
+        XCTAssertTrue(line.events.isEmpty)
+        XCTAssertTrue(line.hasFloats)
+        XCTAssertThrowsError(try line.takeLine(markCount: 0))
+        XCTAssertTrue(line.hasFloats)
+        XCTAssertEqual(delivery.laterMarks(than: delivery.events[1]), 1)
+        XCTAssertEqual(delivery.laterMarks(than: delivery.events[3]), 0)
+        XCTAssertEqual(delivery.finalFloat, .stock)
+        line.beginFloatPlacement()
+        XCTAssertFalse(line.hasFloats)
+        guard case let .footnote(early) = delivery.events.first?.mark,
+              case let .footnote(late) = delivery.events.last?.mark else {
+            return XCTFail("Lost an insertion while detaching the line")
+        }
+        XCTAssertEqual(early.origin, .line)
+        XCTAssertEqual(late.origin, .afterFloat)
+        try line.finishDelivery()
+        // A later line starts with its own mark boundary and origin.
+        line.beginLine()
+        line.append(.footnote(note), marksBefore: 0)
+        XCTAssertEqual(line.nativeMarks.map(PaintedLineMigrations.travelsWithNativeLine), [true])
+        line.endLine()
+        XCTAssertEqual(try line.takeLine(markCount: 0).finalFloat, .noFloat)
+        try line.finishDelivery()
+        XCTAssertEqual(delivery.events.count, 5)
+    }
+
+    func testASecondCaptureDuringDeliveryCannotLeakIntoTheNextLine() throws {
+        var line = PaintedLineMigrations()
+        line.beginLine()
+        line.append(.float(figure(registered: true)), marksBefore: 0)
+        line.endLine()
+        let delivery = try line.takeLine(markCount: 0)
+        line.append(.footnote(note), marksBefore: 0)
+        line.beginFloatPlacement()
+        XCTAssertThrowsError(try line.finishDelivery())
+        XCTAssertThrowsError(try line.takeLine(markCount: 0))
+        XCTAssertEqual(delivery.events.count, 1)
+        XCTAssertEqual(line.events.count, 1)
+    }
+
+    func testPendingFloatKeepsItsMarkOffsetAndExcludesAdjustments() throws {
+        let box = figure()
         var captured = PaintedLineMigrations()
         captured.beginLine()
         captured.append(.float(box), marksBefore: 2)
@@ -82,6 +140,9 @@ final class ParagraphMigrationsTests: XCTestCase {
         XCTAssertTrue(captured.hasFloats)
         XCTAssertEqual(captured.events.map(\.marksBefore), [2, 2, 3])
 
+        XCTAssertEqual(try captured.takeLine(markCount: 3).finalFloat, .registerless)
+        captured.beginFloatPlacement()
+        try captured.finishDelivery()
         var state = OuterParagraphAdjustments()
         try state.register(1, [], at: point)
         var word = marker(1)

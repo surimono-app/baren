@@ -1472,9 +1472,7 @@ struct ParagraphLayout {
                 throw EngineDiagnostic(point: note.source, reason: "A footnote inside floating or boxed material is unsupported")
             }
             if horizontalMode {
-                var migrated = note
-                migrated.origin = .line
-                addMark(.footnote(migrated), source: note.source)
+                addMark(.footnote(note), source: note.source)
             } else {
                 try admitVerticalFootnote(note)
             }
@@ -2322,9 +2320,8 @@ struct ParagraphLayout {
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, documentView: special))
-        case .footnote(var note):
-            if lineMigrations.hasFloats { note.origin = .afterFloat }
-            lineMigrations.append(.footnote(note), marksBefore: runningMarks[page]?.count ?? 0)
+        case .footnote:
+            lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
             observeVerticalNode(4)
         case .float:
             lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
@@ -5779,34 +5776,27 @@ struct ParagraphLayout {
     }
 
     private mutating func migrateLine(endingAt end: Int) throws {
-        // Capture the mark boundary before any insertion can ship a page.
-        let events = lineMigrations.events
-        let hasFloats = lineMigrations.hasFloats
-        let markCount = hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
-        let migratedTail = verticalTail.observed
-        var lastFloatWasRegistered = false
-        for event in events {
+        let markCount = lineMigrations.hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
+        let delivery = try lineMigrations.takeLine(markCount: markCount)
+        let paintedTail = verticalTail.observed
+        for event in delivery.events {
             switch event.mark {
             case let .footnote(note):
                 try admitFootnote(note)
-                // A preceding float can ship the original line before
-                // this insertion arrives. Its mark follows admission.
-                if note.origin == .afterFloat, recordsNativeColumnNodes {
+                if !PaintedLineMigrations.travelsWithNativeLine(event.mark), recordsNativeColumnNodes {
                     nativeColumnNodes.append(.mark(event.mark, note.source))
                 }
             case let .float(box):
-                // Keep pending floats visible until the first admission.
-                if lineMigrations.hasFloats { lineMigrations = PaintedLineMigrations() }
-                try admitFloat(box, verticalCall: false, laterMarks: markCount - event.marksBefore)
-                lastFloatWasRegistered = box.placement.register != nil
+                lineMigrations.beginFloatPlacement()
+                try admitFloat(box, verticalCall: false, laterMarks: delivery.laterMarks(than: event))
             default: break
             }
         }
-        if !hasFloats { lineMigrations = PaintedLineMigrations() }
-        if lastFloatWasRegistered {
-            observeStockFloatReturn(endingWith: events.last?.mark)
-        } else if !hasFloats {
-            observeVerticalNode(migratedTail.type, material: migratedTail.material, penalty: migratedTail.penalty)
+        try lineMigrations.finishDelivery()
+        switch delivery.finalFloat {
+        case .stock: observeStockFloatReturn(endingWith: delivery.events.last?.mark)
+        case .noFloat: observeVerticalNode(paintedTail.type, material: paintedTail.material, penalty: paintedTail.penalty)
+        case .registerless: break
         }
         // TeX migrates adjustment lists after the containing line, in
         // their original order with marks. A forced penalty may ship the
@@ -6233,13 +6223,7 @@ extension ParagraphLayout {
         if captureNativeColumnLines != nil { nativeColumnLines.append(packet) }
         if recordsNativeColumnNodes {
             nativeColumnNodes.append(.line(packet))
-            for mark in capturedNativeLineMigrations {
-                // admitFloat will insert its actual box at the placement
-                // point, or keep it on a separately guarded queue.
-                if case .float = mark { continue }
-                // The insertion after a float is emitted only once it
-                // reaches the builder, possibly in a different column.
-                if case let .footnote(note) = mark, note.origin == .afterFloat { continue }
+            for mark in capturedNativeLineMigrations where PaintedLineMigrations.travelsWithNativeLine(mark) {
                 nativeColumnNodes.append(.mark(mark, source))
             }
         }
