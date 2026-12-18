@@ -114,7 +114,11 @@ final class FootnoteAdmissionTests: XCTestCase {
             return XCTFail("The floating costs must accumulate in source order")
         }
         XCTAssertThrowsError(try follow.decide(note(2), admitted: [first], history: history))
-        XCTAssertThrowsError(try request(boxes: 3).decide(next, admitted: [first], history: history))
+        let later = try request(boxes: 3).decide(next, admitted: [first], history: history)
+        guard case .reserve(.waiting(afterBox: 3, penalty: 5_000), 0) = later else {
+            return XCTFail("Waiting after a second box must preserve its own caller")
+        }
+        XCTAssertThrowsError(try request(boxes: 1).decide(next, admitted: [first], history: history))
     }
 
     func testAnotherCarryRemeasuresBothNotesAtTheTranslatedCaller() throws {

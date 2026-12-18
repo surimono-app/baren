@@ -89,12 +89,14 @@ struct FootnoteAdmission {
         if let prior = notes.last, let split = prior.splitAfterBox {
             // Keep the original list in chronological order. Defer the
             // fit test until the receiving column reads the insertion.
-            guard unheldStock, singleColumn, !beforePage, split == boxCount, height <= note.limit,
+            // A box can arrive without a legal break (e.g. nointerlineskip).
+            // Keep this caller's actual index for replay, even in that case.
+            guard unheldStock, singleColumn, !beforePage, split <= boxCount, height <= note.limit,
                   history.finiteInteriorBreak(before: split) != nil,
                   var insertion = SplitFootnoteClass(prior, reservation: prior.reservation) else {
                 throw note.unsupportedSplit
             }
-            return .reserve(try insertion.hold(note, afterBox: split), skip: 0)
+            return .reserve(try insertion.hold(note, afterBox: boxCount), skip: 0)
         }
         guard classHeightBefore + height <= note.limit else { throw note.unsupportedSplit }
         let skip = first ? note.skip.widthSP : 0
@@ -130,8 +132,7 @@ struct FootnoteAdmission {
     private func canWait(for note: ColumnFootnote, admitted notes: [ColumnFootnote],
                          history: PageBreakHistory) -> Bool {
         if notes.isEmpty {
-            guard note.migratedFromLine else { return false }
-            if used > available + shrink { return true }
+            if note.migratedFromLine, used > available + shrink { return true }
         } else {
             // The first note may have fitted. Any later note, including
             // one contributed vertically, can be the one to split the class.

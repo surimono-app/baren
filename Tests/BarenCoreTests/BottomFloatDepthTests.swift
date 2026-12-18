@@ -241,6 +241,71 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testVerticalInsertionPublishesTheGlueOrKernBeforeIt() throws {
+        for (gap, shrink) in [(#"\vskip3pt minus2pt"#, 196_608), (#"\kern3pt"#, 65_536)] {
+            let doc = try compile(#"""
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}B\par
+                \topskip=13pt\relax\nobreak\#(gap)\relax
+                \insert\footins{\hbox{Y}}
+                \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+                \noindent D\par
+                \typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+                \noindent G\par
+                """#, height: 43, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABXY", "DG"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:before=1/2424832/1845932/\(shrink)", "PFX:next=2/1835008/1398104/\(shrink)"], gap)
+        }
+    }
+
+    func testWaitingNoteKeepsItsOwnPositionBeyondAnUnbreakableBox() throws {
+        for box in [#"\hbox{Z}"#, #"\vbox{\hbox{Z}}"#] {
+            let doc = try compile(#"""
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}AB\par
+                \topskip=13pt\relax\insert\footins{\hbox{X}}
+                \nointerlineskip\#(box)\insert\footins{\hbox{Y}}
+                \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal}
+                \noindent D\par
+                \typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal}
+                \noindent G\par
+                """#, height: 43, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABZXY", "DG"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:before=1/2676052/1845932", "PFX:next=2/2086228/1398104"], box)
+        }
+    }
+
+    func testFinishingAnInsertionContributesTheHeldDepthAndTheGapTogether() throws {
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule[-2pt]{0pt}{14pt}AB\par
+            \topskip=13pt\relax\nobreak\vskip3pt minus2pt\relax
+            \typeout{PFX:before=\number\pagetotal/\number\pageshrink}
+            \insert\footins{\hbox{X}}
+            \typeout{PFX:then=\number\pagetotal/\number\pageshrink}
+            \noindent D\par\noindent G\par
+            """#, height: 43, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABDX", "G"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:before=2228224/0", "PFX:then=2555904/196608"])
+    }
+
+    func testTheFirstVerticalNoteCanWaitForANaturalBreak() throws {
+        let doc = try compile(#"""
+            \noindent E\par\noindent F\par\penalty0\relax
+            \noindent\rule{0pt}{12pt}AB\par
+            \topskip=13pt\relax\insert\footins{\hbox{X}}\insert\footins{\hbox{Y}}
+            \typeout{PFX:before=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+            \noindent D\par
+            \typeout{PFX:next=\thepage/\number\pagetotal/\number\pagegoal/\number\pageshrink}
+            \noindent G\par
+            """#, height: 43, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABXY", "DG"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:before=1/2228224/1845932/65536", "PFX:next=2/1638400/1398104/65536"])
+    }
+
     func testLargerSkipAfterMovingALineHoldsOnlyTheThirdInsertion() throws {
         let doc = try compile(#"""
             \noindent E\par\noindent F\par\penalty0\relax
