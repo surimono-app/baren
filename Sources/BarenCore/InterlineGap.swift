@@ -12,6 +12,13 @@ enum InterlineGap: Equatable {
         self = gap < limit ? .lineSkip : .baseline(gap)
     }
 
+    var register: String {
+        switch self {
+        case .baseline: return "baselineskip"
+        case .lineSkip: return "lineskip"
+        }
+    }
+
     func glue(baseline: @autoclosure () -> TeXGlue, lineSkip: @autoclosure () -> TeXGlue) -> TeXGlue {
         switch self {
         case .baseline(let width):

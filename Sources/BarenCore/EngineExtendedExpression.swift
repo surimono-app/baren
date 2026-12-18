@@ -29,7 +29,7 @@ extension EngineJob {
         case "prevdepth":
             guard !inWriteExpansion else { throw fail("Previous depth is undefined during write expansion") }
             if scanningInternalVerticalList, let inner = verticalBoxLevels.last { return TeXGlue(widthSP: inner.previousDepth) }
-            if isApplyingPageCounterActions, !inRestrictedHorizontalBox { return TeXGlue(widthSP: -1000 * 65536) }
+            if isApplyingPageCounterActions, !inRestrictedHorizontalBox { return TeXGlue(widthSP: InterlineGap.ignoredDepth) }
             try advanceLayoutProbe()
             guard let depth = pageProbe?.currentPreviousDepth else { throw fail("Previous depth is defined only in vertical mode") }
             return TeXGlue(widthSP: depth)

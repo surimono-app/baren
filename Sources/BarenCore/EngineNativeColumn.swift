@@ -269,7 +269,7 @@ extension EngineJob {
             // TeX suppresses interline glue at its ignore-depth sentinel. The
             // finite physical frame uses ordinary baseline glue, so accepting
             // this depth would place the folio incorrectly.
-            guard box.depth > -65_536_000 else {
+            guard box.depth > InterlineGap.ignoredDepth else {
                 throw self.fail("Returned native column depth at or below -1000pt is unsupported")
             }
             // The suspended builder needs the value that survives this

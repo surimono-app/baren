@@ -110,9 +110,7 @@ struct ParagraphLayout {
     private var columnMargins: (odd: Int64, even: Int64)?
     private var left = 25 * sp
     private var top = 45 * sp
-    private var lineSkip = sp
-    private var lineSkipLimit: Int64 = 0
-    private var leading = 13 * sp
+    private var interline = InterlineSpacing()
     private var penalties = PagePenalties()
     private var paragraphParameters = ParagraphParameters()
     private var boxes: [PageBox] = []
@@ -724,17 +722,6 @@ struct ParagraphLayout {
         return result
     }
 
-    private func baselineDistance(previousDepth: Int64, height: Int64) -> Int64 {
-        let combined = previousDepth + height
-        return leading - combined < lineSkipLimit ? combined + lineSkip : leading
-    }
-
-    private func nextBaselineDistance(depth: Int64, height: Int64) -> Int64 {
-        guard let override = previousDepthOverride else { return baselineDistance(previousDepth: depth, height: height) }
-        if override <= -1000 * sp { return depth + height }
-        return depth - override + baselineDistance(previousDepth: override, height: height)
-    }
-
     /// A pending source list can absorb a removal or vertical event
     /// before it reaches ordinary dispatch and the packing observer.
     private mutating func shouldDispatch(_ event: EngineEvent) throws -> Bool {
@@ -1180,7 +1167,7 @@ struct ParagraphLayout {
                 let start = currentCut()
                 let flex = try nextFlex(height: 0, paragraph: false)
                 if let prev = bodyPosition.previousLine {
-                    bodyPosition.y = prev.baseline + nextBaselineDistance(depth: prev.depth, height: 0)
+                    bodyPosition.y = prev.baseline + interline.distance(previousDepth: prev.depth, height: 0, override: previousDepthOverride)
                 } else {
                     bodyPosition.y = firstBaseline(height: 0)
                 }
@@ -1476,7 +1463,7 @@ struct ParagraphLayout {
             try textFaces.selectSize(physical, font: family)
         case let .fontSelection(sizeSP, baselineSP):
             try textFaces.selectSize(sizeSP)
-            leading = baselineSP
+            interline.leading = baselineSP
         case let .header(text):
             try flush()
             header = text
@@ -1540,7 +1527,7 @@ struct ParagraphLayout {
                 // An outer vertical $$ first opens an indented, empty paragraph.
                 // The kernel's vertical-mode \[ instead suppresses interline
                 // glue and puts an invisible .6\linewidth box in that paragraph.
-                if bracketWidth != nil { previousDepthOverride = -1000 * sp }
+                if bracketWidth != nil { previousDepthOverride = InterlineGap.ignoredDepth }
                 try consume(.indent(true, point))
                 if let bracketWidth { appendGap(bracketWidth, at: point) }
             }
@@ -2051,7 +2038,7 @@ struct ParagraphLayout {
             if (lastWidth != nil || emptyHorizontalList), let prev = bodyPosition.previousLine {
                 let pending = lastWidth == nil ? prev.paragraphSkip : 0
                 baseline = prev.baseline + pending + above
-                    + baselineDistance(previousDepth: prev.depth, height: firstHeight)
+                    + interline.distance(previousDepth: prev.depth, height: firstHeight)
             } else if emptyHorizontalList || lastWidth != nil {
                 // An empty horizontal list or a pre-display break leaves the
                 // formula as the first real box on this page.
@@ -2063,10 +2050,10 @@ struct ParagraphLayout {
                 if let prev = bodyPosition.previousLine {
                     // LaTeX's vertical-mode \[ inserts \nointerlineskip
                     // followed by an invisible box .6\linewidth wide.
-                    let distance = bracketLine == nil ? baselineDistance(previousDepth: prev.depth, height: 0) : prev.depth
+                    let distance = bracketLine == nil ? interline.distance(previousDepth: prev.depth, height: 0) : prev.depth
                     emptyBaseline = prev.baseline + prev.paragraphSkip + distance
                 }
-                baseline = emptyBaseline + above + baselineDistance(previousDepth: 0, height: firstHeight)
+                baseline = emptyBaseline + above + interline.distance(previousDepth: 0, height: firstHeight)
             }
         }
         baseline += bodyPosition.spacing.width
@@ -2075,7 +2062,7 @@ struct ParagraphLayout {
             try appendDisplayMathBox(tag, x: displayLeft, baseline: baseline,
                                      precedingPenalty: penalties.beforeDisplay, at: point)
             try insertVerticalPenalty(10_000)
-            baseline += baselineDistance(previousDepth: tag.descentSP, height: math.ascentSP)
+            baseline += interline.distance(previousDepth: tag.descentSP, height: math.ascentSP)
         }
         if row.residualOverfull || math.widthSP > measure || baseline + math.descentSP > lowerLimit {
             warnings.append("Overfull display math at " + point.file + ":" + String(point.line))
@@ -2085,7 +2072,7 @@ struct ParagraphLayout {
         var lastDepth = math.descentSP
         if let tag = row.trailingNumber {
             try insertVerticalPenalty(10_000)
-            baseline += baselineDistance(previousDepth: math.descentSP, height: tag.ascentSP)
+            baseline += interline.distance(previousDepth: math.descentSP, height: tag.ascentSP)
             try appendDisplayMathBox(tag, x: displayLeft + displayMeasure - tag.widthSP, baseline: baseline,
                                      precedingPenalty: 10_000, at: point)
             lastDepth = tag.descentSP
@@ -2095,7 +2082,7 @@ struct ParagraphLayout {
         resumesAfterDisplay = skips != nil
         if resumesAfterDisplay { previousParagraphLines += 3 }
         bodyPosition.previousLine = resumesAfterDisplay ? (baseline, lastDepth, 0) : nil
-        bodyPosition.y = baseline + lastDepth + max(0, leading) + (resumesAfterDisplay ? 0 : paragraphSkip)
+        bodyPosition.y = baseline + lastDepth + max(0, interline.leading) + (resumesAfterDisplay ? 0 : paragraphSkip)
         try finishDisplaySpacing(below)
     }
 
@@ -2161,9 +2148,9 @@ struct ParagraphLayout {
             firstBaselineOffset = value
         case "leftmargin": left = value
         case "topmargin": top = value
-        case "lineskip": lineSkip = value
-        case "lineskiplimit": lineSkipLimit = value
-        case "baselineskip": leading = value
+        case "lineskip": interline.lineSkip = value
+        case "lineskiplimit": interline.limit = value
+        case "baselineskip": interline.leading = value
         case "footskip": footSkip = value
         case "parskip": paragraphSkip = value
         case "parindent": paragraphIndent = value
@@ -2362,9 +2349,9 @@ struct ParagraphLayout {
         var flex = last.cumulativeFlex + bodyPosition.spacing.flex
         if paragraph, !flushingOuterVerticalBox,
            let glue = activeParagraphGlue ?? pageGlues["parskip"] { try flex.add(glue) }
-        if let override = previousDepthOverride, override <= -1000 * sp { return flex }
-        let usesLineSkip = leading - (previousDepthOverride ?? last.depth) - height < lineSkipLimit
-        if let glue = pageGlues[usesLineSkip ? "lineskip" : "baselineskip"] { try flex.add(glue) }
+        if let override = previousDepthOverride, override <= InterlineGap.ignoredDepth { return flex }
+        let gap = interline.gap(previousDepth: previousDepthOverride ?? last.depth, height: height)
+        if let glue = pageGlues[gap.register] { try flex.add(glue) }
         return flex
     }
 
@@ -2378,7 +2365,7 @@ struct ParagraphLayout {
                 // Restore the live outer depth, including intervening source
                 // assignments, rather than using the last inner box's depth.
                 let outer = currentPreviousDepth
-                previousDepthOverride = -1000 * sp
+                previousDepthOverride = InterlineGap.ignoredDepth
                 try consume(event)
                 previousDepthOverride = outer
             } else {
@@ -2474,7 +2461,7 @@ struct ParagraphLayout {
             return
         }
         let previous = bodyPosition.previousDepth(override: previousDepthOverride)
-        let depth = ignoringDepth || previous == -1000 * sp ? 0 : min(previous, maxDepth)
+        let depth = ignoringDepth || previous == InterlineGap.ignoredDepth ? 0 : min(previous, maxDepth)
         guard let cancel = skip.adding(TeXGlue(widthSP: depth)) else {
             throw BarenError("Vertical glue arithmetic overflow")
         }
@@ -4548,7 +4535,7 @@ struct ParagraphLayout {
         // outside display alignments. Keep any preceding whatsit on the
         // selected page instead of moving it across an earlier glue cut.
         guard !boxes.isEmpty, bodyPosition.spacing.canBreakAtGlue,
-              (previousDepthOverride ?? bodyPosition.previousLine?.depth ?? 0) > -1000 * sp else { return }
+              (previousDepthOverride ?? bodyPosition.previousLine?.depth ?? 0) > InterlineGap.ignoredDepth else { return }
         try considerBreak(0, atGlue: true)
         bodyPosition.spacing.canBreakAtGlue = false
     }
@@ -5491,7 +5478,7 @@ struct ParagraphLayout {
             if let prev = bodyPosition.previousLine, !needPage {
                 // TeX appends all lines using the baseline skip in force at
                 // paragraph end. In a tight line it inserts 1 pt of line glue.
-                let distance = nextBaselineDistance(depth: prev.depth, height: height)
+                let distance = interline.distance(previousDepth: prev.depth, height: height, override: previousDepthOverride)
                 bodyPosition.y = prev.baseline + prev.paragraphSkip + distance
             }
             try ensurePage()
@@ -5501,7 +5488,7 @@ struct ParagraphLayout {
                 // A starred leading space inserts a zero-height rule. In a fresh
                 // internal vertical list its restored prevdepth suppresses interline glue.
                 let afterSpace = openFloat != nil || capturingColumnHeading != nil
-                    ? height : baselineDistance(previousDepth: 0, height: height)
+                    ? height : interline.distance(previousDepth: 0, height: height)
                 bodyPosition.y = topSpacing.map { top + $0 + afterSpace } ?? firstBaseline(height: height)
                 topSpacing = nil
                 if bodyPosition.y > min(top - firstBaselineOffset + textHeight, paperHeight - depth), warnings.count < 100 {
@@ -5640,7 +5627,7 @@ struct ParagraphLayout {
         previousDepthOverride = nil
         bodyPosition.previousLine = (bodyPosition.y, depth, 0)
         lastBodyDepth = depth
-        bodyPosition.y += max(0, leading)
+        bodyPosition.y += max(0, interline.leading)
         return lastWidth
     }
 
@@ -5840,7 +5827,7 @@ extension ParagraphLayout {
         hasBody = true
         bodyPosition.spacing.canBreakAtGlue = true
         bodyPosition.previousLine = (baseline, box.depth, 0)
-        bodyPosition.y = baseline + max(0, leading)
+        bodyPosition.y = baseline + max(0, interline.leading)
         lastBodyDepth = box.depth
         observeVerticalNode(box.representedVerticalNodeType ?? 1, material: box.material)
     }
@@ -5848,9 +5835,7 @@ extension ParagraphLayout {
     private func nativeColumnMeasurementLayout() throws -> ParagraphLayout {
         var child = try internalVerticalBox(width: measure)
         child.enclosingLayouts.removeAll()
-        child.leading = leading
-        child.lineSkip = lineSkip
-        child.lineSkipLimit = lineSkipLimit
+        child.interline = interline
         child.paragraphIndent = paragraphIndent
         child.paragraphSkip = paragraphSkip
         // Box measurement retains its own text width, but a direct shipout
@@ -6092,13 +6077,9 @@ extension ParagraphLayout {
             return
         }
         let depth = previousDepthOverride ?? previousDepth ?? 0
-        guard depth > -1000 * sp else { return }
-        let natural = leading - depth - height
-        let useLineSkip = natural < lineSkipLimit
-        let glue = pageGlues[useLineSkip ? "lineskip" : "baselineskip"]
-            ?? TeXGlue(widthSP: useLineSkip ? lineSkip : leading)
-        nativeColumnNodes.append(.glue(TeXGlue(widthSP: useLineSkip ? glue.widthSP : natural,
-                                               stretch: glue.stretch, shrink: glue.shrink)))
+        if let glue = interline.nativeGlue(previousDepth: depth, height: height, registers: pageGlues) {
+            nativeColumnNodes.append(.glue(glue))
+        }
     }
 
     private var columnTopSkip: TeXGlue {
@@ -6117,9 +6098,7 @@ extension ParagraphLayout {
         child.paperHeight = 16_383 * sp
         child.textHeight = child.paperHeight
         child.usesTopSkip = false
-        child.leading = leading
-        child.lineSkip = lineSkip
-        child.lineSkipLimit = lineSkipLimit
+        child.interline = interline
         child.paragraphIndent = paragraphIndent
         child.centered = centered
         self = child
@@ -6135,7 +6114,7 @@ extension ParagraphLayout {
         // Paragraph capture is not a TeX group. A font switch (or the end
         // of one) inside it also selects the face for the next paragraph.
         enclosing.textFaces.adoptSelection(from: textFaces)
-        enclosing.leading = leading
+        enclosing.interline.leading = interline.leading
         enclosing.measuredParagraphLines = []
         for (index, line) in capture.lines.enumerated() {
             let id = firstID + index
@@ -6221,7 +6200,7 @@ extension ParagraphLayout {
         // The full-width introduction ends a naturally packed vbox before
         // any resulting outer-page output is allowed to run.
         observeBoxPacking?(.known(0))
-        if outer.bodyColumnHeight < outer.leading * 5 / 2 {
+        if outer.bodyColumnHeight < outer.interline.leading * 5 / 2 {
             if outer.warnings.count < 100 { outer.warnings.append("Full-width column heading too tall on page " + String(outer.pageNumber)) }
             try outer.completePendingSheet()
         }
@@ -6651,7 +6630,7 @@ extension ParagraphLayout {
 
     private var needsEmptyColumn: Bool {
         let room = currentColumnRoom
-        return room < textHeight && room < leading * 3 / 2
+        return room < textHeight && room < interline.leading * 3 / 2
     }
 
     // Publish reservations before a nested physical output can observe
@@ -6714,9 +6693,7 @@ extension ParagraphLayout {
             // An actual here-box, unlike an unboxed held list, sets
             // prevdepth to zero before the kernel appends its empty vbox.
             if afterHere {
-                let gap = leading < lineSkipLimit
-                    ? pageGlues["lineskip"] ?? TeXGlue(widthSP: lineSkip)
-                    : pageGlues["baselineskip"] ?? TeXGlue(widthSP: leading)
+                let gap = interline.afterHereFloat(registers: pageGlues)
                 if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(gap)) }
                 try bodyPosition.spacing.appendGluePreservingDepth(gap)
             }

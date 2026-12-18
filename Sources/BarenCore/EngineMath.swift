@@ -385,7 +385,7 @@ extension EngineJob {
                 alignedDisplay = true
                 emit(.beginDisplayAlignment(displaySkips, indent: state.dimensions["displayindent", default: 0], start))
                 try advanceLayoutProbe()
-                let displayPreviousDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
+                let displayPreviousDepth = pageProbe?.currentPreviousDepth ?? InterlineGap.ignoredDepth
                 let nodes: [PackedVerticalNode]
                 inMathMode = false
                 innerMathList = nil
