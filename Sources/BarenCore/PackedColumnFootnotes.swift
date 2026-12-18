@@ -49,7 +49,7 @@ struct PackedColumnFootnotes {
         page.appendContents(of: separator.page, x: x, y: top)
         var y = top + separator.height
         for note in notes {
-            y += note.height
+            y += note.leadingGap + note.height
             writes.append(contentsOf: note.writes)
             page.appendContents(of: note.page, x: x, y: y)
             y += note.depth

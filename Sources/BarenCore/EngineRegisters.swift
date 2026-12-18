@@ -35,6 +35,9 @@ extension EngineJob {
     // The native output adapter owns the already packed physical box.
     // It cannot be inspected as if it were an empty user register.
     func boxIndex(deferBranchAt depth: Int? = nil, inspecting: Bool = false, testingType: Bool = false) throws -> Int {
+        if checkingInsertionPlacement {
+            throw fail("Box access during a paired insertion placement test is unsupported")
+        }
         let index = try countIndex(deferBranchAt: depth)
         if !inspecting, index == packedFloatRegister {
             throw fail("Copying, moving or replacing a pending float box is unsupported")

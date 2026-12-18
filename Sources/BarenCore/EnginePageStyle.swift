@@ -183,7 +183,8 @@ extension EngineJob {
         // Recheck after entry actions. A callback can replace a helper in
         // the output group, even when the original builder was supported.
         let observer = try observesPairedColumn()
-        if let name = try changedColumnHelper(queues, observedBuilder: observer) {
+        let joined = try pairedInsertionSteps() != nil
+        if let name = try changedColumnHelper(queues, observedBuilder: observer || joined) {
             throw fail("A redefined " + name + " in native column output is unsupported")
         }
         if observer { try observePairedColumn(queues, hasFootnotes: hasFootnotes) }
@@ -344,9 +345,12 @@ extension EngineJob {
                 guard let self else { throw BarenError("Page output outside its document") }
                 return try self.restoreStandardOutputMaximumDepth(queues, hasFootnotes: hasFootnotes)
             }
-            pageProbe?.makeFootnoteSeparator = { [weak self] width, marks in
+            pageProbe?.makeFootnoteSeparator = { [weak self] width, marks, notes in
                 guard let self else { throw BarenError("Footnote outside its document") }
-                return try self.footnoteSeparator(columnWidth: width, marks: marks)
+                let joins = try self.joinPairedInsertions(notes)
+                var separator = try self.footnoteSeparator(columnWidth: width, marks: marks)
+                separator.joins = joins
+                return separator
             }
             pageProbe?.makeColumnTopGlue = { [weak self] number, marks in
                 guard let self, self.tracksColumnTopGlue else { return TeXGlue() }

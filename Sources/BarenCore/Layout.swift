@@ -80,7 +80,7 @@ struct ParagraphLayout {
     private var textHeight = 155 * sp
     private var maxDepth = 4 * sp
     private var activeMaxDepth = 4 * sp
-    var makeFootnoteSeparator: ((Int64, TeXMarkSnapshot) throws -> FootnoteSeparator)?
+    var makeFootnoteSeparator: ((Int64, TeXMarkSnapshot, [ColumnFootnote]) throws -> FootnoteSeparator)?
     private var columnFootnotes: [ColumnFootnote] = []
     private var lineMigrations = PaintedLineMigrations()
     // The enlargement changes the current column's break and inner
@@ -2652,6 +2652,7 @@ struct ParagraphLayout {
         let index = pages.count - 1
         let marks = runningMarks[index] ?? []
         guard classDocument, customOutputAt == nil, enclosingLayouts.isEmpty,
+              !columnFootnotes.contains(where: { $0.supplementary }),
               openFloat == nil, capturingColumnHeading == nil, index == shippedPages,
               !hasBody, pendingMarks.isEmpty, !nativeSource.hasPending,
               let frame = nativeFramePrefix, pages[index].runs.count == frame.runs,
@@ -2957,12 +2958,13 @@ struct ParagraphLayout {
         guard cut.boxes > 0 || !columnFootnotes.isEmpty else { return nil }
         var separator: FootnoteSeparator?
         if placesFootnotes {
-            var live = try makeFootnoteSeparator?(measure, texMarks)
+            var live = try makeFootnoteSeparator?(measure, texMarks, columnFootnotes)
             if live != nil, cut.boxes == 0, cut.footnotes == 1, columnFootnotes.count == 1,
                let packing = columnFootnotes.first?.stockCarry?.packing(frozenGoal: pageGoal) {
                 live?.stockCarryPacking = packing
             }
             separator = outputHistory.separator(live)
+            if let separator { columnFootnotes = try separator.joined(columnFootnotes) }
         }
         let packing = try measureColumn(at: point, separator: separator).packing
         let notes = try PackedColumnFootnotes(separator: separator, packing: packing, origin: top - firstBaselineOffset)
@@ -2991,7 +2993,9 @@ struct ParagraphLayout {
             lastDepth = min(last.unboxedDepth, separator.maximumDepth ?? activeMaxDepth)
         }
         let outputSkip = separator.skip ?? skip
-        let height = footnoteReserve - skip.widthSP + outputSkip.widthSP + separator.height - lastDepth
+        let content = separator.joins.isEmpty ? footnoteReserve - skip.widthSP
+            : columnFootnotes.reduce(0) { $0 + $1.reservedHeight + $1.leadingGap }
+        let height = content + outputSkip.widthSP + separator.height - lastDepth
         return try ColumnPacking.Footnotes(skip: outputSkip, totalHeight: height, notes: columnFootnotes)
     }
 
@@ -3166,6 +3170,10 @@ struct ParagraphLayout {
 
     private mutating func shipOne(at selected: PageBreakPoint, dimensions: StandardOutputDimensions)
         throws -> OutputBreak? {
+        if let note = columnFootnotes.first(where: { $0.supplementary }),
+           holdingInserts > 0 || customOutputAt != nil || columnWidth == nil {
+            throw EngineDiagnostic(point: note.source, reason: "Supplementary insertions require an unheld column pair")
+        }
         let selection = try FootnoteSelection(at: selected, notes: columnFootnotes,
             allowsWaiting: holdingInserts <= 0 && customOutputAt == nil && columnWidth == nil)
         let point = selection.point

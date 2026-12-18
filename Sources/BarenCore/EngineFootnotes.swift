@@ -72,6 +72,8 @@ public struct ColumnFootnote: Sendable {
     // boxes) when the live routine cannot take over an occupied register.
     var insertion: NativeFootnoteInsertion?
     var canTransfer = false
+    var supplementary = false
+    var leadingGap: Int64 = 0
     var material: NativeFootnoteInsertion? { canTransfer ? insertion : nil }
     // A float or adjustment can introduce a break between a line and
     // its insertion. The note's mark must travel with the note.
@@ -210,6 +212,7 @@ struct FootnoteSeparator: Sendable {
     var maximumDepth: Int64?
     var skip: TeXGlue?
     var insertionRegister: Int?
+    var joins: [FootnoteJoin] = []
     // A live packing may retain its already observed carry-time fact.
     // Source replay does not sample current register glue to recreate it.
     var stockCarryPacking: StockFootnoteCarryPacking?
@@ -245,9 +248,15 @@ extension EngineJob {
             emit(.columnEnlargement(-box.height, point))
             return
         }
-        guard case let .characterConstant(assigned)? = getMeaning(controlToken("footins")), index == assigned,
+        guard case let .characterConstant(assigned)? = getMeaning(controlToken("footins")),
               !inRestrictedHorizontalBox, verticalBoxLevels.isEmpty else {
             throw fail("Unsupported insertion class or nested insertion")
+        }
+        if index != assigned {
+            guard state.holdingInserts <= 0,
+                  try pairedInsertionSteps()?.contains(where: { $0.register == index }) == true else {
+                throw fail("Unsupported insertion class or nested insertion")
+            }
         }
         guard state.counts[index] == 1000 else { throw fail("A scaled footnote insertion is unsupported") }
         tracksFootnoteShipouts = true
@@ -273,7 +282,7 @@ extension EngineJob {
         emit(.columnFootnote(ColumnFootnote(page: page, height: note.height, depth: note.depth,
             skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0,
             singleBox: bodyBoxes <= 1, writes: writes, source: point, insertion: original,
-            canTransfer: state.boxes[index] == nil, splitMaxDepth: maxDepth, floatCost: floatCost)))
+            canTransfer: state.boxes[index] == nil, supplementary: index != assigned, splitMaxDepth: maxDepth, floatCost: floatCost)))
     }
 
     // LaTeX evaluates the rule only when assembling a column. A later

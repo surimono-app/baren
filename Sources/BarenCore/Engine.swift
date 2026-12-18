@@ -391,6 +391,7 @@ final class EngineJob {
         }
     }
     var tracksFootnoteShipouts = false
+    var checkingInsertionPlacement = false
     var observesFloatQueues = false
     var lastFloatQueues = FloatQueueOccupancy()
     var pageProbe: ParagraphLayout?
