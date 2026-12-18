@@ -18,10 +18,28 @@ extension EngineJob {
         return try (face, StockTextFace.select(face, at: 655360).metrics)
     }
 
+    func physicalMetrics(_ name: String) throws -> TeXFontMetrics {
+        if let metrics = nfssFonts.externalMetrics[name]?.metrics { return metrics }
+        return try physicalFont(name).metrics
+    }
+
+    private func definitionMetrics(_ name: String) throws -> TeXFontMetrics {
+        let path = name + ".tfm"
+        guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives,
+              NFSSFontInventory.metricPaths[path] != nil, nfssFonts.externalMetrics[name] == nil,
+              let input = try virtualSource(path) else { return try physicalMetrics(name) }
+        try chargeInput(input.file.byteCount, for: .data)
+        let metrics: TeXFontMetrics
+        do { metrics = try TeXFontMetrics(data: input.file.originalBytes) }
+        catch { throw fail("Invalid physical font metric: " + path) }
+        nfssFonts.externalMetrics[name] = (metrics, input)
+        return metrics
+    }
+
     // Inspecting a family register does not select its math TFM for text.
     private func inspectedMetrics(_ font: FontInstance) throws -> TeXFontMetrics {
         if fontProfile == .computerModern, let math = try MathFont.catalog.get()[font.name] { return math }
-        return try physicalFont(font.name).metrics
+        return try physicalMetrics(font.name)
     }
 
     func physicalFontDescription(_ font: FontInstance) throws -> String {
@@ -73,7 +91,7 @@ extension EngineJob {
     }
 
     func definePhysicalFont(_ name: String, selector: TeXSymbol, global: Bool) throws {
-        var size = try physicalFont(name).metrics.designSizeSP
+        var size = try definitionMetrics(name).designSizeSP
         if try glueKeyword("at") { size = try readDimension() }
         else if try glueKeyword("scaled") {
             let factor = try integer()

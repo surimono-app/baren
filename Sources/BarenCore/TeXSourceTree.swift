@@ -124,6 +124,13 @@ struct TeXSourceTree {
 
     func read(_ name: String) throws -> ResolvedInput? {
         try ProjectInputs.checkPathSpelling((name as NSString).lastPathComponent, in: paths)
+        // Only the explicitly supported TFM names participate. Do not
+        // enumerate the distribution's whole font tree for every job.
+        if let path = NFSSFontInventory.metricPaths[name] {
+            guard let input = try ProjectInputs.readDisk(path, root: root) else { return nil }
+            return ResolvedInput(path: name, file: input.file, origin: "texmf-dist/" + input.path,
+                                 isDistribution: true, modificationTime: input.modificationTime)
+        }
         var candidates = paths[(name as NSString).lastPathComponent] ?? []
         if name.contains("/") { candidates = candidates.filter { $0 == name || $0.hasSuffix("/" + name) } }
         guard !candidates.isEmpty else { return nil }

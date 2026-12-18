@@ -163,10 +163,10 @@ extension EngineJob {
             }
         }
         guard replay.saved.isEmpty, replay.conditions.isEmpty else { throw replay.fail("Unbalanced auxiliary replay") }
+        try adoptFontStateAndMatches(from: replay)
         for name in refs.initialLists.keys {
             if let text = replay.io.files[name] { try appendOutput(text, to: name) }
         }
-        adoptFontIdentifiersAndMatches(from: replay)
         pdfGlyphToUnicodeMappings = replay.pdfGlyphToUnicodeMappings
         state.pdfIntegerParameters.generateUnicode = replay.state.pdfIntegerParameters.generateUnicode
         messages += replay.messages

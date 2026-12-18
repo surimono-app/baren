@@ -497,9 +497,29 @@ final class EngineJob {
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
 
-    // These two tables belong to this compilation pass. A completed output
-    // or aux group updates them even when its local assignments are discarded.
-    func adoptFontIdentifiersAndMatches(from child: EngineJob) {
+    // A completed output or aux group updates pass-wide state even
+    // when its local assignments are discarded. A TFM first loaded by
+    // the child must travel with the parent for portable replay.
+    func adoptFontStateAndMatches(from child: EngineJob) throws {
+        if !child.nfssFonts.externalMetrics.isEmpty {
+            var budget = inputBudget
+            let additions = child.nfssFonts.externalMetrics.filter { nfssFonts.externalMetrics[$0.key] == nil }
+            for name in additions.keys.sorted() {
+                try checkVirtualPathSpelling(name + ".tfm")
+            }
+            // Child interpreters have independent budgets. Charge the
+            // parent once per new input before publishing any of them.
+            guard budget.charge(additions.values.reduce(0) { $0 + $1.input.file.byteCount }, for: .data) else {
+                throw fail(TeXInputBudget.Use.data.failure)
+            }
+            inputBudget = budget
+            for (name, loaded) in additions {
+                let path = name + ".tfm"
+                io.capture?.record(loaded.input, as: path)
+                io.pathSpellings[path] = path
+                nfssFonts.externalMetrics[name] = loaded
+            }
+        }
         fontIdentifiers = child.fontIdentifiers
         pdfLastMatch = child.pdfLastMatch
     }
