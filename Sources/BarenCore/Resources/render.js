@@ -118,7 +118,7 @@
         if (!page || !validPDFTarget(target) ||
             !appearance || typeof appearance !== "object" || Array.isArray(appearance) ||
             Object.keys(appearance).some(k => !["borderWidthBP", "color", "highlight", "flags"].includes(k)) ||
-            Object.keys(link).some(k => !["target", "appearance", "leftSP", "topSP", "rightSP", "bottomSP"].includes(k)) ||
+            Object.keys(link).some(k => !["target", "appearance", "leftSP", "topSP", "rightSP", "bottomSP", "zeroAreaContinuation"].includes(k)) ||
             ![0, 1].includes(borderWidthBP) || !["N", "I", "O", "P"].includes(highlight) ||
             (flags !== undefined && flags !== 4) || !Array.isArray(color) || color.length !== 3 ||
             color.some(value => !Number.isFinite(value) || value < 0 || value > 1)) {
@@ -126,12 +126,19 @@
         }
         const left = unit(leftSP, "PDF link left"), top = unit(topSP, "PDF link top");
         const width = unit(rightSP, "PDF link right") - left, height = unit(bottomSP, "PDF link bottom") - top;
-        if (width <= 0 || height <= 0) throw new Error("Invalid PDF link rectangle");
+        const zeroArea = width === 0 || height === 0;
+        if (width < 0 || height < 0 || link.zeroAreaContinuation !== (zeroArea ? true : undefined))
+          throw new Error("Invalid PDF link rectangle");
         const href = "#" + encodeURIComponent(target);
         const a = make("a", {href, "aria-label":"Go to page " + page, "data-baren-pdf-link":JSON.stringify(link)});
         a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
+        if (zeroArea) {
+          a.setAttribute("aria-hidden", "true");
+          a.setAttribute("tabindex", "-1");
+          a.setAttribute("pointer-events", "none");
+        }
         const stroke = borderWidthBP ? "rgb(" + color.map(c => Math.round(c * 255)).join(",") + ")" : "none";
-        a.append(make("rect", {x:left, y:top, width, height, fill:"transparent", "pointer-events":"all",
+        a.append(make("rect", {x:left, y:top, width, height, fill:"transparent", "pointer-events":zeroArea ? "none" : "all",
           stroke, "stroke-width":borderWidthBP * PT_PER_IN / 72, class:flags === 4 ? "baren-pdf-hit baren-print-link" : "baren-pdf-hit"}));
         svg.append(a);
       }

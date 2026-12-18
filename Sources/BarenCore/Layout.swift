@@ -2518,12 +2518,13 @@ struct ParagraphLayout {
         nextTextStartsFragment = true
     }
 
-    mutating func insertVerticalPenalty(_ penalty: Int64) throws {
+    mutating func insertVerticalPenalty(_ penalty: Int64, lineLink: PDFLinkContinuation? = nil) throws {
         try drainPendingNativeSourceContributions()
         bodyPosition.spacing.contribute()
         // A float or full-width introduction is a natural vertical box.
         // Preserve its penalty nodes without firing the outer page builder.
-        let selectedHere = try enclosingLayouts.isEmpty && considerBreak(penalty, hasNativePenaltyNode: true)
+        let selectedHere = try enclosingLayouts.isEmpty &&
+            considerBreak(penalty, hasNativePenaltyNode: true, lineLink: lineLink)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
         }
@@ -2587,7 +2588,7 @@ struct ParagraphLayout {
     // belongs to the caller, even when the added line box has a depth.
     @inline(never)
     private mutating func performLineNumberOutput(at point: PageBreakPoint, penalty: Int64,
-                                                  source: SourcePoint) throws {
+                                                  source: SourcePoint, link: PDFLinkContinuation?) throws {
         guard let applyNativeCustomOutput, !applyingLineNumber, enclosingLayouts.isEmpty else {
             throw EngineDiagnostic(point: source, reason: "Nested or detached line-number output is unsupported")
         }
@@ -2611,13 +2612,13 @@ struct ParagraphLayout {
             for (mark, at) in marks { addMark(mark, source: at) }
         case let .contributions(list, suffix):
             guard suffix.isEmpty else { throw BarenError("Unexpected line-number contribution suffix") }
-            try appendLineNumberMaterial(list)
+            try appendLineNumberMaterial(list, link: link)
         }
     }
 
     private var applyingLineNumber = false
 
-    private mutating func appendLineNumberMaterial(_ list: [NativeOutputContribution]) throws {
+    private mutating func appendLineNumberMaterial(_ list: [NativeOutputContribution], link: PDFLinkContinuation?) throws {
         let wasHorizontal = horizontalMode
         horizontalMode = false
         defer { horizontalMode = wasHorizontal }
@@ -2626,7 +2627,8 @@ struct ParagraphLayout {
         let previous = bodyPosition.previousLine, y = bodyPosition.y
         for node in list {
             switch node {
-            case let .box(box, writes, point): try appendReturnedOutputBox(box, writes: writes, at: point)
+            case let .box(box, writes, point):
+                try appendReturnedOutputBox(box, writes: writes, at: point, continuing: link)
             case .glue(let glue, let leader): try insertVerticalGlue(glue, leader: leader)
             case .kern(let amount): insertVerticalKern(amount, retain: !boxes.isEmpty)
             case .penalty(let value): try insertVerticalPenalty(value)
@@ -2646,7 +2648,7 @@ struct ParagraphLayout {
 
     @discardableResult
     private mutating func considerBreak(_ penalty: Int64, atGlue: Bool = false,
-        hasNativePenaltyNode: Bool = false) throws -> Bool {
+        hasNativePenaltyNode: Bool = false, lineLink: PDFLinkContinuation? = nil) throws -> Bool {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
@@ -2687,7 +2689,7 @@ struct ParagraphLayout {
                     _ = try ship(at: selected, observedAt: point)
                     continue
                 }
-                try performLineNumberOutput(at: point, penalty: penalty, source: numbering)
+                try performLineNumberOutput(at: point, penalty: penalty, source: numbering, link: lineLink)
                 return true
             }
             let triggersOutput = recordBreak(point)
@@ -5517,7 +5519,7 @@ struct ParagraphLayout {
         defer { outerAdjustments.endParagraph() }
         // Breaking or migrating a line may run the output routine. Finish
         // each step before allocating the next step's local material.
-        func breakBeforeLine(_ number: Int, start: Int) throws -> Int64 {
+        func breakBeforeLine(_ number: Int, start: Int, link: PDFLinkContinuation?) throws -> Int64 {
             guard number > 0,
                   let cut = InterlineBreak(after: words[start - 1], first: number == 1,
                                            beforeLast: number == plan.count - 1, beforeDisplay: beforeDisplay,
@@ -5526,7 +5528,7 @@ struct ParagraphLayout {
             // A float or column introduction keeps the cut inside its box.
             // Packed paragraphs still use considerBreak to check their height.
             let selected = try (enclosingLayouts.isEmpty || packedParagraph != nil) &&
-                considerBreak(cut.penalty, atGlue: cut.atGlue, hasNativePenaltyNode: !cut.atGlue)
+                considerBreak(cut.penalty, atGlue: cut.atGlue, hasNativePenaltyNode: !cut.atGlue, lineLink: link)
             if recordsNativeColumnNodes, !cut.atGlue, !boxes.isEmpty {
                 nativeColumnNodes.append(.penalty(selected ? PageBreakCost.forbidden : cut.penalty))
             }
@@ -5562,12 +5564,12 @@ struct ParagraphLayout {
         var runningLink: PDFLinkContinuation?
         for (number, selected) in plan.enumerated() {
             let start = selected.range.lowerBound, end = selected.range.upperBound
-            let penalty = try breakBeforeLine(number, start: start)
+            let penalty = try breakBeforeLine(number, start: start, link: runningLink)
             let line = ParagraphLineBox(selected, in: words, outerBox: flushingOuterVerticalBox ? nativeOuterStoredBox?.box : nil)
             try positionBaseline(for: line)
             lastWidth = try paintLine(line, number: number, in: plan, beginsNewParagraph: beginsNewParagraph,
                                       verticalPenalty: penalty, role: role, runningLink: &runningLink)
-            try migrateLine(endingAt: end)
+            try migrateLine(endingAt: end, link: runningLink)
         }
         bodyPosition.previousLine?.paragraphSkip = paragraphSkip
         bodyPosition.y += paragraphSkip
@@ -5729,7 +5731,7 @@ struct ParagraphLayout {
         }
     }
 
-    private mutating func migrateLine(endingAt end: Int) throws {
+    private mutating func migrateLine(endingAt end: Int, link: PDFLinkContinuation?) throws {
         let markCount = lineMigrations.hasFloats ? (runningMarks[pages.count - 1]?.count ?? 0) : 0
         let delivery = try lineMigrations.takeLine(markCount: markCount)
         let ordered = outerAdjustments.hasLineEvents
@@ -5751,7 +5753,7 @@ struct ParagraphLayout {
             switch step {
             case let .adjustment(id, point):
                 let nodes = try outerAdjustments.takeMaterial(id, at: point)
-                try applyOuterAdjustment(nodes, at: point)
+                try applyOuterAdjustment(nodes, at: point, link: link)
             case let .mark(mark, point):
                 appendAdjustmentMark(mark, at: point)
             case let .insertion(event, order):
@@ -5769,7 +5771,8 @@ struct ParagraphLayout {
         addMark(.pageMark(mark), source: source)
     }
 
-    private mutating func applyOuterAdjustment(_ nodes: [OuterAdjustmentNode], at point: SourcePoint) throws {
+    private mutating func applyOuterAdjustment(_ nodes: [OuterAdjustmentNode], at point: SourcePoint,
+                                               link: PDFLinkContinuation?) throws {
         for node in nodes {
             switch node {
             case let .glue(glue):
@@ -5793,6 +5796,8 @@ struct ParagraphLayout {
                 guard box.verticalList != nil || rawStoredBoxes[box.material]?.fragments.isEmpty == true else {
                     throw EngineDiagnostic(point: point, reason: "Nonempty outer adjustment spacers are unsupported")
                 }
+                // Only empty horizontal spacers are admitted here. With
+                // no list to ship, pdfTeX never enters their hlist_out.
                 try appendAdjustmentBox(box, at: point)
             case let .zeroHeightRule(id):
                 let rule = StoredHorizontalBox(id: id, mathDirection: false, material: id, writes: [],
@@ -5811,7 +5816,7 @@ struct ParagraphLayout {
                         reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
                 }
                 verticalTail.clearGlue()
-                try insertVerticalPenalty(penalty)
+                try insertVerticalPenalty(penalty, lineLink: link)
             }
         }
     }
@@ -5875,7 +5880,7 @@ extension ParagraphLayout {
     }
 
     private mutating func appendReturnedOutputBox(_ box: StoredHorizontalBox,
-        writes: [Int: Int], at source: SourcePoint) throws {
+        writes: [Int: Int], at source: SourcePoint, continuing link: PDFLinkContinuation? = nil) throws {
         try ensurePage()
         let first = boxes.isEmpty
         let baseline = first ? firstBaseline(height: box.height)
@@ -5911,7 +5916,25 @@ extension ParagraphLayout {
             }
         }
         let page = pages.count - 1
-        pages[page].appendContents(of: content, x: left + box.horizontalShift, y: baseline)
+        let x = left + box.horizontalShift
+        // pdfTeX resumes a running link in every hbox at the original
+        // nesting level. That includes the zero-width line-number box,
+        // even if a numbering filter suppressed the visible digit.
+        // An actually empty hbox has no child list. A kern or glue node
+        // is enough to enter hlist_out even when it paints no glyph.
+        if let link, box.verticalList == nil, box.representedVerticalNodeType == nil,
+           rawStoredBoxes[box.material]?.fragments.isEmpty != true {
+            let identity = PDFLinkBox(isLineNumber: true)
+            func edge(_ start: Bool) -> LayoutMark {
+                .pdfLink(PDFLinkBoundary(start: start ? link.action : nil, source: link.source,
+                    box: identity, height: box.height, depth: box.depth, continuation: link))
+            }
+            placeMark(edge(true), at: x, y: baseline)
+            pages[page].appendContents(of: content, x: x, y: baseline)
+            placeMark(edge(false), at: x + box.width, y: baseline)
+        } else {
+            pages[page].appendContents(of: content, x: x, y: baseline)
+        }
         let operations = try box.writes.map { id -> Int in
             guard let replacement = writes[id] else {
                 throw EngineDiagnostic(point: source, reason: "Missing returned output box operation")

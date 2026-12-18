@@ -279,7 +279,14 @@ test('direct PDF links preserve the annotation edges and a forward destination w
   assert.match(print, /class="baren-pdf-hit baren-print-link"/);
   const none = await prerenderHTML(linked({...edge, appearance:{borderWidthBP:0}}));
   assert.match(none, /stroke="none"/);
-  for (const change of [{target:'missing'}, {target:'https://example.org'}, {topSP:16*pt}, {leftSP:1.5},
+  const marker = {...edge, rightSP:edge.leftSP, bottomSP:edge.topSP, zeroAreaContinuation:true};
+  const zero = await prerenderHTML(linked(marker));
+  assert.match(zero, /data-baren-pdf-link=[^>]+zeroAreaContinuation/);
+  assert.match(zero, /tabindex="-1"/);
+  assert.match(zero, /<rect [^>]*pointer-events="none"[^>]*class="baren-pdf-hit"/);
+  assert.match(rect, /pointer-events="all"/);
+  for (const change of [{zeroAreaContinuation:true}, {rightSP:edge.leftSP}, {...marker,zeroAreaContinuation:1},
+    {...marker,rightSP:edge.leftSP-1}, {target:'missing'}, {target:'https://example.org'}, {topSP:16*pt}, {leftSP:1.5},
     {appearance:{flags:8}}, {appearance:{color:[1,2,3]}}, {appearance:{highlight:'X'}}, {action:'external'}]) {
     await assert.rejects(prerenderHTML(linked({...edge, ...change})), /Invalid (?:sp: )?PDF link/);
   }

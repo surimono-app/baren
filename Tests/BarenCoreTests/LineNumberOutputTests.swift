@@ -55,6 +55,69 @@ final class LineNumberOutputTests: XCTestCase {
                           engineProfile: profile)
     }
 
+    func testRunningPDFLinkIncludesTheHboxReturnedBetweenLines() throws {
+        let body = #"""
+        \pdflinkmargin1pt\interlinepenalty=-100000\clubpenalty=0\widowpenalty=0
+        \noindent \pdfdest name{here} xyz X\par
+        \noindent A \pdfstartlink attr{/Border[0 0 0]/H/I/C[1 0 0]}goto name{here}\relax
+        B\hfil\break C\hfil\break D\pdfendlink Z\par
+        """#
+        let document = try compile(body, profile: .pdfTeX)
+        let page = try XCTUnwrap(document.pages.first)
+        let links = try XCTUnwrap(page.pdfLinks)
+        XCTAssertEqual(links.map(\.target), Array(repeating: "here", count: 5))
+        let margin: Int64 = 65_536
+        for (index, digit) in [(1, "1"), (3, "2")] {
+            let number = try XCTUnwrap(page.runs.first { $0.text == digit })
+            let area = try XCTUnwrap(links.dropFirst(index).first)
+            XCTAssertEqual(area.leftSP, number.xSP - margin)
+            XCTAssertEqual(area.rightSP, number.xSP + number.advanceSP + margin)
+            XCTAssertEqual(area.topSP, number.ySP - margin)
+            XCTAssertEqual(area.bottomSP, number.ySP + margin)
+            XCTAssertEqual(area.appearance, links.first?.appearance)
+        }
+    }
+
+    func testRunningLinkDistinguishesAnEmptyBoxFromAnUnpaintedList() throws {
+        let body = #"""
+        \pdflinkmargin1pt
+        \def\WriteLineNo{\unvbox\@cclv\nointerlineskip\hbox{\kern0pt}}
+        \noindent\pdfdest name{here} xyz X\par
+        \noindent A \pdfstartlink attr{/Border[0 0 0]/H/I/C[1 0 0]}goto name{here}\relax
+        B\vadjust{\penalty-11111}\hfil\break C\pdfendlink Z\par
+        """#
+        let page = try XCTUnwrap(compile(body, profile: .pdfTeX).pages.first)
+        let links = try XCTUnwrap(page.pdfLinks)
+        XCTAssertEqual(links.count, 3)
+        let area = try XCTUnwrap(links.dropFirst().first)
+        XCTAssertEqual(area.rightSP - area.leftSP, 2 * 65_536)
+        XCTAssertEqual(area.bottomSP - area.topSP, 2 * 65_536)
+        // Measured with pdfTeX. A box containing a zero kern or a glue
+        // still creates a third rectangle. A void list gives only two.
+        for (material, count) in [(#"\hbox{}"#, 2), (#"\hbox{\hfil}"#, 3), (#"\vbox{}"#, 2)] {
+            let input = body.replacingOccurrences(of: #"\hbox{\kern0pt}"#, with: material)
+            XCTAssertEqual(try compile(input, profile: .pdfTeX).pages.first?.pdfLinks?.count, count, material)
+        }
+        let noMargin = body.replacingOccurrences(of: #"\pdflinkmargin1pt"#, with: #"\pdflinkmargin0pt"#)
+        let zero = try XCTUnwrap(compile(noMargin, profile: .pdfTeX).pages.first?.pdfLinks)
+        XCTAssertEqual(zero.map(\.zeroAreaContinuation), [nil, true, nil])
+        let marker = try XCTUnwrap(zero.dropFirst().first)
+        XCTAssertEqual(marker.leftSP, marker.rightSP)
+        XCTAssertEqual(marker.topSP, marker.bottomSP)
+        XCTAssertTrue(try XCTUnwrap(marker.mapEdges { $0 / 2 }.zeroAreaContinuation))
+        for (material, width, height) in [(#"\kern7pt"#, 7, 0), (#"\vrule height5pt depth0pt width0pt"#, 0, 5)] {
+            let input = noMargin.replacingOccurrences(of: #"\kern0pt"#, with: material)
+            let edges = try XCTUnwrap(compile(input, profile: .pdfTeX).pages.first?.pdfLinks)
+            XCTAssertEqual(edges.map(\.zeroAreaContinuation), [nil, true, nil])
+            let rect = try XCTUnwrap(edges.dropFirst().first)
+            XCTAssertEqual(rect.rightSP - rect.leftSP, Int64(width) * 65_536)
+            XCTAssertEqual(rect.bottomSP - rect.topSP, Int64(height) * 65_536)
+        }
+        let closed = body.replacingOccurrences(of: #"B\vadjust"#, with: #"B\pdfendlink\vadjust"#)
+            .replacingOccurrences(of: #"C\pdfendlink"#, with: "C")
+        XCTAssertEqual(try compile(closed, profile: .pdfTeX).pages.first?.pdfLinks?.count, 1)
+    }
+
     func testLinesReturnTheHeldColumnAndWriteOnceAtShipout() throws {
         let body = #"""
         \noindent Ag\write16{PFX:body=\if@tempswa yes\else no\fi}\par\penalty-32000

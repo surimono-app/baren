@@ -1042,7 +1042,7 @@ def install_pdftex_link(writer, index, link, targets, height):
     data = link['pdfLink']
     error = 'Invalid PDF link annotation'
     if (not isinstance(data, dict) or 'hdvipsLink' in link
-            or set(data) != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
+            or set(data) - {'zeroAreaContinuation'} != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
         raise ValueError(error)
     name, style = data['target'], data['appearance']
     if (not valid_pdftex_target(name, targets) or link['href'] != '#' + quote(name, safe='*')
@@ -1050,7 +1050,10 @@ def install_pdftex_link(writer, index, link, targets, height):
         raise ValueError(error)
     left, top = pdftex_point(data['leftSP'], data['topSP'], height)
     right, bottom = pdftex_point(data['rightSP'], data['bottomSP'], height)
-    if data['leftSP'] >= data['rightSP'] or data['topSP'] >= data['bottomSP']:
+    zero_area = data['leftSP'] == data['rightSP'] or data['topSP'] == data['bottomSP']
+    if (data['leftSP'] > data['rightSP'] or data['topSP'] > data['bottomSP']
+            or ('zeroAreaContinuation' in data) != zero_area
+            or (zero_area and data['zeroAreaContinuation'] is not True)):
         raise ValueError(error)
     annotation = DictionaryObject({
         NameObject('/Type'): NameObject('/Annot'), NameObject('/Subtype'): NameObject('/Link'),
