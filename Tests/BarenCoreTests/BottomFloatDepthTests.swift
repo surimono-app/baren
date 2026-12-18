@@ -188,6 +188,66 @@ final class BottomFloatDepthTests: XCTestCase {
         ])
     }
 
+    func testClearpageSuppliesARealFirstBoxBelowAFullWidthHeading() throws {
+        // ltoutput.dtx inserts an empty hbox before ejecting either column.
+        // The same insertion with a standalone newpage still waits for text.
+        let note = #"\insert\footins{\hbox{Ng\write16{PFX:Ng=\thepage}}}"#
+        for profile in [BarenEngineProfile.dvi, .pTeX] {
+            for right in [false, true] {
+                let prefix = #"\twocolumn[H]"# + (right ? #"\noindent A\par\newpage"# : "")
+                let clear = right ? #"\cleardoublepage"# : #"\clearpage"#
+                let doc = try compile(prefix + note + clear + #"\noindent Z\par"#, profile: profile)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, [right ? "HANg" : "HNg", "Z"])
+                let page = try XCTUnwrap(doc.pages.first)
+                XCTAssertEqual(page.runs.suffix(2).map(\.ySP), [17_646_879, 17_646_879])
+                XCTAssertEqual(page.rules.first?.xSP, right ? 15_025_439 : 8_799_519)
+                XCTAssertEqual(page.rules.first?.ySP, 17_002_443)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:Ng=1"])
+            }
+            let held = try compile(#"\twocolumn[H]"# + note + #"\newpage\noindent Z\par"#, profile: profile)
+            let direct = try compile(#"\twocolumn[H]"# + note + #"\noindent Z\par"#, profile: profile)
+            XCTAssertEqual(held.pages.map { $0.runs.map(\.ySP) }, direct.pages.map { $0.runs.map(\.ySP) })
+            XCTAssertEqual(held.pages.map { $0.rules.map(\.ySP) }, direct.pages.map { $0.rules.map(\.ySP) })
+            XCTAssertEqual(held.pages.map { $0.runs.map(\.text).joined() }, ["HZNg"])
+            XCTAssertEqual(held.pages.first?.runs.map(\.ySP), [8_657_523, 16_674_763, 17_646_879, 17_646_879])
+        }
+    }
+
+    func testHeadingBoxDependsOnVerticalModeAndCurrentTopskip() throws {
+        let heading = #"\twocolumn[H]"#
+        let note = #"\insert\footins{\hbox{Ng}}"#
+        let suffix = #"\clearpage\noindent Z\par"#
+        for (skip, end, y) in [
+            ("0pt", "", Int64(17_716_056)), ("-1pt", "", 17_716_056),
+            ("1sp", "", 17_646_879), ("10pt", #"\vskip288pt\relax"#, 17_646_879),
+            ("10pt", #"\noindent"#, 17_716_056)
+        ] {
+            let doc = try compile(heading + #"\topskip=\#(skip)\relax"# + note + end + suffix)
+            XCTAssertEqual(doc.pages.first?.runs.last?.ySP, y, skip + end)
+        }
+        let lines = #"\noindent A\par\newpage\noindent B\par\newpage"#
+        let next = try compile(heading + lines + note + suffix)
+        XCTAssertEqual(next.pages.map { $0.runs.map(\.text).joined() }, ["HAB", "Ng", "Z"])
+        XCTAssertEqual(next.pages.dropFirst().first?.runs.last?.ySP, 17_716_056)
+    }
+
+    func testHeadingClearAlsoPrecedesAColumnSwitch() throws {
+        for mode in [#"\onecolumn"#, #"\twocolumn"#, #"\twocolumn[U]"#] {
+            let doc = try compile(#"\twocolumn[H]\insert\footins{\hbox{Ng}}"# + mode + #"\noindent Z\par"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["HNg", mode.hasSuffix("[U]") ? "UZ" : "Z"])
+            XCTAssertEqual(doc.pages.first?.runs.suffix(2).map(\.ySP), [17_646_879, 17_646_879])
+        }
+    }
+
+    func testCustomOutputCannotSkipAHeldInsertionUnderAHeading() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \twocolumn[H]\output={\shipout\box255}\holdinginserts=1\relax
+        \insert\footins{\hbox{Ng}}\clearpage\noindent Z\par
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("floating material or insertions"), "\(error)")
+        }
+    }
+
     func testARealPartnerClosesTheLeftOrRightLeadingInsertion() throws {
         for right in [false, true] {
             let prefix = right ? #"\noindent A\par\newpage"# : ""
