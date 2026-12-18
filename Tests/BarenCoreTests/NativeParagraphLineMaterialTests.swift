@@ -2,17 +2,17 @@ import XCTest
 @testable import BarenCore
 
 final class NativeParagraphLineMaterialTests: XCTestCase {
-    private func replay(_ body: String, preamble: String = "") throws
+    private func replay(_ body: String, preamble: String = "", trackBoxes: Bool = false) throws
         -> (PageDocument, [NativeParagraphLineMaterial], [StandardOutputTransition]) {
         let source = #"\documentclass{baren}\pagestyle{empty}\raggedbottom"# + preamble
             + #"\begin{document}"# + body + #"\end{document}"#
         let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern)
         let result = try job.run("main.tex")
-        var unchanged = try ParagraphLayout.start(profile: .computerModern)
+        var unchanged = try ParagraphLayout.start(profile: .computerModern, trackDVIBoxes: trackBoxes)
         let expected = try unchanged.build(result)
         let expectedTransitions = unchanged.takeStandardOutputTransitions()
         var lines: [NativeParagraphLineMaterial] = []
-        var layout = try ParagraphLayout.start(profile: .computerModern)
+        var layout = try ParagraphLayout.start(profile: .computerModern, trackDVIBoxes: trackBoxes)
         layout.captureNativeParagraphLine = { lines.append($0) }
         let captured = try layout.build(result)
         let transitions = layout.takeStandardOutputTransitions()
@@ -43,6 +43,68 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         XCTAssertEqual(actual.runs.map(\.source), original.map(\.source))
         XCTAssertEqual(actual.runs.map(\.xSP), original.map { $0.xSP - line.originX })
         XCTAssertEqual(actual.runs.map(\.ySP), original.map { $0.ySP - line.baseline })
+    }
+
+    func testOnlyTheCurrentLineRetainsExpandedLeadersAndWrites() throws {
+        for (command, copies) in [("leaders", 3), ("cleaders", 4), ("xleaders", 4)] {
+            let body = #"""
+            \noindent A\par
+            \noindent L\\#(command)\hbox{\vrule width3pt height5pt depth2pt X}\hskip43pt
+            R\write16{LINE:middle}\par
+            \noindent B\par
+            """#
+            let (document, lines, transitions) = try replay(body)
+            XCTAssertEqual(lines.count, 3, command)
+            let stored = try lines.map { try page($0) }
+            XCTAssertEqual(stored.first?.runs.map(\.text).joined(), "A", command)
+            XCTAssertEqual(stored.last?.runs.map(\.text).joined(), "B", command)
+            XCTAssertEqual(stored.map { $0.rules.compactMap(\.deferredIO).count }, [0, 1, 0], command)
+            XCTAssertEqual(transitions.flatMap(\.writes).count, 1, command)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("LINE:") }, ["LINE:middle"], command)
+            let middle = try XCTUnwrap(lines.dropFirst().first)
+            let runs = document.pages[middle.pageIndex].runs.filter { $0.ySP == middle.baseline && $0.role == "body" }
+            XCTAssertEqual(runs.filter { $0.text == "X" }.count, copies, command)
+            let rules = document.pages[middle.pageIndex].rules.filter { $0.widthSP == 3 * 65536 }
+            let saved = stored[1].rules.filter { $0.widthSP > 0 }
+            XCTAssertEqual(saved.count, copies, command)
+            XCTAssertEqual(saved.map { [$0.xSP, $0.ySP, $0.widthSP, $0.heightSP] }, rules.map {
+                [$0.xSP - middle.originX, $0.ySP - middle.baseline, $0.widthSP, $0.heightSP]
+            }, command)
+            XCTAssertEqual(stored[1].runs.map(\.text), runs.map(\.text), command)
+            XCTAssertEqual(stored[1].runs.map(\.xSP), runs.map { $0.xSP - middle.originX }, command)
+        }
+    }
+
+    func testPackedLeadersAndAdjustmentsSurviveOneUnboxing() throws {
+        for (command, copies) in [("leaders", 3), ("cleaders", 4), ("xleaders", 4)] {
+            let body = #"""
+            \noindent A\par
+            \setbox0=\vbox{\hsize=100pt\noindent L\\#(command)\hbox{\vrule width3pt height5pt depth2pt X}\hskip43pt
+            R\vadjust{\hbox{V}\write16{LINE:adjust}}\par}\unvbox0
+            \noindent B\par
+            """#
+            let (document, lines, transitions) = try replay(body, trackBoxes: true)
+            let runs = document.pages.flatMap(\.runs).filter { $0.role == "body" }
+            XCTAssertEqual(runs.map(\.text).joined(), "AL" + String(repeating: "X", count: copies) + "RVB", command)
+            XCTAssertEqual(document.pages.flatMap(\.rules).filter { $0.widthSP == 3 * 65536 }.count, copies, command)
+            XCTAssertEqual(transitions.flatMap(\.writes).count, 1, command)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("LINE:") }, ["LINE:adjust"], command)
+            XCTAssertEqual(try lines.map { try page($0).runs.map(\.text).joined() }, ["A", "B"], command)
+        }
+    }
+
+    func testTrackingRetainsTheInnerGlyphAndRuleInOneDVIBox() throws {
+        let body = #"\noindent A\hbox{\vrule width3pt height5pt X}B\par"#
+        let (document, lines, _) = try replay(body, trackBoxes: true)
+        let page = try XCTUnwrap(document.pages.first)
+        let text = page.runs.filter { $0.role == "body" }
+        XCTAssertEqual(text.map(\.text), ["A", "X", "B"])
+        let tag = try XCTUnwrap(text.first(where: { $0.text == "X" })?.dviBox)
+        let rule = try XCTUnwrap(page.rules.first(where: { $0.widthSP == 3 * 65536 }))
+        XCTAssertTrue(rule.dviBox === tag)
+        XCTAssertNil(text.first?.dviBox)
+        XCTAssertNil(text.last?.dviBox)
+        XCTAssertEqual(lines.count, 1)
     }
 
     func testCaptureRetainsEachLineEndHyphenOnceAtItsPaintedPosition() throws {
