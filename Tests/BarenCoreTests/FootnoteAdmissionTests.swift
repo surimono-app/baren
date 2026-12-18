@@ -211,6 +211,23 @@ final class FootnoteAdmissionTests: XCTestCase {
             incoming = admitted
             XCTAssertThrowsError(try metrics.remeasureCarriedNote(from: invalid, translating: cuts,
                                                                   boxes: [line], footnotes: &incoming))
+            // A failed attempt cannot leave just the first reservations
+            // rebased while the rest still point at the previous column.
+            XCTAssertEqual(incoming.map(\.insertionPenalty), [0, 0, 0, 0])
+            XCTAssertTrue(incoming.allSatisfy { $0.reservation.callerBox == nil })
+        }
+    }
+
+    func testUnsupportedFollowerPointsToTheNewInsertion() {
+        var earlier = migrated(2)
+        earlier.reservation = .prefix(afterBox: 2, cut: .init(cut: 1, heightAndDepth: 10, penalty: 0))
+        let location = SourcePoint(file: "later.tex", line: 21, column: 8)
+        let later = ColumnFootnote(page: BarenPage(widthSP: 50, heightSP: 60), height: 4, depth: 1,
+                                   skip: TeXGlue(), limit: 60, writes: [], source: location)
+        var history = PageBreakHistory()
+        _ = history.record(PageBreakPoint(cut: PageCut(boxes: 1), penalty: 0), cost: 1)
+        XCTAssertThrowsError(try request().decide(later, admitted: [earlier], history: history)) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.point, location)
         }
     }
 

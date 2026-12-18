@@ -42,6 +42,25 @@ enum FootnoteReservation: Sendable {
     }
 }
 
+/// Once an insertion class splits, later notes add their floating
+/// penalties in encounter order without reducing the column goal.
+struct SplitFootnoteClass {
+    private let register: Int
+    private var penalty: Int64
+
+    init?(_ note: ColumnFootnote, reservation: FootnoteReservation) {
+        guard let material = note.material, reservation.splitAfterBox != nil, reservation.prefix == nil else { return nil }
+        register = material.register
+        penalty = reservation.penalty
+    }
+
+    mutating func hold(_ note: ColumnFootnote, afterBox position: Int) throws -> FootnoteReservation {
+        guard note.material?.register == register else { throw note.unsupportedSplit }
+        penalty += note.floatCost
+        return .waiting(afterBox: position, penalty: penalty)
+    }
+}
+
 /// A snapshot for one insertion attempt. Choosing a reservation never
 /// appends a note, changes the page goal or runs the output routine.
 struct FootnoteAdmission {
@@ -70,13 +89,12 @@ struct FootnoteAdmission {
         if let prior = notes.last, let split = prior.splitAfterBox {
             // Keep the original list in chronological order. Defer the
             // fit test until the receiving column reads the insertion.
-            guard unheldStock, singleColumn, !beforePage, split == boxCount,
-                  prior.reservation.prefix == nil, let material = note.material,
-                  prior.material?.register == material.register, height <= note.limit,
-                  history.finiteInteriorBreak(before: split) != nil else {
+            guard unheldStock, singleColumn, !beforePage, split == boxCount, height <= note.limit,
+                  history.finiteInteriorBreak(before: split) != nil,
+                  var insertion = SplitFootnoteClass(prior, reservation: prior.reservation) else {
                 throw note.unsupportedSplit
             }
-            return .reserve(.waiting(afterBox: split, penalty: prior.insertionPenalty + note.floatCost), skip: 0)
+            return .reserve(try insertion.hold(note, afterBox: split), skip: 0)
         }
         guard classHeightBefore + height <= note.limit else { throw note.unsupportedSplit }
         let skip = first ? note.skip.widthSP : 0
