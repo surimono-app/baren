@@ -19,6 +19,9 @@ extension EngineJob {
         struct Reservation {
             let columnHeight: Int64
             let topRoom: Int64
+            let bottomRoom: Int64?
+            let doubleTopRoom: Int64?
+            let minimum: Int64?
             let used: Int64
         }
 
@@ -28,6 +31,46 @@ extension EngineJob {
         var printed = false
 
         var symbols: [TeXSymbol] { items.flatMap { $0.register.tokens.map(\.symbol) } }
+    }
+
+    // A class can flush a selected column with a sequence of boxes,
+    // marks and penalties and no further text. Keep the original prefix
+    // and any later unboxing on the same builder as that reservation.
+    var hasReservedClassColumn: Bool { classFloats?.waiting.top != nil }
+
+    // During clearpage some classes temporarily remove all quota limits.
+    // This affects admission of more floats, never the space already
+    // charged to the column. A single changed limit is not that protocol.
+    func hasClearedFloatLimits(_ snapshot: TeXState) -> Bool {
+        let max: Int64 = 1_073_741_823
+        guard snapshot.dimensions["@toproom"] == max, snapshot.dimensions["@botroom"] == max,
+              snapshot.dimensions["@dbltoproom"] == max, snapshot.dimensions["@textmin"] == 0,
+              snapshot.dimensions["@fpmin"] == 0 else { return false }
+        var seen = Set<Int>()
+        for key in ["@topnum", "@botnum", "@colnum", "@dbltopnum"] {
+            guard case .countRegister(let index)? = snapshot.definitions[.control(key)],
+                  seen.insert(index).inserted, snapshot.counts[index] == max else { return false }
+        }
+        return true
+    }
+
+    // The class re-evaluates @floatplacement for the next column. It
+    // reloads the configured quotas, not the counters already spent on
+    // the previous page. @textmin is scratch space; the clear-page
+    // program sets it to zero until the next placement calculation.
+    func checkRestoredClassLimits(from before: TeXState) throws {
+        guard state.dimensions["@textmin"] == 0 else { throw fail("Changed class float minimum") }
+        for (quota, counter) in [("@topnum", "c@topnumber"), ("@botnum", "c@bottomnumber"),
+                                 ("@colnum", "c@totalnumber"), ("@dbltopnum", "c@dbltopnumber")] {
+            guard case .countRegister(let index)? = before.definitions[.control(quota)],
+                  case .countRegister(index)? = state.definitions[.control(quota)],
+                  case .countRegister(let base)? = before.definitions[.control(counter)],
+                  case .countRegister(base)? = state.definitions[.control(counter)],
+                  let expected = before.counts[base], state.counts[base] == expected,
+                  state.counts[index] == expected else {
+                throw fail("Changed class float quota after release")
+            }
+        }
     }
 
     // Only the owning register's consuming \box can discharge a reservation.
@@ -83,7 +126,8 @@ extension EngineJob {
         guard snapshot.dimensions["@colht"] == reservation.columnHeight,
               snapshot.dimensions["@colroom"] == reservation.columnHeight - used,
               snapshot.dimensions["vsize"] == reservation.columnHeight - used,
-              snapshot.dimensions["@toproom"] == reservation.topRoom - used else {
+              snapshot.dimensions["@toproom"] == reservation.topRoom - used
+                || (!released && hasClearedFloatLimits(snapshot)) else {
             throw fail("Changed column reservation for a deferred class float")
         }
     }
@@ -112,6 +156,11 @@ extension EngineJob {
                     return state.boxes[reg.number] == nil && state.counts[reg.number] == reg.deferredPlacement
                 }) else { throw fail("Invalid deferred class float release") }
                 try checkClassRoom(reservation, in: state, released: true)
+                guard state.dimensions["@botroom"] == reservation.bottomRoom,
+                      state.dimensions["@dbltoproom"] == reservation.doubleTopRoom,
+                      state.dimensions["@fpmin"] == reservation.minimum else {
+                    throw fail("Changed float limits after a class column")
+                }
                 batch.free += expected
                 batch.waiting = ClassDeferredFloats()
                 return true
@@ -136,7 +185,9 @@ extension EngineJob {
                 }
                 used += item.box.height + glue(.numbered(skip)).widthSP
             }
-            let reservation = ClassDeferredFloats.Reservation(columnHeight: height, topRoom: room, used: used)
+            let reservation = ClassDeferredFloats.Reservation(columnHeight: height, topRoom: room,
+                bottomRoom: before.dimensions["@botroom"], doubleTopRoom: before.dimensions["@dbltoproom"],
+                minimum: before.dimensions["@fpmin"], used: used)
             try checkClassRoom(reservation, in: state, released: false)
             batch.waiting.top = reservation
         } else if waiting != expected {

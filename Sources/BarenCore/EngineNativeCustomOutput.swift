@@ -149,7 +149,19 @@ extension EngineJob {
         let returnedList = returned.verticalList ?? []
         let prepared = try prepareReturnedOutputMaterial(returnedList, at: source)
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
+        let followupClear = explicitOutput.followupFloatClear == source
+            && column.outputPenalty < -10_000 && nativeCustomStandardOutput?.used == false
+            && classFloats == nil
+        explicitOutput.followupFloatClear = nil
+        let releasingClearedColumn = hasReservedClassColumn && hasClearedFloatLimits(oldState)
         supportedDimensions.formUnion(try checkClassFloatReturn(returnedList, from: oldState))
+        if (hasReservedClassColumn || followupClear) && hasClearedFloatLimits(state) {
+            supportedDimensions.formUnion(["@toproom", "@botroom", "@dbltoproom", "@fpmin", "@textmin"])
+        } else if releasingClearedColumn && !hasReservedClassColumn {
+            try checkRestoredClassLimits(from: oldState)
+            explicitOutput.followupFloatClear = source
+            supportedDimensions.formUnion(["@botroom", "@dbltoproom", "@fpmin"])
+        }
         if column.floatQueues != nil || nativeCustomStandardOutput?.enteredColumn == true {
             guard !column.waitingFloats.isEmpty || state.dimensions["@colroom"] == state.dimensions["@colht"] else {
                 throw fail("The output routine did not restore the column room", at: source)

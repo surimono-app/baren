@@ -29,10 +29,8 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         return try XCTUnwrap(cases[name + ".tex"], name)
     }
 
-    func testClassSelectsDeferredBoxesAfterAnInTextFloat() throws {
-        // Run the same program with article.cls to check the vertical
-        // placements and deferred writes on the last physical page.
-        let source = #"""
+    private func classTopSource(last: String = #"\noindent M\write16{PFX:M}\par\newpage"#) -> String {
+        #"""
         \documentclass{article}\makeatletter\pagestyle{empty}
         \newtoks\SavedOutput\SavedOutput=\output
         \def\entry#1{\begin{figure}[ht]\noindent #1\write16{PFX:#1}\end{figure}}
@@ -41,7 +39,7 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         \def\place#1{\box#1\vskip\floatsep}
         \begin{document}
         \textfloatsep=20pt\floatsep=6pt
-        \@toproom=200pt\@colroom=\@colht
+        \@botroom=180pt\@dbltoproom=150pt\@fpmin=30pt\@toproom=200pt\@colroom=\@colht
         \output{\typeout{PFX:o:\number\outputpenalty}%
           \ifnum\outputpenalty=-10019
             \shipout\box255
@@ -52,10 +50,18 @@ final class NativeCustomStandardOutputTests: XCTestCase {
             \@cons\@midlist\@currbox
             \vskip\intextsep\unvbox\@currbox\penalty\interlinepenalty\vskip\intextsep
             \else \@resethfps\@cons\@deferlist\@currbox\fi}{\errmessage{empty list}}%
+          \else\ifnum\outputpenalty=-10005
+            \setbox2=\box255
+            \global\@topnum\maxdimen\global\@toproom\maxdimen
+            \global\@botnum\maxdimen\global\@botroom\maxdimen
+            \global\@colnum\maxdimen\global\@dbltopnum\maxdimen
+            \global\@dbltoproom\maxdimen\global\@textmin\z@\global\@fpmin\z@
           \else\ifx\@deferlist\@empty
             \setbox\@outputbox\vbox{\let\@elt\place\@toplist\unskip\vskip\textfloatsep\unvbox255}%
             \@outputpage
             \xdef\@freelist{\@freelist\@toplist}\global\let\@toplist\@empty
+            \global\@botroom=180pt\global\@dbltoproom=150pt\global\@fpmin=30pt
+            \global\@topnum=2 \global\@botnum=1 \global\@colnum=3 \global\@dbltopnum=2
             \global\@colroom\@colht\global\@toproom=200pt\global\vsize\@colht
           \else
             \shipout\box255
@@ -66,20 +72,27 @@ final class NativeCustomStandardOutputTests: XCTestCase {
             \global\advance\@colroom-\textfloatsep\global\advance\@toproom-\textfloatsep
             \global\advance\@colroom-\floatsep\global\advance\@toproom-\floatsep
             \global\vsize\@colroom
-          \fi\fi}
-        \noindent A\entry{F}\entry{G}\entry{H} B\par\noindent K\par\newpage\noindent M\write16{PFX:M}\par\newpage
+          \fi\fi\fi}
+        \noindent A\entry{F}\entry{G}\entry{H} B\par\noindent K\par\newpage\#(last)
         \output\SavedOutput\end{document}
         """#
+    }
+
+    private func runClassTop(_ input: String) throws -> PageDocument {
         let cls = initial + "\n" + #"""
         \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{htbp}\def\ext@figure{lof}
         \newenvironment{figure}{\@float{figure}}{\end@float}
         """#
-        func run(_ input: String) throws -> PageDocument {
-            let tex = input.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
-            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": tex, "probe.cls": cls],
-                maxPasses: 1, fontProfile: .computerModern).document
-        }
-        let doc = try run(source)
+        let tex = input.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": tex, "probe.cls": cls],
+            maxPasses: 1, fontProfile: .computerModern).document
+    }
+
+    func testClassSelectsDeferredBoxesAfterAnInTextFloat() throws {
+        // Run the same program with article.cls to check the vertical
+        // placements and deferred writes on the last physical page.
+        let source = classTopSource()
+        let doc = try runClassTop(source)
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "", "K", "GHM"])
         XCTAssertEqual(doc.pages.last?.runs.map(\.ySP), [8_657_523, 9_837_171, 11_803_251])
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
@@ -90,7 +103,7 @@ final class NativeCustomStandardOutputTests: XCTestCase {
             .replacingOccurrences(of: #"\global\advance\@colroom-\floatsep\global\advance\@toproom-\floatsep"#, with: "")
         let secondPage = single.replacingOccurrences(of: #"\@outputpage"#,
             with: #"\@outputpage\setbox\@outputbox\vbox{\hbox{X}}\@outputpage"#)
-        let pages = try run(secondPage)
+        let pages = try runClassTop(secondPage)
         XCTAssertEqual(pages.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "K", "GM", "X"])
         XCTAssertEqual(pages.messages.filter { $0 == "PFX:G" }, ["PFX:G"])
         for (original, replacement) in [
@@ -105,8 +118,45 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         ] {
             let altered = source.replacingOccurrences(of: original, with: replacement)
             XCTAssertNotEqual(altered, source)
-            XCTAssertThrowsError(try run(altered), original) {
+            XCTAssertThrowsError(try runClassTop(altered), original) {
                 XCTAssertTrue(String(describing: $0).contains("class float"), "\($0)")
+            }
+        }
+    }
+
+    func testClassColumnWithOnlyBoxesAfterQuotaReset() throws {
+        let flush = #"\vbox{}\penalty-10005 "#
+        let tail = #"\mark{YY}\setbox0\vbox{\hbox{X\write16{PFX:X}}\penalty-10001 }\unvbox0\penalty10000 "#
+        let src = classTopSource(last: flush + tail)
+        let doc = try runClassTop(src)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "F", "", "K", "GHX"])
+        XCTAssertEqual(doc.pages.last?.runs.map(\.ySP), [8_657_523, 9_837_171, 11_803_251])
+        XCTAssertEqual(Array(doc.messages.filter { $0.hasPrefix("PFX:") }.suffix(5)),
+                       ["PFX:o:-10005", "PFX:o:-10001", "PFX:G", "PFX:H", "PFX:X"])
+        let marked = src.replacingOccurrences(of: #"\begin{document}"#,
+            with: #"\begin{document}\def\@oddhead{\firstmark\hfil}\def\@oddfoot{\hfil\thepage\hfil}"#)
+            .replacingOccurrences(of: #"\@outputpage"#,
+                with: #"\typeout{PFX:m:\firstmark/\botmark/\thepage}\@outputpage"#)
+        let stamped = try runClassTop(marked)
+        XCTAssertEqual(stamped.pages.last?.runs.map(\.text).joined(), "YYGHX1")
+        XCTAssertEqual(stamped.pages.last?.runs.map(\.ySP),
+                       [6_571_295, 6_571_295, 8_657_523, 9_837_171, 11_803_251, 13_769_331])
+        XCTAssertEqual(stamped.messages.filter { $0.hasPrefix("PFX:m:") }, ["PFX:m:YY/YY/1"])
+        let empty = try runClassTop(classTopSource(last: flush + #"\vbox{}\penalty-10001 "#))
+        XCTAssertEqual(empty.pages.last?.runs.map(\.text).joined(), "GH")
+        for (original, replacement) in [
+            (#"\global\@botnum\maxdimen"#, ""),
+            (#"\global\@topnum=2 "#, ""),
+            (#"\global\@dbltopnum=2"#, #"\global\@dbltopnum=1"#),
+            (#"\global\@colnum=3 "#, #"\global\@colnum=2 "#),
+            (#"\global\@fpmin\z@"#, #"\global\@fpmin=1pt"#),
+            (#"\global\@botroom=180pt"#, #"\global\@botroom=179pt"#),
+            (#"\global\@textmin\z@"#, #"\global\@textmin\z@\global\advance\@colroom1pt"#)
+        ] {
+            let altered = src.replacingOccurrences(of: original, with: replacement)
+            XCTAssertNotEqual(altered, src)
+            XCTAssertThrowsError(try runClassTop(altered), original) {
+                XCTAssertTrue(String(describing: $0).contains("class"), "\($0)")
             }
         }
     }
