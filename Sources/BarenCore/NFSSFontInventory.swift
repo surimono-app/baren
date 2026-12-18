@@ -17,7 +17,7 @@ struct NFSSFontInventory {
         }
         return paths
     }()
-    var externalMetrics: [String: (metrics: TeXFontMetrics, input: ResolvedInput)] = [:]
+    var externalMetrics: [String: (metrics: TeXFontMetrics, input: ResolvedInput, face: DvipsTextFace?)] = [:]
     private(set) var bodyHyphenation: [String: Bool] = [:]
 
     func canRegister(_ name: String) -> Bool {

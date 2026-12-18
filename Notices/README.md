@@ -35,6 +35,8 @@ Latin Modern 2.005 supplies the original TFM measurements, Type 1 outlines, and 
 
 The PSNFSS Times and Courier TS1 companion metrics and display outlines are documented in [the TS1 source and rebuild notes](PSNFSS-Companion.md).
 
+The old physical selectors `phvb` and `ptmb` use caller-supplied metrics and separately named TeX Gyre display derivatives. See [DvipsEncoding sources and rebuild steps](Dvips.md).
+
 The twelve OT1 and T1 PSNFSS Courier faces use original metrics and virtual-font programs with separately named BarenCursor display fonts derived from TeX Gyre Cursor 2.609. See [sources, terms and rebuild steps](PSNFSS-Courier/README.md).
 
 The eight T1 PSNFSS Palatino text faces retain their original `ppl*8t` TFM measurements and VF placement. Their display outlines come from TeX Gyre Pagella 2.501 and use derivative names beginning with `BarenPagella`. They are not represented as identical to the original Adobe or URW Palatino outlines. The original archive, matching versioned license documents, source hashes, and regeneration instructions are retained in [PSNFSS-Palatino/README.md](PSNFSS-Palatino/README.md).

@@ -91,6 +91,9 @@ private struct ClassicDVIWriter {
             let metrics = try face.metrics()
             checksum = metrics.checksum
             designSize = metrics.designSizeSP
+        } else if let pinned = DvipsTextFace.checksum(font.name) {
+            checksum = pinned
+            designSize = 655360
         } else if let header = TextCompanion.dviHeaders[font.name] {
             checksum = header.checksum
             designSize = header.designSizeSP
@@ -203,7 +206,11 @@ private struct ClassicDVIWriter {
         // and ordinary character advancement. Preserve the DVI text run when
         // the next Page IR position really follows this font's natural width.
         let advance: Int64?
-        if let metrics = try physicalMetrics(font) {
+        if DvipsTextFace.accepts(font) {
+            // Keep the DVI cursor independent of the following pair kern,
+            // the caller's input files and any Page IR round trip.
+            advance = DvipsTextFace.dimensions(slot, in: font, at: glyph.sizeSP)?.0
+        } else if let metrics = try physicalMetrics(font) {
             advance = metrics.width(of: slot, at: glyph.sizeSP)
         } else {
             advance = try TextCompanion.physicalWidth(of: slot, in: font, at: glyph.sizeSP)
@@ -305,6 +312,8 @@ private struct ClassicDVIWriter {
            let h = metrics.height(of: slot, at: glyph.sizeSP),
            let d = metrics.depth(of: slot, at: glyph.sizeSP) {
             (width, height, depth) = (w, h, d)
+        } else if let dimensions = DvipsTextFace.dimensions(slot, in: name, at: glyph.sizeSP) {
+            (width, height, depth) = dimensions
         } else if let dimensions = try TextCompanion.physicalDimensions(of: slot, in: name, at: glyph.sizeSP) {
             (width, height, depth) = dimensions
         } else { throw error("missing linked glyph metrics in " + name) }

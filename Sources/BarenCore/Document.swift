@@ -695,6 +695,7 @@ public enum Baren {
         if !cmNames.isEmpty {
             var used: [String: String] = [:]
             func catalog(_ font: String) -> String {
+                if DvipsTextFace.accepts(font) { return "BarenDvipsDisplay" }
                 if PSNFSSTimesFace(rawValue: font) != nil { return "BarenPSNFSSTimesDisplay" }
                 if PSNFSSCompanion.names.contains(font) { return "BarenPSNFSSCompanionDisplay" }
                 if PSNFSSCourierFace(rawValue: font) != nil { return "BarenPSNFSSCourierDisplay" }
@@ -726,6 +727,7 @@ public enum Baren {
                                         ("BarenLatinModernDisplay", "BarenLatinModern-License"),
                                         ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License"),
                                         ("BarenPSNFSSCompanionDisplay", "BarenPSNFSSCompanion-License"),
+                                        ("BarenDvipsDisplay", "BarenDvips-License"),
                                         ("BarenPSNFSSCourierDisplay", "BarenPSNFSSCourier-License"),
                                         ("BarenPSNFSSPalatinoDisplay", "BarenPSNFSSPalatino-License")] {
                 guard let names = groups[database] else { continue }

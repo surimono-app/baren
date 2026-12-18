@@ -892,6 +892,19 @@ test('Latin Modern sterling uses the real OT1 slot above 127 and selectable text
   assert.match(html, /BarenLM/);
 });
 
+test('DvipsEncoding selects old physical names, slots and dedicated outlines', async () => {
+  const runs = [['phvb',48,'0'], ['ptmb',174,'fi'], ['ptmb',208,'—']].map(
+    ([texFont,texSlot,text], i) => ({...wordRun, texFont, texSlot, text, xSP:(i+1)*pt}));
+  const html = await prerenderHTML(wrap(glyphDocument(runs)));
+  assert.match(html, /font-family:BarenDvipsHerosphvb/);
+  assert.match(html, /font-family:BarenDvipsTermesptmb/);
+  assert.match(html, /data-tex-slot="174"/);
+  assert.match(html, /GUST Font License/);
+  assert.doesNotMatch(html, /BarenTermesptmb7t|BarenCursor/);
+  const bad = {...runs[0], texFont:'phvb8r'};
+  await assert.rejects(prerenderHTML(wrap(glyphDocument([bad]))), /Unsupported TeX font or slot/);
+});
+
 test('Courier uses the twelve original OT1 and T1 font names and only the selected Cursor outlines', async () => {
   for (const encoding of ['7t','8t']) {
     const names = ['r','ro','rc','b','bo','bc'].map(style => 'pcr' + style + encoding);

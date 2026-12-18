@@ -17,6 +17,7 @@ struct StockTextGlyph {
     var width: Int64
     var kernAfter: Int64 = 0
     func logicalText(in fontName: String) -> String {
+        if DvipsTextFace.accepts(fontName) { return DvipsTextFace.character(slot) ?? text }
         if EulerRomanText.names.contains(fontName) { return EulerRomanText.characters[Int(slot)] ?? "" }
         if CorkText.usesEncoding(fontName) {
             // Cork has ASCII punctuation in the ASCII slots. Its ligatures and
@@ -183,6 +184,10 @@ struct StockTextFace {
         if case .latinModern(let name) = face {
             return StockTextFace(name: name, metrics: try LatinModernMetrics.metrics(named: name))
         }
+        if case .dvips(let physical) = face {
+            guard let metrics = physical.metrics else { throw BarenError("Physical metric required: " + physical.name) }
+            return StockTextFace(name: physical.name, metrics: metrics)
+        }
         if case .psnfss(let physical) = face {
             return StockTextFace(name: physical.rawValue, metrics: try physical.metrics())
         }
@@ -212,7 +217,7 @@ struct StockTextFace {
         case .slanted: name = "cmsl" + String(max(8, min(optical, 12)))
         case .italic: name = "cmti" + String(max(7, min(optical, 12)))
         case .smallCaps: name = "cmcsc10"
-        case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
+        case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .dvips: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
         }
         guard let chosen = try catalog.get()[name] else { throw BarenError("Missing stock TFM: " + name) }
         return chosen
@@ -260,6 +265,9 @@ struct StockTextFace {
             case let .ligature(operation, slot):
                 guard operation == 0 else { throw BarenError("Unsupported OT1 ligature instruction") }
                 guard let joined = metrics.width(of: slot, at: size) else { throw BarenError("Missing OT1 ligature") }
+                if DvipsTextFace.accepts(name), DvipsTextFace.character(slot) == nil {
+                    throw BarenError("Unsupported DvipsEncoding ligature")
+                }
                 tail = StockTextGlyph(slot: slot, text: left.text + String(scalar), width: joined)
                 return (nil, joined-left.width)
             case .kern(let raw):

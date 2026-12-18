@@ -35,6 +35,7 @@ class FontFamily:
     display_prefix: str
     display_file: str
     definitions: tuple
+    dvips: bool = False
 
 
 TIMES = FontFamily(NAMES, 'times', FACES, 'texgyretermes', 'BarenTermes', DISPLAY,
@@ -125,7 +126,9 @@ def build(tree, termes, target, family=TIMES, *, companion=None):
     def source(relative):
         inputs[relative] = tree/relative
         return tree/relative
-    if companion is None:
+    if family.dvips:
+        dvips = encoding(source('fonts/enc/dvips/base/dvips.enc'))
+    elif companion is None:
         ot1 = encoding(source('fonts/enc/dvips/base/7t.enc'))
         t1 = encoding(source('fonts/enc/dvips/base/ec.enc'))
     base = encoding(source('fonts/enc/dvips/base/8r.enc'))
@@ -142,7 +145,7 @@ def build(tree, termes, target, family=TIMES, *, companion=None):
                 raise ValueError('TS1 requires an 8c face and explicit outlines')
             vector = ['tsone' + str(slot) for slot in range(256)]
         else:
-            vector = t1 if cork else ot1
+            vector = dvips if family.dvips else (t1 if cork else ot1)
         raw = source(f'fonts/tfm/adobe/{family.directory}/{name}.tfm')
         vf = source(f'fonts/vf/adobe/{family.directory}/{name}.vf')
         try:
@@ -172,7 +175,7 @@ def build(tree, termes, target, family=TIMES, *, companion=None):
             fonts[index] = PhysicalFont(physical, scale, inputs, fontmap, base, tree, termes, family)
         for node in (n for n in nodes if n[0] == 'CHARACTER'):
             slot = int(node[2], 8)
-            label = vector[slot] if cork or companion is not None else {138: 'Lslash', 170: 'lslash'}.get(slot, vector[slot])
+            label = vector[slot] if family.dvips or cork or companion is not None else {138: 'Lslash', 170: 'lslash'}.get(slot, vector[slot])
             if cork and label in glyphs: label += '.slot' + str(slot)
             if label == '.notdef' or label in glyphs:
                 raise ValueError(f'Missing or duplicate logical encoding label: {name}/{slot}')
@@ -201,7 +204,7 @@ def build(tree, termes, target, family=TIMES, *, companion=None):
         if not cork and family.directory == 'courier':
             # Courier's OT1 slot 32 draws a visible space using three rules.
             aliases[('cmr', 32)] = ['\u2423']
-        variant = 't1pt' if cork else 'cmr'
+        variant = 'dvips' if family.dvips else ('t1pt' if cork else 'cmr')
         if companion is not None:
             if not companion.keys() <= chars.keys() or companion.keys() & missing.keys():
                 raise ValueError('Missing TS1 companion slot: ' + name)
