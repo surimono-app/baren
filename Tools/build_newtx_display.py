@@ -12,7 +12,7 @@ from fontTools.tfmLib import TFM
 from build_cm_glyph_assets import display_face
 from build_newtx_metrics import ROOT, SOURCES
 from build_psnfss_times import VirtualGlyph, encoding
-from newtx_catalog import FORMAT, checked_catalog
+from newtx_catalog import BYTE_COUNT, FORMAT, checked_catalog
 from newtx_vf import virtual_slots
 
 
@@ -89,7 +89,14 @@ def build(tree):
             glyphs[key] = glyph = VirtualGlyph(metrics.chars[slot]["width"])
             glyph.parts.append((outlines[label], (1, 0, 0, 1, offset * 1000 / 2**20, 0)))
         family = None
-        if name.startswith(("ntx-", "ntxth-", "rm-qhv")):
+        aliases = {}
+        if name.endswith("-tlf-t1"):
+            # Use the Cork glyph names. OT1 aliases would map several
+            # punctuation and ligature slots to the wrong characters.
+            encoding_name = "t1nt"
+            aliases = {("t1nt", 23): ["\u200b"], ("t1nt", 26): ["\u0237"],
+                       ("t1nt", 32): ["\u2423"], ("t1nt", 223): ["\u1e9e"]}
+        elif name.startswith(("ntx-", "ntxth-", "rm-qhv")):
             encoding_name = "cmr"
         elif name.startswith("ntxmi1"):
             encoding_name, family = "cmmi", 1
@@ -102,7 +109,7 @@ def build(tree):
         font_id = "BarenLocal" + name.replace("-", "")
         notice = "\n".join(dict.fromkeys(sources.values()))
         faces[name] = display_face(
-            encoding_name, font_id, glyphs, vector, family, {}, {}, {},
+            encoding_name, font_id, glyphs, vector, family, {}, {}, aliases,
             copyright_text=notice, license_text="Local conversion. See original notices.",
             license_url="https://ctan.org/pkg/newtx")
     notices = ["Local conversion of Type 1 outlines and VF positions for Baren.",
@@ -118,6 +125,8 @@ def main():
     args = parser.parse_args()
     catalog = build(args.texmf)
     data = json.dumps(catalog, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+    if len(data) != BYTE_COUNT:
+        raise ValueError("Unexpected size for current NewTX catalog")
     checked_catalog(data)
     with args.output.open("xb") as output:
         output.write(data)

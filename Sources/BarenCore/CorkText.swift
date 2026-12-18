@@ -7,7 +7,8 @@ import BarenParagraph
 /// character below, while widths, ligatures and kerns use the original slot.
 enum CorkText {
     static func usesEncoding(_ name: String) -> Bool {
-        ECTextFonts.names.contains(name) || PSNFSSTimesFace(rawValue: name)?.isT1 == true ||
+        NewTXFonts.t1.contains(name) || ECTextFonts.names.contains(name) ||
+            PSNFSSTimesFace(rawValue: name)?.isT1 == true ||
             PSNFSSPalatinoFace(rawValue: name) != nil || PSNFSSCourierFace(rawValue: name)?.isT1 == true
     }
 

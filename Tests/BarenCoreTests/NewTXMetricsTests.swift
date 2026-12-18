@@ -8,6 +8,10 @@ final class NewTXMetricsTests: XCTestCase {
         let rows: [(String, UInt8, UInt32, Int64, Int64, Int64)] = [
             ("ntx-Regular-tlf-ot1", 65, 1443589763, 473170, 442367, 0),
             ("ntx-Bold-tlf-ot1", 65, 3310208059, 473170, 445972, 0),
+            ("ntx-Regular-tlf-t1", 196, 3313552056, 473170, 551485, 0),
+            ("ntx-Bold-tlf-t1", 196, 1733765867, 473170, 575733, 0),
+            ("ntx-Italic-tlf-t1", 196, 2329192684, 400425, 557056, 0),
+            ("ntx-BoldItalic-tlf-t1", 196, 1483346632, 437125, 561315, 0),
             ("ntxmi1", 120, 598626385, 310640, 283770, 6553),
             ("ntxmi15", 120, 3487914529, 420741, 284426, 5242),
             ("ntxsy7", 121, 3197001613, 327680, 442367, 93060),
@@ -19,7 +23,7 @@ final class NewTXMetricsTests: XCTestCase {
         ]
         let metrics = try NewTXFonts.metrics.get()
         XCTAssertEqual(Set(metrics.keys), NewTXFonts.names)
-        XCTAssertEqual(metrics.count, 24)
+        XCTAssertEqual(metrics.count, 28)
         for (name, slot, checksum, width, height, depth) in rows {
             let face = try XCTUnwrap(metrics[name])
             XCTAssertEqual(face.designSizeSP, 655360, name)
