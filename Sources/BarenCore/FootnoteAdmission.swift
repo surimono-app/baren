@@ -5,11 +5,18 @@ enum FootnoteReservation: Sendable {
     case whole
     case end(afterBox: Int)
     case prefix(afterBox: Int, cut: VerticalBreak)
+    // Further insertions in a split class change the cost, not the goal.
+    case waiting(afterBox: Int, penalty: Int64)
+
+    var isWaiting: Bool {
+        if case .waiting = self { return true }
+        return false
+    }
 
     var splitAfterBox: Int? {
         switch self {
         case .whole: return nil
-        case .end(let position), .prefix(let position, _): return position
+        case .end(let position), .prefix(let position, _), .waiting(let position, _): return position
         }
     }
 
@@ -23,6 +30,7 @@ enum FootnoteReservation: Sendable {
         case .whole: return 0
         case .end: return -PageBreakCost.forbidden
         case .prefix(_, let cut): return cut.penalty
+        case .waiting(_, let penalty): return penalty
         }
     }
 }
@@ -52,17 +60,27 @@ struct FootnoteAdmission {
             throw EngineDiagnostic(point: note.source, reason: "Infinite shrink in insertion glue")
         }
         let height = note.height + note.depth
-        guard notes.last?.splitAfterBox == nil, classHeightBefore + height <= note.limit else {
-            throw note.unsupportedSplit
+        if let prior = notes.last, let split = prior.splitAfterBox {
+            // Keep the original list in chronological order. Defer the
+            // fit test until the receiving column reads the insertion.
+            guard unheldStock, singleColumn, !beforePage, split == boxCount,
+                  prior.reservation.prefix == nil, let material = note.material,
+                  prior.material?.register == material.register, height <= note.limit,
+                  history.finiteInteriorBreak(before: split, footnotes: 0) != nil else {
+                throw note.unsupportedSplit
+            }
+            return .reserve(.waiting(afterBox: split, penalty: prior.insertionPenalty + note.floatCost), skip: 0)
         }
+        guard classHeightBefore + height <= note.limit else { throw note.unsupportedSplit }
         let skip = first ? note.skip.widthSP : 0
         // TeX accepts a nonpositive insertion even on an overfull page.
         if height <= 0 || height + skip <= available - used + shrink { return .reserve(.whole, skip: skip) }
 
         // A lone hbox has no cut before its end. The next legal break
         // competes with earlier ones and a following skip can add shrink.
-        if first, note.migratedFromLine, boxCount > 0, used > available + shrink,
-           unheldStock, singleColumn, note.isLoneHorizontalBox {
+        if first, note.migratedFromLine, boxCount > 0, unheldStock, singleColumn, note.isLoneHorizontalBox,
+           used > available + shrink || (height <= bodyHeight
+               && history.finiteInteriorBreak(before: boxCount, footnotes: 0) != nil) {
             return .reserve(.end(afterBox: boxCount), skip: skip)
         }
 
@@ -84,5 +102,37 @@ struct FootnoteAdmission {
 extension ColumnFootnote {
     var unsupportedSplit: EngineDiagnostic {
         EngineDiagnostic(point: source, reason: "Footnote insertion requires splitting or deferral to another column")
+    }
+}
+
+/// A scored cut includes every insertion seen at that time. A held
+/// insertion is removed from the outgoing line with the other marks,
+/// but its material travels with the contributions to the next column.
+struct FootnoteSelection {
+    let point: PageBreakPoint
+    let heldMarkIDs: [Int]
+    let carriedNotes: [ColumnFootnote]
+
+    init(at selected: PageBreakPoint, notes: [ColumnFootnote], allowsWaiting: Bool) throws {
+        var adjusted = selected
+        let seen = selected.cut.footnotes
+        guard (0...notes.count).contains(seen) else {
+            throw BarenError("Invalid footnote count at a column break")
+        }
+        while adjusted.cut.footnotes > 0, notes[adjusted.cut.footnotes - 1].reservation.isWaiting {
+            adjusted.cut.footnotes -= 1
+        }
+        let held = notes[adjusted.cut.footnotes..<seen]
+        if let note = held.first, !allowsWaiting || adjusted.cut.footnotes == 0 { throw note.unsupportedSplit }
+        point = adjusted
+        heldMarkIDs = try held.filter(\.migratedFromLine).map { note in
+            guard let material = note.material else { throw note.unsupportedSplit }
+            return material.box.id
+        }
+        var carried = Array(notes.dropFirst(adjusted.cut.footnotes))
+        // The original marks for just these notes belong to the shipped
+        // line. Later notes still have their original callers in the suffix.
+        for i in 0..<held.count { carried[i].migratedFromLine = false }
+        carriedNotes = carried
     }
 }

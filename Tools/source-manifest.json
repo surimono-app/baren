@@ -1786,8 +1786,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFootnotes.swift",
-      "bytes": 16989,
-      "sha256": "282452a23f2e73d09f8d1b870f4e19a6b1ff76b2d2ab7d14b2c4d7256e5e4cca",
+      "bytes": 18723,
+      "sha256": "9e78429baa9b2db25d677b623e742b0397ff23faaf451883ecda1a959c26d52c",
       "mode": "100644"
     },
     {
@@ -2422,8 +2422,8 @@
     },
     {
       "path": "Sources/BarenCore/FootnoteAdmission.swift",
-      "bytes": 3534,
-      "sha256": "26263c9e35249b6ea6bf518564ea0526154b32bcf66b327206b3f22ee607ed8b",
+      "bytes": 6139,
+      "sha256": "6da769812aa7dcec63919a9b16e809a0ba50797345bb56464bd5e200b8e0fee2",
       "mode": "100644"
     },
     {
@@ -2644,8 +2644,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 399485,
-      "sha256": "7ff4022839db1ef070c852f84f315e296a04517b212b0c93a00e4d4d84d2b52e",
+      "bytes": 399941,
+      "sha256": "7476b9323aa7d19a08dc9b5e5de34c1225f124116ebc1602dba143d83b76c39d",
       "mode": "100644"
     },
     {
@@ -2926,8 +2926,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 18007,
-      "sha256": "92868406509c1ff0c24b679193d7321980a091588e49d4b6c28ce4259498aa7b",
+      "bytes": 19041,
+      "sha256": "ab2df48d15994c109c29fc7172cb6c2cbedab14083409532422c06f5a93ea0e0",
       "mode": "100644"
     },
     {
@@ -5266,8 +5266,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BottomFloatDepthTests.swift",
-      "bytes": 51477,
-      "sha256": "c8d301ee2d7029f966bd312efea3e540920ca26f1bfab22b38233c0fc3d69929",
+      "bytes": 56621,
+      "sha256": "b38b171ba39d2fc2cf736ece40049fdab2d9a8437e097f3ac117e9b32a4f6e06",
       "mode": "100644"
     },
     {
@@ -6106,8 +6106,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FootnoteAdmissionTests.swift",
-      "bytes": 6191,
-      "sha256": "2ca258711882c06de44c23f0de4fed670a8219ce3891bde59e557bf64e80fb65",
+      "bytes": 8914,
+      "sha256": "c98d06f5e7ada8f3c13adb977a4524c89ba9d71db876fadfc148e5315a90e9f5",
       "mode": "100644"
     },
     {
@@ -7090,8 +7090,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PageBreakHistoryTests.swift",
-      "bytes": 16389,
-      "sha256": "09038a77a274320c3a7d066b44e017a86c6c2b504115fe7355cc013cf13492f2",
+      "bytes": 16915,
+      "sha256": "4f2ee5c26e531879d3f97c67bd8c9bb01ad0146178b4963b266a15f5967f540e",
       "mode": "100644"
     },
     {

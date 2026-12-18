@@ -89,6 +89,56 @@ final class FootnoteAdmissionTests: XCTestCase {
         XCTAssertThrowsError(try request(classHeight: 10).decide(two, admitted: [note(10)], history: history))
     }
 
+    func testEndAtAFiniteBreakHoldsOnlyTheFollowingCost() throws {
+        var history = PageBreakHistory()
+        _ = history.record(PageBreakPoint(cut: PageCut(boxes: 1), penalty: 0), cost: 0)
+        let candidate = request(used: 26)
+        var first = migrated(1)
+        guard case .reserve(let end, 8) = try candidate.decide(first, admitted: [], history: history) else {
+            return XCTFail("The line alone fits, but the insertion must wait for the next cut")
+        }
+        first.reservation = end
+        XCTAssertEqual(first.insertionPenalty, -10_000)
+        var next = migrated(1)
+        next.floatCost = 15_000
+        let follow = request(used: 26, classHeight: 10)
+        guard case .reserve(let held, 0) = try follow.decide(next, admitted: [first], history: history) else {
+            return XCTFail("Only the first insertion charges a skip")
+        }
+        next.reservation = held
+        XCTAssertEqual(next.insertionPenalty, 5_000)
+        XCTAssertEqual(next.reservedHeight, 0)
+        XCTAssertEqual(PageBreakMetrics.reservedByNotes([first, next][...]), 18)
+        let last = try follow.decide(next, admitted: [first, next], history: history)
+        guard case .reserve(.waiting(afterBox: 2, penalty: 20_000), 0) = last else {
+            return XCTFail("The floating costs must accumulate in source order")
+        }
+        XCTAssertThrowsError(try follow.decide(note(2), admitted: [first], history: history))
+        XCTAssertThrowsError(try request(boxes: 3).decide(next, admitted: [first], history: history))
+    }
+
+    func testSelectionValidatesCountsAndSeparatesHeldMarksFromLaterCallers() throws {
+        var first = migrated(1)
+        first.reservation = .end(afterBox: 2)
+        var held = migrated(1)
+        held.reservation = .waiting(afterBox: 2, penalty: -10_000)
+        let notes = [first, held, migrated(1)]
+        func select(_ count: Int, allowsWaiting: Bool = true) throws -> FootnoteSelection {
+            let point = PageBreakPoint(cut: PageCut(boxes: 2, footnotes: count), penalty: 0)
+            return try FootnoteSelection(at: point, notes: notes, allowsWaiting: allowsWaiting)
+        }
+        XCTAssertThrowsError(try select(-1))
+        XCTAssertThrowsError(try select(4))
+        XCTAssertThrowsError(try select(2, allowsWaiting: false))
+        let current = try select(2)
+        XCTAssertEqual(current.point.cut.footnotes, 1)
+        XCTAssertEqual(current.heldMarkIDs, [2])
+        XCTAssertEqual(current.carriedNotes.map(\.migratedFromLine), [false, true])
+        let earlier = try select(0)
+        XCTAssertTrue(earlier.heldMarkIDs.isEmpty)
+        XCTAssertEqual(earlier.carriedNotes.map(\.migratedFromLine), [true, true, true])
+    }
+
     func testZeroHeightFitsEvenOverfullUnlessTheClassIsAlreadySplit() throws {
         let full = request(used: 60)
         guard case .reserve(.whole, 8) = try full.decide(note(0), admitted: [], history: .init()) else {

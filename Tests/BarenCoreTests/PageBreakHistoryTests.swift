@@ -187,6 +187,15 @@ final class PageBreakHistoryTests: XCTestCase {
                                                               boxes: [box(20)], footnotes: &admitted))
     }
 
+    func testHeldInsertionCostCanDisqualifyEvenAForcedCut() {
+        for penalty: Int64 in [0, -10_000] {
+            XCTAssertEqual(PageBreakCost.score(total: 80, goal: 80, flex: .init(), penalty: penalty,
+                                               insertionPenalty: 9_999), penalty == 0 ? 9_999 : penalty)
+            XCTAssertEqual(PageBreakCost.score(total: 80, goal: 80, flex: .init(), penalty: penalty,
+                                               insertionPenalty: 10_000), PageBreakCost.awful)
+        }
+    }
+
     func testForcedCutsFitThroughTheLastAvailableUnitOfShrink() {
         let flex = PageFlex(shrink: 4)
         for penalty: Int64 in [-10_000, -10_018] {

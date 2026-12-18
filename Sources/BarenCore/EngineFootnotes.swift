@@ -55,8 +55,8 @@ struct HeldFootnoteAdmission: Sendable {
 
 public struct ColumnFootnote: Sendable {
     var page: BarenPage
-    let height: Int64
-    let depth: Int64
+    private(set) var height: Int64
+    private(set) var depth: Int64
     private(set) var skip: TeXGlue
     private(set) var limit: Int64
 
@@ -78,9 +78,12 @@ public struct ColumnFootnote: Sendable {
     // A tentative insertion changes the goal while earlier breaks are
     // competing. Keep the complete list until the winning break is known.
     var splitMaxDepth: Int64 = 1_073_741_823
+    var floatCost: Int64 = 0
     var reservation = FootnoteReservation.whole
     var splitAfterBox: Int? { reservation.splitAfterBox }
-    var reservedHeight: Int64 { reservation.prefix?.heightAndDepth ?? (height + depth) }
+    var reservedHeight: Int64 {
+        reservation.isWaiting ? 0 : reservation.prefix?.heightAndDepth ?? (height + depth)
+    }
     // The split depth caps only the insertion's own vbox. The standard
     // output routine unboxes it and sees the last node's original depth.
     var unboxedDepth: Int64 {
@@ -110,6 +113,20 @@ public struct ColumnFootnote: Sendable {
 
     var insertionPenalty: Int64 { reservation.penalty }
 
+    // Only the selected cut is irreversible. Until then a competing
+    // earlier break may still need the original insertion, including glue.
+    func committingPrefix(_ cut: VerticalBreak, in layout: ParagraphLayout) throws -> ColumnFootnote {
+        guard let material, let retained = material.retainingBox(before: cut, maxDepth: splitMaxDepth),
+              let position = splitAfterBox else { throw unsupportedSplit }
+        var selected = self
+        selected.insertion = retained
+        selected.height = retained.box.height
+        selected.depth = retained.box.depth
+        selected.page = try retained.page(in: layout, width: retained.box.width)
+        selected.reservation = .end(afterBox: position)
+        return selected
+    }
+
     var wholeStockInsertion: NativeFootnoteInsertion? {
         guard !migratedFromLine, isLoneHorizontalBox, writes.isEmpty,
               splitAfterBox == nil else { return nil }
@@ -137,6 +154,19 @@ final class NativeFootnoteInsertion: Sendable {
         self.register = register
         self.box = box
         self.operations = operations
+    }
+
+    // TeX discards a lone glue on top of the remaining insertion.
+    // No painted node, leader or write may disappear in this path.
+    func retainingBox(before cut: VerticalBreak, maxDepth: Int64) -> NativeFootnoteInsertion? {
+        guard cut.cut == 1, let nodes = box.verticalList, nodes.count == 2,
+              case .box(let line) = nodes[0], line.verticalList == nil, case .glue(_, nil) = nodes[1],
+              cut.heightAndDepth == line.height + line.depth else { return nil }
+        var kept = box
+        kept.verticalList = [nodes[0]]
+        kept.depth = min(line.depth, maxDepth)
+        kept.height = cut.heightAndDepth - kept.depth
+        return NativeFootnoteInsertion(register: register, box: kept, operations: operations)
     }
 
     // Repacking an insertion never creates another shipout occurrence.
@@ -188,7 +218,11 @@ extension EngineJob {
         guard state.counts[index] == 1000 else { throw fail("A scaled footnote insertion is unsupported") }
         tracksFootnoteShipouts = true
         var maxDepth: Int64 = 1_073_741_823
-        let note = try packVerticalBox(.insertion) { maxDepth = $0 }
+        var floatCost: Int64 = 0
+        let note = try packVerticalBox(.insertion) {
+            maxDepth = $0
+            floatCost = self.state.pagePenalties.floating
+        }
         guard let layout = pageProbe else { throw fail("Missing footnote material") }
         let replacements = try copyStoredOperations(note.writes, stored: false)
         let writes = note.writes.map { replacements[$0]! }
@@ -205,7 +239,7 @@ extension EngineJob {
         emit(.columnFootnote(ColumnFootnote(page: page, height: note.height, depth: note.depth,
             skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0,
             singleBox: bodyBoxes <= 1, writes: writes, source: point, insertion: original,
-            canTransfer: state.boxes[index] == nil, splitMaxDepth: maxDepth)))
+            canTransfer: state.boxes[index] == nil, splitMaxDepth: maxDepth, floatCost: floatCost)))
     }
 
     // LaTeX evaluates the rule only when assembling a column. A later
