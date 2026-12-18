@@ -14,6 +14,7 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
     case psnfss(PSNFSSTimesFace)
     case psnfssPalatino(PSNFSSPalatinoFace)
     case psnfssCourier(PSNFSSCourierFace)
+    case psnfssHelvetica(PSNFSSHelveticaFace)
     case dvips(DvipsTextFace)
 
     public var rawValue: String {
@@ -28,6 +29,7 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
         case .psnfss(let face): return face.rawValue
         case .psnfssPalatino(let face): return face.rawValue
         case .psnfssCourier(let face): return face.rawValue
+        case .psnfssHelvetica(let face): return face.rawValue
         case .dvips(let face): return face.name
         }
     }
@@ -54,6 +56,7 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
             }
             if let face = PSNFSSTimesFace(rawValue: rawValue) { self = .psnfss(face); return }
             if let face = PSNFSSCourierFace(rawValue: rawValue) { self = .psnfssCourier(face); return }
+            if let face = PSNFSSHelveticaFace(rawValue: rawValue) { self = .psnfssHelvetica(face); return }
             if let face = PSNFSSPalatinoFace(rawValue: rawValue) { self = .psnfssPalatino(face); return }
             guard rawValue.hasPrefix("rm-lm"), rawValue.utf8.count < 40,
                   rawValue.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }) else { return nil }
@@ -76,7 +79,7 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
 
     var hasDeclaredSize: Bool {
         switch self {
-        case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier: return true
+        case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica: return true
         case .dvips(let face): return face.metrics != nil
         default: return false
         }
@@ -146,7 +149,7 @@ extension EngineJob {
         switch font {
         case .computerModern: throw BarenError("Declared Computer Modern text requires the stock font profile")
         case .sans: throw BarenError("Sans serif requires the computer-modern font profile")
-        case .psnfss, .psnfssPalatino, .psnfssCourier, .dvips: throw BarenError("PSNFSS text requires the stock font profile")
+        case .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: throw BarenError("PSNFSS text requires the stock font profile")
         case .latinModern: throw BarenError("Latin Modern requires the stock font profile")
         case .regular: return regular
         case .bold: return try boldFontMetrics.get()
@@ -167,7 +170,7 @@ extension EngineJob {
         switch state.font.face {
         case .computerModern: throw BarenError("Declared Computer Modern text requires the stock font profile")
         case .sans: throw fail("Sans serif requires the computer-modern font profile")
-        case .psnfss, .psnfssPalatino, .psnfssCourier, .dvips: throw BarenError("PSNFSS text requires the stock font profile")
+        case .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: throw BarenError("PSNFSS text requires the stock font profile")
         case .latinModern: throw fail("Latin Modern requires the stock font profile")
         case .regular: name = "barenroman"
         case .bold: name = "barenbold"

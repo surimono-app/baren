@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "font": "TeX Gyre Heros",
+  "upstreamVersion": "2.609",
+  "files": [
+    {
+      "name": "tg_heros-TDS_distr-2_609-31_03_2026.zip",
+      "bytes": 3924095,
+      "sha256": "1bf430dbb818c86d86881dadf9139790f8dd763f6d002e6a152f9c65b7bcb602",
+      "url": "https://www.gust.org.pl/projects/e-foundry/tex-gyre/heros/tg_heros-TDS_distr-2_609-31_03_2026.zip"
+    }
+  ],
+  "archiveFonts": [
+    {
+      "name": "texgyreheros-bold.otf",
+      "bytes": 120708,
+      "sha256": "6223c2d6135accaa7d11661fdb71ab21faf6b22279afa99dbc8346b2b84e5fe3"
+    },
+    {
+      "name": "texgyreheros-bolditalic.otf",
+      "bytes": 120364,
+      "sha256": "5bf051e1e3ca9b1f5a17530089aff5e5317bcbc7912e80e67c7de3a6fc96481c"
+    },
+    {
+      "name": "texgyreheros-italic.otf",
+      "bytes": 119272,
+      "sha256": "c79dc2e31067033fc707e6e8fad04778b7afc1a51bad347873b537ad58d1d1f3"
+    },
+    {
+      "name": "texgyreheros-regular.otf",
+      "bytes": 119528,
+      "sha256": "4e2bc789165e68f18215ea77c1531ad0bf3a4912e8d8671b8ff7dd5558a809b5"
+    }
+  ]
+}

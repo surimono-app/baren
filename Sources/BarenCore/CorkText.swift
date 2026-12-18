@@ -9,13 +9,15 @@ enum CorkText {
     static func usesEncoding(_ name: String) -> Bool {
         NewTXFonts.t1.contains(name) || ECTextFonts.names.contains(name) ||
             PSNFSSTimesFace(rawValue: name)?.isT1 == true ||
-            PSNFSSPalatinoFace(rawValue: name) != nil || PSNFSSCourierFace(rawValue: name)?.isT1 == true
+            PSNFSSPalatinoFace(rawValue: name) != nil || PSNFSSCourierFace(rawValue: name)?.isT1 == true ||
+            PSNFSSHelveticaFace(rawValue: name)?.isT1 == true
     }
 
     static func missingVirtualGlyph(_ slot: UInt8, in name: String) -> String? {
         PSNFSSTimesFace(rawValue: name)?.missingGlyph(slot) ??
             PSNFSSPalatinoFace(rawValue: name)?.missingGlyph(slot) ??
-            PSNFSSCourierFace(rawValue: name)?.missingGlyph(slot)
+            PSNFSSCourierFace(rawValue: name)?.missingGlyph(slot) ??
+            PSNFSSHelveticaFace(rawValue: name)?.missingGlyph(slot)
     }
 
     static let markerBase: UInt32 = 0xF0000
