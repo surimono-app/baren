@@ -523,6 +523,7 @@ struct ParagraphLayout {
     }
 
     var isPackingBoxText: Bool { measuredBoxDepth > 0 || !horizontalBoxes.isEmpty }
+    var isPackingLayerParagraph: Bool { packedParagraph != nil }
     var currentSpaceFactor: Int? { horizontalMode ? spaceFactor : nil }
     private var horizontalMode = false
     private var resumesAfterDisplay = false

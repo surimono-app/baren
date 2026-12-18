@@ -74,8 +74,8 @@ extension EngineJob {
     }
 
     // A legacy picture hook may wrap the page in a vbox. Isolate and
-    // actually pack its prefix, accepting only a zero-height, ink-free
-    // overlay with no interline glue before the original page.
+    // pack its zero-height prefix with no interline glue before the
+    // original page. Only the final text layer reaches physical output.
     private func captureLegacyShipoutPrefix() throws {
         guard state.globalDefinitions == 0, afterAssignmentToken == nil,
               try isLegacyPageRegister(nonspace("legacy shipout register")) else {
@@ -93,8 +93,7 @@ extension EngineJob {
             }
             return box
         }
-        guard page.runs.isEmpty, page.rules.isEmpty, page.paintOrder?.isEmpty != false else {
-            throw fail("Painted material in a legacy shipout wrapper is unsupported")
-        }
+        try registerShipoutLayer(page, at: \.legacyPrefix,
+                                 pageIndex: standardOutputPageContext?.transition.physicalPageIndex)
     }
 }
