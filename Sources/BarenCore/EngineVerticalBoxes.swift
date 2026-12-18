@@ -61,7 +61,7 @@ struct InternalVerticalMode {
     var previousParagraphLines = 0
     var paragraph = false
     var lastSkip = TeXGlue()
-    var previousDepth: Int64 = -1000 * 65536
+    var previousDepth: Int64 = InterlineGap.ignoredDepth
     var packingNodes = false
     // Scoped to the interpreter frame, not the TeX group saved by the
     // loader. A finished child box must not mark its parent or siblings.
@@ -303,7 +303,7 @@ extension EngineJob {
             let node = try readHorizontalRule(at: point)
             guard case let .rule(width, height, depth, _) = node else { return }
             let box = horizontalRuleBox(width: width, height: height, depth: depth, at: point)
-            emit(.setPreviousDepth(-1000 * 65536, point))
+            emit(.setPreviousDepth(InterlineGap.ignoredDepth, point))
             try advanceLayoutProbe()
             try appendStoredBox(box, at: point, captureOutput: false)
             try queueNativeSpliceEvents(at: point)
@@ -319,14 +319,14 @@ extension EngineJob {
         try advanceLayoutProbe()
         let node = try readHorizontalRule(at: point)
         if try captureExplicitOutput([node], at: point) {
-            emit(.setPreviousDepth(-1000 * 65536, point))
+            emit(.setPreviousDepth(InterlineGap.ignoredDepth, point))
             _ = try buildExplicitOutput(at: point)
             return
         }
         guard case let .rule(width, height, depth, _) = node else { return }
-        emit(.setPreviousDepth(-1000 * 65536, point))
+        emit(.setPreviousDepth(InterlineGap.ignoredDepth, point))
         try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: point), at: point)
-        emit(.setPreviousDepth(-1000 * 65536, point))
+        emit(.setPreviousDepth(InterlineGap.ignoredDepth, point))
     }
 
     private func horizontalRuleBox(width: Int64?, height: Int64, depth: Int64, at point: SourcePoint) -> StoredHorizontalBox {
@@ -374,7 +374,7 @@ extension EngineJob {
         try advanceLayoutProbe()
         if try captureExplicitOutput(contents, at: point) { return }
         if try queueNativeBreakList(contents, at: point) { return }
-        let outerDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
+        let outerDepth = pageProbe?.currentPreviousDepth ?? InterlineGap.ignoredDepth
         try appendUnboxedVerticalNodes(contents, restoringPreviousDepth: outerDepth, at: point)
     }
 
@@ -443,7 +443,7 @@ extension EngineJob {
             }
         }
         let rule = horizontalRuleBox(width: nil, height: 0, depth: 0, at: source)
-        emit(.setPreviousDepth(-1000 * 65536, source))
+        emit(.setPreviousDepth(InterlineGap.ignoredDepth, source))
         try appendStoredBox(rule, at: source, captureOutput: false)
         emit(.penalty(10_000, source))
         emit(.addVerticalGlue(space))
@@ -460,10 +460,10 @@ extension EngineJob {
                     throw EngineDiagnostic(point: point, reason: "A horizontally shifted box on the outer vertical list is unsupported")
                 }
                 // TeX splices the nodes, without synthesizing another baselineskip.
-                emit(.setPreviousDepth(-1000 * 65536, point))
+                emit(.setPreviousDepth(InterlineGap.ignoredDepth, point))
                 try appendStoredBox(box, at: point, captureOutput: captureOutput)
             case let .rule(width, height, depth, source):
-                emit(.setPreviousDepth(-1000 * 65536, point))
+                emit(.setPreviousDepth(InterlineGap.ignoredDepth, point))
                 try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: source),
                                     at: point, captureOutput: captureOutput)
             case .glue(let glue, let leader): emit(.verticalSkip(glue, leader: leader))
@@ -526,11 +526,8 @@ extension EngineJob {
         if completingAssignment { try finishAssignment() }
         func appendBox(_ child: StoredHorizontalBox) {
             let previousDepth = verticalBoxLevels[level].previousDepth
-            if previousDepth > -1000 * 65536 {
-                let baseline = glue(.parameter("baselineskip"))
-                let gap = baseline.widthSP - previousDepth - child.height
-                let normal = TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)
-                verticalBoxLevels[level].nodes.append(.glue(gap < state.dimensions["lineskiplimit", default: 0] ? glue(.parameter("lineskip")) : normal))
+            if let spacing = interlineGlue(after: previousDepth, before: child.height) {
+                verticalBoxLevels[level].nodes.append(.glue(spacing))
             }
             verticalBoxLevels[level].nodes.append(.box(child))
             verticalBoxLevels[level].previousDepth = child.depth
@@ -648,7 +645,7 @@ extension EngineJob {
                     else if case .previousDepth(let depth) = node { verticalBoxLevels[level].previousDepth = depth }
                     else {
                         verticalBoxLevels[level].nodes.append(node)
-                        if case .rule = node { verticalBoxLevels[level].previousDepth = -1000 * 65536 }
+                        if case .rule = node { verticalBoxLevels[level].previousDepth = InterlineGap.ignoredDepth }
                     }
                 }
             case "unvbox", "unvcopy":
@@ -657,7 +654,7 @@ extension EngineJob {
                 verticalBoxLevels[level].nodes += try takeSavedVerticalDiscards(page: name == "pagediscards")
             case "hrule":
                 verticalBoxLevels[level].nodes.append(try readHorizontalRule(at: token.point))
-                verticalBoxLevels[level].previousDepth = -1000 * 65536
+                verticalBoxLevels[level].previousDepth = InterlineGap.ignoredDepth
             case "kern": verticalBoxLevels[level].nodes.append(.kern(try readDimension()))
             case "vspace":
                 let starred = try takeStar()

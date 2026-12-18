@@ -187,15 +187,10 @@ extension EngineJob {
             if let level = verticalBoxLevels.indices.last {
                 let previous = verticalBoxLevels[level].previousDepth
                 let height = max(0, cells.map { $0.box.height }.max() ?? 0)
-                if previous > -1000 * 65536 {
-                    let baseline = glue(.parameter("baselineskip"))
-                    let gap = baseline.widthSP - previous - height
-                    let skip = gap < state.dimensions["lineskiplimit", default: 0]
-                        ? glue(.parameter("lineskip"))
-                        : TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)
-                    material.append(.vertical(.glue(skip)))
+                if let spacing = interlineGlue(after: previous, before: height) {
+                    material.append(.vertical(.glue(spacing)))
                 }
-                material.append(.vertical(.previousDepth(-1000 * 65536)))
+                material.append(.vertical(.previousDepth(InterlineGap.ignoredDepth)))
                 verticalBoxLevels[level].previousDepth = max(0, cells.map { $0.box.depth }.max() ?? 0)
             }
             material.append(.row(cells))
@@ -418,21 +413,17 @@ extension EngineJob {
                 if let box = try boxOperand(token) {
                     if let level = verticalBoxLevels.indices.last {
                         let previous = verticalBoxLevels[level].previousDepth
-                        if previous > -1000 * 65536 {
-                            let baseline = glue(.parameter("baselineskip"))
-                            let gap = baseline.widthSP - previous - box.height
-                            material.append(.glue(gap < state.dimensions["lineskiplimit", default: 0]
-                                ? glue(.parameter("lineskip"))
-                                : TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)))
+                        if let spacing = interlineGlue(after: previous, before: box.height) {
+                            material.append(.glue(spacing))
                         }
-                        material.append(.previousDepth(-1000 * 65536))
+                        material.append(.previousDepth(InterlineGap.ignoredDepth))
                         verticalBoxLevels[level].previousDepth = box.depth
                     }
                     material.append(.box(box))
                 }
             case "hrule":
                 material.append(try readHorizontalRule(at: token.point))
-                if !verticalBoxLevels.isEmpty { verticalBoxLevels[verticalBoxLevels.count - 1].previousDepth = -1000 * 65536 }
+                if !verticalBoxLevels.isEmpty { verticalBoxLevels[verticalBoxLevels.count - 1].previousDepth = InterlineGap.ignoredDepth }
             case "relax": break
             case let name? where assignmentCommand(name).usesDispatcher(in: .betweenRows) ||
                 ["afterassignment", "aftergroup", "typeout", "message", "immediate", "write"].contains(name):
@@ -487,9 +478,9 @@ extension EngineJob {
                 emit(.inlineRule(width: ruleWidth ?? width, height: height + depth, raise: -depth, source))
                 emit(.storeMeasuredBox(id))
                 let rule = StoredHorizontalBox(id: id, material: id, writes: [], width: ruleWidth ?? width, height: height, depth: depth)
-                emit(.setPreviousDepth(-1000 * 65536, source))
+                emit(.setPreviousDepth(InterlineGap.ignoredDepth, source))
                 try appendStoredBox(rule, at: source)
-                emit(.setPreviousDepth(-1000 * 65536, source))
+                emit(.setPreviousDepth(InterlineGap.ignoredDepth, source))
             }
         }
     }

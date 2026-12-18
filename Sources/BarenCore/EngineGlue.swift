@@ -63,6 +63,14 @@ extension EngineJob {
         return TeXGlue()
     }
 
+    func interlineGlue(after depth: Int64, before height: Int64) -> TeXGlue? {
+        guard depth > InterlineGap.ignoredDepth else { return nil }
+        let baseline = glue(.parameter("baselineskip"))
+        let gap = InterlineGap(baseline: baseline.widthSP, previousDepth: depth, height: height,
+                               limit: state.dimensions["lineskiplimit", default: 0])
+        return gap.glue(baseline: baseline, lineSkip: glue(.parameter("lineskip")))
+    }
+
     func storeGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) {
         if case .parameter(let name) = register {
             recordRunningPageResetValue(name, global: global)

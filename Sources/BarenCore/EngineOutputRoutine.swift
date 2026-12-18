@@ -364,12 +364,7 @@ extension EngineJob {
         // runs build_page. In contrast, unvbox splices existing nodes and
         // does not alter the enclosing vertical list's previous depth.
         var nodes: [PackedVerticalNode] = []
-        if previousDepth > -1000 * 65536 {
-            let baseline = glue(.parameter("baselineskip"))
-            let gap = baseline.widthSP - previousDepth - box.height
-            let spacing = gap < state.dimensions["lineskiplimit", default: 0]
-                ? glue(.parameter("lineskip"))
-                : TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)
+        if let spacing = interlineGlue(after: previousDepth, before: box.height) {
             nodes.append(.glue(spacing))
         }
         nodes.append(.box(box))
