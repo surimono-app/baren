@@ -3581,57 +3581,13 @@ struct ParagraphLayout {
                     } else { nativeColumnNodes.append(node) }
                 }
             }
-            if let order = remainder.order {
-                pages[next].trackPaintOrder(forAnchorsOnly: remainder.anchorOnlyOrder)
-                let ruleOffset = pages[next].rules.count - cut.rules
-                let runOffset = pages[next].runs.count - cut.runs
-                pages[next].paintOrder?.append(contentsOf: order.map {
-                    $0.rebased(runs: runOffset, rules: ruleOffset)
-                })
-            }
-            pages[next].runs.append(contentsOf: remainder.runs.map { $0.offset(byX: horizontalOffset, y: offset) })
-            // Whatsits before the first carried box precede the new topskip.
-            // TeX discards intervening leading glue while retaining those nodes;
-            // moving them relative to the old box baseline would retain that glue.
-            let leadingRules = first.map { max(0, $0.start.rules - cut.rules) } ?? remainder.rules.count
-            var leadingVerticalIDs: Set<Int> = []
-            for (position, rule) in remainder.rules.enumerated() {
-                if position < leadingRules, rule.positionedSpecialVerticalFlex != nil {
-                    var placed = rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP)
-                    placed.positionedSpecialVerticalFlex = PageFlex()
-                    pages[next].rules.append(placed)
-                } else if position < leadingRules, let id = rule.deferredIO, verticalIOFlex[id] != nil {
-                    pages[next].rules.append(rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP))
-                    verticalIOFlex[id] = PageFlex()
-                    leadingVerticalIDs.insert(id)
-                } else { pages[next].rules.append(rule.offset(byX: horizontalOffset, y: offset)) }
-            }
-            if cut.boxes > 0, let first {
-                let newFirstFlex = try topFlex()
-                let firstCarriedRule = pages[next].rules.count - remainder.rules.count
-                for position in min(leadingRules, remainder.rules.count)..<remainder.rules.count {
-                    let index = firstCarriedRule + position
-                    if let prefix = pages[next].rules[index].positionedSpecialVerticalFlex {
-                        pages[next].rules[index].positionedSpecialVerticalFlex = prefix - first.cumulativeFlex + newFirstFlex
-                    }
-                }
-                for rule in remainder.rules {
-                    if let id = rule.deferredIO, !leadingVerticalIDs.contains(id), let prefix = verticalIOFlex[id] {
-                        verticalIOFlex[id] = prefix - first.cumulativeFlex + newFirstFlex
-                    }
-                }
-            }
-            pages[next].anchors.append(contentsOf: remainder.anchors.map { $0.offset(byX: horizontalOffset, y: offset) })
+            let placement = try CarriedColumnPlacement(remainder, dx: horizontalOffset, dy: offset,
+                                                        originY: top - firstBaselineOffset, topFlex: topFlex())
+            placement.appendPaint(to: &pages[next], verticalIOFlex: &verticalIOFlex)
             pendingIO[next, default: []].append(contentsOf: remainder.writes)
             runningMarks[next, default: []].append(contentsOf: remainder.marks)
-            if let first {
-                let firstFlex = try cut.boxes == 0 ? first.cumulativeFlex : topFlex()
-                for var box in remainder.boxes {
-                    box.start = box.start.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
-                    box.cumulativeFlex = box.cumulativeFlex - first.cumulativeFlex + firstFlex
-                    box.baseline += offset
-                    boxes.append(box)
-                }
+            if first != nil {
+                placement.appendBoxes(to: &boxes, prefix: pagePrefix, nativePrefixDelta: nativePrefixDelta)
                 hasBody = true
                 previousLine = savedPrevious
                 previousLine?.baseline += offset
