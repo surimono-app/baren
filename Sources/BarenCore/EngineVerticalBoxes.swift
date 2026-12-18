@@ -421,6 +421,10 @@ extension EngineJob {
         }
         if assignmentCommand(name).usesDispatcher(in: .verticalBox) { return true }
         switch name {
+        // A class can capture the kernel's post-clearpage auxiliary group
+        // and replay it while packing a vertical box in its output routine.
+        case "baren@afterlastpage", "baren@afteraux", "baren@endinfo":
+            return true
         case "begin", "end", "baren@openenv", "baren@envignore", "baren@endenv",
              "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments",
              "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments",

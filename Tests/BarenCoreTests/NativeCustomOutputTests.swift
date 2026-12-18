@@ -20,6 +20,30 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testOutputPacksAuxiliaryHooksWithoutShippingTheirDiscardedWrite() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter\def\Shade{O}\newtoks\Saved
+        \long\def\replay#1\@checkend#2\clearpage#3\endgroup{%
+          #1\@checkend{#2}\clearpage\typeout{PFX:flushed}%
+          \Saved=\output\output{\typeout{PFX:out:\number\outputpenalty}%
+            \setbox4\vbox{\def\Shade{V}#3\endgroup\typeout{PFX:restored:\Shade}}%
+            \shipout\box255}%
+          \hbox{}\penalty-10020 \output\Saved\typeout{PFX:outer:\Shade}}
+        \AddToHook{enddocument/afterlastpage}{\write16{PFX:discard}\typeout{PFX:LAST:\Shade}}
+        \AddToHook{enddocument/afteraux}{\def\Shade{A}\typeout{PFX:AUX:\Shade}}
+        \AddToHook{enddocument/info}{\typeout{PFX:INFO:\Shade}}
+        \AddToHook{enddocument/end}{\typeout{PFX:END:\Shade}}
+        \AtEndDocument{\replay}
+        \begin{document}\noindent A\write16{PFX:WRITE:\Shade}\end{document}
+        """#
+        let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+            maxPasses: 1, fontProfile: .computerModern).document
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:WRITE:O", "PFX:flushed", "PFX:out:-10020", "PFX:LAST:V",
+                        "PFX:AUX:A", "PFX:INFO:A", "PFX:restored:V", "PFX:outer:O", "PFX:END:O"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", ""])
+    }
+
     func testFinalOutputDrainsQueuedBreaksBeforeTheNullBox() throws {
         // Kernel enddocument/afterlastpage, with the first box shipped,
         // discarded or returned by the first invocation of the routine.
