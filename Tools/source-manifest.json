@@ -3166,8 +3166,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphLineBreaker.swift",
-      "bytes": 10444,
-      "sha256": "d15f9552e4cc98051666039f7626d24b50a303128939c3c1d8b81d16e61d24a2",
+      "bytes": 11569,
+      "sha256": "c43d31dca9a6e1441e8164764dca094ab7a5757bc70068c4b5a2dbe91e35d7f9",
       "mode": "100644"
     },
     {
@@ -6676,8 +6676,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HyphenationExceptionTests.swift",
-      "bytes": 2901,
-      "sha256": "6c2866423b774532b6261b2fd425e70ac7e0d322c49667cef40530725a3b0bf5",
+      "bytes": 5416,
+      "sha256": "af0c3991d707f8f4376a2e6445af966cf3bd3d233b96c70d11bb19b3ed598b75",
       "mode": "100644"
     },
     {
