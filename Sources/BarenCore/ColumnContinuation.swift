@@ -4,15 +4,17 @@
 struct ColumnContinuation {
     let remainder: ColumnRemainder
     let notes: [ColumnFootnote]
+    let enlargements: [ColumnEnlargement.Request]
     let position: ColumnBodyPosition
     let previousDepth: Int64
     let left: Int64
     let top: Int64
 
     init(_ remainder: ColumnRemainder, notes: [ColumnFootnote], position: ColumnBodyPosition,
-         depthOverride: Int64?, left: Int64, top: Int64) {
+         depthOverride: Int64?, left: Int64, top: Int64, enlargements: [ColumnEnlargement.Request] = []) {
         self.remainder = remainder
         self.notes = notes
+        self.enlargements = enlargements
         self.position = position
         previousDepth = position.previousDepth(override: depthOverride)
         self.left = left

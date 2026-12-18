@@ -25,6 +25,7 @@ struct RunningMark {
 enum LayoutMark: Sendable {
     // Rare marks must not enlarge every text fragment, line-breaking
     // temporary and native column node. Keep small IDs and colors inline.
+    indirect case enlargement(Int64, SourcePoint)
     indirect case footnote(ColumnFootnote)
     indirect case float(TypesetFloat)
     indirect case pageMark(ColumnMark)

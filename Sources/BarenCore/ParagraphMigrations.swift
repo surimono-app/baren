@@ -35,6 +35,7 @@ struct PaintedLineMigrations {
         case .float(let box):
             lastFloat = box.placement.register == nil ? .registerless : .stock
             captured = mark
+        case .enlargement: captured = mark
         case .footnote(var note):
             // The final painted line determines the origin. The source
             // fragment does not yet know which floats share that line.
@@ -144,7 +145,7 @@ struct OuterParagraphAdjustments {
                     if !Scope.spacingOnly.accepts(nodes) { onlySpacing = false }
                 }
                 switch fragment.mark {
-                case .footnote?, .float?: hasInsertions = true
+                case .enlargement?, .footnote?, .float?: hasInsertions = true
                 default: break
                 }
             }

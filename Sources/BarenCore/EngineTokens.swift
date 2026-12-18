@@ -111,6 +111,7 @@ public indirect enum EngineEvent: Sendable {
     case thisPageStyle(PageStyle)
     case namedPageStyleOverride(PageStyle, command: String, resetsTopSkip: Bool, liveHeadID: Int? = nil)
     case leadingFootnote(BarenPage, height: Int64, depth: Int64, TeXGlue, SourcePoint)
+    case columnEnlargement(Int64, SourcePoint)
     case columnFootnote(ColumnFootnote)
     case classRunningHead(Int, once: Bool)
     case onceHeadError(String)

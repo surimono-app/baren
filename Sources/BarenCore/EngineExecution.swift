@@ -732,7 +732,7 @@ extension EngineJob {
             else if code == 32 { try writeLiteralSpace(at: t.point) }
             else if (33...126).contains(code) { try writeScalar(scalar, at: t.point) }
             else { throw fail("Rendering this eight-bit font slot is unavailable") }
-        case "insert": try insertColumnFootnote(at: t.point)
+        case "insert": try insertColumnMaterial(at: t.point)
         case "setbox": try startStoredBox(global: global, at: t.point)
         case "box", "copy":
             let index = try boxIndex()

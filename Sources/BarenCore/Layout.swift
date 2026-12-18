@@ -83,6 +83,10 @@ struct ParagraphLayout {
     var makeFootnoteSeparator: ((Int64, TeXMarkSnapshot) throws -> FootnoteSeparator)?
     private var columnFootnotes: [ColumnFootnote] = []
     private var lineMigrations = PaintedLineMigrations()
+    // The enlargement changes the current column's break and inner
+    // packing goals. Its outer frame and nominal room remain unchanged.
+    private var enlargement = ColumnEnlargement()
+    private var enlargementRequests: [ColumnEnlargement.Request] = []
     private var footnoteReserve: Int64 = 0
     private var footnoteSkip: TeXGlue? { columnFootnotes.first?.skip }
     // TeX still reserves space for insertions while choosing the break. A
@@ -229,7 +233,7 @@ struct ParagraphLayout {
             // The first insertion freezes the goal even before a line.
             // It already excludes any admitted top and bottom floats.
             let goal = needPage ? bodyColumnHeight - footnoteReserve : pageGoal
-            return StandardOutputDimensions(goal: columnFootnotes.isEmpty ? 1_073_741_823 : goal,
+            return StandardOutputDimensions(goal: columnFootnotes.isEmpty && enlargement.isEmpty ? 1_073_741_823 : goal,
                 total: 0, shrink: columnFootnotes.isEmpty ? 0 : currentPageShrink)
         }
         // Once the first glue or kern is contributed, page_total includes
@@ -250,7 +254,7 @@ struct ParagraphLayout {
         if let outer = enclosingLayouts.last { return outer.pageGoalAssignmentBoundary }
         // A leading insertion can freeze TeX's page goal before the first
         // ordinary box. That separate freeze is not modeled by this adapter.
-        return boxes.isEmpty && !columnFootnotes.isEmpty
+        return boxes.isEmpty && (!columnFootnotes.isEmpty || !enlargement.isEmpty)
             ? "Page-goal assignment to an insertion-only native page is not supported" : nil
     }
 
@@ -258,7 +262,7 @@ struct ParagraphLayout {
         // The full-width argument to \twocolumn is an inner vertical list.
         // Its boxes must not enter the outer custom output page builder.
         guard capturingColumnHeading == nil, !horizontalMode, boxes.isEmpty, needPage || !hasBody,
-              !placedFloats.hasMargins, columnFootnotes.isEmpty, !nativeSource.hasPending else { return false }
+              !placedFloats.hasMargins, columnFootnotes.isEmpty, enlargement.isEmpty, !nativeSource.hasPending else { return false }
         return pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
     }
 
@@ -858,7 +862,7 @@ struct ParagraphLayout {
              .normalRunningFont, .slantedRunningFont, .sizedSlantedRunningFont, .beginColumnHeading,
              .endColumnHeading, .columnWidth, .columnSeparatorRule, .columnMargins, .textAreaTopOffset,
              .pageNumber, .pageNumberFormat, .pageStyle, .thisPageStyle, .namedPageStyleOverride, .onceHeadError,
-             .leadingFootnote, .columnFootnote, .classRunningHead, .restorePageCounter, .pdfMedia, .dimension,
+             .leadingFootnote, .columnEnlargement, .columnFootnote, .classRunningHead, .restorePageCounter, .pdfMedia, .dimension,
              .fontFace, .fontSelection, .header, .textBoundary:
             try consumePageAndFontSettings(event)
         case .horizontalRuleLeader, .verticalRule, .inlineRule, .inlineMath, .beginDisplayMath,
@@ -1409,6 +1413,15 @@ struct ParagraphLayout {
         case let .leadingFootnote(page, height, depth, skip, source):
             try admitVerticalFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
                                                      limit: 1_073_741_823, writes: [], source: source))
+        case let .columnEnlargement(extra, source):
+            guard openFloat == nil, capturingColumnHeading == nil, enclosingLayouts.isEmpty else {
+                throw EngineDiagnostic(point: source, reason: "An enlarged-page insertion needs an outer column")
+            }
+            if horizontalMode {
+                addMark(.enlargement(extra, source), source: source)
+            } else {
+                try enlargeColumn(by: extra, at: source)
+            }
         case let .columnFootnote(note):
             guard openFloat == nil, capturingColumnHeading == nil else {
                 throw EngineDiagnostic(point: note.source, reason: "A footnote inside floating or boxed material is unsupported")
@@ -2138,7 +2151,7 @@ struct ParagraphLayout {
         if !horizontalMode {
             switch mark {
             case .pageMark: observeVerticalNode(5)
-            case .footnote: observeVerticalNode(4)
+            case .enlargement, .footnote: observeVerticalNode(4)
             case .float: observeVerticalNode(nil)
             default: observeVerticalNode(9)
             }
@@ -2202,7 +2215,7 @@ struct ParagraphLayout {
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, documentView: special))
-        case .footnote:
+        case .enlargement, .footnote:
             lineMigrations.append(mark, marksBefore: runningMarks[page]?.count ?? 0)
             observeVerticalNode(4)
         case .float:
@@ -2236,8 +2249,41 @@ struct ParagraphLayout {
         let page = pages.count - 1
         return PageCut(boxes: boxes.count, runs: pages[page].runs.count,
                        rules: pages[page].rules.count, painted: pages[page].paintCount, anchors: pages[page].anchors.count,
-                       writes: pendingIO[page]?.count ?? 0, marks: runningMarks[page]?.count ?? 0, footnotes: columnFootnotes.count,
+                       writes: pendingIO[page]?.count ?? 0, marks: runningMarks[page]?.count ?? 0,
+                       footnotes: columnFootnotes.count, enlargement: enlargement,
                        nativeLines: nativeColumnLines.count, nativeNodes: nativeColumnNodes.count)
+    }
+
+    private mutating func enlargeColumn(by extra: Int64, at point: SourcePoint) throws {
+        guard classDocument, holdingInserts <= 0, customOutputAt == nil else {
+            throw EngineDiagnostic(point: point, reason: "An enlarged-page insertion needs standard column output")
+        }
+        try ensurePage()
+        bodyPosition.spacing.contribute()
+        verticalTail.clearGlue()
+        bodyPosition.spacing.canBreakAtGlue = true
+        try admitEnlargement(.init(amount: extra, boxes: boxes.count, notes: columnFootnotes.count,
+            spacing: bodyPosition.spacing.width, shrink: bodyPosition.spacing.flex.shrink, source: point))
+        observeVerticalNode(4)
+    }
+
+    // An insertion returned by an earlier cut is measured with the new
+    // topskip, depth limit and preceding notes, before rescoring the cuts.
+    private mutating func admitEnlargement(_ request: ColumnEnlargement.Request) throws {
+        guard (0...boxes.count).contains(request.boxes), (0...columnFootnotes.count).contains(request.notes) else {
+            throw BarenError("Invalid enlarged-page insertion position")
+        }
+        let last = request.boxes == 0 ? nil : boxes[request.boxes - 1]
+        let used = last.map { total(at: $0) + min($0.depth, activeMaxDepth) + request.spacing } ?? 0
+        let notes = columnFootnotes.prefix(request.notes)
+        let adjustment = request.notes == columnFootnotes.count
+            ? 0 : footnoteReserve - PageBreakMetrics.reservedByNotes(notes)
+        let shrink = (last?.cumulativeFlex.shrink ?? 0) + request.shrink
+            + (notes.first?.skip.shrink.amountSP ?? 0) + pageShrinkAdjustment
+        try enlargement.add(request.amount, to: packedColumnHeight,
+                            available: pageGoal + adjustment - used + shrink, at: request.source)
+        enlargementRequests.append(request)
+        pageGoal += request.amount
     }
 
     private mutating func admitVerticalFootnote(_ note: ColumnFootnote) throws {
@@ -2506,7 +2552,7 @@ struct ParagraphLayout {
 
     private var breakMetrics: PageBreakMetrics {
         PageBreakMetrics(goal: pageGoal, origin: top - firstBaselineOffset, maxDepth: activeMaxDepth,
-                         shrinkAdjustment: pageShrinkAdjustment, footnoteReserve: footnoteReserve)
+                         shrinkAdjustment: pageShrinkAdjustment, footnoteReserve: footnoteReserve, enlargement: enlargement)
     }
 
     private func total(at box: PageBox) -> Int64 {
@@ -2627,9 +2673,23 @@ struct ParagraphLayout {
                                      shrink: currentPageShrink + topFlex().shrink)
     }
 
+    // Unlike a newpage penalty, the empty clearpage box actually
+    // triggers output. With no body or footnotes the kernel consumes
+    // the enlargement and returns the preceding nonprinting material.
+    private mutating func discardEmptyEnlargement() throws {
+        guard !enlargement.isEmpty, boxes.isEmpty, columnFootnotes.isEmpty else { return }
+        let held = try takeHeldInsertions()
+        enlargement = ColumnEnlargement()
+        enlargementRequests.removeAll(keepingCapacity: true)
+        restorePrefix(held.prefix, at: 0)
+        nativeColumnNodes.insert(contentsOf: held.native, at: 0)
+    }
+
     private mutating func clearColumn(afterNewPage: Bool) throws {
+        try discardEmptyEnlargement()
         let returningInsertions = holdsLeadingInsertions
         if returningInsertions {
+            guard enlargement.isEmpty else { throw BarenError("Holding enlarged-page insertions is unsupported") }
             let held = try takeHeldInsertions()
             try clearStandardOutput(held: held)
             if holdsLeadingInsertions { return }
@@ -2729,7 +2789,8 @@ struct ParagraphLayout {
         // TeX freezes the goal on an insertion but still discards glue
         // and penalties until a box or rule arrives. Keep the insertion
         // and its writes for the next line or the empty box of clearpage.
-        if hasLeadingInsertionOnly {
+        if kind == .clearPage { try discardEmptyEnlargement() }
+        if hasLeadingInsertionOnly || (!enlargement.isEmpty && boxes.isEmpty) {
             if kind == .newPage {
                 bodyPosition.spacing.canBreakAtGlue = false
                 return -PageBreakCost.forbidden
@@ -2952,7 +3013,8 @@ struct ParagraphLayout {
             goal = assignedColumnHeight ?? (columnPackingGoal + (holdingInserts > 0 ? footnoteReserve : 0))
             height = (last.map(total(at:)) ?? 0) + (point?.widthFromBaseline ?? 0)
         }
-        let packing = ColumnPacking(goal: goal, top: start, above: ColumnSpan(above),
+        let extra = point?.cut.enlargement.extra ?? enlargement.extra
+        let packing = ColumnPacking(goal: goal + extra, top: start, above: ColumnSpan(above),
                                     body: ColumnSpan(height: height, flex: flex), below: ColumnSpan(below),
                                     notes: notes, raggedBottom: raggedBottom, japanese: japaneseOutput)
         return (packing, above, below)
@@ -3109,6 +3171,9 @@ struct ParagraphLayout {
             throw BarenError("LaTeX special output penalty \(point.outputPenalty) without a matching output action is unsupported")
         }
         let route = try prepareSelectedColumn(selection)
+        if !enlargement.isEmpty, route != .stock || holdingInserts > 0 {
+            throw BarenError("An enlarged-page insertion needs standard column output")
+        }
         let carriedNotes = selection.carriedNotes
         if outputHistory.hasReplayColumn(at: pages.count - 1) {
             return try replaySelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
@@ -3253,8 +3318,10 @@ struct ParagraphLayout {
                 try resolveInsertions(to: width, adjustment: packedNotes?.adjustment)
             }
         }
+        let movedEnlargements = enlargementRequests.dropFirst(cut.enlargement.insertions).map { $0.after(cut) }
         let continuation = ColumnContinuation(remainder, notes: carriedNotes, position: bodyPosition,
-                                              depthOverride: previousDepthOverride, left: left, top: top)
+                                              depthOverride: previousDepthOverride, left: left, top: top,
+                                              enlargements: movedEnlargements)
         var carryOrigin: StockFootnoteCarryOrigin?
         if nativeOutput == nil, customOutput == nil, cut.boxes > 0, cut.footnotes == 0,
            !remainder.hasMaterial,
@@ -3311,14 +3378,14 @@ struct ParagraphLayout {
         if recordsNativeColumnNodes {
             nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
         }
-        guard remainder.hasMaterial || !carriedNotes.isEmpty else {
+        guard remainder.hasMaterial || !carriedNotes.isEmpty || !continuation.enlargements.isEmpty else {
             bodyPosition.previousLine = nil
             return nil
         }
         // Whatsits alone do not start a new page. Keep a carried prefix on
         // the contribution list until an actual box arrives; a later glue,
         // clearpage, or end of input must not manufacture an empty sheet.
-        if carriedNotes.isEmpty, let prefix = try remainder.leadingMaterial() {
+        if carriedNotes.isEmpty, continuation.enlargements.isEmpty, let prefix = try remainder.leadingMaterial() {
             restorePrefix(prefix, at: customPrefix.count)
             nativeColumnNodes += remainder.nativeNodes.filter { !$0.discardableAtPageTop }
             bodyPosition.previousLine = nil
@@ -3333,6 +3400,9 @@ struct ParagraphLayout {
         try ensurePage()
         let next = pages.count - 1
         let pagePrefix = currentCut()
+        if remainder.boxes.isEmpty {
+            for request in continuation.enlargements { try admitEnlargement(request) }
+        }
         let placement = try continuation.placement(left: left, top: top, originY: top - firstBaselineOffset,
             firstBaseline: { firstBaseline(height: $0) }, topFlex: topFlex())
         nativeColumnLines = placement.nativeLines(on: next)
@@ -3362,6 +3432,7 @@ struct ParagraphLayout {
             if let last = columnFootnotes.last, last.reservation.prefix != nil || last.reservation.isWaiting {
                 setFootnoteReserve(PageBreakMetrics.reservedByNotes(columnFootnotes[...]))
             }
+            for request in continuation.enlargements { try admitEnlargement(request) }
             if let output = breakHistory.replay(remainder.points, translating: cuts,
                                                 using: breakMetrics, boxes: boxes, footnotes: columnFootnotes) {
                 return (output.selected, outputDimensions(at: output.observed))
@@ -3701,6 +3772,8 @@ struct ParagraphLayout {
         }
         columnFootnotes.removeAll(keepingCapacity: true)
         footnoteReserve = 0
+        enlargement = ColumnEnlargement()
+        enlargementRequests.removeAll(keepingCapacity: true)
         if var material = try takePageMaterial(at: index, fullWidthFloatPage: fullWidthFloatPage, floatOnly: floatOnly) {
             // A returned clearpage box can open a column before a counter
             // assignment. LaTeX selects the side at physical output, after
@@ -4378,7 +4451,7 @@ struct ParagraphLayout {
         switch fragment.mark {
         case let .pageMark(mark)?:
             if outerAdjustments.captureIfNeeded(mark, at: fragment.source) { return }
-        case .float?, .footnote?: outerAdjustments.captureLineEventIfNeeded()
+        case .float?, .enlargement?, .footnote?: outerAdjustments.captureLineEventIfNeeded()
         default: break
         }
         capture?.append(fragment, at: x, gapSize: textFaces.active.size)
@@ -5523,6 +5596,8 @@ struct ParagraphLayout {
                                          order: PaintedLineMigrations.InsertionOrder) throws {
         let ordered = order != .ordinary
         switch event.mark {
+        case .enlargement(let extra, let point):
+            try enlargeColumn(by: extra, at: point)
         case .footnote(var note):
             if order == .afterAdjustment { note.origin = .afterAdjustment }
             try admitFootnote(note)
@@ -6222,7 +6297,7 @@ extension ParagraphLayout {
         switch migration {
         case .pageMark:
             observeVerticalNode(5)
-        case .footnote:
+        case .enlargement, .footnote:
             observeVerticalNode(4)
         default:
             observeVerticalNode(13, penalty: PageBreakCost.forbidden)
@@ -6241,7 +6316,7 @@ extension ParagraphLayout {
         verticalPageSize = roomBeforeReservations == nil ? nil : currentColumnRoom
         guard !needPage else { return }
         if roomBeforeReservations != nil { columnPackingGoal = currentColumnRoom - footnoteReserve }
-        pageGoal = columnPackingGoal
+        pageGoal = columnPackingGoal + enlargement.extra
         breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes)
     }
 
@@ -6300,7 +6375,9 @@ extension ParagraphLayout {
         }
         let preceding = boxes.last
         let priorBottom = preceding.map { $0.baseline + $0.depth } ?? top - firstBaselineOffset
-        let natural = priorBottom - (top - firstBaselineOffset) + bodyPosition.spacing.width
+        // Special output adds the insertion's signed height to @pageht
+        // before comparing it with the minimum text reservation.
+        let natural = priorBottom - (top - firstBaselineOffset) + bodyPosition.spacing.width - enlargement.extra
         let liveStart = try needsLiveColumnStart?() == true
         if customOutputAt != nil || liveStart, applyNativeCustomOutput != nil {
             guard let requireStockFloatOutput, p.register != nil, columnFootnotes.isEmpty else {
@@ -6400,8 +6477,9 @@ extension ParagraphLayout {
                 penalty: nil, ships: false, writes: [], resetsBottomFloatDepth: true))
         }
         if !needPage {
-            pageGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset)) - placedFloats.reservedHeight - footnoteReserve
-            columnPackingGoal = pageGoal
+            columnPackingGoal = min(bodyColumnHeight, paperHeight - (top - firstBaselineOffset))
+                - placedFloats.reservedHeight - footnoteReserve
+            pageGoal = columnPackingGoal + enlargement.extra
             breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes)
         }
     }
@@ -6518,7 +6596,7 @@ extension ParagraphLayout {
                                                returningHeldPage: Bool = false) throws {
         let depthChanged = returningHeldPage && resumeHeldPageAfterFloat()
         if let crowdedGoal {
-            pageGoal = crowdedGoal - footnoteReserve
+            pageGoal = crowdedGoal - footnoteReserve + enlargement.extra
             if depthChanged { breakHistory.rescore(using: breakMetrics, boxes: boxes, footnotes: columnFootnotes) }
         } else { restoreFloatColumnGoal() }
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
@@ -6565,7 +6643,7 @@ extension ParagraphLayout {
     private mutating func ejectCrowdedFloatColumn(goal: Int64? = nil, afterHere: Bool = false) throws -> Bool {
         guard (needPage || goal != nil), needsEmptyColumn else { return false }
         try ensurePage(preparingFloats: false)
-        if let goal { pageGoal = goal - footnoteReserve }
+        if let goal { pageGoal = goal - footnoteReserve + enlargement.extra }
         try closeCrowdedColumn(afterHere: afterHere)
         if warnings.count < 100 { warnings.append("Text page " + String(pageNumber) + " contains only floats") }
         try ship(at: PageBreakPoint(cut: currentCut(), penalty: -10_000))
