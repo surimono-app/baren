@@ -147,6 +147,78 @@ final class RunningPageMaterialTests: XCTestCase {
         doc.pages.map { $0.runs.filter { $0.role == role }.map(\.text).joined() }
     }
 
+    private func latinColumns(_ body: String, beforeSwitch: Bool,
+                              engine: BarenEngineProfile) throws -> PageDocument {
+        let fields = #"""
+        \documentclass{probe}\makeatletter\@twosidetrue
+        \def\ps@outside{%
+          \def\@oddhead{\typeout{HEAD=\thepage,\if@firstcolumn Y\else N\fi,\the\col@number}O\hfil\thepage}%
+          \def\@evenhead{\typeout{HEAD=\thepage,\if@firstcolumn Y\else N\fi,\the\col@number}\thepage\hfil E}%
+          \def\@oddfoot{\typeout{FOOT=\thepage}B\hfil\thepage}%
+          \def\@evenfoot{\typeout{FOOT=\thepage}\thepage\hfil C}}
+        """#
+        let setup = beforeSwitch ? #"\pagestyle{outside}\begin{document}\twocolumn"#
+                                 : #"\twocolumn\pagestyle{outside}\begin{document}"#
+        return try Baren.compile(entry: "main.tex", files: [
+            "probe.cls": initial, "main.tex": fields + setup + body + #"\end{document}"#
+        ], fontProfile: .computerModern, engineProfile: engine)
+    }
+
+    func testLatinRunningProgramsWaitForBothColumnsAndUseThePhysicalSide() throws {
+        for engine in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+            for beforeSwitch in [false, true] {
+                let doc = try latinColumns(#"""
+                \noindent A\newpage B\newpage C\newpage D\par
+                """#, beforeSwitch: beforeSwitch, engine: engine)
+                XCTAssertEqual(fieldText(doc, "body"), ["AB", "CD"])
+                XCTAssertEqual(fieldText(doc, "header"), ["O1", "2E"])
+                XCTAssertEqual(fieldText(doc, "footer"), ["B1", "2C"])
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("HEAD=") || $0.hasPrefix("FOOT=") },
+                               ["HEAD=1,Y,2", "FOOT=1", "HEAD=2,Y,2", "FOOT=2"])
+            }
+        }
+    }
+
+    func testLatinColumnPairResolvesFieldsLateAndHonorsAnEmptyPage() throws {
+        let doc = try latinColumns(#"""
+        \noindent A\newpage\def\@oddhead{X\hfil\thepage}B\newpage
+        C\newpage\thispagestyle{empty}D\newpage E\par
+        """#, beforeSwitch: false, engine: .dvi)
+        XCTAssertEqual(fieldText(doc, "header"), ["X1", "", "X3"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["B1", "", "B3"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FOOT=") }, ["FOOT=1", "FOOT=3"])
+    }
+
+    func testLatinRunningProgramsRejectChangedColumnOutputBeforePainting() throws {
+        for helper in ["@opcol", "@outputdblcol", "@outputpage", "@firstcolumntrue"] {
+            let source = #"\def\"# + helper + #"{\message{extra}}\noindent A\newpage B"#
+            XCTAssertThrowsError(try latinColumns(source, beforeSwitch: false, engine: .pdfTeX)) {
+                XCTAssertTrue(String(describing: $0).contains("two-column output"), String(describing: $0))
+            }
+        }
+    }
+
+    func testLatinOnePageProgramCanBeSelectedOnEitherSideOfTheColumnSwitch() throws {
+        let preamble = #"""
+        \documentclass{probe}\makeatletter
+        \def\ps@regular{\def\@oddhead{R\hfil}\def\@oddfoot{F\hfil}}
+        \def\ps@cover{\def\@oddhead{Old\hfil}\def\@oddfoot{Old\hfil}}
+        \pagestyle{regular}\begin{document}
+        """#
+        let body = #"""
+        \noindent A\newpage
+        \def\ps@cover{\def\@oddhead{New\hfil\thepage}\def\@oddfoot{Last\hfil}}
+        \noindent B\newpage C\newpage D\end{document}
+        """#
+        for setup in [#"\thispagestyle{cover}\twocolumn"#, #"\twocolumn\thispagestyle{cover}"#] {
+            let doc = try Baren.compile(entry: "main.tex", files: [
+                "probe.cls": initial, "main.tex": preamble + setup + body
+            ], fontProfile: .computerModern, engineProfile: .pdfTeX)
+            XCTAssertEqual(fieldText(doc, "header"), ["New1", "R"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["Last", "F"])
+        }
+    }
+
     private func japaneseColumns(_ body: String, preamble: String = "",
                                  engine: BarenEngineProfile = .pTeX) throws -> PageDocument {
         let cls = initial + "\n" + #"""
