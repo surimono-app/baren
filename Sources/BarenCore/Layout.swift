@@ -75,30 +75,10 @@ struct ParagraphLayout {
     private var lineMigrations = PaintedLineMigrations()
     private var footnoteReserve: Int64 = 0
     private var footnoteSkip: TeXGlue? { columnFootnotes.first?.skip }
-    private var packedFootnoteTop: Int64?
-    private var packedInsertionGlue: (set: PageGlueSet, prefix: PageFlex)?
-    private var packedSeparator = FootnoteSeparator()
     // TeX still reserves space for insertions while choosing the break. A
     // positive holdinginserts leaves their nodes in box 255 at output time.
     // The stock routine sees an empty footins box; shipout skips those nodes.
     private var placesFootnotes: Bool { holdingInserts <= 0 && !columnFootnotes.isEmpty }
-    private var outputFootnoteSkip: TeXGlue? { placesFootnotes ? packedSeparator.skip ?? footnoteSkip : nil }
-    private var outputFootnoteHeight: Int64 {
-        guard placesFootnotes, let last = columnFootnotes.last else { return 0 }
-        let lastDepth: Int64
-        if !japaneseOutput && !placedFloats.bottom.isEmpty {
-            // The last node no longer belongs to the insertion.
-            lastDepth = 0
-        } else if !japaneseOutput && !placedFloats.top.isEmpty {
-            // @cflt unboxes the material again with the live maximum.
-            lastDepth = min(last.unboxedDepth, maxDepth)
-        } else {
-            // pLaTeX appends notes after both float lists. A plain LaTeX
-            // column with no floats also retains the @makecol box.
-            lastDepth = min(last.unboxedDepth, packedSeparator.maximumDepth ?? activeMaxDepth)
-        }
-        return footnoteReserve - (footnoteSkip?.widthSP ?? 0) + (outputFootnoteSkip?.widthSP ?? 0) + packedSeparator.height - lastDepth
-    }
     private var pageGoal = 155 * sp
     // Assigning pageshrink changes the page-builder accumulator, never the
     // actual node glue retained for packing. A new page discards this offset.
@@ -2790,8 +2770,8 @@ struct ParagraphLayout {
     // Makecol then unboxes the genuinely empty body, rather than retaining a
     // positive clearpage frame calculated with the insertion's original skip.
     // Retain break scoring; this is only the placement of a proven sole note.
-    private func stockEmptyFootnoteBody(at point: PageBreakPoint) -> Int64 {
-        guard classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil,
+    private func stockEmptyFootnoteBody(at point: PageBreakPoint, separator: FootnoteSeparator?) -> Int64 {
+        guard let separator, classDocument, usesTopSkip, !japaneseOutput, columnWidth == nil,
               placesFootnotes, point.cut.boxes == 0, point.cut.footnotes == 1,
               let frame = nativeFramePrefix,
               point.cut.runs == frame.runs, point.cut.rules == frame.rules, point.cut.painted == frame.painted,
@@ -2801,10 +2781,10 @@ struct ParagraphLayout {
               columnFootnotes.count == 1, let note = columnFootnotes.first,
               note.wholeStockInsertion != nil,
               let origin = note.stockCarry?.origin, origin.precedingSheet == shippedPages,
-              let observed = packedSeparator.stockCarryPacking, observed.origin == origin,
+              let observed = separator.stockCarryPacking, observed.origin == origin,
               observed.frozenGoal == pageGoal, pageGoal > 0, pageGoal == columnPackingGoal,
-              packedSeparator.insertionRegister == origin.register,
-              let liveSkip = packedSeparator.skip, liveSkip == observed.skipAtReadmission,
+              separator.insertionRegister == origin.register,
+              let liveSkip = separator.skip, liveSkip == observed.skipAtReadmission,
               liveSkip.stretch.amountSP == 0, liveSkip.shrink.amountSP == 0,
               note.skip.widthSP >= 0, liveSkip.widthSP > note.skip.widthSP else { return pageGoal }
         let (increase, overflow) = liveSkip.widthSP.subtractingReportingOverflow(note.skip.widthSP)
@@ -2857,30 +2837,15 @@ struct ParagraphLayout {
         return width
     }
 
-    // Standard output unboxes \footins. Its top-level glue shares the
-    // column's rounding accumulator with the body, skip and earlier notes.
     // Repaint only affected insertions, retaining the original operations.
-    private mutating func resolveInsertions(to width: Int64) throws {
-        var prefix = packedInsertionGlue?.prefix ?? PageFlex()
-        let initial = try packedInsertionGlue?.set.offset(prefix) ?? 0
+    private mutating func resolveInsertions(to width: Int64, adjustment: PackedColumnFootnotes.Adjustment?) throws {
+        var adjustment = adjustment
         for index in columnFootnotes.indices {
             guard let insertion = columnFootnotes[index].insertion else { continue }
             let stored = storedBoxes[insertion.box.material]
             var offsets: [Int: Int64] = [:]
-            if let packing = packedInsertionGlue, let nodes = insertion.box.verticalList {
-                var previous: Int64 = 0
-                for (i, node) in nodes.enumerated() {
-                    let current = try packing.set.offset(prefix) - initial
-                    if case .glue(let glue, let leader) = node {
-                        try prefix.add(glue)
-                        if leader != nil, try packing.set.offset(prefix) - initial != current {
-                            throw BarenError("A leader in adjusted insertion glue requires retiling")
-                        }
-                    }
-                    guard current != previous, let start = stored?.insertionStarts[i] else { continue }
-                    offsets[start] = current
-                    previous = current
-                }
+            if let nodes = insertion.box.verticalList {
+                offsets = try adjustment?.offsets(in: nodes, starts: stored?.insertionStarts) ?? [:]
             }
             let changesWidth = insertion.box.width != width && stored?.runningWidths.isEmpty == false
             if changesWidth || !offsets.isEmpty {
@@ -2889,43 +2854,60 @@ struct ParagraphLayout {
         }
     }
 
-    private mutating func packPage(at point: PageBreakPoint) throws {
-        packedInsertionGlue = nil
+    private mutating func packPage(at point: PageBreakPoint) throws -> PackedColumnFootnotes? {
         let cut = point.cut
         let liveTop = try makeColumnTopGlue?(pageNumber, texMarks)
         columnTopGlue = outputHistory.columnTop(liveTop)
-        let boxCount = cut.boxes
-        guard boxCount > 0 || !columnFootnotes.isEmpty else { return }
+        guard cut.boxes > 0 || !columnFootnotes.isEmpty else { return nil }
+        var separator: FootnoteSeparator?
         if placesFootnotes {
             var live = try makeFootnoteSeparator?(measure, texMarks)
             if live != nil, cut.boxes == 0, cut.footnotes == 1, columnFootnotes.count == 1,
                let packing = columnFootnotes.first?.stockCarry?.packing(frozenGoal: pageGoal) {
                 live?.stockCarryPacking = packing
             }
-            packedSeparator = outputHistory.separator(live)
+            separator = outputHistory.separator(live)
         }
-        let packing = try measureColumn(at: point).packing
-        if let start = packing.footnoteStart {
-            packedFootnoteTop = try start.position(from: top - firstBaselineOffset, using: packing.set)
-            if packing.delta != 0 { packedInsertionGlue = (packing.set, start.flex) }
-        }
+        let packing = try measureColumn(at: point, separator: separator).packing
+        let notes = try PackedColumnFootnotes(separator: separator, packing: packing, origin: top - firstBaselineOffset)
         if let adjustment = packing.bodyAdjustment {
             try adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
                                  through: cut, boxes: boxes, verticalIOFlex: verticalIOFlex)
         }
+        return notes
+    }
+
+    private func measuredFootnotes(_ separator: FootnoteSeparator?) throws -> ColumnPacking.Footnotes? {
+        guard placesFootnotes else { return nil }
+        guard let separator, let skip = footnoteSkip, let last = columnFootnotes.last else {
+            throw BarenError("Missing footnote packing position")
+        }
+        let lastDepth: Int64
+        if !japaneseOutput && !placedFloats.bottom.isEmpty {
+            // The last node no longer belongs to the insertion.
+            lastDepth = 0
+        } else if !japaneseOutput && !placedFloats.top.isEmpty {
+            // @cflt unboxes the material again with the live maximum.
+            lastDepth = min(last.unboxedDepth, maxDepth)
+        } else {
+            // pLaTeX appends notes after both float lists. A plain LaTeX
+            // column with no floats also retains the @makecol box.
+            lastDepth = min(last.unboxedDepth, separator.maximumDepth ?? activeMaxDepth)
+        }
+        let outputSkip = separator.skip ?? skip
+        let height = footnoteReserve - skip.widthSP + outputSkip.widthSP + separator.height - lastDepth
+        return try ColumnPacking.Footnotes(skip: outputSkip, totalHeight: height, notes: columnFootnotes)
     }
 
     /// Read the live glue and lists at each stage. Between packing the
     /// body and placing the floats the output routine can change registers.
-    private func measureColumn(at point: PageBreakPoint?)
+    private func measureColumn(at point: PageBreakPoint?, separator: FootnoteSeparator?)
         throws -> (packing: ColumnPacking, above: FloatListMetrics, below: FloatListMetrics) {
         let count = point?.cut.boxes ?? 0
         let last = count > 0 ? boxes[count - 1] : nil
         var flex = (last?.cumulativeFlex ?? PageFlex()) + (point?.trailingFlex ?? PageFlex())
         if point?.bottomFill == true { flex.fil += sp }
-        let notes = try outputFootnoteSkip.map {
-            try ColumnPacking.Footnotes(skip: $0, totalHeight: outputFootnoteHeight, notes: columnFootnotes)
-        }
+        let notes = try measuredFootnotes(separator)
         let start = try ColumnSpan(columnTopGlue)
         let above = try FloatListMetrics(placedFloats.top, active: floatGlues)
         let below = try FloatListMetrics(placedFloats.bottom, active: floatGlues)
@@ -2934,7 +2916,8 @@ struct ParagraphLayout {
             goal = packedColumnHeight
             // Both packing and margin placement see the same empty
             // clearpage box, including its frozen height and vfil.
-            let emptyBody = last == nil && !columnFootnotes.isEmpty ? point.map(stockEmptyFootnoteBody(at:)) ?? 0 : 0
+            let emptyBody = last == nil && !columnFootnotes.isEmpty
+                ? point.map { stockEmptyFootnoteBody(at: $0, separator: separator) } ?? 0 : 0
             height = packedBodyHeight(last, at: point, ifEmpty: emptyBody)
         } else {
             // A manual vsize can force an earlier break. The assigned
@@ -3135,8 +3118,9 @@ struct ParagraphLayout {
         try startStandardOutput(at: point, dimensions: dimensions)
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
-        try packPage(at: point)
-        let next = try completeSelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
+        let notes = try packPage(at: point)
+        let next = try completeSelectedColumn(at: point, dimensions: dimensions,
+                                              carriedNotes: carriedNotes, packedNotes: notes)
         outputCompleted = true
         return next
     }
@@ -3212,8 +3196,9 @@ struct ParagraphLayout {
 
     private mutating func completeSelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
         carriedNotes: [ColumnFootnote], nativeOutput: NativeColumnOutput? = nil,
-        customOutput: NativeCustomOutput? = nil)
+        customOutput: NativeCustomOutput? = nil, packedNotes: PackedColumnFootnotes? = nil)
         throws -> OutputBreak? {
+        var packedNotes = packedNotes
         let cut = point.cut
         let index = pages.count - 1
         let rebuiltDestinations = try customOutput?.rebuiltDestinations(hasCarriedNotes: !carriedNotes.isEmpty)
@@ -3231,13 +3216,14 @@ struct ParagraphLayout {
             // toward the final width, without resizing a float's contents.
             var minimum = placedFloats.maximumMarginWidth
             if placesFootnotes {
-                minimum = max(minimum, packedSeparator.fixedWidth)
+                guard let packedNotes else { throw BarenError("Missing footnote packing position") }
+                minimum = max(minimum, packedNotes.separator.fixedWidth)
                 for note in columnFootnotes { minimum = max(minimum, note.insertion?.box.width ?? measure) }
             }
             let width = try resolveOuterRules(in: cut.boxes, on: index, minimum: minimum)
             if placesFootnotes {
-                packedSeparator.resolveWidth(width)
-                try resolveInsertions(to: width)
+                packedNotes?.resolveWidth(width)
+                try resolveInsertions(to: width, adjustment: packedNotes?.adjustment)
             }
         }
         let continuation = ColumnContinuation(remainder, notes: carriedNotes, position: bodyPosition,
@@ -3263,7 +3249,7 @@ struct ParagraphLayout {
             live = try shipPage(at: index, breakPoint: point,
                 dimensions: nativeOutput?.packed.pageDimensions ?? dimensions, outputStarted: true,
                 nativeColumnDimensions: nativeOutput.map { ($0.packed.height, $0.packed.depth) },
-                carriedInsertionRegister: moved ?? carryOrigin?.register)
+                carriedInsertionRegister: moved ?? carryOrigin?.register, packedNotes: packedNotes)
         }
         let carry = StockFootnoteCarry(origin: carryOrigin, shippedPages: shippedPages, skipAtReadmission: live?.skip)
         let registers = moved == nil ? nil : try outputHistory.readmissionRegisters(for: carriedNotes, live: live)
@@ -3628,7 +3614,8 @@ struct ParagraphLayout {
                                   outputStarted: Bool = false, floatOnly: Bool = false,
                                   nativeColumnDimensions: (height: Int64, depth: Int64)? = nil,
                                   resolvedMarks: TeXMarkSnapshot? = nil,
-                                  carriedInsertionRegister: Int? = nil) throws -> FootnoteRegisters? {
+                                  carriedInsertionRegister: Int? = nil,
+                                  packedNotes: PackedColumnFootnotes? = nil) throws -> FootnoteRegisters? {
         // Native page/frame adapters do not yet expose all of their TeX
         // packaging operations. An observer must not see the previous line
         // or an unrelated explicit box as the result of standard output.
@@ -3652,25 +3639,18 @@ struct ParagraphLayout {
         // containing only insertions. A live column already owns its floats.
         let placeMargins = nativeColumnDimensions == nil && (hasBody || !columnFootnotes.isEmpty)
         if placeMargins, japaneseOutput {
-            try placeMarginalFloats(at: index, breakPoint: breakPoint)
+            try placeMarginalFloats(at: index, breakPoint: breakPoint, separator: packedNotes?.separator)
         }
         if placesFootnotes {
-            guard var y = packedFootnoteTop else { throw BarenError("Missing footnote packing position") }
-            pages[index].appendContents(of: packedSeparator.page, x: left, y: y)
-            y += packedSeparator.height
-            for note in columnFootnotes {
-                y += note.height
-                pendingIO[index, default: []].append(contentsOf: note.writes)
-                pages[index].appendContents(of: note.page, x: left, y: y)
-                y += note.depth
-            }
+            guard let packedNotes else { throw BarenError("Missing footnote packing position") }
+            packedNotes.place(columnFootnotes, in: &pages[index], x: left, writes: &pendingIO[index, default: []])
         }
         if !floatOnly, nativeColumnDimensions == nil, let releaseStockFloatRegisters {
             try releaseStockFloatRegisters(placedFloats.registersForRelease, placedFloats.inTextRegisters)
         }
         let placedQueues = floatQueueOccupancy
         if placeMargins, !japaneseOutput {
-            try placeMarginalFloats(at: index, breakPoint: breakPoint)
+            try placeMarginalFloats(at: index, breakPoint: breakPoint, separator: packedNotes?.separator)
         }
         // Float-only columns use @makefcolumn, not @makecol. They retain
         // the surrounding output entry and do not reset maxdepth.
@@ -3679,8 +3659,6 @@ struct ParagraphLayout {
         }
         columnFootnotes.removeAll(keepingCapacity: true)
         footnoteReserve = 0
-        packedFootnoteTop = nil
-        packedInsertionGlue = nil
         if var material = try takePageMaterial(at: index, fullWidthFloatPage: fullWidthFloatPage, floatOnly: floatOnly) {
             // A returned clearpage box can open a column before a counter
             // assignment. LaTeX selects the side at physical output, after
@@ -6387,12 +6365,13 @@ extension ParagraphLayout {
         }
     }
 
-    private mutating func placeMarginalFloats(at page: Int, breakPoint: PageBreakPoint?) throws {
+    private mutating func placeMarginalFloats(at page: Int, breakPoint: PageBreakPoint?,
+                                               separator: FootnoteSeparator?) throws {
         let topBoxes = placedFloats.top, bottomBoxes = placedFloats.bottom
         guard !topBoxes.isEmpty || !bottomBoxes.isEmpty else { return }
         let body = pages[page]
         var placed = BarenPage(widthSP: body.widthSP, heightSP: body.heightSP)
-        let (packing, above, below) = try measureColumn(at: breakPoint)
+        let (packing, above, below) = try measureColumn(at: breakPoint, separator: separator)
         let pageTop = top - firstBaselineOffset
         var cursor = packing.top
         for (i, box) in topBoxes.enumerated() {

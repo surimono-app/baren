@@ -3,6 +3,54 @@ import XCTest
 
 // Keep the original XCTest identifiers. Run with swift test --filter BottomFloatDepthTests.
 extension BottomFloatDepthTests {
+    func testSuccessiveColumnsKeepTheirOwnSeparatorAndGlueSetting() throws {
+        // DVI references from article.cls with latex, pdflatex (DVI),
+        // platex and uplatex. The first column unboxes two insertions.
+        // The second either prints a new rule or holds the insertion.
+        let start = #"""
+        \noindent A\write16{PFX:A=\thepage}%
+        \insert\footins{\hbox{N\write16{PFX:N=\thepage}}%
+          \vskip1pt plus2pt minus1pt\hbox{M\write16{PFX:M=\thepage}}}%
+        \insert\footins{\hbox{R\write16{PFX:R=\thepage}}%
+          \vskip1pt plus2pt minus1pt\hbox{S\write16{PFX:S=\thepage}}}%
+        \par\penalty-10000\relax
+        \def\footnoterule{\kern-3pt\hrule width17pt height1pt\kern2pt}\skip\footins=4pt plus3pt minus1pt\relax
+        """#
+        let rest = #"""
+        \noindent B\write16{PFX:B=\thepage}%
+        \insert\footins{\hbox{P\write16{PFX:P=\thepage}}}%
+        \par\penalty-10000\relax
+        \holdinginserts=0\relax
+        \def\footnoterule{\kern-3pt\hrule width13pt height1pt\kern2pt}\skip\footins=10pt\relax
+        \noindent C\write16{PFX:C=\thepage}%
+        \insert\footins{\hbox{V\write16{PFX:V=\thepage}}%
+          \vskip1pt plus2pt minus1pt\hbox{W\write16{PFX:W=\thepage}}}%
+        \par\penalty-10000\relax
+        \noindent Z\par
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX, .pTeX, .upTeX] {
+            for held in [false, true] {
+                let body = start + (held ? #"\holdinginserts=1\relax"# : "") + rest
+                let doc = try compile(body, profile: profile, height: 100, pageSetup: #"\flushbottom"#)
+                let label = "\(profile) held=\(held)"
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() },
+                               ["ANMRS", held ? "B" : "BP", "CVW", "Z"], label)
+                let positions: [[Int64]] = [[8_865_055, 10_761_958, 12_538_712, 12_986_540, 14_763_295],
+                                            held ? [8_865_055] : [8_865_055, 14_763_295],
+                                            [8_865_055, 9_968_243, 14_763_295], [8_865_055]]
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) }, positions, label)
+                XCTAssertEqual(doc.pages.map { $0.rules.map(\.widthSP) },
+                               [[1_441_792], held ? [] : [1_114_112], [851_968], []], label)
+                XCTAssertEqual(doc.pages.map { $0.rules.map(\.ySP) },
+                               [[10_117_522], held ? [] : [14_118_859], [9_323_807], []], label)
+                var marks = ["PFX:A=1", "PFX:N=1", "PFX:M=1", "PFX:R=1", "PFX:S=1", "PFX:B=2"]
+                if !held { marks.append("PFX:P=2") }
+                marks += ["PFX:C=3", "PFX:V=3", "PFX:W=3"]
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, marks, label)
+            }
+        }
+    }
+
     func testHeldInsertionsCheckTheNewClassAndLimitAtReadmission() throws {
         let rejected = "A redefined, scaled or occupied held footnote register is unsupported"
         for (change, reason) in [
