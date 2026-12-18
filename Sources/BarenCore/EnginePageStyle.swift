@@ -179,14 +179,14 @@ extension EngineJob {
         for index in saved.indices { saved[index].dimensions["@maxdepth"] = value }
     }
 
-    func restoreStandardOutputMaximumDepth(_ queues: FloatQueueOccupancy) throws -> Int64 {
-        // Built-in and two-column frames cannot execute a live make-column
-        // wrapper. Don't silently skip a replacement on a stock frame.
-        // Read the current meaning after output-entry actions, since an
-        // afterassignment callback can replace it during this output group.
-        if let name = try changedColumnHelper(queues) {
+    func restoreStandardOutputMaximumDepth(_ queues: FloatQueueOccupancy, hasFootnotes: Bool) throws -> Int64 {
+        // Recheck after entry actions. A callback can replace a helper in
+        // the output group, even when the original builder was supported.
+        let observer = try observesPairedColumn()
+        if let name = try changedColumnHelper(queues, observedBuilder: observer) {
             throw fail("A redefined " + name + " in native column output is unsupported")
         }
+        if observer { try observePairedColumn(queues, hasFootnotes: hasFootnotes) }
         let value = state.dimensions["@maxdepth", default: 0]
         publishStandardOutputMaximumDepth(value)
         return value
@@ -337,9 +337,9 @@ extension EngineJob {
                 guard transitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) else { return nil }
                 return self.glue(.parameter("topskip"))
             }
-            pageProbe?.restoreStandardOutputMaximumDepth = { [weak self] queues in
+            pageProbe?.restoreStandardOutputMaximumDepth = { [weak self] queues, hasFootnotes in
                 guard let self else { throw BarenError("Page output outside its document") }
-                return try self.restoreStandardOutputMaximumDepth(queues)
+                return try self.restoreStandardOutputMaximumDepth(queues, hasFootnotes: hasFootnotes)
             }
             pageProbe?.makeFootnoteSeparator = { [weak self] width, marks in
                 guard let self else { throw BarenError("Footnote outside its document") }

@@ -186,8 +186,8 @@ extension EngineJob {
 
     // Use one list for deciding when to run the real column builder and
     // for rejecting changes on frames that only support stock output.
-    func changedColumnHelper(_ queues: FloatQueueOccupancy?) throws -> String? {
-        var names = ["@makecol", "@combinefloats"]
+    func changedColumnHelper(_ queues: FloatQueueOccupancy?, observedBuilder: Bool = false) throws -> String? {
+        var names = observedBuilder ? ["@combinefloats"] : ["@makecol", "@combinefloats"]
         if engineProfile.isJapanese { names.append("pltx@adjust@wd@outputbox") }
         // Only helpers reached by selected lists can affect this column.
         // While recording references the break is unknown, so consider both.

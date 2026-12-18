@@ -196,7 +196,7 @@ struct ParagraphLayout {
     // @makecol restores maxdepth before either column is handed to @opcol.
     // Return the engine's current saved register so subsequent lines from
     // this same paragraph use it without waiting for another input event.
-    var restoreStandardOutputMaximumDepth: ((FloatQueueOccupancy) throws -> Int64)?
+    var restoreStandardOutputMaximumDepth: ((FloatQueueOccupancy, Bool) throws -> Int64)?
     private var pendingIO: [Int: [Int]] = [:]
     // A vertical whatsit can fall between two glues rather than on a line's
     // baseline. Its own cumulative glue prefix determines the final offset.
@@ -3675,7 +3675,7 @@ struct ParagraphLayout {
         // Float-only columns use @makefcolumn, not @makecol. They retain
         // the surrounding output entry and do not reset maxdepth.
         if !floatOnly, nativeColumnDimensions == nil, let restoreStandardOutputMaximumDepth {
-            try setDimension("maxdepth", restoreStandardOutputMaximumDepth(placedQueues))
+            try setDimension("maxdepth", restoreStandardOutputMaximumDepth(placedQueues, placesFootnotes))
         }
         columnFootnotes.removeAll(keepingCapacity: true)
         footnoteReserve = 0
