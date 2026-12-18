@@ -83,7 +83,7 @@ struct ParagraphLineContents {
             // as though it survived TeX's paragraph-end replacement.
             if isFinal, i + 1 == end, !original.endsWithExplicitPenalty,
                original.fragments.last?.flexGlue != nil,
-               !original.packedSpans.contains(where: { $0.key + $0.value.count == original.fragments.count }) {
+               !original.endsInPackedBox {
                 return nil
             }
             guard !original.hasUnretainedLeadingMaterial, !original.leadingEndsInKern,

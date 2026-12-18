@@ -8,6 +8,43 @@ final class ParagraphUnskipTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": text], fontProfile: .computerModern)
     }
 
+    func testPackedKernAndPenaltyStayHiddenUntilUnpacking() throws {
+        let doc = try paragraph(#"""
+        \def\peek{\edef\seen{\number\lastskip/\number\lastkern/\number\lastpenalty}\typeout{PFX:node=\seen}}
+        \setbox1=\hbox{\kern3pt\penalty42}
+        \setbox0=\hbox{\copy1\kern4pt\penalty19\peek\unpenalty\peek\unkern\peek\unpenalty\unkern\peek}
+        \typeout{PFX:packed=\number\wd0}
+        \setbox2=\hbox{\unhcopy1\peek\unpenalty\peek\unkern\peek}
+        \typeout{PFX:unpacked=\number\wd2}
+        Z
+        """#)
+        // LaTeX, article, 10 pt. A copied hbox keeps its own kern and
+        // penalty hidden even after removing the two nodes following it.
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:node=0/0/19", "PFX:node=0/262144/0", "PFX:node=0/0/0", "PFX:node=0/0/0",
+            "PFX:packed=196608", "PFX:node=0/0/42", "PFX:node=0/196608/0", "PFX:node=0/0/0",
+            "PFX:unpacked=0"
+        ])
+    }
+
+    func testUnpenaltyDoesNotExposeGlueInsideAPackedBox() throws {
+        let doc = try paragraph(#"""
+        \def\peek{\edef\seen{\number\lastskip/\number\lastkern/\number\lastpenalty}\typeout{PFX:node=\seen}}
+        \setbox1=\hbox{A\hskip3pt}
+        \setbox0=\hbox{\copy1\penalty19\unpenalty\peek\unskip\peek}
+        \typeout{PFX:packed=\number\wd0}
+        \copy1\penalty19\unpenalty\peek\unskip\peek
+        \setbox2=\hbox{\unhcopy1\penalty19\unpenalty\peek\unskip\peek}
+        \typeout{PFX:unpacked=\number\wd2}
+        Z
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:node=0/0/0", "PFX:node=0/0/0", "PFX:packed=688129",
+            "PFX:node=0/0/0", "PFX:node=0/0/0",
+            "PFX:node=196608/0/0", "PFX:node=0/0/0", "PFX:unpacked=491521"
+        ])
+    }
+
     // Widths and break positions from reference LaTeX, article, 10 pt.
     func testItalicCorrectionIsDiscardedAtAnInterwordBreak() throws {
         for end in [#"\textit{and }"#, #"\textit{and\hskip4pt}"#, #"\textit{and} "#,
