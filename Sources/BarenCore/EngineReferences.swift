@@ -95,7 +95,11 @@ extension EngineJob {
         return key
     }
 
-    func defineLabel(at source: SourcePoint) throws {
+    var hasLabelHook: Bool { document && hookRegistry["label"]?.hasContributions == true }
+
+    // Math is scanned before its box exists. Return its zero-width nodes
+    // to that list so the selected style and actual shipout own them.
+    func defineLabel(at source: SourcePoint, mathNode: ((DeferredMathOperation) -> Void)? = nil) throws {
         let key = try referenceKey()
         try observePDFDestinationFeature(.target, at: source)
         let level = scanningInternalVerticalList && verticalBoxLevels.last?.packingNodes == true
@@ -106,12 +110,15 @@ extension EngineJob {
             if document {
                 let vbox = verticalBoxLevels.last.flatMap { $0.packingNodes ? $0.group : nil }
                 let math = innerMathList != nil ? horizontalBoxGroups.keys.max() : nil
-                if let depth = [vbox, math, storedBoxGroups.keys.max(), measuredGroups.keys.max()]
+                let choice = mathNode == nil ? nil : groups.lastIndex { $0.kind == .mathChoice }.map { $0 + 1 }
+                if let depth = [vbox, math, choice, storedBoxGroups.keys.max(), measuredGroups.keys.max()]
                     .compactMap({ $0 }).max() {
                     refs.labelsInOpenBoxes[depth, default: []].append(key)
                 }
             }
-            if let level {
+            if let mathNode {
+                mathNode(.destination(key))
+            } else if let level {
                 verticalBoxLevels[level].nodes.append(.destination(key, source))
             } else {
                 emit(document ? .inlineAnchor(key, source) : .anchor(key, source))
@@ -177,8 +184,12 @@ extension EngineJob {
                                                      target: capture("@currentHref"), extra: capture("@kernel@reserved@label@data"),
                                                      occurrence: occurrence)
         if let id = try fileOperation(.label(auxiliaryStream(), key, record), immediate: false, at: source,
-                                      emitNode: level == nil), let level {
-            verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: false, source))
+                                      emitNode: level == nil && mathNode == nil) {
+            if let mathNode {
+                mathNode(.stream(id: id, savesPosition: false))
+            } else if let level {
+                verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: false, source))
+            }
         }
     }
 
