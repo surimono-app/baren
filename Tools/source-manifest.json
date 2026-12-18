@@ -2374,8 +2374,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalAdjustments.swift",
-      "bytes": 7826,
-      "sha256": "a33f18c2bd4c02301bce462d6d2a555aeca2cd56dde11ab15ce0dca213ea78b6",
+      "bytes": 7758,
+      "sha256": "2058edc8d77c78e732a56513359eacb4a6a00d1b286a258d654d9d78be3f8675",
       "mode": "100644"
     },
     {
@@ -7048,8 +7048,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/OuterParagraphAdjustmentTests.swift",
-      "bytes": 27614,
-      "sha256": "f5ada3a5b68f099a351889723e2c0a4d4922e6d022e7a13c873d63b3d35e8be9",
+      "bytes": 29366,
+      "sha256": "d565abb3dfa6e3a75683ee3b3511e98bf7d76f334ffda0d0a699516539b42ecc",
       "mode": "100644"
     },
     {

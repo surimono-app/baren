@@ -321,6 +321,39 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
         XCTAssertEqual(texts(document).joined(), "AgBgCgDg")
     }
 
+    func testAdjustmentEventKeepsItsCompactFormAndTheOrderOfMixedLists() throws {
+        let input = #"""
+        \documentclass{probe}\begin{document}
+        \noindent A\vadjust{}\vadjust{\penalty11\penalty22}B%
+        \vadjust{\penalty33\penalty44\vskip2pt\mark{m}\penalty55}C\par
+        \end{document}
+        """#
+        let files = ["main.tex": input, "probe.cls": initial]
+        let result = try EngineJob(project: ProjectInputs(files: files), fontProfile: .computerModern).run("main.tex")
+        let adjustments = result.events.filter {
+            switch $0 {
+            case .outerParagraphAdjustment, .outerParagraphMaterial: return true
+            default: return false
+            }
+        }
+        guard adjustments.count == 3,
+              case .outerParagraphAdjustment(let emptyID, let empty, _) = adjustments[0],
+              case .outerParagraphAdjustment(let plainID, let plain, _) = adjustments[1],
+              case .outerParagraphMaterial(let mixedID, let nodes, _) = adjustments[2] else {
+            return XCTFail("Expected empty and penalty-only adjustments before the mixed list")
+        }
+        XCTAssertEqual(Set([emptyID, plainID, mixedID]).count, 3)
+        XCTAssertTrue(empty.isEmpty)
+        XCTAssertEqual(plain, [11, 22])
+        guard nodes.count == 5, case .penalty(33) = nodes[0], case .penalty(44) = nodes[1],
+              case .glue(let skip) = nodes[2], case .mark(let mark, _) = nodes[3], case .penalty(55) = nodes[4] else {
+            return XCTFail("A penalty prefix, mark or trailing penalty disappeared or moved")
+        }
+        XCTAssertEqual(skip.widthSP, 2 * 65_536)
+        XCTAssertEqual(mark.number, 0)
+        XCTAssertEqual(mark.tokens.map(\.symbol.notation), ["m"])
+    }
+
     func testNativeMaterialKeepsUnselectedPenaltyAndConsumesTheSelectedBreak() throws {
         let job = EngineJob(project: try ProjectInputs(files: [
             "main.tex": source("multiple-penalties"), "probe.cls": initial

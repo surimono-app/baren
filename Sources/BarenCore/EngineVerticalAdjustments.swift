@@ -74,32 +74,37 @@ extension EngineJob {
             packedVerticalAdjustments[box.id] = nodes
             emit(.packedVerticalAdjustment(box.id, point))
         } else {
-            var penalties: [Int64] = []
-            var material: [OuterAdjustmentNode]?
-            for node in nodes {
-                switch node {
-                case let .penalty(value):
-                    if material == nil { penalties.append(value) }
-                    else { material?.append(.penalty(value)) }
-                case let .glue(glue, nil):
-                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
-                    material?.append(.glue(glue))
-                case let .mark(mark, source):
-                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
-                    material?.append(.mark(mark, source))
-                case let .box(child) where child.canBeAdjustmentSpacer:
-                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
-                    knownBoxMaterials[child.material] = child
-                    material?.append(.spacer(StoredBoxSnapshot(box: child)))
-                case let .rule(nil, 0, 0, source):
-                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
-                    material?.append(zeroHeightAdjustmentRule(at: source))
-                default:
-                    throw fail("Outer paragraph vertical adjustments support only penalties and plain glue, marks, empty spacers or zero-height running rules", at: point)
-                }
+            emit(try outerAdjustmentEvent(box.id, nodes, at: point))
+        }
+    }
+
+    // Empty and penalty-only lists have a compact public event. Once
+    // any other material appears, preserve the entire list in order.
+    private func outerAdjustmentEvent(_ id: Int, _ nodes: [PackedVerticalNode],
+                                      at point: SourcePoint) throws -> EngineEvent {
+        var penalties: [Int64] = []
+        for node in nodes {
+            guard case let .penalty(value) = node else {
+                let material = try nodes.map { try outerAdjustmentNode($0, at: point) }
+                return .outerParagraphMaterial(id, material, point)
             }
-            if let material { emit(.outerParagraphMaterial(box.id, material, point)) }
-            else { emit(.outerParagraphAdjustment(box.id, penalties: penalties, point)) }
+            penalties.append(value)
+        }
+        return .outerParagraphAdjustment(id, penalties: penalties, point)
+    }
+
+    private func outerAdjustmentNode(_ node: PackedVerticalNode, at point: SourcePoint) throws -> OuterAdjustmentNode {
+        switch node {
+        case let .penalty(value): return .penalty(value)
+        case let .glue(glue, nil): return .glue(glue)
+        case let .mark(mark, source): return .mark(mark, source)
+        case let .box(child) where child.canBeAdjustmentSpacer:
+            knownBoxMaterials[child.material] = child
+            return .spacer(StoredBoxSnapshot(box: child))
+        case let .rule(nil, 0, 0, source):
+            return zeroHeightAdjustmentRule(at: source)
+        default:
+            throw fail("Outer paragraph vertical adjustments support only penalties and plain glue, marks, empty spacers or zero-height running rules", at: point)
         }
     }
 
