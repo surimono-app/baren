@@ -292,7 +292,7 @@ extension EngineJob {
         let oldCustom = isRunningNativeCustomOutput
         let firstFieldBox = nextStoredBoxID
         let oldFontParameters = fontParameters
-        let oldHyphenCharacters = fontHyphenCharacters
+        let oldHyphenation = outputFontHyphenation
         let oldEmittedHyphenation = emittedFontHyphenation
         pageProbe = measurement
         pageProbeIndex = eventStart
@@ -397,7 +397,7 @@ extension EngineJob {
             }
         }
         let restored = saved[scopeDepth - 1]
-        guard fontHyphenCharacters == oldHyphenCharacters else {
+        guard outputFontHyphenation.preserves(oldHyphenation) else {
             throw fail("Persistent font changes in live running material are unsupported")
         }
         // A family setup can run on the first use of a font in a field.

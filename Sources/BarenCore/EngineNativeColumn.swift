@@ -334,7 +334,7 @@ extension EngineJob {
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldState = state
-        let oldHyphenCharacters = fontHyphenCharacters
+        let oldHyphenation = outputFontHyphenation
         pageProbe = column.layouts.measurement
         pageProbeIndex = firstEvent
         isMeasuringNativeColumn = true
@@ -425,7 +425,7 @@ extension EngineJob {
               state.font.selections == oldState.font.selections,
               saved[scope.depth].font.hasSameNativeOutputState(as: oldState.font),
               state.spaceFactorCodes == oldState.spaceFactorCodes,
-              fontHyphenCharacters == oldHyphenCharacters else {
+              outputFontHyphenation.preserves(oldHyphenation) else {
             throw fail("Persistent layout changes in a native column helper are unsupported", at: source)
         }
         // Physical output owns its own execution/measurement contexts. The

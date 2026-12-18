@@ -641,6 +641,53 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testFirstUseOfATinyFontInsideCustomOutputRetainsTheDefaultHyphen() throws {
+        let doc = try compile(#"\noindent A\newpage\noindent B"#, routine: #"""
+        \setbox0=\hbox{\fontsize{5}{6}\selectfont\typeout{SLOT=\the\hyphenchar\font}X}%
+        \shipout\vbox{\box0\unvbox255}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SLOT=") }, ["SLOT=45", "SLOT=45"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["XA", "XB"])
+        XCTAssertEqual(doc.pages.map { $0.runs.first?.sizeSP }, [327680, 327680])
+        XCTAssertEqual(doc.pages.map { $0.runs.last?.sizeSP }, [655360, 655360])
+    }
+
+    func testRunningHeadAndColumnHelperKeepNewTinyFontAvailableToBodyText() throws {
+        let label = #"\fontsize{5}{6}\selectfont\typeout{PFX:S=\the\hyphenchar\font}Z"#
+        let header = #"\def\ps@fields{\ps@empty\def\@oddhead{\#(label)\hfil}\let\@evenhead\@oddhead}\pagestyle{fields}"#
+        let wrapper = #"\let\saved\@makecol\def\@makecol{\saved\setbox\@outputbox\vbox{\hbox{\#(label)}\box\@outputbox}}"#
+        for setup in [header, wrapper] {
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \#(setup)
+            \begin{document}
+            \noindent A\newpage\noindent B\newpage
+            {\noindent \fontsize{5}{6}\selectfont\typeout{PFX:body=\the\hyphenchar\font}C\par}
+            \noindent D\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:S=45", "PFX:S=45", "PFX:body=45", "PFX:S=45"])
+            XCTAssertEqual(doc.pages.map { $0.runs.first { $0.text == "Z" }?.sizeSP }, [327680, 327680, 327680])
+            XCTAssertEqual(doc.pages.last?.runs.first { $0.text == "C" }?.sizeSP, 327680)
+            XCTAssertEqual(doc.pages.last?.runs.first { $0.text == "D" }?.sizeSP, 655360)
+        }
+    }
+
+    func testOnlyNewlyLoadedFontsCanAddAnExplicitDefaultHyphenSlot() {
+        let known = FontInstance(name: "cmr10", size: 655360)
+        let new = FontInstance(name: "cmr5", size: 327680)
+        let initial = OutputFontHyphenation(physical: [known], slots: [:])
+        let acquired = OutputFontHyphenation(physical: [known, new], slots: [new: 45])
+        XCTAssertTrue(acquired.preserves(initial))
+        XCTAssertFalse(initial.preserves(acquired))
+        XCTAssertFalse(OutputFontHyphenation(physical: [known], slots: [known: 45]).preserves(initial))
+        XCTAssertFalse(OutputFontHyphenation(physical: [known], slots: [new: 45]).preserves(initial))
+        XCTAssertFalse(OutputFontHyphenation(physical: [known, new], slots: [new: -1]).preserves(initial))
+        XCTAssertFalse(OutputFontHyphenation(physical: [known, new], slots: [new: -1]).preserves(acquired))
+    }
+
     func testCustomOutputRestoresFloatSkipsButKeepsGlobalInsertionChanges() throws {
         let setup = #"\holdinginserts=0\relax\@fptop=2pt\relax"#
         let body = #"\noindent A\write16{PFX:w:\the\holdinginserts:\number\@fptop}\newpage"#

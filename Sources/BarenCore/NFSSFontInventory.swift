@@ -1,3 +1,26 @@
+/// Native output can request a size for the first time. NFSS may
+/// explicitly initialize its hyphen slot to the existing default of 45.
+/// Retain that acquisition; no old instance may change its policy.
+struct OutputFontHyphenation {
+    let physical: Set<FontInstance>
+    let slots: [FontInstance: Int]
+
+    func preserves(_ before: Self) -> Bool {
+        if slots == before.slots { return true }
+        guard before.slots.allSatisfy({ slots[$0.key] == $0.value }) else { return false }
+        return slots.allSatisfy { font, slot in
+            before.slots[font] != nil ||
+                (slot == 45 && !before.physical.contains(font) && physical.contains(font))
+        }
+    }
+}
+
+extension EngineJob {
+    var outputFontHyphenation: OutputFontHyphenation {
+        OutputFontHyphenation(physical: nfssFonts.physical, slots: fontHyphenCharacters)
+    }
+}
+
 /// Physical fonts seen by the job and the NFSS body selectors proven
 /// to refer to them. A child job inherits the current values by copy.
 /// Local selector validity stays on TeXState's save stack.
