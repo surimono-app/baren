@@ -393,7 +393,7 @@ struct ParagraphLayout {
             width: paragraphParameters.paragraphMeasureSP ?? measure)
     }
     private var displayAlignmentIndent: Int64?
-    private var displayParagraph: (horizontal: Bool, width: Int64?, line: LineMeasure)?
+    private var displayParagraph: DisplayParagraph?
     private var paragraphIndent: Int64 = 0
     private var centered = false
     private var listSpacing: [TeXGlue] = []
@@ -1531,9 +1531,7 @@ struct ParagraphLayout {
                 try consume(.indent(true, point))
                 if let bracketWidth { appendGap(bracketWidth, at: point) }
             }
-            let wasHorizontal = horizontalMode
-            let width = try flush(beforeDisplay: true)
-            displayParagraph = (wasHorizontal, width, currentDisplayLine)
+            displayParagraph = try prepareDisplayParagraph()
         case let .beginDisplayAlignment(_, indent, point):
             guard displayAlignmentIndent == nil else { throw EngineDiagnostic(point: point, reason: "Nested display alignment") }
             // TeX starts an empty indented paragraph when $$ is encountered
@@ -1978,20 +1976,20 @@ struct ParagraphLayout {
         pendingIO[page, default: []].append(contentsOf: math.deferredOperationIDs)
     }
 
+    private mutating func prepareDisplayParagraph() throws -> DisplayParagraph {
+        let horizontal = horizontalMode
+        let width = try flush(beforeDisplay: true)
+        return DisplayParagraph(horizontal: horizontal, width: width, line: currentDisplayLine)
+    }
+
     private mutating func placeMath(_ source: String, at point: SourcePoint, skips: DisplaySkips? = nil,
                                     parameters: MathParameters = .standard) throws {
-        let startedInHorizontalMode: Bool
-        let lastWidth: Int64?
-        let line: LineMeasure
+        let paragraph: DisplayParagraph
         if let prepared = displayParagraph {
-            line = prepared.line
-            startedInHorizontalMode = prepared.horizontal
-            lastWidth = prepared.width
+            paragraph = prepared
             displayParagraph = nil
         } else {
-            startedInHorizontalMode = horizontalMode
-            lastWidth = try flush(beforeDisplay: true)
-            line = currentDisplayLine
+            paragraph = try prepareDisplayParagraph()
         }
         try insertVerticalPenalty(penalties.beforeDisplay)
         if skips == nil, recordsNativeColumnNodes {
@@ -2004,8 +2002,8 @@ struct ParagraphLayout {
         catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
         try ensurePage()
         let lowerLimit = min(paperHeight, top - firstBaselineOffset + textHeight)
-        let displayMeasure = parameters.displayWidthOverrideSP ?? line.widthSP
-        let displayIndent = parameters.displayIndentOverrideSP ?? line.indentSP
+        let displayMeasure = parameters.displayWidthOverrideSP ?? paragraph.line.widthSP
+        let displayIndent = parameters.displayIndentOverrideSP ?? paragraph.line.indentSP
         let displayLeft = left + displayIndent
         let row: DisplayMathRow
         do {
@@ -2019,42 +2017,23 @@ struct ParagraphLayout {
             throw EngineDiagnostic(point: point, reason: "Display formula glue outside the supported range")
         }
         let firstHeight = row.firstHeight
-        var baseline = bodyPosition.y + firstHeight
-        var below: TeXGlue?
+        var baseline: Int64
+        let below: TeXGlue?
         if let skips {
-            let quad = textFaces.regular.quad(at: size) ?? 0
-            // An empty horizontal list has TeX's -max_dimen pre-display size.
-            let emptyHorizontalList = startedInHorizontalMode && lastWidth == nil
-            let bracketLine = startedInHorizontalMode ? nil : parameters.verticalBracketWidthSP
-            let precedingWidth = lastWidth ?? bracketLine.map { $0 + paragraphIndent } ?? paragraphIndent
-            let short = !row.leftNumber && (emptyHorizontalList || displayIndent + row.formulaOffset > precedingWidth + 2 * quad)
-            let aboveGlue = row.leadingNumber != nil ? nil : ((short ? skips.aboveShort : skips.above) ?? TeXGlue())
-            let above = aboveGlue?.widthSP ?? 0
-            if hasBody, let aboveGlue {
-                try bodyPosition.spacing.addFlex(of: aboveGlue)
-                if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(aboveGlue)) }
+            let spacing = paragraph.spacing(for: row, skips: skips, displayIndent: displayIndent,
+                                            paragraphIndent: paragraphIndent,
+                                            bracketWidth: parameters.verticalBracketWidthSP,
+                                            quad: textFaces.regular.quad(at: size) ?? 0)
+            if hasBody, let above = spacing.above {
+                try bodyPosition.spacing.addFlex(of: above)
+                if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(above)) }
             }
-            below = (short ? skips.belowShort : skips.below) ?? TeXGlue()
-            if (lastWidth != nil || emptyHorizontalList), let prev = bodyPosition.previousLine {
-                let pending = lastWidth == nil ? prev.paragraphSkip : 0
-                baseline = prev.baseline + pending + above
-                    + interline.distance(previousDepth: prev.depth, height: firstHeight)
-            } else if emptyHorizontalList || lastWidth != nil {
-                // An empty horizontal list or a pre-display break leaves the
-                // formula as the first real box on this page.
-                baseline = firstBaseline(height: firstHeight)
-            } else {
-                // A display encountered in vertical mode first opens a paragraph.
-                // Its zero-height indent box consumes a line even when parindent is zero.
-                var emptyBaseline = bodyPosition.y
-                if let prev = bodyPosition.previousLine {
-                    // LaTeX's vertical-mode \[ inserts \nointerlineskip
-                    // followed by an invisible box .6\linewidth wide.
-                    let distance = bracketLine == nil ? interline.distance(previousDepth: prev.depth, height: 0) : prev.depth
-                    emptyBaseline = prev.baseline + prev.paragraphSkip + distance
-                }
-                baseline = emptyBaseline + above + interline.distance(previousDepth: 0, height: firstHeight)
-            }
+            baseline = spacing.baseline(height: firstHeight, firstBaseline: firstBaseline(height: firstHeight),
+                                        position: bodyPosition, interline: interline)
+            below = spacing.below
+        } else {
+            baseline = bodyPosition.y + firstHeight
+            below = nil
         }
         baseline += bodyPosition.spacing.width
         let math = row.box
@@ -2076,7 +2055,6 @@ struct ParagraphLayout {
             try appendDisplayMathBox(tag, x: displayLeft + displayMeasure - tag.widthSP, baseline: baseline,
                                      precedingPenalty: 10_000, at: point)
             lastDepth = tag.descentSP
-            below = nil
         }
         horizontalMode = true
         resumesAfterDisplay = skips != nil
