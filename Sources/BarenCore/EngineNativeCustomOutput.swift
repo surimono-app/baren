@@ -229,6 +229,11 @@ extension EngineJob {
                  .fontHyphenation, .textFontParameter, .spaceFactorCodes, .outputParameter, .floatGlue,
                  .pageNumber, .restorePageCounter, .pdfMedia, .directShipout:
                 break
+            case .pageNumberFormat:
+                // A protected write locally relaxes the page representation
+                // and restores it before the deferred write ships. The caller
+                // still checks the output group's final format against entry.
+                break
             case .hyphenationExceptions, .languageHyphenationExceptions:
                 throw fail("Hyphenation table changes in a custom native output routine are unsupported")
             case .thisPageStyle, .namedPageStyleOverride, .onceHeadError, .classRunningHead(_, once: true),
