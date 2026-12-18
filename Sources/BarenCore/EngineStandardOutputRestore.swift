@@ -1,6 +1,10 @@
 // Reset patterns derived from amsclass.dtx and amsmath.dtx retain
 // LPPL-1.3c-or-later. See Notices/LaTeX-command-format.md.
+// Line-number reset patterns adapted from lineno under LPPL-1.3c-or-later.
+// See Notices/Line-number-output.md.
 import BarenParagraph
+
+enum LocalParagraphReset: Sendable { case equations, lineNumbers, numberedEquations }
 
 private struct StandardOutputPersistentLayout: Equatable {
     let dimensions: [String: Int64]
@@ -44,34 +48,55 @@ extension EngineJob {
         return try hasKernelMeaning(controlToken(name), named: name)
     }
 
-    // The additional equation reset is live code: the token recognizer
+    private func hasLocalLineNumberReset() throws -> Bool {
+        guard ["iftrue", "iffalse"].contains(primitiveName(controlToken("ifLineNumbers")) ?? ""),
+              primitiveName(controlToken("@@@par")) == "par",
+              ["ifx", "fi"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+              standardOutputMacroSymbols(getMeaning(controlToken("LineNumbersfalse"))) ==
+                [.control("let"), .control("ifLineNumbers"), .control("iffalse")],
+              let reset = standardOutputMacroSymbols(getMeaning(controlToken("nolinenumbers"))) else { return false }
+        return reset == (try Self.standardOutputFontSymbols(
+            #"\LineNumbersfalse\let\@@par\@@@par"#
+            + #"\ifx\@par\linenumberpar\let\@par\@@@par\fi"#
+            + #"\ifx\par\linenumberpar\let\par\@@@par\fi"#))
+    }
+
+    // The local paragraph reset is live code: the token recognizer
     // only establishes which controls it can change. All assignments still
     // run inside the standard output group.
-    func hasLocalEquationReset() throws -> Bool {
+    func localParagraphReset() throws -> LocalParagraphReset? {
         guard let stock = standardOutputMacroSymbols(try Self.kernelControlMeaning("@arrayparboxrestore")),
               let actual = standardOutputMacroSymbols(getMeaning(controlToken("@arrayparboxrestore"))),
               state.globalDefinitions == 0, !assignmentPrefixes.contains(.global), afterAssignmentToken == nil,
               isOriginalPrimitive(controlToken("let")), isOriginalPrimitive(controlToken("def")),
-              isOriginalPrimitive(controlToken("iffalse")) else { return false }
+              isOriginalPrimitive(controlToken("iffalse")) else { return nil }
         let suffix = try Self.standardOutputFontSymbols(
             #"\ingather@false\inalign@false\default@tag"#
             + #"\let\spread@equation\@spread@equation\let\reset@equation\@empty"#
             + #"\def\print@eqnum{\tagform@\theequation}\def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}"#)
-        guard actual == stock + suffix else { return false }
+        var expected = stock
+        if actual != stock + suffix {
+            // lineno prepends this test with or without amsmath. The
+            // interpreter still executes it in the live output group.
+            guard state.lineNumberOutputAt != nil, try hasLocalLineNumberReset() else { return nil }
+            expected = try Self.standardOutputFontSymbols(#"\ifLineNumbers\nolinenumbers\fi"#) + stock
+            if actual == expected { return .lineNumbers }
+        }
+        guard actual == expected + suffix else { return nil }
         for (name, lhs, rhs) in [("ingather@false", "ifingather@", "iffalse"),
                                  ("inalign@false", "ifinalign@", "iffalse"),
                                  ("default@tag", "tag", "dft@tag")] {
             let expected: [TeXSymbol] = [.control("let"), .control(lhs), .control(rhs)]
-            guard standardOutputMacroSymbols(getMeaning(controlToken(name))) == expected else { return false }
+            guard standardOutputMacroSymbols(getMeaning(controlToken(name))) == expected else { return nil }
         }
-        return true
+        return expected == stock ? .equations : .numberedEquations
     }
 
     // Running text has already been packed. A local equation or tolerance
     // assignment may change the text produced by an arbitrary head or foot.
     // For a one-page override inspect the command chosen for *that* page,
     // including aliases, instead of the class's ordinary running fields.
-    private func checkResetRunningMaterial(changed: Bool, localEquations: Bool) throws {
+    private func checkResetRunningMaterial(changed: Bool, localReset: LocalParagraphReset?) throws {
         guard let context = standardOutputPageContext else {
             throw fail("Missing physical page during paragraph reset")
         }
@@ -84,7 +109,7 @@ extension EngineJob {
                   packed.indexed == (try hasIndexedRunningHeads()),
                   packed.indexed || engineProfile.isJapanese,
                   packed.classHeadID == state.classHeadID,
-                  packed.localEquations == changed, packed.localEquations == localEquations,
+                  (packed.localReset != nil) == changed, packed.localReset == localReset,
                   packed.sloppy == (try runningSloppyReset()) else {
                 throw fail("Running material changed after page packaging")
             }
@@ -92,7 +117,7 @@ extension EngineJob {
         }
         guard changed || directSloppy || context.usesIndexedSize else { return }
         if let request = transition.styleOverride {
-            guard !changed || localEquations else {
+            guard !changed || localReset != nil else {
                 throw fail("A live array paragraph reset with nonstandard running material is unsupported")
             }
             if request.resetsTopSkip {
@@ -121,8 +146,8 @@ extension EngineJob {
     func executeStandardOutputParagraphReset(selector: String?) throws -> String? {
         var finalSelector = selector
         let changed = try !hasKernelMeaning(controlToken("@arrayparboxrestore"), named: "@arrayparboxrestore")
-        let localEquations = try changed && hasLocalEquationReset()
-        try checkResetRunningMaterial(changed: changed, localEquations: localEquations)
+        let localReset = try changed ? localParagraphReset() : nil
+        try checkResetRunningMaterial(changed: changed, localReset: localReset)
         // Only local paragraph settings can be discarded with the output
         // group. A global update must not leave the engine and the suspended
         // page builder with different settings for subsequent paragraphs.
@@ -180,9 +205,9 @@ extension EngineJob {
             }
         }
         if changed {
-            if localEquations {
-                guard try hasLocalEquationReset() else {
-                    throw fail("The equation reset changed while preparing the standard page")
+            if let localReset {
+                guard try localParagraphReset() == localReset else {
+                    throw fail("The paragraph reset changed while preparing the standard page")
                 }
             }
             guard (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
@@ -196,7 +221,7 @@ extension EngineJob {
                 }
             }
         }
-        try checkResetRunningMaterial(changed: changed, localEquations: localEquations)
+        try checkResetRunningMaterial(changed: changed, localReset: localReset)
         events.removeSubrange(eventStart..<events.count)
         return finalSelector
     }

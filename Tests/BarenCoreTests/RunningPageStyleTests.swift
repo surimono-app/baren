@@ -111,7 +111,7 @@ final class RunningPageStyleTests: XCTestCase {
 
     func testPackedAndBlankPagesPreserveTheCorrectResetProtocol() {
         var style = RunningPageStyle()
-        let reset = RunningFieldReset(classHeadID: 7, indexed: false, localEquations: false, sloppy: .standard)
+        let reset = RunningFieldReset(classHeadID: 7, indexed: false, localReset: nil, sloppy: .standard)
         let packed = RunningPageMaterial(fieldReset: reset, header: BarenPage(widthSP: 100, heightSP: 120))
         XCTAssertTrue(transition(style).usesLiveEmptyFields)
         style.select(.plain)

@@ -606,7 +606,7 @@ extension EngineJob {
         // The equation reset is executed while packing only the indexed
         // fields. A late replacement must not inspect the caller's values
         // or run side effects before the standard output check rejects it.
-        if try hasLocalEquationReset() {
+        if try localParagraphReset() != nil {
             throw fail("A live array paragraph reset with nonstandard running material is unsupported")
         }
         if let id = liveRegularFieldID { return id }
