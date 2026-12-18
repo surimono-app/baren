@@ -11,6 +11,66 @@ final class MathFontIdentifierTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    private func latexSymbolProject(_ body: String, declarations: String = "") throws -> PortableProject {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = #"""
+        \documentclass{article}\usepackage{latexsym}\pagestyle{empty}
+        \#(declarations)
+        \begin{document}
+        \#(body)
+        \end{document}
+        """#
+        try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+        return try Baren.portableProject(entry: "main.tex", root: root, texmf: ReferenceTeX.current.distribution(),
+                                         fontProfile: .computerModern)
+    }
+
+    func testUnusedSymbolFamilyInstallsActualMetricsInAllThreeRegisters() throws {
+        // Values from the unmodified latexsym package and its ulasy.fd.
+        for (declaration, name, widths, quad) in [
+            ("", "lasy10", "489701,368277,299465", "655361"),
+            (#"\SetSymbolFont{lasy}{normal}{U}{lasy}{b}{n}"#, "lasyb10", "511545,368277,299465", "753660")
+        ] {
+            let project = try latexSymbolProject(#"""
+            \noindent $A_{2}$
+            \typeout{LS:\fontname\textfont\symlasy/\fontname\scriptfont\symlasy/\fontname\scriptscriptfont\symlasy}
+            \typeout{LS:\number\fontcharwd\textfont\symlasy50,\number\fontcharwd\scriptfont\symlasy50,%
+            \number\fontcharwd\scriptscriptfont\symlasy50}
+            \typeout{LS:\number\fontdimen6\textfont\symlasy/\the\skewchar\textfont\symlasy}
+            \typeout{LS:\iffontchar\textfont\symlasy50Y\else N\fi/\iffontchar\scriptfont\symlasy65Y\else N\fi}
+            """#, declarations: declaration)
+            let inputs = try XCTUnwrap(project.distributionFiles)
+            XCTAssertTrue(inputs.contains("ulasy.fd"))
+            XCTAssertEqual(Set(inputs.filter { $0.hasSuffix(".tfm") }), [name + ".tfm", "lasy7.tfm", "lasy5.tfm"])
+            let replay = try Baren.compileProject(entry: project.entry, files: project.files,
+                byteFiles: project.byteFiles ?? [:], origins: project.origins, distributionFiles: inputs, fontProfile: .computerModern)
+            XCTAssertEqual(replay.document.messages.filter { $0.hasPrefix("LS:") }, [
+                "LS:\(name)/lasy7/lasy5", "LS:\(widths)", "LS:\(quad)/-1", "LS:Y/N"
+            ])
+            XCTAssertEqual(replay.document.pages.flatMap(\.runs).map(\.text).joined(), "A2")
+        }
+    }
+
+    func testLasyMetricsDoNotSubstituteForMissingGlyphsOrChangedShapes() throws {
+        XCTAssertThrowsError(try latexSymbolProject(#"$\Box$"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable math font for family"), String(describing: $0))
+        }
+        for (escape, diagnostic) in [
+            (#"\expandafter\let\expandafter\L\the\textfont\symlasy {\L 2}"#, "Unavailable physical text font: lasy10"),
+            (#"\textfont0=\textfont\symlasy $A$"#, #"Unsupported control sequence \textfont"#)
+        ] {
+            XCTAssertThrowsError(try latexSymbolProject("$A$" + escape)) {
+                XCTAssertTrue(String(describing: $0).contains(diagnostic), String(describing: $0))
+            }
+        }
+        let replacement = #"\DeclareFontFamily{U}{lasy}{}\DeclareFontShape{U}{lasy}{m}{n}{<->cmr10}{}"#
+        XCTAssertThrowsError(try latexSymbolProject("$A$", declarations: replacement)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported LASY font declaration"), String(describing: $0))
+        }
+    }
+
     func testLocalTextFamilyChangesMathGlyphsButNotScriptFontsOrLaterFormulas() throws {
         let result = try compile(#"""
         \def\done{\typeout{DONE}}{\ttfamily$\fam0\afterassignment\done\textfont0=\font

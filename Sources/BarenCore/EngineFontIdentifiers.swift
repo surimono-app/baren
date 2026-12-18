@@ -81,6 +81,13 @@ extension EngineJob {
     // every@math@size. Reading a register later must be side-effect free.
     func registerMathFontIdentifiers(_ layout: MathLayout, parameters: MathParameters, only: Int? = nil) throws {
         guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives else { return }
+        // A real .fd can execute commands. Read it before taking a
+        // snapshot so any completed assignments survive registration.
+        if parameters.usesComputerModern, parameters.familyFaces.contains(where: { index, face in
+            (only == nil || index == only) && (4...15).contains(index) && Self.isLaTeXSymbolFace(face)
+        }) {
+            try readLatinFontFamily("U", "lasy")
+        }
         // Publish names and selector hints only after all requested
         // families and sizes have resolved within both limits.
         var staged = fontIdentifiers
@@ -100,7 +107,7 @@ extension EngineJob {
                 // substitution targets. The compact math path uses the same
                 // resolved instances as mathFamilySelection.
                 guard parameters.declaredFonts[face] == nil else { continue }
-                let physical = try layout.font(family: family, style: style)
+                let physical = try inspectedMathFont(layout, family: family, face: face, style: style)
                 let font = FontInstance(name: physical.name, size: physical.size)
                 let size = face == FontIdentifiers.stockExtensionFace ? layout.requestedSize(style) : physical.size
                 let selector = face + "/" + nfssSizeString(size)
