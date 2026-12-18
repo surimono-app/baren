@@ -124,7 +124,7 @@ struct ParagraphLayout {
     // it was dropped at the top of the page. A returned custom list may
     // have additional material that has not been modeled as a source node.
     var standardVerticalPenalty: Int64? {
-        guard !horizontalMode, !nativeSource.hasPending, nativeOutputReturnGeneration == 0 else { return nil }
+        guard !horizontalMode, !nativeSource.hasPending, returnedOutput.generation == 0 else { return nil }
         return verticalTail.observed.standardPenalty
     }
 
@@ -176,9 +176,7 @@ struct ParagraphLayout {
     var needsLiveColumnStart: (() throws -> Bool)?
     var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> Void) throws -> Void)?
     var applyNativeCustomOutput: ((NativeColumnMaterial) throws -> NativeCustomOutput)?
-    private var returnedOutputContributions: [NativeOutputContribution] = []
-    private var returnedOutputContributionIndex = 0
-    private var nativeOutputReturnGeneration = 0
+    private var returnedOutput = ReturnedOutputContributions()
     private var nativeSource = NativeSourceContributions()
     private var processedNativeSourceSpacing = false
     var hasPendingNativeSourceContributions: Bool {
@@ -2659,7 +2657,7 @@ struct ParagraphLayout {
             if PageBreakCost.requiresSpecialOutput(penalty), let note = columnFootnotes.last, note.splitAfterBox != nil {
                 throw EngineDiagnostic(point: note.source, reason: "Special output penalty after a split insertion is unsupported")
             }
-            let generation = nativeOutputReturnGeneration
+            let generation = returnedOutput.generation
             let prefix = pendingSpacing.prefix(holdingLastKern: atGlue)
             var cut = currentCut()
             if prefix.excludesLastKern, recordsNativeColumnNodes, case .kern? = nativeColumnNodes.last {
@@ -2692,7 +2690,7 @@ struct ParagraphLayout {
             // material ahead of it, build_page examines that same node again
             // after the returned prefix and composed suffix. A selected real
             // penalty has already become inf_penalty and is not reconsidered.
-            if selectedHere || generation == nativeOutputReturnGeneration || (atGlue && !pendingSpacing.canBreakAtGlue) {
+            if selectedHere || generation == returnedOutput.generation || (atGlue && !pendingSpacing.canBreakAtGlue) {
                 return selectedHere
             }
         }
@@ -3504,16 +3502,8 @@ struct ParagraphLayout {
             clearPageHistory()
             needPage = true
             if let customOutput, !customOutput.returnedMaterial.isEmpty {
-                nativeOutputReturnGeneration += 1
-                let retainedSuffix = customOutput.contributionSuffix ?? []
+                try returnedOutput.prepend(customOutput.returnedMaterial, followedBy: customOutput.contributionSuffix ?? [])
                 for id in remainder.writes { verticalIOFlex.removeValue(forKey: id) }
-                let pending = returnedOutputContributions.count - returnedOutputContributionIndex
-                guard customOutput.returnedMaterial.count + retainedSuffix.count <= 65_536 - pending else {
-                    throw BarenError("Returned native output material limit exceeded")
-                }
-                returnedOutputContributions = customOutput.returnedMaterial + retainedSuffix
-                    + returnedOutputContributions.dropFirst(returnedOutputContributionIndex)
-                returnedOutputContributionIndex = 0
                 previousLine = nil
                 return nil
             }
@@ -5943,17 +5933,14 @@ extension ParagraphLayout {
     // that returns its own box cannot recurse on the Swift call stack.
     private mutating func replayReturnedOutputContributions() throws
         -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
-        guard returnedOutputContributionIndex < returnedOutputContributions.count else { return nil }
+        guard returnedOutput.hasPending else { return nil }
         let wasHorizontal = horizontalMode
         let previousReplay = replayingReturnedOutput
         horizontalMode = false
         replayingReturnedOutput = true
         returnedOutputBreak = nil
         defer { horizontalMode = wasHorizontal; replayingReturnedOutput = previousReplay }
-        while returnedOutputContributionIndex < returnedOutputContributions.count {
-            try JobDeadline.check()
-            let node = returnedOutputContributions[returnedOutputContributionIndex]
-            returnedOutputContributionIndex += 1
+        while let node = try returnedOutput.next() {
             switch node {
             case let .box(box, writes, source):
                 try appendReturnedOutputBox(box, writes: writes, at: source)
@@ -5973,8 +5960,6 @@ extension ParagraphLayout {
                 return next
             }
         }
-        returnedOutputContributions.removeAll(keepingCapacity: true)
-        returnedOutputContributionIndex = 0
         // The source glue or penalty which fired output still follows
         // this material. It provides lookahead for a returned final kern.
         pendingSpacing.contribute()
