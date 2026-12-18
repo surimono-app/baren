@@ -1822,8 +1822,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineGlue.swift",
-      "bytes": 21648,
-      "sha256": "3a9e0f169559ba0d069a0678623a3f66834287603e3054b1481b9db2f0c2fef1",
+      "bytes": 21883,
+      "sha256": "7afdaff0fd034eb658a14d05f674a5c1dacb34a821dc8b79e93acd11bbe9ae31",
       "mode": "100644"
     },
     {
@@ -2499,6 +2499,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/InTextFloatSpacing.swift",
+      "bytes": 3184,
+      "sha256": "49b74f4a3f2554a920929813ae607bce9e8aa4451f455ea84204bc80fb59e03a",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/InterlineGap.swift",
       "bytes": 1058,
       "sha256": "d4ca634d7b9922fb855ad17e642bbe72f546b76d85374aa0524de17f957d5f83",
@@ -2674,8 +2680,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 389262,
-      "sha256": "7cdc5b214ee33986a88577e5043d89534de053ae608cc1198b6fbfd2b4348cf1",
+      "bytes": 387287,
+      "sha256": "f0067f13188169b9097142af0d7f9db606394e28a1402443d196511d332825e8",
       "mode": "100644"
     },
     {
@@ -6318,6 +6324,12 @@
       "path": "Tests/BarenCoreTests/HyphenationExceptionTests.swift",
       "bytes": 2901,
       "sha256": "6c2866423b774532b6261b2fd425e70ac7e0d322c49667cef40530725a3b0bf5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/InTextFloatSpacingTests.swift",
+      "bytes": 5325,
+      "sha256": "8dbe13f844220cfa4671f10501471c517dd27da910a1c07789e7527e9dbca1f8",
       "mode": "100644"
     },
     {

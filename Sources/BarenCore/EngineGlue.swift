@@ -396,6 +396,12 @@ extension EngineJob {
 }
 
 extension TeXGlue {
+    var negatedForVerticalList: Self {
+        Self(widthSP: -widthSP,
+             stretch: .init(amountSP: -stretch.amountSP, order: stretch.order),
+             shrink: .init(amountSP: -shrink.amountSP, order: shrink.order))
+    }
+
     /// Both topskip and splittopskip lose the first box's height from
     /// their natural width. Even a zero-width skip keeps its flexibility.
     func adjustedForFirstBox(height: Int64) -> Self {
