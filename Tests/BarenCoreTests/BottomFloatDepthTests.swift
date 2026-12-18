@@ -663,6 +663,25 @@ final class BottomFloatDepthTests: XCTestCase {
         }
     }
 
+    func testSecondBottomFigureUsesOnlyTheExistingBottomGap() throws {
+        let setup = #"\raggedbottom\topskip=10pt\relax\setcounter{bottomnumber}{2}\renewcommand{\bottomfraction}{.9}"#
+        for option in ["b", "tb", "htb", "!tb", "!htbp"] {
+            let body = #"""
+                \noindent Q\write16{PFX:Q=\thepage}\par
+                \begin{figure}[b]\noindent\rule{0pt}{10pt}X\write16{PFX:X=\thepage}\par\end{figure}
+                \begin{figure}[\#(option)]\noindent\rule{0pt}{10pt}Y\write16{PFX:Y=\thepage}\par\end{figure}
+                \typeout{PFX:post=\thepage/\number\pagegoal}
+                \clearpage\noindent Z\par
+                """#
+            let doc = try compile(body, height: 52, pageSetup: setup)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["QXY", "Z"], option)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                ["PFX:Q=1", "PFX:X=1", "PFX:Y=1", "PFX:post=2/1073741823"], option)
+            let short = try compile(body, height: 47, pageSetup: setup)
+            XCTAssertEqual(short.pages.map { $0.runs.map(\.text).joined() }, ["QX", "Y", "Z"], option)
+        }
+    }
+
     func testSecondBottomFloatIsAdmittedBeforeTheNextReadOrAssignment() throws {
         for profile in [BarenEngineProfile.dvi, .pTeX] {
             for override in [false, true] {

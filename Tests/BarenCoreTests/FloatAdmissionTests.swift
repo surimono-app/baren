@@ -52,6 +52,22 @@ final class FloatAdmissionTests: XCTestCase {
         XCTAssertNil(candidate("!t", spanning: true).waiting())
     }
 
+    func testBottomQueueSkipsTheTopProbeOnlyInTheCurrentColumn() {
+        // The bottom needs 20 + 10 + 3, with no new text gap. A
+        // waiting box still incurs the 8-unit top probe before fallback.
+        let box = candidate("tb", room: 39, bottom: 1, atBottom: true)
+        XCTAssertEqual(box.incoming(natural: 0, inTextHeight: 0), .margin(.bottom(gap: 3)))
+        XCTAssertNil(box.waiting())
+        XCTAssertEqual(candidate("tb", room: 42, bottom: 1, atBottom: true).waiting(), .bottom(gap: 3))
+        // Skipping the top probe also skips a *negative* top gap.
+        XCTAssertEqual(candidate("tb", room: 31, bottom: 1, atBottom: true, textGap: -3)
+            .incoming(natural: 0, inTextHeight: 0), .deferred)
+        XCTAssertEqual(candidate("htb", room: 33, bottom: 1, atBottom: true)
+            .incoming(natural: 0, inTextHeight: 0), .deferred)
+        XCTAssertEqual(candidate("htb", room: 34, bottom: 1, atBottom: true)
+            .incoming(natural: 0, inTextHeight: 0), .margin(.bottom(gap: 3)))
+    }
+
     func testTopAttemptChargesItsGapBeforeFallingBackToBottom() {
         // 20 text + 10 box + 8 top gap + 8 bottom gap. The same kind
         // is already in the text, so the box cannot go above it.
