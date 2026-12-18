@@ -89,10 +89,14 @@ struct NativeColumnMaterial {
     let hasFloatingMaterial: Bool
     let entry: StandardOutputEntry
     let hasLivePageOverride: Bool
-    // This contains actual stored/raw material and font metrics, without the
-    // suspended document page or its output callbacks.
-    @ColumnSnapshot var measurementLayout: ParagraphLayout
-    @ColumnSnapshot var standardFrameLayout: ParagraphLayout? = nil
+    /// Both snapshots omit the suspended contribution list and output
+    /// callbacks. Only an explicit output routine needs a physical frame.
+    /// Avoid reserving a whole optional layout when the frame is absent.
+    struct Layouts {
+        @ColumnSnapshot var measurement: ParagraphLayout
+        var standardFrame: ColumnSnapshot<ParagraphLayout>?
+    }
+    let layouts: Layouts
     var contributionSuffix: [NativeColumnNode] = []
     var suffixBoxCount: Int = 0
     var suffixDeferredOperations: [Int] = []

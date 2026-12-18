@@ -335,7 +335,7 @@ extension EngineJob {
         let oldSpanningDirty = spanningSettingsDirty
         let oldState = state
         let oldHyphenCharacters = fontHyphenCharacters
-        pageProbe = column.measurementLayout
+        pageProbe = column.layouts.measurement
         pageProbeIndex = firstEvent
         isMeasuringNativeColumn = true
         defer {
