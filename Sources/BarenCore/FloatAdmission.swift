@@ -61,7 +61,9 @@ struct FloatAdmission {
     private func margin(used: Int64, reconsidering: Bool) -> Margin? {
         let options = placement.options
         let permitTop = options.contains("t") || (reconsidering && options.filter { $0 != "!" } == "h")
-        let tryTop = permitTop && hasSlot(topCount, limit: limits.topCount)
+        // @addtocurcol goes straight to @addtobot for a class already
+        // at the bottom. @addtonextcol still calls @addtotoporbot.
+        let tryTop = permitTop && (reconsidering || !atBottom) && hasSlot(topCount, limit: limits.topCount)
         let topGap = (topCount == 0 ? placement.textSep : placement.floatSep).widthSP
         // A top probe charges its gap even when another float of the
         // same class prevents it from going above the text.
