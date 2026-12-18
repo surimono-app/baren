@@ -120,7 +120,7 @@ extension EngineJob {
         fontHyphenCharacters = child.fontHyphenCharacters
         selectedLatinFonts = child.selectedLatinFonts
         adoptFontIdentifiersAndMatches(from: child)
-        knownNFSSPhysicalFonts.formUnion(child.knownNFSSPhysicalFonts)
+        nfssFonts.includePhysicalFonts(from: child.nfssFonts)
         let active = try selectedTextFont()
         let instance = FontInstance(name: active.name, size: active.size)
         let allowed = (0...255).contains(fontHyphenCharacters[instance, default: 45])

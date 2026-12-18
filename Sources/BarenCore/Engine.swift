@@ -196,11 +196,9 @@ final class EngineJob {
     var latinFamilySetupTokens: [String: [TeXToken]] = [:]
     var latinFontAdjustments: Set<String> = []
     var selectedLatinFonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
-    var acquiredBodyFonts: [String: FontInstance] = [:]
-    var knownNFSSPhysicalFonts: Set<FontInstance> = []
+    var nfssFonts = NFSSFontInventory()
     var fontIdentifiers = FontIdentifiers()
     var pdfLastMatch: [ArraySlice<UInt8>?] = []
-    var bodyAcquisitionHyphenPolicies: [String: Bool] = [:]
     var nfssBodyAcquisition: NFSSBodyAcquisition?
     var fontHyphenCharacters: [FontInstance: Int] = [:]
     var emittedFontHyphenation: [BarenFontFace: Bool] = [:]
@@ -530,11 +528,9 @@ final class EngineJob {
         lastBoxPacking = parent.lastBoxPacking
         savedPosition = parent.savedPosition
         fontHyphenCharacters = parent.fontHyphenCharacters
-        acquiredBodyFonts = parent.acquiredBodyFonts
-        knownNFSSPhysicalFonts = parent.knownNFSSPhysicalFonts
+        nfssFonts = parent.nfssFonts
         fontIdentifiers = parent.fontIdentifiers
         pdfLastMatch = parent.pdfLastMatch
-        bodyAcquisitionHyphenPolicies = parent.bodyAcquisitionHyphenPolicies
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
 

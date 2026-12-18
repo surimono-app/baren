@@ -527,7 +527,7 @@ extension EngineJob {
         }
         // Validate the result of substitutions as well as direct requests.
         if let error = unsupportedNewTXMapping(result.name, for: descriptor) { throw error }
-        knownNFSSPhysicalFonts.insert(FontInstance(name: result.name, size: result.sizeSP))
+        nfssFonts.record(FontInstance(name: result.name, size: result.sizeSP))
         try checkRetainedBodyFontPolicy(FontInstance(name: result.name, size: result.sizeSP))
         // NFSS keeps an already loaded encoding/family/series/shape/size
         // instance even if a later declaration changes its shape. This cache

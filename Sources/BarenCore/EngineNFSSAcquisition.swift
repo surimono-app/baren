@@ -813,8 +813,8 @@ extension EngineJob {
         }
         let key = controlToken(request.key)
         if state.nativeNFSSFontCaches.contains(key.symbol),
-           case .textFont(let font)? = getMeaning(key), acquiredBodyFonts[request.key] == font {
-            if unchanged, request.fields[1] == "cmr", bodyAcquisitionHyphenPolicies[font.name] == nil {
+           case .textFont(let font)? = getMeaning(key), nfssFonts.body[request.key] == font {
+            if unchanged, request.fields[1] == "cmr", nfssFonts.bodyHyphenation[font.name] == nil {
                 return false
             }
             try checkBodyAcquisitionPrimitives()
@@ -860,7 +860,7 @@ extension EngineJob {
                 throw fail("A redefined NFSS body acquisition continuation is unsupported")
             }
         }
-        guard acquiredBodyFonts.count < 4096 || acquiredBodyFonts[request.key] != nil else {
+        guard nfssFonts.canRegister(request.key) else {
             throw fail("NFSS body font instance limit exceeded")
         }
         try checkBodyAcquisitionPrimitives()
@@ -922,8 +922,7 @@ extension EngineJob {
         let key = physical.sizeSP == request.sizeSP ? request.key
             : request.fields.joined(separator: "/") + "/" + nfssSizeString(physical.sizeSP)
         try registerFontIdentifier(font, named: key)
-        knownNFSSPhysicalFonts.insert(font)
-        bodyAcquisitionHyphenPolicies[font.name] = (0...255).contains(fontHyphenCharacters[font, default: 45])
+        nfssFonts.recordAcquisition(font, hyphen: fontHyphenCharacters[font, default: 45])
         try rememberNativeBodyFontCache(request.key, font: font)
         acquisition.font = font
         nfssBodyAcquisition = acquisition
@@ -959,7 +958,7 @@ extension EngineJob {
             // An intervening let destroys ownership even when it restores
             // an equal selector. Do not promote that result to a native hit.
             let symbol = TeXSymbol.control(request.key)
-            guard state.nativeNFSSFontCaches.contains(symbol), acquiredBodyFonts[request.key] == font,
+            guard state.nativeNFSSFontCaches.contains(symbol), nfssFonts.body[request.key] == font,
                   saved.allSatisfy({ $0.nativeNFSSFontCaches.contains(symbol) }) else {
                 throw fail("A redefined NFSS body font cache is unsupported: " + request.key)
             }
@@ -971,7 +970,7 @@ extension EngineJob {
                 }
                 guard permitsDeclaredTimesPickupContext, declaredTimesFont(request) == font,
                       fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
-                      knownNFSSPhysicalFonts.allSatisfy({
+                      nfssFonts.physical.allSatisfy({
                           $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
                       }) else {
                     throw fail("Unsupported declared T1 Times pickup font or hyphen policy")
@@ -993,7 +992,7 @@ extension EngineJob {
                 }
                 try checkBodyPhysicalFontPolicy(font, newHyphen: nil)
             }
-            bodyAcquisitionHyphenPolicies[font.name] = true
+            nfssFonts.retainHyphenation(for: font.name)
         }
         if acquisition.stage == .typewriterSubstitution {
             let target = typewriterSubstitutionTarget(acquisition.request)
@@ -1036,7 +1035,7 @@ extension EngineJob {
         // The public selector updates this global key on every selection,
         // including a callback-free selection before a later loader wrapper.
         setTokenMacro("font@name", [key], global: true)
-        if acquiredBodyFonts[request.key] != nil { return }
+        if nfssFonts.body[request.key] != nil { return }
         guard getMeaning(key) == nil || sameMeaning(getMeaning(key), nil,
                   leftSymbol: key.symbol, rightSymbol: .control("relax")) else { return }
         let selected = try selectedTextFont()
@@ -1066,22 +1065,17 @@ extension EngineJob {
                   physical.name == font.name, physical.sizeSP == font.size else { return }
             try rememberNativeBodyFontCache(target.key, font: font)
         }
-        guard acquiredBodyFonts.count < 4096 else { throw fail("NFSS body font instance limit exceeded") }
         try rememberNativeBodyFontCache(request.key, font: font)
     }
 
     func rememberNativeBodyFontCache(_ name: String, font: FontInstance) throws {
-        guard acquiredBodyFonts[name] != nil || acquiredBodyFonts.count < 4096 else {
-            throw fail("NFSS body font instance limit exceeded")
-        }
+        try registerBodyFont(name, font: font)
         let symbol = TeXSymbol.control(name)
         assign(symbol, .textFont(font), global: true)
         // Font acquisition defines its cache globally. Its provenance must
         // follow the same save-stack updates, then ordinary assignments clear
         // it even when they restore an equal saved font selector.
-        state.nativeNFSSFontCaches.insert(symbol)
-        for i in saved.indices { saved[i].nativeNFSSFontCaches.insert(symbol) }
-        acquiredBodyFonts[name] = font
+        recordBodyFontProvenance(symbol)
     }
 
     // The retained extraction program has already defined these selectors
@@ -1097,12 +1091,19 @@ extension EngineJob {
               }) else {
             throw fail("An altered globally defined NFSS body font cache is unsupported: " + name)
         }
-        guard acquiredBodyFonts[name] != nil || acquiredBodyFonts.count < 4096 else {
+        try registerBodyFont(name, font: font)
+        recordBodyFontProvenance(symbol)
+    }
+
+    private func registerBodyFont(_ name: String, font: FontInstance) throws {
+        guard nfssFonts.register(font, as: name) else {
             throw fail("NFSS body font instance limit exceeded")
         }
+    }
+
+    private func recordBodyFontProvenance(_ symbol: TeXSymbol) {
         state.nativeNFSSFontCaches.insert(symbol)
         for i in saved.indices { saved[i].nativeNFSSFontCaches.insert(symbol) }
-        acquiredBodyFonts[name] = font
     }
 
     func applyAcquiredBodyFont(_ font: FontInstance) throws {
@@ -1132,7 +1133,7 @@ extension EngineJob {
         guard fontProfile == .computerModern, !state.font.isNull else { return }
         let selected = try selectedTextFont()
         let font = FontInstance(name: selected.name, size: selected.size)
-        knownNFSSPhysicalFonts.insert(font)
+        nfssFonts.record(font)
         if let descriptor = state.font.face.stockNFSSDescriptor, engineProfile.usesPDFTeXPrimitives {
             try registerFontIdentifier(font, named: descriptor + "/" + nfssSizeString(font.size))
         }
@@ -1140,8 +1141,8 @@ extension EngineJob {
     }
 
     func checkRetainedBodyFontPolicy(_ font: FontInstance) throws {
-        guard let allowed = bodyAcquisitionHyphenPolicies[font.name] else { return }
-        guard knownNFSSPhysicalFonts.allSatisfy({
+        guard let allowed = nfssFonts.bodyHyphenation[font.name] else { return }
+        guard nfssFonts.physical.allSatisfy({
             $0.name != font.name || (0...255).contains(fontHyphenCharacters[$0, default: 45]) == allowed
         }) else {
             throw fail("Mixed physical-font hyphen policies during NFSS body acquisition are unsupported")
@@ -1160,11 +1161,11 @@ extension EngineJob {
             throw fail("Changing a shared physical font during NFSS body acquisition is unsupported")
         }
         let target = newHyphen ?? old
-        if !initiallyAbsent, knownNFSSPhysicalFonts.contains(font), newHyphen != nil, old != target {
+        if !initiallyAbsent, nfssFonts.physical.contains(font), newHyphen != nil, old != target {
             throw fail("Changing an existing physical font's hyphen character during body acquisition is unsupported")
         }
         let allowed = (0...255).contains(target)
-        guard knownNFSSPhysicalFonts.allSatisfy({
+        guard nfssFonts.physical.allSatisfy({
             (initiallyAbsent && $0 == font) || $0.name != font.name ||
                 (0...255).contains(fontHyphenCharacters[$0, default: 45]) == allowed
         }) else {
