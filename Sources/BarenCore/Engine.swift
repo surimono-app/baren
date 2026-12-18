@@ -311,12 +311,8 @@ final class EngineJob {
     var hookRegistry = HookRegistry()
     var dviOutput = DVIOutputState()
     var document = false
-    var currentFloat: ActiveFloat?
+    var floatConstruction = FloatConstruction()
     var classFloats: ClassFloatBatch?
-    // The enclosing @dblfloat / end@dblfloat pair selects the queue.
-    // A class may replace either inner dispatcher and still delegate to
-    // the saved @xfloat, which must not silently open a one-column box.
-    var pendingSpanningFloat = false
     var localFloatGlue: [Int: Set<Int>] = [:]
     var done = false
     var branchJumps: [BranchAddress: BranchJump] = [:]
@@ -934,8 +930,8 @@ final class EngineJob {
         guard conditions.isEmpty else { throw fail("Unclosed conditional") }
         guard assignmentPrefixes.isEmpty else { throw fail("Incomplete assignment prefix") }
         try checkClassFloats()
-        guard !pendingSpanningFloat else { throw fail("Unclosed spanning float") }
-        guard currentFloat == nil else { throw fail("Missing float submission after \\@endfloatbox") }
+        guard !floatConstruction.awaitingSpanClose else { throw fail("Unclosed spanning float") }
+        guard !floatConstruction.hasBox else { throw fail("Missing float submission after \\@endfloatbox") }
         guard !document else { throw fail("Missing end of document") }
         guard !preamble else { throw fail("Missing begin of document") }
         flushText()

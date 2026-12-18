@@ -100,9 +100,9 @@ extension EngineJob {
     func transferFloatToClass(_ list: TeXMacroBody) throws {
         try validateFloatSubmission()
         var batch = classFloats ?? ClassFloatBatch()
-        guard !pendingSpanningFloat, explicitOutput.activeDimensions == nil,
+        guard !floatConstruction.awaitingSpanClose, explicitOutput.activeDimensions == nil,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
-              let register = currentFloat?.register, batch.shipped == 0, batch.entries.count < 64,
+              let register = floatConstruction.packedBox?.register, batch.shipped == 0, batch.entries.count < 64,
               try classFloatList("@currlist") == batch.current,
               list.count == batch.current.count + register.tokens.count,
               list.allSatisfy({ !$0.protected && !$0.frozenRelax && !$0.alignmentEnd }),
@@ -135,7 +135,7 @@ extension EngineJob {
         storeBox(box, in: index, global: true)
         batch.entries.append((register, box.id))
         classFloats = batch
-        currentFloat = nil
+        try releasePackedFloat()
         emit(.handoffFloat(index))
     }
 

@@ -189,7 +189,7 @@ extension EngineJob {
             optionalFirst: nil, isLong: prefixes.contains(.long), isProtected: prefixes.contains(.protected),
             isOuter: prefixes.contains(.outer), parameterMarkers: parameterMarkers)
         try macro.validateDefinition(in: self)
-        if currentFloat?.packed == true, target == .control("@currlist"), state.customOutputAt != nil {
+        if floatConstruction.packedBox != nil, target == .control("@currlist"), state.customOutputAt != nil {
             guard command == "xdef", global, !prefixes.hasMacroOnlyPrefix,
                   macro.prefix.isEmpty, macro.delimiters.isEmpty else {
                 throw fail("Custom float submission requires an ordinary global list append")
@@ -1260,50 +1260,35 @@ extension EngineJob {
         switch name {
         case "baren@checkfloatquota": try checkFloatQuotaContext()
         case "baren@spanningfloat":
-            guard !pendingSpanningFloat, currentFloat == nil else { throw fail("Nested spanning float opener") }
-            pendingSpanningFloat = true
+            guard floatConstruction.beginSpan() else { throw fail("Nested spanning float opener") }
         case "baren@float":
-            try openFloat(at: t.point, spanning: pendingSpanningFloat)
+            try openFloat(at: t.point)
         case "baren@finishspan":
-            guard pendingSpanningFloat, currentFloat != nil else {
+            guard floatConstruction.endSpan() else {
                 throw fail("Spanning float requires a delegated stock opener")
             }
-            pendingSpanningFloat = false
         case "baren@endfloatbody":
-            guard currentFloat?.packed == false else { throw fail("Unexpected \\@endfloatbox") }
+            guard floatConstruction.building else { throw fail("Unexpected \\@endfloatbox") }
             emit(.endFloatBody)
         case "baren@endfloatinner":
-            guard currentFloat?.packed == false else { throw fail("Unexpected \\@endfloatbox") }
+            guard floatConstruction.building else { throw fail("Unexpected \\@endfloatbox") }
             // Aftergroup material sees the closed inner vbox of depth
             // zero, not the depth of the last line inside that vbox.
             emit(.endFloatInner)
         case "baren@nofloatregister":
             throw fail("This float has no inspectable box register")
         case "baren@packfloat":
-            guard currentFloat?.packed == false else { throw fail("Unexpected \\@endfloatbox") }
-            currentFloat?.packed = true
+            guard floatConstruction.pack() else { throw fail("Unexpected \\@endfloatbox") }
             emit(.packFloatBox)
         case "baren@checklargefloat":
             // The live class callback must still run for spanning and
             // built-in floats. Their natural height was checked while
             // packing; they have no native current box to inspect.
-            if currentFloat?.packed != true || packedFloatRegister != nil || !hasUnrepresentedFloatBinding {
+            if floatConstruction.packedBox == nil || packedFloatRegister != nil || !hasUnrepresentedFloatBinding {
                 try push([controlToken("baren@measurefloat")])
             }
         case "baren@endfloat":
-            guard !pendingSpanningFloat else { throw fail("Spanning float requires its matching close") }
-            try checkClassFloats()
-            try validateFloatSubmission()
-            currentFloat = nil
-            // The inner float box temporarily resets if@nobreak. Read it
-            // only after that group has closed and resolve any here placement
-            // before a following expansion can observe the old flag.
-            let noBreak = sameMeaning(controlToken("if@nobreak"), controlToken("iftrue"))
-            emit(.endFloat(noBreak: noBreak))
-            // Synchronize live single-column registers. The layout admits
-            // vertical calls now, but keeps inline calls on their line.
-            // Builtin and two-column floats do not reserve TeX registers.
-            if noBreak || (!usesBuiltinDocumentClass && !inTwoColumns) { try advanceLayoutProbe() }
+            try submitFloat()
         case "baren@checkcaption":
             if sameMeaning(controlToken("@captype"), controlToken("@undefined")) { throw fail("Caption outside a float") }
         case "secdef": try chapterDispatch()
