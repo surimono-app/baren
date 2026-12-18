@@ -626,6 +626,17 @@ extension EngineJob {
         return initializedNFSSFont(name, size: size, setup: setup)
     }
 
+    // Compact equivalents of the preloaded omlcmm.fd and omscmsy.fd
+    // sizes (LaTeX Project, LPPL 1.3c+). Only a substitution can consult
+    // these here. They do not install declarations for unrelated formulas.
+    private static let preloadedSymbolShapes = [
+        "OML/cmm/m/it": "<5><6><7><8><9>gen*cmmi<10><10.95>cmmi10<12><14.4><17.28><20.74><24.88>cmmi12",
+        "OML/cmm/b/it": "<5><6><7><8><9>gen*cmmib<10><10.95><12><14.4><17.28><20.74><24.88>cmmib10",
+        "OML/cmm/bx/it": "<->ssub*cmm/b/it",
+        "OMS/cmsy/m/n": "<5><6><7><8><9><10>gen*cmsy<10.95><12><14.4><17.28><20.74><24.88>cmsy10",
+        "OMS/cmsy/b/n": "<5><6><7><8><9>gen*cmbsy<10><10.95><12><14.4><17.28><20.74><24.88>cmbsy10"
+    ]
+
     private func resolveLatinFont(_ descriptor: String, at size: Int64, seen: Set<String>,
                                   checkingStockMath: Bool) throws -> NFSSPhysicalFont {
         let fields = descriptor.split(separator: "/").map(String.init)
@@ -634,10 +645,17 @@ extension EngineJob {
         }
         try readLatinFontFamily(fields[0], fields[1])
         let familyKey = fields[0] + "+" + fields[1]
-        guard !hasFontShapeAdjustment(descriptor) else {
+        let preloaded: String?
+        if !checkingStockMath, let candidate = Self.preloadedSymbolShapes[descriptor],
+           seen.contains(where: { $0.hasPrefix(fields[0] + "/ptm/") || $0.hasPrefix(fields[0] + "/pcr/") }) {
+            preloaded = candidate
+        } else {
+            preloaded = nil
+        }
+        guard !hasFontShapeAdjustment(descriptor, fallback: preloaded) else {
             throw fail("Unsupported NFSS font shape adjustment: " + descriptor)
         }
-        guard let spec = textShapeSpecification(descriptor) else {
+        guard let spec = textShapeSpecification(descriptor) ?? preloaded else {
             throw fail("Missing declared font shape: " + descriptor)
         }
         let (expression, size) = try nfssSizeRule(spec, at: size, descriptor: descriptor)

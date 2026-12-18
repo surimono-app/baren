@@ -5,6 +5,17 @@ import BarenParagraph
 public enum StockTextEncoding: Equatable, Sendable {
     case oml, oms, ts1, amsa, euler, lms, newTXLettersA
     case newTXCompanion(font: String, sizeSP: Int64)
+    case psnfssMathSymbol(font: String, sizeSP: Int64)
+}
+
+extension BarenFontFace {
+    var psnfssFamily: String? {
+        switch self {
+        case .psnfss: return "ptm"
+        case .psnfssCourier: return "pcr"
+        default: return nil
+        }
+    }
 }
 
 struct EncodedTextSymbol: Sendable {
@@ -67,6 +78,21 @@ struct EncodedTextSymbol: Sendable {
             }
             return EncodedTextGlyph(font: name, slot: slot, text: text, width: width, height: height,
                                     depth: depth, ot1ItalicCorrection: metrics.italicCorrection(of: slot, at: size))
+        }
+        if case let .psnfssMathSymbol(name, symbolSize) = encoding {
+            let letters = (slot == 60 || slot == 62) && name.hasPrefix("cmmi")
+            let symbols = [102, 103, 106, 110].contains(slot) &&
+                (name.hasPrefix("cmsy") || name.hasPrefix("cmbsy"))
+            guard face.psnfssFamily != nil, !face.isCork, letters || symbols,
+                  (1..<(1 << 27)).contains(symbolSize),
+                  let metrics = try MathFont.catalog.get()[name],
+                  let width = metrics.width(of: slot, at: symbolSize),
+                  let height = metrics.height(of: slot, at: symbolSize),
+                  let depth = metrics.depth(of: slot, at: symbolSize) else {
+                throw BarenError("Unavailable PSNFSS math symbol font or slot")
+            }
+            return EncodedTextGlyph(font: name, slot: slot, text: text, width: width, height: height,
+                                    depth: depth, explicitSize: symbolSize)
         }
         if case let .newTXCompanion(name, companionSize) = encoding {
             guard case .computerModern(let surrounding) = face, NewTXFonts.termes.contains(surrounding),

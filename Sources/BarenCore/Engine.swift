@@ -1087,6 +1087,19 @@ final class EngineJob {
             }
         }
         var encoding = symbol.encoding
+        if (encoding == .oml || encoding == .oms), !state.font.face.isCork,
+           let family = state.font.face.psnfssFamily {
+            // Resolve the live family substitution at the requested size.
+            // For example a 13.7 pt Times face uses 14.4 pt CM symbols.
+            guard try textField("encoding") == "OT1", try textField("family") == family else {
+                throw fail("Unavailable NFSS text symbol request for " + family, at: point)
+            }
+            let descriptor = try [encoding == .oml ? "OML" : "OMS", family, textField("series"), textField("shape")]
+                .joined(separator: "/")
+            let requested = try sizeDimension([controlToken("f@size")])
+            let font = try latinPhysicalFont(descriptor, at: requested)
+            encoding = .psnfssMathSymbol(font: font.name, sizeSP: font.sizeSP)
+        }
         if symbol.encoding == .ts1, case .computerModern(let name) = state.font.face,
            NewTXFonts.termes.contains(name) {
             // TS1 selects its own shape and multiplier at the NFSS request,
