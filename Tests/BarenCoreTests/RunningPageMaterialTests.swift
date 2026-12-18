@@ -359,6 +359,60 @@ final class RunningPageMaterialTests: XCTestCase {
     \def\default@color{ Black}
     """#
 
+    func testPDFColorStackRestoresTheBodyInkAfterLocalFieldColors() throws {
+        func render(_ changes: String = "", reader: ReaderPageLayout? = nil) throws -> PageDocument {
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \chardef\main@pdfcolorstack=0\def\@pdfcolorstack{\main@pdfcolorstack}
+            \def\set@color{\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color}
+            \def\reset@color{\pdfcolorstack\@pdfcolorstack pop\relax}
+            \def\default@color{0 g 0 G}\let\current@color\default@color
+            \def\XC@default@color{D}\def\XC@current@color{C}
+            \let\XC@bcolor\relax\let\XC@mcolor\relax\let\XC@ecolor\relax
+            \def\XC@display{\XC@bcolor\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+            \protected\def\normalcolor{\let\current@color\default@color
+              \let\XC@current@color\XC@default@color\XC@display}
+            \def\ps@fields{%
+              \def\@oddhead{{\def\current@color{1 0 0 rg 1 0 0 RG}\set@color H}\hfil\XC@current@color\thepage}%
+              \def\@oddfoot{{\def\current@color{0 1 0 rg 0 1 0 RG}\set@color F}\hfil\XC@current@color\thepage}}
+            \pagestyle{fields}\begin{document}
+            \#(changes)
+            \noindent\pdfcolorstack0 push{0 0 1 rg 0 0 1 RG}P\newpage
+            \noindent Q\pdfcolorstack0 pop\relax\par
+            \typeout{AFTER:\XC@current@color}
+            \end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: reader).document
+        }
+
+        let readers = [80, 113, 200].map { percent in
+            ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                             marginsMM: .init(top: 12.125, right: 13.375, bottom: 19.5, left: 14.875),
+                             textScalePercent: percent)
+        }
+        for reader in [nil] + readers {
+            let doc = try render(reader: reader)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["HD1PFD1", "HD2QFD2"])
+            for page in doc.pages {
+                XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000, 0, 0, 255, 0x00ff00, 0, 0])
+            }
+            XCTAssertTrue(doc.messages.contains("AFTER:C"))
+        }
+        for change in [
+            #"\chardef\main@pdfcolorstack=1"#, #"\def\@pdfcolorstack{0\relax}"#,
+            #"\def\reset@color{}"#, #"\def\default@color{0 g 1 G}"#,
+            #"\def\set@color{\pdfcolorstack0 push{0 g 0 G}}"#
+        ] {
+            XCTAssertThrowsError(try render(change), change) {
+                XCTAssertTrue(String(describing: $0).contains("changed paragraph or color helper"), "\($0)")
+            }
+        }
+        XCTAssertThrowsError(try render(#"\def\XC@mcolor{\pdfcolorstack0 pop\relax}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unmatched color pop in a running field"), "\($0)")
+        }
+    }
+
     func testPairedRunningFieldsBalanceTheDriverResetAroundEachBox() throws {
         let doc = try japaneseColumns(#"""
         \def\ps@front{%

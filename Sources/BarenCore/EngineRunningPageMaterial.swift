@@ -77,22 +77,31 @@ extension EngineJob {
                                                 .control("XC@ecolor"), .control("ignorespaces")])
     }
 
-    // The DVI color package makes a balanced pair of specials. Recognize
-    // the current definitions, including a literal default color, without
-    // evaluating arbitrary driver code to decide how to select a style.
-    func hasRunningDVIPSColor() throws -> Bool {
-        guard engineProfile.isJapanese,
-              isOriginalPrimitive(controlToken("special")), isOriginalPrimitive(controlToken("aftergroup")),
-              isOriginalPrimitive(controlToken("let")),
+    // A running field owns a balanced push and aftergroup pop. Check the
+    // actual driver definitions without executing them to select a style.
+    func hasRunningDriverColor() throws -> Bool {
+        guard isOriginalPrimitive(controlToken("aftergroup")), isOriginalPrimitive(controlToken("let")),
               case .macro(let normal)? = getMeaning(controlToken("normalcolor")), normal.isProtected,
               runningColorReset(normal),
+              let ink = standardOutputMacroSymbols(getMeaning(controlToken("default@color"))),
+              ink.allSatisfy({ [10, 11, 12].contains($0.category) }) else { return false }
+        let literal = ink.map(\.notation).joined()
+        if engineProfile == .pdfTeX {
+            guard isOriginalPrimitive(controlToken("pdfcolorstack")), isOriginalPrimitive(controlToken("relax")),
+                  case .characterConstant(0)? = getMeaning(controlToken("main@pdfcolorstack")),
+                  standardOutputMacroSymbols(getMeaning(controlToken("@pdfcolorstack"))) == [.control("main@pdfcolorstack")],
+                  standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
+                    (try Self.standardOutputFontSymbols(#"\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color"#)),
+                  standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
+                    (try Self.standardOutputFontSymbols(#"\pdfcolorstack\@pdfcolorstack pop\relax"#)) else { return false }
+            return Self.pdfColorOperands(literal) != nil
+        }
+        guard engineProfile.isJapanese, isOriginalPrimitive(controlToken("special")),
               standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
                   (try Self.standardOutputFontSymbols(#"\special{color push \current@color}\aftergroup\reset@color"#)),
               standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
-                  (try Self.standardOutputFontSymbols(#"\special{color pop}"#)),
-              let ink = standardOutputMacroSymbols(getMeaning(controlToken("default@color"))),
-              ink.allSatisfy({ [10, 11, 12].contains($0.category) }) else { return false }
-        return DVIColorSpecial.parse("color push " + ink.map(\.notation).joined()) != nil
+                  (try Self.standardOutputFontSymbols(#"\special{color pop}"#)) else { return false }
+        return DVIColorSpecial.parse("color push " + literal) != nil
     }
 
     // Resolve the one-page control inside the output group. A class can
@@ -103,7 +112,7 @@ extension EngineJob {
               liveRunningPageStyleCount < 256 || livePageOverrides.values.contains(command),
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
               state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true,
-              try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor") || hasRunningDVIPSColor(),
+              try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor") || hasRunningDriverColor(),
               try hasKernelMeaning(controlToken("@parboxrestore"), named: "@parboxrestore") else { return nil }
         return try livePageOverrideID(command)
     }
@@ -225,7 +234,7 @@ extension EngineJob {
             fieldReset = RunningFieldReset(classHeadID: state.classHeadID, indexed: indexed,
                 localEquations: equations, sloppy: sloppy)
         } else { fieldReset = nil }
-        let colored = try hasRunningDVIPSColor()
+        let colored = try hasRunningDriverColor()
         for name in ["@arrayparboxrestore", "@parboxrestore", "normalcolor"] {
             if colored && name == "normalcolor" { continue }
             if equations && name == "@arrayparboxrestore" { continue }

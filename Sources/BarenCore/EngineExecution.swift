@@ -400,7 +400,7 @@ extension EngineJob {
                 // fixed-width field may additionally pop its own local colors.
                 guard (boundary != .driver || !queue.isEmpty),
                       queue.allSatisfy({ $0.symbol == .control("reset@color") && !$0.protected && !$0.frozenRelax }),
-                      try hasRunningDVIPSColor() else {
+                      try hasRunningDriverColor() else {
                     throw fail("Unexpected aftergroup or changed color driver in a running field")
                 }
             }
