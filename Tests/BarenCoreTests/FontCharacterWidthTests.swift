@@ -23,6 +23,117 @@ final class FontCharacterWidthTests: XCTestCase {
         return document.messages.filter { $0.hasPrefix("FW:") }
     }
 
+    func testMetricOnlyFontUsesTheProvidedBinaryWithoutEnablingGlyphs() throws {
+        // Substitute a known *input file* in this test. Widths must come
+        // from its bytes, not from a font table keyed by the requested name.
+        let cm = Data(PackageResources.cmr10_tfm)
+        let input = #"""
+        \font\review = phvb at 9pt
+        \font\heading = ptmb.tfm scaled 1000
+        \typeout{FW:\fontname\review/\fontname\heading}
+        \typeout{FW:\number\fontcharwd\review65/\number\fontcharwd\heading65}
+        \typeout{FW:\number\fontdimen6\heading/\iffontchar\review65Y\else N\fi}
+        """#
+        for engine in [BarenEngineProfile.standard, .pdfTeX, .dvi] {
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": input + #"\relax X\bye"#],
+                byteFiles: ["phvb.tfm": cm, "ptmb.tfm": cm], fontProfile: .computerModern, engineProfile: engine).document
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FW:") }, [
+                "FW:phvb at 9.0pt/ptmb", "FW:442369/491521", "FW:655361/Y"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text), ["X"])
+        }
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
+            files: ["main.tex": #"\font\review=phvb \review X\bye"#],
+            byteFiles: ["phvb.tfm": cm], fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable physical text font: phvb"))
+        }
+    }
+
+    func testExternalMetricsRetainLookupPrecedenceAndInvalidateCachedResults() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tree = root.appendingPathComponent("texmf")
+        let metrics = tree.appendingPathComponent("fonts/tfm/adobe/times/ptmb.tfm")
+        try FileManager.default.createDirectory(at: tree.appendingPathComponent("tex"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: metrics.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let source = #"\font\heading = ptmb \typeout{FW:\number\fontcharwd\heading65}X\bye"#
+        try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+        var cache = BarenCompilationCache()
+        func run() throws -> [String] {
+            try cache.compileProject(entry: "main.tex", root: root, texmf: tree, fontProfile: .computerModern)
+                .document.messages.filter { $0.hasPrefix("FW:") }
+        }
+        XCTAssertThrowsError(try run()) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable physical text font: ptmb"))
+        }
+        try Data(PackageResources.cmr10_tfm).write(to: metrics)
+        XCTAssertEqual(try run(), ["FW:491521"])
+        XCTAssertEqual(try run(), ["FW:491521"])
+        XCTAssertTrue(cache.reusedLastCompilation)
+        let project = try Baren.portableProject(entry: "main.tex", root: root, texmf: tree, fontProfile: .computerModern)
+        XCTAssertEqual(project.distributionFiles, ["ptmb.tfm"])
+        XCTAssertEqual(project.origins["ptmb.tfm"], "texmf-dist/fonts/tfm/adobe/times/ptmb.tfm")
+        let copy = try Baren.compileProject(entry: project.entry, files: project.files, byteFiles: project.byteFiles ?? [:],
+            origins: project.origins, distributionFiles: project.distributionFiles ?? [], fontProfile: .computerModern)
+        XCTAssertEqual(copy.document.messages.filter { $0.hasPrefix("FW:") }, ["FW:491521"])
+        try Data(PackageResources.ptmr8t_tfm).write(to: root.appendingPathComponent("ptmb.tfm"))
+        XCTAssertNotEqual(try run(), ["FW:491521"])
+        XCTAssertFalse(cache.reusedLastCompilation)
+        try Data([0, 1, 2]).write(to: root.appendingPathComponent("ptmb.tfm"))
+        XCTAssertThrowsError(try run()) {
+            XCTAssertTrue(String(describing: $0).contains("Invalid physical font metric: ptmb.tfm"))
+        }
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+            byteFiles: ["ptmb.tfm": Data(PackageResources.cmr10_tfm)], fontProfile: .bundled)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable physical text font: ptmb"))
+        }
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                byteFiles: ["ptmb.tfm": Data(PackageResources.cmr10_tfm)], fontProfile: .computerModern, engineProfile: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported Japanese metric file ptmb"), String(describing: $0))
+            }
+        }
+    }
+
+    func testFirstMetricLookupInRunningHeadReplaysFromPortableInput() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tree = root.appendingPathComponent("texmf")
+        let metrics = tree.appendingPathComponent("fonts/tfm/adobe/helvetic/phvb.tfm")
+        try FileManager.default.createDirectory(at: tree.appendingPathComponent("tex"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: metrics.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(PackageResources.cmr10_tfm).write(to: metrics)
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \def\ps@probe{\ps@empty\def\@oddhead{\hbox{}\normalfont\leftmark\hfil\thepage}}
+        \def\leftmark{\font\review=phvb \relax\number\fontcharwd\review65}
+        \makeatother\begin{document}\pagestyle{probe}X\end{document}
+        """#
+        try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+        let project = try Baren.portableProject(entry: "main.tex", root: root, texmf: tree, fontProfile: .computerModern)
+        XCTAssertEqual(project.distributionFiles, ["phvb.tfm"])
+        let copy = try Baren.compileProject(entry: project.entry, files: project.files, byteFiles: project.byteFiles ?? [:],
+            origins: project.origins, distributionFiles: project.distributionFiles ?? [], fontProfile: .computerModern)
+        XCTAssertEqual(copy.document.pages.first?.runs.filter { $0.role == "header" }.map(\.text).joined(), "4915211")
+    }
+
+    func testCompletedChildTransfersMetricDependencyWithoutLeakingItsSelector() throws {
+        let project = try ProjectInputs(files: [:], byteFiles: ["phvb.tfm": Data(PackageResources.cmr10_tfm)])
+        let parent = EngineJob(project: project, fontProfile: .computerModern)
+        parent.io.capture = PortableInputCapture()
+        let child = EngineJob(project: project, fontProfile: .computerModern)
+        child.inheritTeXState(from: parent)
+        try child.definePhysicalFont("phvb", selector: .control("review"), global: false)
+        XCTAssertTrue(parent.nfssFonts.externalMetrics.isEmpty)
+        try parent.adoptFontStateAndMatches(from: child)
+        XCTAssertEqual(parent.inputBudget.bytesRead, PackageResources.cmr10_tfm.count)
+        try parent.adoptFontStateAndMatches(from: child)
+        XCTAssertEqual(parent.inputBudget.bytesRead, PackageResources.cmr10_tfm.count)
+        XCTAssertNil(parent.state.definitions[.control("review")])
+        XCTAssertEqual(parent.io.capture?.files["phvb.tfm"]?.file.originalBytes, Data(PackageResources.cmr10_tfm))
+        XCTAssertEqual(try parent.physicalMetrics("phvb").width(of: 65, at: 655360), 491521)
+    }
+
     func testWidthIsAnInternalDimensionNotAnIntegerOrRegister() throws {
         for engine in [BarenEngineProfile.standard, .pdfTeX, .dvi] {
             XCTAssertEqual(try fixture("01-dimension", engine: engine), [

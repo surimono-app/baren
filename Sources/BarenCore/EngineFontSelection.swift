@@ -287,7 +287,7 @@ extension EngineJob {
         if reading, number == 22 { return (number, try installedSymbolAxisFont(token, depth: depth)) }
         if primitiveName(token) == "nullfont" { return (number, ("nullfont", .null, 0)) }
         if case .textFont(let font)? = getMeaning(token) {
-            return try (number, (font.name, physicalFont(font.name).metrics, font.size))
+            return try (number, (font.name, physicalMetrics(font.name), font.size))
         }
         if let register = primitiveName(token), ["textfont", "scriptfont", "scriptscriptfont"].contains(register) {
             guard let font = try selectedMathFamily(register, depth: depth) else { return (number, ("nullfont", .null, 0)) }

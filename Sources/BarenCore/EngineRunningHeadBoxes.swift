@@ -114,10 +114,10 @@ extension EngineJob {
         // Loading a physical font changes its global parameters, including
         // when the load occurs in a header. Commit only a completed child;
         // failed probes and independent compilation jobs keep their state.
+        try adoptFontStateAndMatches(from: child)
         lastBoxPacking = child.lastBoxPacking
         fontHyphenCharacters = child.fontHyphenCharacters
         selectedLatinFonts = child.selectedLatinFonts
-        adoptFontIdentifiersAndMatches(from: child)
         nfssFonts.includePhysicalFonts(from: child.nfssFonts)
         let active = try selectedTextFont()
         let instance = FontInstance(name: active.name, size: active.size)

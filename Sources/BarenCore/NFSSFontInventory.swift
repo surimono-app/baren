@@ -5,6 +5,14 @@ struct NFSSFontInventory {
     static let bodyLimit = 4096
     private(set) var body: [String: FontInstance] = [:]
     private(set) var physical: Set<FontInstance> = []
+    // Legacy declarations may be used only for inspection (e.g. a
+    // line-number font in a disabled review mode). A TFM proves sizes
+    // and character widths, never the availability of printable glyphs.
+    static let metricPaths = [
+        "phvb.tfm": "fonts/tfm/adobe/helvetic/phvb.tfm",
+        "ptmb.tfm": "fonts/tfm/adobe/times/ptmb.tfm"
+    ]
+    var externalMetrics: [String: (metrics: TeXFontMetrics, input: ResolvedInput)] = [:]
     private(set) var bodyHyphenation: [String: Bool] = [:]
 
     func canRegister(_ name: String) -> Bool {
