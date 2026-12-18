@@ -112,6 +112,8 @@ struct NativeColumnMaterial {
     // deferredOperations must not transfer their pending writes to box 255.
     var waitingFloats: [NativeFloatBox] = []
     var waitingDestinations: [String] = []
+    // For a non-shipping pass the selected prefix stays in the builder.
+    var heldLineDepth: Int64? = nil
 
     var deferredOperations: [Int] {
         let ordinary = Self.operations(in: nodes)

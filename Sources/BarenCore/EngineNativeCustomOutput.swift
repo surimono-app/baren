@@ -2,7 +2,7 @@
 // token list runs. Physical pages are only those explicitly shipped by it.
 extension EngineJob {
     func applyNativeCustomOutput(_ column: NativeColumnMaterial) throws -> NativeCustomOutput {
-        let source = state.customOutputAt ?? point
+        let source = state.customOutputAt ?? state.lineNumberOutputAt ?? point
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
         }
@@ -10,7 +10,7 @@ extension EngineJob {
               !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
               explicitOutput.activeDimensions == nil, !explicitOutput.hasPending,
               standardOutputDimensions == nil, !inMathMode,
-              pending.isEmpty, verticalBoxLevels.isEmpty, !inTwoColumns,
+              pending.isEmpty, verticalBoxLevels.isEmpty, !inTwoColumns || column.heldLineDepth != nil,
               state.globalDefinitions == 0, saved.count < 512 else {
             throw fail("Nested or pending material in a custom native output handoff is unsupported", at: source)
         }
@@ -18,7 +18,7 @@ extension EngineJob {
             throw fail("Output loop: " + String(explicitOutput.deadCycles) + " consecutive dead cycles", at: source)
         }
         guard state.boxes[255] == nil else { throw fail("Output box 255 is not void before page output", at: source) }
-        guard let program = state.tokenLists[Self.outputRegister], program.first?.symbol.category == 1 else {
+        guard var program = state.tokenLists[Self.outputRegister], program.first?.symbol.category == 1 else {
             throw fail("A custom output routine must contain a balanced group", at: source)
         }
         for id in Set(column.deferredOperations) {
@@ -55,6 +55,7 @@ extension EngineJob {
             explicitOutput.lastExamined = ExplicitOutputListTail()
             pageDiscardList.removeAll(keepingCapacity: true)
             isRunningNativeCustomOutput = false
+            appendingToHeldColumn = false
             nativeCustomStandardOutput = nil
         }
         // Ownership moves once to box255 and the queued float registers.
@@ -96,14 +97,22 @@ extension EngineJob {
             withholdColumnDestinations(column.destinations)
         }
         pageProbe = measurement
-        let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
-        if column.floatQueues == nil {
-            guard let probe = pageProbe, try probe.nativeColumnDestinations(in: original) == column.destinations else {
-                throw fail("The selected column's destinations do not match the packed box", at: source)
+        if let depth = column.heldLineDepth {
+            guard nodes.isEmpty, column.deferredOperations.isEmpty, column.destinations.isEmpty else {
+                throw fail("A held line-number column cannot transfer material twice", at: source)
             }
-            withholdColumnDestinations(column.destinations)
+            program = try lineNumberProgram(program, penalty: column.outputPenalty, depth: depth, at: source)
+            appendingToHeldColumn = true
+        } else {
+            let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
+            if column.floatQueues == nil {
+                guard let probe = pageProbe, try probe.nativeColumnDestinations(in: original) == column.destinations else {
+                    throw fail("The selected column's destinations do not match the packed box", at: source)
+                }
+                withholdColumnDestinations(column.destinations)
+            }
+            storeBox(original, in: 255, global: true)
         }
-        storeBox(original, in: 255, global: true)
         explicitOutput.activeDimensions = column.entry.dimensions
         explicitOutput.marks = column.entry.marks
         activeOutputMarks = column.entry.marks
@@ -147,6 +156,14 @@ extension EngineJob {
         }
         // Prepare each returned operation once, preserving its source and ID.
         let returnedList = returned.verticalList ?? []
+        if column.heldLineDepth != nil {
+            guard state.lineNumberOutputAt == oldState.lineNumberOutputAt,
+                  state.customOutputAt == nil, state.holdingInserts == oldState.holdingInserts,
+                  state.dimensions["maxdepth"] == oldState.dimensions["maxdepth"],
+                  state.dimensions["vsize"] == oldState.dimensions["vsize"] else {
+                throw fail("The line-number routine did not return its column unchanged", at: source)
+            }
+        }
         let prepared = try prepareReturnedOutputMaterial(returnedList, at: source)
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
         let followupClear = explicitOutput.followupFloatClear == source

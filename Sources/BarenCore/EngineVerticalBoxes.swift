@@ -562,9 +562,9 @@ extension EngineJob {
                 let starred = try takeStar()
                 let spacing = try scanArgument(argument()) { try readGlue() }
                 verticalBoxLevels[level].appendSpace(.init(starred: starred, glue: spacing, point: token.point))
-            case "unpenalty": verticalBoxLevels[level].removeLast(.penalty)
-            case "unkern": verticalBoxLevels[level].removeLast(.kern)
-            case "unskip": verticalBoxLevels[level].removeLast(.glue)
+            case "unpenalty", "unkern", "unskip":
+                try requireAccessibleVerticalTail()
+                verticalBoxLevels[level].removeLast(name == "unpenalty" ? .penalty : name == "unkern" ? .kern : .glue)
             case "addpenalty":
                 try push([controlToken("baren@inneraddpenalty")] + braceKeyArgument(try argument()))
             case "baren@coalescevspace":

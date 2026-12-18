@@ -36,7 +36,10 @@ extension EngineJob {
         case "lastskip":
             if inWriteExpansion { return TeXGlue() }
             if inMathMode { return mathLastSkip?.value ?? TeXGlue() }
-            if scanningInternalVerticalList, let inner = verticalBoxLevels.last { return inner.lastSkip }
+            if scanningInternalVerticalList, let inner = verticalBoxLevels.last {
+                try requireAccessibleVerticalTail()
+                return inner.lastSkip
+            }
             if isApplyingPageCounterActions, !inRestrictedHorizontalBox { return TeXGlue() }
             try advanceLayoutProbe()
             if let tail = explicitOutputListTail { return tail.glue ?? TeXGlue() }
@@ -45,6 +48,7 @@ extension EngineJob {
             if inWriteExpansion { return TeXGlue() }
             if inMathMode { return TeXGlue(widthSP: mathLastKernSP) }
             if scanningInternalVerticalList, let inner = verticalBoxLevels.last {
+                try requireAccessibleVerticalTail()
                 if case .kern(let amount)? = inner.nodes.last { return TeXGlue(widthSP: amount) }
                 return TeXGlue()
             }

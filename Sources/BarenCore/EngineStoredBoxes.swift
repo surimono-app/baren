@@ -198,6 +198,7 @@ extension EngineJob {
     // unchanged. A surrounding simple group cannot restore the detached node.
     func takeLastBox(at source: SourcePoint) throws -> StoredHorizontalBox? {
         if scanningInternalVerticalList, let level = verticalBoxLevels.indices.last {
+            try requireAccessibleVerticalTail()
             guard verticalBoxLevels[level].packingNodes,
                   !groups.dropFirst(verticalBoxLevels[level].group).contains(where: { $0.kind == .noAlign || $0.kind == .alignment }) else {
                 throw EngineDiagnostic(point: source, reason: "Removing the last box in a pending alignment is unsupported")

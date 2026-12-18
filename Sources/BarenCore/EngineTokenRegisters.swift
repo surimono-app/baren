@@ -182,7 +182,11 @@ extension EngineJob {
         }
         if index == Self.outputRegister {
             let standard = try Self.formatOutputRoutine.get()
-            let customAt = tokens.elementsEqual(standard, by: { $0.symbol == $1.symbol }) ? nil : token.point
+            // Event-only clients cannot execute a macro at a physical line cut.
+            let numbered = try outputProduct == .document && LineNumberOutput.matches(tokens)
+            let customAt = numbered || tokens.elementsEqual(standard, by: { $0.symbol == $1.symbol }) ? nil : token.point
+            state.lineNumberOutputAt = numbered ? token.point : nil
+            if global { for i in saved.indices { saved[i].lineNumberOutputAt = state.lineNumberOutputAt } }
             if customAt == nil { restoreUnboxedPageSpecials() }
             let resumed = customAt == nil && explicitOutput.hasPending ? try takeExplicitPageForLayout() : nil
             state.customOutputAt = customAt

@@ -90,12 +90,22 @@ struct PaintedLineMigrations {
 // belongs to the next page. Line events retain their own admission logic.
 struct OuterParagraphAdjustments {
     enum Scope {
-        case full, spacingOnly, unavailable
+        case full, spacingOnly, numberedSpacing, unavailable
 
         func accepts(_ nodes: [OuterAdjustmentNode]) -> Bool {
             switch self {
             case .full: return true
             case .unavailable: return false
+            case .numberedSpacing:
+                if nodes.count == 1 {
+                    switch nodes[0] {
+                    case .penalty(let value) where LineNumberOutput.adjustment(value) || value >= -10_000:
+                        return true
+                    case .kern: return true
+                    default: break
+                    }
+                }
+                fallthrough
             case .spacingOnly:
                 // A starred skip has a zero-height rule and a nonbreaking
                 // penalty, followed by the requested glue and a zero skip.
@@ -142,7 +152,8 @@ struct OuterParagraphAdjustments {
             for fragment in word.fragments {
                 if let id = fragment.verticalAdjustment, let nodes = material[id] {
                     needed = true
-                    if !Scope.spacingOnly.accepts(nodes) { onlySpacing = false }
+                    let shared: Scope = scope == .numberedSpacing ? .numberedSpacing : .spacingOnly
+                    if !shared.accepts(nodes) { onlySpacing = false }
                 }
                 switch fragment.mark {
                 case .enlargement?, .footnote?, .float?: hasInsertions = true

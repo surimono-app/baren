@@ -179,6 +179,9 @@ extension EngineJob {
             if let dimensions = transition.pageDimensions { standardOutputDimensions = dimensions }
             defer { standardOutputDimensions = oldDimensions }
             if let penalty = transition.penalty {
+                if let location = state.lineNumberOutputAt {
+                    try validateLineNumberOutput(at: location)
+                }
                 guard explicitOutput.deadCycles < state.maxDeadCycles else {
                     throw fail("Output loop: " + String(explicitOutput.deadCycles) + " consecutive dead cycles")
                 }
@@ -245,7 +248,8 @@ extension EngineJob {
         // for the running fields, including a pair selected before the switch.
         let livePair = try entry.hasLiveColumnFields || observesPairedColumn() || pairedInsertionSteps() != nil
         // The common path needs no additional saved state.
-        guard afterAssignmentToken != nil || livePair else {
+        let numbered = state.lineNumberOutputAt != nil
+        guard afterAssignmentToken != nil || livePair || numbered else {
             if entry.penalty == -10_001 { try prepareNativeClearPage(atEntry: true) }
             return nil
         }
@@ -266,7 +270,16 @@ extension EngineJob {
             // This is the first actual assignment in the pinned output list.
             // Executing it consumes afterassignment through the ordinary
             // primitive path, before maxdepth is restored or c@page advances.
-            let program = [controlToken("let"), controlToken("par"), controlToken("@@par")]
+            // Keep the wrapper's local \@@par, interline penalty and
+            // scratch conditionals visible to headers and delayed writes.
+            var program = [controlToken("let"), controlToken("par"), controlToken("@@par")]
+            if numbered {
+                guard afterAssignmentToken == nil else {
+                    throw fail("Pending afterassignment at line-number page entry is unsupported")
+                }
+                if state.holdingInserts == 3 { state.holdingInserts = -3 }
+                program.insert(controlToken("LineNoTest"), at: 0)
+            }
             var checkedEvents = scope.eventStart
             try scanArgument(program) {
                 while let token = try nextExpanded(ordinaryExecution: true) {
@@ -277,6 +290,7 @@ extension EngineJob {
                     for event in events[checkedEvents...] {
                         if consumeNonpaintingBoxPack(event) { continue }
                         if case .textBoundary = event { continue }
+                        if numbered, case .pagePenalties = event { continue }
                         throw fail("Layout or delayed I/O in standard-output entry actions is unsupported")
                     }
                     checkedEvents = events.count
