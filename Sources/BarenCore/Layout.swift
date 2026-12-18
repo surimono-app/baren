@@ -5522,7 +5522,10 @@ struct ParagraphLayout {
                                            beforeLast: number == plan.count - 1, beforeDisplay: beforeDisplay,
                                            penalties: penalties, compactHeading: compactHandout && chapterHeading,
                                            canBreakAtGlue: bodyPosition.spacing.canBreakAtGlue) else { return 0 }
-            let selected = try considerBreak(cut.penalty, atGlue: cut.atGlue, hasNativePenaltyNode: !cut.atGlue)
+            // A float or column introduction keeps the cut inside its box.
+            // Packed paragraphs still use considerBreak to check their height.
+            let selected = try (enclosingLayouts.isEmpty || packedParagraph != nil) &&
+                considerBreak(cut.penalty, atGlue: cut.atGlue, hasNativePenaltyNode: !cut.atGlue)
             if recordsNativeColumnNodes, !cut.atGlue, !boxes.isEmpty {
                 nativeColumnNodes.append(.penalty(selected ? PageBreakCost.forbidden : cut.penalty))
             }
