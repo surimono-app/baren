@@ -365,7 +365,7 @@ extension EngineJob {
           \fi}
         \def\@getpen#1{\ifcase#1 \z@\or\@lowpenalty\or\@medpenalty\or\@highpenalty\else\@M\fi}
         \def\@nolnerr{\@latex@error{There's no line here to end}\@eha}
-        \def\enskip{\hskip.5em\relax}
+        \def\enskip{\hskip.5em\relax}\def\stretch#1{\z@ \@plus #1fill\relax}
         \def\@xnewline{\@ifnextchar[\@newline{\@gnewline\relax}}
         \def\@newline[#1]{\let\reserved@e\vadjust\@gnewline{\@vspace@calcify{#1}}}
         \def\@gnewline#1{\ifvmode\@nolnerr\else
