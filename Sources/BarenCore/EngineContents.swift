@@ -40,7 +40,7 @@ extension EngineJob {
             return
         }
         let ext = try listExtension()
-        let level = line ? try referenceKey() : nil
+        let level = line ? try referenceKey(for: .contentsLevel) : nil
         let argument = try argument()
         if sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")) {
             try push([controlToken("ifvmode"), controlToken("nobreak"), controlToken("fi")])

@@ -172,6 +172,43 @@ final class StreamsAndReferencesTests: XCTestCase {
         XCTAssertTrue(text(out, 0).contains("A??B??C"))
     }
 
+    func testLabelWordsAndQuestionMarksRoundTripThroughTheAuxiliaryFile() throws {
+        let body = #"""
+        \def\prefix{fig}\noindent A\ref{fig:  first?}B\pageref*{fig:\space first?}C\newpage
+        \refstepcounter{example}\label{\prefix: first?}D%
+        \refstepcounter{example}\label{fig:first?}E\ref*{fig: first?}F\ref{fig:first?}G
+        """#
+        let first = try compile(document(body), limit: 1)
+        XCTAssertEqual(Set(first.auxiliary.unresolved), ["fig: first?", "fig:first?"])
+        let out = try compile(document(body))
+        XCTAssertEqual(out.auxiliary.status, .stable)
+        XCTAssertTrue(out.auxiliary.unresolved.isEmpty)
+        XCTAssertTrue(text(out, 0).contains("A1B2C"))
+        XCTAssertTrue(text(out, 1).contains("DE1F2G"))
+        XCTAssertEqual(out.document.pages[1].anchors.map(\.id), ["fig: first?", "fig:first?"])
+        XCTAssertEqual(out.auxiliary.files["main.aux"],
+                       "\\newlabel{fig: first?}{{1}{2}{}{example.1}{}}\n\\newlabel{fig:first?}{{2}{2}{}{example.2}{}}\n")
+    }
+
+    func testLabelSeparatorsDoNotChangeContentsLevelsOrAllowUnstableKeys() throws {
+        let key = String(repeating: "a", count: 1_021) + " b?"
+        let exact = try compile(document("X\\label{" + key + "}"))
+        XCTAssertEqual(exact.document.pages.first?.anchors.first?.id, key)
+        for (invalid, reason) in [("", "Invalid reference key length"), (key + "c", "Invalid reference key length"),
+                                  (" a", "Invalid label spacing"), ("a ", "Invalid label spacing"),
+                                  (#"a\space\space b"#, "Invalid label spacing"),
+                                  ("a,b", "Unsupported character in reference key")] {
+            XCTAssertThrowsError(try compile(document("X\\label{" + invalid + "}")), invalid) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\($0)")
+            }
+        }
+        for level in ["part one", "section?"] {
+            XCTAssertThrowsError(try compile(document("X\\addcontentsline{toc}{" + level + "}{T}")), level) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported character in reference key"), "\($0)")
+            }
+        }
+    }
+
     func testDuplicateLabelsUseLastDefinitionAndOneDestination() throws {
         let body = #"\refstepcounter{example}\label{x}A\newpage\refstepcounter{example}\label{x}B\ref{x}"#
         let out = try compile(document(body))

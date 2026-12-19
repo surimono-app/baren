@@ -151,18 +151,29 @@ extension EngineJob {
         }
     }
 
-    func referenceKey() throws -> String {
+    enum ReferenceKeyKind { case label, contentsLevel }
+
+    func referenceKey(for kind: ReferenceKeyKind = .label) throws -> String {
         let tokens = try expandList(argument())
         var key = ""
         for token in tokens {
-            guard case let .character(scalar, _) = token.symbol,
-                  scalar.properties.isAlphabetic || scalar.properties.numericType != nil ||
-                  ":._-/+@".unicodeScalars.contains(scalar) else {
+            guard case let .character(scalar, category) = token.symbol else {
+                throw fail("Unsupported character in reference key")
+            }
+            // The key travels through a literal \newlabel record. Accept
+            // internal word spaces only when reading it back preserves the
+            // same tokens. Contents levels also form command names.
+            if kind == .label && scalar == " " && category == 10 {
+                guard !key.isEmpty, !key.hasSuffix(" ") else { throw fail("Invalid label spacing") }
+            } else if !(scalar.properties.isAlphabetic || scalar.properties.numericType != nil ||
+                        ":._-/+@".unicodeScalars.contains(scalar) ||
+                        (kind == .label && scalar == "?" && category == 12)) {
                 throw fail("Unsupported character in reference key")
             }
             key.unicodeScalars.append(scalar)
         }
         guard !key.isEmpty, key.utf8.count <= 1024 else { throw fail("Invalid reference key length") }
+        guard !key.hasSuffix(" ") else { throw fail("Invalid label spacing") }
         return key
     }
 
