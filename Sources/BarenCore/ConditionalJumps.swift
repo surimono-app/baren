@@ -23,7 +23,7 @@ final class BranchMeanings {
         if name == "fi" || name == "else" || name == "or" { return name }
         // A skipped alias of either continuation can still fail checkOuter
         // inside an acquisition. Rebinding one invalidates the proof.
-        if name == "baren@nfssbodyloaded" || name == "baren@nfssbodyselected" { return name }
+        if EngineJob.isBodyContinuationName(name) { return name }
         return conditionalCode(name) == nil ? nil : "if"
     }
 }
@@ -88,7 +88,7 @@ extension EngineJob {
     // definition before the branch. Never certify active or flagged tokens.
     func skippedControlProof(_ token: TeXToken) -> BranchMeanings? {
         guard case .control(let name) = token.symbol, !token.protected, !token.frozenRelax,
-              name != "baren@nfssbodyloaded", name != "baren@nfssbodyselected",
+              !Self.isBodyContinuationName(name),
               !token.alignmentEnd, token.alignmentRead == 0,
               BranchMeanings.role(of: primitiveName(token), conditionalCode: conditionalCode) == nil else { return nil }
         return currentBranchMeanings()

@@ -268,6 +268,10 @@ enum TeXSymbol: Equatable, Hashable, Sendable {
         return nil
     }
 
+    var observesLastPage: Bool {
+        self == .control("PreviousTotalPages") || self == .control("@abspage@last")
+    }
+
     // The format's implicit braces have character meanings even though an
     // argument scanner still sees a control sequence token.
     var formatCharacterMeaning: TeXSymbol {

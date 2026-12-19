@@ -135,20 +135,25 @@ extension EngineJob {
         return .close
     }
 
+    static func isBodyContinuationName(_ name: String?) -> Bool {
+        name == "baren@nfssbodyloaded" || name == "baren@nfssbodyselected"
+    }
+
+    func isBodyContinuation(_ token: TeXToken) -> Bool {
+        Self.isBodyContinuationName(token.symbol.name) || Self.isBodyContinuationName(primitiveName(token))
+    }
+
     // Keep operandPair's fast-path exclusions in sync with these checks.
     func checkOuter(_ token: TeXToken, ordinaryExecution: Bool = false) throws -> TeXToken {
         // Native acquisition has no TeX-level extraction tail. A callback may
         // execute up to this boundary, but observing its private token would
         // expose different input from define@newfont. Reject before any
         // scanner, peek, expansion operand, or macro argument can inspect it.
-        if nfssBodyAcquisition != nil,
-           token.symbol.name == "baren@nfssbodyloaded" || token.symbol.name == "baren@nfssbodyselected"
-            || primitiveName(token) == "baren@nfssbodyloaded" || primitiveName(token) == "baren@nfssbodyselected" {
+        if nfssBodyAcquisition != nil, isBodyContinuation(token) {
             guard ordinaryExecution, restrictedScanDepth == 0 else {
                 throw fail("Inspecting an NFSS body acquisition continuation is unsupported")
             }
-            if let name = token.symbol.name,
-               name == "baren@nfssbodyloaded" || name == "baren@nfssbodyselected" {
+            if let name = token.symbol.name, Self.isBodyContinuationName(name) {
                 guard !token.protected, primitiveName(token) == name else {
                     throw fail("A redefined NFSS body acquisition continuation is unsupported")
                 }

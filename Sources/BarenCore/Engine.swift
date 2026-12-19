@@ -667,6 +667,22 @@ final class EngineJob {
         return try groupBody(allowParagraph: allowParagraph, startingWith: prefix, literal: &literal, storing: storing)
     }
 
+    // A checked range is balanced, but in an NFSS callback even an
+    // unexpanded token (or a live alias) can expose a private continuation.
+    // Check a single bounded slice before copying. Keep longer ranges and
+    // observable name lookups on the ordinary reader in source order.
+    private func canReadGroup(_ frame: TeXFrame, count: Int) throws -> Bool {
+        guard nfssBodyAcquisition != nil else { return true }
+        guard count <= Self.cancellationInterval else { return false }
+        try JobDeadline.check()
+        for i in frame.cursor..<(frame.cursor + count) {
+            let token = frame.token(at: i)
+            if token.alignmentEnd || token.symbol == .loaderBoundary ||
+                token.symbol.observesLastPage || isBodyContinuation(token) { return false }
+        }
+        return true
+    }
+
     private func groupBody(allowParagraph: Bool, startingWith prefix: [TeXToken],
                            literal: inout ArgumentSpelling, storing: Bool = true) throws -> [TeXToken] {
         let oldDepth = restrictedScanDepth
@@ -678,10 +694,10 @@ final class EngineJob {
         // Only at group entry can a literal opening in a verified body
         // certify the matching close. Never infer a range from later tokens.
         var verified: (frame: TeXFrame, end: Int)?
-        if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, alignmentAllowsBatchRead,
+        if !hasDefinedOuterMacro, alignmentAllowsBatchRead,
            let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
            let length = frame.verifiedGroupLength(allowParagraph: allowParagraph),
-           length + prefix.count < 250_000 {
+           length + prefix.count < 250_000, try canReadGroup(frame, count: length) {
             verified = (frame, frame.cursor + length)
         }
         while true {
@@ -693,19 +709,20 @@ final class EngineJob {
             // frame has no such guarantee. The caller owns the closing token.
             if let frame = frames.last, frame.cursor == 0, let whole = frame.verifiedGroups,
                frame.reader == nil, frame.optionExecution == nil,
-               nfssBodyAcquisition == nil, !hasDefinedOuterMacro, alignmentAllowsBatchRead,
-               allowParagraph || whole.paragraphFree, frame.tokenCount + list.count < 250_000 {
+               !hasDefinedOuterMacro, alignmentAllowsBatchRead,
+               allowParagraph || whole.paragraphFree, frame.tokenCount + list.count < 250_000,
+               try canReadGroup(frame, count: frame.tokenCount) {
                 verified = (frame, frame.tokenCount)
             }
             // A prior argument reader established the balance of this exact
             // array. Copy it without repeating per-token brace dispatch. Live
             // meaning checks, input actions and boundary diagnostics continue
             // through the ordinary scanner whenever they can be observable.
-            if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, alignmentAllowsBatchRead,
+            if !hasDefinedOuterMacro, alignmentAllowsBatchRead,
                let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
                let segment = frame.balancedArguments[frame.cursor],
                allowParagraph || segment.paragraphFree,
-               list.count + segment.tokens.count < 250_000 {
+               list.count + segment.tokens.count < 250_000, try canReadGroup(frame, count: segment.tokens.count) {
                 if depth == 1 { literal.delimiters?.bulk(frame, count: segment.tokens.count, at: list.count) }
                 literal.append(segment.tokens.count, from: frame)
                 var copied = 0
@@ -1742,7 +1759,7 @@ final class EngineJob {
         if case .fontIdentifier(_, let font) = t.symbol {
             return font.map(TeXMeaning.textFont) ?? .alias(.control("nullfont"))
         }
-        if t.symbol == .control("PreviousTotalPages") || t.symbol == .control("@abspage@last") {
+        if t.symbol.observesLastPage {
             refs.observedLastPage = true
         }
         if let definition = state.definitions[t.symbol] { return definition }
