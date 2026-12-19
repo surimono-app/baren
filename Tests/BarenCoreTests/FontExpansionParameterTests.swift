@@ -300,6 +300,29 @@ final class FontExpansionParameterTests: XCTestCase {
         XCTAssertEqual(rule.heightSP, 327_680)
     }
 
+    func testExplicitLineShapesKeepProtrusionAndExpansionPerLine() throws {
+        // DVI from pdfTeX. Each line uses its own measure, then the
+        // second entry repeats; hsize is deliberately a different width.
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let page = try XCTUnwrap(compile(#"""
+            \font\F=cmr10 \F\noindent X\par
+            \pdffontexpand\F 20 20 1 autoexpand\relax
+            \efcode\F65=1000 \pdfadjustspacing=2 \pdfprotrudechars=2
+            \lpcode\F65=40 \rpcode\F65=60
+            \hsize=1310498sp \parindent=0pt \spaceskip=3pt plus 4000sp minus 4000sp
+            \tolerance=10000 \pretolerance=100 \parfillskip=0pt plus 1fil
+            \parshape 2 1pt 1134798sp 3pt 1126198sp\relax
+            \noindent A A A A A A A\par\bye
+            """#, engine).pages.first)
+            let origin = try XCTUnwrap(page.runs.first).xSP
+            let letters = page.runs.filter { $0.text == "A" }
+            XCTAssertEqual(letters.map { $0.xSP - origin },
+                           [39_322, 738_305, 170_394, 864_709, 170_394, 864_709, 170_394])
+            XCTAssertEqual(letters.map(\.horizontalPermille), [1020, 1020, 1012, 1012, 1012, 1012, nil])
+            XCTAssertEqual(Set(letters.map(\.ySP)).count, 4)
+        }
+    }
+
     func testAdditionalHyphenationCannotReuseUnsplitCapacities() throws {
         XCTAssertThrowsError(try compile(#"""
         \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax

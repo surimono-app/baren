@@ -94,7 +94,7 @@ struct RomanParagraphMargins {
                               unchangedByHyphenation: (([ParagraphWord]) throws -> Bool)?) throws -> (ParagraphBreaks, [LineScoringMargin]?) {
         let settings = paragraphParameters.lineSettings
         guard paragraphParameters.protrusionLevel > 0 || expansion != nil,
-              settings.shape.isEmpty, settings.looseness == 0,
+              settings.looseness == 0,
               let first = words.first, !first.hasLeadingGap, first.additionalLeading.isEmpty,
               words.allSatisfy({ word in
                   // Literal hyphens leave an empty discretionary. Neither
