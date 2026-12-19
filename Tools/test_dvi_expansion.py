@@ -13,9 +13,10 @@ def resolve(stem, ext):
 
 class ExpansionDVIComparisonTests(unittest.TestCase):
     @staticmethod
-    def read(name, checksum=0, lookup=resolve):
+    def read(name, checksum=0, lookup=resolve, design=655360):
         header = bytearray(font_record(name=name))
         header[2:6] = checksum.to_bytes(4, 'big')
+        header[10:14] = design.to_bytes(4, 'big')
         data = synthetic(bytes([171, 65, 65]), prefont=header)
         return PhysicalDVI(data, PAPER, lookup).run()[0]
 
@@ -39,6 +40,19 @@ class ExpansionDVIComparisonTests(unittest.TestCase):
                 actual['runs'][0]['horizontalPermille'] = value
                 with self.assertRaisesRegex(ValueError, 'invalid glyph expansion'):
                     marks(actual)
+
+    def test_ec_widths_use_the_original_design_and_the_selected_size(self):
+        # Original latex DVI. All five faces are loaded at 10pt.
+        for name, width in [(b'ecrm1000+20', 501228), (b'ecrm1000-20', 481572),
+                            (b'ecsl1095+20', 498209), (b'ecbx1000+20', 581053),
+                            (b'ecti1000+20', 496772), (b'ecbi1000+20', 578453)]:
+            design = 717619 if name == b'ecsl1095+20' else 655360
+            first, second = self.read(name, design=design)['runs']
+            self.assertEqual(first['advanceSP'], width)
+            self.assertEqual(second['xSP'] - first['xSP'], width)
+        for name in (b'ecss1000+20', b'ecrm0000+20', b'ptmr8t+20', b'ecrm1000-501'):
+            with self.assertRaises(DVIError):
+                self.read(name)
 
     def test_inclusive_limits_and_half_sp_tie(self):
         # 491521 / 2 is exactly 245760.5sp, rounded up after TFM scaling.

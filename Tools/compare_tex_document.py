@@ -38,8 +38,11 @@ def sha(path):
 
 
 # pdfTeX autoexpand creates these font instances in memory. Restrict
-# the interpretation to explicit signed rates on stock CM text faces.
-AUTOEXPANDED_CM = re.compile(rb'(cm(?:r|bx|bxti|ss|ssbx|ssi|ssdc|sl|tt|itt|sltt|ti|csc)[0-9]{1,2})([+-][1-9][0-9]{0,3})')
+# the interpretation to explicit signed rates on stock CM and EC faces.
+AUTOEXPANDED_TEXT = re.compile(
+    rb'(cm(?:r|bx|bxti|ss|ssbx|ssi|ssdc|sl|tt|itt|sltt|ti|csc)[0-9]{1,2}'
+    rb'|ec(?:rm|sl|bx|ti|bi)(?:0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583))'
+    rb'([+-][1-9][0-9]{0,3})')
 
 
 class PhysicalDVI(Importer):
@@ -145,7 +148,7 @@ class PhysicalDVI(Importer):
 
     def font_widths(self, name, checksum, size, raw_widths):
         widths = super().font_widths(name, checksum, size, raw_widths)
-        match = AUTOEXPANDED_CM.fullmatch(name)
+        match = AUTOEXPANDED_TEXT.fullmatch(name)
         if match is None:
             return widths
         if checksum != 0:
@@ -157,7 +160,7 @@ class PhysicalDVI(Importer):
                 for slot, w in widths.items()}
 
     def font_data(self, area, name):
-        match = AUTOEXPANDED_CM.fullmatch(name)
+        match = AUTOEXPANDED_TEXT.fullmatch(name)
         if match is not None:
             if area or not -500 <= int(match[2]) <= 1000:
                 self.reject('invalid autoexpanded font')

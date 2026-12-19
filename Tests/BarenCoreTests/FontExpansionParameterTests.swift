@@ -215,6 +215,49 @@ final class FontExpansionParameterTests: XCTestCase {
         }
     }
 
+    func testPhysicalECExpansionRetainsSignedDVIWidthsAndPerCharacterRates() throws {
+        // The first A in each latex DVI. Optical sizes and selected sizes
+        // need not be the same. Scale the latter before applying the rate.
+        let cases: [(String, Int, Int64, Int64)] = [
+            ("ecrm1000", 30, 1020, 501_228), ("ecrm1000", 15, 980, 481_572),
+            ("ecsl1095", 30, 1020, 498_209), ("ecbx1000", 30, 1020, 581_053),
+            ("ecti1000", 30, 1020, 496_772), ("ecbi1000", 30, 1020, 578_453)
+        ]
+        for (name, width, scale, advance) in cases {
+            let source = #"""
+            \font\F=\#(name) at 10pt \F\hsize=\#(width)pt \spaceskip=3pt plus 10pt minus 10pt
+            \parfillskip=0pt \parindent=0pt \pdffontexpand\F 20 20 1 autoexpand\relax
+            \pdfadjustspacing=2 \noindent A B.\par\bye
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, profile)
+                let first = try XCTUnwrap(doc.pages.first?.runs.first)
+                XCTAssertEqual(first.texFont, name)
+                XCTAssertEqual(first.horizontalPermille, scale)
+                XCTAssertEqual(first.advanceSP, advance)
+                let suffix = scale > 1000 ? "+20" : "-20"
+                XCTAssertNotNil(try doc.classicDVI().range(of: Data((name + suffix).utf8)))
+            }
+        }
+        let mixed = try compile(#"""
+        \font\F=ecrm1000 at 10pt \F\hsize=22pt \spaceskip=3pt plus 10pt minus 10pt
+        \parfillskip=0pt \parindent=0pt \pdffontexpand\F 20 20 1 autoexpand\relax
+        \pdfadjustspacing=2 \efcode\F65=500 \efcode\F66=0 \noindent A B.\par\bye
+        """#)
+        XCTAssertEqual(mixed.pages.first?.runs.map(\.horizontalPermille), [1010, nil, 1020])
+        XCTAssertEqual(mixed.pages.first?.runs.map(\.advanceSP), [496_314, 464_100, 185_640])
+        XCTAssertNotNil(try mixed.classicDVI().range(of: Data("ecrm1000+10".utf8)))
+    }
+
+    func testECExpansionRejectsDifferentMetricsEvenWithoutProtrusion() throws {
+        let source = #"\font\F=ecrm1000 \F\pdffontexpand\F 20 20 1 autoexpand\relax A\bye"#
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+            byteFiles: ["ecrm1000.tfm": Data(PackageResources.ecsl1000_tfm)],
+            fontProfile: .computerModern, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("Conflicting ecrm1000.tfm"), "\($0)")
+        }
+    }
+
     func testExpansionLeavesPackedCharactersFixedButProtrusionCanReachThem() throws {
         // pdfTeX can see through explicit zero kerns and empty boxes.
         // Glue in the original child list, even hfil packed to zero,
