@@ -5,6 +5,7 @@ struct RomanMarginPacking {
     let right: Int64
     let shortfall: Int64
     let elasticity: LineElasticity
+    var hasExpandedGlyphs = false
 
     var adjustment: LineGlueAdjustment { LineGlueAdjustment(shortfallSP: shortfall, elasticity: elasticity) }
 }
@@ -46,16 +47,18 @@ struct RomanParagraphMargins {
         BarenError("Margin protrusion requires ordinary unindented roman paragraph material")
     }
 
-    func arrange(using breaker: ParagraphLineBreaker, measure: Int64, precedingLines: Int)
+    func arrange(using breaker: ParagraphLineBreaker, measure: Int64, precedingLines: Int,
+                 expansion: ParagraphFontExpansion? = nil)
         throws -> (breaks: ParagraphBreaks, packing: [RomanMarginPacking]) {
-        let (breaks, edges) = try selectBreaks(using: breaker, measure: measure, precedingLines: precedingLines)
+        let (breaks, edges) = try selectBreaks(using: breaker, measure: measure, precedingLines: precedingLines,
+                                               expansion: expansion)
         return (breaks, try pack(breaks.lines, edges: edges))
     }
 
     private func selectBreaks(using paragraphBreaker: ParagraphLineBreaker, measure defaultMeasure: Int64,
-                              precedingLines: Int) throws -> (ParagraphBreaks, [LineScoringMargin]?) {
+                              precedingLines: Int, expansion: ParagraphFontExpansion?) throws -> (ParagraphBreaks, [LineScoringMargin]?) {
         let settings = paragraphParameters.lineSettings
-        guard paragraphParameters.protrusionLevel > 0,
+        guard paragraphParameters.protrusionLevel > 0 || expansion != nil,
               settings.shape.isEmpty, settings.hangingIndentSP == 0, settings.looseness == 0,
               let first = words.first, !first.hasLeadingGap, first.additionalLeading.isEmpty,
               words.allSatisfy({ word in
@@ -73,23 +76,48 @@ struct RomanParagraphMargins {
                               !fragment.paragraphIndent && fragment.shiftedBaselineSP == 0 && !fragment.text.isEmpty
                       }
               }) else {
+            if expansion != nil { throw BarenError("Font expansion requires ordinary unindented paragraph material") }
             throw Self.unsupportedMaterial
         }
         var plain = settings
         plain.precedingLines = precedingLines
         let measure = paragraphParameters.paragraphMeasureSP ?? defaultMeasure
-        let unsupported = BarenError("Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported")
+        let unsupported = BarenError(expansion == nil
+            ? "Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported"
+            : "Font expansion requires first-pass line breaking")
         guard plain.pretolerance >= 0 else { throw unsupported }
         let segments = try paragraphBreaker.segments(for: words)
-        if paragraphParameters.protrusionLevel == 1 {
-            guard let selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain) else {
-                throw unsupported
-            }
-            return (selected, nil)
+        let edges = try scoringEdges()
+        let selected: ParagraphBreaks?
+        if let expansion, paragraphParameters.expansionLevel > 1 {
+            selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain,
+                expansion: expansion.capacities, stretchSteps: expansion.stretchSteps,
+                shrinkSteps: expansion.shrinkSteps, scoringMargins: edges)
+        } else if let edges {
+            selected = try TeXLineBreaker.firstPass(segments, measureSP: measure,
+                                                    settings: plain, scoringMargins: edges)
+        } else {
+            selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain)
         }
+        if let selected { return (selected, edges) }
+        // A single initial word with no leading glue or discretionary
+        // has no alternative breakpoint in the second pass. Its one
+        // forced final line is still packed with the physical rates.
+        if expansion != nil, words.count == 1, words[0].discretionary == nil {
+            return (try TeXLineBreaker.breakLines(segments, measureSP: measure, settings: plain), edges)
+        }
+        throw unsupported
+    }
+
+    private var protruding: Bool {
+        paragraphParameters.protrusionLevel > 0 && !fontProtrusionCodes.isEmpty
+    }
+
+    private func scoringEdges() throws -> [LineScoringMargin]? {
+        guard protruding && paragraphParameters.protrusionLevel > 1 else { return nil }
         // No shaping or word traversal in the score loop. All words in
         // this profile have concrete, unchanged glyph edges at any break.
-        let edges = try words.map { word in
+        return try words.map { word in
             try JobDeadline.check()
             if word.fragments.count == 1 {
                 return try glyphMargins(of: word.fragments[0], before: true, after: true)
@@ -98,11 +126,6 @@ struct RomanParagraphMargins {
             let right = try glyphMargins(of: word.fragments.last!, before: false, after: true).rightSP
             return LineScoringMargin(leftSP: left, rightSP: right)
         }
-        guard let selected = try TeXLineBreaker.firstPass(segments, measureSP: measure,
-                                                          settings: plain, scoringMargins: edges) else {
-            throw unsupported
-        }
-        return (selected, edges)
     }
 
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
@@ -138,10 +161,10 @@ struct RomanParagraphMargins {
             try JobDeadline.check()
             // Unlike scoring, final line packing uses the actual right
             // glyph before parfillskip even when that glue is nonzero.
-            let left = try edges?[start].leftSP
-                ?? glyphMargins(of: words[start].fragments.first!, before: true, after: false).leftSP
-            let right = try edges?[line.end - 1].rightSP
-                ?? glyphMargins(of: words[line.end - 1].fragments.last!, before: false, after: true).rightSP
+            let left = try edges?[start].leftSP ?? (protruding
+                ? glyphMargins(of: words[start].fragments.first!, before: true, after: false).leftSP : 0)
+            let right = try edges?[line.end - 1].rightSP ?? (protruding
+                ? glyphMargins(of: words[line.end - 1].fragments.last!, before: false, after: true).rightSP : 0)
             var flex = LineElasticity()
             flex.add(settings.left)
             flex.add(settings.right)

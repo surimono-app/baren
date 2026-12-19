@@ -53,17 +53,26 @@ struct ParagraphLinePlanner {
     }
 
     func plan(_ words: inout [ParagraphWord], japanese: Bool, capturing: Bool,
-              protrusion: Protrusion? = nil) throws -> ParagraphLinePlan {
+              protrusion: Protrusion? = nil, expansionTable: FontExpansionTable? = nil) throws -> ParagraphLinePlan {
         let adjusted: ParagraphBreaks?
         let margins: [RomanMarginPacking]?
-        if let protrusion {
+        let expansion = try expansionTable.flatMap { table -> ParagraphFontExpansion? in
+            guard parameters.expansionLevel > 0 else { return nil }
+            guard !japanese, textFaces.profile == .computerModern else {
+                throw BarenError("Font expansion requires stock roman text")
+            }
+            return try ParagraphFontExpansion(words, table: table, scoring: parameters.expansionLevel > 1)
+        }
+        if protrusion != nil || expansion != nil {
             let roman = RomanParagraphMargins(words: words, paragraphParameters: parameters,
-                                              fontProtrusionCodes: protrusion.codes,
-                                              firstLaTeXCaseConversionForTimes: protrusion.firstLaTeXCaseConversionForTimes,
-                                              observeActiveTimesProtrusionEdge: protrusion.observeActiveTimesProtrusionEdge)
-            let selection = try roman.arrange(using: breaker, measure: measure, precedingLines: precedingLines)
+                                              fontProtrusionCodes: protrusion?.codes ?? [:],
+                                              firstLaTeXCaseConversionForTimes: protrusion?.firstLaTeXCaseConversionForTimes,
+                                              observeActiveTimesProtrusionEdge: protrusion?.observeActiveTimesProtrusionEdge)
+            let selection = try roman.arrange(using: breaker, measure: measure, precedingLines: precedingLines,
+                                              expansion: expansion)
             adjusted = selection.breaks
-            margins = selection.packing
+            margins = try expansion?.apply(to: &words, lines: selection.breaks.lines,
+                                           packing: selection.packing) ?? selection.packing
         } else {
             margins = nil
             if japanese || parameters.usesLineSettings || words.contains(where: {

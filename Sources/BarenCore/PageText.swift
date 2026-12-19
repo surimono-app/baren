@@ -37,21 +37,27 @@ extension BarenPage {
             return
         }
         guard !fragment.text.isEmpty else { return }
-        if textFaces.profile == .computerModern && !fragment.origins.isEmpty {
+        if textFaces.profile == .computerModern && (!fragment.origins.isEmpty || fragment.expandedGlyphs != nil) {
             let stock = try StockTextFace.select(fragment.font, at: fragment.size)
-            let glyphs = try stock.shape(fragment.text, at: fragment.size).glyphs
             var position = x, offset = 0, span = 0, origin = fragment.source
-            for glyph in glyphs {
+            func place(_ glyph: StockTextGlyph, advance: Int64, rate: Int64) {
                 while span < fragment.origins.count, fragment.origins[span].offset <= offset {
                     origin = fragment.origins[span].point
                     span += 1
                 }
                 appendRun(GlyphRun(text: glyph.logicalText(in: stock.name), xSP: position, ySP: baseline,
-                    sizeSP: fragment.size, advanceSP: glyph.width, role: effectiveRole,
+                    sizeSP: fragment.size, advanceSP: advance, role: effectiveRole,
                     link: fragment.link, source: origin, fontFace: fragment.font == .regular ? nil : fragment.font,
-                    texFont: stock.name, texSlot: glyph.slot))
-                position += glyph.width + glyph.kernAfter
+                    texFont: stock.name, texSlot: glyph.slot, horizontalPermille: rate == 0 ? nil : 1000 + rate))
+                position += advance + glyph.kernAfter
                 offset += glyph.text.utf8.count
+            }
+            if let placements = fragment.expandedGlyphs {
+                for item in placements { place(item.glyph, advance: item.advanceSP, rate: item.rate) }
+            } else {
+                for glyph in try stock.shape(fragment.text, at: fragment.size).glyphs {
+                    place(glyph, advance: glyph.width, rate: 0)
+                }
             }
             return
         }
