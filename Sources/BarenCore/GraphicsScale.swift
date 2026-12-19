@@ -167,6 +167,7 @@ struct PageGraphicsTransform {
             japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
             japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size),
             fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents,
-            quarterTurns: combined == .zero || matrix != nil ? nil : combined, glyphMatrix: matrix)
+            quarterTurns: combined == .zero || matrix != nil ? nil : combined, glyphMatrix: matrix,
+            horizontalPermille: run.horizontalPermille)
     }
 }

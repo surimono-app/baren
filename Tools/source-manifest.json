@@ -1204,8 +1204,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 28473,
-      "sha256": "653e6159115e1997ec573b6d7576f5092c8da7b9c4b6bba0090f7ff79fddda6e",
+      "bytes": 29863,
+      "sha256": "f52eda53a3e89c5029c5a9bdbbb6deaf8264f9e853a11286201d7b465c51f7c2",
       "mode": "100644"
     },
     {
@@ -1336,8 +1336,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 45683,
-      "sha256": "f838960d5947c9818d37dd0bd9c9fa93607c2dc23315ed5bedfdf51ada212041",
+      "bytes": 45926,
+      "sha256": "d58104ed5dbc45732c68f346a02e268315bcf58e2d91fd7961d25683f644a868",
       "mode": "100644"
     },
     {
@@ -2626,8 +2626,8 @@
     },
     {
       "path": "Sources/BarenCore/GraphicsScale.swift",
-      "bytes": 8482,
-      "sha256": "f807ca42c818342199f8c7dcf6e8378ee1ec0ae7f922f7dd1c7829f1d937dd2d",
+      "bytes": 8538,
+      "sha256": "6ea6cf7d44277d47cdeb848ce96f19f187709e7d2226c0c37ff075d25cebd428",
       "mode": "100644"
     },
     {
@@ -3202,8 +3202,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 20445,
-      "sha256": "cb2cbe862c8de0843b5e4e28d29633af087120323f5adf32ac57300e35f1d17f",
+      "bytes": 20502,
+      "sha256": "b770fafd8f06d2347b47fa97106de5292673218eef8674c07bba4a8f1e8eb69a",
       "mode": "100644"
     },
     {
@@ -3364,8 +3364,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 13168,
-      "sha256": "add4d0cd53d3b27d4aeeaaa845ce56a124b829789f008635c78809224ee5e158",
+      "bytes": 13237,
+      "sha256": "82dbfc5922db654b45034168bcd7d1cc897c78d2799c6155cfe1a0fe77991b24",
       "mode": "100644"
     },
     {
@@ -5512,8 +5512,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 50981,
-      "sha256": "4339c99c9aafbe2917ebcc858f2991b73c692a70d7f268f865ae9b28d1364852",
+      "bytes": 52720,
+      "sha256": "25433bacb43d509402c01b82799979891aafc0c7d48d67756f06359549227318",
       "mode": "100644"
     },
     {
@@ -6234,6 +6234,12 @@
       "path": "Tests/BarenCoreTests/ExpandedCharacterTests.swift",
       "bytes": 1730,
       "sha256": "31556faf693aa0b0740fce366532e7976a79bcfcbc4f9893b3715e7b50b1ebdf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExpandedGlyphOutputTests.swift",
+      "bytes": 4016,
+      "sha256": "20db5546d61946e6a708c1fa909e99416a0d52ebd41e25cb519368106b2d40f2",
       "mode": "100644"
     },
     {
@@ -39706,8 +39712,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 63263,
-      "sha256": "66743dcc5f9b6f8fbc8b10d243417288c93f3fcdb7eb2a4d7744e96486d35486",
+      "bytes": 65543,
+      "sha256": "fafbfb8c3fed886bf795b0e7d992911e66fb5747710f906a9686244edb0b9c6f",
       "mode": "100644"
     },
     {

@@ -38,6 +38,13 @@ private struct ClassicDVIWriter {
     struct Font: Hashable {
         let name: String
         let size: Int64
+        var horizontalPermille: Int64 = 1000
+
+        var dviName: String {
+            guard horizontalPermille != 1000 else { return name }
+            let rate = horizontalPermille - 1000
+            return name + (rate > 0 ? "+" : "") + String(rate)
+        }
     }
 
     var data = Data()
@@ -100,11 +107,14 @@ private struct ClassicDVIWriter {
             designSize = header.designSizeSP
         } else { throw error("unsupported TeX font or size: " + font.name) }
         data.append(contentsOf: [243, id])
-        uint32(checksum)
+        // pdfTeX's auto_expand_font keeps the design size and emits a
+        // synthetic font with zero checksum and a signed per-mille suffix.
+        uint32(font.horizontalPermille == 1000 ? checksum : 0)
         try word(font.size)
         try word(designSize)
-        data.append(contentsOf: [0, UInt8(font.name.utf8.count)])
-        data.append(contentsOf: font.name.utf8)
+        let name = font.dviName
+        data.append(contentsOf: [0, UInt8(name.utf8.count)])
+        data.append(contentsOf: name.utf8)
     }
 
     mutating func select(_ font: Font) throws {
@@ -183,14 +193,29 @@ private struct ClassicDVIWriter {
         hyperref?.motion.advanceGlyph(widthSP: dimensions.widthSP)
     }
 
+    private func adjustedWidth(_ width: Int64, _ glyph: GlyphRun) throws -> Int64 {
+        guard let scale = glyph.horizontalPermille else { return width }
+        guard (500...2000).contains(scale), (0...1_073_741_823).contains(width) else {
+            throw error("invalid expanded glyph width")
+        }
+        return (width * scale + 500) / 1000
+    }
+
     mutating func run(_ glyph: GlyphRun) throws {
+        if let scale = glyph.horizontalPermille {
+            guard (500...2000).contains(scale), glyph.japaneseFont == nil,
+                  glyph.inkOffsetSP == nil, glyph.glyphOffsetsSP == nil,
+                  let name = glyph.texFont, try StockTextFace.catalog.get()[name] != nil else {
+                throw error("invalid expanded glyph")
+            }
+        }
         if let name = glyph.japaneseFont { return try japaneseRun(glyph, name: name) }
         guard glyph.japaneseDVICharacter == nil, glyph.outlineSizeSP == nil,
               let font = glyph.texFont, let slot = glyph.texSlot else {
             throw error("expected an encoded Computer Modern glyph")
         }
         try setInk(glyph.fillRGB, components: glyph.fillRGBComponents)
-        try select(Font(name: font, size: glyph.sizeSP))
+        try select(Font(name: font, size: glyph.sizeSP, horizontalPermille: glyph.horizontalPermille ?? 1000))
         try move(glyph.xSP, glyph.ySP)
         if let m = glyph.glyphMatrix {
             guard glyph.quarterTurns == nil, glyph.link == nil, glyph.glyphOffsetsSP == nil,
@@ -216,7 +241,8 @@ private struct ClassicDVIWriter {
         } else {
             advance = try TextCompanion.physicalWidth(of: slot, in: font, at: glyph.sizeSP)
         }
-        guard let width = advance else { throw error("missing TFM width for encoded slot in " + font) }
+        guard let baseWidth = advance else { throw error("missing TFM width for encoded slot in " + font) }
+        let width = try adjustedWidth(baseWidth, glyph)
         if slot < 128 { data.append(slot) }
         else { data.append(contentsOf: [128, slot]) }
         x += width
@@ -306,18 +332,19 @@ private struct ClassicDVIWriter {
               Int32(exactly: glyph.xSP) != nil, Int32(exactly: glyph.ySP) != nil else {
             throw error("invalid linked glyph")
         }
-        let width: Int64, height: Int64, depth: Int64
+        let baseWidth: Int64, height: Int64, depth: Int64
         // Use the same exact TFM as the encoded glyph and its DVI font definition.
         if let metrics = try physicalMetrics(name),
            let w = metrics.width(of: slot, at: glyph.sizeSP),
            let h = metrics.height(of: slot, at: glyph.sizeSP),
            let d = metrics.depth(of: slot, at: glyph.sizeSP) {
-            (width, height, depth) = (w, h, d)
+            (baseWidth, height, depth) = (w, h, d)
         } else if let dimensions = DvipsTextFace.dimensions(slot, in: name, at: glyph.sizeSP) {
-            (width, height, depth) = dimensions
+            (baseWidth, height, depth) = dimensions
         } else if let dimensions = try TextCompanion.physicalDimensions(of: slot, in: name, at: glyph.sizeSP) {
-            (width, height, depth) = dimensions
+            (baseWidth, height, depth) = dimensions
         } else { throw error("missing linked glyph metrics in " + name) }
+        let width = try adjustedWidth(baseWidth, glyph)
         guard width >= 0, Int32(exactly: width) != nil,
               Int32(exactly: height) != nil, Int32(exactly: depth) != nil else {
             throw error("invalid linked glyph dimensions")

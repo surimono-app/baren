@@ -43,9 +43,13 @@ public struct GlyphRun: Codable, Sendable {
     public internal(set) var quarterTurns: QuarterTurn? = nil
     /// Non-axis PGF glyph orientation, mutually exclusive with quarterTurns.
     public internal(set) var glyphMatrix: GlyphMatrix? = nil
+    /// Autoexpanded TeX glyph, on its own horizontal axis. The original
+    /// font and size are retained. The advance already includes expansion.
+    public internal(set) var horizontalPermille: Int64? = nil
     var dviBox: DVIBoxIdentity? = nil
 
     enum CodingKeys: String, CodingKey {
+        case horizontalPermille
         case text, xSP, ySP, sizeSP, advanceSP, role, link, source
         case fontFace, glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
         case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns, glyphMatrix

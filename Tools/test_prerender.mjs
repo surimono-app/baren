@@ -497,6 +497,40 @@ test('empty DVI specials preserve the page without painting or splitting selecta
   }
 });
 
+test('font expansion scales individual text and outlines at their own TeX origins', async () => {
+  const glyph = (text, x) => ({text, texFont:'cmr10', texSlot:text.charCodeAt(0),
+    xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt});
+  const draw = change => prerenderHTML(wrap({version:1,units:'sp',pages:[{widthSP:200*pt,heightSP:100*pt,
+    runs:[glyph('A',25),{...glyph('B',30),horizontalPermille:1020,...change},glyph('C',35)]}]}));
+  const html = await draw({});
+  assert.match(html, /<g transform="translate\(30 0\) scale\(1\.02 1\) translate\(-30 0\)"><text /);
+  assert.equal((html.match(/<text /g) || []).length,3);
+  assert.match(html, />B<\/tspan><\/text><\/g><text /);
+  const outline = await draw({text:'',texSlot:0,horizontalPermille:980,quarterTurns:1});
+  assert.match(outline, /rotate\(-90 30 20\)"><g transform="translate\(30 0\) scale\(0\.98 1\) translate\(-30 0\)"><path /);
+  for (const change of [{horizontalPermille:499}, {horizontalPermille:2001}, {horizontalPermille:980.5},
+                        {horizontalPermille:'1020'}, {glyphOffsetsSP:[0]}, {texSlot:null}, {texFont:null},
+                        {japaneseFont:'jis'}, {outlineSizeSP:1}, {inkOffsetSP:0}]) {
+    await assert.rejects(draw(change), /Invalid expanded glyph/);
+  }
+});
+
+test('expanded words retain spaces and original positions across changes in expansion', async () => {
+  const glyph = (text, x, horizontalPermille) => ({text, texFont:'cmr10', texSlot:text.charCodeAt(0),
+    xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt, horizontalPermille});
+  const html = await prerenderHTML(wrap({version:1, units:'sp', pages:[{widthSP:200*pt, heightSP:100*pt,
+    runs:[glyph('A',25,1020), glyph('B',33,1020), glyph('C',41,980), glyph('D',49)]}]}));
+  assert.equal((html.match(/<text /g) || []).length,3);
+  assert.equal((html.match(/data-inferred-space="true"/g) || []).length,3);
+  const positions = [...html.matchAll(/<tspan x="([^"]+)" y="20"[^>]*>(.)<\/tspan>/g)];
+  assert.equal(positions.map(m => m[2]).join(''), 'A B C D');
+  const sheet = positions.map((m,i) => {
+    const origin = i < 4 ? 25 : 41;
+    return Math.round((origin + (Number(m[1])-origin) * (i < 4 ? 1.02 : i < 6 ? 0.98 : 1)) * pt);
+  });
+  assert.deepEqual(sheet,[25,30,33,38,41,46,49].map(x => x*pt));
+});
+
 test('an oblique TeX glyph keeps its baseline and cannot absorb adjacent letters', async () => {
   const glyph = (text, x) => ({text, texFont:'cmr10', texSlot:text.charCodeAt(0),
     xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt});

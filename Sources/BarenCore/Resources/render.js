@@ -545,6 +545,14 @@
       const textLines = [];
       function endLine() { line = null; previous = null; lineRecord = null; ++textBarrier; }
       function appendDrawable(node, r) {
+        // Expansion acts on the font's own horizontal axis before any
+        // rotation. Keep the absolute TeX baseline origin fixed.
+        if (r.horizontalPermille != null) {
+          const x = unit(r.xSP,"expansion x");
+          const group = make("g", {transform:"translate(" + x + " 0) scale(" +
+            r.horizontalPermille/1000 + " 1) translate(" + (-x) + " 0)"});
+          group.append(node); node = group;
+        }
         if (r.glyphMatrix != null) {
           const {x:a, y:b} = r.glyphMatrix;
           const x = unit(r.xSP,"matrix x"), y = unit(r.ySP,"matrix y");
@@ -572,25 +580,40 @@
         const sameBaseline = previous && r.ySP === previous.ySP;
         // Separate visible baselines preserve copied line breaks and each
         // link's own hit rectangle. Only empty print aliases may later move.
-        if (!line || !sameBaseline || r.quarterTurns || previous.quarterTurns ||
-            r.glyphMatrix || previous.glyphMatrix || r.sizeSP !== previous.sizeSP ||
-            r.link !== previous.link || !sameInk(r, previous) || Boolean(r.texFont) !== Boolean(previous.texFont) ||
-            (!r.texFont && r.fontFace !== previous.fontFace) || r.role !== previous.role ||
-            r.xSP < previous.xSP || gap > r.sizeSP * 1.5) {
+        const continuation = line && sameBaseline && !r.quarterTurns && !previous.quarterTurns &&
+            !r.glyphMatrix && !previous.glyphMatrix && r.sizeSP === previous.sizeSP &&
+            r.link === previous.link && sameInk(r, previous) && Boolean(r.texFont) === Boolean(previous.texFont) &&
+            (r.texFont || r.fontFace === previous.fontFace) && r.role === previous.role &&
+            r.xSP >= previous.xSP && gap <= r.sizeSP * 1.5;
+        // A shared scale group is anchored at the first glyph. Map each
+        // absolute position back to its local coordinates exactly once.
+        function localX(x) {
+          const first = lineRecord.run;
+          if (first.horizontalPermille == null) return x;
+          const origin = first.xSP / SP;
+          return origin + (x - origin) * 1000 / first.horizontalPermille;
+        }
+        // Preserve interword space on the previous text node even when
+        // the next glyph has a different efcode or is not expanded.
+        if (continuation && gap > r.sizeSP * 0.12 && !/\s/.test(previous.text + r.text)) {
+          // DVI and positioned TeX runs encode glue as movement. A separate
+          // selectable space never changes the absolute origin of a real glyph.
+          const space = make("tspan", {x:localX((previous.xSP + previous.advanceSP)/SP), y:glyphAttrs.y});
+          space.dataset.inferredSpace = "true";
+          space.textContent = " ";
+          line.append(space);
+          lineRecord.children.push(space); lineRecord.zeroOnly = false;
+        }
+        if (!continuation || r.horizontalPermille !== previous.horizontalPermille) {
           line = make("text", lineAttrs);
           line.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
           appendDrawable(line, r);
           lineRecord = {element:line, run:r, barrier:textBarrier, children:[], aliases:[],
             style:glyphAttrs.style, uniformStyle:true, zeroOnly:true, visible:false, changed:false};
           textLines.push(lineRecord);
-        } else if (sameBaseline && gap > r.sizeSP * 0.12 && !/\s/.test(previous.text + r.text)) {
-          // DVI and positioned TeX runs encode glue as movement. A separate
-          // selectable space never changes the absolute origin of a real glyph.
-          const space = make("tspan", {x:(previous.xSP + previous.advanceSP)/SP, y:glyphAttrs.y});
-          space.dataset.inferredSpace = "true";
-          space.textContent = " ";
-          line.append(space);
-          lineRecord.children.push(space); lineRecord.zeroOnly = false;
+        }
+        if (r.horizontalPermille != null) {
+          glyphAttrs.x = String(glyphAttrs.x).split(" ").map(x => localX(Number(x))).join(" ");
         }
         lineRecord.uniformStyle &&= lineRecord.style === glyphAttrs.style;
         lineRecord.zeroOnly &&= printText !== null && r.advanceSP === 0;
@@ -616,6 +639,7 @@
         let host = null, pending = [], previousLine = null;
         const compatible = (a, b) => a.barrier === b.barrier && a.uniformStyle && b.uniformStyle &&
           a.style === b.style && !a.run.link && !b.run.link &&
+          a.run.horizontalPermille == null && b.run.horizontalPermille == null &&
           a.run.sizeSP === b.run.sizeSP && sameInk(a.run, b.run) && a.run.role === b.run.role &&
           Boolean(a.run.texFont) === Boolean(b.run.texFont) &&
           (a.run.texFont || a.run.fontFace === b.run.fontFace);
@@ -667,6 +691,11 @@
           const extent = r.sizeSP * Math.sqrt(a*a + b*b);
           if (extent < 1 || extent >= 2 ** 27) throw new Error("Invalid oblique glyph size");
         }
+        if (r.horizontalPermille != null && (!Number.isInteger(r.horizontalPermille) ||
+            r.horizontalPermille < 500 || r.horizontalPermille > 2000 || r.texFont == null ||
+            r.texSlot == null || r.japaneseFont != null || r.inkOffsetSP != null ||
+            r.outlineSizeSP != null || r.japaneseDVICharacter != null || r.glyphOffsetsSP != null))
+          throw new Error("Invalid expanded glyph");
         if (r.quarterTurns || r.glyphMatrix) endLine();
         // SVG/PDF engines may ignore page-level CSS on SVG text. The font
         // attribute also lets standalone SVG select the matching packaged face.
