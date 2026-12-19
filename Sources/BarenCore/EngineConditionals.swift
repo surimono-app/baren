@@ -425,6 +425,7 @@ extension EngineJob {
             EngineJob.explUnbracedValues,
             EngineJob.explStringUseDefinitions,
             EngineJob.expandableReferenceDefinitions,
+            EngineJob.rawParagraphDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         return [
