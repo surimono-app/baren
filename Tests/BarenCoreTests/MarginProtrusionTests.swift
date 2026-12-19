@@ -856,6 +856,71 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testPageMarksMigrateFromExpandedLinesWithoutSuppressingProtrusion() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // latex DVI, relative to the X of the following paragraph.
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let cases = [
+                (#"\mark{X}A B."#, "PFX:,X,X,,,", 1),
+                (#"\marks1{F}A\marks1{G} B.\marks1{H} A\marks1{J} B.\marks1{K}"#, "PFX:,,,,F,K", 2)
+            ]
+            for (body, expected, count) in cases {
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\begin{document}
+                \hsize=22pt \parfillskip=0pt \spaceskip=3pt plus 10pt minus 2pt \parindent=0pt
+                \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+                \pdffontexpand\font 20 20 1 autoexpand\pdfadjustspacing=2
+                \noindent \#(body)\par\noindent X Z.\par\newpage
+                \typeout{PFX:\topmark,\firstmark,\botmark,\topmarks1,\firstmarks1,\botmarks1}\noindent Z.
+                \end{document}
+                """#
+                try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+                let doc = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                    texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: engine).document
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [expected])
+                XCTAssertEqual(doc.pages.count, 2)
+                let runs = try XCTUnwrap(doc.pages.first).runs
+                let anchor = try XCTUnwrap(runs.suffix(3).first)
+                let line: [Int64] = [-81_920, 913_679, 1_387_178]
+                XCTAssertEqual(runs.dropLast(3).map { $0.xSP - anchor.xSP }, count == 2 ? line + line : line)
+            }
+        }
+    }
+
+    func testMarksOnWrappedLinesMoveWithTheirPageButNotOutOfNestedBoxes() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func compile(_ body: String) throws -> PageDocument {
+            let source = #"""
+            \documentclass{article}\textheight=22pt\pagestyle{empty}\begin{document}
+            \hsize=22pt \parfillskip=0pt \spaceskip=3pt plus 10pt minus 2pt \parindent=0pt
+            \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+            \pdffontexpand\font 20 20 1 autoexpand\pdfadjustspacing=2\relax
+            \clubpenalty=0\widowpenalty=0
+            \noindent \#(body)\par\newpage
+            \typeout{PFX:\topmarks1,\firstmarks1,\botmarks1}\noindent Z.\par\newpage
+            \typeout{PFX:\topmarks1,\firstmarks1,\botmarks1}\noindent Q.
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            return try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .dvi).document
+        }
+        let doc = try compile(#"""
+        A\marks1{A} B.\marks1{B} A\marks1{C} B.\marks1{D}
+        A\marks1{E} B.\marks1{F} A\marks1{G} B.\marks1{H}
+        A\marks1{I} B.\marks1{J} A\marks1{K} B.\marks1{L}
+        """#)
+        XCTAssertEqual(doc.pages.count, 5)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:H,I,L", "PFX:L,L,L"])
+        XCTAssertThrowsError(try compile(#"\hbox{\marks1{Y}}A B."#)) {
+            XCTAssertTrue(String(describing: $0).contains("A mark inside this boxed paragraph is unsupported"), "\($0)")
+        }
+    }
+
     func testCenteredTableKeepsItsScaleAndDoesNotHideSiblingText() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
