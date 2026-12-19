@@ -313,12 +313,73 @@ final class NFSSPickupTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
             "TP:pickup=1/cmbx10/cmbx12 at 17.28pt", "TP:box=962069/776995/0", "TP:outside=cmbx10"
         ])
-        // A deferred series change inside the box still needs its own
-        // adjustment program, even if it would select the same font.
+        // Moving the series declaration inside delays its initial selection.
+        // The explicit second selection reuses the newly published size.
         let inner = source.replacingOccurrences(of: #"\begin{document}\bfseries"#, with: #"\begin{document}"#)
             .replacingOccurrences(of: #"{22}\selectfont"#, with: #"{22}\bfseries\selectfont"#)
-        XCTAssertThrowsError(try compile(inner, engineProfile: .dvi)) { error in
-            XCTAssertTrue(String(describing: error).contains("changed NFSS pickup"), "\(error)")
+        let changed = try compile(inner, engineProfile: .dvi)
+        XCTAssertEqual(changed.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/cmr10/cmbx12 at 17.28pt",
+            "TP:pickup=1/cmbx12 at 17.28pt/cmbx12 at 17.28pt",
+            "TP:box=962069/776995/0", "TP:outside=cmr10"
+        ])
+    }
+
+    func testPackedSansSeriesIsMergedBeforePickupAndReusesMedium() throws {
+        // Stock latex loads each of the three faces exactly once.
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \begin{document}
+        \#(timesPickupObserver)
+        \setbox8=\vbox{\fontsize{12}{22}\selectfont\fontfamily{cmss}\selectfont
+          \bfseries\mdseries\hbox{A}}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8}
+        \typeout{TP:outside=\fontname\font}
+        \noindent\box8\par\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=1/cmr10/cmr12", "TP:pickup=2/cmr12/cmss12",
+                "TP:pickup=3/cmss12/cmssbx10 at 12.0pt", "TP:pickup=3/cmssbx10 at 12.0pt/cmss12",
+                "TP:box=508808/546132/0", "TP:outside=cmr10"
+            ])
+        }
+    }
+
+    func testWrappedPickupChecksPendingSeriesOnlyWhenUsed() throws {
+        func source(_ body: String) -> String {
+            #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(body)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \par\end{document}
+            """#
+        }
+        let discarded: [(String, [String])] = [
+            (#"\fontseries{b}\typeout{TP:pending-\f@series}X"#, ["TP:pending-m"]),
+            (#"{\fontseries{b}}X"#, []),
+            (#"\def\late{b}\fontseries{\late}X"#, []),
+            (#"\fontseries{b}\normalfont X"#, ["TP:pickup=0/cmr10/cmr10"])
+        ]
+        for (body, expected) in discarded {
+            let doc = try compile(source(body), engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, expected, body)
+        }
+        XCTAssertThrowsError(try compile(source(#"\fontseries{b}\selectfont X"#), engineProfile: .dvi)) { error in
+            XCTAssertTrue(String(describing: error).contains("deferred series merge"), "\(error)")
+        }
+        for changed in [
+            #"\expandafter\let\csname OT1/cmss/bx/n\endcsname\relax"#,
+            #"\expandafter\def\csname OT1+cmss\endcsname{}"#
+        ] {
+            let body = #"\vbox{\fontfamily{cmss}\selectfont\#(changed)\bfseries\hbox{X}}"#
+            XCTAssertThrowsError(try compile(source(body), engineProfile: .dvi)) { error in
+                XCTAssertTrue(String(describing: error).contains("baren@fontshapeloader"), "\(error)")
+            }
         }
     }
 
