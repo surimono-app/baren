@@ -229,6 +229,13 @@ struct ParagraphLayout {
     var observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
     private var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
     private var previousDepthOverride: Int64?
+    // Page building accumulates a split cost and later floating penalties.
+    // At fire_up TeX reuses this counter for the length of the hold list.
+    var currentInsertionPenalties: Int64 {
+        if let outer = enclosingLayouts.last { return outer.currentInsertionPenalties }
+        return columnFootnotes.last?.insertionPenalty ?? 0
+    }
+
     var currentPageDimensions: StandardOutputDimensions {
         if let outer = enclosingLayouts.last { return outer.currentPageDimensions }
         guard !needPage, let last = boxes.last else {
@@ -3295,6 +3302,8 @@ struct ParagraphLayout {
         }
         let selection = try FootnoteSelection(at: selected, notes: columnFootnotes,
             allowsWaiting: holdingInserts <= 0 && customOutputAt == nil && columnWidth == nil)
+        var dimensions = dimensions
+        dimensions.insertPenalties = selection.heldInsertionCount
         let point = selection.point
         // ltoutput dispatches a selected value below -10000 to
         // \@specialoutput. A raw penalty has no matching float or clearpage

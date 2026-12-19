@@ -121,6 +121,7 @@ struct ExplicitPageHandoff {
 }
 
 struct StandardOutputDimensions {
+    var insertPenalties: Int64 = 0
     var goal: Int64
     var total: Int64
     var shrink: Int64 = 0
