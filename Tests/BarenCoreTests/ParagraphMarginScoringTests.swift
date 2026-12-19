@@ -156,6 +156,29 @@ final class ParagraphMarginScoringTests: XCTestCase {
         }
     }
 
+    func testAdjustmentBeforeNewlineRequiresNonDiscardableMaterialAndAnEmptyPenalty() {
+        let word = LineSegment(widthSP: 491521)
+        let space = TeXGlue(widthSP: 163840, stretch: .init(amountSP: 81920), shrink: .init(amountSP: 54613))
+        let adjustment = LineSegment(widthSP: 0, leading: space, penalty: 10_000)
+        let empty = LineSegment(widthSP: 0, penalty: 10_000, discardableAtLineStart: true)
+        let fill = TeXGlue(stretch: .init(amountSP: 65536, order: 1))
+        let forced = LineSegment(widthSP: 0, additionalLeading: [fill], penalty: -10_000, discardableAtLineStart: true)
+        XCTAssertTrue(LineSegment.permitsMarginBreaks([word, adjustment, empty, forced, word]))
+        for other in [LineSegment(widthSP: 1, leading: space, penalty: 10_000),
+                      LineSegment(widthSP: 0, leading: space, penalty: 10_000, postBreakWidthSP: 0),
+                      LineSegment(widthSP: 0, leading: space, penalty: 10_000, discardableAtLineStart: true),
+                      LineSegment(widthSP: 0, leading: space, additionalLeading: [fill], penalty: 10_000),
+                      LineSegment(widthSP: 0, penalty: 10_000)] {
+            XCTAssertFalse(LineSegment.permitsMarginBreaks([word, other, empty, forced, word]))
+        }
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([adjustment, empty, forced, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, adjustment, empty, forced]))
+        // The ordinary penalty check rejects this second interword space.
+        let extra = LineSegment(widthSP: 0, leading: space, penalty: 10_000, discardableAtLineStart: true)
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, adjustment, extra, forced, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, adjustment, empty, empty, forced, word]))
+    }
+
     func testNeutralScoringMatchesExistingPassAndUnsupportedInputStops() throws {
         let input = words(), measure: Int64 = 19 * 65536
         let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))
