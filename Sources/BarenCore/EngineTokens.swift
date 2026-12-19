@@ -1329,6 +1329,8 @@ final class TeXFrame {
         }
         return cursor == start ? nil : (cursor - start, token(at: cursor - 1).point)
     }
+    var hasReadyToken: Bool { reader == nil && optionExecution == nil && cursor < tokenCount }
+
     /// Only a plain, exhausted token list has no return action. Loaders, hooks
     /// and display boundaries must still unwind through raw().
     var canFinishBeforeExpansion: Bool {
