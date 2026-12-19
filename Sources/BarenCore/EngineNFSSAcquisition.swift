@@ -6,17 +6,42 @@ struct NFSSBodyFontRequest {
     let sizeText: String
     let sizeSP: Int64
 
-    static func declaredTimesFace(for fields: [String]) -> PSNFSSTimesFace? {
-        switch fields {
-        case ["T1", "ptm", "m", "n"]: return .ptmr8t
-        case ["T1", "ptm", "m", "sc"]: return .ptmrc8t
-        // A bold request can use different series defaults and aliases.
-        // No Times substitution or other styled declaration is admitted here.
-        default: return nil
+    /// Only the named, unscaled T1 declaration may use this pickup path.
+    /// The small-caps merge remains specific to the verified Times shape.
+    enum DeclaredFace {
+        case times(PSNFSSTimesFace)
+        case palatino
+
+        init?(_ fields: [String]) {
+            switch fields {
+            case ["T1", "ptm", "m", "n"]: self = .times(.ptmr8t)
+            case ["T1", "ptm", "m", "sc"]: self = .times(.ptmrc8t)
+            case ["T1", "ppl", "m", "n"]: self = .palatino
+            default: return nil
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .times(let face): return face.rawValue
+            case .palatino: return PSNFSSPalatinoFace.pplr8t.rawValue
+            }
+        }
+
+        var family: String {
+            switch self {
+            case .times: return "Times"
+            case .palatino: return "Palatino"
+            }
         }
     }
 
-    var declaredTimesFace: PSNFSSTimesFace? { Self.declaredTimesFace(for: fields) }
+    var declaredFace: DeclaredFace? { DeclaredFace(fields) }
+    var isTimesSmallCaps: Bool {
+        if case .times(.ptmrc8t) = declaredFace { return true }
+        return false
+    }
+
     // These additional physical faces may take the live pickup path
     // only with their exact preloaded size rules and unmodified loader.
     static func pickupShape(_ descriptor: String) -> String? {
@@ -114,9 +139,9 @@ extension EngineJob {
             try textValue([controlToken("f@" + $0)])
         }
         let stockSelector = includeStockSelectors && fields[0] == "OT1" && Self.isStockTextFamily(fields[1])
-        let declaredTimes = includePickupShapes && NFSSBodyFontRequest.declaredTimesFace(for: fields) != nil
+        let declaredPickup = includePickupShapes && NFSSBodyFontRequest.DeclaredFace(fields) != nil
         let extraShape = includePickupShapes && NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil
-        guard stockSelector || declaredTimes || extraShape || isFiniteBodyFontFields(fields) else { return nil }
+        guard stockSelector || declaredPickup || extraShape || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
         // Decimal point spellings are intentionally not canonicalized.
@@ -592,7 +617,7 @@ extension EngineJob {
         // Only use this path if the actual declared face and family are
         // already available. The legacy resolver retains other ordinary
         // configurations; it must not become interpreted pickup.
-        guard declaredTimesFont(request) != nil else { return false }
+        guard declaredPickupFont(request) != nil else { return false }
 
         // Stock selectfont still scans the omitted fallback branch for
         // outer commands, even when the requested shape is declared. In
@@ -660,7 +685,7 @@ extension EngineJob {
                           rightSymbol: sizeToken.symbol),
               try hasTimesSmallCapsShapeProgram(),
               let merged = try directBodyFontRequest(includePickupShapes: true), merged.key == request.key,
-              declaredTimesFont(merged) != nil else {
+              declaredPickupFont(merged) != nil else {
             throw fail("Unsupported T1 Times small-caps shape adjustment")
         }
         // Stock maybe@load@fontshape's local setup is unobservable for
@@ -677,16 +702,16 @@ extension EngineJob {
         return true
     }
 
-    // These two exact continuous Times declarations can share the real
+    // Exact continuous declarations can share the real
     // pickup path. No arbitrary scale functions, substitutions, or setup.
-    private func declaredTimesFont(_ request: NFSSBodyFontRequest) -> FontInstance? {
-        guard let face = request.declaredTimesFace else { return nil }
+    private func declaredPickupFont(_ request: NFSSBodyFontRequest) -> FontInstance? {
+        guard let face = request.declaredFace else { return nil }
         let descriptor = request.physicalKey.descriptor
-        let sizeRule = "<->" + face.rawValue
+        let sizeRule = "<->" + face.name
         guard textShapeSpecification(descriptor) == sizeRule,
-              matchesFontMacro("T1+ptm", body: []),
+              matchesFontMacro("T1+" + request.fields[1], body: []),
               matchesPlainFontShape(descriptor, specification: sizeRule) else { return nil }
-        return FontInstance(name: face.rawValue, size: request.sizeSP)
+        return FontInstance(name: face.name, size: request.sizeSP)
     }
 
     func loadPackedFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {
@@ -750,7 +775,7 @@ extension EngineJob {
         if acquisition.stage == .seriesAdjustment {
             return caller.cursor == 1 && caller.tokenCount == 2 &&
                 caller.token(at: 1).symbol == .control("baren@nfssbodyloaded") &&
-                state.font.deferredBodySeries != nil && request.declaredTimesFace == nil
+                state.font.deferredBodySeries != nil && request.declaredFace == nil
         }
         guard case .alias(.control("relax"))? = getMeaning(controlToken(request.key)) else { return false }
         return caller.tokenCount == definition.body.count && definition.body.indices.allSatisfy {
@@ -759,7 +784,7 @@ extension EngineJob {
     }
 
     private func hasLoadedPickupShape(_ request: NFSSBodyFontRequest) throws -> Bool {
-        if request.declaredTimesFace != nil { return declaredTimesFont(request) != nil }
+        if request.declaredFace != nil { return declaredPickupFont(request) != nil }
         let descriptor = request.fields.joined(separator: "/")
         // A native measurement without the matching TeX selector is not
         // enough to distinguish a cold load from a cache hit.
@@ -792,10 +817,10 @@ extension EngineJob {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
         guard let request = try directBodyFontRequest(includePickupShapes: true),
-              request.fields[1] == "cmr" || request.declaredTimesFace != nil || request.pickupShape != nil else {
+              request.fields[1] == "cmr" || request.declaredFace != nil || request.pickupShape != nil else {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
-        if request.declaredTimesFace == .ptmrc8t {
+        if request.isTimesSmallCaps {
             guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else {
                 throw fail("Unsupported T1 Times small-caps shape adjustment")
             }
@@ -806,10 +831,10 @@ extension EngineJob {
             }
             try checkBodyFontExtractionHelpers()
         }
-        if request.declaredTimesFace != nil {
-            guard permitsDeclaredPickupContext, declaredTimesFont(request) != nil,
+        if let declared = request.declaredFace {
+            guard permitsDeclaredPickupContext, declaredPickupFont(request) != nil,
                   try hasUnchangedBodyFontLoader() else {
-                throw fail("Unsupported declared T1 Times pickup context or declaration")
+                throw fail("Unsupported declared T1 \(declared.family) pickup context or declaration")
             }
             // A native measurement can cache the physical size without
             // publishing TeX's exact selector (e.g. a custom output box).
@@ -818,9 +843,9 @@ extension EngineJob {
             // are also ambiguous unless their exact textual key is proven.
             guard selectedLatinFonts[request.physicalKey] == nil ||
                     state.nativeNFSSFontCaches.contains(.control(request.key)) else {
-                throw fail("Unproven cached selector during declared T1 Times pickup: " + request.key)
+                throw fail("Unproven cached selector during declared T1 \(declared.family) pickup: " + request.key)
             }
-            // Direct exact-size Times uses no fallback or substitution
+            // Direct exact-size selection uses no fallback or substitution
             // handlers, but it still runs the live pickup and definition.
             try checkBodyFontExtractionHelpers()
             try checkOmittedBodyFontHelpers(["split@name", "@font@info"])
@@ -1052,23 +1077,23 @@ extension EngineJob {
                   saved.allSatisfy({ $0.nativeNFSSFontCaches.contains(symbol) }) else {
                 throw fail("A redefined NFSS body font cache is unsupported: " + request.key)
             }
-            if request.declaredTimesFace != nil {
-                if request.declaredTimesFace == .ptmrc8t {
+            if let declared = request.declaredFace {
+                if request.isTimesSmallCaps {
                     guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else {
                         throw fail("Unsupported T1 Times small-caps shape adjustment")
                     }
                 }
-                guard permitsDeclaredPickupContext, declaredTimesFont(request) == font,
+                guard permitsDeclaredPickupContext, declaredPickupFont(request) == font,
                       fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
                       nfssFonts.physical.allSatisfy({
                           $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
                       }) else {
-                    throw fail("Unsupported declared T1 Times pickup font or hyphen policy")
+                    throw fail("Unsupported declared T1 \(declared.family) pickup font or hyphen policy")
                 }
                 // The ordinary resolver uses this second physical cache.
                 // Retain the acquired size when a later selection restores
                 // the original pickup macro or the surrounding group ends.
-                try retainDeclaredTimesSelection(font, for: request)
+                try retainDeclaredPickupSelection(font, for: request)
             } else {
                 if request.pickupShape != nil {
                     guard try hasLoadedPickupShape(request), try matchesStockPickup(font, request) else {
@@ -1107,9 +1132,9 @@ extension EngineJob {
         guard !isPackingRunningHead, io.shippingPage == nil,
               let request = try directBodyFontRequest(includeStockSelectors: true, includePickupShapes: true),
               try hasUnchangedBodyFontLoader() else { return }
-        if request.declaredTimesFace != nil {
-            guard permitsDeclaredPickupContext, let declared = declaredTimesFont(request) else { return }
-            if request.declaredTimesFace == .ptmrc8t {
+        if request.declaredFace != nil {
+            guard permitsDeclaredPickupContext, let declared = declaredPickupFont(request) else { return }
+            if request.isTimesSmallCaps {
                 guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else { return }
                 // A later size-only selection can publish another global key
                 // while the verified shape survives a local key redirection.

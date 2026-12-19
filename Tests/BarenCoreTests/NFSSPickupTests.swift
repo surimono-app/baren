@@ -78,6 +78,62 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    private let declaredPalatino = #"""
+    \DeclareFontFamily{T1}{ppl}{}
+    \DeclareFontShape{T1}{ppl}{m}{n}{<->pplr8t}{}
+    \renewcommand{\encodingdefault}{T1}
+    \renewcommand{\rmdefault}{ppl}
+    """#
+
+    func testPalatinoPickupRetainsTheRequestedSelectorAcrossColdAndWarmLoads() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredPalatino)
+        \AtBeginDocument{\#(timesPickupObserver)
+          \selectfont
+          {\fontsize{9}{11}\selectfont\noindent\char233\par}
+          \fontsize{9}{11}\selectfont
+          \let\pickup@font\oldpick \let\define@newfont\olddefine}
+        \begin{document}
+        \noindent ffi\par
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=0/pplr8t/pplr8t",
+                "TP:pickup=1/pplr8t/pplr8t at 9.0pt",
+                "TP:pickup=1/pplr8t/pplr8t at 9.0pt"
+            ])
+            let runs = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+            XCTAssertEqual(runs.map(\.texFont), ["pplr8t", "pplr8t"])
+            XCTAssertEqual(runs.map(\.texSlot), [233, 30])
+            XCTAssertEqual(runs.map(\.sizeSP), [589824, 589824])
+        }
+    }
+
+    func testPalatinoPickupRefusesChangedShapeAndFamilyPrograms() throws {
+        for change in [#"\expandafter\def\csname T1+ppl\endcsname{bad}"#,
+                       #"\expandafter\def\csname T1/ppl/m/n\endcsname{<->pplri8t}"#,
+                       #"\expandafter\def\csname <->pplr8t\endcsname{bad}"#] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredPalatino)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(change)
+            \selectfont X
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Unsupported declared T1 Palatino pickup"),
+                                  "\(change) \(error)")
+                }
+            }
+        }
+    }
+
     func testDeclaredT1TimesBeginPickupUsesOriginalCacheAndSizedMiss() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
@@ -183,7 +239,7 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
-    func testDeclaredT1TimesCannotTreatAFontAcquiredByOutputAsAProvenMiss() throws {
+    func testDeclaredT1CannotTreatAFontAcquiredByOutputAsAProvenMiss() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
         \#(declaredTimes)
@@ -199,8 +255,30 @@ final class NFSSPickupTests: XCTestCase {
         """#
         // Original: native custom output loads 9pt and the later body
         // wrapper observes a hit. A measured face is not a proved selector.
-        XCTAssertThrowsError(try compile(source)) {
-            XCTAssertTrue(String(describing: $0).contains("Unproven cached selector during declared T1 Times pickup"), "\($0)")
+        for (family, declarations) in [("Times", declaredTimes), ("Palatino", declaredPalatino)] {
+            let input = source.replacingOccurrences(of: declaredTimes, with: declarations)
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(input, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("Unproven cached selector during declared T1 \(family) pickup"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testPalatinoRetainsTheLiteralSelectorSpellingAcrossTheWrapper() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredPalatino)
+        \begin{document}
+        {\fontsize{9}{11}\selectfont}
+        \#(timesPickupObserver)
+        \fontsize{9}{11}\def\f@size{9.0}\selectfont X
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Unproven cached selector during declared T1 Palatino pickup: T1/ppl/m/n/9.0"), "\($0)")
+            }
         }
     }
 

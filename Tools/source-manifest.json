@@ -2164,8 +2164,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 74561,
-      "sha256": "c5ced47a211aadb1b5d837cf6fa5221d156fa059a823f6029ce74c03699ba334",
+      "bytes": 75154,
+      "sha256": "901cc2d209f9fba6648b2dad9ffb215e020f15a808552dc4267d9bdac514ad87",
       "mode": "100644"
     },
     {
@@ -3052,8 +3052,8 @@
     },
     {
       "path": "Sources/BarenCore/NFSSPhysicalSelections.swift",
-      "bytes": 1672,
-      "sha256": "36e6965706b091f7827f7ea6951088ec439aec1ddf55a1a779fe2bc2ae9e9682",
+      "bytes": 1783,
+      "sha256": "11e863402e34678715cf838f86b7fa9d6762985665300202d5e50d08a90bf94f",
       "mode": "100644"
     },
     {
@@ -7522,8 +7522,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPhysicalSelectionsTests.swift",
-      "bytes": 3270,
-      "sha256": "b2d33a5ed95ef8a77f0a79e514101f326defff5fbe3db0244be258763e5f57fc",
+      "bytes": 3273,
+      "sha256": "dc6da2a2d4fdb23be4280289766cc57da9e955b9440fdc5326ec7242911cfaf8",
       "mode": "100644"
     },
     {
@@ -7534,8 +7534,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 95095,
-      "sha256": "fcc8e0a035c47414d644a9622b1c685ac97d1b6c8b4543e90dca11a6b7c7aa29",
+      "bytes": 98489,
+      "sha256": "59606cc2edc883ad8a65d956e9b69ae1a3a7df1545a398ebfd148dd711fe3b8a",
       "mode": "100644"
     },
     {
