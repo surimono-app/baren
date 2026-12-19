@@ -55,7 +55,7 @@ struct ParagraphFontExpansion {
                     packedUntil = index + span.count
                 }
                 if index < packedUntil { line.append(nil); continue }
-                if fragment.isRule { line.append(nil); continue }
+                if fragment.isRule || fragment.isFixedParagraphSpacing { line.append(nil); continue }
                 guard fragment.formula == nil, fragment.encodedGlyph == nil, fragment.japanese == nil,
                       fragment.expandedGlyphs == nil, !fragment.text.isEmpty else {
                     throw EngineDiagnostic(point: fragment.source, reason: "Font expansion requires ordinary text")

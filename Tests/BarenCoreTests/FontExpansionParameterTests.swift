@@ -174,6 +174,46 @@ final class FontExpansionParameterTests: XCTestCase {
         XCTAssertEqual(runs.map { $0.xSP - first.xSP }, [0, 481_691, 963_382, 1_445_073])
     }
 
+    func testCaptionSpacingKeepsEveryGlueAndUsesTheScoredKernOnlyAtBreakTime() throws {
+        // pdfTeX compares candidates after passing initial discardables,
+        // then includes a leading kern in the actual line. With a zero
+        // indent box, a split glue must stretch just like one 3pt skip.
+        let header = #"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \efcode\F65=1000\pdfadjustspacing=1 \pdfprotrudechars=2
+        \lpcode\F65=40\rpcode\F65=60
+        \parindent=0pt \spaceskip=3pt plus 4000sp minus 4000sp
+        \tolerance=10000 \pretolerance=100 \parfillskip=0pt\relax
+        """#
+        for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (body, rate, distance) in [
+                (#"\hsize=1201734sp\noindent\kern1pt A A"#, Int64(996), Int64(685_965)),
+                (#"\hsize=1136198sp\indent A A"#, 1020, 700_383),
+                (#"\hsize=1136198sp\indent A\hskip1pt plus1400sp minus400sp\hskip2pt plus2600sp minus3600sp A"#, 1020, 700_383),
+                (#"\hsize=1201734sp\noindent A\kern1pt\rule{0pt}{8pt} A"#, 1020, 765_919)
+            ] {
+                let page = try XCTUnwrap(compile(header + body + #"\par\bye"#, mode).pages.first)
+                XCTAssertEqual(page.runs.map(\.horizontalPermille), [rate, rate], body)
+                let first = try XCTUnwrap(page.runs.first), last = try XCTUnwrap(page.runs.last)
+                XCTAssertEqual(last.xSP - first.xSP, distance, body)
+                XCTAssertEqual(last.ySP, first.ySP, body)
+            }
+        }
+    }
+
+    func testExplicitKernAtAGlueBreakStillRequiresRetainedNodes() throws {
+        let header = #"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \pdfadjustspacing=2 \pdfprotrudechars=2 \rpcode\F65=60
+        \hsize=7.5pt \parindent=0pt \noindent
+        """#
+        for body in [#" A\kern1pt\ A"#, #" A \kern1pt A"#] {
+            XCTAssertThrowsError(try compile(header + body + #"\par\bye"#)) { error in
+                XCTAssertTrue(String(describing: error).contains("Font expansion requires ordinary"), "\(error)")
+            }
+        }
+    }
+
     func testExpansionLeavesPackedCharactersFixedButProtrusionCanReachThem() throws {
         // pdfTeX can see through explicit zero kerns and empty boxes.
         // Glue in the original child list, even hfil packed to zero,

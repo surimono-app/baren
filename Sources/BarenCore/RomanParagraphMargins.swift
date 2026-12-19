@@ -90,7 +90,7 @@ struct RomanParagraphMargins {
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
                       (!word.endsWithExplicitPenalty || word.breakPenalty > -10_000) && !word.endsWithMathPenalty &&
                       !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern && !word.isDiscardableAtLineStart &&
-                      word.additionalLeading.isEmpty && !word.fragments.isEmpty &&
+                      !word.fragments.isEmpty &&
                       Self.supportsLineMaterial(word)
               }) else {
             if expansion != nil { throw BarenError("Font expansion requires ordinary unindented paragraph material") }
@@ -135,22 +135,32 @@ struct RomanParagraphMargins {
     private func scoringEdges() throws -> [LineScoringMargin]? {
         guard protruding && paragraphParameters.protrusionLevel > 1 else { return nil }
         // Resolve packed edges once, outside the break scoring loop.
-        return try words.map { try margins(of: $0, before: true, after: true) }
+        return try words.enumerated().map { index, word in
+            try margins(of: word, before: true, after: true, skipInitialKerns: index == 0)
+        }
     }
 
-    private func margins(of word: ParagraphWord, before: Bool, after: Bool) throws -> LineScoringMargin {
+    private func margins(of word: ParagraphWord, before: Bool, after: Bool,
+                         skipInitialKerns: Bool = false) throws -> LineScoringMargin {
         try JobDeadline.check()
         if word.fragments.count == 1, word.packedSpans.isEmpty {
             return try glyphMargins(of: word.fragments[0], before: before, after: after)
         }
-        let (first, last) = try Self.edgeCharacters(in: word)
+        // pdfTeX's break score skips initial discardables. Final
+        // packing keeps a nonzero kern at the start of the paragraph.
+        var start = 0
+        while skipInitialKerns, start + 1 < word.fragments.count,
+              word.packedSpans[start] == nil, word.fragments[start].explicitKern {
+            start += 1
+        }
+        let (first, last) = try Self.edgeCharacters(in: word, startingAt: start)
         let left = try before ? first.map { try glyphMargins(of: $0, before: true, after: false).leftSP } : nil
         let right = try after ? last.map { try glyphMargins(of: $0, before: false, after: true).rightSP } : nil
         return LineScoringMargin(leftSP: left ?? 0, rightSP: right ?? 0)
     }
 
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
-        if fragment.isRule { return LineScoringMargin(leftSP: 0, rightSP: 0) }
+        if fragment.isRule || fragment.isFixedParagraphSpacing { return LineScoringMargin(leftSP: 0, rightSP: 0) }
         let font = try StockTextFace.select(fragment.font, at: fragment.size)
         // The shaped slot belongs to the TeX font, even when it is virtual.
         // Cork ligatures and high bytes need not have the same glyph IDs in
@@ -183,7 +193,8 @@ struct RomanParagraphMargins {
             try JobDeadline.check()
             // Unlike scoring, final line packing uses the actual right
             // glyph before parfillskip even when that glue is nonzero.
-            let left = try edges?[start].leftSP ?? (protruding
+            let keepInitialKern = start == 0 && words[0].fragments.first?.explicitKern == true
+            let left = try (keepInitialKern ? nil : edges?[start].leftSP) ?? (protruding
                 ? margins(of: words[start], before: true, after: false).leftSP : 0)
             let right = try edges?[line.end - 1].rightSP ?? (protruding
                 ? margins(of: words[line.end - 1], before: false, after: true).rightSP : 0)
@@ -196,6 +207,10 @@ struct RomanParagraphMargins {
                 if i > start {
                     natural += words[i].leadingGlue.widthSP
                     flex.add(words[i].leadingGlue)
+                    for glue in words[i].additionalLeading {
+                        natural += glue.widthSP
+                        flex.add(glue)
+                    }
                 }
             }
             if line.end == words.count {

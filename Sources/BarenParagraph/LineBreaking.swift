@@ -138,7 +138,7 @@ public struct LineSegment: Sendable {
     }
 
     fileprivate var isOrdinaryWord: Bool {
-        hyphenWidthSP == nil && penalty == 0 && hasFixedMarginEdges
+        hyphenWidthSP == nil && penalty == 0 && additionalLeading.isEmpty && hasFixedMarginEdges
     }
 
     // The caller has checked that any discretionary has three empty
@@ -146,7 +146,7 @@ public struct LineSegment: Sendable {
     fileprivate var hasFixedMarginEdges: Bool {
         (hyphenWidthSP ?? 0) == 0 && postBreakWidthSP == nil && discretionaryStart == nil
             && !automaticHyphen && !discardableAtLineStart && penalty > -10_000
-            && additionalLeading.isEmpty && internalGlue == LineElasticity()
+            && internalGlue == LineElasticity()
     }
 }
 
@@ -438,6 +438,12 @@ public enum TeXLineBreaker {
             throw ParagraphBreakError.inputOutsideProfile
         }
         guard !items.isEmpty else { return ParagraphBreaks(pass: .first, lines: []) }
+        // Interword glue is already removed from the start of a chosen
+        // line by the prefix calculation below. The first word cannot
+        // carry such material when the caller supplies fixed edges.
+        if (scoringMargins != nil || expansion != nil) && !items[0].additionalLeading.isEmpty {
+            throw ParagraphBreakError.inputOutsideProfile
+        }
         guard items.count <= 8192, (1...1_073_741_823).contains(measureSP) else { throw ParagraphBreakError.inputOutsideProfile }
         let dimensions: ClosedRange<Int64> = -1_073_741_823...1_073_741_823
         let integers: ClosedRange<Int64> = -2_147_483_647...2_147_483_647
