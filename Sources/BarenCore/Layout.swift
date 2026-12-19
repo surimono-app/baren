@@ -2122,7 +2122,11 @@ struct ParagraphLayout {
         case "paperwidth", "paperheight":
             if !pages.isEmpty && !needPage { throw BarenError("Change paper size before a new page") }
             if name == "paperwidth" { paperWidth = value } else { paperHeight = value }
-        case "textwidth": textWidth = value
+        case "textwidth":
+            // A nested vertical list has its own frame. A minipage can
+            // assign and restore the document register inside it without
+            // widening that frame. Line measures follow hsize independently.
+            if enclosingLayouts.isEmpty { textWidth = value }
         case "textheight": textHeight = value
         case "maxdepth": maxDepth = value
         case "topskip":

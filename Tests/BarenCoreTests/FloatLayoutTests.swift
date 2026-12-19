@@ -18,6 +18,44 @@ final class FloatLayoutTests: XCTestCase {
         ])
     }
 
+    func testMinipageTextWidthRestoreDoesNotResizeTheFloatFrame() throws {
+        // The document is wider than a single-column float. Only hsize
+        // changes the measure inside that frame, including after a group.
+        let bodies: [(String, Int64, Int64)] = [
+            (#"\begin{minipage}[t]{.48\linewidth}A\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}B\end{minipage}"#,
+             0, 7_821_131),
+            (#"\vbox{\hsize=100pt\begin{minipage}{50pt}A\end{minipage}\par B}"#, 1_638_400, 3_044_693),
+            (#"\parbox{100pt}{\begin{minipage}{50pt}A\end{minipage}\par B}"#, 4_243_456, 4_243_456),
+            (#"{\textwidth=58pt\noindent A\par}\noindent B\par"#, 7_274_496, 7_288_149),
+            (#"{\textwidth=58pt\hsize=56pt\noindent A\par}\noindent B\par"#, 1_589_248, 7_288_149)
+        ]
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=469pt\textheight=550pt
+        \columnsep=10pt\twocolumn\pagestyle{empty}
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        for (body, first, second) in bodies {
+            let source = #"""
+            \documentclass{cols}
+            \begin{document}
+            \noindent First.\par
+            \begin{figure}[ht]\centering
+            \#(body)
+            \end{figure}
+            \noindent Second.\par
+            \end{document}
+            """#
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "cols.cls": cls],
+                                                  fontProfile: .computerModern, engineProfile: .dvi)
+            let runs = try XCTUnwrap(result.document.pages.first).runs
+            let left = try XCTUnwrap(runs.first).xSP
+            XCTAssertEqual(try XCTUnwrap(runs.first { $0.text == "A" }).xSP - left, first, body)
+            XCTAssertEqual(try XCTUnwrap(runs.first { $0.text == "B" }).xSP - left, second, body)
+        }
+    }
+
     func testInterlinePenaltyInAFloatCannotTriggerTheOuterPageBuilder() throws {
         for placement in ["h", "t", "b"] {
             func document(_ penalty: Int) throws -> PageDocument {
