@@ -62,7 +62,8 @@ class ExpansionDVIComparisonTests(unittest.TestCase):
         # DVI from latex at 10pt. A uses +20 normally and +10 at efcode 500.
         for stem, wide, mixed in [('ptmr8t', 482631, 477900), ('ptmrc8t', 516055, 510995),
                                   ('pplr8t', 520060, 514962), ('pplrc8t', 553484, 548057),
-                                  ('ptmb8t', 482631, 477900), ('pplb8t', 520060, 514962)]:
+                                  ('ptmb8t', 482631, 477900), ('pplb8t', 520060, 514962),
+                                  ('ptmbc8t', 516055, 510995), ('pplbc8t', 553484, 548057)]:
             family = 'times' if stem.startswith('ptm') else 'palatino'
 
             def original(key, kind):
@@ -79,7 +80,7 @@ class ExpansionDVIComparisonTests(unittest.TestCase):
                           resolve('cmr10', t) if (k, t) == (stem, 'tfm') else original(k, t))
 
     def test_expanded_psnfss_requires_the_original_virtual_program(self):
-        for stem in ('ptmr8t', 'ptmrc8t', 'ptmb8t', 'pplr8t', 'pplrc8t', 'pplb8t'):
+        for stem in ('ptmr8t', 'ptmrc8t', 'ptmb8t', 'ptmbc8t', 'pplr8t', 'pplrc8t', 'pplb8t', 'pplbc8t'):
             name = (stem + '+20').encode()
             with self.assertRaisesRegex(DVIError, 'requires a verified VF'):
                 self.read(name, lookup=lambda key, kind: None if kind == 'vf' else resolve(key, kind))

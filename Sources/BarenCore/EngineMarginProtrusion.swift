@@ -16,6 +16,7 @@ struct StockT1Metric {
     // Only these compiled T1 virtual faces have expansion witnesses.
     static let expandableVirtual: Set<String> = [
         timesRoman, PSNFSSTimesFace.ptmrc8t.rawValue, PSNFSSTimesFace.ptmb8t.rawValue,
+        PSNFSSTimesFace.ptmbc8t.rawValue, PSNFSSPalatinoFace.pplbc8t.rawValue,
         PSNFSSPalatinoFace.pplr8t.rawValue, PSNFSSPalatinoFace.pplrc8t.rawValue, PSNFSSPalatinoFace.pplb8t.rawValue
     ]
 
@@ -31,6 +32,8 @@ struct StockT1Metric {
             timesRoman: Self(path: "fonts/tfm/adobe/times/ptmr8t.tfm", bytes: PackageResources.ptmr8t_tfm),
             PSNFSSTimesFace.ptmrc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmrc8t.tfm", bytes: PackageResources.ptmrc8t_tfm),
             PSNFSSCourierFace.pcrr8t.rawValue: Self(path: "fonts/tfm/adobe/courier/pcrr8t.tfm", bytes: PackageResources.pcrr8t_tfm),
+            PSNFSSTimesFace.ptmbc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmbc8t.tfm", bytes: PackageResources.ptmbc8t_tfm),
+            PSNFSSPalatinoFace.pplbc8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplbc8t.tfm", bytes: PackageResources.pplbc8t_tfm),
             PSNFSSTimesFace.ptmb8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmb8t.tfm", bytes: PackageResources.ptmb8t_tfm),
             PSNFSSPalatinoFace.pplb8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplb8t.tfm", bytes: PackageResources.pplb8t_tfm),
             PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm),
