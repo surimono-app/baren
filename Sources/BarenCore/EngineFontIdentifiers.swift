@@ -83,10 +83,12 @@ extension EngineJob {
         guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives else { return }
         // A real .fd can execute commands. Read it before taking a
         // snapshot so any completed assignments survive registration.
-        if parameters.usesComputerModern, parameters.familyFaces.contains(where: { index, face in
-            (only == nil || index == only) && (4...15).contains(index) && Self.isLaTeXSymbolFace(face)
-        }) {
-            try readLatinFontFamily("U", "lasy")
+        if parameters.usesComputerModern {
+            for index in 4...15 where only == nil || index == only {
+                guard let face = parameters.familyFaces[index],
+                      let family = RegisterSymbolFamily(face: face) else { continue }
+                try readLatinFontFamily(family.encoding, family.rawValue)
+            }
         }
         // Publish names and selector hints only after all requested
         // families and sizes have resolved within both limits.

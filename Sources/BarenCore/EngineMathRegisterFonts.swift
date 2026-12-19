@@ -1,8 +1,19 @@
 // LaTeX-derived declarations are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 extension EngineJob {
-    static func isLaTeXSymbolFace(_ face: String) -> Bool {
-        face == "U/lasy/m/n" || face == "U/lasy/b/n"
+    enum RegisterSymbolFamily: String {
+        case lasy, rsfs, txmi
+
+        var encoding: String { self == .txmi ? "OML" : "U" }
+
+        init?(face: String) {
+            switch face {
+            case "U/lasy/m/n", "U/lasy/b/n": self = .lasy
+            case "U/rsfs/m/n": self = .rsfs
+            case "OML/txmi/m/it": self = .txmi
+            default: return nil
+            }
+        }
     }
 
     // NFSS installs the three registers even for an unused symbol family.
@@ -10,8 +21,24 @@ extension EngineJob {
     // Actual math layout must still obtain a drawable font from MathLayout.
     func inspectedMathFont(_ layout: MathLayout, family: Int, face: String, style: MathStyle) throws -> MathFont {
         guard (4...15).contains(family), layout.parameters.usesComputerModern,
-              engineProfile.usesPDFTeXPrimitives, Self.isLaTeXSymbolFace(face) else {
+              engineProfile.usesPDFTeXPrimitives, let symbol = RegisterSymbolFamily(face: face) else {
             return try layout.font(family: family, style: style)
+        }
+        if symbol != .lasy {
+            // The .fd uses ignored spaces under NFSS catcodes. Only the
+            // literal, original skew setup can supply the register value.
+            let skew = controlToken("skewchar"), font = controlToken("font")
+            let setup = [skew, font] + symbolList("127", point)
+            let spec = symbol == .txmi ? "<->txmi" :
+                "<5><6>rsfs5<7>rsfs7<8><9><10><10.95><12><14.4><17.28><20.74><24.88>rsfs10"
+            guard isOriginalPrimitive(skew), isOriginalPrimitive(font),
+                  matchesFontMacro(symbol.encoding + "+" + symbol.rawValue, body: setup),
+                  matchesPlainFontShape(face, specification: spec) else {
+                throw fail("Unsupported math register font declaration: " + face)
+            }
+            let (rule, size) = try nfssSizeRule(spec, at: layout.requestedSize(style), descriptor: face)
+            let name = String(rule)
+            return try MathFont(name: name, metrics: definitionMetrics(name), size: size)
         }
         let large = "<10><10.95><12><14.4><17.28><20.74><24.88>"
         let medium = "<5><6><7><8><9>gen*lasy" + large + "lasy10"
