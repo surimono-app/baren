@@ -35,11 +35,13 @@ struct NFSSBodyFontRequest {
             case ["T1", "ptm", "m", "n"]: self = .times(.ptmr8t)
             case ["T1", "ptm", "b", "n"]: self = .times(.ptmb8t)
             case ["T1", "ptm", "m", "it"]: self = .times(.ptmri8t)
+            case ["T1", "ptm", "b", "it"]: self = .times(.ptmbi8t)
             case ["T1", "ptm", "m", "sc"]: self = .times(.ptmrc8t)
             case ["T1", "ptm", "b", "sc"]: self = .times(.ptmbc8t)
             case ["T1", "ppl", "m", "n"]: self = .palatino(.pplr8t)
             case ["T1", "ppl", "b", "n"]: self = .palatino(.pplb8t)
             case ["T1", "ppl", "m", "it"]: self = .palatino(.pplri8t)
+            case ["T1", "ppl", "b", "it"]: self = .palatino(.pplbi8t)
             case ["T1", "ppl", "m", "sc"]: self = .palatino(.pplrc8t)
             case ["T1", "ppl", "b", "sc"]: self = .palatino(.pplbc8t)
             case ["T1", "cmtt", "m", "n"]: self = .ecTypewriter
@@ -53,18 +55,10 @@ struct NFSSBodyFontRequest {
             }
         }
 
-        // Stock selectors must follow a bold selection back to italic.
-        // This does not authorize the live loader for an italic request.
-        var requiresStockSelector: Bool {
-            switch self {
-            case .times(.ptmri8t), .palatino(.pplri8t): return true
-            default: return false
-            }
-        }
-
         var permitsSeriesAdjustment: Bool {
             switch self {
-            case .ec, .times(.ptmr8t), .times(.ptmb8t), .palatino(.pplr8t), .palatino(.pplb8t): return true
+            case .ec, .times(.ptmr8t), .times(.ptmb8t), .times(.ptmri8t), .times(.ptmbi8t),
+                 .palatino(.pplr8t), .palatino(.pplb8t), .palatino(.pplri8t), .palatino(.pplbi8t): return true
             default: return false
             }
         }
@@ -229,7 +223,7 @@ extension EngineJob {
         let stockSelector = includeStockSelectors && ((fields[0] == "OT1" && Self.isStockTextFamily(fields[1])) ||
             NFSSBodyFontRequest.isBoldSubstitution(fields))
         let face = NFSSBodyFontRequest.DeclaredFace(fields)
-        let declaredPickup = includePickupShapes && face != nil && (includeStockSelectors || face?.requiresStockSelector == false)
+        let declaredPickup = includePickupShapes && face != nil
         let extraShape = includePickupShapes && NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil
         guard stockSelector || declaredPickup || extraShape || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
@@ -319,6 +313,10 @@ extension EngineJob {
     private func canDeferBodyShape() throws -> Bool {
         guard try canDeferBodySeries(), try hasFiniteBodyFontFields() else { return false }
         if try textField("family") == "cmtt" { return true }
+        // Both series of the current shape have been verified. The saved
+        // NFSS program resolves the destination, then interpreted pickup
+        // checks its exact declaration and unchanged loader before use.
+        if try ["ptm", "ppl"].contains(textField("family")) { return true }
         // hasFiniteBodyFontFields has already restricted T1/cmr to the
         // declared faces. Both medium and bold can change shape.
         return try textField("family") == "cmr" &&
@@ -419,7 +417,7 @@ extension EngineJob {
         if !familyDefault {
             let series = try textValue(raw)
             let bold = try series == "b" && textField("encoding") == "T1" &&
-                ["ptm", "ppl"].contains(textField("family")) && textField("shape") == "n"
+                ["ptm", "ppl"].contains(textField("family")) && ["n", "it"].contains(textField("shape"))
             guard ["m", "bx"].contains(series) || bold else {
                 throw fail("This deferred series merge during NFSS body acquisition is unsupported")
             }
