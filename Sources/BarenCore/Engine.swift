@@ -748,8 +748,8 @@ final class EngineJob {
             if let verified, verified.frame === frames.last, verified.frame.cursor < verified.end,
                verified.frame.balancedArguments[verified.frame.cursor] == nil {
                 // The argument path above keeps its existing copy charge.
-                // Copy only the literal material between arguments. Leave
-                // the enclosing close and all return actions to the ordinary scanner.
+                // Copy only the literal material between arguments. The
+                // final slice may also consume this group's own close.
                 try JobDeadline.check()
                 try spend()
                 let frame = verified.frame, start = frame.cursor
@@ -763,7 +763,9 @@ final class EngineJob {
                 literal.append(limit - start, from: frame)
                 point = frame.appendGroupSlice(until: limit, to: &list)
                 if frame.cursor != limit { literal = ArgumentSpelling() }
-                execution.preservePollDistance(afterReading: frame.cursor - start)
+                let copied = frame.cursor - start
+                if frame.cursor == verified.end, try consumeVerifiedGroupClose(frame, after: copied) { return list }
+                execution.preservePollDistance(afterReading: copied)
                 continue
             }
             // Scan one physical run without re-entering raw() for each
@@ -866,6 +868,28 @@ final class EngineJob {
             guard list.count < 250_000 else { throw fail("TeX group is too large") }
         }
     }
+
+    // Only read the matching close after the final copy of a verified
+    // group. A whole replacement ends at tokenCount, so a caller's brace
+    // still goes through the ordinary scanner.
+    func consumeVerifiedGroupClose(_ frame: TeXFrame, after copied: Int) throws -> Bool {
+        guard frame.cursor < frame.tokenCount, copied < Self.cancellationInterval,
+              nfssBodyAcquisition == nil, execution.available(before: inputBudget.stepLimit) > 0 else { return false }
+        let close = frame.token(at: frame.cursor)
+        guard close.symbol.category == 2, !close.alignmentEnd else { return false }
+        if execution.untilPoll == copied {
+            // Poll before advancing, at the ordinary closing-brace read.
+            execution.preservePollDistance(afterReading: copied)
+            try spend()
+            execution.combineOperandReads()
+        } else {
+            execution.preservePollDistance(afterReading: copied + 1)
+        }
+        point = close.point
+        frame.cursor += 1
+        return true
+    }
+
     // Both an alphabetic constant and an unbraced macro parameter consume
     // one input token. A compact ordinary UTF-8 spelling may have 2–4.
     func singleInputToken(_ token: TeXToken) throws -> TeXToken {
