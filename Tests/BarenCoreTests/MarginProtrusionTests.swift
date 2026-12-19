@@ -158,6 +158,45 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testLiteralHyphensAndPenaltiesKeepFixedGlyphEdges() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        func positions(_ text: String, _ face: String = "cmr10") throws -> [[Int64]] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\test=\#(face) at 10pt \test
+            \hsize=21pt \spaceskip=3pt plus 6pt minus 1pt \rightskip=0pt plus 1fil
+            \parfillskip=0pt \parindent=0pt
+            \lpcode\font65=100 \rpcode\font45=200 \rpcode\font46=150 \rpcode\font44=100 \lpcode\font66=85
+            \pdfprotrudechars=2 \noindent \#(text)\par
+            \pdfprotrudechars=0 \noindent A\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let lines = rows(doc)
+            let origin = try XCTUnwrap(lines.last?.first)
+            return lines.dropLast().map { $0.map { $0 - origin } }
+        }
+        // Coordinates relative to the unadjusted origin in latex's DVI.
+        XCTAssertEqual(try positions("A-B-A B."), [
+            [-65536, 425985, 644438, 1108653], [-65536], [-55706, 408509]
+        ])
+        XCTAssertEqual(try positions(#"A\discretionary{}{}{}B C."#), [
+            [-65536, 425985], [0, 473316]
+        ])
+        XCTAssertEqual(try positions(#"A,\penalty10000 B."#, "cmssbx10"), [
+            [-72090, 408510, 608760, 1089360]
+        ])
+        XCTAssertEqual(try positions(#"A\penalty50 B."#), [[-65536, 425985, 890200]])
+        // A nonzero glue before a penalty is not a glyph edge. Also
+        // exclude adjacent discardable breaks after a literal hyphen.
+        for text in [#"A, \penalty50 B."#, #"A-\nobreak\ B."#, "A- B."] {
+            XCTAssertThrowsError(try positions(text)) {
+                XCTAssertTrue(String(describing: $0).contains("ordinary unindented"), "\(text): \($0)")
+            }
+        }
+    }
+
     func testLevelOneDoesNotChangeTheLineBreakSelection() throws {
         let doc = try compile("03-breaks")
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MT:") }, ["MT:lines-0=3", "MT:lines-1=3"])
@@ -552,7 +591,7 @@ final class MarginProtrusionTests: XCTestCase {
             (#"\font\Other=ptmr7t \lpcode\Other65=9 \noindent A\par"#, "font protrusion codes are supported"),
             (#"\font\Other=ptmb8t \lpcode\Other65=9 \noindent A\par"#, "font protrusion codes are supported"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \indent AB\par"#, "ordinary unindented"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A-A\par"#, "ordinary unindented"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{\kern0pt}{}{}A\par"#, "ordinary unindented"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent \'bA\par"#, "ordinary unindented"),
             (#"\lpcode\font141=100 \pdfprotrudechars=1 \noindent \char141 A\par"#, "Original PSNFSS virtual font has no glyph")
         ]
