@@ -6,7 +6,7 @@ final class MathMarginPackageTests: XCTestCase {
     // Compare with latex DVI positions relative to X on the next line.
     // Load the packages to exercise mathchoice, NFSS, scripts and
     // delimiter sizing through the actual macros.
-    private func check(_ text: String, offsets: [Int64],
+    private func check(_ text: String, offsets: [Int64], extraCodes: String = "",
                        file: StaticString = #filePath, line: UInt = #line) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -17,7 +17,7 @@ final class MathMarginPackageTests: XCTestCase {
         \begin{document}
         \lpcode\smallroman50=275 \rpcode\smallroman50=325
         \lpcode\mathbold120=150 \rpcode\mathbold120=225
-        \lpcode\font49=120 \lpcode\font53=240 \rpcode\font50=220
+        \lpcode\font49=120 \lpcode\font53=240 \rpcode\font50=220 \#(extraCodes)
         \sffamily
         \lpcode\font65=125 \rpcode\font46=200
         \pdffontexpand\font 20 20 1 autoexpand\relax
@@ -46,6 +46,36 @@ final class MathMarginPackageTests: XCTestCase {
         try check(#"$\big[x\big]$ A."#, offsets: [0, 273068, 647624, 2383324, 2828970])
         try check(#"A $\big[x_2,y^2\big]^2$"#, offsets: [-81920, 614592, 887660, 1262216, 1556219,
                                                        1847488, 2192312, 2486315, 2759383])
+    }
+
+    func testOperatorNameRetainsItsEdgesAndSideScripts() throws {
+        try check(#"$\operatorname{diag}$ A."#, offsets: [0, 364090, 546135, 873816, 2383324, 2828970])
+        try check(#"$\operatorname{12}$ A."#, offsets: [-78643, 249038, 2383324, 2828970])
+        try check(#"A $\operatorname{12}$"#, offsets: [-81920, 2372401, 2700082])
+        try check(#"A $\operatorname{max}_2$"#, offsets: [-81920, 1539681, 2085816, 2413497, 2759383])
+        try check(#"A $\operatorname{f}_1^2$"#, offsets: [-81920, 2338358, 2589581, 2589581])
+        try check(#"A $\mathop{2}\nolimits^2$"#, offsets: [-81920, 2431702, 2759383])
+        try check(#"A $\mathop{\mathrm f}\nolimits$"#, offsets: [-81920, 2960042], extraCodes: #"\rpcode\font102=500"#)
+        try check(#"A $\mathop f\nolimits$"#, offsets: [-81920, 2492186])
+        for formula in [#"\mathop{\hskip0pt x}\nolimits"#, #"\mathop{\mkern0mu 1}\nolimits"#,
+                        #"\operatorname*{max}_2"#, #"\mathop{1}\limits^2"#] {
+            XCTAssertThrowsError(try check("A $\(formula)$", offsets: [])) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+            }
+        }
+    }
+
+    func testOperatorEdgesRejectUnknownPlacementAndNonzeroLeadingKern() {
+        let symbol = MathItem.symbol(MathSymbol(code: 49, text: "1"))
+        func accepts(_ items: [MathItem], _ placement: LimitPlacement) -> Bool {
+            var row = InlineMathEdges()
+            return row.append(.operatorNucleus(.group(items), placement), first: true)
+        }
+        XCTAssertTrue(accepts([.space(.fixed(0)), symbol], .side))
+        XCTAssertFalse(accepts([.space(.fixed(0))], .side))
+        XCTAssertFalse(accepts([.space(.fixed(1)), symbol], .side))
+        XCTAssertFalse(accepts([symbol], .stacked))
+        XCTAssertFalse(accepts([symbol], .automatic))
     }
 
     func testEveryBranchMustCertifyASingleFixedGlyph() {

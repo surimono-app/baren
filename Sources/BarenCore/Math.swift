@@ -208,17 +208,26 @@ struct InlineMathEdges: Sendable {
         return name.hasPrefix("cmmi") || name.hasPrefix("cmsy") || name.hasPrefix("cmex")
     }
 
+    private static func groupEdges(_ items: ArraySlice<MathItem>) -> Self? {
+        guard !items.isEmpty else { return nil }
+        var row = Self()
+        for (index, item) in items.enumerated() {
+            guard row.append(item, first: index == 0) else { return nil }
+        }
+        return row
+    }
+
     private static func edges(of atom: MathItem) -> Self? {
         switch atom {
         case .glyph, .symbol: return Self()
-        case .classed(_, let body): return edges(of: body)
-        case .group(let items):
-            guard !items.isEmpty else { return nil }
-            var row = Self()
-            for (index, item) in items.enumerated() {
-                guard row.append(item, first: index == 0) else { return nil }
-            }
-            return row
+        case .operatorNucleus(.group(let items), .side):
+            // amsopn starts an operator name with a zero kern. The
+            // horizontal box exposes the next character. Stacked limits
+            // and style-dependent placement still need a different proof.
+            if case .space(.fixed(0))? = items.first { return groupEdges(items.dropFirst()) }
+            return groupEdges(items[...])
+        case .classed(_, let body), .operatorNucleus(let body, .side): return edges(of: body)
+        case .group(let items): return groupEdges(items[...])
         case .scripts(let base, let upper, let lower):
             guard let nucleus = edges(of: base), let single = upper ?? lower else { return nil }
             if upper != nil && lower != nil {
