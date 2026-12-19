@@ -2,6 +2,10 @@ enum LimitPlacement: String {
     case automatic = "displaylimits"
     case side = "nolimits"
     case stacked = "limits"
+
+    func usesSideScripts(in style: MathStyle) -> Bool {
+        self == .side || (self == .automatic && style != .display)
+    }
 }
 
 struct LargeMathOperator {
@@ -58,7 +62,7 @@ extension MathLayout {
     private func operatorScripts(_ center: MathBox, italicCorrection: Int64, placement: LimitPlacement, upper: MathItem?,
                                  lower: MathItem?, style: MathStyle, cramped: Bool) throws -> MathBox {
         guard upper != nil || lower != nil else { return center }
-        if placement == .side || (placement == .automatic && style != .display) {
+        if placement.usesSideScripts(in: style) {
             return try sideScripts(center, upper: upper, lower: lower, style: style, cramped: cramped,
                                    singleGlyph: false, italic: italicCorrection != 0)
         }

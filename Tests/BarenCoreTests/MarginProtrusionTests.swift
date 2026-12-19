@@ -622,8 +622,16 @@ final class MarginProtrusionTests: XCTestCase {
             XCTAssertThrowsError(try run(#"A $x2$ B."#, profile)) {
                 XCTAssertTrue(String(describing: $0).contains("Font expansion of math symbols"), "\($0)")
             }
+            for (text, offsets) in [
+                (#"A $\displaystyle\sum_i$"#, [-81920, 1019447, 1400054]),
+                (#"A $\sum\limits_i$"#, [-81920, 1274309, 1527485]),
+                (#"A $\sum_i$"#, [-81920, 1056121, 1747892])
+            ] as [(String, [Int64])] {
+                let runs = try run(text, profile).pages.flatMap(\.runs)
+                let origin = try XCTUnwrap(runs.last?.xSP)
+                XCTAssertEqual(runs.dropLast().map { $0.xSP - origin }, offsets, text)
+            }
             for text in [#"A $\kern2pt\cdot$ B."#, #"A \mathsurround=1pt $\cdot$B."#,
-                         #"A $\displaystyle\sum_i$"#, #"A $\sum\limits_i$"#,
                          #"A $\mathop{x}\limits^i$"#, #"A $x\penalty1 y$"#, #"A $\hbox{x}$"#,
                          #"A $\sqrt[3]{2}$"#, #"A $ {}^2$"#] {
                 XCTAssertThrowsError(try run(text, profile), text) {

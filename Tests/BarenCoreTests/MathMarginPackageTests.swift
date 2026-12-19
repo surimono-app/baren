@@ -60,6 +60,42 @@ final class MathMarginPackageTests: XCTestCase {
         }
     }
 
+    func testLargeOperatorMarginFollowsStyleAndLimitPlacement() throws {
+        try check(#"$\sum$ A."#, offsets: [0, 2383324, 2828970])
+        try check(#"A $\sum^2$"#, offsets: [-81920, 2067612, 2759383])
+        try check(#"A $\sum_2$"#, offsets: [-81920, 2067612, 2759383])
+        try check(#"A $\sum\limits^2$"#, offsets: [-81920, 2407081, 2191813])
+        try check(#"A $\displaystyle\sum^2$"#, offsets: [-81920, 2279650, 1936951])
+        try check(#"A $\displaystyle\sum\nolimits^2$"#, offsets: [-81920, 1812750, 2759383])
+        try check(#"A $\prod^2$"#, offsets: [-81920, 2140430, 2759383])
+        try check(#"A $\int\limits^2$"#, offsets: [-81920, 2598229, 2446677])
+        try check(#"A ${\sum\limits^2}$"#, offsets: [-81920, 2407081, 2191813])
+        try check(#"A $1_{\sum^2}$"#, offsets: [-81920, 1716673, 2044354, 2595040])
+    }
+
+    func testLargeOperatorRequiresAFixedExtensionFamilyAndKnownStyle() throws {
+        let op = MathItem.largeOperator(try XCTUnwrap(LargeMathOperator.named["sum"]), .automatic)
+        let script = MathItem.symbol(MathSymbol(code: 50, text: "2"))
+        let sum = MathItem.scripts(op, upper: script, lower: nil)
+        var changed = MathParameters(usesComputerModern: true)
+        changed.familyFaces[3] = "OT1/cmr/m/n"
+        for (item, style) in [(op, MathStyle.text), (sum, .text), (sum, .display)] {
+            let breaks = InlineMathBreaks(parameters: changed)
+            breaks.appendNucleus(item, style: style)
+            XCTAssertNil(breaks.marginEdges)
+        }
+        var mixed = MathParameters(usesComputerModern: true)
+        let ext = NFSSPhysicalFont(name: "cmex10", sizeSP: 655360, hyphen: 45, skew: nil)
+        let text = NFSSPhysicalFont(name: "cmr7", sizeSP: 458752, hyphen: 45, skew: nil)
+        mixed.declaredFonts[FontIdentifiers.stockExtensionFace] = NFSSMathFonts(text: ext, script: text, scriptscript: ext)
+        let child = InlineMathBreaks(parameters: mixed)
+        child.appendNucleus(op, style: .script)
+        XCTAssertNil(child.marginEdges)
+        let stock = InlineMathBreaks()
+        stock.appendNucleus(.group([.style(.display), sum]), style: .text)
+        XCTAssertNil(stock.marginEdges)
+    }
+
     func testOperatorNameRetainsItsEdgesAndSideScripts() throws {
         try check(#"$\operatorname{diag}$ A."#, offsets: [0, 364090, 546135, 873816, 2383324, 2828970])
         try check(#"$\operatorname{12}$ A."#, offsets: [-78643, 249038, 2383324, 2828970])
@@ -108,13 +144,13 @@ final class MathMarginPackageTests: XCTestCase {
         let symbol = MathItem.symbol(MathSymbol(code: 49, text: "1"))
         let space = MathItem.space(.fixed(7))
         let breaks = InlineMathBreaks()
-        breaks.appendNucleus(symbol)
+        breaks.appendNucleus(symbol, style: .text)
         breaks.noteSpace()
         breaks.finish(MathBox(), penalty: 500)
-        breaks.appendNucleus(symbol)
+        breaks.appendNucleus(symbol, style: .text)
         breaks.finish(MathBox(), penalty: 500)
         breaks.noteSpace()
-        breaks.appendNucleus(symbol)
+        breaks.appendNucleus(symbol, style: .text)
         breaks.finish(MathBox(), penalty: nil)
         XCTAssertEqual(breaks.segments.map { $0.marginEdges != nil }, [false, true, false])
         var row = InlineMathEdges()

@@ -220,11 +220,19 @@ public struct MathParameters: Equatable, Sendable {
 // A horizontal box exposes its children. A vertical box (including
 // stacked scripts, the fraction stack or a radical's overbar) does not.
 struct InlineMathEdges: Sendable {
+    struct Context {
+        let style: MathStyle
+        let fixedOperators: Bool
+
+        var scriptChild: Self { Self(style: style.scriptChild, fixedOperators: fixedOperators) }
+    }
+
     private(set) var left = true
     private(set) var right = true
 
-    mutating func append(_ atom: MathItem, first: Bool) -> Bool {
-        guard let child = Self.edges(of: atom) else { return false }
+    mutating func append(_ atom: MathItem, first: Bool,
+                         context: Context = .init(style: .text, fixedOperators: false)) -> Bool {
+        guard let child = Self.edges(of: atom, context: context) else { return false }
         if first { left = child.left }
         right = child.right
         return true
@@ -257,35 +265,42 @@ struct InlineMathEdges: Sendable {
         }
     }
 
-    private static func groupEdges(_ items: ArraySlice<MathItem>) -> Self? {
+    private static func groupEdges(_ items: ArraySlice<MathItem>, context: Context) -> Self? {
         guard !items.isEmpty else { return nil }
         var row = Self()
         for (index, item) in items.enumerated() {
             // An internal space changes width, but neither exposed edge.
             if case .space = item, index > 0, index + 1 < items.count { continue }
-            guard row.append(item, first: index == 0) else { return nil }
+            guard row.append(item, first: index == 0, context: context) else { return nil }
         }
         return row
     }
 
-    private static func edges(of atom: MathItem) -> Self? {
+    private static func edges(of atom: MathItem, context: Context) -> Self? {
         switch atom {
         case .glyph, .symbol: return Self()
+        case .largeOperator where context.fixedOperators: return Self(left: false, right: false)
         case .operatorNucleus(.group(let items), .side):
             // amsopn starts an operator name with a zero kern. The
             // horizontal box exposes the next character. Stacked limits
             // and style-dependent placement still need a different proof.
-            if case .space(.fixed(0))? = items.first { return groupEdges(items.dropFirst()) }
-            return groupEdges(items[...])
-        case .classed(_, let body), .operatorNucleus(let body, .side): return edges(of: body)
-        case .group(let items): return groupEdges(items[...])
+            if case .space(.fixed(0))? = items.first { return groupEdges(items.dropFirst(), context: context) }
+            return groupEdges(items[...], context: context)
+        case .classed(_, let body), .operatorNucleus(let body, .side): return edges(of: body, context: context)
+        case .group(let items): return groupEdges(items[...], context: context)
         case .scripts(let base, let upper, let lower):
+            // Stacked limits are inside the operator's vertical box. Side
+            // scripts have the same exposed edge as on an ordinary nucleus.
+            if case .largeOperator(_, let placement) = base, !placement.usesSideScripts(in: context.style) {
+                guard context.fixedOperators else { return nil }
+                return Self(left: false, right: false)
+            }
             // A single-character accent absorbs its scripts inside the
             // vertical box. With a longer nucleus the scripts sit outside.
             if base.accentAbsorbingScripts != nil {
                 return Self(left: false, right: false)
             }
-            guard let nucleus = edges(of: base), let single = upper ?? lower else { return nil }
+            guard let nucleus = edges(of: base, context: context), let single = upper ?? lower else { return nil }
             if upper != nil && lower != nil {
                 return Self(left: nucleus.left, right: false)
             }
@@ -295,7 +310,7 @@ struct InlineMathEdges: Sendable {
                 // subscript. Its zero kern has no margin character.
                 return nucleus
             }
-            guard let script = edges(of: single) else { return nil }
+            guard let script = edges(of: single, context: context.scriptChild) else { return nil }
             return Self(left: nucleus.left, right: script.right)
         case .packed where isPackedSmallCaps(atom):
             return Self()
@@ -351,16 +366,34 @@ final class InlineMathBreaks {
     var marginEdges: InlineMathEdges? = InlineMathEdges()
     private var pendingSpace = false
 
+    // A large operator uses family 3 in every style. Never infer its
+    // margin behavior from a command name when the family was replaced.
+    private let fixedOperators: Bool
+
+    init(parameters: MathParameters = MathParameters()) {
+        let family = parameters.familyFaces[3] ?? EngineJob.defaultSymbolFaces[3]
+        if family == FontIdentifiers.stockExtensionFace {
+            let fonts = parameters.declaredFonts[FontIdentifiers.stockExtensionFace]
+            fixedOperators = [MathStyle.text, .script, .scriptscript].allSatisfy { style in
+                let name = fonts?.font(style).name ?? "cmex10"
+                return name.hasPrefix("cmex") && !FontProtrusionCode.supports(name)
+            }
+        } else {
+            fixedOperators = false
+        }
+    }
+
     func noteSpace() {
         if hasNucleus { pendingSpace = true }
         else { marginEdges = nil }
     }
 
-    func appendNucleus(_ item: MathItem) {
+    func appendNucleus(_ item: MathItem, style: MathStyle) {
         // A second nucleus proves that the preceding space was internal.
         // Never restore an edge invalidated by a different node.
         pendingSpace = false
-        if marginEdges?.append(item, first: !hasNucleus) == false { marginEdges = nil }
+        let context = InlineMathEdges.Context(style: style, fixedOperators: fixedOperators)
+        if marginEdges?.append(item, first: !hasNucleus, context: context) == false { marginEdges = nil }
         hasNucleus = true
     }
 
@@ -405,7 +438,7 @@ public enum DisplayMath {
     /// with the formula but remains a single item in the enclosing paragraph.
     static func inlineSegments(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
                                parameters: MathParameters, inParagraph: Bool) throws -> [InlineMathSegment] {
-        let breaks = inParagraph ? InlineMathBreaks() : nil
+        let breaks = inParagraph ? InlineMathBreaks(parameters: parameters) : nil
         let last = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
                                parameters: parameters, collectInlineGlue: true, breaks: breaks)
         guard let breaks else {
