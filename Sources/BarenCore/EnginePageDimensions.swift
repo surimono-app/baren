@@ -8,7 +8,7 @@ extension EngineJob {
         else if let active = explicitOutput.activeDimensions { values = active }
         else if explicitOutput.hasBox {
             values = StandardOutputDimensions(goal: explicitOutput.goal,
-                total: explicitOutput.total, shrink: explicitOutput.flex.shrink)
+                total: explicitOutput.total, flex: explicitOutput.flex)
         } else {
             try advanceLayoutProbe()
             if name == "pagetotal", let boundary = pageProbe?.nativeSourcePageTotalBoundary {
@@ -21,6 +21,10 @@ extension EngineJob {
         }
         switch name {
         case "pagegoal": return values.goal
+        case "pagestretch": return values.flex.stretch
+        case "pagefilstretch": return values.flex.fil
+        case "pagefillstretch": return values.flex.fill
+        case "pagefilllstretch": return values.flex.filll
         case "pageshrink": return values.shrink
         default: return values.total
         }

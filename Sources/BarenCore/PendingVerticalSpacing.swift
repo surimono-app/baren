@@ -19,7 +19,7 @@ struct PendingVerticalSpacing {
     private var absorbedDepth: Int64?
     var outputDepth: Int64 { absorbedDepth ?? 0 }
     private(set) var flex = PageFlex()
-    private(set) var contributed: (width: Int64, shrink: Int64) = (0, 0)
+    private(set) var contributed: (width: Int64, flex: PageFlex) = (0, PageFlex())
     var canBreakAtGlue = false
     private var beforeKern: (amount: Int64, absorbedDepth: Int64?)?
 
@@ -34,7 +34,7 @@ struct PendingVerticalSpacing {
 
     mutating func contribute(holdingLastKern: Bool = false) {
         let prefix = prefix(holdingLastKern: holdingLastKern)
-        contributed = (prefix.width + prefix.outputDepth, flex.shrink)
+        contributed = (prefix.width + prefix.outputDepth, flex)
     }
 
     mutating func appendKern(_ amount: Int64, depth: Int64) {
@@ -103,6 +103,6 @@ struct PendingVerticalSpacing {
         width = 0
         absorbedDepth = nil
         flex = PageFlex()
-        contributed = (0, 0)
+        contributed = (0, PageFlex())
     }
 }

@@ -24,7 +24,7 @@ extension EngineJob {
             return TeXGlue(widthSP: part.amountSP)
         case "fontcharwd": return try TeXGlue(widthSP: fontCharacterWidth(deferBranchAt: depth))
         case "fontdimen": return try TeXGlue(widthSP: textFontDimension(deferBranchAt: depth))
-        case "pagegoal", "pagetotal", "pageshrink":
+        case "pagegoal", "pagetotal", "pageshrink", "pagestretch", "pagefilstretch", "pagefillstretch", "pagefilllstretch":
             return try TeXGlue(widthSP: readPageDimension(primitiveName(token)!))
         case "prevdepth":
             guard !inWriteExpansion else { throw fail("Previous depth is undefined during write expansion") }

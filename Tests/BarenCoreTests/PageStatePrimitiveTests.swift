@@ -50,6 +50,87 @@ final class PageStatePrimitiveTests: XCTestCase {
         return try XCTUnwrap(result)
     }
 
+    // Observed with latex and pdflatex on 10pt article. Each column
+    // reports normal stretch, fil, fill, filll and shrink in scaled points.
+    private func checkPageFlex(_ body: String, _ trace: [String],
+                               file: StaticString = #filePath, line: UInt = #line) throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \def\spot#1{\immediate\write16{PFX:#1:\number\pagestretch/\number\pagefilstretch/\number\pagefillstretch/\number\pagefilllstretch/\number\pageshrink}}
+        \begin{document}
+        \#(body)
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compileSource(source, engine: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, trace.map { "PFX:" + $0 },
+                           "\(profile)", file: file, line: line)
+        }
+    }
+
+    func testPageStretchWaitsForContributionAndKeepsOrdersSeparate() throws {
+        try checkPageFlex(#"""
+        \topskip=10pt plus2pt minus3pt
+        \spot{empty}\noindent A\par\spot{line}\vskip0pt plus1pt minus2pt\spot{a}\vfil\spot{b}\vfill\spot{c}
+        \vskip0pt plus7filll\penalty9999\spot{d}\newpage\spot{reset}\noindent X
+        """#, ["empty:0/0/0/0/0", "line:131072/0/0/0/196608", "a:131072/0/0/0/196608",
+               "b:131072/0/0/0/196608", "c:131072/0/0/0/196608",
+               "d:196608/65536/65536/458752/327680", "reset:0/0/0/0/0"])
+    }
+
+    func testPageStretchInAParagraphIncludesOnlyTheAdmittedInterlineGlue() throws {
+        try checkPageFlex(#"""
+        \topskip=10pt plus2pt minus3pt\baselineskip=12pt plus4fill\parskip=1pt plus5fil
+        \noindent A\par\vskip2pt plus4fil\kern1pt\spot{k}\penalty9999\spot{p}\noindent B\spot{par}\par\spot{after}
+        """#, ["k:131072/0/0/0/196608", "p:131072/262144/0/0/196608",
+               "par:131072/589824/0/0/196608", "after:131072/589824/262144/0/196608"])
+    }
+
+    func testPageStretchAtOutputIncludesTheNewpageFillOnlyWhenPresent() throws {
+        try checkPageFlex(#"""
+        \let\origcol\@makecol\def\@makecol{\spot{output}\origcol}
+        \noindent A\par\penalty-10000\spot{empty}\noindent B\par\newpage\spot{empty}
+        """#, ["output:0/0/0/0/0", "empty:0/0/0/0/0", "output:0/65536/0/0/0", "empty:0/0/0/0/0"])
+        try checkPageFlex(#"""
+        \let\origcol\@makecol\def\@makecol{\spot{output}\origcol}
+        \noindent A\par\vskip0pt plus-1fil\vfill\penalty9999\spot{before}\newpage\spot{reset}\noindent B
+        """#, ["before:0/-65536/65536/0/0", "output:0/0/65536/0/0", "reset:0/0/0/0/0", "output:0/65536/0/0/0"])
+    }
+
+    func testExplicitOutputRetainsAllStretchOrdersUntilTheRoutineReturns() throws {
+        try checkPageFlex(#"""
+        \output{\spot{output}\shipout\box255\spot{after}}
+        \hbox{A}\vskip0pt plus3pt minus2pt\vskip0pt plus2fil\penalty-10000
+        \spot{empty}\hbox{B}\spot{next}\vskip0pt plus4filll\penalty-10000
+        """#, ["output:196608/131072/0/0/131072", "after:196608/131072/0/0/131072",
+               "empty:0/0/0/0/0", "next:0/0/0/0/0", "output:0/0/0/262144/0", "after:0/0/0/262144/0",
+               "output:0/0/0/0/0", "after:0/0/0/0/0"])
+    }
+
+    func testPageStretchIncludesTheFootnoteInsertionOnce() throws {
+        try checkPageFlex(#"""
+        \let\origcol\@makecol\def\@makecol{\spot{output}\origcol}
+        \skip\footins=9pt plus4pt minus2pt
+        \noindent A\par\insert\footins{\hbox{C}}\penalty9999\spot{a}\vfill\penalty9999\spot{b}\newpage\spot{empty}\noindent B
+        """#, ["a:262144/0/0/0/131072", "b:262144/0/65536/0/131072",
+               "output:262144/65536/65536/0/131072", "empty:0/0/0/0/0", "output:0/65536/0/0/0"])
+    }
+
+    func testPageStretchAssignmentsAreNotSilentlyConsumed() throws {
+        for name in ["pagestretch", "pagefilstretch", "pagefillstretch", "pagefilllstretch"] {
+            for body in [#"A\par\\#(name)=2pt B"#,
+                         #"\output{\\#(name)=2pt\shipout\box255}\hbox{A}\penalty-10000"#] {
+                let source = #"\documentclass{article}\begin{document}"# + body + #"\end{document}"#
+                for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                    XCTAssertThrowsError(try compileSource(source, engine: profile)) {
+                        let message = String(describing: $0)
+                        XCTAssertTrue(message.contains("Unsupported") && message.contains("\\" + name), message)
+                    }
+                }
+            }
+        }
+    }
+
     // Observed with latex and pdflatex, 10pt article. Each pair is
     // \pagetotal / \pageshrink in sp. Test both drivers after a held kern.
     private func checkDisplayRegisters(_ body: String, trace: [String],

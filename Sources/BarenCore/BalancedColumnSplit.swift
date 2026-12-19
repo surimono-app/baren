@@ -24,13 +24,14 @@ struct BalancedColumnSplit {
     // zero. Measure only the list that survives prune_page_top. Marks and
     // writes before its first box remain at the top of the right column.
     static func select(_ items: [Item], settings: ColumnBalanceSettings) throws -> Self {
-        var total: Int64 = 0, shrink: Int64 = 0
+        var total: Int64 = 0
+        var flex = PageFlex()
         for item in items {
             switch item {
             case let .box(up, down): total += up + down
             case .glue(let skip):
                 total += skip.widthSP
-                shrink += skip.shrink.amountSP
+                try flex.add(skip)
             case .kern(let amount): total += amount
             case .penalty, .mark, .previousDepth: break
             }
@@ -65,7 +66,7 @@ struct BalancedColumnSplit {
                 }
             }
             if rest <= target {
-                let dimensions = StandardOutputDimensions(goal: settings.goal, total: total, shrink: shrink)
+                let dimensions = StandardOutputDimensions(goal: settings.goal, total: total, flex: flex)
                 return Self(dimensions: dimensions, height: target, advanced: target != adjusted / 2,
                             cut: choice.cut, rightStart: start, rightSkip: skip)
             }

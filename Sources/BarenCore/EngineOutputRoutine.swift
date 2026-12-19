@@ -124,7 +124,11 @@ struct StandardOutputDimensions {
     var insertPenalties: Int64 = 0
     var goal: Int64
     var total: Int64
-    var shrink: Int64 = 0
+    var flex = PageFlex()
+    var shrink: Int64 {
+        get { flex.shrink }
+        set { flex.shrink = newValue }
+    }
 }
 
 struct StandardOutputEntry {
@@ -684,7 +688,7 @@ extension EngineJob {
         storeBox(box, in: 255, global: true)
         explicitOutput.marks.advance(list.compactMap { if case .mark(let mark, _) = $0 { return mark }; return nil })
         explicitOutput.activeDimensions = StandardOutputDimensions(goal: explicitOutput.goal,
-            total: explicitOutput.total, shrink: explicitOutput.flex.shrink)
+            total: explicitOutput.total, flex: explicitOutput.flex)
         let previousMarks = activeOutputMarks
         activeOutputMarks = explicitOutput.marks
         explicitOutput.page.removeAll(keepingCapacity: true)

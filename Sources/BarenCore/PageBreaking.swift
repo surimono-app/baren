@@ -16,7 +16,8 @@ struct PageFlex: Sendable, Equatable {
         addValidated(glue)
     }
 
-    fileprivate mutating func addValidated(_ glue: TeXGlue) {
+    // The caller has already checked the shrink order on admission.
+    mutating func addValidated(_ glue: TeXGlue) {
         switch glue.stretch.order {
         case 1: fil += glue.stretch.amountSP
         case 2: fill += glue.stretch.amountSP
@@ -185,6 +186,13 @@ struct PageBreakPoint {
     // This observation is separate from the layout's baseline arithmetic.
     var absorbedDepth: Int64?
     var contributedDepth: Int64 { (absorbedDepth ?? 0) + (fill?.depthSkip ?? 0) }
+    // LaTeX's \newpage contributes a real \vfil before its penalty.
+    // An explicit \penalty-10000 has no such glue. Packing already
+    // materializes the fill, so only the register snapshot needs it here.
+    var contributedFlex: PageFlex {
+        guard case .newPage? = fill else { return trailingFlex }
+        return trailingFlex + PageFlex(fil: 65_536)
+    }
     // Scoring and packing both start at the last baseline. At a penalty
     // following glue or a kern, even a zero-width one, the held depth
     // has joined page_total. At a break before it the depth is still held.
