@@ -345,15 +345,17 @@ extension EngineJob {
         guard digits > 0 else { return nil }
         let end = index
         while index < characters.count, characters[index] == " " { index += 1 }
+        // Only literal units can reach the same fixed-point conversion as
+        // the live NFSS size reader. Omitted units still mean points.
+        var unit = "pt"
         if index < characters.count {
-            guard index + 1 < characters.count,
-                  (characters[index] == "p" || characters[index] == "P"),
-                  (characters[index + 1] == "t" || characters[index + 1] == "T") else { return nil }
+            guard index + 1 < characters.count else { return nil }
+            unit = String(String.UnicodeScalarView(characters[index...index + 1]))
             index += 2
             while index < characters.count, characters[index] == " " { index += 1 }
         }
         guard index == characters.count else { return nil }
-        return texDimension(String(String.UnicodeScalarView(characters[start..<end])) + "pt")
+        return texDimension(String(String.UnicodeScalarView(characters[start..<end])) + unit)
     }
 
     // Recognize the indexed size selector and local spacing assignments
