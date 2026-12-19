@@ -32,7 +32,7 @@ extension EngineJob {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
         runningPagePacking?.recordValue(name, global: global)
         if name == "pdfadjustspacing" {
-            guard value <= 0 || expansionFonts.isEmpty else { throw fail("Active font expansion is unsupported") }
+            if value > 0, !expansionFonts.isEmpty { try checkExpansionContext() }
             state.paragraph.expansionLevel = value
             if global { for i in saved.indices { saved[i].paragraph.expansionLevel = value } }
             emit(.paragraphParameters(state.paragraph))

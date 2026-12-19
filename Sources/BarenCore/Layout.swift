@@ -225,6 +225,7 @@ struct ParagraphLayout {
     private var size: Int64 { textFaces.active.size }
     private var fontParameters: [FontInstance: [Int: Int64]] = [:]
     private var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
+    private var fontExpansion = FontExpansionTable()
     var observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
     private var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
     private var previousDepthOverride: Int64?
@@ -786,7 +787,7 @@ struct ParagraphLayout {
             // Formatting changes follow the engine's assignment and restore
             // events too, even when the box is later discarded.
             case .hyphenationExceptions, .languageHyphenationExceptions,
-                 .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .fontProtrusionCode, .dimension, .pdfMedia, .outputParameter,
+                 .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .fontProtrusionCode, .fontExpansion, .fontExpansionCode, .dimension, .pdfMedia, .outputParameter,
                  .verticalGlue, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .adjustedTextLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
@@ -869,7 +870,7 @@ struct ParagraphLayout {
             try consumeBreakOpportunity(event)
         case .pageBreak:
             try consumePageBreak()
-        case .classDocument, .normalFontSize, .textFontParameter, .fontProtrusionCode, .fontHyphenation,
+        case .classDocument, .normalFontSize, .textFontParameter, .fontProtrusionCode, .fontExpansion, .fontExpansionCode, .fontHyphenation,
              .normalRunningFont, .slantedRunningFont, .sizedSlantedRunningFont, .beginColumnHeading,
              .endColumnHeading, .columnWidth, .columnSeparatorRule, .columnMargins, .textAreaTopOffset,
              .pageNumber, .pageNumberFormat, .pageStyle, .thisPageStyle, .namedPageStyleOverride, .onceHeadError,
@@ -1389,6 +1390,13 @@ struct ParagraphLayout {
             setFontParameter(value, number: number, for: key)
         case let .fontProtrusionCode(name, size, slot, right, code):
             setFontProtrusionCode(code, for: FontProtrusionCode(name: name, size: size, slot: slot, right: right))
+        case let .fontExpansion(name, size, stretch, shrink, step):
+            let instance = FontInstance(name: name, size: size)
+            let spec = FontExpansion(stretch: stretch, shrink: shrink, step: step)
+            updateFontExpansion { $0.fonts[instance] = spec }
+        case let .fontExpansionCode(name, size, slot, code):
+            let key = ExpansionCharacter(font: .init(name: name, size: size), slot: slot)
+            updateFontExpansion { $0.codes[key] = code == 1000 ? nil : code }
         case let .fontHyphenation(face, allowed):
             hyphenator.setHyphenation(allowed, for: face)
         case let .normalRunningFont(face): runningStyle.normalFont = face
@@ -4864,6 +4872,15 @@ struct ParagraphLayout {
         }
     }
 
+    // Both declarations and efcode are font properties. The enclosing
+    // paragraphs must observe changes made while packing a nested box.
+    private mutating func updateFontExpansion(_ update: (inout FontExpansionTable) -> Void) {
+        update(&fontExpansion)
+        for index in enclosingLayouts.indices {
+            enclosingLayouts[index].updateFontExpansion(update)
+        }
+    }
+
     private mutating func setFontProtrusionCode(_ code: Int64, for key: FontProtrusionCode) {
         if code == 0 { fontProtrusionCodes.removeValue(forKey: key) }
         else { fontProtrusionCodes[key] = code }
@@ -5470,25 +5487,31 @@ struct ParagraphLayout {
             try ParagraphShrink.validate(words, settings: paragraphParameters.lineSettings)
         }
         let protrusion: ParagraphLinePlanner.Protrusion?
-        // With no stored codes, the normal breaker applies at any level.
+        let expansion: FontExpansionTable?
+        let expands = paragraphParameters.expansionLevel > 0 && !fontExpansion.fonts.isEmpty
+        let protrudes = paragraphParameters.protrusionLevel > 0 && !fontProtrusionCodes.isEmpty
         // An outer box reaches this painter as one object, not a new
         // paragraph. Its line margins have already been applied.
-        if !flushingOuterVerticalBox, paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty,
+        if !flushingOuterVerticalBox, protrudes || expands,
            !RomanParagraphMargins.onlyVerticalBoxes(words) {
             guard !beforeDisplay, !centered, measuredBoxDepth == 0,
                   enclosingLayouts.isEmpty || packedParagraph != nil, openFloat == nil, capturingColumnHeading == nil else {
+                if expands { throw BarenError("Font expansion in this paragraph context is unsupported") }
                 throw RomanParagraphMargins.unsupportedMaterial
             }
-            protrusion = .init(codes: fontProtrusionCodes,
-                               firstLaTeXCaseConversionForTimes: firstLaTeXCaseConversionForTimes,
-                               observeActiveTimesProtrusionEdge: observeActiveTimesProtrusionEdge)
+            expansion = expands ? fontExpansion : nil
+            protrusion = protrudes ? .init(codes: fontProtrusionCodes,
+                firstLaTeXCaseConversionForTimes: firstLaTeXCaseConversionForTimes,
+                observeActiveTimesProtrusionEdge: observeActiveTimesProtrusionEdge) : nil
         } else {
+            expansion = nil
             protrusion = nil
         }
         let planner = ParagraphLinePlanner(breaker: paragraphBreaker, parameters: paragraphParameters,
                                            hyphenator: hyphenator, textFaces: textFaces,
                                            measure: measure, precedingLines: precedingLines)
-        return try planner.plan(&words, japanese: japanese, capturing: packedParagraph != nil, protrusion: protrusion)
+        return try planner.plan(&words, japanese: japanese, capturing: packedParagraph != nil,
+                                protrusion: protrusion, expansionTable: expansion)
     }
 
     @discardableResult
@@ -6328,6 +6351,7 @@ extension ParagraphLayout {
         child.textFaces.adoptSelection(from: textFaces)
         child.fontParameters = fontParameters
         child.fontProtrusionCodes = fontProtrusionCodes
+        child.fontExpansion = fontExpansion
         child.pageNumber = pageNumber
         child.japaneseParagraphSettings = japaneseParagraphSettings
         child.japaneseParagraphSettingsWereUsed = japaneseParagraphSettingsWereUsed

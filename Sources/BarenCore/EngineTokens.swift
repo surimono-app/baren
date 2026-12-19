@@ -58,6 +58,8 @@ public indirect enum EngineEvent: Sendable {
     case normalFontSize(Int64)
     case textFontParameter(String, Int64, Int, Int64)
     case fontProtrusionCode(String, Int64, UInt8, Bool, Int64)
+    case fontExpansion(String, Int64, stretch: Int, shrink: Int, step: Int)
+    case fontExpansionCode(String, Int64, UInt8, Int)
     case fontHyphenation(BarenFontFace, allowed: Bool)
     case normalRunningFont(BarenFontFace)
     case slantedRunningFont(BarenFontFace)

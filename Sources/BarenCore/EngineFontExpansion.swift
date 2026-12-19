@@ -19,6 +19,8 @@ extension EngineJob {
         let key = try expansionCharacter(depth: nil)
         try scanOptionalEquals()
         let value = min(1000, max(0, try integer()))
+        guard expansionCodes[key, default: 1000] != value else { return }
+        try checkExpansionContext()
         // Like a fontdimen, this value survives the current group.
         if value == 1000 {
             expansionCodes.removeValue(forKey: key)
@@ -28,6 +30,7 @@ extension EngineJob {
             }
             expansionCodes[key] = value
         }
+        emit(.fontExpansionCode(key.font.name, key.font.size, key.slot, value))
     }
 }
 
@@ -38,12 +41,12 @@ struct FontExpansion: Equatable, Sendable {
 }
 
 extension EngineJob {
-    // A declaration is global. A saved positive level would become active
-    // when a group closes even if the current value were zero.
-    func requireInactiveExpansion() throws {
-        guard state.paragraph.expansionLevel <= 0,
-              !saved.contains(where: { $0.paragraph.expansionLevel > 0 }) else {
-            throw fail("Active font expansion is unsupported")
+    // Native output can discard the events produced by its private
+    // measurement. A font property would survive even at level zero.
+    func checkExpansionContext() throws {
+        guard !isPackingRunningHead, !isPackingRunningPageMaterial, !isPackingStandardOutputLayer,
+              !isRunningNativeCustomOutput, !isMeasuringNativeColumn, io.shippingPage == nil else {
+            throw fail("Font expansion in running page material is unsupported")
         }
     }
 
@@ -63,12 +66,13 @@ extension EngineJob {
         guard spec.stretch + spec.shrink > 0 else { throw fail("Invalid font expansion limits") }
         guard try glueKeyword("autoexpand") else { throw fail("Pre-expanded font instances are unsupported") }
         if let token = try nextExpanded(), token.symbol.category != 10 { try putBackExpanded([token]) }
-        try requireInactiveExpansion()
         if let prior = expansionFonts[key] {
             guard prior == spec else { throw fail("Conflicting expansion settings for the same font") }
             return
         }
+        try checkExpansionContext()
         guard expansionFonts.count < 4096 else { throw fail("Too many expanded fonts") }
         expansionFonts[key] = spec
+        emit(.fontExpansion(key.name, key.size, stretch: spec.stretch, shrink: spec.shrink, step: spec.step))
     }
 }
