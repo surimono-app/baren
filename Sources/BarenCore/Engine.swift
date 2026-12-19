@@ -319,6 +319,7 @@ final class EngineJob {
     var pdfImages = PDFImageStore()
     var pdfCatalogView: DocumentView?
     var pdfDestinationFeatures: PDFDestinationFeatures = []
+    var duplicateMathDestinations = 0
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
     var hookRegistry = HookRegistry()
