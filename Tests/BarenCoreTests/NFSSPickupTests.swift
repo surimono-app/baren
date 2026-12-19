@@ -188,6 +188,62 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testTimesAndPalatinoSelectBoldItalicInEitherOrder() throws {
+        // Original latex title dimensions and the font cache on a
+        // second selection after the local vbox group has closed.
+        for (family, dimensions) in [("ptm", "1758327/450228/8844"), ("ppl", "1857279/440068/7860")] {
+            for (request, first) in [(#"\bfseries\itshape"#, "b8t"), (#"\itshape\bfseries"#, "ri8t")] {
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \DeclareFontFamily{T1}{\#(family)}{}
+                \DeclareFontShape{T1}{\#(family)}{m}{n}{<->\#(family)r8t}{}
+                \DeclareFontShape{T1}{\#(family)}{b}{n}{<->\#(family)b8t}{}
+                \DeclareFontShape{T1}{\#(family)}{m}{it}{<->\#(family)ri8t}{}
+                \DeclareFontShape{T1}{\#(family)}{b}{it}{<->\#(family)bi8t}{}
+                \DeclareFontShape{T1}{\#(family)}{bx}{n}{<->ssub*\#(family)/b/n}{}
+                \DeclareFontShape{T1}{\#(family)}{bx}{it}{<->ssub*\#(family)/b/it}{}
+                \renewcommand{\encodingdefault}{T1}\renewcommand{\rmdefault}{\#(family)}
+                \begin{document}\#(timesPickupObserver)
+                \def\once{\setbox8=\vbox{\fontsize{10}{22}\selectfont\#(request)\hbox{Aa To.}}
+                  \typeout{TP:title=\number\wd8/\number\ht8/\number\dp8}\box8}
+                \once\once
+                \let\pickup@font\oldpick\let\define@newfont\olddefine
+                \typeout{TP:end=\the\loads/\fontname\font}
+                \end{document}
+                """#
+                let normal = family + "r8t", middle = family + first, italic = family + "bi8t"
+                for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                    let doc = try compile(source, engineProfile: mode)
+                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                        "TP:pickup=0/\(normal)/\(normal)", "TP:pickup=1/\(normal)/\(middle)",
+                        "TP:pickup=2/\(middle)/\(italic)", "TP:title=\(dimensions)",
+                        "TP:pickup=2/\(normal)/\(normal)", "TP:pickup=2/\(normal)/\(middle)",
+                        "TP:pickup=2/\(middle)/\(italic)", "TP:title=\(dimensions)", "TP:end=2/\(normal)"
+                    ])
+                    XCTAssertEqual(Set(doc.pages.flatMap(\.runs).compactMap(\.texFont)), [italic])
+                }
+                for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                    for face in [italic, middle] {
+                        let changed = source.replacingOccurrences(of: "<->" + face, with: "<->" + normal)
+                        XCTAssertThrowsError(try compile(changed, engineProfile: mode)) {
+                            let reason = String(describing: $0)
+                            XCTAssertTrue(reason.contains("pickup") || reason.contains("fontshapeloader"), reason)
+                        }
+                    }
+                    let reverse = first == "b8t" ? #"\itshape\bfseries"# : #"\bfseries\itshape"#
+                    let mixed = source.replacingOccurrences(of: #"\once\once"#,
+                        with: #"\once\setbox8=\vbox{\fontsize{10}{22}\selectfont"# + reverse + #"\hbox{Aa To.}}\box8"#)
+                        .replacingOccurrences(of: #"\fontsize{10}"#, with: #"\fontsize{9}"#)
+                    let doc = try compile(mixed, engineProfile: mode)
+                    let runs = doc.pages.flatMap(\.runs)
+                    XCTAssertEqual(Set(runs.compactMap(\.texFont)), [italic])
+                    XCTAssertEqual(Set(runs.map(\.sizeSP)), [9 * 65536])
+                    XCTAssertTrue(doc.messages.contains("TP:end=4/" + normal), "\(doc.messages)")
+                }
+            }
+        }
+    }
+
     func testTimesAndPalatinoBoldSeriesUseTheirOwnLoadedShapes() throws {
         for (base, family, dimensions) in [(declaredTimes, "ptm", "1833039/451540/7860"),
                                             (declaredPalatino, "ppl", "1893974/458748/7531")] {
