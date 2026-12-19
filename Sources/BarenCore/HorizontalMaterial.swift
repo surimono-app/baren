@@ -230,6 +230,7 @@ struct Fragment: Sendable {
     enum PackedMathEdge { case opaque, scriptGlyph }
     var packedMathEdge: PackedMathEdge? = nil
     var singleMathCharacter = false
+    var inlineMathEdges: InlineMathEdges? = nil
     var formula: InlineFormula? = nil
     var leader: HorizontalLeader? = nil
     var flexGlue: TeXGlue? = nil

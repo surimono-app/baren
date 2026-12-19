@@ -615,11 +615,58 @@ final class MarginProtrusionTests: XCTestCase {
             XCTAssertThrowsError(try run(#"\rpcode\textfont2 1=200 $\cdot$ A."#, profile)) {
                 XCTAssertTrue(String(describing: $0).contains("Unsupported font selector for margin protrusion code"), "\($0)")
             }
-            for text in [#"A $\cdot\cdot$ B."#, #"A $\cdot^2$ B."#, #"A $\alpha$ B."#,
-                         #"A \mathsurround=1pt $\cdot$B."#] {
+            for text in [#"A $\cdot\cdot$ B."#, #"A $\cdot^2$ B."#, #"A $\alpha$ B."#, #"A$\alpha$V"#] {
+                let runs = try run(text, profile).pages.flatMap(\.runs)
+                XCTAssertTrue(runs.contains { $0.role == "math" }, text)
+            }
+            XCTAssertThrowsError(try run(#"A $x2$ B."#, profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion of math symbols"), "\($0)")
+            }
+            for text in [#"A $\kern2pt\cdot$ B."#, #"A \mathsurround=1pt $\cdot$B."#,
+                         #"A $\displaystyle\sum_i$"#, #"A $\sum\limits_i$"#,
+                         #"A $\mathop{x}\limits^i$"#, #"A $x\penalty1 y$"#, #"A $\hbox{x}$"#] {
                 XCTAssertThrowsError(try run(text, profile), text) {
                     XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
                 }
+            }
+        }
+    }
+
+    func testOrdinaryInlineMathUsesTheActualProtrudingEdge() throws {
+        // DVI positions relative to the following X. In x_2^2, neither
+        // digit is at the edge of the line: both sit in one vertical box.
+        let cases: [(String, [Int64])] = [
+            (#"A $\cdot^2$"#, [-81920, 2577338, 2759383]),
+            (#"A $m/sec^2$"#, [-81920, 960323, 1535738, 1863419, 2170619, 2475772, 2759383]),
+            (#"A $x^{22}$"#, [-81920, 2123592, 2498148, 2759383]),
+            (#"A $x_2^2$"#, [-81920, 2215025, 2589581, 2589581]),
+            (#"$\mathbf{x}_{mi}$ A."#, [-113049, 284716, 749767, 2383324, 2828970]),
+            (#"A $12$"#, [-81920, 2372401, 2700082])
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (text, offsets) in cases {
+                let source = #"""
+                \documentclass{probe}\pagestyle{empty}
+                \font\smallroman=cmr7 \font\mathbold=cmbx10
+                \begin{document}
+                \lpcode\smallroman50=275 \rpcode\smallroman50=325
+                \lpcode\mathbold120=150 \rpcode\mathbold120=225
+                \lpcode\font49=120 \lpcode\font53=240 \rpcode\font50=220
+                \sffamily\lpcode\font65=125 \rpcode\font46=200
+                \pdffontexpand\font 20 20 1 autoexpand\relax
+                \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=44pt
+                \spaceskip=3pt plus14pt minus 1pt \parfillskip=0pt \parindent=0pt
+                \noindent \#(text)\par
+                \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+                \end{document}
+                """#
+                let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+                let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let x = try XCTUnwrap(runs.last?.xSP)
+                XCTAssertEqual(runs.dropLast().map { $0.xSP - x }, offsets, text)
+                XCTAssertTrue(runs.filter { $0.role == "math" }.allSatisfy { $0.horizontalPermille == nil })
             }
         }
     }

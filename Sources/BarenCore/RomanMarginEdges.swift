@@ -17,18 +17,21 @@ extension ParagraphWord.PackedSpan {
 }
 
 extension Fragment {
-    // A single math symbol uses the symbol font selected by the math
-    // list. Its advance and any expansion settings belong to that font,
-    // not to the surrounding text.
-    var singleMathSymbolFont: FontInstance? {
-        guard isInlineMathBoundary, singleMathCharacter, let formula,
-              formula.surround == 0, formula.closingSurround == 0,
-              formula.box.runs.count == 1, let run = formula.box.runs.first,
+    // Only outer paragraph lists carry a structural edge proof. In a
+    // sealed box preserve the existing single-symbol case. A multi-glyph
+    // box may contain nested vertical material invisible in the paint list.
+    var fixedInlineMath: MathBox? {
+        guard isInlineMathBoundary, let formula, formula.surround == 0,
+              formula.closingSurround == 0, !formula.discardableTail,
               formula.box.rules.isEmpty, formula.box.inlineGlues.isEmpty,
-              width == run.advanceSP, run.xSP == 0, run.ySP == 0 else { return nil }
-        guard let name = run.texFont, run.texSlot != nil else { return nil }
-        guard name == "cmsy10" || name == "cmsy7" || name == "cmsy5" else { return nil }
-        return FontInstance(name: name, size: run.sizeSP)
+              let run = formula.box.runs.first,
+              formula.box.runs.allSatisfy({ $0.texFont != nil && $0.texSlot != nil }) else { return nil }
+        if inlineMathEdges == nil {
+            guard singleMathCharacter, formula.box.runs.count == 1,
+                  width == run.advanceSP, run.xSP == 0, run.ySP == 0,
+                  let name = run.texFont, name == "cmsy10" || name == "cmsy7" || name == "cmsy5" else { return nil }
+        } else if formula.box.widthSP != width { return nil }
+        return formula.box
     }
 
     var isFixedParagraphSpacing: Bool {
@@ -71,7 +74,7 @@ extension RomanParagraphMargins {
                 guard !fragment.hasElasticity else { return false }
                 continue
             }
-            if fragment.isFixedParagraphSpacing || fragment.singleMathSymbolFont != nil { continue }
+            if fragment.isFixedParagraphSpacing || fragment.fixedInlineMath != nil { continue }
             guard fragment.encodedGlyph == nil, fragment.japanese == nil,
                   fragment.mark == nil, fragment.link == nil, fragment.flexGlue == nil,
                   fragment.leader == nil, !fragment.explicitKern, !fragment.paragraphIndent,
@@ -124,8 +127,8 @@ extension RomanParagraphMargins {
                 } else {
                     i += 1
                     guard f.encodedGlyph == nil, f.japanese == nil, f.leader == nil,
-                          f.formula == nil || f.isRule || f.singleMathSymbolFont != nil || f.packedMathEdge != nil else { throw unsupportedMaterial }
-                    if !f.text.isEmpty || f.packedMathEdge == .scriptGlyph || f.singleMathSymbolFont != nil {
+                          f.formula == nil || f.isRule || f.fixedInlineMath != nil || f.packedMathEdge != nil else { throw unsupportedMaterial }
+                    if !f.text.isEmpty || f.packedMathEdge == .scriptGlyph || f.fixedInlineMath != nil {
                         character = f
                     } else if f.formula == nil, !f.isRule, f.flexGlue == nil, f.width == 0 {
                         if case .pgf = f.mark { throw unsupportedMaterial }
