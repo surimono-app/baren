@@ -199,6 +199,70 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    private let ecSlant = #"\DeclareFontShape{T1}{cmr}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecsl}{}"#
+
+    func testECSlantedShapeRunsTheDeclaredMergeAndReusesItsPhysicalFont() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \#(ecSlant)
+        \begin{document}
+        \#(timesPickupObserver)
+        \setbox2=\vbox{\fontsize{9}{12}\selectfont\slshape\upshape\slshape\noindent A\par}
+        \typeout{EC:defines=\the\loads}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \box2\noindent B\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=1/ecrm1000/ecrm0900", "TP:pickup=2/ecrm0900/ecsl0900",
+                "TP:pickup=2/ecsl0900/ecrm0900", "TP:pickup=2/ecrm0900/ecsl0900"
+            ])
+            // One cold load for each face. Both subsequent selections hit.
+            XCTAssertTrue(doc.messages.contains("EC:defines=2"))
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["ecsl0900", "ecrm1000"])
+        }
+    }
+
+    func testSlantedPickupRejectsChangesToTheMergeAndPhysicalDeclaration() throws {
+        for (change, expected) in [
+            (#"\expandafter\def\csname shape@n@sl\endcsname{{n}{}}"#, "shape@n@sl"),
+            (#"\expandafter\def\csname T1/cmr/m/sl\endcsname{<->ecrm1000}"#, "EC slanted pickup"),
+            (#"\def\sldefault{\relax}"#, "nonliteral NFSS shape default"),
+            (#"\fontshape{sl}\fontencoding{OT1}\selectfont"#, "encoding after a deferred NFSS shape"),
+            (#"\slshape\bfseries"#, "altered deferred series merge continuation")
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(ecRoman)
+            \#(ecSlant)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(change)\slshape
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \noindent X\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains(expected), "\(change): \($0)")
+                }
+            }
+        }
+    }
+
+    func testOT1SlantedStillSelectsTheStockFaceAndCannotIgnoreANewDefault() throws {
+        let source = #"\documentclass{article}\pagestyle{empty}\begin{document}\slshape A\end{document}"#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.pages.first?.runs.first?.texFont, "cmsl10")
+            let changed = source.replacingOccurrences(of: #"\slshape"#, with: #"\renewcommand\sldefault{it}\slshape"#)
+            XCTAssertThrowsError(try compile(changed, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("sldefault"), "\($0)")
+            }
+        }
+    }
+
     func testECRomanPickupStopsOnAlteredRulesOrAnUnverifiedSize() throws {
         for command in [#"\fontsize{11}{13}\selectfont"#,
                         #"\expandafter\def\csname T1/cmr/m/n\endcsname{<->ecrm1000}\selectfont"#] {

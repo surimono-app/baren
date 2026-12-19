@@ -364,7 +364,7 @@ extension EngineJob {
                 return
             }
         }
-        if ["itshape", "upshape"].contains(command) {
+        if ["itshape", "upshape", "slshape"].contains(command) {
             if try beginBodyShapeDeclaration(command) { return }
             try checkUnsupportedShapeDeclarationEffects(command)
         }

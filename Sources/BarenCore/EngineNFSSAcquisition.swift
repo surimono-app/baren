@@ -11,20 +11,25 @@ struct NFSSBodyFontRequest {
     enum DeclaredFace {
         case times(PSNFSSTimesFace)
         case palatino
-        case ecRoman
+        enum EC: String {
+            case roman = "ecrm"
+            case slanted = "ecsl"
+        }
+        case ec(EC)
 
         init?(_ fields: [String]) {
             switch fields {
             case ["T1", "ptm", "m", "n"]: self = .times(.ptmr8t)
             case ["T1", "ptm", "m", "sc"]: self = .times(.ptmrc8t)
             case ["T1", "ppl", "m", "n"]: self = .palatino
-            case ["T1", "cmr", "m", "n"]: self = .ecRoman
+            case ["T1", "cmr", "m", "n"]: self = .ec(.roman)
+            case ["T1", "cmr", "m", "sl"]: self = .ec(.slanted)
             default: return nil
             }
         }
 
         var permitsSeriesAdjustment: Bool {
-            if case .ecRoman = self { return true }
+            if case .ec = self { return true }
             return false
         }
 
@@ -32,7 +37,8 @@ struct NFSSBodyFontRequest {
             switch self {
             case .times(let face): return "<->" + face.rawValue
             case .palatino: return "<->" + PSNFSSPalatinoFace.pplr8t.rawValue
-            case .ecRoman: return "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecrm"
+            case .ec(let face):
+                return "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*" + face.rawValue
             }
         }
 
@@ -40,7 +46,8 @@ struct NFSSBodyFontRequest {
             switch self {
             case .times: return "Times"
             case .palatino: return "Palatino"
-            case .ecRoman: return "EC roman"
+            case .ec(.roman): return "EC roman"
+            case .ec(.slanted): return "EC slanted"
             }
         }
     }
@@ -84,6 +91,7 @@ struct NFSSDeferredBodySeries {
         let field: String
         let tokens: [TeXToken]
         var shapeFamily: String? = nil
+        var shapeEncoding: String? = nil
     }
     var requests: [Request]
     var expectedMeaning: TeXMeaning
@@ -233,7 +241,8 @@ extension EngineJob {
     }
 
     func beginBodyShapeDeclaration(_ command: String) throws -> Bool {
-        guard ["itshape", "upshape"].contains(command), !inMathMode, try canDeferBodyShape() else { return false }
+        guard ["itshape", "upshape", "slshape"].contains(command), !inMathMode, try canDeferBodyShape() else { return false }
+        if command == "slshape", try textField("encoding") != "T1" { return false }
         guard afterAssignmentToken == nil else {
             throw fail("Pending afterassignment during NFSS shape declaration is unsupported")
         }
@@ -245,6 +254,10 @@ extension EngineJob {
     }
 
     func checkUnsupportedShapeDeclarationEffects(_ command: String) throws {
+        if command == "slshape" {
+            try checkOmittedBodyFontHelpers(["sldefault", "shape@n@sl", "shape@it@sl"])
+            return
+        }
         guard ["itshape", "upshape"].contains(command) else { return }
         try checkOmittedBodyFontHelpers([command == "itshape" ? "itdefault" : "updefault"])
         try checkBodyShapeMergeHelpers()
@@ -350,12 +363,15 @@ extension EngineJob {
                   case .character(_, let category) = token.symbol else { return false }
             return [11, 12].contains(category)
         }
+        let encoding = try textField("encoding")
+        let t1 = encoding == "T1"
+        let defaults = t1 ? ["itdefault", "updefault", "sldefault"] : ["itdefault", "updefault"]
         let namedDefault = raw.count == 1 && !raw[0].protected && !raw[0].frozenRelax &&
-            ["itdefault", "updefault"].contains(raw[0].symbol.name ?? "")
+            defaults.contains(raw[0].symbol.name ?? "")
         guard literal || namedDefault else {
             throw fail("A nonliteral deferred shape request during NFSS body acquisition is unsupported")
         }
-        if !namedDefault, !["n", "it", "up"].contains(try textValue(raw)) {
+        if !namedDefault, !(t1 ? ["n", "it", "up", "sl"] : ["n", "it", "up"]).contains(try textValue(raw)) {
             throw fail("This deferred shape merge during NFSS body acquisition is unsupported")
         }
         let expected = try state.font.deferredBodySeries?.expectedMeaning ?? Self.kernelControlMeaning("delayed@f@adjustment")
@@ -364,7 +380,7 @@ extension EngineJob {
             throw fail("A changed deferred series program during NFSS body acquisition is unsupported")
         }
         var requests = state.font.deferredBodySeries?.requests ?? []
-        requests.append(.init(field: "shape", tokens: raw, shapeFamily: try textField("family")))
+        requests.append(.init(field: "shape", tokens: raw, shapeFamily: try textField("family"), shapeEncoding: encoding))
         try installDeferredBodyRequests(requests)
         return true
     }
@@ -406,12 +422,26 @@ extension EngineJob {
             if case .alias(.control("relax"))? = getMeaning(controlToken(name)) { continue }
             throw fail("A changed deferred series rule during NFSS body acquisition is unsupported")
         }
+        var allowsSlant = false
         if pending.requests.contains(where: { $0.field == "shape" }) {
+            let encoding = try textField("encoding")
+            guard pending.requests.allSatisfy({ $0.field != "shape" || $0.shapeEncoding == encoding }) else {
+                throw fail("Changing the encoding after a deferred NFSS shape request is unsupported")
+            }
+            allowsSlant = encoding == "T1"
             let family = try textField("family")
             guard pending.requests.allSatisfy({ $0.field != "shape" || $0.shapeFamily == family }) else {
                 throw fail("Changing the family after a deferred NFSS shape request is unsupported")
             }
             try checkBodyShapeMergeHelpers()
+            if allowsSlant {
+                try checkOmittedBodyFontHelpers(["shape@n@sl", "shape@sl@up", "shape@sl@it", "shape@it@sl"])
+                for name in ["shape@sl@sl", "shape@sl@n"] {
+                    if getMeaning(controlToken(name)) == nil { continue }
+                    if case .alias(.control("relax"))? = getMeaning(controlToken(name)) { continue }
+                    throw fail("A changed deferred shape rule during NFSS body acquisition is unsupported")
+                }
+            }
         }
         for request in pending.requests where request.tokens.count == 1 && request.tokens[0].symbol.name != nil {
             // The finite named-default path permits a literal macro, with
@@ -425,13 +455,18 @@ extension EngineJob {
                       guard !token.protected, !token.frozenRelax else { return false }
                       if request.field == "series", token.symbol == .control("@empty") { return true }
                       guard case .character(let scalar, let category) = token.symbol else { return false }
-                      let alphabet: Set<Unicode.Scalar> = request.field == "series" ? ["m", "b", "x"] : ["n", "i", "t", "u", "p"]
-                      return [11, 12].contains(category) && alphabet.contains(scalar)
+                      guard [11, 12].contains(category) else { return false }
+                      if request.field == "series" { return ["m", "b", "x"].contains(scalar) }
+                      if allowsSlant, scalar == "s" || scalar == "l" { return true }
+                      return ["n", "i", "t", "u", "p"].contains(scalar)
                   }) else {
                 throw fail("A nonliteral NFSS " + request.field + " default during body acquisition is unsupported")
             }
-            if request.field == "shape", !["n", "it", "up"].contains(try textValue(request.tokens)) {
-                throw fail("This deferred shape default during NFSS body acquisition is unsupported")
+            if request.field == "shape" {
+                let allowed = allowsSlant ? ["n", "it", "up", "sl"] : ["n", "it", "up"]
+                guard allowed.contains(try textValue(request.tokens)) else {
+                    throw fail("This deferred shape default during NFSS body acquisition is unsupported")
+                }
             }
         }
     }
@@ -732,8 +767,8 @@ extension EngineJob {
         guard let (expression, size) = try? nfssSizeRule(sizeRule, at: request.sizeSP, descriptor: descriptor) else {
             return nil
         }
-        if case .ecRoman = face {
-            let name = "ecrm" + generatedFontSuffix(size)
+        if case .ec(let ec) = face {
+            let name = ec.rawValue + generatedFontSuffix(size)
             guard ECTextFonts.names.contains(name), size == request.sizeSP else { return nil }
             return FontInstance(name: name, size: size)
         }
