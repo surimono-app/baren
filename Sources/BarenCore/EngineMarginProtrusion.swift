@@ -34,6 +34,7 @@ struct StockT1Metric {
             timesRoman: Self(path: "fonts/tfm/adobe/times/ptmr8t.tfm", bytes: PackageResources.ptmr8t_tfm),
             PSNFSSTimesFace.ptmrc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmrc8t.tfm", bytes: PackageResources.ptmrc8t_tfm),
             PSNFSSCourierFace.pcrr8t.rawValue: Self(path: "fonts/tfm/adobe/courier/pcrr8t.tfm", bytes: PackageResources.pcrr8t_tfm),
+            PSNFSSCourierFace.pcrb8t.rawValue: Self(path: "fonts/tfm/adobe/courier/pcrb8t.tfm", bytes: PackageResources.pcrb8t_tfm),
             PSNFSSTimesFace.ptmbc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmbc8t.tfm", bytes: PackageResources.ptmbc8t_tfm),
             PSNFSSPalatinoFace.pplbc8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplbc8t.tfm", bytes: PackageResources.pplbc8t_tfm),
             PSNFSSTimesFace.ptmri8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmri8t.tfm", bytes: PackageResources.ptmri8t_tfm),

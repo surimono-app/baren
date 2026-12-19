@@ -19,7 +19,7 @@ struct NFSSBodyFontRequest {
         }
         case ec(EC)
         case ecTypewriter
-        case courier
+        case courier(PSNFSSCourierFace)
 
         var isTypewriter: Bool {
             switch self {
@@ -45,7 +45,8 @@ struct NFSSBodyFontRequest {
             case ["T1", "ppl", "m", "sc"]: self = .palatino(.pplrc8t)
             case ["T1", "ppl", "b", "sc"]: self = .palatino(.pplbc8t)
             case ["T1", "cmtt", "m", "n"]: self = .ecTypewriter
-            case ["T1", "pcr", "m", "n"]: self = .courier
+            case ["T1", "pcr", "m", "n"]: self = .courier(.pcrr8t)
+            case ["T1", "pcr", "b", "n"]: self = .courier(.pcrb8t)
             case ["T1", "cmr", "m", "n"]: self = .ec(.roman)
             case ["T1", "cmr", "m", "sl"]: self = .ec(.slanted)
             case ["T1", "cmr", "bx", "n"]: self = .ec(.bold)
@@ -64,7 +65,7 @@ struct NFSSBodyFontRequest {
 
         var permitsSeriesAdjustment: Bool {
             switch self {
-            case .ec, .times(.ptmr8t), .times(.ptmb8t), .times(.ptmri8t), .times(.ptmbi8t),
+            case .ec, .courier, .times(.ptmr8t), .times(.ptmb8t), .times(.ptmri8t), .times(.ptmbi8t),
                  .palatino(.pplr8t), .palatino(.pplb8t), .palatino(.pplri8t), .palatino(.pplbi8t): return true
             default: return false
             }
@@ -74,7 +75,7 @@ struct NFSSBodyFontRequest {
             switch self {
             case .times(let face): return "<->" + face.rawValue
             case .palatino(let face): return "<->" + face.rawValue
-            case .courier: return "<->pcrr8t"
+            case .courier(let face): return "<->" + face.rawValue
             case .ecTypewriter:
                 return "<5><6><7><8>ectt0800<9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ectt"
             case .ec(let face):
@@ -279,7 +280,7 @@ extension EngineJob {
     private func hasFiniteBodyFontFields() throws -> Bool {
         let fields = try ["encoding", "family", "series", "shape"].map { try textField($0) }
         if let face = NFSSBodyFontRequest.DeclaredFace(fields) {
-            if ["ptm", "ppl"].contains(fields[1]) {
+            if ["ptm", "ppl", "pcr"].contains(fields[1]) {
                 // A partial declaration must not turn an eager request in
                 // a packed extractor into a new, deferred request.
                 guard nfssBodyAcquisition == nil, let current = try directBodyFontRequest(includePickupShapes: true) else {
@@ -430,7 +431,8 @@ extension EngineJob {
         if !familyDefault {
             let series = try textValue(raw)
             let bold = try series == "b" && textField("encoding") == "T1" &&
-                ["ptm", "ppl"].contains(textField("family")) && ["n", "it"].contains(textField("shape"))
+                (["ptm", "ppl"].contains(textField("family")) && ["n", "it"].contains(textField("shape")) ||
+                 textField("family") == "pcr" && textField("shape") == "n")
             guard ["m", "bx"].contains(series) || bold else {
                 throw fail("This deferred series merge during NFSS body acquisition is unsupported")
             }
@@ -949,13 +951,13 @@ extension EngineJob {
     // instance is only a prediction until pickup has finished: validate
     // the loaded family, both declaration macros and the real selector then.
     private func unloadedCourier(_ request: NFSSBodyFontRequest) -> FontInstance? {
-        guard case .courier? = request.declaredFace, permitsDeclaredPickupContext,
+        guard case .courier(let face)? = request.declaredFace, permitsDeclaredPickupContext,
               availableForDefinition(.control("T1+" + request.fields[1])),
               availableForDefinition(.control(request.physicalKey.descriptor)),
               textShapeSpecification(request.physicalKey.descriptor) == nil,
               selectedLatinFonts[request.physicalKey] == nil,
               nfssFonts.body[request.key] == nil else { return nil }
-        return expectedDeclaredFont(request, face: .courier, live: true)
+        return expectedDeclaredFont(request, face: .courier(face), live: true)
     }
 
     func loadPackedFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {

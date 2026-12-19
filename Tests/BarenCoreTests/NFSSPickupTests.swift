@@ -95,6 +95,71 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testBoldCourierPickupFromPalatinoVerifiesSelectorAndFamilySetup() throws {
+        let file = courierFile + "\n" + #"\DeclareFontShape{T1}{pcr}{b}{n}{<->pcrb8t}{}"#
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredPalatino)
+        \DeclareFontShape{T1}{ppl}{b}{n}{<->pplb8t}{}
+        \renewcommand\ttdefault{pcr}
+        \renewcommand\bfdefault{b}
+        \begin{document}
+        \#(timesPickupObserver)
+        \def\trace{\typeout{TP:selected=\f@family/\f@series/\fontname\font/\the\hyphenchar\font}}
+        {\bfseries\texttt{\trace A}\trace\texttt{\trace B}}
+        \trace
+        \let\pickup@font\oldpick\let\define@newfont\olddefine
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, files: ["t1pcr.fd": file], engineProfile: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:selected") }, [
+                "TP:selected=pcr/b/pcrb8t/-1", "TP:selected=ppl/b/pplb8t/45",
+                "TP:selected=pcr/b/pcrb8t/-1", "TP:selected=ppl/m/pplr8t/45"
+            ])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:pickup") }.last, "TP:pickup=2/pplb8t/pcrb8t")
+            XCTAssertEqual(Set(doc.pages.flatMap(\.runs).compactMap(\.texFont)), ["pcrb8t"])
+            for changed in [courierFile, file.replacingOccurrences(of: "pcrb8t", with: "pcrr8t"),
+                            file.replacingOccurrences(of: #"\hyphenchar\font\m@ne"#, with: "")] {
+                XCTAssertThrowsError(try compile(source, files: ["t1pcr.fd": changed], engineProfile: engine))
+            }
+        }
+    }
+
+    func testLoadedCourierResolvesNamedAndLiteralSeriesAtEachSize() throws {
+        let file = courierFile + "\n" + #"\DeclareFontShape{T1}{pcr}{b}{n}{<->pcrb8t}{}"#
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredPalatino)
+        \renewcommand\ttdefault{pcr}
+        \renewcommand\bfdefault{b}
+        \begin{document}
+        \#(timesPickupObserver)
+        {\ttfamily M\bfseries B\mdseries N\fontseries{b}\selectfont D}
+        {\fontsize{14.4}{18}\selectfont\ttfamily T\bfseries H}
+        {\ttfamily R}
+        \let\pickup@font\oldpick\let\define@newfont\olddefine
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, files: ["t1pcr.fd": file], engineProfile: engine)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "MBNDTHR")
+            XCTAssertEqual(runs.map(\.texFont), ["pcrr8t", "pcrb8t", "pcrr8t", "pcrb8t",
+                                                 "pcrr8t", "pcrb8t", "pcrr8t"])
+            XCTAssertEqual(runs.map(\.sizeSP), [655360, 655360, 655360, 655360, 943718, 943718, 655360])
+
+            let familyFile = file + "\n" + #"\DeclareFontShape{T1}{pcr}{bx}{n}{<->ssub*pcr/b/n}{}"#
+            let stock = source.replacingOccurrences(of: #"\renewcommand\bfdefault{b}"#, with: "")
+            let normal = try compile(stock, files: ["t1pcr.fd": familyFile], engineProfile: engine)
+            XCTAssertEqual(normal.pages.flatMap(\.runs).map(\.texFont), runs.map(\.texFont))
+            let extended = source.replacingOccurrences(of: #"\bfdefault{b}"#, with: #"\bfdefault{bx}"#)
+            XCTAssertThrowsError(try compile(extended, files: ["t1pcr.fd": familyFile], engineProfile: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("deferred series merge"), "\($0)")
+            }
+        }
+    }
+
     func testCourierPickupChecksLoadedFileAndExistingPhysicalInstance() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
