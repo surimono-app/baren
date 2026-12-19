@@ -53,33 +53,40 @@ struct RomanParagraphMargins {
 
     /// A nested title may consist entirely of vertical boxes. No glyph
     /// in those lists can become a protrusion edge of the parent line.
-    static func onlyVerticalBoxes(_ words: [ParagraphWord]) -> Bool {
+    static func onlyVerticalBoxes(_ words: [ParagraphWord]) throws -> Bool {
         var hasVerticalBox = false
-        for word in words {
+        // A scaled tabular has horizontal boxes around its vertical
+        // alignment. Inspect every sibling, without descending into
+        // the cells or growing the call stack for nested wrappers.
+        var roots = words.makeIterator()
+        var pending: [ParagraphWord] = []
+        while let word = pending.popLast() ?? roots.next() {
+            try JobDeadline.check()
             guard word.discretionary == nil, word.hyphenAtBreak == nil, !word.isAutomaticHyphen,
                   !word.fragments.isEmpty else { return false }
             var index = 0
             while index < word.fragments.count {
                 if let span = word.packedSpans[index] {
-                    guard span.count > 0, span.count <= word.fragments.count - index else { return false }
-                    if span.isVertical {
+                    if span.isOpaqueVerticalBox(remaining: word.fragments.count - index) {
                         hasVerticalBox = true
                     } else if let raw = span.horizontalContents(remaining: word.fragments.count - index) {
-                        // A tabular wraps the vertical alignment in an hbox.
-                        // Only a sole vertical child can hide all its cells
-                        // without hiding adjacent text in the same wrapper.
-                        if !raw.fragments.isEmpty {
-                            guard let inner = raw.packedSpans[0], inner.isVertical,
-                                  inner.count == raw.fragments.count else { return false }
-                            hasVerticalBox = true
-                        }
+                        if !raw.fragments.isEmpty { pending.append(raw) }
                     } else {
                         return false
                     }
                     index += span.count
                 } else {
                     let fragment = word.fragments[index]
-                    guard fragment.paragraphIndent || (fragment.flexGlue != nil && fragment.leader == nil) else { return false }
+                    guard fragment.text.isEmpty, fragment.encodedGlyph == nil, fragment.japanese == nil,
+                          fragment.leader == nil, fragment.formula == nil, fragment.link == nil,
+                          fragment.verticalRule == nil, fragment.verticalAdjustment == nil,
+                          fragment.expandedGlyphs == nil else { return false }
+                    if case .pgf(let special)? = fragment.mark {
+                        guard special.isPageTransform, fragment.width == 0 else { return false }
+                    } else {
+                        guard fragment.mark == nil, fragment.paragraphIndent ||
+                              fragment.flexGlue != nil || fragment.explicitKern else { return false }
+                    }
                     index += 1
                 }
             }
