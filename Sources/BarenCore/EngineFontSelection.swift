@@ -189,7 +189,7 @@ extension EngineJob {
             throw fail("Expected the current Computer Modern text font", at: operand.point)
         }
         let selected = try selectedTextFont()
-        guard ["cmtt8", "cmtt9", "cmtt10", "cmtt12"].contains(selected.name) else {
+        guard MathFont.localTextDescriptors[selected.name] != nil else {
             throw fail("Textfont assignment requires a stock upright typewriter font", at: operand.point)
         }
         state.localMathTextFontZero = FontInstance(name: selected.name, size: selected.size)
@@ -204,8 +204,11 @@ extension EngineJob {
         let index = try integer(deferBranchAt: depth)
         guard (0...15).contains(index) else { throw fail("Invalid math family register") }
         if register == "textfont", index == 0, let assigned = state.localMathTextFontZero {
-            let font = MathFont(name: assigned.name, metrics: try MathFont.declaredMetrics(named: assigned.name), size: assigned.size)
-            return (font, "OT1/cmtt/m/n/" + nfssSizeString(assigned.size))
+            let font = try MathFont.localText(assigned)
+            guard let descriptor = MathFont.localTextDescriptors[font.name] else {
+                throw fail("Unknown local textfont mapping")
+            }
+            return (font, descriptor + "/" + nfssSizeString(assigned.size))
         }
         let active = try (inMathMode && !installedOnly && !mathFonts.executingPickup)
             ? (size: state.dimensions["fontsize", default: 655360], parameters: currentMathFontParameters())
