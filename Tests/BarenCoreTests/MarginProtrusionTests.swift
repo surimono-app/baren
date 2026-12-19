@@ -856,6 +856,60 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testCenteredTableKeepsItsScaleAndDoesNotHideSiblingText() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func compile(_ body: String, _ profile: BarenEngineProfile) throws -> PageDocument {
+            let source = #"""
+            \documentclass{article}\usepackage{graphicx}\pagestyle{empty}
+            \begin{document}\hsize=140pt\parindent=0pt
+            \lpcode\font65=125\rpcode\font66=200\pdfprotrudechars=2
+            \pdffontexpand\font 20 20 1 autoexpand\pdfadjustspacing=2\relax
+            \noindent Top\par
+            {\centering\noindent \#(body)\par}
+            \noindent End\par\end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            return try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: profile).document
+        }
+        // latex, relative to the T of Top. Apply the original DVI
+        // scale special about its recorded origin before rounding to sp.
+        let table = #"\begin{tabular}{rlr}A & Q & g\\ \hline 10 & 27 & B \\ 11 & 91 & Z\end{tabular}"#
+        let box = #"\vbox{\hbox{ABC}\hbox{DEF}}"#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let cases: [(String, [Int64])] = [
+                (#"\resizebox{60pt}{!}{\#(table)}"#, [623339, 3151238, 716571, 5798704, 2237518, 2982570]),
+                (#"\scalebox{0.8}{\#(box)}"#, [524288, 4015898, 551232, 4773204, 1180378, 1966810]),
+                (#"\hbox{\kern2pt\hbox{\#(box)}\kern1pt}"#, [655360, 3905762, 640795, 4852395, 1427227, 2213659])
+            ]
+            for (body, expected) in cases {
+                let runs = try compile(body, engine).pages.flatMap(\.runs)
+                let top = try XCTUnwrap(runs.first)
+                let middle = runs.dropFirst(3).dropLast(3)
+                let first = try XCTUnwrap(middle.first), last = try XCTUnwrap(middle.last)
+                let end = try XCTUnwrap(runs.suffix(3).first)
+                XCTAssertEqual([first.sizeSP, first.xSP - top.xSP, first.ySP - top.ySP,
+                                last.xSP - top.xSP, last.ySP - top.ySP, end.ySP - top.ySP], expected)
+                XCTAssertTrue(middle.allSatisfy { $0.horizontalPermille == nil })
+            }
+            // Centering via leftskip/rightskip permits text siblings.
+            // Neither inspection nor painting may lose the adjacent glyph.
+            let siblings: [(String, String, [Int64])] = [
+                (#"A\hbox{\#(box)}"#, "AABCDEF", [3586274, 4077795, 4569316, 5033531, 4077795, 4578418, 5024428]),
+                (#"\hbox{\#(box)}B"#, "ABCDEFB", [3706423, 4197944, 4662159, 3706423, 4207046, 4653056, 5135475])
+            ]
+            for (body, letters, positions) in siblings {
+                let runs = try compile(#"\hbox{\#(body)}"#, engine).pages.flatMap(\.runs)
+                let top = try XCTUnwrap(runs.first)
+                let middle = runs.dropFirst(3).dropLast(3)
+                XCTAssertEqual(middle.map(\.text).joined(), letters)
+                XCTAssertEqual(middle.map { $0.xSP - top.xSP }, positions)
+            }
+        }
+    }
+
     func testCenteredVerticalBoxesKeepTheirInnerLineMargins() throws {
         // Fixed coordinates relative to the left margin in pdfTeX DVI.
         // The outer fil/fill glue must still move the box as a unit.

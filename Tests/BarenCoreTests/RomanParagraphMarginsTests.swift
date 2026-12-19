@@ -19,6 +19,43 @@ final class RomanParagraphMarginsTests: XCTestCase {
                                      firstLaTeXCaseConversionForT1: nil, observeActiveT1ProtrusionEdge: nil)
     }
 
+    func testVerticalOnlyWrappersRequireEverySiblingToBeTransparent() throws {
+        let glyph = try letter().fragments[0]
+        let point = glyph.source
+        var raw = ParagraphWord()
+        raw.fragments = [glyph]
+        raw.packedSpans[0] = .init(count: 1, height: 2, depth: 0, raw: nil, material: nil,
+            boxHeight: nil, boxDepth: nil, shift: 0, runningRules: [:], isVertical: true)
+        func enclosed(_ word: ParagraphWord) -> ParagraphWord {
+            var wrapper = ParagraphWord()
+            wrapper.fragments = word.fragments
+            wrapper.packedSpans[0] = .init(count: word.fragments.count, height: 2, depth: 0, raw: word,
+                material: nil, boxHeight: nil, boxDepth: nil, shift: 0, runningRules: [:])
+            return wrapper
+        }
+        raw.fragments.append(Fragment(flexGlue: TeXGlue(), text: "", source: point, link: nil, size: size, width: 0))
+        XCTAssertTrue(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(enclosed(raw))]))
+        raw.fragments[1] = glyph
+        XCTAssertFalse(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(enclosed(raw))]))
+        raw.fragments[1] = Fragment(text: "", source: point, link: nil, size: size, width: 0)
+        raw.fragments[1].formula = InlineFormula(MathBox(widthSP: 0), surround: 0)
+        XCTAssertFalse(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(raw)]))
+        raw.fragments[1].formula = nil
+        raw.fragments[1].mark = .pgf(PGFSpecial(body: .begin, source: point))
+        XCTAssertFalse(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(raw)]))
+        let scale = try XCTUnwrap(GraphicsScale("0.8"))
+        let transform = GraphicsTransformSpecial(body: .beginScale(scale), source: point)
+        raw.fragments[1].mark = .pgf(PGFSpecial(body: .pageTransform(transform), source: point))
+        XCTAssertTrue(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(raw)]))
+        raw.fragments[1].width = 1
+        XCTAssertFalse(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(raw)]))
+        raw.fragments[1].mark = nil
+        raw.fragments[1].explicitKern = true
+        XCTAssertTrue(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(raw)]))
+        raw.packedSpans[0]?.isDiscretionaryReplacement = true
+        XCTAssertFalse(try RomanParagraphMargins.onlyVerticalBoxes([enclosed(raw)]))
+    }
+
     func testFinalPackingUsesBothEdgesEvenWithNonzeroParFillSkip() throws {
         let point = SourcePoint(file: "edges.tex", line: 1, column: 1)
         var word = ParagraphWord()
