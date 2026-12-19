@@ -797,7 +797,8 @@ extension EngineJob {
         guard fontProfile == .computerModern, !engineProfile.isJapanese,
               permitsDeclaredPickupContext || liveRunningField, !state.font.acquisitionAdjustmentPending,
               state.font.deferredBodySeries == nil, let face = literalSmallCapsFace,
-              literalPSNFSSField("shape", is: "n") || literalPSNFSSField("shape", is: "sc"),
+              literalPSNFSSField("shape", is: "n") || literalPSNFSSField("shape", is: "sc") ||
+                  literalPSNFSSField("shape", is: "it"),
               case .macro(let size)? = getMeaning(controlToken("f@size")),
               size.prefix.isEmpty, size.delimiters.isEmpty, size.optionalFirst == nil,
               !size.isProtected, !size.isOuter, size.body.count <= 16,
@@ -829,7 +830,19 @@ extension EngineJob {
             }
         }
 
-        guard try hasSmallCapsShapeProgram() else { return false }
+        let italic = old.fields[3] == "it"
+        if italic {
+            // Only the actual absent-shape branch is modeled. A declaration
+            // of either candidate, even an explicit relax, changes ifcsname.
+            let prefix = fields.dropLast().joined(separator: "/") + "/"
+            guard !isDefined(.control(prefix + "scit")), !isDefined(.control(prefix + "scsl")),
+                  try hasSmallCapsShapeProgram() else {
+                throw fail("Unsupported T1 \(face.name) italic small-caps substitution")
+            }
+            try checkOmittedBodyFontHelpers(["shape@it@sc", "merge@font@shape", "merge@font@shape@",
+                                            "@font@shape@subst@warning", "@font@warning", "GenericWarning", "GenericWarning ",
+                                            "delayed@merge@font@series", "merge@font@series@without@substitution"])
+        } else if try !hasSmallCapsShapeProgram() { return false }
 
         // The original calls the live selectfont with the shape still
         // queued, and even stock selectfont can call the size handler
@@ -853,7 +866,9 @@ extension EngineJob {
         // merge. The public primitive spelling alone does not prove it.
         try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "fontshape ", "selectfont ", "curr@fontshape"])
         if !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")) {
-            guard try hasStockSmallCapsSpreadUpdate() else {
+            // The legacy spread update does not replay the italic
+            // substitution or its warning. Never drop into it on retry.
+            guard !italic, try hasStockSmallCapsSpreadUpdate() else {
                 throw fail("Unsupported T1 \(face.name) small-caps selection timing")
             }
             try checkBodyFontExtractionHelpers()
@@ -868,8 +883,24 @@ extension EngineJob {
         setTokenMacro("delayed@f@adjustment", [controlToken("delayed@merge@font@shape")] + braceKeyArgument(smallCaps))
         assign(.control("f@shape@saved"), shape, global: false)
         assign(.control("f@series@saved"), series, global: false)
-        try scanArgument([controlToken("delayed@f@adjustment")]) {
-            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+        func merge() throws {
+            try scanArgument([controlToken("delayed@f@adjustment")]) {
+                while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+            }
+        }
+        try merge()
+        if italic {
+            guard literalPSNFSSField("shape", is: "scit"),
+                  let direct = getMeaning(controlToken("delayed@merge@font@shape")),
+                  let retry = getMeaning(controlToken("merge@font@shape")) else {
+                throw fail("Unsupported T1 \(face.name) italic small-caps adjustment")
+            }
+            try loadFontShape()
+            assign(.control("f@shape"), shape, global: false)
+            assign(.control("f@series"), series, global: false)
+            assign(.control("delayed@merge@font@shape"), retry, global: false)
+            try merge()
+            assign(.control("delayed@merge@font@shape"), direct, global: false)
         }
         let sizeToken = controlToken("f@size")
         guard literalSmallCapsFace == face, literalPSNFSSField("shape", is: "sc"),
@@ -884,7 +915,7 @@ extension EngineJob {
         }
         // Stock maybe@load@fontshape's local setup is unobservable for
         // this still-loaded family. The genuine handler must not read an fd.
-        try loadFontShape()
+        if !italic { try loadFontShape() }
         assign(.control("delayed@f@adjustment"), empty, global: false)
         // Stock selectfont resets the flag locally just after the merge.
         // An interpreted pickup already does this at its own entry.
