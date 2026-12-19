@@ -429,7 +429,7 @@ public enum Baren {
                 document.pdfOutlines = job.pdfResources.outlines
                 document.pdfXYZDestinations = true
             }
-            try verifyNavigation(document)
+            try finishNavigation(&document)
             try document.resolveHyperrefDestinations()
             try document.bindImages(job.pdfImages)
             if frame != nil { try document.checkReaderPaper() }
@@ -532,7 +532,7 @@ public enum Baren {
 
     // An earlier pass can still change its page list after aux replay. Check
     // the document actually returned, including single-pass and unstable jobs.
-    private static func verifyNavigation(_ document: PageDocument) throws {
+    private static func finishNavigation(_ document: inout PageDocument) throws {
         // Working layout claims can outlive a detached box or miss a name
         // spliced by unpacking. Collect all shipped names first for forward links.
         var shippedNames: Set<String> = []
@@ -543,7 +543,9 @@ public enum Baren {
                 }
             }
         }
-        if let items = document.pdfOutlines { try PDFOutline.check(items, targets: shippedNames) }
+        if let items = document.pdfOutlines {
+            document.pdfOutlines = try PDFOutline.finalized(items, targets: shippedNames)
+        }
         for page in document.pages {
             for link in page.pdfLinks ?? [] {
                 if let uri = link.uri {

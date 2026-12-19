@@ -1372,8 +1372,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 47631,
-      "sha256": "7fa353687c9286615f7a2c5077fee2f2807fee343a3adca4819a1e02a47e7643",
+      "bytes": 47685,
+      "sha256": "f2bd8cfcd3167f33e71e5eeb8171e5fc0d57d8f99169add713e9563a7191332a",
       "mode": "100644"
     },
     {
@@ -2242,8 +2242,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFOutlines.swift",
-      "bytes": 3751,
-      "sha256": "be7c3b06b84e4a3a66c1d774635d861ad49198bd6ee09bdc0c5329b8c212c615",
+      "bytes": 4460,
+      "sha256": "8292328ec78effb4dee8e932ec6b6bf6b4bfe3f498942c5d7c3a96cdca5c9489",
       "mode": "100644"
     },
     {
@@ -7786,8 +7786,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFLinkTests.swift",
-      "bytes": 18835,
-      "sha256": "201abac20e8a1cfceaed81f681845ee06c45c822edeaf5de08ccf4052249ec4b",
+      "bytes": 20348,
+      "sha256": "50b8850e46e9a37b946328709a9ca6463726525d348728e5cd59d593d4291580",
       "mode": "100644"
     },
     {
@@ -39856,8 +39856,8 @@
     },
     {
       "path": "Tools/test_pdftex_links.py",
-      "bytes": 11432,
-      "sha256": "d5b0e1df94926cf34d67c097b175ac1a6844f6a1573a58499ea7df774b2b332e",
+      "bytes": 12172,
+      "sha256": "6d9b55111eaf6885676af8ca41f86c7b728ba606985152e8bcae377a6b597060",
       "mode": "100644"
     },
     {
