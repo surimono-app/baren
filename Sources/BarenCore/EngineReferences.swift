@@ -45,9 +45,16 @@ struct ReferenceState {
 }
 
 extension EngineJob {
-    // The format's generic, namespaced auxiliary record reader from
-    // LaTeX base ltlabels.dtx. Keep its ordinary macro and group semantics.
+    // Expandable field access (ltxref.dtx) and the generic record reader
+    // (ltlabels.dtx). Preserve the kernel's normal expansion and grouping.
     // See Notices/LaTeX-command-format.md (LPPL-1.3c-or-later).
+    static let expandableReferenceDefinitions = #"""
+    \def\@kernel@pageref@exp#1{\csname cs_if_exist:cTF\endcsname
+       {r@#1}{\csname tl_item:cn\endcsname{r@#1}{2}}{0}}
+    \def\@kernel@ref@exp#1{\csname cs_if_exist:cTF\endcsname
+       {r@#1}{\csname tl_item:cn\endcsname{r@#1}{1}}{0}}
+    """#
+
     static let referenceRecordKernel = #"""
     \def\@newl@bel#1#2#3{{%
       \@ifundefined{#1@#2}%

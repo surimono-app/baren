@@ -15,6 +15,70 @@ final class StreamsAndReferencesTests: XCTestCase {
         output.document.pages[page].runs.filter { $0.role == "body" }.map(\.text).joined()
     }
 
+    func testExpandableReferenceFieldsReadLiveRecordsWithoutCreatingMissingKeys() throws {
+        let result = try compile(document(#"""
+        \makeatletter
+        \def\fields#1{\@kernel@ref@exp{#1}/\@kernel@pageref@exp{#1}}%
+        \def\key{a b}\expandafter\def\csname r@\key\endcsname{{-3}{12}}%
+        \def\r@modern{{9}{7}{Title}{dest}{extra}}\let\r@absent\relax
+        \edef\values{\fields{\key},\fields{modern},\fields{absent},\fields{missing}}%
+        \def\r@modern{{1}{2}}\values,\fields{modern}%
+        \ifcsname r@missing\endcsname X\else Y\fi
+        \makeatother
+        """#))
+        XCTAssertEqual(text(result, 0), "-3/12,9/7,0/0,0/0,1/2Y")
+        XCTAssertTrue(result.auxiliary.unresolved.isEmpty)
+    }
+
+    func testExpandableReaderCopyTracksUseButReplacementDoesNot() throws {
+        let prefix = #"""
+        \makeatletter\let\saved\@kernel@pageref@exp
+        \def\@kernel@pageref@exp#1{7}\label{item}
+        """#
+        let replaced = try compile(document(prefix + #"\@kernel@pageref@exp{item}\makeatother"#))
+        XCTAssertEqual(replaced.auxiliary.status, .singlePass)
+        XCTAssertEqual(text(replaced, 0), "7")
+        let copied = try compile(document(prefix + #"\saved{item}\makeatother"#))
+        XCTAssertEqual(copied.auxiliary.status, .stable)
+        XCTAssertEqual(text(copied, 0), "1")
+    }
+
+    func testExpandableReaderMetadataDoesNotChangeIfxOrEdef() throws {
+        let result = try compile(document(#"""
+        \makeatletter
+        \def\manual#1{\csname cs_if_exist:cTF\endcsname
+           {r@#1}{\csname tl_item:cn\endcsname{r@#1}{1}}{0}}%
+        \ifx\manual\@kernel@ref@exp Y\else N\fi
+        \protected@edef\prior{\@kernel@ref@exp{item}}\prior
+        \makeatother\refstepcounter{example}\label{item}
+        """#))
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        XCTAssertEqual(text(result, 0), "Y1")
+    }
+
+    func testIfThenReadsPriorPageAndCounterAfterRerun() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = #"""
+        \documentclass{article}\usepackage{ifthen}\pagestyle{empty}
+        \newcounter{example}\begin{document}
+        \ifthenelse{\pageref{lastpage}>1 \and \ref{lastpage}=1}{Y}{N}%
+        \newpage\refstepcounter{example}\label{lastpage}A\end{document}
+        """#
+        try source.write(to: root.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+        let dist = try ReferenceTeX.current.distribution()
+        let first = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+            texmf: dist, fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(text(first, 0), "N")
+        let result = try Baren.compileProject(entry: "main.tex", root: root,
+            texmf: dist, fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        XCTAssertEqual(result.auxiliary.passes, 2)
+        XCTAssertEqual(text(result, 0), "Y")
+        XCTAssertTrue(result.auxiliary.unresolved.isEmpty)
+    }
+
     func testSavedSetRefWarnsAndMarksUndefinedReferences() throws {
         let source = document(#"""
         \makeatletter\let\savedref\@setref\def\@setref#1#2#3{L}%
