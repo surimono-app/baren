@@ -390,6 +390,36 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testOutputSizeParsesLiteralPhysicalBaselinesAtTeXPrecision() throws {
+        func run(_ baseline: String, change: String = "") throws -> PageDocument {
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \renewcommand\normalsize{\@setfontsize\normalsize\@xpt{\#(baseline)}}
+            \def\ps@probe{\def\@oddhead{\typeout{HEAD=\number\normalbaselineskip}H\hfil}\def\@oddfoot{}}
+            \pagestyle{probe}\begin{document}
+            \normalsize\typeout{BODY=\number\baselineskip}
+            \noindent A\par\noindent B\par\#(change)\clearpage
+            \typeout{AFTER=\number\baselineskip}\end{document}
+            """#
+            return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                     fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        // Measured by LaTeX before, during, and after the physical page.
+        for (value, sp) in [("4.125mm", 769180), ("4,125mm", 769180), ("4.2 MM", 783164),
+                            (".413cm", 770102), ("0.165in", 781455), ("11.95bp", 786091),
+                            ("1pc", 786432), ("11dd", 771364), ("1cc", 841489),
+                            ("786432sp", 786432), ("12", 786432)] {
+            let doc = try run(value)
+            XCTAssertEqual(doc.messages, ["BODY=\(sp)", "HEAD=\(sp)", "AFTER=\(sp)"], value)
+        }
+        for bad in ["4.125mm X", "4m m", #"4\p@"#, "1em", "4true mm", "4mm+1pt"] {
+            let change = #"\def\normalsize{\@setfontsize\normalsize\@xpt{"# + bad + "}}"
+            XCTAssertThrowsError(try run("4.125mm", change: change), bad) {
+                XCTAssertTrue(String(describing: $0).contains("redefined normalsize"), "\(bad) \($0)")
+            }
+        }
+    }
+
     func testTwelvePointPreprintSizeUsesTheDeclaredBaselineAndRejectsExtraWork() throws {
         let normal = #"""
         \def\normalsize{%
