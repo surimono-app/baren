@@ -224,6 +224,44 @@ extension EngineJob {
         storeBox(packed, in: index, global: true)
     }
 
+    // amsart appends a void test for the copyright insertion. None
+    // of its contents can be dropped, even under a saved @makecol.
+    private func hasEmptyCopyrightInsertion() throws -> Bool {
+        guard let wrapped = try pairedColumnBuilder(),
+              let base = standardOutputMacroSymbols(try Self.kernelControlMeaning("@combinefloats")),
+              case .macro(let combiner)? = getMeaning(controlToken("@combinefloats")),
+              !combiner.isProtected, !combiner.body.contains(where: { $0.alignmentEnd }),
+              standardOutputMacroSymbols(.macro(combiner)) == base +
+                  ["ifvoid", "copyins", "else", "@cflci", "fi"].map({ .control($0) }),
+              ["ifvoid", "else", "fi"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+              case .macro(let attach)? = getMeaning(controlToken("@cflci")), !attach.isOuter,
+              case .characterConstant(let primary)? = getMeaning(controlToken("footins")),
+              case .characterConstant(let index)? = getMeaning(controlToken("copyins")),
+              index != primary, index != packedFloatRegister, state.boxes[index] == nil, classFloats == nil,
+              wrapped.series?.entries.contains(where: { $0.register == index }) != true else { return false }
+        // The format allocates insertions down from 199 until the ordinary
+        // register pool collides, then takes a box off the float free list.
+        // Neither an unallocated float nor a scratch/output box is an insertion.
+        if (196...199).contains(index) {
+            return try hasKernelMeaning(controlToken("insc@unt"), named: "insc@unt") &&
+                state.counts[20, default: 200] <= Int64(index)
+        }
+        // The native placer owns the boxes, so top/bottom floats do not
+        // shorten the format's 52 pairs. newinsert replaces a consumed pair
+        // with an extended one. A class-managed queue was excluded above.
+        guard (201...252).contains(index),
+              let free = try? classFloatList("@freelist"), free.count == 104 else { return false }
+        for i in stride(from: 0, to: free.count, by: 2) {
+            guard free[i] == .control("@elt"), let name = free[i + 1].name else { return false }
+            switch getMeaning(controlToken(name)) {
+            case .characterConstant(let number)?: if number == index { return false }
+            case .mathCharacterConstant(let number)? where number > 255: break
+            default: return false
+            }
+        }
+        return true
+    }
+
     // Use one list for deciding when to run the real column builder and
     // for rejecting changes on frames that only support stock output.
     func changedColumnHelper(_ queues: FloatQueueOccupancy?, observedBuilder: Bool = false) throws -> String? {
@@ -237,7 +275,10 @@ extension EngineJob {
         if top { names += ["@cflt", "topfigrule"] }
         if bottom { names += ["@cflb", "botfigrule"] }
         for name in names {
-            if try !hasKernelMeaning(controlToken(name), named: name) { return name }
+            if try !hasKernelMeaning(controlToken(name), named: name) {
+                if name == "@combinefloats", observedBuilder, try hasEmptyCopyrightInsertion() { continue }
+                return name
+            }
         }
         return nil
     }

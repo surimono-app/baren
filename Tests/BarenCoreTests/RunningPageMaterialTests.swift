@@ -258,6 +258,42 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertTrue(doc.messages.contains("outer=f,t"))
     }
 
+    private var copyrightCombiner: String {
+        #"""
+        \def\@combinefloats{%
+          \ifx\@toplist\@empty\else\@cflt\fi
+          \ifx\@botlist\@empty\else\@cflb\fi
+          \ifvoid\copyins\else\@cflci\fi}
+        \def\@cflci{\typeout{unexpected copyright material}}
+        """#
+    }
+
+    func testEmptyCopyrightInsertionLeavesThePairedColumnObserverIntact() throws {
+        let body = #"\noindent A\newpage\begin{figure}[t]X\end{figure}B\note\newpage C\newpage D"#
+        let stock = try observedColumns(body)
+        for allocation in [#"\newinsert\copyins"#, #"\count10=240\relax\newinsert\copyins"#] {
+            let doc = try observedColumns(body, change: allocation + copyrightCombiner)
+            XCTAssertEqual(fieldText(doc, "header"), ["TbF", "tbf"])
+            XCTAssertEqual(fieldText(doc, "footer"), fieldText(stock, "footer"))
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text), stock.pages.flatMap(\.runs).map(\.text))
+            XCTAssertFalse(doc.messages.contains("unexpected copyright material"))
+        }
+    }
+
+    func testCopyrightCombinerNeverLosesMaterialOrAnExtraAction() throws {
+        for replacement in [
+            #"\setbox\copyins=\vbox{X}"#, #"\let\copyins\footins"#,
+            #"\let\copyins\bx@A"#, #"\let\copyins\@kludgeins"#, #"\let\@cflci\iftrue"#,
+            #"\chardef\copyins=197\relax"#, #"\outer\def\@cflci{}"#,
+            #"\g@addto@macro\@combinefloats{\typeout{lost}}"#
+        ] {
+            let change = #"\newinsert\copyins"# + copyrightCombiner + replacement
+            XCTAssertThrowsError(try observedColumns(#"\noindent A\newpage B"#, change: change), replacement) { error in
+                XCTAssertTrue(String(describing: error).contains("@combinefloats"), "\(replacement) — \(error)")
+            }
+        }
+    }
+
     func testEmptyRightColumnAndFloatPageUseDifferentBuilders() throws {
         let empty = try observedColumns(#"\begin{figure}[t]X\end{figure}A\note\clearpage"#)
         XCTAssertEqual(fieldText(empty, "header"), ["tbf"])
