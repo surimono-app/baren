@@ -221,11 +221,13 @@ final class MarginProtrusionTests: XCTestCase {
         XCTAssertEqual(try positions(#"\noindent\hbox{}\nobreak\box8\par"#), [adjusted])
         XCTAssertEqual(try positions(#"\parindent=4pt \leavevmode\box8\par"#), [adjusted.map { $0 + 4*65536 }])
         for top in [false, true] {
+            XCTAssertEqual(try positions(#"\noindent\hbox{\box8}\par"#, top: top), [adjusted])
             XCTAssertEqual(try positions(#"\setbox7=\hbox{\box8}\noindent\unhbox7\par"#, top: top), [adjusted])
             XCTAssertEqual(try positions(#"\noindent\box8\setbox7=\lastbox\box7\par"#, top: top), [adjusted])
         }
         for mixed in [#"\noindent\hbox{A}\box8\par"#, #"\noindent\box8 A\par"#,
                       #"\noindent\hfil\box8\hfil A\par"#,
+                      #"\noindent\hbox{\box8 A}\par"#, #"\noindent\hbox{A\box8}\par"#,
                       #"\noindent\xleaders\hbox{A}\hfil\box8\par"#] {
             XCTAssertThrowsError(try positions(mixed)) {
                 XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\(mixed): \($0)")

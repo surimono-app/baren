@@ -31,8 +31,20 @@ struct RomanParagraphMargins {
             while index < word.fragments.count {
                 if let span = word.packedSpans[index] {
                     guard span.count > 0, span.count <= word.fragments.count - index else { return false }
-                    if span.isVertical { hasVerticalBox = true }
-                    else if span.raw?.fragments.isEmpty != true { return false }
+                    if span.isVertical {
+                        hasVerticalBox = true
+                    } else if let raw = span.horizontalContents(remaining: word.fragments.count - index) {
+                        // A tabular wraps the vertical alignment in an hbox.
+                        // Only a sole vertical child can hide all its cells
+                        // without hiding adjacent text in the same wrapper.
+                        if !raw.fragments.isEmpty {
+                            guard let inner = raw.packedSpans[0], inner.isVertical,
+                                  inner.count == raw.fragments.count else { return false }
+                            hasVerticalBox = true
+                        }
+                    } else {
+                        return false
+                    }
                     index += span.count
                 } else {
                     let fragment = word.fragments[index]
