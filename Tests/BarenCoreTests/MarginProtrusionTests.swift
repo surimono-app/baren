@@ -50,6 +50,57 @@ final class MarginProtrusionTests: XCTestCase {
                        Array(repeating: [491521, 464215, 182045], count: 5).flatMap { $0 })
     }
 
+    func testUprightSansProtrusionUsesTheSelectedPhysicalQuad() throws {
+        // Positions in latex's DVI, relative to the first (neutral) A.
+        let cases: [(String, Int, [Int64], [Int64])] = [
+            ("cmss12", -101, [0, 10040616 - 8799519, 10551699 - 8799519],
+             [8877293 - 8799519, 9885068 - 8799519, 10396151 - 8799519]),
+            ("cmssbx10", 101, [0, 9948579 - 8799519, 10525299 - 8799519],
+             [8712146 - 8799519, 10123325 - 8799519, 10700045 - 8799519])
+        ]
+        for (face, code, normal, adjusted) in cases {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\test=\#(face) at 12pt \test
+            \hsize=30pt \spaceskip=3pt plus 30pt minus 2pt \parfillskip=0pt \parindent=0pt
+            \lpcode\font65=\#(code) \rpcode\test46=\#(code*2)
+            \pdfprotrudechars=0 \noindent A B.\par
+            \pdfprotrudechars=1 \noindent A B.\par
+            \pdfprotrudechars=2 \noindent A B.\par
+            \end{document}
+            """#
+            let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let lines = rows(doc)
+                let origin = try XCTUnwrap(lines.first?.first)
+                XCTAssertEqual(lines.map { $0.map { $0 - origin } }, [normal, adjusted, adjusted], face)
+            }
+        }
+    }
+
+    func testScaledSansThroughNFSSRetainsItsPhysicalSlotsAndAdvances() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \fontsize{10.95}{14}\selectfont\sffamily\bfseries
+        \hsize=30pt \spaceskip=3pt plus 30pt minus 2pt \parfillskip=0pt \parindent=0pt
+        \lpcode\font65=101 \rpcode\font46=202
+        \pdfprotrudechars=0 \noindent A B.\par
+        \pdfprotrudechars=2 \noindent A B.\par
+        \end{document}
+        """#
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                    fontProfile: .computerModern, engineProfile: .dvi)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.texFont), Array(repeating: "cmssbx10", count: 6))
+        XCTAssertEqual(runs.map(\.texSlot), [65, 66, 46, 65, 66, 46])
+        XCTAssertEqual(runs.map(\.advanceSP), [526256, 526256, 219273, 526256, 526256, 219273])
+        let origin = try XCTUnwrap(runs.first?.xSP)
+        XCTAssertEqual(runs.map { $0.xSP - origin }, [0, 1220551, 1746807, -79728, 1380007, 1906263])
+    }
+
     func testLevelOneDoesNotChangeTheLineBreakSelection() throws {
         let doc = try compile("03-breaks")
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MT:") }, ["MT:lines-0=3", "MT:lines-1=3"])
