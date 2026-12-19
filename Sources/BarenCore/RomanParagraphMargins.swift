@@ -206,10 +206,10 @@ struct RomanParagraphMargins {
 
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
         if fragment.isRule || fragment.isFixedParagraphSpacing { return LineScoringMargin(leftSP: 0, rightSP: 0) }
-        if fragment.packedMathEdge == .scriptGlyph {
+        if fragment.packedMathEdge == .scriptGlyph || fragment.singleMathSymbolFont != nil {
             guard let run = fragment.formula?.box.runs.first, let name = run.texFont,
                   let slot = run.texSlot else { throw Self.unsupportedMaterial }
-            // Use the script font and its actual size, not the enclosing text.
+            // Use the actual math or script font at its own size.
             func code(_ right: Bool) -> Int64 {
                 fontProtrusionCodes[FontProtrusionCode(name: name, size: run.sizeSP, slot: slot, right: right), default: 0]
             }

@@ -563,6 +563,62 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testSingleMathSymbolsKeepTheirOwnAdvanceInExpandedText() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        func run(_ text: String, _ profile: BarenEngineProfile) throws -> PageDocument {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+            \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2
+            \hsize=30pt \spaceskip=3pt plus10pt minus 1pt \parfillskip=0pt \parindent=0pt
+            \noindent \#(text)\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            return try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                     fontProfile: .computerModern, engineProfile: profile)
+        }
+        // latex emits cmr10+20 for the text, but unexpanded cmsy10
+        // even when the math symbol sits on the boundary of the line.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (text, positions) in [
+                (#"A\nobreak\ $\cdot$ B."#, [-81920, 837677, 1437967, 1911466]),
+                (#"$\cdot$ A."#, [0, 1410115, 1911466]),
+                (#"A $\cdot$"#, [-81920, 1784035]),
+                (#"A$\pm$B."#, [-81920, 419431, 929157, 1402656])
+            ] as [(String, [Int64])] {
+                let runs = try run(text, profile).pages.flatMap(\.runs)
+                let origin = try XCTUnwrap(runs.last?.xSP)
+                XCTAssertEqual(runs.dropLast().map { $0.xSP - origin }, positions, text)
+                let symbol = try XCTUnwrap(runs.first { $0.texFont == "cmsy10" })
+                XCTAssertNil(symbol.horizontalPermille)
+                XCTAssertEqual(symbol.texSlot, text.contains(#"\pm"#) ? 6 : 1)
+                XCTAssertTrue(runs.dropLast().filter { $0.texFont == "cmr10" }.allSatisfy { $0.horizontalPermille == 1020 })
+            }
+            // A math-on/off width next to glue can be retained in the
+            // leading material. This symbol still owns just its advance.
+            let surrounded = try run(#"A \mathsurround=1pt $\cdot$ B."#, profile).pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(surrounded.last?.xSP)
+            XCTAssertEqual(surrounded.dropLast().map { $0.xSP - origin }, [-81920, 837598, 1437967, 1911466])
+            for size in ["5", "7", "10", "10.95", "12"] {
+                let setup = #"\fontsize{\#(size)}{12}\selectfont\setbox8=\hbox{$\cdot$}"#
+                let expansion = #"\pdffontexpand\textfont2 20 20 1 autoexpand\relax"#
+                XCTAssertThrowsError(try run(setup + expansion + #"$\cdot$ A."#, profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("Font expansion of math symbols"), "\($0)")
+                }
+            }
+            XCTAssertThrowsError(try run(#"\rpcode\textfont2 1=200 $\cdot$ A."#, profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported font selector for margin protrusion code"), "\($0)")
+            }
+            for text in [#"A $\cdot\cdot$ B."#, #"A $\cdot^2$ B."#, #"A $\alpha$ B."#,
+                         #"A \mathsurround=1pt $\cdot$B."#] {
+                XCTAssertThrowsError(try run(text, profile), text) {
+                    XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testPackedScriptChoiceProtrudesWithTheSelectedTextDigit() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
         func run(_ selected: String, font: String = "cmr7", level: Int = 2, right: Bool = false,
