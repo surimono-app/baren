@@ -66,10 +66,15 @@ const result = pages.map((page,index) => {
         }
         if (a.hasAttribute('data-baren-pdf-link')) {
             const data = JSON.parse(a.getAttribute('data-baren-pdf-link'));
-            if (link.hdvipsLink || !data || typeof data.target !== 'string' ||
-                href !== '#' + encodeURIComponent(data.target) ||
-                !document.getElementById(data.target)?.hasAttribute('data-baren-pdf-anchor-sp'))
+            if (link.hdvipsLink || !data || typeof data.target !== 'string') throw Error('Invalid PDF link target');
+            if ('uri' in data) {
+                const inert = href === '' && a.getAttribute('aria-disabled') === 'true';
+                if (data.target !== '' || typeof data.uri !== 'string' || (!inert && href !== data.uri))
+                    throw Error('Invalid PDF URI target');
+            } else if (href !== '#' + encodeURIComponent(data.target) ||
+                       !document.getElementById(data.target)?.hasAttribute('data-baren-pdf-anchor-sp')) {
                 throw Error('Invalid PDF link target');
+            }
             link.pdfLink = data;
         }
         return link;
@@ -1070,7 +1075,7 @@ def pdftex_point(x, y, height):
 
 
 def install_pdftex_link(writer, index, link, targets, height):
-    """Preserve the named GoTo action and only the explicitly specified attributes."""
+    """Preserve named GoTo and literal URI actions with the specified attributes."""
     from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject,
                                NumberObject, RectangleObject, TextStringObject)
     from urllib.parse import quote
@@ -1078,12 +1083,27 @@ def install_pdftex_link(writer, index, link, targets, height):
     data = link['pdfLink']
     error = 'Invalid PDF link annotation'
     if (not isinstance(data, dict) or 'hdvipsLink' in link
-            or set(data) - {'zeroAreaContinuation'} != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
+            or set(data) - {'zeroAreaContinuation', 'uri'} != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
         raise ValueError(error)
     name, style = data['target'], data['appearance']
-    if (not valid_pdftex_target(name, targets) or link['href'] != '#' + quote(name, safe='*')
-            or not isinstance(style, dict) or set(style) - {'borderWidthBP', 'highlight', 'color', 'flags'}):
+    if not isinstance(style, dict) or set(style) - {'borderWidthBP', 'highlight', 'color', 'flags'}:
         raise ValueError(error)
+    if 'uri' in data:
+        uri = data['uri']
+        if not isinstance(uri, str) or name != '':
+            raise ValueError(error)
+        # An unqualified mailbox is preserved verbatim in the PDF action.
+        # HTML never resolves that string relative to a local file.
+        mailbox = valid_driver_uri('mailto:' + uri)
+        if (not mailbox and not valid_driver_uri(uri)) or link['href'] != ('' if mailbox else uri):
+            raise ValueError(error)
+        action = DictionaryObject({NameObject('/Type'): NameObject('/Action'),
+                                   NameObject('/S'): NameObject('/URI'),
+                                   NameObject('/URI'): TextStringObject(uri)})
+    else:
+        if not valid_pdftex_target(name, targets) or link['href'] != '#' + quote(name, safe='*'):
+            raise ValueError(error)
+        action = DictionaryObject({NameObject('/S'): NameObject('/GoTo'), NameObject('/D'): TextStringObject(name)})
     left, top = pdftex_point(data['leftSP'], data['topSP'], height)
     right, bottom = pdftex_point(data['rightSP'], data['bottomSP'], height)
     zero_area = data['leftSP'] == data['rightSP'] or data['topSP'] == data['bottomSP']
@@ -1094,8 +1114,7 @@ def install_pdftex_link(writer, index, link, targets, height):
     annotation = DictionaryObject({
         NameObject('/Type'): NameObject('/Annot'), NameObject('/Subtype'): NameObject('/Link'),
         NameObject('/Rect'): RectangleObject((left, bottom, right, top)),
-        NameObject('/A'): DictionaryObject({NameObject('/S'): NameObject('/GoTo'),
-                                          NameObject('/D'): TextStringObject(name)}),
+        NameObject('/A'): action,
     })
     if 'borderWidthBP' in style:
         width = style['borderWidthBP']

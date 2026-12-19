@@ -231,6 +231,55 @@ final class PDFLinkTests: XCTestCase {
         XCTAssertNoThrow(try compile(#"\ifdefined\pdfstartlink\bad\fi\ifdefined\pdfendlink\bad\fi X"#, profile: .dvi))
     }
 
+    func testLiteralURIActionsRemainDistinctFromLocalDestinations() throws {
+        let input = #"""
+        \def\open#1{\pdfstartlink attr{/H/I/Border[0 0 0]}user{/Subtype/Link/F 4/A<</Type/Action/S/URI/URI(#1)>>}\relax}
+        \def\address{https://example.org/a(b)?item=2}
+        \noindent\open{\address}Site\pdfendlink\par
+        \noindent\open{editor@example.org}Mail\pdfendlink\par
+        \noindent\open{mailto:editor@example.org}Address\pdfendlink\par
+        \noindent\pdfstartlink goto name{here}\relax Local\pdfendlink\pdfdest name{here}xyz\relax
+        """#
+        for scale in [80, 113, 200] {
+            let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                                          marginsMM: .init(top: 12.125, right: 13.375, bottom: 19.5, left: 14.875),
+                                          textScalePercent: scale)
+            let doc = try compile(input, reader: reader)
+            let links = doc.pages.flatMap { $0.pdfLinks ?? [] }
+            XCTAssertEqual(links.map(\.target), ["", "", "", "here"])
+            XCTAssertEqual(links.map(\.uri), ["https://example.org/a(b)?item=2", "editor@example.org",
+                                             "mailto:editor@example.org", nil])
+            for item in links.prefix(3) {
+                XCTAssertEqual(item.appearance.flags, 4)
+                XCTAssertEqual(item.appearance.borderWidthBP, 0)
+                XCTAssertGreaterThan(item.rightSP, item.leftSP)
+            }
+            XCTAssertEqual(try JSONDecoder().decode([PDFLinkAnnotation].self, from: JSONEncoder().encode(links)), links)
+        }
+    }
+
+    func testUserActionRequiresOneCompleteHyperrefDictionary() throws {
+        let ok = "/Subtype/Link/A<</Type/Action/S/URI/URI(https://example.org/q)>>"
+        let valid = try XCTUnwrap(PDFLinkAnnotation.uriAction(ok))
+        XCTAssertFalse(valid.printFlag)
+        XCTAssertEqual(valid.address, "https://example.org/q")
+        let escaped = #"/Subtype /Link /A << /Type/Action /S /URI /URI(https://example.org/\050x\051) >>"#
+        XCTAssertEqual(try PDFLinkAnnotation.uriAction(escaped)?.address, "https://example.org/(x)")
+        for text in [ok + "/F 4", ok + ok, ok + "X", String(ok.dropLast()),
+                     ok.replacingOccurrences(of: "/Type/Action", with: ""),
+                     ok.replacingOccurrences(of: "/S/URI", with: "/S/Launch"),
+                     ok.replacingOccurrences(of: ">>", with: "/IsMap true>>"),
+                     ok.replacingOccurrences(of: ">>", with: "/Next<<>>>>")] {
+            XCTAssertThrowsError(try compile(#"\noindent\pdfstartlink user{"# + text + #"}X\pdfendlink"#), text)
+        }
+        for address in ["", "file:///example", "relative", "user@a..b", "a@127.0.0.1", "https://example.org/%00",
+                        "https://a:b@example.org", "https://example.org/a b", "https://example.org/" + String(repeating: "x", count: 1024)] {
+            XCTAssertFalse(PDFLinkAnnotation.validURI(address), address)
+        }
+        let duplicate = "/Subtype/Link/F 4/A<</Type/Action/S/URI/URI(https://example.org/q)>>"
+        XCTAssertThrowsError(try compile(#"\noindent\pdfstartlink attr{/F 4}user{"# + duplicate + #"}X\pdfendlink"#))
+    }
+
     func testReaderScalesEachEdgeAtFractionalMargins() throws {
         for percent in [80, 113, 200] {
             let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,

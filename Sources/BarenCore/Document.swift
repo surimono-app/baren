@@ -545,8 +545,12 @@ public enum Baren {
         }
         if let items = document.pdfOutlines { try PDFOutline.check(items, targets: shippedNames) }
         for page in document.pages {
-            for link in page.pdfLinks ?? [] where !shippedNames.contains(link.target) {
-                throw BarenError("Unresolved PDF link: \(link.target)")
+            for link in page.pdfLinks ?? [] {
+                if let uri = link.uri {
+                    guard link.target.isEmpty, PDFLinkAnnotation.validURI(uri) else { throw BarenError("Invalid PDF URI") }
+                } else if !shippedNames.contains(link.target) {
+                    throw BarenError("Unresolved PDF link: \(link.target)")
+                }
             }
             for run in page.runs {
                 guard let target = run.link, target.hasPrefix("#") else { continue }
