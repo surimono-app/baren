@@ -57,6 +57,10 @@ extension EngineJob {
 
     static let shipoutCountDefinitions = #"""
     \long\def\thetotalpages{\arabic{totalpages}}
+    \def\PreviousTotalPages{0}
+    \def\@abspage@last{1073741823}
+    \def\@kernel@before@begindocument{\baren@previouspages}
+    \def\@kernel@after@enddocument{\baren@predictlastpage}
     """#
 
     var shipoutRegister: Int { engineProfile.isJapanese ? 172 : 176 }

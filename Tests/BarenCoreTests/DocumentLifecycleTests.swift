@@ -32,6 +32,66 @@ final class DocumentLifecycleTests: XCTestCase {
     func testAppendedMaterialRetainsItsFollowingSpace() throws { try compare("appended-tail-spaces") }
     func testReplacementEntryCanReadACallerArgument() throws { try compare("entry-argument") }
 
+    func testPreviousTotalUsesThePriorAuxiliaryPassAndNotTheFolio() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter\pagestyle{empty}
+        \def\see#1{\typeout{PFX:#1/\PreviousTotalPages/\@abspage@last}}
+        \AtBeginDocument{\see{begin}}\AtEndDocument{\see{end}}
+        \AddToHook{enddocument/afterlastpage}{\see{last}}
+        \AddToHook{enddocument/afteraux}{\see{aux}}
+        \begin{document}\setcounter{page}{8}A\clearpage B\clearpage\end{document}
+        """#
+        func run(_ passes: Int) throws -> CompilationOutput {
+            try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], maxPasses: passes,
+                                     fontProfile: .computerModern)
+        }
+        let first = try run(1)
+        XCTAssertEqual(first.document.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:begin/0/1073741823", "PFX:end/0/1073741823", "PFX:last/0/3", "PFX:aux/0/2"
+        ])
+        XCTAssertEqual(first.auxiliary.files["main.aux"], "\\gdef \\@abspage@last{2}\n")
+        let stable = try run(4)
+        XCTAssertEqual(stable.auxiliary.status, .stable)
+        XCTAssertEqual(stable.auxiliary.passes, 2)
+        XCTAssertEqual(stable.document.messages.filter { $0.hasPrefix("PFX:") }, [
+            "PFX:begin/2/2", "PFX:end/2/2", "PFX:last/2/2", "PFX:aux/2/2"
+        ])
+    }
+
+    func testUnobservedTotalsAndEmptyJobsDoNotWriteTheKernelRecord() throws {
+        let ordinary = #"\documentclass{baren}\begin{document}A\end{document}"#
+        for old in [nil, "\\gdef \\@abspage@last{7}\n"] {
+            var files = ["main.tex": ordinary]
+            files["main.aux"] = old
+            let result = try Baren.compileProject(entry: "main.tex", files: files, maxPasses: 4)
+            XCTAssertEqual(result.auxiliary.passes, 1)
+            XCTAssertNil(result.auxiliary.files["main.aux"])
+        }
+        let empty = #"""
+        \documentclass{baren}\makeatletter
+        \AddToHook{enddocument/afteraux}{\typeout{PFX:zero/\PreviousTotalPages/\@abspage@last/\thetotalpages}}
+        \begin{document}\end{document}
+        """#
+        let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": empty], maxPasses: 4)
+        XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:zero/0/1/0"])
+        XCTAssertNil(result.auxiliary.files["main.aux"])
+    }
+
+    func testPreviousTotalObservedOnlyAfterAuxAndNoFiles() throws {
+        for files in [true, false] {
+            let input = #"""
+            \documentclass{baren}\makeatletter\#(files ? "" : #"\nofiles"#)
+            \AddToHook{enddocument/afteraux}{\typeout{PFX:\PreviousTotalPages}}
+            \begin{document}A\end{document}
+            """#
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": input],
+                                                  maxPasses: 4, fontProfile: .computerModern)
+            XCTAssertEqual(result.auxiliary.passes, files ? 2 : 1)
+            XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("PFX:") }, [files ? "PFX:1" : "PFX:0"])
+            XCTAssertEqual(result.auxiliary.files["main.aux"] != nil, files)
+        }
+    }
+
     func testEndHookCanScanAndReplayTheCheckAndAuxiliaryGroup() throws {
         // A class can delimit its arguments by these literal controls in
         // the same input as the hook. A deferred callback hides the tokens.

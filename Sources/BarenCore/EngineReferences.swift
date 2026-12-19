@@ -36,6 +36,8 @@ struct ReferenceState {
     var openedDocumentAuxiliary = false
     var customAuxiliaryWrites = false
     var writeEnabled = true
+    var observedLastPage = false
+    var pendingPhysicalPages: (count: Int64, mainStream: Bool)?
     var initialAux: String?
     var initialPartAux: [String: String] = [:]
 }
@@ -70,6 +72,66 @@ extension EngineJob {
     \long\def\@firstoffive#1#2#3#4#5{#1}
     \long\def\@secondoffive#1#2#3#4#5{#2}
     """#
+
+    // The format initializes the target to maxdimen. The auxiliary
+    // record replaces it with a decimal macro on subsequent runs.
+    static let unknownLastPage: Int64 = 1_073_741_823
+
+    func lastPhysicalPageTarget() throws -> Int64 {
+        guard case .macro(let macro)? = state.definitions[.control("@abspage@last")],
+              macro.prefix.isEmpty, macro.delimiters.isEmpty, !macro.body.isEmpty,
+              macro.body.count <= 10 else { throw fail("Invalid last physical page record") }
+        var value: Int64 = 0
+        for token in macro.body {
+            guard case .character(let digit, 12) = token.symbol, (48...57).contains(digit.value) else {
+                throw fail("Invalid last physical page number")
+            }
+            value = value * 10 + Int64(digit.value - 48)
+        }
+        guard value <= Self.unknownLastPage else { throw fail("Last physical page number out of range") }
+        return value
+    }
+
+    func loadPreviousTotalPages() throws {
+        let target = try lastPhysicalPageTarget()
+        if target != Self.unknownLastPage {
+            setTokenMacro("PreviousTotalPages", symbolList(String(target), point), global: true)
+        }
+    }
+
+    func predictLastPhysicalPage() throws {
+        guard try lastPhysicalPageTarget() == Self.unknownLastPage else { return }
+        try synchronizeOutputParameters()
+        let next = state.counts[shipoutRegister, default: 0] + 1
+        setTokenMacro("@abspage@last", symbolList(String(next), point), global: true)
+    }
+
+    func finishPhysicalPageRecord() throws {
+        let count = state.counts[shipoutRegister, default: 0]
+        guard refs.writeEnabled, count != 0 else { return }
+        let mainStream: Bool
+        if case .characterConstant(1)? = state.definitions[.control("@auxout")] {
+            mainStream = io.writers[1] == io.auxPath
+        } else { mainStream = false }
+        refs.pendingPhysicalPages = (count, mainStream)
+        try writePhysicalPageRecordIfNeeded()
+        // The kernel rereads the new global definition in the aux group,
+        // before enddocument/afteraux. PreviousTotalPages stays unchanged.
+        setTokenMacro("@abspage@last", symbolList(String(count), point), global: true)
+    }
+
+    func writePhysicalPageRecordIfNeeded() throws {
+        // Like the other format boilerplate, leave this line out of the
+        // public auxiliary output unless a document observes it. A first
+        // use in an afteraux hook still participates in stabilization.
+        guard refs.observedLastPage, let record = refs.pendingPhysicalPages else { return }
+        guard record.mainStream else { throw fail("Redirected last-page auxiliary record is unsupported") }
+        let count = record.count
+        guard (1..<Self.unknownLastPage).contains(count) else { throw fail("Invalid physical page count") }
+        try appendOutput("\\gdef \\@abspage@last{\(count)}\n", to: io.auxPath)
+        refs.used = true
+        refs.pendingPhysicalPages = nil
+    }
 
     func beginReferences() throws {
         refs.openedDocumentAuxiliary = true

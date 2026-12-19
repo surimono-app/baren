@@ -21,7 +21,7 @@ extension EngineJob {
         "sqrt","root","of","sqrtsign","left","right","radical","vrule","lbrace","rbrace","lfloor","rfloor","lceil","rceil",
         "langle","rangle","vert","Vert","|","backslash",
         "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@beginfound","baren@readfound","baren@endfound","baren@packageinput","baren@freezeinput","baren@restoreinput","baren@runfileafter","baren@runtoplevelfileafter","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
-        "baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
+        "baren@previouspages","baren@predictlastpage","baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
         "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@checkfloatquota","baren@float","baren@spanningfloat","baren@endfloatbody","baren@endfloatinner","baren@nofloatregister","baren@packfloat","baren@checklargefloat","baren@finishspan","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
         "errmessage","escapechar","begingroup","endgroup","bgroup","egroup","catcode","makeatletter","makeatother",
@@ -1457,6 +1457,7 @@ extension EngineJob {
             assign(.control("if@noskipsec"), .alias(.control("iffalse")), global: false)
             try push([controlToken("baren@begindocumentend")])
             try startDocumentHook(.begin)
+            try push([controlToken("@kernel@before@begindocument")])
             // A class may choose its body size only through this entry hook.
             // The built-in Baren profile has its own fixed defaults.
             let normal = controlToken("normalsize")
@@ -1471,11 +1472,14 @@ extension EngineJob {
                 try push([controlToken("normalfont")])
             }
             try beginReferences()
+        case "baren@previouspages": try loadPreviousTotalPages()
+        case "baren@predictlastpage": try predictLastPhysicalPage()
         case "baren@afterlastpage":
             flushText()
             try synchronizeFileIO()
             try useNamedHookOnce("enddocument/afterlastpage")
         case "baren@afteraux":
+            try finishPhysicalPageRecord()
             if refs.writeEnabled { io.writers.removeValue(forKey: 1) }
             try finishContents()
             didFinishContents = true
