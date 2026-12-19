@@ -36,18 +36,21 @@ final class BranchLiteralTests: XCTestCase {
         let command = token(.control("relax"))
         let mixed = short + Array(repeating: command, count: 100) + letters(64)
         let ninth = [marker, token(.character("9", 12))]
-        let scenarios: [([TeXToken], [[TeXToken]], Bool, Bool, Int)] = [
-            (mixed, [], false, false, 4 + 63),
-            (short, [nested], false, false, 4),
-            (long, [], false, false, 0),
-            (short + first + short, [nested], true, false, 4 + 4),
-            (first + short + second + short + first, [nested, []], false, false, 4 + 4),
-            (first + long + second + long + first, [[], nested], false, true, 0),
-            ([marker, marker] + long + first + first + long, [nested], false, true, 0),
-            ([marker, marker] + short, [], false, false, 4),
-            (short + ninth + short, Array(repeating: [], count: 8) + [nested], true, false, 4 + 4)
+        // Index coverage is independent of the number of reads when
+        // the same characters are scanned without an index.
+        let scenarios: [([TeXToken], [[TeXToken]], Bool, Bool, Int, Int, Int)] = [
+            (mixed, [], false, false, 4 + 63, 103, 103),
+            (short, [nested], false, false, 4, 2, 2),
+            (long, [], false, false, 0, 2, 2),
+            (short + first + short, [nested], true, false, 4 + 4, 6, 6),
+            // The empty argument separates two proofs but no actual characters.
+            (first + short + second + short + first, [nested, []], false, false, 4 + 4, 9, 8),
+            (first + long + second + long + first, [[], nested], false, true, 0, 6, 6),
+            ([marker, marker] + long + first + first + long, [nested], false, true, 0, 10, 10),
+            ([marker, marker] + short, [], false, false, 4, 3, 3),
+            (short + ninth + short, Array(repeating: [], count: 8) + [nested], true, false, 4 + 4, 6, 6)
         ]
-        for (body, args, splice, segmented, saved) in scenarios {
+        for (body, args, splice, segmented, saved, reads, flatReads) in scenarios {
             let fast = try prepared(body + [end, token(.control("tail"))], args)
             let frame = try XCTUnwrap(fast.frames.last)
             XCTAssertEqual(frame.borrowedTokens != nil, splice)
@@ -69,7 +72,8 @@ final class BranchLiteralTests: XCTestCase {
             XCTAssertTrue(fast.conditions.isEmpty)
             XCTAssertEqual(fast.point, flat.point)
             XCTAssertEqual(frame.cursor, flat.frames.last?.cursor)
-            XCTAssertEqual(fast.steps - before + saved, flat.steps)
+            XCTAssertEqual(fast.steps - before, reads)
+            XCTAssertEqual(flat.steps, flatReads)
             XCTAssertEqual(fast.cancellationCheckAt - fast.steps, flat.cancellationCheckAt - flat.steps)
             XCTAssertEqual(try fast.raw()?.symbol, .control("tail"))
         }
@@ -202,7 +206,24 @@ final class BranchLiteralTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(boundary.frames.last).endsOptionBody)
     }
 
-    func testShortOversizeAndFragmentedBodiesUseOrdinaryReads() throws {
+    func testUnindexedLiteralRunsStopOnEachTopLevelOrAndIgnoreNestedOnes() throws {
+        let engine = job()
+        let branch = token(.control("or"), 27)
+        let inner = token(.control("ifcase"), 19)
+        let body = letters(5) + [inner] + letters(8) + [branch, end, branch]
+        let tail = letters(11) + [branch, token(.control("tail")), end]
+        engine.frames = [TeXFrame(body + tail)]
+        _ = try engine.beginCondition(type: 16)
+        engine.cancellationCheckAt = 2
+        try engine.skipBranch(stopAtElse: true, branchesToSkip: 2)
+        XCTAssertEqual(engine.steps, 8)
+        XCTAssertEqual(engine.frames.last?.cursor, body.count + 12)
+        XCTAssertEqual(engine.point, branch.point)
+        XCTAssertEqual(engine.conditions.count, 1)
+        XCTAssertEqual(try engine.raw()?.symbol, .control("tail"))
+    }
+
+    func testShortOversizeAndFragmentedBodiesUseBoundedReads() throws {
         for n in [3, 4, 64, 65, 67, 8000] {
             XCTAssertEqual(try index(letters(n)), (4...64).contains(n) ? [0: n] : nil)
         }
@@ -223,8 +244,9 @@ final class BranchLiteralTests: XCTestCase {
         let start = engine.steps
         try engine.skipBranch(stopAtElse: true)
         // The separate name table retains the first 64 four-token runs.
-        // The last run and all 65 separators still use ordinary reads.
-        XCTAssertEqual(engine.steps - start, body.count + 1 - 64 * 3)
+        // The final unindexed run also costs one step. All 65
+        // control sequences and the closing fi remain separate.
+        XCTAssertEqual(engine.steps - start, 65 * 2 + 1)
     }
 
     func testBoundedJumpsKeepStepAndAllocationLimitsAndLastSourcePosition() throws {
@@ -250,7 +272,12 @@ final class BranchLiteralTests: XCTestCase {
             for distance in [1, 2, length - 1, length, length + 1, length + 2, 70, 1024] {
                 let fast = try prepared(body)
                 let ordinary = job()
-                ordinary.frames = [TeXFrame(body)]
+                // Disable unindexed batching in the reference list only.
+                ordinary.frames = [TeXFrame(body.map { token in
+                    var copy = token
+                    if copy.indexableASCII != nil { copy.protected = true }
+                    return copy
+                })]
                 _ = try ordinary.beginCondition(type: 0)
                 for engine in [fast, ordinary] {
                     engine.cancellationCheckAt = engine.steps + distance
@@ -263,6 +290,49 @@ final class BranchLiteralTests: XCTestCase {
                 XCTAssertEqual(fast.point, ordinary.point)
             }
         }
+    }
+
+    func testUnindexedReadersRetainThePreciseLimitAndInteriorCancellationPoint() async throws {
+        for name in [false, true] {
+            let engine = job()
+            let body = letters(ExecutionSteps.pollInterval + 6)
+            engine.frames = [TeXFrame(body + [name ? token(.control("endcsname")) : end])]
+            if !name { _ = try engine.beginCondition(type: 0) }
+            engine.steps = EngineJob.baseStepLimit - 4
+            engine.cancellationCheckAt = Int.max
+            XCTAssertThrowsError(try Self.scan(engine, name: name)) {
+                XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(engine.steps, EngineJob.baseStepLimit)
+            XCTAssertEqual(engine.point, body[2].point)
+            XCTAssertEqual(engine.frames.last?.cursor, 3)
+            XCTAssertEqual(engine.csNameDepth, 0)
+            XCTAssertEqual(engine.restrictedScanDepth, 0)
+
+            let task = Task.detached {
+                let cancelled = EngineJob(project: .memory(["main.tex": .text("")]))
+                cancelled.frames = [TeXFrame(body)]
+                if !name { _ = try cancelled.beginCondition(type: 0) }
+                cancelled.cancellationCheckAt = 4
+                withUnsafeCurrentTask { $0?.cancel() }
+                do {
+                    try Self.scan(cancelled, name: name)
+                    XCTFail("Cancelled literal scan completed")
+                } catch is CancellationError {
+                    XCTAssertEqual(cancelled.steps, 4)
+                    XCTAssertEqual(cancelled.point, body[2].point)
+                    XCTAssertEqual(cancelled.frames.last?.cursor, 3)
+                    XCTAssertEqual(cancelled.csNameDepth, 0)
+                    XCTAssertEqual(cancelled.restrictedScanDepth, 0)
+                }
+            }
+            try await task.value
+        }
+    }
+
+    private static func scan(_ engine: EngineJob, name: Bool) throws {
+        if name { _ = try engine.scanControlName(deferBranchAt: nil) }
+        else { try engine.skipBranch(stopAtElse: true) }
     }
 
     func testDeadlineIsCheckedBeforeTakingAJump() throws {

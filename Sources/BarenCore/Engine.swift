@@ -2326,6 +2326,11 @@ final class EngineJob {
                 execution.preservePollDistance(afterReading: count)
                 continue
             }
+            // Without an index we can still read a bounded ASCII run.
+            // Expansion and the terminator stay on the live reader.
+            if let frame = frames.last, try takeLiteralASCII(frame, append: { _, byte in
+                name.unicodeScalars.append(Unicode.Scalar(byte))
+            }) { continue }
             let token = try take("endcsname")
             if primitiveName(token) == "endcsname" { break }
             if try expandOne(token, deferBranchAt: depth) { continue }
@@ -2377,6 +2382,9 @@ final class EngineJob {
                 point = frame.token(at: frame.cursor - 1).point
                 continue
             }
+            // Literal characters have no conditional meaning. Leave all
+            // control sequences (including live aliases) for the branch probe.
+            if let frame = frames.last, try takeLiteralASCII(frame, append: { _, _ in }) { continue }
             let t = try take("end of conditional from " + branchOrigin.file + ":" + String(branchOrigin.line))
             if let name = primitiveName(t), conditionalCode(name) != nil {
                 nesting += 1
