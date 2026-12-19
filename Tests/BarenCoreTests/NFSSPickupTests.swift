@@ -3355,6 +3355,59 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testMathSizeLookupLeavesTheCurrentTextFontVisibleToPickup() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \font\largeface=cmr10 at 12pt \font\smallface=cmr10 at 8pt
+        \newcount\picks
+        \begin{document}\noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup
+          \ifnum\fontdimen6\font>700000 \global\advance\picks1\relax\fi
+          \typeout{PU:\fontname\font/\number\fontdimen6\font/\expandafter\fontname\font@name}\endgroup}%
+        {\largeface{\boldmath $x$} $y$}%
+        {\smallface{\boldmath $x$} $y$}%
+        \let\pickup@font\original
+        \typeout{END:\the\picks/\fontname\font/\f@size}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            let trace = doc.messages.filter { $0.hasPrefix("PU:") }
+            XCTAssertEqual(trace.count, 48)
+            XCTAssertTrue(trace.prefix(24).allSatisfy { $0.hasPrefix("PU:cmr10 at 12.0pt/786434/") })
+            XCTAssertTrue(trace.suffix(24).allSatisfy { $0.hasPrefix("PU:cmr10 at 8.0pt/524289/") })
+            XCTAssertEqual(trace.first, "PU:cmr10 at 12.0pt/786434/cmbx10")
+            XCTAssertEqual(trace.last, "PU:cmr10 at 8.0pt/524289/cmex10")
+            XCTAssertTrue(doc.messages.contains("END:24/cmr10/10"))
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.texFont), ["cmmi10", "cmr7", "cmmib10", "cmmi10", "cmmib10", "cmmi10"])
+            XCTAssertEqual(runs.map(\.sizeSP), [655360, 458752, 655360, 655360, 655360, 655360])
+        }
+    }
+
+    func testUnselectedTextSizeStillChoosesTheNewMathRegisters() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \begin{document}\noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup
+          \typeout{PU:\fontname\font/\number\fontdimen6\font/\f@size/\expandafter\fontname\font@name}\endgroup}%
+        {\fontsize{12}{14}$y$}%
+        \let\pickup@font\original
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            let trace = doc.messages.filter { $0.hasPrefix("PU:") }
+            XCTAssertEqual(trace.count, 12)
+            XCTAssertTrue(trace.allSatisfy { $0.hasPrefix("PU:cmr10/655361/12/") })
+            XCTAssertEqual(trace.prefix(3), ["PU:cmr10/655361/12/cmr12",
+                                            "PU:cmr10/655361/12/cmr8", "PU:cmr10/655361/12/cmr6"])
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.texFont), ["cmmi10", "cmr7", "cmmi12"])
+            XCTAssertEqual(runs.map(\.sizeSP), [655360, 458752, 786432])
+        }
+    }
+
     func testVersionSwitchKeepsTheOriginalProgramOrderForAnAllocatedAlphabet() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
