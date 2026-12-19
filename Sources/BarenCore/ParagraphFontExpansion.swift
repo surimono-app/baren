@@ -92,7 +92,7 @@ struct ParagraphFontExpansion {
                 if index < packedUntil { line.append(nil); continue }
                 if fragment.isRule || fragment.isFixedParagraphSpacing { line.append(nil); continue }
                 if let math = fragment.fixedInlineMath {
-                    for run in math.runs where !run.packedSmallCaps {
+                    for run in math.runs where !run.packedPSNFSSText {
                         if let name = run.texFont, table.fonts[FontInstance(name: name, size: run.sizeSP)] != nil {
                             throw EngineDiagnostic(point: fragment.source, reason: "Font expansion of math symbols is unsupported")
                         }

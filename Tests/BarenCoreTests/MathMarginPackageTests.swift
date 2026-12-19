@@ -214,6 +214,51 @@ final class MathMarginPackageTests: XCTestCase {
         try check(#"A $\hat{\mathord{x^2}}^2$"#, offsets: [-81920, 2261263, 2090824, 2465380, 2759383])
     }
 
+    func testPackedUprightWordInsideInlineMathDoesNotExpandWithTheLine() throws {
+        func setup(_ face: String, first: Int = 97, last: Int = 120) -> String {
+            #"\font\F=\#(face) at 10pt \lpcode\F\#(first)=125 \rpcode\F\#(last)=200 \pdffontexpand\F 20 20 1 autoexpand\relax"#
+        }
+        let palatino = setup("pplr8t")
+        try check(#"$\mbox{\F argmax}$ A."#, offsets: [-81920, 245760, 492831, 857207, 1435887, 1763567, 2383324, 2828970],
+                  extraCodes: palatino)
+        try check(#"A $\mbox{\F argmax}$"#, offsets: [-81920, 831009, 1158689, 1405760, 1770136, 2348816, 2676496],
+                  extraCodes: palatino)
+        try check(#"A $z=\mbox{\F argmax}_{R\in K}$"#,
+                  offsets: [-81920, 1643163, 2373858, -81920, 245760, 492831, 857207, 1435887, 1763567,
+                            2101727, 2498881, 2852048], extraCodes: palatino)
+        try check(#"$\mbox{\F argmax}$ A."#, offsets: [-81920, 245760, 500688, 865064, 1447672, 1775352, 2383324, 2828970],
+                  extraCodes: setup("pplb8t"))
+        try check(#"$\mbox{\F argmax}$ A."#, offsets: [-81920, 209056, 415496, 743176, 1253039, 1544015, 2383324, 2828970],
+                  extraCodes: setup("ptmr8t"))
+        try check(#"A $\mbox{\F AVa}$"#, offsets: [-81920, 1895953, 2274097, 2686976],
+                  extraCodes: setup("ptmb8t", first: 65, last: 97))
+        for body in [#"arg\kern0pt max"#, #"arg max"#, #"\hbox{argmax}"#, #"argmax\kern1pt"#] {
+            XCTAssertThrowsError(try check(#"A $\mbox{\F \#(body)}$"#, offsets: [], extraCodes: palatino)) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+            }
+        }
+    }
+
+    func testPackedUprightEdgesUseTheLigatureSlotAndTheSelectedFace() throws {
+        let codes = #"\font\F=pplr8t at 10pt \lpcode\F28=260 \rpcode\F28=311 \lpcode\F30=240 \pdffontexpand\F 20 20 1 autoexpand\relax"#
+        try check(#"$\mbox{\F fix}$ A."#, offsets: [-170394, 226094, 2383324, 2828970], extraCodes: codes)
+        try check(#"A $\mbox{\F fi}$"#, offsets: [-81920, 2690913], extraCodes: codes)
+        try check(#"$\mbox{\F ffi}$ A."#, offsets: [-157286, 2383324, 2828970], extraCodes: codes)
+        let groups = String(repeating: #"{\mbox{\F argmax}}"#, count: 4)
+        for (face, offsets) in [
+            ("ptmr8t", [Int64(-81920), 1061041, 1352017, 1558457, 1886137, 2396000, 2686976]),
+            ("pplb8t", [Int64(-81920), 829704, 1157384, 1412312, 1776688, 2359296, 2686976])
+        ] {
+            let word = #"\font\F=\#(face) at 10pt \rpcode\F120=200 \pdffontexpand\F 20 20 1 autoexpand\relax"#
+            try check(#"A $\mbox{\F argmax}$"#, offsets: offsets, extraCodes: word)
+            try check(#"A $\mathchoice\#(groups)$"#, offsets: offsets, extraCodes: word)
+        }
+        XCTAssertThrowsError(try check(#"A $\mbox{\F arg\G max}$"#, offsets: [],
+                                       extraCodes: codes + #" \font\G=pplb8t at 10pt"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+        }
+    }
+
     func testSmallCapsHboxRetainsBothEdgeCodesButNotTheOuterExpansionRate() throws {
         func setup(_ face: String) -> String {
             #"\font\F=\#(face) at 10pt \lpcode\F99=125 \rpcode\F112=200 \pdffontexpand\F 20 20 1 autoexpand\relax"#
