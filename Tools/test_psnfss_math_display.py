@@ -2,6 +2,9 @@
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -38,6 +41,42 @@ class MathDisplayTests(unittest.TestCase):
         scale = 1509939 / ONE
         self.assertEqual(glyph.parts, [("ink", (scale, 0, .167 * scale, scale, -250, 0))])
         self.assertEqual(glyph.width, 500)
+
+    def test_cli_does_not_overwrite_catalog_or_accept_duplicate_options(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, font = root / "input.json", root / "font.json"
+            source.write_text("{}", encoding="utf-8")
+            font.write_bytes(b"untouched")
+            command = [sys.executable, Path(__file__).with_name("render_pages.py"), source, "-o"]
+            option = ["--psnfss-math-catalog", font]
+            for args, diagnostic in [
+                ([font, *option], "PSNFSS math catalog and output refer to the same file"),
+                ([root / "out.html", *option, *option], "Supply one --psnfss-math-catalog"),
+            ]:
+                result = subprocess.run(command + args, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(diagnostic, result.stderr)
+                self.assertEqual(font.read_bytes(), b"untouched")
+
+    def test_export_requires_caller_selected_display_data(self):
+        from render_pages import export
+        run = {"texFont": "zptmcm7v", "texSlot": 88, "text": "∑"}
+        doc = {"version": 1, "units": "sp", "pages": [{"runs": [run]}], "psnfss_math_catalog": __file__}
+        with self.assertRaisesRegex(ValueError, "PSNFSS math display catalog required"):
+            export(doc)
+        with self.assertRaisesRegex(ValueError, "Unexpected PSNFSS math"):
+            export(doc, psnfss_math_catalog=__file__)
+        face = {"paths": [None] * 88 + ["M0 0"], "slots": [{}] * 89}
+        with patch("psnfss_math_catalog.load_catalog", return_value={
+                "faces": {"zptmcm7v": face, "zptmcm7t": face}, "notice": "local math notice"}):
+            html = export(doc, psnfss_math_catalog="demo")
+            self.assertIn("local math notice", html)
+            self.assertNotIn("zptmcm7t", html)
+            for bad in [87, 256, -1, True, None, "88"]:
+                run["texSlot"] = bad
+                with self.assertRaisesRegex(ValueError, "Unavailable PSNFSS math display slot"):
+                    export(doc, psnfss_math_catalog="demo")
 
     def test_rejects_unrecognized_catalog_before_json(self):
         with patch("psnfss_math_catalog.json.loads") as decoder:

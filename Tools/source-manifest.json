@@ -874,8 +874,8 @@
     },
     {
       "path": "Notices/PSNFSS-Times/Original-PSNFSS.md",
-      "bytes": 2991,
-      "sha256": "09bd5a6861e04467a0fc2164c467e07d5f48bae9650285c3035b0885b3d352b8",
+      "bytes": 3735,
+      "sha256": "a76d15cddb768e3328435256943ef551ec80b46df8211fc39d571a41521f58b4",
       "mode": "100644"
     },
     {
@@ -39640,8 +39640,8 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 14285,
-      "sha256": "d2e84e5e4a5966e8f44f820d603008b5e856cbb24b830a8983d3ee197e35ab7f",
+      "bytes": 15000,
+      "sha256": "fd59ee0219f98c457ec01b5e8565322e77cbb2f362813a9ef8e29b3c0fa71e5e",
       "mode": "100755"
     },
     {
@@ -39688,8 +39688,8 @@
     },
     {
       "path": "Tools/render_pages.py",
-      "bytes": 8974,
-      "sha256": "80b8bab1084794edbdf197607804dc57d04c6057e6ade939a3ef5a0a0da1d5c4",
+      "bytes": 10059,
+      "sha256": "b1d76e882f6341ac9815f81e406f9729a766e40656722a77bcd943c9e4487f79",
       "mode": "100644"
     },
     {
@@ -39880,8 +39880,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 66515,
-      "sha256": "dd0be08c8808f99de899ce43437e0b40379cac61c0c9d314b7b34a5f49ec8eea",
+      "bytes": 69123,
+      "sha256": "f0cf6a5c40d7eae50dd3123d1ec9768e4cf5204216ff9daf5322dd6b3ce7c807",
       "mode": "100644"
     },
     {
@@ -39904,8 +39904,8 @@
     },
     {
       "path": "Tools/test_psnfss_math_display.py",
-      "bytes": 5646,
-      "sha256": "0de875702ecfaa448cdaee9902ffda440788784c910f2c5389bc11e65a25584c",
+      "bytes": 7865,
+      "sha256": "1f3ea78719505b0c238735363c0cff4bd5525d60dc85593235f0c24fa68e6bc6",
       "mode": "100644"
     },
     {

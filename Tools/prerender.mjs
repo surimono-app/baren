@@ -66,14 +66,24 @@ class Element {
   }
 }
 
-async function readNewTX(path) {
+const localCatalogs = [{
+  option: "newTXCatalog", flag: "--newtx-catalog", label: "NewTX", notice: "Notices/NewTX.md",
+  accepts: name => /^(?:ntx|rm-qhv|ts1-qtm)/.test(name),
+  digests: new Map([
+    [3861655, "16abd3b07ded490b9af9abbad05fa4a0cd0b44ed1b47043580e050ad31945ddb"],
+    [3136599, "b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b"],
+  ]),
+}, {
+  option: "psnfssMathCatalog", flag: "--psnfss-math-catalog", label: "PSNFSS math",
+  notice: "Notices/PSNFSS-Times/Original-PSNFSS.md",
+  accepts: name => /^zptmcm7[tmyv]$/.test(name),
+  digests: new Map([[506183, "cfd59309772dc81445039ba621a50fb6f92de5d82cc2037cd59427601cc37856"]]),
+}];
+
+async function readLocal(path, {digests, label, notice}) {
   // Read at most one extra byte. The path must come from the caller, never
   // from manuscript data or font scripts in a previously exported page.
   const file = await open(path, "r");
-  const digests = new Map([
-    [3861655, "16abd3b07ded490b9af9abbad05fa4a0cd0b44ed1b47043580e050ad31945ddb"],
-    [3136599, "b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b"],
-  ]);
   const length = Math.max(...digests.keys());
   const data = Buffer.alloc(length + 1);
   let total = 0;
@@ -88,17 +98,17 @@ async function readNewTX(path) {
   }
   const bytes = data.subarray(0, total);
   if (!digests.has(total) || createHash("sha256").update(bytes).digest("hex") !== digests.get(total)) {
-    throw new Error("Unexpected NewTX display catalog. See Notices/NewTX.md");
+    throw new Error("Unexpected " + label + " display catalog. See " + notice);
   }
   return JSON.parse(bytes.toString("utf8"));
 }
 
-function addNewTX(cm, document, physicalFonts, catalog) {
-  const local = [...physicalFonts].filter(name => /^(?:ntx|rm-qhv|ts1-qtm)/.test(name));
+function addLocal(cm, document, physicalFonts, catalog, {accepts, label, notice}) {
+  const local = [...physicalFonts].filter(accepts);
   if (!local.length) return "";
-  if (!catalog) throw new Error("NewTX display catalog required. See Notices/NewTX.md");
+  if (!catalog) throw new Error(label + " display catalog required. See " + notice);
   for (const name of local) {
-    if (!Object.hasOwn(catalog.faces, name)) throw new Error("Missing NewTX display face " + name);
+    if (!Object.hasOwn(catalog.faces, name)) throw new Error("Missing " + label + " display face " + name);
     cm[name] = catalog.faces[name];
     physicalFonts.delete(name);
   }
@@ -108,7 +118,7 @@ function addNewTX(cm, document, physicalFonts, catalog) {
       const face = catalog.faces[texFont];
       if (!Number.isInteger(texSlot) || texSlot < 0 || texSlot >= face.paths.length ||
           face.paths[texSlot] == null || (!face.paths[texSlot] && !Object.hasOwn(face.slots[texSlot], text))) {
-        throw new Error("Unavailable NewTX display slot in " + texFont);
+        throw new Error("Unavailable " + label + " display slot in " + texFont);
       }
     }
   }
@@ -145,8 +155,12 @@ export async function prerenderHTML(inputHTML, options = {}) {
   if (physicalFonts.delete("txsy")) {
     cm.txsy = JSON.parse(await readFile(new URL("BarenTXRing.json", resources), "utf8"));
   }
-  const local = options.newTXCatalog == null ? null : await readNewTX(options.newTXCatalog);
-  let notices = license + addNewTX(cm, pageDocument, physicalFonts, local);
+  let notices = license;
+  for (const spec of localCatalogs) {
+    const path = options[spec.option];
+    const catalog = path == null ? null : await readLocal(path, spec);
+    notices += addLocal(cm, pageDocument, physicalFonts, catalog, spec);
+  }
   const isDvips = name => name === "phvb" || name === "ptmb";
   const isPSCompanion = name => /^(?:pcr|ptm).*8c$/.test(name);
   for (const [file, notice, accepts] of [
@@ -240,13 +254,16 @@ export async function prerenderHTML(inputHTML, options = {}) {
 
 async function main(args) {
   const options = {};
-  const usage = "Usage: node Tools/prerender.mjs INPUT.html -o OUTPUT.html [--bitmap-origin metafont|dvipdfmx] [--newtx-catalog FILE]";
+  const usage = "Usage: node Tools/prerender.mjs INPUT.html -o OUTPUT.html [--bitmap-origin metafont|dvipdfmx] [--newtx-catalog FILE] [--psnfss-math-catalog FILE]";
   if (args.length < 3 || args[1] !== "-o") throw new Error(usage);
   for (let i = 3; i < args.length; i += 2) {
     if (!args[i + 1]) throw new Error(usage);
     if (args[i] === "--bitmap-origin" && options.bitmapOrigin == null) options.bitmapOrigin = args[i + 1];
-    else if (args[i] === "--newtx-catalog" && options.newTXCatalog == null) options.newTXCatalog = args[i + 1];
-    else throw new Error(usage);
+    else {
+      const spec = localCatalogs.find(item => item.flag === args[i]);
+      if (!spec || options[spec.option] != null) throw new Error(usage);
+      options[spec.option] = args[i + 1];
+    }
   }
   const [source, , target] = args;
   const existing = await stat(target).catch(err => {
@@ -257,10 +274,11 @@ async function main(args) {
   if (existing && existing.ino === input.ino && existing.dev === input.dev) {
     throw new Error("Input and output refer to the same file");
   }
-  if (existing && options.newTXCatalog) {
-    const sourceFont = await stat(options.newTXCatalog);
+  for (const {option, label} of localCatalogs) {
+    if (!existing || !options[option]) continue;
+    const sourceFont = await stat(options[option]);
     if (sourceFont.ino === existing.ino && sourceFont.dev === existing.dev) {
-      throw new Error("NewTX catalog and output refer to the same file");
+      throw new Error(label + " catalog and output refer to the same file");
     }
   }
   const result = await prerenderHTML(await readFile(source, "utf8"), options);
