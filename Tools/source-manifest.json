@@ -2122,8 +2122,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 42299,
-      "sha256": "5e900c505040d486b0da3c97f0d9fca160d1fee069d0d7dcebeb0d91809d4d70",
+      "bytes": 42748,
+      "sha256": "571a502cfc5841d1b4dec06d55e33d862651177f7c6e019e336f4bd37a00acb7",
       "mode": "100644"
     },
     {
@@ -2728,8 +2728,8 @@
     },
     {
       "path": "Sources/BarenCore/HorizontalMaterial.swift",
-      "bytes": 14261,
-      "sha256": "9ce38687d96d7ad1e1730ead3ed70d6148f35dfe1b5d89b47c0f958d04f9d601",
+      "bytes": 14298,
+      "sha256": "4632f98747965c3854c7c38a87122468435883de678cf106e1e5a4533d3f5d13",
       "mode": "100644"
     },
     {
@@ -2926,8 +2926,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 399767,
-      "sha256": "40eef05b9e2bc810578543cd15a8af4817eb658379e8e998951f9e5231f72dfa",
+      "bytes": 400008,
+      "sha256": "1ae44e7a8f3a69850b55e1e25ebb8dc32e3c20fbd93193268bb38f693ac9270a",
       "mode": "100644"
     },
     {
@@ -2968,8 +2968,8 @@
     },
     {
       "path": "Sources/BarenCore/Math.swift",
-      "bytes": 13025,
-      "sha256": "d9ed39886e764458c20b732d4cb74258a5d5cb7e906846e1172905e3c49a6275",
+      "bytes": 13059,
+      "sha256": "342c65f35f0f82ec5dae0442b3652f8b8f65edbe14f506ce87976f22408ca1a5",
       "mode": "100644"
     },
     {
@@ -5662,8 +5662,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanMarginEdges.swift",
-      "bytes": 5533,
-      "sha256": "a103286d2c40b10cef579886ea3ba7cb802803f95cae0fbf0c918d10f7bd0864",
+      "bytes": 5577,
+      "sha256": "222b691ac7ceb870bef70fd8f361134ece73a13e74714e7701dd231f114bb578",
       "mode": "100644"
     },
     {
@@ -7360,8 +7360,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 60872,
-      "sha256": "ce2d2444ce7b32c253e411bad96202e43f8f5487e52d17ea356363395eca2ab0",
+      "bytes": 63296,
+      "sha256": "e27087f6fb81230c165a3ef9c73cb43b26ccbd3f59b4f503d79ad6bc5265053d",
       "mode": "100644"
     },
     {

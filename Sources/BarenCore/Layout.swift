@@ -1939,7 +1939,8 @@ struct ParagraphLayout {
             try registerMathDestinations(segment.box, at: point)
             appendFormulaBox(segment.box, opening: opening, closing: closing, at: point,
                              discardableTail: !segment.hasNucleus && canDiscard, sealed: !inParagraph,
-                             singleCharacter: segment.singleCharacter)
+                             singleCharacter: segment.singleCharacter,
+                             verticalBox: parameters.isSoleVerticalBox && segments.count == 1)
             if segment.penalty != nil || segment.discretionary != nil {
                 word.breakPenalty = segment.penalty ?? 0
                 word.discretionary = segment.discretionary
@@ -1950,10 +1951,12 @@ struct ParagraphLayout {
     }
 
     private mutating func appendFormulaBox(_ box: MathBox, opening: Int64, closing: Int64, at point: SourcePoint,
-                                           discardableTail: Bool, sealed: Bool, singleCharacter: Bool) {
+                                           discardableTail: Bool, sealed: Bool, singleCharacter: Bool,
+                                           verticalBox: Bool) {
         let width = box.widthSP + opening + closing
         let formula = InlineFormula(box, surround: opening, closingSurround: sealed ? 0 : closing, discardableTail: discardableTail)
-        word.fragments.append(Fragment(isInlineMathBoundary: true, singleMathCharacter: singleCharacter,
+        word.fragments.append(Fragment(isInlineMathBoundary: true, isPackedVerticalMath: sealed && verticalBox,
+                                       singleMathCharacter: singleCharacter,
                                        formula: formula, text: "", source: point,
                                        link: nil, size: size, width: width))
         word.width += width

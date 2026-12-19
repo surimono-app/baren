@@ -353,6 +353,44 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testSingleVerticalMathBoxStopsPackedMarginSearch() throws {
+        // DVI offsets in a packed text wrapper. The empty strut also
+        // stops the search, whereas a zero-width math shift alone cannot.
+        let cases: [(String, [Int64])] = [
+            (#"\hbox{$\vcenter{\hbox{C.}}$A} B."#, [0, 473_316, 655_361, 1_831_183, 2_304_682]),
+            (#"A \hbox{B.$\vcenter{\hbox{C.}}$}"#, [-81_920, 1_057_675, 1_521_890, 1_703_935, 2_177_251]),
+            (#"\hbox{$\vbox{\hbox{C.}}$}A B."#, [0, 473_316, 655_361, 1_831_183, 2_304_682]),
+            (#"\hbox{\setbox8=\vbox{\hbox{C.}}$\copy8$}A B."#, [0, 473_316, 655_361, 1_831_183, 2_304_682]),
+            (#"A B.\hbox{$\vtop{\hbox{C.}}$}"#, [-81_920, 1_044_750, 1_518_249, 1_703_935, 2_177_251]),
+            (#"\hbox{$\vbox to12pt{\vfil}$}A B."#, [0, 1_831_183, 2_304_682]),
+            (#"A B.\hbox{$\vbox{}$}"#, [-81_920, 1_700_111, 2_173_610])
+        ]
+        func measure(_ body: String, _ profile: BarenEngineProfile) throws -> [Int64] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \hsize=36pt \spaceskip=3pt plus 40pt minus 10pt \parfillskip=0pt \parindent=0pt
+            \lpcode\font65=125 \rpcode\font46=200 \lpcode\font67=300
+            \pdfprotrudechars=2 \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2
+            \noindent \#(body)\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": t1Probe],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            let origin = try XCTUnwrap(runs.last).xSP
+            return runs.dropLast().map { $0.xSP - origin }
+        }
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (body, expected) in cases { XCTAssertEqual(try measure(body, profile), expected, body) }
+            for other in [#"\hbox{C.}"#, #"x"#, #"x\vbox{}"#, #"\vbox{}^2"#,
+                          #"\vbox{}\vbox{}"#, #"\raise1pt\vbox{}"#] {
+                XCTAssertThrowsError(try measure(#"\hbox{$\#(other)$}A B."#, profile), other) {
+                    XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testCenteredVerticalBoxesKeepTheirInnerLineMargins() throws {
         // Fixed coordinates relative to the left margin in pdfTeX DVI.
         // The outer fil/fill glue must still move the box as a unit.

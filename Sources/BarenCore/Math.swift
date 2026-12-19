@@ -135,6 +135,7 @@ public struct MathParameters: Equatable, Sendable {
     var binaryOperatorPenalty: Int64 = 700
     var relationPenalty: Int64 = 500
     var capturedBoxes: [MathBox] = []
+    var isSoleVerticalBox = false
     var discretionaries: [DiscretionaryLists] = []
     var scannedGlues: [ScannedMathGlue] = []
     var deferredOperations: [DeferredMathOperation] = []
