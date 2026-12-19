@@ -5718,12 +5718,16 @@ struct ParagraphLayout {
                                             lineMeasure: LineMeasure, packedRaw: ParagraphWord?,
                                             penalty: Int64, lineCount: Int) throws {
         if let capture {
+            let final = line.selected.range.upperBound == words.count
+            let kerns = ParagraphMarginKerns(line.selected.margins,
+                                              finalFill: final ? paragraphParameters.lineSettings.lastLineFill : TeXGlue())
             switch capture.destination {
             case .packed:
                 guard packedParagraph != nil else { throw BarenError("Missing paragraph for a packed line") }
                 // Append in place so prior lines are not copied for each new line.
                 let lineSize = textFaces.active.size
-                packedParagraph?.append(capture.word, raw: packedRaw, precedingPenalty: penalty,
+                packedParagraph?.append(capture.word, raw: packedRaw, marginKerns: kerns,
+                                        precedingPenalty: penalty,
                                         measure: lineMeasure, height: line.height, depth: line.depth, size: lineSize)
             case .native(let origin):
                 let actualMeasure = flushingOuterVerticalBox
@@ -5731,6 +5735,7 @@ struct ParagraphLayout {
                 try deliverNativeLine(capture.word, originX: origin, measure: actualMeasure,
                                       height: line.height, depth: line.depth, penalty: penalty,
                                       raw: line.selected.margins == nil ? nativeOuterBoxRaw : nil,
+                                      marginKerns: kerns,
                                       source: line.source)
             }
         }
@@ -6247,6 +6252,7 @@ extension ParagraphLayout {
 
     private mutating func deliverNativeLine(_ original: ParagraphWord, originX: Int64, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: ParagraphWord? = nil,
+                                            marginKerns: ParagraphMarginKerns? = nil,
                                             source fallbackSource: SourcePoint? = nil,
                                             displayBaseline: Int64? = nil) throws {
         guard capturesNativeLines else { return }
@@ -6297,7 +6303,8 @@ extension ParagraphLayout {
                 destination.storedFragmentCount += retainedFragments
                 return StoredHorizontalBox(id: id, material: id, writes: writes,
                     rawWrites: raw?.fragments.flatMap(\.deferredOperationIDs) ?? [],
-                    precedingPenalty: penalty, width: line.width, height: height, depth: depth)
+                    marginKerns: marginKerns, precedingPenalty: penalty,
+                    width: line.width, height: height, depth: depth)
             }
         if captureNativeColumnLines != nil { nativeColumnLines.append(packet) }
         if recordsNativeColumnNodes {

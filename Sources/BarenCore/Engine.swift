@@ -1990,6 +1990,14 @@ final class EngineJob {
             try push(symbolList(String(status), p)); return true
         case "pdflastmatch" where engineProfile.usesPDFTeXPrimitives:
             try push(pdfMatchTokens(at: p, deferBranchAt: depth)); return true
+        case "leftmarginkern" where supportsFontCharacterWidth, "rightmarginkern" where supportsFontCharacterWidth:
+            let index = try boxIndex(deferBranchAt: depth, inspecting: true)
+            guard let box = state.boxes[index], box.verticalList == nil else {
+                throw fail("Margin kern requires a nonvoid horizontal box", at: p)
+            }
+            let amount = (name == "leftmarginkern" ? box.marginKerns?.left : box.marginKerns?.right) ?? 0
+            try push(symbolList(amount == 0 ? "0pt" : printScaled(amount), p))
+            return true
         case "pdfstrcmp" where engineProfile.usesPDFTeXPrimitives:
             let lhs = try pdfStringOperand(deferBranchAt: depth)
             let rhs = try pdfStringOperand(deferBranchAt: depth)

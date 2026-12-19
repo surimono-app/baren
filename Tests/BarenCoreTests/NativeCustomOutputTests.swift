@@ -641,6 +641,27 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testOutputReadsMarginKernsFromLastBoxInThePage() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (fill, right) in [("0pt", "-2.0pt"), ("0pt plus 1fil", "0pt")] {
+                let source = #"""
+                \documentclass{probe}\makeatletter
+                \newtoks\SavedOutput\SavedOutput=\output
+                \output{\shipout\vbox{\unvbox255\setbox9=\lastbox
+                  \typeout{PFX:\leftmarginkern9/\rightmarginkern9}\box9}}
+                \begin{document}
+                \parfillskip=\#(fill) \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+                \noindent A B.\par\penalty-10020
+                \output\SavedOutput\end{document}
+                """#
+                let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                    maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:-1.25pt/" + right])
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB."])
+            }
+        }
+    }
+
     func testFirstUseOfATinyFontInsideCustomOutputRetainsTheDefaultHyphen() throws {
         let doc = try compile(#"\noindent A\newpage\noindent B"#, routine: #"""
         \setbox0=\hbox{\fontsize{5}{6}\selectfont\typeout{SLOT=\the\hyphenchar\font}X}%

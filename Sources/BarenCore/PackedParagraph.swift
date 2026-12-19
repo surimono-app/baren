@@ -7,6 +7,7 @@ struct PackedParagraph {
     struct Line {
         let packed: ParagraphWord
         let raw: ParagraphWord?
+        let marginKerns: ParagraphMarginKerns?
         let precedingPenalty: Int64
         let indent: Int64
 
@@ -15,7 +16,7 @@ struct PackedParagraph {
         func box(id: Int) -> StoredHorizontalBox {
             StoredHorizontalBox(id: id, material: id, writes: packed.fragments.flatMap(\.deferredOperationIDs),
                 rawWrites: raw?.fragments.flatMap(\.storedOperationIDs) ?? [],
-                precedingPenalty: precedingPenalty, trailingAdjustments: packed.verticalAdjustments,
+                marginKerns: marginKerns, precedingPenalty: precedingPenalty, trailingAdjustments: packed.verticalAdjustments,
                 placement: .paragraph(indent: indent), width: packed.width, height: packed.height, depth: packed.depth)
         }
     }
@@ -25,7 +26,8 @@ struct PackedParagraph {
 
     init(source: SourcePoint) { self.source = source }
 
-    mutating func append(_ content: ParagraphWord, raw: ParagraphWord?, precedingPenalty: Int64,
+    mutating func append(_ content: ParagraphWord, raw: ParagraphWord?, marginKerns: ParagraphMarginKerns? = nil,
+                         precedingPenalty: Int64,
                          measure: LineMeasure, height: Int64, depth: Int64, size: Int64) {
         var packed = content
         // The line's shape shifts the box in its parent. Neither the
@@ -38,6 +40,7 @@ struct PackedParagraph {
         packed.width = width
         packed.height = height
         packed.depth = depth
-        lines.append(Line(packed: packed, raw: raw, precedingPenalty: precedingPenalty, indent: measure.indentSP))
+        lines.append(Line(packed: packed, raw: raw, marginKerns: marginKerns,
+                          precedingPenalty: precedingPenalty, indent: measure.indentSP))
     }
 }
