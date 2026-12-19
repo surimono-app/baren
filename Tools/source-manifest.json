@@ -2728,8 +2728,8 @@
     },
     {
       "path": "Sources/BarenCore/HorizontalMaterial.swift",
-      "bytes": 14298,
-      "sha256": "4632f98747965c3854c7c38a87122468435883de678cf106e1e5a4533d3f5d13",
+      "bytes": 14335,
+      "sha256": "754b61e5e3d79b941a40b2ce23ade9cfa668d5bbd1d7b392be1f9d600a4fcf66",
       "mode": "100644"
     },
     {
@@ -2926,8 +2926,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 400008,
-      "sha256": "1ae44e7a8f3a69850b55e1e25ebb8dc32e3c20fbd93193268bb38f693ac9270a",
+      "bytes": 400036,
+      "sha256": "ff56542e91ce0ccf4f18ab457f6a0e4ea136de0c1cff92e9e27b8d0a1f2b8c9e",
       "mode": "100644"
     },
     {
@@ -5662,14 +5662,14 @@
     },
     {
       "path": "Sources/BarenCore/RomanMarginEdges.swift",
-      "bytes": 5577,
-      "sha256": "222b691ac7ceb870bef70fd8f361134ece73a13e74714e7701dd231f114bb578",
+      "bytes": 5646,
+      "sha256": "c7391133e29e1ffcdfd46ae210155db2bcb734661ce121d04bb43699aa9945a7",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/RomanParagraphMargins.swift",
-      "bytes": 13251,
-      "sha256": "2e8e9c104bce3a59e152dc308183da9be72bb66a893a6f0cd597573d09bd0287",
+      "bytes": 13618,
+      "sha256": "e1b9a3960877e25b3db78c7cb27b0d0e93ab85da30ff58026ead3ce32ebe9129",
       "mode": "100644"
     },
     {
@@ -5842,8 +5842,8 @@
     },
     {
       "path": "Sources/BarenParagraph/LineBreaking.swift",
-      "bytes": 35835,
-      "sha256": "f24020497d94b483823bf62482b0105cbb9587b0188806869d4f6d684638155c",
+      "bytes": 37148,
+      "sha256": "cdf46df7b3bff494638676c788298f216ef034c83ff86aff401ff55e4d245bea",
       "mode": "100644"
     },
     {
@@ -7360,8 +7360,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 63296,
-      "sha256": "e27087f6fb81230c165a3ef9c73cb43b26ccbd3f59b4f503d79ad6bc5265053d",
+      "bytes": 65506,
+      "sha256": "5754842ff41947d3341da395080d9ecf53dd1e3f20331c9241f4cfcb03348fc1",
       "mode": "100644"
     },
     {

@@ -101,8 +101,10 @@ struct RomanParagraphMargins {
                   // that node nor a penalty supplies replacement glyphs.
                   (word.discretionary == nil || word.discretionary == .empty) &&
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
-                      (!word.endsWithExplicitPenalty || word.breakPenalty > -10_000) && !word.endsWithMathPenalty &&
-                      !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern && !word.isDiscardableAtLineStart &&
+                      !word.endsWithMathPenalty &&
+                      !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern &&
+                      (!word.isDiscardableAtLineStart || (word.emptyDiscardableSegment && word.endsWithExplicitPenalty &&
+                          word.fragments.count == 1 && word.fragments[0].isPenaltyPlaceholder)) &&
                       !word.fragments.isEmpty &&
                       Self.supportsLineMaterial(word)
               }) else {
@@ -116,6 +118,9 @@ struct RomanParagraphMargins {
             ? "Margin protrusion with additional hyphenation points is unsupported"
             : "Font expansion with additional hyphenation points is unsupported")
         let segments = try paragraphBreaker.segments(for: words)
+        // Level one only adjusts packed lines. Check the same breakpoints
+        // here even when no margin or expansion scores go to the breaker.
+        guard LineSegment.permitsMarginBreaks(segments) else { throw Self.unsupportedMaterial }
         let edges = try scoringEdges()
         let selected: ParagraphBreaks?
         if plain.pretolerance < 0 {

@@ -138,15 +138,36 @@ public struct LineSegment: Sendable {
     }
 
     fileprivate var isOrdinaryWord: Bool {
-        hyphenWidthSP == nil && penalty == 0 && additionalLeading.isEmpty && hasFixedMarginEdges
+        !discardableAtLineStart && hyphenWidthSP == nil && penalty == 0 && additionalLeading.isEmpty && hasFixedMarginEdges
     }
 
     // The caller has checked that any discretionary has three empty
     // lists. Its zero pre-break width still marks a flagged breakpoint.
     fileprivate var hasFixedMarginEdges: Bool {
         (hyphenWidthSP ?? 0) == 0 && postBreakWidthSP == nil && discretionaryStart == nil
-            && !automaticHyphen && !discardableAtLineStart && penalty > -10_000
-            && internalGlue == LineElasticity()
+            && !automaticHyphen && internalGlue == LineElasticity()
+    }
+
+    // A penalty attached to a word leaves its glyph edges intact. In
+    // \nobreak\hfil\break the forced break occupies a separate segment.
+    // The preceding penalty prevents it from ever starting a line and
+    // the nonzero fill stops the search for a protruding right glyph.
+    package static func permitsMarginBreaks(_ items: [LineSegment]) -> Bool {
+        for (index, item) in items.enumerated() {
+            guard item.penalty <= -10_000 else {
+                if item.discardableAtLineStart { return false }
+                continue
+            }
+            guard index + 1 < items.count, item.hyphenWidthSP == nil else { return false }
+            if !item.discardableAtLineStart { continue }
+            guard index > 0, items[index - 1].penalty >= 10_000,
+                  !items[index - 1].discardableAtLineStart,
+                  item.widthSP == 0, item.leading == TeXGlue(),
+                  item.additionalLeading.count == 1, let fill = item.additionalLeading.first,
+                  fill.widthSP == 0, fill.stretch.order > 0, fill.stretch.amountSP > 0,
+                  fill.shrink == TeXGluePart() else { return false }
+        }
+        return true
     }
 }
 
@@ -441,7 +462,8 @@ public enum TeXLineBreaker {
         // Interword glue is already removed from the start of a chosen
         // line by the prefix calculation below. The first word cannot
         // carry such material when the caller supplies fixed edges.
-        if (scoringMargins != nil || expansion != nil) && !items[0].additionalLeading.isEmpty {
+        if (scoringMargins != nil || expansion != nil) &&
+            (!items[0].additionalLeading.isEmpty || !LineSegment.permitsMarginBreaks(items)) {
             throw ParagraphBreakError.inputOutsideProfile
         }
         guard items.count <= 8192, (1...1_073_741_823).contains(measureSP) else { throw ParagraphBreakError.inputOutsideProfile }
@@ -459,6 +481,7 @@ public enum TeXLineBreaker {
             for (item, margin) in zip(items, margins) {
                 try CompilationDeadline.check()
                 guard dimensions.contains(margin.leftSP), dimensions.contains(margin.rightSP),
+                      !item.discardableAtLineStart || (margin.leftSP == 0 && margin.rightSP == 0),
                       item.hasFixedMarginEdges else {
                     throw ParagraphBreakError.inputOutsideProfile
                 }

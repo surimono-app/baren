@@ -4823,7 +4823,7 @@ struct ParagraphLayout {
         if word.fragments.isEmpty {
             // Adjacent glue and explicit penalties remain distinct breakpoints.
             word.emptyDiscardableSegment = word.discretionary == nil && word.hyphenAtBreak == nil
-            word.fragments.append(Fragment(text: "", source: point, link: nil, size: size, width: 0))
+            word.fragments.append(Fragment(isPenaltyPlaceholder: true, text: "", source: point, link: nil, size: size, width: 0))
         }
         word.breakPenalty = value
         word.endsWithExplicitPenalty = true
