@@ -46,6 +46,7 @@ extension EngineJob {
             // Local physical definitions share a font identifier while the
             // selector itself is scoped to the field's box. The live job
             // retains those names in the order in which fields were packed.
+            if global, name == "font", try permitsRunningFontDefinition(at: source) { return }
             if ["fontdimen", "hyphenchar", "skewchar", "jfont", "tfont"].contains(name)
                 || global && (name == "nullfont" || name == "font") {
                 throw fail("A persistent font assignment in live running material is unsupported", at: source)
