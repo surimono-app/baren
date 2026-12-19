@@ -85,6 +85,76 @@ final class NFSSPickupTests: XCTestCase {
     \renewcommand{\rmdefault}{ppl}
     """#
 
+    private let ecRoman = #"""
+    \DeclareFontFamily{T1}{cmr}{}
+    \DeclareFontShape{T1}{cmr}{m}{n}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecrm}{}
+    \renewcommand{\encodingdefault}{T1}
+    """#
+
+    func testECRomanPickupUsesTheOpticalSizeOnMissAndHit() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \AtBeginDocument{\#(timesPickupObserver)
+          \selectfont
+          {\fontsize{10.95}{13.6}\selectfont\noindent A\par}
+          \let\pickup@font\oldpick \let\define@newfont\olddefine}
+        \begin{document}
+        \noindent B\par
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=0/ecrm1000/ecrm1000", "TP:pickup=1/ecrm1000/ecrm1095"
+            ])
+            let runs = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+            XCTAssertEqual(runs.map(\.texFont), ["ecrm1095", "ecrm1000"])
+            XCTAssertEqual(runs.map(\.sizeSP), [717619, 655360])
+        }
+    }
+
+    func testECRomanPickupKeepsTheFourteenDeclaredDesignSizes() throws {
+        let sizes = ["5", "6", "7", "8", "9", "10", "10.95", "12", "14.4", "17.28", "20.74", "24.88", "29.86", "35.83"]
+        let body = sizes.map { #"{\fontsize{\#($0)}{27}\selectfont\noindent X\par}"# }.joined(separator: "\n")
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \begin{document}
+        \#(timesPickupObserver)
+        \#(body)
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let runs = try compile(source, engineProfile: profile).pages.flatMap(\.runs).filter { $0.role == "body" }
+            XCTAssertEqual(runs.map(\.texFont), ["ecrm0500", "ecrm0600", "ecrm0700", "ecrm0800", "ecrm0900",
+                "ecrm1000", "ecrm1095", "ecrm1200", "ecrm1440", "ecrm1728", "ecrm2074", "ecrm2488", "ecrm2986", "ecrm3583"])
+            XCTAssertEqual(runs.map(\.sizeSP), [327680, 393216, 458752, 524288, 589824, 655360, 717619,
+                786432, 943718, 1132462, 1359217, 1630536, 1956905, 2348155])
+        }
+    }
+
+    func testECRomanPickupStopsOnAlteredRulesOrAnUnverifiedSize() throws {
+        for command in [#"\fontsize{11}{13}\selectfont"#,
+                        #"\expandafter\def\csname T1/cmr/m/n\endcsname{<->ecrm1000}\selectfont"#] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(ecRoman)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(command) X
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Unsupported declared T1 EC roman pickup context or declaration"),
+                                  "\(command) \(error)")
+                }
+            }
+        }
+    }
+
     func testPalatinoPickupRetainsTheRequestedSelectorAcrossColdAndWarmLoads() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter

@@ -752,13 +752,7 @@ extension EngineJob {
                                              checkingStockMath: checkingStockMath)
             }
             if mode == "genb" || mode == "sgenb" {
-                // latex.ltx's genb@x pads the integer part and takes the first
-                // two decimal digits. It truncates the textual size, not rounds.
-                let parts = nfssSizeString(size).split(separator: ".", omittingEmptySubsequences: false)
-                let whole = String(parts[0])
-                let fraction = parts.count == 2 ? String(parts[1]) : ""
-                let suffix = (whole.count < 2 ? "0" : "") + whole + String((fraction + "00").prefix(2))
-                return try load(target + suffix, at: size)
+                return try load(target + generatedFontSuffix(size), at: size)
             }
             if mode == "gen" {
                 return try load(target + nfssSizeString(size), at: size)
@@ -770,6 +764,15 @@ extension EngineJob {
             return try load(target, at: metrics.designSizeSP)
         }
         return try load(String(expression), at: size)
+    }
+
+    func generatedFontSuffix(_ size: Int64) -> String {
+        // latex.ltx's genb@x pads the integer part and takes the first
+        // two decimal digits. It truncates the textual size, not rounds.
+        let parts = nfssSizeString(size).split(separator: ".", omittingEmptySubsequences: false)
+        let whole = String(parts[0])
+        let fraction = parts.count == 2 ? String(parts[1]) : ""
+        return (whole.count < 2 ? "0" : "") + whole + String((fraction + "00").prefix(2))
     }
 
     /// Resolve chained size labels and nearest-design substitutions for both Latin and Japanese NFSS faces.
