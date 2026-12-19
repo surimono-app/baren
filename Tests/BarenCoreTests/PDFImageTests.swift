@@ -285,6 +285,68 @@ final class PDFImageTests: XCTestCase {
         XCTAssertNotNil(doc.rasterImages?["png2"])
     }
 
+    func testScanlineWorkBudgetChargesDistinctInputBytesOnlyOnce() throws {
+        // Each 1365 x 2048 RGB image has exactly 8 MiB of scanlines.
+        // Distinct pHYs chunks do not change the compressed image data.
+        let original = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAABVUAAAgACAIAAACpbERsAAAf40lEQVR42uzBAQEAAACAkP6v7ggK"
+            + String(repeating: "A", count: 5458) + "CA24MDAgAAAAAh/183J"
+            + String(repeating: "A", count: 5377) + "CcBQeAAAG+30agAAAAAElFTkSuQmCC"))
+        let densities = [
+            "AAAACXBIWXMAALiIAAC4iAEzCzw9",
+            "AAAACXBIWXMAALiJAAC4iAH4V++Y",
+            "AAAACXBIWXMAALiKAAC4iAF+w502",
+            "AAAACXBIWXMAALiLAAC4iAG1n06T",
+            "AAAACXBIWXMAALiMAAC4iAGomn4r",
+            "AAAACXBIWXMAALiNAAC4iAFjxq2O",
+            "AAAACXBIWXMAALiOAAC4iAHlUt8g",
+            "AAAACXBIWXMAALiPAAC4iAEuDgyF",
+        ]
+        var images = ["extra.png": original]
+        var source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\noindent A"#
+        for (index, density) in densities.enumerated() {
+            let path = "file\(index).png"
+            var data = original
+            data.insert(contentsOf: try XCTUnwrap(Data(base64Encoded: density)), at: 33)
+            images[path] = data
+            source += #"\pdfximage{\#(path)}"#
+        }
+        func scan(_ path: String) throws -> PageDocument {
+            let end = #"\pdfximage{\#(path)}\pdfrefximage\pdflastximage\end{document}"#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source + end],
+                byteFiles: images, engineProfile: .pdfTeX).document
+        }
+        let repeated = try scan("file0.png")
+        XCTAssertEqual(repeated.rasterImages?.count, 1)
+        XCTAssertEqual(repeated.rasterImages?["png1"]?.png, images["file0.png"])
+        XCTAssertThrowsError(try scan("extra.png")) {
+            XCTAssertTrue(String(describing: $0).contains("oversized PNG dimensions"), "\($0)")
+        }
+    }
+
+    func testDistinctPNGsCanExceedEightMiBOfScanlinesTogether() throws {
+        // Each RGB8 scanline buffer is slightly over 4 MiB. Keep only
+        // the original compressed bytes in the output, shared across uses.
+        let first = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAABAAAAAVaCAIAAAD7HZzxAAAQBklEQVR42u3BAQ0AAADCoPdPbQ8HF"
+            + String(repeating: "A", count: 5439) + "3wZBGgABHcbkTgAAAABJRU5ErkJggg=="))
+        let second = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAgAAAAqsCAIAAAAmK9xfAAAP/ElEQVR42u3BMQEAAADCoPVPbQ0Po"
+            + String(repeating: "A", count: 5424) + "IAHAxZsAAFus8MoAAAAAElFTkSuQmCC"))
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \pdfimageresolution=1200
+        \noindent\pdfximage{a.png}\pdfrefximage\pdflastximage
+        \pdfximage{b.png}\pdfrefximage\pdflastximage
+        \pdfximage{a.png}\pdfrefximage\pdflastximage
+        \end{document}
+        """#
+        let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex":source],
+            byteFiles: ["a.png":first, "b.png":second], engineProfile: .pdfTeX).document
+        XCTAssertEqual(doc.rasterImages?.count, 2)
+        XCTAssertEqual(doc.pages.flatMap { $0.images ?? [] }.map(\.asset), ["png1", "png2", "png1"])
+        XCTAssertEqual(doc.rasterImages?["png1"]?.png, first)
+        XCTAssertEqual(doc.rasterImages?["png2"]?.png, second)
+    }
+
     func testResourceIdentityAndBoxMetricsAreSeparate() throws {
         let doc = try compile(#"""
         \typeout{BEFORE=\the\pdflastximage,\the\pdflastximagepages,\the\pdflastxform}

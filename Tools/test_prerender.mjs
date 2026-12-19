@@ -225,6 +225,28 @@ test('invalid PNG payloads, placements and missing paint operations are rejected
   await assert.rejects(render({...leaf,images:[],paintOrder:[]}), /Unused PNG/);
 });
 
+test('PNG validation charges each definition once and bounds the document at 64 MiB', async () => {
+  // A zlib-encoded black RGB image. Each of 2048 rows has 4095 samples and a filter byte.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAABVUAAAgACAIAAACpbERsAAAf40lEQVR42uzBAQEAAACAkP6v7ggK'
+    + 'A'.repeat(5458) + 'CA24MDAgAAAAAh/183J' + 'A'.repeat(5377) + 'CcBQeAAAG+30agAAAAAElFTkSuQmCC';
+  const point = (x,y) => ({xSP:x*pt,ySP:y*pt});
+  function render(count) {
+    const rasterImages = {};
+    const pages = [];
+    for (let i=1; i<=count; i++) {
+      const asset = 'png'+i;
+      rasterImages[asset] = {pixelWidth:1365,pixelHeight:2048,png};
+      const image = {asset,topLeft:point(1,1),topRight:point(2,1),bottomLeft:point(1,2)};
+      pages.push({widthSP:200*pt, heightSP:100*pt, runs:[], images:[image],paintOrder:[{kind:'image',index:0}]});
+    }
+    return prerenderHTML(wrap({...doc,pages:[...pages,pages[0]],rasterImages}));
+  }
+  const html = await render(8);
+  assert.equal((html.match(/<image /g) || []).length, 8);
+  assert.equal((html.match(/<use /g) || []).length, 9);
+  await assert.rejects(render(9), /Invalid PNG resource/);
+});
+
 test('catalog metadata survives HTML as one opaque UTF-8 packet', async () => {
   const pdfMetadataXML = '\ufeff<x v="&amp;">印刷 📎\r\n&lt;/script&gt;</x>\n';
   const html = await prerenderHTML(wrap({...doc, pdfMetadataXML}));

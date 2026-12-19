@@ -42,7 +42,15 @@ struct RGBPNG {
         return value ^ UInt32.max
     }
 
-    init(_ data: [UInt8], remaining: Int = ProjectInputs.jobLimit) throws {
+    private struct Payload {
+        let metrics: Metrics
+        let channels: Int
+        let compressed: [UInt8]
+        var rowBytes: Int { channels * metrics.width + 1 }
+        var scanlineBytes: Int { rowBytes * metrics.height }
+    }
+
+    private static func payload(_ data: [UInt8], remaining: Int) throws -> Payload {
         guard data.count <= ProjectInputs.fileLimit,
               data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
             throw BarenError("Expected a PNG image within the file limit")
@@ -111,11 +119,27 @@ struct RGBPNG {
             offset = end + 4
         }
         guard sawEnd else { throw BarenError("Missing PNG end chunk") }
-        metrics = Metrics(width: width, height: height, hasAlpha: channels == 4, dpiX: x, dpiY: y)
-        scanlineBytes = (channels * width + 1) * height
-        var stream = try PNGInflate(compressed)
+        let metrics = Metrics(width: width, height: height, hasAlpha: channels == 4, dpiX: x, dpiY: y)
+        return Payload(metrics: metrics, channels: channels, compressed: compressed)
+    }
+
+    // All samples in the supported RGB8/RGBA8 profile are legal. Once
+    // each filter byte and the entire compressed stream have been checked,
+    // unfiltering cannot affect acceptance. Keep the original PNG for output.
+    static func validate(_ data: [UInt8], remaining: Int) throws -> (metrics: Metrics, scanlineBytes: Int) {
+        let input = try payload(data, remaining: remaining)
+        var stream = try PNGInflate(input.compressed)
+        try stream.validate(expected: input.scanlineBytes, rowBytes: input.rowBytes)
+        return (input.metrics, input.scanlineBytes)
+    }
+
+    init(_ data: [UInt8], remaining: Int = ProjectInputs.jobLimit) throws {
+        let input = try Self.payload(data, remaining: remaining)
+        metrics = input.metrics
+        scanlineBytes = input.scanlineBytes
+        var stream = try PNGInflate(input.compressed)
         var filtered = try stream.decode(expected: scanlineBytes)
-        try Self.reconstruct(&filtered, stride: width * channels, rows: height, channels: channels)
+        try Self.reconstruct(&filtered, stride: input.rowBytes - 1, rows: metrics.height, channels: input.channels)
         pixels = filtered
     }
 
