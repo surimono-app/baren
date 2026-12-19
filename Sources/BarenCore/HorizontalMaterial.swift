@@ -222,6 +222,7 @@ struct Fragment: Sendable {
     }
 
     // Retain penalty nodes inside packed hboxes for tail-sensitive operations.
+    var isPenaltyPlaceholder = false
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
     var isInlineMathBoundary = false

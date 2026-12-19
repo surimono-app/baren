@@ -139,6 +139,44 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testForcedBreakKeepsOnlyTheExposedMarginGlyphs() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        // Offsets in the LaTeX DVI. The fill leaves the space at its
+        // natural width even when the next line uses expanded glyphs.
+        for level in [1, 2, 3] {
+            let setup = level == 3
+                ? #"\pdfprotrudechars=2 \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2"#
+                : "\\pdfprotrudechars=\(level)"
+            func run(_ separator: String) throws -> [[Int64]] {
+                let source = #"""
+                \documentclass{probe}\begin{document}
+                \hsize=36pt \spaceskip=3pt plus 40pt minus 10pt \parfillskip=0pt \parindent=0pt
+                \lpcode\font65=125 \rpcode\font46=200
+                \#(setup)
+                \noindent A B.\#(separator)A B.\par
+                \pdfadjustspacing=0 \pdfprotrudechars=0 \noindent A\par
+                \end{document}
+                """#
+                let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                            fontProfile: .computerModern, engineProfile: .dvi)
+                let lines = rows(doc)
+                let origin = try XCTUnwrap(lines.last?.first)
+                return lines.dropLast().map { $0.map { $0 - origin } }
+            }
+            let filled: [Int64] = [-81_920, 606_209, 1_070_424]
+            let full: [Int64] = level == 3 ? [-81_920, 1_831_183, 2_304_682] : [-81_920, 1_844_108, 2_308_323]
+            XCTAssertEqual(try run(#"\penalty10000\hfil\penalty-10000 "#), [filled, full])
+            XCTAssertEqual(try run(#"\penalty-10000 "#), [full, full])
+            for unsupported in [#"\penalty0\penalty-10000 "#, #"\penalty-10000\penalty0 "#,
+                                #"\penalty10000\hskip0pt\penalty-10000 "#,
+                                #"-\penalty-10000 "#, #"\discretionary{}{}{}\penalty-10000 "#] {
+                XCTAssertThrowsError(try run(unsupported)) {
+                    XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testMovedLinesKeepTheirPackedProtrusion() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
         for (take, move, count) in [
