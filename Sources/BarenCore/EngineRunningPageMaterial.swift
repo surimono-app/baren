@@ -40,7 +40,7 @@ extension EngineJob {
         guard runningPagePacking?.field != nil, io.shippingPage != nil, !isPackingRunningHead,
               !isPackingStandardOutputLayer, !isRunningNativeCustomOutput,
               let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
-              acquisition.request.smallCapsFace != nil,
+              acquisition.request.declaredFace?.permitsRunningDefinition == true,
               state.nativeNFSSFontCaches.contains(.control(acquisition.request.key)),
               nfssFonts.body[acquisition.request.key] == font else { return false }
         return true
