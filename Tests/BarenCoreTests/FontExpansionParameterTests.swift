@@ -489,7 +489,8 @@ final class FontExpansionParameterTests: XCTestCase {
             let word = "abcdefghijkl", cuts = "abc-def-ghi-jkl"
             // latex DVI, no pattern-free pass. Both the hanging margin
             // and the expansion rate belong to the pre-break hyphen.
-            for (adjust, protrude, x) in [(0, 1, 2_428_406), (1, 0, 2_447_339), (1, 1, 2_381_803)] {
+            for (adjust, protrude, x) in [(0, 1, 2_428_406), (1, 0, 2_447_339), (1, 1, 2_381_803),
+                                          (0, 2, 2_428_406), (2, 0, 2_447_339), (2, 2, 2_381_803)] {
                 let runs = try typeset(word, cuts: cuts, width: 36, adjust: adjust, protrude: protrude).pages.flatMap(\.runs)
                 let origin = try XCTUnwrap(runs.last?.xSP)
                 let hyphens = runs.filter { $0.texSlot == 45 }
@@ -516,14 +517,28 @@ final class FontExpansionParameterTests: XCTestCase {
         }
     }
 
-    func testAdditionalHyphenationCannotReuseUnsplitCapacities() throws {
-        XCTAssertThrowsError(try compile(#"""
-        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
-        \pdfadjustspacing=2 \pretolerance=-1 \hsize=36pt
-        \hyphenation{abc-def-ghi-jkl}
-        \noindent A abcdefghijkl A\par\bye
-        """#)) { error in
-            XCTAssertTrue(String(describing: error).contains("additional hyphenation points"), "\(error)")
+    func testScoringRebuildsEdgesAndCapacityForTheChosenSpelling() throws {
+        // latex, 24pt. The right margin of the hyphen changes the
+        // preferred prefix from av- to avail- when it affects scoring.
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (level, adjust, first, position) in [(1, 1, "Aav-", 1_579_418),
+                                                      (0, 2, "Aav-", 1_356_159),
+                                                      (2, 0, "Aavail-", 1_882_272),
+                                                      (2, 2, "Aavail-", 1_845_134)] {
+                let runs = try compile(#"""
+                \font\F=cmr10 \F
+                \lpcode\font65=100 \rpcode\font45=350
+                \pdffontexpand\font 20 20 1 autoexpand\relax
+                \pdfprotrudechars=\#(level) \pdfadjustspacing=\#(adjust) \pretolerance=-1 \hsize=24pt
+                \hyphenation{av-ail-able}
+                \noindent A available A\par
+                \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par\bye
+                """#, engine).pages.flatMap(\.runs)
+                let origin = try XCTUnwrap(runs.last?.xSP)
+                let line = runs.filter { $0.ySP == runs.first?.ySP }
+                XCTAssertEqual(line.compactMap(\.texSlot), Array(first.utf8))
+                XCTAssertEqual(try XCTUnwrap(line.last).xSP - origin, Int64(position))
+            }
         }
     }
 

@@ -1,0 +1,106 @@
+/// Protrusion and expansion for one physical spelling. The same
+/// spelling can be a complete word, a prefix ending in a hyphen,
+/// a suffix or a slice between two successive line breaks.
+package struct LineSpellingScore: Sendable {
+    let left: Int64
+    let right: Int64
+    let stretch: Int64
+    let shrink: Int64
+
+    package init(margins: LineScoringMargin?, capacity: LineExpansionCapacity?) {
+        left = margins?.leftSP ?? 0
+        right = margins?.rightSP ?? 0
+        stretch = capacity?.stretchSP ?? 0
+        shrink = capacity?.shrinkSP ?? 0
+    }
+}
+
+/// Pattern hyphenation changes both the number of pieces and the
+/// physical characters at the endpoints. Cache the alternatives within
+/// each word, then score any candidate in constant time. Each row starts
+/// at one possible segment and ends with the whole remaining suffix.
+struct HyphenatedLineScores {
+    private let rows: [[LineSpellingScore]]
+    private let starts: [Int]
+    private let prefix: [LineExpansionCapacity]
+    private let stretchSteps: Int64
+    private let shrinkSteps: Int64
+
+    init(_ items: [LineSegment], stretchSteps: Int64, shrinkSteps: Int64,
+         score: (Range<Int>) throws -> LineSpellingScore) throws {
+        guard !items.isEmpty, items.count <= 8192, items.first?.leading == TeXGlue(),
+              items.first?.additionalLeading.isEmpty == true, LineSegment.permitsMarginBreaks(items),
+              (0...1000).contains(stretchSteps), (0...500).contains(shrinkSteps) else {
+            throw ParagraphBreakError.inputOutsideProfile
+        }
+        self.stretchSteps = stretchSteps
+        self.shrinkSteps = shrinkSteps
+        let dimensions: ClosedRange<Int64> = -1_073_741_823...1_073_741_823
+        var rows: [[LineSpellingScore]] = []
+        var starts: [Int] = []
+        var prefix = [LineExpansionCapacity(stretchSP: 0, shrinkSP: 0)]
+        var first = 0
+        for (index, item) in items.enumerated() {
+            guard item.postBreakWidthSP == nil, item.internalGlue == LineElasticity(),
+                  item.automaticHyphen ? item.hyphenWidthSP != nil : (item.hyphenWidthSP ?? 0) == 0,
+                  index > first || item.discretionaryStart == nil,
+                  index == first || (item.leading == TeXGlue() && item.additionalLeading.isEmpty),
+                  index - first <= 63 else { throw ParagraphBreakError.inputOutsideProfile }
+            if item.automaticHyphen { continue }
+            for start in first...index {
+                var row: [LineSpellingScore] = []
+                for last in start...index {
+                    try CompilationDeadline.check()
+                    let value = try score(start..<(last + 1))
+                    guard dimensions.contains(value.left), dimensions.contains(value.right),
+                          (0...1_073_741_823).contains(value.stretch), (0...1_073_741_823).contains(value.shrink),
+                          stretchSteps > 0 || value.stretch == 0, shrinkSteps > 0 || value.shrink == 0,
+                          !items[start].discardableAtLineStart || (value.left == 0 && value.right == 0) else {
+                        throw ParagraphBreakError.inputOutsideProfile
+                    }
+                    row.append(value)
+                }
+                rows.append(row)
+                starts.append(first)
+                let previous = prefix.last!
+                if start == index {
+                    let word = rows[first].last!
+                    prefix.append(.init(stretchSP: previous.stretchSP + word.stretch,
+                                        shrinkSP: previous.shrinkSP + word.shrink))
+                } else {
+                    prefix.append(previous)
+                }
+            }
+            first = index + 1
+        }
+        guard first == items.count else { throw ParagraphBreakError.inputOutsideProfile }
+        self.rows = rows
+        self.starts = starts
+        self.prefix = prefix
+    }
+
+    func residual(_ shortfall: Int64, from start: Int, to end: Int, includeRight: Bool) -> Int64 {
+        let first = rows[start]
+        let lastStart = starts[end - 1]
+        let left: Int64, right: Int64, stretch: Int64, shrink: Int64
+        if lastStart <= start {
+            let part = first[end - start - 1]
+            left = part.left
+            right = part.right
+            stretch = part.stretch
+            shrink = part.shrink
+        } else {
+            let suffix = first.last!
+            let head = rows[lastStart][end - lastStart - 1]
+            let middle = start + first.count
+            left = suffix.left
+            right = head.right
+            stretch = suffix.stretch + prefix[lastStart].stretchSP - prefix[middle].stretchSP + head.stretch
+            shrink = suffix.shrink + prefix[lastStart].shrinkSP - prefix[middle].shrinkSP + head.shrink
+        }
+        let demand = shortfall + left + (includeRight ? right : 0)
+        guard demand != 0 else { return 0 }
+        return LineExpansionCapacity.residual(demand, capacity: demand > 0 ? stretch : shrink,
+                                              steps: demand > 0 ? stretchSteps : shrinkSteps)
+    }
+}

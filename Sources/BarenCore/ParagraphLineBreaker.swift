@@ -78,7 +78,7 @@ struct ParagraphLineBreaker {
                 current.endsWithExplicitPenalty = next.endsWithExplicitPenalty
                 merged.append(current)
             }
-            if includeHyphens, end < words.count, end > start, words[end - 1].isAutomaticHyphen {
+            if includeHyphens, end > start, words[end - 1].isAutomaticHyphen {
                 try includeHyphen(in: &merged[merged.count - 1])
             } else if end < words.count, end > start, fontProfile == .computerModern,
                       words[end - 1].hyphenAdjustment != nil {
@@ -89,6 +89,16 @@ struct ParagraphLineBreaker {
         }
         words = merged
         return lineEnds
+    }
+
+    /// Materialize just the spelling inside one word. A prefix can end
+    /// at a discretionary even though it is the last piece of this slice.
+    func spelling(_ pieces: ArraySlice<ParagraphWord>) throws -> ParagraphWord {
+        if pieces.count == 1, let only = pieces.first, !only.isAutomaticHyphen { return only }
+        var parts = Array(pieces)
+        _ = try coalesceUnbrokenPieces(&parts, at: [parts.count], fontProfile: .computerModern, includeHyphens: true)
+        guard parts.count == 1 else { throw BarenError("Invalid hyphenated spelling") }
+        return parts[0]
     }
 
     // A selected hyphen contributes to the right edge and to the font

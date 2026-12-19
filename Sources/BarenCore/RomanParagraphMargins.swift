@@ -111,6 +111,7 @@ struct RomanParagraphMargins {
     /// wait until the breaker has materialized the selected alternatives.
     func selectBreaks(using paragraphBreaker: ParagraphLineBreaker, measure defaultMeasure: Int64,
                       precedingLines: Int, expansion: ParagraphFontExpansion? = nil,
+                      expansionTable: FontExpansionTable? = nil,
                       hyphenate: (([ParagraphWord]) throws -> [ParagraphWord])? = nil)
         throws -> (breaks: ParagraphBreaks, edges: [LineScoringMargin]?, pieces: [ParagraphWord]?) {
         let settings = paragraphParameters.lineSettings
@@ -162,13 +163,29 @@ struct RomanParagraphMargins {
         guard let split = try hyphenate?(words) else { throw unsupported }
         let scoring = paragraphParameters.expansionLevel > 1 ? expansion : nil
         if split.count != words.count || split.contains(where: \.isAutomaticHyphen) {
-            // Level one only changes physical packing. Never feed a
-            // split paragraph to the solver with the unsplit scores.
-            guard scoring == nil, edges == nil else { throw unsupported }
             let pieces = try paragraphBreaker.segments(for: split)
             guard LineSegment.permitsMarginBreaks(pieces) else { throw Self.unsupportedMaterial }
-            let later = try TeXLineBreaker.laterPasses(pieces, measureSP: measure, settings: plain,
-                expansion: nil, stretchSteps: 0, shrinkSteps: 0, scoringMargins: nil)
+            let later: ParagraphBreaks
+            if scoring == nil && edges == nil {
+                later = try TeXLineBreaker.laterPasses(pieces, measureSP: measure, settings: plain,
+                    expansion: nil, stretchSteps: 0, shrinkSteps: 0, scoringMargins: nil)
+            } else {
+                guard scoring == nil || expansionTable != nil else { throw unsupported }
+                later = try TeXLineBreaker.laterPasses(pieces, measureSP: measure, settings: plain,
+                    stretchSteps: scoring?.stretchSteps ?? 0, shrinkSteps: scoring?.shrinkSteps ?? 0) { range in
+                    let word = try paragraphBreaker.spelling(split[range])
+                    let margin = try edges == nil ? nil : margins(of: word, before: true, after: true,
+                                                                 skipInitialKerns: range.lowerBound == 0)
+                    var capacity: LineExpansionCapacity?
+                    if scoring != nil, let table = expansionTable {
+                        let interrupted = try ParagraphFontExpansion.interruptedKerns(split, at: [range.upperBound],
+                                                                                      from: range.lowerBound)
+                        capacity = try ParagraphFontExpansion([word], table: table, scoring: true,
+                                                              interruptedKerns: interrupted)?.capacities.first
+                    }
+                    return LineSpellingScore(margins: margin, capacity: capacity)
+                }
+            }
             return (later, nil, split)
         }
         let later = try TeXLineBreaker.laterPasses(segments, measureSP: measure, settings: plain,
