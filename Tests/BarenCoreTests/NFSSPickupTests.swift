@@ -330,8 +330,102 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
-    func testECRomanPickupStopsOnAlteredRulesOrAnUnverifiedSize() throws {
-        for command in [#"\fontsize{11}{13}\selectfont"#,
+    func testECOpticalSizeRetainsRequestedSpellingAndPublishesTheDesignSelector() throws {
+        // LaTeX's size correction selects the physical instance before
+        // pickup@font returns, without changing the requested size.
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \begin{document}
+        \#(timesPickupObserver)
+        \g@addto@macro\do@subst@correction{\xdef\observedsize{\f@size}}
+        \setbox2=\vbox{\fontsize{34}{40}\selectfont
+          \typeout{EC:want=\expandafter\string\font@name/\f@size/\font@submax}
+          \noindent A\par}
+        \box2
+        \typeout{EC:correct=\observedsize}
+        \fontsize{35.83}{40}\selectfont\noindent B\par
+        \fontsize{34}{40}\selectfont\noindent C\par
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") || $0.hasPrefix("EC:") }, [
+                "TP:pickup=1/ecrm3583/ecrm3583",
+                #"EC:want=\T1/cmr/m/n/34/34/1.83pt"#, "EC:correct=35.83",
+                "TP:pickup=1/ecrm1000/ecrm3583", "TP:pickup=1/ecrm3583/ecrm3583"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), Array(repeating: "ecrm3583", count: 3))
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.sizeSP), Array(repeating: 2348155, count: 3))
+        }
+    }
+
+    func testECOpticalSizeCorrectsAWarmDesignKeyOnceAndBreaksTiesDownward() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \#(ecBoldAndItalic)
+        \begin{document}
+        \#(timesPickupObserver)
+        \fontsize{10.95}{13}\bfseries
+        \fontsize{11}{13}\selectfont
+        \typeout{EC:want=\f@size/\font@submax/\the\loads}
+        \fontsize{10.95}{13}\selectfont\fontsize{11}{13}\selectfont
+        \noindent A\par
+        \fontsize{5.5}{7}\selectfont\noindent B\par
+        \fontsize{5}{7}\selectfont\noindent C\par
+        \typeout{EC:loads=\the\loads}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("EC:") }, ["EC:want=11/0.05pt/2", "EC:loads=3"])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["ecbx1095", "ecbx0500", "ecbx0500"])
+        }
+    }
+
+    func testECOpticalSizeCountsOnlyNewSelectorsAtTheInventoryLimit() throws {
+        var fonts = NFSSFontInventory()
+        let design = "T1/cmr/m/n/35.83", request = "T1/cmr/m/n/34"
+        let font = FontInstance(name: "ecrm3583", size: 2348155)
+        for i in 0..<(NFSSFontInventory.bodyLimit - 2) {
+            XCTAssertTrue(fonts.register(font, as: "prior/\(i)"))
+        }
+        XCTAssertTrue(fonts.canRegister([request, design]))
+        XCTAssertTrue(fonts.register(font, as: design))
+        XCTAssertFalse(fonts.canRegister([request, "T1/cmr/m/n/10.95"]))
+        XCTAssertTrue(fonts.canRegister([request, design]))
+        XCTAssertTrue(fonts.register(font, as: request))
+        XCTAssertTrue(fonts.canRegister([request, design]))
+        XCTAssertFalse(fonts.canRegister(["T1/cmr/m/n/40", design]))
+    }
+
+    func testECOpticalSizeCannotOmitTheCorrectionOrForgeItsProvenance() throws {
+        for (edit, message) in [
+            (#"\def\do@subst@correction{}\fontsize{34}{40}\selectfont"#, "Missing EC optical-size correction"),
+            (#"\fontsize{34}{40}\selectfont\expandafter\let\csname T1/cmr/m/n/35.83\expandafter\endcsname\csname T1/cmr/m/n/34\endcsname\fontsize{35.83}{40}\selectfont"#,
+             "redefined NFSS body font cache")
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(ecRoman)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(edit) X
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains(message), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testECRomanPickupStopsOnAlteredSizeRules() throws {
+        for command in [#"\expandafter\def\csname T1/cmr/m/n\endcsname{<->ecrm1095}\fontsize{11}{13}\selectfont"#,
                         #"\expandafter\def\csname T1/cmr/m/n\endcsname{<->ecrm1000}\selectfont"#] {
             let source = #"""
             \documentclass{article}\pagestyle{empty}\makeatletter
