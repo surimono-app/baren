@@ -294,6 +294,60 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testFixedRunInSkipBeforeANonbreakingSpaceAndNewline() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for (measure, gap, counts) in [(160, #"\hskip 1em"#, [11, 27, 1]),
+                                       (160, #"\kern0pt\hskip 1em"#, [11, 27, 1]),
+                                       (75, #"\hskip 1em"#, [11, 16, 11, 1]),
+                                       (75, #"\kern0pt\hskip 1em"#, [11, 16, 11, 1])] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \lpcode\font65=125 \rpcode\font46=200
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1
+            \hsize=\#(measure)pt \parindent=0pt
+            \noindent A short title\#(gap)~\\
+            A first line. A short second line.\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let lines = rows(doc)
+            // Offsets from the unprotruded X in LaTeX DVI.
+            let origin = try XCTUnwrap(lines.last?.first)
+            XCTAssertEqual(lines.map(\.count), counts)
+            XCTAssertEqual(lines.prefix(2).compactMap(\.first).map { $0 - origin }, [-81920, -81920])
+            XCTAssertEqual(try XCTUnwrap(lines.first?.last) - origin, 3182143)
+        }
+    }
+
+    func testRunInSkipDoesNotCreateAnEmptyLineOrAKernBreakpoint() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        // At 55pt the title fits, but title plus 1em does not. A
+        // candidate containing only the discarded nodes must not get
+        // a perfect score from the fill and produce an extra line.
+        for gap in [#"\hskip 1em"#, #"\kern0pt\hskip 1em"#, #"\kern 1em"#, #"\kern1pt\hskip 1em"#] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \lpcode\font65=125 \rpcode\font46=200
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1
+            \hsize=55pt \parindent=0pt
+            \noindent A short title\#(gap)~\\
+            A first line. A short second line.\par
+            \end{document}
+            """#
+            XCTAssertThrowsError(try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                                   fontProfile: .computerModern, engineProfile: .dvi)) {
+                let reason = String(describing: $0)
+                let expected = gap == #"\hskip 1em"# || gap == #"\kern0pt\hskip 1em"# ? "inputOutsideProfile"
+                    : (gap == #"\kern 1em"# ? "Margin protrusion" : "Font expansion requires ordinary paragraph material")
+                XCTAssertTrue(reason.contains(expected), "\(gap) \(reason)")
+            }
+        }
+    }
+
     func testNoBreakPlaceholdersCannotHideOtherBreakMaterial() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
         for tail in [#"\nobreak\nobreak\hfil\break A."#, #"\nobreak\nobreak"#,
