@@ -17,6 +17,8 @@ struct StockT1Metric {
     static let expandableVirtual: Set<String> = [
         timesRoman, PSNFSSTimesFace.ptmrc8t.rawValue, PSNFSSTimesFace.ptmb8t.rawValue,
         PSNFSSTimesFace.ptmbc8t.rawValue, PSNFSSPalatinoFace.pplbc8t.rawValue,
+        PSNFSSTimesFace.ptmri8t.rawValue, PSNFSSTimesFace.ptmbi8t.rawValue,
+        PSNFSSPalatinoFace.pplri8t.rawValue, PSNFSSPalatinoFace.pplbi8t.rawValue,
         PSNFSSPalatinoFace.pplr8t.rawValue, PSNFSSPalatinoFace.pplrc8t.rawValue, PSNFSSPalatinoFace.pplb8t.rawValue
     ]
 
@@ -34,6 +36,10 @@ struct StockT1Metric {
             PSNFSSCourierFace.pcrr8t.rawValue: Self(path: "fonts/tfm/adobe/courier/pcrr8t.tfm", bytes: PackageResources.pcrr8t_tfm),
             PSNFSSTimesFace.ptmbc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmbc8t.tfm", bytes: PackageResources.ptmbc8t_tfm),
             PSNFSSPalatinoFace.pplbc8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplbc8t.tfm", bytes: PackageResources.pplbc8t_tfm),
+            PSNFSSTimesFace.ptmri8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmri8t.tfm", bytes: PackageResources.ptmri8t_tfm),
+            PSNFSSTimesFace.ptmbi8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmbi8t.tfm", bytes: PackageResources.ptmbi8t_tfm),
+            PSNFSSPalatinoFace.pplri8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplri8t.tfm", bytes: PackageResources.pplri8t_tfm),
+            PSNFSSPalatinoFace.pplbi8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplbi8t.tfm", bytes: PackageResources.pplbi8t_tfm),
             PSNFSSTimesFace.ptmb8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmb8t.tfm", bytes: PackageResources.ptmb8t_tfm),
             PSNFSSPalatinoFace.pplb8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplb8t.tfm", bytes: PackageResources.pplb8t_tfm),
             PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm),

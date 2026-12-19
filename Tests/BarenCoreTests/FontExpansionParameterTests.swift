@@ -202,14 +202,21 @@ final class FontExpansionParameterTests: XCTestCase {
         }
     }
 
-    func testExplicitKernAtAGlueBreakStillRequiresRetainedNodes() throws {
+    func testExpansionDistinguishesExplicitKernsBeforeAndAfterGlue() throws {
         let header = #"""
         \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
         \pdfadjustspacing=2 \pdfprotrudechars=2 \rpcode\F65=60
         \hsize=7.5pt \parindent=0pt \noindent
         """#
-        for body in [#" A\kern1pt\ A"#, #" A \kern1pt A"#] {
-            XCTAssertThrowsError(try compile(header + body + #"\par\bye"#)) { error in
+        for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+            // LaTeX retains the rigid kern after interword glue in
+            // this overfull line. The reverse order needs a different break.
+            let page = try XCTUnwrap(compile(header + #" A \kern1pt A\par\bye"#, mode).pages.first)
+            let first = try XCTUnwrap(page.runs.first), last = try XCTUnwrap(page.runs.last)
+            XCTAssertEqual(page.runs.map(\.advanceSP), [481_691, 481_691])
+            XCTAssertEqual(last.xSP - first.xSP, 692_790)
+            XCTAssertEqual(last.ySP, first.ySP)
+            XCTAssertThrowsError(try compile(header + #" A\kern1pt\ A\par\bye"#, mode)) { error in
                 XCTAssertTrue(String(describing: error).contains("Font expansion requires ordinary"), "\(error)")
             }
         }
@@ -259,7 +266,11 @@ final class FontExpansionParameterTests: XCTestCase {
             ("ptmb8t", 482_631, 463_705, [477_900, 437_120, 167_117]),
             ("pplb8t", 520_060, 499_666, [514_962, 437_120, 167_117]),
             ("ptmbc8t", 516_055, 495_817, [510_995, 469_888, 200_540]),
-            ("pplbc8t", 553_484, 531_778, [548_057, 469_888, 200_540])
+            ("pplbc8t", 553_484, 531_778, [548_057, 469_888, 200_540]),
+            ("ptmri8t", 408_432, 392_416, [404_428, 400_424, 167_117]),
+            ("ptmbi8t", 445_862, 428_378, [441_491, 437_120, 167_117]),
+            ("pplri8t", 482_631, 463_705, [477_900, 400_424, 167_117]),
+            ("pplbi8t", 482_631, 463_705, [477_900, 437_120, 167_117])
         ]
         for (name, wide, narrow, mixed) in widths {
             func sample(_ width: Int, _ extra: String = "") -> String {
@@ -297,6 +308,8 @@ final class FontExpansionParameterTests: XCTestCase {
         // In small caps even a and b can coincide. The DVI for "a r."
         // distinguishes the bold and regular series in both families.
         let advances: [(String, String, [Int64])] = [
+            ("ptmri8t", "a n.", [334_234, 334_234, 167_117]), ("ptmbi8t", "a n.", [334_234, 371_664, 167_117]),
+            ("pplri8t", "a n.", [296_796, 371_664, 167_117]), ("pplbi8t", "a n.", [371_664, 371_664, 167_117]),
             ("ptmb8t", "a b.", [334_234, 371_664, 167_117]), ("pplb8t", "a b.", [334_234, 408_432, 167_117]),
             ("ptmrc8t", "a r.", [419_122, 389_713, 200_540]), ("ptmbc8t", "a r.", [419_122, 419_122, 200_540]),
             ("pplrc8t", "a r.", [449_208, 390_383, 200_540]), ("pplbc8t", "a r.", [449_208, 419_122, 200_540])
