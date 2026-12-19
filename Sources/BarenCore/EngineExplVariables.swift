@@ -2,6 +2,14 @@
 // Originals: l3tl, l3str, l3clist, l3seq, l3prop, l3bool, l3int, l3skip,
 // and l3box in l3kernel 2025-01-18. See Notices/LaTeX-command-format.md.
 extension EngineJob {
+    static let explStringUseDefinitions = #"""
+    \ExplSyntaxOn
+    \let\str_use:N\tl_use:N
+    \long\def\str_use:c#1{\exp_after:wN\str_use:N\cs:w#1\cs_end:}
+    \long\def\tl_use:c#1{\exp_after:wN\tl_use:N\cs:w#1\cs_end:}
+    \ExplSyntaxOff
+    """#
+
     static let explVariableDefinitions = #"""
     \ExplSyntaxOn
     \cs_generate_variant:Nn\tl_new:N{c}
