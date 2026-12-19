@@ -206,7 +206,7 @@ extension EngineJob {
                 recordEarlierEagerPackedFontRequest()
             }
         }
-        state.font.verifiedTimesSmallCapsShape = false
+        state.font.verifiedSmallCapsFamily = nil
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
         if field == "series" || field == "shape" { state.font.deferredBodySeries?.shapeChanged = true }
         setTokenMacro("f@" + field, tokens)
@@ -405,7 +405,7 @@ extension EngineJob {
         case "itshape": try setFormatTextField("shape", "it")
         case "slshape": try setFormatTextField("shape", "sl")
         case "scshape":
-            if try !performDeclaredTimesSmallCapsMerge() { try setFormatTextField("shape", "sc") }
+            if try !performDeclaredSmallCapsMerge() { try setFormatTextField("shape", "sc") }
         case "upshape": try setFormatTextField("shape", "n")
         default: throw fail("Unknown text font declaration: " + command)
         }
