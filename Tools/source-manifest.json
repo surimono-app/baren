@@ -2188,8 +2188,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFImages.swift",
-      "bytes": 13693,
-      "sha256": "f00fa80f629ff63330a18219b376318ffb2c6beca8094cb7f8bd8c080778180d",
+      "bytes": 13390,
+      "sha256": "cf35b5c8a9e492285b67462a58dcf3f9335c423885430ffdc3b6d5fa4ef579cc",
       "mode": "100644"
     },
     {
@@ -2200,8 +2200,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFNavigation.swift",
-      "bytes": 5100,
-      "sha256": "e624de73ae4c6cbbddc0246022c8e6f0846198238bc5033b15a0d8e6a9296802",
+      "bytes": 5276,
+      "sha256": "c7ce367ecc7fb66e6856a5797dc3e9b078f1c21fe06863972c4490d72a355e63",
       "mode": "100644"
     },
     {
@@ -2218,8 +2218,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFResources.swift",
-      "bytes": 9870,
-      "sha256": "4d1e761156b5482611fb281a3f30e4438d2b80d74a09454b20174af7d29d2a4b",
+      "bytes": 10724,
+      "sha256": "132d95f45ad337b22f0393792db5aac6735de88e04b010e8f449750d726f7387",
       "mode": "100644"
     },
     {
@@ -3088,8 +3088,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFLinkAnnotation.swift",
-      "bytes": 10592,
-      "sha256": "63f4144f08cc51ccfeee8c0272fe06c08a74729c3ef0f8974f371c29f70a93e4",
+      "bytes": 10364,
+      "sha256": "84479ef3df80a547e97c277c11ea5407684401b1b56a839afdb48a14941a47a6",
       "mode": "100644"
     },
     {
@@ -7660,14 +7660,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFHatchTests.swift",
-      "bytes": 8945,
-      "sha256": "8271ca1993ed41b0b1357ce8edc5581512556908246a4ad77de7098aaac9b275",
+      "bytes": 9604,
+      "sha256": "dbb5634ad4963cd6a45852213b26282a4d21a1369f3980bc58dafdfe9070a772",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/PDFImageTests.swift",
-      "bytes": 25620,
-      "sha256": "1232ce58c16a6dee4c73e955f7ccf993d930fba5490c27dbf14abe5dce445522",
+      "bytes": 28118,
+      "sha256": "6dead625599b197a52a6c5c233c784f0cd7eaa7405aaae6cec0653108c52e04e",
       "mode": "100644"
     },
     {
