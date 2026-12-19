@@ -64,6 +64,66 @@ final class RGBPNGTests: XCTestCase {
         }
     }
 
+    func testRGBMetadataKeepsPixelsAndScanlineBudget() throws {
+        // Complete chunks with CRCs calculated independently using zlib.
+        let srgb = try bytes("AAAAAXNSR0IArs4c6Q=="), gamma = try bytes("AAAABGdBTUEAALGPC/xhBQ==")
+        let time = try bytes("AAAAB3RJTUUH0AIdFzs8DO1M5w=="), text = try bytes("AAAAC3RFWHRDcmVhdG9yAERvY35VrSg=")
+        let original = try bytes(pixel)
+        for prefix in [gamma + srgb, srgb + gamma, time, text, text + text,
+                       try bytes("AAAAAnRFWHShAFs/UyQ="),
+                       try bytes("AAAAAnRFWHRjAKLz5ug="), try bytes("AAAAVHRFWHRBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBAHRleHRdi6XE"), try bytes("AAAACnRFWHRD6SB0ZXN0AMAK3SZ6sg==")] {
+            var image = original
+            image.insert(contentsOf: prefix, at: 33)
+            image.insert(contentsOf: text, at: image.count - 12)
+            XCTAssertEqual(try RGBPNG(image).pixels, [1, 2, 3])
+            XCTAssertEqual(try RGBPNG.validate(image, remaining: 4).scanlineBytes, 4)
+            XCTAssertThrowsError(try RGBPNG.validate(image, remaining: 3))
+        }
+        var afterData = original
+        afterData.insert(contentsOf: time + text, at: afterData.count - 12)
+        XCTAssertEqual(try RGBPNG(afterData).pixels, [1, 2, 3])
+    }
+
+    func testMetadataRejectsAmbiguousColorTimeTextAndSplitData() throws {
+        let original = try bytes(pixel)
+        let srgb = try bytes("AAAAAXNSR0IArs4c6Q=="), gamma = try bytes("AAAABGdBTUEAALGPC/xhBQ==")
+        let time = try bytes("AAAAB3RJTUUH0AIdFzs8DO1M5w=="), text = try bytes("AAAAC3RFWHRDcmVhdG9yAERvY35VrSg=")
+        func reject(_ chunk: [UInt8], _ reason: String, in data: [UInt8], at index: Int = 33) {
+            var image = data
+            image.insert(contentsOf: chunk, at: index)
+            XCTAssertThrowsError(try RGBPNG(image)) { XCTAssertTrue(String(describing: $0).contains(reason), "\($0)") }
+            XCTAssertThrowsError(try RGBPNG.validate(image, remaining: 128)) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\($0)")
+            }
+        }
+        reject(gamma, "gamma without sRGB", in: original)
+        reject(srgb + gamma + gamma, "Unsupported PNG gamma", in: original)
+        reject(gamma, "Unsupported PNG gamma", in: original, at: original.count - 12)
+        for code in ["AAAAAWdBTUEBKL8zWQ==", "AAAABGdBTUEAALGOfPtRkw==", "AAAABGdBTUEAAAAAiyVgTQ==",
+                     "AAAABGdBTUEAALGQhvRs8A=="] {
+            reject(srgb + (try bytes(code)), "Unsupported PNG gamma", in: original)
+        }
+        reject(time + time, "Invalid PNG modification time", in: original)
+        for code in ["AAAAB3RJTUUHbAIdFzs8YeWf6Q==", "AAAAB3RJTUUH0A0dFzs8jr3bNg==", "AAAAB3RJTUUH0AIAFzs8rp7DpQ==",
+                     "AAAAB3RJTUUH0AIdGDs8B7EL2g==", "AAAAB3RJTUUH0AIdFzw8Q6zaIA==", "AAAAB3RJTUUH0AIdFzs9e+p8cQ==",
+                     "AAAAAXRJTUUA2SADdg==", "AAAAB3RJTUUH0AAdFzs8di0fhw=="] {
+            reject(try bytes(code), "Invalid PNG modification time", in: original)
+        }
+        for code in ["AAAAAXRFWHRrlSZiNw==", "AAAABHRFWHQAYWJjfeFOmA==", "AAAABXRFWHQgYmFkALLYvcE=",
+                     "AAAABXRFWHRiYWQgABCAUew=", "AAAABXRFWHRhICBiAMFUHP8=", "AAAABHRFWHRhAGIAY9VPCw==",
+                     "AAAAUXRFWHRhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQDaT83q", "AAAAAnRFWHSgAEIkYmU=", "AAAAAnRFWHR/AESEu7U=",
+                     "AAAAAnRFWHQKABbMNgY="] {
+            reject(try bytes(code), "Invalid PNG text", in: original)
+        }
+        for var chunk in [text, time, gamma] {
+            chunk[chunk.count - 1] ^= 1
+            reject(chunk, "Invalid PNG chunk checksum", in: original)
+        }
+        for chunk in [text, time] {
+            reject(chunk, "Nonconsecutive PNG data chunks", in: try bytes(tile), at: 50)
+        }
+    }
+
     func testRGBAFiltersPreserveUnassociatedAlphaAndAllFourChannels() throws {
         // Three pixels per row, with each filter 0...4 applied once.
         let data = try bytes("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAYAAACAcVaiAAAALklEQVR4nGNgkLUKL5m47vQLViV7xuSGubtKoIApGQkwH7uaXJQDAW9YYKIgZQBBqxo7wyzW2wAAAABJRU5ErkJggg==")

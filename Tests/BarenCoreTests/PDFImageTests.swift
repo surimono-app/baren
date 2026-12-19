@@ -26,6 +26,20 @@ final class PDFImageTests: XCTestCase {
         XCTAssertEqual(image.bottomLeft.ySP - image.topLeft.ySP, 4_736_287)
     }
 
+    func testPNGMetadataIsRetainedWithoutEnablingGammaConversion() throws {
+        var data = try XCTUnwrap(Data(base64Encoded: black))
+        for chunk in ["AAAAAXNSR0IArs4c6Q==", "AAAABGdBTUEAALGPC/xhBQ==",
+                      "AAAAB3RJTUUH0AIdFzs8DO1M5w==", "AAAAC3RFWHRDcmVhdG9yAERvY35VrSg="] {
+            data.insert(contentsOf: try XCTUnwrap(Data(base64Encoded: chunk)), at: 33)
+        }
+        let source = #"\pdfximage{tile.png}\noindent\pdfrefximage\pdflastximage"#
+        let document = try compile(source, data: data)
+        XCTAssertEqual(document.rasterImages?["png1"]?.png, data)
+        XCTAssertThrowsError(try compile(#"\pdfimageapplygamma=1 "# + source, data: data)) {
+            XCTAssertTrue(String(describing: $0).contains("pdfimageapplygamma"), "\($0)")
+        }
+    }
+
     func testCatalogActionReservesPageAndCompressibleDictionary() throws {
         let action = #"\pdfcatalog{/PageMode/UseNone}openaction goto page1{/FitV null}"#
         let image = #"\pdfximage{tile.png}\typeout{IMAGE=\the\pdflastximage}"#

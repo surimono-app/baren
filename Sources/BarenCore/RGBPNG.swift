@@ -50,6 +50,31 @@ struct RGBPNG {
         var scanlineBytes: Int { rowBytes * metrics.height }
     }
 
+    // PNG 3 §§11.3.3.2 and 11.3.5.1. Inspect bytes directly: neither the
+    // Latin-1 keywords nor the UTC date depend on the host locale.
+    private static func validText(_ bytes: ArraySlice<UInt8>) -> Bool {
+        guard let separator = bytes.prefix(80).firstIndex(of: 0), separator > bytes.startIndex,
+              !bytes[(separator + 1)...].contains(0) else { return false }
+        var space = true
+        for byte in bytes[..<separator] {
+            guard (32...126).contains(byte) || byte >= 161 else { return false }
+            if byte == 32 && space { return false }
+            space = byte == 32
+        }
+        return !space
+    }
+
+    private static func validTime(_ bytes: ArraySlice<UInt8>) -> Bool {
+        guard bytes.count == 7 else { return false }
+        let i = bytes.startIndex
+        let year = Int(bytes[i]) * 256 + Int(bytes[i + 1])
+        let month = Int(bytes[i + 2])
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        let days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        return (1...12).contains(month) && (1...days[month - 1]).contains(Int(bytes[i + 3])) &&
+            bytes[i + 4] < 24 && bytes[i + 5] < 60 && bytes[i + 6] <= 60
+    }
+
     private static func payload(_ data: [UInt8], remaining: Int) throws -> Payload {
         guard data.count <= ProjectInputs.fileLimit,
               data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
@@ -61,6 +86,7 @@ struct RGBPNG {
         var width = 0, height = 0, x: Int64 = 0, y: Int64 = 0
         var channels = 0
         var offset = 8, sawPhysical = false, sawSRGB = false, sawData = false, sawEnd = false
+        var sawGamma = false, sawTime = false, endedData = false
         var compressed: [UInt8] = []
         let budget = min(remaining, ProjectInputs.jobLimit)
         while offset < data.count {
@@ -73,6 +99,7 @@ struct RGBPNG {
                 throw BarenError("Invalid PNG chunk checksum")
             }
             guard width > 0 || kind == 0x49484452 else { throw BarenError("Missing initial PNG header") }
+            if sawData && kind != 0x49444154 { endedData = true }
             switch kind {
             case 0x49484452: // IHDR
                 guard offset == 8, size == 13, data[start + 8] == 8,
@@ -95,6 +122,20 @@ struct RGBPNG {
                     throw BarenError("Invalid PNG sRGB rendering intent")
                 }
                 sawSRGB = true
+            case 0x67414d41: // gAMA
+                // PNG 3 table 17 specifies this exact fallback for sRGB.
+                // A standalone gamma needs its own color interpretation.
+                guard !sawGamma, !sawData, size == 4, word(start) == 45_455 else {
+                    throw BarenError("Unsupported PNG gamma")
+                }
+                sawGamma = true
+            case 0x74494d45: // tIME
+                guard !sawTime, validTime(data[start..<end]) else {
+                    throw BarenError("Invalid PNG modification time")
+                }
+                sawTime = true
+            case 0x74455874: // tEXt
+                guard validText(data[start..<end]) else { throw BarenError("Invalid PNG text") }
             case 0x70485973: // pHYs
                 guard !sawPhysical, !sawData, size == 9, data[end - 1] <= 1 else {
                     throw BarenError("Invalid PNG physical dimensions")
@@ -112,6 +153,8 @@ struct RGBPNG {
                     }
                 }
             case 0x49444154: // IDAT
+                guard !endedData else { throw BarenError("Nonconsecutive PNG data chunks") }
+                guard !sawGamma || sawSRGB else { throw BarenError("Unsupported PNG gamma without sRGB") }
                 sawData = true
                 compressed.append(contentsOf: data[start..<end])
             case 0x49454e44: // IEND
