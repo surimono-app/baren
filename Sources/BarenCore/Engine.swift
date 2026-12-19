@@ -1863,6 +1863,8 @@ final class EngineJob {
         case "baren@clistwrap":
             try expandExplClistWrap()
             return true
+        case "baren@badvariable":
+            throw fail("Undefined expl3 variable: " + (try spellTokens(argument())))
         case "baren@keyvalerror":
             try expandExplKeyValueError()
             return true

@@ -390,7 +390,7 @@ extension EngineJob {
     \def\bool_if:NTF#1{\ifodd#1\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
     \protected\long\def\tl_set:Nn#1#2{\edef#1{\unexpanded{#2}}}
     \protected\long\def\tl_gset:Nn#1#2{\__kernel_tl_gset:Nx#1{\__kernel_exp_not:w{#2}}}
-    \def\tl_use:N#1{#1}
+    \long\def\tl_use:N#1{\tl_if_exist:NTF#1{#1}{\baren@badvariable{#1}}}
     \let\tex_ifnum:D\ifnum \let\tex_numexpr:D\numexpr
     \protected\def\int_set:Nn#1#2{#1=\tex_numexpr:D#2\relax}
     \let\int_use:N\the

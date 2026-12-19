@@ -48,6 +48,43 @@ final class ExplStringVariantTests: XCTestCase {
         }
     }
 
+    func testStringUseReadsTheCurrentValueByTokenOrByExpandedName() throws {
+        let main = #"""
+        \documentclass{baren}\begin{document}\ExplSyntaxOn
+        \def\prefix{style}\str_set:Nn\stylevar{solid}
+        \ifx\str_use:N\tl_use:N\typeout{PFX:alias}\fi
+        \def\first#1#2\stop{\ifx#1\tl_if_exist:NTF\typeout{PFX:checked}\fi}
+        \expandafter\first\tl_use:N\stylevar\stop
+        \edef\old{\str_use:c{\prefix var}}
+        {\str_set:Nn\stylevar{regular}\typeout{PFX:\str_use:N\stylevar/\tl_use:c{stylevar}}}
+        \typeout{PFX:\old/\str_use:N\stylevar}
+        \let\saved\str_use:N\def\str_use:N#1{changed}
+        \typeout{PFX:\saved\stylevar/\str_use:N\stylevar/\tl_use:N\stylevar}
+        \typeout{PFX:\str_use:c{stylevar}}
+        \tl_set:Nn\stylevar{}\typeout{PFX:[\saved\stylevar]}
+        \ExplSyntaxOff X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": main], engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:alias", "PFX:checked", "PFX:regular/regular", "PFX:solid/solid",
+                            "PFX:solid/changed/solid", "PFX:changed", "PFX:[]"])
+        }
+    }
+
+    func testUnavailableVariablesDoNotTurnIntoAnEmptyString() throws {
+        for call in [#"\str_use:N\missing"#, #"\str_use:c{missing}"#, #"\tl_use:c{missing}"#, #"\tl_use:N\relax"#] {
+            let source = #"\documentclass{baren}\begin{document}\ExplSyntaxOn\edef\out{"# + call +
+                #"}\ExplSyntaxOff X\end{document}"#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                                       engineProfile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Undefined expl3 variable"), String(describing: error))
+                }
+            }
+        }
+    }
+
     func testStringsGeneratedVariantsAndPropertyTokensMatchUpLaTeX() throws {
         try checkReference("operations")
     }

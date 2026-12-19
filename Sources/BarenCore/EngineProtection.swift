@@ -108,7 +108,7 @@ extension EngineJob {
 
     private static let suppressedExpandableNames: Set<String> = [
         "tabular","endtabular","detokenize","pdfcreationdate","pdffilemoddate","pdffilesize","unexpanded","scantokens","eTeXrevision","baren@propitem","baren@propin","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentbool","baren@ifdocumentcommand","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@expnnv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasetf","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux",
-        "ifydir","iftdir","ifmdir","baren@keyvalerror","baren@keyexists","baren@clistsanitize","baren@clistwrap",
+        "ifydir","iftdir","ifmdir","baren@badvariable","baren@keyvalerror","baren@keyexists","baren@clistsanitize","baren@clistwrap",
         "string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifdefined","ifnum","ifx",
         "fontname","jobname","ifeof","ifdim","ifcase","ifodd","or","else","fi","number","the","arabic","roman","Roman",
         "alph","Alph","@arabic","@roman","@Roman","@alph","@Alph","value",
