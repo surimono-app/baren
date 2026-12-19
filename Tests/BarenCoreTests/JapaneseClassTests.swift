@@ -101,6 +101,24 @@ final class JapaneseClassTests: XCTestCase {
                        ["P-goth10/tgoth10", "P-goth10/tgoth10", "P-min10/tmin10"])
     }
 
+    func testPhysicalCountersHaveDistinctJapaneseFormatSlotsBeforeTheClass() throws {
+        let input = #"""
+        \makeatletter
+        \def\slots{\typeout{SLOTS:\meaning\@secpenalty/\meaning\c@secnumdepth/\meaning\c@tocdepth/%
+        \meaning\c@footnote/\meaning\c@mpfootnote/\meaning\ReadonlyShipoutCounter/\meaning\c@totalpages}}
+        \slots\makeatother\documentclass{probe}\makeatletter\slots
+        \c@footnote=7 \c@mpfootnote=8 \c@secnumdepth=9 \c@tocdepth=10 \@multicnt=11
+        \typeout{SLOTS:\the\c@footnote/\the\c@mpfootnote/\the\c@secnumdepth/\the\c@tocdepth/%
+        \the\ReadonlyShipoutCounter/\thetotalpages}
+        \begin{document}A\end{document}
+        """#
+        let slots = #"SLOTS:\count164/\count165/\count166/\count168/\count169/\count172/\count173"#
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let messages = try run(input, profile: profile)
+            XCTAssertEqual(messages.filter { $0.hasPrefix("SLOTS:") }, [slots, slots, "SLOTS:7/8/9/10/0/0"])
+        }
+    }
+
     func testJapaneseFloatPlacementUsesItsOwnFormatRegisters() throws {
         let input = #"""
         \documentclass{probe}\makeatletter

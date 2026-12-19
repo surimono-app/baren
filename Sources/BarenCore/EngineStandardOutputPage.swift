@@ -55,6 +55,36 @@ extension EngineJob {
       \let\\\@normalcr}
     """#
 
+    static let shipoutCountDefinitions = #"""
+    \long\def\thetotalpages{\arabic{totalpages}}
+    """#
+
+    var shipoutRegister: Int { engineProfile.isJapanese ? 172 : 176 }
+
+    // Format aliases share the original registers. They do not allocate
+    // new counters or participate in the logical page reset chain.
+    func installShipoutCounters() {
+        for (name, index) in [("ReadonlyShipoutCounter", shipoutRegister),
+                              ("g_shipout_readonly_int", shipoutRegister),
+                              ("c@totalpages", shipoutRegister + 1),
+                              ("g_shipout_totalpages_int", shipoutRegister + 1)] {
+            assign(.control(name), .countRegister(index), global: true)
+            state.counts[index] = 0
+        }
+    }
+
+    func advanceShipoutCounters() throws {
+        let index = shipoutRegister
+        guard case .countRegister(index)? = getMeaning(controlToken("g_shipout_readonly_int")),
+              case .countRegister(index + 1)? = getMeaning(controlToken("g_shipout_totalpages_int")) else {
+            throw fail("Changed internal physical shipout counters are unsupported")
+        }
+        // The before hook has already run. Baren admits only real,
+        // nonvoid output here, so both increments precede the layers.
+        try writeCount(index + 1, value: (state.counts[index + 1] ?? 0) + 1, global: true)
+        try writeCount(index, value: (state.counts[index] ?? 0) + 1, global: true)
+    }
+
     func runStandardOutputPage(_ transition: StandardOutputTransition, expandedAction: Bool = false,
                                existingOutputGroupDepth: Int? = nil) throws {
         guard let step = transition.pageCounterStep else { throw fail("Missing standard output page number") }
@@ -178,6 +208,7 @@ extension EngineJob {
         try resetStandardTypesetProtection()
         try executeStandardOutputHook("shipout/before")
         try checkStandardShipoutContinuation()
+        try advanceShipoutCounters()
         if context.transition.isFirstPhysicalPage { try validateFirstPhysicalShipoutHook() }
         let foregroundDeclarations = try executeStandardOutputLayer("shipout/foreground", pageIndex: context.transition.physicalPageIndex)
         let backgroundDeclarations = try executeStandardOutputLayer("shipout/background", pageIndex: context.transition.physicalPageIndex)

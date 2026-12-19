@@ -98,6 +98,7 @@ extension EngineJob {
         // The default first-page backend declaration has its existing exact
         // interpreter. Any other first-page hook remains an explicit boundary.
         let firstPage = pageProbe?.physicalShipoutCount == 0 && !dviOutput.firstHookChecked
+        try advanceShipoutCounters()
         if pageProbe?.physicalShipoutCount == 0 { try validateFirstPhysicalShipoutHook() }
         let declaredFirstPage = firstPage && dviOutput.hasFirstPageWrapper
         // External LaTeX classes use the dvips opening special even if the

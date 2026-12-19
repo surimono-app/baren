@@ -410,6 +410,7 @@ extension EngineJob {
             Self.pageEnlargementDefinitions,
             // Keep earlier kernel source locations stable in diagnostics and runs.
             EngineJob.preloadedSansDefinitions, EngineJob.bodyFamilyDefinitions,
+            EngineJob.shipoutCountDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         return [
@@ -608,7 +609,9 @@ extension EngineJob {
         if engineProfile.isJapanese {
             for (symbol, meaning) in kernel.japaneseOverrides { assign(symbol, meaning, global: true) }
             assign(.control("e@mathgroup@top"), .characterConstant(256), global: true)
+            installJapaneseOutputCounts()
         }
+        installShipoutCounters()
         mathFonts.alphabets = kernel.mathAlphabets
         // The begin-document hook disables the registered control sequences,
         // while aliases saved earlier retain their original macro bodies.

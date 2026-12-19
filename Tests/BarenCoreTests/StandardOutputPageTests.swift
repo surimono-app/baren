@@ -43,6 +43,44 @@ final class StandardOutputPageTests: XCTestCase {
         try check("current-alias", pages: 3)
     }
 
+    func testPhysicalCountersAdvanceBetweenBeforeAndLayersAndIgnoreFolioResets() throws {
+        for columns in ["", #"\twocolumn"#] {
+            let doc = try compile("current-alias") { _ in
+                #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \def\seen#1{\typeout{PFX:#1/\thepage/\the\ReadonlyShipoutCounter/\thetotalpages/\number\value{totalpages}}}
+                \typeout{PFX:\meaning\ReadonlyShipoutCounter/\meaning\c@totalpages}
+                \AddToHook{shipout/before}{\seen{before}}
+                \AddToHook{shipout/foreground}{\seen{layer}}
+                \AddToHook{shipout}{\seen{do}}\AddToHook{shipout/after}{\seen{after}}
+                \AddToHook{enddocument/afterlastpage}{\seen{last}}
+                \begin{document}\#(columns)\setcounter{page}{8}\seen{start}
+                \noindent X\write16{PFX:write/\the\ReadonlyShipoutCounter/\thetotalpages}\par
+                \clearpage\seen{body}\setcounter{page}{1}\noindent Y.\end{document}
+                """#
+            }
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                #"PFX:\count176/\count177"#, "PFX:start/8/0/0/0", "PFX:before/8/0/0/0",
+                "PFX:layer/8/1/1/1", "PFX:do/8/1/1/1", "PFX:write/1/1", "PFX:after/8/1/1/1",
+                "PFX:body/9/1/1/1", "PFX:before/1/1/1/1", "PFX:layer/1/2/2/2",
+                "PFX:do/1/2/2/2", "PFX:after/1/2/2/2", "PFX:last/2/2/2/2"
+            ], columns)
+        }
+    }
+
+    func testPhysicalCounterWriteFollowsThePrecedingBreak() throws {
+        let doc = try compile("current-alias") { _ in
+            #"""
+            \documentclass{article}\pagestyle{empty}
+            \AddToHook{shipout/after}{\typeout{COUNT:\the\ReadonlyShipoutCounter/\thetotalpages}}
+            \begin{document}A\newpage\setcounter{totalpages}{10}\typeout{COUNT:body/\thetotalpages}
+            B\end{document}
+            """#
+        }
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("COUNT:") },
+                       ["COUNT:1/1", "COUNT:body/10", "COUNT:2/11"])
+    }
+
     func testPhysicalShipoutBoxIsNotAnEmptyScratchRegister() throws {
         for action in [#"\ifvoid\ShipoutBox\fi"#, #"\typeout{\the\wd\ShipoutBox}"#,
                        #"\copy44"#, #"\setbox\ShipoutBox=\hbox{}"#, #"\unvbox\ShipoutBox"#] {

@@ -136,6 +136,25 @@ extension EngineJob {
         try push([controlToken("baren@jpapplyseries")])
     }
 
+    // Register aliases already exist in the format when the class starts.
+    func installJapaneseOutputCounts() {
+        for (name, index) in [("@chclass",156),("@lastchclass",157),("@chnum",158),("@multicnt",162),("g__tbl_col_int",186),("g__tbl_row_int",187),("g__tbl_missing_cells_int",188),("@lowpenalty",189),("@medpenalty",190),("@highpenalty",191),("hour",193),("minute",194)] {
+            assign(.control(name), .countRegister(index), global: true)
+            state.counts[index] = 0
+        }
+        // Japanese LaTeX allocates these counters four slots earlier than
+        // LaTeX. Keep 172 and 173 free for the physical shipout counters.
+        // The PDF format's slots 186–188 hold table state here.
+        for (name, index, value) in [("@secpenalty",164,-300),("c@secnumdepth",165,0),("c@tocdepth",166,0),
+                ("@floatpenalty",167,0),("c@footnote",168,0),("c@mpfootnote",169,0),
+                ("col@number",174,1),("@topnum",175,0),("@dbltopnum",176,0),
+                ("@botnum",177,0),("@colnum",178,0),("@currtype",179,0),("@fpstype",180,0),("c@topnumber",181,2),("c@bottomnumber",182,1),
+                ("c@totalnumber",183,3),("c@dbltopnumber",184,2)] {
+            assign(.control(name), .countRegister(index), global: true)
+            state.counts[index] = Int64(value)
+        }
+    }
+
     // The two Japanese NFSS encodings select separate JFMs even in a horizontal
     // document. jy2mc.fd, jt2mc.fd, jy2gt.fd and jt2gt.fd supply the format
     // defaults. The class can replace any declaration before calling selectfont.
@@ -143,18 +162,6 @@ extension EngineJob {
         try installJapaneseSeries()
         for (index, name) in ["Cht","cht","Cdp","cdp","Cwd","cwd","Cvs","cvs","Chs","chs","cHT"].enumerated() {
             assign(.control(name), .dimensionRegister(141 + index), global: true)
-        }
-        for (name, index) in [("@chclass",156),("@lastchclass",157),("@chnum",158),("@multicnt",162),("g__tbl_col_int",186),("g__tbl_row_int",187),("g__tbl_missing_cells_int",188),("@lowpenalty",189),("@medpenalty",190),("@highpenalty",191),("hour",193),("minute",194)] {
-            assign(.control(name), .countRegister(index), global: true)
-            state.counts[index] = 0
-        }
-        // Japanese LaTeX allocates the float counters four slots earlier
-        // than LaTeX. The PDF format's slots 186–188 hold table state here.
-        for (name, index, value) in [("@floatpenalty",167,0),("col@number",174,1),("@topnum",175,0),("@dbltopnum",176,0),
-                ("@botnum",177,0),("@colnum",178,0),("@currtype",179,0),("@fpstype",180,0),("c@topnumber",181,2),("c@bottomnumber",182,1),
-                ("c@totalnumber",183,3),("c@dbltopnumber",184,2)] {
-            assign(.control(name), .countRegister(index), global: true)
-            state.counts[index] = Int64(value)
         }
         for flag in ["tombow","tombowdate"] {
             assign(.control("if" + flag), .alias(.control("iffalse")), global: true)

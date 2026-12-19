@@ -98,6 +98,7 @@ extension EngineJob {
             return state.paragraph[keyPath: key]
         case .count(let index):
             if pageProfileActive && index == 0 { return try currentPage() }
+            if index == shipoutRegister || index == shipoutRegister + 1 { try synchronizeOutputParameters() }
             if liveFloatQuota(index) != nil { try synchronizeFloatQuotas() }
             if pageChildRegisters.contains(index) { try synchronizePageChildren() }
             return state.counts[index] ?? 0
@@ -289,6 +290,9 @@ extension EngineJob {
             emit(.pageNumber(value, localDepth: localDepth))
             return
         }
+        // Resolve any older page break before a direct register write
+        // replaces the value. Arithmetic has already synchronized on read.
+        if index == shipoutRegister || index == shipoutRegister + 1 { try synchronizeOutputParameters() }
         if let quota = liveFloatQuota(index), canUpdateFloatQuotas {
             try synchronizeFloatQuotas()
             if !global && !saved.isEmpty { localFloatQuotaWrites[saved.count, default: []].insert(quota) }
