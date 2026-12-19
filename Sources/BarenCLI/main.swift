@@ -29,6 +29,7 @@ Baren \(version) · experimental Swift typesetter
   --index-style STYLE.ist enables automatic indexing using the selected style.
   build, check and project accept --reader-layout FILE.json (resolved sheet, margins and reading scale).
   build accepts --ps2pk35-catalog FILE for locally prepared Nimbus Times outlines.
+  build accepts --psnfss-math-catalog FILE for locally prepared mathptmx outlines.
   build accepts --newtx-catalog FILE for locally prepared NewTX and TeX Gyre outlines.
   build accepts --bitmap-origin metafont|dvipdfmx for the EC/TS1 display baseline (default metafont).
   baren inspect-xdv FILE.xdv                Inspect the native glyph records in XeTeX v7 XDV
@@ -56,7 +57,7 @@ func printPDF(html: URL, to pdf: URL) throws {
     guard process.terminationStatus == 0 else { throw failure("WebKit print failed; the previous build is still available") }
 }
 
-func writeBuild(_ compiled: CompilationOutput, to output: URL, pdf: Bool, dvi: Bool, psnfssTimes: PSNFSSTimesPrintCatalog?, newTX: NewTXDisplayCatalog?, bitmapOrigin: BarenBitmapOrigin) throws {
+func writeBuild(_ compiled: CompilationOutput, to output: URL, pdf: Bool, dvi: Bool, psnfssTimes: PSNFSSTimesPrintCatalog?, newTX: NewTXDisplayCatalog?, psnfssMath: PSNFSSMathDisplayCatalog?, bitmapOrigin: BarenBitmapOrigin) throws {
     let doc = compiled.document
     let fm = FileManager.default
     let links = ["index.html", "pages.json", "document.pdf"]
@@ -77,7 +78,7 @@ func writeBuild(_ compiled: CompilationOutput, to output: URL, pdf: Bool, dvi: B
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
     try encoder.encode(compiled.auxiliary).write(to: stage.appendingPathComponent("auxiliary.json"))
-    try Data(try Baren.html(doc, newTX: newTX, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin).utf8).write(to: html)
+    try Data(try Baren.html(doc, psnfssMath: psnfssMath, newTX: newTX, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin).utf8).write(to: html)
     if dvi { try doc.classicDVI().write(to: stage.appendingPathComponent("document.dvi")) }
     if pdf { try printPDF(html: html, to: stage.appendingPathComponent("document.pdf")) }
 
@@ -274,6 +275,7 @@ func run(_ args: [String]) throws {
     var timeoutMilliseconds: Int?
     var psnfssTimes: PSNFSSTimesPrintCatalog?
     var newTX: NewTXDisplayCatalog?
+    var psnfssMath: PSNFSSMathDisplayCatalog?
     var bitmapOrigin: BarenBitmapOrigin?
     var wantPDF = false, wantDVI = false, generateBibliography = false, generateIndex = false, maxPasses = 5
     var replayStop = false
@@ -325,6 +327,10 @@ func run(_ args: [String]) throws {
             guard psnfssTimes == nil else { throw failure("Supply a single --ps2pk35-catalog") }
             let data = try Data(contentsOf: URL(fileURLWithPath: args[i+1]), options: .mappedIfSafe)
             psnfssTimes = try PSNFSSTimesPrintCatalog(data: data)
+        } else if args[i] == "--psnfss-math-catalog" {
+            guard psnfssMath == nil else { throw failure("Supply one --psnfss-math-catalog") }
+            let data = try inputData(at: args[i+1], limit: PSNFSSMathDisplayCatalog.byteCount)
+            psnfssMath = try PSNFSSMathDisplayCatalog(data: data)
         } else if args[i] == "--newtx-catalog" {
             guard newTX == nil else { throw failure("Supply one --newtx-catalog") }
             let data = try inputData(at: args[i+1], limit: NewTXDisplayCatalog.byteCount)
@@ -375,7 +381,7 @@ func run(_ args: [String]) throws {
         FileHandle.standardError.write(Data(message.utf8))
     }
     if cmd == "build" {
-        try writeBuild(compiled, to: output, pdf: wantPDF, dvi: wantDVI, psnfssTimes: psnfssTimes, newTX: newTX, bitmapOrigin: bitmapOrigin ?? .metafont)
+        try writeBuild(compiled, to: output, pdf: wantPDF, dvi: wantDVI, psnfssTimes: psnfssTimes, newTX: newTX, psnfssMath: psnfssMath, bitmapOrigin: bitmapOrigin ?? .metafont)
         print(output.appendingPathComponent("index.html").path)
     }
     print("\(doc.pages.count) page(s), \(doc.inputs.count) input(s)")

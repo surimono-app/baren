@@ -161,3 +161,90 @@ final class PSNFSSMathTests: XCTestCase {
         }
     }
 }
+
+#if !os(WASI)
+extension PSNFSSMathTests {
+    func testLocalCatalogRejectsUnknownSizeAndContents() {
+        for input in [Data("{}".utf8), Data(count: PSNFSSMathDisplayCatalog.byteCount)] {
+            XCTAssertThrowsError(try PSNFSSMathDisplayCatalog(data: input)) { error in
+                XCTAssertTrue(String(describing: error).contains("Unexpected PSNFSS math display catalog"))
+            }
+        }
+    }
+
+    func testLocalCatalogChecksFaceCoverageAndSelectedInkWithoutExternalFonts() throws {
+        var paths = [String?](repeating: nil, count: 256)
+        paths[49] = "M0 0L1 1"
+        func load(_ paths: [String?], names: Set<String> = ["zptmcm7t"]) throws -> LocalDisplayCatalog {
+            let face: [String: Any] = ["id": "test", "fonts": ["test"], "paths": paths,
+                                      "slots": [[String: Int]](repeating: [:], count: 256)]
+            let data = try JSONSerialization.data(withJSONObject: [
+                "format": "test", "notice": "test", "faces": ["zptmcm7t": face]
+            ])
+            return try LocalDisplayCatalog(data: data, digest: DisplayCatalogDigest.sha256(data),
+                                           family: "test", format: "test", names: names, invalid: "unrecognized")
+        }
+        XCTAssertThrowsError(try load(Array(paths.dropLast())))
+        XCTAssertThrowsError(try load(paths, names: ["zptmcm7m", "zptmcm7t"]))
+        let display = try load(paths)
+        let doc = try Baren.compile(entry: "main.tex", files: files("$1$"), fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(try display.displayFaces(["zptmcm7t"], in: doc).count, 1)
+        XCTAssertThrowsError(try display.displayFaces(["zptmcm7m"], in: doc))
+        paths[49] = ""
+        XCTAssertThrowsError(try load(paths).displayFaces(["zptmcm7t"], in: doc))
+    }
+
+    func testMixedNewTXAndMathCatalogs() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let math = env["BAREN_TEST_PSNFSS_MATH_CATALOG"], let text = env["BAREN_TEST_NEWTX_CATALOG"] else {
+            throw XCTSkip("Supply the locally generated math and text catalogs")
+        }
+        let mathCatalog = try PSNFSSMathDisplayCatalog(data: Data(contentsOf: URL(fileURLWithPath: math)))
+        let newTX = try NewTXDisplayCatalog(data: Data(contentsOf: URL(fileURLWithPath: text)))
+        let doc = try Baren.compile(entry: "main.tex", files: files("$11$"), fontProfile: .computerModern, engineProfile: .dvi)
+        var page = try XCTUnwrap(doc.pages.first)
+        let i = try XCTUnwrap(page.runs.firstIndex { $0.texFont == "zptmcm7t" })
+        page.runs[i].texFont = "ntx-Regular-tlf-t1"
+        let mixed = PageDocument(version: 1, units: "sp", producer: "test", pages: [page], inputs: [], messages: [])
+        let html = try Baren.html(mixed, psnfssMath: mathCatalog, newTX: newTX)
+        XCTAssertTrue(html.contains("BarenLocalzptmcm7t"))
+        XCTAssertTrue(html.contains("BarenLocalntxRegulartlft1"))
+        XCTAssertThrowsError(try Baren.html(mixed, psnfssMath: mathCatalog))
+        XCTAssertThrowsError(try Baren.html(mixed, newTX: newTX))
+    }
+
+    func testLocalMathUsesOnlyRequestedFacesAndRejectsMissingInk() throws {
+        guard let file = ProcessInfo.processInfo.environment["BAREN_TEST_PSNFSS_MATH_CATALOG"] else {
+            throw XCTSkip("Supply the locally generated PSNFSS math display catalog")
+        }
+        let catalog = try PSNFSSMathDisplayCatalog(data: Data(contentsOf: URL(fileURLWithPath: file)))
+        func compile(_ body: String) throws -> PageDocument {
+            try Baren.compile(entry: "main.tex", files: files(body), fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        let mixed = try compile(#"Text $\displaystyle\sum_{i=1}^2\alpha_i+\Omega\in\emptyset$"#)
+        let html = try Baren.html(mixed, psnfssMath: catalog)
+        for role in PSNFSSMath.allCases {
+            XCTAssertTrue(html.contains("BarenLocal" + role.rawValue))
+        }
+        XCTAssertTrue(html.contains("Local conversion of PSNFSS"))
+        XCTAssertEqual(try Baren.html(compile("Text"), psnfssMath: catalog), try Baren.html(compile("Text")))
+
+        let simple = try compile("$1$")
+        let limited = try Baren.html(simple, psnfssMath: catalog)
+        XCTAssertTrue(limited.contains("BarenLocalzptmcm7t"))
+        XCTAssertFalse(limited.contains("BarenLocalzptmcm7m"))
+        var page = try XCTUnwrap(simple.pages.first)
+        let index = try XCTUnwrap(page.runs.firstIndex { $0.texFont == "zptmcm7t" })
+        let unavailable: [(String, UInt8?)] = [("t", nil), ("t", 17), ("t", 32), ("t", 255),
+                                               ("m", 124), ("y", 113), ("v", 96), ("v", 97)]
+        for (suffix, slot) in unavailable {
+            page.runs[index].texFont = "zptmcm7" + suffix
+            page.runs[index].texSlot = slot
+            let edited = PageDocument(version: 1, units: "sp", producer: "test", pages: [page], inputs: [], messages: [])
+            XCTAssertThrowsError(try Baren.html(edited, psnfssMath: catalog)) { error in
+                XCTAssertTrue(String(describing: error).contains("Unavailable PSNFSS math display slot"))
+            }
+        }
+    }
+}
+#endif
