@@ -534,6 +534,7 @@ extension EngineJob {
         }
     }
     func execute(_ t: TeXToken, allowImmediateImages: Bool = true) throws {
+        state.definitions.pickupProbe?.execute(primitiveName(t), at: saved.count)
         if t.alignmentEnd {
             guard assignmentPrefixes.isEmpty else {
                 throw fail("Invalid assignment prefix at end of alignment entry")

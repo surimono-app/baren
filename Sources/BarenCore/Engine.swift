@@ -219,6 +219,7 @@ final class EngineJob {
     var standardOutputFontSnapshot: StandardOutputFontSnapshot?
     var normalRunningFrenchSpacing = false
     var mathFonts = MathFontState()
+    var pickupProofs: [TeXSymbol: MathPickupProof] = [:]
     var temporaryAlphabetStarts: [String: Int] = [:]
     var classHeadPrograms: [([TeXToken], [TeXToken])] = []
     var liveRunningPageStyleCount = 0
@@ -1211,6 +1212,7 @@ final class EngineJob {
     func assign(_ target: TeXSymbol, _ value: TeXMeaning, global requestedGlobal: Bool,
                 applyingGlobalDefinitions: Bool = true) {
         let global = applyingGlobalDefinitions ? assignmentIsGlobal(requestedGlobal) : requestedGlobal
+        state.definitions.pickupProbe?.approve(target, global: global, depth: saved.count)
         runningPagePacking?.recordMeaning(target, global: global)
         if tracksColumnShipouts, target == .control("dbltopfraction") || target == .control("dblfloatpagefraction") {
             markSpanningSettingsChanged(global: global)
@@ -1871,10 +1873,19 @@ final class EngineJob {
                     try push([TeXToken(symbol: .control("baren@addtocontents"), point: t.point)])
                     return true
                 }
-                if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) { return true }
+                if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) {
+                    state.definitions.pickupProbe?.reject()
+                    return true
+                }
                 do {
-                    if ordinaryExecution, try executeTokenListDefinition(t, macro: m) { return true }
-                    if ordinaryExecution, try executeTokenRegisterAssignment(t, macro: m) { return true }
+                    if ordinaryExecution, try executeTokenListDefinition(t, macro: m) {
+                        state.definitions.pickupProbe?.reject()
+                        return true
+                    }
+                    if ordinaryExecution, try executeTokenRegisterAssignment(t, macro: m) {
+                        state.definitions.pickupProbe?.reject()
+                        return true
+                    }
                     try macroCall(m, ordinaryExecution: ordinaryExecution)
                 } catch let error as InterruptedMacroArgument {
                     // TeX abandons the incomplete call and rereads its par.
@@ -1907,6 +1918,7 @@ final class EngineJob {
     func expandPrimitive(_ symbol: TeXSymbol, at p: SourcePoint, deferBranchAt depth: Int?,
                          listUse: ExpandedListUse?, input: TeXSymbol? = nil) throws -> Bool {
         guard let name = symbol.name else { return false }
+        state.definitions.pickupProbe?.primitive(name, conditions: conditions.count)
         // A conditional can be waiting for a number while an inner \number
         // or \the expands. Leave its delimiter on the input until that
         // conditional has installed its branch, including through \let aliases.

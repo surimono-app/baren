@@ -300,6 +300,7 @@ extension EngineJob {
     func textFontParameter(deferBranchAt depth: Int?, reading: Bool = false) throws -> (Int, TextFont) {
         let number = try integer(deferBranchAt: depth)
         let token = try expandedOperand("selected font", deferBranchAt: depth)
+        state.definitions.pickupProbe?.fontParameter(number, meaning: getMeaning(token))
         if reading, number == 22 { return (number, try installedSymbolAxisFont(token, depth: depth)) }
         if primitiveName(token) == "nullfont" { return (number, ("nullfont", .null, 0)) }
         if case .textFont(let font)? = getMeaning(token) {

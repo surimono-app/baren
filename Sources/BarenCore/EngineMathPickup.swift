@@ -226,6 +226,21 @@ extension EngineJob {
 
     private func runMathFontPickup(_ pickup: [TeXSymbol], selector: TeXToken, depth: Int,
                                    declarations: [String]) throws {
+        let probe: MathPickupProbe?
+        if canObservePickup(pickup, depth: depth) {
+            if let proof = pickupProofs[selector.symbol], proof.matches(self),
+               state.nativeNFSSFontCaches.contains(selector.symbol),
+               try scopedFontPickup() == pickup,
+               standardOutputMacroSymbols(getMeaning(controlToken("font@name"))) == [selector.symbol] {
+                try JobDeadline.check()
+                try spend(proof.inputs.count + proof.boundaries)
+                for _ in 0..<proof.boundaries { emit(.textBoundary) }
+                return
+            }
+            probe = MathPickupProbe(depth: depth, conditions: conditions.count)
+        } else {
+            probe = nil
+        }
         // Later lookups read the size macros again. In the compact path
         // the resolved sizes and register program are already fixed.
         let inputs = (declarations + ["tf@size", "sf@size", "ssf@size", "f@size", "textfont@name", "scriptfont@name",
@@ -235,12 +250,14 @@ extension EngineJob {
         let meanings = inputs.map { getMeaning($0) }
         let prior = conditions
         let start = events.count
-        try scanArgument([controlToken("pickup@font")]) {
-            while let token = try nextExpanded(ordinaryExecution: true) {
-                if inMathMode, token.symbol.category == 10 { continue }
-                try execute(token)
-                guard saved.count >= depth, pending.isEmpty else {
-                    throw fail("Material or unbalanced groups during math pickup are unsupported")
+        try observePickup(probe) {
+            try scanArgument([controlToken("pickup@font")]) {
+                while let token = try nextExpanded(ordinaryExecution: true) {
+                    if inMathMode, token.symbol.category == 10 { continue }
+                    try execute(token)
+                    guard saved.count >= depth, pending.isEmpty else {
+                        throw fail("Material or unbalanced groups during math pickup are unsupported")
+                    }
                 }
             }
         }
@@ -257,6 +274,7 @@ extension EngineJob {
                 throw fail("An NFSS family input changed during math pickup: " + token.symbol.notation)
             }
         }
+        if let probe { learnPickup(probe, start: start, selector: selector) }
         for event in events[start...] {
             // Leave the font properties in order for the paragraph builder.
             switch event {
