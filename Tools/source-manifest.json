@@ -5662,8 +5662,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanMarginEdges.swift",
-      "bytes": 4288,
-      "sha256": "2024238a15f969dc201eeeb0e7d67368b9e2e50d6b2afcdb4c07909bbd24ac59",
+      "bytes": 4775,
+      "sha256": "f900f6863d3ea6e7bc20bdd70e2903b13242ddbab719a9c7d3d7c22191ac1384",
       "mode": "100644"
     },
     {
@@ -7360,8 +7360,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 53967,
-      "sha256": "2997dfcb66cea1986c5fc48b30d3440c6f5fc874122778988d5f28e2863c075c",
+      "bytes": 58295,
+      "sha256": "9ddf279dd044a002f5574c95fa38a350aa1b1e6dbc565071aaf770e552eb9ad2",
       "mode": "100644"
     },
     {

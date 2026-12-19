@@ -14,7 +14,16 @@ extension Fragment {
         // A float migrates with its line. It contributes no width or
         // character, but its marker must survive until drawFragment.
         if case .float? = mark { return width == 0 }
-        return mark == nil && (explicitKern || (paragraphIndent && width >= 0))
+        // These nodes stay in the paint list or migrate below the line.
+        // They supply neither an edge character nor expandable width.
+        if verticalAdjustment != nil || mark != nil {
+            guard width == 0, encodedGlyph == nil, japanese == nil, leader == nil,
+                  link == nil, verticalRule == nil else { return false }
+            if verticalAdjustment != nil { return mark == nil }
+            if case .color? = mark { return true }
+            return false
+        }
+        return explicitKern || (paragraphIndent && width >= 0)
     }
 }
 

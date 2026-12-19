@@ -203,6 +203,76 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testColorAndVerticalAdjustmentsStayInExpandedLines() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dist = try ReferenceTeX.current.distribution()
+        // Offsets from the left margin in the original latex DVI. The color
+        // operations surround the edge glyphs. The skip follows line one.
+        for (level, expected) in [(0, [Int64(-81_920), 926_604, 1_390_819]),
+                                  (2, [Int64(-81_920), 913_679, 1_387_178])] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\usepackage{xcolor}
+            \begin{document}
+            \hsize=22pt \parfillskip=0pt \spaceskip=3pt plus 10pt minus 2pt \parindent=0pt
+            \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+            \pdffontexpand\font 20 20 1 autoexpand\pdfadjustspacing=\#(level)
+            \noindent\textcolor{blue}{A}\vadjust{\vskip2pt} B\textcolor{red}{.}\par
+            \noindent X Z.\par
+            \end{document}
+            """#
+            try source.write(to: root.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let result = try Baren.compileProject(entry: "main.tex", root: root, texmf: dist,
+                    fontProfile: .computerModern, engineProfile: profile)
+                let runs = try XCTUnwrap(result.document.pages.first).runs
+                guard runs.count == 6 else { return XCTFail("Missing material in colored paragraph") }
+                XCTAssertEqual(runs.map(\.text).joined(), "AB.XZ.")
+                XCTAssertEqual(runs.map(\.fillRGB), [0x0000ff, 0, 0xff0000, 0, 0, 0])
+                XCTAssertEqual(runs.prefix(3).map { $0.xSP - runs[3].xSP }, expected)
+                XCTAssertEqual(runs[3].ySP - runs[0].ySP, 14 * 65536)
+                XCTAssertEqual(runs.prefix(3).map { $0.horizontalPermille ?? 1000 },
+                               Array(repeating: level == 0 ? 1000 : 1020, count: 3))
+            }
+        }
+    }
+
+    func testNestedColorRestoresAfterAnExpandedLineBreak() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dist = try ReferenceTeX.current.distribution()
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\usepackage{xcolor}
+        \begin{document}
+        \hsize=22pt \parfillskip=0pt \spaceskip=3pt plus 10pt minus 2pt \parindent=0pt
+        \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+        \pdffontexpand\font 20 20 1 autoexpand\pdfadjustspacing=2
+        \noindent\textcolor{blue}{A B. \textcolor{red}{A} B.}\par
+        \noindent X Z.\par
+        \end{document}
+        """#
+        let url = root.appendingPathComponent("main.tex")
+        try source.write(to: url, atomically: true, encoding: .utf8)
+        let doc = try Baren.compileProject(entry: "main.tex", root: root, texmf: dist,
+            fontProfile: .computerModern, engineProfile: .dvi).document
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(runs.map(\.fillRGB), [255, 255, 255, 0xff0000, 255, 255, 0, 0, 0])
+        let lines = rows(doc)
+        guard lines.count == 3, let origin = lines[2].first else { return XCTFail("Expected three lines") }
+        for line in lines.prefix(2) {
+            XCTAssertEqual(line.map { $0 - origin }, [-81_920, 913_679, 1_387_178])
+        }
+        // Other zero-width operations still require their own support.
+        let writing = source.replacingOccurrences(of: "A B.", with: #"A\write16{test} B."#)
+        try writing.write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", root: root, texmf: dist,
+            fontProfile: .computerModern, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary"), "\($0)")
+        }
+    }
+
     func testProtrusionDoesNotDescendIntoVerticalBoxes() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
         func positions(_ body: String, top: Bool = false) throws -> [[Int64]] {
