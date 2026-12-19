@@ -19,8 +19,11 @@ struct FontProtrusionCode: Hashable, Sendable {
     // uses cmssbx10 at multiple sizes, each with its own code table.
     private static let sansNames: Set<String> = ["cmss8", "cmss9", "cmss10", "cmss12", "cmss17", "cmssbx10"]
 
+    private static let italicNames: Set<String> = ["cmti7", "cmti8", "cmti9", "cmti10", "cmti12", "cmbxti10"]
+
     static func supports(_ name: String) -> Bool {
-        romanNames.contains(name) || sansNames.contains(name) || name == PSNFSSTimesFace.ptmr8t.rawValue
+        romanNames.contains(name) || sansNames.contains(name) || italicNames.contains(name) ||
+            name == PSNFSSTimesFace.ptmr8t.rawValue
     }
 
     static func amount(quad: Int64, code: Int64) -> Int64 {
@@ -47,7 +50,7 @@ extension EngineJob {
         }
         guard (0..<(1 << 27)).contains(font.size),
               font.name == "nullfont" || FontProtrusionCode.supports(font.name) else {
-            throw fail("Only OT1 upright Computer Modern roman or sans and stock T1 Times ptmr8t font protrusion codes are supported", at: token.point)
+            throw fail("Only OT1 Computer Modern roman, italic, upright sans and stock T1 Times ptmr8t font protrusion codes are supported", at: token.point)
         }
         let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
         if font.name == PSNFSSTimesFace.ptmr8t.rawValue {
