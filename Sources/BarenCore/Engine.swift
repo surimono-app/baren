@@ -35,6 +35,7 @@ struct TeXMacro {
             branchLiterals = nil
             hasLongLiteralBody = false
             groupIndex = nil
+            fixedList = nil
             lookahead = nil
         }
     }
@@ -67,6 +68,7 @@ struct TeXMacro {
     private(set) var branchLiterals: [Int: Int]?
     private(set) var hasLongLiteralBody = false
     private(set) var groupIndex: MacroGroupIndex?
+    private(set) var fixedList: FixedListDelimiters?
     private(set) var lookahead: LookaheadProgram?
 
     init(prefix: [TeXToken], delimiters: [[TeXToken]], body: [TeXToken], optionalFirst: [TeXToken]?,
@@ -98,6 +100,7 @@ struct TeXMacro {
         hasLongLiteralBody = checked.longLiteral
         conditionalEdges = groups?.conditionalEdges()
         groupIndex = groups?.finish()
+        fixedList = FixedListDelimiters(tokens)
         lookahead = tokens.count == 20 ? LookaheadProgram(tokens) : nil
     }
 }
@@ -1503,6 +1506,10 @@ final class EngineJob {
         }
         frames.last?.bindConditionalEdges(of: m, arguments: args, literals: captured,
                                           controlProof: skippedControlProof)
+        if let index = m.fixedList, let frame = frames.last, frame.cursor == 0,
+           frame.tokens.count == index.count, frame.tokenCount == index.count {
+            frame.fixedList = index
+        }
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
                                               paragraphFree: paragraphFreeArguments, size: frame.tokenCount,
@@ -1612,6 +1619,22 @@ final class EngineJob {
         var groups = 0, bodyStart = 0
         while true {
             try returnEmptyTokenFrames()
+            if matched == 0, depth == 0, let frame = frames.last, let fixed = frame.fixedList,
+               !hasDefinedOuterMacro, alignmentAllowsBatchRead, frame.reader == nil,
+               frame.optionExecution == nil, found.first?.symbol.category != 1 {
+                let start = frame.cursor
+                let count = fixed.positions.prefix(before: delimiter, in: frame.tokens, from: start) - start
+                if count >= 5, count + found.count < argumentLimit, try canReadGroup(frame, count: count) {
+                    try JobDeadline.check()
+                    try spend()
+                    if found.isEmpty { literal.delimiters?.inherit(fixed.positions, from: start, count: count) }
+                    else { literal.delimiters?.bulk(frame, count: count, at: found.count) }
+                    literal.append(count, from: frame)
+                    point = frame.appendGroupSlice(until: start + count, to: &found)
+                    execution.preservePollDistance(afterReading: count)
+                    continue
+                }
+            }
             if matched == 0, let frame = frames.last, frame.reader == nil,
                frame.optionExecution == nil, alignmentAllowsBatchRead, nfssBodyAcquisition == nil {
                 // A delimiter can only start at outer depth. The interior of a
