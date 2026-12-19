@@ -17,11 +17,12 @@ struct NFSSPhysicalSelections {
 }
 
 extension EngineJob {
-    func retainDeclaredTimesSelection(_ font: FontInstance, for request: NFSSBodyFontRequest) throws {
+    func retainDeclaredPickupSelection(_ font: FontInstance, for request: NFSSBodyFontRequest) throws {
+        guard let face = request.declaredFace else { throw fail("Missing declared T1 pickup face") }
         let key = request.physicalKey
         let expected = NFSSPhysicalFont(name: font.name, sizeSP: font.size, hyphen: 45, skew: nil)
         if let cached = selectedLatinFonts[key] {
-            guard cached == expected else { throw fail("Unsupported declared T1 Times pickup font cache") }
+            guard cached == expected else { throw fail("Unsupported declared T1 \(face.family) pickup font cache") }
         } else {
             try cacheLatinFont(expected, for: key)
         }
