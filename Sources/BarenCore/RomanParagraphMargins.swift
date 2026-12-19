@@ -368,7 +368,17 @@ struct RomanParagraphMargins {
             guard start < end, end <= words.count else { throw BarenError("Invalid line margin range") }
             try JobDeadline.check()
             start = ParagraphLineContents(words, in: start..<end).words.startIndex
-            guard start < end else { throw Self.unsupportedMaterial }
+            if start == end {
+                // Only the forced penalty and the two skips survive. The
+                // line still contributes a baseline but has no margin glyph.
+                guard end < words.count, words[end - 1].endsWithExplicitPenalty,
+                      words[end - 1].breakPenalty <= -10_000 else { throw Self.unsupportedMaterial }
+                var flex = LineElasticity()
+                flex.add(settings.left)
+                flex.add(settings.right)
+                return RomanMarginPacking(left: 0, right: 0,
+                    shortfall: line.measure.widthSP - settings.left.widthSP - settings.right.widthSP, elasticity: flex)
+            }
             // Unlike scoring, final line packing uses the actual right
             // glyph before parfillskip even when that glue is nonzero.
             let keepInitialKern = start == 0 && words[0].fragments.first?.explicitKern == true
