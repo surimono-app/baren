@@ -38,11 +38,13 @@ def sha(path):
 
 
 # pdfTeX autoexpand creates these font instances in memory. Restrict
-# the interpretation to explicit signed rates on stock CM and EC faces.
+# the interpretation to explicit signed rates on stock CM, EC and four
+# virtual faces with both original metrics and VF programs verified.
+EXPANDED_VIRTUAL = frozenset(('ptmr8t', 'ptmrc8t', 'pplr8t', 'pplrc8t'))
 AUTOEXPANDED_TEXT = re.compile(
     rb'(cm(?:r|bx|bxti|ss|ssbx|ssi|ssdc|sl|tt|itt|sltt|ti|csc)[0-9]{1,2}'
-    rb'|ec(?:rm|sl|bx|ti|bi)(?:0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583))'
-    rb'([+-][1-9][0-9]{0,3})')
+    rb'|ec(?:rm|sl|bx|ti|bi)(?:0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583)'
+    rb'|p(?:tm|pl)rc?8t)([+-][1-9][0-9]{0,3})')
 
 
 class PhysicalDVI(Importer):
@@ -171,8 +173,11 @@ class PhysicalDVI(Importer):
             self.reject('unsupported DVI font name or area')
         stem = name.decode('ascii')
         virtual = self.resolve(stem, 'vf')
+        expanded_virtual = match is not None and stem in EXPANDED_VIRTUAL
+        if expanded_virtual and virtual is None:
+            self.reject('autoexpanded virtual font requires a verified VF')
         if virtual is not None:
-            if match is not None:
+            if match is not None and not expanded_virtual:
                 self.reject('autoexpanded virtual font requires driver expansion')
             # Page IR retains the original virtual slot. Only compare slots whose
             # exact VF bytecode has been compiled into the distributed renderer.
@@ -181,15 +186,18 @@ class PhysicalDVI(Importer):
                          'MANIFEST-BarenPSNFSSCourier.sha256', 'MANIFEST-BarenPSNFSSCompanion.sha256')
             known = {Path(p).name: digest for manifest in manifests
                      for digest, p in (line.split() for line in (ROOT/'Notices'/manifest).read_text().splitlines())
-                     if p.endswith('.vf')}
+                     if p.endswith(('.vf', '.tfm'))}
             if known.get(stem+'.vf') != sha(virtual):
                 self.reject('virtual font requires driver expansion: ' + stem)
             self.virtual_paths[stem] = virtual
         metric = self.resolve(stem, 'tfm')
         if metric is None:
             self.reject('missing source TFM: ' + stem)
+        data = read_limited(metric, 32767 * 4 + 512)
+        if expanded_virtual and known.get(stem + '.tfm') != hashlib.sha256(data).hexdigest():
+            self.reject('autoexpanded virtual font requires original TFM: ' + stem)
         self.metric_paths[stem] = metric
-        return read_limited(metric, 32767 * 4 + 512)
+        return data
 
     def glyph_record(self, font, code, x, y, width):
         return {'texFont': font.name.decode('ascii'), 'texSlot': code, 'sizeSP': font.size,

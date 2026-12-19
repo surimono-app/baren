@@ -1,4 +1,6 @@
 """Physical pdfTeX DVI font expansion and Page IR comparison."""
+import os
+from pathlib import Path
 import unittest
 
 from compare_tex_document import PhysicalDVI, compare, marks
@@ -50,9 +52,43 @@ class ExpansionDVIComparisonTests(unittest.TestCase):
             first, second = self.read(name, design=design)['runs']
             self.assertEqual(first['advanceSP'], width)
             self.assertEqual(second['xSP'] - first['xSP'], width)
-        for name in (b'ecss1000+20', b'ecrm0000+20', b'ptmr8t+20', b'ecrm1000-501'):
+        for name in (b'ecss1000+20', b'ecrm0000+20', b'ptmb8t+20', b'ecrm1000-501'):
             with self.assertRaises(DVIError):
                 self.read(name)
+
+    @unittest.skipUnless(os.environ.get('BAREN_REFERENCE_TEXMF_DIST'), 'needs the original PSNFSS VF and TFM')
+    def test_expanded_psnfss_checks_both_inputs_and_uses_the_virtual_advance(self):
+        root = Path(os.environ['BAREN_REFERENCE_TEXMF_DIST']) / 'fonts'
+        # DVI from latex at 10pt. A uses +20 normally and +10 at efcode 500.
+        for stem, wide, mixed in [('ptmr8t', 482631, 477900), ('ptmrc8t', 516055, 510995),
+                                  ('pplr8t', 520060, 514962), ('pplrc8t', 553484, 548057)]:
+            family = 'times' if stem.startswith('ptm') else 'palatino'
+
+            def original(key, kind):
+                f = root / kind / 'adobe' / family / (key + '.' + kind)
+                return f if f.is_file() else None
+
+            for rate, value in [('+20', wide), ('+10', mixed)]:
+                name = (stem + rate).encode()
+                first, second = self.read(name, lookup=original)['runs']
+                self.assertEqual(first['advanceSP'], value)
+                self.assertEqual(second['xSP'] - first['xSP'], value)
+            with self.assertRaisesRegex(DVIError, 'requires original TFM'):
+                self.read((stem + '+20').encode(), lookup=lambda k, t:
+                          resolve('cmr10', t) if (k, t) == (stem, 'tfm') else original(k, t))
+
+    def test_expanded_psnfss_requires_the_original_virtual_program(self):
+        for stem in ('ptmr8t', 'ptmrc8t', 'pplr8t', 'pplrc8t'):
+            name = (stem + '+20').encode()
+            with self.assertRaisesRegex(DVIError, 'requires a verified VF'):
+                self.read(name, lookup=lambda key, kind: None if kind == 'vf' else resolve(key, kind))
+
+            def other(key, kind):
+                if key == stem and kind == 'vf':
+                    return TFM_DIR / 'cmr10.tfm'
+                return resolve(key, kind)
+            with self.assertRaisesRegex(DVIError, 'requires driver expansion'):
+                self.read(name, lookup=other)
 
     def test_inclusive_limits_and_half_sp_tie(self):
         # 491521 / 2 is exactly 245760.5sp, rounded up after TFM scaling.

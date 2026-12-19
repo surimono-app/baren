@@ -209,7 +209,8 @@ private struct ClassicDVIWriter {
         if let scale = glyph.horizontalPermille {
             guard (500...2000).contains(scale), glyph.japaneseFont == nil,
                   glyph.inkOffsetSP == nil, glyph.glyphOffsetsSP == nil,
-                  let name = glyph.texFont, try StockTextFace.catalog.get()[name] != nil else {
+                  let name = glyph.texFont,
+                  try StockT1Metric.expandableVirtual.contains(name) || StockTextFace.catalog.get()[name] != nil else {
                 throw error("invalid expanded glyph")
             }
         }

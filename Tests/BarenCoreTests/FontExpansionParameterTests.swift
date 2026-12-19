@@ -249,6 +249,56 @@ final class FontExpansionParameterTests: XCTestCase {
         XCTAssertNotNil(try mixed.classicDVI().range(of: Data("ecrm1000+10".utf8)))
     }
 
+    func testVirtualT1ExpansionUsesTheSlotAdvanceAndRetainsTheRate() throws {
+        // First glyph of A B. in the original 10pt latex DVI.
+        let widths: [(String, Int64, Int64, [Int64])] = [
+            ("ptmr8t", 482_631, 463_705, [477_900, 437_120, 167_117]),
+            ("ptmrc8t", 516_055, 495_817, [510_995, 469_888, 200_540]),
+            ("pplr8t", 520_060, 499_666, [514_962, 400_424, 167_117]),
+            ("pplrc8t", 553_484, 531_778, [548_057, 433_192, 200_540])
+        ]
+        for (name, wide, narrow, mixed) in widths {
+            func sample(_ width: Int, _ extra: String = "") -> String {
+                #"""
+                \font\F=\#(name) at 10pt \F\hsize=\#(width)pt \spaceskip=3pt plus 10pt minus 10pt
+                \parfillskip=0pt \parindent=0pt \pdffontexpand\F 20 20 1 autoexpand\relax
+                \pdfadjustspacing=2 \#(extra)\noindent A B.\par\bye
+                """#
+            }
+            for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                for (width, expected, scale) in [(30, wide, 1020), (15, narrow, 980)] {
+                    let doc = try compile(sample(width), mode)
+                    let first = try XCTUnwrap(doc.pages.first?.runs.first)
+                    XCTAssertEqual(first.texFont, name)
+                    XCTAssertEqual(first.horizontalPermille, Int64(scale))
+                    XCTAssertEqual(first.advanceSP, expected)
+                    let label = name + (scale == 1020 ? "+20" : "-20")
+                    XCTAssertNotNil(try doc.classicDVI().range(of: Data(label.utf8)))
+                }
+                let doc = try compile(sample(22, #"\efcode\F65=500 \efcode\F66=0 "#), mode)
+                XCTAssertEqual(doc.pages.first?.runs.map(\.advanceSP), mixed)
+                XCTAssertEqual(doc.pages.first?.runs.map(\.horizontalPermille), [1010, nil, 1020])
+                XCTAssertNotNil(try doc.classicDVI().range(of: Data((name + "+10").utf8)))
+            }
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": sample(30)],
+                byteFiles: [name + ".tfm": Data(PackageResources.ecrm1000_tfm)],
+                fontProfile: .computerModern, engineProfile: .dvi)) {
+                XCTAssertTrue(String(describing: $0).contains("Conflicting " + name + ".tfm"), "\($0)")
+            }
+        }
+    }
+
+    func testExpansionDoesNotAdmitOtherPSNFSSVirtualFaces() throws {
+        let source = #"""
+        \font\F=ptmb8t at 10pt \F\hsize=30pt \spaceskip=3pt plus 10pt minus 10pt
+        \parfillskip=0pt \pdffontexpand\F 20 20 1 autoexpand\relax
+        \pdfadjustspacing=2 \noindent A B.\par\bye
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported expanded font ptmb8t"), "\($0)")
+        }
+    }
+
     func testECExpansionRejectsDifferentMetricsEvenWithoutProtrusion() throws {
         let source = #"\font\F=ecrm1000 \F\pdffontexpand\F 20 20 1 autoexpand\relax A\bye"#
         XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],

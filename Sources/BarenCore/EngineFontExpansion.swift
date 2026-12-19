@@ -71,7 +71,7 @@ extension EngineJob {
             return
         }
         try checkExpansionContext()
-        if StockT1Metric.supportsPhysicalExpansion(key.name) {
+        if StockT1Metric.supportsExpansion(key.name) {
             try checkStockT1Metric(key, at: point, expansion: true)
         }
         guard expansionFonts.count < 4096 else { throw fail("Too many expanded fonts") }
