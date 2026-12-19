@@ -41,7 +41,7 @@ final class StandardOutputRestoreTests: XCTestCase {
         func run(_ packages: String, change: String = "") throws -> PageDocument {
             let source = #"""
             \documentclass{article}
-            \usepackage{\#(packages)wrapfig}\makeatletter
+            \usepackage{\#(packages)}\makeatletter
             \def\report#1{\typeout{WF:#1/\thepage/\the\c@WF@wrappedlines/\ifx\everypar\WF@@everypar same\else diff\fi}}
             \AddToHook{shipout/before}{\report{before}}
             \begin{document}
@@ -56,15 +56,25 @@ final class StandardOutputRestoreTests: XCTestCase {
                                              engineProfile: .dvi).document
         }
         for prefix in ["", "amsmath,", "lineno,", "amsmath,lineno,"] {
-            let doc = try run(prefix)
+            let doc = try run(prefix + "wrapfig")
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WF:") }, [
                 "WF:before/1/0/same", "WF:before/2/0/same", "WF:end/3/0/same"
             ])
             XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "C2"])
         }
+        for packages in ["lineno,wrapfig", "wrapfig,lineno", "wrapfig,amsmath,lineno", "amsmath,wrapfig,lineno", "amsmath,lineno,wrapfig"] {
+            let doc = try run(packages, change: #"\linenumbers"#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WF:") }, [
+                "WF:before/1/0/same", "WF:before/2/0/same", "WF:end/3/0/same"
+            ])
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A1", "C22"])
+        }
+        XCTAssertThrowsError(try run("wrapfig,lineno", change: #"\linenumbers\c@WF@wrappedlines=4\relax"#)) {
+            XCTAssertTrue(String(describing: $0).contains("array paragraph reset"), "\($0)")
+        }
         for changed in [#"\WF@everypar{X}"#, #"\let\@@setpar\relax"#, #"\let\@@parshape\relax"#,
                         #"\setbox\WF@box=\hbox{X}"#, #"\c@WF@wrappedlines=4\relax"#] {
-            XCTAssertThrowsError(try run("amsmath,", change: changed)) {
+            XCTAssertThrowsError(try run("amsmath,wrapfig", change: changed)) {
                 XCTAssertTrue(String(describing: $0).contains("array paragraph reset"), "\(changed) \($0)")
             }
         }
