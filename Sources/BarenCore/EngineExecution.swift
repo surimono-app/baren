@@ -94,7 +94,12 @@ extension EngineJob {
                 throw fail("Changing the page margins inside a document with a fixed reader layout is unsupported")
             }
         }
-        if name == "hsize", document || (engineProfile.isJapanese && !preamble) {
+        // In direct TeX input there is no begin-document transition.
+        // A paragraph (including an expanded one) must see the explicit
+        // measure regardless of the order of the font declarations.
+        let directTeX = !preamble && (engineProfile.isJapanese ||
+            (engineProfile.usesPDFTeXPrimitives && fontProfile == .computerModern))
+        if name == "hsize", document || directTeX {
             state.paragraph.paragraphMeasureSP = d
             state.paragraph.usesLineSettings = true
             if global {

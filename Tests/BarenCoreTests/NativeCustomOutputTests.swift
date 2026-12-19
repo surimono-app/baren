@@ -652,6 +652,20 @@ final class NativeCustomOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages.map { $0.runs.last?.sizeSP }, [655360, 655360])
     }
 
+    func testRunningHeadCannotSilentlyChangeBodyExpansionCodes() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \font\F=cmr10
+        \def\ps@fields{\ps@empty\def\@oddhead{\efcode\F65=0\relax X\hfil}\let\@evenhead\@oddhead}
+        \pagestyle{fields}
+        \begin{document}\noindent A\newpage\noindent B\end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                              fontProfile: .computerModern, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("running page material"), "\($0)")
+        }
+    }
+
     func testRunningHeadAndColumnHelperKeepNewTinyFontAvailableToBodyText() throws {
         let label = #"\fontsize{5}{6}\selectfont\typeout{PFX:S=\the\hyphenchar\font}Z"#
         let header = #"\def\ps@fields{\ps@empty\def\@oddhead{\#(label)\hfil}\let\@evenhead\@oddhead}\pagestyle{fields}"#

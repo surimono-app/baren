@@ -529,10 +529,12 @@ final class EngineJob {
                 nfssFonts.externalMetrics[name] = loaded
             }
         }
-        if !child.expansionFonts.isEmpty { try requireInactiveExpansion() }
+        // Auxiliary and running-page interpreters do not replay their
+        // layout events. A change here would desynchronize the paragraph.
+        guard child.expansionFonts == expansionFonts, child.expansionCodes == expansionCodes else {
+            throw fail("Font expansion changes outside the page event stream are unsupported")
+        }
         fontIdentifiers = child.fontIdentifiers
-        expansionCodes = child.expansionCodes
-        expansionFonts = child.expansionFonts
         pdfLastMatch = child.pdfLastMatch
     }
 
