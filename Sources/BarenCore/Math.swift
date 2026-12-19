@@ -224,7 +224,11 @@ struct InlineMathEdges: Sendable {
         let style: MathStyle
         let fixedOperators: Bool
 
-        var scriptChild: Self { Self(style: style.scriptChild, fixedOperators: fixedOperators) }
+        var fixedDelimiters = false
+
+        var scriptChild: Self {
+            Self(style: style.scriptChild, fixedOperators: fixedOperators, fixedDelimiters: fixedDelimiters)
+        }
     }
 
     private(set) var left = true
@@ -331,6 +335,13 @@ struct InlineMathEdges: Sendable {
                 return isFixedMathGlyph(items[1])
             }) else { return nil }
             return Self(left: false, right: false)
+        case .delimited(let left, _, let right) where context.fixedDelimiters:
+            // The two variable delimiters enclose the whole inner list.
+            // Use its actual outer glyphs, including a small CM roman
+            // parenthesis. A null delimiter's empty box shields its side.
+            guard left.value == 0 || MathDelimiterCode.semantic[left.value] != nil,
+                  right.value == 0 || MathDelimiterCode.semantic[right.value] != nil else { return nil }
+            return Self(left: left.value != 0, right: right.value != 0)
         case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
             return Self(left: false, right: false)
         case .bar, .accent:
@@ -369,6 +380,7 @@ final class InlineMathBreaks {
     // A large operator uses family 3 in every style. Never infer its
     // margin behavior from a command name when the family was replaced.
     private let fixedOperators: Bool
+    private let fixedDelimiters: Bool
 
     init(parameters: MathParameters = MathParameters()) {
         let family = parameters.familyFaces[3] ?? EngineJob.defaultSymbolFaces[3]
@@ -381,6 +393,16 @@ final class InlineMathBreaks {
         } else {
             fixedOperators = false
         }
+        // The known delimiter codes use families 0 and 2 for small
+        // glyphs and family 3 for larger glyphs and vertical recipes.
+        fixedDelimiters = fixedOperators && parameters.localTextFontZero == nil &&
+            parameters.nullDelimiterSpaceSP > 0 && [0, 2].allSatisfy { index in
+                guard let face = EngineJob.defaultSymbolFaces[index],
+                      parameters.familyFaces[index] == nil || parameters.familyFaces[index] == face else { return false }
+                guard let loaded = parameters.declaredFonts[face] else { return true }
+                let prefix = index == 0 ? "cmr" : "cmsy"
+                return [MathStyle.text, .script, .scriptscript].allSatisfy { loaded.font($0).name.hasPrefix(prefix) }
+            }
     }
 
     func noteSpace() {
@@ -400,7 +422,8 @@ final class InlineMathBreaks {
         // and drops it at a break. Require both the glue and its nucleus.
         if pendingSpace && !hasNucleus && leading.isEmpty { marginEdges = nil }
         pendingSpace = false
-        let context = InlineMathEdges.Context(style: style, fixedOperators: fixedOperators)
+        let context = InlineMathEdges.Context(style: style, fixedOperators: fixedOperators,
+                                              fixedDelimiters: fixedDelimiters)
         if marginEdges?.append(item, first: !hasNucleus, context: context) == false { marginEdges = nil }
         hasNucleus = true
     }
