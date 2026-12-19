@@ -467,10 +467,15 @@ extension EngineJob {
     // The standard newpage macro starts any pending run-in paragraph before
     // it ejects the page. clearpage and cleardoublepage use the same step.
     func sectionAwarePageBreak(_ command: TeXToken) throws {
+        // The live lineno paragraph command emits the final numbering
+        // penalty. A layout-only flush would lose it on an implicit \par.
+        let numberLastLine = document && state.lineNumberOutputAt != nil &&
+            isDefined(.control("linenumberpar")) && sameMeaning(controlToken("par"), controlToken("linenumberpar"))
         if hasPendingRunIn {
-            try push([controlToken("leavevmode"), controlToken("global"),
-                      controlToken("@noskipsecfalse"), controlToken("baren@pagebreak"), command])
-        } else if document && sameMeaning(controlToken("if@endpe"), controlToken("iftrue")) {
+            var tokens = [controlToken("leavevmode"), controlToken("global"), controlToken("@noskipsecfalse")]
+            if numberLastLine { tokens.append(controlToken("par")) }
+            try push(tokens + [controlToken("baren@pagebreak"), command])
+        } else if numberLastLine || (document && sameMeaning(controlToken("if@endpe"), controlToken("iftrue"))) {
             // Kernel page breaks end a pending list continuation, even in
             // vertical mode. Let its local \par restore the regular indent.
             try push([controlToken("par"), controlToken("baren@pagebreak"), command])

@@ -5,9 +5,10 @@
 import BarenParagraph
 
 struct LocalParagraphReset: Sendable, Equatable {
-    enum Body: Sendable { case stock, equations, lineNumbers, numberedEquations }
-    let body: Body
+    enum Numbering: Sendable { case none, beforeWrapping, afterWrapping }
     let wrappedRegister: Int?
+    let numbering: Numbering
+    let equations: Bool
 }
 
 struct StandardOutputPersistentLayout: Equatable {
@@ -74,10 +75,16 @@ extension EngineJob {
               state.globalDefinitions == 0, !assignmentPrefixes.contains(.global), afterAssignmentToken == nil,
               isOriginalPrimitive(controlToken("let")), isOriginalPrimitive(controlToken("def")),
               isOriginalPrimitive(controlToken("iffalse")) else { return nil }
-        // wrapfig saves the paragraph assignments while a figure is
-        // active. Accept only the idle case: no live figure, a spare
-        // empty token list, and aliases that restore the same commands.
-        // The interpreter still executes the entire prefix in the group.
+        // Each package prepends its own action. Keep the order in the
+        // snapshot so a later redefinition cannot swap the two programs.
+        let numbers: [TeXSymbol] = [.control("ifLineNumbers"), .control("nolinenumbers"), .control("fi")]
+        let outerNumbers = actual.starts(with: numbers)
+        if outerNumbers {
+            guard state.lineNumberOutputAt != nil, try hasLocalLineNumberReset() else { return nil }
+            actual.removeFirst(numbers.count)
+        }
+        // Only recognize idle wrapfig with unchanged saved commands.
+        // The interpreter still executes both prefixes in their live order.
         var wrapped: Int?
         if actual.starts(with: [.control("let"), .control("everypar"), .control("WF@@everypar")]) {
             let prefix = try Self.standardOutputFontSymbols(
@@ -99,28 +106,30 @@ extension EngineJob {
                   ["expandafter", "the"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }) else { return nil }
             wrapped = id
             actual.removeFirst(prefix.count)
-            if actual == stock { return LocalParagraphReset(body: .stock, wrappedRegister: id) }
         }
         let suffix = try Self.standardOutputFontSymbols(
             #"\ingather@false\inalign@false\default@tag"#
             + #"\let\spread@equation\@spread@equation\let\reset@equation\@empty"#
             + #"\def\print@eqnum{\tagform@\theequation}\def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}"#)
-        var expected = stock
-        if actual != stock + suffix {
-            // lineno prepends this test with or without amsmath. The
-            // interpreter still executes it in the live output group.
+        let innerNumbers = wrapped != nil && !outerNumbers && actual.starts(with: numbers)
+        if innerNumbers {
             guard state.lineNumberOutputAt != nil, try hasLocalLineNumberReset() else { return nil }
-            expected = try Self.standardOutputFontSymbols(#"\ifLineNumbers\nolinenumbers\fi"#) + stock
-            if actual == expected { return LocalParagraphReset(body: .lineNumbers, wrappedRegister: wrapped) }
+            actual.removeFirst(numbers.count)
         }
-        guard actual == expected + suffix else { return nil }
+        let numbering: LocalParagraphReset.Numbering = outerNumbers ? .beforeWrapping
+            : (innerNumbers ? .afterWrapping : .none)
+        if actual == stock {
+            guard numbering != .none || wrapped != nil else { return nil }
+            return LocalParagraphReset(wrappedRegister: wrapped, numbering: numbering, equations: false)
+        }
+        guard actual == stock + suffix else { return nil }
         for (name, lhs, rhs) in [("ingather@false", "ifingather@", "iffalse"),
                                  ("inalign@false", "ifinalign@", "iffalse"),
                                  ("default@tag", "tag", "dft@tag")] {
             let expected: [TeXSymbol] = [.control("let"), .control(lhs), .control(rhs)]
             guard standardOutputMacroSymbols(getMeaning(controlToken(name))) == expected else { return nil }
         }
-        return LocalParagraphReset(body: expected == stock ? .equations : .numberedEquations, wrappedRegister: wrapped)
+        return LocalParagraphReset(wrappedRegister: wrapped, numbering: numbering, equations: true)
     }
 
     // Running text has already been packed. A local equation or tolerance
