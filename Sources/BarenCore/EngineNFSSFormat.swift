@@ -151,6 +151,22 @@ extension EngineJob {
       \UseHook{mdseries}\selectfont}
     """#
 
+    // The family-dependent part of the kernel's init@series@setup.
+    // Execute it after begindocument/before so the last preamble choice
+    // wins. Keep the original one-step expansion and meaning checks.
+    static let initialFamilySeries = #"""
+    \def\baren@init@family@series{%
+      \ifx\bfseries@rm@kernel\bfseries@rm
+        \expandafter\in@\expandafter{\rmdefault}{cmr,cmss,cmtt,lcmss,lcmtt,lmr,lmss,lmtt}%
+        \ifin@\else\def\bfseries@rm{b}\fi\fi
+      \ifx\bfseries@sf@kernel\bfseries@sf
+        \expandafter\in@\expandafter{\sfdefault}{cmr,cmss,cmtt,lcmss,lcmtt,lmr,lmss,lmtt}%
+        \ifin@\else\def\bfseries@sf{b}\fi\fi
+      \ifx\bfseries@tt@kernel\bfseries@tt
+        \expandafter\in@\expandafter{\ttdefault}{cmr,cmss,cmtt,lcmss,lcmtt,lmr,lmss,lmtt}%
+        \ifin@\else\def\bfseries@tt{b}\fi\fi}
+    """#
+
     // Appended after all older format chunks so their source locations stay
     // stable. These ltfssini/ltfntcmd definitions preserve ordered shape
     // merging for the finite non-Japanese OT1/cmtt n/it body path.

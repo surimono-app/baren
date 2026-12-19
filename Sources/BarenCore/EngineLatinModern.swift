@@ -401,7 +401,7 @@ extension EngineJob {
         case "sffamily": try reset("family", to: "sfdefault")
         case "ttfamily": try reset("family", to: "ttdefault")
         case "bfseries", "mdseries":
-            try setFormatTextField("series", command == "bfseries" ? "bx" : "m")
+            try setFormatTextField("series", command == "bfseries" ? stockBoldSeries() : "m")
         case "itshape": try setFormatTextField("shape", "it")
         case "slshape": try setFormatTextField("shape", "sl")
         case "scshape":
