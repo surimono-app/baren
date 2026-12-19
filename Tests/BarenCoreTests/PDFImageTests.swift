@@ -16,6 +16,16 @@ final class PDFImageTests: XCTestCase {
                                         readerLayout: layout).document
     }
 
+    func testSRGBImageKeepsOriginalPNGAndNaturalSize() throws {
+        var data = try XCTUnwrap(Data(base64Encoded: black))
+        data.insert(contentsOf: try XCTUnwrap(Data(base64Encoded: "AAAAAXNSR0ICQMB9xQ==")), at: 33)
+        let doc = try compile(#"\pdfximage{tile.png}\noindent\pdfrefximage\pdflastximage"#, data: data)
+        XCTAssertEqual(doc.rasterImages?["png1"]?.png, data)
+        let image = try XCTUnwrap(doc.pages.first?.images?.first)
+        XCTAssertEqual(image.topRight.xSP - image.topLeft.xSP, 12_630_098)
+        XCTAssertEqual(image.bottomLeft.ySP - image.topLeft.ySP, 4_736_287)
+    }
+
     func testCatalogActionReservesPageAndCompressibleDictionary() throws {
         let action = #"\pdfcatalog{/PageMode/UseNone}openaction goto page1{/FitV null}"#
         let image = #"\pdfximage{tile.png}\typeout{IMAGE=\the\pdflastximage}"#

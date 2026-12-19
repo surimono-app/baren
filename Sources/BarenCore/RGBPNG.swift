@@ -60,7 +60,7 @@ struct RGBPNG {
         }
         var width = 0, height = 0, x: Int64 = 0, y: Int64 = 0
         var channels = 0
-        var offset = 8, sawPhysical = false, sawData = false, sawEnd = false
+        var offset = 8, sawPhysical = false, sawSRGB = false, sawData = false, sawEnd = false
         var compressed: [UInt8] = []
         let budget = min(remaining, ProjectInputs.jobLimit)
         while offset < data.count {
@@ -88,6 +88,13 @@ struct RGBPNG {
                 }
                 width = w
                 height = h
+            case 0x73524742: // sRGB
+                // The complete source, including rendering intent, reaches
+                // the image decoder unchanged. This chunk must precede IDAT.
+                guard !sawSRGB, !sawData, size == 1, data[start] <= 3 else {
+                    throw BarenError("Invalid PNG sRGB rendering intent")
+                }
+                sawSRGB = true
             case 0x70485973: // pHYs
                 guard !sawPhysical, !sawData, size == 9, data[end - 1] <= 1 else {
                     throw BarenError("Invalid PNG physical dimensions")
