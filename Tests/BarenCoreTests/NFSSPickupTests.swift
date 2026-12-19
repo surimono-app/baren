@@ -322,6 +322,52 @@ final class NFSSPickupTests: XCTestCase {
 
     private let ecSlant = #"\DeclareFontShape{T1}{cmr}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecsl}{}"#
 
+    func testLiveRunningFieldsReselectOnlyProvenECRomanFonts() throws {
+        func input(_ before: String) -> String {
+            #"""
+            \documentclass{article}\pagestyle{plain}\makeatletter
+            \#(ecRoman)
+            \newcount\serial
+            \def\report#1{\typeout{PU:#1/\thepage/\the\serial/\f@size}}
+            \def\@oddhead{\fontsize{9}{11}\selectfont\report{H}H\hfil}
+            \def\@oddfoot{\report{G}\hfil G}
+            \begin{document}
+            \#(before)
+            \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+              \report{\expandafter\fontname\font@name}\endgroup}
+            \noindent A\newpage\noindent B\par\end{document}
+            """#
+        }
+        let warm = #"{\fontsize{9}{11}\selectfont}"#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(input(warm), engineProfile: profile)
+            // The original article class resets the font once for both
+            // fields. The header's local selection cannot change the footer.
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [
+                "PU:ecrm1000/1/1/10", "PU:ecrm1000/1/2/10", "PU:ecrm0900/1/3/9", "PU:H/1/3/9", "PU:G/1/3/10",
+                "PU:ecrm1000/2/4/10", "PU:ecrm1000/2/5/10", "PU:ecrm0900/2/6/9", "PU:H/2/6/9", "PU:G/2/6/10"
+            ])
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.filter { $0.text == "H" }.map(\.texFont), ["ecrm0900", "ecrm0900"])
+            XCTAssertEqual(runs.filter { $0.text == "G" }.map(\.texFont), ["ecrm1000", "ecrm1000"])
+            for (mutation, expected) in [
+                (#"\global\expandafter\let\csname T1/cmr/m/n/9\endcsname\relax"#, "altered NFSS body acquisition"),
+                (#"\global\let\pickup@font\relax"#, "Unsupported declared T1 EC roman pickup font")
+            ] {
+                let changed = input(warm).replacingOccurrences(of: #"\endgroup}"#,
+                    with: #"\ifnum\serial=3 \#(mutation)\fi \endgroup}"#)
+                XCTAssertThrowsError(try compile(changed, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains(expected), "\($0)")
+                }
+            }
+            for before in ["", warm + #"\expandafter\let\csname T1/cmr/m/n/9\endcsname\relax"#] {
+                XCTAssertThrowsError(try compile(input(before), engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1 EC roman pickup"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testHeadingsPreviewDoesNotConsumeTheFirstECSlantedPickup() throws {
         let source = #"""
         \documentclass{article}\makeatletter
