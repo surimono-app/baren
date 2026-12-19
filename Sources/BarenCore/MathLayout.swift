@@ -204,7 +204,7 @@ struct MathLayout {
             paintCount += child.paintOrder.count
             // Use the final atom after ligature formation, not the original
             // spelling. Never recover a proof once an unknown node was seen.
-            breaks?.appendNucleus(atom.item)
+            breaks?.appendNucleus(atom.item, style: atom.style)
             let origin = result.widthSP
             result.place(child, x: origin, y: 0)
             result.widthSP = origin + child.widthSP + trailingKern
