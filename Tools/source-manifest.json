@@ -3466,8 +3466,8 @@
     },
     {
       "path": "Sources/BarenCore/RGBPNG.swift",
-      "bytes": 11097,
-      "sha256": "6a703774350797ce1b565f167ec8dd92649e0596f1a3e3555e15ba439bd7956a",
+      "bytes": 13214,
+      "sha256": "b1d1e6b937cc5dc2ad5301d59ca131f69954af2213a1a157b0d0e4445d568e27",
       "mode": "100644"
     },
     {
@@ -8404,8 +8404,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RGBPNGTests.swift",
-      "bytes": 18108,
-      "sha256": "3afb728156e34b6349ab40539ef5f68099e76cc38116e0ab950d55ec991d295a",
+      "bytes": 20934,
+      "sha256": "04ac468d6107116d75d3b6e02f5b394121e14bdad48badd16715dbc6f2e2f72c",
       "mode": "100644"
     },
     {
