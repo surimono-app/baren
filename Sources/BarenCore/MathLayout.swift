@@ -402,7 +402,7 @@ struct MathLayout {
 
     private func scripts(nucleus: MathItem, upper: MathItem?, lower: MathItem?,
                          style: MathStyle, cramped: Bool) throws -> MathBox {
-        if case .accent(let accent, let body) = nucleus, body.singleGlyph {
+        if let (accent, body) = nucleus.accentAbsorbingScripts {
             return try accented(accent, nucleus: body, upper: upper, lower: lower, style: style, cramped: cramped)
         }
         if case .largeOperator(let op, let placement) = nucleus {

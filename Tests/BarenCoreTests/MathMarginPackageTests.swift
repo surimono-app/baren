@@ -111,6 +111,39 @@ final class MathMarginPackageTests: XCTestCase {
         XCTAssertFalse(row.append(.group([symbol, .penalty(0), space, symbol]), first: true))
     }
 
+    func testAccentHidesItsNucleusAndOnlyTheScriptsItAbsorbs() throws {
+        try check(#"$\tilde{12}$ A."#, offsets: [163841, 0, 327681, 2383324, 2828970])
+        try check(#"A $\vec{2}$"#, offsets: [-81920, 2505500, 2555903])
+        try check(#"A $\hat{1}_2$"#, offsets: [-81920, 2261900, 2261900, 2589581])
+        try check(#"A $\tilde{2}^2$"#, offsets: [-81920, 2261900, 2261900, 2589581])
+        try check(#"A $\tilde{1}_2^2$"#, offsets: [-81920, 2261900, 2261900, 2589581, 2589581])
+        try check(#"A $\hat{12}_2$"#, offsets: [-81920, 2267862, 2104021, 2431702, 2759383])
+        try check(#"A $\hat{\hat{1}}^2$"#, offsets: [-81920, 2431702, 2431702, 2431702, 2759383])
+        try check(#"A $\Tilde{\boldsymbol\eta}_2$"#, offsets: [-81920, 2386799, 2341895, 2759383])
+        try check(#"A $\Tilde{\boldsymbol\Lambda}_m$"#, offsets: [-81920, 1957962, 1857839, 2385765])
+    }
+
+    func testOrdinaryCharacterUnderAccentRetainsSkewAndScriptPlacement() throws {
+        try check(#"A $\hat{\mathord{1}}_2$"#, offsets: [-81920, 2261900, 2261900, 2589581])
+        try check(#"A $\tilde{\mathord{x}}^2$"#, offsets: [-81920, 2256668, 2215025, 2589581])
+        try check(#"A $\hat{\mathbf{1}}_2$"#, offsets: [-81920, 2237326, 2212751, 2589581])
+        try check(#"A $\hat{\mathbin{1}}_2$"#, offsets: [-81920, 2431702, 2431702, 2759383])
+        try check(#"A $\hat{\,1}_2$"#, offsets: [-81920, 2377090, 2431702, 2759383])
+    }
+
+    func testExplicitOrdinaryFieldPassesAnAccentAndItsExistingScriptThrough() throws {
+        try check(#"A $\mathord{x}$"#, offsets: [-81920, 2509028])
+        try check(#"A \hbox{${}^{\mathord{1}}$}"#, offsets: [-81920, 2589581])
+        try check(#"A \hbox{${}^{\mathord{2}}$}"#, offsets: [-81920, 2759383])
+        // An unboxed empty nucleus has no verified expansion boundary.
+        XCTAssertThrowsError(try check(#"A ${}^{\mathord{1}}$"#, offsets: [])) {
+            XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+        }
+        try check(#"A $\mathord{\hat{x}}^2$"#, offsets: [-81920, 2256668, 2215025, 2589581])
+        try check(#"A $\mathord{\tilde 1^2}_2$"#, offsets: [-81920, 2261900, 2261900, 2589581, 2589581])
+        try check(#"A $\hat{\mathord{x^2}}^2$"#, offsets: [-81920, 2261263, 2090824, 2465380, 2759383])
+    }
+
     func testEveryBranchMustCertifyASingleFixedGlyph() {
         func accepts(_ item: MathItem) -> Bool {
             var edge = InlineMathEdges()
