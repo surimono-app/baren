@@ -301,6 +301,7 @@ extension EngineJob {
         var scannedGlues: [ScannedMathGlue] = []
         var capturedBoxes: [MathBox] = []
         var verticalBoxSource: String?
+        var onlyDigitBoxes = true
         var tabular: (box: StoredHorizontalBox, centered: Bool)?
         var deferredOperations: [DeferredMathOperation] = []
         var nestedLists = 0
@@ -443,6 +444,7 @@ extension EngineJob {
                 geometry.thickMuGlue = glue(.muParameter("thickmuskip"))
                 geometry.arrayFormats = arrayFormats
                 geometry.capturedBoxes = capturedBoxes
+                geometry.hasDigitChoices = onlyDigitBoxes && capturedBoxes.count == 4
                 // The parser flattens captured boxes into math runs. Remember
                 // a sole vertical node, never infer it from the flattened ink.
                 geometry.isSoleVerticalBox = capturedBoxes.count == 1 && source == verticalBoxSource
@@ -622,6 +624,7 @@ extension EngineJob {
                     verticalBoxSource = fragment
                 }
                 var box = try layout.mathBox(captured)
+                onlyDigitBoxes = onlyDigitBoxes && name == "hbox" && layout.isSingleDigitBox(captured, math: box)
                 let replacements = try copyStoredOperations(captured.writes, stored: storesBoxWrites)
                 box.remapDeferredOperations(replacements)
                 if shift != 0 {

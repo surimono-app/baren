@@ -120,6 +120,17 @@ indirect enum MathItem {
         return atomClass != .relation
     }
 
+    // A text digit can be selected at script size by amstext. Require
+    // one unshifted hbox per alternative, verified before flattening.
+    static func isScriptDigitChoice(_ list: [MathItem]) -> Bool {
+        guard list.count == 2, case .style(.script) = list[0], case .group(let group) = list[1],
+              group.count == 1, case .choice(let options) = group[0], options.count == 4 else { return false }
+        return options.allSatisfy { option in
+            guard option.count == 1, case .packed(_, centeredOnAxis: false) = option[0] else { return false }
+            return true
+        }
+    }
+
     // An isolated script (e.g. a footnote mark) becomes a shifted
     // hbox. Do not infer its node structure by counting painted runs.
     var isLoneScriptGlyph: Bool {
