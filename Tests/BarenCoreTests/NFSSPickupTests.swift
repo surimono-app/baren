@@ -204,6 +204,81 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testPackedRomanSizesLoadOnceAndRestoreTheOuterFont() throws {
+        // Stock latex, OT1/cmr/m/n at 17.28pt, cold and already loaded.
+        for (preload, box, size) in [
+            ("", #"\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}"#, "785152/773689/0"),
+            ("", #"\vbox{\vtop{\fontsize{17.28}{22}\selectfont\hbox{Ag}}}"#, "1304519/773689/220273"),
+            (#"{\fontsize{17.28}{22}\selectfont}"#, #"\vtop{\fontsize{17.28}{22}\selectfont\hbox{A}}"#, "785152/773689/0")
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \begin{document}
+            \#(preload)
+            \#(timesPickupObserver)
+            \setbox8=\#(box)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8}
+            \typeout{TP:outside=\fontname\font}
+            \noindent\copy8\box8\end{document}
+            """#
+            let doc = try compile(source, engineProfile: .dvi)
+            let loads = preload.isEmpty ? 1 : 0
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=\(loads)/cmr10/cmr17", "TP:box=\(size)", "TP:outside=cmr10"
+            ])
+            let glyphs = doc.pages.flatMap(\.runs).filter { $0.texSlot == 65 }
+            XCTAssertEqual(glyphs.map(\.texFont), ["cmr17", "cmr17"])
+            XCTAssertEqual(glyphs.map(\.sizeSP), [1132462, 1132462])
+        }
+    }
+
+    func testPackedBoldRomanKeepsAnAlreadySelectedSeries() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \begin{document}\bfseries
+        \#(timesPickupObserver)
+        \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8}
+        \typeout{TP:outside=\fontname\font}
+        \noindent\box8\par\end{document}
+        """#
+        let doc = try compile(source, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/cmbx10/cmbx12 at 17.28pt", "TP:box=962069/776995/0", "TP:outside=cmbx10"
+        ])
+        // A deferred series change inside the box still needs its own
+        // adjustment program, even if it would select the same font.
+        let inner = source.replacingOccurrences(of: #"\begin{document}\bfseries"#, with: #"\begin{document}"#)
+            .replacingOccurrences(of: #"{22}\selectfont"#, with: #"{22}\bfseries\selectfont"#)
+        XCTAssertThrowsError(try compile(inner, engineProfile: .dvi)) { error in
+            XCTAssertTrue(String(describing: error).contains("changed NFSS pickup"), "\(error)")
+        }
+    }
+
+    func testPackedRomanLoaderDoesNotReadAnUnprovedDeclaration() throws {
+        for change in [
+            #"\expandafter\let\csname OT1+cmr\endcsname\relax"#,
+            #"\expandafter\def\csname OT1+cmr\endcsname{}"#,
+            #"\expandafter\def\csname OT1/cmr/m/n\endcsname{<->cmr10}"#,
+            #"\let\oldspl\split@name\def\split@name{\oldspl}"#,
+            #"\expandafter\let\csname OT1/cmr/m/n\endcsname\relax"#
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(change)
+            \setbox8=\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}
+            \box8\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source, files: ["ot1cmr.fd": #"\bad"#])) { error in
+                XCTAssertTrue(String(describing: error).contains("Unsupported material in a packed vbox"), "\(error)")
+            }
+        }
+    }
+
     func testDeclaredT1TimesVboxRunsTheOriginalLoadedFamilyDefinition() throws {
         for (preload, box) in [
             ("", #"\vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}"#),
@@ -652,7 +727,7 @@ final class NFSSPickupTests: XCTestCase {
                 let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
                                     fontProfile: .computerModern, engineProfile: profile)
                 XCTAssertThrowsError(try job.run("main.tex"), "\(request), \(profile)") {
-                    XCTAssertTrue(String(describing: $0).contains("A deferred font request inside a packed Times font definition is unsupported"), "\($0)")
+                    XCTAssertTrue(String(describing: $0).contains("A deferred font request inside a packed NFSS font definition is unsupported"), "\($0)")
                 }
                 XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:post-loader"])
                 XCTAssertFalse(job.done)
@@ -680,7 +755,7 @@ final class NFSSPickupTests: XCTestCase {
                 let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
                                     fontProfile: .computerModern, engineProfile: profile)
                 XCTAssertThrowsError(try job.run("main.tex"), "\(operation), \(profile)") {
-                    XCTAssertTrue(String(describing: $0).contains("A deferred font request inside a packed Times font definition is unsupported"), "\($0)")
+                    XCTAssertTrue(String(describing: $0).contains("A deferred font request inside a packed NFSS font definition is unsupported"), "\($0)")
                 }
                 XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:post-loader"])
                 XCTAssertFalse(job.done)
@@ -709,7 +784,7 @@ final class NFSSPickupTests: XCTestCase {
                 let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
                                     fontProfile: .computerModern, engineProfile: profile)
                 XCTAssertThrowsError(try job.run("main.tex"), "\(body), \(profile)") {
-                    XCTAssertTrue(String(describing: $0).contains("An earlier eager font request in a packed Times box is unsupported"), "\($0)")
+                    XCTAssertTrue(String(describing: $0).contains("An earlier eager font request in a packed NFSS box is unsupported"), "\($0)")
                 }
                 XCTAssertTrue(job.messages.filter { $0.hasPrefix("TP:") }.isEmpty)
                 if case .textFont? = job.getMeaning(job.controlToken("T1/ptm/m/n/17.28")) {
@@ -739,7 +814,7 @@ final class NFSSPickupTests: XCTestCase {
                                     fontProfile: .computerModern, engineProfile: profile)
                 XCTAssertThrowsError(try job.run("main.tex"), "\(body), \(profile)") {
                     let diagnostic = $0 as? EngineDiagnostic
-                    XCTAssertEqual(diagnostic?.reason, "An earlier eager font request in a packed Times box is unsupported")
+                    XCTAssertEqual(diagnostic?.reason, "An earlier eager font request in a packed NFSS box is unsupported")
                     XCTAssertEqual(diagnostic?.point.file, "main.tex")
                     XCTAssertTrue(diagnostic?.point.line == source.split(separator: "\n", omittingEmptySubsequences: false)
                         .firstIndex(where: { $0.hasPrefix(#"\setbox8"#) }).map { $0 + 1 })
@@ -764,8 +839,8 @@ final class NFSSPickupTests: XCTestCase {
             \csname \#(command)\endcsname}
             """#
             for (setup, later, expected) in [
-                (request, "", "An earlier eager font request in a packed Times box is unsupported"),
-                ("", request, "An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+                (request, "", "An earlier eager font request in a packed NFSS box is unsupported"),
+                ("", request, "An unmodeled font adapter inside a packed NFSS box is unsupported: " + command)
             ] {
                 for profile in [BarenEngineProfile.dvi, .standard] {
                     let source = packedTimesSource(#"""
@@ -791,8 +866,8 @@ final class NFSSPickupTests: XCTestCase {
         ] {
             let unmodeled = #" {\expandafter\def\csname \#(command) \endcsname\#(arguments){\gdef\chosen{C}}\#(invoke)}"#
             for (early, late, expected) in [
-                (unmodeled, "", "An earlier eager font request in a packed Times box is unsupported"),
-                ("", unmodeled, lateReason ?? "An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+                (unmodeled, "", "An earlier eager font request in a packed NFSS box is unsupported"),
+                ("", unmodeled, lateReason ?? "An unmodeled font adapter inside a packed NFSS box is unsupported: " + command)
             ] {
                 for profile in [BarenEngineProfile.dvi, .standard] {
                     let source = packedTimesSource(#"""
@@ -896,7 +971,7 @@ final class NFSSPickupTests: XCTestCase {
                 let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
                                     fontProfile: .computerModern, engineProfile: profile)
                 XCTAssertThrowsError(try job.run("main.tex"), "\(request), \(profile)") {
-                    XCTAssertTrue(String(describing: $0).contains("A deferred font request after pickup in the same packed Times box is unsupported"), "\($0)")
+                    XCTAssertTrue(String(describing: $0).contains("A deferred font request after pickup in the same packed NFSS box is unsupported"), "\($0)")
                 }
                 XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, [
                     "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:after-pickup"
@@ -940,7 +1015,7 @@ final class NFSSPickupTests: XCTestCase {
                 let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
                                     fontProfile: .computerModern, engineProfile: profile)
                 XCTAssertThrowsError(try job.run("main.tex"), "\(box), \(profile)") {
-                    XCTAssertTrue(String(describing: $0).contains("Aftergroup at the closing boundary of a packed Times box is unsupported"), "\($0)")
+                    XCTAssertTrue(String(describing: $0).contains("Aftergroup at the closing boundary of a packed NFSS box is unsupported"), "\($0)")
                 }
                 XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, [
                     "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt"
@@ -962,7 +1037,7 @@ final class NFSSPickupTests: XCTestCase {
             """#)
             for profile in [BarenEngineProfile.dvi, .standard] {
                 XCTAssertThrowsError(try compile(source, engineProfile: profile), setup) {
-                    XCTAssertTrue(String(describing: $0).contains("A non-stock normalfont reset in a packed Times box is unsupported"), "\($0)")
+                    XCTAssertTrue(String(describing: $0).contains("A non-stock normalfont reset in a packed NFSS box is unsupported"), "\($0)")
                 }
             }
         }

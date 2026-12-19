@@ -8,7 +8,7 @@ struct InternalVerticalMode {
     var packingNodes = false
     // Scoped to the interpreter frame, not the TeX group saved by the
     // loader. A finished child box must not mark its parent or siblings.
-    var usedPackedTimesLoader = false
+    var usedPackedFontLoader = false
     // The TeX save stack can clear the pending field while leaving an
     // observed result (such as a global definition) in this evaluation.
     var earlierEagerFontRequest: SourcePoint?

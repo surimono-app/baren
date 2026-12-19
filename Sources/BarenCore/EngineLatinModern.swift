@@ -139,8 +139,8 @@ extension EngineJob {
         try setTextField(field, tokens: tokens)
     }
 
-    private var usesLoadedTimesInContainingBox: Bool {
-        verticalBoxLevels.contains(where: \.usedPackedTimesLoader)
+    private var usesLoadedFontInContainingBox: Bool {
+        verticalBoxLevels.contains(where: \.usedPackedFontLoader)
     }
 
     private func recordEarlierEagerPackedFontRequest() {
@@ -152,13 +152,13 @@ extension EngineJob {
         }
     }
 
-    private var observesPackedTimesFontAdapters: Bool {
-        nfssBodyAcquisition?.hasRunPackedTimesLoader == true || verticalBoxLevels.contains(where: \.packingNodes)
+    private var observesPackedFontAdapters: Bool {
+        nfssBodyAcquisition?.hasRunPackedFontLoader == true || verticalBoxLevels.contains(where: \.packingNodes)
     }
 
     private func recordOrRejectUnmodeledPackedFontAdapter(_ command: String) throws {
-        if nfssBodyAcquisition?.hasRunPackedTimesLoader == true || usesLoadedTimesInContainingBox {
-            throw fail("An unmodeled font adapter inside a packed Times box is unsupported: " + command)
+        if nfssBodyAcquisition?.hasRunPackedFontLoader == true || usesLoadedFontInContainingBox {
+            throw fail("An unmodeled font adapter inside a packed NFSS box is unsupported: " + command)
         }
         recordEarlierEagerPackedFontRequest()
     }
@@ -167,7 +167,7 @@ extension EngineJob {
     // reference's robust backing macros. A live replacement of the omitted
     // name must not silently join the newly admitted cold-box program.
     func checkPackedRobustFontAdapter(_ command: String) throws {
-        if observesPackedTimesFontAdapters, try !bodyFontHelperIsUnchanged(command + " ") {
+        if observesPackedFontAdapters, try !bodyFontHelperIsUnchanged(command + " ") {
             try recordOrRejectUnmodeledPackedFontAdapter(command)
         }
     }
@@ -189,12 +189,12 @@ extension EngineJob {
             // pickup. Once pickup returns, TeX *also* defers these requests
             // in the same box. Our eager fallback could change printed
             // content when a later token inspects that queue or shape.
-            if nfssBodyAcquisition?.hasRunPackedTimesLoader == true {
-                throw fail("A deferred font request inside a packed Times font definition is unsupported")
+            if nfssBodyAcquisition?.hasRunPackedFontLoader == true {
+                throw fail("A deferred font request inside a packed NFSS font definition is unsupported")
             }
             if !eagerKernelReset {
-                if usesLoadedTimesInContainingBox {
-                    throw fail("A deferred font request after pickup in the same packed Times box is unsupported")
+                if usesLoadedFontInContainingBox {
+                    throw fail("A deferred font request after pickup in the same packed NFSS box is unsupported")
                 }
                 // Faithful deferred programs never enter the eager setter.
                 recordEarlierEagerPackedFontRequest()
@@ -317,7 +317,7 @@ extension EngineJob {
             // defaults, including hooks and scratch meanings visible to that
             // same public hook. Do not treat even a stock name as proof that
             // the entire family program is faithfully evaluated.
-            if observesPackedTimesFontAdapters { try recordOrRejectUnmodeledPackedFontAdapter(command) }
+            if observesPackedFontAdapters { try recordOrRejectUnmodeledPackedFontAdapter(command) }
         } else if command != "normalfont" {
             try checkPackedRobustFontAdapter(command)
         }
@@ -349,9 +349,9 @@ extension EngineJob {
             // its definition goes out of scope. Refuse only the new cold
             // admission if the earlier reset had any unmodeled work.
             let helpers = ["@defaultfamilyhook", "@empty", "fontencoding", "fontencoding "]
-            if usesLoadedTimesInContainingBox {
+            if usesLoadedFontInContainingBox {
                 guard hasStockNormalFontDispatch else {
-                    throw fail("A non-stock normalfont reset in a packed Times box is unsupported")
+                    throw fail("A non-stock normalfont reset in a packed NFSS box is unsupported")
                 }
                 try checkOmittedBodyFontHelpers(helpers)
             } else if verticalBoxLevels.contains(where: \.packingNodes),

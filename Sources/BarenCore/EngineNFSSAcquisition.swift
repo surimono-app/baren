@@ -32,7 +32,7 @@ struct NFSSBodyAcquisition {
     // This belongs to the entire pickup invocation. The real kernel's
     // closing group can immediately run aftergroup tokens before pickup
     // returns, and a live extractor can close and reopen the group itself.
-    var hasRunPackedTimesLoader = false
+    var hasRunPackedFontLoader = false
     var font: FontInstance?
     var newSubstitutionFont: FontInstance?
 }
@@ -465,7 +465,7 @@ extension EngineJob {
         setTokenMacro("font@name", [key], global: true)
     }
 
-    private var permitsDeclaredTimesPickupContext: Bool {
+    private var permitsDeclaredPickupContext: Bool {
         readerPageFrame == nil && !inMathMode && !isPackingRunningHead && !isPackingRunningPageMaterial &&
             !isPackingStandardOutputLayer && !isRunningNativeCustomOutput && !isMeasuringNativeColumn &&
             io.shippingPage == nil
@@ -537,7 +537,7 @@ extension EngineJob {
 
     func performDeclaredTimesSmallCapsMerge() throws -> Bool {
         guard fontProfile == .computerModern, !engineProfile.isJapanese,
-              permitsDeclaredTimesPickupContext, !state.font.acquisitionAdjustmentPending,
+              permitsDeclaredPickupContext, !state.font.acquisitionAdjustmentPending,
               state.font.deferredBodySeries == nil, hasLiteralTimesMediumFields,
               literalTimesField("shape", is: "n") || literalTimesField("shape", is: "sc"),
               case .macro(let size)? = getMeaning(controlToken("f@size")),
@@ -650,9 +650,9 @@ extension EngineJob {
         return FontInstance(name: face.rawValue, size: request.sizeSP)
     }
 
-    func loadPackedTimesFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {
+    func loadPackedFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {
         guard (kind == .vbox || kind == .vtop), !adjustment,
-              try isOriginalPackedTimesDefinitionLoader(token) else {
+              try isOriginalPackedDefinitionLoader(token) else {
             throw EngineDiagnostic(point: token.point,
                                    reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
         }
@@ -660,25 +660,25 @@ extension EngineJob {
         // observable effect consumed in this new box. Reject only
         // the cold loader, not unrelated warm or unobserved boxes.
         if let earlier = verticalBoxLevels.lazy.compactMap(\.earlierEagerFontRequest).first {
-            throw fail("An earlier eager font request in a packed Times box is unsupported", at: earlier)
+            throw fail("An earlier eager font request in a packed NFSS box is unsupported", at: earlier)
         }
         // The same loader used by the ordinary dispatcher, without
         // that dispatcher's unrelated text and alignment bookkeeping.
         try loadFontShape()
-        nfssBodyAcquisition?.hasRunPackedTimesLoader = true
-        verticalBoxLevels[level].usedPackedTimesLoader = true
+        nfssBodyAcquisition?.hasRunPackedFontLoader = true
+        verticalBoxLevels[level].usedPackedFontLoader = true
     }
 
     // Internal vertical lists use a narrower dispatcher than the main
     // interpreter. Admit the live loader only from the original grouped
-    // definition of a verified Times cache miss, never a vbox file load.
-    private func isOriginalPackedTimesDefinitionLoader(_ token: TeXToken) throws -> Bool {
+    // definition of a verified cache miss, never a vbox file load.
+    private func isOriginalPackedDefinitionLoader(_ token: TeXToken) throws -> Bool {
         func sameSourceToken(_ actual: TeXToken, _ expected: TeXToken) -> Bool {
             actual.symbol == expected.symbol && actual.point == expected.point &&
                 actual.protected == expected.protected && actual.frozenRelax == expected.frozenRelax
         }
         guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
-              acquisition.request.declaredTimesFace != nil, permitsDeclaredTimesPickupContext,
+              permitsDeclaredPickupContext,
               saved.count == acquisition.outerDepth + 1, groups.last?.kind == .semiSimple,
               groups.last?.semi == true, afterAssignmentToken == nil, state.globalDefinitions == 0,
               assignmentPrefixes.isEmpty,
@@ -706,12 +706,29 @@ extension EngineJob {
               }),
               try hasUnchangedBodyFontLoader(),
               let request = try directBodyFontRequest(includeDeclaredTimes: true),
-              request.key == acquisition.request.key, declaredTimesFont(request) != nil,
+              request.key == acquisition.request.key, try hasLoadedPackedShape(request),
               case .alias(.control("relax"))? = getMeaning(controlToken(request.key)),
               sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else { return false }
-        // The declaration proof includes the live non-relax T1+ptm family,
-        // so actual execution takes the already-loaded branch without input.
+        // Both families have a live non-relax declaration. The real loader
+        // takes the already-loaded branch without opening an input file.
+        return true
+    }
+
+    private func hasLoadedPackedShape(_ request: NFSSBodyFontRequest) throws -> Bool {
+        if request.declaredTimesFace != nil { return declaredTimesFont(request) != nil }
+        let descriptor = request.fields.joined(separator: "/")
+        // A native measurement without the matching TeX selector is not
+        // enough to distinguish a cold load from a cache hit.
+        guard let stock = Self.preloadedRomanAcquisitionShapes[descriptor],
+              selectedLatinFonts[NFSSSelectionKey(descriptor: descriptor, size: request.sizeSP)] == nil ||
+                state.nativeNFSSFontCaches.contains(.control(request.key)),
+              try bodyFontHelperIsUnchanged("split@name"), try bodyFontHelperIsUnchanged("@font@info"),
+              (textShapeSpecification(descriptor) ?? stock) == stock,
+              case .macro(let family)? = try Self.kernelControlMeaning("OT1+cmr"),
+              matchesFontMacro("OT1+cmr", body: try family.body.tokens(in: self)),
+              try hasFiniteBodyFontSetup(family: "cmr"),
+              matchesPlainFontShape(descriptor, specification: stock) else { return false }
         return true
     }
 
@@ -732,7 +749,7 @@ extension EngineJob {
             }
         }
         if request.declaredTimesFace != nil {
-            guard permitsDeclaredTimesPickupContext, declaredTimesFont(request) != nil,
+            guard permitsDeclaredPickupContext, declaredTimesFont(request) != nil,
                   try hasUnchangedBodyFontLoader() else {
                 throw fail("Unsupported declared T1 Times pickup context or declaration")
             }
@@ -979,7 +996,7 @@ extension EngineJob {
                         throw fail("Unsupported T1 Times small-caps shape adjustment")
                     }
                 }
-                guard permitsDeclaredTimesPickupContext, declaredTimesFont(request) == font,
+                guard permitsDeclaredPickupContext, declaredTimesFont(request) == font,
                       fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
                       nfssFonts.physical.allSatisfy({
                           $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
@@ -1025,7 +1042,7 @@ extension EngineJob {
               let request = try directBodyFontRequest(includeStockSelectors: true, includeDeclaredTimes: true),
               try hasUnchangedBodyFontLoader() else { return }
         if request.declaredTimesFace != nil {
-            guard permitsDeclaredTimesPickupContext, let declared = declaredTimesFont(request) else { return }
+            guard permitsDeclaredPickupContext, let declared = declaredTimesFont(request) else { return }
             if request.declaredTimesFace == .ptmrc8t {
                 guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else { return }
                 // A later size-only selection can publish another global key

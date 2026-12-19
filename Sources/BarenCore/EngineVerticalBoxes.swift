@@ -512,7 +512,7 @@ extension EngineJob {
             case "setbox":
                 try executeNestedBoxAssignment(token)
             case "try@load@fontshape":
-                try loadPackedTimesFontShape(token, kind: kind, adjustment: adjustment, level: level)
+                try loadPackedFontShape(token, kind: kind, adjustment: adjustment, level: level)
             case "shipout":
                 try shipExplicitStoredBox(at: token.point)
             case "baren@standardoutputpage":
@@ -603,8 +603,8 @@ extension EngineJob {
         // These tokens would resume in the caller after the frame is
         // discarded. Do not publish a box whose own aftergroup program
         // can escape the deferred-request boundary at that transition.
-        if verticalBoxLevels[level].usedPackedTimesLoader, !(afterGroupTokens[boxDepth] ?? []).isEmpty {
-            throw fail("Aftergroup at the closing boundary of a packed Times box is unsupported")
+        if verticalBoxLevels[level].usedPackedFontLoader, !(afterGroupTokens[boxDepth] ?? []).isEmpty {
+            throw fail("Aftergroup at the closing boundary of a packed NFSS box is unsupported")
         }
         let limit = state.dimensions[kind == .insertion ? "splitmaxdepth" : "boxmaxdepth", default: 1_073_741_823]
         if kind == .insertion { insertionDepth?(limit) }
