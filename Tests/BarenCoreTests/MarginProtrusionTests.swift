@@ -624,7 +624,8 @@ final class MarginProtrusionTests: XCTestCase {
             }
             for text in [#"A $\kern2pt\cdot$ B."#, #"A \mathsurround=1pt $\cdot$B."#,
                          #"A $\displaystyle\sum_i$"#, #"A $\sum\limits_i$"#,
-                         #"A $\mathop{x}\limits^i$"#, #"A $x\penalty1 y$"#, #"A $\hbox{x}$"#] {
+                         #"A $\mathop{x}\limits^i$"#, #"A $x\penalty1 y$"#, #"A $\hbox{x}$"#,
+                         #"A $\sqrt[3]{2}$"#, #"A $ {}^2$"#] {
                 XCTAssertThrowsError(try run(text, profile), text) {
                     XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
                 }
@@ -668,6 +669,30 @@ final class MarginProtrusionTests: XCTestCase {
         // Automatic italic correction is a normal kern in pdfTeX. It does
         // not block the right protrusion of the preceding roman glyph.
         try checkInlineMath(#"A $\mathrm{f}$"#, width: 44, offsets: [-81920, 2960042])
+    }
+
+    func testMathVerticalBoxesHideTheirContentsFromTheLineEdges() throws {
+        // The script digit 2 has a nonzero rpcode in both cmr7 and
+        // cmr10. Only an exposed character should change the line width.
+        try checkInlineMath(#"A $\frac{44}{12}$"#, width: 44, offsets: [-81920, 2282471, 2543706, 2282471, 2543706])
+        try checkInlineMath(#"$\frac{12}{12}$ A."#, width: 44, offsets: [78643, 339878, 78643, 339878, 2383324, 2828970],
+                            codes: #"\lpcode\smallroman49=275"#)
+        try checkInlineMath(#"$\sqrt{2}$ A."#, width: 44, offsets: [0, 546135, 2383324, 2828970])
+        try checkInlineMath(#"$\sqrt{\sum_m p_m}$ A."#, width: 44,
+                            offsets: [0, 655361, 1347132, 1954175, 2283903, 2912794, 3340964])
+        try checkInlineMath(#"$\mathbf{x}_1^2$ A."#, width: 44, offsets: [-113049, 284716, 284716, 2383324, 2828970])
+        try checkInlineMath(#"A $\frac{12}{12}2$"#, width: 44,
+                            offsets: [-81920, 2098969, 2360204, 2098969, 2360204, 2700082])
+        try checkInlineMath(#"$1\frac{12}{12}$ A."#, width: 44,
+                            offsets: [-78643, 327681, 588916, 327681, 588916, 2383324, 2828970])
+        try checkInlineMath(#"A $\frac{12}{12}^2$"#, width: 44,
+                            offsets: [-81920, 2158270, 2419505, 2158270, 2419505, 2759383])
+        try checkInlineMath(#"A $\overline{12}$"#, width: 44, offsets: [-81920, 2228222, 2555903])
+        try checkInlineMath(#"$\underline{12}$ A."#, width: 44, offsets: [0, 327681, 2383324, 2828970])
+        try checkInlineMath(#"A $\sqrt{2}$"#, width: 44, offsets: [-81920, 2009768, 2555903])
+        try checkInlineMath(#"A $\Re^{p_m}$"#, width: 44, offsets: [-81920, 1672170, 2145486, 2415648])
+        try checkInlineMath(#"A $x^{x_2^2}$"#, width: 44, offsets: [-81920, 1923296, 2297852, 2595040, 2595040])
+        try checkInlineMath(#"A $x_{\frac{1}{2}}$"#, width: 44, offsets: [-81920, 2095966, 2549165, 2549165])
     }
 
     private func checkInlineMath(_ text: String, width: Int, offsets: [Int64],

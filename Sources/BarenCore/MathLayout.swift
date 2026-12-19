@@ -203,8 +203,8 @@ struct MathLayout {
             paintCount += child.paintOrder.count
             // Use the final atom after ligature formation, not the original
             // spelling. Never recover a proof once an unknown node was seen.
-            if let breaks, breaks.marginEdges != nil {
-                breaks.marginEdges = InlineMathEdges(atom: atom.item)
+            if let breaks, breaks.marginEdges?.append(atom.item, first: !breaks.hasNucleus) == false {
+                breaks.marginEdges = nil
             }
             breaks?.hasNucleus = true
             let origin = result.widthSP
