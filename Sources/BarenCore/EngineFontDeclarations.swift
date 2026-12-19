@@ -104,6 +104,9 @@ extension EngineJob {
         guard !availableForDefinition(.control("T@" + encoding)) else { throw fail("Unknown font encoding: " + encoding) }
         if Self.tracksPhysicalFamily(family, encoding: encoding) {
             let key = encoding + "+" + family
+            if selectedLatinFonts.headingPreview != nil, key == "T1+cmr", !setup.isEmpty {
+                throw fail("Unsupported family change after EC heading preview")
+            }
             fontDeclarations.declareFamily(key, setup: setup)
         }
         setTokenMacro(encoding + "+" + family, setup, global: true)
@@ -125,6 +128,14 @@ extension EngineJob {
         let adjust = try argument()
         guard !availableForDefinition(.control(encoding + "+" + family)) else { throw fail("Unknown font family: " + encoding + "+" + family) }
         let descriptor = [encoding, family, series, shape].joined(separator: "/")
+        // Layout already holds this face, but no selector was installed.
+        // The size-rule macro is shared even across unrelated families.
+        if let preview = selectedLatinFonts.headingPreview {
+            let rule = NFSSBodyFontRequest.DeclaredFace.ec(.slanted).sizeRule
+            if (descriptor == preview.descriptor && spec != rule) || (spec == rule && !adjust.isEmpty) {
+                throw fail("Unsupported shape change after EC heading preview")
+            }
+        }
         if Self.tracksPhysicalFamily(family, encoding: encoding) {
             fontDeclarations.declare(descriptor, specification: spec)
         }

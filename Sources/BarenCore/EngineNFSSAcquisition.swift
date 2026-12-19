@@ -772,6 +772,25 @@ extension EngineJob {
 
     // Only the listed declarations can share the real
     // pickup path. Only the live extractor may run an EC size substitution.
+    // A stock heading may be changed or never used. Before the first
+    // shipout, read the exact EC shape without running its loader, creating
+    // an identifier or publishing a selector that would suppress a real miss.
+    func slantedHeadingPreview(_ descriptor: String, at size: Int64) -> FontInstance? {
+        let key = NFSSSelectionKey(descriptor: descriptor, size: size)
+        guard descriptor == "T1/cmr/m/sl", fontProfile == .computerModern,
+              engineProfile.usesPDFTeXPrimitives, readerPageFrame == nil,
+              pageProbe?.physicalShipoutCount == 0, selectedLatinFonts[key] == nil,
+              selectedLatinFonts.headingPreview == nil || selectedLatinFonts.headingPreview == key,
+              !hasFontShapeAdjustment(descriptor),
+              fontDeclarations.familySetup["T1+cmr"]?.isEmpty != false else { return nil }
+        let spelling = nfssSizeString(size)
+        let request = NFSSBodyFontRequest(key: descriptor + "/" + spelling,
+                                          fields: ["T1", "cmr", "m", "sl"], sizeText: spelling, sizeSP: size)
+        guard let font = declaredPickupFont(request) else { return nil }
+        selectedLatinFonts.headingPreview = key
+        return font
+    }
+
     private func declaredPickupFont(_ request: NFSSBodyFontRequest, live: Bool = false) -> FontInstance? {
         guard let face = request.declaredFace else { return nil }
         let descriptor = request.physicalKey.descriptor
@@ -918,7 +937,11 @@ extension EngineJob {
             // Treating that state as new would run define@newfont on an
             // original hit. Different spellings of the same cached size
             // are also ambiguous unless their exact textual key is proven.
-            guard selectedLatinFonts[request.physicalKey] == nil ||
+            // A page could now have used the preview in its running text.
+            // Do not infer a miss from an absent selector after shipout.
+            let mayHaveShipped = selectedLatinFonts.headingPreview == request.physicalKey &&
+                pageProbe?.physicalShipoutCount != 0
+            guard (!mayHaveShipped && selectedLatinFonts[request.physicalKey] == nil) ||
                     state.nativeNFSSFontCaches.contains(.control(request.key)) else {
                 throw fail("Unproven cached selector during declared T1 \(declared.family) pickup: " + request.key)
             }

@@ -831,6 +831,9 @@ extension EngineJob {
         guard Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern && textShapeSpecification(descriptor) != nil) else {
             return (slanted ? .slanted : .regular, nil)
         }
+        if slanted, let font = slantedHeadingPreview(descriptor, at: size) {
+            return try (declaredTextFace(font.name, family: family, encoding: encoding), font.size)
+        }
         let physical = try latinPhysicalFont(descriptor, at: size)
         return try (declaredTextFace(physical.name, family: family, encoding: encoding), physical.sizeSP)
     }
