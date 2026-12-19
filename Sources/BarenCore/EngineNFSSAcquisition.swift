@@ -125,6 +125,13 @@ extension EngineJob {
               !beginningDocument, !isPackingRunningHead, !isPackingRunningPageMaterial,
               io.shippingPage == nil else { return false }
         if state.font.deferredBodySeries != nil { return true }
+        // A pickup wrapper can inspect the selected series and the saved
+        // defaults even if it leaves the file loader completely unchanged.
+        if try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
+           try textField("encoding") == "OT1", try textField("shape") == "n",
+           ["cmr", "cmss"].contains(try textField("family")) {
+            return true
+        }
         return !(try hasUnchangedBodyFontLoader())
     }
 
@@ -135,7 +142,11 @@ extension EngineJob {
     }
 
     private func hasFiniteBodyFontFields() throws -> Bool {
-        isFiniteBodyFontFields(try ["encoding", "family", "series", "shape"].map { try textField($0) })
+        let fields = try ["encoding", "family", "series", "shape"].map { try textField($0) }
+        if Self.preloadedSansAcquisitionShapes[fields.joined(separator: "/")] != nil {
+            return try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
+        }
+        return isFiniteBodyFontFields(fields)
     }
 
     private func checkBodySeriesPrimitives() throws {
@@ -215,6 +226,27 @@ extension EngineJob {
         ])
     }
 
+    private func checkBodySeriesRequest(_ raw: [TeXToken]) throws {
+        let literal = raw.allSatisfy { token in
+            guard case .character(let scalar, let category) = token.symbol else { return false }
+            return [11, 12].contains(category) && ["m", "b", "x"].contains(scalar)
+        }
+        let familyDefault = raw.count == 1 && !raw[0].protected && !raw[0].frozenRelax &&
+            ["bfseries@rm", "mdseries@rm", "bfseries@sf", "mdseries@sf", "bfseries@tt", "mdseries@tt",
+             "bfdefault", "mddefault"].contains(raw[0].symbol.name ?? "")
+        guard literal || familyDefault else {
+            throw fail("A nonliteral deferred series request during NFSS body acquisition is unsupported")
+        }
+        // A default control is intentionally expanded by the retained merge
+        // program, after the declaration hook. The completed request is still
+        // checked against the supported acquisition scope.
+        if !familyDefault {
+            guard ["m", "bx"].contains(try textValue(raw)) else {
+                throw fail("This deferred series merge during NFSS body acquisition is unsupported")
+            }
+        }
+    }
+
     func deferBodySeriesRequest(_ raw: [TeXToken]) throws -> Bool {
         guard try canDeferBodySeries() else { return false }
         guard try hasFiniteBodyFontFields() else { return false }
@@ -228,23 +260,12 @@ extension EngineJob {
         try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "delayed@merge@font@series",
             "merge@font@series@without@substitution", "merge@font@series@without@substitution@",
             "set@target@series", "series@maybe@drop@one@m"])
-        let literal = raw.allSatisfy { token in
-            guard case .character(let scalar, let category) = token.symbol else { return false }
-            return [11, 12].contains(category) && ["m", "b", "x"].contains(scalar)
-        }
-        let familyDefault = raw.count == 1 && !raw[0].protected && !raw[0].frozenRelax &&
-            ["bfseries@rm", "mdseries@rm", "bfseries@sf", "mdseries@sf", "bfseries@tt", "mdseries@tt",
-             "bfdefault", "mddefault"].contains(raw[0].symbol.name ?? "")
-        guard literal || familyDefault else {
-            throw fail("A nonliteral deferred series request during NFSS body acquisition is unsupported")
-        }
-        // A default control is intentionally expanded by the retained merge
-        // program, after the declaration hook. The completed request is still
-        // checked against the finite OT1/cmr/m,n and bx,n acquisition scope.
-        if !familyDefault {
-            guard ["m", "bx"].contains(try textValue(raw)) else {
-                throw fail("This deferred series merge during NFSS body acquisition is unsupported")
-            }
+        // With just a pickup wrapper the argument can go out of scope
+        // without a selection. Keep the unexpanded tokens until that point.
+        if try hasUnchangedBodyFontLoader() {
+            try validateBody(raw, parameters: 0)
+        } else {
+            try checkBodySeriesRequest(raw)
         }
         let current = getMeaning(controlToken("delayed@f@adjustment"))
         let expected = try state.font.deferredBodySeries?.expectedMeaning ?? Self.kernelControlMeaning("delayed@f@adjustment")
@@ -312,6 +333,9 @@ extension EngineJob {
     }
 
     private func checkBodySeriesProgram(_ pending: NFSSDeferredBodySeries) throws {
+        for request in pending.requests where request.field == "series" {
+            try checkBodySeriesRequest(request.tokens)
+        }
         guard !pending.shapeChanged,
               sameMeaning(getMeaning(controlToken("delayed@f@adjustment")), pending.expectedMeaning,
                           leftSymbol: .control("delayed@f@adjustment"), rightSymbol: .control("delayed@f@adjustment")) else {
@@ -372,7 +396,7 @@ extension EngineJob {
         }
         assign(.control("f@series@saved"), getMeaning(controlToken("f@series")) ?? .undefined, global: false)
         assign(.control("f@shape@saved"), getMeaning(controlToken("f@shape")) ?? .undefined, global: false)
-        guard let request = try directBodyFontRequest(),
+        guard let request = try directBodyFontRequest(includePickupShapes: true),
               case .macro(let loader)? = getMeaning(controlToken("try@load@fontshape")),
               loader.prefix.isEmpty, loader.delimiters.isEmpty, loader.optionalFirst == nil else {
             throw fail("This deferred series loader during NFSS body acquisition is unsupported")
@@ -388,7 +412,7 @@ extension EngineJob {
         try checkGlobalDefinitionsSupport(for: "selectfont")
         guard var acquisition = nfssBodyAcquisition, acquisition.stage == .seriesMerge,
               saved.count == acquisition.outerDepth, let pending = state.font.deferredBodySeries,
-              let request = try directBodyFontRequest(), afterAssignmentToken == nil,
+              let request = try directBodyFontRequest(includePickupShapes: true), afterAssignmentToken == nil,
               request.fields[0] == acquisition.request.fields[0],
               request.fields[1] == acquisition.request.fields[1],
               request.sizeText == acquisition.request.sizeText,
@@ -419,7 +443,7 @@ extension EngineJob {
     private func checkBodySeriesContinuation(_ acquisition: NFSSBodyAcquisition) throws {
         try checkGlobalDefinitionsSupport(for: "selectfont")
         guard let pending = state.font.deferredBodySeries, afterAssignmentToken == nil,
-              let request = try directBodyFontRequest(), request.key == acquisition.request.key,
+              let request = try directBodyFontRequest(includePickupShapes: true), request.key == acquisition.request.key,
               sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else {
             throw fail("An altered deferred series acquisition continuation is unsupported")
@@ -679,7 +703,8 @@ extension EngineJob {
             actual.symbol == expected.symbol && actual.point == expected.point &&
                 actual.protected == expected.protected && actual.frozenRelax == expected.frozenRelax
         }
-        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
+        guard let acquisition = nfssBodyAcquisition,
+              acquisition.stage == .pickup || acquisition.stage == .seriesAdjustment,
               permitsDeclaredPickupContext,
               saved.count == acquisition.outerDepth + 1, groups.last?.kind == .semiSimple,
               groups.last?.semi == true, afterAssignmentToken == nil, state.globalDefinitions == 0,
@@ -687,7 +712,7 @@ extension EngineJob {
               // The live callback can set this flag after pickup begins
               // without changing the request key. The stock loader cannot
               // reproduce the delayed series/shape queue in that case.
-              !state.font.acquisitionAdjustmentPending,
+              state.font.acquisitionAdjustmentPending == (acquisition.stage == .seriesAdjustment),
               token.symbol == .control("baren@fontshapeloader"), !token.protected, !token.frozenRelax,
               case .alias(.control("try@load@fontshape"))? = getMeaning(token),
               frames.count >= 2, let wrapper = frames.last, wrapper.reader == nil,
@@ -701,20 +726,23 @@ extension EngineJob {
         // invokes try@load@fontshape itself. Prove the enclosing invocation
         // against the kernel definition's literal token frame, not its name.
         guard caller.reader == nil, caller.cursor > 0, caller.cursor < caller.tokenCount,
-              caller.tokenCount == definition.body.count,
               caller.token(at: caller.cursor - 1).symbol == .control("try@load@fontshape"),
-              definition.body.indices.allSatisfy({
-                  sameSourceToken(caller.token(at: $0), definition.body[$0])
-              }),
               try hasUnchangedBodyFontLoader(),
               let request = try directBodyFontRequest(includePickupShapes: true),
               request.key == acquisition.request.key, try hasLoadedPickupShape(request),
-              case .alias(.control("relax"))? = getMeaning(controlToken(request.key)),
               sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else { return false }
-        // These families have a live non-relax declaration. The real loader
-        // takes the already-loaded branch without opening an input file.
-        return true
+        // Both callers take the already-loaded branch. The adjustment
+        // checks for a shape before a new selector has been published.
+        if acquisition.stage == .seriesAdjustment {
+            return caller.cursor == 1 && caller.tokenCount == 2 &&
+                caller.token(at: 1).symbol == .control("baren@nfssbodyloaded") &&
+                state.font.deferredBodySeries != nil && request.declaredTimesFace == nil
+        }
+        guard case .alias(.control("relax"))? = getMeaning(controlToken(request.key)) else { return false }
+        return caller.tokenCount == definition.body.count && definition.body.indices.allSatisfy {
+            sameSourceToken(caller.token(at: $0), definition.body[$0])
+        }
     }
 
     private func hasLoadedPickupShape(_ request: NFSSBodyFontRequest) throws -> Bool {
