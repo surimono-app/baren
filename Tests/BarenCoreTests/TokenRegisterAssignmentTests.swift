@@ -163,8 +163,9 @@ final class TokenRegisterAssignmentTests: XCTestCase {
         XCTAssertEqual(fused.messages, original.messages)
         XCTAssertEqual(fused.messages, ["Stored"])
         // The indexed macro and the unindexed continuation now both
-        // copy "Stored" in one step. Only assignment overhead differs.
-        XCTAssertEqual((original.steps - originalSteps) - (fused.steps - fusedSteps), 9)
+        // copy "Stored" in one step. The unindexed continuation also
+        // scans "tail" in a single run now, saving another three reads.
+        XCTAssertEqual((original.steps - originalSteps) - (fused.steps - fusedSteps), 9 + 3)
     }
 
     func testContinuationCopyStillUsesTheCumulativeAllocationBudget() throws {

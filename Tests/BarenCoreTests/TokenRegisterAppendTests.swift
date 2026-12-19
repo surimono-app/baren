@@ -115,14 +115,21 @@ final class TokenRegisterAppendTests: XCTestCase {
     }
 
     func testLongPrefixIsNotDispatchedAgain() throws {
-        let fused = try prepared(String(repeating: "x", count: 8_000), tail: "y")
-        let original = try prepared(String(repeating: "x", count: 8_000), tail: "y")
+        try checkLongPrefix(String(repeating: "x", count: 8_000), saving: 11)
+        try checkLongPrefix(String(repeating: "\\relax ", count: 8_000), saving: 8_003)
+    }
+
+    private func checkLongPrefix(_ text: String, saving: Int) throws {
+        let fused = try prepared(text, tail: "y")
+        let original = try prepared(text, tail: "y")
         let initialFused = fused.steps, initialOriginal = original.steps
         XCTAssertTrue(try fused.executeTokenRegisterAppend(XCTUnwrap(fused.raw())))
         try drainOrdinary(fused); try drainOrdinary(original)
         XCTAssertEqual(tokenIdentity(fused.state.tokenLists[231] ?? []),
                        tokenIdentity(original.state.tokenLists[231] ?? []))
-        XCTAssertGreaterThanOrEqual((original.steps - initialOriginal) - (fused.steps - initialFused), 8_000)
+        // The ordinary group scan reads eight bounded runs for 8,000
+        // ASCII letters. It must still read each control individually.
+        XCTAssertEqual((original.steps - initialOriginal) - (fused.steps - initialFused), saving)
         XCTAssertEqual(fused.state.tokenLists[231]?.count, 8_001)
     }
 

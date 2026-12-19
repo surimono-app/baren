@@ -220,6 +220,19 @@ final class BalancedArgumentGroupTests: XCTestCase {
         }
     }
 
+    func testScannedRunsKeepLiteralAndOuterDelimiterPositions() throws {
+        let a = character("a"), b = character("b"), x = character("x")
+        let run = [x, x, a, b, x, x, a, b]
+        let named = try prepare(body: parameter(1), arguments: [run])
+        XCTAssertEqual(named.frames.last?.literalName, "xxabxxab")
+        for value in [run, [x, x] + braces([a, b]) + run] {
+            let job = try prepare(body: parameter(1), arguments: [value])
+            let proof = try XCTUnwrap(job.frames.last?.argumentDelimiters)
+            XCTAssertEqual(proof.prefix(before: [a, b], in: value), value.count - 6)
+            same(try job.delimitedArgument([a, b], allowParagraph: false), Array(value.dropLast(6)))
+        }
+    }
+
     func testDelimiterTableSurvivesBracedAndBackedUpHandoffs() throws {
         let a = character("a"), b = character("b"), x = character("x"), stop = character("!")
         let value = [x, x, x] + braces([a, b]) + [x, x, x, a, b]
@@ -581,7 +594,9 @@ final class BalancedArgumentGroupTests: XCTestCase {
 
     func testForwardingAndSingleSpliceUseTheSameVerifiedArguments() throws {
         for body in [parameter(1), [character("P")] + parameter(1) + [character("Q")]] {
-            let contents = Array(repeating: character("A"), count: 32)
+            // Plain letters also have a bulk reader. Use controls to isolate
+            // the saving from the balanced substitution itself.
+            let contents = Array(repeating: token(.control("relax")), count: 32)
             let shared = try prepare(body: body, arguments: [contents])
             let flat = try flattenedCopy(of: shared)
             let closing = TeXFrame([character("}", category: 2)])
@@ -1097,12 +1112,24 @@ final class BalancedArgumentGroupTests: XCTestCase {
                 XCTAssertNotNil(frame.verifiedGroups)
                 XCTAssertEqual(fast.expansion.allocated, ordinary.expansion.allocated)
                 for engine in [fast, ordinary] { engine.cancellationCheckAt = engine.steps + distance }
+                let beforeRead = fast.steps
                 let actual = try readGroup(fast), expected = try readGroup(ordinary)
                 if distance == 1 { same(actual, expected) }
                 XCTAssertEqual(actual.count, expected.count)
                 XCTAssertEqual(fast.point, ordinary.point)
                 XCTAssertEqual(frame.cursor, ordinary.frames.last?.cursor)
-                XCTAssertLessThan(fast.steps, ordinary.steps)
+                // A literal slice and an unindexed ASCII run can now
+                // cost the same. A separate scalar scan still inspects
+                // the entire flattened value one token at a time.
+                XCTAssertLessThanOrEqual(fast.steps, ordinary.steps)
+                if distance == 1 {
+                    let scalar = try flattenedCopy(of: try indexed(body, arguments: arguments))
+                    let outer = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+                    scalar.assign(.control("UnusedOuter"), .macro(outer), global: false)
+                    same(actual, try readGroup(scalar))
+                    XCTAssertEqual(scalar.steps, actual.count + 2)
+                    XCTAssertLessThan(fast.steps - beforeRead, scalar.steps)
+                }
                 // Existing argument copies are already charged by chunk. Only
                 // the reads actually replaced by this index affect the phase.
                 XCTAssertEqual(fast.cancellationCheckAt - fast.steps, ordinary.cancellationCheckAt - ordinary.steps)
@@ -1416,7 +1443,9 @@ final class BalancedArgumentGroupTests: XCTestCase {
                 engine.cancellationCheckAt = engine.steps + 8
                 let start = engine.steps, allocation = engine.expansion.allocated
                 same(try readGroup(engine), opening + body + closing)
-                XCTAssertEqual(engine.steps - start, 4 + (nested ? 2 : 0) + (engine === fast ? 1 : body.count))
+                // The flattened body has three text runs, two braces
+                // and a protected control. The verified body is one slice.
+                XCTAssertEqual(engine.steps - start, 4 + (nested ? 2 : 0) + (engine === fast ? 1 : 6))
                 XCTAssertEqual(engine.expansion.allocated, allocation)
                 XCTAssertEqual(engine.point.column, 900)
                 XCTAssertEqual(try engine.raw()?.symbol, character("!").symbol)
