@@ -2524,8 +2524,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 42036,
-      "sha256": "4fced4b7042913d6907ead84ab771eb35d6f6f399bbddde41aa49ea9cebebcea",
+      "bytes": 42382,
+      "sha256": "fa5fc2a40167492bf4bf5aea99a459ca7d74bb1e85841625c7c670dfc51d8f08",
       "mode": "100644"
     },
     {
@@ -7822,8 +7822,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PackedTokenTests.swift",
-      "bytes": 2051,
-      "sha256": "7b35c79a07de4b0fb6b4427e05726939006f1f3fecc9fd548651fb9385a06628",
+      "bytes": 4528,
+      "sha256": "75f272f04d42246f000e598be2907daa8d9d16ad4eb8d8f443af518c598a9330",
       "mode": "100644"
     },
     {
