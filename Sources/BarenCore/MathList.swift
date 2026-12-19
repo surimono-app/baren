@@ -176,6 +176,18 @@ struct MathParser {
         return String(decoding: bytes[start..<index], as: UTF8.self)
     }
 
+    static let ignoreSpaces = "\\ignorespaces "
+
+    // Only skip this command between list items or before a script/limits
+    // marker. A field is scanned by atom(), where this is not a valid atom.
+    private mutating func nextInList() -> UInt8? {
+        while let c = next() {
+            guard c == 92, bytes[index...].starts(with: Self.ignoreSpaces.utf8) else { return c }
+            index += Self.ignoreSpaces.utf8.count
+        }
+        return nil
+    }
+
     enum End { case end, brace, bracket, right, of, arrayCell }
     mutating func row(depth: Int, until stop: End) throws -> [MathItem] {
         guard depth <= 32 else { throw error("Math nesting exceeds 32 levels") }
@@ -183,7 +195,7 @@ struct MathParser {
         var numerator: [MathItem]?
         var fractionLayout = FractionLayout()
         var closed = false
-        while let c = next() {
+        while let c = nextInList() {
             try JobDeadline.check()
             if (c == 125 && stop == .brace) || (c == 93 && stop == .bracket) {
                 index += 1
@@ -250,7 +262,7 @@ struct MathParser {
                 default: break
                 }
             }
-            while let marker = next() {
+            while let marker = nextInList() {
                 if marker == 92 {
                     let saved = index
                     if let placement = LimitPlacement(rawValue: command()) {
@@ -377,6 +389,7 @@ struct MathParser {
         if c == 123 { return .group(try group(depth: depth)) }
         if c == 92 {
             let name = command()
+            if name == "ignorespaces" { throw error("Expected a math field before " + name) }
             if name == ScannedMathGlue.controlSymbol && glueIndex < scannedGlues.count {
                 let space = scannedGlues[glueIndex]
                 glueIndex += 1

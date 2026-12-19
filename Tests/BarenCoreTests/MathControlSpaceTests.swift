@@ -7,6 +7,41 @@ final class MathControlSpaceTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": entry], fontProfile: .computerModern)
     }
 
+    func testIgnoreSpacesKeepsTheNextMathTokenAndStopsAtControlSpace() throws {
+        for (actual, expected) in [
+            (#"\sum\ignorespaces\limits^{\ignorespaces 2}"#, #"\sum\limits^2"#),
+            (#"\begin{array}{cc}a\ignorespaces&\ignorespaces b\end{array}"#, #"\begin{array}{cc}a&b\end{array}"#),
+            (#"\ignorespaces\blanks x\skipit\space y\skipit"#, "xy"),
+            (#"\skipit\ \blanks x\ignorespaces\relax y"#, #"\ xy"#),
+            (#"x\skipit^2\ignorespaces_i"#, "x^2_i"),
+            (#"{\def\ignorespaces{9}\skipit\ignorespaces}3"#, "{9}3"),
+            (#"\ignorespaces\iffalse x\else a\fi\ignorespaces\empty"#, "a"),
+        ] {
+            let preamble = #"\def\blanks{\space\space}\let\skipit\ignorespaces\noindent X $"#
+            let doc = try compile(preamble + actual + "$ Y.")
+            let reference = try compile(preamble + expected + "$ Y.")
+            XCTAssertEqual(try doc.classicDVI(), try reference.classicDVI(), actual)
+        }
+    }
+
+    func testIgnoreSpacesPreservesTheLastKernAndSkip() throws {
+        let doc = try compile(#"""
+        \def\record{\ignorespaces\edef\seen{\number\lastkern/\number\lastskip}\typeout{\seen}}
+        \noindent $i\kern3pt\record j\hskip2pt plus 1pt\record k$
+        """#)
+        XCTAssertEqual(doc.messages, ["196608/0", "0/131072"])
+    }
+
+    func testIgnoreSpacesIsNotAMathField() {
+        for body in [#"x^\ignorespaces 2"#, #"x_\ignorespaces{2}"#, #"\mathord\ignorespaces{X}"#,
+                     #"\mathaccent"705E \ignorespaces a"#, #"\overline\ignorespaces 2"#, #"\mathop\ignorespaces X"#,
+                     #"\underline\ignorespaces x"#, #"\mathbin\ignorespaces+"#] {
+            XCTAssertThrowsError(try compile("A $" + body + "$ B"), body) {
+                XCTAssertTrue(String(describing: $0).contains("ignorespaces"), "\($0)")
+            }
+        }
+    }
+
     func testControlSpaceIsCapturedFromTheSurroundingTextFont() throws {
         let result = try compile(#"""
         \def\measure#1{\setbox0=\hbox{$#1$}\typeout{\number\wd0}}
