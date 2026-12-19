@@ -196,6 +196,18 @@ struct InlineMathEdges: Sendable {
         return true
     }
 
+    // amsbsy boxes one symbol per style. Sized delimiters can
+    // also arrive in a horizontal box. A single CM math glyph
+    // cannot carry a text protrusion code. Do not generalize this
+    // to arbitrary packed text, where the box can hide other edges.
+    private static func isFixedMathGlyph(_ item: MathItem) -> Bool {
+        guard case .packed(let box, false) = item,
+              box.rules.isEmpty, box.inlineGlues.isEmpty, !box.startsWithGlue,
+              box.runs.count == 1, let glyph = box.runs.first, glyph.texSlot != nil,
+              let name = glyph.texFont, !FontProtrusionCode.supports(name) else { return false }
+        return name.hasPrefix("cmmi") || name.hasPrefix("cmsy") || name.hasPrefix("cmex")
+    }
+
     private static func edges(of atom: MathItem) -> Self? {
         switch atom {
         case .glyph, .symbol: return Self()
@@ -220,6 +232,13 @@ struct InlineMathEdges: Sendable {
             }
             guard let script = edges(of: single) else { return nil }
             return Self(left: nucleus.left, right: script.right)
+        case .packed where isFixedMathGlyph(atom):
+            return Self(left: false, right: false)
+        case .choice(let choices):
+            // An unexpanded choice inside a group may see a different
+            // style. Require the same result for every alternative.
+            guard choices.count == 4, choices.allSatisfy({ $0.count == 1 && isFixedMathGlyph($0[0]) }) else { return nil }
+            return Self(left: false, right: false)
         case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
             return Self(left: false, right: false)
         case .bar:

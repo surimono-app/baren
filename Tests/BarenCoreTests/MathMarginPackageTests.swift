@@ -1,0 +1,69 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class MathMarginPackageTests: XCTestCase {
+    // Compare with latex DVI positions relative to X on the next line.
+    // Load the packages to exercise mathchoice, NFSS, scripts and
+    // delimiter sizing through the actual macros.
+    private func check(_ text: String, offsets: [Int64],
+                       file: StaticString = #filePath, line: UInt = #line) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = #"""
+        \documentclass{article}\usepackage{amsmath,amssymb}\pagestyle{empty}
+        \font\smallroman=cmr7 \font\mathbold=cmbx10
+        \begin{document}
+        \lpcode\smallroman50=275 \rpcode\smallroman50=325
+        \lpcode\mathbold120=150 \rpcode\mathbold120=225
+        \lpcode\font49=120 \lpcode\font53=240 \rpcode\font50=220
+        \sffamily
+        \lpcode\font65=125 \rpcode\font46=200
+        \pdffontexpand\font 20 20 1 autoexpand\relax
+        \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=44pt
+        \spaceskip=3pt plus14pt minus 1pt \parfillskip=0pt \parindent=0pt
+        \noindent \#(text)\par
+        \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+        \end{document}
+        """#
+        try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: profile).document
+            XCTAssertEqual(doc.pages.count, 1, file: file, line: line)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            let last = try XCTUnwrap(runs.last)
+            XCTAssertEqual(last.text, "X", file: file, line: line)
+            XCTAssertEqual(runs.dropLast().map { $0.xSP - last.xSP }, offsets, text, file: file, line: line)
+        }
+    }
+
+    func testPackedBoldSymbolsAndSizedDelimiters() throws {
+        try check(#"$\boldsymbol{\eta}$ A."#, offsets: [0, 2383324, 2828970])
+        try check(#"${\boldsymbol\eta}_i$ A."#, offsets: [0, 417488, 2383324, 2828970])
+        try check(#"A ${\boldsymbol\sigma}_i^2$"#, offsets: [-81920, 2115812, 2589581, 2589581])
+        try check(#"$\big[x\big]$ A."#, offsets: [0, 273068, 647624, 2383324, 2828970])
+        try check(#"A $\big[x_2,y^2\big]^2$"#, offsets: [-81920, 614592, 887660, 1262216, 1556219,
+                                                       1847488, 2192312, 2486315, 2759383])
+    }
+
+    func testEveryBranchMustCertifyASingleFixedGlyph() {
+        func accepts(_ item: MathItem) -> Bool {
+            var edge = InlineMathEdges()
+            return edge.append(item, first: true)
+        }
+        let symbol = MathRun(text: "x", xSP: 0, ySP: 0, sizeSP: 655360, advanceSP: 340000, texFont: "cmmib10", texSlot: 120)
+        var letter = symbol
+        letter.texFont = "cmbx10"
+        let box = MathBox(widthSP: 340000, runs: [symbol])
+        let packed = MathItem.packed(box, centeredOnAxis: false)
+        let text = MathItem.packed(MathBox(runs: [letter]), centeredOnAxis: false)
+        XCTAssertTrue(accepts(.choice([[packed], [packed], [packed], [packed]])))
+        XCTAssertFalse(accepts(.choice([[packed], [packed], [packed], [text]])))
+        XCTAssertFalse(accepts(.choice([[packed], [packed], [packed], []])))
+        XCTAssertFalse(accepts(.packed(box, centeredOnAxis: true)))
+        XCTAssertFalse(accepts(.packed(MathBox(runs: [symbol, symbol]), centeredOnAxis: false)))
+        XCTAssertFalse(accepts(text))
+    }
+}
