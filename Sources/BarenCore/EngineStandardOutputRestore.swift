@@ -1,10 +1,14 @@
-// Reset patterns derived from amsclass.dtx and amsmath.dtx retain
+// Reset patterns derived from amsclass.dtx, amsmath.dtx and wrapfig.sty retain
 // LPPL-1.3c-or-later. See Notices/LaTeX-command-format.md.
 // Line-number reset patterns adapted from lineno under LPPL-1.3c-or-later.
 // See Notices/Line-number-output.md.
 import BarenParagraph
 
-enum LocalParagraphReset: Sendable { case equations, lineNumbers, numberedEquations }
+struct LocalParagraphReset: Sendable, Equatable {
+    enum Body: Sendable { case stock, equations, lineNumbers, numberedEquations }
+    let body: Body
+    let wrappedRegister: Int?
+}
 
 struct StandardOutputPersistentLayout: Equatable {
     let dimensions: [String: Int64]
@@ -66,10 +70,37 @@ extension EngineJob {
     // run inside the standard output group.
     func localParagraphReset() throws -> LocalParagraphReset? {
         guard let stock = standardOutputMacroSymbols(try Self.kernelControlMeaning("@arrayparboxrestore")),
-              let actual = standardOutputMacroSymbols(getMeaning(controlToken("@arrayparboxrestore"))),
+              var actual = standardOutputMacroSymbols(getMeaning(controlToken("@arrayparboxrestore"))),
               state.globalDefinitions == 0, !assignmentPrefixes.contains(.global), afterAssignmentToken == nil,
               isOriginalPrimitive(controlToken("let")), isOriginalPrimitive(controlToken("def")),
               isOriginalPrimitive(controlToken("iffalse")) else { return nil }
+        // wrapfig saves the paragraph assignments while a figure is
+        // active. Accept only the idle case: no live figure, a spare
+        // empty token list, and aliases that restore the same commands.
+        // The interpreter still executes the entire prefix in the group.
+        var wrapped: Int?
+        if actual.starts(with: [.control("let"), .control("everypar"), .control("WF@@everypar")]) {
+            let prefix = try Self.standardOutputFontSymbols(
+                #"\let\everypar\WF@@everypar\everypar\expandafter{\the\WF@everypar}"#
+                + #"\let\parshape\@@parshape\let\@setpar\@@setpar"#)
+            guard actual.starts(with: prefix),
+                  case .tokenRegister(12)? = getMeaning(controlToken("everypar")),
+                  case .tokenRegister(12)? = getMeaning(controlToken("WF@@everypar")),
+                  case .tokenRegister(let id)? = getMeaning(controlToken("WF@everypar")), id != 12,
+                  state.tokenLists[id]?.isEmpty != false,
+                  isOriginalPrimitive(controlToken("parshape")),
+                  sameMeaning(controlToken("parshape"), controlToken("@@parshape")),
+                  try hasKernelMeaning(controlToken("@setpar"), named: "@setpar"),
+                  sameMeaning(controlToken("@setpar"), controlToken("@@setpar")),
+                  case .characterConstant(let box)? = getMeaning(controlToken("WF@box")),
+                  state.boxes[Int(box)] == nil,
+                  case .countRegister(let lines)? = getMeaning(controlToken("c@WF@wrappedlines")),
+                  state.counts[lines, default: 0] == 0,
+                  ["expandafter", "the"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }) else { return nil }
+            wrapped = id
+            actual.removeFirst(prefix.count)
+            if actual == stock { return LocalParagraphReset(body: .stock, wrappedRegister: id) }
+        }
         let suffix = try Self.standardOutputFontSymbols(
             #"\ingather@false\inalign@false\default@tag"#
             + #"\let\spread@equation\@spread@equation\let\reset@equation\@empty"#
@@ -80,7 +111,7 @@ extension EngineJob {
             // interpreter still executes it in the live output group.
             guard state.lineNumberOutputAt != nil, try hasLocalLineNumberReset() else { return nil }
             expected = try Self.standardOutputFontSymbols(#"\ifLineNumbers\nolinenumbers\fi"#) + stock
-            if actual == expected { return .lineNumbers }
+            if actual == expected { return LocalParagraphReset(body: .lineNumbers, wrappedRegister: wrapped) }
         }
         guard actual == expected + suffix else { return nil }
         for (name, lhs, rhs) in [("ingather@false", "ifingather@", "iffalse"),
@@ -89,7 +120,7 @@ extension EngineJob {
             let expected: [TeXSymbol] = [.control("let"), .control(lhs), .control(rhs)]
             guard standardOutputMacroSymbols(getMeaning(controlToken(name))) == expected else { return nil }
         }
-        return expected == stock ? .equations : .numberedEquations
+        return LocalParagraphReset(body: expected == stock ? .equations : .numberedEquations, wrappedRegister: wrapped)
     }
 
     // Running text has already been packed. A local equation or tolerance

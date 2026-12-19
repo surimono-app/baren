@@ -34,6 +34,42 @@ final class StandardOutputRestoreTests: XCTestCase {
                        try expected(name)["trace"] as! [String])
     }
 
+    func testIdleWrappingResetPrecedesLineNumberAndEquationResetsOnEmptyOverride() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func run(_ packages: String, change: String = "") throws -> PageDocument {
+            let source = #"""
+            \documentclass{article}
+            \usepackage{\#(packages)wrapfig}\makeatletter
+            \def\report#1{\typeout{WF:#1/\thepage/\the\c@WF@wrappedlines/\ifx\everypar\WF@@everypar same\else diff\fi}}
+            \AddToHook{shipout/before}{\report{before}}
+            \begin{document}
+            \thispagestyle{empty}
+            \#(change)
+            \noindent A\newpage\noindent C\clearpage\report{end}
+            \end{document}
+            """#
+            try source.write(to: root.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "test.tex", root: root, maxPasses: 1,
+                                             texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern,
+                                             engineProfile: .dvi).document
+        }
+        for prefix in ["", "amsmath,", "lineno,", "amsmath,lineno,"] {
+            let doc = try run(prefix)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WF:") }, [
+                "WF:before/1/0/same", "WF:before/2/0/same", "WF:end/3/0/same"
+            ])
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "C2"])
+        }
+        for changed in [#"\WF@everypar{X}"#, #"\let\@@setpar\relax"#, #"\let\@@parshape\relax"#,
+                        #"\setbox\WF@box=\hbox{X}"#, #"\c@WF@wrappedlines=4\relax"#] {
+            XCTAssertThrowsError(try run("amsmath,", change: changed)) {
+                XCTAssertTrue(String(describing: $0).contains("array paragraph reset"), "\(changed) \($0)")
+            }
+        }
+    }
+
     func testCurrentArrayWrapperRunsOnceAndSavedAliasRestoresLocally() throws {
         try check("array-restore-03-array-restore-live-wrapper", pages: 3)
     }
