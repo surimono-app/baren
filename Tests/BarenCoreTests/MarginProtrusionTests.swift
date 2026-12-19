@@ -272,6 +272,45 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testAdjacentNoBreaksPreserveProtrusionAndTheFollowingGlue() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for penalty in [#"\nobreak"#, #"\nobreak\nobreak"#, #"\penalty10000\penalty10007"#] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \hsize=15pt \parindent=0pt \spaceskip=3pt plus 4pt minus 1pt
+            \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+            \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2
+            \noindent A.\#(penalty)\hskip2.5pt A. A. A.\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last?.xSP)
+            XCTAssertEqual(rows(doc).map(\.count), [4, 4, 1], penalty)
+            XCTAssertEqual(runs.filter { $0.text == "A" }.map { $0.xSP - origin },
+                           [-81920, 742015, -81920, 709247], penalty)
+        }
+    }
+
+    func testNoBreakPlaceholdersCannotHideOtherBreakMaterial() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for tail in [#"\nobreak\nobreak\hfil\break A."#, #"\nobreak\nobreak"#,
+                     #"\nobreak\hskip0pt\nobreak A."#] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \lpcode\font65=125 \pdfprotrudechars=2
+            \noindent A.\#(tail)\par
+            \end{document}
+            """#
+            XCTAssertThrowsError(try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                                   fontProfile: .computerModern, engineProfile: .dvi), tail) {
+                XCTAssertTrue(String(describing: $0).contains("ordinary roman paragraph material"), String(describing: $0))
+            }
+        }
+    }
+
     func testForcedBreakKeepsOnlyTheExposedMarginGlyphs() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
         // Offsets in the LaTeX DVI. The fill leaves the space at its

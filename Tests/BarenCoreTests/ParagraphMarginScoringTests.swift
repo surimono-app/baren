@@ -100,6 +100,24 @@ final class ParagraphMarginScoringTests: XCTestCase {
                                                          settings: values, scoringMargins: margins()))
     }
 
+    func testRepeatedForbiddenPenaltyHasNoBreakOrMarginOfItsOwn() throws {
+        let first = LineSegment(widthSP: 491521, penalty: 10_000)
+        let last = LineSegment(widthSP: 673566)
+        let empty = LineSegment(widthSP: 0, penalty: 10_000, discardableAtLineStart: true)
+        XCTAssertTrue(LineSegment.permitsMarginBreaks([first, empty, empty, last]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([last, empty, last]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([first, empty]))
+        for other in [
+            LineSegment(widthSP: 1, penalty: 10_000, discardableAtLineStart: true),
+            LineSegment(widthSP: 0, penalty: 9999, discardableAtLineStart: true),
+            LineSegment(widthSP: 0, additionalLeading: [.init()], penalty: 10_000, discardableAtLineStart: true),
+            LineSegment(widthSP: 0, penalty: 10_000, postBreakWidthSP: 0, discardableAtLineStart: true),
+            LineSegment(widthSP: 0, penalty: 10_000, hyphenWidthSP: 0, discardableAtLineStart: true)
+        ] {
+            XCTAssertFalse(LineSegment.permitsMarginBreaks([first, other, last]))
+        }
+    }
+
     func testNeutralScoringMatchesExistingPassAndUnsupportedInputStops() throws {
         let input = words(), measure: Int64 = 19 * 65536
         let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))
