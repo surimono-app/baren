@@ -332,6 +332,16 @@ struct TeXToken: Sendable {
     // that token must undo its explicit-brace contribution in the same entry.
     var alignmentRead: UInt32 = 0
 
+    // Expanded lists copy character tokens verbatim. Unlike a control name
+    // this also permits non-ASCII spelling and e.g. a subscript token whose
+    // character was changed to a space by lowercase. Keep parameter markers,
+    // grouping, active characters and all special input on the ordinary path.
+    var isExpansionLiteral: Bool {
+        guard case .character(_, let category) = symbol else { return false }
+        return (3...12).contains(category) && category != 6 &&
+            !protected && !frozenRelax && !alignmentEnd && alignmentRead == 0
+    }
+
     // Only these literal tokens are inert in both a skipped branch and
     // a scanned name. In either case one token corresponds to one byte.
     var indexableASCII: UInt8? {
@@ -976,6 +986,7 @@ final class TeXFrame {
             segmentedTokens = nil
             balancedArguments = [:]
             branchLiteralLengths = nil
+            hasLongLiteralBody = false
             conditionalEdges = nil
             conditionalArgumentWidths = 0
             conditionalMeanings = nil
@@ -987,6 +998,12 @@ final class TeXFrame {
     private(set) var borrowedTokens: TeXTokenSplice?
     private(set) var segmentedTokens: TeXTokenSegments?
     private(set) var branchLiteralLengths: [Int: Int]?
+    private var hasLongLiteralBody = false
+    var literalExpansionCount: Int? {
+        // Match the maximum amount copied by a single literal-name read.
+        if hasLongLiteralBody { return min(64, tokenCount - cursor) }
+        return literalName?.utf8.count
+    }
     private(set) var conditionalEdges: ConditionalEdges?
 
     private(set) var conditionalArgumentWidths: UInt64 = 0
@@ -1298,6 +1315,7 @@ final class TeXFrame {
         segmentedTokens = macro.body.segments
         tokenCount = macro.body.count
         branchLiteralLengths = macro.branchLiterals
+        hasLongLiteralBody = macro.hasLongLiteralBody
     }
     init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice; tokenCount = splice.count }
     init(_ segments: TeXTokenSegments) { tokens = []; segmentedTokens = segments; tokenCount = segments.count }

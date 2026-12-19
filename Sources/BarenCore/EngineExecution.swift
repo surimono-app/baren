@@ -230,11 +230,15 @@ extension EngineJob {
     }
     @discardableResult
     func validateBody(_ body: [TeXToken], parameters: Int, indexLiterals: Bool = false,
-                      groups: MacroGroupIndex.Builder? = nil) throws -> [Int: Int]? {
+                      groups: MacroGroupIndex.Builder? = nil) throws -> (branches: [Int: Int]?, longLiteral: Bool) {
         var literals = indexLiterals ? BranchLiteralIndex(count: body.count) : nil
+        // Short names already have an index. For longer definitions retain
+        // one bit, established during validation, instead of indexing runs.
+        var longLiteral = indexLiterals && (65...250_000).contains(body.count)
         var i = 0
         while i < body.count {
             let t = body[i]; i += 1
+            if longLiteral && !t.isExpansionLiteral { longLiteral = false }
             if t.symbol.category != 6 {
                 literals?.observe(t, at: i - 1)
                 groups?.observe(t, at: i - 1)
@@ -252,7 +256,7 @@ extension EngineJob {
             }
             groups?.observeParameter(Int(digit.value) - 48, marker: t, operand: body[i - 1], offset: i - 2)
         }
-        return literals?.finish(at: body.count)
+        return (literals?.finish(at: body.count), longLiteral)
     }
     func newcommand(_ command: String, global: Bool, inFamilySetup: Bool = false) throws {
         let short = try takeStar(matchingMeaning: true)

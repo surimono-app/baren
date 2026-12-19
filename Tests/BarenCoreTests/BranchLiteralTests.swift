@@ -26,7 +26,7 @@ final class BranchLiteralTests: XCTestCase {
     }
 
     private func index(_ body: [TeXToken]) throws -> [Int: Int]? {
-        try job().validateBody(body, parameters: 9, indexLiterals: true)
+        try job().validateBody(body, parameters: 9, indexLiterals: true).branches
     }
 
     func testLiteralOffsetsBeforeAndAfterArgumentsChargeOneStepPerJump() throws {

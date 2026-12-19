@@ -32,6 +32,7 @@ struct TeXMacro {
             literalAppendBodyIsSafe = false
             conditionalEdges = nil
             branchLiterals = nil
+            hasLongLiteralBody = false
             groupIndex = nil
             lookahead = nil
         }
@@ -61,6 +62,7 @@ struct TeXMacro {
     // Only the fixed body was inspected. Neither a parameter value nor the
     // current meaning of any control sequence is part of this index.
     private(set) var branchLiterals: [Int: Int]?
+    private(set) var hasLongLiteralBody = false
     private(set) var groupIndex: MacroGroupIndex?
     private(set) var lookahead: LookaheadProgram?
 
@@ -87,8 +89,10 @@ struct TeXMacro {
     mutating func validateDefinition(in job: EngineJob, indexLiterals: Bool = true) throws {
         let tokens = try body.tokens(in: job)
         let groups = MacroGroupIndex.Builder(count: tokens.count, indexNames: indexLiterals)
-        branchLiterals = try job.validateBody(tokens, parameters: delimiters.count,
-                                              indexLiterals: indexLiterals, groups: groups)
+        let checked = try job.validateBody(tokens, parameters: delimiters.count,
+                                           indexLiterals: indexLiterals, groups: groups)
+        branchLiterals = checked.branches
+        hasLongLiteralBody = checked.longLiteral
         conditionalEdges = groups?.conditionalEdges()
         groupIndex = groups?.finish()
         lookahead = tokens.count == 20 ? LookaheadProgram(tokens) : nil
@@ -1225,14 +1229,13 @@ final class EngineJob {
         var result: [TeXToken] = []
         while true {
             try returnEmptyTokenFrames()
-            // A literal name proves single-byte characters of categories
-            // 10...12 without protection, controls or alignment actions.
-            // Copy their tokens, not the spelling: source positions and
-            // categories still belong to each original character. Case
-            // scanning and the first token past the limit stay on raw().
+            // A literal name or a verified character-only replacement needs
+            // no expansion or brace tracking. Copy the original tokens in
+            // bounded slices, including their categories and source points.
+            // Case conversion and the first token past the limit stay on raw().
             if use != .caseConversion, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
                let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
-               let count = frame.literalName?.utf8.count,
+               let count = frame.literalExpansionCount,
                count >= 2, count <= Self.cancellationInterval, count + result.count <= 250_000 {
                 try JobDeadline.check()
                 try spend()
@@ -1453,7 +1456,7 @@ final class EngineJob {
         }
         // Validation proved the entire body contains no parameter marker.
         // Still scan all arguments, including unused ones, before sharing it.
-        if m.branchLiterals != nil {
+        if m.branchLiterals != nil || m.hasLongLiteralBody {
             try JobDeadline.check()
             try installTokenFrame(TeXFrame(fixedBodyOf: m), newlyAllocated: 0)
         } else if let segments = m.body.segments, m.appendUnexpandedTokenCount == segments.count {
