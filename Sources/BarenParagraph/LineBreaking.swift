@@ -192,6 +192,22 @@ public struct LineSegment: Sendable {
             return skip.widthSP > 0 && skip.stretch == TeXGluePart() && skip.shrink == TeXGluePart()
         }
 
+        // A vertical adjustment stays on the line after its interword
+        // space. The following no-break penalty is empty, and only the
+        // forced newline contributes fill. Keep the adjustment attached.
+        func hasAdjustmentBeforeNewline(at i: Int) -> Bool {
+            guard i > 0, i + 3 < items.count, !items[i].discardableAtLineStart,
+                  items[i].leading.widthSP > 0, items[i + 1].discardableAtLineStart,
+                  items[i + 1].leading == TeXGlue() else { return false }
+            for part in items[i...(i + 1)] {
+                guard part.widthSP == 0, part.penalty == 10_000, part.hyphenWidthSP == nil,
+                      part.additionalLeading.isEmpty, part.internalGlue == LineElasticity(),
+                      part.hasFixedMarginEdges, part.discretionaryStart == nil,
+                      part.postBreakWidthSP == nil, !part.automaticHyphen else { return false }
+            }
+            return true
+        }
+
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
                 if item.discardableAtLineStart {
@@ -226,7 +242,8 @@ public struct LineSegment: Sendable {
             guard index + 1 < items.count, item.hyphenWidthSP == nil else { return false }
             if !item.discardableAtLineStart { continue }
             guard index > 0, items[index - 1].penalty >= 10_000,
-                  (!items[index - 1].discardableAtLineStart || hasFixedSkipBeforeNewline(at: index - 2)),
+                  (!items[index - 1].discardableAtLineStart || hasFixedSkipBeforeNewline(at: index - 2) ||
+                      hasAdjustmentBeforeNewline(at: index - 2)),
                   item.widthSP == 0, item.leading == TeXGlue(),
                   item.additionalLeading.count == 1, let fill = item.additionalLeading.first,
                   fill.widthSP == 0, fill.stretch.order > 0, fill.stretch.amountSP > 0,
