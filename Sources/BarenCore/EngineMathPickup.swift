@@ -85,8 +85,15 @@ extension EngineJob {
 
     private func checkBoldPickupDeclaration() throws {
         let face = "OT1/cmr/bx/n"
-        guard let spec = Self.preloadedRomanAcquisitionShapes[face],
-              (textShapeSpecification(face) ?? spec) == spec,
+        // fix-cm and type1cm replace the discrete optical sizes with
+        // intervals. Verify both the live declaration and each physical
+        // face before handing its selector to the pickup program.
+        guard let stock = Self.preloadedRomanAcquisitionShapes[face] else {
+            throw fail("Missing stock bold math alphabet declaration")
+        }
+        let spec = textShapeSpecification(face) ?? stock
+        let continuous = "<-6>cmbx5<6-7>cmbx6<7-8>cmbx7<8-9>cmbx8<9-10>cmbx9<10-12>cmbx10<12->cmbx12"
+        guard spec == stock || spec == continuous,
               matchesPlainFontShape(face, specification: spec) else {
             throw fail("Changed bold math alphabet declaration during NFSS pickup")
         }
@@ -137,6 +144,13 @@ extension EngineJob {
                     throw fail("An optical substitution during NFSS math pickup is unsupported")
                 }
                 let selected = try inspectedMathFont(layout, family: family, face: face, style: style)
+                if face == "OT1/cmr/bx/n", let spec = textShapeSpecification(face),
+                   spec != Self.preloadedRomanAcquisitionShapes[face] {
+                    let (rule, physicalSize) = try nfssSizeRule(spec, at: size, descriptor: face)
+                    guard selected.name == rule, selected.size == physicalSize else {
+                        throw fail("Unsupported bold math alphabet optical size during NFSS pickup")
+                    }
+                }
                 let font = FontInstance(name: selected.name, size: selected.size)
                 // Additional families have no correction here for a
                 // selector at a different optical size.
