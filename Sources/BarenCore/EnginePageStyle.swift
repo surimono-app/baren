@@ -182,12 +182,12 @@ extension EngineJob {
     func restoreStandardOutputMaximumDepth(_ queues: FloatQueueOccupancy, hasFootnotes: Bool) throws -> Int64 {
         // Recheck after entry actions. A callback can replace a helper in
         // the output group, even when the original builder was supported.
-        let observer = try observesPairedColumn()
+        let builder = try pairedColumnBuilder()
         let joined = try pairedInsertionSteps() != nil
-        if let name = try changedColumnHelper(queues, observedBuilder: observer || joined) {
+        if let name = try changedColumnHelper(queues, observedBuilder: builder != nil || joined) {
             throw fail("A redefined " + name + " in native column output is unsupported")
         }
-        if observer { try observePairedColumn(queues, hasFootnotes: hasFootnotes) }
+        if builder?.observes == true { try observePairedColumn(queues, hasFootnotes: hasFootnotes) }
         let value = state.dimensions["@maxdepth", default: 0]
         publishStandardOutputMaximumDepth(value)
         return value
