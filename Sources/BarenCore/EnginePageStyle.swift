@@ -558,7 +558,9 @@ extension EngineJob {
         }
         guard emptyHeads, !duplex || sameMeaning(odd, even), case .macro(let foot)? = getMeaning(odd),
               let selectors = centeredFolioFontCommands(try foot.body.tokens(in: self)) else {
-            if emptyHeads, selectLiveRunningPage(once: once, overridesPlain: true) { return }
+            // A class can install running heads directly after selecting
+            // plain. In that case the current controls supply both fields.
+            if selectLiveRunningPage(once: once, overridesPlain: true) { return }
             recordPlainFolio(.unsupported(String(describing: fail("Unsupported plain page head or footer template"))), once: once)
             return
         }
