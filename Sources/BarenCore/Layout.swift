@@ -579,9 +579,15 @@ struct ParagraphLayout {
         guard shippedPages > 0, let first = pages.first else { return nil }
         return (first.widthSP, first.heightSP)
     }
-    /// Driver markers still belong to each physical page at this point.
-    /// In particular, unshipped boxes and a pending column must stay out.
+    /// A nested vbox (including a float) borrows the enclosing document's
+    /// object numbering. A detached output measurement borrows nothing.
+    var pdfAssetShipoutCount: Int {
+        enclosingLayouts.last?.pdfAssetShipoutCount ?? physicalShipoutCount
+    }
+
+    /// Count only physical pages, before their driver markers are resolved.
     var shippedPDFPages: ArraySlice<BarenPage>? {
+        if let outer = enclosingLayouts.last { return outer.shippedPDFPages }
         guard nativeCustomPhysicalPageOffset == 0, shippedPages <= pages.count else { return nil }
         return pages.prefix(shippedPages)
     }

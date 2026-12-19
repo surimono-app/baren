@@ -213,13 +213,15 @@ final class EPSArtworkTests: XCTestCase {
             (#"{probe}\twocolumn"#, #"A\newpage B"#, 1),
             (#"{probe}\twocolumn"#, #"A\newpage B\newpage C"#, 7)
         ] {
-            let input = #"\documentclass"# + preamble + #"\pagestyle{empty}\begin{document}"#
-                + conversion + #"\noindent "# + body + "B" + inclusion
-                + #"\typeout{NEXT=\the\pdflastximage}\end{document}"#
-            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input, "band.eps": self.body,
-                                                                      "probe.cls": article],
-                                        fontProfile: .computerModern, engineProfile: .pdfTeX)
-            XCTAssertTrue(doc.messages.contains("NEXT=\(number)"), "\(body) \(doc.messages)")
+            for scan in [inclusion, #"\setbox4=\vbox{\noindent "# + inclusion + "}"] {
+                let input = #"\documentclass"# + preamble + #"\pagestyle{empty}\begin{document}"#
+                    + conversion + #"\noindent "# + body + "B" + scan
+                    + #"\typeout{NEXT=\the\pdflastximage}\end{document}"#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input, "band.eps": self.body,
+                                                                          "probe.cls": article],
+                                            fontProfile: .computerModern, engineProfile: .pdfTeX)
+                XCTAssertTrue(doc.messages.contains("NEXT=\(number)"), "\(body) \(doc.messages)")
+            }
         }
     }
 
