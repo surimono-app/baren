@@ -1,6 +1,8 @@
 """Independent byte checks for the embedded resource representation."""
 import base64
 import hashlib
+import io
+import zipfile
 import json
 from pathlib import Path
 import re
@@ -17,6 +19,24 @@ PACKED = ROOT / "Sources/BarenCore/PackedResources.swift"
 
 
 class PackedResourcesTests(unittest.TestCase):
+    def test_psnfss_math_original_distribution_and_independent_reference(self):
+        archive = (ROOT / "Notices/PSNFSS-Times/psnfss-original.zip").read_bytes()
+        self.assertEqual(hashlib.sha256(archive).hexdigest(),
+                         "c289f1e38254201e4d16a2782814cb4d41c5ce8beed5cd193164493c72adbe71")
+        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+            source = bundle.read("psnfss/lw35nfss.zip")
+        reference = json.loads((ROOT / "Tests/Fixtures/mathptmx-reference/reference.json").read_bytes())
+        entries = {row["symbol"]: row for row in json.loads(MANIFEST.read_bytes())["resources"]}
+        with zipfile.ZipFile(io.BytesIO(source)) as fonts:
+            for name in ("zptmcm7t", "zptmcm7m", "zptmcm7y", "zptmcm7v"):
+                with self.subTest(metric=name):
+                    path, digest = reference["metrics"][name]
+                    data = fonts.read("lw35nfss/" + path)
+                    self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
+                    row = entries[name + "_tfm"]
+                    self.assertEqual(row["sha256"], digest)
+                    self.assertEqual((ROOT / row["path"]).read_bytes(), data)
+
     def test_every_embedded_resource_matches_its_original_bytes(self):
         # Decode committed Swift literals independently: do not call the
         # generator's renderer or reuse its manifest-validation code.

@@ -1,0 +1,12 @@
+PSNFSS 9.3 math metrics (2020-03-25)
+Copyright 1995-2020 Sebastian Rahtz and Walter Schmidt.
+LaTeX Project Public License, version 1.2 or later.
+
+Baren embeds unmodified copies of zptmcm7t.tfm, zptmcm7m.tfm,
+zptmcm7y.tfm and zptmcm7v.tfm from the PSNFSS bundle.
+Keep the entire distribution with the metrics as specified by the
+upstream manifest. The Baren source distribution includes the original
+bundle at Notices/PSNFSS-Times/psnfss-original.zip, with SHA-256
+c289f1e38254201e4d16a2782814cb4d41c5ce8beed5cd193164493c72adbe71.
+See Notices/PSNFSS-Times/Original-PSNFSS.md for the member paths.
+https://ctan.org/pkg/psnfss

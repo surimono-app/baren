@@ -3,7 +3,9 @@
 This fixture records reference LaTeX behavior for CM, PSNFSS mathptmx, and
 mathptmx with slanted Greek. It is not a renderer feature test. Source, pinned
 dependency hashes, semantic traces and DVI geometry hashes are recorded here;
-no DVI, TFM, VF, outlines, or TeX distribution bytes are shipped.
+this fixture directory contains no DVI, TFM, VF, outlines, or TeX
+distribution bytes. The compiler separately embeds the four PSNFSS math
+metrics described in Notices/PSNFSS-Times/Original-PSNFSS.md.
 
 A readback requires retained evidence from the recorded original configuration
 and the matching local TEXMF assets. Each named fixture is copied unchanged into
@@ -37,5 +39,5 @@ is a synthetic control, not a behavior observed in the original fixtures.
 
 The tool does not expand virtual font packets, select physical outline
 substitutes, render pages, or supply font licensing rights. Its report always
-sets `rendererVerified: false`. The current explicit Baren mathptmx refusal
-is unchanged.
+sets `rendererVerified: false`. The verification runs independently of the
+compiler's font selection.
