@@ -904,6 +904,24 @@ extension EngineJob {
         return font.name == name && font.size == size && size == request.sizeSP
     }
 
+    // A standard running field can reselect a body font to execute its
+    // scoped pickup hook. Require both caches and the TeX control to agree
+    // before the hook, and again on return. Do not give a field permission
+    // to load a new shape, publish a selector or correct an optical size.
+    private func permitsInterpretedPickup(_ request: NFSSBodyFontRequest, font: FontInstance) throws -> Bool {
+        if permitsDeclaredPickupContext { return true }
+        let key = TeXSymbol.control(request.key)
+        guard isPackingRunningPageMaterial, io.shippingPage != nil, !isPackingRunningHead,
+              !inMathMode, readerPageFrame == nil, !isPackingStandardOutputLayer, !isRunningNativeCustomOutput,
+              case .ec(.roman)? = request.declaredFace, font.size == request.sizeSP,
+              state.nativeNFSSFontCaches.contains(key), nfssFonts.body[request.key] == font,
+              case .textFont(let current)? = getMeaning(controlToken(request.key)), current == font,
+              selectedLatinFonts[request.physicalKey] == NFSSPhysicalFont(
+                name: font.name, sizeSP: font.size, hyphen: 45, skew: nil),
+              try scopedFontPickup() != nil else { return false }
+        return true
+    }
+
     private func beginInterpretedPickup() throws {
         if state.font.acquisitionAdjustmentPending {
             if hasLiteralTimesMediumFields, literalTimesField("shape", is: "sc") {
@@ -928,8 +946,8 @@ extension EngineJob {
         }
         var correction: (key: String, font: FontInstance)?
         if let declared = request.declaredFace {
-            guard permitsDeclaredPickupContext, let font = declaredPickupFont(request, live: true),
-                  try hasUnchangedBodyFontLoader() else {
+            guard let font = declaredPickupFont(request, live: true),
+                  try permitsInterpretedPickup(request, font: font), try hasUnchangedBodyFontLoader() else {
                 throw fail("Unsupported declared T1 \(declared.family) pickup context or declaration")
             }
             // A native measurement can cache the physical size without
@@ -1200,7 +1218,7 @@ extension EngineJob {
                 guard acquisition.opticalSizeCorrection == nil else {
                     throw fail("Missing EC optical-size correction: " + request.key)
                 }
-                guard permitsDeclaredPickupContext, declaredPickupFont(request, live: true) == font,
+                guard try permitsInterpretedPickup(request, font: font), declaredPickupFont(request, live: true) == font,
                       fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
                       nfssFonts.physical.allSatisfy({
                           $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
