@@ -1,5 +1,19 @@
 import BarenParagraph
 
+/// Widths visible to pdfTeX's margin-kern conversions. They have the
+/// opposite sign to protrusion. The right scan passes rightskip but
+/// stops at nonzero parfillskip, even if the final glyph protrudes.
+struct ParagraphMarginKerns: Sendable {
+    let left: Int64
+    let right: Int64
+
+    init?(_ margins: RomanMarginPacking?, finalFill: TeXGlue) {
+        guard let margins, margins.left != 0 || margins.right != 0 else { return nil }
+        left = -margins.left
+        right = finalFill == TeXGlue() ? -margins.right : 0
+    }
+}
+
 struct RomanMarginPacking {
     let left: Int64
     let right: Int64

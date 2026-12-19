@@ -107,6 +107,73 @@ final class MarginProtrusionTests: XCTestCase {
         XCTAssertEqual(runs.map { $0.xSP - origin }, [0, 1220551, 1746807, -79728, 1380007, 1906263])
     }
 
+    func testMarginKernConversionsFollowTheLineThroughSplitCopyAndResize() throws {
+        // pdfTeX reports the negative kern widths as dimensions. The
+        // outer hbox around a line does not inherit its inner margin nodes.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for fill in ["0pt", "0pt plus 1fil", "3pt", "0pt minus 1pt"] {
+                let source = #"""
+                \documentclass{probe}\begin{document}
+                \let\L\leftmarginkern\let\R\rightmarginkern
+                \ifpdfprimitive\leftmarginkern\else\bad\fi
+                \ifpdfprimitive\rightmarginkern\else\bad\fi
+                \def\showboth#1{\edef\Result{PFX:\L#1/\R#1}\typeout{\Result}}
+                \hsize=110pt \parindent=0pt \leftskip=3pt \rightskip=2pt \parfillskip=\#(fill)
+                \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+                \setbox8=\vbox{\noindent A B.\par}
+                \splittopskip=0pt \setbox8=\vsplit8 to14pt
+                \setbox8=\vbox{\unvbox8\global\setbox9=\lastbox}
+                \pdfprotrudechars=0 \lpcode\font65=0 \rpcode\font46=0
+                \showboth9\setbox6=\copy9\showboth6
+                \dimen0=\L9\relax\dimen2=\R9\relax
+                \typeout{PFX:\number\dimen0/\number\dimen2}
+                \wd6=20pt \showboth6
+                \setbox4=\hbox{\copy6}\showboth4
+                \box9\end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": t1Probe],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let right = fill == "0pt" ? "-2.0pt" : "0pt"
+                let dimensions = "PFX:-1.25pt/" + right
+                let integers = fill == "0pt" ? "PFX:-81920/-131072" : "PFX:-81920/0"
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                               [dimensions, dimensions, integers, dimensions, "PFX:0pt/0pt"], fill)
+            }
+        }
+    }
+
+    func testMarginKernScanDistinguishesFinalFillAndRightSkip() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \hsize=95pt \parindent=0pt \spaceskip=3pt plus 180pt minus 8pt
+        \lpcode\font65=-42 \rpcode\font46=-26 \pdfprotrudechars=2
+        \setbox9=\vbox{\parfillskip=0pt plus 1fil \leftskip=3pt \rightskip=2pt
+          \noindent A B.\break A B.\par
+          \global\setbox4=\lastbox\unskip\unpenalty\global\setbox6=\lastbox}
+        \def\K#1{\typeout{PFX:\leftmarginkern#1/\rightmarginkern#1}}
+        \K6\K4\box6\box4\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": t1Probe],
+                                    fontProfile: .computerModern, engineProfile: .pdfTeX)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:0.42pt/0.26pt", "PFX:0.42pt/0pt"])
+    }
+
+    func testMarginKernRequiresAHorizontalBoxAndPdfTeXPrimitives() throws {
+        for op in [#"\leftmarginkern"#, #"\rightmarginkern"#] {
+            for setup in ["", #"\setbox9=\vbox{}"#, #"\setbox9=\vbox{\noindent A\par}"#,
+                          #"\setbox9=\vtop{\hbox{A}}"#] {
+                let input = setup + #"\edef\result{\#(op)9}X\bye"#
+                XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                                       fontProfile: .computerModern, engineProfile: .dvi)) {
+                    XCTAssertTrue(String(describing: $0).contains("nonvoid horizontal box"), "\($0)")
+                }
+            }
+            let check = #"\ifdefined\#(op)\bad\fi X\bye"#
+            _ = try Baren.compile(entry: "main.tex", files: ["main.tex": check],
+                                  fontProfile: .computerModern, engineProfile: .pTeX)
+        }
+    }
+
     func testPackedParagraphAppliesMarginKernsOnceOnCopyAndMove() throws {
         // The latex DVI puts every A at 8721745 sp, 77774 sp left of the
         // neutral origin, including both rows in each reused vertical box.

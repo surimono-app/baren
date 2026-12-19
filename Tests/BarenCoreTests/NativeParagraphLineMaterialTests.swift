@@ -60,7 +60,7 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
             let (doc, lines, _) = try replay(body, engine: engine)
             XCTAssertEqual(lines.map(\.width), [1_134_798, 1_126_198, 1_126_198, 1_126_198])
             XCTAssertEqual(lines.map(\.shift), [65_536, 196_608, 196_608, 196_608])
-            for line in lines {
+            for (index, line) in lines.enumerated() {
                 let actual = try page(line)
                 let original = doc.pages[line.pageIndex].runs.filter { $0.ySP == line.baseline && $0.role == "body" }
                 XCTAssertEqual(actual.runs.first?.xSP, -26_214)
@@ -69,6 +69,8 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
                 XCTAssertEqual(actual.runs.map(\.horizontalPermille), original.map(\.horizontalPermille))
                 var target = try ParagraphLayout.start(profile: .computerModern)
                 let box = try line.install(as: 10, in: &target)
+                XCTAssertEqual(box.marginKerns?.left, -26_214)
+                XCTAssertEqual(box.marginKerns?.right, index == lines.count - 1 ? 0 : -39_322)
                 XCTAssertThrowsError(try target.consume(.unpackHorizontalBox(box.material, writes: [:], line.source))) {
                     XCTAssertTrue(String(describing: $0).contains("Missing unpacked horizontal box material"), "\($0)")
                 }

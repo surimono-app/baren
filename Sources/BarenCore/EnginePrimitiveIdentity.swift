@@ -29,7 +29,7 @@ extension EngineJob {
         parfillskip parindent parshape parshapedimen parshapeindent parshapelength parskip
         outputpenalty maxdeadcycles deadcycles insertpenalties lastpenalty pagegoal pagetotal pageshrink
         pagestretch pagefilstretch pagefillstretch pagefilllstretch pdfcreationdate pdffilemoddate pdffilesize
-        pdfglyphtounicode pdftexversion pdftexrevision pdftexbanner pdfstrcmp pdfmatch pdflastmatch pdfoutput pdfprotrudechars pdfadjustspacing efcode pdffontexpand lpcode
+        pdfglyphtounicode pdftexversion pdftexrevision pdftexbanner leftmarginkern rightmarginkern pdfstrcmp pdfmatch pdflastmatch pdfoutput pdfprotrudechars pdfadjustspacing efcode pdffontexpand lpcode
         rpcode pdfpageheight pdfpagewidth pdfsavepos pdflastxpos pdflastypos penalty postdisplaypenalty predisplaypenalty pretolerance
         prevdepth prevgraf protected radical raise read readline relax relpenalty right righthyphenmin
         rightskip romannumeral savingvdiscards pagediscards splitdiscards scantokens scriptfont scriptscriptfont scriptscriptstyle scriptspace

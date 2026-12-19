@@ -25,6 +25,9 @@ struct StoredHorizontalBox: Sendable {
     // Unboxing can realign a leader that produced no tile in the packed box.
     // Keep its original nodes available without scheduling them at shipout.
     var rawWrites: [Int] = []
+    // Only a broken paragraph carries these nodes. A plain hbox, even
+    // around the same ink, has no margin kern of its own.
+    var marginKerns: ParagraphMarginKerns?
     var precedingPenalty: Int64 = 0
     var trailingAdjustments: [Int] = []
     var verticalList: [PackedVerticalNode]? = nil
