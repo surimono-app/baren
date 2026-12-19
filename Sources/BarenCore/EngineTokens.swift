@@ -905,14 +905,14 @@ struct ArgumentDelimiters {
 
     private(set) var limit = Int.max
 
-    mutating func observe(_ token: TeXToken, at offset: Int) {
+    mutating func observe(_ token: TeXToken, at offset: Int, distinctLimit: Int = 48) {
         guard limit == .max, token.symbol.category != 1, token.symbol.category != 2 else { return }
         if offset < Self.window { boundary = offset + 1 }
         if first[token.symbol] != nil {
             if offset < Self.window { repeats[token.symbol, default: []].append(offset) }
             return
         }
-        guard first.count < 48 else { limit = offset; return }
+        guard first.count < distinctLimit else { limit = offset; return }
         first[token.symbol] = offset
     }
 
@@ -970,12 +970,41 @@ struct ArgumentDelimiters {
         let a = delimiter[0].symbol
         guard a.category != 1, a.category != 2 else { return 0 }
         let beforeFirst = before(a)
-        guard delimiter.count == 2 else { return beforeFirst }
+        // A longer delimiter also has to match its first two tokens.
+        // Leave a possible partial match to the ordinary scanner, even
+        // when the rest of the delimiter lies on a different frame.
+        guard delimiter.count >= 2 else { return beforeFirst }
         let b = delimiter[1].symbol
         guard b.category != 1, b.category != 2 else { return beforeFirst }
         var beforeSecond = before(b)
         if beforeSecond > offset, tokens[beforeSecond - 1].symbol == a { beforeSecond -= 1 }
         return max(beforeFirst, beforeSecond)
+    }
+}
+
+// Index a short, immutable comma list once at definition time. Each
+// occurrence has exactly the same tokens. Keep their original metadata
+// on the frame, including any earlier alignment read on a non-brace.
+final class FixedListDelimiters {
+    let count: Int
+    let positions: ArgumentDelimiters
+
+    init?(_ body: [TeXToken]) {
+        guard (8...256).contains(body.count) else { return nil }
+        var commas = 0
+        for token in body {
+            let c = token.symbol.category
+            guard c != 1, c != 2, c != 6, !token.protected, !token.alignmentEnd,
+                  token.symbol != .loaderBoundary, token.symbol != .control("par") else { return nil }
+            if token.symbol == .character(",", 12) { commas += 1 }
+        }
+        guard commas >= 2 else { return nil }
+        count = body.count
+        var index = ArgumentDelimiters()
+        for (n, token) in body.enumerated() {
+            index.observe(token, at: n, distinctLimit: 128)
+        }
+        positions = index
     }
 }
 
@@ -998,6 +1027,7 @@ final class TeXFrame {
             conditionalArgumentWidths = 0
             conditionalMeanings = nil
             verifiedGroups = nil
+            fixedList = nil
             kernelTextBreak = false
             tokenCount = tokens.count
         }
@@ -1057,6 +1087,7 @@ final class TeXFrame {
     // over the full frame, including all parameter occurrences. Short
     // register expansions satisfy the same contract via indexableASCII.
     var verifiedGroups: BoundMacroGroups?
+    var fixedList: FixedListDelimiters?
     var kernelTextBreak = false
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
         didSet {

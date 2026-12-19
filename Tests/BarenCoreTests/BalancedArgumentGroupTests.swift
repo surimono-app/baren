@@ -81,6 +81,116 @@ final class BalancedArgumentGroupTests: XCTestCase {
         XCTAssertNil(try indexed.raw())
     }
 
+    func testFixedListDelimitersMatchSequentialReadsAcrossFrameBoundaries() throws {
+        let comma = character(",", category: 12)
+        let a = token(.control("A")), b = token(.control("B")), end = token(.control("stop"))
+        let list = Array(repeating: [a, comma, b, comma], count: 15).flatMap { $0 }
+        for delimiter in [[end], [comma, end], [comma, end, comma], [comma, b, comma, end],
+                          [a, comma, b], [character(",", category: 11), end]] {
+            for extra in 0..<delimiter.count {
+                let value = list + delimiter.prefix(extra)
+                for consumed in [0, 1, 11, 52] {
+                    let fast = try indexed(value)
+                    XCTAssertNotNil(fast.frames.last?.fixedList)
+                    let slow = try flattenedCopy(of: fast)
+                    for engine in [fast, slow] {
+                        engine.frames.insert(TeXFrame(Array(delimiter.dropFirst(extra)) + [character("!")]), at: 0)
+                        for _ in 0..<consumed { _ = try engine.take("prefix") }
+                    }
+                    same(try fast.delimitedArgument(delimiter, allowParagraph: false),
+                         try slow.delimitedArgument(delimiter, allowParagraph: false))
+                    XCTAssertEqual(fast.point, slow.point)
+                    while let token = try slow.raw() { same([try XCTUnwrap(fast.raw())], [token]) }
+                    XCTAssertNil(try fast.raw())
+                }
+            }
+        }
+    }
+
+    func testFixedListPreservesAlignmentMarksAndChecksLiveMeanings() throws {
+        var letter = character("a")
+        letter.alignmentRead = 5
+        let comma = character(",", category: 12), end = token(.control("stop"))
+        let body = Array(repeating: [letter, comma], count: 8).flatMap { $0 }
+        let engine = try indexed(body + [end])
+        let before = engine.steps
+        same(try engine.delimitedArgument([end], allowParagraph: false), body)
+        XCTAssertEqual(engine.steps - before, 2)
+        let changed = token(.active("!"), column: 89)
+        for pickup in [false, true] {
+            let live = try indexed(body + [changed, end])
+            XCTAssertNotNil(live.frames.last?.fixedList)
+            live.restrictedScanDepth = 1
+            if pickup {
+                beginPickup(live)
+                live.assign(changed.symbol, .alias(.control("baren@nfssbodyselected")), global: false)
+            } else {
+                live.assign(changed.symbol, .macro(TeXMacro(prefix: [], delimiters: [], body: [],
+                            optionalFirst: nil, isOuter: true)), global: false)
+            }
+            XCTAssertThrowsError(try live.delimitedArgument([end], allowParagraph: false))
+            XCTAssertEqual(live.point, changed.point)
+        }
+    }
+
+    func testFixedListPickupReadsOnlyTheIndexedPrefix() throws {
+        let comma = character(",", category: 12), end = token(.control("stop"))
+        let plain = Array(repeating: [character("a"), comma], count: 20).flatMap { $0 }
+        let distinct = (0..<141).map { token(.control("item\($0)"), column: $0 + 1) }
+        for list in [plain, plain + distinct] {
+            let engine = try indexed(list + [end])
+            let slow = try flattenedCopy(of: engine)
+            beginPickup(engine)
+            beginPickup(slow)
+            let index = try XCTUnwrap(engine.frames.last?.fixedList)
+            let before = engine.steps
+            same(try engine.delimitedArgument([end], allowParagraph: false),
+                 try slow.delimitedArgument([end], allowParagraph: false))
+            XCTAssertEqual(engine.point, slow.point)
+            XCTAssertNotNil(engine.nfssBodyAcquisition)
+            if list.count == plain.count {
+                XCTAssertEqual(engine.steps - before, 2)
+            } else {
+                XCTAssertEqual(index.positions.limit, plain.count + 126)
+                XCTAssertEqual(engine.steps - before, list.count - index.positions.limit + 2)
+            }
+        }
+    }
+
+    func testThreeTokenDelimiterCanStraddleAForwardedArgumentAndItsCaller() throws {
+        let a = character("a"), b = character("b"), c = character("c")
+        let filler = Array(repeating: character("x"), count: 16)
+        for cut in [1, 2] {
+            let body = filler + [a, b, c].prefix(cut)
+            let tail = Array([a, b, c].dropFirst(cut))
+            for forwarded in [false, true] {
+                try checkDelimiterScan(body, [a, b, c], suffix: tail, forwarded: forwarded)
+                try checkDelimiterScan(body, [a, b, c], suffix: tail, consumed: 1,
+                                       replay: true, forwarded: forwarded)
+            }
+        }
+    }
+
+    func testFixedListIndexExcludesGroupingAndFollowsBodyReplacement() throws {
+        let body = Array(repeating: [character("a"), character(",", category: 12)], count: 6).flatMap { $0 }
+        var macro = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)
+        let engine = job()
+        try macro.validateDefinition(in: engine)
+        XCTAssertNotNil(macro.fixedList)
+        macro.body = TeXMacroBody(braces(body))
+        XCTAssertNil(macro.fixedList)
+        try macro.validateDefinition(in: engine)
+        XCTAssertNil(macro.fixedList)
+        let frame = try XCTUnwrap(try indexed(body).frames.last)
+        XCTAssertNotNil(frame.fixedList)
+        frame.tokens = [token(.control("par"))]
+        XCTAssertNil(frame.fixedList)
+        for bad in [body + braces([]), body + parameter(1), body + [token(.control("par"))],
+                    Array(repeating: body, count: 22).flatMap { $0 }] {
+            XCTAssertNil(FixedListDelimiters(bad))
+        }
+    }
+
     func testForwardedDelimiterWithOverlapAtAnOccurrenceOrFrameBoundary() throws {
         let a = character("a"), b = character("b"), x = character("x")
         let text = [x] + braces([a, b]) + [x, x, a, x, a, x, a]
