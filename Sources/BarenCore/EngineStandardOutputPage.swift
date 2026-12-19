@@ -11,6 +11,7 @@ final class StandardOutputPageContext {
     var holdsLegacyPage = false
     var usesIndexedSize = false
     var localParagraphUpdate: String?
+    var executingFontPickup = false
 
     init(_ transition: StandardOutputTransition, outputGroupDepth: Int, needsFirstMarkAlias: Bool) {
         self.transition = transition
@@ -151,9 +152,11 @@ extension EngineJob {
         // after hook, then disappear before stepcounter and @outputpage's tail.
         try executeStandardOutputActions([controlToken("begingroup")])
         let finalSelector = try executeStandardOutputParagraphReset(selector: selector)
-        if let target = context.localParagraphUpdate {
+        let pickup = pageProfileActive && !usesBuiltinDocumentClass ? try scopedFontPickup() : nil
+        if context.localParagraphUpdate != nil || pickup != nil {
+            let target = context.localParagraphUpdate
             context.localParagraphUpdate = nil
-            try executeLocalParagraphFontUpdate(target)
+            try executeLocalParagraphFontUpdate(target, pickup: pickup, context: context)
         }
         if let name = finalSelector {
             // Even on a cache hit, kernel selectfont globally defines
@@ -248,10 +251,29 @@ extension EngineJob {
     // The page vbox has a local font reset. Its paragraph assignments
     // disappear before the first shipout hook or delayed write. Execute the
     // actual reset, including aftergroup work and numeric scanning errors.
-    private func executeLocalParagraphFontUpdate(_ target: String) throws {
-        guard let hook = hookRegistry["selectfont"], try localParagraphFontHook(hook) == target else {
+    private func executeLocalParagraphFontUpdate(_ target: String?, pickup: [TeXSymbol]?,
+                                                 context: StandardOutputPageContext) throws {
+        func unchangedHook() throws -> Bool {
+            guard let target else { return true }
+            guard let hook = hookRegistry["selectfont"] else { return false }
+            return try localParagraphFontHook(hook) == target
+        }
+        guard try unchangedHook() else {
             throw fail("Changed paragraph update during the output font reset")
         }
+        let previousLayout = pickup.map { _ in StandardOutputPersistentLayout(state, zeroSkipIndex: 11) }
+        // A global change may be hidden by an equal local definition until
+        // the frame closes. Check the outer NFSS values again after the pop.
+        let fontFields = pickup == nil ? [] : ["f@encoding", "f@family", "f@series", "f@shape",
+                                               "f@size", "f@baselineskip", "f@linespread"]
+        let previousMeanings = fontFields.map { getMeaning(controlToken($0)) }
+        if pickup != nil {
+            guard context.transition.standardFontLocalHookStyle == .empty, standardOutputRelax("@typeset@protect") else {
+                throw fail("Unsupported page style during live NFSS pickup")
+            }
+            context.executingFontPickup = true
+        }
+        defer { context.executingFontPickup = false }
         let depth = saved.count
         let start = events.count
         let previousFace = state.font.face
@@ -259,10 +281,20 @@ extension EngineJob {
         let previousBaseline = state.dimensions["baselineskip"]
         try executeStandardOutputActions([controlToken("begingroup")])
         try resetStandardTypesetProtection()
+        if pickup != nil, let request = context.transition.styleOverride {
+            guard request.style == .empty, !request.resetsTopSkip,
+                  try hasKernelMeaning(controlToken(request.command), named: "ps@empty") else {
+                throw fail("Changed empty style during NFSS pickup is unsupported")
+            }
+            try executeStandardOutputActions([controlToken(request.command)])
+        }
         try scanArgument([controlToken("reset@font"), controlToken("normalsize")]) {
             try scanStandardOutputActions(allowParagraphReset: true, localFontReset: true) { try execute($0) }
         }
-        guard saved.count == depth + 1, standardOutputRelax(target),
+        guard pickup == nil || emptyRunningMaterial else {
+            throw fail("Changed running material during the output font reset")
+        }
+        guard saved.count == depth + 1, target.map({ standardOutputRelax($0) }) != false,
               afterAssignmentToken == nil, state.globalDefinitions == 0,
               assignmentPrefixes.isEmpty else {
             throw fail("Unbalanced paragraph update during the output font reset")
@@ -274,8 +306,21 @@ extension EngineJob {
         }
         guard saved.count == depth, state.font.face == previousFace,
               state.dimensions["fontsize"] == previousSize, state.dimensions["baselineskip"] == previousBaseline,
-              try localParagraphFontHook(hook) == target else {
+              try unchangedHook() else {
             throw fail("A local paragraph update escaped the output font reset")
+        }
+        if let previousLayout {
+            guard previousLayout == StandardOutputPersistentLayout(state, zeroSkipIndex: 11),
+                  try scopedFontPickup() == pickup else {
+                throw fail("A persistent change during the output font reset is unsupported")
+            }
+            for (name, previous) in zip(fontFields, previousMeanings) {
+                let token = controlToken(name)
+                guard sameMeaning(previous, getMeaning(token), leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                    throw fail("A persistent NFSS change during the output font reset is unsupported: " + name)
+                }
+            }
+            try checkEmptyRunningFields(context.transition)
         }
         events.removeSubrange(start...)
     }
