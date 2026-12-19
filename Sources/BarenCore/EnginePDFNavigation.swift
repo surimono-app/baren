@@ -46,17 +46,33 @@ extension EngineJob {
     // Catalog extensions run immediately, even in an unshipped box. Keep
     // them on the job and validate the initial page against final output.
     func scanPDFCatalog(at source: SourcePoint) throws {
-        guard let words = PDFWords.read(try expandedPDFText()) else {
+        guard let words = PDFWords.read(try expandedPDFText(), catalogStrings: true) else {
             throw fail("Unsupported PDF catalog content", at: source)
         }
         var view = pdfCatalogView ?? DocumentView()
-        if !words.isEmpty {
-            guard words.count == 2, words[0] == "/PageMode", words[1].first == "/",
-                  let mode = DocumentView.PageMode(rawValue: String(words[1].dropFirst())),
-                  view.pageMode == nil else {
+        var entries = words.makeIterator()
+        while let key = entries.next() {
+            switch key {
+            case "/PageMode" where view.pageMode == nil:
+                guard let name = entries.next(), name.first == "/",
+                      let mode = DocumentView.PageMode(rawValue: String(name.dropFirst())) else {
+                    throw fail("Unsupported PDF page mode", at: source)
+                }
+                view.pageMode = mode
+            case "/Lang" where view.language == nil:
+                guard let name = entries.next(), name.first == "(", name.last == ")" else {
+                    throw fail("Unsupported PDF catalog language", at: source)
+                }
+                view.language = String(name.dropFirst().dropLast())
+            case "/ViewerPreferences" where view.displayDocTitle == nil:
+                guard entries.next() == "<<", entries.next() == "/DisplayDocTitle",
+                      let value = entries.next(), value == "true" || value == "false", entries.next() == ">>" else {
+                    throw fail("Unsupported PDF viewer preferences", at: source)
+                }
+                view.displayDocTitle = value == "true"
+            default:
                 throw fail("Unsupported or duplicate PDF catalog entry", at: source)
             }
-            view.pageMode = mode
         }
         if try glueKeyword("openaction") {
             guard view.destination == nil else { throw fail("Duplicate PDF open action", at: source) }
@@ -74,7 +90,7 @@ extension EngineJob {
             view.destination = .init(page: Int(page), kind: kind,
                                      parameters: fields.dropFirst().map { _ in nil })
         }
-        if view.pageMode != nil || view.destination != nil {
+        if !view.isEmpty {
             try view.validate()
             pdfCatalogView = view
         }

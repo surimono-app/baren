@@ -4,7 +4,8 @@ import FoundationEssentials
 import Foundation
 #endif
 
-/// The finite document-open settings supported by the dvips DOCVIEW bridge.
+/// Document-open settings shared by the dvips DOCVIEW and direct PDF drivers.
+/// Language and the title preference belong only to the PDF catalog.
 /// Coordinates are PDF default-user-space points, not TeX scaled points.
 public struct DocumentView: Codable, Equatable, Sendable {
     public enum PageMode: String, Codable, Sendable { case useNone = "UseNone", useOutlines = "UseOutlines", useThumbs = "UseThumbs" }
@@ -16,9 +17,26 @@ public struct DocumentView: Codable, Equatable, Sendable {
     }
     public internal(set) var pageMode: PageMode?
     public internal(set) var destination: Destination?
+    public internal(set) var language: String?
+    public internal(set) var displayDocTitle: Bool?
+
+    var isEmpty: Bool {
+        pageMode == nil && destination == nil && language == nil && displayDocTitle == nil
+    }
+
+    // This finite subset accepts a short ASCII language and optional region.
+    // Keep the grammar in sync with validate_document_view in webkit_pdf.py.
+    static func acceptsLanguage(_ value: String) -> Bool {
+        guard (2...6).contains(value.utf8.count) else { return false }
+        let parts = value.utf8.split(separator: 45, omittingEmptySubsequences: false)
+        return (parts.count == 1 || (parts.count == 2 && parts[1].count == 2))
+            && (2...3).contains(parts[0].count)
+            && parts.allSatisfy { $0.allSatisfy { (65...90).contains($0) || (97...122).contains($0) } }
+    }
 
     func validate(pageCount: Int? = nil) throws {
-        guard pageMode != nil || destination != nil else { throw BarenError("Empty DOCVIEW is unsupported") }
+        guard !isEmpty else { throw BarenError("Empty DOCVIEW is unsupported") }
+        if let language, !Self.acceptsLanguage(language) { throw BarenError("Unsupported PDF catalog language") }
         if let destination {
             let arity = destination.kind == .fit ? 0 : destination.kind == .xyz ? 3 : 1
             guard destination.page > 0, destination.page <= 65_535,
@@ -105,6 +123,9 @@ public struct DocumentView: Codable, Equatable, Sendable {
 
     /// Emit only validated names and finite numeric operands, never source PS.
     func dviPayload(pageCount: Int) throws -> String {
+        guard language == nil, displayDocTitle == nil else {
+            throw BarenError("Classic DVI: direct PDF viewer preferences and language are unsupported")
+        }
         try validate(pageCount: pageCount)
         var fields: [String] = []
         if let pageMode { fields += ["/PageMode", "/" + pageMode.rawValue] }
