@@ -19,6 +19,15 @@ final class DirectShipoutTests: XCTestCase {
         XCTAssertEqual(Array(document.messages.prefix(3)), ["WRITE:1/1", "AFTER:0/1", "AFTER:0/1"])
     }
 
+    func testPhysicalCountersIncludeCopiesAndExcludeVoidShipouts() throws {
+        let document = try compile(#"""
+        \vsize=40pt\output{\shipout\copy255\shipout\box255\shipout\box255
+          \immediate\write16{AFTER:\the\ReadonlyShipoutCounter/\thetotalpages/\thepage}}
+        \hbox{A\write16{PHYSICAL:\the\ReadonlyShipoutCounter/\thetotalpages/\thepage}}\penalty-10000
+        """#)
+        XCTAssertEqual(Array(document.messages.prefix(3)), ["PHYSICAL:1/1/1", "PHYSICAL:2/2/1", "AFTER:2/2/1"])
+    }
+
     func testCopiedOutputShipsTwiceWithoutConsumingTheFirstOccurrence() throws {
         let document = try compile(#"""
         \vsize=40pt\output{\shipout\copy255\shipout\box255}

@@ -371,6 +371,18 @@ final class RunningPageMaterialTests: XCTestCase {
                                  fontProfile: .computerModern, engineProfile: engine)
     }
 
+    func testJapaneseShipoutsLeaveFootnoteCountersAlone() throws {
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(#"""
+            \c@footnote=7 \c@mpfootnote=8
+            \def\check{\typeout{COUNT:\the\ReadonlyShipoutCounter/\thetotalpages/\the\c@footnote/\the\c@mpfootnote}}
+            \noindent 甲\par\newpage\check\noindent 乙\par\clearpage\check
+            """#, engine: profile)
+            XCTAssertEqual(doc.pages.count, 1)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("COUNT:") }, ["COUNT:0/0/7/8", "COUNT:1/1/7/8"])
+        }
+    }
+
     func testJapaneseFieldsWaitForTheSecondColumnAndExpireAfterOnePhysicalPage() throws {
         let source = #"""
         \thispagestyle{front}
