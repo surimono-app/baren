@@ -2062,8 +2062,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLastNodeType.swift",
-      "bytes": 2148,
-      "sha256": "aa9f825b76a892c309aca9cbdc6951fbbdf10b9c95901767630524e790d1a4e1",
+      "bytes": 3897,
+      "sha256": "3bdc11b08befe6f098f8ab2092268068b65023ff21753ef1424dc2c74fb46b40",
       "mode": "100644"
     },
     {
@@ -7228,8 +7228,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/LastNodeTypeTests.swift",
-      "bytes": 5462,
-      "sha256": "475432579d65a3beecaf598bac7cacbc6168666588e4692c8c70803b92a02ed5",
+      "bytes": 8808,
+      "sha256": "cbbaa8beca643b04fa04237f13c3146b9e4806ddf040ebc01a3c3ed18edb3d75",
       "mode": "100644"
     },
     {
@@ -23170,8 +23170,8 @@
     },
     {
       "path": "Tests/Fixtures/last-node-type/README.md",
-      "bytes": 2529,
-      "sha256": "f1e9f7135adb4818f5ad574418157b34d844c6a2a83305861db99590754075b0",
+      "bytes": 2710,
+      "sha256": "e5e4b6e4ed72f238bd0e8fc917f5786cd42c5737433aa4f3cc98d6e4b9fbed18",
       "mode": "100644"
     },
     {
@@ -39418,8 +39418,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 37358,
-      "sha256": "57b9404045e59508ba257d92479afc18eef798a245ce29a7390068ca3cd24337",
+      "bytes": 37488,
+      "sha256": "3e829d4a5e08c714caa1653d30c19c4930c2e76c18ae116d20e26cb83e82016a",
       "mode": "100644"
     },
     {
@@ -40402,8 +40402,8 @@
     },
     {
       "path": "Tools/verify_last_node_type.py",
-      "bytes": 1837,
-      "sha256": "8b630017cefa88eb38952f4ef15f8a91e0aaafdf29330cdc1132634282f2022a",
+      "bytes": 1808,
+      "sha256": "cef6e0e0b7ecb5ddcc36f028c2344c62f7b68ba3a30eb082da5066389df9f0e3",
       "mode": "100644"
     },
     {

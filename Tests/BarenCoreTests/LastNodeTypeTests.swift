@@ -62,10 +62,72 @@ final class LastNodeTypeTests: XCTestCase {
     func testEmptyParagraphMarkSurvivesDepthAndGroups() throws { try compare("25-empty-paragraph-mark.tex") }
     func testLeadingInsertionIsReplacedByFollowingBox() throws { try compare("26-leading-footnote.tex") }
 
+    func testDelimitedHorizontalTextReportsTheActualLastNode() throws {
+        // Compare the terminal node with latex/pdflatex. A ligature earlier
+        // in a word cannot make its final character a ligature.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (face, ligature) in [("cmr10", "7"), ("ecrm1000", "7"), ("ptmr8t", "7"),
+                                     ("pplr8t", "7"), ("cmtt10", "0"), ("pcrr8t", "0")] {
+                let input = #"""
+                \font\F=\#(face) at 10pt \F
+                \def\observe#1{\setbox8=\hbox{\begingroup #1\relax\endgroup
+                  \ifnum\lastnodetype=7 \def\islig{yes}\else\def\islig{no}\fi
+                  \edef\value{\number\lastnodetype/\islig}\typeout{PFX:\value}}}
+                \observe{Ac}\observe{fi}\observe{ffi}\observe{office}\observe{fl}\observe{A1}
+                X\bye
+                """#
+                let result = try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                               fontProfile: .computerModern, engineProfile: profile)
+                let plain = "PFX:0/no", pair = ligature == "7" ? "PFX:7/yes" : plain
+                XCTAssertEqual(result.messages, [plain, pair, pair, plain, pair, plain], face)
+            }
+        }
+    }
+
+    func testBoxTextProbeRequiresAnIsolatedRun() throws {
+        for body in [#"A\kern0pt"#, #"\hbox{fi}"#, #"A fi"#, #"{A}{fi}"#, #"\penalty0 fi"#,
+                     #"{\F fi}"#, #"A\hfil"#, #"A-"#, #"{fi}\kern0pt"#, #"{fi}\penalty0"#,
+                     #"{fi}\hbox{}"#, #"{fi}\hfil"#, #"{f\/}"#, #"{fi}\F"#,
+                     #"{fi}\write-1{x}"#, #"{fi}\special{}"#] {
+            let input = #"\font\F=cmtt10 \setbox8=\hbox{\#(body)\relax\count0=\lastnodetype}X\bye"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                                   fontProfile: .computerModern, engineProfile: .dvi), body) {
+                XCTAssertTrue(String(describing: $0).contains("Lastnodetype in horizontal mode"), "\($0)")
+            }
+        }
+    }
+
+    func testAssignmentEndsBoxTextBeforeReadingItsNodeType() throws {
+        try compare("18-boundary-hbox.tex")
+    }
+
+    func testBoundaryKernCountsEvenWhenRoundedToZero() throws {
+        for size in ["10pt", "1sp"] {
+            let input = #"""
+            \font\F=ecrm1000 at \#(size) \F
+            \setbox8=\hbox{{''}\edef\value{\number\lastnodetype}\typeout{PFX:\value}}
+            \box8\bye
+            """#
+            let result = try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                           fontProfile: .computerModern, engineProfile: .dvi)
+            XCTAssertEqual(result.messages, ["PFX:12"])
+        }
+    }
+
+    func testOtherBoxNodesCannotDisappearFromTheTail() throws {
+        for body in [#"{fi}\mark{M}"#, #"{fi\noboundary}"#] {
+            let input = #"\setbox8=\hbox{\#(body)\relax\count0=\lastnodetype}X\bye"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                                   fontProfile: .computerModern, engineProfile: .dvi), body) {
+                let reason = String(describing: $0)
+                XCTAssertTrue(reason.contains("mark inside") || reason.contains("noboundary"), reason)
+            }
+        }
+    }
+
     func testUnmodeledHorizontalAndMathListsAreDiagnosed() throws {
         for (name, reason) in [
             ("17-boundary-horizontal.tex", "Lastnodetype in horizontal or unmodeled vertical material"),
-            ("18-boundary-hbox.tex", "Lastnodetype in horizontal mode"),
             ("19-boundary-math.tex", "Lastnodetype in math mode"),
         ] {
             XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
