@@ -1138,6 +1138,29 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("LEAF:") }, ["LEAF:2"])
     }
 
+    func testRunningFieldsUseTheSnapshotOfAMSPunctuationWithoutChangingTheBody() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \frenchspacing
+        \def\frenchspacing{\sfcode`\.1006\sfcode`\?1005\sfcode`\!1004%
+          \sfcode`\:1003\sfcode`\;1002\sfcode`\,1001 }
+        \def\ps@leaf{\ps@empty
+          \def\@oddhead{\typeout{PFX:H=\the\sfcode46/\the\sfcode63/\the\sfcode33/\the\sfcode58/\the\sfcode59/\the\sfcode44}%
+            a. a? a! a: a; a, a\hfil\thepage}}
+        \pagestyle{leaf}\begin{document}
+        \nonfrenchspacing\def\frenchspacing{CHANGED}
+        A\newpage\typeout{PFX:B=\the\sfcode46}B\end{document}
+        """#
+        let doc = try compile(source)
+        let factors = "PFX:H=1006/1005/1004/1003/1002/1001"
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [factors, "PFX:B=3000", factors])
+        XCTAssertFalse(fieldText(doc, "header").joined().contains("CHANGED"))
+        let extra = source.replacingOccurrences(of: #"1001 }"#, with: #"1001 \message{EXTRA}}"#)
+        XCTAssertThrowsError(try compile(extra)) {
+            XCTAssertTrue(String(describing: $0).contains("normalsfcodes"), String(describing: $0))
+        }
+    }
+
     func testOnePageRightFolioSelectsItsSizeAtShipoutAndRestoresThePageStyle() throws {
         let source = #"""
         \documentclass{article}\makeatletter\@twosidetrue
