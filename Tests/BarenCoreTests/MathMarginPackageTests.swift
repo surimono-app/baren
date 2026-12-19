@@ -408,22 +408,25 @@ final class MathMarginPackageTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         // Offsets from the following X. The DVI driver's paired scales
         // are applied around their recorded origin, without moving X.
-        let cases: [(String, String, String, Int64, Int64, Int64)] = [
-            (".7", #"$\scaledDot$ A."#, "cmsy10", 0, -848328, 458752),
-            (".7", #"A $a_{\scaledDot h}$"#, "cmsy7", 2356033, -728111, 321126),
-            (".5", #"A $a^{b_{\scaledDot}}$"#, "cmsy5", 2697443, -1000250, 163840),
-            ("1.3", #"A $a_{\scaledDot h}$"#, "cmsy7", 2194922, -664077, 596378)
+        let cases: [(String, String, String, Int64, Int64, Int64, Int)] = [
+            (".7", #"$\scaledDot$ A."#, "cmsy10", 0, -848328, 458752, 44),
+            (".7", #"A $a_{\scaledDot h}$"#, "cmsy7", 2356033, -728111, 321126, 44),
+            (".5", #"A $a^{b_{\scaledDot}}$"#, "cmsy5", 2697443, -1000250, 163840, 44),
+            ("1.3", #"A $a_{\scaledDot h}$"#, "cmsy7", 2194922, -664077, 596378, 44),
+            (".7", #"A $\begin{cases} a_{\scaledDot} \\ b\end{cases}$"#, "cmsy7", 5861012, -1728493, 321126, 104),
+            (".7", #"A $\left\{\begin{array}{l} a_{\scaledDot h} \\ b\end{array}\right.$"#,
+             "cmsy7", 5881870, -1484698, 321126, 104)
         ]
-        for (factor, body, font, x, y, size) in cases {
+        for (factor, body, font, x, y, size, width) in cases {
             let source = #"""
-            \documentclass{article}\usepackage{graphicx}\pagestyle{empty}
+            \documentclass{article}\usepackage{amsmath,graphicx}\pagestyle{empty}
             \makeatletter
             \newcommand*\scaledDot{\mathpalette\scaleSymbol{\#(factor)}}
             \newcommand*\scaleSymbol[2]{\mathbin{\vcenter{\hbox{\scalebox{#2}{$\m@th#1\bullet$}}}}}
             \begin{document}
             \sffamily \lpcode\font65=125 \rpcode\font46=200
             \pdffontexpand\font 20 20 1 autoexpand\relax
-            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=44pt
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=\#(width)pt
             \spaceskip=3pt plus18pt minus 1pt \parfillskip=0pt \parindent=0pt
             \noindent \#(body)\par
             \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
@@ -444,6 +447,36 @@ final class MathMarginPackageTests: XCTestCase {
                 XCTAssertEqual(dot.sizeSP, size)
             }
         }
+    }
+
+    func testAlignmentDoesNotCertifyAnArbitraryScaledGroup() throws {
+        let source = #"""
+        \documentclass{article}\usepackage{amsmath,graphicx}\pagestyle{empty}
+        \begin{document}
+        \sffamily\lpcode\font65=125 \pdffontexpand\font 20 20 1 autoexpand\relax
+        \pdfprotrudechars=2 \pdfadjustspacing=2
+        \noindent A $\begin{cases}a_{\vcenter{\hbox{\scalebox{.7}{$xy$}}}}\\b\end{cases}$\par
+        \end{document}
+        """#
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+            }
+        }
+    }
+
+    func testScaleProofRemainsPrivateToLayout() throws {
+        var rule = PageRule(xSP: 0, ySP: 0, widthSP: 0, heightSP: 0)
+        rule.centeredScaleMarker = true
+        let data = try JSONEncoder().encode(rule)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(object["centeredScaleMarker"])
+        XCTAssertFalse(try JSONDecoder().decode(PageRule.self, from: data).centeredScaleMarker)
     }
 
     func testScaleProofRequiresAMatchedPairAndOneFixedSymbolBetweenTheMarkers() throws {

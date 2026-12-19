@@ -2003,7 +2003,8 @@ struct ParagraphLayout {
         for part in math.rules {
             pages[page].rules.append(PageRule(
                 xSP: origin + part.xSP, ySP: baseline + part.ySP,
-                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, dviHyperref: part.dviHyperref, rotationAnchorID: part.rotationAnchorID, pdfLink: part.pdfLink,
+                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf,
+                centeredScaleMarker: part.centeredScaleMarker, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, dviHyperref: part.dviHyperref, rotationAnchorID: part.rotationAnchorID, pdfLink: part.pdfLink,
                 deferredIO: part.deferredIO, savesPosition: part.savesPosition
             ))
         }
@@ -4567,7 +4568,7 @@ struct ParagraphLayout {
                     japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
-        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID, pdfLink: $0.pdfLink) }
+        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, centeredScaleMarker: $0.centeredScaleMarker, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID, pdfLink: $0.pdfLink) }
         if isPSNFSSTextBox(stored, math: box) {
             for i in box.runs.indices { box.runs[i].packedPSNFSSText = true }
         }

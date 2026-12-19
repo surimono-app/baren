@@ -75,6 +75,9 @@ public struct PageRule: Codable, Sendable {
     // A zero-size driver node follows the same box placement, vertical glue,
     // float and page-break translations as a rule. Resolve it before export.
     var pgf: PGFSpecial? = nil
+    // A measured alignment may return to math mode. Preserve the
+    // validated scale around its fixed symbol through that round trip.
+    var centeredScaleMarker = false
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
     public internal(set) var dviEmptySpecial: DVIEmptySpecial? = nil
