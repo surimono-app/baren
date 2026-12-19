@@ -67,7 +67,7 @@ extension EngineJob {
     }
 
     private func writeCharacterConstant(_ code: Int, at source: SourcePoint) throws {
-        if try writeTXTextSlot(code, at: source) || writeAMSTextSlot(code, at: source) ||
+        if try writeIconSlot(code, at: source) || writeTXTextSlot(code, at: source) || writeAMSTextSlot(code, at: source) ||
             writeNewTXMathSlot(code, at: source) { return }
         if try writeEulerTextSlot(code, at: source) { return }
         if try writeCorkSlot(code, at: source) { return }

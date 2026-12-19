@@ -24,7 +24,8 @@
     "Sources/BarenCore/Resources/BarenPSNFSSCompanion-License.txt",
     "Sources/BarenCore/Resources/BarenPSNFSSHelvetica-License.txt",
     "Notices/PSNFSS-Times/Original-PSNFSS.md",
-    "Sources/BarenCore/Resources/BarenPSNFSSMath-License.txt"
+    "Sources/BarenCore/Resources/BarenPSNFSSMath-License.txt",
+    "Notices/FontAwesome5.md"
   ],
   "resources": [
     {
@@ -146,6 +147,18 @@
       "symbol": "BarenCompanionMetrics_bin",
       "bytes": 147456,
       "sha256": "2a2f76a26206a87701c97bc55a9c2f951c74459dbabec695073d03680b286b17"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenFACircleRegular.bin",
+      "symbol": "BarenFACircleRegular_bin",
+      "bytes": 1156,
+      "sha256": "c86b8655631292e766f39c36a1d642efd3934860f3f744de1ea9325d94d2a041"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenFACircleSolid.bin",
+      "symbol": "BarenFACircleSolid_bin",
+      "bytes": 1264,
+      "sha256": "26208d9dec9482f2750e132df5ff0e41971d58577e68f8a3fbb207001278702e"
     },
     {
       "path": "Sources/BarenCore/Resources/BarenNewTXMetrics.bin",

@@ -951,6 +951,19 @@ test('empty print aliases never cross links, fonts, styles or intervening paint'
   assert.doesNotMatch(html.match(/<text\b[^>]*>([\s\S]*?)<\/text>/)[1],/class="baren-print-glyph"/);
 });
 
+test('the two Font Awesome circles are distinct and other slots remain unsupported', async () => {
+  for (const [texFont, text, id] of [['fa5free0regular', '○', 'Regular'], ['fa5free0solid', '●', 'Solid']]) {
+    const glyph = {...wordRun, texFont, text, texSlot:187};
+    const html = await prerenderHTML(wrap(glyphDocument([glyph])));
+    assert.match(html, /<path [^>]*A484 484 [^>]*data-tex-slot="187"/);
+    assert.equal(html.includes('A391 391'), id === 'Regular');
+    for (const texSlot of [0, 186, 188, '187', null]) {
+      await assert.rejects(prerenderHTML(wrap(glyphDocument([{...glyph, texSlot}]))),
+                           /Unavailable Font Awesome display slot/);
+    }
+  }
+});
+
 test('the TX text ring uses the bundled path and no other TX symbol slots', async () => {
   const tx = {...wordRun, text:'◯', texFont:'txsy', texSlot:13};
   const html = await prerenderHTML(wrap(glyphDocument([tx])));

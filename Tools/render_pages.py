@@ -15,13 +15,19 @@ def font_archives(assets, names):
             '<a download="EC-Original.zip" href="data:application/zip;base64,' + archive + '">'
             'Original EC font distribution and license (ZIP)</a></p></details>')
 
+FA_CIRCLES = {"fa5free0regular": "BarenFACircleRegular", "fa5free0solid": "BarenFACircleSolid"}
+
+
 def stock_display(assets, names=None):
     """Load just the display catalogs used by these physical TeX font names."""
     fonts, notices = {}, []
     if names is None or "txsy" in names:
         fonts["txsy"] = json.loads((assets / "BarenTXRing.json").read_text())
+    for name, stem in FA_CIRCLES.items():
+        if names is None or name in names:
+            fonts[name] = json.loads((assets / (stem + ".json")).read_text())
     def catalog(name):
-        if name == "txsy":
+        if name == "txsy" or name in FA_CIRCLES:
             return None
         if name in ("phvb", "ptmb"):
             return "BarenDvipsDisplay"
@@ -130,6 +136,12 @@ def export(document, assets=ASSETS, *, bitmap_origin="metafont", newtx_catalog=N
         else:
             html = "".join(line for line in html.splitlines(keepends=True) if marker not in line)
     names = {run["texFont"] for page in document["pages"] for run in page["runs"] if run.get("texFont")}
+    if names.intersection(FA_CIRCLES):
+        for page in document["pages"]:
+            for run in page["runs"]:
+                if run.get("texFont") in FA_CIRCLES and (
+                        type(run.get("texSlot")) is not int or run["texSlot"] != 187):
+                    raise ValueError("Unavailable Font Awesome display slot")
     if "txsy" in names and any(run.get("texFont") == "txsy" and run.get("texSlot") != 13
                                for page in document["pages"] for run in page["runs"]):
         raise ValueError("Unavailable TX display slot")

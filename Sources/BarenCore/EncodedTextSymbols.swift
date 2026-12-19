@@ -3,7 +3,7 @@ import BarenParagraph
 /// NFSS chooses the encoding for each text command independently of the
 /// surrounding OT1 font. The encoding and slot determine the physical glyph.
 public enum StockTextEncoding: Equatable, Sendable {
-    case oml, oms, ts1, amsa, euler, lms, newTXLettersA
+    case oml, oms, ts1, amsa, icon, euler, lms, newTXLettersA
     case newTXCompanion(font: String, sizeSP: Int64)
     case psnfssMathSymbol(font: String, sizeSP: Int64)
     case psnfssCompanion(font: String, sizeSP: Int64)
@@ -122,6 +122,18 @@ struct EncodedTextSymbol: Sendable {
                                     ot1ItalicCorrection: selected.metrics.italicCorrection(of: slot, at: size),
                                     followingKernSlot: slot)
         }
+        if encoding == .icon || FontAwesomeFree.names.contains(face.rawValue) {
+            guard encoding == .icon, FontAwesomeFree.names.contains(face.rawValue),
+                  slot == FontAwesomeFree.circle,
+                  let metrics = try StockTextFace.catalog.get()[face.rawValue]?.metrics,
+                  let width = metrics.width(of: slot, at: size),
+                  let height = metrics.height(of: slot, at: size),
+                  let depth = metrics.depth(of: slot, at: size) else {
+                throw BarenError("Unavailable Font Awesome symbol")
+            }
+            return EncodedTextGlyph(font: face.rawValue, slot: slot, text: text,
+                                    width: width, height: height, depth: depth)
+        }
         if face == TXTextRing.face {
             let selected = try StockTextFace.select(face, at: size)
             guard encoding == .oms, slot == TXTextRing.slot,
@@ -205,7 +217,8 @@ extension EngineJob {
         guard !preamble || !measuredGroups.isEmpty || !storedBoxGroups.isEmpty else { throw fail("Text before begin of document") }
         let font = try selectedTextFont()
         guard (!state.font.face.isCork || name == "textellipsis"),
-              font.name != TXTextRing.font, !StockTextFace.amsTextNames.contains(font.name) else {
+              font.name != TXTextRing.font, !FontAwesomeFree.names.contains(font.name),
+              !StockTextFace.amsTextNames.contains(font.name) else {
             throw fail("Composite text symbols in this font encoding are unsupported")
         }
         if name == "textellipsis" {
