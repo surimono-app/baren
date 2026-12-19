@@ -1158,6 +1158,35 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testLocalMathT1TypewriterUsesTheSelectedQuadForProtrusion() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Relative to I on the following line, from latex DVI.
+        let cases: [(String, String, [Int64])] = [
+            ("9", #"$\fam0\textfont0\font A\mathchar64B$ Z"#, [-105258, 204324, 513906, 3753650]),
+            ("10", #"X $\fam0\textfont0\font A\mathchar64B$"#, [0, 3182643, 3526623, 3870603]),
+            ("10.95", #"$\fam0\textfont0\font A_1\mathchar64B$ Z"#, [-126081, 244746, 556046, 926873, 3692405])
+        ]
+        for (size, body, expected) in cases {
+            let source = #"""
+            \documentclass{article}\usepackage[T1]{fontenc}\pagestyle{empty}
+            \begin{document}\fontsize{\#(size)}{18}\selectfont\ttfamily
+            \hsize=62pt\parindent=0pt\parfillskip=0pt\spaceskip=3pt plus52pt minus2pt
+            \lpcode\font65=170\rpcode\font66=220 \pdfprotrudechars=2
+            \noindent \#(body)\par
+            \pdfprotrudechars=0 \noindent I\par
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            let doc = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .dvi).document
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last)
+            XCTAssertEqual(runs.dropLast().map { $0.xSP - origin.xSP }, expected)
+        }
+    }
+
     func testTimesCorkProtrusionStateIsAFullByteTableOnThePhysicalSize() throws {
         let doc = try compile("15-t1-state")
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("T1:") }, [
@@ -1616,6 +1645,15 @@ final class MarginProtrusionTests: XCTestCase {
             XCTAssertThrowsError(try compile(body)) {
                 XCTAssertTrue(String(describing: $0).contains("test.tex:6:"), "\($0)")
                 XCTAssertTrue(String(describing: $0).contains("Times margin protrusion with LaTeX text case conversion"), "\($0)")
+            }
+        }
+        // Neither edge of this formula has a nonzero code. The
+        // provenance check applies to the selected T1 face regardless.
+        let local = #"\ttfamily\lpcode\font88=125 \pdfprotrudechars=2 \noindent $\fam0\textfont0\font A$\par"#
+        let conversion = #"\pdfprotrudechars=0\noindent\MakeUppercase{\ss}\par"#
+        for body in [local + conversion, conversion + local] {
+            XCTAssertThrowsError(try compile(body)) {
+                XCTAssertTrue(String(describing: $0).contains("margin protrusion with LaTeX text case conversion"), "\($0)")
             }
         }
         for face in ["pplr8t", "pplrc8t", "ptmrc8t", "ecrm1095", "ecsl1095"] {

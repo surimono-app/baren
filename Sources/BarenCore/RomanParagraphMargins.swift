@@ -239,6 +239,15 @@ struct RomanParagraphMargins {
         return LineScoringMargin(leftSP: left ?? 0, rightSP: right ?? 0)
     }
 
+    private func observeStockEdge(_ name: String, size: Int64, source: SourcePoint) throws {
+        guard StockT1Metric.faces[name] != nil else { return }
+        if let diagnostic = firstLaTeXCaseConversionForT1 { throw diagnostic }
+        guard let observeActiveT1ProtrusionEdge else {
+            throw EngineDiagnostic(point: source, reason: "Stock T1 margin protrusion requires its document metric observation")
+        }
+        try observeActiveT1ProtrusionEdge(FontInstance(name: name, size: size), source)
+    }
+
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
         if fragment.isRule || fragment.isFixedParagraphSpacing { return LineScoringMargin(leftSP: 0, rightSP: 0) }
         if let box = fragment.packedMathEdge == .scriptGlyph ? fragment.formula?.box : fragment.fixedInlineMath {
@@ -246,9 +255,25 @@ struct RomanParagraphMargins {
                 guard let run, let name = run.texFont, let slot = run.texSlot else { throw Self.unsupportedMaterial }
                 let key = FontProtrusionCode(name: name, size: run.sizeSP, slot: slot, right: right)
                 let code = fontProtrusionCodes[key, default: 0]
+                let stockT1 = StockT1Metric.faces[name] != nil
+                if stockT1, MathFont.localTextDescriptors[name] != nil {
+                    // A zero code still exposes a T1 character to the
+                    // same metric and case checks as ordinary text.
+                    try observeStockEdge(name, size: run.sizeSP, source: fragment.source)
+                }
                 if code == 0 { return 0 }
-                guard FontProtrusionCode.supports(name), StockT1Metric.faces[name] == nil,
-                      let quad = try MathFont.declaredMetrics(named: name).quad(at: run.sizeSP), quad >= 0 else {
+                // A local \textfont0 can put the selected typewriter
+                // face into a URL. Its T1 slot and quad still refer to
+                // the document's original text TFM, not the paint font.
+                let metrics: TeXFontMetrics
+                if stockT1 {
+                    guard MathFont.localTextDescriptors[name] != nil else { throw Self.unsupportedMaterial }
+                    metrics = try MathFont.localText(FontInstance(name: name, size: run.sizeSP)).metrics
+                } else {
+                    metrics = try MathFont.declaredMetrics(named: name)
+                }
+                guard FontProtrusionCode.supports(name),
+                      let quad = metrics.quad(at: run.sizeSP), quad >= 0 else {
                     throw Self.unsupportedMaterial
                 }
                 return FontProtrusionCode.amount(quad: quad, code: code)
@@ -268,13 +293,7 @@ struct RomanParagraphMargins {
             throw EngineDiagnostic(point: fragment.source, reason: "Unsupported margin protrusion edge in font " +
                                    font.name + ": expected OT1 Computer Modern roman, italic, upright sans, or a supported stock T1 face")
         }
-        if StockT1Metric.faces[font.name] != nil {
-            if let diagnostic = firstLaTeXCaseConversionForT1 { throw diagnostic }
-            guard let observeActiveT1ProtrusionEdge else {
-                throw EngineDiagnostic(point: fragment.source, reason: "Stock T1 margin protrusion requires its document metric observation")
-            }
-            try observeActiveT1ProtrusionEdge(FontInstance(name: font.name, size: fragment.size), fragment.source)
-        }
+        try observeStockEdge(font.name, size: fragment.size, source: fragment.source)
         func amount(_ slot: UInt8, right: Bool) -> Int64 {
             let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)
             return FontProtrusionCode.amount(quad: quad, code: fontProtrusionCodes[key, default: 0])
