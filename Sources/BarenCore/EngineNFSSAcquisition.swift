@@ -11,20 +11,23 @@ struct NFSSBodyFontRequest {
     enum DeclaredFace {
         case times(PSNFSSTimesFace)
         case palatino
+        case ecRoman
 
         init?(_ fields: [String]) {
             switch fields {
             case ["T1", "ptm", "m", "n"]: self = .times(.ptmr8t)
             case ["T1", "ptm", "m", "sc"]: self = .times(.ptmrc8t)
             case ["T1", "ppl", "m", "n"]: self = .palatino
+            case ["T1", "cmr", "m", "n"]: self = .ecRoman
             default: return nil
             }
         }
 
-        var name: String {
+        var sizeRule: String {
             switch self {
-            case .times(let face): return face.rawValue
-            case .palatino: return PSNFSSPalatinoFace.pplr8t.rawValue
+            case .times(let face): return "<->" + face.rawValue
+            case .palatino: return "<->" + PSNFSSPalatinoFace.pplr8t.rawValue
+            case .ecRoman: return "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecrm"
             }
         }
 
@@ -32,6 +35,7 @@ struct NFSSBodyFontRequest {
             switch self {
             case .times: return "Times"
             case .palatino: return "Palatino"
+            case .ecRoman: return "EC roman"
             }
         }
     }
@@ -702,16 +706,24 @@ extension EngineJob {
         return true
     }
 
-    // Exact continuous declarations can share the real
+    // Only the listed declarations can share the real
     // pickup path. No arbitrary scale functions, substitutions, or setup.
     private func declaredPickupFont(_ request: NFSSBodyFontRequest) -> FontInstance? {
         guard let face = request.declaredFace else { return nil }
         let descriptor = request.physicalKey.descriptor
-        let sizeRule = "<->" + face.name
+        let sizeRule = face.sizeRule
         guard textShapeSpecification(descriptor) == sizeRule,
               matchesFontMacro("T1+" + request.fields[1], body: []),
               matchesPlainFontShape(descriptor, specification: sizeRule) else { return nil }
-        return FontInstance(name: face.name, size: request.sizeSP)
+        guard let (expression, size) = try? nfssSizeRule(sizeRule, at: request.sizeSP, descriptor: descriptor) else {
+            return nil
+        }
+        if case .ecRoman = face {
+            let name = "ecrm" + generatedFontSuffix(size)
+            guard ECTextFonts.names.contains(name), size == request.sizeSP else { return nil }
+            return FontInstance(name: name, size: size)
+        }
+        return FontInstance(name: String(expression), size: size)
     }
 
     func loadPackedFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {
