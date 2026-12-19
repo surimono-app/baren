@@ -358,6 +358,34 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testPackedImageStopsProtrusionButAZeroWidthTransformDoesNot() throws {
+        for kind in ["empty", "image", "form"] {
+            let picture = kind != "empty"
+            let content = picture ? #"\copy0"# : ""
+            let form = kind == "form" ? #"\pdfxform0\setbox0=\hbox{\pdfrefxform\pdflastxform}"# : ""
+            let source = #"""
+            \documentclass{baren}\pagestyle{empty}\begin{document}\parindent=0pt
+            \hsize=100pt\font\F=cmr10 \F\lpcode\F65=125 \rpcode\F65=125 \pdfprotrudechars=2
+            \pdfximage{tile.png}\setbox0=\hbox{\pdfrefximage\pdflastximage}\#(form)\wd0=0pt
+            \def\T{\pdfsave\pdfsetmatrix{.5 0 0 .5}\#(content)\pdfrestore}
+            \noindent\hbox{\T A} B\par
+            {\leftskip=0pt plus1fil\parfillskip=0pt
+             \noindent B \hbox{A\T}\par}
+            \pdfprotrudechars=0 \noindent X\par\end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                engineProfile: .pdfTeX).document
+            let page = try XCTUnwrap(doc.pages.first)
+            let first = try XCTUnwrap(page.runs.first { $0.text == "A" })
+            let origin = try XCTUnwrap(page.runs.last { $0.text == "X" })
+            let last = try XCTUnwrap(page.runs.last { $0.text == "A" })
+            XCTAssertEqual(first.xSP - origin.xSP, picture ? 0 : -81_920, kind)
+            XCTAssertEqual(last.xSP + last.advanceSP - origin.xSP, 100 * 65_536 + (picture ? 0 : 81_920), kind)
+            XCTAssertEqual(page.images?.count ?? 0, picture ? 2 : 0, kind)
+        }
+    }
+
     func testPendingBitmapUsesTheSideChosenAtPhysicalOutput() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}\makeatletter\@twosidetrue\makeatother
