@@ -10,7 +10,7 @@ extension ParagraphWord.PackedSpan {
 
 extension Fragment {
     var isFixedParagraphSpacing: Bool {
-        (explicitKern || (paragraphIndent && width == 0)) && text.isEmpty &&
+        (explicitKern || (paragraphIndent && width >= 0)) && text.isEmpty &&
             formula == nil && mark == nil && flexGlue == nil
     }
 }

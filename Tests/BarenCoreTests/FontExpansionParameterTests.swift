@@ -189,6 +189,7 @@ final class FontExpansionParameterTests: XCTestCase {
             for (body, rate, distance) in [
                 (#"\hsize=1201734sp\noindent\kern1pt A A"#, Int64(996), Int64(685_965)),
                 (#"\hsize=1136198sp\indent A A"#, 1020, 700_383),
+                (#"\pdfadjustspacing=2 \parindent=3pt \hsize=1351067sp\indent A A"#, 1014, 695_379),
                 (#"\hsize=1136198sp\indent A\hskip1pt plus1400sp minus400sp\hskip2pt plus2600sp minus3600sp A"#, 1020, 700_383),
                 (#"\hsize=1201734sp\noindent A\kern1pt\rule{0pt}{8pt} A"#, 1020, 765_919)
             ] {

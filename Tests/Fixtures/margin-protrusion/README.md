@@ -21,10 +21,11 @@ support for microtype as a package.
   virtual Times font, not its VF's underlying character or font.
 - 19 proves the level-one right packing difference on a justified line for
   virtual bytes 255, 30 and 17 with deliberately wrong VF paint-side codes.
+- 21 compares a 15pt indent box with no indent and a zero-width indent.
 
-Only ordinary, unindented paragraphs that can be selected in the first
-pass are covered. Text edges are limited to OT1 upright Computer Modern
-roman and stock T1 Times ptmr8t. Active Times edges are not supported
+Later passes can reuse the original edges when hyphenation adds no
+breakpoints. Text edges include OT1 upright Computer Modern roman and
+sans and stock T1 Times ptmr8t. Active Times edges are not supported
 in a document that executes LaTeX text case conversion; explicit glyph
 commands and inactive levels retain their prior handling. Discretionary and hanging lines, native
 reboxing, Reader layout, font expansion and live quad writes remain
