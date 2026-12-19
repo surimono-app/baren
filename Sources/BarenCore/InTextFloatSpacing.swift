@@ -25,12 +25,13 @@ enum InTextFloatStart {
         }
     }
 
-    func append(_ box: NativeFloatBox?, to nodes: inout [NativeColumnNode]) {
+    func append(_ box: NativeFloatBox?, paintedHeight: Int64? = nil, to nodes: inout [NativeColumnNode]) {
         if case let .following(_, noBreak, penalty) = self {
             nodes.appendFloatPenalty(penalty, noBreak: noBreak)
         }
         nodes.append(.glue(glue))
         if let box { nodes.append(.inTextFloat(box)) }
+        else if let paintedHeight { nodes.append(.paintedFloat(height: paintedHeight)) }
         else { nodes.append(.unsupported("Missing original in-text float material")) }
     }
 }

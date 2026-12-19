@@ -7,6 +7,7 @@ struct PageOutputRecords: Sendable {
     var footnoteSeparators: [FootnoteSeparator] = []
     var heldFootnotes: [HeldFootnoteAdmission] = []
     var nativeColumns: [Int: RecordedNativeColumn] = [:]
+    var balances: [Int: ColumnBalanceSettings] = [:]
     // A document-only job records that a helper ran without retaining
     // a second copy of its paint. That partial stream cannot be replayed.
     var nativeColumnCount = 0
@@ -48,6 +49,20 @@ struct PageOutputHistory {
     private var nextSeparator = 0
     private var nextAdmission: Int?
     private var replayedColumns: Int?
+    private var replayedBalances = 0
+
+    var replaysBalancedPages: Bool { replayedColumns != nil && !records.balances.isEmpty }
+
+    mutating func shouldBalance(sheet: Int, live: ColumnBalanceSettings?) -> Bool {
+        if let live { records.balances[sheet] = live }
+        return records.balances[sheet] != nil
+    }
+
+    mutating func takeBalance(sheet: Int) -> ColumnBalanceSettings? {
+        guard let settings = records.balances[sheet] else { return nil }
+        if replayedColumns != nil { replayedBalances += 1 }
+        return settings
+    }
 
     mutating func prepareReplay(_ source: PageOutputRecords, liveHeads: Bool,
                                 liveTops: Bool, liveSeparators: Bool, liveAdmissions: Bool) {
@@ -71,6 +86,7 @@ struct PageOutputHistory {
         }
         records.nativeColumnCount = source.nativeColumnCount
         records.nativeColumns = source.nativeColumns
+        records.balances = source.balances
         if replayedColumns == nil { replayedColumns = 0 }
     }
 
@@ -104,6 +120,9 @@ struct PageOutputHistory {
     }
 
     func validateReplay() throws {
+        if replayedColumns != nil, replayedBalances != records.balances.count {
+            throw BarenError("Unused balanced column at page output")
+        }
         if let replayedColumns, replayedColumns != records.nativeColumns.count {
             throw BarenError("Unused native column at page output")
         }

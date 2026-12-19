@@ -31,6 +31,7 @@ struct PageOutputMaterial {
     var writes: [Int]
     var marks: [ColumnMark]
     var outputMarks: TeXMarkSnapshot
+    var balancedDimensions: StandardOutputDimensions?
 }
 
 /// The left column and the mark snapshot from its own output group must
@@ -68,16 +69,8 @@ struct HeldPageColumn {
         page.appendContents(of: second, x: frame.columnOffset, y: 0)
         output.writes = material.writes + output.writes
         output.marks = material.marks + output.marks
-        if let top {
-            var combined = BarenPage(widthSP: frame.paperWidth, heightSP: frame.paperHeight)
-            combined.appendContents(of: top.page, x: frame.left, y: frame.originY)
-            combined.appendContents(of: page, x: 0, y: top.height)
-            second = combined
-            output.writes = top.writes + output.writes
-            output.marks = top.marks + output.marks
-        } else {
-            second = page
-        }
+        second = page
+        top?.prepend(to: &second, output: &output, frame: frame)
     }
 }
 
@@ -98,6 +91,15 @@ struct FullWidthPageTop {
     let height: Int64
     let writes: [Int]
     let marks: [ColumnMark]
+
+    func prepend(to body: inout BarenPage, output: inout PageOutputMaterial, frame: TwoColumnPageFrame) {
+        var combined = BarenPage(widthSP: frame.paperWidth, heightSP: frame.paperHeight)
+        combined.appendContents(of: page, x: frame.left, y: frame.originY)
+        combined.appendContents(of: body, x: 0, y: height)
+        body = combined
+        output.writes = writes + output.writes
+        output.marks = marks + output.marks
+    }
 
     static func spanning(_ boxes: [TypesetFloat], reserve: Int64, glues: [Int: TeXGlue],
                          frame: TwoColumnPageFrame) throws -> Self {

@@ -314,14 +314,24 @@ extension EngineJob {
                 guard let self else { throw BarenError("Page output outside its document") }
                 try self.applyNativeColumnOutput(column, consume: consume)
             }
+            pageProbe?.balanceSettings = { [weak self] in
+                guard let self else { throw BarenError("Column balance outside its document") }
+                return try self.columnBalanceSettings()
+            }
+            pageProbe?.finishBalance = { [weak self] split, marks in
+                guard let self else { throw BarenError("Column balance outside its document") }
+                try self.finishColumnBalance(split, marks: marks)
+            }
             pageProbe?.beginStandardOutput = { [weak self] entry in
                 guard let self else { throw BarenError("Page output outside its document") }
                 guard entryScope == nil else {
                     throw self.fail("Nested standard output during entry actions is unsupported")
                 }
+                self.balancedColumnActive = false
                 entryScope = try self.beginStandardOutputEntry(entry)
             }
             pageProbe?.endStandardOutput = { [weak self] inheritedInsertion in
+                defer { self?.balancedColumnActive = false }
                 guard let self else { throw BarenError("Page output outside its document") }
                 if let scope = entryScope {
                     entryScope = nil
@@ -336,6 +346,7 @@ extension EngineJob {
                     limit: self.state.numberedDimensions[current] ?? 0, emptyBox: self.state.boxes[current] == nil)
             }
             pageProbe?.abortStandardOutput = { [weak self] in
+                self?.balancedColumnActive = false
                 if let self, let scope = entryScope {
                     entryScope = nil
                     self.discardStandardOutputEntry(scope)

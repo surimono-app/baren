@@ -97,6 +97,8 @@ extension EngineJob {
                     throw fail("An unrepresented special or insertion in a returned native contribution suffix is unsupported", at: point)
                 }
                 result.append(.mark(mark, point))
+            case .paintedFloat:
+                throw fail("Missing original in-text float material", at: source)
             case .unsupported(let reason):
                 throw fail("Incomplete native contribution suffix: " + reason, at: source)
             }

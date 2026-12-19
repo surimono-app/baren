@@ -184,7 +184,7 @@ extension EngineJob {
             // first-column switch before LaTeX enters the page style. A
             // wrapped output command would have to run before this point.
             guard state.customOutputAt == nil, nativeCustomStandardOutput == nil,
-                  getMeaning(controlToken("@outputdblcol")) == nil,
+                  balancedColumnActive || hasStockColumnPair,
                   try hasKernelMeaning(controlToken("@opcol"), named: "@opcol"),
                   try hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage"),
                   try hasKernelMeaning(controlToken("@firstcolumntrue"), named: "@firstcolumntrue") else {

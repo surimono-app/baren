@@ -110,7 +110,7 @@ private extension NativeColumnNode {
         case .line(let line): return line.height
         case .box(let material): return material.box.height
         case .inTextFloat(let box): return box.height
-        case .glue, .kern, .penalty, .mark, .emptyWrite, .emptyVBox, .unsupported: return nil
+        case .glue, .kern, .penalty, .mark, .emptyWrite, .emptyVBox, .paintedFloat, .unsupported: return nil
         }
     }
 }

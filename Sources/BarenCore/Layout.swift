@@ -452,10 +452,12 @@ struct ParagraphLayout {
     private var capturesNativeLines: Bool {
         captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil
             || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil || retainsFloatNodes
+            || outputHistory.replaysBalancedPages
     }
     private var recordsNativeColumnNodes: Bool {
         measuredBoxDepth == 0 && (retainsFloatNodes || (enclosingLayouts.isEmpty &&
-            (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil)))
+            (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil
+                || outputHistory.replaysBalancedPages)))
     }
     private(set) var measuredParagraphLines: [StoredHorizontalBox] = []
     private var leaderPacking = HorizontalLeaderPacking()
@@ -510,6 +512,8 @@ struct ParagraphLayout {
     private var spaceFactorCodes: [UInt32: Int] = [:]
     private var frenchRunningHeads = false
     var makeColumnTopGlue: ((Int64, TeXMarkSnapshot) throws -> TeXGlue)?
+    var balanceSettings: (() throws -> ColumnBalanceSettings?)?
+    var finishBalance: ((BalancedColumnSplit, [TeXPageMark]) throws -> Void)?
     private var columnTopGlue = TeXGlue()
     private var raggedBottom = false
     // A repeated pTeX direction command is legal at the head of a list.
@@ -3060,6 +3064,16 @@ struct ParagraphLayout {
         let cut = point.cut
         let liveTop = try makeColumnTopGlue?(pageNumber, texMarks)
         columnTopGlue = outputHistory.columnTop(liveTop)
+        // hasUnplacedFloats covers both margin lists and spanningTop.
+        // In-text floats already own a complete indivisible PageBox.
+        if columnWidth != nil, outputHistory.shouldBalance(sheet: pages.count - 1, live: try balanceSettings?()) {
+            guard firstColumn == nil, columnTopGlue == TeXGlue(), columnFootnotes.isEmpty,
+                  enlargement.isEmpty, !hasUnplacedFloats, lineNumberOutput?() == nil else {
+                throw BarenError("Column balancing requires an unheld first column with no margin floats or insertions")
+            }
+            // Preserve natural paint for both sides of the split.
+            return nil
+        }
         guard cut.boxes > 0 || !columnFootnotes.isEmpty else { return nil }
         var separator: FootnoteSeparator?
         if placesFootnotes {
@@ -3899,7 +3913,8 @@ struct ParagraphLayout {
         insertions = InsertionTotals()
         enlargement = ColumnEnlargement()
         enlargementRequests.removeAll(keepingCapacity: true)
-        if var material = try takePageMaterial(at: index, fullWidthFloatPage: fullWidthFloatPage, floatOnly: floatOnly) {
+        if var material = try takePageMaterial(at: index, fullWidthFloatPage: fullWidthFloatPage,
+                                               floatOnly: floatOnly, breakPoint: breakPoint) {
             // A returned clearpage box can open a column before a counter
             // assignment. LaTeX selects the side at physical output, after
             // combining the columns and before composing the running heads.
@@ -3912,7 +3927,8 @@ struct ParagraphLayout {
             try composeRunningMaterial(at: index, writes: &material.writes, marks: material.marks, outputMarks: material.outputMarks,
                 nativeColumnDimensions: nativeColumnDimensions ?? stockHeight.map { ($0, 0) })
             try recordPhysicalPage(at: index, writes: material.writes, outputMarks: material.outputMarks,
-                                   observed: observed, fullWidthFloatPage: fullWidthFloatPage)
+                                   observed: material.balancedDimensions ?? observed,
+                                   fullWidthFloatPage: fullWidthFloatPage)
         }
         let registers = try finishStandardOutput(closeEntry: !floatOnly,
                                                   carriedInsertionRegister: carriedInsertionRegister)
@@ -3923,12 +3939,31 @@ struct ParagraphLayout {
     // A first column retains its own writes and marks. Only a complete
     // physical page is allowed to run the header and shipout steps.
     private mutating func takePageMaterial(at index: Int, fullWidthFloatPage: Bool,
-                                           floatOnly: Bool) throws -> PageOutputMaterial? {
+                                           floatOnly: Bool, breakPoint: PageBreakPoint?) throws -> PageOutputMaterial? {
         var output = PageOutputMaterial(writes: pendingIO.removeValue(forKey: index) ?? [],
                                         marks: runningMarks.removeValue(forKey: index) ?? [], outputMarks: texMarks)
         guard let columnWidth, !fullWidthFloatPage else { return output }
         if !floatOnly, let source = lineNumberOutput?(), let id = try numberedColumn?(firstColumn == nil, source) {
             output.writes.insert(id, at: 0)
+        }
+        let frame = TwoColumnPageFrame(paperWidth: paperWidth, paperHeight: paperHeight,
+            left: left, originY: top - firstBaselineOffset, textWidth: textWidth,
+            columnWidth: columnWidth, columnHeight: bodyColumnHeight, ruleWidth: columnRule)
+        if let settings = outputHistory.takeBalance(sheet: index) {
+            guard let breakPoint, !floatOnly else { throw BarenError("Missing balanced column break") }
+            let plan = try BalancedColumnPlacement(frame: frame, settings: settings, nodes: nativeColumnNodes,
+                boxes: boxes, point: breakPoint, ragged: raggedBottom)
+            plan.apply(to: &pages[index], boxes: boxes, cut: breakPoint.cut, frame: frame)
+            try finishBalance?(plan.split, plan.splitMarks)
+            output.balancedDimensions = plan.split.dimensions
+            // The first output immediately returned the original list to
+            // the page builder. Its marks pass through the builder twice.
+            advanceTeXMarks(output.marks)
+            output.outputMarks = texMarks
+            completedColumns += 2
+            columnHeading?.prepend(to: &pages[index], output: &output, frame: frame)
+            columnHeading = nil
+            return output
         }
         completedColumns += 1
         guard var first = firstColumn else {
@@ -3940,10 +3975,7 @@ struct ParagraphLayout {
             return nil
         }
         firstColumn = nil
-        // Snapshot bodyColumnHeight before consuming the heading or spanning reserve.
-        let frame = TwoColumnPageFrame(paperWidth: paperWidth, paperHeight: paperHeight,
-            left: left, originY: top - firstBaselineOffset, textWidth: textWidth,
-            columnWidth: columnWidth, columnHeight: bodyColumnHeight, ruleWidth: columnRule)
+        // The frame retains bodyColumnHeight before consuming the heading or spanning reserve.
         let topMaterial: FullWidthPageTop?
         if let heading = columnHeading {
             topMaterial = heading
@@ -6595,7 +6627,9 @@ extension ParagraphLayout {
             : .first(height: box.height, baselineOffset: firstBaselineOffset, topSkip: columnTopSkip)
         let y = priorBottom + bodyPosition.spacing.width + start.width
         let cut = currentCut()
-        if recordsNativeColumnNodes { start.append(box.nativeBox, to: &nativeColumnNodes) }
+        if recordsNativeColumnNodes {
+            start.append(box.nativeBox, paintedHeight: columnWidth == nil ? nil : box.height, to: &nativeColumnNodes)
+        }
         var flex = (preceding?.cumulativeFlex ?? PageFlex()) + bodyPosition.spacing.flex
         try flex.add(start.glue)
         pages[page].appendContents(of: box.material, x: left, y: y)
