@@ -36,9 +36,9 @@ final class LaTeXEngineTests: XCTestCase {
             let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
                                         fontProfile: .computerModern, engineProfile: profile)
             let flags = profile == .pdfTeX ? "Y/Y" : "N/N"
-            // Exercise Baren's existing DVI driver boundary. The parameter
-            // is visible there even without the direct driver aliases.
-            let output = profile == .standard || profile == .dvi ? "Y/N" : flags
+            // The output parameter and its expl3 alias are available in both
+            // pdfTeX modes, including DVI, where their value is zero.
+            let output = profile == .standard || profile == .dvi ? "Y/Y" : flags
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("DEF:") },
                            names.map { "DEF:\($0):\(flags)" } + ["DEF:pdfoutput:\(output)"], "\(profile)")
             let identities = profile == .pdfTeX ? (names + ["pdfoutput"]).map { "PRIM:\($0):Y/N/Y" } : []

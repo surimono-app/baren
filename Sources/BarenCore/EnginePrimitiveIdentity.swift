@@ -38,7 +38,7 @@ extension EngineJob {
         vadjust vbadness vbox vfuzz voffset vrule vsize vskip vsplit vtop wd widowpenalty
         write xdef xspaceskip year
         """.split(whereSeparator: { $0.isWhitespace }).map(String.init)).union([" ", "/", "-"]).union(pdfAbsoluteConditionCodes.keys)
-        .union(FixedGlue.names).union(DirectPDFPrimitives.spellings)
+        .union(FixedGlue.names).union(DirectPDFPrimitives.spellings).union(PDFTeXEscape.names)
         .union(PDFTeXMargins.names).union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)
 
     func isOriginalPrimitive(_ token: TeXToken) -> Bool {

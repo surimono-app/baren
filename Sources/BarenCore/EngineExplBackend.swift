@@ -12,6 +12,11 @@ extension EngineJob {
             for name in ["pdfoutput"] + names {
                 assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
             }
+            for conversion in PDFTeXEscape.allCases {
+                // The l3names aliases omit the pdf prefix for these conversions.
+                let name = conversion.rawValue
+                assign(.control("tex_" + name.dropFirst(3) + ":D"), .alias(.control(name)), global: true)
+            }
         }
         if engineProfile.isJapanese {
             // pLaTeX/upLaTeX's pinned formats allocate l3color four counts

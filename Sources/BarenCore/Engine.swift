@@ -2132,7 +2132,11 @@ final class EngineJob {
                 frame.indexShortRegisterText()
             }
             return true
-        default: return false
+        default:
+            guard engineProfile.usesPDFTeXPrimitives, let escape = PDFTeXEscape(rawValue: name) else { return false }
+            let inputBytes = try pdfStringOperand(deferBranchAt: depth)
+            try pushExpansion(escape.convert(inputBytes, in: self, at: p))
+            return true
         }
     }
     func scanControlName(deferBranchAt depth: Int?) throws -> TeXToken {
