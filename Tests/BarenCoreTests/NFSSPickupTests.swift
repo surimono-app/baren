@@ -361,6 +361,32 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testECExpansionVerifiesThePhysicalMetricBehindAnOpticalAlias() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \begin{document}\#(timesPickupObserver)
+        \fontsize{11}{13}\selectfont
+        \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2
+        \hsize=30pt \spaceskip=3pt plus 10pt minus 10pt \parfillskip=0pt
+        \noindent A B.\par\fontsize{10.95}{13}\selectfont\noindent A B.\par
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \end{document}
+        """#
+        let files = projectFiles(source)
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let runs = try compile(source, engineProfile: profile).pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.texFont), Array(repeating: "ecrm1095", count: 6))
+            XCTAssertEqual(runs.map(\.sizeSP), Array(repeating: 717_619, count: 6))
+            XCTAssertEqual(runs.map(\.horizontalPermille), Array(repeating: 1020, count: 6))
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: files,
+                byteFiles: ["ecrm1095.tfm": Data(PackageResources.ecrm1000_tfm)],
+                fontProfile: .computerModern, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Conflicting ecrm1095.tfm"), "\($0)")
+            }
+        }
+    }
+
     func testECOpticalSizeCorrectsAWarmDesignKeyOnceAndBreaksTiesDownward() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter

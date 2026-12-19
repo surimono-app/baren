@@ -12,6 +12,12 @@ struct StockT1Metric {
     let bytes: [UInt8]
 
     static let timesRoman = PSNFSSTimesFace.ptmr8t.rawValue
+    // The EC entries have physical TFM widths. A virtual font needs
+    // separate evidence for its expanded component fonts.
+    static func supportsPhysicalExpansion(_ name: String) -> Bool {
+        name.hasPrefix("ec") && faces[name] != nil
+    }
+
     static let faces: [String: Self] = {
         var result = [
             timesRoman: Self(path: "fonts/tfm/adobe/times/ptmr8t.tfm", bytes: PackageResources.ptmr8t_tfm),
@@ -76,13 +82,13 @@ extension EngineJob {
         }
         let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
         if StockT1Metric.faces[font.name] != nil {
-            try checkT1ProtrusionMetric(font, at: token.point)
+            try checkStockT1Metric(font, at: token.point)
         }
         return FontProtrusionCode(name: font.name, size: font.size, slot: slot, right: name == "rpcode")
     }
 
-    private func checkT1ProtrusionMetric(_ font: FontInstance, at point: SourcePoint) throws {
-        guard !checkedT1ProtrusionMetrics.contains(font) else { return }
+    func checkStockT1Metric(_ font: FontInstance, at point: SourcePoint, expansion: Bool = false) throws {
+        guard !checkedStockT1Metrics.contains(font) else { return }
         let name = font.name
         guard let metric = StockT1Metric.faces[name] else {
             throw fail("Missing stock T1 metric: " + name, at: point)
@@ -93,7 +99,8 @@ extension EngineJob {
             try chargeInput(input.file.byteCount, for: .data, at: point)
             guard input.file.sameBytes(as: stock) else {
                 let family = name == StockT1Metric.timesRoman ? "Times" : "T1"
-                throw fail("Conflicting " + filename + " for stock " + family + " margin protrusion: " + input.origin, at: point)
+                let purpose = expansion ? "font expansion" : "margin protrusion"
+                throw fail("Conflicting " + filename + " for stock " + family + " " + purpose + ": " + input.origin, at: point)
             }
         }
         if let local = try virtualSource("./" + filename) { try check(local) }
@@ -104,7 +111,7 @@ extension EngineJob {
             }
             checkedDistributionT1Metrics.insert(name)
         }
-        checkedT1ProtrusionMetrics.insert(font)
+        checkedStockT1Metrics.insert(font)
     }
 
     // LaTeX's full case-mapping machinery does not yet have exact T1
@@ -125,7 +132,7 @@ extension EngineJob {
         { [weak self] font, point in
             guard let self else { throw BarenError("T1 edge outside its document") }
             if let diagnostic = self.firstLaTeXCaseConversionForT1 { throw diagnostic }
-            try self.checkT1ProtrusionMetric(font, at: point)
+            try self.checkStockT1Metric(font, at: point)
             self.usedActiveT1ProtrusionEdge = true
         }
     }

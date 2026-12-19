@@ -448,7 +448,7 @@ final class EngineJob {
     var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     var expansionCodes: [ExpansionCharacter: Int] = [:]
     var expansionFonts: [FontInstance: FontExpansion] = [:]
-    var checkedT1ProtrusionMetrics: Set<FontInstance> = []
+    var checkedStockT1Metrics: Set<FontInstance> = []
     var checkedDistributionT1Metrics: Set<String> = []
     var firstLaTeXCaseConversionForT1: EngineDiagnostic?
     var usedActiveT1ProtrusionEdge = false
