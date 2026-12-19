@@ -38,6 +38,51 @@ struct ParagraphLineContents {
         return width
     }
 
+    /// For an adjusted Roman line, the painted width includes rightskip
+    /// and parfillskip. The display decision instead uses the natural end
+    /// of the last visible node, including the initial negative margin kern.
+    /// DisplayParagraph adds the two text quads from the current font.
+    func widthBeforeDisplay(margins: RomanMarginPacking, indent: Int64, leftSkip: TeXGlue) -> Int64 {
+        let maximum: Int64 = 1_073_741_823
+        let growing = margins.shortfall > 0
+        let part = margins.elasticity.dominant(stretching: growing)
+        let adjusting = margins.shortfall != 0 && part.available != 0
+        var variable = false
+        var x = indent - margins.left
+        var end = -maximum
+        func add(_ glue: TeXGlue) {
+            let component = growing ? glue.stretch : glue.shrink
+            if adjusting && component.amountSP != 0 && component.order == part.order { variable = true }
+            x += glue.widthSP
+        }
+        add(leftSkip)
+        for i in words.indices {
+            let word = words[i]
+            if i > words.startIndex {
+                add(word.leadingGlue)
+                for glue in word.additionalLeading { add(glue) }
+            }
+            // A packed box is one visible node, even when its contents
+            // end with a kern or consist entirely of whitespace.
+            var packedEnd = 0
+            for (index, fragment) in word.fragments.enumerated() {
+                if let span = word.packedSpans[index] { packedEnd = index + span.count }
+                x += fragment.width
+                if index < packedEnd {
+                    if index + 1 != packedEnd { continue }
+                } else if fragment.text.isEmpty && !fragment.paragraphIndent &&
+                          !fragment.isRule && fragment.singleMathSymbolFont == nil {
+                    continue
+                }
+                // TeX intentionally avoids relying on rounded glue_set
+                // positions. Only a later visible node makes this decisive.
+                if variable || x >= maximum { return maximum }
+                end = x
+            }
+        }
+        return end
+    }
+
     /// The last line updates the observable TeX badness before page building.
     /// Include internal glue, even in math, with the same skip order as hpack.
     func finalPackingBadness(width: Int64, settings: LineBreakSettings) throws -> Int64 {
