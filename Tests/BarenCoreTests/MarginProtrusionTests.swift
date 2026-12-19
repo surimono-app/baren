@@ -2100,6 +2100,61 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testForbiddenPenaltyAndWriteAfterTwoSentenceSpacesKeepTheLastLine() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}
+        \begin{document}
+        \lpcode\font65=125 \rpcode\font46=200
+        \pdffontexpand\font 20 20 1 autoexpand\relax
+        \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1
+        \hsize=65pt \linewidth=\hsize \parindent=0pt
+        \noindent A test. The text is a. \setcounter{figure}{1} \nobreak\write16{PFX:out}\par
+        \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+        \end{document}
+        """#
+        try source.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                fontProfile: .computerModern, engineProfile: profile).document
+            let runs = doc.pages.flatMap(\.runs)
+            let first = try XCTUnwrap(runs.first)
+            // Reference LaTeX DVI, including the line after the delayed write.
+            XCTAssertEqual(runs.suffix(5).map(\.text).joined(), "isa.X")
+            XCTAssertEqual(runs.suffix(5).map { $0.xSP - first.xSP }, [81920, 263965, 740921, 1068602, 81920])
+            XCTAssertEqual(runs.suffix(2).map { $0.ySP - first.ySP }, [786432, 1572864])
+            XCTAssertEqual(doc.messages.filter { $0 == "PFX:out" }.count, 1)
+        }
+    }
+
+    func testTwoSentenceSpacesBeforeAWriteCanTriggerFontContraction() throws {
+        // At 14 pt the second sentence space changes the expansion of
+        // the preceding glyphs. Both LaTeX DVI cases keep X on line two.
+        for (separator, period) in [(" ", 327_681), (#" \setcounter{page}{1} "#, 321_127)] {
+            let input = #"""
+            \documentclass{baren}\pagestyle{empty}\begin{document}
+            \lpcode\font65=125 \rpcode\font46=200
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1
+            \hsize=14pt \parindent=0pt \baselineskip=12pt \parskip=0pt
+            \noindent a.\#(separator)\nobreak\write16{PFX:out}\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                       fontProfile: .computerModern, engineProfile: .pdfTeX)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "a.X")
+            let dot = try XCTUnwrap(runs.first { $0.text == "." })
+            let first = try XCTUnwrap(runs.first)
+            XCTAssertEqual(dot.xSP - first.xSP, Int64(period))
+            XCTAssertEqual(runs.last?.ySP, first.ySP + 12 * 65536)
+            XCTAssertEqual(doc.messages.filter { $0 == "PFX:out" }.count, 1)
+        }
+    }
+
     func testProtrusionStartsAtTheFirstGlyphAfterASpaceAndForbiddenPenalty() throws {
         // The space before the penalty can end a line. The control space
         // following it contributes only when the first space is retained.
