@@ -435,8 +435,21 @@ public enum DisplayMath {
         // A lone character is an outer character node in pTeX. A box
         // painting one glyph is not interchangeable with that node.
         breaks?.singleCharacter = list.count == 1 && list[0].singleGlyph
-        let box = try MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters)
-            .row(list, style: presentation == .display ? .display : .text, collectInlineGlue: collectInlineGlue, breaks: breaks)
+        let layout = MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters)
+        if parser.hasLiteralQuotes {
+            // The bundled profile does not run the TeX ligature program.
+            // A rebound operator family may also use different slots.
+            guard parameters.usesComputerModern else { throw BarenError("Literal math quotes require TeX font metrics") }
+            for style in [MathStyle.text, .script, .scriptscript] {
+                let face = try layout.font(family: 0, style: style)
+                guard face.textForAlphabetSlot(34) == "”", face.textForAlphabetSlot(96) == "‘",
+                      face.textForAlphabetSlot(92) == "“" else {
+                    throw BarenError("Unsupported operator encoding for literal math quotes: " + face.name)
+                }
+            }
+        }
+        let box = try layout.row(list, style: presentation == .display ? .display : .text,
+                                 collectInlineGlue: collectInlineGlue, breaks: breaks)
         let digitChoice = parameters.hasDigitChoices && MathItem.isScriptDigitChoice(list)
         return (box, digitChoice || (list.count == 1 && list[0].isLoneScriptGlyph))
     }

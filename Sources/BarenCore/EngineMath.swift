@@ -708,7 +708,10 @@ extension EngineJob {
                 fragment = MathParser.ignoreSpaces
             }
             else if let char = symbol.literal?.unicodeScalars.first, char.value < 256,
-                    state.mathCodes[Int(char.value)] != nil || char == "'" || (0...15).contains(state.mathFamily) {
+                    state.mathCodes[Int(char.value)] != nil || char == "'" ||
+                    // The default quotes are class zero, independent of
+                    // fam. Keep their literal encoding checks in MathParser.
+                    ((0...15).contains(state.mathFamily) && char.value != 34 && char.value != 96) {
                 let code = state.mathCodes[Int(char.value)] ?? Self.formatMathCode(Int(char.value))
                 if code == 0x8000 {
                     let active = TeXToken(symbol: .active(char), point: token.point)
