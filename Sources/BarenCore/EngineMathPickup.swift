@@ -1,0 +1,149 @@
+// LaTeX-derived family installation adapted under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources and changes.
+
+extension EngineJob {
+    // A package may use g@addto@macro to append a local action. Retain the
+    // complete original lookup, and run the actual extended macro, including
+    // its conditionals. A replacement loader needs a different interpreter.
+    func scopedFontPickup() throws -> [TeXSymbol]? {
+        guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives,
+              let actual = standardOutputMacroSymbols(getMeaning(controlToken("pickup@font"))),
+              let stock = standardOutputMacroSymbols(try Self.kernelControlMeaning("pickup@font")),
+              actual.starts(with: stock), actual.dropFirst(stock.count).first == .control("begingroup"),
+              actual.last == .control("endgroup"), try hasUnchangedBodyFontLoader() else { return nil }
+        return actual
+    }
+
+    func executeMathFontPickup(_ pickup: [TeXSymbol], layout: MathLayout) throws {
+        let extra = layout.parameters.familyFaces
+        guard extra.isEmpty || extra == [4: "U/msa/m/n", 5: "U/msb/m/n"],
+              mathFonts.installed.name == "normal", let program = mathFonts.installed.program,
+              saved.count < 512, nfssBodyAcquisition == nil, state.globalDefinitions == 0,
+              afterAssignmentToken == nil, assignmentPrefixes.isEmpty else {
+            throw fail("Unsupported NFSS math pickup context")
+        }
+        try checkOmittedBodyFontHelpers(["math@fonts"])
+        let families = program.entries.compactMap { entry -> (Int, String, String)? in
+            if case .symbol(let name, let index) = entry.selector { return (index, "sym" + name, entry.face) }
+            return nil
+        }
+        guard families.map({ $0.0 }) == Array(0..<(4 + extra.count)) else {
+            throw fail("Unsupported math version during NFSS pickup")
+        }
+        mathFonts.executingPickup = true
+        defer { mathFonts.executingPickup = false }
+        let depth = saved.count
+        beginGroup(.semiSimple, semi: true)
+        state.escapeCharacter = -1
+        // The kernel builds this register program one family at a time.
+        // Later pickups can inspect even the partially constructed macro.
+        var assignments: [TeXToken] = []
+        setTokenMacro("math@fonts", assignments)
+        let declarations = families.flatMap { _, name, face -> [String] in
+            let parts = face.split(separator: "/")
+            return [name, face, parts.prefix(2).joined(separator: "+")] +
+                (textShapeSpecification(face).map { [$0] } ?? [])
+        }
+        var selectors: [TeXSymbol] = []
+        for (family, familyName, face) in families {
+            let register = controlToken(familyName)
+            guard case .characterConstant(family)? = getMeaning(register),
+                  face == (extra[family] ?? Self.defaultSymbolFaces[family]) else {
+                throw fail("Changed math family during NFSS pickup")
+            }
+            for (style, name) in [(MathStyle.text, "textfont"), (.script, "scriptfont"),
+                                  (.scriptscript, "scriptscriptfont")] {
+                let size = layout.requestedSize(style)
+                guard size == layout.size(style) else {
+                    throw fail("An optical substitution during NFSS math pickup is unsupported")
+                }
+                let selected = try inspectedMathFont(layout, family: family, face: face, style: style)
+                let font = FontInstance(name: selected.name, size: selected.size)
+                let key = face + "/" + nfssSizeString(size)
+                let selector = controlToken(key)
+                // AMS can release the preloaded extension selector after
+                // declaring optical cmex sizes. Its next pickup reloads it.
+                let released = face == FontIdentifiers.stockExtensionFace && size == 655_360 &&
+                    font == FontIdentifiers.stockExtensionFont && layout.parameters.declaredFonts[face] != nil &&
+                    standardOutputRelax(key)
+                if getMeaning(selector) == nil || released {
+                    // Recheck the extraction path before *each* cache miss:
+                    // a preceding callback may have replaced a helper.
+                    try checkBodyFontExtractionHelpers()
+                    try checkOmittedBodyFontHelpers(["getanddefine@fonts", "split@name"])
+                    guard !saved.contains(where: { snapshot in
+                        guard let value = snapshot.definitions[selector.symbol] else { return false }
+                        return !released || !sameMeaning(value, nil, leftSymbol: selector.symbol, rightSymbol: .control("relax"))
+                    }), nfssFonts.body[key] == nil else {
+                        throw fail("Shadowed math font selector during NFSS pickup: " + key)
+                    }
+                    try rememberNativeBodyFontCache(key, font: font)
+                }
+                guard case .textFont(let current)? = getMeaning(selector), current == font,
+                      state.nativeNFSSFontCaches.contains(selector.symbol), nfssFonts.body[key] == font else {
+                    throw fail("An altered math font selector during NFSS pickup is unsupported: " + key)
+                }
+                selectors.append(selector.symbol)
+                setTokenMacro("font@name", [selector], global: true)
+                try checkBodyAcquisitionPrimitives()
+                try runMathFontPickup(pickup, selector: selector, depth: depth + 1, declarations: declarations)
+                assignments += [controlToken(name), register, selector]
+                if style != .scriptscript {
+                    setTokenMacro(style == .text ? "textfont@name" : "scriptfont@name", [selector])
+                }
+            }
+            setTokenMacro("math@fonts", assignments)
+        }
+        // math@fonts consumes the selector tokens only after the last
+        // pickup. A later callback must not invalidate an earlier one.
+        guard selectors.allSatisfy({ state.nativeNFSSFontCaches.contains($0) }) else {
+            throw fail("A previous math font selector changed during NFSS pickup")
+        }
+        guard afterGroupTokens[saved.count]?.isEmpty != false else {
+            throw fail("Aftergroup at the math family boundary is unsupported")
+        }
+        try endGroup(semi: true)
+    }
+
+    private func runMathFontPickup(_ pickup: [TeXSymbol], selector: TeXToken, depth: Int,
+                                   declarations: [String]) throws {
+        // Later lookups read the size macros again. In the compact path
+        // the resolved sizes and register program are already fixed.
+        let inputs = (declarations + ["tf@size", "sf@size", "ssf@size", "f@size", "textfont@name", "scriptfont@name",
+                      "math@fonts", "getanddefine@fonts", "define@newfont", "mv@normal",
+                      "textfont", "scriptfont", "scriptscriptfont"])
+            .map { controlToken($0) }
+        let meanings = inputs.map { getMeaning($0) }
+        let prior = conditions
+        let start = events.count
+        try scanArgument([controlToken("pickup@font")]) {
+            while let token = try nextExpanded(ordinaryExecution: true) {
+                if inMathMode, token.symbol.category == 10 { continue }
+                try execute(token)
+                guard saved.count >= depth, pending.isEmpty else {
+                    throw fail("Material or unbalanced groups during math pickup are unsupported")
+                }
+            }
+        }
+        guard saved.count == depth, events.count >= start, pending.isEmpty, conditions.count == prior.count,
+              zip(conditions, prior).allSatisfy({ $0.type == $1.type && $0.branch == $1.branch }),
+              state.globalDefinitions == 0, state.escapeCharacter == -1, afterAssignmentToken == nil,
+              assignmentPrefixes.isEmpty, state.nativeNFSSFontCaches.contains(selector.symbol),
+              try scopedFontPickup() == pickup,
+              standardOutputMacroSymbols(getMeaning(controlToken("font@name"))) == [selector.symbol] else {
+            throw fail("A changed selector, pickup or unbalanced NFSS math callback is unsupported")
+        }
+        for (token, meaning) in zip(inputs, meanings) {
+            guard sameMeaning(meaning, getMeaning(token), leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("An NFSS family input changed during math pickup: " + token.symbol.notation)
+            }
+        }
+        for event in events[start...] {
+            // Leave the font properties in order for the paragraph builder.
+            switch event {
+            case .textBoundary, .fontProtrusionCode, .fontExpansion, .fontExpansionCode: continue
+            default: throw fail("Layout or delayed output during NFSS math pickup is unsupported")
+            }
+        }
+    }
+}

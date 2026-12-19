@@ -244,10 +244,13 @@ extension EngineJob {
         try prepareMathSizes(requested)
         // Resolve against the requested version. On failure keep the markers
         // of the last installation; the TeX version request itself is not undone.
+        guard !mathFonts.executingPickup else { throw fail("Recursive NFSS math pickup is unsupported") }
         let previous = mathFonts.installed
         do {
             try activateMathVersion()
-            try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
+            let pickup = try scopedFontPickup()
+            try checkOmittedBodyFontHelpers(pickup == nil ? ["pickup@font", "define@newfont"] : ["define@newfont"])
+            try recordMathFontSettings(currentMathFontParameters(settingFamilies: true), pickup: pickup)
         } catch {
             mathFonts.installed = previous
             throw error
@@ -261,12 +264,23 @@ extension EngineJob {
         try push([the, hook])
     }
 
-    func recordMathFontSettings(_ parameters: MathParameters) throws {
+    func recordMathFontSettings(_ parameters: MathParameters, pickup: [TeXSymbol]? = nil) throws {
         let size = state.dimensions["fontsize", default: 655360]
         // An unresolved compact family must leave the installed registers
         // and any local overrides intact, including in saved scopes.
         let layout = MathLayout(baseSize: size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
         try registerMathFontIdentifiers(layout, parameters: parameters)
+
+        // Resolve and run pickup before committing the family registers.
+        // The previous installation is still observable inside the callback.
+        let sizes = NFSSMathSizes(text: layout.requestedSize(.text), script: layout.requestedSize(.script),
+                                  scriptscript: layout.requestedSize(.scriptscript))
+        if mathFonts.lastSizes != sizes || pickup != nil {
+            for (name, value) in [("tf@size", sizes.text), ("sf@size", sizes.script), ("ssf@size", sizes.scriptscript)] {
+                setTokenMacro(name, symbolList(nfssSizeString(value), point), global: true)
+            }
+        }
+        if let pickup { try executeMathFontPickup(pickup, layout: layout) }
 
         // NFSS installs family registers globally, including when restoring
         // the surrounding size after a differently sized nested formula.
@@ -276,14 +290,7 @@ extension EngineJob {
         }
         mathFonts.lastSettings = (size, parameters)
         if let current = getMeaning(controlToken("f@size")) { assign(.control("glb@currsize"), current, global: true) }
-        let sizes = NFSSMathSizes(text: layout.requestedSize(.text), script: layout.requestedSize(.script),
-                                  scriptscript: layout.requestedSize(.scriptscript))
-        if mathFonts.lastSizes != sizes {
-            for (name, value) in [("tf@size", sizes.text), ("sf@size", sizes.script), ("ssf@size", sizes.scriptscript)] {
-                setTokenMacro(name, symbolList(nfssSizeString(value), point), global: true)
-            }
-            mathFonts.lastSizes = sizes
-        }
+        mathFonts.lastSizes = sizes
     }
 
     func declareMathSizes() throws {

@@ -207,7 +207,7 @@ extension EngineJob {
             let font = MathFont(name: assigned.name, metrics: try MathFont.declaredMetrics(named: assigned.name), size: assigned.size)
             return (font, "OT1/cmtt/m/n/" + nfssSizeString(assigned.size))
         }
-        let active = try (inMathMode && !installedOnly)
+        let active = try (inMathMode && !installedOnly && !mathFonts.executingPickup)
             ? (size: state.dimensions["fontsize", default: 655360], parameters: currentMathFontParameters())
             : mathFonts.lastSettings
         guard let selection = active,
