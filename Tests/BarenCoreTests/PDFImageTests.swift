@@ -107,6 +107,44 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testShippedTS1CompanionAndBodyShareOnePhysicalPDFFont() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures")
+        let image = #"\pdfximage{tile.png}\typeout{I=\number\pdflastximage}\noindent\pdfrefximage\pdflastximage\par"#
+        for (family, series, shape) in [("ptm", "m", "n"), ("ptm", "b", "it"), ("pcr", "m", "n"), ("pcr", "b", "it")] {
+            var files = ["probe.cls": cls]
+            for encoding in ["t1", "ts1"] {
+                let file = encoding + family + ".fd"
+                let folder = family == "pcr" && encoding == "t1" ? "psnfss-courier" : "psnfss-symbols"
+                files[file] = try String(contentsOf: root.appendingPathComponent(folder).appendingPathComponent(file),
+                                         encoding: .utf8)
+            }
+            // Observed with pdfLaTeX, with and without object streams.
+            for (level, expected) in [(0, ["I=6", "I=10"]), (2, ["I=7", "I=11"])] {
+                for (first, next) in [(#"\textbullet"#, "A"), ("A", #"\textdagger"#)] {
+                    files["main.tex"] = #"""
+                    \documentclass{probe}\pdfobjcompresslevel=\#(level)
+                    \begin{document}\usefont{T1}{\#(family)}{\#(series)}{\#(shape)}%
+                    \noindent \#(first)\par\newpage\#(image)
+                    \noindent \#(next)\par\newpage\#(image)
+                    \end{document}
+                    """#
+                    let doc = try Baren.compileProject(entry: "main.tex", files: files,
+                        byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))],
+                        fontProfile: .computerModern, engineProfile: .pdfTeX).document
+                    XCTAssertEqual(doc.messages, expected, family + series + shape)
+                    XCTAssertEqual(doc.pages.suffix(2).map { $0.images?.count }, [1, 1])
+                }
+            }
+        }
+    }
+
     func testTextVirtualPacketsWithoutGlyphsDoNotAllocateFontObjects() throws {
         let cls = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
