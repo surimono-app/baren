@@ -579,6 +579,12 @@
       "mode": "100644"
     },
     {
+      "path": "Notices/Footnote-series.md",
+      "bytes": 1116,
+      "sha256": "1cd99c477334a6ec15620b1bccd258e20307c6a042ca292fb9aa95471e38a3aa",
+      "mode": "100644"
+    },
+    {
       "path": "Notices/HaranoAji-OFL.txt",
       "bytes": 4460,
       "sha256": "3469b7e0452a00833b4cd4ca9ecaef4e99f0078f1888deb7ce1622e19df9577d",
@@ -1564,8 +1570,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineEmptyClearPageOutput.swift",
-      "bytes": 23189,
-      "sha256": "10099b8b8bce2622183f2e5fe40139c1fff5a74a147df656130449c349362618",
+      "bytes": 23155,
+      "sha256": "c4ce4c40b17e18bb3a8cd2758b943c2752951693ff2bdf08dcb1f565beba1c92",
       "mode": "100644"
     },
     {
@@ -3342,6 +3348,12 @@
       "path": "Sources/BarenCore/PlacedColumnFloats.swift",
       "bytes": 5640,
       "sha256": "fdf93ab6737d80de7cbb6e2e552f171d527727a13d55e24f969739f701a47570",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/PlainFootnoteSeries.swift",
+      "bytes": 8049,
+      "sha256": "ac624827e158e2bf34487bfdc568a0956165bee690df9486becfaacaea31edf9",
       "mode": "100644"
     },
     {
@@ -8052,6 +8064,12 @@
       "path": "Tests/BarenCoreTests/PictureTests.swift",
       "bytes": 3842,
       "sha256": "1611e9e3203dae27d4ec653f8d80dea27fb34fb126280c47d1af203fc55b182d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PlainFootnoteSeriesTests.swift",
+      "bytes": 3705,
+      "sha256": "5e58124214994ae235ae1ae309ae601aa3f1fb6882a9d81bf48000e4a71bc201",
       "mode": "100644"
     },
     {
