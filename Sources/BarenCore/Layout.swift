@@ -4751,7 +4751,9 @@ struct ParagraphLayout {
                 throw BarenError("Missing Japanese glyph before removed metric glue")
             }
             prior.fragments[prior.fragments.count - 1].suppressesTrailingJFM = true
-        case .explicitKern(let kern, _):
+        case .explicitKern(let kern):
+            // unskip removes the glue alone. A following hskip can
+            // still break at the original measured correction.
             prior.fragments.append(kern)
             prior.width += kern.width
         case .mathSurround(let formula):
@@ -4894,7 +4896,10 @@ struct ParagraphLayout {
             if let slot = last.stockTail?.slot ?? last.text.utf8.last {
                 amount = try textFaces.metrics(for: last.font, at: last.size).italicCorrection(of: slot, at: last.size)
             } else { amount = last.encodedGlyph?.ot1ItalicCorrection }
-            return amount.map { Fragment(explicitKern: true, text: "", source: point, link: nil, size: size, width: $0) }
+            return amount.map {
+                Fragment(explicitKern: true, italicCorrectionKern: true, text: "", source: point,
+                         link: nil, size: size, width: $0)
+            }
         }
         // LaTeX's sw@slant removes and restores one trailing glue node and
         // one nonzero penalty. A primitive italic correction inspects the tail directly.
@@ -4914,7 +4919,7 @@ struct ParagraphLayout {
                     word.clearLeadingGap()
                     word.additionalLeading = [TeXGlue(widthSP: correction.width), glue]
                     word.hasUnretainedLeadingMaterial = true
-                    word.glueBreakOrigin = .explicitKern(correction, restoredItalicCorrection: true)
+                    word.glueBreakOrigin = .explicitKern(correction)
                 } else {
                     words[index].fragments.append(correction)
                     words[index].width += correction.width

@@ -29,10 +29,10 @@ private extension ParagraphWord {
         // before the restored interword glue. The two nodes share the same
         // break and are both discarded there. Do not infer this from the
         // width of an arbitrary user kern or a longer run of leading nodes.
-        guard case .explicitKern(let kern, let restored)? = glueBreakOrigin,
+        guard case .explicitKern(let kern)? = glueBreakOrigin,
               kern.explicitKern, additionalLeading.count >= 2,
               additionalLeading[0] == TeXGlue(widthSP: kern.width) else { return false }
-        return kern.width == 0 || (restored && additionalLeading.count == 2)
+        return kern.width == 0 || (kern.italicCorrectionKern && additionalLeading.count == 2)
     }
 }
 

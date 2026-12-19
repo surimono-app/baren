@@ -88,12 +88,65 @@ final class ParagraphUnskipTests: XCTestCase {
         }
     }
 
-    func testUserKernAndReplacedItalicGlueRemainOutsideTheMarginProfile() throws {
-        for body in [#"of\kern1pt\ \textup{A}"#, #"of \textup{\unskip\ B}"#] {
+    func testPrimitiveItalicCorrectionCanPrecedeTheRestoredSkip() throws {
+        // LaTeX DVI. The token program for textsc removes the space,
+        // calls the correction primitive, then restores the skip.
+        for (width, body, expected) in [(150, #"of\/\ A"#, 909307), (19, #"of\/\ A"#, 831597),
+                                        (19, #"of\/\hskip3pt A"#, 860725),
+                                        (19, #"of\/\ \unskip\hskip2pt A"#, 795189),
+                                        (19, #"of \textup{\unskip\ B}"#, 840497)] {
+            let text = #"""
+            \documentclass{baren}\pagestyle{empty}\begin{document}
+            \lpcode\font65=125 \rpcode\font46=200
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \itshape \lpcode\font111=75 \rpcode\font102=120
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1
+            \hsize=\#(width)pt \parindent=0pt \baselineskip=12pt
+            \noindent \#(body) of \textup{A}.\par\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": text],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let first = try XCTUnwrap(runs.first)
+                let letter = try XCTUnwrap(runs.first { $0.text == "A" || $0.text == "B" })
+                XCTAssertEqual(letter.xSP - first.xSP, Int64(expected))
+                XCTAssertEqual(letter.ySP, first.ySP)
+            }
+        }
+    }
+
+    func testExplicitKernCannotStandInForAMeasuredItalicCorrection() throws {
+        for body in [#"of\kern1pt\ \textup{A}"#, #"of\kern1pt\ \unskip\ B"#] {
             let header = #"\itshape\lpcode\font111=75 \rpcode\font102=120 \pdfprotrudechars=2 "#
             XCTAssertThrowsError(try paragraph(header + body), body) { error in
                 XCTAssertTrue(String(describing: error).contains("Margin protrusion requires"), "\(error)")
             }
+        }
+    }
+
+    func testSmallCapsRestoresSpaceAfterThePalatinoItalicCorrection() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}
+        \usepackage[T1]{fontenc}\renewcommand{\rmdefault}{ppl}
+        \usepackage{microtype}
+        \begin{document}
+        \rmfamily\itshape\noindent of \textsc{Glm} following.\par
+        \end{document}
+        """#
+        try source.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                fontProfile: .computerModern, engineProfile: profile).document
+            let runs = doc.pages.flatMap(\.runs)
+            let first = try XCTUnwrap(runs.first)
+            XCTAssertEqual(runs.prefix(6).map(\.texFont), ["pplri8t", "pplri8t", "pplrc8t", "pplrc8t", "pplrc8t", "pplri8t"])
+            XCTAssertEqual(runs.prefix(6).map { $0.xSP - first.xSP }, [0, 290976, 725471, 1258271, 1610846, 2302902])
         }
     }
 

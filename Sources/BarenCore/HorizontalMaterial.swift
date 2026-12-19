@@ -226,6 +226,9 @@ struct Fragment: Sendable {
     var breakPlaceholder: BreakPlaceholder? = nil
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
+    // The primitive and the font-command path can both supply the
+    // measured correction that precedes a restored interword space.
+    var italicCorrectionKern = false
     var isInlineMathBoundary = false
     enum PackedMathEdge { case opaque, verticalBox, scriptGlyph }
     var packedMathEdge: PackedMathEdge? = nil
