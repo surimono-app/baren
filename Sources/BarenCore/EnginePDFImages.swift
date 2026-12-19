@@ -107,9 +107,8 @@ extension EngineJob {
             throw fail("PDF \(kind) object numbering outside the supported range is unsupported", at: point)
         }
         if shipped > 0 {
-            guard !pattern, pdfResources.reserved == 0, pdfResources.hatches.isEmpty,
-                  pdfResources.linkReservations == 0, pdfResources.outlines.isEmpty,
-                  pdfDestinationFeatures.intersection([.target, .link]).isEmpty,
+            guard !pattern, pdfResources.hatches.isEmpty,
+                  pdfDestinationFeatures.intersection([.logicalAnchor, .link]).isEmpty,
                   !isRunningNativeCustomOutput, !isMeasuringNativeColumn,
                   !isApplyingPageCounterActions, standardOutputDimensions == nil,
                   !isPackingRunningPageMaterial, let pages = pageProbe?.shippedPDFPages else {
@@ -151,9 +150,14 @@ extension EngineJob {
     private func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {
         for page in pages.dropFirst(pdfImages.written.pages) {
             try spend(page.runs.count + page.rules.count + 1)
-            guard page.anchors.isEmpty else {
-                throw fail("PDF destinations prevent image numbering after shipout", at: point)
+            if usesHPDFTeXPackage || !pdfResources.hyperrefPageAnchors.isEmpty {
+                let index = pdfImages.written.pages
+                guard pdfResources.hyperrefPageAnchors.indices.contains(index) else {
+                    throw fail("Missing PDF page anchor state before image scan", at: point)
+                }
+                if let anchor = pdfResources.hyperrefPageAnchors[index] { pdfResources.includeDestination(anchor) }
             }
+            for target in page.anchors { pdfResources.includeDestination(target) }
             for run in page.runs {
                 guard fontProfile == .computerModern, run.link == nil, run.japaneseFont == nil,
                       run.texFont != nil || run.role != "math" else {
@@ -180,6 +184,7 @@ extension EngineJob {
                 pdfImages.written.fonts.insert(font)
             }
             for rule in page.rules {
+                if let link = rule.pdfLink { pdfResources.includeLink(link.boundary) }
                 guard let marker = rule.pgf else { continue }
                 switch marker.body {
                 case .pdfImage(let image): pdfImages.written.include(image)

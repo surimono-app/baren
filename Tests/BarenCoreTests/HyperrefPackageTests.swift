@@ -7,7 +7,7 @@ final class HyperrefPackageTests: XCTestCase {
     // routine and first-page hook, without requiring a host TeX installation.
     private func compile(_ preamble: String = "", scale: Int? = nil,
                          profile: BarenEngineProfile = .dvi, direct: Bool = false,
-                         info: String = DVIHyperrefSpecial.defaultInfo,
+                         info: String = DVIHyperrefSpecial.defaultInfo, byteFiles: [String: Data] = [:],
                          body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#) throws -> PageDocument {
         let source = #"""
         \documentclass{proof}\usepackage{hyperref}\pagestyle{empty}
@@ -53,8 +53,19 @@ final class HyperrefPackageTests: XCTestCase {
                      file: driver, "l3backend-dvips.def": #"\AddToHook{shipout/firstpage}{\special{header=l3backend-dvips.pro}}"#]
         let layout = scale.map { ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
             marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: $0) }
-        return try Baren.compileProject(entry: "main.tex", files: files, fontProfile: .computerModern,
-                                        engineProfile: profile, readerLayout: layout).document
+        return try Baren.compileProject(entry: "main.tex", files: files, byteFiles: byteFiles,
+                                        fontProfile: .computerModern, engineProfile: profile, readerLayout: layout).document
+    }
+
+    func testOnlyEnabledPhysicalPageAnchorsReserveANameBeforeTheNextImage() throws {
+        let png = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC"))
+        let body = #"\noindent A\newpage\noindent B\pdfximage{a.png}\typeout{ID=\the\pdflastximage}\pdfrefximage\pdflastximage"#
+        for (setting, number) in [("", 8), (#"\let\Hy@EveryPageBoxHook\@empty"#, 7)] {
+            let doc = try compile(setting, profile: .pdfTeX, direct: true, byteFiles: ["a.png": png], body: body)
+            XCTAssertTrue(doc.messages.contains("ID=\(number)"), "\(doc.messages)")
+            XCTAssertEqual(doc.pages.first?.anchors.count, number - 7)
+        }
     }
 
     func testDirectPDFPageAnchorUsesTheShippedPageRegisterAndLiveMargins() throws {

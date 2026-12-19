@@ -172,7 +172,7 @@ extension EngineJob {
     // to that list so the selected style and actual shipout own them.
     func defineLabel(at source: SourcePoint, mathNode: ((DeferredMathOperation) -> Void)? = nil) throws {
         let key = try referenceKey()
-        try observePDFDestinationFeature(.target, at: source)
+        try observePDFDestinationFeature([.target, .logicalAnchor], at: source)
         let level = scanningInternalVerticalList && verticalBoxLevels.last?.packingNodes == true
             ? verticalBoxLevels.indices.last : nil
         func placeLabel() {

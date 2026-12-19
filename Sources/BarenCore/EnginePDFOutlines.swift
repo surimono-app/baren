@@ -64,7 +64,7 @@ extension EngineJob {
         pdfResources.outlineBytes += title.utf8.count + name.utf8.count + 32
         guard pdfResources.outlineBytes <= 4_194_304 else { throw fail("Excessive PDF outline data", at: source) }
         try checkPDFHeader(at: source)
-        pdfResources.outlineDestinations.insert(name)
+        pdfResources.namedDestinations.insert(name)
         pdfResources.outlines.append(.init(target: name, title: title, count: count))
     }
 }
