@@ -157,6 +157,10 @@ struct NFSSBodyAcquisition {
     var opticalSizeCorrection: (key: String, font: FontInstance)?
     var font: FontInstance?
     var freshTypewriterFont: FontInstance?
+    // On the first fallback the original kernel changes font@name
+    // inside the loader, while the outer family remains as requested.
+    var substitutedSymbolKey: String?
+    var selectedKey: String { substitutedSymbolKey ?? request.key }
 }
 
 struct NFSSDeferredBodySeries {
@@ -233,7 +237,8 @@ extension EngineJob {
         let face = NFSSBodyFontRequest.DeclaredFace(fields)
         let declaredPickup = includePickupShapes && face != nil
         let extraShape = includePickupShapes && NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil
-        guard stockSelector || declaredPickup || extraShape || isFiniteBodyFontFields(fields) else { return nil }
+        let symbol = includePickupShapes && NFSSBodyFontRequest.isUprightSymbol(fields)
+        guard stockSelector || declaredPickup || extraShape || symbol || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
         // Decimal point spellings are intentionally not canonicalized.
@@ -1164,7 +1169,11 @@ extension EngineJob {
         }
     }
 
-    private func beginInterpretedPickup() throws {
+    private func beginInterpretedPickup(symbolRequest: NFSSBodyFontRequest? = nil) throws {
+        if let symbolRequest {
+            try checkUprightSymbolRequest(symbolRequest)
+            state.font.acquisitionAdjustmentPending = false
+        }
         if state.font.acquisitionAdjustmentPending {
             if let face = literalSmallCapsFace, literalPSNFSSField("shape", is: "sc") {
                 throw fail("Unsupported T1 \(face.name) small-caps shape adjustment")
@@ -1172,7 +1181,8 @@ extension EngineJob {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
         guard let request = try directBodyFontRequest(includePickupShapes: true),
-              request.fields[1] == "cmr" || request.declaredFace != nil || request.pickupShape != nil else {
+              symbolRequest?.key == request.key || (!NFSSBodyFontRequest.isUprightSymbol(request.fields) &&
+                  (request.fields[1] == "cmr" || request.declaredFace != nil || request.pickupShape != nil)) else {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
         if let face = request.smallCapsFace {
@@ -1280,6 +1290,12 @@ extension EngineJob {
         }
         if state.font.deferredBodySeries != nil {
             try beginBodySeriesAdjustment()
+            return true
+        }
+        if body, literalPSNFSSField("encoding", is: "U"),
+           let request = try directBodyFontRequest(includePickupShapes: true),
+           try shouldPickUpUprightSymbol(request) {
+            try beginInterpretedPickup(symbolRequest: request)
             return true
         }
         if changedPickup {
@@ -1428,7 +1444,7 @@ extension EngineJob {
         }
         try checkGlobalDefinitionsSupport(for: "selectfont")
         guard let acquisition = nfssBodyAcquisition, saved.count == acquisition.outerDepth,
-              case .textFont(let font)? = getMeaning(controlToken(acquisition.request.key)),
+              case .textFont(let font)? = getMeaning(controlToken(acquisition.selectedKey)),
               acquisition.stage == .pickup || acquisition.font == font,
               afterAssignmentToken == nil else {
             throw fail("An altered NFSS body acquisition continuation is unsupported")
@@ -1439,15 +1455,17 @@ extension EngineJob {
               request.key == acquisition.request.key else {
             throw fail("Changing the request after an NFSS body loader is unsupported")
         }
-        guard sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
-                          leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else {
+        if NFSSBodyFontRequest.isUprightSymbol(request.fields) {
+            try checkUprightSymbolSelection(acquisition, font: font)
+        } else if !sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
+                               leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) {
             throw fail("Changing the font key after an NFSS body loader is unsupported")
         }
         if acquisition.stage == .pickup {
             // An intervening let destroys ownership even when it restores
             // an equal selector. Do not promote that result to a native hit.
-            let symbol = TeXSymbol.control(request.key)
-            guard state.nativeNFSSFontCaches.contains(symbol), nfssFonts.body[request.key] == font,
+            let symbol = TeXSymbol.control(acquisition.selectedKey)
+            guard state.nativeNFSSFontCaches.contains(symbol), nfssFonts.body[acquisition.selectedKey] == font,
                   saved.allSatisfy({ $0.nativeNFSSFontCaches.contains(symbol) }) else {
                 throw fail("A redefined NFSS body font cache is unsupported: " + request.key)
             }
@@ -1614,7 +1632,7 @@ extension EngineJob {
         }
     }
 
-    private func recordBodyFontProvenance(_ symbol: TeXSymbol) {
+    func recordBodyFontProvenance(_ symbol: TeXSymbol) {
         state.nativeNFSSFontCaches.insert(symbol)
         for i in saved.indices { saved[i].nativeNFSSFontCaches.insert(symbol) }
     }
