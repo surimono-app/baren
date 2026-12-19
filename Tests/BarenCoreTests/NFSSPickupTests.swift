@@ -3221,6 +3221,75 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testContinuousMathPickupWithInstalledFontPackages() throws {
+        let base = try ReferenceTeX.current.distribution().appendingPathComponent("tex/latex")
+        var files: [String: String] = [:]
+        for path in ["base/article.cls", "base/size10.clo", "base/ts1enc.def", "base/fix-cm.sty", "type1cm/type1cm.sty"] {
+            let url = base.appendingPathComponent(path)
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw XCTSkip("The reference tree lacks \(path)")
+            }
+            files[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
+        }
+        for package in ["type1cm", "fix-cm"] {
+            func run(_ size: String) throws -> [String] {
+                var project = files
+                project["main.tex"] = #"""
+                \documentclass{article}\usepackage{\#(package)}\pagestyle{empty}
+                \makeatletter\begin{document}\#(size)\noindent $x^2$\let\savedpickup\pickup@font
+                \g@addto@macro\pickup@font{\begingroup
+                  \typeout{PU:\expandafter\fontname\font@name/\the\c@mv@normal}\endgroup}%
+                $\mathbf{X}$\let\pickup@font\savedpickup
+                \end{document}
+                """#
+                return try Baren.compile(entry: "main.tex", files: project, fontProfile: .computerModern,
+                                         engineProfile: .dvi).messages.filter { $0.hasPrefix("PU:") }
+            }
+            XCTAssertEqual(try run(""), ["PU:cmbx10/4", "PU:cmbx7/4", "PU:cmbx5/4"])
+            XCTAssertEqual(try run(#"\fontsize{10.95}{13}\selectfont"#),
+                           ["PU:cmbx10 at 10.95pt/4", "PU:cmbx8/4", "PU:cmbx6/4"])
+            // The real package uses 11, 7.69997 and 5.5 pt here. Do not
+            // silently replace these with the discrete math size table.
+            XCTAssertThrowsError(try run(#"\fontsize{11}{13}\selectfont"#)) {
+                XCTAssertTrue(String(describing: $0).contains("optical substitution"), "\($0)")
+            }
+        }
+    }
+
+    func testContinuousBoldMathAlphabetUsesEachDeclaredOpticalFace() throws {
+        let spec = "<-6>cmbx5<6-7>cmbx6<7-8>cmbx7<8-9>cmbx8<9-10>cmbx9<10-12>cmbx10<12->cmbx12"
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \DeclareFontShape{OT1}{cmr}{bx}{n}{\#(spec)}{}
+        \begin{document}
+        \noindent $x^2$\let\savedpickup\pickup@font
+        \g@addto@macro\pickup@font{\begingroup
+          \typeout{PU:\expandafter\fontname\font@name/\the\c@mv@normal}\endgroup}%
+        $\mathbf{X}_{\mathbf{Y}_{\mathbf{Z}}}$\let\pickup@font\savedpickup
+        \typeout{PU:after=\the\c@mv@normal}
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (size, faces) in [(10, ["cmbx10", "cmbx7", "cmbx5"]), (12, ["cmbx12", "cmbx8", "cmbx6"])] {
+                let input = source.replacingOccurrences(of: #"\noindent"#, with: #"\fontsize{\#(size)}{14}\selectfont\noindent"#)
+                let document = try compile(input, engineProfile: engine)
+                XCTAssertEqual(document.messages.filter { $0.hasPrefix("PU:") },
+                               faces.map { "PU:" + $0 + "/4" } + ["PU:after=5"])
+                XCTAssertEqual(document.pages.flatMap(\.runs).filter { ["X", "Y", "Z"].contains($0.text) }.map(\.texFont), faces)
+            }
+            for changed in [
+                source.replacingOccurrences(of: "cmbx7", with: "cmbx8"),
+                source.replacingOccurrences(of: #"{\#(spec)}{}"#, with: #"{\#(spec)}{\relax}"#),
+                source.replacingOccurrences(of: #"\begin{document}"#, with:
+                    #"\begin{document}\expandafter\let\csname OT1/cmr/bx/n\endcsname\relax"#)
+            ] {
+                XCTAssertThrowsError(try compile(changed, engineProfile: engine)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Changed bold math alphabet declaration"), "\(error)")
+                }
+            }
+        }
+    }
+
     func testNewBoldMathAlphabetRunsEachPickupBeforeAllocatingItsFamily() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter\newcount\picks
