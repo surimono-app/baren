@@ -159,6 +159,89 @@ final class ControlNameFragmentTests: XCTestCase {
         }
     }
 
+    func testLongLiteralReplacementsRetainCharactersWhileCopyingBoundedSlices() throws {
+        var word = chars(String(repeating: "x", count: 2051))
+        word[3] = token(.character(" ", 8), 4)
+        word[63] = token(.character("é", 12), 64)
+        word[63].spelling = .utf8Scalar
+        word[64] = token(.character("&", 4), 65)
+        for use in [EngineJob.ExpandedListUse.macroReplacement, .expandedText, .caseConversion] {
+            let fast = try prepared(word, args: [chars("unused")])
+            let flat = try prepared(word, args: [chars("unused")], index: false)
+            XCTAssertEqual(fast.frames.last?.literalExpansionCount, 64)
+            XCTAssertNil(flat.frames.last?.literalExpansionCount)
+            for job in [fast, flat] {
+                job.frames.insert(TeXFrame([token(.character("}", 2)), stop]), at: 0)
+                job.cancellationCheckAt = job.steps + 39
+            }
+            let before = fast.steps, prior = flat.steps
+            let actual = try fast.expandedListBody(use: use, balanced: true)
+            let expected = try flat.expandedListBody(use: use, balanced: true)
+            XCTAssertEqual(actual.map(\.symbol), expected.map(\.symbol))
+            XCTAssertEqual(actual.map(\.point), word.map(\.point))
+            XCTAssertEqual(actual[63].spelling, .utf8Scalar)
+            let saved = use == .caseConversion ? 0 : word.count - (word.count + 63) / 64
+            XCTAssertEqual(flat.steps - prior - (fast.steps - before), saved)
+            XCTAssertEqual(fast.cancellationCheckAt - fast.steps, flat.cancellationCheckAt - flat.steps)
+            XCTAssertEqual(try fast.raw()?.symbol, stop.symbol)
+        }
+    }
+
+    func testLongLiteralProofDoesNotTurnAReplacementIntoAControlName() throws {
+        for n in [64, 65, 8193] {
+            let text = String(repeating: "q", count: n)
+            let fast = try prepared(chars(text))
+            let flat = try prepared(chars(text), index: false)
+            for job in [fast, flat] {
+                job.frames.insert(TeXFrame([stop]), at: 0)
+                XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(text))
+            }
+            XCTAssertEqual(fast.point, flat.point)
+        }
+        let engine = try prepared(chars("ok"))
+        for n in [64, 65, 250_000, 250_001] {
+            let word = Array(repeating: token(.character("$", 3)), count: n)
+            let check = try engine.validateBody(word, parameters: 0, indexLiterals: true)
+            XCTAssertEqual(check.longLiteral, n == 65 || n == 250_000)
+        }
+        XCTAssertTrue(token(.character("^", 7)).isExpansionLiteral)
+        XCTAssertFalse(token(.active("~")).isExpansionLiteral)
+        XCTAssertFalse(token(.character("字", 16)).isExpansionLiteral)
+    }
+
+    func testLongExpansionProofIsBoundToTheValidatedBody() throws {
+        let word = chars(String(repeating: "x", count: 8193))
+        let job = try prepared(word)
+        var macro = TeXMacro(prefix: [], delimiters: [], body: word, optionalFirst: nil)
+        try macro.validateDefinition(in: job)
+        let original = macro
+        XCTAssertTrue(original.hasLongLiteralBody)
+        macro.body = TeXMacroBody([stop])
+        XCTAssertFalse(macro.hasLongLiteralBody)
+        XCTAssertTrue(original.hasLongLiteralBody)
+        let frame = try XCTUnwrap(job.frames.last)
+        frame.tokens = [token(.control("missing"))]
+        XCTAssertNil(frame.literalExpansionCount)
+        XCTAssertThrowsError(try job.expandedListBody(use: .macroReplacement, balanced: false))
+
+        var protected = word[0], alignment = word[0], frozen = word[0], read = word[0]
+        protected.protected = true
+        alignment.alignmentEnd = true
+        frozen.frozenRelax = true
+        read.alignmentRead = 1
+        for suffix in [[protected], [alignment], [frozen], [read], [stop], [marker, marker],
+                       [token(.character("}", 2))], [token(.character("{", 1))], [token(.loaderBoundary)]] {
+            macro.body = TeXMacroBody(word + suffix)
+            try macro.validateDefinition(in: job)
+            XCTAssertFalse(macro.hasLongLiteralBody)
+        }
+        let limit = try prepared(word)
+        limit.steps = EngineJob.baseStepLimit - 2
+        limit.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try limit.expandedListBody(use: .macroReplacement, balanced: false))
+        XCTAssertEqual(limit.frames.last?.cursor, 64)
+    }
+
     func testExpandedListStopsAtActualControlProtectionAndLoaderBoundaries() throws {
         let word = chars("alpha")
         var protected = token(.control("neverdefined"), 45)
