@@ -64,6 +64,12 @@ extension EngineJob {
 
     func readMathSpecial(_ token: TeXToken) throws -> DeferredMathOperation {
         let payload = try specialPayload(at: token)
+        if engineProfile != .pdfTeX, let color = try driverColorSpecial(payload, at: token.point) {
+            switch color {
+            case .push, .pushRGB, .pop: return .color(color)
+            default: throw fail("Only scoped colors are supported in math", at: token.point)
+            }
+        }
         switch try listSpecial(payload, in: .math, at: token.point) {
         case .positioned(.empty): return .emptySpecial
         case .positioned(.hyperref(let marker)): return .hyperref(marker)

@@ -8,6 +8,51 @@ final class ColorSpecialTests: XCTestCase {
             fontProfile: .computerModern, engineProfile: .pdfTeX)
     }
 
+    func testMathPaintsOnlyTheSelectedColorOperationsInShipoutOrder() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let red = profile == .pdfTeX ? #"\pdfcolorstack0 push{1 0 0 rg 1 0 0 RG}"# : #"\special{color push rgb 1 0 0}"#
+            let blue = profile == .pdfTeX ? #"\pdfcolorstack0 push{0 0 1 rg 0 0 1 RG}"# : #"\special{color push rgb 0 0 1}"#
+            let pop = profile == .pdfTeX ? #"\pdfcolorstack0 pop "# : #"\special{color pop}"#
+            func compile(_ body: String) throws -> PageDocument {
+                let main = #"""
+                \documentclass{baren}\pagestyle{empty}
+                \def\Red{\#(red)}\def\Blue{\#(blue)}\def\Pop{\#(pop)}
+                \begin{document}\noindent \#(body)\par\end{document}
+                """#
+                return try Baren.compile(entry: "main.tex", files: ["main.tex": main],
+                                         fontProfile: .computerModern, engineProfile: profile)
+            }
+            let nested = try compile(#"$\Red a{\Blue b\Pop}c\Pop$Z"#)
+            let runs = nested.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "abcZ")
+            XCTAssertEqual(runs.map(\.fillRGB), [0xff0000, 0x0000ff, 0xff0000, nil])
+            let copied = try compile(#"\setbox0=\hbox{$\Blue A$}\setbox1=\hbox{$\Red B\Pop$}\copy1\copy1 Z"#)
+            XCTAssertEqual(copied.pages.flatMap(\.runs).map(\.fillRGB), [0xff0000, 0xff0000, nil])
+            let choice = try compile(#"$\mathchoice{\Blue A}{\Red B\Pop}{\Pop C}{D}$Z"#)
+            XCTAssertEqual(choice.pages.flatMap(\.runs).map(\.text).joined(), "BZ")
+            XCTAssertEqual(choice.pages.flatMap(\.runs).map(\.fillRGB), [0xff0000, nil])
+            let fraction = try compile(#"$\Red{\Blue 1\Pop\over2}\Pop$Z"#)
+            XCTAssertEqual(fraction.pages.flatMap(\.runs).map(\.fillRGB), [0x0000ff, 0xff0000, nil])
+            XCTAssertEqual(fraction.pages.flatMap(\.rules).map(\.fillRGB), [0xff0000])
+            XCTAssertThrowsError(try compile(#"$\Pop A$"#))
+            // The driver's stack follows the shipped list, even across
+            // the formula boundary. It is not a TeX group assignment.
+            let across = try compile(#"$\Red A$B\Pop C"#)
+            XCTAssertEqual(across.pages.flatMap(\.runs).map(\.fillRGB), [0xff0000, 0xff0000, nil])
+            let empty = try compile(#"$\Red$B$\Pop$C"#)
+            XCTAssertEqual(empty.pages.flatMap(\.runs).map(\.fillRGB), [0xff0000, nil])
+            let script = try compile(#"$x^{\Red 2}\Pop$Z"#)
+            XCTAssertEqual(script.pages.flatMap(\.runs).map(\.fillRGB), [nil, 0xff0000, nil])
+            let radical = try compile(#"$\sqrt{\Red x\Pop}$Z"#)
+            XCTAssertEqual(radical.pages.flatMap(\.runs).map(\.fillRGB), [nil, 0xff0000, nil])
+            XCTAssertEqual(radical.pages.flatMap(\.rules).map(\.fillRGB), [nil])
+            let delimited = try compile(#"$\Red\left(x\right)\Pop$Z"#)
+            XCTAssertEqual(delimited.pages.flatMap(\.runs).map(\.fillRGB), [0xff0000, 0xff0000, 0xff0000, nil])
+            let invalid = profile == .pdfTeX ? #"\pdfcolorstack1 push{0 g 0 G}"# : #"\special{color push rgb 1 0 2}"#
+            XCTAssertThrowsError(try compile("$" + invalid + "A" + pop + "$"))
+        }
+    }
+
     func testShipoutLayersRequireIndependentColorScopes() throws {
         for profile in [BarenEngineProfile.pdfTeX, .dvi] {
             let push = profile == .pdfTeX ? #"\pdfcolorstack0 push{.7 g .7 G}"# : #"\special{color push gray .7}"#

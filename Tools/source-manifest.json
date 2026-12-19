@@ -1606,8 +1606,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDriverColors.swift",
-      "bytes": 5228,
-      "sha256": "2e8fbcac52f3ae39886f480119da4be72711be70e29e155a68532dea13b90f8d",
+      "bytes": 5276,
+      "sha256": "5e722f53cb1f731bb17bbb2096148bbc9cd72a4617464bc50eafe8e00ceffa8f",
       "mode": "100644"
     },
     {
@@ -2128,8 +2128,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 45223,
-      "sha256": "c55ba6dfe85e52f7f48d9450670af5a1eabc2190885582fe526dfd6d729f717f",
+      "bytes": 45525,
+      "sha256": "9aff12894eed0a8ed37de2526c33f7c7fad6bd605e893b4b1bc1f62cfc9178dc",
       "mode": "100644"
     },
     {
@@ -2410,8 +2410,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSpecials.swift",
-      "bytes": 6588,
-      "sha256": "a13576cde22456918281f0fba23fc78eaab5b37343df25db5338e23bcd96098a",
+      "bytes": 6893,
+      "sha256": "7974274c12c5c143d950d2258f68a1924d1e54d552f427bbd300f477fff5aa6b",
       "mode": "100644"
     },
     {
@@ -3010,14 +3010,14 @@
     },
     {
       "path": "Sources/BarenCore/MathLayout.swift",
-      "bytes": 27089,
-      "sha256": "6d17636bfbe501b135ba87bf39254b8308b26aec53f272df9ef8571655ccb4ba",
+      "bytes": 27280,
+      "sha256": "f583a1501e1d141e6f434892e8f6da5fdd61dda7b964af0b48b13270891f60f6",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/MathList.swift",
-      "bytes": 25229,
-      "sha256": "a32b0bc668d2d522be3f2fe53f0b2a562dfd7912c34e85fe09a37924defc3e2f",
+      "bytes": 25528,
+      "sha256": "a1d75730f575408836b9ddbca447fc534552e2a3e46f1bf192039967b68493ae",
       "mode": "100644"
     },
     {
@@ -6148,8 +6148,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ColorSpecialTests.swift",
-      "bytes": 10483,
-      "sha256": "b35a06e2bde98718b03e3fd13c8beb2a92438ba20b95f9098b4356104c5e23bd",
+      "bytes": 13771,
+      "sha256": "d31dc884c588a42dda9fe4f6e8649feb1b502622935950c80e3550cfd3a54839",
       "mode": "100644"
     },
     {

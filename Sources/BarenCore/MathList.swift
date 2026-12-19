@@ -65,9 +65,10 @@ enum DeferredMathOperation: Equatable, Sendable {
     indirect case hyperref(DVIHyperrefSpecial)
     indirect case paper(DVIPaperSpecial)
     indirect case view(DocumentViewSpecial)
+    indirect case color(DVIColorSpecial)
 
-    func rule(at x: Int64) -> MathRule {
-        var rule = MathRule(xSP: x, ySP: 0, widthSP: 0, heightSP: 0)
+    func append(to box: inout MathBox) {
+        var rule = MathRule(xSP: box.widthSP, ySP: 0, widthSP: 0, heightSP: 0)
         switch self {
         case .destination(let id): rule.rotationAnchorID = id
         case let .stream(id, savesPosition):
@@ -77,8 +78,13 @@ enum DeferredMathOperation: Equatable, Sendable {
         case .hyperref(let special): rule.dviHyperref = special
         case .paper(let paper): rule.dviPaper = paper
         case .view(let view): rule.documentView = view
+        case .color(let special):
+            // Colors follow the selected branch and the final paint
+            // order. They are neither glyphs nor zero-size rules.
+            box.paintOrder.append(special.paintStep)
+            return
         }
-        return rule
+        box.addRule(rule)
     }
 }
 
