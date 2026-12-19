@@ -119,11 +119,18 @@ extension EngineJob {
         }
         try registerFontIdentifier(font, named: identifier, explicit: true)
         assign(selector, .textFont(font), global: global)
-        if global, let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
-           selector == .control(acquisition.request.key) {
-            // Record provenance at the definition, not after package hooks
-            // have had a chance to reassign or shadow the selector.
-            try rememberExecutedBodyFontCache(acquisition.request.key, font: font)
+        if global, let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup {
+            // Record provenance at the definition, before package hooks
+            // can reassign or shadow either selector.
+            if selector == .control(acquisition.request.key) {
+                try rememberExecutedBodyFontCache(acquisition.request.key, font: font)
+            } else if let correction = acquisition.opticalSizeCorrection,
+                      selector == .control(correction.key),
+                      state.nativeNFSSFontCaches.contains(.control(acquisition.request.key)) {
+                guard font == correction.font else { throw fail("Changed EC optical-size correction") }
+                try rememberExecutedBodyFontCache(correction.key, font: font)
+                nfssBodyAcquisition?.opticalSizeCorrection = nil
+            }
         }
     }
 

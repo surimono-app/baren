@@ -91,6 +91,9 @@ struct NFSSBodyAcquisition {
     // closing group can immediately run aftergroup tokens before pickup
     // returns, and a live extractor can close and reopen the group itself.
     var hasRunPackedFontLoader = false
+    // A nearest-size definition emits a second global selector from
+    // do@subst@correction when the definition group closes.
+    var opticalSizeCorrection: (key: String, font: FontInstance)?
     var font: FontInstance?
     var newSubstitutionFont: FontInstance?
 }
@@ -768,8 +771,8 @@ extension EngineJob {
     }
 
     // Only the listed declarations can share the real
-    // pickup path. No arbitrary scale functions, substitutions, or setup.
-    private func declaredPickupFont(_ request: NFSSBodyFontRequest) -> FontInstance? {
+    // pickup path. Only the live extractor may run an EC size substitution.
+    private func declaredPickupFont(_ request: NFSSBodyFontRequest, live: Bool = false) -> FontInstance? {
         guard let face = request.declaredFace else { return nil }
         let descriptor = request.physicalKey.descriptor
         let sizeRule = face.sizeRule
@@ -781,7 +784,7 @@ extension EngineJob {
         }
         if case .ec(let ec) = face {
             let name = ec.rawValue + generatedFontSuffix(size)
-            guard ECTextFonts.names.contains(name), size == request.sizeSP else { return nil }
+            guard ECTextFonts.names.contains(name), live || size == request.sizeSP else { return nil }
             return FontInstance(name: name, size: size)
         }
         return FontInstance(name: String(expression), size: size)
@@ -857,7 +860,7 @@ extension EngineJob {
     }
 
     private func hasLoadedPickupShape(_ request: NFSSBodyFontRequest) throws -> Bool {
-        if request.declaredFace != nil { return declaredPickupFont(request) != nil }
+        if request.declaredFace != nil { return declaredPickupFont(request, live: true) != nil }
         let descriptor = request.fields.joined(separator: "/")
         // A native measurement without the matching TeX selector is not
         // enough to distinguish a cold load from a cache hit.
@@ -904,8 +907,9 @@ extension EngineJob {
             }
             try checkBodyFontExtractionHelpers()
         }
+        var correction: (key: String, font: FontInstance)?
         if let declared = request.declaredFace {
-            guard permitsDeclaredPickupContext, declaredPickupFont(request) != nil,
+            guard permitsDeclaredPickupContext, let font = declaredPickupFont(request, live: true),
                   try hasUnchangedBodyFontLoader() else {
                 throw fail("Unsupported declared T1 \(declared.family) pickup context or declaration")
             }
@@ -918,8 +922,21 @@ extension EngineJob {
                     state.nativeNFSSFontCaches.contains(.control(request.key)) else {
                 throw fail("Unproven cached selector during declared T1 \(declared.family) pickup: " + request.key)
             }
-            // Direct exact-size selection uses no fallback or substitution
-            // handlers, but it still runs the live pickup and definition.
+            if font.size != request.sizeSP {
+                // Keep the requested spelling in font@name. The kernel
+                // defines the design-size key separately, even on a hit
+                // for that other key. Do not synthesize a second load.
+                // The correction is executed, not bypassed. Packages may
+                // append code to observe which physical key was defined.
+                try checkOmittedBodyFontHelpers(["tryif@simple"])
+                let name = request.physicalKey.descriptor + "/" + nfssSizeString(font.size)
+                if !state.nativeNFSSFontCaches.contains(.control(request.key)) {
+                    guard nfssFonts.canRegister([request.key, name]) else {
+                        throw fail("NFSS body font instance limit exceeded")
+                    }
+                    correction = (name, font)
+                }
+            }
             try checkBodyFontExtractionHelpers()
             try checkOmittedBodyFontHelpers(["split@name", "@font@info"])
         }
@@ -939,6 +956,7 @@ extension EngineJob {
         publishBodyFontKey(controlToken(request.key))
         nfssBodyAcquisition = NFSSBodyAcquisition(request: request, outerDepth: saved.count,
             fontNameMeaning: getMeaning(controlToken("font@name"))!, conditionState: conditions, stage: .pickup)
+        nfssBodyAcquisition?.opticalSizeCorrection = correction
         // Even a cache hit must execute the live wrapper. Its own ifx
         // determines whether to run the grouped definition program.
         try push([controlToken("pickup@font"), controlToken("baren@nfssbodyselected")])
@@ -1156,7 +1174,10 @@ extension EngineJob {
                         throw fail("Unsupported T1 Times small-caps shape adjustment")
                     }
                 }
-                guard permitsDeclaredPickupContext, declaredPickupFont(request) == font,
+                guard acquisition.opticalSizeCorrection == nil else {
+                    throw fail("Missing EC optical-size correction: " + request.key)
+                }
+                guard permitsDeclaredPickupContext, declaredPickupFont(request, live: true) == font,
                       fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
                       nfssFonts.physical.allSatisfy({
                           $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
