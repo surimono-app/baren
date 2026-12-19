@@ -16,6 +16,38 @@ extension PackedVerticalNode {
 }
 
 extension EngineJob {
+    // A delimited text run in an hbox is used to test for ligatures.
+    // During expansion of an undelimited run, TeX may still be looking
+    // ahead for the next character. Never force a text boundary here.
+    private func isolatedBoxTextTail() throws -> Int? {
+        guard fontProfile == .computerModern, pending.isEmpty, !state.font.isNull,
+              let level = horizontalBoxGroups.keys.max(), level > (verticalBoxLevels.last?.group ?? 0),
+              !measuredGroups.keys.contains(where: { $0 > level }),
+              !groups.dropFirst(level).contains(where: { $0.kind == .discretionary }) else { return nil }
+        var boundary = false
+        var text: String?
+        for event in events.reversed() {
+            switch event {
+            case .textBoundary: boundary = true
+            case .text(let value, _) where boundary && text == nil:
+                text = value
+            case .beginHorizontalBox:
+                guard let text, text.utf8.allSatisfy({
+                    $0 == 39 || (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0)
+                }) else { return nil }
+                let size = state.dimensions["fontsize"] ?? 655_360
+                let face = try StockTextFace.select(state.font.face, at: size)
+                var tail: StockTextGlyph?
+                _ = try face.measure(text, at: size, tail: &tail)
+                guard let tail else { return nil }
+                if try face.rightBoundaryKernNode(after: tail.slot, at: size) != nil { return 12 }
+                return tail.text.unicodeScalars.count > 1 ? 7 : 0
+            default: return nil
+            }
+        }
+        return nil
+    }
+
     func lastNodeType() throws -> Int {
         // TeX expands a write in a temporary empty list, independently of
         // the node that caused the write or of the surrounding math list.
@@ -28,7 +60,8 @@ extension EngineJob {
             }
             return -1
         }
-        guard !inRestrictedHorizontalBox else {
+        if inRestrictedHorizontalBox {
+            if let type = try isolatedBoxTextTail() { return type }
             throw fail("Lastnodetype in horizontal mode is unsupported")
         }
         if isApplyingPageCounterActions { return -1 }

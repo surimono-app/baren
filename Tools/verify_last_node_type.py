@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare finite vertical lastnodetype observations with original pdfTeX."""
+"""Compare supported lastnodetype observations with original pdfTeX."""
 import argparse
 import json
 from pathlib import Path
@@ -10,7 +10,6 @@ from verify_expl_quarks import verify
 FIXTURES = ROOT / "Tests/Fixtures/last-node-type"
 BOUNDARIES = {
     "17-boundary-horizontal.tex": "Lastnodetype in horizontal or unmodeled vertical material is unsupported",
-    "18-boundary-hbox.tex": "Lastnodetype in horizontal mode is unsupported",
     "19-boundary-math.tex": "Lastnodetype in math mode is unsupported",
     "20-boundary-custom-output.tex": "Lastnodetype in the custom output page builder is unsupported",
 }
@@ -30,7 +29,8 @@ if __name__ == "__main__":
         scope="Finite vertical-list lastnodetype: boxes, rules, glue, kerns, penalties, marks, insertions, "
               "whatsits, group state, copy/consume/removal, empty paragraphs and page transitions. "
               "Paragraph marks and insertions retain their line and migration order; ordinary whatsits remain boxed. "
-              "Write expansion observes an empty list. Horizontal, math and custom-output "
+              "Write expansion observes an empty list. Also checks isolated hbox text. "
+              "Other horizontal, math and custom-output "
               "builder queries remain explicit boundaries.",
     )
     print(json.dumps(report, indent=2))
