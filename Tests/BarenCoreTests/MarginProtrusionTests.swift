@@ -1864,6 +1864,42 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testStockSmallCapsInsideCaseConvertedT1Marks() throws {
+        let source = #"""
+        \documentclass{article}\usepackage[T1]{fontenc}
+        \renewcommand{\rmdefault}{ppl}\pagestyle{empty}
+        \begin{document}
+        \rmfamily{\scshape \lpcode\font97=150 \lpcode\font65=200}\lpcode\font65=125 \rpcode\font46=200
+        \hsize=130pt \parindent=0pt \pdfprotrudechars=2
+        \noindent \MakeUppercase{A \textsc{bb} C.}\par
+        \noindent \MakeLowercase{A \textsc{bb} C.}\par
+        \noindent \MakeUppercase{\textsc{a}B}\par
+        \noindent \MakeLowercase{\textsc{a}B}\par
+        \makeatletter
+        \noindent \@@text@case@aux{upper}{}{A \textsc{bb} C.}\par
+        \makeatother
+        \pdfprotrudechars=0 \noindent X\par
+        \end{document}
+        """#
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try source.write(to: root.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let document = try Baren.compileProject(entry: "test.tex", root: root, maxPasses: 1,
+                                                    texmf: ReferenceTeX.current.distribution(),
+                                                    fontProfile: .computerModern, engineProfile: profile).document
+            let runs = document.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last?.xSP)
+            XCTAssertEqual(runs.compactMap(\.texSlot), [65, 66, 66, 67, 46, 97, 98, 98, 99, 46,
+                                                     65, 66, 97, 98, 65, 66, 66, 67, 46, 88])
+            let upper: [Int64] = [-81920, 591783, 1024975, 1622007, 2086655]
+            let lower: [Int64] = [0, 491520, 844095, 1360510, 1651486]
+            let atEdge: [Int64] = [-131072, 411559, -98304, 342096]
+            XCTAssertEqual(runs.map { $0.xSP - origin }, upper + lower + atEdge + upper + [0])
+        }
+    }
+
     func testUnverifiedCaseConversionDoesNotClaimNewTimesEdges() throws {
         let setup = #"\font\Times=ptmr8t \Times"#
         let keys = #"\lpcode\font223=175 \lpcode\font255=-499 \rpcode\font223=175"#
@@ -1886,6 +1922,9 @@ final class MarginProtrusionTests: XCTestCase {
                                             fontProfile: .computerModern, engineProfile: .dvi).document
         }
         for body in [
+            "\(setup) \(keys) \(#"\protected\def\textsc#1{#1}\pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{\textsc{A}}B\par"#)",
+            "\(setup) \(keys) \(#"\expandafter\def\csname l_text_case_exclude_arg_tl\endcsname{\textsc}\pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{A\textsc{A}}B\par"#)",
+            "\(setup) \(keys) \(#"\expandafter\def\csname textsc \endcsname#1{#1}\pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{\textsc{A}}B\par"#)",
             "\(setup) \(keys) \(#"\chardef\&=65 \pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{\&}A\par"#)",
             "\(setup) \(keys) \(#"\protected\def\&{A}\pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{\&}A\par"#)",
             "\(setup) \(keys) \(#"\pdfprotrudechars=1 \noindent%"#)\n\(macro)%\n\(#"A\par"#)",
@@ -1893,7 +1932,7 @@ final class MarginProtrusionTests: XCTestCase {
             "\(setup) \(#"\noindent"#)\n\(macro)\n\(lateKeys) A\(#"\par"#)",
             "\(setup) \(keys) \(#"\pdfprotrudechars=2 \noindent A.\par\newpage \pdfprotrudechars=0"#)\n\(macro)\n\(#"\noindent A\par"#)"
         ] {
-            XCTAssertThrowsError(try compile(body)) {
+            XCTAssertThrowsError(try compile(body), body) {
                 XCTAssertTrue(String(describing: $0).contains("test.tex:6:"), "\($0)")
                 XCTAssertTrue(String(describing: $0).contains("Times margin protrusion with LaTeX text case conversion"), "\($0)")
             }

@@ -142,11 +142,22 @@ extension EngineJob {
         guard supportsFontCharacterWidth, !tokens.isEmpty else { return }
         // ASCII case changes preserve the single-byte Cork slot mapping.
         // A heading may retain an explicit skip between number and text.
-        if tokens.allSatisfy({ token in
+        if try tokens.indices.allSatisfy({ index in
+            let token = tokens[index]
             switch token.symbol {
             case .character(let c, let cat):
                 return c.value < 128 && [1, 2, 10, 11, 12].contains(cat)
             case .control(let name):
+                // In section marks the robust public wrapper may have
+                // already expanded to its protected implementation.
+                // The body still passes through the ASCII check below.
+                if name == "textsc" || name == "textsc " {
+                    guard index + 1 < tokens.endIndex, tokens[index + 1].symbol.category == 1,
+                          !excludesCaseArgument(token),
+                          case .macro? = getMeaning(controlToken("textsc")),
+                          case .macro? = getMeaning(controlToken("textsc ")) else { return false }
+                    return try bodyFontHelperIsUnchanged("textsc") && bodyFontHelperIsUnchanged("textsc ")
+                }
                 // The kernel initializes these three escapes with chardef.
                 // Only accept the original ASCII slots, never a macro or
                 // a different character installed under the same name.
