@@ -65,7 +65,7 @@ struct RomanParagraphMargins {
     }
 
     static var unsupportedMaterial: BarenError {
-        BarenError("Margin protrusion requires ordinary unindented roman paragraph material")
+        BarenError("Margin protrusion requires ordinary roman paragraph material")
     }
 
     func arrange(using breaker: ParagraphLineBreaker, measure: Int64, precedingLines: Int,
@@ -94,16 +94,15 @@ struct RomanParagraphMargins {
                       !word.fragments.isEmpty &&
                       Self.supportsLineMaterial(word)
               }) else {
-            if expansion != nil { throw BarenError("Font expansion requires ordinary unindented paragraph material") }
+            if expansion != nil { throw BarenError("Font expansion requires ordinary paragraph material") }
             throw Self.unsupportedMaterial
         }
         var plain = settings
         plain.precedingLines = precedingLines
         let measure = paragraphParameters.paragraphMeasureSP ?? defaultMeasure
         let unsupported = BarenError(expansion == nil
-            ? "Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported"
+            ? "Margin protrusion with additional hyphenation points is unsupported"
             : "Font expansion with additional hyphenation points is unsupported")
-        guard plain.pretolerance >= 0 || expansion != nil else { throw unsupported }
         let segments = try paragraphBreaker.segments(for: words)
         let edges = try scoringEdges()
         let selected: ParagraphBreaks?
@@ -122,10 +121,11 @@ struct RomanParagraphMargins {
         if let selected { return (selected, edges) }
         // Defer pattern work until the first pass really fails. A new
         // discretionary invalidates both the word capacities and the edges.
-        guard let expansion, try unchangedByHyphenation?(words) == true else { throw unsupported }
+        guard try unchangedByHyphenation?(words) == true else { throw unsupported }
+        let scoring = paragraphParameters.expansionLevel > 1 ? expansion : nil
         let later = try TeXLineBreaker.laterPasses(segments, measureSP: measure, settings: plain,
-            expansion: paragraphParameters.expansionLevel > 1 ? expansion.capacities : nil,
-            stretchSteps: expansion.stretchSteps, shrinkSteps: expansion.shrinkSteps, scoringMargins: edges)
+            expansion: scoring?.capacities, stretchSteps: scoring?.stretchSteps ?? 0,
+            shrinkSteps: scoring?.shrinkSteps ?? 0, scoringMargins: edges)
         return (later, edges)
     }
 

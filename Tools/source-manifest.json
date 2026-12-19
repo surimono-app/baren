@@ -5543,13 +5543,13 @@
     {
       "path": "Sources/BarenCore/RomanMarginEdges.swift",
       "bytes": 4071,
-      "sha256": "bfd80e215574562eb01c3dc6d7405a2d88a240c0b34c732569562257a8a78f5e",
+      "sha256": "808534037392bfd8b4847186a7f4caa1fc5ae2a14b776b5fb0580810c02b1fa5",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/RomanParagraphMargins.swift",
-      "bytes": 12683,
-      "sha256": "44b5d148a0577c5e17aea10c63d62cefd745ef28e45541431406729d5739b5b3",
+      "bytes": 12578,
+      "sha256": "a36cc660b037cb5830a5d7debd8c82729ccdcde215ea9f415402fb89581235f5",
       "mode": "100644"
     },
     {
@@ -6736,8 +6736,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FontExpansionParameterTests.swift",
-      "bytes": 21171,
-      "sha256": "9e652c09751a1c3a4c527c17b58e1183af91a7f7d55ac39e7108a1140333f384",
+      "bytes": 21272,
+      "sha256": "8e6c231f87b8a4c6d121f419f2c4edb9d5fba1a1599b8503b5f77c36fb30691d",
       "mode": "100644"
     },
     {
@@ -7222,8 +7222,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 41316,
-      "sha256": "f04db70fd24ad944dc861516e757594e23962969f93e0b7be2f5a5740ed41c17",
+      "bytes": 42970,
+      "sha256": "54ce885f24c249ecea46f5337d8c36c076c659398a5d8fa32204e5245015e1b3",
       "mode": "100644"
     },
     {
@@ -23997,9 +23997,15 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/margin-protrusion/21-t1-indent.tex",
+      "bytes": 230,
+      "sha256": "fd1de2abf3f9c570ddcdbb6dc36612dc83504fb39250a933b9767d28639244b9",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/margin-protrusion/README.md",
-      "bytes": 1812,
-      "sha256": "165f97be3c76b3bcb12c0cb67c1db67ed0ddc51ab1dcf1e2c36e5c659e40523c",
+      "bytes": 1877,
+      "sha256": "e81c5e13eb7aa04fd5c98002e727274071c70a1b541beec6796fbb3d2b38c8b9",
       "mode": "100644"
     },
     {

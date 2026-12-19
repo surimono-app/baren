@@ -192,7 +192,7 @@ final class MarginProtrusionTests: XCTestCase {
         // exclude adjacent discardable breaks after a literal hyphen.
         for text in [#"A, \penalty50 B."#, #"A-\nobreak\ B."#, "A- B."] {
             XCTAssertThrowsError(try positions(text)) {
-                XCTAssertTrue(String(describing: $0).contains("ordinary unindented"), "\(text): \($0)")
+                XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\(text): \($0)")
             }
         }
     }
@@ -228,7 +228,7 @@ final class MarginProtrusionTests: XCTestCase {
                       #"\noindent\hfil\box8\hfil A\par"#,
                       #"\noindent\xleaders\hbox{A}\hfil\box8\par"#] {
             XCTAssertThrowsError(try positions(mixed)) {
-                XCTAssertTrue(String(describing: $0).contains("ordinary unindented"), "\(mixed): \($0)")
+                XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\(mixed): \($0)")
             }
         }
     }
@@ -651,15 +651,23 @@ final class MarginProtrusionTests: XCTestCase {
         XCTAssertEqual(oldFont.pages.first?.runs.first?.texSlot, 65)
     }
 
+    func testNonzeroIndentBoxStopsTheLeftEdgeSearch() throws {
+        // pdfTeX article: 15pt indent, no indent, then a 0pt indent box.
+        let doc = try compile("21-t1-indent")
+        XCTAssertEqual(rows(doc), [
+            [9_782_559, 10_255_727], [8_733_983, 9_207_151], [8_733_983, 9_207_151]
+        ])
+    }
+
     func testTimesProtrusionRetainsUnmodeledGeometryAndFontGuards() throws {
         let samples: [(String, String)] = [
             (#"\lpcode\font-1=9 \noindent A\par"#, "eight-bit character code"),
             (#"\rpcode\font256=9 \noindent A\par"#, "eight-bit character code"),
             (#"\font\Other=ptmr7t \lpcode\Other65=9 \noindent A\par"#, "font protrusion codes are supported"),
             (#"\font\Other=ptmb8t \lpcode\Other65=9 \noindent A\par"#, "font protrusion codes are supported"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \indent AB\par"#, "ordinary unindented"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{\kern0pt}{}{}A\par"#, "ordinary unindented"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent \'bA\par"#, "ordinary unindented"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \parindent=-3pt \indent AB\par"#, "ordinary roman"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{\kern0pt}{}{}A\par"#, "ordinary roman"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent \'bA\par"#, "ordinary roman"),
             (#"\lpcode\font141=100 \pdfprotrudechars=1 \noindent \char141 A\par"#, "Original PSNFSS virtual font has no glyph")
         ]
         for (body, expected) in samples {
@@ -684,21 +692,46 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testLaterPassesKeepProtrusionWhenTheWordsDoNotSplit() throws {
+        let cases: [(String, [[Int64]])] = [
+            (#"\pretolerance=-1 \noindent AB\par"#, [[-65_536, 425_985]]),
+            (#"\hsize=10pt \noindent AAAAA\par"#, [[-65_536, 425_985, 917_506, 1_409_027, 1_900_548]]),
+            (#"\hsize=20pt \emergencystretch=20pt \tolerance=100 \noindent A A A A A A\par"#,
+             [[-65_536, 819_199], [-65_536, 819_199], [-65_536, 644_438]]),
+            (#"\hsize=30pt \parindent=3pt \pretolerance=-1 \indent A A A A A A A A\par"#,
+             [[196_608, 835_583, 1_474_559], [-65_536, 704_512, 1_474_559], [-65_536, 644_438]])
+        ]
+        for (body, expected) in cases {
+            let source = #"""
+            \documentclass{probe}
+            \begin{document}
+            \noindent B\par
+            \lpcode\font65=100 \pdfprotrudechars=2
+            \#(body)
+            \end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "test.tex", files: ["test.tex": source,
+                                       "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\pagestyle{empty}"#],
+                                       maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi).document
+            let lines = rows(doc)
+            let left = try XCTUnwrap(lines.first?.first)
+            XCTAssertEqual(lines.dropFirst().map { $0.map { $0 - left } }, expected, body)
+        }
+    }
+
     func testUnsupportedProfilesAndMaterialAreNotSilentlyAccepted() throws {
         let boundary: [(String, String)] = [
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \pretolerance=-1 \noindent AB\par"#,
-             "with discretionary, emergency, or overfull line breaking"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \hsize=10pt \noindent AAAAA\par"#,
-             "with discretionary, emergency, or overfull line breaking"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \pretolerance=-1 \hsize=36pt \hyphenation{abc-def-ghi-jkl}\noindent A abcdefghijkl A\par"#,
+             "with additional hyphenation points"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{-}{C}{}B\par"#,
-             "requires ordinary unindented"),
+             "requires ordinary roman"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \setbox0=\vbox{\noindent AB\par\global\setbox1=\lastbox}\noindent\unhbox1\par"#,
              "Missing unpacked horizontal box material"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \font\foreign=cmtt10 \foreign \noindent AB\par"#,
              "unsupported margin protrusion edge in font cmtt10"),
             (#"\lpcode\font256=5 \noindent AB\par"#, "eight-bit character code"),
             (#"\advance\lpcode\font65 by 1 \noindent AB\par"#, "register"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=1 \noindent A\discretionary{-}{C}{}B\par"#, "requires ordinary unindented"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=1 \noindent A\discretionary{-}{C}{}B\par"#, "requires ordinary roman"),
             (#"\lpcode\font65=100 \pdfprotrudechars=1 \setbox0=\vbox{\noindent AB\par\global\setbox1=\lastbox}\noindent\unhcopy1\par"#,
              "Missing unpacked horizontal box material")
         ]
