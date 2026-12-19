@@ -877,17 +877,24 @@ final class EngineJob {
               nfssBodyAcquisition == nil, execution.available(before: inputBudget.stepLimit) > 0 else { return false }
         let close = frame.token(at: frame.cursor)
         guard close.symbol.category == 2, !close.alignmentEnd else { return false }
+        try consumeBatchTerminator(close, in: frame, after: copied)
+        return true
+    }
+
+    // The scanner has already consumed and charged the verified interior.
+    // A final token in the same frame may join that step if its ordinary
+    // read has room in both the polling interval and the execution budget.
+    func consumeBatchTerminator(_ token: TeXToken, in frame: TeXFrame, after copied: Int) throws {
         if execution.untilPoll == copied {
-            // Poll before advancing, at the ordinary closing-brace read.
+            // Poll at the ordinary terminator read, before advancing.
             execution.preservePollDistance(afterReading: copied)
             try spend()
             execution.combineOperandReads()
         } else {
             execution.preservePollDistance(afterReading: copied + 1)
         }
-        point = close.point
+        point = token.point
         frame.cursor += 1
-        return true
     }
 
     // Both an alphabetic constant and an unbraced macro parameter consume
@@ -2417,7 +2424,13 @@ final class EngineJob {
         let branchOrigin = point
         // A counted ifcase scan must still observe every top-level or.
         try returnEmptyTokenFrames()
-        let probe = try branchesToSkip == 0 ? startBranchProbe(stopAtElse: stopAtElse) : nil
+        let scan = try branchesToSkip == 0 ? startBranchScan(stopAtElse: stopAtElse) : .scan(nil)
+        let probe: BranchProbe?
+        switch scan {
+        case .scan(let observation): probe = observation
+        case .end: conditions.removeLast(); return
+        case .otherwise: conditions[conditions.count-1].branch = .elseBranch; return
+        }
         var remaining = branchesToSkip
         var nesting = 0
         while true {

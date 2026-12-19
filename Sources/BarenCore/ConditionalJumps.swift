@@ -65,6 +65,12 @@ struct BranchJump {
     let count: Int
 }
 
+enum BranchScan {
+    case scan(BranchProbe?)
+    case end
+    case otherwise
+}
+
 struct BranchProbe {
     let frame: TeXFrame
     let source: ConditionalEdges
@@ -94,13 +100,12 @@ extension EngineJob {
         return currentBranchMeanings()
     }
 
-    // On a hit, advance over the previously inspected interior only. Leave
-    // the terminating token, condition state and input boundaries to take().
-    // On a miss, only an ordinary scan can establish the length.
-    func startBranchProbe(stopAtElse: Bool) throws -> BranchProbe? {
+    // Only an ordinary scan can establish the interior length. On a hit
+    // the terminator still needs its own live meaning and input checks.
+    func startBranchScan(stopAtElse: Bool) throws -> BranchScan {
         guard !hasDefinedOuterMacro, alignmentAllowsBatchRead,
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
-              let source = frame.conditionalEdges else { return nil }
+              let source = frame.conditionalEdges else { return .scan(nil) }
         let start = frame.cursor
         let offset: Int, limit: Int
         var widths: UInt64 = 0
@@ -116,12 +121,12 @@ extension EngineJob {
             offset = start - frame.tokenCount
             limit = frame.tokenCount
         } else {
-            return nil
+            return .scan(nil)
         }
         // Inside an already indexed definition two interior tokens are
         // enough to replace repeated raw reads by a single cursor move.
-        // The terminator must be present and is always read separately.
-        guard start + 2 < limit else { return nil }
+        // The terminator must be in the same verified range.
+        guard start + 2 < limit else { return .scan(nil) }
         let key = BranchAddress(identifier: ObjectIdentifier(source), offset: offset,
                                 stopAtElse: stopAtElse, argumentWidths: widths,
                                 acquiringFont: nfssBodyAcquisition != nil)
@@ -143,14 +148,23 @@ extension EngineJob {
             }
             frame.cursor += jump.count
             point = frame.token(at: frame.cursor - 1).point
+            if jump.count < Self.cancellationInterval, nfssBodyAcquisition == nil,
+               execution.available(before: inputBudget.stepLimit) > 0 {
+                let last = frame.token(at: frame.cursor)
+                if !last.protected, !last.frozenRelax, !last.alignmentEnd, last.alignmentRead == 0,
+                   let name = primitiveName(last, skipped: true), name == "fi" || (name == "else" && stopAtElse) {
+                    try consumeBatchTerminator(last, in: frame, after: jump.count)
+                    return name == "fi" ? .end : .otherwise
+                }
+            }
             execution.preservePollDistance(afterReading: jump.count)
-            return nil
+            return .scan(nil)
         }
         // Stay bounded even for one-shot definitions. Do not flush a large
         // table during a scan. Existing keys can still refresh their stamp.
-        guard branchJumps.count < 8192 || branchJumps[key] != nil else { return nil }
+        guard branchJumps.count < 8192 || branchJumps[key] != nil else { return .scan(nil) }
         let meanings = currentBranchMeanings()
-        return BranchProbe(frame: frame, source: source, meanings: meanings, key: key, start: start, limit: limit)
+        return .scan(BranchProbe(frame: frame, source: source, meanings: meanings, key: key, start: start, limit: limit))
     }
 
     func rememberBranch(_ probe: BranchProbe?) {

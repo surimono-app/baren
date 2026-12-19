@@ -51,7 +51,7 @@ final class ConditionalJumpTests: XCTestCase {
         let fixed = try definition(other + [split, end], in: engine)
         for acquiring in [false, true] {
             if acquiring { startFontPickup(engine) }
-            for cost in [7, 2] {
+            for cost in [7, acquiring ? 2 : 1] {
                 try start(fixed, in: engine)
                 XCTAssertEqual(try skip(engine), cost)
                 XCTAssertEqual(engine.point, split.point)
@@ -153,11 +153,11 @@ final class ConditionalJumpTests: XCTestCase {
         XCTAssertEqual(engine.point, hidden.point)
     }
 
-    func testOnlyASecondScanCanJumpAndTheTerminatorStillUsesRaw() throws {
+    func testOnlyASecondScanCanJumpAndItChecksTheTerminator() throws {
         let engine = job()
         let inside = [token(.control("ifx")), split, end]
         let macro = try definition(other + inside + [split, end], in: engine)
-        for (stop, cost) in [(true, 10), (true, 2), (false, 11), (false, 2)] {
+        for (stop, cost) in [(true, 10), (true, 1), (false, 11), (false, 1)] {
             try start(macro, in: engine)
             engine.cancellationCheckAt = engine.steps + 3
             XCTAssertEqual(try skip(engine, stopAtElse: stop), cost)
@@ -178,7 +178,7 @@ final class ConditionalJumpTests: XCTestCase {
                     try start(macro, in: engine)
                     let before = engine.steps
                     engine.cancellationCheckAt = before + 2
-                    let expected = n >= 2 && no == 1 ? 2 : n + 1
+                    let expected = n >= 2 && no == 1 ? 1 : n + 1
                     XCTAssertEqual(try skip(engine), expected)
                     XCTAssertEqual(engine.branchJumps.count, n >= 2 ? 1 : 0)
                     // A hit advances n interior tokens plus one live terminator.
@@ -198,7 +198,7 @@ final class ConditionalJumpTests: XCTestCase {
         let engine = job()
         let target = token(.control("change"), 18)
         let macro = try definition([target, other[0], end] + other, in: engine)
-        for cost in [3, 2] {
+        for cost in [3, 1] {
             try start(macro, in: engine)
             XCTAssertEqual(try skip(engine), cost)
             XCTAssertEqual(engine.point, end.point)
@@ -217,7 +217,7 @@ final class ConditionalJumpTests: XCTestCase {
         let close = token(active, 12)
         let macro = try definition(other + [close, split, end, end], in: engine)
         engine.assign(active, .alias(.control("iftrue")), global: false)
-        for cost in [10, 2] {
+        for cost in [10, 1] {
             try start(macro, in: engine)
             XCTAssertEqual(try skip(engine), cost)
             XCTAssertTrue(engine.conditions.isEmpty)
@@ -250,7 +250,7 @@ final class ConditionalJumpTests: XCTestCase {
         XCTAssertEqual(try skip(engine), 1)
         engine.state = saved
         try start(macro, in: engine)
-        XCTAssertEqual(try skip(engine), 2)
+        XCTAssertEqual(try skip(engine), 1)
         try start(macro, in: engine)
         let frame = try XCTUnwrap(engine.frames.last)
         frame.tokens = [end] + other + [end]
@@ -290,7 +290,7 @@ final class ConditionalJumpTests: XCTestCase {
                 XCTAssertEqual(frame.conditionalArgumentWidths, UInt64(width))
                 engine.cancellationCheckAt = engine.steps + 3
                 let cost = try skip(engine)
-                if c == "a" { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+                if c == "a" { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
                 XCTAssertEqual(frame.cursor, 4 + 2 * width)
                 XCTAssertEqual(engine.point, split.point)
                 XCTAssertEqual(engine.cancellationCheckAt - engine.steps, EngineJob.cancellationInterval + 3 - frame.cursor)
@@ -318,7 +318,7 @@ final class ConditionalJumpTests: XCTestCase {
                 let frame = try invoke(macro, in: engine, values: [letters(i), letters(4 - i)])
                 XCTAssertEqual(frame.conditionalArgumentWidths, UInt64(i + (4 - i) * 128))
                 let cost = try skip(engine)
-                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
                 XCTAssertEqual(frame.cursor, i + 4)
                 XCTAssertEqual(engine.point, split.point)
                 XCTAssertEqual(engine.conditions.count, 1)
@@ -387,7 +387,7 @@ final class ConditionalJumpTests: XCTestCase {
             let frame = try invoke(macro, in: engine, values: [value])
             XCTAssertEqual(frame.conditionalArgumentWidths, 1)
             XCTAssertEqual(frame.conditionalMeanings == nil, i == 2)
-            XCTAssertEqual(try skip(engine), i == 0 ? 8 : 2)
+            XCTAssertEqual(try skip(engine), i == 0 ? 8 : 1)
             XCTAssertEqual(engine.point, split.point)
             XCTAssertEqual(try engine.raw()?.point, end.point)
         }
@@ -413,7 +413,7 @@ final class ConditionalJumpTests: XCTestCase {
             XCTAssertEqual(bound.conditionalArgumentWidths, 0)
             engine.state = saved
             try start(macro, in: engine, argument: [name])
-            XCTAssertEqual(try skip(engine), 2)
+            XCTAssertEqual(try skip(engine), 1)
             XCTAssertEqual(engine.point, split.point)
         }
     }
@@ -447,7 +447,7 @@ final class ConditionalJumpTests: XCTestCase {
         let warm = try invoke(macro, in: engine, values: [[value]])
         engine.assign(value.symbol, .countRegister(3), global: false)
         XCTAssertTrue(warm.conditionalMeanings === engine.state.branchMeanings)
-        XCTAssertEqual(try skip(engine), 2)
+        XCTAssertEqual(try skip(engine), 1)
         XCTAssertEqual(engine.point, split.point)
 
         for global in [false, true] {
@@ -458,7 +458,7 @@ final class ConditionalJumpTests: XCTestCase {
             if global { engine.assign(value.symbol, .alias(.control("fi")), global: true) }
             for _ in 0..<2 { try engine.endGroup(semi: false) }
             XCTAssertEqual(frame.conditionalMeanings === engine.state.branchMeanings, !global)
-            XCTAssertEqual(try skip(engine), global ? 7 : 2)
+            XCTAssertEqual(try skip(engine), global ? 7 : 1)
             XCTAssertEqual(engine.point, global ? value.point : split.point)
             XCTAssertEqual(engine.conditions.isEmpty, global)
         }
@@ -510,7 +510,7 @@ final class ConditionalJumpTests: XCTestCase {
                 XCTAssertEqual(frame.conditionalArgumentWidths, UInt64(width))
                 XCTAssertEqual(engine.expansion.allocated - before, frame.tokenCount)
                 let charge = try skip(engine)
-                if pass == 0 { XCTAssertGreaterThan(charge, 2) } else { XCTAssertEqual(charge, 2) }
+                if pass == 0 { XCTAssertGreaterThan(charge, 2) } else { XCTAssertEqual(charge, 1) }
                 XCTAssertEqual(engine.point, split.point)
                 XCTAssertEqual(frame.cursor, 7 + 81 * width)
                 XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
@@ -532,7 +532,7 @@ final class ConditionalJumpTests: XCTestCase {
             let frame = try invoke(escaped, in: engine, values: [letters(1)])
             XCTAssertEqual(frame.conditionalArgumentWidths, 1)
             let cost = try skip(engine)
-            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
             XCTAssertEqual(engine.point, split.point)
             XCTAssertEqual(frame.cursor, other.count + 65 + 2)
         }
@@ -559,7 +559,7 @@ final class ConditionalJumpTests: XCTestCase {
             let frame = try invoke(macro, in: engine, values: Array(repeating: [], count: 8) + [letters(64)])
             XCTAssertEqual(frame.conditionalArgumentWidths, 1 << 62)
             let cost = try skip(engine)
-            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
             XCTAssertEqual(frame.cursor, 71)
             frame.tokens = other
             XCTAssertEqual(frame.conditionalArgumentWidths, 0)
@@ -575,7 +575,7 @@ final class ConditionalJumpTests: XCTestCase {
         for pass in 0...1 {
             try start(macro, in: engine, argument: letters(1))
             let cost = try skip(engine)
-            if pass == 1 { XCTAssertEqual(cost, 2) }
+            if pass == 1 { XCTAssertEqual(cost, 1) }
             XCTAssertEqual(engine.point, split.point)
         }
         engine.assign(alias, .alias(.control("fi")), global: false)
@@ -603,7 +603,7 @@ final class ConditionalJumpTests: XCTestCase {
         let macro = try definition(other + [end] + first, in: engine, parameter: true)
         for value in [letters(2), letters(6), [], [split], letters(64)] {
             try start(macro, in: engine, argument: value)
-            XCTAssertEqual(try skip(engine), value.count == 2 ? 7 : 2)
+            XCTAssertEqual(try skip(engine), value.count == 2 ? 7 : 1)
             XCTAssertEqual(engine.point, end.point)
             XCTAssertEqual(engine.frames.last?.cursor, 7)
             XCTAssertEqual(engine.branchJumps.count, 1)
@@ -623,7 +623,7 @@ final class ConditionalJumpTests: XCTestCase {
             let literal = supplied[0].symbol != end.symbol
             XCTAssertEqual(frame.conditionalArgumentWidths, literal ? 1 : 0)
             let cost = try skip(engine)
-            if supplied[0].symbol == TeXSymbol.character("z", 11) { XCTAssertEqual(cost, 2) }
+            if supplied[0].symbol == TeXSymbol.character("z", 11) { XCTAssertEqual(cost, 1) }
             else { XCTAssertGreaterThan(cost, 2) }
             XCTAssertEqual(engine.point, literal ? split.point : end.point)
         }
@@ -638,7 +638,7 @@ final class ConditionalJumpTests: XCTestCase {
             try start(optional, in: engine, argument: letters(3))
             XCTAssertEqual(engine.frames.last?.conditionalArgumentWidths, 3)
             let cost = try skip(engine)
-            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
             XCTAssertEqual(engine.point, split.point)
         }
         optional.optionalFirst = [token(.control("relax")), end, token(.control("relax"))]
@@ -663,7 +663,7 @@ final class ConditionalJumpTests: XCTestCase {
                 XCTAssertEqual(frame.token(at: other.count).symbol, escaped.symbol)
                 XCTAssertEqual(frame.token(at: other.count + width + 1).point, escaped.point)
                 let cost = try skip(engine)
-                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
                 XCTAssertEqual(engine.point, split.point)
                 XCTAssertEqual(frame.cursor, other.count + 3 + 2 * width)
                 XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
@@ -686,7 +686,7 @@ final class ConditionalJumpTests: XCTestCase {
         for pass in 0...1 {
             let frame = try invoke(macro, in: engine, values: [[]])
             XCTAssertEqual(frame.conditionalArgumentWidths, 1 << 63)
-            XCTAssertEqual(try skip(engine), pass == 0 ? 7 : 2)
+            XCTAssertEqual(try skip(engine), pass == 0 ? 7 : 1)
             XCTAssertEqual(engine.point, split.point)
             XCTAssertEqual(try engine.raw()?.point, end.point)
         }
@@ -713,7 +713,7 @@ final class ConditionalJumpTests: XCTestCase {
                 let frame = try invoke(macro, in: engine, values: values)
                 XCTAssertEqual(frame.conditionalArgumentWidths, expected)
                 let cost = try skip(engine)
-                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
                 XCTAssertEqual(engine.point, split.point)
             }
         }
@@ -735,7 +735,7 @@ final class ConditionalJumpTests: XCTestCase {
             XCTAssertEqual(frame.conditionalArgumentWidths, 8 + (8 << 7))
             XCTAssertTrue(frame.conditionalMeanings === engine.state.branchMeanings)
             let cost = try skip(engine)
-            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
             XCTAssertEqual(engine.point, split.point)
         }
         for extra in [right + [inert], [inert, token(.active("!"))], [inert, end]] {
@@ -778,7 +778,7 @@ final class ConditionalJumpTests: XCTestCase {
             // Resume in the middle of the first occurrence of the argument.
             for _ in 0..<2 { _ = try engine.raw() }
             let cost = try skip(engine)
-            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 1) }
             XCTAssertEqual(frame.cursor, 17)
             XCTAssertEqual(engine.point, split.point)
             XCTAssertEqual(try engine.raw()?.symbol, arg[0].symbol)
@@ -790,10 +790,10 @@ final class ConditionalJumpTests: XCTestCase {
         let macro = try definition(other + [end] + first + other + [end], in: engine, parameter: true)
         for n in [0, 1, 200] {
             try start(macro, in: engine, argument: Array(repeating: split, count: n))
-            XCTAssertEqual(try skip(engine), n == 0 ? 7 : 2)
+            XCTAssertEqual(try skip(engine), n == 0 ? 7 : 1)
             for _ in 0..<n { XCTAssertEqual(try engine.raw()?.symbol, split.symbol) }
             _ = try engine.beginCondition(type: 0)
-            XCTAssertEqual(try skip(engine), n == 0 ? 7 : 2)
+            XCTAssertEqual(try skip(engine), n == 0 ? 7 : 1)
             XCTAssertTrue(engine.conditions.isEmpty)
         }
         for parameter in [true, false] {
@@ -811,7 +811,7 @@ final class ConditionalJumpTests: XCTestCase {
     func testCompletedInputFramesExposeTheSameSkipWithAndWithoutAJump() throws {
         let engine = job()
         let macro = try definition(other + [split, end], in: engine)
-        for cost in [9, 4] {
+        for cost in [9, 3] {
             try start(macro, in: engine)
             engine.frames.append(TeXFrame([]))
             engine.frames.append(TeXFrame([]))
@@ -864,6 +864,63 @@ final class ConditionalJumpTests: XCTestCase {
         }
     }
 
+    func testTerminalReadKeepsTheLiveAliasPollAndBudgetBoundaries() throws {
+        for boundary in [split, end] {
+            let engine = job()
+            let alias = token(.control("last"), 31)
+            engine.assign(alias.symbol, .alias(boundary.symbol), global: false)
+            let macro = try definition(other + [alias, end], in: engine)
+            try start(macro, in: engine)
+            XCTAssertEqual(try skip(engine), 7)
+            for distance in [1, 6, 7, 8] {
+                try start(macro, in: engine)
+                engine.cancellationCheckAt = engine.steps + distance
+                XCTAssertEqual(try skip(engine), 1)
+                XCTAssertEqual(engine.execution.untilPoll,
+                               distance - 7 + (distance <= 7 ? EngineJob.cancellationInterval : 0))
+                XCTAssertEqual(engine.point, alias.point)
+                XCTAssertEqual(engine.conditions.count, boundary.symbol == split.symbol ? 1 : 0)
+                XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
+            }
+
+            try start(macro, in: engine)
+            let observer = MathPickupProbe(depth: 0, conditions: 0)
+            try engine.observePickup(observer) {
+                XCTAssertEqual(try skip(engine), 1)
+            }
+            XCTAssertEqual(observer.controls, [.control("relax"), alias.symbol])
+            XCTAssertTrue(observer.ordinaryReads.isEmpty)
+            for room in [2, 1] {
+                engine.steps = 0
+                try start(macro, in: engine)
+                engine.steps = engine.inputBudget.stepLimit - room
+                engine.cancellationCheckAt = Int.max
+                XCTAssertThrowsError(try skip(engine)) {
+                    XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+                }
+                XCTAssertEqual(engine.steps, engine.inputBudget.stepLimit)
+                XCTAssertEqual(engine.frames.last?.cursor, room == 1 ? 0 : 6)
+                if room == 2 { XCTAssertEqual(engine.point, other.last?.point) }
+                XCTAssertEqual(engine.conditions.count, 1)
+            }
+        }
+    }
+
+    func testAFullPollIntervalAndAFlaggedTerminatorKeepTheSeparateRead() throws {
+        var flagged = end
+        flagged.protected = true
+        for (count, last) in [(EngineJob.cancellationInterval, end), (6, flagged)] {
+            let engine = job()
+            let macro = try definition(Array(repeating: other[0], count: count) + [last], in: engine)
+            try start(macro, in: engine)
+            XCTAssertEqual(try skip(engine), count + 1)
+            try start(macro, in: engine)
+            XCTAssertEqual(try skip(engine), 2)
+            XCTAssertEqual(engine.point, last.point)
+            XCTAssertTrue(engine.conditions.isEmpty)
+        }
+    }
+
     func testBoundedDistanceAndDeadlineBeforeJump() throws {
         let engine = job()
         let macro = try definition(Array(repeating: other[0], count: EngineJob.cancellationInterval) + [end], in: engine)
@@ -894,7 +951,7 @@ final class ConditionalJumpTests: XCTestCase {
         try start(macro, in: child)
         XCTAssertEqual(try skip(child), 8)
         try start(macro, in: child)
-        XCTAssertEqual(try skip(child), 2)
+        XCTAssertEqual(try skip(child), 1)
         engine.saved.append(engine.state)
         engine.assign(alias, .alias(.control("fi")), global: false)
         // Warm another address so the saved state's original jump remains.
@@ -908,14 +965,14 @@ final class ConditionalJumpTests: XCTestCase {
         XCTAssertEqual(try skip(engine), 7)
         XCTAssertTrue(engine.conditions.isEmpty)
         try start(macro, in: child)
-        XCTAssertEqual(try skip(child), 2)
+        XCTAssertEqual(try skip(child), 1)
         XCTAssertEqual(child.point, split.point)
     }
 
     func testOwnerUnwindsTheNestedScanBeforeReusingTheOuterTarget() throws {
         let engine = job()
         let macro = try definition(other + [token(.control("or")), end] + other + [split, end], in: engine)
-        for cost in [15, 4] {
+        for cost in [15, 2] {
             try start(macro, in: engine)
             _ = try engine.beginCondition(type: 17)
             let before = engine.steps
@@ -943,7 +1000,7 @@ final class ConditionalJumpTests: XCTestCase {
             XCTAssertEqual(try skip(engine), 7)
         }
         try start(first, in: engine)
-        XCTAssertEqual(try skip(engine), 2)
+        XCTAssertEqual(try skip(engine), 1)
         XCTAssertEqual(engine.branchJumps.count, 8192)
     }
 }
