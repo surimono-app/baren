@@ -1098,23 +1098,29 @@ final class TeXFrame {
         // operand lacks a complete proof, only the literal ends can be used.
         var widths: UInt64 = 0
         var meanings: BranchMeanings?
+        var remaining = 16
         for i in arguments.indices {
             let argument = arguments[i]
-            switch argument.count {
-            case 0: continue
-            case 1:
-                let token = argument[0]
-                if token.indexableASCII == nil {
+            if argument.isEmpty { continue }
+            guard argument.count <= 64 else { return }
+            if argument.count == 1 || literals.names[i + 1]?.utf8.count != argument.count {
+                // A short unindexed list may mix characters and inert controls.
+                // Bound the extra inspection per call, not per parameter.
+                if argument.count > 1 {
+                    guard argument.count <= remaining else { return }
+                    remaining -= argument.count
+                }
+                for token in argument where token.indexableASCII == nil {
                     guard let proof = controlProof(token), meanings == nil || meanings === proof else { return }
                     meanings = proof
                 }
-            case 2...64: guard literals.names[i + 1]?.utf8.count == argument.count else { return }
-            default: return
             }
             widths |= UInt64(argument.count) << (i * 7)
         }
         conditionalMeanings = meanings
-        conditionalArgumentWidths = widths
+        // Zero means unverified. The spare high bit uniquely denotes
+        // all-empty arguments on a replacement with a literal edge.
+        conditionalArgumentWidths = widths == 0 ? 1 << 63 : widths
     }
 
     // A nonnil proof certifies the entire immutable frame is balanced
