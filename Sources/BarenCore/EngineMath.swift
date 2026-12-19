@@ -300,6 +300,7 @@ extension EngineJob {
         var numberedBody: (source: String, left: Bool, glues: [ScannedMathGlue])?
         var scannedGlues: [ScannedMathGlue] = []
         var capturedBoxes: [MathBox] = []
+        var verticalBoxSource: String?
         var tabular: (box: StoredHorizontalBox, centered: Bool)?
         var deferredOperations: [DeferredMathOperation] = []
         var nestedLists = 0
@@ -442,6 +443,9 @@ extension EngineJob {
                 geometry.thickMuGlue = glue(.muParameter("thickmuskip"))
                 geometry.arrayFormats = arrayFormats
                 geometry.capturedBoxes = capturedBoxes
+                // The parser flattens captured boxes into math runs. Remember
+                // a sole vertical node, never infer it from the flattened ink.
+                geometry.isSoleVerticalBox = capturedBoxes.count == 1 && source == verticalBoxSource
                 geometry.discretionaries = discretionaries
                 geometry.scannedGlues = scannedGlues
                 geometry.deferredOperations = deferredOperations
@@ -614,6 +618,9 @@ extension EngineJob {
                 guard capturedBoxes.count < 4096 else { throw fail("Too many boxes in a formula") }
                 let kind = name == "vcenter" ? "\\barenvcenter " : "\\barenbox "
                 fragment = kind + String(capturedBoxes.count) + " "
+                if !shifted, capturedBoxes.isEmpty, captured.verticalList != nil {
+                    verticalBoxSource = fragment
+                }
                 var box = try layout.mathBox(captured)
                 let replacements = try copyStoredOperations(captured.writes, stored: storesBoxWrites)
                 box.remapDeferredOperations(replacements)
