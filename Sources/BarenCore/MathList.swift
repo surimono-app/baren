@@ -183,6 +183,7 @@ struct MathParser {
     static let atomClasses: [String: MathAtomClass] = ["mathord": .ordinary, "mathbin": .binary, "mathrel": .relation,
         "mathopen": .opening, "mathclose": .closing, "mathpunct": .punctuation, "mathinner": .inner]
     let bytes: [UInt8]
+    var hasLiteralQuotes = false
     var capturedBoxes: [MathBox] = []
     var discretionaries: [DiscretionaryLists] = []
     var arrayFormats: [MathArrayFormat] = []
@@ -518,10 +519,18 @@ struct MathParser {
             default: throw error("Unsupported math command: " + name)
             }
         }
-        guard isLetter(c) || (48...57).contains(c) || [33, 40, 41, 42, 43, 44, 45, 46, 47, 58, 59, 60, 61, 62, 63, 91, 93, 124].contains(c) else {
+        // Literal double quotes and grave accents are ordinary family-zero
+        // slots. Decode them like mathchar so the face supplies OT1 text
+        // and a pair of grave accents can form the opening ligature.
+        let quote = c == 34 || c == 96
+        guard isLetter(c) || (48...57).contains(c) || quote || [33, 40, 41, 42, 43, 44, 45, 46, 47, 58, 59, 60, 61, 62, 63, 91, 93, 124].contains(c) else {
             throw error("Expected an ASCII letter, digit, operator, delimiter, or fraction")
         }
         index += 1
+        if quote {
+            hasLiteralQuotes = true
+            return MathSymbol.decoded(Int(c))
+        }
         return .glyph(c)
     }
 }
