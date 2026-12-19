@@ -48,18 +48,20 @@ struct RomanParagraphMargins {
     }
 
     func arrange(using breaker: ParagraphLineBreaker, measure: Int64, precedingLines: Int,
-                 expansion: ParagraphFontExpansion? = nil)
+                 expansion: ParagraphFontExpansion? = nil,
+                 unchangedByHyphenation: (([ParagraphWord]) throws -> Bool)? = nil)
         throws -> (breaks: ParagraphBreaks, packing: [RomanMarginPacking]) {
         let (breaks, edges) = try selectBreaks(using: breaker, measure: measure, precedingLines: precedingLines,
-                                               expansion: expansion)
+                                               expansion: expansion, unchangedByHyphenation: unchangedByHyphenation)
         return (breaks, try pack(breaks.lines, edges: edges))
     }
 
     private func selectBreaks(using paragraphBreaker: ParagraphLineBreaker, measure defaultMeasure: Int64,
-                              precedingLines: Int, expansion: ParagraphFontExpansion?) throws -> (ParagraphBreaks, [LineScoringMargin]?) {
+                              precedingLines: Int, expansion: ParagraphFontExpansion?,
+                              unchangedByHyphenation: (([ParagraphWord]) throws -> Bool)?) throws -> (ParagraphBreaks, [LineScoringMargin]?) {
         let settings = paragraphParameters.lineSettings
         guard paragraphParameters.protrusionLevel > 0 || expansion != nil,
-              settings.shape.isEmpty, settings.hangingIndentSP == 0, settings.looseness == 0,
+              settings.shape.isEmpty, settings.looseness == 0,
               let first = words.first, !first.hasLeadingGap, first.additionalLeading.isEmpty,
               words.allSatisfy({ word in
                   // Literal hyphens leave an empty discretionary. Neither
@@ -84,12 +86,14 @@ struct RomanParagraphMargins {
         let measure = paragraphParameters.paragraphMeasureSP ?? defaultMeasure
         let unsupported = BarenError(expansion == nil
             ? "Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported"
-            : "Font expansion requires first-pass line breaking")
-        guard plain.pretolerance >= 0 else { throw unsupported }
+            : "Font expansion with additional hyphenation points is unsupported")
+        guard plain.pretolerance >= 0 || expansion != nil else { throw unsupported }
         let segments = try paragraphBreaker.segments(for: words)
         let edges = try scoringEdges()
         let selected: ParagraphBreaks?
-        if let expansion, paragraphParameters.expansionLevel > 1 {
+        if plain.pretolerance < 0 {
+            selected = nil
+        } else if let expansion, paragraphParameters.expansionLevel > 1 {
             selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain,
                 expansion: expansion.capacities, stretchSteps: expansion.stretchSteps,
                 shrinkSteps: expansion.shrinkSteps, scoringMargins: edges)
@@ -100,13 +104,13 @@ struct RomanParagraphMargins {
             selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain)
         }
         if let selected { return (selected, edges) }
-        // A single initial word with no leading glue or discretionary
-        // has no alternative breakpoint in the second pass. Its one
-        // forced final line is still packed with the physical rates.
-        if expansion != nil, words.count == 1, words[0].discretionary == nil {
-            return (try TeXLineBreaker.breakLines(segments, measureSP: measure, settings: plain), edges)
-        }
-        throw unsupported
+        // Defer pattern work until the first pass really fails. A new
+        // discretionary invalidates both the word capacities and the edges.
+        guard let expansion, try unchangedByHyphenation?(words) == true else { throw unsupported }
+        let later = try TeXLineBreaker.laterPasses(segments, measureSP: measure, settings: plain,
+            expansion: paragraphParameters.expansionLevel > 1 ? expansion.capacities : nil,
+            stretchSteps: expansion.stretchSteps, shrinkSteps: expansion.shrinkSteps, scoringMargins: edges)
+        return (later, edges)
     }
 
     private var protruding: Bool {
