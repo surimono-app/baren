@@ -141,13 +141,18 @@ extension EngineJob {
         else if mathFonts.alphabets.faces[name] != nil {
             // Installing an independent alphabet also picks three fonts,
             // even if the surrounding math size is already active.
-            try checkOmittedBodyFontHelpers(["pickup@font", "define@newfont"])
-            // The first activation of each version forwards the argument
-            // when an old-style declaration has replaced the group opener.
-            if document, try !hasKernelMeaning(controlToken("math@bgroup"), named: "math@bgroup") {
-                forwarded = try argument(allowParagraph: false)
+            let pickup = try scopedFontPickup()
+            try checkOmittedBodyFontHelpers(pickup == nil ? ["pickup@font", "define@newfont"] : ["define@newfont"])
+            // select@group scans its fourth argument before pickup can
+            // change category codes. Only the ordinary opener rebraces it.
+            if document {
+                let grouped = try hasKernelMeaning(controlToken("math@bgroup"), named: "math@bgroup")
+                if pickup != nil || !grouped {
+                    let tokens = try argument(allowParagraph: false)
+                    forwarded = grouped ? braceKeyArgument(tokens) : tokens
+                }
             }
-            index = try allocateVersionAlphabet(name)
+            index = try allocateVersionAlphabet(name, pickup: pickup)
             // The first use can allocate a family after the size hook ran.
             // Install its three names immediately, before scanning the body.
             if engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern,
