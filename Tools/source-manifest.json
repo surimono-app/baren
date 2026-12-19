@@ -2932,8 +2932,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 404745,
-      "sha256": "ef7ed1d1fc732e4ef85825d9b9dfb084f0fb47452dbdc2c7aa12dc769ef59d3a",
+      "bytes": 404254,
+      "sha256": "0776f30fe824f98bf4f642f6e505dc0bdce5617a4ed5aa0dc4741442460c155e",
       "mode": "100644"
     },
     {
@@ -3070,8 +3070,8 @@
     },
     {
       "path": "Sources/BarenCore/NativeColumnMaterial.swift",
-      "bytes": 14018,
-      "sha256": "9409844ffbed2fe813d117b93f6da372e83dc21ce14407eae0f1f57e6ceb94c0",
+      "bytes": 14698,
+      "sha256": "de0e81e1ec089b9064e128b07d9ee3ff198af67afa79b0bdecc98e884700d0a0",
       "mode": "100644"
     },
     {
@@ -6094,8 +6094,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/CarriedColumnPlacementTests.swift",
-      "bytes": 12500,
-      "sha256": "bad9d8731727b7a10b2a33f51b0101c01b78ff25d09516e2e43aa7ee3d783efb",
+      "bytes": 13113,
+      "sha256": "f042f824642551c073c8f4a7249b8275493389b441a4e9e5f32f9aa82e55ed6e",
       "mode": "100644"
     },
     {
@@ -7342,8 +7342,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/LegacyClassFloatTests.swift",
-      "bytes": 50246,
-      "sha256": "5212f5862237edb5b39a944b3d89cbc94db3866e6799ee7a36784c65efb26a02",
+      "bytes": 51468,
+      "sha256": "45976186a05617e5b47eb3bbf80b06e6dcb26e7fb1f86bfa4e4d6872e286410d",
       "mode": "100644"
     },
     {
