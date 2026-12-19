@@ -19,6 +19,29 @@ struct RomanParagraphMargins {
     let firstLaTeXCaseConversionForTimes: EngineDiagnostic?
     let observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
 
+    /// A nested title may consist entirely of vertical boxes. No glyph
+    /// in those lists can become a protrusion edge of the parent line.
+    static func onlyVerticalBoxes(_ words: [ParagraphWord]) -> Bool {
+        var hasVerticalBox = false
+        for word in words {
+            guard word.discretionary == nil, word.hyphenAtBreak == nil, !word.isAutomaticHyphen,
+                  !word.packedSpans.isEmpty else { return false }
+            var index = 0
+            while index < word.fragments.count {
+                if let span = word.packedSpans[index] {
+                    guard span.count > 0, span.count <= word.fragments.count - index else { return false }
+                    if span.isVertical { hasVerticalBox = true }
+                    else if span.raw?.fragments.isEmpty != true { return false }
+                    index += span.count
+                } else {
+                    guard word.fragments[index].paragraphIndent else { return false }
+                    index += 1
+                }
+            }
+        }
+        return hasVerticalBox
+    }
+
     static var unsupportedMaterial: BarenError {
         BarenError("Margin protrusion requires ordinary unindented roman paragraph material")
     }

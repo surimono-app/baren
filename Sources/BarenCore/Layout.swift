@@ -1655,7 +1655,8 @@ struct ParagraphLayout {
                 let runningRules = word.packedSpans[firstFragment]?.runningRules ?? [:]
                 recordPackedSpan(from: firstFragment, height: height, depth: depth,
                                  raw: rawStoredBoxes[part.material]?.remappingWrites(part.writes), material: part.material,
-                                 boxHeight: part.height, boxDepth: part.depth, shift: part.lastboxShift, runningRules: runningRules)
+                                 boxHeight: part.height, boxDepth: part.depth, shift: part.lastboxShift, runningRules: runningRules,
+                                 isVertical: part.snapshot?.box.verticalList != nil)
             } else {
                 recordPackedSpan(from: firstFragment, height: height, depth: depth)
             }
@@ -1720,7 +1721,7 @@ struct ParagraphLayout {
             }
             let runningRules = content.packedSpans[0].flatMap { $0.count == content.fragments.count ? $0.runningRules : nil } ?? [:]
             recordPackedSpan(from: firstFragment, height: height, depth: depth, raw: rawStoredBoxes[id]?.remappingWrites(writes),
-                             material: id, runningRules: runningRules)
+                             material: id, runningRules: runningRules, isVertical: snapshot?.box.verticalList != nil)
             recordPackedDiscretionaryNode(from: firstFragment)
             word.height = max(word.height, height)
             word.depth = max(word.depth, depth)
@@ -4110,13 +4111,13 @@ struct ParagraphLayout {
     private mutating func recordPackedSpan(from start: Int, height: Int64, depth: Int64, raw: ParagraphWord? = nil, material: Int? = nil,
                                           boxHeight: Int64? = nil, boxDepth: Int64? = nil, shift: Int64 = 0,
                                           runningRules: [Int: (height: Int64?, depth: Int64?)] = [:],
-                                          isDiscretionaryReplacement: Bool = false) {
+                                          isDiscretionaryReplacement: Bool = false, isVertical: Bool = false) {
         let count = word.fragments.count - start
         guard count > 0 else { return }
         word.packedSpans[start] = ParagraphWord.PackedSpan(
             count: count, height: height, depth: depth, raw: raw, material: material,
             boxHeight: boxHeight, boxDepth: boxDepth, shift: shift, runningRules: runningRules,
-            isDiscretionaryReplacement: isDiscretionaryReplacement)
+            isDiscretionaryReplacement: isDiscretionaryReplacement, isVertical: isVertical)
         word.boxNestingDepth = max(word.boxNestingDepth, (raw?.boxNestingDepth ?? 0) + 1)
     }
 
@@ -4148,7 +4149,8 @@ struct ParagraphLayout {
             }
             content.packedSpans[0] = ParagraphWord.PackedSpan(
                 count: content.fragments.count, height: content.height, depth: content.depth, raw: raw,
-                material: material, boxHeight: nil, boxDepth: nil, shift: 0, runningRules: span.runningRules)
+                material: material, boxHeight: nil, boxDepth: nil, shift: 0, runningRules: span.runningRules,
+                isVertical: span.isVertical)
         } else if last.paragraphIndent {
             start = word.fragments.count - 1
             raw = ParagraphWord()
@@ -4196,7 +4198,7 @@ struct ParagraphLayout {
                     }
                     recordPackedSpan(from: first, height: span.height, depth: span.depth, raw: span.raw?.remappingWrites(writes), material: span.material,
                                      boxHeight: span.boxHeight, boxDepth: span.boxDepth, shift: span.shift, runningRules: span.runningRules,
-                                     isDiscretionaryReplacement: span.isDiscretionaryReplacement)
+                                     isDiscretionaryReplacement: span.isDiscretionaryReplacement, isVertical: span.isVertical)
                     word.height = max(word.height, span.height)
                     word.depth = max(word.depth, span.depth)
                     lastHorizontalGlue = nil
@@ -5471,7 +5473,8 @@ struct ParagraphLayout {
         // With no stored codes, the normal breaker applies at any level.
         // An outer box reaches this painter as one object, not a new
         // paragraph. Its line margins have already been applied.
-        if !flushingOuterVerticalBox, paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty {
+        if !flushingOuterVerticalBox, paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty,
+           !RomanParagraphMargins.onlyVerticalBoxes(words) {
             guard !beforeDisplay, !centered, measuredBoxDepth == 0,
                   enclosingLayouts.isEmpty || packedParagraph != nil, openFloat == nil, capturingColumnHeading == nil else {
                 throw RomanParagraphMargins.unsupportedMaterial

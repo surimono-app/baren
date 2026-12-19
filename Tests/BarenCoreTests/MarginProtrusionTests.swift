@@ -197,6 +197,40 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testProtrusionDoesNotDescendIntoVerticalBoxes() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        func positions(_ body: String, top: Bool = false) throws -> [[Int64]] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\test=cmss12 at12pt \test
+            \hsize=30pt \spaceskip=3pt plus 30pt minus 2pt \parfillskip=0pt \parindent=0pt
+            \lpcode\font65=101 \rpcode\font46=202 \pdfprotrudechars=2
+            \setbox8=\#(top ? #"\vtop"# : #"\vbox"#){\noindent A B.\par}
+            \setbox9=\#(top ? #"\vtop"# : #"\vbox"#){\hsize=40pt \#(body)}\box9
+            \pdfprotrudechars=0 \noindent A B.\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let lines = rows(doc)
+            let origin = try XCTUnwrap(lines.last?.first)
+            return lines.dropLast().map { $0.map { $0 - origin } }
+        }
+        let adjusted: [Int64] = [-77774, 1396645, 1907728]
+        XCTAssertEqual(try positions(#"\noindent\copy8\par\noindent\box8\par"#), [adjusted, adjusted])
+        XCTAssertEqual(try positions(#"\noindent\hbox{}\nobreak\box8\par"#), [adjusted])
+        XCTAssertEqual(try positions(#"\parindent=4pt \leavevmode\box8\par"#), [adjusted.map { $0 + 4*65536 }])
+        for top in [false, true] {
+            XCTAssertEqual(try positions(#"\setbox7=\hbox{\box8}\noindent\unhbox7\par"#, top: top), [adjusted])
+            XCTAssertEqual(try positions(#"\noindent\box8\setbox7=\lastbox\box7\par"#, top: top), [adjusted])
+        }
+        for mixed in [#"\noindent\hbox{A}\box8\par"#, #"\noindent\box8 A\par"#] {
+            XCTAssertThrowsError(try positions(mixed)) {
+                XCTAssertTrue(String(describing: $0).contains("ordinary unindented"), "\(mixed): \($0)")
+            }
+        }
+    }
+
     func testLevelOneDoesNotChangeTheLineBreakSelection() throws {
         let doc = try compile("03-breaks")
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MT:") }, ["MT:lines-0=3", "MT:lines-1=3"])
