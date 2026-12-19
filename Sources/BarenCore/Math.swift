@@ -29,6 +29,7 @@ public struct MathRule: Sendable, Equatable {
     public let widthSP: Int64
     public let heightSP: Int64
     var pgf: PGFSpecial? = nil
+    var centeredScaleMarker = false
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
     var dviEmptySpecial: DVIEmptySpecial? = nil
@@ -65,6 +66,36 @@ public struct MathBox: Sendable, Equatable {
         self.descentSP = descentSP
         self.runs = runs
         paintOrder = runs.indices.map { PaintStep(kind: "run", index: $0) }
+    }
+
+    // Recognize only a complete driver scale around one fixed symbol.
+    // Keep the markers in paint order: the page driver still owns the
+    // transform, including its origin and the matching restore.
+    var isScaledSymbol: Bool {
+        guard runs.count == 1, let glyph = runs.first, glyph.texSlot != nil,
+              let font = glyph.texFont, !FontProtrusionCode.supports(font),
+              font.hasPrefix("cmmi") || font.hasPrefix("cmsy") || font.hasPrefix("cmex"),
+              inlineGlues.isEmpty, !startsWithGlue, rules.count == 2 || rules.count == 3,
+              paintOrder.count == rules.count + 1 else { return false }
+        var operations: [GraphicsTransformSpecial.Body] = []
+        for (index, step) in paintOrder.enumerated() {
+            if index == rules.count - 1 {
+                guard step.kind == "run", step.index == 0 else { return false }
+            } else {
+                guard step.kind == "rule", step.index == operations.count else { return false }
+                let rule = rules[step.index]
+                guard rule.widthSP == 0, rule.heightSP == 0,
+                      case .pageTransform(let operation)? = rule.pgf?.body else { return false }
+                operations.append(operation.body)
+            }
+        }
+        if operations.count == 2, case .beginScale(let scale) = operations[0] {
+            return operations[1] == .endScale(scale)
+        }
+        if operations.count == 3, operations[0] == .pdfSave, case .scaleMatrix = operations[1] {
+            return operations[2] == .end
+        }
+        return false
     }
 
     // These marks move with the ink through glue adjustment, scripts,
@@ -217,6 +248,15 @@ struct InlineMathEdges: Sendable {
         return box.runs.allSatisfy { $0.packedSmallCaps }
     }
 
+    private static func isCenteredSymbol(_ item: MathItem) -> Bool {
+        switch item {
+        case .packed(let box, true): return box.isScaledSymbol
+        case .classed(_, let body): return isCenteredSymbol(body)
+        case .group(let items) where items.count == 1: return isCenteredSymbol(items[0])
+        default: return false
+        }
+    }
+
     private static func groupEdges(_ items: ArraySlice<MathItem>) -> Self? {
         guard !items.isEmpty else { return nil }
         var row = Self()
@@ -259,7 +299,7 @@ struct InlineMathEdges: Sendable {
             return Self(left: nucleus.left, right: script.right)
         case .packed where isPackedSmallCaps(atom):
             return Self()
-        case .packed where isFixedMathGlyph(atom):
+        case .packed where isFixedMathGlyph(atom) || isCenteredSymbol(atom):
             return Self(left: false, right: false)
         case .choice(let choices):
             // An unexpanded choice inside a group may see a different
@@ -267,7 +307,9 @@ struct InlineMathEdges: Sendable {
             if choices.count == 4, choices.allSatisfy({ $0.count == 1 && isPackedSmallCaps($0[0]) }) {
                 return Self()
             }
-            guard choices.count == 4, choices.allSatisfy({ $0.count == 1 && isFixedMathGlyph($0[0]) }) else { return nil }
+            guard choices.count == 4, choices.allSatisfy({
+                $0.count == 1 && (isFixedMathGlyph($0[0]) || isCenteredSymbol($0[0]))
+            }) else { return nil }
             return Self(left: false, right: false)
         case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
             return Self(left: false, right: false)

@@ -23,7 +23,7 @@ extension Fragment {
     var fixedInlineMath: MathBox? {
         guard isInlineMathBoundary, let formula, formula.surround == 0,
               formula.closingSurround == 0, !formula.discardableTail,
-              formula.box.rules.allSatisfy({ $0.widthSP > 0 && $0.heightSP > 0 }),
+              formula.box.rules.allSatisfy({ $0.centeredScaleMarker || ($0.widthSP > 0 && $0.heightSP > 0) }),
               let run = formula.box.runs.first,
               formula.box.runs.allSatisfy({ $0.texFont != nil && $0.texSlot != nil }) else { return nil }
         if inlineMathEdges == nil {
