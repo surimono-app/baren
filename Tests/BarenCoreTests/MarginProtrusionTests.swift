@@ -206,6 +206,72 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testKernsBesideGlueMoveOnlyUnbrokenText() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        func run(_ separator: String, narrow: Bool, expand: Bool) throws -> [Int64] {
+            let measure = narrow ? #"\hsize=10pt \rightskip=0pt plus 1fil"# : #"\hsize=15pt"#
+            let expansion = expand ? #"\pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2"# : ""
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \#(measure) \parindent=0pt \spaceskip=3pt plus 4pt minus 1pt
+            \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2 \#(expansion)\relax
+            \noindent A.\#(separator)A. A. A.\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last?.xSP)
+            let letters = runs.filter { $0.text == "A" }
+            XCTAssertEqual(Set(letters.map(\.ySP)).count, narrow ? 4 : 2, separator)
+            return letters.map { $0.xSP - origin }
+        }
+        // LaTeX DVI offsets, with and without shrink at the chosen break.
+        for (separator, plain, expanded) in [
+            (#"\hskip4pt\kern-0.36pt "#, 830197, 816726),
+            (#"\kern0pt\hskip2.5pt "#, 755486, 742015)
+        ] as [(String, Int64, Int64)] {
+            XCTAssertEqual(try run(separator, narrow: false, expand: false), [-81920, plain, -81920, 722718])
+            XCTAssertEqual(try run(separator, narrow: false, expand: true), [-81920, expanded, -81920, 709247])
+            XCTAssertEqual(try run(separator, narrow: true, expand: true), Array(repeating: -81920, count: 4))
+        }
+        XCTAssertEqual(try run(#"\kern0pt\hskip2pt\unskip "#, narrow: false, expand: true),
+                       [-81920, 578175, -81920, 709247])
+        XCTAssertThrowsError(try run(#"\kern1pt\hskip2.5pt "#, narrow: false, expand: true)) {
+            XCTAssertTrue(String(describing: $0).contains("ordinary paragraph material"), String(describing: $0))
+        }
+    }
+
+    func testFiniteStretchExposesTheLastKernKeptBeforeABreak() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        func run(_ separator: String) throws -> [Int64] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \hsize=25pt \parindent=0pt \spaceskip=3pt plus 15pt minus 1pt
+            \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+            \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2
+            \noindent A A.\#(separator)A A.\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last?.xSP)
+            return runs.filter { $0.text == "A" }.map { $0.xSP - origin }
+        }
+        // The first 1pt kern survives the break and prevents the
+        // preceding period from protruding. The second kern disappears.
+        XCTAssertEqual(try run(#"\kern1pt\kern0pt\hskip2pt "#), [-81920, 885827, -81920, 606209])
+        for separator in [#"\hskip4pt\kern-.36pt "#, #"\kern0pt\hskip2.5pt "#] {
+            XCTAssertEqual(try run(separator), [-81920, 1082435, -81920, 606209])
+        }
+        XCTAssertThrowsError(try run(#"\hskip4pt\kern1pt\penalty0 "#)) {
+            XCTAssertTrue(String(describing: $0).contains("ordinary roman paragraph material"), String(describing: $0))
+        }
+    }
+
     func testForcedBreakKeepsOnlyTheExposedMarginGlyphs() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
         // Offsets in the LaTeX DVI. The fill leaves the space at its
