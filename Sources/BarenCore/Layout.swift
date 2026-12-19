@@ -4548,7 +4548,7 @@ struct ParagraphLayout {
 
     private func isPSNFSSTextBox(_ stored: StoredHorizontalBox, math: MathBox) -> Bool {
         guard let f = directTextFragment(stored), !f.text.isEmpty,
-              f.text.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }),
+              f.text.utf8.allSatisfy({ $0 == 45 || (65...90).contains($0) || (97...122).contains($0) }),
               f.expandedGlyphs == nil, f.verticalAdjustment == nil, f.leader == nil,
               math.rules.isEmpty, math.destinationIDs.isEmpty,
               let first = math.runs.first, let name = first.texFont, first.xSP == 0,
