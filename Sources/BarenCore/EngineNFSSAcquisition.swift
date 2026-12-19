@@ -696,6 +696,11 @@ extension EngineJob {
             io.shippingPage == nil
     }
 
+    private var liveRunningField: Bool {
+        runningPagePacking?.field != nil && io.shippingPage != nil && !isPackingRunningHead &&
+            !inMathMode && readerPageFrame == nil && !isPackingStandardOutputLayer && !isRunningNativeCustomOutput
+    }
+
     private func hasSmallCapsShapeProgram() throws -> Bool {
         // The compact format does not expose scdefault or custom rules for
         // these two transitions. Do not interpret replacements as stock sc.
@@ -770,7 +775,7 @@ extension EngineJob {
 
     func performDeclaredSmallCapsMerge() throws -> Bool {
         guard fontProfile == .computerModern, !engineProfile.isJapanese,
-              permitsDeclaredPickupContext, !state.font.acquisitionAdjustmentPending,
+              permitsDeclaredPickupContext || liveRunningField, !state.font.acquisitionAdjustmentPending,
               state.font.deferredBodySeries == nil, let face = literalSmallCapsFace,
               literalPSNFSSField("shape", is: "n") || literalPSNFSSField("shape", is: "sc"),
               case .macro(let size)? = getMeaning(controlToken("f@size")),
@@ -1039,6 +1044,10 @@ extension EngineJob {
         if permitsDeclaredPickupContext { return true }
         let key = TeXSymbol.control(request.key)
         switch request.declaredFace {
+        case .times(.ptmrc8t)?, .palatino(.pplrc8t)?:
+            // The same font can be selected for the first time in a
+            // header and reused in the footer or on a later page.
+            return try liveRunningField && font.size == request.sizeSP && scopedFontPickup() != nil
         case .ec(.roman)?:
             guard isPackingRunningPageMaterial else { return false }
         case .times(.ptmr8t)?, .palatino(.pplr8t)?:
@@ -1059,6 +1068,48 @@ extension EngineJob {
                 name: font.name, sizeSP: font.size, hyphen: 45, skew: nil),
               try scopedFontPickup() != nil else { return false }
         return true
+    }
+
+    // Only the kernel's literal global font definition may escape the
+    // field on a miss. A callback can also invoke extract@font, so check
+    // both its frame and its caller, not just the font token's location.
+    func permitsRunningFontDefinition(at point: SourcePoint) throws -> Bool {
+        guard liveRunningField, let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
+              acquisition.request.smallCapsFace != nil,
+              saved.count == acquisition.outerDepth + 1, groups.last?.kind == .semiSimple,
+              afterAssignmentToken == nil, state.globalDefinitions == 0,
+              !state.nativeNFSSFontCaches.contains(.control(acquisition.request.key)),
+              case .alias(.control("relax"))? = getMeaning(controlToken(acquisition.request.key)),
+              frames.count >= 4 else { return false }
+        // expandafter has put the selector and the font primitive on
+        // separate one-token frames over the suspended extractor.
+        let selector = frames[frames.count - 2]
+        guard selector.reader == nil, selector.cursor == 0, selector.tokenCount == 1,
+              selector.token(at: 0).symbol == .control(acquisition.request.key) else { return false }
+        for (offset, name, last) in [(3, "extract@font", "font@name"), (4, "define@newfont", "extract@font")] {
+            let frame = frames[frames.count - offset]
+            guard frame.reader == nil, frame.cursor > 0, frame.cursor < frame.tokenCount,
+                  frame.token(at: frame.cursor - 1).symbol == .control(last),
+                  case .macro(let original)? = try Self.kernelControlMeaning(name),
+                  frame.tokenCount == original.body.count,
+                  original.body.indices.allSatisfy({ index in
+                      let actual = frame.token(at: index), expected = original.body[index]
+                      return actual.symbol == expected.symbol && actual.point == expected.point &&
+                          actual.protected == expected.protected && actual.frozenRelax == expected.frozenRelax
+                  }) else { return false }
+            if offset == 3 {
+                guard frame.cursor >= 2, frame.token(at: frame.cursor - 2).point == point else { return false }
+            }
+        }
+        return true
+    }
+
+    func checkRunningFontDefinition(_ font: FontInstance, selector: TeXSymbol) throws {
+        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
+              acquisition.request.smallCapsFace != nil, selector == .control(acquisition.request.key),
+              declaredPickupFont(acquisition.request, live: true) == font else {
+            throw fail("A changed running font definition is unsupported")
+        }
     }
 
     private func beginInterpretedPickup() throws {

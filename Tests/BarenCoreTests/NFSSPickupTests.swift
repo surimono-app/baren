@@ -585,6 +585,54 @@ final class NFSSPickupTests: XCTestCase {
 
     private let ecSlant = #"\DeclareFontShape{T1}{cmr}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecsl}{}"#
 
+    func testSmallCapsFirstSelectedInAHeaderUseTheSamePhysicalKeyOnReuse() throws {
+        for (family, base) in [("ptm", declaredTimes), ("ppl", declaredPalatino)] {
+            let source = #"""
+            \documentclass{article}\pagestyle{plain}\makeatletter
+            \#(base)
+            \DeclareFontShape{T1}{\#(family)}{m}{sc}{<->\#(family)rc8t}{}
+            \def\@oddhead{\scshape\fontsize{9}{11}\selectfont H\hfil}
+            \def\@oddfoot{\hfil G}
+            \begin{document}
+            \g@addto@macro\pickup@font{\begingroup
+              \typeout{PU:\thepage/\expandafter\fontname\font@name}\endgroup}
+            \noindent A\newpage\noindent B\par\clearpage
+            \typeout{END:\fontname\font}
+            \end{document}
+            """#
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: engine)
+                let roman = family + "r8t", caps = family + "rc8t"
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [1, 2].flatMap { page in
+                    ["PU:\(page)/\(roman)", "PU:\(page)/\(roman)", "PU:\(page)/\(caps)", "PU:\(page)/\(caps) at 9.0pt"]
+                })
+                XCTAssertTrue(doc.messages.contains("END:\(roman)"))
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.filter { $0.text == "H" }.map(\.sizeSP), [589_824, 589_824])
+                XCTAssertEqual(runs.filter { $0.text == "H" }.map(\.texFont), [caps, caps])
+                XCTAssertEqual(runs.filter { $0.text == "G" }.map(\.texFont), [roman, roman])
+                let reuse = source
+                    .replacingOccurrences(of: #"\hfil G"#, with: #"\scshape\fontsize{9}{11}\selectfont\hfil G"#)
+                    .replacingOccurrences(of: #"\noindent B"#, with: #"\noindent{\scshape\fontsize{9}{11}\selectfont X}B"#)
+                let reused = try compile(reuse, engineProfile: engine)
+                let selected = reused.pages.flatMap(\.runs).filter { $0.text == "X" || $0.text == "G" }
+                XCTAssertEqual(selected.map(\.texFont), [caps, caps, caps])
+                XCTAssertEqual(selected.map(\.sizeSP), [589_824, 589_824, 589_824])
+                // Appended code runs in a group of exactly the same depth
+                // as the loader. Even reverting the key to relax must not
+                // allow a callback to impersonate the kernel's extractor.
+                for selector in [#"\global\font\other=cmr10 "#, #"\global\expandafter\font\font@name=cmr10 "#,
+                    #"\global\expandafter\let\font@name\relax\global\expandafter\font\font@name=cmr10 "#] {
+                    let changed = source.replacingOccurrences(of: #"\typeout{PU:"#,
+                        with: #"\def\sctest{sc}\ifx\sctest\f@shape\#(selector)\fi\typeout{PU:"#)
+                    XCTAssertThrowsError(try compile(changed, engineProfile: engine)) {
+                        XCTAssertTrue(String(describing: $0).contains("persistent font assignment"), "\($0)")
+                    }
+                }
+            }
+        }
+    }
+
     func testRunningFieldsReselectWarmTimesAndPalatinoFacesInOrder() throws {
         for (family, declarations, font) in [("ptm", declaredTimes, "ptmr8t"), ("ppl", declaredPalatino, "pplr8t")] {
             let source = #"""
