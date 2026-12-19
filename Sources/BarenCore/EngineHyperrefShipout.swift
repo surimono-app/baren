@@ -78,7 +78,7 @@ extension EngineJob {
                                                     y: PageCoordinateOrigin.physicalOneInchSP + y)
                     } else { anchor = try hdvipsPageAnchorRules(page, at: token.point) }
                 case "advance", "begingroup", "def", "edef", "escapechar", "fontencoding",
-                     "futurelet", "global", "let", "relax", "xdef":
+                     "futurelet", "global", "let", "long", "relax", "xdef":
                     try execute(token)
                 case "endgroup" where saved.count > depth + 1: try execute(token)
                 default:

@@ -97,6 +97,42 @@ final class HyperrefPackageTests: XCTestCase {
         XCTAssertEqual(disabled.pdfInfo?["Title"], "One")
     }
 
+    func testBoxPrefixUsesLongDefinitionsLocallyAndRetainsPageAnchors() throws {
+        let body = #"""
+        \noindent A\newpage\noindent B\clearpage
+        \typeout{PFX:after=\the\serial/\noted}
+        """#
+        for direct in [true, false] {
+            for define in [#"\long\def"#, #"\long\edef"#, #"\let\prefix\long\prefix\def"#] {
+                let preamble = #"""
+                \def\noted{outer}\newcount\serial
+                \let\originalboxhook\Hy@EveryPageBoxHook
+                \def\Hy@EveryPageBoxHook{\#(define)\noted##1{\global\advance\serial1\relax}%
+                    \noted{a\par b}\originalboxhook}
+                """#
+                let result = try compile(preamble, profile: direct ? .pdfTeX : .dvi, direct: direct, body: body)
+                XCTAssertEqual(result.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:after=2/outer"])
+                XCTAssertEqual(result.pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+                if direct {
+                    XCTAssertEqual(result.pages.map { $0.anchors.map(\.id) }, [["page.1"], ["page.2"]])
+                } else {
+                    XCTAssertEqual(result.pages.map { $0.rules.compactMap(\.dviHyperref).filter { $0.kind == .distiller }.count }, [1, 1])
+                }
+            }
+            for (invalid, reason) in [
+                (#"\long"#, "shipout box wrapper"),
+                (#"\long\let\x\relax"#, "Expected a macro definition"),
+                (#"\long\def\x{X}\x"#, "shipout box wrapper"),
+                (#"\def\x##1{}\x{a\par b}"#, "Paragraph ended before a non-long macro argument")
+            ] {
+                let hook = #"\let\saved\Hy@EveryPageBoxHook\def\Hy@EveryPageBoxHook{\saved\#(invalid)}"#
+                XCTAssertThrowsError(try compile(hook, profile: direct ? .pdfTeX : .dvi, direct: direct, body: "X")) {
+                    XCTAssertTrue(String(describing: $0).contains(reason), "\(invalid) \($0)")
+                }
+            }
+        }
+    }
+
     func testDirectWrapperRejectsMaterialItCannotPreserve() throws {
         for change in [#"\def\point#1{X\pdfdest name{#1}xyz}"#,
                        #"\def\point#1{\pdfdest name{#1}xyz\pdfdest name{other}xyz}"#,
