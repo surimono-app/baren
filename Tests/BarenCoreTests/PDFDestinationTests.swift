@@ -35,6 +35,45 @@ final class PDFDestinationTests: XCTestCase {
         """#)
     }
 
+    func testAlreadyShippedDestinationWarnsWhileReadingEveryMathChoice() throws {
+        let duplicate = #"\hbox{\pdfdest name{demo}xyz\relax X}"#
+        let alternatives = String(repeating: "{" + duplicate + "}", count: 4)
+        let start = #"X\pdfdest name{demo}xyz\relax\newpage "#
+        for formula in [#"$a\mathchoice"# + alternatives + "$", #"\[a\mathchoice"# + alternatives + #"\]"#] {
+            let doc = try compile(start + formula + #"\pdfdest name{next}xyz\relax"#)
+            XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["demo"], ["next"]])
+            XCTAssertEqual(doc.pages.first?.anchors.first?.xSP, 10_274_080)
+            XCTAssertEqual(doc.pages.first?.anchors.first?.ySP, 8_865_055)
+            XCTAssertEqual(doc.pages.last?.runs.filter { $0.text == "X" }.count, 1)
+            XCTAssertEqual(doc.messages.filter { $0.contains("name{demo}") && $0.contains("duplicate ignored") }.count, 4)
+        }
+        let unselected = try compile(start + #"$a\mathchoice{"# + duplicate + "}{Y}{Z}{T}$")
+        XCTAssertEqual(unselected.pages.map { $0.anchors.map(\.id) }, [["demo"], []])
+        XCTAssertEqual(unselected.messages.filter { $0.contains("duplicate ignored") }.count, 1)
+        XCTAssertFalse(unselected.pages[1].runs.contains { $0.text == "X" })
+    }
+
+    func testMathChoiceStillRejectsPendingAndLogicalDestinationsAndInvalidSyntax() throws {
+        let item = #"\hbox{\pdfdest name{demo}xyz\relax X}"#
+        let formula = #"$a\mathchoice"# + String(repeating: "{" + item + "}", count: 4) + "$"
+        for start in [#"X\pdfdest name{demo}xyz\relax "#, #"\hypertarget{demo}{X}\newpage "#] {
+            XCTAssertThrowsError(try compile(start + formula)) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+            }
+        }
+        // The Kelvin sign is canonically equivalent to K in Swift. A
+        // non-ASCII physical name must still fail at the scanner.
+        XCTAssertFalse(PDFLinkAnnotation.validName("\u{212a}"))
+        let kelvin = formula.replacingOccurrences(of: "demo", with: "\u{212a}")
+        XCTAssertThrowsError(try compile(#"X\pdfdest name{K}xyz\relax\newpage "# + kelvin)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported PDF named destination"), "\($0)")
+        }
+        let invalid = formula.replacingOccurrences(of: "xyz", with: "xyz zoom 2")
+        XCTAssertThrowsError(try compile(#"X\pdfdest name{demo}xyz\relax\newpage "# + invalid)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported PDF named destination"), "\($0)")
+        }
+    }
+
     func testLeadingDestinationsReturnWithTheirSavePositionAndWritesFromEmptyClear() throws {
         // pdfLaTeX at the same 8.5 by 11 inch page size. The full-width
         // heading moves the returned whatsits to the first column below it.

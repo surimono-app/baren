@@ -1629,6 +1629,7 @@ extension EngineJob {
             emit(.pdfLink(try scanPDFLink(start: name == "pdfstartlink", at: t.point)))
         case "pdfdest" where engineProfile == .pdfTeX:
             let id = try scanPDFDestination(at: t.point)
+            if try discardShippedMathDestination(id, at: t.point) { break }
             if try !queueExplicitOutputNode(.destination(id, t.point), at: t.point) {
                 emit(.anchor(id, t.point))
             }

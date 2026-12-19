@@ -45,6 +45,37 @@ extension EngineJob {
         return name
     }
 
+    // pdfTeX checks a freshly scanned destination against already shipped
+    // objects before choosing a mathchoice branch. All four alternatives
+    // can warn, but none should create a second destination node. Pending
+    // marks, logical labels, copies of boxes and output routines still go
+    // through the normal ownership and shipout checks.
+    func discardShippedMathDestination(_ name: String, at source: SourcePoint) throws -> Bool {
+        guard innerMathList != nil, !horizontalBoxGroups.isEmpty,
+              groups.contains(where: { $0.kind == .mathChoice }),
+              !pdfDestinationFeatures.contains(.logicalAnchor), state.customOutputAt == nil,
+              !isRunningNativeCustomOutput, !isMeasuringNativeColumn, io.shippingPage == nil,
+              !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
+              let builder = pageProbe, builder.ownsDestination(name),
+              let pages = builder.shippedPDFPages else { return false }
+        for page in pages {
+            try spend()
+            var found = false
+            for anchor in page.anchors {
+                try spend()
+                if anchor.id == name { found = true; break }
+            }
+            guard found else { continue }
+            guard duplicateMathDestinations < 1000 else {
+                throw fail("Too many duplicate PDF destinations", at: source)
+            }
+            duplicateMathDestinations += 1
+            messages.append("pdfTeX warning (ext4): destination with the same identifier (name{\(name)}) has been already used, duplicate ignored")
+            return true
+        }
+        return false
+    }
+
     // Catalog extensions run immediately, even in an unshipped box. Keep
     // them on the job and validate the initial page against final output.
     func scanPDFCatalog(at source: SourcePoint) throws {
