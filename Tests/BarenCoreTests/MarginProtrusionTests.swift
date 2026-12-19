@@ -1480,6 +1480,35 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testProtrusionStartsAtTheFirstGlyphAfterASpaceAndForbiddenPenalty() throws {
+        // The space before the penalty can end a line. The control space
+        // following it contributes only when the first space is retained.
+        let cases: [(Int, Int, [[Int64]])] = [
+            (22, 0, [[-65_536, 1_032_191], [-147_456, 1_032_191], [-65_536, 425_985]]),
+            (22, 2, [[-65_536, 1_022_361], [-147_456, 1_022_361], [-65_536, 425_985]]),
+            (29, 0, [[-65_536, 598_918, 1_436_329], [-65_536, 622_593, 1_114_114]]),
+            (29, 2, [[-65_536, 598_739, 1_445_613], [-65_536, 622_593, 1_114_114]])
+        ]
+        for (width, adjust, positions) in cases {
+            let source = #"""
+            \font\F=cmr10 \F
+            \lpcode\font65=100 \lpcode\font66=225 \rpcode\font65=125 \rpcode\font46=250
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=\#(adjust) \pretolerance=-1 \hsize=\#(width)pt
+            \spaceskip=3pt plus 2pt minus 1pt \tolerance=500 \emergencystretch=5pt
+            \noindent A A \nobreak\ B A A.\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par\bye
+            """#
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                             fontProfile: .computerModern, engineProfile: engine)
+                let lines = rows(doc)
+                let origin = try XCTUnwrap(lines.last?.first)
+                XCTAssertEqual(lines.dropLast().map { $0.map { $0 - origin } }, positions)
+            }
+        }
+    }
+
     func testUnsupportedProfilesAndMaterialAreNotSilentlyAccepted() throws {
         let boundary: [(String, String)] = [
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{-}{C}{}B\par"#,

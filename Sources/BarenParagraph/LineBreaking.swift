@@ -156,12 +156,19 @@ public struct LineSegment: Sendable {
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
                 if item.discardableAtLineStart {
-                    // Adjacent forbidden penalties cannot end or begin a
-                    // line. A placeholder between them has no glyph edge.
-                    guard index > 0, index + 1 < items.count,
-                          items[index - 1].penalty >= 10_000, item.penalty >= 10_000,
-                          item.widthSP == 0, item.leading == TeXGlue(), item.additionalLeading.isEmpty,
+                    // A forbidden penalty after an interword space can
+                    // follow a chosen break. The penalty and any following
+                    // space disappear together at the start of that line.
+                    guard index > 0, index + 1 < items.count, item.penalty >= 10_000,
+                          item.widthSP == 0, item.additionalLeading.isEmpty,
                           item.hyphenWidthSP == nil, item.hasFixedMarginEdges else { return false }
+                    let previous = items[index - 1]
+                    if item.leading == TeXGlue() {
+                        guard previous.penalty >= 10_000 else { return false }
+                    } else {
+                        guard previous.penalty == 0, previous.hyphenWidthSP == nil,
+                              !previous.discardableAtLineStart else { return false }
+                    }
                 }
                 continue
             }
@@ -647,15 +654,19 @@ public enum TeXLineBreaker {
                     }
                     let g = geometry(prev.start, end, prev.lineCount)
                     var scoredShortfall = g.shortfall
+                    let first = prev.start == 0 || nextNonDiscardable.isEmpty ? prev.start : nextNonDiscardable[prev.start]
                     if let margins = scoringMargins {
-                        scoredShortfall += margins[prev.start].leftSP
+                        guard first < end else { throw ParagraphBreakError.inputOutsideProfile }
+                        scoredShortfall += margins[first].leftSP
                         if !final || scoresTerminalRight { scoredShortfall += margins[end - 1].rightSP }
                     }
                     if let expansion, scoredShortfall != 0 {
-                        scoredShortfall = expansion.residual(scoredShortfall, from: prev.start, to: end)
+                        guard first < end else { throw ParagraphBreakError.inputOutsideProfile }
+                        scoredShortfall = expansion.residual(scoredShortfall, from: first, to: end)
                     }
                     if let spellings {
-                        scoredShortfall = spellings.residual(scoredShortfall, from: prev.start, to: end,
+                        guard first < end else { throw ParagraphBreakError.inputOutsideProfile }
+                        scoredShortfall = spellings.residual(scoredShortfall, from: first, to: end,
                                                              includeRight: !final || scoresTerminalRight)
                     }
                     let stretching = scoredShortfall >= 0

@@ -107,6 +107,16 @@ final class ParagraphMarginScoringTests: XCTestCase {
         XCTAssertTrue(LineSegment.permitsMarginBreaks([first, empty, empty, last]))
         XCTAssertFalse(LineSegment.permitsMarginBreaks([last, empty, last]))
         XCTAssertFalse(LineSegment.permitsMarginBreaks([first, empty]))
+        let spaced = LineSegment(widthSP: 0, leading: .init(widthSP: 163840), penalty: 10_000,
+                                 discardableAtLineStart: true)
+        XCTAssertTrue(LineSegment.permitsMarginBreaks([last, spaced, last]))
+        for previous in [LineSegment(widthSP: 20, penalty: 50), LineSegment(widthSP: 20, hyphenWidthSP: 0),
+                         LineSegment(widthSP: 0, discardableAtLineStart: true)] {
+            XCTAssertFalse(LineSegment.permitsMarginBreaks([first, previous, spaced, last]))
+        }
+        // Two forced penalties cannot give an empty scoring interval.
+        let forced = LineSegment(widthSP: 0, penalty: -10_000, discardableAtLineStart: true)
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([LineSegment(widthSP: 20, penalty: -10_000), forced, last]))
         for other in [
             LineSegment(widthSP: 1, penalty: 10_000, discardableAtLineStart: true),
             LineSegment(widthSP: 0, penalty: 9999, discardableAtLineStart: true),
