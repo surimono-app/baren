@@ -144,6 +144,44 @@ final class MathMarginPackageTests: XCTestCase {
         try check(#"A $\hat{\mathord{x^2}}^2$"#, offsets: [-81920, 2261263, 2090824, 2465380, 2759383])
     }
 
+    func testSmallCapsHboxRetainsBothEdgeCodesButNotTheOuterExpansionRate() throws {
+        func setup(_ face: String) -> String {
+            #"\font\F=\#(face) at 10pt \lpcode\F99=125 \rpcode\F112=200 \pdffontexpand\F 20 20 1 autoexpand\relax"#
+        }
+        let palatino = setup("pplrc8t")
+        try check(#"$\hbox{\F cusp}$ A."#, offsets: [-81920, 322431, 762831, 1070847, 2383324, 2828970],
+                  extraCodes: palatino)
+        try check(#"A $\hbox{\F cusp}$"#, offsets: [-81920, 1512585, 1916936, 2357336, 2665352], extraCodes: palatino)
+        try check(#"A $\raise1pt\hbox{\F cusp}$"#, offsets: [-81920, 1512585, 1916936, 2357336, 2665352],
+                  extraCodes: palatino)
+        try check(#"A $\hbox{\F cusp}$"#, offsets: [-81920, 1381513, 1785864, 2226264, 2534280],
+                  extraCodes: #"\font\F=pplrc8t at 10pt \pdffontexpand\F 20 20 1 autoexpand\relax"#)
+        try check(#"A $\hbox{\F cusp}^2$"#, offsets: [-81920, 1257312, 1661663, 2102063, 2410079, 2759383],
+                  extraCodes: palatino)
+        try check(#"A $a_{\hbox{\F cusp}}$"#, offsets: [-81920, 1133401, 1479817, 1884168, 2324568, 2632584],
+                  extraCodes: palatino)
+        try check(#"$\hbox{\F cusp}$ A."#, offsets: [-81920, 328984, 769384, 1121959, 2383324, 2828970],
+                  extraCodes: setup("pplbc8t"))
+        try check(#"A $\hbox{\F cusp}$"#, offsets: [-81920, 1516530, 1927434, 2338338, 2662081],
+                  extraCodes: setup("ptmbc8t"))
+        let choice = String(repeating: #"{\hbox{\F cusp}}"#, count: 4)
+        try check(#"A $\mathchoice\#(choice)$"#, offsets: [-81920, 1574194, 1956266, 2367170, 2690913],
+                  extraCodes: setup("ptmrc8t"))
+    }
+
+    func testSmallCapsDoesNotCertifyInvisibleMaterialOrDifferentChoiceBranches() throws {
+        let codes = #"\font\F=pplrc8t at 10pt \pdffontexpand\F 20 20 1 autoexpand\relax"#
+        let group = #"{\hbox{\F cusp}}"#
+        for text in [#"A $\hbox{\F c\kern0pt usp}$"#, #"A $\hbox{\F cusp\kern0pt}$"#,
+                     #"A $\hbox{\kern1pt\F cusp}$"#, #"A $\hbox{\F cusp\kern1pt}$"#,
+                     #"A $\hbox{\F \hbox{cusp}}$"#,
+                     #"A $\mathchoice\#(group){\hbox{A}}\#(group)\#(group)$"#] {
+            XCTAssertThrowsError(try check(text, offsets: [], extraCodes: codes)) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+            }
+        }
+    }
+
     func testEveryBranchMustCertifyASingleFixedGlyph() {
         func accepts(_ item: MathItem) -> Bool {
             var edge = InlineMathEdges()

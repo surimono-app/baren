@@ -4526,17 +4526,33 @@ struct ParagraphLayout {
 
     // A single painted digit might hide a nested box, a kern or a
     // zero-width glue. Check the source list before math loses those nodes.
-    func isSingleDigitBox(_ stored: StoredHorizontalBox, math: MathBox) -> Bool {
+    private func directTextFragment(_ stored: StoredHorizontalBox) -> Fragment? {
         guard stored.verticalList == nil, stored.writes.isEmpty,
               let raw = rawStoredBoxes[stored.material], raw.packedSpans.isEmpty,
               !raw.hasLeadingGap, raw.additionalLeading.isEmpty,
               raw.fragments.count == 1, let f = raw.fragments.first,
-              f.text.utf8.count == 1, let digit = f.text.utf8.first, (48...57).contains(digit),
               f.formula == nil, f.mark == nil, f.link == nil, f.flexGlue == nil,
               f.encodedGlyph == nil, f.japanese == nil, f.shiftedBaselineSP == 0,
+              f.width == stored.width else { return nil }
+        return f
+    }
+
+    func isSingleDigitBox(_ stored: StoredHorizontalBox, math: MathBox) -> Bool {
+        guard let f = directTextFragment(stored),
+              f.text.utf8.count == 1, let digit = f.text.utf8.first, (48...57).contains(digit),
               math.runs.count == 1, let run = math.runs.first else { return false }
-        return run.texSlot == digit && run.xSP == 0 && run.ySP == 0 &&
-            run.advanceSP == stored.width && f.width == stored.width
+        return run.texSlot == digit && run.xSP == 0 && run.ySP == 0 && run.advanceSP == stored.width
+    }
+
+    private func isSmallCapsBox(_ stored: StoredHorizontalBox, math: MathBox) -> Bool {
+        guard let f = directTextFragment(stored), !f.text.isEmpty,
+              f.text.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }),
+              f.expandedGlyphs == nil, f.verticalAdjustment == nil, f.leader == nil,
+              math.rules.isEmpty, math.destinationIDs.isEmpty,
+              let first = math.runs.first, let name = first.texFont, first.xSP == 0,
+              ["pplrc8t", "pplbc8t", "ptmrc8t", "ptmbc8t"].contains(name),
+              let last = math.runs.last, last.xSP + last.advanceSP == stored.width else { return false }
+        return math.runs.allSatisfy { $0.texFont == name && $0.texSlot != nil && $0.sizeSP == f.size && $0.ySP == 0 }
     }
 
     func mathBox(_ stored: StoredHorizontalBox) throws -> MathBox {
@@ -4549,6 +4565,9 @@ struct ParagraphLayout {
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
         box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID, pdfLink: $0.pdfLink) }
+        if isSmallCapsBox(stored, math: box) {
+            for i in box.runs.indices { box.runs[i].packedSmallCaps = true }
+        }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
         guard box.destinationIDs == page.anchors.map(\.id), page.runs.allSatisfy({ $0.link == nil }) else {
             throw BarenError("Unrepresentable navigation in a packed math box")
