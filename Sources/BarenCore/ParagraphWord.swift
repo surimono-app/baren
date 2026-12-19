@@ -30,6 +30,9 @@ struct ParagraphWord: Sendable {
         // A box in a discretionary replacement is still one box for tail
         // observations, but TeX does not let lastbox detach it from that list.
         var isDiscretionaryReplacement = false
+        // pdfTeX looks inside horizontal lists for margin glyphs, but a
+        // vertical box is an opaque node even when its ink was flattened.
+        var isVertical = false
     }
 
     // A following glue node can introduce a paragraph breakpoint and move a
@@ -156,7 +159,7 @@ extension ParagraphWord.PackedSpan {
         guard !replacements.isEmpty else { return self }
         return Self(count: count, height: height, depth: depth, raw: raw?.remappingWrites(replacements), material: material,
                     boxHeight: boxHeight, boxDepth: boxDepth, shift: shift, runningRules: runningRules,
-                    isDiscretionaryReplacement: isDiscretionaryReplacement)
+                    isDiscretionaryReplacement: isDiscretionaryReplacement, isVertical: isVertical)
     }
 }
 
