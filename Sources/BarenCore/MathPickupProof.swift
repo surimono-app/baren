@@ -108,6 +108,7 @@ final class MathPickupInputs {
 struct MathPickupProof {
     static let maximumBoundaries = 32
     let inMath: Bool
+    private(set) var observedBothModes = false
     let outer: Bool
     let expansionDepth: Int
     let conditionDepth: Int
@@ -197,9 +198,28 @@ struct MathPickupProof {
         })
     }
 
+    // A selector can run in text and in math. Keep one record only
+    // after observing both executions and checking the previous inputs
+    // against the current definitions. Replay uses the new depth bounds,
+    // which cannot be looser than either observation.
+    mutating func includeObservedMode(of prior: Self, after job: EngineJob) {
+        guard inMath != prior.inMath || prior.observedBothModes,
+              boundaryEvents.count == prior.boundaryEvents.count,
+              expansionDepth <= prior.expansionDepth, conditionDepth <= prior.conditionDepth,
+              common.symbols == prior.common.symbols, common.skippedMacros == prior.common.skippedMacros,
+              Set(other.map { $0.0 }) == Set(prior.other.map { $0.0 }),
+              prior.inputsMatch(job) != nil else { return }
+        observedBothModes = true
+    }
+
     func checksNeeded(_ job: EngineJob) -> Int? {
+        guard job.inMathMode == inMath || observedBothModes else { return nil }
+        return inputsMatch(job)
+    }
+
+    private func inputsMatch(_ job: EngineJob) -> Int? {
         let definitions = job.state.definitions
-        guard job.inMathMode == inMath, job.hasDefinedOuterMacro == outer,
+        guard job.hasDefinedOuterMacro == outer,
               job.expansionDepth <= expansionDepth, job.conditions.count <= conditionDepth,
               other.allSatisfy({ Self.same($1, definitions[$0], for: $0) }),
               common.matches(definitions) else { return nil }
@@ -245,7 +265,10 @@ extension EngineJob {
         guard events.count - start <= MathPickupProof.maximumBoundaries,
               events[start...].allSatisfy({ if case .textBoundary = $0 { return true }; return false }),
               pickupProofs.count < 64 || pickupProofs[selector.symbol] != nil,
-              let proof = MathPickupProof(probe, job: self, boundaries: events.count - start) else { return }
+              var proof = MathPickupProof(probe, job: self, boundaries: events.count - start) else { return }
+        if let previous = pickupProofs[selector.symbol] {
+            proof.includeObservedMode(of: previous, after: self)
+        }
         lastPickupInputs = proof.common
         pickupProofs[selector.symbol] = proof
     }
