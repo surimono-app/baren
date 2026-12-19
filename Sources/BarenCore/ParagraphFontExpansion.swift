@@ -57,6 +57,13 @@ struct ParagraphFontExpansion {
                 }
                 if index < packedUntil { line.append(nil); continue }
                 if fragment.isRule || fragment.isFixedParagraphSpacing { line.append(nil); continue }
+                if let font = fragment.singleMathSymbolFont {
+                    guard table.fonts[font] == nil else {
+                        throw EngineDiagnostic(point: fragment.source, reason: "Font expansion of math symbols is unsupported")
+                    }
+                    line.append(nil)
+                    continue
+                }
                 guard fragment.formula == nil, fragment.encodedGlyph == nil, fragment.japanese == nil,
                       fragment.expandedGlyphs == nil, !fragment.text.isEmpty else {
                     throw EngineDiagnostic(point: fragment.source, reason: "Font expansion requires ordinary text")
