@@ -98,7 +98,7 @@ extension EngineJob {
     // the terminating token, condition state and input boundaries to take().
     // On a miss, only an ordinary scan can establish the length.
     func startBranchProbe(stopAtElse: Bool) throws -> BranchProbe? {
-        guard !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
+        guard !hasDefinedOuterMacro, alignmentAllowsBatchRead,
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
               let source = frame.conditionalEdges else { return nil }
         let start = frame.cursor
