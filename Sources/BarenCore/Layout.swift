@@ -4751,7 +4751,7 @@ struct ParagraphLayout {
                 throw BarenError("Missing Japanese glyph before removed metric glue")
             }
             prior.fragments[prior.fragments.count - 1].suppressesTrailingJFM = true
-        case .explicitKern(let kern):
+        case .explicitKern(let kern, _):
             prior.fragments.append(kern)
             prior.width += kern.width
         case .mathSurround(let formula):
@@ -4914,7 +4914,7 @@ struct ParagraphLayout {
                     word.clearLeadingGap()
                     word.additionalLeading = [TeXGlue(widthSP: correction.width), glue]
                     word.hasUnretainedLeadingMaterial = true
-                    word.glueBreakOrigin = .explicitKern(correction)
+                    word.glueBreakOrigin = .explicitKern(correction, restoredItalicCorrection: true)
                 } else {
                     words[index].fragments.append(correction)
                     words[index].width += correction.width

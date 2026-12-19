@@ -59,6 +59,44 @@ final class ParagraphUnskipTests: XCTestCase {
         }
     }
 
+    func testRestoredItalicCorrectionIsDiscardedWithTheGlueAtAMarginBreak() throws {
+        // Reference LaTeX, article at 10 pt. The second italic correction
+        // in "of A of A." starts the chosen break in the narrow measure.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (width, level, positions) in [
+                (150, 0, [0, 334960, 909307, 1635299, 1970259, 2544606, 3036127]),
+                (29, 0, [0, 334960, 842316, 1501250, 1836210, -31676, 459845]),
+                (29, 2, [0, 328261, 844221, 1505961, 1834222, -31676, 459845])
+            ] {
+                let text = #"""
+                \documentclass{baren}\pagestyle{empty}\begin{document}
+                \rmfamily\lpcode\font65=125 \rpcode\font46=200
+                \pdffontexpand\font 20 20 1 autoexpand\relax \itshape
+                \lpcode\font111=75 \rpcode\font102=120
+                \pdffontexpand\font 20 20 1 autoexpand\relax
+                \pdfprotrudechars=2 \pdfadjustspacing=\#(level) \pretolerance=-1
+                \baselineskip=12pt \hsize=\#(width)pt \parindent=0pt \noindent of \textup{A} of \textup{A}.\par
+                \end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": text],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let first = try XCTUnwrap(runs.first)
+                XCTAssertEqual(runs.map { $0.xSP - first.xSP }, positions.map { Int64($0) })
+                XCTAssertEqual(runs.last?.ySP, first.ySP + (width == 29 ? 12 * 65536 : 0))
+            }
+        }
+    }
+
+    func testUserKernAndReplacedItalicGlueRemainOutsideTheMarginProfile() throws {
+        for body in [#"of\kern1pt\ \textup{A}"#, #"of \textup{\unskip\ B}"#] {
+            let header = #"\itshape\lpcode\font111=75 \rpcode\font102=120 \pdfprotrudechars=2 "#
+            XCTAssertThrowsError(try paragraph(header + body), body) { error in
+                XCTAssertTrue(String(describing: error).contains("Margin protrusion requires"), "\(error)")
+            }
+        }
+    }
+
     func testTrailingItalicGlueBeforeInlineMathBreaksAtTheKern() throws {
         for end in [#"\textit{and }"#, #"\textit{and} "#, #"\textit{and\hskip4pt}"#] {
             let doc = try paragraph(#"\mathsurround=0pt\hsize=65pt X Y Z up "# + end + "$D=11$ test.")
