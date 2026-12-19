@@ -10,8 +10,11 @@ extension ParagraphWord.PackedSpan {
 
 extension Fragment {
     var isFixedParagraphSpacing: Bool {
-        (explicitKern || (paragraphIndent && width >= 0)) && text.isEmpty &&
-            formula == nil && mark == nil && flexGlue == nil
+        guard text.isEmpty, formula == nil, flexGlue == nil else { return false }
+        // A float migrates with its line. It contributes no width or
+        // character, but its marker must survive until drawFragment.
+        if case .float? = mark { return width == 0 }
+        return mark == nil && (explicitKern || (paragraphIndent && width >= 0))
     }
 }
 
