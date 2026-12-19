@@ -944,6 +944,58 @@ final class BalancedArgumentGroupTests: XCTestCase {
         }
     }
 
+    func testShortGroupOffsetsUseTheBoundLengthsAndLeaveRoomForLongGroups() throws {
+        let pair = [token(.control("relax")), character("x")]
+        let large = Array(repeating: character("Z"), count: 10)
+        let body = Array(repeating: braces(pair), count: 90).flatMap { $0 } + braces(large)
+        let engine = try indexed(body)
+        let ranges = try XCTUnwrap(engine.frames.last?.verifiedGroups?.lengths)
+        XCTAssertEqual(ranges.count, 64)
+        XCTAssertEqual(ranges[1], pair.count)
+        XCTAssertNil(ranges[89 * 4 + 1])
+        XCTAssertEqual(ranges[90 * 4 + 1], large.count)
+        for _ in 0..<90 { same(try readGroup(engine), pair) }
+        same(try readGroup(engine), large)
+
+        let marker = character("#", category: 6)
+        let dynamic = braces([marker, marker] + parameter(1)) + [token(.control("after"))]
+        for value in [[], pair, large] {
+            let job = try indexed(dynamic, arguments: [value])
+            let lengths = job.frames.last?.verifiedGroups?.lengths
+            XCTAssertEqual(lengths?[1], value.isEmpty ? nil : value.count + 1)
+            same(try readGroup(job), [marker] + value)
+            XCTAssertEqual(try job.raw()?.symbol, .control("after"))
+        }
+    }
+
+    func testShortRangeAfterBindingAndFullLongRangeTable() throws {
+        let control = token(.control("relax"), column: 77)
+        let short = braces([control, character("x")])
+        let long = braces(Array(repeating: control, count: 5))
+        let full = try indexed(short + Array(repeating: long, count: 64).flatMap { $0 })
+        let table = try XCTUnwrap(full.frames.last?.verifiedGroups?.lengths)
+        XCTAssertEqual(table.count, 64)
+        XCTAssertNil(table[1])
+        XCTAssertTrue(table.values.allSatisfy { $0 == 5 })
+
+        let three = Array(repeating: control, count: 3)
+        let bound = try indexed(braces(parameter(1) + three), arguments: [[]])
+        XCTAssertEqual(bound.frames.last?.verifiedGroups?.lengths[1], 3)
+        same(try readGroup(bound), three)
+
+        let whole = try indexed(short), ordinary = try flattenedCopy(of: whole)
+        XCTAssertEqual(whole.frames.last?.verifiedGroups?.lengths, [1: 2])
+        XCTAssertTrue(whole.frames.last?.markerFreeRange(count: short.count) == true)
+        for job in [whole, ordinary] {
+            try surround(job)
+            let start = job.steps
+            same(try readGroup(job), short)
+            XCTAssertEqual(job.point.column, 900)
+            XCTAssertEqual(job.steps - start, 4 + (job === whole ? 1 : short.count))
+            XCTAssertEqual(try job.raw()?.symbol, character("!").symbol)
+        }
+    }
+
     func testForwardedGroupsNeedNoNameAndRespectRepeatedOccurrences() throws {
         let tokens = (1...2051).map { token(.control("relax"), column: $0) }
         let job = try forwarded(tokens, tail: parameter(1) + [character("!")])
