@@ -393,7 +393,7 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
-    private let fieldParagraphReset = #"""
+    private let equationReset = #"""
     \newif\ifingather@\newif\ifinalign@
     \def\default@tag{\let\tag\dft@tag}
     \def\dft@tag{T}
@@ -402,8 +402,30 @@ final class RunningPageMaterialTests: XCTestCase {
       \let\spread@equation\@spread@equation\let\reset@equation\@empty
       \def\print@eqnum{\tagform@\theequation}%
       \def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}}
-    \def\sloppy{\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@}
     """#
+
+    private var fieldParagraphReset: String {
+        equationReset + #"\def\sloppy{\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@}"#
+    }
+
+    func testOrdinaryRunningFieldsObserveLocalEquationResetAndRestoreTheBody() throws {
+        let source = splitFields + #"\makeatletter"# + equationReset + #"""
+        \def\observe{\tag\ifingather@ G\else g\fi\ifinalign@ A\else a\fi/\the\tolerance/\the\hbadness}
+        \def\ps@opening{\ps@empty\def\@oddhead{\observe\hfil}\def\@oddfoot{\hfil\observe}}
+        \begin{document}\def\tag{X}\ingather@true\inalign@true\tolerance237 \hbadness713
+        \thispagestyle{opening}\noindent A\clearpage
+        \typeout{BODY=\observe}\noindent B\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(fieldText(doc, "header"), ["Tga/237/713", "H2"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["Tga/237/713", "F2"])
+        XCTAssertTrue(doc.messages.contains("BODY=XGA/237/713"))
+        for change in [#"\def\default@tag{}"#, #"\def\ingather@false{\global\let\ifingather@\iffalse}"#,
+                       #"\g@addto@macro\@arrayparboxrestore{X}"#] {
+            XCTAssertThrowsError(try compile(source.replacingOccurrences(of: #"\thispagestyle"#,
+                with: change + #"\thispagestyle"#)), change)
+        }
+    }
 
     func testJapanesePhysicalFieldsObserveLocalEquationAndToleranceReset() throws {
         let body = #"""
