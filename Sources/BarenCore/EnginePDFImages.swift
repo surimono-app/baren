@@ -169,6 +169,16 @@ extension EngineJob {
                 // The probe precedes expandStockText, so ordinary text may
                 // still be a whole run. Use the same optical substitution.
                 let font = try run.texFont ?? StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP).name
+                if PSNFSSCompanion.names.contains(font) {
+                    // Each supported packet in these Times and Courier
+                    // 8c VFs paints one glyph from the same 8r face as
+                    // the body. A symbol must not reserve a second font.
+                    guard let slot = run.texSlot, PSNFSSCompanion.supportedSlots.contains(slot) else {
+                        throw fail("Unsupported TS1 packet for PDF image numbering after shipout", at: point)
+                    }
+                    pdfImages.written.fonts.insert(String(font.dropLast()) + "r")
+                    continue
+                }
                 if let physical = Self.psnfssTextPDFNames[font] {
                     if !pdfImages.written.fonts.contains(physical), try usesPhysicalTextFont(font, run: run) {
                         pdfImages.written.fonts.insert(physical)

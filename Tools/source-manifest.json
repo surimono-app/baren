@@ -2230,8 +2230,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFImages.swift",
-      "bytes": 16311,
-      "sha256": "cd91c33940ae4966ec3c6d51bf84fe8226e33ad8ebdf9a2e0976cd9da3de2beb",
+      "bytes": 16951,
+      "sha256": "21e5d0e63f863a168ed45e42a5856c0b32394b5cbd4c42daae22bb15c875f995",
       "mode": "100644"
     },
     {
@@ -7816,8 +7816,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFImageTests.swift",
-      "bytes": 42618,
-      "sha256": "1fdd12a617ec551da6e028effc06a0d8b1d4969b3695e12f2c27a984dc6eaa9b",
+      "bytes": 44928,
+      "sha256": "baa6c9eb26953feab231776821b297e58c358b9afbda41f34defbcee2058c6fa",
       "mode": "100644"
     },
     {
