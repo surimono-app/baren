@@ -2122,8 +2122,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMarginProtrusion.swift",
-      "bytes": 10319,
-      "sha256": "bf61980693d85d3d2755d49135b2bf30bc5a5a875ec2f60460bb70e5a37dfc77",
+      "bytes": 10452,
+      "sha256": "aa4407ba83eb258fbb992b42bd2a327c45aaf86c55e9d6cfc6301baba6328893",
       "mode": "100644"
     },
     {
@@ -2170,8 +2170,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 96109,
-      "sha256": "3cf085c40f85160384d2360a3fd10bfa1692a45bfeb94e40e74b7148820f6750",
+      "bytes": 96337,
+      "sha256": "55e3ac8a2ab135bf36f57924fb027e728856e05f0baf6e5257a5b60171082a83",
       "mode": "100644"
     },
     {
@@ -7618,8 +7618,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 185356,
-      "sha256": "82d7c90b30aca31202f289a6424e7201dfdde119fac79e3726ad8db614e88eef",
+      "bytes": 188989,
+      "sha256": "5b4b034478f47714377070baa1710c6332c3f593d14a30b7dc1ead812c20ca0b",
       "mode": "100644"
     },
     {
