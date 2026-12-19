@@ -568,6 +568,11 @@ extension EngineJob {
         }
         // Validate the result of substitutions as well as direct requests.
         if let error = unsupportedNewTXMapping(result.name, for: descriptor) { throw error }
+        if PSNFSSMath(rawValue: result.name) != nil || PSNFSSMath.byDescriptor[descriptor] != nil {
+            guard fontProfile == .computerModern, PSNFSSMath.byDescriptor[descriptor]?.rawValue == result.name else {
+                throw fail("Unavailable PSNFSS math font mapping: " + descriptor + " -> " + result.name)
+            }
+        }
         // Policy checks inspect all loaded fonts, including this one, before
         // attempting to publish a selector. A failed publication stops the job.
         let instance = FontInstance(name: result.name, size: result.sizeSP)
@@ -824,8 +829,13 @@ extension EngineJob {
     func addDeclaredMathFonts(to parameters: inout MathParameters) throws {
         guard fontDeclarations.hasShapes || !parameters.familyFaces.isEmpty else { return }
         let selected = Self.defaultSymbolFaces.merging(parameters.familyFaces) { _, replacement in replacement }
+        let timesMath = parameters.usesComputerModern && PSNFSSMath.isInstalled(in: selected)
         let descriptors = Set(selected.values.filter { descriptor in
             let fields = descriptor.split(separator: "/")
+            if fields.count == 4, fields[1] == "ztmcm" {
+                return timesMath && PSNFSSMath.byDescriptor[descriptor] != nil
+            }
+            if timesMath && PSNFSSMath.alphabets[descriptor] != nil { return true }
             return fields.count == 4 && (Self.isLatinModernFamily(String(fields[1])) ||
                 (parameters.usesComputerModern &&
                  (NewTXFonts.declarations[String(fields[1])] != nil || textShapeSpecification(descriptor) != nil)))
@@ -841,7 +851,17 @@ extension EngineJob {
             let check = stock && (descriptor == selected[2] ||
                 (descriptor == selected[3] && descriptor == FontIdentifiers.stockExtensionFace))
             func pick(_ style: MathStyle) throws -> NFSSPhysicalFont {
-                try latinPhysicalFont(descriptor, at: layout.requestedSize(style), checkingStockMath: check)
+                let font = try latinPhysicalFont(descriptor, at: layout.requestedSize(style), checkingStockMath: check)
+                // These OT1 text metrics can implement the two declared
+                // alphabets. Never let a rebound letter or symbol family
+                // interpret the same byte as a different character.
+                let expected = timesMath ? PSNFSSMath.alphabets[descriptor] : nil
+                if expected != nil || PSNFSSTimesFace(rawValue: font.name) != nil {
+                    guard expected?.rawValue == font.name else {
+                        throw fail("Unavailable PSNFSS math alphabet: " + descriptor + " -> " + font.name)
+                    }
+                }
+                return font
             }
             let faces: NFSSMathFonts
             do {

@@ -44,7 +44,7 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
         case "sans": self = .sans
         default:
             if let face = DvipsTextFace(name: rawValue) { self = .dvips(face); return }
-            if NewTXFonts.names.contains(rawValue) {
+            if NewTXFonts.names.contains(rawValue) || PSNFSSMath(rawValue: rawValue) != nil {
                 self = .computerModern(rawValue)
                 return
             }

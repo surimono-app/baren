@@ -93,7 +93,7 @@ extension EngineJob {
     }
 
     private static func tracksPhysicalFamily(_ family: String, encoding: String) -> Bool {
-        hasDeclaredFontFamily(family) ||
+        hasDeclaredFontFamily(family) || family == "ztmcm" ||
             (["OT1", "T1"].contains(encoding) && isStockTextFamily(family)) ||
             isStockMathFamily(encoding: encoding, family: family)
     }

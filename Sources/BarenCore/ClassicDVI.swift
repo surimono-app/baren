@@ -83,6 +83,7 @@ private struct ClassicDVIWriter {
     }
 
     private func physicalMetrics(_ name: String) throws -> TeXFontMetrics? {
+        if let font = PSNFSSMath(rawValue: name) { return try font.metrics() }
         if let metrics = try PSNFSSCompanion.metrics(name) { return metrics }
         return try MathFont.catalog.get()[name] ?? StockTextFace.catalog.get()[name]?.metrics ??
             NewTXFonts.lookup(name) ?? PSNFSSTimesFace(rawValue: name)?.metrics() ??

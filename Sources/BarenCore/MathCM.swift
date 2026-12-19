@@ -107,6 +107,10 @@ struct MathFont {
     }
 
     static func declaredMetrics(named name: String) throws -> TeXFontMetrics {
+        if let face = PSNFSSMath(rawValue: name) { return try face.metrics() }
+        if let times = PSNFSSTimesFace(rawValue: name), PSNFSSMath.alphabets.values.contains(times) {
+            return try times.metrics()
+        }
         if let metrics = try NewTXFonts.lookup(name) { return metrics }
         if name.hasPrefix("cm") || ECTextFonts.names.contains(name) || EulerRomanText.names.contains(name)
             || StockTextFace.amsTextNames.contains(name) {
@@ -125,7 +129,8 @@ struct MathFont {
         if ["lmsy", "lmbsy", "cmsy", "cmbsy"].contains(where: { name.hasPrefix($0) }) && (65...90).contains(slot) {
             return String(Unicode.Scalar(slot))
         }
-        guard NewTXFonts.ot1.contains(name) ||
+        guard NewTXFonts.ot1.contains(name) || name == PSNFSSMath.operators.rawValue ||
+                name == "ptmb7t" || name == "ptmri7t" ||
                 ["rm-lm", "cmr", "cmbx", "cmti", "cmss"].contains(where: { name.hasPrefix($0) }) else { return "" }
         let literal: String
         switch slot {
@@ -141,6 +146,10 @@ struct MathFont {
     }
 
     func glyph(_ slot: UInt8, text: String, italic: Bool = true) throws -> MathBox {
+        try PSNFSSMath(rawValue: name)?.checkSlot(slot)
+        if let missing = PSNFSSTimesFace(rawValue: name)?.missingGlyph(slot) {
+            throw BarenError("Unavailable PSNFSS Times math alphabet glyph: " + missing)
+        }
         if ECTextFonts.names.contains(name), !ECTextFonts.displayedSlots.contains(slot) {
             throw BarenError("Rendering this T1 slot is unavailable: " + String(slot))
         }

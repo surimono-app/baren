@@ -21,6 +21,30 @@ enum PSNFSSMath: String, CaseIterable, Sendable {
         }
     }
 
+    static let byDescriptor = Dictionary(uniqueKeysWithValues: allCases.map { ($0.descriptor, $0) })
+
+    /// A partial declaration must not turn an unresolved family into a
+    /// stock CM selector. Only load this set from its actual NFSS roles.
+    static func isInstalled(in faces: [Int: String]) -> Bool {
+        faces[0] == operators.descriptor && faces[1] == letters.descriptor &&
+            faces[2] == symbols.descriptor && faces[3] == largeSymbols.descriptor
+    }
+
+    static let alphabets: [String: PSNFSSTimesFace] = [
+        "OT1/ptm/bx/n": .ptmb7t, "OT1/ptm/m/it": .ptmri7t
+    ]
+
+    /// These upstream VF packets issue a warning and draw a placeholder.
+    /// A nonzero TFM width alone cannot establish that a glyph exists.
+    func checkSlot(_ slot: UInt8) throws {
+        switch (self, slot) {
+        case (.operators, 17), (.operators, 32), (.letters, 124), (.symbols, 113),
+             (.largeSymbols, 96), (.largeSymbols, 97):
+            throw BarenError("Unavailable PSNFSS math glyph in " + rawValue + " at slot " + String(slot))
+        default: break
+        }
+    }
+
     private var bytes: [UInt8] {
         switch self {
         case .operators: return PackageResources.zptmcm7t_tfm
