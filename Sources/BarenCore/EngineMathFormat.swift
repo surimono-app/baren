@@ -41,6 +41,13 @@ extension EngineJob {
             lines.append("\\protected\\def\\" + pair.name + "{\\delimiter\"" + String(kind.rawValue) + code + " }")
         }
         lines.append(#"\let\|\Vert"#)
+        // Bare mathop leaves the placement of limits to the current style.
+        for name in ["lim", "max", "min", "sup", "inf", "det", "Pr", "gcd"] {
+            lines.append(#"\DeclareRobustCommand\\#(name){\mathop{\operator@font \#(name)}}"#)
+        }
+        for suffix in ["sup", "inf"] {
+            lines.append(#"\DeclareRobustCommand\lim\#(suffix){\mathop{\operator@font lim\,\#(suffix)}}"#)
+        }
         return lines.joined(separator: "\n")
     }()
 

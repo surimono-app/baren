@@ -2122,8 +2122,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathFormat.swift",
-      "bytes": 14872,
-      "sha256": "85e8d5aa703deb8ed6d2ccaea2699088f3d76857019bd22a07ac96c5afb369ca",
+      "bytes": 15287,
+      "sha256": "4a2c7742a0a9a223daba88cc2efd7ded22f99be43b31ca201002f082a8c0feea",
       "mode": "100644"
     },
     {
@@ -7116,6 +7116,12 @@
       "path": "Tests/BarenCoreTests/KernelHookSocketTests.swift",
       "bytes": 8123,
       "sha256": "be3a91dca68d0caf9b569584733b1de212d56a3c9b84a25e7f6d82cdf8d98e6b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/KernelLimitOperatorTests.swift",
+      "bytes": 3176,
+      "sha256": "3301c20cf16a2577da0b218fb17b24302fa613befc549ce4475c2f961df41f68",
       "mode": "100644"
     },
     {
