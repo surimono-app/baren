@@ -3151,6 +3151,75 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testBBMPickupBeforeBoldUsesFamilyNumbersButReplaysInProgramOrder() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \DeclareMathAlphabet{\mathbbm}{U}{bbm}{m}{n}
+        \DeclareSymbolFont{AMSa}{U}{msa}{m}{n}
+        \DeclareSymbolFont{AMSb}{U}{msb}{m}{n}
+        \begin{document}\noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup
+          \typeout{PU:\expandafter\fontname\font@name/\the\c@mv@normal}\endgroup}%
+        $\mathbbm{1}\mathbf{X}$ {\boldmath $z$} $\mathbf{Y}\mathbbm{N}$%
+        \let\pickup@font\original
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            let names = doc.messages.filter { $0.hasPrefix("PU:") }.map { String($0.dropFirst(3)) }
+            XCTAssertEqual(names.count, 48)
+            XCTAssertEqual(Array(names.prefix(6)), ["bbm10/6", "bbm7/6", "bbm5/6", "cmbx10/7", "cmbx7/7", "cmbx5/7"])
+            XCTAssertEqual(Array(names.suffix(12)), [
+                "cmbx10/8", "cmbx7/8", "cmbx5/8", "bbm10/8", "bbm7/8", "bbm5/8",
+                "msam10/8", "msam7/8", "msam5/8", "msbm10/8", "msbm7/8", "msbm5/8"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.texFont == "bbm10" }.map(\.text), ["1", "N"])
+        }
+    }
+
+    func testBBMRechecksTheFamilyOnReturnToNormalWithoutAMS() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \DeclareMathAlphabet{\mathbbm}{U}{bbm}{m}{n}
+        \begin{document}\noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\typeout{PU:\expandafter\fontname\font@name}\endgroup}%
+        $\mathbbm{1}$ {\boldmath $z$} $\mathbbm{Y}$%
+        \let\pickup@font\original
+        \typeout{LAST:\fontname\textfont4/\the\c@mv@normal}
+        \end{document}
+        """#
+        let changed = source.replacingOccurrences(of: #"{\boldmath"#,
+            with: #"\expandafter\gdef\csname U+bbm\endcsname{X}{\boldmath"#)
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            XCTAssertEqual(doc.messages.last, "LAST:bbm10/5")
+            XCTAssertEqual(Array(doc.messages.suffix(4).prefix(3)), ["PU:bbm10", "PU:bbm7", "PU:bbm5"])
+            XCTAssertThrowsError(try compile(changed, engineProfile: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Changed math alphabet declaration"), "\($0)")
+            }
+        }
+    }
+
+    func testBBMPickupRejectsReplacedFacesAndChangedFamilyInputs() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \DeclareMathAlphabet{\mathbbm}{U}{bbm}{m}{n}
+        \begin{document}\noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\typeout{PU:here}\endgroup}%
+        $\mathbbm{1}$\let\pickup@font\original
+        \end{document}
+        """#
+        for (input, reason) in [
+            (source.replacingOccurrences(of: "{bbm}{m}{n}", with: "{bbm}{bx}{n}"), "Unsupported alphabet"),
+            (source.replacingOccurrences(of: #"\begin{document}"#,
+                with: #"\DeclareFontFamily{U}{bbm}{\relax}\begin{document}"#), "Changed math alphabet declaration"),
+            (source.replacingOccurrences(of: #"\typeout{PU:here}"#,
+                with: #"\expandafter\gdef\csname U/bbm/m/n\endcsname{X}"#), "family input changed")
+        ] {
+            XCTAssertThrowsError(try compile(input)) { XCTAssertTrue(String(describing: $0).contains(reason), "\($0)") }
+        }
+    }
+
     func testVersionSwitchKeepsTheOriginalProgramOrderForAnAllocatedAlphabet() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter

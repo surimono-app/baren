@@ -29,6 +29,10 @@ extension EngineJob {
 
     private typealias PickupFamily = (index: Int, target: PickupTarget, face: String)
 
+    // Check both the selector and its normal-version face before assigning
+    // a family. The installed program retains its declaration order.
+    static let normalPickupAlphabets = ["mathbf": "OT1/cmr/bx/n", "mathbbm": "U/bbm/m/n"]
+
     func executeMathFontPickup(_ pickup: [TeXSymbol], layout: MathLayout) throws {
         let extra = layout.parameters.familyFaces
         // Use the installed version's order and symbol names. Loading an
@@ -37,10 +41,12 @@ extension EngineJob {
         let version = mathFonts.installed.name
         let bold = version == "bold"
         let stockBold = [0: "OT1/cmr/bx/n", 1: "OML/cmm/b/it", 2: "OMS/cmsy/b/n"]
-        let assigned = mathFonts.allocations[version]?["mathbf"]
+        let assigned = mathFonts.allocations[version] ?? [:]
         guard extra.allSatisfy({ index, face in
                   if index < 4 { return bold && stockBold[index] == face }
-                  if index == assigned { return !bold && face == "OT1/cmr/bx/n" }
+                  if let name = assigned.first(where: { $0.value == index })?.key {
+                      return !bold && Self.normalPickupAlphabets[name] == face
+                  }
                   return (4...15).contains(index) && (supported.contains(face) || (bold && face == "U/eur/b/n"))
               }), bold || version == "normal", let program = mathFonts.installed.program,
               saved.count < 512, nfssBodyAcquisition == nil, state.globalDefinitions == 0,
@@ -48,10 +54,16 @@ extension EngineJob {
             throw fail("Unsupported NFSS math pickup context")
         }
         try checkOmittedBodyFontHelpers(["math@fonts"])
-        if bold || assigned != nil { try checkBoldPickupDeclaration() }
+        if bold { try checkBoldPickupDeclaration() }
+        for name in assigned.keys.sorted() {
+            if let face = Self.normalPickupAlphabets[name] { try checkAlphabetPickupDeclaration(face) }
+        }
         let families = program.entries.compactMap { entry -> PickupFamily? in
             if case .symbol(let name, let index) = entry.selector { return (index, .symbol("sym" + name), entry.face) }
-            if let assigned, case .alphabet("mathbf") = entry.selector { return (assigned, .installed, entry.face) }
+            if case .alphabet(let name) = entry.selector, let index = assigned[name],
+               Self.normalPickupAlphabets[name] == entry.face {
+                return (index, .installed, entry.face)
+            }
             return nil
         }
         // The alphabet's slot can follow AMS numerically while its
@@ -65,7 +77,7 @@ extension EngineJob {
 
     // The first independent alphabet selection happens after math setup.
     // Its family count still has the previous value during all three calls.
-    func executeBoldAlphabetPickup(_ pickup: [TeXSymbol], family: Int) throws {
+    func executeAlphabetPickup(_ pickup: [TeXSymbol], family: Int, face: String) throws {
         guard (4...15).contains(family), let installed = mathFonts.lastSettings,
               inMathMode, !mathFonts.executingPickup, !isPackingRunningHead, !isPackingRunningPageMaterial,
               io.shippingPage == nil,
@@ -75,12 +87,21 @@ extension EngineJob {
             throw fail("Unsupported NFSS alphabet pickup context")
         }
         try checkOmittedBodyFontHelpers(["math@fonts", "getanddefine@fonts", "define@newfont"])
-        try checkBoldPickupDeclaration()
-        let face = "OT1/cmr/bx/n"
+        try checkAlphabetPickupDeclaration(face)
         var parameters = installed.parameters
         parameters.familyFaces[family] = face
         let layout = MathLayout(baseSize: installed.size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
         try executeFamilyPickups(pickup, layout: layout, families: [(family, .allocating("c@mv@normal"), face)])
+    }
+
+    private func checkAlphabetPickupDeclaration(_ face: String) throws {
+        if face == "OT1/cmr/bx/n" { return try checkBoldPickupDeclaration() }
+        // The compact BBM mapping is valid only without a replacement
+        // family or size program. Callbacks can change either control.
+        guard face == "U/bbm/m/n", textShapeSpecification(face) == nil,
+              [face, "U+bbm"].allSatisfy({ getMeaning(controlToken($0)) == nil || standardOutputRelax($0) }) else {
+            throw fail("Changed math alphabet declaration during NFSS pickup: " + face)
+        }
     }
 
     private func checkBoldPickupDeclaration() throws {
