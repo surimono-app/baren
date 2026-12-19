@@ -448,7 +448,9 @@ extension EngineJob {
              "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
              "baren@afterindenttrue", "baren@afterindentfalse", "setcounter", "addtocounter":
             return true
-        case "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",
+        // A local mathversion schedules glb@settings after the group.
+        // Run its live restoration before reading the next vertical node.
+        case "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion", "glb@settings",
              "upshape", "itshape", "slshape", "scshape", "fontsize", "selectfont", "baren@fontrequest",
              "fontencoding", "fontfamily", "fontseries", "fontshape", "baren@selectfontafterrequest",
              "baren@nfssbodyloaded", "baren@nfssbodyselected", "baren@capturefixedtextfont", "baren@updatesize":
