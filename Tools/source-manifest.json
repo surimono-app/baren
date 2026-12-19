@@ -5740,8 +5740,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanParagraphMargins.swift",
-      "bytes": 22175,
-      "sha256": "02021691e68aba9cca1d1d45fa278f19cb3895dbc2688729bb2f361cddc52294",
+      "bytes": 22852,
+      "sha256": "7d16b1050adb169f636b0723a17da77cc5e9d36da709c8e1e7120c91523e89b4",
       "mode": "100644"
     },
     {
@@ -7906,8 +7906,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFImageTests.swift",
-      "bytes": 47250,
-      "sha256": "ac3b23badeb4bd228c75ace74321612fcc075aee607e4fca483548dad4377d43",
+      "bytes": 48100,
+      "sha256": "36cb4d81479756df2a2bd16d7640ba1e7ed6e54ac585b490794d0c64993022d1",
       "mode": "100644"
     },
     {

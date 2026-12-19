@@ -312,7 +312,7 @@ final class PDFImageTests: XCTestCase {
         \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
         \newenvironment{figure}{\@float{figure}}{\end@float}
         """#
-        func render(expand: Int, protrude: Int, suffix: String = "") throws -> Data {
+        func render(expand: Int, protrude: Int, suffix: String = "") throws -> (pages: Data, baseline: Int64) {
             let source = #"""
             \documentclass{probe}\begin{document}
             \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
@@ -335,11 +335,23 @@ final class PDFImageTests: XCTestCase {
             XCTAssertEqual(doc.pages.first?.rules.filter { $0.widthSP == 5_221_103 }.count, 1)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
-            return try encoder.encode(doc.pages)
+            let following = try XCTUnwrap(doc.pages.first?.runs.first { $0.text == "A" })
+            return (try encoder.encode(doc.pages), following.ySP)
         }
         let plain = try render(expand: 0, protrude: 0)
-        for (expansion, protrusion) in [(0, 2), (2, 0), (2, 2)] {
-            XCTAssertEqual(try render(expand: expansion, protrude: protrusion), plain)
+        for (adjustment, points) in [
+            ("", 0), (#" \vspace{-5pt}"#, -5), (#" \vspace*{5pt}"#, 5), (#"\vspace{2pt}"#, 2),
+            (#" \vspace{3pt}\vspace{2pt}"#, 5), (#" \vspace{3pt} \vspace{2pt}"#, 5)
+        ] {
+            let expected = try render(expand: 0, protrude: 0, suffix: adjustment)
+            XCTAssertEqual(expected.baseline - plain.baseline, Int64(points) * 65_536, adjustment)
+            for (expansion, protrusion) in [(0, 2), (2, 0), (2, 2)] {
+                XCTAssertEqual(try render(expand: expansion, protrude: protrusion, suffix: adjustment).pages,
+                               expected.pages, adjustment)
+            }
+        }
+        XCTAssertThrowsError(try render(expand: 2, protrude: 2, suffix: #" \vspace{2pt} A"#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Font expansion"), "\(error)")
         }
         XCTAssertThrowsError(try render(expand: 2, protrude: 2, suffix: " A")) { error in
             XCTAssertTrue(String(describing: error).contains("Font expansion"), "\(error)")

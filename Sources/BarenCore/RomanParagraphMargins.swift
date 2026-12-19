@@ -98,8 +98,19 @@ struct RomanParagraphMargins {
     // or protrude. Keep the full normal line and placement calculation,
     // including centering glue and the graphic's transform markers.
     static func onlyArtwork(_ words: [ParagraphWord]) -> Bool {
-        guard words.count == 1, let word = words.first, word.discretionary == nil,
+        guard let word = words.first, word.discretionary == nil,
               word.hyphenAtBreak == nil, !word.isAutomaticHyphen else { return false }
+        // Whitespace before \vspace may put the adjustment in a separate
+        // word. Keep all breaks and migration nodes. These trailing nodes
+        // have no expansible glyph or protruding edge of their own.
+        for tail in words.dropFirst() {
+            guard tail.discretionary == nil, tail.hyphenAtBreak == nil, !tail.isAutomaticHyphen,
+                  tail.packedSpans.isEmpty, !tail.fragments.isEmpty else { return false }
+            for f in tail.fragments {
+                guard f.verticalAdjustment != nil, f.mark == nil, f.breakPlaceholder == nil,
+                      f.expandedGlyphs == nil, f.isFixedParagraphSpacing else { return false }
+            }
+        }
         var hasArtwork = false
         for f in word.fragments {
             guard f.text.isEmpty, f.encodedGlyph == nil, f.japanese == nil,
