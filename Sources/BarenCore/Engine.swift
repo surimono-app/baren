@@ -1003,6 +1003,7 @@ final class EngineJob {
                                             dviPGFPrologs: dviOutput.pgfPrologs.isEmpty ? nil : dviOutput.pgfPrologs)
         }
         if !didFinishContents { try finishContents() }
+        try writePhysicalPageRecordIfNeeded()
         result.firstLaTeXCaseConversionForTimes = firstLaTeXCaseConversionForTimes
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         if !pdfResources.information.isEmpty { result.pdfInfo = pdfResources.information }
@@ -1726,6 +1727,9 @@ final class EngineJob {
         if case .character = t.symbol { return nil }
         if case .fontIdentifier(_, let font) = t.symbol {
             return font.map(TeXMeaning.textFont) ?? .alias(.control("nullfont"))
+        }
+        if t.symbol == .control("PreviousTotalPages") || t.symbol == .control("@abspage@last") {
+            refs.observedLastPage = true
         }
         if let definition = state.definitions[t.symbol] { return definition }
         return hidesImplicitLink(t.symbol) ? .undefined : nil

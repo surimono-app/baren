@@ -250,6 +250,7 @@ extension EngineJob {
             // replay the check, page flush and auxiliary group separately.
             // TeX scans those delimiters without expanding a continuation.
             let name = "document".unicodeScalars.map { TeXToken(symbol: .character($0, 11), point: point) }
+            tokens.append(controlToken("@kernel@after@enddocument"))
             tokens.append(controlToken("@checkend"))
             tokens += braceKeyArgument(name)
             tokens += ["clearpage", "baren@afterlastpage", "begingroup", "baren@afteraux",
