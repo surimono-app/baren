@@ -446,7 +446,8 @@ extension GlyphRun {
         GlyphRun(text: text, xSP: xSP + dx, ySP: ySP + dy, sizeSP: sizeSP, advanceSP: advanceSP,
                  role: role, link: link, source: source, fontFace: fontFace, glyphOffsetsSP: glyphOffsetsSP,
                  texFont: texFont, texSlot: texSlot, japaneseFont: japaneseFont, inkOffsetSP: inkOffsetSP,
-                 japaneseDVICharacter: japaneseDVICharacter, outlineSizeSP: outlineSizeSP, fillRGB: fillRGB, fillRGBComponents: fillRGBComponents, quarterTurns: quarterTurns, glyphMatrix: glyphMatrix, dviBox: dviBox)
+                 japaneseDVICharacter: japaneseDVICharacter, outlineSizeSP: outlineSizeSP, fillRGB: fillRGB, fillRGBComponents: fillRGBComponents, quarterTurns: quarterTurns, glyphMatrix: glyphMatrix,
+                 horizontalPermille: horizontalPermille, dviBox: dviBox)
     }
 }
 extension PageRule {
