@@ -53,6 +53,7 @@ struct RomanParagraphMargins {
     let words: [ParagraphWord]
     let paragraphParameters: ParagraphParameters
     let fontProtrusionCodes: [FontProtrusionCode: Int64]
+    let expandedFonts: [FontInstance: FontExpansion]
     let firstLaTeXCaseConversionForT1: EngineDiagnostic?
     let observeActiveT1ProtrusionEdge: ((FontInstance, SourcePoint) throws -> Void)?
 
@@ -293,9 +294,14 @@ struct RomanParagraphMargins {
             func amount(_ run: MathRun?, right: Bool) throws -> Int64 {
                 guard let run, let name = run.texFont, let slot = run.texSlot else { throw Self.unsupportedMaterial }
                 let key = FontProtrusionCode(name: name, size: run.sizeSP, slot: slot, right: right)
+                // A fresh font may have been defined since the box was
+                // captured, even when adjustment is disabled at par end.
+                if run.packedText == .romanDigit, expandedFonts[FontInstance(name: name, size: run.sizeSP)] != nil {
+                    throw Self.unsupportedMaterial
+                }
                 let code = fontProtrusionCodes[key, default: 0]
                 let stockT1 = StockT1Metric.faces[name] != nil
-                if stockT1, MathFont.localTextDescriptors[name] != nil || run.packedPSNFSSText {
+                if stockT1, MathFont.localTextDescriptors[name] != nil || run.packedText == .psnfss {
                     // A zero code still exposes a T1 character to the
                     // same metric and case checks as ordinary text.
                     try observeStockEdge(name, size: run.sizeSP, source: fragment.source)
@@ -305,11 +311,11 @@ struct RomanParagraphMargins {
                 // face into a URL. Its T1 slot and quad still refer to
                 // the document's original text TFM, not the paint font.
                 let metrics: TeXFontMetrics
-                if run.packedPSNFSSText, let face = PSNFSSPalatinoFace(rawValue: name) {
+                if run.packedText == .psnfss, let face = PSNFSSPalatinoFace(rawValue: name) {
                     metrics = try face.metrics()
-                } else if run.packedPSNFSSText, let face = PSNFSSCourierFace(rawValue: name) {
+                } else if run.packedText == .psnfss, let face = PSNFSSCourierFace(rawValue: name) {
                     metrics = try face.metrics()
-                } else if run.packedPSNFSSText, let face = PSNFSSTimesFace(rawValue: name) {
+                } else if run.packedText == .psnfss, let face = PSNFSSTimesFace(rawValue: name) {
                     metrics = try face.metrics()
                 } else if stockT1 {
                     guard MathFont.localTextDescriptors[name] != nil else { throw Self.unsupportedMaterial }

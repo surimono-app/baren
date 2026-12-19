@@ -48,6 +48,7 @@ struct ParagraphLinePlanner {
 
     struct Protrusion {
         let codes: [FontProtrusionCode: Int64]
+        let expandedFonts: [FontInstance: FontExpansion]
         let firstLaTeXCaseConversionForT1: EngineDiagnostic?
         let observeActiveT1ProtrusionEdge: ((FontInstance, SourcePoint) throws -> Void)?
     }
@@ -59,6 +60,7 @@ struct ParagraphLinePlanner {
         func roman(_ input: [ParagraphWord]) -> RomanParagraphMargins {
             RomanParagraphMargins(words: input, paragraphParameters: parameters,
                                   fontProtrusionCodes: protrusion?.codes ?? [:],
+                                  expandedFonts: protrusion?.expandedFonts ?? [:],
                                   firstLaTeXCaseConversionForT1: protrusion?.firstLaTeXCaseConversionForT1,
                                   observeActiveT1ProtrusionEdge: protrusion?.observeActiveT1ProtrusionEdge)
         }

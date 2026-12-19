@@ -64,7 +64,7 @@ final class ParagraphFontExpansionTests: XCTestCase {
             let protrusion = ParagraphLinePlanner.Protrusion(codes: [
                 .init(name: font.name, size: font.size, slot: 65, right: false): 40,
                 .init(name: font.name, size: font.size, slot: 65, right: true): 60
-            ], firstLaTeXCaseConversionForT1: nil, observeActiveT1ProtrusionEdge: nil)
+            ], expandedFonts: table.fonts, firstLaTeXCaseConversionForT1: nil, observeActiveT1ProtrusionEdge: nil)
             let plan = try planner.plan(&words, japanese: false, capturing: false,
                                         protrusion: edge ? protrusion : nil, expansionTable: table)
             XCTAssertEqual(plan.map(\.range), [0..<2, 2..<3])
@@ -100,7 +100,7 @@ final class ParagraphFontExpansionTests: XCTestCase {
     func testEmptyProtrusionCodesAndAmbiguousGlue() throws {
         var words = try [word("A"), word("A", gap: true)]
         let planner = try planner(2, width: 1_179_651, fill: false, edge: true)
-        let empty = ParagraphLinePlanner.Protrusion(codes: [:], firstLaTeXCaseConversionForT1: nil,
+        let empty = ParagraphLinePlanner.Protrusion(codes: [:], expandedFonts: [:], firstLaTeXCaseConversionForT1: nil,
                                                    observeActiveT1ProtrusionEdge: nil)
         let plain = try planner.plan(&words, japanese: false, capturing: false, protrusion: empty)
         XCTAssertEqual(plain.first?.margins?.shortfall, 1)

@@ -337,6 +337,38 @@ final class MathMarginPackageTests: XCTestCase {
                             3646640, 0, 327681, 509726], extraCodes: codes)
     }
 
+    func testPackedRomanDigitsUseTheActualTextSizeAndMarginCodes() throws {
+        let setup = #"\def\F{\usefont{U}{missing}{m}{n}}"#
+        try check(#"$\text{\F 1}$ A."#, offsets: [-78643, 2383324, 2828970], extraCodes: setup)
+        try check(#"A $\text{\F 2}$"#, offsets: [-81920, 2700082], extraCodes: setup)
+        try check(#"$\text{\F 5}_{h}$ A."#, offsets: [-157287, 170394, 2383324, 2828970], extraCodes: setup)
+        try check(#"A $Z_{\text{\F 2}}$"#, offsets: [-81920, 2312008, 2759383], extraCodes: setup)
+        try check(#"$\mbox{\F 1}$ A."#, offsets: [-78643, 2383324, 2828970], extraCodes: setup)
+        for body in [#"$\text{\F 12}$ A."#, #"$\text{\F 1\kern0pt}$ A."#, #"$\hbox{\hbox{\F 1}}$ A."#] {
+            XCTAssertThrowsError(try check(body, offsets: [], extraCodes: setup)) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+            }
+        }
+        let expanded = setup + #"\pdffontexpand\font 20 20 1 autoexpand\relax"#
+        XCTAssertThrowsError(try check(#"$\text{\F 1}$ A."#, offsets: [], extraCodes: expanded)) {
+            XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+        }
+    }
+
+    func testLateExpansionCannotChangeTheMarginOfAPackedDigit() throws {
+        let setup = #"\font\X=cmr10 \def\F{\usefont{U}{missing}{m}{n}}"#
+        let late = #"\pdffontexpand\X 20 20 1 autoexpand\relax\font\Y=cmr10 \lpcode\Y49=500 \rpcode\Y50=550 "#
+        for body in [#"$\text{\F 1}$ A."#, #"A $\text{\F 2}$"#] {
+            for mode in ["", #"\pdfadjustspacing=0"#] {
+                XCTAssertThrowsError(try check(body + late + mode, offsets: [], extraCodes: setup)) {
+                    let reason = String(describing: $0)
+                    XCTAssertTrue(reason.contains("Font expansion of math symbols") ||
+                                  reason.contains(RomanParagraphMargins.unsupportedMaterial.description), reason)
+                }
+            }
+        }
+    }
+
     func testPackedUprightWordInsideInlineMathDoesNotExpandWithTheLine() throws {
         func setup(_ face: String, first: Int = 97, last: Int = 120) -> String {
             #"\font\F=\#(face) at 10pt \lpcode\F\#(first)=125 \rpcode\F\#(last)=200 \pdffontexpand\F 20 20 1 autoexpand\relax"#
