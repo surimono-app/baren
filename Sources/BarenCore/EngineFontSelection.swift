@@ -265,6 +265,7 @@ extension EngineJob {
             if let declared = parameters.declaredSkewSlots[font.name] { return Int(declared) }
         }
         if NFSSFontInventory.lasyNames.contains(font.name) { return -1 }
+        if font.name == "txmi" || NFSSFontInventory.rsfsNames.contains(font.name) { return 127 }
         guard try MathFont.catalog.get()[font.name] != nil || font.name == "barenroman" else {
             throw fail("Skewchar inspection of this physical math font is unsupported")
         }

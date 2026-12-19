@@ -11,12 +11,13 @@ final class MathFontIdentifierTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
-    private func latexSymbolProject(_ body: String, declarations: String = "") throws -> PortableProject {
+    private func latexSymbolProject(_ body: String, declarations: String = "",
+                                    package: String = "latexsym") throws -> PortableProject {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let source = #"""
-        \documentclass{article}\usepackage{latexsym}\pagestyle{empty}
+        \documentclass{article}\usepackage{\#(package)}\pagestyle{empty}
         \#(declarations)
         \begin{document}
         \#(body)
@@ -50,6 +51,71 @@ final class MathFontIdentifierTests: XCTestCase {
                 "LS:\(name)/lasy7/lasy5", "LS:\(widths)", "LS:\(quad)/-1", "LS:Y/N"
             ])
             XCTAssertEqual(replay.document.pages.flatMap(\.runs).map(\.text).joined(), "A2")
+        }
+    }
+
+    private let additionalSymbols = #"""
+    \DeclareSymbolFont{matha}{OML}{txmi}{m}{it}
+    \DeclareMathSymbol{\altv}{\mathord}{matha}{118}
+    """#
+
+    func testRegisterOnlyRSFSAndTXMIPreserveThreeSizesInPortableProjects() throws {
+        // Real LaTeX and pdfLaTeX with ursfs.fd and omltxmi.fd.
+        for (size, script, values) in [
+            ("10", "rsfs7.tfm", [
+                "F:rsfs10/rsfs7/rsfs5", "F:525943,420954,363101", "F:655361/127",
+                "F:txmi/txmi at 7.0pt/txmi at 5.0pt", "F:290980,203686,145490", "F:655360/127"
+            ]),
+            ("12", "rsfs10.tfm", [
+                "F:rsfs10 at 12.0pt/rsfs10 at 8.0pt/rsfs5 at 6.0pt", "F:631132,420755,435722", "F:786434/127",
+                "F:txmi at 12.0pt/txmi at 8.0pt/txmi at 6.0pt", "F:349176,232784,174588", "F:786432/127"
+            ]),
+            ("9", "rsfs5.tfm", [
+                "F:rsfs10 at 9.0pt/rsfs5 at 6.0pt/rsfs5", "F:473349,435722,363101", "F:589825/127",
+                "F:txmi at 9.0pt/txmi at 6.0pt/txmi at 5.0pt", "F:261882,174588,145490", "F:589824/127"
+            ])
+        ] {
+            let project = try latexSymbolProject(#"""
+            \fontsize{\#(size)}{22}\selectfont\noindent $A_2$\par
+            \def\showface#1#2{%
+              \typeout{F:\fontname\textfont#1/\fontname\scriptfont#1/\fontname\scriptscriptfont#1}%
+              \typeout{F:\number\fontcharwd\textfont#1#2,\number\fontcharwd\scriptfont#1#2,\number\fontcharwd\scriptscriptfont#1#2}%
+              \typeout{F:\number\fontdimen6\textfont#1/\the\skewchar\textfont#1}}
+            \showface\symrsfs{65}\showface\symmatha{118}
+            """#, declarations: additionalSymbols, package: "mathrsfs")
+            let inputs = try XCTUnwrap(project.distributionFiles)
+            XCTAssertTrue(inputs.contains("ursfs.fd") && inputs.contains("omltxmi.fd"))
+            XCTAssertEqual(Set(inputs.filter { $0.hasSuffix(".tfm") }), [script, "rsfs10.tfm", "rsfs5.tfm", "txmi.tfm"])
+            let replay = try Baren.compileProject(entry: project.entry, files: project.files,
+                byteFiles: project.byteFiles ?? [:], origins: project.origins, distributionFiles: inputs,
+                fontProfile: .computerModern)
+            XCTAssertEqual(replay.document.messages.filter { $0.hasPrefix("F:") }, values)
+            XCTAssertEqual(replay.document.pages.flatMap(\.runs).map(\.text).joined(), "A2")
+        }
+    }
+
+    func testRegisterMetricsDoNotAuthorizeGlyphsOrAlteredRSFSAndTXMIPrograms() {
+        for body in [#"$\mathscr{A}$"#, #"$\altv$"#] {
+            XCTAssertThrowsError(try latexSymbolProject(body, declarations: additionalSymbols, package: "mathrsfs")) {
+                XCTAssertTrue(String(describing: $0).contains("Unavailable math font for family"), "\($0)")
+            }
+        }
+        for (body, name) in [
+            (#"$A$\expandafter\let\expandafter\L\the\textfont\symrsfs{\L A}"#, "rsfs10"),
+            (#"$A$\expandafter\let\expandafter\L\the\textfont\symmatha{\L v}"#, "txmi"),
+            (#"\font\x=txmi \x A"#, "txmi")
+        ] {
+            XCTAssertThrowsError(try latexSymbolProject(body, declarations: additionalSymbols, package: "mathrsfs")) {
+                XCTAssertTrue(String(describing: $0).contains("Unavailable physical text font: " + name), "\($0)")
+            }
+        }
+        for change in [
+            #"\DeclareFontFamily{U}{rsfs}{}\DeclareFontShape{U}{rsfs}{m}{n}{<->rsfs10}{}"#,
+            #"\DeclareFontFamily{OML}{txmi}{\skewchar\font127}\DeclareFontShape{OML}{txmi}{m}{it}{<->txmi1}{}"#
+        ] {
+            XCTAssertThrowsError(try latexSymbolProject("$A$", declarations: additionalSymbols + change, package: "mathrsfs")) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported math register font declaration"), "\($0)")
+            }
         }
     }
 

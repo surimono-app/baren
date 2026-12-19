@@ -32,11 +32,16 @@ struct NFSSFontInventory {
     // line-number font in a disabled review mode). A TFM proves sizes
     // and character widths, never the availability of printable glyphs.
     static let lasyNames: Set<String> = ["lasy5", "lasy6", "lasy7", "lasy8", "lasy9", "lasy10", "lasyb10"]
+    static let rsfsNames: Set<String> = ["rsfs5", "rsfs7", "rsfs10"]
     static let metricPaths: [String: String] = {
-        var paths = ["phvb.tfm": "fonts/tfm/adobe/helvetic/phvb.tfm",
+        var paths = ["txmi.tfm": "fonts/tfm/public/txfonts/txmi.tfm",
+                     "phvb.tfm": "fonts/tfm/adobe/helvetic/phvb.tfm",
                      "ptmb.tfm": "fonts/tfm/adobe/times/ptmb.tfm"]
         for name in lasyNames {
             paths[name + ".tfm"] = "fonts/tfm/public/latex-fonts/" + name + ".tfm"
+        }
+        for name in rsfsNames {
+            paths[name + ".tfm"] = "fonts/tfm/public/rsfs/" + name + ".tfm"
         }
         return paths
     }()
