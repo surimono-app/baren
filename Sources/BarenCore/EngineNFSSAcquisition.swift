@@ -932,7 +932,7 @@ extension EngineJob {
     }
 
     func loadPackedFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {
-        guard (kind == .vbox || kind == .vtop), !adjustment,
+        guard (kind == .vbox || kind == .vtop || kind == .insertion), !adjustment,
               try isOriginalPackedDefinitionLoader(token) else {
             throw EngineDiagnostic(point: token.point,
                                    reason: "Unsupported material in a packed vbox: " + token.symbol.notation)

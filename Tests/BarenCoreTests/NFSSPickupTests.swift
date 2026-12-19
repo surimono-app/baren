@@ -1795,10 +1795,49 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
-    func testPackedTimesRejectsAdjustmentInsertionAndMathBoxes() throws {
+    func testInsertionAcquiresAnUnseenSizeOnceAndRestoresTheSurroundingFont() throws {
+        for (base, face) in [(declaredTimes, "ptmr8t"), (declaredPalatino, "pplr8t")] {
+            for size in ["9", "17.28"] {
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \#(base)
+                \begin{document}
+                \#(timesPickupObserver)
+                \def\once{\fontsize{\#(size)}{22}\selectfont\hbox{A}}
+                \insert\footins{\once}
+                \typeout{TP:post=\the\loads/\fontname\font}
+                {\fontsize{\#(size)}{22}\selectfont\hbox{B}}
+                \let\pickup@font\oldpick\let\define@newfont\olddefine
+                \noindent X\par\end{document}
+                """#
+                for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                    let doc = try compile(source, engineProfile: engine)
+                    let pickup = "TP:pickup=1/\(face)/\(face) at " + (size == "9" ? "9.0" : size) + "pt"
+                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [pickup, "TP:post=1/" + face, pickup])
+                    let runs = doc.pages.flatMap(\.runs)
+                    XCTAssertEqual(runs.map(\.text), ["B", "X", "A"])
+                    XCTAssertEqual(runs.first?.sizeSP, runs.last?.sizeSP)
+                    XCTAssertEqual(runs.last?.texFont, face)
+                }
+            }
+        }
+    }
+
+    func testInsertionCannotUseAFakeOrChangedDefinitionLoader() throws {
+        for (code, diagnostic) in [
+            (#"\baren@fontshapeloader"#, #"Unsupported material in a packed vbox: \baren@fontshapeloader"#),
+            (#"\let\try@load@fontshape\relax\fontsize{17.28}{22}\selectfont\hbox{A}"#,
+             "Unsupported declared T1 Times pickup context or declaration")
+        ] {
+            XCTAssertThrowsError(try compile(packedTimesSource(#"\insert\footins{"# + code + "}"), engineProfile: .dvi)) {
+                XCTAssertTrue(String(describing: $0).contains(diagnostic), "\($0)")
+            }
+        }
+    }
+
+    func testPackedTimesRejectsAdjustmentAndMathBoxes() throws {
         for (body, diagnostic) in [
             (#"\noindent X\vadjust{\fontsize{17.28}{22}\selectfont\hbox{A}}Y\par"#, "Unsupported material in a packed vbox"),
-            (#"\insert\footins{\fontsize{17.28}{22}\selectfont\hbox{A}}"#, "Unsupported material in a packed vbox"),
             (#"\let\observedpickup\pickup@font\let\observeddefine\define@newfont\let\pickup@font\oldpick\let\define@newfont\olddefine $x+\vcenter{\let\pickup@font\observedpickup\let\define@newfont\observeddefine\fontsize{17.28}{22}\selectfont\hbox{A}}$"#,
              "Unsupported material in a packed vbox")
         ] {
