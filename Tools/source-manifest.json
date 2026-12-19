@@ -2116,8 +2116,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMarginProtrusion.swift",
-      "bytes": 8532,
-      "sha256": "9961eeefba2ad1f4222057e881abc9038721ac446d310eb322b8981a7d18eaab",
+      "bytes": 8881,
+      "sha256": "97d10c5d118c947fb819d8a4790bb2fb57c5a9df444392373adb5c71b6f5aea7",
       "mode": "100644"
     },
     {
@@ -6868,8 +6868,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FontExpansionParameterTests.swift",
-      "bytes": 29576,
-      "sha256": "c76e90358936c81f0ab8c84c10a406b348833e80b2355930a5ff8cc7d2b2083d",
+      "bytes": 30150,
+      "sha256": "58717c016af7c41b3ed81c7c2c4edefa266ef19b3267f2af2561035265d7e8bf",
       "mode": "100644"
     },
     {
@@ -7360,8 +7360,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 66602,
-      "sha256": "70d264e3f919c9ff270116fced32a6eb98d92105c80875c693b110911421650b",
+      "bytes": 66778,
+      "sha256": "d7aef4fce5351f59d062dcf61a5667c2ac72ee147d04308703c4b4b367a9d48b",
       "mode": "100644"
     },
     {
@@ -39580,8 +39580,8 @@
     },
     {
       "path": "Tools/compare_tex_document.py",
-      "bytes": 30822,
-      "sha256": "2a51a17e91b30c1deedece2d940df5798d053b9fb51606bc11ba6bcaa5bde59c",
+      "bytes": 30871,
+      "sha256": "b67d5221589535b8b5a815c2e549199d1bad7bd5da4ec5a81c3c3ba7dce22bbd",
       "mode": "100755"
     },
     {
@@ -39790,8 +39790,8 @@
     },
     {
       "path": "Tools/test_dvi_expansion.py",
-      "bytes": 6527,
-      "sha256": "ff9cc46c00a8c1a859fba349c10d6e71162e1aa360adeee03325e4c191805ab8",
+      "bytes": 6641,
+      "sha256": "a37aa65e2d032d52e7c245a0b6788017a8b27585e022488b400e6b35a44b4120",
       "mode": "100644"
     },
     {

@@ -40,11 +40,12 @@ def sha(path):
 # pdfTeX autoexpand creates these font instances in memory. Restrict
 # the interpretation to explicit signed rates on stock CM, EC and four
 # virtual faces with both original metrics and VF programs verified.
-EXPANDED_VIRTUAL = frozenset(('ptmr8t', 'ptmrc8t', 'ptmb8t', 'pplr8t', 'pplrc8t', 'pplb8t'))
+EXPANDED_VIRTUAL = frozenset(('ptmr8t', 'ptmrc8t', 'ptmb8t', 'ptmbc8t',
+                              'pplr8t', 'pplrc8t', 'pplb8t', 'pplbc8t'))
 AUTOEXPANDED_TEXT = re.compile(
     rb'(cm(?:r|bx|bxti|ss|ssbx|ssi|ssdc|sl|tt|itt|sltt|ti|csc)[0-9]{1,2}'
     rb'|ec(?:rm|sl|bx|ti|bi)(?:0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583)'
-    rb'|p(?:tm|pl)(?:rc?|b)8t)([+-][1-9][0-9]{0,3})')
+    rb'|p(?:tm|pl)[rb]c?8t)([+-][1-9][0-9]{0,3})')
 
 
 class PhysicalDVI(Importer):

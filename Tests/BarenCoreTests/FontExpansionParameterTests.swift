@@ -257,7 +257,9 @@ final class FontExpansionParameterTests: XCTestCase {
             ("pplr8t", 520_060, 499_666, [514_962, 400_424, 167_117]),
             ("pplrc8t", 553_484, 531_778, [548_057, 433_192, 200_540]),
             ("ptmb8t", 482_631, 463_705, [477_900, 437_120, 167_117]),
-            ("pplb8t", 520_060, 499_666, [514_962, 437_120, 167_117])
+            ("pplb8t", 520_060, 499_666, [514_962, 437_120, 167_117]),
+            ("ptmbc8t", 516_055, 495_817, [510_995, 469_888, 200_540]),
+            ("pplbc8t", 553_484, 531_778, [548_057, 469_888, 200_540])
         ]
         for (name, wide, narrow, mixed) in widths {
             func sample(_ width: Int, _ extra: String = "") -> String {
@@ -292,16 +294,22 @@ final class FontExpansionParameterTests: XCTestCase {
 
     func testBoldVirtualExpansionUsesTheLowercaseBoldAdvances() throws {
         // A and B alone do not distinguish Times Roman from Times Bold.
-        // Read the advances of a, b and the period from the latex DVI.
-        for (name, b) in [("ptmb8t", Int64(371_664)), ("pplb8t", 408_432)] {
+        // In small caps even a and b can coincide. The DVI for "a r."
+        // distinguishes the bold and regular series in both families.
+        let advances: [(String, String, [Int64])] = [
+            ("ptmb8t", "a b.", [334_234, 371_664, 167_117]), ("pplb8t", "a b.", [334_234, 408_432, 167_117]),
+            ("ptmrc8t", "a r.", [419_122, 389_713, 200_540]), ("ptmbc8t", "a r.", [419_122, 419_122, 200_540]),
+            ("pplrc8t", "a r.", [449_208, 390_383, 200_540]), ("pplbc8t", "a r.", [449_208, 419_122, 200_540])
+        ]
+        for (name, text, expected) in advances {
             let source = #"""
             \font\F=\#(name) at 10pt \F\hsize=25pt \spaceskip=3pt plus 10pt minus 10pt
             \parfillskip=0pt \parindent=0pt \pdffontexpand\F 20 20 1 autoexpand\relax
-            \pdfadjustspacing=2 \noindent a b.\par\bye
+            \pdfadjustspacing=2 \noindent \#(text)\par\bye
             """#
             for mode in [BarenEngineProfile.dvi, .pdfTeX] {
                 let doc = try compile(source, mode)
-                XCTAssertEqual(doc.pages.first?.runs.map(\.advanceSP), [334_234, b, 167_117])
+                XCTAssertEqual(doc.pages.first?.runs.map(\.advanceSP), expected)
             }
         }
     }
