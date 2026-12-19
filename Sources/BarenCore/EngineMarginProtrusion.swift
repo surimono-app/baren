@@ -43,7 +43,7 @@ struct FontProtrusionCode: Hashable, Sendable {
 
     static func supports(_ name: String) -> Bool {
         romanNames.contains(name) || sansNames.contains(name) || italicNames.contains(name) ||
-            name == PSNFSSTimesFace.ptmr8t.rawValue
+            StockT1Metric.faces[name] != nil
     }
 
     static func amount(quad: Int64, code: Int64) -> Int64 {
@@ -70,58 +70,61 @@ extension EngineJob {
         }
         guard (0..<(1 << 27)).contains(font.size),
               font.name == "nullfont" || FontProtrusionCode.supports(font.name) else {
-            throw fail("Only OT1 Computer Modern roman, italic, upright sans and stock T1 Times ptmr8t font protrusion codes are supported", at: token.point)
+            throw fail("Only OT1 Computer Modern roman, italic, upright sans and selected stock T1 font protrusion codes are supported: " + font.name, at: token.point)
         }
         let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
-        if font.name == PSNFSSTimesFace.ptmr8t.rawValue {
-            try checkTimesProtrusionMetric(size: font.size, at: token.point)
+        if StockT1Metric.faces[font.name] != nil {
+            try checkT1ProtrusionMetric(font, at: token.point)
         }
         return FontProtrusionCode(name: font.name, size: font.size, slot: slot, right: name == "rpcode")
     }
 
-    private func checkTimesProtrusionMetric(size: Int64, at point: SourcePoint) throws {
-        guard !checkedTimesProtrusionMetricSizes.contains(size) else { return }
-        guard let metric = StockT1Metric.faces[StockT1Metric.timesRoman] else {
-            throw fail("Missing stock Times metric", at: point)
+    private func checkT1ProtrusionMetric(_ font: FontInstance, at point: SourcePoint) throws {
+        guard !checkedT1ProtrusionMetrics.contains(font) else { return }
+        let name = font.name
+        guard let metric = StockT1Metric.faces[name] else {
+            throw fail("Missing stock T1 metric: " + name, at: point)
         }
         let stock = TeXInputFile(data: Data(metric.bytes))
+        let filename = name + ".tfm"
         func check(_ input: ResolvedInput) throws {
             try chargeInput(input.file.byteCount, for: .data, at: point)
             guard input.file.sameBytes(as: stock) else {
-                throw fail("Conflicting ptmr8t.tfm for stock Times margin protrusion: " + input.origin, at: point)
+                let family = name == StockT1Metric.timesRoman ? "Times" : "T1"
+                throw fail("Conflicting " + filename + " for stock " + family + " margin protrusion: " + input.origin, at: point)
             }
         }
-        if let local = try virtualSource("./ptmr8t.tfm") { try check(local) }
-        if !checkedDistributionStockTimesMetric {
-            if let input = try project.distributionStockMetric(StockT1Metric.timesRoman) {
+        if let local = try virtualSource("./" + filename) { try check(local) }
+        if !checkedDistributionT1Metrics.contains(name) {
+            if let input = try project.distributionStockMetric(name) {
                 try check(input)
-                io.capture?.stockMetrics[StockT1Metric.timesRoman] = input.file.originalBytes
+                io.capture?.stockMetrics[name] = input.file.originalBytes
             }
-            checkedDistributionStockTimesMetric = true
+            checkedDistributionT1Metrics.insert(name)
         }
-        checkedTimesProtrusionMetricSizes.insert(size)
+        checkedT1ProtrusionMetrics.insert(font)
     }
 
     // LaTeX's full case-mapping machinery does not yet have exact T1
     // equivalence. Case results can be saved and used in later paragraphs
     // and markup; do not guess their glyph provenance from visible tokens.
-    func observeLaTeXCaseConversionForTimes(at point: SourcePoint) throws {
+    func observeLaTeXCaseConversionForT1(at point: SourcePoint) throws {
         guard supportsFontCharacterWidth else { return }
-        if firstLaTeXCaseConversionForTimes == nil {
-            firstLaTeXCaseConversionForTimes = fail(
-                "Stock T1 Times margin protrusion with LaTeX text case conversion in the same document is unsupported",
+        if firstLaTeXCaseConversionForT1 == nil {
+            firstLaTeXCaseConversionForT1 = fail(
+                "Stock T1 EC, Palatino or Times margin protrusion with LaTeX text case conversion in the same document is unsupported",
                 at: point
             )
         }
-        if usedActiveTimesProtrusionEdge, let diagnostic = firstLaTeXCaseConversionForTimes { throw diagnostic }
+        if usedActiveT1ProtrusionEdge, let diagnostic = firstLaTeXCaseConversionForT1 { throw diagnostic }
     }
 
-    var activeTimesProtrusionEdgeObserver: (Int64, SourcePoint) throws -> Void {
-        { [weak self] size, point in
-            guard let self else { throw BarenError("Times edge outside its document") }
-            if let diagnostic = self.firstLaTeXCaseConversionForTimes { throw diagnostic }
-            try self.checkTimesProtrusionMetric(size: size, at: point)
-            self.usedActiveTimesProtrusionEdge = true
+    var activeT1ProtrusionEdgeObserver: (FontInstance, SourcePoint) throws -> Void {
+        { [weak self] font, point in
+            guard let self else { throw BarenError("T1 edge outside its document") }
+            if let diagnostic = self.firstLaTeXCaseConversionForT1 { throw diagnostic }
+            try self.checkT1ProtrusionMetric(font, at: point)
+            self.usedActiveT1ProtrusionEdge = true
         }
     }
 

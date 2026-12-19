@@ -596,6 +596,92 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    private let t1Probe = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+
+    func testAdditionalT1EdgesUseTheActualQuadAtEachDesignSize() throws {
+        // First A in latex's DVI relative to a neutral A (8799519 sp).
+        let cases: [(String, String, Int, Int64)] = [
+            ("ptmrc8t", "10", 175, 8684831), ("pplr8t", "10", 175, 8684831),
+            ("ecrm0500", "5", -100, 8844109), ("ecrm1095", "10.95", 225, 8638971),
+            ("ecrm3583", "35.83", 225, 8326706), ("ecrm1000", "12", 175, 8661927)
+        ]
+        for (name, size, code, x) in cases {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\test=\#(name) at \#(size)pt \test
+            \lpcode\font65=\#(code) \rpcode\font46=275
+            \pdfprotrudechars=0 \noindent A.\par
+            \pdfprotrudechars=1 \noindent A.\par
+            \pdfprotrudechars=2 \noindent A.\par
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compileProject(entry: "test.tex", files: ["test.tex": source, "probe.cls": t1Probe],
+                    maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+                let positions = rows(doc).compactMap(\.first)
+                let origin = try XCTUnwrap(positions.first)
+                XCTAssertEqual(positions.map { $0 - origin }, [0, x - 8799519, x - 8799519], name)
+            }
+        }
+    }
+
+    func testMetricChecksAreIndependentForEqualSizeT1InstancesAndCachedAbsence() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \font\one=ptmrc8t at 10pt \one \lpcode\font65=125
+        \font\two=pplr8t at 10pt \two \pdfprotrudechars=2 \noindent A.\par
+        \end{document}
+        """#
+        var cache = BarenCompilationCache()
+        let first = Data(PackageResources.ptmrc8t_tfm), second = Data(PackageResources.pplr8t_tfm)
+        func run(_ evidence: [String: Data], _ local: [String: Data] = [:]) throws {
+            _ = try cache.compileProject(entry: "test.tex", files: ["test.tex": source, "probe.cls": t1Probe],
+                byteFiles: local, stockT1Metrics: evidence, maxPasses: 1, fontProfile: .computerModern, engineProfile: .pdfTeX)
+        }
+        try run(["ptmrc8t": first])
+        try run(["ptmrc8t": first])
+        XCTAssertTrue(cache.reusedLastCompilation)
+        // The second font is checked at the actual edge, without an assignment.
+        XCTAssertThrowsError(try run(["ptmrc8t": first, "pplr8t": first])) {
+            XCTAssertTrue(String(describing: $0).contains("Conflicting pplr8t.tfm"), "\($0)")
+        }
+        try run(["ptmrc8t": first, "pplr8t": second])
+        XCTAssertFalse(cache.reusedLastCompilation)
+        XCTAssertThrowsError(try run(["ptmrc8t": first, "pplr8t": second], ["pplr8t.tfm": first])) {
+            XCTAssertTrue(String(describing: $0).contains("Conflicting pplr8t.tfm"), "\($0)")
+        }
+    }
+
+    func testStoppedReplayRetainsAllNamedT1EvidenceIncludingTheConflict() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dist = root.appendingPathComponent("profile")
+        let project = root.appendingPathComponent("project")
+        for dir in [project, dist.appendingPathComponent("tex")] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \font\one=ecrm1095 at 10.95pt \lpcode\one65=125
+        \font\two=pplr8t \lpcode\two65=200
+        \noindent A.\par\end{document}
+        """#
+        try source.write(to: project.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
+        try t1Probe.write(to: project.appendingPathComponent("probe.cls"), atomically: true, encoding: .utf8)
+        let bytes = Data(PackageResources.ecrm1095_tfm)
+        for path in ["fonts/tfm/jknappen/ec/ecrm1095.tfm", "fonts/tfm/adobe/palatino/pplr8t.tfm"] {
+            let file = dist.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: file)
+        }
+        let (stop, original) = try StoppedProject.capture(entry: "test.tex", root: project, texmf: dist, maxPasses: 1,
+                                                          fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertTrue(original.contains("Conflicting pplr8t.tfm"), original)
+        XCTAssertNil(stop.project.stockTimesMetric)
+        XCTAssertEqual(stop.project.stockT1Metrics, ["ecrm1095": bytes, "pplr8t": bytes])
+        XCTAssertEqual(try stop.replay(), original)
+    }
+
     func testTimesLayoutRequiresMetricObservation() throws {
         let files = ["test.tex": #"""
         \documentclass{probe}
@@ -650,6 +736,17 @@ final class MarginProtrusionTests: XCTestCase {
                 XCTAssertTrue(String(describing: $0).contains("test.tex:6:"), "\($0)")
                 XCTAssertTrue(String(describing: $0).contains("Times margin protrusion with LaTeX text case conversion"), "\($0)")
             }
+        }
+        for face in ["pplr8t", "ptmrc8t", "ecrm1095"] {
+            let base = #"\font\test=\#(face) at 10.95pt \test \lpcode\font65=125"#
+            let active = #"\pdfprotrudechars=2 \noindent A.\par"#
+            let conversion = #"\noindent\MakeUppercase{a}\par"#
+            for input in [conversion + base + active, base + active + conversion] {
+                XCTAssertThrowsError(try compile(input)) {
+                    XCTAssertTrue(String(describing: $0).contains("margin protrusion with LaTeX text case conversion"), "\(face): \($0)")
+                }
+            }
+            XCTAssertNoThrow(try compile(base + conversion))
         }
         let caseWithoutProtrusion = try compile("\(setup) \(keys) \(#"\pdfprotrudechars=0 \noindent"#) \(macro) A\(#"\par"#)")
         XCTAssertEqual(caseWithoutProtrusion.pages.first?.runs.first?.texSlot, 255)

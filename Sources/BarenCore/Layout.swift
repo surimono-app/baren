@@ -226,8 +226,8 @@ struct ParagraphLayout {
     private var fontParameters: [FontInstance: [Int: Int64]] = [:]
     private var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     private var fontExpansion = FontExpansionTable()
-    var observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
-    private var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
+    var observeActiveT1ProtrusionEdge: ((FontInstance, SourcePoint) throws -> Void)?
+    private var firstLaTeXCaseConversionForT1: EngineDiagnostic?
     private var previousDepthOverride: Int64?
     // Page building accumulates a split cost and later floating penalties.
     // At fire_up TeX reuses this counter for the length of the hold list.
@@ -676,7 +676,7 @@ struct ParagraphLayout {
 
     mutating func build(_ engine: EngineResult, fromEvent: Int = 0,
                         composeLayers: ((inout [BarenPage]) throws -> Void)? = nil) throws -> PageDocument {
-        firstLaTeXCaseConversionForTimes = engine.firstLaTeXCaseConversionForTimes
+        firstLaTeXCaseConversionForT1 = engine.firstLaTeXCaseConversionForT1
         outputHistory.prepareReplay(engine.pageOutput, liveHeads: packClassHead != nil,
                                     liveTops: makeColumnTopGlue != nil, liveSeparators: makeFootnoteSeparator != nil,
                                     liveAdmissions: endStandardOutput != nil)
@@ -5560,8 +5560,8 @@ struct ParagraphLayout {
             }
             expansion = expands ? fontExpansion : nil
             protrusion = protrudes ? .init(codes: fontProtrusionCodes,
-                firstLaTeXCaseConversionForTimes: firstLaTeXCaseConversionForTimes,
-                observeActiveTimesProtrusionEdge: observeActiveTimesProtrusionEdge) : nil
+                firstLaTeXCaseConversionForT1: firstLaTeXCaseConversionForT1,
+                observeActiveT1ProtrusionEdge: observeActiveT1ProtrusionEdge) : nil
         } else {
             expansion = nil
             protrusion = nil

@@ -271,7 +271,7 @@ extension EngineJob {
                                                   trackDVIBoxes: acceptsHDvipsPositions, japaneseOutput: engineProfile.isJapanese)
             attachBoxPackingObserver()
             pageProbe?.retainNativeColumns = outputProduct == .events
-            pageProbe?.observeActiveTimesProtrusionEdge = activeTimesProtrusionEdgeObserver
+            pageProbe?.observeActiveT1ProtrusionEdge = activeT1ProtrusionEdgeObserver
             var entryScope: StandardOutputEntryScope?
             pageProbe?.deferStockFloatRegister = { [weak self] register, source in
                 guard let self else { throw BarenError("Float deferral outside its document") }

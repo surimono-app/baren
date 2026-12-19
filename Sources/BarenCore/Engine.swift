@@ -445,10 +445,10 @@ final class EngineJob {
     var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     var expansionCodes: [ExpansionCharacter: Int] = [:]
     var expansionFonts: [FontInstance: FontExpansion] = [:]
-    var checkedTimesProtrusionMetricSizes: Set<Int64> = []
-    var checkedDistributionStockTimesMetric = false
-    var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
-    var usedActiveTimesProtrusionEdge = false
+    var checkedT1ProtrusionMetrics: Set<FontInstance> = []
+    var checkedDistributionT1Metrics: Set<String> = []
+    var firstLaTeXCaseConversionForT1: EngineDiagnostic?
+    var usedActiveT1ProtrusionEdge = false
     let fontProfile: BarenFontProfile
 
     init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled,
@@ -1005,7 +1005,7 @@ final class EngineJob {
         }
         if !didFinishContents { try finishContents() }
         try writePhysicalPageRecordIfNeeded()
-        result.firstLaTeXCaseConversionForTimes = firstLaTeXCaseConversionForTimes
+        result.firstLaTeXCaseConversionForT1 = firstLaTeXCaseConversionForT1
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         if !pdfResources.information.isEmpty { result.pdfInfo = pdfResources.information }
         if let metadata = pdfResources.metadata {
@@ -1902,7 +1902,7 @@ final class EngineJob {
                 throw fail("Unsupported text case conversion: " + mode)
             }
             let tokens = try expandList(argument(), use: .caseConversion)
-            if !tokens.isEmpty { try observeLaTeXCaseConversionForTimes(at: p) }
+            if !tokens.isEmpty { try observeLaTeXCaseConversionForT1(at: p) }
             try pushExpansion(casedHeadTokens(tokens, uppercase: mode.hasPrefix("upper")))
             return true
         case "tabular", "endtabular":
@@ -2099,7 +2099,7 @@ final class EngineJob {
             try push([key]); return true
         case "MakeUppercase", "MakeLowercase":
             let tokens = try expandList(argument(), use: .caseConversion)
-            if !tokens.isEmpty { try observeLaTeXCaseConversionForTimes(at: p) }
+            if !tokens.isEmpty { try observeLaTeXCaseConversionForT1(at: p) }
             try pushExpansion(casedHeadTokens(tokens, uppercase: name == "MakeUppercase")); return true
         case "unless":
             let token = try take("conditional after unless")

@@ -17,8 +17,8 @@ struct RomanParagraphMargins {
     let words: [ParagraphWord]
     let paragraphParameters: ParagraphParameters
     let fontProtrusionCodes: [FontProtrusionCode: Int64]
-    let firstLaTeXCaseConversionForTimes: EngineDiagnostic?
-    let observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
+    let firstLaTeXCaseConversionForT1: EngineDiagnostic?
+    let observeActiveT1ProtrusionEdge: ((FontInstance, SourcePoint) throws -> Void)?
 
     /// A nested title may consist entirely of vertical boxes. No glyph
     /// in those lists can become a protrusion edge of the parent line.
@@ -182,14 +182,14 @@ struct RomanParagraphMargins {
         guard FontProtrusionCode.supports(font.name), let quad = font.metrics.quad(at: fragment.size), quad >= 0,
               let first = shaped.glyphs.first?.slot, let last = shaped.glyphs.last?.slot else {
             throw EngineDiagnostic(point: fragment.source, reason: "Unsupported margin protrusion edge in font " +
-                                   font.name + ": expected OT1 Computer Modern roman, italic, upright sans, or stock T1 Times ptmr8t")
+                                   font.name + ": expected OT1 Computer Modern roman, italic, upright sans, or a supported stock T1 face")
         }
-        if font.name == PSNFSSTimesFace.ptmr8t.rawValue {
-            if let diagnostic = firstLaTeXCaseConversionForTimes { throw diagnostic }
-            guard let observeActiveTimesProtrusionEdge else {
-                throw EngineDiagnostic(point: fragment.source, reason: "Stock T1 Times margin protrusion requires its document metric observation")
+        if StockT1Metric.faces[font.name] != nil {
+            if let diagnostic = firstLaTeXCaseConversionForT1 { throw diagnostic }
+            guard let observeActiveT1ProtrusionEdge else {
+                throw EngineDiagnostic(point: fragment.source, reason: "Stock T1 margin protrusion requires its document metric observation")
             }
-            try observeActiveTimesProtrusionEdge(fragment.size, fragment.source)
+            try observeActiveT1ProtrusionEdge(FontInstance(name: font.name, size: fragment.size), fragment.source)
         }
         func amount(_ slot: UInt8, right: Bool) -> Int64 {
             let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)
