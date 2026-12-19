@@ -299,6 +299,12 @@ extension EngineJob {
         if reading, number == 22 { return (number, try installedSymbolAxisFont(token, depth: depth)) }
         if primitiveName(token) == "nullfont" { return (number, ("nullfont", .null, 0)) }
         if case .textFont(let font)? = getMeaning(token) {
+            // A saved font identifier can name a math-only TFM. Inspect it
+            // just like the corresponding live family register, without
+            // widening the set of fonts accepted for text or assignment.
+            if reading, engineProfile.usesPDFTeXPrimitives, nfssFonts.externalMetrics[font.name] == nil {
+                return try (number, (font.name, inspectedMetrics(font), font.size))
+            }
             return try (number, (font.name, physicalMetrics(font.name), font.size))
         }
         if let register = primitiveName(token), ["textfont", "scriptfont", "scriptscriptfont"].contains(register) {

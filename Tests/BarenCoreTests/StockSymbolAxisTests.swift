@@ -21,6 +21,29 @@ final class StockSymbolAxisTests: XCTestCase {
         XCTAssertEqual(output.document.pages.flatMap(\.runs).map(\.text).joined(), "x")
     }
 
+    func testSavedMathIdentifiersExposeTheOriginalFontDimensions() throws {
+        let output = try compile(#"""
+        $x$\edef\letters{\the\textfont1}
+        \expandafter\let\expandafter\symbols\the\scriptfont2
+        \edef\extensionfont{\the\scriptscriptfont3}
+        \typeout{Q:\number\fontdimen6\letters/\number\fontdimen6\symbols/\number\fontdimen6\extensionfont}
+        \typeout{X:\number\fontdimen5\letters/\number\fontdimen5\symbols/\number\fontdimen5\extensionfont}
+        \fontsize{12}{14}\selectfont $x$
+        \typeout{AFTER:\number\fontdimen6\textfont1/\number\fontdimen6\letters}
+        """#)
+        XCTAssertEqual(output.document.messages, [
+            "Q:655361/537033/655361", "X:282168/197518/282168", "AFTER:770040/655361"
+        ])
+    }
+
+    func testSavedMathMetricsDoNotEnableTextOrFontAssignments() throws {
+        for operation in [#"{\letters A}"#, #"\fontdimen2\letters=5pt"#] {
+            XCTAssertThrowsError(try compile(#"$x$\edef\letters{\the\textfont1}"# + operation)) { error in
+                XCTAssertTrue(String(describing: error).contains("cmmi10"), "\(operation) — \(error)")
+            }
+        }
+    }
+
     func testSavedPhysicalAxisDoesNotFollowAReinstalledRegister() throws {
         let output = try compile(#"""
         $x$\edef\oldaxisfont{\the\textfont2}
