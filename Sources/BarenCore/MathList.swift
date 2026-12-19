@@ -120,6 +120,15 @@ indirect enum MathItem {
         return atomClass != .relation
     }
 
+    // An isolated script (e.g. a footnote mark) becomes a shifted
+    // hbox. Do not infer its node structure by counting painted runs.
+    var isLoneScriptGlyph: Bool {
+        guard case .scripts(.group(let base), let upper, let lower) = self,
+              base.isEmpty, (upper == nil) != (lower == nil), let script = upper ?? lower else { return false }
+        if case .group(let items) = script, items.count == 1 { return items[0].singleGlyph }
+        return script.singleGlyph
+    }
+
     var singleGlyph: Bool {
         if case .glyph = self { return true }
         if case .symbol = self { return true }

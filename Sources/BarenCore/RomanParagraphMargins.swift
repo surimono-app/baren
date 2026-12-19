@@ -179,6 +179,22 @@ struct RomanParagraphMargins {
 
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
         if fragment.isRule || fragment.isFixedParagraphSpacing { return LineScoringMargin(leftSP: 0, rightSP: 0) }
+        if fragment.packedMathEdge == .scriptGlyph {
+            guard let run = fragment.formula?.box.runs.first, let name = run.texFont,
+                  let slot = run.texSlot else { throw Self.unsupportedMaterial }
+            // Use the script font and its actual size, not the enclosing text.
+            func code(_ right: Bool) -> Int64 {
+                fontProtrusionCodes[FontProtrusionCode(name: name, size: run.sizeSP, slot: slot, right: right), default: 0]
+            }
+            let left = before ? code(false) : 0, right = after ? code(true) : 0
+            if left == 0 && right == 0 { return LineScoringMargin(leftSP: 0, rightSP: 0) }
+            guard FontProtrusionCode.supports(name), StockT1Metric.faces[name] == nil,
+                  let quad = try MathFont.declaredMetrics(named: name).quad(at: run.sizeSP), quad >= 0 else {
+                throw Self.unsupportedMaterial
+            }
+            return LineScoringMargin(leftSP: FontProtrusionCode.amount(quad: quad, code: left),
+                                     rightSP: FontProtrusionCode.amount(quad: quad, code: right))
+        }
         let font = try StockTextFace.select(fragment.font, at: fragment.size)
         // The shaped slot belongs to the TeX font, even when it is virtual.
         // Cork ligatures and high bytes need not have the same glyph IDs in

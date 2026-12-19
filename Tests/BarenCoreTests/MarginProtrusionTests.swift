@@ -391,6 +391,51 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testPackedFootnoteMarksUseTheScriptFontAtTheMargin() throws {
+        // Positions from latex with pdfTeX protrusion, relative to a plain final line.
+        let cases: [(String, [Int64])] = [
+            (#"\hbox{$^{1}$} A"#, [-130_617, 1_310_719]),
+            (#"A \hbox{$_1$}"#, [-131_072, 1_435_602]),
+            (#"\hbox{$^1$} \hbox{$_1$}"#, [-130_617, 1_435_602]),
+            (#"\hbox to 10pt{$^1$\hss} B"#, [-130_617, 1_239_721]),
+            (#"A \hbox to 10pt{\hss$\m@th^{1}$}"#, [-131_072, 1_435_602]),
+            (#"\hbox{\mathsurround=1pt $^1$} B"#, [65_536, 1_239_721]),
+            (#"\hbox{\mathsurround=1pt $\m@th^1$} B"#, [-130_617, 1_239_721]),
+            (#"\hbox{$\mathsurround=1pt ^1$} B"#, [65_536, 1_239_721]),
+            (#"A \hbox{\mathsurround=1pt $^1$}"#, [-131_072, 1_213_325])
+        ]
+        func positions(_ body: String, _ level: Int, _ profile: BarenEngineProfile) throws -> [Int64] {
+            let source = #"""
+            \documentclass{probe}\makeatletter\begin{document}
+            \lpcode\font65=200 \rpcode\font65=350 \lpcode\font66=100 \rpcode\font66=200
+            \font\G=cmr7 at 7pt \lpcode\G49=250 \rpcode\G49=300 \pdfprotrudechars=\#(level)
+            \hsize=24pt \spaceskip=3pt plus 30pt minus 10pt \parfillskip=0pt \parindent=0pt
+            \noindent \#(body)\par
+            \pdfprotrudechars=0 \noindent X\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": t1Probe],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            let origin = try XCTUnwrap(runs.last).xSP
+            return runs.dropLast().map { $0.xSP - origin }
+        }
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for level in [1, 2] {
+                for (body, expected) in cases {
+                    XCTAssertEqual(try positions(body, level, profile), expected, body)
+                }
+            }
+            for other in ["x^1", "^1_1", "^{11}", #"^{\hbox{1}}"#, #"^1\kern1pt"#] {
+                XCTAssertThrowsError(try positions(#"A \hbox{$\#(other)$}"#, 1, profile), other) {
+                    XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\($0)")
+                }
+                XCTAssertThrowsError(try positions(#"\hbox{$\#(other)$} A"#, 2, profile), other) {
+                    XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testSingleVerticalMathBoxStopsPackedMarginSearch() throws {
         // DVI offsets in a packed text wrapper. The empty strut also
         // stops the search, whereas a zero-width math shift alone cannot.
