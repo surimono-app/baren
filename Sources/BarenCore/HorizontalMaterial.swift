@@ -114,7 +114,9 @@ final class InlineFormula: Sendable {
     let surround: Int64
     let closingSurround: Int64
     let discardableTail: Bool
-    init(_ box: MathBox, surround: Int64, closingSurround: Int64 = 0, discardableTail: Bool = false) {
+    let isRule: Bool
+    init(_ box: MathBox, surround: Int64, closingSurround: Int64 = 0, discardableTail: Bool = false, isRule: Bool = false) {
+        self.isRule = isRule
         self.box = box
         self.surround = surround
         self.closingSurround = closingSurround
@@ -186,6 +188,10 @@ struct Fragment: Sendable {
     // A TeX rule with an omitted height/depth inherits that dimension
     // from the actual enclosing box (after line breaking or a box edit).
     var verticalRule: (height: Int64?, depth: Int64?)?
+    // A link uses running rule dimensions too, but is a whatsit. Only
+    // an actual rule stops a search for a protruding margin character.
+    var isRule: Bool { mark == nil && (verticalRule != nil || formula?.isRule == true) }
+
     mutating func resolveRule(height: Int64, depth: Int64) {
         guard let spec = verticalRule else { return }
         let up = spec.height ?? height, down = spec.depth ?? depth
@@ -202,7 +208,7 @@ struct Fragment: Sendable {
         if width > 0 && up + down > 0 {
             box.addRule(MathRule(xSP: 0, ySP: -up, widthSP: width, heightSP: up + down))
         }
-        formula = InlineFormula(box, surround: 0)
+        formula = InlineFormula(box, surround: 0, isRule: true)
         verticalRule = nil
     }
 
@@ -212,7 +218,7 @@ struct Fragment: Sendable {
         if enclosing > 0 && spec.height + spec.depth > 0 {
             box.addRule(MathRule(xSP: 0, ySP: -spec.height, widthSP: enclosing, heightSP: spec.height + spec.depth))
         }
-        formula = InlineFormula(box, surround: 0)
+        formula = InlineFormula(box, surround: 0, isRule: true)
     }
 
     // Retain penalty nodes inside packed hboxes for tail-sensitive operations.

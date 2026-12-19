@@ -72,10 +72,12 @@ struct RomanParagraphMargins {
                       !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern && !word.isDiscardableAtLineStart &&
                       word.additionalLeading.isEmpty && !word.fragments.isEmpty &&
                       word.fragments.allSatisfy { fragment in
-                          fragment.formula == nil && fragment.encodedGlyph == nil && fragment.japanese == nil &&
-                              fragment.mark == nil && fragment.link == nil && fragment.flexGlue == nil &&
-                              fragment.verticalRule == nil && fragment.leader == nil && !fragment.explicitKern &&
-                              !fragment.paragraphIndent && fragment.shiftedBaselineSP == 0 && !fragment.text.isEmpty
+                          guard fragment.encodedGlyph == nil, fragment.japanese == nil,
+                                fragment.mark == nil, fragment.link == nil, fragment.flexGlue == nil,
+                                fragment.leader == nil, !fragment.explicitKern, !fragment.paragraphIndent,
+                                fragment.shiftedBaselineSP == 0 else { return false }
+                          if fragment.isRule { return fragment.text.isEmpty }
+                          return fragment.formula == nil && !fragment.text.isEmpty
                       }
               }) else {
             if expansion != nil { throw BarenError("Font expansion requires ordinary unindented paragraph material") }
@@ -133,6 +135,7 @@ struct RomanParagraphMargins {
     }
 
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
+        if fragment.isRule { return LineScoringMargin(leftSP: 0, rightSP: 0) }
         let font = try StockTextFace.select(fragment.font, at: fragment.size)
         // The shaped slot belongs to the TeX font, even when it is virtual.
         // Cork ligatures and high bytes need not have the same glyph IDs in

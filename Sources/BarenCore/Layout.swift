@@ -1516,7 +1516,7 @@ struct ParagraphLayout {
             if (width > 0 || requested == nil) && height > 0 {
                 box.addRule(MathRule(xSP: 0, ySP: -top, widthSP: width, heightSP: height))
             }
-            word.fragments.append(Fragment(formula: InlineFormula(box, surround: 0), text: "", source: point,
+            word.fragments.append(Fragment(formula: InlineFormula(box, surround: 0, isRule: true), text: "", source: point,
                                            link: nil, size: size, width: width))
             word.width += width
             word.height = max(word.height, box.ascentSP)

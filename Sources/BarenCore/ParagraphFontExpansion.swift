@@ -45,6 +45,7 @@ struct ParagraphFontExpansion {
             var stretch: Int64 = 0, shrink: Int64 = 0
             for fragment in word.fragments {
                 try JobDeadline.check()
+                if fragment.isRule { line.append(nil); continue }
                 guard fragment.formula == nil, fragment.encodedGlyph == nil, fragment.japanese == nil,
                       fragment.expandedGlyphs == nil, !fragment.text.isEmpty else {
                     throw EngineDiagnostic(point: fragment.source, reason: "Font expansion requires ordinary text")
