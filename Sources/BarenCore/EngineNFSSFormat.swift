@@ -219,6 +219,38 @@ extension EngineJob {
       \fontshape\updefault\selectfont}
     """#
 
+    // ltfssbas.dtx and ltfssini.dtx: retry a missing italic small-caps
+    // face with substitution enabled, preserving the kernel scratch macros.
+    static let smallCapsMergeDefinitions = #"""
+    \expandafter\def\csname shape@it@sc\endcsname{{scit}{scsl}}
+    \def\merge@font@shape#1{%
+      \expandafter\expandafter\expandafter\merge@font@shape@
+        \csname shape@\f@shape @#1\endcsname{#1}\@nil}
+    \def\merge@font@shape@#1#2#3\@nil{%
+      \def\reserved@a{#3}%
+      \ifx\reserved@a\@empty
+        \edef\f@shape{#2}%
+      \else
+        \edef\reserved@a{\f@encoding/\f@family/\f@series/#1}%
+        \ifcsname\reserved@a\endcsname
+          \edef\f@shape{#1}%
+        \else
+          \ifcsname\f@encoding/\f@family/\f@series/#2\endcsname
+            \edef\f@shape{#2}%
+          \else
+            \edef\f@shape{#3}%
+          \fi
+          \@font@shape@subst@warning
+        \fi
+      \fi}
+    \def\@font@shape@subst@warning{%
+      \edef\reserved@b{\curr@fontshape}%
+      \ifx\reserved@a\reserved@b\else
+        \@font@warning{Font shape `\reserved@a' undefined\MessageBreak
+                       using `\reserved@b' instead}%
+      \fi}
+    """#
+
     // The original format exposes these roman shape programs before a class
     // is read. Keep their observable control meanings without replacing the
     // established callback-free stock-face resolver with a declared face.

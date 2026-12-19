@@ -1882,6 +1882,59 @@ final class NFSSPickupTests: XCTestCase {
         XCTAssertEqual(runs.map(\.advanceSP), [874257, 710042, 1363475, 339738, 874257, 710042, 1363475, 339738])
     }
 
+    func testItalicSmallCapsRetryUsesTheDeclaredUprightShapeAndWarnsEachTime() throws {
+        for family in ["ppl", "ptm"] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \DeclareFontFamily{T1}{\#(family)}{}
+            \DeclareFontShape{T1}{\#(family)}{m}{n}{<->\#(family)r8t}{}
+            \DeclareFontShape{T1}{\#(family)}{m}{it}{<->\#(family)ri8t}{}
+            \DeclareFontShape{T1}{\#(family)}{m}{sc}{<->\#(family)rc8t}{}
+            \renewcommand{\encodingdefault}{T1}\renewcommand{\rmdefault}{\#(family)}
+            \def\inspect{%
+              \ifx\delayed@merge@font@shape\merge@font@shape@without@substitution\else\wrongshape\fi
+              \ifx\delayed@merge@font@series\merge@font@series@without@substitution\else\wrongseries\fi
+              \typeout{TP:\fontname\font/\f@shape/\f@shape@saved/\f@series@saved}}
+            \begin{document}\itshape
+            \textsc{\inspect A}{\scshape\inspect B}\typeout{TP:back=\fontname\font}
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: profile)
+                let marker = "TP:\(family)rc8t/sc/it/m"
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") },
+                               [marker, marker, "TP:back=\(family)ri8t"])
+                let warnings = doc.messages.filter { $0.contains("LaTeX Font Warning: Font shape") }
+                XCTAssertEqual(warnings.count, 2)
+                for warning in warnings {
+                    XCTAssertTrue(warning.contains("`T1/\(family)/m/scit' undefined"), warning)
+                    XCTAssertTrue(warning.contains("using `T1/\(family)/m/sc' instead"), warning)
+                }
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["\(family)rc8t", "\(family)rc8t"])
+            }
+            let spread = source.replacingOccurrences(of: #"\itshape"#,
+                with: #"\itshape\renewcommand\baselinestretch{1.2}"#)
+            XCTAssertThrowsError(try compile(spread)) {
+                XCTAssertTrue(String(describing: $0).contains("small-caps selection timing"), "\($0)")
+            }
+            for change in [
+                #"\DeclareFontShape{T1}{\#(family)}{m}{scit}{<->\#(family)ri8t}{}"#,
+                #"\DeclareFontShape{T1}{\#(family)}{m}{scsl}{<->\#(family)ri8t}{}"#,
+                #"\expandafter\def\csname shape@it@sc\endcsname{{sc}{}}"#,
+                #"\def\merge@font@shape@{\relax}"#,
+                #"\def\@font@warning#1{}"#,
+                #"\def\@font@shape@subst@warning{\relax}"#
+            ] {
+                let changed = source.replacingOccurrences(of: #"\begin{document}"#, with: change + #"\begin{document}"#)
+                XCTAssertThrowsError(try compile(changed)) {
+                    let reason = String(describing: $0)
+                    XCTAssertTrue(reason.contains("italic small-caps substitution") ||
+                                  reason.contains("redefined helper during NFSS body acquisition"), reason)
+                }
+            }
+        }
+    }
+
     func testPalatinoSmallCapsUsesItsOwnColdAndWarmTitleSelectors() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
