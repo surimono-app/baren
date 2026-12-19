@@ -36,6 +36,25 @@ final class TextTabularTemplateTests: XCTestCase {
         }
     }
 
+    func testTableCellsKeepTheirOwnSpacingWithOuterFontAdjustment() throws {
+        for alignment in ["[t]", "", "[b]"] {
+            let doc = try compile(#"""
+            \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+            \efcode\F65=1000 \pdfadjustspacing=2 \pdfprotrudechars=2
+            \lpcode\F65=40 \rpcode\F65=60
+            \noindent X\par
+            \noindent\begin{tabular}\#(alignment){lr}A&A\\B&A\end{tabular}\par
+            """#, profile: .dvi)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "XAABA", alignment)
+            let left = try XCTUnwrap(runs.first).xSP
+            // The kernel adds 1sp after the 6pt column padding.
+            XCTAssertEqual(runs.dropFirst().map { $0.xSP - left },
+                           [393_217, 1_671_171, 393_217, 1_671_171], alignment)
+            XCTAssertTrue(runs.allSatisfy { $0.horizontalPermille == nil }, alignment)
+        }
+    }
+
     func testSpanAndPartialRuleUseRealColumnWidths() throws {
         let document = try compile(#"""
         \setbox0=\hbox{\begin{tabular}{|lc|r|}\hline
