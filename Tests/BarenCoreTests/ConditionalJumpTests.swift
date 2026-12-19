@@ -39,6 +39,120 @@ final class ConditionalJumpTests: XCTestCase {
         return engine.steps - before
     }
 
+    private func startFontPickup(_ engine: EngineJob) {
+        let request = NFSSBodyFontRequest(key: "T1/ptm/m/n/10", fields: ["T1", "ptm", "m", "n"],
+                                          sizeText: "10", sizeSP: 655_360)
+        engine.nfssBodyAcquisition = NFSSBodyAcquisition(request: request, outerDepth: 0,
+            fontNameMeaning: .alias(.control("relax")), conditionState: [], stage: .pickup)
+    }
+
+    func testFontPickupSkipsNeedAnIndependentScanAndKeepTheTerminator() throws {
+        let engine = job()
+        let fixed = try definition(other + [split, end], in: engine)
+        for acquiring in [false, true] {
+            if acquiring { startFontPickup(engine) }
+            for cost in [7, 2] {
+                try start(fixed, in: engine)
+                XCTAssertEqual(try skip(engine), cost)
+                XCTAssertEqual(engine.point, split.point)
+                XCTAssertEqual(engine.conditions.count, 1)
+                XCTAssertEqual(engine.frames.last?.cursor, 7)
+            }
+        }
+        XCTAssertEqual(engine.branchJumps.count, 2)
+    }
+
+    func testPickupCannotSkipHiddenOrReboundContinuationTokens() throws {
+        for name in ["baren@nfssbodyloaded", "baren@nfssbodyselected"] {
+            let engine = job()
+            let continuation = token(.control(name), 12)
+            let hidden = try definition(other + [continuation, split, end], in: engine)
+            try start(hidden, in: engine)
+            XCTAssertEqual(try skip(engine), 8)
+            startFontPickup(engine)
+            try start(hidden, in: engine)
+            XCTAssertThrowsError(try skip(engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS"), "\($0)")
+            }
+            for symbol in [TeXSymbol.control("alias"), .active("!")] {
+                let alias = token(symbol, 16)
+                let body = try definition(other + [alias, split, end], in: engine)
+                engine.assign(symbol, .alias(.control("relax")), global: false)
+                for cost in [8, 2] {
+                    try start(body, in: engine)
+                    XCTAssertEqual(try skip(engine), cost)
+                }
+                engine.assign(symbol, .alias(continuation.symbol), global: false)
+                try start(body, in: engine)
+                XCTAssertThrowsError(try skip(engine)) {
+                    XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS"), "\($0)")
+                }
+                XCTAssertEqual(engine.point, alias.point)
+            }
+        }
+    }
+
+    func testFontPickupReadsOnlyVerifiedLiteralNamesAndExpansionSpansInBulk() throws {
+        let engine = job()
+        let letters = "family".enumerated().map { token(.character($0.element.unicodeScalars.first!, 11), 10 + $0.offset) }
+        let terminator = token(.control("endcsname"), 33)
+        let hidden = token(.control("baren@nfssbodyselected"), 34)
+        startFontPickup(engine)
+        let name = try definition(letters + [terminator, hidden], in: engine)
+        try start(name, in: engine)
+        let before = engine.steps
+        XCTAssertEqual(try engine.scanControlName(deferBranchAt: nil).symbol, .control("family"))
+        XCTAssertEqual(engine.steps - before, 1)
+        XCTAssertEqual(engine.point, terminator.point)
+        XCTAssertThrowsError(try engine.raw())
+        XCTAssertEqual(engine.point, hidden.point)
+        let body = try definition(letters + [hidden], in: engine)
+        try start(body, in: engine)
+        let at = engine.steps
+        XCTAssertThrowsError(try engine.expandedListBody(use: .ordinary, balanced: false))
+        XCTAssertEqual(engine.steps - at, 2)
+        XCTAssertEqual(engine.point, hidden.point)
+    }
+
+    func testPickupDoesNotTreatAReboundContinuationArgumentAsAnOrdinaryControl() throws {
+        for name in ["baren@nfssbodyloaded", "baren@nfssbodyselected"] {
+            let engine = job()
+            let hidden = token(.control(name), 53)
+            engine.assign(hidden.symbol, .alias(.control("relax")), global: false)
+            let macro = try definition(other + first + other + [end], in: engine, parameter: true)
+            for cost in [14, 2] {
+                try start(macro, in: engine, argument: [token(.control("relax"))])
+                startFontPickup(engine)
+                XCTAssertEqual(try skip(engine), cost)
+                engine.nfssBodyAcquisition = nil
+            }
+            // The argument itself can be read before acquisition begins.
+            // Its name, even with an inert meaning, forbids the cached jump.
+            try start(macro, in: engine, argument: [hidden])
+            startFontPickup(engine)
+            XCTAssertThrowsError(try skip(engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS"), "\($0)")
+            }
+            XCTAssertEqual(engine.point, hidden.point)
+        }
+    }
+
+    func testLongLiteralPickupStopsAtTheCallerContinuation() throws {
+        let engine = job()
+        let hidden = token(.control("baren@nfssbodyselected"), 12)
+        let macro = try definition(Array(repeating: token(.character("a", 11)), count: 130), in: engine)
+        XCTAssertTrue(macro.hasLongLiteralBody)
+        startFontPickup(engine)
+        engine.frames = [TeXFrame([hidden])]
+        try engine.macroCall(macro)
+        let before = engine.steps
+        XCTAssertThrowsError(try engine.expandedListBody(use: .ordinary, balanced: false)) {
+            XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS"), "\($0)")
+        }
+        XCTAssertEqual(engine.steps - before, 5) // 64 + 64 + 2, frame return, caller token
+        XCTAssertEqual(engine.point, hidden.point)
+    }
+
     func testOnlyASecondScanCanJumpAndTheTerminatorStillUsesRaw() throws {
         let engine = job()
         let inside = [token(.control("ifx")), split, end]

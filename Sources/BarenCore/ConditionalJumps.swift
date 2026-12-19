@@ -21,6 +21,9 @@ final class BranchMeanings {
     static func role(of name: String?, conditionalCode: (String) -> Int?) -> String? {
         guard let name else { return nil }
         if name == "fi" || name == "else" || name == "or" { return name }
+        // A skipped alias of either continuation can still fail checkOuter
+        // inside an acquisition. Rebinding one invalidates the proof.
+        if name == "baren@nfssbodyloaded" || name == "baren@nfssbodyselected" { return name }
         return conditionalCode(name) == nil ? nil : "if"
     }
 }
@@ -52,6 +55,7 @@ struct BranchAddress: Hashable {
     let stopAtElse: Bool
     // Zero for the original, substitution-independent prefix/suffix.
     var argumentWidths: UInt64 = 0
+    var acquiringFont = false
 }
 
 struct BranchJump {
@@ -83,7 +87,8 @@ extension EngineJob {
     // the stamp again at the scan, since the replacement may execute a
     // definition before the branch. Never certify active or flagged tokens.
     func skippedControlProof(_ token: TeXToken) -> BranchMeanings? {
-        guard case .control = token.symbol, !token.protected, !token.frozenRelax,
+        guard case .control(let name) = token.symbol, !token.protected, !token.frozenRelax,
+              name != "baren@nfssbodyloaded", name != "baren@nfssbodyselected",
               !token.alignmentEnd, token.alignmentRead == 0,
               BranchMeanings.role(of: primitiveName(token), conditionalCode: conditionalCode) == nil else { return nil }
         return currentBranchMeanings()
@@ -93,7 +98,7 @@ extension EngineJob {
     // the terminating token, condition state and input boundaries to take().
     // On a miss, only an ordinary scan can establish the length.
     func startBranchProbe(stopAtElse: Bool) throws -> BranchProbe? {
-        guard !hasDefinedOuterMacro, nfssBodyAcquisition == nil, primitiveAlignmentEntry == nil,
+        guard !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
               let source = frame.conditionalEdges else { return nil }
         let start = frame.cursor
@@ -118,7 +123,8 @@ extension EngineJob {
         // The terminator must be present and is always read separately.
         guard start + 2 < limit else { return nil }
         let key = BranchAddress(identifier: ObjectIdentifier(source), offset: offset,
-                                stopAtElse: stopAtElse, argumentWidths: widths)
+                                stopAtElse: stopAtElse, argumentWidths: widths,
+                                acquiringFont: nfssBodyAcquisition != nil)
         // A terminator before the first marker is independent of every
         // argument. A fully certified call can reuse that entry too.
         var cached = branchJumps[key]
