@@ -155,7 +155,14 @@ public struct LineSegment: Sendable {
     package static func permitsMarginBreaks(_ items: [LineSegment]) -> Bool {
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
-                if item.discardableAtLineStart { return false }
+                if item.discardableAtLineStart {
+                    // Adjacent forbidden penalties cannot end or begin a
+                    // line. A placeholder between them has no glyph edge.
+                    guard index > 0, index + 1 < items.count,
+                          items[index - 1].penalty >= 10_000, item.penalty >= 10_000,
+                          item.widthSP == 0, item.leading == TeXGlue(), item.additionalLeading.isEmpty,
+                          item.hyphenWidthSP == nil, item.hasFixedMarginEdges else { return false }
+                }
                 continue
             }
             guard index + 1 < items.count, item.hyphenWidthSP == nil else { return false }
