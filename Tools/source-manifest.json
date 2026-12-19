@@ -2968,8 +2968,8 @@
     },
     {
       "path": "Sources/BarenCore/Math.swift",
-      "bytes": 15691,
-      "sha256": "33eeaa4e1c4ac198f3208c121e11acc2c650011a58a838a3a5cf3b28c1a81e9c",
+      "bytes": 15988,
+      "sha256": "daf7126aaafa8231b2b63344e2996ac636823840c9bc675b8a6c8ac1e3dd5021",
       "mode": "100644"
     },
     {
@@ -7366,8 +7366,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 111049,
-      "sha256": "86bac060ae2674bff4f7aa6df152e9d5c8de96d184621fc5630d92747c171b85",
+      "bytes": 111867,
+      "sha256": "049cc61d79c45d4b7bfb1908389a1f37ef6ae22aaa104dfbf6f02c4d2d0f2120",
       "mode": "100644"
     },
     {

@@ -212,6 +212,12 @@ struct InlineMathEdges: Sendable {
             if upper != nil && lower != nil {
                 return Self(left: nucleus.left, right: false)
             }
+            if case .group(let items) = single, items.count == 1,
+               case .space(.fixed(0)) = items[0] {
+                // url.sty suppresses ligatures with an invisible
+                // subscript. Its zero kern has no margin character.
+                return nucleus
+            }
             guard let script = edges(of: single) else { return nil }
             return Self(left: nucleus.left, right: script.right)
         case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
