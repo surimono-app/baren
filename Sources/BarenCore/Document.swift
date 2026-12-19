@@ -716,6 +716,9 @@ public enum Baren {
                 if font.hasPrefix("ec") { return "BarenECDisplay" }
                 return font.hasPrefix("tc") ? "BarenCompanionDisplay" : "cm-display"
             }
+            guard !cmNames.contains(where: { PSNFSSMath(rawValue: $0) != nil }) else {
+                throw BarenError("PSNFSS math display requires virtual font outlines")
+            }
             var packaged = cmNames
             let local = packaged.intersection(NewTXFonts.names)
             if !local.isEmpty {

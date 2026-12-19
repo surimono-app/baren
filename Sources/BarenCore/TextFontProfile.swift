@@ -175,6 +175,9 @@ struct StockTextFace {
         // These are the discrete size specifications in ot1cmr.fd. A missing
         // optical size must be diagnosed before claiming stock-font fidelity.
         if case .computerModern(let name) = face {
+            if let math = PSNFSSMath(rawValue: name) {
+                return StockTextFace(name: name, metrics: try math.metrics())
+            }
             if let metrics = try NewTXFonts.lookup(name) {
                 return StockTextFace(name: name, metrics: metrics)
             }
@@ -245,6 +248,12 @@ struct StockTextFace {
         if cork, let slot = CorkText.slot(for: scalar) { byte = slot }
         else if (32...126).contains(scalar.value) { byte = UInt8(scalar.value) }
         else { throw BarenError("Unsupported physical text input in " + name) }
+        // The amsmath strut reads a literal parenthesis from textfont0.
+        // The other roles do not have an ASCII text encoding.
+        if let math = PSNFSSMath(rawValue: name) {
+            guard math == .operators else { throw BarenError("PSNFSS math text requires the OT1 operator font") }
+            try math.checkSlot(byte)
+        }
         guard !NewTXFonts.math.contains(name), !NewTXFonts.companion.contains(name) else {
             throw BarenError("NewTX non-text fonts require an explicitly supported slot")
         }
