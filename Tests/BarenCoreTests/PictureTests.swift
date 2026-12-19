@@ -25,6 +25,73 @@ final class PictureTests: XCTestCase {
         }
     }
 
+    func testLRBoxReplacementGroupKeepsTheBoxLocalAndRunsHooksOnce() throws {
+        let doc = try compile(#"""
+        \documentclass{proof}\newsavebox{\saved}
+        \makeatletter
+        \AddToHook{env/lrbox/begin}{\typeout{BOX:begin-\@currenvir}}
+        \AddToHook{env/lrbox/end}{\typeout{BOX:end-\@currenvir}}
+        \AddToHook{env/lrbox/after}{\typeout{BOX:after-\number\wd\saved}}
+        \begin{document}
+        {\begin{lrbox}{\saved}  A \end{lrbox}\usebox{\saved}\usebox{\saved}}
+        \ifvoid\saved\typeout{BOX:local}\fi
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BOX:") },
+                       ["BOX:begin-lrbox", "BOX:end-lrbox", "BOX:after-491521", "BOX:local"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AA")
+    }
+
+    func testLRBoxWithColorGroupsRestoresTheOuterColor() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = #"""
+        \documentclass{article}\usepackage{color}\pagestyle{empty}
+        \newsavebox{\saved}\newsavebox{\two}
+        \AddToHook{env/lrbox/after}{\typeout{BOX:after-\number\wd\saved}}
+        \begin{document}
+        \color{blue}\begin{lrbox}{\saved}\color{red}A\begin{lrbox}{\two}\color{blue}B\end{lrbox}\usebox{\two}C\end{lrbox}
+        \noindent Z\usebox{\saved}Q\usebox{\saved}Z
+        \end{document}
+        """#
+        try source.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                fontProfile: .computerModern, engineProfile: profile).document
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "ZABCQABCZ")
+            XCTAssertEqual(runs.map { $0.fillRGB ?? 0 },
+                           [0xff, 0xff0000, 0xff, 0xff0000, 0xff, 0xff0000, 0xff, 0xff0000, 0xff])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BOX:") }, ["BOX:after-0", "BOX:after-1429052"])
+        }
+    }
+
+    func testLRBoxCanNestAndCopyDeferredWrites() throws {
+        let doc = try compile(#"""
+        \documentclass{proof}\newsavebox{\one}\newsavebox{\two}
+        \begin{document}
+        \begin{lrbox}{\one}A\begin{lrbox}{\two} B \end{lrbox}\usebox{\two}C\write16{BOX:out}\end{lrbox}
+        \typeout{BOX:stored}
+        \usebox{\one}\usebox{\one}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BOX:") }, ["BOX:stored", "BOX:out", "BOX:out"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABCABC")
+        for (tail, reason) in [(#"\end{other}"#, "Mismatched end environment"),
+                               (#"\begingroup\end{lrbox}"#, "Unclosed group at end of environment"),
+                               (#"\makeatletter\baren@boxenv\end{lrbox}"#, "Expected a local environment group"),
+                               ("", "Unclosed environment: lrbox")] {
+            XCTAssertThrowsError(try compile(#"""
+            \documentclass{proof}\newsavebox{\one}
+            \begin{document}\begin{lrbox}{\one}A\#(tail)\end{document}
+            """#)) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\($0)")
+            }
+        }
+    }
+
     func testCoordinateSaveboxHasDeclaredDimensions() throws {
         let document = try compile(#"""
         \documentclass{proof}\newsavebox{\shape}\savebox{\shape}(30,20)[tr]{A}

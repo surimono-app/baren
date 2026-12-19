@@ -51,6 +51,18 @@ extension EngineJob {
             && current.documentArguments == nil
     }
 
+    // lrbox closes its initial environment group before opening the hbox.
+    // Register its replacement before the nested color group hides it
+    // from endEnvironment. The normal name and depth checks still apply.
+    func registerBoxEnvironment() throws {
+        guard hasLocalEnvironmentGroup, groups.dropLast().last?.kind == .hbox,
+              case .macro(let current)? = state.definitions[.control("@currenvir")] else {
+            throw fail("Expected a local environment group inside the stored box")
+        }
+        let name = try textValue(current.body.tokens(in: self))
+        environmentStack.append((name, saved.count))
+    }
+
     func endEnvironment(_ name: String, nameTokens: [TeXToken]) throws {
         if hasLocalEnvironmentGroup {
             let key = TeXSymbol.control("@currenvir")
@@ -75,8 +87,16 @@ extension EngineJob {
         guard let active = environmentStack.last, saved.count == active.depth else {
             throw fail("Unclosed group at end of environment")
         }
-        try endGroup(semi: true)
         let after = "env/" + active.name + "/after"
+        // The tokens released by \endgroup precede \UseHook. In lrbox
+        // they include the closing brace that installs the finished box.
+        // Look up the hook and the space flag only after they have run.
+        if afterGroupTokens[saved.count]?.isEmpty == false {
+            try push(hookInvocation(after) + [controlToken("baren@envignore")])
+            try endGroup(semi: true)
+            return
+        }
+        try endGroup(semi: true)
         if hookRegistry[after] != nil {
             try push([controlToken("baren@envignore")])
             try useNamedHook(after)

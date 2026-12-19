@@ -4,6 +4,19 @@
 // LaTeX 2024-11-01 format (ltpictur.dtx and ltboxes.dtx, LPPL 1.3c+).
 // Curves and the line/circle font primitives remain diagnosed as unsupported.
 extension EngineJob {
+    // ltboxes.dtx: move the environment group inside the stored hbox.
+    // The delayed closing brace finishes the box before the after hook.
+    static let lrBoxDefinitions = #"""
+    \def\lrbox#1{%
+      \edef\reserved@a{%
+        \endgroup\setbox#1\hbox{%
+          \begingroup\aftergroup}%
+          \def\noexpand\@currenvir{\@currenvir}%
+          \def\noexpand\@currenvline{\on@line}}%
+      \reserved@a\baren@boxenv\@endpefalse\color@setgroup\ignorespaces}
+    \def\endlrbox{\unskip\color@endgroup}
+    """#
+
     static let pictureDefinitions = #"""
     \def\@defaultunits{\afterassignment\remove@to@nnil}
     \def\@defaultunitsset#1#2#3{%
