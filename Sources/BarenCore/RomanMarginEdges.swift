@@ -1,0 +1,80 @@
+// Paragraphs are flattened for painting. A packed span still denotes
+// exactly one box for line breaking and expansion, but pdfTeX follows
+// its child list when looking for a protruding character.
+extension ParagraphWord.PackedSpan {
+    func horizontalContents(remaining: Int) -> ParagraphWord? {
+        guard !isVertical, !isDiscretionaryReplacement, count > 0, count <= remaining else { return nil }
+        return raw
+    }
+}
+
+extension RomanParagraphMargins {
+    static func supportsLineMaterial(_ word: ParagraphWord) -> Bool {
+        var end = 0
+        for (index, fragment) in word.fragments.enumerated() {
+            if let span = word.packedSpans[index] {
+                guard index >= end, span.horizontalContents(remaining: word.fragments.count - index) != nil else {
+                    return false
+                }
+                end = index + span.count
+            }
+            if index < end {
+                guard !fragment.hasElasticity else { return false }
+                continue
+            }
+            guard fragment.encodedGlyph == nil, fragment.japanese == nil,
+                  fragment.mark == nil, fragment.link == nil, fragment.flexGlue == nil,
+                  fragment.leader == nil, !fragment.explicitKern, !fragment.paragraphIndent,
+                  fragment.shiftedBaselineSP == 0 else { return false }
+            if fragment.isRule {
+                guard fragment.text.isEmpty else { return false }
+            } else if fragment.formula != nil || fragment.text.isEmpty {
+                return false
+            }
+        }
+        return true
+    }
+
+    static func edgeCharacters(in word: ParagraphWord) throws -> (Fragment?, Fragment?) {
+        if word.packedSpans.isEmpty { return (word.fragments.first, word.fragments.last) }
+        // Use the unpacked lists. Padding added for a box of specified
+        // width is not an extra kern. A zero-width glue node (e.g. hfil)
+        // still stops the search, unlike an explicit zero kern.
+        var stack: [(ParagraphWord, Int)] = [(word, 0)]
+        var first: Fragment?, last: Fragment?
+        var found = false
+        while let (list, start) = stack.popLast() {
+            var i = start
+            while i < list.fragments.count {
+                try JobDeadline.check()
+                let f = list.fragments[i]
+                var character: Fragment?
+                if let span = list.packedSpans[i] {
+                    guard let raw = span.horizontalContents(remaining: list.fragments.count - i) else {
+                        throw unsupportedMaterial
+                    }
+                    i += span.count
+                    if !raw.fragments.isEmpty {
+                        if i < list.fragments.count { stack.append((list, i)) }
+                        stack.append((raw, 0))
+                        break
+                    }
+                    if span.height == 0, span.depth == 0, f.width == 0 { continue }
+                } else {
+                    i += 1
+                    guard f.encodedGlyph == nil, f.japanese == nil, f.leader == nil,
+                          f.formula == nil || f.isRule else { throw unsupportedMaterial }
+                    if !f.text.isEmpty {
+                        character = f
+                    } else if !f.isRule, f.flexGlue == nil, f.width == 0 {
+                        if case .pgf = f.mark { throw unsupportedMaterial }
+                        continue
+                    }
+                }
+                if !found { first = character; found = true }
+                last = character
+            }
+        }
+        return (first, last)
+    }
+}

@@ -174,6 +174,42 @@ final class FontExpansionParameterTests: XCTestCase {
         XCTAssertEqual(runs.map { $0.xSP - first.xSP }, [0, 481_691, 963_382, 1_445_073])
     }
 
+    func testExpansionLeavesPackedCharactersFixedButProtrusionCanReachThem() throws {
+        // pdfTeX can see through explicit zero kerns and empty boxes.
+        // Glue in the original child list, even hfil packed to zero,
+        // blocks the margin search. Only the outer letters change size.
+        let setup = #"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \efcode\F65=1000\pdfadjustspacing=2 \pdfprotrudechars=2
+        \lpcode\F65=40\rpcode\F65=60
+        \hsize=1134798sp \parindent=0pt \spaceskip=3pt plus 4000sp minus 4000sp
+        \tolerance=10000 \pretolerance=100 \parfillskip=0pt\relax\noindent
+        """#
+        let cases: [(String, [Int64?], Int64)] = [
+            (#"\hbox{\hbox{A}} A"#, [nil, 1020], 698_983),
+            (#" A \hbox{\hbox{A}}"#, [1020, nil], 708_813),
+            (#"\hbox{\kern0pt A} A"#, [nil, 1020], 698_983),
+            (#"\hbox{\hfil A} A"#, [nil, 989], 688_006),
+            (#"\hbox{\hskip0pt}A A"#, [994, 994], 685_548),
+            (#"\hbox{}A A"#, [1020, 1020], 698_983),
+            (#"\hbox{\kern0pt}A A"#, [1020, 1020], 698_983),
+            (#" A A\hbox{\kern0pt}"#, [1020, 1020], 698_983),
+            (#" A A\hbox{\penalty0}"#, [1020, 1020], 698_983),
+            (#" A A\hbox{\hfil}"#, [981, 981], 678_830),
+            (#"\setbox4=\hbox{A}A \box4"#, [1020, nil], 708_813)
+        ]
+        for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (body, rates, distance) in cases {
+                let page = try XCTUnwrap(compile(setup + body + #"\par\bye"#, mode).pages.first)
+                XCTAssertEqual(page.runs.map(\.text), ["A", "A"], body)
+                XCTAssertEqual(page.runs.map(\.horizontalPermille), rates, body)
+                let first = try XCTUnwrap(page.runs.first), last = try XCTUnwrap(page.runs.last)
+                XCTAssertEqual(last.xSP - first.xSP, distance, body)
+                XCTAssertEqual(last.ySP, first.ySP, body)
+            }
+        }
+    }
+
     func testRulesBlockProtrusionWithoutExpandingOrPaintingZeroWidthInk() throws {
         // pdfTeX 1.40.26 DVI, fixed zero-width strut on the left or a
         // vertical rule of running height on the right. Both edges matter.
