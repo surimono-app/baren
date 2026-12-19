@@ -62,11 +62,14 @@ struct PDFImageWrites {
     var count: Int { formCount + importedObjects + masks.count + (groupReserved ? 1 : 0) }
     var pages = 0
     var fonts = Set<String>()
+    // PK fonts are embedded as Type 3. Each physical size needs its
+    // own font object even when the TFM design name is shared.
+    var bitmapFonts = Set<FontInstance>()
 
     // Page dictionaries, their resource dictionaries and content streams,
     // one parent per group of six pages, and one Type 1 object per face.
     // Upper tree nodes and font programs are written at document close.
-    var pageObjects: Int { 3 * pages + (pages + 5) / 6 + fonts.count }
+    var pageObjects: Int { 3 * pages + (pages + 5) / 6 + fonts.count + bitmapFonts.count }
 
     mutating func register(_ id: Int, path: String, importedObjects: Int) {
         pending[path, default: Pending()].remaining += 1
@@ -187,6 +190,10 @@ extension EngineJob {
                 }
                 if let math = PSNFSSMath(rawValue: font), let slot = run.texSlot {
                     pdfImages.written.fonts.insert(try math.physicalPDFName(slot))
+                    continue
+                }
+                if font.hasPrefix("bbm"), try MathFont.catalog.get()[font] != nil {
+                    pdfImages.written.bitmapFonts.insert(FontInstance(name: font, size: run.sizeSP))
                     continue
                 }
                 guard try StockTextFace.catalog.get()[font] != nil ||

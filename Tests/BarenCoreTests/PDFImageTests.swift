@@ -107,6 +107,47 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testBitmapFontObjectsFollowTheDesignAndThePhysicalSize() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        // Numbers from pdfLaTeX with bbm.sty. The 10pt and 10.95pt
+        // uses both select bbm10, but at different PK resolutions.
+        for (first, expected) in [
+            (#"$\mathbbm{1}\mathbbm{A}$"#, 6),
+            (#"$\mathbbm{1}^{\mathbbm{A}}$"#, 7),
+            (#"$\mathbbm{1}_{\mathbbm{A}_{\mathbbm{B}}}$"#, 8),
+            (#"$\mathbbm{1}$ {\fontsize{10.95}{13}\selectfont $\mathbbm{1}$}"#, 7),
+            (#"{\fontsize{12}{15}\selectfont $\mathbbm{1}$}{\fontsize{14.4}{18}\selectfont $\mathbbm{A}$}"#, 7),
+            (#"{\fontsize{17.28}{21}\selectfont $\mathbbm{1}$}{\fontsize{20.74}{25}\selectfont $\mathbbm{A}$}"#, 7),
+            (#"{\fontsize{20.74}{25}\selectfont $\mathbbm{1}$}{\fontsize{24.88}{30}\selectfont $\mathbbm{A}$}"#, 7)
+        ] {
+            for level in [0, 2] {
+                let src = #"""
+                \documentclass{probe}
+                \DeclareMathAlphabet{\mathbbm}{U}{bbm}{m}{n}
+                \pdfobjcompresslevel=\#(level)
+                \def\pic{\pdfximage{tile.png}\typeout{I=\number\pdflastximage}\noindent\pdfrefximage\pdflastximage\par}
+                \begin{document}
+                \noindent \#(first)\par\newpage
+                \pic\noindent $\mathbbm{2}$\par\newpage
+                \pic
+                \end{document}
+                """#
+                let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": src, "probe.cls": cls],
+                    byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))],
+                    fontProfile: .computerModern, engineProfile: .pdfTeX).document
+                let n = expected + (level == 0 ? 0 : 1)
+                let second = n + (first.hasPrefix("{") ? 5 : 4) // First 10pt use on page two adds a font.
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("I=") }, ["I=\(n)", "I=\(second)"], first)
+                XCTAssertEqual(doc.pages.count, 3)
+            }
+        }
+    }
+
     func testShippedTS1CompanionAndBodyShareOnePhysicalPDFFont() throws {
         let cls = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
