@@ -87,6 +87,7 @@ struct RGBPNG {
         var channels = 0
         var offset = 8, sawPhysical = false, sawSRGB = false, sawData = false, sawEnd = false
         var sawGamma = false, sawTime = false, endedData = false
+        var sawBackground = false, sawExif = false
         var compressed: [UInt8] = []
         let budget = min(remaining, ProjectInputs.jobLimit)
         while offset < data.count {
@@ -136,6 +137,19 @@ struct RGBPNG {
                 sawTime = true
             case 0x74455874: // tEXt
                 guard validText(data[start..<end]) else { throw BarenError("Invalid PNG text") }
+            case 0x624b4744: // bKGD
+                // RGB8 samples are stored in three 16-bit fields. A suggested
+                // background does not composite or replace any image samples.
+                guard !sawBackground, !sawData, size == 6,
+                      data[start] == 0, data[start + 2] == 0, data[start + 4] == 0 else {
+                    throw BarenError("Invalid PNG background color")
+                }
+                sawBackground = true
+            case 0x65584966: // eXIf
+                guard !sawExif, Self.dimensionExif(data[start..<end], width: width, height: height) else {
+                    throw BarenError("Unsupported PNG Exif metadata")
+                }
+                sawExif = true
             case 0x70485973: // pHYs
                 guard !sawPhysical, !sawData, size == 9, data[end - 1] <= 1 else {
                     throw BarenError("Invalid PNG physical dimensions")
@@ -171,6 +185,30 @@ struct RGBPNG {
         guard sawEnd else { throw BarenError("Missing PNG end chunk") }
         let metrics = Metrics(width: width, height: height, hasAlpha: channels == 4, dpiX: x, dpiY: y)
         return Payload(metrics: metrics, channels: channels, compressed: compressed)
+    }
+
+    // Accept only one IFD pointing to an Exif IFD with two matching LONG
+    // dimensions. In particular no orientation, thumbnail or color override
+    // can affect the decoder. All offsets are relative to the TIFF header.
+    private static func dimensionExif(_ data: ArraySlice<UInt8>, width: Int, height: Int) -> Bool {
+        guard data.count == 56 else { return false }
+        let base = data.startIndex
+        let little = data[base] == 0x49
+        guard (little || data[base] == 0x4d), data[base] == data[base + 1] else { return false }
+        func word(_ offset: Int, bytes: Int = 4) -> UInt32 {
+            var result: UInt32 = 0
+            for i in 0..<bytes {
+                result = (result << 8) | UInt32(data[base + offset + (little ? bytes - 1 - i : i)])
+            }
+            return result
+        }
+        func entry(_ offset: Int, _ tag: UInt32, _ value: UInt32) -> Bool {
+            word(offset, bytes: 2) == tag && word(offset + 2, bytes: 2) == 4 &&
+                word(offset + 4) == 1 && word(offset + 8) == value
+        }
+        return word(2, bytes: 2) == 42 && word(4) == 8 && word(8, bytes: 2) == 1 &&
+            entry(10, 0x8769, 26) && word(22) == 0 && word(26, bytes: 2) == 2 &&
+            entry(28, 0xa002, UInt32(width)) && entry(40, 0xa003, UInt32(height)) && word(52) == 0
     }
 
     // All samples in the supported RGB8/RGBA8 profile are legal. Once

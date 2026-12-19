@@ -35,6 +35,49 @@ final class RGBPNGTests: XCTestCase {
         }
     }
 
+    func testBackgroundAndExifDimensionsKeepSamplesAndRejectAmbiguousMetadata() throws {
+        let image = try bytes(black)
+        let background = try bytes("AAAABmJLR0QA/wD/AP+gvaeT")
+        let big = try bytes("AAAAOGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAACoAIABAAAAAEAAADAoAMABAAAAAEAAABIAAAAAO9l4KM=")
+        let little = try bytes("AAAAOGVYSWZJSSoACAAAAAEAaYcEAAEAAAAaAAAAAAAAAAIAAqAEAAEAAADAAAAAA6AEAAEAAABIAAAAAAAAAJgiTtQ=")
+        func insert(_ first: [UInt8], afterData last: [UInt8] = []) -> [UInt8] {
+            var result = image
+            result.insert(contentsOf: last, at: result.count - 12)
+            result.insert(contentsOf: first, at: 33)
+            return result
+        }
+        let pixels = try RGBPNG(image).pixels
+        for valid in [insert(background), insert(big), insert(background + little), insert(background, afterData: big)] {
+            XCTAssertEqual(try RGBPNG(valid).pixels, pixels)
+            let metrics = try RGBPNG.validate(valid, remaining: 41544).metrics
+            XCTAssertEqual(metrics.width, 192)
+            XCTAssertEqual(metrics.height, 72)
+            XCTAssertThrowsError(try RGBPNG.validate(valid, remaining: 41543))
+        }
+
+        // Independently checksummed examples: out-of-range background, missing
+        // channels, mismatched width, orientation, bad offset and trailing bytes.
+        let invalid = [
+            "AAAABmJLR0QAAQEAAAPllqQQ", "AAAAAWJLR0Qx2dsdcg==",
+            "AAAAOGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAACoAIABAAAAAEAAAC/oAMABAAAAAEAAABIAAAAAE1THQU=",
+            "AAAAOGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAACARIAAwAAAAEABgAAoAMABAAAAAEAAABIAAAAAOijwmw=",
+            "AAAAOGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAbAAAAAAACoAIABAAAAAEAAADAoAMABAAAAAEAAABIAAAAACD792s=",
+            "AAAAOmVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAACoAIABAAAAAEAAADAoAMABAAAAAEAAABIAAAAAAAAZPnwyA==",
+            "AAAAOGVYSWZJSSoACAAAAAEAaYcEAAEAAAAaAAAAAAAAAAIAAqAEAAEAAADAAAAAA6AEAAEAAABHAAAAAAAAAEECXHg="
+        ]
+        let rejected = try invalid.map { insert(try bytes($0)) } + [
+            insert(background + background), insert([], afterData: background),
+            insert(big + little), insert(little, afterData: big)
+        ]
+        for input in rejected {
+            XCTAssertThrowsError(try RGBPNG(input)) {
+                let error = String(describing: $0)
+                XCTAssertTrue(error.contains("PNG background") || error.contains("PNG Exif"), error)
+            }
+            XCTAssertThrowsError(try RGBPNG.validate(input, remaining: 41544))
+        }
+    }
+
     func testSRGBRequiresOneValidRenderingIntentBeforeData() throws {
         // Complete, independently checksummed PNG chunks for intents 0...3.
         let intents = ["AAAAAXNSR0IArs4c6Q==", "AAAAAXNSR0IB2cksfw==",
@@ -135,7 +178,11 @@ final class RGBPNGTests: XCTestCase {
         XCTAssertEqual(image.pixels, (0..<60).map { UInt8(truncatingIfNeeded: $0 * 29 + ($0 / 12) * 7) })
         XCTAssertThrowsError(try RGBPNG(data, remaining: 64))
         XCTAssertThrowsError(try RGBPNG(data, remaining: .min))
-        let alpha = try RGBPNG(bytes("iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg=="))
+        var rgba = try bytes("iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg==")
+        let alpha = try RGBPNG(rgba)
+        rgba.insert(contentsOf: try bytes("AAAABmJLR0QA/wD/AP+gvaeT"), at: 33)
+        XCTAssertEqual(try RGBPNG(rgba).pixels, alpha.pixels)
+        XCTAssertTrue(try RGBPNG.validate(rgba, remaining: 13).metrics.hasAlpha)
         XCTAssertEqual(alpha.pixels, [20,160,210,255, 70,160,210,128, 120,160,210,0])
     }
 
