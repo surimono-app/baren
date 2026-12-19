@@ -575,7 +575,7 @@ extension EngineJob {
     // another spelling of the same numeric size was acquired earlier.
     private func finiteBodyFamilySetupTokens(_ name: String) throws -> [TeXToken] {
         if let tokens = fontDeclarations.familySetup[name] { return tokens }
-        if name == "OT1+cmr", case .macro(let macro)? = try Self.kernelControlMeaning(name) {
+        if name == "OT1+cmr" || name == "OT1+cmss", case .macro(let macro)? = try Self.kernelControlMeaning(name) {
             return try macro.body.tokens(in: self)
         }
         return []

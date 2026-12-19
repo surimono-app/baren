@@ -10,7 +10,7 @@ extension EngineJob {
         "OT1/cmss/m/sl": "<5><6><7><8>cmssi8<9>cmssi9<10><10.95>cmssi10<12><14.4>cmssi12<17.28><20.74><24.88>cmssi17",
         "OT1/cmss/m/it": "<->ssub*cmss/m/sl",
         "OT1/cmss/sbc/n": "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmssdc10",
-        "OT1/cmss/bx/n": "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmssbx10",
+        "OT1/cmss/bx/n": boldSansSpecification,
         "OT1/cmr/bx/it": "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmbxti10"
     ]
 

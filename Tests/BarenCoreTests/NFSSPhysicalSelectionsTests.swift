@@ -30,11 +30,11 @@ final class NFSSPhysicalSelectionsTests: XCTestCase {
         }
         let acquired = FontInstance(name: "ptmr8t", size: 9 * 65_536)
         try job.retainDeclaredTimesSelection(acquired, for: times(at: 9))
-        try job.cacheLatinFont(original, for: times(at: 10).timesPhysicalKey)
+        try job.cacheLatinFont(original, for: times(at: 10).physicalKey)
         for i in 0..<4094 { try job.cacheLatinFont(original, for: request(i)) }
 
         try job.retainDeclaredTimesSelection(acquired, for: times(at: 9))
-        XCTAssertEqual(job.selectedLatinFonts[times(at: 9).timesPhysicalKey]?.name, "ptmr8t")
+        XCTAssertEqual(job.selectedLatinFonts[times(at: 9).physicalKey]?.name, "ptmr8t")
         for (size, reason) in [(Int64(10), "Unsupported declared T1 Times pickup font cache"),
                                (Int64(11), "NFSS font instance limit exceeded")] {
             let requested = FontInstance(name: "ptmr8t", size: size * 65_536)
@@ -42,8 +42,8 @@ final class NFSSPhysicalSelectionsTests: XCTestCase {
                 XCTAssertEqual((error as? EngineDiagnostic)?.reason, reason)
             }
         }
-        XCTAssertEqual(job.selectedLatinFonts[times(at: 10).timesPhysicalKey], original)
-        XCTAssertNil(job.selectedLatinFonts[times(at: 11).timesPhysicalKey])
+        XCTAssertEqual(job.selectedLatinFonts[times(at: 10).physicalKey], original)
+        XCTAssertNil(job.selectedLatinFonts[times(at: 11).physicalKey])
     }
 
     func testOnlyExplicitCopiesShareTheInitialSelectionAndThenDiverge() throws {
