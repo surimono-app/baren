@@ -136,7 +136,7 @@ extension EngineJob {
             throw fail("Box callbacks with the built-in document class are unsupported")
         }
         let selector = pageProfileActive && !usesBuiltinDocumentClass
-            ? try validateStandardOutputFonts(forPageReset: true) : nil
+            ? try validateStandardOutputFonts(.pageReset) : nil
         for name in ["@parboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
             guard try hasStandardOutputResetMeaning(name) else {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
@@ -152,7 +152,8 @@ extension EngineJob {
         // after hook, then disappear before stepcounter and @outputpage's tail.
         try executeStandardOutputActions([controlToken("begingroup")])
         let finalSelector = try executeStandardOutputParagraphReset(selector: selector)
-        let pickup = pageProfileActive && !usesBuiltinDocumentClass ? try scopedFontPickup() : nil
+        let pickup = pageProfileActive && !usesBuiltinDocumentClass && context.transition.runningFontPickup == nil
+            ? try scopedFontPickup() : nil
         if context.localParagraphUpdate != nil || pickup != nil {
             let target = context.localParagraphUpdate
             context.localParagraphUpdate = nil
@@ -222,7 +223,7 @@ extension EngineJob {
         context.phase = .finished
     }
 
-    private func hasSupportedStandardOutputSpaceFactors() throws -> Bool {
+    func hasSupportedStandardOutputSpaceFactors() throws -> Bool {
         let token = controlToken("normalsfcodes")
         if try hasKernelMeaning(token, named: "normalsfcodes")
             || hasKernelMeaning(token, named: "frenchspacing")
@@ -464,6 +465,10 @@ extension EngineJob {
                 if allowParagraphReset {
                     switch event {
                     case .dimension, .verticalGlue, .paragraphParameters: continue
+                    case .spaceFactorCodes:
+                        // normalsfcodes belongs to the live frame. Its events
+                        // flow into both boxes and the group restores the body.
+                        if localFontReset && isPackingRunningPageMaterial { continue }
                     case .fontFace, .fontSelection:
                         // Only the isolated reset restores these before
                         // discarding its own events. Shipout hooks and the

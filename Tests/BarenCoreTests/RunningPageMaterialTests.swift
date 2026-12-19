@@ -1167,6 +1167,54 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testRunningFieldsShareOneNormalFontResetIncludingTheOpeningPage() throws {
+        let doc = try compile(splitFields + #"""
+        \makeatletter\newcount\serial
+        \def\report#1{\typeout{PU:#1/\thepage/\the\serial/\f@size}}
+        \def\ps@opening{\ps@empty\def\@oddhead{\report{Q}Q\hfil}\def\@oddfoot{\report{F}\hfil F}}
+        \def\@oddhead{\report{H}H\hfil}\def\@oddfoot{\report{G}\hfil G}
+        \AddToHook{shipout/before}{\report{before}}
+        \begin{document}\fontsize{9}{11}\selectfont
+        \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+          \report{\expandafter\fontname\font@name}\endgroup}
+        \thispagestyle{opening}\noindent A\clearpage\report{body}\noindent B\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [
+            "PU:cmr9/1/1/9", "PU:cmr10/1/2/10", "PU:Q/1/2/10", "PU:F/1/2/10",
+            "PU:before/1/2/9", "PU:body/2/2/9",
+            "PU:cmr9/2/3/9", "PU:cmr10/2/4/10", "PU:H/2/4/10", "PU:G/2/4/10", "PU:before/2/4/9"
+        ])
+        XCTAssertEqual(fieldText(doc, "header"), ["Q", "H"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F", "G"])
+    }
+
+    func testRunningPickupSharesTheEquationResetAcrossBothColumns() throws {
+        let doc = try compile(splitFields + #"\makeatletter"# + equationReset + #"""
+        \twocolumn\newcount\serial
+        \def\@oddhead{\tag\the\serial\hfil}\def\@oddfoot{\hfil\tag\the\serial}
+        \begin{document}\def\tag{X}
+        \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+          \typeout{PU:\tag\the\serial}\endgroup}
+        \noindent A\newpage B\clearpage\typeout{PU:body\tag\the\serial}\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, ["PU:T1", "PU:T2", "PU:bodyX2"])
+        XCTAssertEqual(fieldText(doc, "header"), ["T2"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["T2"])
+    }
+
+    func testRunningPickupCannotBeSilentlyReplacedBetweenFields() {
+        let source = splitFields + #"""
+        \makeatletter\begin{document}
+        \let\stockpickup\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\typeout{PU:live}\endgroup}
+        \def\@oddhead{\global\let\pickup@font\stockpickup H\hfil}
+        \noindent A\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+        }
+    }
+
     func testOnePageStyleCanRestoreTheUnchangedTopSkip() throws {
         let stock = try compile(splitFields + #"""
         \topskip=10pt plus1pt minus2pt\relax
