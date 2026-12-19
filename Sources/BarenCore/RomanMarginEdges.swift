@@ -54,6 +54,7 @@ extension Fragment {
             if case .color? = mark { return true }
             if case .write? = mark { return true }
             if case .savePosition? = mark { return true }
+            if case .pageMark(.tex)? = mark { return true }
             return false
         }
         return explicitKern || (paragraphIndent && width >= 0)
