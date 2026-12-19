@@ -874,8 +874,8 @@
     },
     {
       "path": "Notices/PSNFSS-Times/Original-PSNFSS.md",
-      "bytes": 1781,
-      "sha256": "84a5b6446e74f83af20d2423b72fde3e761e3d84a6a1a7900aec89c2fc461521",
+      "bytes": 2991,
+      "sha256": "09bd5a6861e04467a0fc2164c467e07d5f48bae9650285c3035b0885b3d352b8",
       "mode": "100644"
     },
     {
@@ -888,6 +888,12 @@
       "path": "Notices/PSNFSS-Times/README-TeX-Gyre-Termes.txt",
       "bytes": 18858,
       "sha256": "2ca38f2af08da678b2cdb4ac99f8b3ff72fb7bdcc785ace290cd8ef1b2b947ab",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/PSNFSS-Times/math-display.json",
+      "bytes": 3007,
+      "sha256": "ea64908b9b0fc498df83f52bf04059eafb8575bbda3a792babdee513c9d8acb4",
       "mode": "100644"
     },
     {
@@ -39370,8 +39376,8 @@
     },
     {
       "path": "Tools/build_cm_glyph_assets.py",
-      "bytes": 13991,
-      "sha256": "2ee3650653eba4600758f7eb75fcc117dc24321785e4d980abbf875307e38905",
+      "bytes": 14031,
+      "sha256": "d34f0a4366a19480492bf92235e1388a4a6e6fdbc9d53889ee87b672dcb3eae1",
       "mode": "100755"
     },
     {
@@ -39456,6 +39462,12 @@
       "path": "Tools/build_psnfss_helvetica.py",
       "bytes": 2462,
       "sha256": "88984aad41ad590cf6a3d10ed8ed5e72a170a63f3675a9ba6168b40028a1fd0f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/build_psnfss_math_display.py",
+      "bytes": 8389,
+      "sha256": "bc65936a5dc8a898e2ec3dd8b63f76f84063b4a2333bb2722eff451d80931dac",
       "mode": "100644"
     },
     {
@@ -39636,6 +39648,18 @@
       "path": "Tools/psnfss_f1.py",
       "bytes": 4408,
       "sha256": "26a4436af192fc9e017b4bc51d62a9b2865555067f6f90a25c3fb286c0182589",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/psnfss_f23.py",
+      "bytes": 3119,
+      "sha256": "f0a5e4986fcb0902f1e5a3121092b65d8c5f732e822f8030246c3ea0eecce692",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/psnfss_math_catalog.py",
+      "bytes": 649,
+      "sha256": "c8ae5b8d432f79d0f513e6bf7419ec0177a4448aa0a9cb2edfcffc69b6b81d60",
       "mode": "100644"
     },
     {
@@ -39864,6 +39888,12 @@
       "path": "Tools/test_psnfss_f0_outline.py",
       "bytes": 6730,
       "sha256": "8480456c5f85bf9c26f8ddf0e168870759dc86c5df0ac405b4e201058df77ce6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_psnfss_math_display.py",
+      "bytes": 5646,
+      "sha256": "0de875702ecfaa448cdaee9902ffda440788784c910f2c5389bc11e65a25584c",
       "mode": "100644"
     },
     {
