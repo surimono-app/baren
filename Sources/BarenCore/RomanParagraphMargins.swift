@@ -164,7 +164,9 @@ struct RomanParagraphMargins {
         let scoring = paragraphParameters.expansionLevel > 1 ? expansion : nil
         if split.count != words.count || split.contains(where: \.isAutomaticHyphen) {
             let pieces = try paragraphBreaker.segments(for: split)
-            guard LineSegment.permitsMarginBreaks(pieces) else { throw Self.unsupportedMaterial }
+            guard pieces.count == split.count, LineSegment.permitsMarginBreaks(pieces) else {
+                throw Self.unsupportedMaterial
+            }
             let later: ParagraphBreaks
             if scoring == nil && edges == nil {
                 later = try TeXLineBreaker.laterPasses(pieces, measureSP: measure, settings: plain,
@@ -277,6 +279,8 @@ struct RomanParagraphMargins {
         return try zip(lines, ends).map { line, end in
             guard start < end, end <= words.count else { throw BarenError("Invalid line margin range") }
             try JobDeadline.check()
+            start = ParagraphLineContents(words, in: start..<end).words.startIndex
+            guard start < end else { throw Self.unsupportedMaterial }
             // Unlike scoring, final line packing uses the actual right
             // glyph before parfillskip even when that glue is nonzero.
             let keepInitialKern = start == 0 && words[0].fragments.first?.explicitKern == true
