@@ -211,6 +211,31 @@ final class ParagraphExpansionScoringTests: XCTestCase {
         try check(9830, 0, 4, 0, expected: [nil,nil,nil,nil,nil,0,23,23,23,23,0,0,100])
     }
 
+    func testRigidNegativeLabelOffsetsShiftTheMeasureWithoutExpanding() throws {
+        let zero = LineExpansionCapacity(stretchSP: 0, shrinkSP: 0)
+        let text = LineExpansionCapacity(stretchSP: 20, shrinkSP: 10)
+        let items = [LineSegment(widthSP: -100, penalty: 10_000), LineSegment(widthSP: 400)]
+        let result = try XCTUnwrap(TeXLineBreaker.firstPass(items, measureSP: 300, expansion: [zero, text],
+                                                            stretchSteps: 4, shrinkSteps: 2))
+        XCTAssertEqual(result.lines.map(\.end), [2])
+        XCTAssertEqual(result.lines.map(\.badness), [0])
+        for width: Int64 in [-100, 0] {
+            for invalid in [LineExpansionCapacity(stretchSP: 1, shrinkSP: 0),
+                            LineExpansionCapacity(stretchSP: 0, shrinkSP: 1)] {
+                XCTAssertThrowsError(try TeXLineBreaker.firstPass([.init(widthSP: width)], measureSP: 300,
+                    expansion: [invalid], stretchSteps: 4, shrinkSteps: 2))
+            }
+        }
+        let balanced = [LineSegment(widthSP: -1_073_741_823, penalty: 10_000),
+                        LineSegment(widthSP: 1_073_741_823)]
+        XCTAssertNotNil(try TeXLineBreaker.firstPass(balanced, measureSP: 300, expansion: [zero, zero],
+                                                    stretchSteps: 4, shrinkSteps: 2))
+        for width: Int64 in [.min, -1_073_741_824, 1_073_741_824, .max] {
+            XCTAssertThrowsError(try TeXLineBreaker.firstPass([.init(widthSP: width)], measureSP: 300,
+                expansion: [zero], stretchSteps: 4, shrinkSteps: 2))
+        }
+    }
+
     func testCapacityMustFitTheSegmentAndEnabledDirection() throws {
         for (up, down, stretch, shrink) in [
             (0, 0, 0, 0), (0, 1, 1, 0), (1, 0, 0, 1), (1, 1, -1, 0),

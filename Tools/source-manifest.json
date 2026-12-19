@@ -5848,8 +5848,8 @@
     },
     {
       "path": "Sources/BarenParagraph/LineBreaking.swift",
-      "bytes": 42013,
-      "sha256": "544ae83d2676c2d7eec43ce8280fc27c5c359051f5bcbc7bcc2ca7bd67661fd2",
+      "bytes": 42201,
+      "sha256": "69645050cc49c4585cfd18cf00fbb9b12d5a70f2350f7cfe99b6f8adcdecd301",
       "mode": "100644"
     },
     {
@@ -7366,8 +7366,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 109671,
-      "sha256": "7e2216cc37876763a98332b09ecc045116dda12562c202c5f4ebfd72997fd3a5",
+      "bytes": 111049,
+      "sha256": "86bac060ae2674bff4f7aa6df152e9d5c8de96d184621fc5630d92747c171b85",
       "mode": "100644"
     },
     {
@@ -8098,8 +8098,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphExpansionScoringTests.swift",
-      "bytes": 13409,
-      "sha256": "8158d0833c44ed3ac83dcca51506abb6184c6a51816bbfede5e6bb5a95bb361e",
+      "bytes": 15031,
+      "sha256": "0ec0047b44350aed080edc55077bd820a745a97c77a32e113573809095e148f5",
       "mode": "100644"
     },
     {

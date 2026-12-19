@@ -250,8 +250,11 @@ private struct ExpansionScores {
         sums.reserveCapacity(items.count + 1)
         for (item, limit) in zip(items, capacities) {
             try CompilationDeadline.check()
-            guard item.hasFixedMarginEdges, (0...1_073_741_823).contains(item.widthSP),
-                  (0...item.widthSP).contains(limit.stretchSP), (0...item.widthSP).contains(limit.shrinkSP),
+            // A rigid backspace, such as the offset before a hanging
+            // label, contributes signed width but no expandable glyphs.
+            let capacity = 0...max(0, item.widthSP)
+            guard item.hasFixedMarginEdges, (-1_073_741_823...1_073_741_823).contains(item.widthSP),
+                  capacity.contains(limit.stretchSP), capacity.contains(limit.shrinkSP),
                   stretchSteps > 0 || limit.stretchSP == 0, shrinkSteps > 0 || limit.shrinkSP == 0 else {
                 throw ParagraphBreakError.inputOutsideProfile
             }
