@@ -48,6 +48,36 @@ final class ArrayPreambleTests: XCTestCase {
     func testAssignmentCallbackRunsBeforeColumnScanning() throws { try compare("assignment-callback") }
     func testCurrentErrorHandlerAndOriginalHelp() throws { try compare("error-callback") }
 
+    func testArrayProtectedLineBreakAfterAnEmptyFinalColumn() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Distances between the A and D baselines in the reference DVI.
+        for (extra, distance) in [("", 786_432), ("[3pt]", 983_040), ("[-2pt]", 655_360)] {
+            let source = #"""
+            \documentclass{article}\usepackage{array}\pagestyle{empty}
+            \begin{document}
+            \noindent\begin{tabular}{lll}
+            A & & \\\#(extra)
+            D & E & F \\
+            \end{tabular}\par
+            \noindent X\par
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                    texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: profile).document
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.map(\.text).joined(), "ADEFX", extra)
+                let a = try XCTUnwrap(runs.first { $0.text == "A" })
+                let d = try XCTUnwrap(runs.first { $0.text == "D" })
+                XCTAssertEqual(a.xSP, d.xSP, extra)
+                XCTAssertEqual(d.ySP - a.ySP, Int64(distance), extra)
+            }
+        }
+    }
+
     func testGeneratedPreambleExecutesThroughOrdinaryAlignment() throws {
         for profile in [BarenEngineProfile.standard, .dvi] {
             let text = try compile("physical-text", profile: profile).document.pages.flatMap(\.runs).map(\.text).joined()

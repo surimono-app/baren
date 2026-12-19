@@ -186,7 +186,7 @@ extension EngineJob {
                 column += span
                 cellCount += span
                 if !nextCell { break }
-                first = try expandedOperand("next alignment entry")
+                first = try alignmentPeek("next alignment entry")
             }
             // The row's interline glue is fixed at fin_row, before later
             // noalign or global assignments can change baselineskip. Preserve
@@ -288,9 +288,21 @@ extension EngineJob {
         }
     }
 
+    // e-TeX's get_x_or_protected peeks for omit/noalign before inserting
+    // a template. A protected command such as array's row terminator must
+    // expand inside the cell, with its brace scanner already active.
+    private func alignmentPeek(_ description: String) throws -> TeXToken {
+        while let token = try raw() {
+            if case .macro(let macro)? = getMeaning(token), macro.isProtected { return token }
+            if try expandOne(token, deferBranchAt: dimensionBranchDepth) { continue }
+            if !isScannedSpace(token) { return token }
+        }
+        throw fail("Expected " + description)
+    }
+
     private func alignmentRowStart() throws -> TeXToken {
         while true {
-            let token = try expandedOperand("alignment row or end")
+            let token = try alignmentPeek("alignment row or end")
             let name = primitiveName(token)
             if name == "crcr" { continue }
             // The original LaTeX end macro expands the environment's closing
@@ -374,7 +386,7 @@ extension EngineJob {
                 }
                 guard span < 256, column + span < 256 else { throw fail("Alignment exceeds 256 columns") }
                 guard let nextTemplate = preamble.column(column + span) else { throw fail("Extra alignment tab in halign") }
-                let first = try expandedOperand("next spanned alignment entry")
+                let first = try alignmentPeek("next spanned alignment entry")
                 let omitted = primitiveName(first) == "omit"
                 span += 1
                 entry.continuesSpan = false

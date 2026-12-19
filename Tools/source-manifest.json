@@ -2524,8 +2524,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 27204,
-      "sha256": "eab6ed6e9a5d8dd7f1a6774031740d1aaade371fb064ff9d97eda65d388a342b",
+      "bytes": 27829,
+      "sha256": "bfbcab26562356da44f22c7ec638a2aa94e0f8ff1c39783b2e9003677e5ab917",
       "mode": "100644"
     },
     {
@@ -5992,8 +5992,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ArrayPreambleTests.swift",
-      "bytes": 4110,
-      "sha256": "8ff33cba288c3cea2d4f6fe84bf378696e127246ebcb110b709eb2ea8a68c871",
+      "bytes": 5721,
+      "sha256": "4ccfad5ea3578d7377c56a3d2169b02637fffc9a02c465e9323322e6e0d33b6e",
       "mode": "100644"
     },
     {
@@ -8350,8 +8350,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PrimitiveAlignmentPrefixTests.swift",
-      "bytes": 13701,
-      "sha256": "50bc831df7d70881c204681f285be1c5bf55926a35601bd6e291d44d028593b7",
+      "bytes": 15575,
+      "sha256": "472364071b3778b01d4f6e64be7c34ffa0a5d4bae57e3f8b843f668b5f19e877",
       "mode": "100644"
     },
     {
