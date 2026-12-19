@@ -136,8 +136,17 @@ extension EngineJob {
         let wasApplying = isApplyingPageCounterActions
         isApplyingPageCounterActions = true
         defer { isApplyingPageCounterActions = wasApplying }
+        // A one-page style may restore its normal topskip globally. The
+        // detached builder has already laid out the first box. Accept a
+        // redundant assignment only if even the saved outer glues agree.
+        let top = glue(.parameter("topskip"))
+        let unchanged = saved.allSatisfy { snapshot in
+            let value = snapshot.glues[.parameter("topskip")] ??
+                TeXGlue(widthSP: snapshot.dimensions["topskip", default: 0])
+            return value == top
+        }
         try scanArgument([setup]) {
-            try scanStandardOutputActions { token in
+            try scanStandardOutputActions(unchangedTopSkip: unchanged ? top : nil) { token in
                 try execute(token)
                 guard saved.count >= depth, groups.count >= depth, groups[outputDepth - 1].kind == .output else {
                     throw fail("Unbalanced live one-page style")

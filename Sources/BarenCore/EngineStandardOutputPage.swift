@@ -400,7 +400,7 @@ extension EngineJob {
     }
 
     func scanStandardOutputActions(allowParagraphReset: Bool = false, localFontReset: Bool = false,
-                                   action: (TeXToken) throws -> Void) throws {
+                                   unchangedTopSkip: TeXGlue? = nil, action: (TeXToken) throws -> Void) throws {
         var checkedEvents = events.count
         while let token = try nextExpanded(ordinaryExecution: true) {
             if token.symbol.category == 10 { continue }
@@ -415,6 +415,7 @@ extension EngineJob {
             for event in events[checkedEvents...] {
                 if consumeNonpaintingBoxPack(event) { continue }
                 if case .textBoundary = event { continue }
+                if case let .verticalGlue("topskip", value) = event, value == unchangedTopSkip { continue }
                 if allowParagraphReset {
                     switch event {
                     case .dimension, .verticalGlue, .paragraphParameters: continue
