@@ -216,10 +216,27 @@ public struct LineSegment: Sendable {
             return true
         }
 
+        // A horizontal float at the paragraph tail can follow two
+        // identical spaces (for example, around a counter assignment).
+        // At the last word break TeX drops the entire pair together with
+        // the no-break penalty. Otherwise both spaces enter the line.
+        func hasPairedSpacesBeforeFinalMarker(at index: Int) -> Bool {
+            guard index > 0, index + 2 == items.count else { return false }
+            let previous = items[index - 1], item = items[index], end = items[index + 1]
+            return previous.penalty == 0 && previous.hyphenWidthSP == nil &&
+                !previous.discardableAtLineStart && previous.widthSP > 0 &&
+                item.penalty == 10_000 && item.widthSP == 0 && item.hyphenWidthSP == nil &&
+                item.hasFixedMarginEdges && item.internalGlue == LineElasticity() &&
+                item.leading.widthSP > 0 && item.leading.stretch.order == 0 && item.leading.shrink.order == 0 &&
+                item.additionalLeading.count == 1 && item.additionalLeading.first == item.leading &&
+                end.isOrdinaryWord && end.widthSP == 0 && end.leading == TeXGlue()
+        }
+
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
                 if item.discardableAtLineStart {
-                    if hasFixedSkipBeforeNewline(at: index) || hasPenaltyPairBeforeNewline(at: index) { continue }
+                    if hasFixedSkipBeforeNewline(at: index) || hasPenaltyPairBeforeNewline(at: index) ||
+                        hasPairedSpacesBeforeFinalMarker(at: index) { continue }
                     if index > 0, index + 1 < items.count, item.followsEmptyDiscretionary(items[index - 1]) {
                         continue
                     }

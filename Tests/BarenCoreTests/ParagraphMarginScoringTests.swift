@@ -179,6 +179,25 @@ final class ParagraphMarginScoringTests: XCTestCase {
         XCTAssertFalse(LineSegment.permitsMarginBreaks([word, adjustment, empty, empty, forced, word]))
     }
 
+    func testPairedSpacesRequireAFinalZeroWidthMarker() {
+        let word = LineSegment(widthSP: 200_000), end = LineSegment(widthSP: 0)
+        let gap = TeXGlue(widthSP: 203_160, stretch: .init(amountSP: 294_909), shrink: .init(amountSP: 13_106))
+        func penalty(_ glue: TeXGlue, _ other: [TeXGlue], _ cost: Int64 = 10_000) -> LineSegment {
+            LineSegment(widthSP: 0, leading: glue, additionalLeading: other,
+                        penalty: cost, discardableAtLineStart: true)
+        }
+        let pair = penalty(gap, [gap])
+        XCTAssertTrue(LineSegment.permitsMarginBreaks([word, pair, end]))
+        for suffix in [[pair], [pair, word], [pair, end, word], [pair, LineSegment(widthSP: 0, leading: gap)],
+                       [penalty(gap, [gap, gap]), end], [penalty(gap, [TeXGlue()]), end],
+                       [penalty(gap, [gap], 9_999), end], [penalty(.init(), [.init()]), end]] {
+            XCTAssertFalse(LineSegment.permitsMarginBreaks([word] + suffix))
+        }
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([pair, end]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([LineSegment(widthSP: 1, penalty: 10_000), pair, end]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, pair, pair, end]))
+    }
+
     func testDiscardedSpaceNeedsACompletePairOfForcedNewlines() {
         let word = LineSegment(widthSP: 491521, penalty: 10_000)
         let space = TeXGlue(widthSP: 163840, stretch: .init(amountSP: 81920), shrink: .init(amountSP: 54613))
