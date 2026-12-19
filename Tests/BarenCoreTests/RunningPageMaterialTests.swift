@@ -932,6 +932,29 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(fieldText(doc, "footer"), ["F1", "P2", "", "F4"])
     }
 
+    func testDirectHeaderAssignmentsAfterPlainRemainLiveAcrossAOnePageOverride() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \pagestyle{plain}
+        \def\@oddhead{O\thepage\hfil}\def\@evenhead{\hfil E\thepage}
+        \let\@oddfoot\@empty\let\@evenfoot\@empty
+        \begin{document}
+        A\newpage B\newpage
+        \thispagestyle{plain}C\newpage
+        \def\@evenhead{Late\hfil\thepage}D\newpage
+        \thispagestyle{empty}E\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(fieldText(doc, "header"), ["O1", "E2", "", "Late4", ""])
+        XCTAssertEqual(fieldText(doc, "footer"), ["", "", "3", "", ""])
+        let single = try compile(source.replacingOccurrences(of: #"\@twosidetrue"#, with: #"\@twosidefalse"#))
+        XCTAssertEqual(fieldText(single, "header"), ["O1", "O2", "", "O4", ""])
+        let bad = source.replacingOccurrences(of: #"O\thepage"#, with: #"\UnknownHeader\thepage"#)
+        XCTAssertThrowsError(try compile(bad)) {
+            XCTAssertTrue(String(describing: $0).contains("UnknownHeader"), String(describing: $0))
+        }
+    }
+
     func testHeadingFieldsAndPlainOverrideResolveAtShipout() throws {
         let doc = try compile(splitFields + #"""
         \begin{document}\thispagestyle{plain}A
