@@ -111,6 +111,71 @@ final class SingleTokenDelimiterTests: XCTestCase {
         XCTAssertEqual(engine.steps, 2)
     }
 
+    func testUnindexedRunsRetainTheirTokensAndTheNextPollAcrossTwoBatches() throws {
+        let interval = ExecutionSteps.pollInterval
+        let body = (1...(interval + 3)).map { character("A", column: $0) }
+        let stop = token(.control("Stop"), column: body.count + 1)
+        for poll in [1, 2, 3, interval - 1, interval] {
+            let engine = job(body + [stop])
+            engine.cancellationCheckAt = poll
+            let result = try engine.delimitedArgument([stop], allowParagraph: false)
+            XCTAssertEqual(result.count, body.count)
+            for (a, b) in zip(result, body) { sameToken(a, b) }
+            XCTAssertEqual(engine.steps, 3)
+            XCTAssertEqual(engine.execution.untilPoll, poll > 4 ? poll - 4 : interval + poll - 4)
+            XCTAssertEqual(engine.point, stop.point)
+        }
+    }
+
+    func testLiteralBatchStopsBeforeTheFirstPotentialDelimiterAndAtTheStepLimit() throws {
+        let stop = character("!", category: 12, column: 4)
+        let body = [character("A", column: 1), character("!", column: 2), character("B", column: 3)]
+        let engine = job(body + [stop, stop])
+        let result = try engine.delimitedArgument([stop], allowParagraph: true)
+        XCTAssertEqual(result.map(\.symbol), body.map(\.symbol))
+        XCTAssertEqual(engine.steps, 2)
+        XCTAssertEqual(engine.frames.last?.cursor, 4)
+
+        let exact = job(body + [stop])
+        exact.steps = EngineJob.baseStepLimit - 1 - (body.count + 1)
+        exact.cancellationCheckAt = Int.max
+        XCTAssertEqual(try exact.delimitedArgument([stop], allowParagraph: true).count, body.count)
+        XCTAssertEqual(exact.steps, EngineJob.baseStepLimit - 3)
+        XCTAssertEqual(exact.point, stop.point)
+
+        let bounded = job(body + [stop])
+        bounded.steps = EngineJob.baseStepLimit - 3
+        bounded.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try bounded.delimitedArgument([stop], allowParagraph: true)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertEqual(bounded.frames.last?.cursor, 2)
+        XCTAssertEqual(bounded.steps, EngineJob.baseStepLimit)
+        XCTAssertEqual(bounded.point, body[1].point)
+    }
+
+    func testAnInteriorPollInTheSecondRunRetainsTheCommittedFirstRead() async throws {
+        let task = Task.detached {
+            let interval = ExecutionSteps.pollInterval
+            let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+            let tokens = (1...(interval + 8)).map { TeXToken(symbol: .character("A", 11),
+                point: SourcePoint(file: "two-runs.tex", line: 9, column: $0)) }
+            engine.frames = [TeXFrame(tokens)]
+            engine.cancellationCheckAt = interval + 2
+            let stop = TeXToken(symbol: .control("Stop"), point: tokens.last!.point)
+            withUnsafeCurrentTask { $0?.cancel() }
+            do {
+                _ = try engine.delimitedArgument([stop], allowParagraph: true)
+                XCTFail("Cancelled argument scanner completed")
+            } catch is CancellationError {
+                XCTAssertEqual(engine.steps, 3)
+                XCTAssertEqual(engine.frames.last?.cursor, interval + 1)
+                XCTAssertEqual(engine.point, tokens[interval].point)
+            }
+        }
+        try await task.value
+    }
+
     func testArgumentLengthAndExecutionBoundsStillApplyToEveryRead() throws {
         let item = character("A", column: 1)
         let delimiter = character("!", category: 12, column: 2)

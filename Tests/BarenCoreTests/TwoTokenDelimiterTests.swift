@@ -17,16 +17,19 @@ final class TwoTokenDelimiterTests: XCTestCase {
     }
 
     func testOverlappingPairsAndLongerBordersLeaveTheNextTokenOnTheInput() throws {
-        for (text, delimiter, expected) in [
-            ("aaabX", "ab", "aa"), ("baaX", "aa", "b"), ("abbbaX", "ba", "abb"),
-            ("a{ab}aabX", "ab", "a{ab}a"), ("{ab}abX", "ab", "ab"),
-            ("aaababX", "aabab", "a"), ("ababababacX", "ababac", "abab")
+        // Record how many individual reads each literal run saves.
+        // Inside braces the delimiter itself is part of the run.
+        for (text, delimiter, expected, groupedSaving) in [
+            ("aaabX", "ab", "aa", 0), ("baaX", "aa", "b", 0), ("abbbaX", "ba", "abb", 0),
+            ("a{ab}aabX", "ab", "a{ab}a", 1), ("{ab}abX", "ab", "ab", 1),
+            ("{ababa}abX", "ab", "ababa", 4),
+            ("aaababX", "aabab", "a", 0), ("ababababacX", "ababac", "abab", 0)
         ] {
             let engine = job(text)
             let values = try engine.delimitedArgument(input(delimiter), allowParagraph: false)
             XCTAssertEqual(values.map(\.symbol), input(expected).map(\.symbol), text)
             let consumed = text.count - 1
-            XCTAssertEqual(engine.steps, consumed + (delimiter.count > 2 ? delimiter.count : 0), text)
+            XCTAssertEqual(engine.steps, consumed - groupedSaving + (delimiter.count > 2 ? delimiter.count : 0), text)
             XCTAssertEqual(engine.point.column, consumed, text)
             XCTAssertEqual(try engine.raw()?.symbol, .character("X", 11), text)
         }

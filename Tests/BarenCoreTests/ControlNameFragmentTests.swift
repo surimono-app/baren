@@ -1140,7 +1140,8 @@ final class ControlNameFragmentTests: XCTestCase {
             try macro.validateDefinition(in: job)
             let before = job.steps
             try job.macroCall(macro)
-            XCTAssertEqual(job.steps - before, 3)
+            // One literal run across the prefix and substitution, then the separator.
+            XCTAssertEqual(job.steps - before, 2)
             XCTAssertEqual(job.frames.last?.literalName, length == 63 ? "@" + word : nil)
             XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("@" + word))
         }
@@ -1290,11 +1291,20 @@ final class ControlNameFragmentTests: XCTestCase {
             for distance in [1, 4, 16, 512] {
                 let body = prefix + [token(.control("tail"))]
                 let fast = try prepared(body, args: args)
-                // A definition with literal indexing disabled can still have
-                // a verified group. Use a truly flat reference frame here.
                 let slow = EngineJob(project: .memory(["main.tex": .text("")]))
+                let flat = EngineJob(project: .memory(["main.tex": .text("")]))
                 let frame = try XCTUnwrap(fast.frames.last)
-                slow.frames = [TeXFrame((0..<frame.tokenCount).map { frame.token(at: $0) })]
+                let tokens = (0..<frame.tokenCount).map { frame.token(at: $0) }
+                flat.frames = [TeXFrame(tokens)]
+                // A flat list now also has a fast path. Force a scalar
+                // reference by marking inert characters as protected:
+                // their symbol, category and delimiter identity stay intact.
+                slow.frames = [TeXFrame(tokens.map { token in
+                    var copy = token
+                    if copy.indexableASCII != nil { copy.protected = true }
+                    return copy
+                })]
+                flat.cancellationCheckAt = distance
                 let before = fast.steps, ordinary = slow.steps
                 fast.cancellationCheckAt = before + distance
                 slow.cancellationCheckAt = ordinary + distance
@@ -1305,8 +1315,17 @@ final class ControlNameFragmentTests: XCTestCase {
                 XCTAssertEqual(fast.point, slow.point)
                 XCTAssertEqual(fast.frames.last?.cursor, slow.frames.last?.cursor)
                 XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
+                let unindexed = try flat.delimitedArgument(delimiter, allowParagraph: false)
+                XCTAssertEqual(unindexed.map(\.symbol), expected.map(\.symbol))
+                XCTAssertEqual(unindexed.map(\.point), expected.map(\.point))
+                XCTAssertEqual(flat.point, slow.point)
+                XCTAssertEqual(flat.frames.last?.cursor, slow.frames.last?.cursor)
+                XCTAssertEqual(flat.execution.untilPoll, slow.execution.untilPoll)
+                XCTAssertLessThan(flat.steps, slow.steps - ordinary, "prefix length \(prefix.count)")
                 XCTAssertLessThan(fast.steps - before, slow.steps - ordinary, "prefix length \(prefix.count)")
-                XCTAssertEqual(try fast.take("tail").symbol, try slow.take("tail").symbol)
+                let next = try slow.take("tail").symbol
+                XCTAssertEqual(try flat.take("tail").symbol, next)
+                XCTAssertEqual(try fast.take("tail").symbol, next)
             }
         }
     }

@@ -38,6 +38,18 @@ struct ExecutionSteps {
         nextPoll -= 1
     }
 
+    // A streaming scanner already charged the first read. If a poll
+    // interrupts it, count all reads through the failing one just as
+    // raw() would. On success preservePollDistance commits the batch.
+    mutating func checkInteriorPoll(afterReading tokens: Int) throws {
+        assert(tokens == untilPoll && tokens > 0 && tokens < Self.pollInterval)
+        do { try JobDeadline.check() }
+        catch {
+            count += tokens
+            throw error
+        }
+    }
+
     // After checking cancellation and spending one step, a bounded scanner
     // may consume up to one interval of input. Preserve the next poll's
     // distance in tokens, which also determines later text source positions.

@@ -1616,6 +1616,34 @@ final class EngineJob {
         try install(frame, allocating: replacement.count)
     }
 
+    // Scan inert characters in an unindexed token list without reentering
+    // the full input reader. Do not cross frames or read a possible delimiter.
+    // Leave enough headroom for all the individual reads near the hard limit.
+    private func takeLiteralASCII(_ frame: TeXFrame, before delimiter: TeXSymbol? = nil,
+                                  maximum: Int = EngineJob.cancellationInterval,
+                                  append: (TeXToken, UInt8) -> Void) throws -> Bool {
+        guard frame.hasReadyToken, alignmentAllowsBatchRead, nfssBodyAcquisition == nil else { return false }
+        let start = frame.cursor
+        let limit = min(maximum, Self.cancellationInterval, frame.tokenCount - start)
+        guard limit >= 2, execution.available(before: inputBudget.stepLimit) >= limit else { return false }
+        while frame.cursor - start < limit {
+            let token = frame.token(at: frame.cursor)
+            guard let byte = token.indexableASCII, token.symbol != delimiter else { break }
+            let read = frame.cursor - start
+            if read == 0 { try spend() }
+            else if read == execution.untilPoll {
+                point = frame.token(at: frame.cursor - 1).point
+                try execution.checkInteriorPoll(afterReading: read)
+            }
+            append(token, byte)
+            frame.cursor += 1
+        }
+        guard frame.cursor != start else { return false }
+        point = frame.token(at: frame.cursor - 1).point
+        execution.preservePollDistance(afterReading: frame.cursor - start)
+        return true
+    }
+
     func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
         var literal = ArgumentSpelling()
         return try delimitedArgument(delimiter, allowParagraph: allowParagraph, literal: &literal)
@@ -1717,6 +1745,14 @@ final class EngineJob {
                     execution.preservePollDistance(afterReading: frame.cursor - start)
                     continue
                 }
+                // Observe each literal just as the scalar matcher does.
+                // Inside braces, even the first delimiter symbol is inert.
+                if try takeLiteralASCII(frame, before: depth == 0 ? delimiter[0].symbol : nil,
+                                        maximum: argumentLimit - 1 - found.count, append: { token, _ in
+                    if depth == 0 { literal.delimiters?.observe(token, at: found.count) }
+                    literal.append(token)
+                    found.append(token)
+                }) { continue }
             }
             let token = try take("delimited macro argument")
             guard found.count < argumentLimit else { throw fail("Runaway delimited macro argument") }
