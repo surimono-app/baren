@@ -2,6 +2,14 @@
 // exactly one box for line breaking and expansion, but pdfTeX follows
 // its child list when looking for a protruding character.
 extension ParagraphWord.PackedSpan {
+    func isValidParagraphBox(remaining: Int) -> Bool {
+        isOpaqueVerticalBox(remaining: remaining) || horizontalContents(remaining: remaining) != nil
+    }
+
+    func isOpaqueVerticalBox(remaining: Int) -> Bool {
+        isVertical && !isDiscretionaryReplacement && count > 0 && count <= remaining
+    }
+
     func horizontalContents(remaining: Int) -> ParagraphWord? {
         guard !isVertical, !isDiscretionaryReplacement, count > 0, count <= remaining else { return nil }
         return raw
@@ -32,7 +40,8 @@ extension RomanParagraphMargins {
         var end = 0
         for (index, fragment) in word.fragments.enumerated() {
             if let span = word.packedSpans[index] {
-                guard index >= end, span.horizontalContents(remaining: word.fragments.count - index) != nil else {
+                let remaining = word.fragments.count - index
+                guard index >= end, span.isValidParagraphBox(remaining: remaining) else {
                     return false
                 }
                 end = index + span.count
@@ -73,6 +82,14 @@ extension RomanParagraphMargins {
                 let f = list.fragments[i]
                 var character: Fragment?
                 if let span = list.packedSpans[i] {
+                    // A vertical box ends the margin search. Its children
+                    // have already been packed with their own paragraph settings.
+                    if span.isOpaqueVerticalBox(remaining: list.fragments.count - i) {
+                        i += span.count
+                        found = true
+                        last = nil
+                        continue
+                    }
                     guard let raw = span.horizontalContents(remaining: list.fragments.count - i) else {
                         throw unsupportedMaterial
                     }

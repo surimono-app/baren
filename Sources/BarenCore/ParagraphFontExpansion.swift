@@ -49,7 +49,8 @@ struct ParagraphFontExpansion {
             for (index, fragment) in word.fragments.enumerated() {
                 try JobDeadline.check()
                 if let span = word.packedSpans[index] {
-                    guard index >= packedUntil, span.horizontalContents(remaining: word.fragments.count - index) != nil else {
+                    let remaining = word.fragments.count - index
+                    guard index >= packedUntil, span.isValidParagraphBox(remaining: remaining) else {
                         throw BarenError("Unsupported packed material in font expansion")
                     }
                     packedUntil = index + span.count

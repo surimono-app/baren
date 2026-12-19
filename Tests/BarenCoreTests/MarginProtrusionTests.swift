@@ -301,12 +301,54 @@ final class MarginProtrusionTests: XCTestCase {
             XCTAssertEqual(try positions(#"\setbox7=\hbox{\box8}\noindent\unhbox7\par"#, top: top), [adjusted])
             XCTAssertEqual(try positions(#"\noindent\box8\setbox7=\lastbox\box7\par"#, top: top), [adjusted])
         }
-        for mixed in [#"\noindent\hbox{A}\box8\par"#, #"\noindent\box8 A\par"#,
-                      #"\noindent\hfil\box8\hfil A\par"#,
-                      #"\noindent\hbox{\box8 A}\par"#, #"\noindent\hbox{A\box8}\par"#,
+        // Neither edge may take a second correction from the inner line,
+        // even when a horizontal wrapper surrounds both nodes.
+        let after: [Int64] = [-77_774, 353_260, 1_827_679, 2_338_762]
+        XCTAssertEqual(try positions(#"\noindent\vbox{}A\par"#), [[0]])
+        XCTAssertEqual(try positions(#"\noindent\hbox{\vtop{}A}\par"#), [[0]])
+        XCTAssertEqual(try positions(#"\noindent\vtop{\hbox{A}\hbox{B.}}A\par"#).first?.first, 0)
+        for top in [false, true] {
+            for body in [#"\noindent\hbox{A}\box8\par"#, #"\noindent\hbox{A\box8}\par"#] {
+                XCTAssertEqual(try positions(body, top: top), [after])
+            }
+            for body in [#"\noindent\box8 A\par"#, #"\noindent\hbox{\box8 A}\par"#] {
+                XCTAssertEqual(try positions(body, top: top), [adjusted + [1_966_080]])
+            }
+        }
+        for mixed in [#"\noindent\hfil\box8\hfil A\par"#,
                       #"\noindent\xleaders\hbox{A}\hfil\box8\par"#] {
             XCTAssertThrowsError(try positions(mixed)) {
                 XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\(mixed): \($0)")
+            }
+        }
+    }
+
+    func testOnlyUnpackedTextExpandsNextToAVerticalBox() throws {
+        // Original latex DVI at a 36pt measure. No letter inside the
+        // vertical list or its horizontal wrapper has an expanded font.
+        let cases: [(String, [Int64], [Int64?])] = [
+            (#"\box8 A B."#, [0, 473_316, 655_361, 1_831_183, 2_304_682], [nil, nil, 1020, 1020, 1020]),
+            (#"A B.\box8"#, [-81_920, 1_044_750, 1_518_249, 1_703_935, 2_177_251], [1020, 1020, 1020, nil, nil]),
+            (#"\hbox{\box8 A} B."#, [0, 473_316, 655_361, 1_831_183, 2_304_682], [nil, nil, nil, 1020, 1020]),
+            (#"A \hbox{B.\box8}"#, [-81_920, 1_057_675, 1_521_890, 1_703_935, 2_177_251], [1020, nil, nil, nil, nil])
+        ]
+        for (body, expected, rates) in cases {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \hsize=36pt \spaceskip=3pt plus 40pt minus 10pt \parfillskip=0pt \parindent=0pt
+            \setbox8=\vbox{\hbox{C.}}
+            \lpcode\font65=125 \rpcode\font46=200 \lpcode\font67=300
+            \pdfprotrudechars=2 \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2
+            \noindent \#(body)\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": t1Probe],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = try XCTUnwrap(doc.pages.first).runs
+                let origin = try XCTUnwrap(runs.last).xSP
+                XCTAssertEqual(runs.dropLast().map { $0.xSP - origin }, expected, body)
+                XCTAssertEqual(runs.dropLast().map(\.horizontalPermille), rates, body)
             }
         }
     }
