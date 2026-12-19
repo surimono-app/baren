@@ -376,14 +376,14 @@ final class MarginProtrusionTests: XCTestCase {
 
     func testLiteralHyphensAndPenaltiesKeepFixedGlyphEdges() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
-        func positions(_ text: String, _ face: String = "cmr10") throws -> [[Int64]] {
+        func positions(_ text: String, _ face: String = "cmr10", level: Int = 2) throws -> [[Int64]] {
             let source = #"""
             \documentclass{probe}\begin{document}
             \font\test=\#(face) at 10pt \test
             \hsize=21pt \spaceskip=3pt plus 6pt minus 1pt \rightskip=0pt plus 1fil
             \parfillskip=0pt \parindent=0pt
             \lpcode\font65=100 \rpcode\font45=200 \rpcode\font46=150 \rpcode\font44=100 \lpcode\font66=85
-            \pdfprotrudechars=2 \noindent \#(text)\par
+            \pdfprotrudechars=\#(level) \noindent \#(text)\par
             \pdfprotrudechars=0 \noindent A\par
             \end{document}
             """#
@@ -404,9 +404,15 @@ final class MarginProtrusionTests: XCTestCase {
             [-72090, 408510, 608760, 1089360]
         ])
         XCTAssertEqual(try positions(#"A\penalty50 B."#), [[-65536, 425985, 890200]])
-        // A nonzero glue before a penalty is not a glyph edge. Also
-        // exclude adjacent discardable breaks after a literal hyphen.
-        for text in [#"A, \penalty50 B."#, #"A-\nobreak\ B."#, "A- B."] {
+        XCTAssertEqual(try positions("A- B.", level: 0), [[0, 491521], [0, 464215]])
+        XCTAssertEqual(try positions("A- B.", level: 1), [[-65536, 425985], [-55706, 408509]])
+        XCTAssertEqual(try positions("A- B."), [[-65536, 425985, 828300, 1292515]])
+        XCTAssertEqual(try positions(#"A- \hskip2pt\nobreak B."#), [[-65536, 425985], [-55706, 408509]])
+        XCTAssertEqual(try positions("A- B- B."), [[-65536, 425985], [-55706, 408509, 823570, 1287785]])
+        XCTAssertEqual(try positions(#"A- \nobreak\ B."#), [[-65536, 425985], [-55706, 408509]])
+        // A space before a finite penalty and a penalty directly
+        // following the discretionary remain outside this profile.
+        for text in [#"A, \penalty50 B."#, #"A-\nobreak\ B."#] {
             XCTAssertThrowsError(try positions(text)) {
                 XCTAssertTrue(String(describing: $0).contains("ordinary roman"), "\(text): \($0)")
             }
@@ -1477,6 +1483,37 @@ final class MarginProtrusionTests: XCTestCase {
             let lines = rows(doc)
             let left = try XCTUnwrap(lines.first?.first)
             XCTAssertEqual(lines.dropFirst().map { $0.map { $0 - left } }, expected, body)
+        }
+    }
+
+    func testGlueAfterEmptyDiscretionaryKeepsItsOwnPenaltyAndGlyphEdge() throws {
+        // Coordinates from LaTeX, relative to X. When the discretionary
+        // itself is forbidden, the following space can still end the line.
+        let cases: [(Int, Int, String, [[Int64]])] = [
+            (16, 10_000, "- ", [[-65_536, 582_177, 1_063_868], [-147_456, 629_145],
+                                [-65_536, 416_155, 761_311, 1_243_002]]),
+            (21, 10_000, #"- \nobreak\hskip1pt "#, [[-65_536, 881_459, 1_382_810], [-147_456, 956_825],
+                                                      [-65_536, 425_985, 841_046, 1_332_567]]),
+            (21, -10_000, "- ", [[-65_536, 881_459, 1_382_810], [-147_456, 956_825],
+                                 [-65_536, 435_815], [-65_536, 425_985]])
+        ]
+        for (width, penalty, pair, positions) in cases {
+            let source = #"""
+            \font\F=cmr10 \F
+            \lpcode\font65=100 \lpcode\font66=225 \rpcode\font65=125 \rpcode\font45=350 \rpcode\font46=250
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=\#(width)pt
+            \exhyphenpenalty=\#(penalty) \spaceskip=3pt plus 2pt minus 1pt \tolerance=500 \emergencystretch=5pt
+            \noindent A A\#(pair)B A A- A.\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par\bye
+            """#
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                             fontProfile: .computerModern, engineProfile: engine)
+                let lines = rows(doc)
+                let origin = try XCTUnwrap(lines.last?.first)
+                XCTAssertEqual(lines.dropLast().map { $0.map { $0 - origin } }, positions)
+            }
         }
     }
 

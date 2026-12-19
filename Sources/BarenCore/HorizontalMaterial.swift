@@ -222,7 +222,8 @@ struct Fragment: Sendable {
     }
 
     // Retain penalty nodes inside packed hboxes for tail-sensitive operations.
-    var isPenaltyPlaceholder = false
+    enum BreakPlaceholder { case penalty, discretionaryGlue }
+    var breakPlaceholder: BreakPlaceholder? = nil
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
     var isInlineMathBoundary = false

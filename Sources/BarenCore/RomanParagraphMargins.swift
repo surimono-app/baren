@@ -15,6 +15,10 @@ struct ParagraphMarginKerns: Sendable {
 }
 
 private extension ParagraphWord {
+    var isDiscretionaryGlueBreak: Bool {
+        emptyDiscardableSegment && fragments.count == 1 && fragments[0].breakPlaceholder == .discretionaryGlue
+    }
+
     var hasMeasurableMarginLeading: Bool {
         // Kerns following glue are retained as rigid widths. They stay
         // between words, or disappear with the glue at a chosen break.
@@ -125,8 +129,9 @@ struct RomanParagraphMargins {
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
                       !word.endsWithMathPenalty &&
                       word.hasMeasurableMarginLeading &&
-                      (!word.isDiscardableAtLineStart || (word.emptyDiscardableSegment && word.endsWithExplicitPenalty &&
-                          word.fragments.count == 1 && word.fragments[0].isPenaltyPlaceholder)) &&
+                      (!word.isDiscardableAtLineStart || word.isDiscretionaryGlueBreak ||
+                          (word.emptyDiscardableSegment && word.endsWithExplicitPenalty &&
+                           word.fragments.count == 1 && word.fragments[0].breakPlaceholder == .penalty)) &&
                       !word.fragments.isEmpty &&
                       Self.supportsLineMaterial(word)
               }) else {
@@ -286,8 +291,10 @@ struct RomanParagraphMargins {
             let keepInitialKern = start == 0 && words[0].fragments.first?.explicitKern == true
             let left = try (keepInitialKern ? nil : edges?[start].leftSP) ?? (protruding
                 ? margins(of: words[start], before: true, after: false).leftSP : 0)
-            let right = try edges?[end - 1].rightSP ?? (protruding
-                ? margins(of: words[end - 1], before: false, after: true).rightSP : 0)
+            let rightIndex = words[end - 1].isDiscretionaryGlueBreak ? end - 2 : end - 1
+            guard rightIndex >= start else { throw Self.unsupportedMaterial }
+            let right = try edges?[rightIndex].rightSP ?? (protruding
+                ? margins(of: words[rightIndex], before: false, after: true).rightSP : 0)
             var flex = LineElasticity()
             flex.add(settings.left)
             flex.add(settings.right)

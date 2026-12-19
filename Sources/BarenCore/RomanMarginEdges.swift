@@ -36,7 +36,7 @@ extension Fragment {
         // A float migrates with its line. It contributes no width or
         // character, but its marker must survive until drawFragment.
         if case .float? = mark { return width == 0 }
-        if isPenaltyPlaceholder { return width == 0 && mark == nil }
+        if breakPlaceholder != nil { return width == 0 && mark == nil }
         // These nodes stay in the paint list or migrate below the line.
         // They supply neither an edge character nor expandable width.
         if verticalAdjustment != nil || mark != nil {
