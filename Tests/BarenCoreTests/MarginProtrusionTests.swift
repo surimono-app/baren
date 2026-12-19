@@ -101,6 +101,63 @@ final class MarginProtrusionTests: XCTestCase {
         XCTAssertEqual(runs.map { $0.xSP - origin }, [0, 1220551, 1746807, -79728, 1380007, 1906263])
     }
 
+    func testPackedParagraphAppliesMarginKernsOnceOnCopyAndMove() throws {
+        // The latex DVI puts every A at 8721745 sp, 77774 sp left of the
+        // neutral origin, including both rows in each reused vertical box.
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for box in ["vbox", "vtop"] {
+            for level in [1, 2] {
+                let source = #"""
+                \documentclass{probe}\begin{document}
+                \font\test=cmss12 at 12pt \test
+                \hsize=30pt \spaceskip=3pt plus 30pt minus 2pt \parfillskip=0pt \parindent=0pt
+                \lpcode\font65=101 \rpcode\font46=202
+                \pdfprotrudechars=\#(level)
+                \setbox8=\csname \#(box)\endcsname{\noindent A B.\par\noindent A B.\par}
+                \typeout{MT:box=\number\wd8/\number\ht8/\number\dp8}
+                \copy8\kern2pt\box8
+                \noindent A B.\par
+                \pdfprotrudechars=0 \noindent A B.\par
+                \end{document}
+                """#
+                let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                            fontProfile: .computerModern, engineProfile: .dvi)
+                let expected = box == "vbox" ? "MT:box=1966080/1332564/0" : "MT:box=1966080/546132/786432"
+                XCTAssertTrue(doc.messages.contains(expected), "\(box) \(doc.messages)")
+                let lines = rows(doc)
+                let origin = try XCTUnwrap(lines.last?.first)
+                XCTAssertEqual(lines.count, 6)
+                XCTAssertEqual(lines.dropLast().map { $0.map { $0 - origin } },
+                               Array(repeating: [-77774, 1396645, 1907728], count: 5))
+            }
+        }
+    }
+
+    func testMovedLinesKeepTheirPackedProtrusion() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for (take, move, count) in [
+            (#"\global\setbox2=\lastbox"#, #"\box2"#, 1),
+            ("", #"\unvbox8"#, 2),
+            ("", #"\setbox2=\vsplit8 to12pt\box2\box8"#, 2)
+        ] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\test=cmss12 at12pt \test
+            \hsize=30pt \spaceskip=3pt plus 30pt minus 2pt \parfillskip=0pt \parindent=0pt
+            \lpcode\font65=101 \rpcode\font46=202 \pdfprotrudechars=2
+            \setbox8=\vbox{\noindent A B.\par\noindent A B.\par\#(take)}\#(move)
+            \pdfprotrudechars=0 \noindent A B.\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let lines = rows(doc)
+            let origin = try XCTUnwrap(lines.last?.first)
+            XCTAssertEqual(lines.dropLast().map { $0.map { $0 - origin } },
+                           Array(repeating: [-77774, 1396645, 1907728], count: count), move)
+        }
+    }
+
     func testLevelOneDoesNotChangeTheLineBreakSelection() throws {
         let doc = try compile("03-breaks")
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MT:") }, ["MT:lines-0=3", "MT:lines-1=3"])
@@ -529,14 +586,15 @@ final class MarginProtrusionTests: XCTestCase {
              "with discretionary, emergency, or overfull line breaking"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{-}{C}{}B\par"#,
              "requires ordinary unindented"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \setbox0=\vbox{\noindent AB\par}\box0"#,
-             "requires ordinary unindented"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \setbox0=\vbox{\noindent AB\par\global\setbox1=\lastbox}\noindent\unhbox1\par"#,
+             "Missing unpacked horizontal box material"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \font\foreign=cmtt10 \foreign \noindent AB\par"#,
              "unsupported margin protrusion edge in font cmtt10"),
             (#"\lpcode\font256=5 \noindent AB\par"#, "eight-bit character code"),
             (#"\advance\lpcode\font65 by 1 \noindent AB\par"#, "register"),
             (#"\lpcode\font65=100 \pdfprotrudechars=1 \noindent A\discretionary{-}{C}{}B\par"#, "requires ordinary unindented"),
-            (#"\lpcode\font65=100 \pdfprotrudechars=1 \setbox0=\vbox{\noindent AB\par}\box0"#, "requires ordinary unindented")
+            (#"\lpcode\font65=100 \pdfprotrudechars=1 \setbox0=\vbox{\noindent AB\par\global\setbox1=\lastbox}\noindent\unhcopy1\par"#,
+             "Missing unpacked horizontal box material")
         ]
         for (body, expected) in boundary {
             let source = #"""
