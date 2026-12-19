@@ -54,3 +54,18 @@ warning packets have no display glyph. This repository does not include
 the converted catalog. Keep it local. Check the applicable original
 licenses for all physical fonts, including URW, AMS and RSFS, before
 sharing the catalog or any document embedding its fonts.
+
+## Rendering with an explicit catalog
+
+Pass `--psnfss-math-catalog /local/path/mathptmx.json` to `baren build`,
+`python3 Tools/render_pages.py` or `node Tools/prerender.mjs`. For Swift,
+create `PSNFSSMathDisplayCatalog(data:)` and call
+`Baren.html(document, psnfssMath: catalog)`. The two static rendering tools
+take the same local conversion as the native exporter. The Node tool
+rebuilds fonts from trusted local sources even for previously generated
+HTML, so pass the catalog again. A host can display a Wasm PageDocument
+without giving the compiler a path to this file.
+
+Use `BAREN_TEST_PSNFSS_MATH_CATALOG` for the optional Swift and Node tests.
+The Python builder tests use `BAREN_TEST_PSNFSS_MATH_TEXMF` pointing to the
+reference tree.

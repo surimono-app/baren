@@ -67,6 +67,7 @@ def stock_display(assets, names=None):
 
 def local_display(document, names, path):
     # The producer of a PageDocument cannot supply a file name or a font.
+    catalog = None
     if path is not None:
         if __package__:
             from .newtx_catalog import load_catalog
@@ -74,13 +75,29 @@ def local_display(document, names, path):
             from newtx_catalog import load_catalog
         catalog = load_catalog(path)
     local = {name for name in names if name.startswith(("ntx", "rm-qhv", "ts1-qtm"))}
+    return selected_faces(document, local, catalog, "NewTX", "Notices/NewTX.md")
+
+
+def math_display(document, names, path):
+    catalog = None
+    if path is not None:
+        if __package__:
+            from .psnfss_math_catalog import load_catalog
+        else:
+            from psnfss_math_catalog import load_catalog
+        catalog = load_catalog(path)
+    local = names.intersection({"zptmcm7t", "zptmcm7m", "zptmcm7y", "zptmcm7v"})
+    return selected_faces(document, local, catalog, "PSNFSS math", "Notices/PSNFSS-Times/Original-PSNFSS.md")
+
+
+def selected_faces(document, local, catalog, label, notice):
     if not local:
         return {}, ""
-    if path is None:
-        raise ValueError("NewTX display catalog required. See Notices/NewTX.md")
+    if catalog is None:
+        raise ValueError(f"{label} display catalog required. See {notice}")
     missing = local.difference(catalog["faces"])
     if missing:
-        raise ValueError("Missing NewTX display face " + min(missing))
+        raise ValueError(f"Missing {label} display face " + min(missing))
     fonts = {name: catalog["faces"][name] for name in sorted(local)}
     for page in document["pages"]:
         for run in page["runs"]:
@@ -91,11 +108,11 @@ def local_display(document, names, path):
             slot = run.get("texSlot")
             if (type(slot) is not int or not 0 <= slot < len(face["paths"]) or face["paths"][slot] is None
                     or (not face["paths"][slot] and run.get("text") not in face["slots"][slot])):
-                raise ValueError("Unavailable NewTX display slot in " + name)
+                raise ValueError(f"Unavailable {label} display slot in " + name)
     return fonts, "\n\n" + catalog["notice"]
 
 
-def export(document, assets=ASSETS, *, bitmap_origin="metafont", newtx_catalog=None):
+def export(document, assets=ASSETS, *, bitmap_origin="metafont", newtx_catalog=None, psnfss_math_catalog=None):
     if document.get("version") != 1 or document.get("units") != "sp" or not document.get("pages"):
         raise ValueError("Unsupported or empty Baren PageDocument")
     if bitmap_origin not in ("metafont", "dvipdfmx"):
@@ -122,7 +139,9 @@ def export(document, assets=ASSETS, *, bitmap_origin="metafont", newtx_catalog=N
         names.add("cmti10")
     notice = (assets / "CMU-Fonts-OFL.txt").read_text()
     cm, local_notice = local_display(document, names, newtx_catalog)
-    notice += local_notice
+    math, math_notice = math_display(document, names, psnfss_math_catalog)
+    cm.update(math)
+    notice += local_notice + math_notice
     names.difference_update(cm)
     japanese_fonts = {run["japaneseFont"] for page in document["pages"] for run in page["runs"] if run.get("japaneseFont")}
     for metrics, family, marker in (({"jis", "min5", "min6", "min7", "min8", "min9", "min10", "upjisr-h","ujlreq","ujlreq-jidori"},"BarenJPMincho","__BAREN_JP_FONT__"),
@@ -148,11 +167,17 @@ if __name__ == "__main__":
     ap.add_argument("input",type=Path); ap.add_argument("-o","--output",type=Path,required=True)
     ap.add_argument("--bitmap-origin", choices=("metafont", "dvipdfmx"), default="metafont")
     ap.add_argument("--newtx-catalog", type=Path, action="append", default=[], help="Local NewTX display data")
+    ap.add_argument("--psnfss-math-catalog", type=Path, action="append", default=[], help="Local mathptmx display data")
     args = ap.parse_args()
-    if len(args.newtx_catalog) > 1:
-        ap.error("Supply one --newtx-catalog")
-    catalog = args.newtx_catalog[0] if args.newtx_catalog else None
-    if catalog and args.output.exists() and args.output.samefile(catalog):
-        ap.error("NewTX catalog and output refer to the same file")
-    result = export(json.loads(args.input.read_text()), bitmap_origin=args.bitmap_origin, newtx_catalog=catalog)
+
+    def catalog(paths, flag, label):
+        if len(paths) > 1:
+            ap.error("Supply one " + flag)
+        if paths and args.output.exists() and args.output.samefile(paths[0]):
+            ap.error(label + " catalog and output refer to the same file")
+        return paths[0] if paths else None
+
+    result = export(json.loads(args.input.read_text()), bitmap_origin=args.bitmap_origin,
+                    newtx_catalog=catalog(args.newtx_catalog, "--newtx-catalog", "NewTX"),
+                    psnfss_math_catalog=catalog(args.psnfss_math_catalog, "--psnfss-math-catalog", "PSNFSS math"))
     args.output.write_text(result, encoding="utf-8")

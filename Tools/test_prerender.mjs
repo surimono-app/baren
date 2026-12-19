@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {prerenderHTML} from './prerender.mjs';
 
@@ -1126,3 +1130,49 @@ test('invalid precise RGB data fails before static output is accepted', async ()
     await assert.rejects(prerenderHTML(wrap(input)), /sRGB components|packed projection/);
   }
 });
+
+test('PSNFSS math CLI rejects duplicate paths and output aliases before conversion', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'baren-math-'));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const input = join(dir, 'input.html'), font = join(dir, 'font.json');
+  await writeFile(input, wrap(doc));
+  await writeFile(font, 'untouched');
+  const script = fileURLToPath(new URL('./prerender.mjs', import.meta.url));
+  const option = ['--psnfss-math-catalog', font];
+  for (const [args, expected] of [
+    [[font, ...option], /PSNFSS math catalog and output refer to the same file/],
+    [[join(dir, 'out.html'), ...option, ...option], /Usage:/],
+  ]) {
+    const result = spawnSync(process.execPath, [script, input, '-o', ...args], {encoding:'utf8'});
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, expected);
+    assert.equal(await readFile(font, 'utf8'), 'untouched');
+  }
+});
+
+test('PSNFSS math requires a local source selected outside the document', async () => {
+  const input = structuredClone(doc);
+  Object.assign(input.pages[0].runs[0], {text:'Γ', texFont:'zptmcm7m', texSlot:0});
+  input.psnfssMathCatalog = import.meta.url;
+  const untrusted = '<script>window.BarenCM={"zptmcm7m":{}}</script>' + wrap(input);
+  await assert.rejects(prerenderHTML(untrusted), /PSNFSS math display catalog required/);
+  const options = {psnfssMathCatalog:new URL(import.meta.url)};
+  await assert.rejects(prerenderHTML(untrusted, options), /Unexpected PSNFSS math/);
+  await assert.rejects(prerenderHTML(wrap(doc), options), /Unexpected PSNFSS math/);
+});
+
+test('local mathptmx catalog selects the requested font and rejects missing ink',
+  {skip: !process.env.BAREN_TEST_PSNFSS_MATH_CATALOG}, async () => {
+    const options = {psnfssMathCatalog:process.env.BAREN_TEST_PSNFSS_MATH_CATALOG};
+    const input = structuredClone(doc);
+    const run = input.pages[0].runs[0];
+    Object.assign(run, {text:'∅', texFont:'zptmcm7y', texSlot:59});
+    const html = await prerenderHTML(wrap(input), options);
+    assert.match(html, /data-tex-font="zptmcm7y" data-tex-slot="59"[^>]*>∅/);
+    assert.match(html, /BarenLocalzptmcm7y/);
+    assert.doesNotMatch(html, /BarenLocalzptmcm7m/);
+    for (const texSlot of [113, 256, -1, true, '59', undefined]) {
+      run.texSlot = texSlot;
+      await assert.rejects(prerenderHTML(wrap(input), options), /Unavailable PSNFSS math display slot/);
+    }
+  });
