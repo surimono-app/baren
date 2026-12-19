@@ -182,6 +182,41 @@ final class PrimitiveAlignmentPrefixTests: XCTestCase {
         XCTAssertEqual(result.document.messages, ["DIM=0/0/0"])
     }
 
+    func testProtectedEntryExpandsAfterRowColumnAndSpanTemplates() throws {
+        for definition in [#"\protected\def\P{\X}"#, #"\protected\def\Q{\X}\let\P\Q"#,
+                           #"\protected\def\Q{\X}\def\P{\Q}"#, #"\def\P{\X}"#] {
+            for (row, text, width) in [
+                (#"\P&\P&\P"#, "OOO", 1_529_178), (#"\P\span\P&\P"#, "OAO", 1_510_973),
+                (#"\P&\P\span\P"#, "OOB", 1_483_667), (#"\P\span\P\span\P"#, "OAB", 1_465_462)
+            ] {
+                let result = try compile(#"""
+                \def\X{O}\#(definition)
+                \baselineskip=12pt\setbox0=\vbox{\halign{\def\X{A}#&\def\X{B}#&\def\X{C}#\cr
+                \#(row)\cr \#(row)\cr}}
+                """#)
+                let early = definition == #"\def\P{\X}"#
+                let message = "\(definition) \(row)"
+                XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(),
+                               early ? text + text : "ABCABC", message)
+                XCTAssertEqual(result.document.messages, ["DIM=\(early ? width : 1_429_052)/1234260/0"], message)
+            }
+        }
+    }
+
+    func testProtectedCommandsCannotBypassTheTemplate() throws {
+        for misplaced in [#"\omit"#, #"\noalign{}"#] {
+            let input = #"\protected\def\P{\#(misplaced)}\setbox0=\vbox{\halign{Q#R\cr\P A\cr}}"#
+            XCTAssertThrowsError(try compile(input)) { error in
+                XCTAssertTrue(String(describing: error).contains(misplaced.prefix(while: { $0 != "{" })))
+            }
+        }
+        let result = try compile(#"""
+        \protected\def\P{\crcr}\baselineskip=12pt\setbox0=\vbox{\halign{Q#R\cr\P A\cr}}
+        """#)
+        XCTAssertEqual(result.document.messages, ["DIM=1483665/1234260/127431"])
+        XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "QRQAR")
+    }
+
     func testCharacterCodeBracesDoNotChangeTheAlignmentEntryDepth() throws {
         for (character, value) in [("{", 123), ("}", 125)] {
             let result = try compile(#"\setbox0=\vbox{\halign{#&#\cr \count255=`"# + character +
