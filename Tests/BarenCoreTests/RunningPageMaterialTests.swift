@@ -1145,6 +1145,53 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testOnePageStyleCanRestoreTheUnchangedTopSkip() throws {
+        let stock = try compile(splitFields + #"""
+        \topskip=10pt plus1pt minus2pt\relax
+        \begin{document}\noindent A\newpage\noindent B\end{document}
+        """#)
+        let baseline = try XCTUnwrap(stock.pages.last?.runs.first { $0.text == "B" }).ySP
+        for prefix in ["", #"\global"#] {
+            let doc = try compile(splitFields + #"""
+            \makeatletter\topskip=10pt plus1pt minus2pt\relax
+            \newskip\normaltopskip\normaltopskip=\topskip
+            \def\ps@opening{\ps@empty\#(prefix)\topskip\normaltopskip\typeout{TOP=\the\topskip}}
+            \begin{document}\thispagestyle{opening}
+            \noindent A\newpage\noindent B\end{document}
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TOP=") }, ["TOP=10.0pt plus 1.0pt minus 2.0pt"])
+            XCTAssertEqual(fieldText(doc, "header"), ["", "H2"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["", "F2"])
+            XCTAssertEqual(try XCTUnwrap(doc.pages.last?.runs.first { $0.text == "B" }).ySP, baseline)
+        }
+    }
+
+    func testOnePageStyleCannotOverwriteAnOuterTopSkip() throws {
+        XCTAssertThrowsError(try compile(splitFields + #"""
+        \makeatletter\topskip=10pt
+        \def\ps@opening{\ps@empty\global\topskip=12pt\relax}
+        \begin{document}\begingroup\topskip=12pt\relax
+        \thispagestyle{opening}A\newpage\endgroup B\end{document}
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("Layout or delayed I/O"), String(describing: $0))
+        }
+    }
+
+    func testOnePageStyleRejectsChangesToTheDetachedPageBuilder() throws {
+        for assignment in [#"\topskip=11pt plus1pt minus2pt"#,
+                           #"\global\topskip=10pt plus2pt minus2pt"#,
+                           #"\global\topskip=10pt plus1pt minus3pt"#,
+                           #"\topskip=10pt plus1fil minus2pt"#,
+                           #"\topskip=9pt\topskip=10pt plus1pt minus2pt"#,
+                           #"\global\parskip=\topskip"#] {
+            XCTAssertThrowsError(try compile(splitFields + #"""
+            \makeatletter\topskip=10pt plus1pt minus2pt\relax
+            \def\ps@opening{\ps@empty\#(assignment)\relax}
+            \begin{document}\thispagestyle{opening}A\end{document}
+            """#), assignment)
+        }
+    }
+
     func testNamedOverrideUsesTheActualPageAtWrappedOutputAndRestoresItsParent() throws {
         let doc = try compile(splitFields + #"""
         \makeatletter
