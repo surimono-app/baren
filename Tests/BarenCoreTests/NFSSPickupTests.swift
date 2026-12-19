@@ -2940,6 +2940,79 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testNewBoldMathAlphabetRunsEachPickupBeforeAllocatingItsFamily() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter\newcount\picks
+        \begin{document}
+        \noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\global\advance\picks1\relax
+          \typeout{PU:\expandafter\fontname\font@name/\the\picks/\the\c@mv@normal}\endgroup}%
+        $\mathbf{X}\mathbf{Y}$\par $z_{\mathbf{Z}}$%
+        \let\pickup@font\original
+        \typeout{PU:after=\the\picks/\the\c@mv@normal}
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for prefix in ["", #"{\bfseries B}"#] {
+                let document = try compile(source.replacingOccurrences(of: "$x^2$", with: prefix + "$x^2$"),
+                                           engineProfile: engine)
+                XCTAssertEqual(document.messages.filter { $0.hasPrefix("PU:") }, [
+                    "PU:cmbx10/1/4", "PU:cmbx7/2/4", "PU:cmbx5/3/4", "PU:after=3/5"
+                ])
+                XCTAssertEqual(document.pages.flatMap(\.runs).filter { ["X", "Y", "Z"].contains($0.text) }.map(\.texFont),
+                               ["cmbx10", "cmbx10", "cmbx7"])
+            }
+            let extra = #"""
+            \DeclareFontFamily{U}{msa}{}
+            \DeclareFontShape{U}{msa}{m}{n}{<-6>msam5<6-8>msam7<8->msam10}{}
+            \DeclareSymbolFont{AMSa}{U}{msa}{m}{n}
+            \DeclareSymbolFont{AMSb}{U}{msb}{m}{n}
+            """#
+            let withAMS = source.replacingOccurrences(of: #"\begin{document}"#, with: extra + #"\begin{document}"#)
+            let ams = try compile(withAMS, engineProfile: engine)
+            XCTAssertEqual(ams.messages.filter { $0.hasPrefix("PU:") }, [
+                "PU:cmbx10/1/6", "PU:cmbx7/2/6", "PU:cmbx5/3/6", "PU:after=3/7"
+            ])
+            let reuse = source.replacingOccurrences(of: "$x^2$", with: #"$\mathbf{W}$"#)
+            let document = try compile(reuse, engineProfile: engine)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("PU:") }, ["PU:after=0/5"])
+            for (mutation, expected) in [
+                (#"\global\advance\c@mv@normal1\relax"#, "Changed math alphabet allocation"),
+                (#"\global\let\math@bgroup\relax"#, "family input changed"),
+                (#"\global\let\getanddefine@fonts\relax"#, "family input changed"),
+                (#"\gdef\font@name{bad}"#, "changed selector"),
+                (#"\global\expandafter\let\csname OT1/cmr/bx/n/10\endcsname\relax"#, "changed selector")
+            ] {
+                let changed = source.replacingOccurrences(of: #"\endgroup}%"#, with: mutation + #"\endgroup}%"#)
+                XCTAssertThrowsError(try compile(changed, engineProfile: engine)) {
+                    XCTAssertTrue(String(describing: $0).contains(expected), "\(mutation): \($0)")
+                }
+            }
+        }
+    }
+
+    func testFirstBoldAlphabetScansItsArgumentBeforeThePickupChangesCatcodes() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \begin{document}
+        \noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\global\catcode88=9\relax\endgroup}%
+        $\mathbf{X}+X$\let\pickup@font\original\global\catcode88=11\relax Y
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for argument in ["{X}", " X", "{{X}}"] {
+                let changed = source.replacingOccurrences(of: "{X}", with: argument)
+                let document = try compile(changed, engineProfile: engine)
+                // The first X was scanned by select@group. The second X
+                // is read only after the global change and must disappear.
+                let runs = document.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.filter { $0.text == "X" }.map(\.texFont), ["cmbx10"])
+                XCTAssertEqual(runs.last?.text, "Y")
+            }
+        }
+    }
+
     func testChangedPickupCannotSkipFirstMathAlphabetActivation() throws {
         for command in [#"\pickup@font"#, #"\define@newfont"#] {
             // The original invokes each helper three times for the first

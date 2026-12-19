@@ -220,7 +220,7 @@ extension EngineJob {
         return faces
     }
 
-    func allocateVersionAlphabet(_ name: String) throws -> Int {
+    func allocateVersionAlphabet(_ name: String, pickup: [TeXSymbol]?) throws -> Int {
         let version = mathFonts.installed.name
         guard version == state.mathVersion else {
             throw fail("Cannot allocate a math alphabet during a deferred version switch")
@@ -235,6 +235,21 @@ extension EngineJob {
         }
         let limit: Int64 = engineProfile.isJapanese ? 256 : 16
         let temporary = !document || Int64(next) >= limit - state.counts[local, default: 0]
+        if let pickup {
+            guard !temporary, version == "normal", name == "mathbf",
+                  mathFonts.alphabets.faces[name]?[version] == "OT1/cmr/bx/n",
+                  mathFonts.installed.program?.entries.contains(where: { entry in
+                      if case .alphabet(let value) = entry.selector {
+                          return value == name && entry.face == "OT1/cmr/bx/n"
+                      }
+                      return false
+                  }) == true else { throw fail("Unsupported alphabet during NFSS pickup: " + name) }
+            try executeBoldAlphabetPickup(pickup, family: next)
+            guard state.counts[register, default: 0] == Int64(next), mathFonts.installed.name == version,
+                  state.mathVersion == version, try versionCounter(version) == register else {
+                throw fail("Changed math alphabet allocation during NFSS pickup")
+            }
+        }
         if temporary, temporaryAlphabetStarts[version] == nil {
             temporaryAlphabetStarts[version] = next
         }

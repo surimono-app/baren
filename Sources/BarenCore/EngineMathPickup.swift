@@ -14,6 +14,19 @@ extension EngineJob {
         return actual
     }
 
+    private enum PickupTarget {
+        case symbol(String)
+        case allocating(String)
+
+        var control: String {
+            switch self {
+            case .symbol(let name), .allocating(let name): return name
+            }
+        }
+    }
+
+    private typealias PickupFamily = (index: Int, target: PickupTarget, face: String)
+
     func executeMathFontPickup(_ pickup: [TeXSymbol], layout: MathLayout) throws {
         let extra = layout.parameters.familyFaces
         // Use the installed version's order and symbol names. Loading an
@@ -26,13 +39,43 @@ extension EngineJob {
             throw fail("Unsupported NFSS math pickup context")
         }
         try checkOmittedBodyFontHelpers(["math@fonts"])
-        let families = program.entries.compactMap { entry -> (Int, String, String)? in
-            if case .symbol(let name, let index) = entry.selector { return (index, "sym" + name, entry.face) }
+        let families = program.entries.compactMap { entry -> PickupFamily? in
+            if case .symbol(let name, let index) = entry.selector { return (index, .symbol("sym" + name), entry.face) }
             return nil
         }
-        guard families.map({ $0.0 }) == Array(0..<(4 + extra.count)) else {
+        guard families.map({ $0.index }) == Array(0..<(4 + extra.count)) else {
             throw fail("Unsupported math version during NFSS pickup")
         }
+        try executeFamilyPickups(pickup, layout: layout, families: families)
+    }
+
+    // The first independent alphabet selection happens after math setup.
+    // Its family count still has the previous value during all three calls.
+    func executeBoldAlphabetPickup(_ pickup: [TeXSymbol], family: Int) throws {
+        guard (4...15).contains(family), let installed = mathFonts.lastSettings,
+              inMathMode, !mathFonts.executingPickup, !isPackingRunningHead, !isPackingRunningPageMaterial,
+              io.shippingPage == nil,
+              !isMeasuringNativeColumn, !isRunningNativeCustomOutput,
+              saved.count < 512, nfssBodyAcquisition == nil, state.globalDefinitions == 0,
+              afterAssignmentToken == nil, assignmentPrefixes.isEmpty else {
+            throw fail("Unsupported NFSS alphabet pickup context")
+        }
+        try checkOmittedBodyFontHelpers(["math@fonts", "getanddefine@fonts", "define@newfont"])
+        let face = "OT1/cmr/bx/n"
+        guard let spec = Self.preloadedRomanAcquisitionShapes[face],
+              (textShapeSpecification(face) ?? spec) == spec,
+              matchesPlainFontShape(face, specification: spec) else {
+            throw fail("Changed bold math alphabet declaration during NFSS pickup")
+        }
+        var parameters = installed.parameters
+        parameters.familyFaces[family] = face
+        let layout = MathLayout(baseSize: installed.size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
+        try executeFamilyPickups(pickup, layout: layout, families: [(family, .allocating("c@mv@normal"), face)])
+    }
+
+    private func executeFamilyPickups(_ pickup: [TeXSymbol], layout: MathLayout,
+                                      families: [PickupFamily]) throws {
+        let extra = layout.parameters.familyFaces
         mathFonts.executingPickup = true
         defer { mathFonts.executingPickup = false }
         let depth = saved.count
@@ -42,16 +85,24 @@ extension EngineJob {
         // Later pickups can inspect even the partially constructed macro.
         var assignments: [TeXToken] = []
         setTokenMacro("math@fonts", assignments)
-        let declarations = families.flatMap { _, name, face -> [String] in
+        let declarations = families.flatMap { _, target, face -> [String] in
             let parts = face.split(separator: "/")
-            let spec = RegisterSymbolFamily(face: face)?.skewedSizeRule ?? textShapeSpecification(face)
-            return [name, face, parts.prefix(2).joined(separator: "+")] + (spec.map { [$0] } ?? [])
+            let spec = RegisterSymbolFamily(face: face)?.skewedSizeRule ?? textShapeSpecification(face) ??
+                Self.preloadedRomanAcquisitionShapes[face]
+            var inputs = [target.control, face, parts.prefix(2).joined(separator: "+")]
+            if case .allocating = target { inputs += ["math@bgroup", "math@egroup"] }
+            if let spec { inputs.append(spec) }
+            return inputs
         }
         var selectors: [TeXSymbol] = []
-        for (family, familyName, face) in families {
-            let register = controlToken(familyName)
-            guard case .characterConstant(family)? = getMeaning(register),
-                  face == (extra[family] ?? Self.defaultSymbolFaces[family]) else {
+        for (family, target, face) in families {
+            let register = controlToken(target.control)
+            if case .symbol = target {
+                guard case .characterConstant(family)? = getMeaning(register) else {
+                    throw fail("Changed math family during NFSS pickup")
+                }
+            }
+            guard face == (extra[family] ?? Self.defaultSymbolFaces[family]) else {
                 throw fail("Changed math family during NFSS pickup")
             }
             for (style, name) in [(MathStyle.text, "textfont"), (.script, "scriptfont"),
