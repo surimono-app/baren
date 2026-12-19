@@ -302,8 +302,15 @@ final class ConditionalJumpTests: XCTestCase {
 
     func testSameTotalWidthDoesNotMoveAnElseToAnotherArgument() throws {
         let engine = job()
+        try checkSameWidth(engine, doubled: false)
+        try checkSameWidth(job(), doubled: true)
+    }
+
+    private func checkSameWidth(_ engine: EngineJob, doubled: Bool) throws {
         let second = [marker, token(.character("2", 12))]
-        let body = Array(other.prefix(3)) + first + [split] + second + [end]
+        let prefix = Array(other.prefix(doubled ? 2 : 3))
+        let boundary = doubled ? [marker, marker, split] : [split]
+        let body = prefix + first + boundary + second + [end]
         var macro = TeXMacro(prefix: [], delimiters: [[], []], body: body, optionalFirst: nil)
         try macro.validateDefinition(in: engine)
         for pass in 0...1 {
@@ -519,14 +526,20 @@ final class ConditionalJumpTests: XCTestCase {
         let engine = job()
         let base = other + (0..<65).flatMap { _ in first }
         let escaped = try definition(base + [marker, marker, split, end], in: engine, parameter: true)
-        XCTAssertEqual(escaped.conditionalEdges?.acceptsLiteralArguments, false)
+        XCTAssertEqual(escaped.conditionalEdges?.acceptsLiteralArguments, true)
         XCTAssertEqual(escaped.conditionalEdges?.suffix, 2)
-        for _ in 0...1 {
+        for pass in 0...1 {
             let frame = try invoke(escaped, in: engine, values: [letters(1)])
-            XCTAssertEqual(frame.conditionalArgumentWidths, 0)
-            XCTAssertGreaterThan(try skip(engine), 2)
+            XCTAssertEqual(frame.conditionalArgumentWidths, 1)
+            let cost = try skip(engine)
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
             XCTAssertEqual(engine.point, split.point)
+            XCTAssertEqual(frame.cursor, other.count + 65 + 2)
         }
+        let changed = try invoke(escaped, in: engine, values: [[end]])
+        XCTAssertEqual(changed.conditionalArgumentWidths, 0)
+        XCTAssertEqual(try skip(engine), 7)
+        XCTAssertTrue(engine.conditions.isEmpty)
         var aligned = token(.control("cr"))
         aligned.alignmentEnd = true
         for extra in [token(.loaderBoundary), aligned, token(.character("{", 1)), token(.character("}", 2))] {
@@ -616,19 +629,48 @@ final class ConditionalJumpTests: XCTestCase {
         }
     }
 
-    func testUnindexedOptionalTextAndDoubledMarkersStayLive() throws {
+    func testUnindexedOptionalTextStaysLive() throws {
         let engine = job()
         let withOptional = other + first + [split, end]
         var optional = TeXMacro(prefix: [], delimiters: [[]], body: withOptional, optionalFirst: letters(3))
         try optional.validateDefinition(in: engine)
-        let escaped = try definition(other + first + [marker, marker, split, end], in: engine, parameter: true)
-        for macro in [optional, escaped] {
-            for _ in 0...1 {
-                try start(macro, in: engine, argument: letters(3))
-                XCTAssertEqual(engine.frames.last?.conditionalArgumentWidths, 0)
-                XCTAssertGreaterThan(try skip(engine), 2)
+        for _ in 0...1 {
+            try start(optional, in: engine, argument: letters(3))
+            XCTAssertEqual(engine.frames.last?.conditionalArgumentWidths, 0)
+            XCTAssertGreaterThan(try skip(engine), 2)
+            XCTAssertEqual(engine.point, split.point)
+        }
+    }
+
+    func testDoubledMarkersAreFixedWhileConditionalParametersStayLive() throws {
+        let engine = job()
+        let escaped = token(.character("!", 6), 11)
+        let pair = [marker, escaped]
+        let prefix = other + pair + first
+        let suffix = pair + first + [split, end]
+        let macro = try definition(prefix + suffix, in: engine, parameter: true)
+        for width in [1, 3, 64] {
+            for pass in 0...1 {
+                try start(macro, in: engine, argument: letters(width))
+                let frame = try XCTUnwrap(engine.frames.last)
+                XCTAssertEqual(frame.conditionalArgumentWidths, UInt64(width))
+                XCTAssertEqual(frame.token(at: other.count).symbol, escaped.symbol)
+                XCTAssertEqual(frame.token(at: other.count + width + 1).point, escaped.point)
+                let cost = try skip(engine)
+                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
                 XCTAssertEqual(engine.point, split.point)
+                XCTAssertEqual(frame.cursor, other.count + 3 + 2 * width)
+                XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
             }
+        }
+        for argument in [[end], [split], [token(.active("~"))]] {
+            try start(macro, in: engine, argument: argument)
+            XCTAssertEqual(engine.frames.last?.conditionalArgumentWidths, 0)
+            XCTAssertGreaterThan(try skip(engine), 2)
+            let ends = argument[0].symbol == end.symbol
+            XCTAssertEqual(engine.conditions.count, ends ? 0 : 1)
+            XCTAssertEqual(engine.point, ends ? end.point : split.point)
+            XCTAssertEqual(engine.frames.last?.cursor, other.count + (argument[0].symbol == .active("~") ? 5 : 2))
         }
     }
 
