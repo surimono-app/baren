@@ -111,6 +111,10 @@ public struct LineSegment: Sendable {
     public let leading: TeXGlue
     public let additionalLeading: [TeXGlue]
     public let internalGlue: LineElasticity
+    // Internal math glue affects line width and badness, but cannot
+    // change which glyph is exposed at either end of the segment.
+    package var hasFixedMathEdges = false
+    var hasStableInternalEdges: Bool { hasFixedMathEdges || internalGlue == LineElasticity() }
     public let penalty: Int64
     public let hyphenWidthSP: Int64?
     /// A nonempty post-break list (even one with zero width) protects the
@@ -138,14 +142,15 @@ public struct LineSegment: Sendable {
     }
 
     fileprivate var isOrdinaryWord: Bool {
-        !discardableAtLineStart && hyphenWidthSP == nil && penalty == 0 && additionalLeading.isEmpty && hasFixedMarginEdges
+        !discardableAtLineStart && hyphenWidthSP == nil && penalty == 0 && additionalLeading.isEmpty
+            && internalGlue == LineElasticity() && hasFixedMarginEdges
     }
 
     // The caller has checked that any discretionary has three empty
     // lists. Its zero pre-break width still marks a flagged breakpoint.
     fileprivate var hasFixedMarginEdges: Bool {
         (hyphenWidthSP ?? 0) == 0 && postBreakWidthSP == nil && discretionaryStart == nil
-            && !automaticHyphen && internalGlue == LineElasticity()
+            && !automaticHyphen && hasStableInternalEdges
     }
 
     // A zero-width discretionary followed immediately by glue offers

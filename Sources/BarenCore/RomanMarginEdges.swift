@@ -23,11 +23,11 @@ extension Fragment {
     var fixedInlineMath: MathBox? {
         guard isInlineMathBoundary, let formula, formula.surround == 0,
               formula.closingSurround == 0, !formula.discardableTail,
-              formula.box.rules.isEmpty, formula.box.inlineGlues.isEmpty,
+              formula.box.rules.isEmpty,
               let run = formula.box.runs.first,
               formula.box.runs.allSatisfy({ $0.texFont != nil && $0.texSlot != nil }) else { return nil }
         if inlineMathEdges == nil {
-            guard singleMathCharacter, formula.box.runs.count == 1,
+            guard singleMathCharacter, formula.box.runs.count == 1, formula.box.inlineGlues.isEmpty,
                   width == run.advanceSP, run.xSP == 0, run.ySP == 0,
                   let name = run.texFont, name == "cmsy10" || name == "cmsy7" || name == "cmsy5" else { return nil }
         } else if formula.box.widthSP != width { return nil }

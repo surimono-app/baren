@@ -180,9 +180,17 @@ struct ParagraphLineBreaker {
                 postWidth = try discretionaryPart(lists.after)?.width
                 penalty = lists.before == nil ? penalties.explicitHyphen : penalties.hyphen
             }
-            return LineSegment(widthSP: natural, leading: word.leadingGlue, internalGlue: internalGlue, additionalLeading: word.additionalLeading,
-                               penalty: penalty, hyphenWidthSP: preWidth, postBreakWidthSP: postWidth, automaticHyphen: word.isAutomaticHyphen,
-                               discretionaryStart: word.discretionaryStart, discardableAtLineStart: word.isDiscardableAtLineStart)
+            var segment = LineSegment(widthSP: natural, leading: word.leadingGlue, internalGlue: internalGlue,
+                                      additionalLeading: word.additionalLeading, penalty: penalty,
+                                      hyphenWidthSP: preWidth, postBreakWidthSP: postWidth,
+                                      automaticHyphen: word.isAutomaticHyphen, discretionaryStart: word.discretionaryStart,
+                                      discardableAtLineStart: word.isDiscardableAtLineStart)
+            if internalGlue != LineElasticity() {
+                segment.hasFixedMathEdges = word.fragments.allSatisfy {
+                    !$0.hasElasticity || ($0.flexGlue == nil && $0.fixedInlineMath != nil)
+                }
+            }
+            return segment
         }
     }
 
