@@ -3,7 +3,8 @@ import XCTest
 @testable import BarenCore
 
 final class PSNFSSCompanionTests: XCTestCase {
-    private func compile(_ body: String, preamble: String = "", omit: String = "") throws -> PageDocument {
+    private func compile(_ body: String, preamble: String = "", omit: String = "",
+                         engine: BarenEngineProfile = .dvi) throws -> PageDocument {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures")
         var files = ["main.tex": #"\documentclass{baren}\pagestyle{empty}"# + preamble +
@@ -18,7 +19,48 @@ final class PSNFSSCompanionTests: XCTestCase {
                 }
             }
         }
-        return try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern, engineProfile: .dvi)
+        return try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern, engineProfile: engine)
+    }
+
+    func testCompanionStopsTheMarginSearchInsidePackedLabels() throws {
+        // latex and pdflatex, relative to the unadjusted X. A zero
+        // protrusion code blocks the search, even inside a nested hbox.
+        let cases: [(String, String, [Int64])] = [
+            (#"\hbox{{\textbullet} A} A."#, "ptmr8c", [0, 425984, 2233836, 2716467]),
+            (#"A \hbox{A\textbullet}"#, "ptmr8c", [-81920, 2049968, 2523136]),
+            (#"\hbox{\hbox{\textbullet}} A."#, "ptmr8c", [0, 2233836, 2716467]),
+            (#"A \hbox{\usefont{T1}{ptm}{m}{it}\textdagger}"#, "ptmri8c", [-81920, 2424832]),
+            (#"A \hbox{\usefont{T1}{pcr}{b}{it}\textdagger}"#, "pcrbo8c", [-81920, 2359296])
+        ]
+        for (body, name, positions) in cases {
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(#"""
+                \usefont{T1}{ptm}{m}{n}%
+                \lpcode\font65=125 \rpcode\font46=200 \rpcode\font65=185
+                \pdffontexpand\font 20 20 1 autoexpand\relax
+                \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=42pt
+                \spaceskip=3pt plus14pt minus 1pt \parfillskip=0pt \parindent=0pt
+                \noindent \#(body)\par
+                \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+                """#, engine: engine)
+                let runs = doc.pages.flatMap(\.runs)
+                let origin = try XCTUnwrap(runs.last?.xSP)
+                XCTAssertEqual(runs.dropLast().map { $0.xSP - origin }, positions, body)
+                let companion = try XCTUnwrap(runs.first { $0.texFont == name })
+                XCTAssertNil(companion.horizontalPermille)
+            }
+        }
+    }
+
+    func testUnpackedSymbolCannotBorrowItsBodyFontForExpansion() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \usefont{T1}{ptm}{m}{n}\lpcode\font65=125
+        \pdffontexpand\font 20 20 1 autoexpand\relax
+        \pdfprotrudechars=2 \pdfadjustspacing=2
+        \noindent\textbullet A.\par
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Font expansion requires ordinary text"), "\(error)")
+        }
     }
 
     func testCompanionMetricsAndReturnToBodyFace() throws {

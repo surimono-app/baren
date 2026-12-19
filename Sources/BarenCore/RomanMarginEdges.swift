@@ -127,6 +127,16 @@ extension RomanParagraphMargins {
                     if span.height == 0, span.depth == 0, f.width == 0 { continue }
                 } else {
                     i += 1
+                    if let glyph = f.encodedGlyph, PSNFSSCompanion.names.contains(glyph.font),
+                       PSNFSSCompanion.supportedSlots.contains(glyph.slot), f.japanese == nil, f.leader == nil,
+                       !FontProtrusionCode.supports(glyph.font) {
+                        // A TS1 companion glyph is a real boundary node.
+                        // It has no protrusion table, so never expose
+                        // the letter on its other side to the margin.
+                        found = true
+                        last = nil
+                        continue
+                    }
                     guard f.encodedGlyph == nil, f.japanese == nil, f.leader == nil,
                           f.formula == nil || f.isRule || f.fixedInlineMath != nil || f.packedMathEdge != nil else { throw unsupportedMaterial }
                     if !f.text.isEmpty || f.packedMathEdge == .scriptGlyph || f.fixedInlineMath != nil {
