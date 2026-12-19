@@ -35,7 +35,7 @@ extension EngineJob {
         "documentclass","LoadClass","usepackage","RequirePackage","NeedsTeXFormat","DeclareRelease","DeclareCurrentRelease","ProvidesClass","ProvidesPackage",
         "@ifdefinable","normalsize","fontsize","selectfont","baren@fontrequest","DeclareOption","ExecuteOptions","ProcessOptions","@unknownoptionerror","OptionNotUsed","PassOptionsToClass","PassOptionsToPackage",
         "LoadClassWithOptions","RequirePackageWithOptions","ProvidesFile","begin","end","@@end","bye","input","endinput","setlength","addtolength","newdimen","newlength","rule","delimiter","the",
-        "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
+        "newenvironment","renewenvironment","baren@endenv","baren@boxenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","baren@addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
     ]).union(FixedGlue.names).union(["baren@badvariable", "baren@keyvalerror", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "insertpenalties", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","noalign","raise","lower","moveright","moveleft","unhbox","unhcopy","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
@@ -959,6 +959,7 @@ extension EngineJob {
             try openEnvironment(textValue(tokens), nameTokens: tokens)
         case "baren@envignore": try ignoreSpacesAfterEnvironment()
         case "baren@endenv": try restoreEnvironment()
+        case "baren@boxenv": try registerBoxEnvironment()
         case "newcommand", "renewcommand", "providecommand", "DeclareRobustCommand":
             if afterAssignmentToken != nil || prefixes.contains(.global) {
                 // The kernel first assigns \let\reserved@d=* during star

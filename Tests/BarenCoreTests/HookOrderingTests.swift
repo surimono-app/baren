@@ -103,6 +103,24 @@ final class HookOrderingTests: XCTestCase {
         XCTAssertEqual(try run(preamble, body), ["again=wrapper", "again=wrapper", "wrapper end", "wrapper after"])
     }
 
+    func testAftergroupTokensRunBeforeTheAfterHook() throws {
+        let definitions = #"""
+        \def\valuebox{old}
+        \def\announce{\def\valuebox{ready}\typeout{aftergroup}}
+        \newenvironment{storeit}{\aftergroup\announce}{}
+        \AddToHook{env/storeit/after}{\typeout{hook-\valuebox}}
+        """#
+        XCTAssertEqual(try run(definitions, #"\begin{storeit}A\end{storeit}"#), ["aftergroup", "hook-ready"])
+    }
+
+    func testAftergroupCanInstallThePendingEnvironmentHook() throws {
+        let definitions = #"""
+        \def\announce{\AddToHookNext{env/storeit/after}{\typeout{once}}\ignorespacesafterend}
+        \newenvironment{storeit}{\aftergroup\announce}{}
+        """#
+        XCTAssertEqual(try run(definitions, #"\begin{storeit}A\end{storeit} B"#), ["once"])
+    }
+
     func testEnvironmentMismatchAndUnclosedGroupsRemainErrors() {
         let preamble = #"\newenvironment{outerenv}{}{}\newenvironment{innerenv}{}{}"#
         for body in [#"\begin{outerenv}\begingroup X\end{outerenv}"#,
