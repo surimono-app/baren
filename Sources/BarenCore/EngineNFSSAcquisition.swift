@@ -23,6 +23,11 @@ struct NFSSBodyFontRequest {
             }
         }
 
+        var permitsSeriesAdjustment: Bool {
+            if case .ecRoman = self { return true }
+            return false
+        }
+
         var sizeRule: String {
             switch self {
             case .times(let face): return "<->" + face.rawValue
@@ -164,10 +169,15 @@ extension EngineJob {
         if state.font.deferredBodySeries != nil { return true }
         // A pickup wrapper can inspect the selected series and the saved
         // defaults even if it leaves the file loader completely unchanged.
-        if try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
-           try textField("encoding") == "OT1", ["cmr", "cmss"].contains(try textField("family")) {
-            if try textField("shape") == "n" { return true }
-            if try textField("family") == "cmr", try textField("shape") == "it", try textField("series") == "m" { return true }
+        if try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") {
+            if try textField("encoding") == "OT1", ["cmr", "cmss"].contains(try textField("family")) {
+                if try textField("shape") == "n" { return true }
+                if try textField("family") == "cmr", try textField("shape") == "it", try textField("series") == "m" { return true }
+            } else if permitsDeclaredPickupContext, try textField("encoding") == "T1" {
+                // A declared face must also pass the exact descriptor check
+                // before the first request can be added to the queue.
+                return try hasUnchangedBodyFontLoader() && hasFiniteBodyFontFields()
+            }
         }
         return !(try hasUnchangedBodyFontLoader())
     }
@@ -180,6 +190,10 @@ extension EngineJob {
 
     private func hasFiniteBodyFontFields() throws -> Bool {
         let fields = try ["encoding", "family", "series", "shape"].map { try textField($0) }
+        if let face = NFSSBodyFontRequest.DeclaredFace(fields) {
+            return try face.permitsSeriesAdjustment && permitsDeclaredPickupContext &&
+                !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
+        }
         if NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil {
             return try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
         }
@@ -787,7 +801,7 @@ extension EngineJob {
         if acquisition.stage == .seriesAdjustment {
             return caller.cursor == 1 && caller.tokenCount == 2 &&
                 caller.token(at: 1).symbol == .control("baren@nfssbodyloaded") &&
-                state.font.deferredBodySeries != nil && request.declaredFace == nil
+                state.font.deferredBodySeries != nil && request.declaredFace?.permitsSeriesAdjustment != false
         }
         guard case .alias(.control("relax"))? = getMeaning(controlToken(request.key)) else { return false }
         return caller.tokenCount == definition.body.count && definition.body.indices.allSatisfy {
