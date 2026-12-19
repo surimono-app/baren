@@ -77,6 +77,14 @@ struct RomanParagraphMargins {
                     index += span.count
                 } else {
                     let fragment = word.fragments[index]
+                    // A tabular can wrap the alignment in a single math
+                    // vcenter. Only the scanner can prove it contains
+                    // exactly that vertical box, independent of its ink.
+                    if fragment.packedMathEdge == .verticalBox {
+                        hasVerticalBox = true
+                        index += 1
+                        continue
+                    }
                     guard fragment.text.isEmpty, fragment.encodedGlyph == nil, fragment.japanese == nil,
                           fragment.leader == nil, fragment.formula == nil, fragment.link == nil,
                           fragment.verticalRule == nil, fragment.verticalAdjustment == nil,

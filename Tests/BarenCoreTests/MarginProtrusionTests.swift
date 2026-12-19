@@ -1143,6 +1143,49 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testFloatWithAMathWrappedVerticalAlignmentKeepsItsOwnSpacing() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        \newcounter{table}\def\ftype@table{2}\def\fps@table{tbp}\def\ext@table{lot}
+        \newenvironment{table}{\@float{table}}{\end@float}
+        """#
+        func render(_ content: String, adjustment: Int, profile: BarenEngineProfile) throws -> Data {
+            let input = #"""
+            \documentclass{probe}\pagestyle{empty}\begin{document}
+            \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+            \lpcode\F65=150 \rpcode\F66=225
+            \pdfadjustspacing=\#(adjustment) \pdfprotrudechars=\#(adjustment)
+            \setbox8=\vbox{\halign{#&#\cr A&B\cr}}
+            \begin{table}[ht]\centering
+            \noindent\hbox{$\#(content)$}\par
+            \end{table}
+            \pdfadjustspacing=0 \pdfprotrudechars=0 \noindent X\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": cls],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABX")
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return try encoder.encode(doc.pages)
+        }
+        let table = #"\vcenter{\halign{#&#\cr A&B\cr}}"#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for body in [table, #"\vbox{\halign{#&#\cr A&B\cr}}"#, #"\vtop{\halign{#&#\cr A&B\cr}}"#,
+                         #"\box8"#, #"\copy8"#] {
+                let expected = try render(body, adjustment: 0, profile: profile)
+                XCTAssertEqual(try render(body, adjustment: 2, profile: profile), expected, body)
+            }
+            for mixed in ["x" + table, table + "x", table + "^2"] {
+                XCTAssertThrowsError(try render(mixed, adjustment: 2, profile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Font expansion"), "\(error)")
+                }
+            }
+        }
+    }
+
     func testCenteredVerticalBoxesKeepTheirInnerLineMargins() throws {
         // Fixed coordinates relative to the left margin in pdfTeX DVI.
         // The outer fil/fill glue must still move the box as a unit.
