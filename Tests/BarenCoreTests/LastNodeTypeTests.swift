@@ -84,6 +84,43 @@ final class LastNodeTypeTests: XCTestCase {
         }
     }
 
+    func testIsolatedTextFontProbeSeesTheFaceBeforeRestoration() throws {
+        // Widths and types from latex and pdflatex with article.
+        // Like a microtype token probe, disable automatic italic
+        // correction only while building this one box. In particular the
+        // final f must have neither a correction node nor its extra width.
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\makeatletter
+        \begin{document}
+        \def\probe#1{\setbox8=\hbox{\begingroup\let\maybe@ic\relax
+          #1\relax\endgroup\edef\value{\number\lastnodetype}\typeout{PFX:\value}}%
+          \typeout{PFX:\number\wd8}}
+        \probe{\textbf{fi}}\probe{\textbf{Op}}\probe{\textbf{ffi}}
+        \probe{\textit{fi}}\probe{\textit{f}}\probe{\textrm{f}}
+        X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:7", "PFX:418700", "PFX:0", "PFX:984855", "PFX:7", "PFX:628050",
+                "PFX:7", "PFX:368456", "PFX:0", "PFX:200976", "PFX:0", "PFX:200250"
+            ])
+        }
+    }
+
+    func testIsolatedRunCannotReuseTheOuterFontSize() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \setbox8=\hbox{{\fontsize{7pt}{9pt}\selectfont\bfseries fi}\relax
+            \count0=\lastnodetype}X\end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                               fontProfile: .computerModern, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("Lastnodetype in horizontal mode"), "\($0)")
+        }
+    }
+
     func testBoxTextProbeRequiresAnIsolatedRun() throws {
         for body in [#"A\kern0pt"#, #"\hbox{fi}"#, #"A fi"#, #"{A}{fi}"#, #"\penalty0 fi"#,
                      #"{\F fi}"#, #"A\hfil"#, #"A-"#, #"{fi}\kern0pt"#, #"{fi}\penalty0"#,

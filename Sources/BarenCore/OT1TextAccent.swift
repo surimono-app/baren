@@ -248,20 +248,42 @@ extension EngineJob {
         // to LaTeX's non-long text command. Expansions can still end a line
         // or the paragraph once the body starts executing.
         let face = try argument(), body = try argument(allowParagraph: false)
-        let beginsWithNoCorr = body.first?.symbol.name == "nocorr"
-        let endsWithNoCorr = body.last?.symbol.name == "nocorr"
+        // The declared-font macros capture the left action before
+        // selecting the face and schedule the right one after the group.
+        // A custom action may contribute material even for \kern0pt
+        // or a lone \nocorr. Let the original argument scanner decide.
+        if try body.contains(where: { $0.symbol.name == "nocorr" }) ||
+           !hasKernelMeaning(controlToken("maybe@ic"), named: "maybe@ic") {
+            var tokens = [controlToken("hmode@bgroup"), controlToken("text@command")]
+            tokens.append(contentsOf: braceKeyArgument(body))
+            tokens.append(contentsOf: face)
+            tokens.append(controlToken("check@icl"))
+            tokens.append(contentsOf: body)
+            tokens.append(controlToken("check@icr"))
+            tokens.append(controlToken("egroup"))
+            try push(tokens)
+            return
+        }
         let check = controlToken("baren@maybeitalic")
-        let containsInk = body.contains { $0.symbol.category != 10 && $0.symbol.name != "nocorr" }
+        let needsCheck = !body.isEmpty && !(body.count == 1 && body[0].symbol.category == 10)
         var tokens = [controlToken("leavevmode"), controlToken("begingroup")]
         tokens.append(contentsOf: face)
-        if containsInk && !beginsWithNoCorr { tokens.append(check) }
+        if needsCheck { tokens.append(check) }
         tokens.append(contentsOf: body)
         tokens.append(controlToken("endgroup"))
-        if containsInk && !endsWithNoCorr { tokens.append(check) }
+        if needsCheck { tokens.append(check) }
         try push(tokens)
     }
 
     func maybeInsertItalicCorrection(at point: SourcePoint) throws {
+        // The trailing check runs after the group has restored the
+        // surrounding font. A local \let\maybe@ic\relax, an empty macro,
+        // or a new global definition in the body must retain its meaning.
+        let helper = controlToken("maybe@ic")
+        guard try hasKernelMeaning(helper, named: "maybe@ic") else {
+            try push([helper])
+            return
+        }
         guard try selectedTextFont().metrics.slantSP <= 0 else { return }
         if let next = try raw() {
             let excluded = try expandList([controlToken("nocorrlist")])
