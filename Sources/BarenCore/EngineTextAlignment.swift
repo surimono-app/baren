@@ -354,7 +354,9 @@ extension EngineJob {
         if !omitted { try push(template.before) }
         var span = 1
         while saved.count >= depth {
-            let token = try take("end of alignment cell")
+            // This loop executes cell and template tokens. Argument reads and
+            // lookahead still use the restricted scanner for private continuations.
+            let token = try take("end of alignment cell", ordinaryExecution: true)
             if token.alignmentEnd, entry.continuesSpan {
                 guard assignmentPrefixes.isEmpty else {
                     throw fail("Invalid assignment prefix at end of alignment entry")

@@ -91,6 +91,60 @@ final class NFSSPickupTests: XCTestCase {
     \renewcommand{\encodingdefault}{T1}
     """#
 
+    func testAlignmentRunsLivePickupInCellsAndTemplates() throws {
+        let cases = [
+            (ecRoman, "ecrm1000", "ecrm0900", "ecrm0900"),
+            (declaredTimes, "ptmr8t", "ptmr8t", "ptmr8t at 9.0pt"),
+            (declaredPalatino, "pplr8t", "pplr8t", "pplr8t at 9.0pt")
+        ]
+        for (declaration, initial, face, selected) in cases {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaration)
+            \begin{document}\#(timesPickupObserver)
+            \setbox2=\vbox{\halign{\fontsize{9}{14}\selectfont#\hfil&\hfil#\cr
+                X&\fontsize{9}{14}\selectfont Y\cr}}
+            \box2
+            \setbox3=\vbox{\halign{#&\fontsize{9}{14}\selectfont#\cr
+                S\span T\cr \omit\fontsize{9}{14}\selectfont U&V\cr}}
+            \box3
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \noindent Z\par\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.map(\.text).joined(), "XYSTUVZ")
+                XCTAssertEqual(runs.map(\.texFont), [face, face, initial, face, face, face, initial])
+                XCTAssertEqual(runs.map(\.sizeSP), [589824, 589824, 655360, 589824, 589824, 589824, 655360])
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") },
+                               Array(repeating: "TP:pickup=1/\(initial)/\(selected)", count: 5))
+            }
+        }
+    }
+
+    func testAlignmentDoesNotExposePickupContinuationsToLookahead() throws {
+        for step in [#"\futurelet\peek\relax"#, #"\@gobble"#] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \#(ecRoman)
+            \begin{document}
+            \let\origpick\pickup@font
+            \def\pickup@font{\origpick\#(step)}
+            \setbox2=\vbox{\halign{#\hfil\cr \fontsize{9}{14}\selectfont X\cr}}
+            \box2\end{document}
+            """#
+            let template = source.replacingOccurrences(of: #"#\hfil\cr \fontsize{9}{14}\selectfont X"#,
+                                                       with: #"\fontsize{9}{14}\selectfont#\hfil\cr X"#)
+            for (input, profile) in [(source, BarenEngineProfile.dvi), (template, .pdfTeX)] {
+                XCTAssertThrowsError(try compile(input, engineProfile: profile), step) {
+                    XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS body acquisition continuation"),
+                                  "\(step): \($0)")
+                }
+            }
+        }
+    }
+
     func testECRomanPickupUsesTheOpticalSizeOnMissAndHit() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
