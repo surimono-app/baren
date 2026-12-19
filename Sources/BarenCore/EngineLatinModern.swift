@@ -324,7 +324,7 @@ extension EngineJob {
     }
 
     func beginBodyFamilyDeclaration(_ command: String) throws -> Bool {
-        guard command == "sffamily" || command == "rmfamily",
+        guard ["sffamily", "rmfamily", "ttfamily"].contains(command),
               fontProfile == .computerModern, !engineProfile.isJapanese,
               document, !beginningDocument, !inMathMode,
               !isPackingRunningHead, !isPackingRunningPageMaterial, !isPackingStandardOutputLayer,
@@ -332,10 +332,18 @@ extension EngineJob {
               nfssBodyAcquisition == nil, state.font.deferredBodySeries == nil,
               !state.font.acquisitionAdjustmentPending, afterAssignmentToken == nil,
               try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
-              try textField("encoding") == "OT1", try textField("shape") == "n",
-              ["cmr", "cmss"].contains(try textField("family")),
-              ["m", "bx"].contains(try textField("series")),
+              try textField("shape") == "n",
               try bodyFontHelperIsUnchanged(command + " ") else { return false }
+        if command == "ttfamily" {
+            guard try textField("encoding") == "T1", ["ptm", "ppl"].contains(try textField("family")),
+                  try textField("series") == "m", try hasUnchangedBodyFontLoader(),
+                  literalNFSSValue("ttdefault", is: "cmtt") || literalNFSSValue("ttdefault", is: "pcr") else {
+                return false
+            }
+        } else {
+            guard try textField("encoding") == "OT1", ["cmr", "cmss"].contains(try textField("family")),
+                  ["m", "bx"].contains(try textField("series")) else { return false }
+        }
         let adapter = "baren@body@" + command
         try checkOmittedBodyFontHelpers([adapter])
         try push([controlToken(adapter)])
