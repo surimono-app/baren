@@ -446,6 +446,36 @@ final class LegacyClassFloatTests: XCTestCase {
         }
     }
 
+    func testEachStoredBoxInALiveFloatKeepsWriteOrder() throws {
+        let doc = try compile(#"""
+        \let\base\@makecol\def\@makecol{\base}
+        \noindent A\par
+        \begin{figure}[t]
+        \setbox12=\vbox{\hbox{G}\write16{PFX:D}\write16{PFX:B}\write16{PFX:E}\write16{PFX:A}\write16{PFX:C}}
+        \copy12\box12
+        \end{figure}
+        \noindent B\par\clearpage
+        \noindent C\par
+        """#)
+        let sequence = ["PFX:D", "PFX:B", "PFX:E", "PFX:A", "PFX:C"]
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, sequence + sequence)
+    }
+
+    func testCopiedLeaderInkInAFloatDoesNotScheduleItsWrites() throws {
+        let doc = try compile(#"""
+        \let\base\@makecol\def\@makecol{\base}
+        \noindent A\par
+        \begin{figure}[t]
+        \setbox12=\vbox{\hbox{G}\write16{PFX:A}\cleaders\hbox{$X\write16{PFX:skip}$}\vskip25pt\write16{PFX:B}}
+        \copy12\box12
+        \end{figure}
+        \noindent B\par\clearpage
+        \noindent C\par
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:A", "PFX:B", "PFX:A", "PFX:B"])
+        XCTAssertGreaterThan(doc.pages.flatMap(\.runs).filter { $0.text == "X" }.count, 2)
+    }
+
     func testCopiedFloatOperationsRunOncePerActualShipout() throws {
         for (use, copies) in [("", 0), (#"\box12"#, 1), (#"\unvcopy12\unvbox12"#, 2)] {
             let doc = try compile(#"""

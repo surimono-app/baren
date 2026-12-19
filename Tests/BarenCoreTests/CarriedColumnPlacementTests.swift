@@ -171,6 +171,16 @@ final class CarriedColumnPlacementTests: XCTestCase {
         }
     }
 
+    func testStoredBoxOperationsUseSnapshotOrderAndKeepRepeatedOccurrences() throws {
+        let box = StoredHorizontalBox(id: 9, material: 8, writes: [7, 4, 7, 2], width: 5, height: 13, depth: 0)
+        let mapping = [4: 23, 2: 99, 7: 38]
+        let stored = try NativeStoredBoxMaterial.remap(box, using: mapping, at: source, shift: 17)
+        XCTAssertEqual(stored.pendingOperations, [38, 23, 38, 99])
+        XCTAssertEqual(stored.writeMapping, mapping)
+        XCTAssertEqual(stored.shift, 17)
+        XCTAssertThrowsError(try NativeStoredBoxMaterial.remap(box, using: [4: 23, 7: 38], at: source))
+    }
+
     func testStoredBoxesAndFloatsKeepTheirOriginalOccurrences() throws {
         let stored = StoredHorizontalBox(id: 9, material: 8, writes: [4], width: 5, height: 13, depth: 0)
         let box = NativeColumnNode.box(NativeStoredBoxMaterial(box: stored, pendingOperations: [14],

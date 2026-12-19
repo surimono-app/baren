@@ -64,6 +64,19 @@ struct NativeStoredBoxMaterial {
     // Keep the occurrence's mapping as well as the register snapshot. A
     // carried box must retain its pending copies, not allocate them again.
     var writeMapping: [Int: Int] = [:]
+
+    // Dictionary order is unrelated to node order. The snapshot decides
+    // which operations ship and how often each one is encountered.
+    static func remap(_ box: StoredHorizontalBox, using writes: [Int: Int], at source: SourcePoint,
+                      shift: Int64 = 0) throws -> Self {
+        let operations = try box.writes.map { id -> Int in
+            guard let replacement = writes[id] else {
+                throw EngineDiagnostic(point: source, reason: "Missing stored box operation")
+            }
+            return replacement
+        }
+        return Self(box: box, pendingOperations: operations, source: source, shift: shift, writeMapping: writes)
+    }
 }
 
 // A layout is a large value. Keep each handoff snapshot immutable and

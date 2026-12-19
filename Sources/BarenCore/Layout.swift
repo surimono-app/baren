@@ -1696,8 +1696,7 @@ struct ParagraphLayout {
                 let oldStoredBox = nativeOuterStoredBox
                 if parts.count == 1, let part = parts.first, part.boxNode,
                    part.lastboxShift == 0, let snapshot = part.snapshot {
-                    nativeOuterStoredBox = NativeStoredBoxMaterial(box: snapshot.box,
-                        pendingOperations: Array(part.writes.values), source: point, writeMapping: part.writes)
+                    nativeOuterStoredBox = try .remap(snapshot.box, using: part.writes, at: point)
                 }
                 defer { nativeOuterStoredBox = oldStoredBox }
                 try flushVerticalBox()
@@ -1757,12 +1756,11 @@ struct ParagraphLayout {
             if !wasHorizontal {
                 let oldRaw = nativeOuterBoxRaw
                 let oldStoredBox = nativeOuterStoredBox
-                nativeOuterBoxRaw = rawStoredBoxes[id]?.remappingWrites(writes)
-                nativeOuterStoredBox = snapshot.map {
-                    NativeStoredBoxMaterial(box: $0.box, pendingOperations: Array(writes.values), source: point,
-                                            shift: displayAlignmentIndent ?? 0, writeMapping: writes)
-                }
                 defer { nativeOuterBoxRaw = oldRaw; nativeOuterStoredBox = oldStoredBox }
+                nativeOuterBoxRaw = rawStoredBoxes[id]?.remappingWrites(writes)
+                nativeOuterStoredBox = try snapshot.map {
+                    try .remap($0.box, using: writes, at: point, shift: displayAlignmentIndent ?? 0)
+                }
                 try flushVerticalBox()
                 observeVerticalNode(1, material: id)
             }
@@ -6100,17 +6098,11 @@ extension ParagraphLayout {
         } else {
             pages[page].appendContents(of: content, x: x, y: baseline)
         }
-        let operations = try box.writes.map { id -> Int in
-            guard let replacement = writes[id] else {
-                throw EngineDiagnostic(point: source, reason: "Missing returned output box operation")
-            }
-            return replacement
-        }
-        pendingIO[page, default: []].append(contentsOf: operations)
+        let stored = try NativeStoredBoxMaterial.remap(box, using: writes, at: source)
+        pendingIO[page, default: []].append(contentsOf: stored.pendingOperations)
         if recordsNativeColumnNodes {
             if first { nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: box.height))) }
-            nativeColumnNodes.append(.box(NativeStoredBoxMaterial(box: box,
-                pendingOperations: operations, source: source, writeMapping: writes)))
+            nativeColumnNodes.append(.box(stored))
         }
         boxes.append(PageBox(start: start, baseline: baseline, height: box.height, depth: box.depth,
                              cumulativeFlex: flex, widthContribution: running ? nil : box.width + box.horizontalShift))
