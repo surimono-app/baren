@@ -127,7 +127,8 @@ struct MathLayout {
                 hasFirstNode = true
             }
             switch atom.item {
-            case .penalty, .whatsit, .space, .discretionary: breaks?.marginEdges = nil
+            case .space: breaks?.noteSpace()
+            case .penalty, .whatsit, .discretionary: breaks?.marginEdges = nil
             default: break
             }
             if case .penalty(let value) = atom.item { appendPenalty(value); continue }
@@ -203,10 +204,7 @@ struct MathLayout {
             paintCount += child.paintOrder.count
             // Use the final atom after ligature formation, not the original
             // spelling. Never recover a proof once an unknown node was seen.
-            if let breaks, breaks.marginEdges?.append(atom.item, first: !breaks.hasNucleus) == false {
-                breaks.marginEdges = nil
-            }
-            breaks?.hasNucleus = true
+            breaks?.appendNucleus(atom.item)
             let origin = result.widthSP
             result.place(child, x: origin, y: 0)
             result.widthSP = origin + child.widthSP + trailingKern
