@@ -229,7 +229,9 @@ final class ControlNameFragmentTests: XCTestCase {
                 XCTAssertEqual(actual.map(\.symbol), expected.map(\.symbol))
                 XCTAssertEqual(actual.map(\.point), expected.map(\.point))
                 XCTAssertEqual(engine.point, flat.point)
-                XCTAssertEqual(flat.steps - prior - (engine.steps - before), use == .caseConversion ? 0 : word.count - 1)
+                // The tagged scalar reference can read its first token
+                // on return. The real run first exposes the literal index.
+                XCTAssertEqual(flat.steps - prior - (engine.steps - before), use == .caseConversion ? 0 : word.count - 2)
                 XCTAssertEqual(engine.cancellationCheckAt - engine.steps, flat.cancellationCheckAt - flat.steps)
                 XCTAssertEqual(try engine.raw()?.symbol, try flat.raw()?.symbol)
             }
@@ -553,7 +555,7 @@ final class ControlNameFragmentTests: XCTestCase {
         split.frames.insert(TeXFrame([stop]), at: 0)
         let before = split.steps
         XCTAssertEqual(try split.scanControlName(deferBranchAt: nil).symbol, .control("first"))
-        XCTAssertEqual(split.steps - before, 3)
+        XCTAssertEqual(split.steps - before, 2)
         XCTAssertEqual(split.point, stop.point)
     }
 

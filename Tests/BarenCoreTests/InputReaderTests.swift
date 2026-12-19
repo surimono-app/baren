@@ -2,6 +2,68 @@ import XCTest
 @testable import BarenCore
 
 final class InputReaderTests: XCTestCase {
+    func testBoundedReadersReturnDirectlyToNonliteralTokens() throws {
+        for distance in [1, 2, 3, 1024] {
+            for scan in ["group", "name", "replacement"] {
+                let job = EngineJob(project: .memory(["a.tex": .text("")]))
+                let position = SourcePoint(file: "caller.tex", line: 3, column: 27)
+                let symbol: TeXSymbol = scan == "name" ? .control("endcsname") : .character("}", 2)
+                let end = TeXToken(symbol: symbol, point: position)
+                let caller = TeXFrame([end, job.controlToken("after")])
+                job.frames = [caller, TeXFrame([])]
+                job.cancellationCheckAt = distance
+                switch scan {
+                case "name": XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(""))
+                case "group": XCTAssertTrue(try job.groupBody().isEmpty)
+                default: XCTAssertTrue(try job.expandedListBody(use: .macroReplacement, balanced: true).isEmpty)
+                }
+                XCTAssertEqual(job.steps, 1)
+                XCTAssertEqual(job.execution.untilPoll, distance + (distance <= 2 ? 1024 : 0) - 2)
+                XCTAssertTrue(job.frames.last === caller)
+                XCTAssertEqual(job.point, position)
+                XCTAssertEqual(caller.cursor, 1)
+                XCTAssertEqual(try job.raw()?.symbol, .control("after"))
+            }
+        }
+    }
+
+    func testReturnToLiteralOrSubstitutionExposesItsIndexFirst() throws {
+        let job = EngineJob(project: .memory(["a.tex": .text("")]))
+        let tokens = Array(repeating: job.controlToken("relax"), count: 9)
+        let caller = TeXFrame(tokens)
+        caller.retainBalancedArgument(tokens, index: 1, offset: 0, balanced: 1, paragraphFree: 1)
+        job.frames = [caller, TeXFrame([])]
+        try job.returnEmptyTokenFrames(for: .group)
+        XCTAssertTrue(job.frames.last === caller)
+        XCTAssertEqual(caller.cursor, 0)
+        let plain = TeXFrame([TeXToken(symbol: .character("x", 11), point: job.point)])
+        job.frames = [plain, TeXFrame([])]
+        try job.returnEmptyTokenFrames(for: .literal)
+        XCTAssertTrue(job.frames.last === plain)
+        XCTAssertEqual(plain.cursor, 0)
+    }
+
+    func testMultipleReturnsStillCheckTheLimitBeforeTheCallerToken() throws {
+        for remaining in 1...4 {
+            let job = EngineJob(project: .memory(["a.tex": .text("")]))
+            let caller = TeXFrame([job.controlToken("endcsname")])
+            job.frames = [caller, TeXFrame([]), TeXFrame([]), TeXFrame([])]
+            job.steps = EngineJob.baseStepLimit - remaining
+            job.cancellationCheckAt = Int.max
+            XCTAssertThrowsError(try job.scanControlName(deferBranchAt: nil)) {
+                XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(job.frames.count, 5 - remaining)
+            XCTAssertEqual(caller.cursor, 0)
+        }
+        let job = EngineJob(project: .memory(["a.tex": .text("")]))
+        let caller = TeXFrame([job.controlToken("endcsname")])
+        job.frames = [caller, TeXFrame([]), TeXFrame([]), TeXFrame([])]
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(""))
+        XCTAssertEqual(job.steps, 3)
+        XCTAssertEqual(caller.cursor, 1)
+    }
+
     func testFullStackRejectsNewInputBeforeChargingOrChangingCategories() throws {
         let job = EngineJob(project: .memory(["a.tex": .text("text")]))
         let at = job.state.categories["@"]

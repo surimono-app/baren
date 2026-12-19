@@ -994,7 +994,10 @@ final class BalancedArgumentGroupTests: XCTestCase {
             let start = job.steps
             same(try readGroup(job), short)
             XCTAssertEqual(job.point.column, 900)
-            XCTAssertEqual(job.steps - start, 4 + (job === whole ? 1 : short.count))
+            // The verified body needs its own frame for the copy.
+            // The flat reader enters the first brace on return. Both
+            // consume the caller's close as part of the second return.
+            XCTAssertEqual(job.steps - start, job === whole ? 4 : 2 + short.count)
             XCTAssertEqual(try job.raw()?.symbol, character("!").symbol)
         }
     }
@@ -1557,7 +1560,8 @@ final class BalancedArgumentGroupTests: XCTestCase {
                 same(try readGroup(engine), opening + body + closing)
                 // The flattened body has three text runs, two braces
                 // and a protected control. The verified body is one slice.
-                XCTAssertEqual(engine.steps - start, 4 + (nested ? 2 : 0) + (engine === fast ? 1 : 6))
+                // Both return directly to the caller's closing brace.
+                XCTAssertEqual(engine.steps - start, 3 + (nested ? 2 : 0) + (engine === fast ? 1 : 6))
                 XCTAssertEqual(engine.expansion.allocated, allocation)
                 XCTAssertEqual(engine.point.column, 900)
                 XCTAssertEqual(try engine.raw()?.symbol, character("!").symbol)

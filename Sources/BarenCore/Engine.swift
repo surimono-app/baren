@@ -707,14 +707,14 @@ final class EngineJob {
             verified = (frame, frame.cursor + length)
         }
         while true {
-            try returnEmptyTokenFrames()
+            try returnEmptyTokenFrames(for: .group)
             // A group opened on a caller (often via expandafter) may
             // encounter an untouched replacement after returning an empty
             // frame. Its validated body and every substitution are balanced,
             // so copying it preserves the current depth. A partially consumed
             // frame has no such guarantee. The caller owns the closing token.
             if let frame = frames.last, frame.cursor == 0, let whole = frame.verifiedGroups,
-               frame.reader == nil, frame.optionExecution == nil,
+               frame.hasReadyToken,
                !hasDefinedOuterMacro, alignmentAllowsBatchRead,
                allowParagraph || whole.paragraphFree, frame.tokenCount + list.count < 250_000,
                try canReadGroup(frame, count: frame.tokenCount) {
@@ -725,7 +725,7 @@ final class EngineJob {
             // meaning checks, input actions and boundary diagnostics continue
             // through the ordinary scanner whenever they can be observable.
             if !hasDefinedOuterMacro, alignmentAllowsBatchRead,
-               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+               let frame = frames.last, frame.hasReadyToken,
                let segment = frame.balancedArguments[frame.cursor],
                allowParagraph || segment.paragraphFree,
                list.count + segment.tokens.count < 250_000, try canReadGroup(frame, count: segment.tokens.count) {
@@ -801,7 +801,7 @@ final class EngineJob {
             // Stop before all observable checks: the ordinary reader still
             // owns outer meanings, alignment, deadlines, limits and boundaries.
             if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, alignmentAllowsBatchRead,
-               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil {
+               let frame = frames.last, frame.hasReadyToken {
                 let start = frame.cursor
                 let room = min(frame.nextBalancedArgumentStart(after: start) - start, 249_999 - list.count)
                 // Stop at argument boundaries so their own source and
@@ -1325,13 +1325,13 @@ final class EngineJob {
         var nesting = balanced ? 1 : 0
         var result: [TeXToken] = []
         while true {
-            try returnEmptyTokenFrames()
+            try returnEmptyTokenFrames(for: use == .caseConversion ? .any : .literal)
             // A literal name or a verified character-only replacement needs
             // no expansion or brace tracking. Copy the original tokens in
             // bounded slices, including their categories and source points.
             // Case conversion and the first token past the limit stay on raw().
             if use != .caseConversion, alignmentAllowsBatchRead,
-               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+               let frame = frames.last, frame.hasReadyToken,
                let count = frame.literalExpansionCount,
                count >= 2, count <= Self.cancellationInterval, count + result.count <= 250_000 {
                 try JobDeadline.check()
@@ -2355,14 +2355,13 @@ final class EngineJob {
         var name = ""
         var multibyte = false
         while true {
-            try returnEmptyTokenFrames()
+            try returnEmptyTokenFrames(for: .literal)
             // Use only bytes verified during definition or argument scanning.
             // Only the original endcsname may finish a verified literal
             // span in the same frame. Live aliases and input boundaries
             // remain on the single-token reader.
-            if let frame = frames.last, let literal = frame.literalName,
+            if let frame = frames.last, frame.hasReadyToken, let literal = frame.literalName,
                literal.utf8.count <= Self.cancellationInterval,
-               frame.reader == nil, frame.optionExecution == nil,
                alignmentAllowsBatchRead {
                 try JobDeadline.check()
                 try spend()
@@ -2422,16 +2421,15 @@ final class EngineJob {
         var remaining = branchesToSkip
         var nesting = 0
         while true {
-            try returnEmptyTokenFrames()
+            try returnEmptyTokenFrames(for: .literal)
             // An indexed run contains no control, active token, brace, loader
             // marker or alignment action. Jump directly to its final token.
             // Keep all live meanings (including aliases of if/else/or/fi)
             // and all input-frame transitions on the ordinary reader.
-            if let frame = frames.last,
+            if let frame = frames.last, frame.hasReadyToken,
                let count = frame.branchLiteralLengths?[frame.cursor]
                    ?? frame.literalName?.utf8.count,
                count <= Self.cancellationInterval,
-               frame.reader == nil, frame.optionExecution == nil,
                alignmentAllowsBatchRead {
                 try JobDeadline.check()
                 // One bounded cursor jump replaces count calls to raw().

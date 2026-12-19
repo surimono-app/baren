@@ -1444,8 +1444,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 137648,
-      "sha256": "368e22dd5082d935b9d8f17809a1b94e9f4b7d60d1032de4e887ff2aa0ad3431",
+      "bytes": 137520,
+      "sha256": "4e5eab8561ff82c202e41a5f4e550e9f48526ff1429d56e3d2045b61de08a5c6",
       "mode": "100644"
     },
     {
@@ -2014,8 +2014,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineInputReader.swift",
-      "bytes": 12190,
-      "sha256": "018f6ac8c6682c6fb8448ffd6c3176829a0fc0512444c8f513aef3d54c52a8fd",
+      "bytes": 12667,
+      "sha256": "b92c06e0a79b31996beb8a56721b278e632cbb0160a5d04e7e11e61eb4e5fee8",
       "mode": "100644"
     },
     {
@@ -6040,8 +6040,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BalancedArgumentGroupTests.swift",
-      "bytes": 90917,
-      "sha256": "a938172326852316e781ab5835feefe17b1596ea7b4ff95ea139970baa0317b3",
+      "bytes": 91195,
+      "sha256": "65286553e19f997ee84f1f840dbf2c63ecd449c0aaf952fea026948ba4ed10c6",
       "mode": "100644"
     },
     {
@@ -6244,8 +6244,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ConditionalJumpTests.swift",
-      "bytes": 43336,
-      "sha256": "47edc11bfc10ef44cb40109bd738a0768e54280ab08f4f860e68bad8316a1de8",
+      "bytes": 43385,
+      "sha256": "a442df61fd9e04cb4998331bb6374fff8f40808b179d095faea04396c16c010e",
       "mode": "100644"
     },
     {
@@ -6274,8 +6274,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ControlNameFragmentTests.swift",
-      "bytes": 82962,
-      "sha256": "9a974d9ed58fbb74607c3c9c01ba4c06400869ec19d5030eeb51fdd8970a156a",
+      "bytes": 83110,
+      "sha256": "66e4af7c44e58291c9695530d242caf2c6ec23563e8139e062aaa06d272c0554",
       "mode": "100644"
     },
     {
@@ -7198,8 +7198,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/InputReaderTests.swift",
-      "bytes": 8794,
-      "sha256": "322d6cd67194a6529e42ceee439df55a4eb83db27c6d96923c4cb48b792812de",
+      "bytes": 12154,
+      "sha256": "fcc097d13324a5f4f70fac0045caa9c47eee62c00264907ce9e5d602fb5285a7",
       "mode": "100644"
     },
     {
@@ -8704,14 +8704,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/TokenListDefinitionTests.swift",
-      "bytes": 7948,
-      "sha256": "2e3c7da55085607fd123a3dcf5ed3aa219c8e735d60a8c11d2646515b0d78b98",
+      "bytes": 7940,
+      "sha256": "e99d0c05b06042e380d8741b94d2062497119a6a28b361d7e85555070a621078",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/TokenRegisterAppendTests.swift",
       "bytes": 9646,
-      "sha256": "13a1938eb6d8f3f4a54fb0a991aae51ecbc775208dc0c3b3696a6a4777f3c24d",
+      "sha256": "75b8c04403774d897b8e23b6c65f532d8081bff6741fd58f83dfe300a74ab723",
       "mode": "100644"
     },
     {

@@ -149,7 +149,7 @@ final class ConditionalJumpTests: XCTestCase {
         XCTAssertThrowsError(try engine.expandedListBody(use: .ordinary, balanced: false)) {
             XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS"), "\($0)")
         }
-        XCTAssertEqual(engine.steps - before, 5) // 64 + 64 + 2, frame return, caller token
+        XCTAssertEqual(engine.steps - before, 4) // 64 + 64 + 2, return to the caller token
         XCTAssertEqual(engine.point, hidden.point)
     }
 
@@ -758,7 +758,7 @@ final class ConditionalJumpTests: XCTestCase {
         for terminator in [end, split] {
             try start(unfinished, in: engine)
             engine.frames.insert(TeXFrame([terminator]), at: 0)
-            XCTAssertEqual(try skip(engine), 14)
+            XCTAssertEqual(try skip(engine), 13) // twelve tests and the return to the terminator
             XCTAssertEqual(engine.point, terminator.point)
         }
         XCTAssertEqual(engine.branchJumps.count, 1)
