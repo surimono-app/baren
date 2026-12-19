@@ -41,7 +41,7 @@ extension EngineJob {
     }
 
     // Inspecting a family register does not select its math TFM for text.
-    private func inspectedMetrics(_ font: FontInstance) throws -> TeXFontMetrics {
+    func inspectedMetrics(_ font: FontInstance) throws -> TeXFontMetrics {
         if fontProfile == .computerModern, let math = try MathFont.catalog.get()[font.name] { return math }
         return try physicalMetrics(font.name)
     }

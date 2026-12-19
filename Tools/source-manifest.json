@@ -1906,8 +1906,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontSelection.swift",
-      "bytes": 24916,
-      "sha256": "f7e0bb2bb6fa19c225e9b87d615a64bc91f62434ea11e67e2b1d9b02ad61d59a",
+      "bytes": 25343,
+      "sha256": "20811f602a3a8de64ecd3561b8b1d587c0d2c650336b8c90628797a7bdda0c1e",
       "mode": "100644"
     },
     {
@@ -2266,8 +2266,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePhysicalFonts.swift",
-      "bytes": 7536,
-      "sha256": "fdfe444dfd60dcf937c0e0faeb348646cd6104915bf6c1e0850a7a2d5b5afd24",
+      "bytes": 7528,
+      "sha256": "b9aa8083b17a6c16d8f849f98b12a7859c2c7f5ee9833f1b9f0f4fd5242f7748",
       "mode": "100644"
     },
     {
@@ -8356,8 +8356,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StockSymbolAxisTests.swift",
-      "bytes": 6057,
-      "sha256": "fa857cd0470800ba5bd36ee9a9e966f057cac881d3ff9c20a66085cbdceebe70",
+      "bytes": 7220,
+      "sha256": "af7aae2cd123f13813a0d9b914224ed6ad07cfd66404a9336252337ee4402f05",
       "mode": "100644"
     },
     {
