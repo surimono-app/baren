@@ -108,11 +108,17 @@ struct MathFont {
 
     // A local \textfont0\font changes only the text and display styles.
     // It neither declares an NFSS symbol font nor replaces the script sizes.
-    static let localTextDescriptors = [
-        "cmtt8": "OT1/cmtt/m/n", "cmtt9": "OT1/cmtt/m/n",
-        "cmtt10": "OT1/cmtt/m/n", "cmtt12": "OT1/cmtt/m/n",
-        "pcrr7t": "OT1/pcr/m/n", "pcrr8t": "T1/pcr/m/n"
-    ]
+    static let localTextDescriptors: [String: String] = {
+        var entries = [
+            "cmtt8": "OT1/cmtt/m/n", "cmtt9": "OT1/cmtt/m/n",
+            "cmtt10": "OT1/cmtt/m/n", "cmtt12": "OT1/cmtt/m/n",
+            "pcrr7t": "OT1/pcr/m/n", "pcrr8t": "T1/pcr/m/n"
+        ]
+        for name in ECTextFonts.names where name.hasPrefix("ectt") {
+            entries[name] = "T1/cmtt/m/n"
+        }
+        return entries
+    }()
 
     static func localText(_ assigned: FontInstance) throws -> MathFont {
         guard localTextDescriptors[assigned.name] != nil else { throw BarenError("Unknown local textfont mapping") }

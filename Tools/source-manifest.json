@@ -2986,8 +2986,8 @@
     },
     {
       "path": "Sources/BarenCore/MathCM.swift",
-      "bytes": 14734,
-      "sha256": "49db335fefa847d784c349722b4c2069b27a14782d9fec2f82dd728e8301fab1",
+      "bytes": 14944,
+      "sha256": "9e2e44637acf1e9f73ede99217e74b785757bc7bd0166b4f9bcd1dddfef3f052",
       "mode": "100644"
     },
     {
@@ -7432,8 +7432,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathFontIdentifierTests.swift",
-      "bytes": 17849,
-      "sha256": "a9a35fedb71b4b3987610cc6125c7ecd79543d0e1e0b40291f50dd85adc71d3a",
+      "bytes": 19467,
+      "sha256": "6140512b3c8ab6b6cce2c33318e1ed674187eb529ac008ea0bfff636a1dc0582",
       "mode": "100644"
     },
     {

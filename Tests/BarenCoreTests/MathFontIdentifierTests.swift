@@ -220,6 +220,32 @@ final class MathFontIdentifierTests: XCTestCase {
         XCTAssertEqual(runs.compactMap(\.texFont), ["cmtt10", "cmr7", "cmtt10", "cmtt10", "cmr10", "cmr10"])
     }
 
+    func testLocalECTypewriterUsesPhysicalTextSizeAndRestoresMathFonts() throws {
+        // The T1 family changes text style only. Check the script and
+        // the following formula against latex, including scaled cmr10.
+        let sizes = [
+            ("9", "ectt0900", "cmr6", "cmr9", "cmr9"),
+            ("10.95", "ectt1095", "cmr8", "cmr10", "cmr10 at 10.95pt"),
+            ("12", "ectt1200", "cmr8", "cmr12", "cmr12")
+        ]
+        for (pt, face, script, roman, after) in sizes {
+            let project = try latexSymbolProject(#"""
+            \fontsize{\#(pt)}{16}\selectfont
+            {\ttfamily\def\done{\typeout{PFX:DONE}}$\fam0\afterassignment\done\textfont0\font
+            \typeout{PFX:\fontname\textfont0/\fontname\scriptfont0}A_1\mathchar64B\mathchar233$}%
+            \typeout{PFX:after=\fontname\textfont0}$12$
+            """#, declarations: #"\usepackage[T1]{fontenc}"#, package: "url")
+            let result = try Baren.compileProject(entry: project.entry, files: project.files,
+                byteFiles: project.byteFiles ?? [:], origins: project.origins,
+                distributionFiles: XCTUnwrap(project.distributionFiles), fontProfile: .computerModern)
+            XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:DONE", "PFX:\(face)/\(script)", "PFX:after=\(after)"])
+            let runs = result.document.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "A1@Bé12")
+            XCTAssertEqual(runs.compactMap(\.texFont), [face, script, face, face, face, roman, roman])
+        }
+    }
+
     func testNestedSizeChangeInstallsFamilyZeroGlobally() throws {
         let result = try compile(#"""
         {\ttfamily$\fam0\textfont0\font\typeout{OUTER:\fontname\textfont0}A%
