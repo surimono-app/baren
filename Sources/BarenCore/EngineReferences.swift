@@ -36,6 +36,8 @@ struct ReferenceState {
     var openedDocumentAuxiliary = false
     var customAuxiliaryWrites = false
     var writeEnabled = true
+    var handledLastPage: Int64?
+    var missedLastPage = false
     var observedLastPage = false
     var pendingPhysicalPages: (count: Int64, mainStream: Bool)?
     var initialAux: String?
@@ -108,6 +110,13 @@ extension EngineJob {
 
     func finishPhysicalPageRecord() throws {
         let count = state.counts[shipoutRegister, default: 0]
+        if count != 0, refs.handledLastPage != nil || hasStandardOutputHookCode("shipout/lastpage") {
+            refs.observedLastPage = true
+            refs.missedLastPage = refs.handledLastPage != count
+            if refs.missedLastPage && (!refs.writeEnabled || outputProduct == .events || interaction != nil) {
+                throw fail("The final shipout layer requires another auxiliary pass")
+            }
+        }
         guard refs.writeEnabled, count != 0 else { return }
         let mainStream: Bool
         if case .characterConstant(1)? = state.definitions[.control("@auxout")] {

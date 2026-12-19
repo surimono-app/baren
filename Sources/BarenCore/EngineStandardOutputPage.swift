@@ -223,7 +223,7 @@ extension EngineJob {
         // shipout/before. Do not let their inner natural packs impersonate the
         // final wrapper when a delayed write reads the global observation.
         lastBoxPacking = .unavailable("standard physical page packing")
-        try checkUnsupportedStandardLastpageHook()
+        try executeLastPhysicalPageLayer(pageIndex: context.transition.physicalPageIndex)
         try executeStandardOutputHook("shipout")
         try checkStandardShipoutContinuation()
         guard try effectiveMagnification() == 1000 else {

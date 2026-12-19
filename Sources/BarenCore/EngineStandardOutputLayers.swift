@@ -4,6 +4,7 @@
 struct StandardShipoutLayers {
     var background: BarenPage?
     var foreground: BarenPage?
+    var lastPage: BarenPage?
     var legacyPrefix: BarenPage?
 
     func compose(on page: inout BarenPage) {
@@ -16,6 +17,7 @@ struct StandardShipoutLayers {
             page.runs.insert(contentsOf: background.runs, at: 0)
         }
         if let foreground { page.appendContents(of: foreground, x: 0, y: 0) }
+        if let lastPage { page.appendContents(of: lastPage, x: 0, y: 0) }
     }
 }
 
@@ -28,17 +30,26 @@ extension EngineJob {
         while let token = try reader.next(categories: categories, endLineCharacter: -1) { result.append(token) }
         return result
     }
-    private func hasStandardOutputHookCode(_ name: String) -> Bool {
+    func hasStandardOutputHookCode(_ name: String) -> Bool {
         let hook = hookRegistry[name] ?? DocumentHook()
         return (hook.contributions(labels: hook.names, reversed: false) + hook.nextContributions)
             .contains { !$0.tokens.isEmpty }
     }
 
-    func checkUnsupportedStandardLastpageHook() throws {
-        guard !hasStandardOutputHookCode("shipout/lastpage"),
-              try hasKernelMeaning(controlToken("@kernel@after@shipout@lastpage"), named: "@kernel@after@shipout@lastpage") else {
-            throw fail("A nonempty shipout/lastpage hook during standard page output is unsupported")
+    func executeLastPhysicalPageLayer(pageIndex: Int?) throws {
+        guard try hasKernelMeaning(controlToken("@kernel@after@shipout@lastpage"), named: "@kernel@after@shipout@lastpage") else {
+            throw fail("A changed kernel last-page program during standard output is unsupported")
         }
+        guard hasStandardOutputHookCode("shipout/lastpage") else { return }
+        let current = state.counts[shipoutRegister, default: 0]
+        guard try lastPhysicalPageTarget() == current else { return }
+        guard refs.handledLastPage == nil else { throw fail("Repeated final shipout layer") }
+        let declarations = try executeStandardOutputLayer("shipout/lastpage", pageIndex: pageIndex)
+        guard declarations.isEmpty else { throw fail("Driver declarations in a final shipout layer are unsupported") }
+        // Its last inner hbox is not the repacked physical page. A
+        // deferred write must not observe the temporary box's badness.
+        lastBoxPacking = .unavailable("standard physical page packing")
+        refs.handledLastPage = current
     }
 
     // Execute real box groups so assignments, mode tests and aftergroup keep
@@ -79,12 +90,17 @@ extension EngineJob {
             try scanArgument(standardOutputLayerTokens("\\vfuzz1073741823sp\\vbadness2147483647 ")) {
                 while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
             }
+            // The final hook is an ordinary hbox at the backend origin.
+            // Only the picture layers move back by one inch, reset
+            // unitlength and ignore leading spaces.
+            let picture = name != "shipout/lastpage"
+            let pictureStart = "\\kern-1in\\vbox to0pt{\\color_group_begin: \\kern-1in\\unitlength1pt\\relax" +
+                "\\setbox\\baren@shipoutlayerbox=\\hbox to0pt{\\color_group_begin: \\ignorespaces"
+            let pictureEnd = "\\hss\\color_group_end: }\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
+                "\\box\\baren@shipoutlayerbox\\vss\\par\\color_group_end: }"
             let prefix = try standardOutputLayerTokens("{\\color_group_begin: \\setbox\\baren@shipoutlayerbox=\\hbox{\\color_group_begin: " +
-                "\\vfuzz\(fuzz)sp\\vbadness\(badness) " +
-                "\\kern-1in\\vbox to0pt{\\color_group_begin: \\kern-1in\\unitlength1pt\\relax" +
-                "\\setbox\\baren@shipoutlayerbox=\\hbox to0pt{\\color_group_begin: \\ignorespaces")
-            let suffix = try standardOutputLayerTokens("\\hss\\color_group_end: }\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
-                "\\box\\baren@shipoutlayerbox\\vss\\par\\color_group_end: }\\color_group_end: }" +
+                "\\vfuzz\(fuzz)sp\\vbadness\(badness) " + (picture ? pictureStart : ""))
+            let suffix = try standardOutputLayerTokens((picture ? pictureEnd : "") + "\\color_group_end: }" +
                 "\\wd\\baren@shipoutlayerbox0pt\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
                 "\\box\\baren@shipoutlayerbox\\par\\color_group_end: }")
             let captured = try scanArgument((background ? [after] : []) + suffix) {
@@ -101,6 +117,9 @@ extension EngineJob {
                 while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
             }
             return captured
+        }
+        if name == "shipout/lastpage" {
+            return try registerShipoutLayer(page, at: \.lastPage, pageIndex: pageIndex)
         }
         return try registerShipoutLayer(page, at: background ? \.background : \.foreground,
                                          pageIndex: pageIndex)
@@ -324,7 +343,11 @@ extension EngineJob {
                 break
             case .penalty(10_000, _) where isPackingHyperrefPageAnchor:
                 break
-            case .takeLastHorizontalBox, .penalty, .pagePenalties, .controlSpace:
+            case .penalty, .controlSpace:
+                guard inParagraph || (!isPackingHyperrefPageAnchor && pageProbe?.isPackingBoxText == true) else {
+                    throw fail("Horizontal material outside a shipout layer box is unsupported")
+                }
+            case .takeLastHorizontalBox, .pagePenalties:
                 guard inParagraph else { throw fail("Paragraph material outside a legacy layer box is unsupported") }
             case .inlineMath(let source, _, let parameters):
                 // A centered LaTeX parbox is returned to its hbox as one
