@@ -109,14 +109,28 @@ final class MathMarginPackageTests: XCTestCase {
         try check(#"A $\mathop{\mathrm f}\nolimits$"#, offsets: [-81920, 2960042], extraCodes: #"\rpcode\font102=500"#)
         try check(#"A $\mathop f\nolimits$"#, offsets: [-81920, 2492186])
         for formula in [#"\mathop{\hskip0pt x}\nolimits"#, #"\mathop{\mkern0mu 1}\nolimits"#,
-                        #"\operatorname*{max}_2"#, #"\mathop{1}\limits^2"#] {
+                        #"\displaystyle\operatorname*{max}_2"#, #"\mathop{1}\limits^2"#] {
             XCTAssertThrowsError(try check("A $\(formula)$", offsets: [])) {
                 XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
             }
         }
     }
 
-    func testOperatorEdgesRejectUnknownPlacementAndNonzeroLeadingKern() {
+    func testAutomaticLimitsUseTheCurrentStyleForMarginCharacters() throws {
+        try check(#"A $\max_m$"#, offsets: [-81920, 1166063, 1712198, 2039879, 2385765])
+        try check(#"A $\operatorname*{max}_2$"#, offsets: [-81920, 1539681, 2085816, 2413497, 2759383])
+        try check(#"$\operatorname*{12}$ A."#, offsets: [-78643, 249038, 2383324, 2828970])
+        try check(#"A $\operatorname*{12}^2_2$"#, offsets: [-81920, 1934219, 2261900, 2589581, 2589581])
+    }
+
+    func testLeadingLocalStyleSelectsTheFontInsideAScript() throws {
+        try check(#"A $a^{\scriptscriptstyle(\theta)}$"#, offsets: [-81920, 1916164, 2262580, 2440075, 2673321])
+        try check(#"A $1^{\scriptscriptstyle 2}$"#, offsets: [-81920, 2300127, 2627808])
+        try check(#"A ${\scriptstyle 12}$"#, offsets: [-81920, 2530916, 2792151])
+        try check(#"A $1^{\scriptscriptstyle\max_2}$"#, offsets: [-81920, 1450422, 1778103, 2137647, 2360655, 2595040])
+    }
+
+    func testOperatorEdgesRejectStackedPlacementAndNonzeroLeadingKern() {
         let symbol = MathItem.symbol(MathSymbol(code: 49, text: "1"))
         func accepts(_ items: [MathItem], _ placement: LimitPlacement) -> Bool {
             var row = InlineMathEdges()
@@ -126,7 +140,11 @@ final class MathMarginPackageTests: XCTestCase {
         XCTAssertFalse(accepts([.space(.fixed(0))], .side))
         XCTAssertFalse(accepts([.space(.fixed(1)), symbol], .side))
         XCTAssertFalse(accepts([symbol], .stacked))
-        XCTAssertFalse(accepts([symbol], .automatic))
+        XCTAssertTrue(accepts([symbol], .automatic))
+        var display = InlineMathEdges()
+        XCTAssertFalse(display.append(.group([.style(.display), symbol]), first: true))
+        XCTAssertFalse(display.append(.operatorNucleus(.group([symbol]), .automatic), first: true,
+                                      context: .init(style: .display, fixedOperators: true)))
     }
 
     func testInternalSpaceKeepsTheTwoExposedCharacters() throws {

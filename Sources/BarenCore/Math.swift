@@ -293,14 +293,25 @@ struct InlineMathEdges: Sendable {
         switch atom {
         case .glyph, .symbol: return Self()
         case .largeOperator where context.fixedOperators: return Self(left: false, right: false)
-        case .operatorNucleus(.group(let items), .side):
+        case .operatorNucleus(.group(let items), let placement)
+            where placement.usesSideScripts(in: context.style):
             // amsopn starts an operator name with a zero kern. The
-            // horizontal box exposes the next character. Stacked limits
-            // and style-dependent placement still need a different proof.
+            // horizontal box exposes the next character. Resolve automatic
+            // limits in the same style as operatorScripts. Stacked limits
+            // produce a vertical box and stay outside this proof.
             if case .space(.fixed(0))? = items.first { return groupEdges(items.dropFirst(), context: context) }
             return groupEdges(items[...], context: context)
         case .classed(_, let body), .operatorNucleus(let body, .side): return edges(of: body, context: context)
-        case .group(let items): return groupEdges(items[...], context: context)
+        case .group(let items):
+            // A local leading style produces no list node. Keep the
+            // changed style inside the group, including for limit placement.
+            if case .style(let style)? = items.first {
+                guard style != .display else { return nil }
+                let child = Context(style: style, fixedOperators: context.fixedOperators,
+                                    fixedDelimiters: context.fixedDelimiters)
+                return groupEdges(items.dropFirst(), context: child)
+            }
+            return groupEdges(items[...], context: context)
         case .scripts(let base, let upper, let lower):
             // Stacked limits are inside the operator's vertical box. Side
             // scripts have the same exposed edge as on an ordinary nucleus.
