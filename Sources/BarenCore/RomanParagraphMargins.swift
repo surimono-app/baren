@@ -26,7 +26,7 @@ struct RomanParagraphMargins {
         var hasVerticalBox = false
         for word in words {
             guard word.discretionary == nil, word.hyphenAtBreak == nil, !word.isAutomaticHyphen,
-                  !word.packedSpans.isEmpty else { return false }
+                  !word.fragments.isEmpty else { return false }
             var index = 0
             while index < word.fragments.count {
                 if let span = word.packedSpans[index] {
@@ -35,7 +35,8 @@ struct RomanParagraphMargins {
                     else if span.raw?.fragments.isEmpty != true { return false }
                     index += span.count
                 } else {
-                    guard word.fragments[index].paragraphIndent else { return false }
+                    let fragment = word.fragments[index]
+                    guard fragment.paragraphIndent || (fragment.flexGlue != nil && fragment.leader == nil) else { return false }
                     index += 1
                 }
             }
