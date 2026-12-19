@@ -247,7 +247,7 @@ extension EngineJob {
             try setDimension(.numbered(index), 0, global: true)
         }
         for name in ["@doclearpage", "@makefcolumn", "@tryfcolumn"] {
-            guard try hasKernelMeaning(controlToken(name), named: name) else {
+            guard try hasStandardClearPageHelper(name) else {
                 throw fail("A redefined " + name + " in native clearpage output is unsupported")
             }
         }
@@ -375,7 +375,7 @@ extension EngineJob {
                 return
             }
             for name in ["@specialoutput", "@doclearpage"] {
-                guard try hasKernelMeaning(controlToken(name), named: name) else {
+                guard try hasStandardClearPageHelper(name) else {
                     throw fail("A redefined " + name + " in native clearpage output is unsupported")
                 }
             }
