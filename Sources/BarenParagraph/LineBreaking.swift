@@ -194,11 +194,19 @@ public struct LineSegment: Sendable {
 
         // A vertical adjustment stays on the line after its interword
         // space. The following no-break penalty is empty, and only the
-        // forced newline contributes fill. Keep the adjustment attached.
-        func hasAdjustmentBeforeNewline(at i: Int) -> Bool {
-            guard i > 0, i + 3 < items.count, !items[i].discardableAtLineStart,
-                  items[i].leading.widthSP > 0, items[i + 1].discardableAtLineStart,
+        // forced newline contributes fill. After a forced newline, ~\\
+        // has the same pair of penalties. A space after an optional line
+        // gap is discarded too. Neither case permits a break inside.
+        func hasPenaltyPairBeforeNewline(at i: Int) -> Bool {
+            guard i > 0, i + 3 < items.count, items[i + 1].discardableAtLineStart,
                   items[i + 1].leading == TeXGlue() else { return false }
+            if items[i].discardableAtLineStart {
+                guard items[i - 1].penalty <= -10_000, items[i - 1].discardableAtLineStart,
+                      items[i + 2].penalty <= -10_000, items[i + 2].discardableAtLineStart,
+                      items[i].leading == TeXGlue() || items[i].leading.widthSP > 0 else { return false }
+            } else if items[i].leading.widthSP <= 0 {
+                return false
+            }
             for part in items[i...(i + 1)] {
                 guard part.widthSP == 0, part.penalty == 10_000, part.hyphenWidthSP == nil,
                       part.additionalLeading.isEmpty, part.internalGlue == LineElasticity(),
@@ -211,7 +219,7 @@ public struct LineSegment: Sendable {
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
                 if item.discardableAtLineStart {
-                    if hasFixedSkipBeforeNewline(at: index) { continue }
+                    if hasFixedSkipBeforeNewline(at: index) || hasPenaltyPairBeforeNewline(at: index) { continue }
                     if index > 0, index + 1 < items.count, item.followsEmptyDiscretionary(items[index - 1]) {
                         continue
                     }
@@ -243,7 +251,7 @@ public struct LineSegment: Sendable {
             if !item.discardableAtLineStart { continue }
             guard index > 0, items[index - 1].penalty >= 10_000,
                   (!items[index - 1].discardableAtLineStart || hasFixedSkipBeforeNewline(at: index - 2) ||
-                      hasAdjustmentBeforeNewline(at: index - 2)),
+                      hasPenaltyPairBeforeNewline(at: index - 2)),
                   item.widthSP == 0, item.leading == TeXGlue(),
                   item.additionalLeading.count == 1, let fill = item.additionalLeading.first,
                   fill.widthSP == 0, fill.stretch.order > 0, fill.stretch.amountSP > 0,
@@ -766,7 +774,9 @@ public enum TeXLineBreaker {
                     let first = prev.start == 0 || nextNonDiscardable.isEmpty ? prev.start : nextNonDiscardable[prev.start]
                     // A candidate starting at the first break and ending
                     // at the second contains neither ink nor expansion.
-                    if !glueAfterDisc || first < visibleEnd {
+                    let betweenNewlines = p <= -10_000 && item.discardableAtLineStart && prev.start > 0 &&
+                        items[prev.start - 1].penalty <= -10_000
+                    if first < visibleEnd || !(glueAfterDisc || betweenNewlines) {
                         if let margins = scoringMargins {
                             guard first < visibleEnd else { throw ParagraphBreakError.inputOutsideProfile }
                             scoredShortfall += margins[first].leftSP

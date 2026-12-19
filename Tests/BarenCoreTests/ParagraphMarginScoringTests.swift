@@ -179,6 +179,27 @@ final class ParagraphMarginScoringTests: XCTestCase {
         XCTAssertFalse(LineSegment.permitsMarginBreaks([word, adjustment, empty, empty, forced, word]))
     }
 
+    func testDiscardedSpaceNeedsACompletePairOfForcedNewlines() {
+        let word = LineSegment(widthSP: 491521, penalty: 10_000)
+        let space = TeXGlue(widthSP: 163840, stretch: .init(amountSP: 81920), shrink: .init(amountSP: 54613))
+        let gap = LineSegment(widthSP: 0, leading: space, penalty: 10_000, discardableAtLineStart: true)
+        let empty = LineSegment(widthSP: 0, penalty: 10_000, discardableAtLineStart: true)
+        let fill = TeXGlue(stretch: .init(amountSP: 65536, order: 1))
+        let forced = LineSegment(widthSP: 0, additionalLeading: [fill], penalty: -10_000, discardableAtLineStart: true)
+        XCTAssertTrue(LineSegment.permitsMarginBreaks([word, forced, gap, empty, forced, word]))
+        XCTAssertTrue(LineSegment.permitsMarginBreaks([word, forced, empty, empty, forced, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, gap, empty, forced, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, forced, gap, empty, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, forced, gap, forced, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, forced, gap, empty, forced]))
+        for other in [LineSegment(widthSP: 1, leading: space, penalty: 10_000, discardableAtLineStart: true),
+                      LineSegment(widthSP: 0, leading: space, penalty: 0, discardableAtLineStart: true),
+                      LineSegment(widthSP: 0, leading: space, additionalLeading: [fill], penalty: 10_000,
+                                  discardableAtLineStart: true)] {
+            XCTAssertFalse(LineSegment.permitsMarginBreaks([word, forced, other, empty, forced, word]))
+        }
+    }
+
     func testNeutralScoringMatchesExistingPassAndUnsupportedInputStops() throws {
         let input = words(), measure: Int64 = 19 * 65536
         let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))

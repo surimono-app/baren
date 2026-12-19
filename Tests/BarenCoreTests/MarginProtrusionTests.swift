@@ -365,6 +365,38 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testEmptyForcedLineKeepsItsBaselineWithoutProjectingAdjacentGlyphs() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        // Reference LaTeX DVI distances. The space in ~ is discarded, but
+        // TeX keeps the break penalty and packs the intervening empty line.
+        let examples = [(#"\\[-10pt] ~\\"#, 917504, 2, 2), (#"\\ ~\\"#, 1572864, 2, 2),
+                        (#"\\ ~\\ ~\\"#, 2359296, 2, 2), (#"\\ ~\\[2pt]"#, 1703936, 2, 2),
+                        (#"\\ ~\\"#, 1572864, 0, 2), (#"\\ ~\\"#, 1572864, 2, 0)]
+        for (br, distance, protrusion, expansion) in examples {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \lpcode\font65=125 \rpcode\font46=200
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=\#(protrusion) \pdfadjustspacing=\#(expansion)
+            \pretolerance=-1 \hsize=160pt \parindent=0pt
+            \noindent A short title. \#(br)
+            A new line. A final line.\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let runs = doc.pages.flatMap(\.runs)
+            let left = runs.filter { $0.text == "A" }.prefix(2)
+            let anchor = try XCTUnwrap(runs.last)
+            let x: Int64 = protrusion > 0 ? -81920 : 0
+            XCTAssertEqual(left.map { $0.xSP - anchor.xSP }, [x, x], br)
+            let top = try XCTUnwrap(left.first)
+            let bottom = try XCTUnwrap(left.last)
+            XCTAssertEqual(bottom.ySP - top.ySP, Int64(distance), br)
+        }
+    }
+
     func testForcedBreakKeepsOnlyTheExposedMarginGlyphs() throws {
         let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
         // Offsets in the LaTeX DVI. The fill leaves the space at its
