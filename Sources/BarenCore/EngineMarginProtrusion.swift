@@ -15,8 +15,12 @@ struct FontProtrusionCode: Hashable, Sendable {
     private static let romanNames: Set<String> = ["cmr5", "cmr6", "cmr7", "cmr8", "cmr9", "cmr10", "cmr12", "cmr17",
                                                    "cmbx5", "cmbx6", "cmbx7", "cmbx8", "cmbx9", "cmbx10", "cmbx12"]
 
+    // Physical TFM names, not family names. In particular OT1/cmss/bx/n
+    // uses cmssbx10 at multiple sizes, each with its own code table.
+    private static let sansNames: Set<String> = ["cmss8", "cmss9", "cmss10", "cmss12", "cmss17", "cmssbx10"]
+
     static func supports(_ name: String) -> Bool {
-        romanNames.contains(name) || name == PSNFSSTimesFace.ptmr8t.rawValue
+        romanNames.contains(name) || sansNames.contains(name) || name == PSNFSSTimesFace.ptmr8t.rawValue
     }
 
     static func amount(quad: Int64, code: Int64) -> Int64 {
@@ -43,7 +47,7 @@ extension EngineJob {
         }
         guard (0..<(1 << 27)).contains(font.size),
               font.name == "nullfont" || FontProtrusionCode.supports(font.name) else {
-            throw fail("Only OT1 upright Computer Modern roman and stock T1 Times ptmr8t font protrusion codes are supported", at: token.point)
+            throw fail("Only OT1 upright Computer Modern roman or sans and stock T1 Times ptmr8t font protrusion codes are supported", at: token.point)
         }
         let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
         if font.name == PSNFSSTimesFace.ptmr8t.rawValue {

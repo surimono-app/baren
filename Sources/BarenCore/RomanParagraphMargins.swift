@@ -88,7 +88,7 @@ struct RomanParagraphMargins {
         guard FontProtrusionCode.supports(font.name), let quad = font.metrics.quad(at: fragment.size), quad >= 0,
               let first = shaped.glyphs.first?.slot, let last = shaped.glyphs.last?.slot else {
             throw EngineDiagnostic(point: fragment.source, reason: "Unsupported margin protrusion edge in font " +
-                                   font.name + ": expected OT1 upright Computer Modern roman or stock T1 Times ptmr8t")
+                                   font.name + ": expected OT1 upright Computer Modern roman or sans, or stock T1 Times ptmr8t")
         }
         if font.name == PSNFSSTimesFace.ptmr8t.rawValue {
             if let diagnostic = firstLaTeXCaseConversionForTimes { throw diagnostic }
