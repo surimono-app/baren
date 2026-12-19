@@ -7,6 +7,9 @@ enum NativeColumnNode: Sendable {
     // needs room for a register snapshot and its pending write mapping.
     indirect case box(NativeStoredBoxMaterial)
     case inTextFloat(NativeFloatBox)
+    // A paired column may own the complete painted float without the
+    // original box register. Only an indivisible move can use this node.
+    case paintedFloat(height: Int64)
     case glue(TeXGlue, leader: VerticalLeader? = nil)
     case kern(Int64)
     case penalty(Int64)
@@ -154,6 +157,7 @@ struct NativeColumnMaterial {
                     return "Float stream operations do not match the original nodes"
                 }
                 return unsupportedNodes(box.children).first
+            case .paintedFloat: return "Missing original in-text float material"
             case .unsupported(let reason): return reason
             case .mark(.footnote, _): return "A footnote insertion has no native column node handoff"
             case .mark(.float, _): return "A float has no native column node handoff"
@@ -231,7 +235,7 @@ struct NativeColumnMaterial {
                     result.append(.pgfDeclaration(special))
                 default: throw BarenError("Incomplete native column mark material")
                 }
-            case .unsupported: throw BarenError("Incomplete native column material")
+            case .paintedFloat, .unsupported: throw BarenError("Incomplete native column material")
             }
         }
         return result

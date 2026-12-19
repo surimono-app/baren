@@ -404,6 +404,7 @@ final class EngineJob {
     // Read-only state while the detached layout builder delivers a page.
     // Output expansion must never create another builder for the same job.
     var standardOutputDimensions: StandardOutputDimensions?
+    var balancedColumnActive = false
     var pageProbeIndex = 0
     var localPageUpdates: Set<Int> = []
     var localFloatQuotaWrites: [Int: Set<FloatQuota>] = [:]
