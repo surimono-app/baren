@@ -695,6 +695,77 @@ final class MarginProtrusionTests: XCTestCase {
         try checkInlineMath(#"A $x_{\frac{1}{2}}$"#, width: 44, offsets: [-81920, 2095966, 2549165, 2549165])
     }
 
+    func testLigatureAtEitherLineEdgeChangesExpansionScoring() throws {
+        // Original latex and pdflatex, cmr10. The signed lpcode of the fi
+        // matters even on the right, independently of its fixed rpcode.
+        let probes: [(text: String, slot: Int, code: Int, width: Int, weight: Int, counts: [Int], x: [Int64])] = [
+            ("--A B C --A B C --A B C", 123, 125, 24, 1000, [4, 3, 3, 3], [-81920, 239207, 720767, 1175567]),
+            ("A Bfi C A Bfi C A Bfi C", 12, -100, 47, 1000, [5, 6, 2], [0, 751257, 1224756, 1846153, 2578841]),
+            ("A Bfi C A Bfi C A Bfi C", 12, -100, 47, 0, [7, 6], [0, 495222, 950153, 1327891, 1805271, 2300493, 2755424]),
+            ("A B-- C --A B-- C --A B-- C", 123, 125, 22, 1000, [3, 3, 3, 4, 2], [0, 673380, 1146879])
+        ]
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for test in probes {
+                for threshold in [100, -1] {
+                    let source = #"""
+                    \documentclass{probe}\pagestyle{empty}\begin{document}
+                    \font\F=cmr10\F\pdffontexpand\F 20 20 1 autoexpand\relax
+                    \pdfadjustspacing=2 \pdfprotrudechars=2
+                    \lpcode\F\#(test.slot)=\#(test.code) \rpcode\F\#(test.slot)=60 \efcode\F\#(test.slot)=\#(test.weight)
+                    \hsize=\#(test.width)pt \spaceskip=2pt plus 2pt minus 2pt\parindent=0pt
+                    \pretolerance=\#(threshold) \tolerance=10000
+                    \noindent \#(test.text).\par
+                    \end{document}
+                    """#
+                    let doc = try Baren.compile(entry: "main.tex", files: ["probe.cls": cl, "main.tex": source],
+                                                fontProfile: .computerModern, engineProfile: profile)
+                    let lines = rows(doc)
+                    XCTAssertEqual(lines.map(\.count), test.counts, source)
+                    let origin = try XCTUnwrap(lines.last?.first)
+                    XCTAssertEqual(lines.first?.map { $0 - origin }, test.x, source)
+                }
+            }
+        }
+    }
+
+    func testHyphenatedSuffixStartingWithALigatureUsesItsOwnAllowance() throws {
+        // Original latex / pdflatex, offsets relative to X. In the first
+        // paragraph "fine C." shrinks 20 per mille; in the second "file B"
+        // stretches 20 per mille. The selected spelling starts with slot 12.
+        let cases: [(String, String, Int, Int, [[Int64]], Int64)] = [
+            ("de-fine", "A define B define C.", 23, 125, [
+                [0, 626523, 993526, 1287127], [-81920, 289452, 660824],
+                [0, 616038, 987410, 1284506], [-81920, 274888, 631696, 917142, 1380992], [0]
+            ], 980),
+            ("pro-file", "A profile B profile C.", 26, -100, [
+                [0, 560368, 917176, 1168725, 1489852], [65536, 436908, 622594, 1230437],
+                [0, 371372, 633189, 967424], [65536, 429626, 611671, 1034014, 1507330], [0]
+            ], 1020)
+        ]
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (cuts, text, width, code, expected, rate) in cases {
+                let source = #"""
+                \documentclass{probe}\pagestyle{empty}\begin{document}
+                \font\F=cmr10\F\pdffontexpand\F 20 20 1 autoexpand\relax
+                \pdfadjustspacing=2 \pdfprotrudechars=2 \lpcode\F12=\#(code) \rpcode\F12=60
+                \hsize=\#(width)pt \hyphenation{\#(cuts)}
+                \spaceskip=2pt plus 2pt minus 2pt\parindent=0pt\pretolerance=-1 \tolerance=10000
+                \noindent \#(text)\par
+                \pdfadjustspacing=0 \pdfprotrudechars=0 \noindent X\par\end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["probe.cls": cl, "main.tex": source],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let origin = try XCTUnwrap(doc.pages.first?.runs.last?.xSP)
+                XCTAssertEqual(rows(doc).map { $0.map { $0 - origin } }, expected, source)
+                let ligatures = try XCTUnwrap(doc.pages.first).runs.filter { $0.texSlot == 12 }
+                XCTAssertEqual(ligatures.count, 2)
+                XCTAssertEqual(rate == 980 ? ligatures.last?.horizontalPermille : ligatures.first?.horizontalPermille, rate)
+            }
+        }
+    }
+
     func testZeroKernScriptInURLLeavesTheNucleusAtTheLineEdge() throws {
         // url.sty attaches an invisible script to suppress ligatures.
         // Its script space still advances the following glyph.

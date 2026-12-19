@@ -155,7 +155,8 @@ struct RomanParagraphMargins {
         // Level one only adjusts packed lines. Check the same breakpoints
         // here even when no margin or expansion scores go to the breaker.
         guard LineSegment.permitsMarginBreaks(segments) else { throw Self.unsupportedMaterial }
-        let edges = try scoringEdges()
+        let variationTable = paragraphParameters.expansionLevel > 1 && expansion != nil ? expansionTable : nil
+        let edges = try scoringEdges(variationTable)
         let selected: ParagraphBreaks?
         if plain.pretolerance < 0 {
             selected = nil
@@ -189,7 +190,8 @@ struct RomanParagraphMargins {
                     stretchSteps: scoring?.stretchSteps ?? 0, shrinkSteps: scoring?.shrinkSteps ?? 0) { range in
                     let word = try paragraphBreaker.spelling(split[range])
                     let margin = try edges == nil ? nil : margins(of: word, before: true, after: true,
-                                                                 skipInitialKerns: range.lowerBound == 0)
+                                                                 skipInitialKerns: range.lowerBound == 0,
+                                                                 variations: variationTable)
                     var capacity: LineExpansionCapacity?
                     if scoring != nil, let table = expansionTable {
                         let interrupted = try ParagraphFontExpansion.interruptedKerns(split, at: [range.upperBound],
@@ -212,19 +214,19 @@ struct RomanParagraphMargins {
         paragraphParameters.protrusionLevel > 0 && !fontProtrusionCodes.isEmpty
     }
 
-    private func scoringEdges() throws -> [LineScoringMargin]? {
+    private func scoringEdges(_ table: FontExpansionTable?) throws -> [LineScoringMargin]? {
         guard protruding && paragraphParameters.protrusionLevel > 1 else { return nil }
         // Resolve packed edges once, outside the break scoring loop.
         return try words.enumerated().map { index, word in
-            try margins(of: word, before: true, after: true, skipInitialKerns: index == 0)
+            try margins(of: word, before: true, after: true, skipInitialKerns: index == 0, variations: table)
         }
     }
 
     private func margins(of word: ParagraphWord, before: Bool, after: Bool,
-                         skipInitialKerns: Bool = false) throws -> LineScoringMargin {
+                         skipInitialKerns: Bool = false, variations: FontExpansionTable? = nil) throws -> LineScoringMargin {
         try JobDeadline.check()
         if word.fragments.count == 1, word.packedSpans.isEmpty {
-            return try glyphMargins(of: word.fragments[0], before: before, after: after)
+            return try glyphMargins(of: word.fragments[0], before: before, after: after, variations: variations)
         }
         // pdfTeX's break score skips initial discardables. Final
         // packing keeps a nonzero kern at the start of the paragraph.
@@ -234,9 +236,10 @@ struct RomanParagraphMargins {
             start += 1
         }
         let (first, last) = try Self.edgeCharacters(in: word, startingAt: start)
-        let left = try before ? first.map { try glyphMargins(of: $0, before: true, after: false).leftSP } : nil
-        let right = try after ? last.map { try glyphMargins(of: $0, before: false, after: true).rightSP } : nil
-        return LineScoringMargin(leftSP: left ?? 0, rightSP: right ?? 0)
+        let left = try before ? first.map { try glyphMargins(of: $0, before: true, after: false, variations: variations) } : nil
+        let right = try after ? last.map { try glyphMargins(of: $0, before: false, after: true, variations: variations) } : nil
+        return LineScoringMargin(leftSP: left?.leftSP ?? 0, rightSP: right?.rightSP ?? 0,
+                                 leftVariation: left?.leftVariation, rightVariation: right?.rightVariation)
     }
 
     private func observeStockEdge(_ name: String, size: Int64, source: SourcePoint) throws {
@@ -248,7 +251,8 @@ struct RomanParagraphMargins {
         try observeActiveT1ProtrusionEdge(FontInstance(name: name, size: size), source)
     }
 
-    private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
+    private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool,
+                              variations: FontExpansionTable?) throws -> LineScoringMargin {
         if fragment.isRule || fragment.isFixedParagraphSpacing { return LineScoringMargin(leftSP: 0, rightSP: 0) }
         if let box = fragment.packedMathEdge == .scriptGlyph ? fragment.formula?.box : fragment.fixedInlineMath {
             func amount(_ run: MathRun?, right: Bool) throws -> Int64 {
@@ -298,8 +302,24 @@ struct RomanParagraphMargins {
             let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)
             return FontProtrusionCode.amount(quad: quad, code: fontProtrusionCodes[key, default: 0])
         }
+        // pdfTeX's cal_margin_kern_var uses the LEFT protrusion code
+        // on both ends. For a ligature the original node and the
+        // substituted character are distinct, even at the same size.
+        func variation(_ glyph: StockTextGlyph?) -> LineMarginVariation? {
+            guard let variations, let glyph, glyph.text.unicodeScalars.dropFirst().first != nil else { return nil }
+            let credit = amount(glyph.slot, right: false)
+            let instance = FontInstance(name: font.name, size: fragment.size)
+            guard credit != 0, let spec = variations.fonts[instance] else { return nil }
+            let weight = variations.codes[ExpansionCharacter(font: instance, slot: glyph.slot)] ?? 1000
+            func changes(_ ratio: Int64) -> Bool {
+                FontExpansionMeasurement.rate(ratio: ratio, weight: Int64(weight), font: spec) != 0
+            }
+            return LineMarginVariation(amountSP: credit, stretch: changes(1000), shrink: changes(-1000))
+        }
         return LineScoringMargin(leftSP: before ? amount(first, right: false) : 0,
-                                 rightSP: after ? amount(last, right: true) : 0)
+                                 rightSP: after ? amount(last, right: true) : 0,
+                                 leftVariation: before ? variation(shaped.glyphs.first) : nil,
+                                 rightVariation: after ? variation(shaped.glyphs.last) : nil)
     }
 
     func pack(_ lines: [BrokenLine], ends: [Int], edges: [LineScoringMargin]?) throws -> [RomanMarginPacking] {

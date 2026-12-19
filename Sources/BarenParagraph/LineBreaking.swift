@@ -222,7 +222,10 @@ package struct LineExpansionCapacity: Sendable {
 }
 
 extension LineExpansionCapacity {
-    static func residual(_ shortfall: Int64, capacity: Int64, steps: Int64) -> Int64 {
+    static func residual(_ shortfall: Int64, capacity: Int64, steps: Int64,
+                         left: LineMarginVariation? = nil, right: LineMarginVariation? = nil) -> Int64 {
+        let capacity = capacity + (left?.change(for: shortfall) ?? 0) + (right?.change(for: shortfall) ?? 0)
+        guard capacity > 0, steps > 0 else { return shortfall }
         let demand = abs(shortfall)
         // Only spare capacity incurs pdfTeX's half-step estimate.
         // A disabled direction has zero capacity and never divides by zero.
@@ -264,12 +267,32 @@ private struct ExpansionScores {
         prefix = sums
     }
 
-    func residual(_ shortfall: Int64, from start: Int, to end: Int) -> Int64 {
+    func residual(_ shortfall: Int64, from start: Int, to end: Int,
+                  left: LineMarginVariation?, right: LineMarginVariation?) -> Int64 {
         let stretching = shortfall > 0
         let capacity = stretching ? prefix[end].stretchSP - prefix[start].stretchSP
                                   : prefix[end].shrinkSP - prefix[start].shrinkSP
         return LineExpansionCapacity.residual(shortfall, capacity: capacity,
-                                              steps: stretching ? stretchSteps : shrinkSteps)
+                                              steps: stretching ? stretchSteps : shrinkSteps,
+                                              left: left, right: right)
+    }
+}
+
+/// A ligature at either exposed edge can change the expansion allowance
+/// used when scoring a line. Its signed credit is not a new packing kern.
+package struct LineMarginVariation: Sendable {
+    let amountSP: Int64
+    let stretch: Bool
+    let shrink: Bool
+
+    package init(amountSP: Int64, stretch: Bool, shrink: Bool) {
+        self.amountSP = amountSP
+        self.stretch = stretch
+        self.shrink = shrink
+    }
+
+    func change(for shortfall: Int64) -> Int64 {
+        shortfall > 0 ? (stretch ? -amountSP : 0) : (shrink ? amountSP : 0)
     }
 }
 
@@ -279,10 +302,24 @@ package struct LineScoringMargin: Sendable {
     package let leftSP: Int64
     package let rightSP: Int64
 
-    package init(leftSP: Int64, rightSP: Int64) {
+    package let leftVariation: LineMarginVariation?
+    package let rightVariation: LineMarginVariation?
+
+    package init(leftSP: Int64, rightSP: Int64, leftVariation: LineMarginVariation? = nil,
+                 rightVariation: LineMarginVariation? = nil) {
         self.leftSP = leftSP
         self.rightSP = rightSP
+        self.leftVariation = leftVariation
+        self.rightVariation = rightVariation
     }
+
+    var valid: Bool {
+        let range: ClosedRange<Int64> = -1_073_741_823...1_073_741_823
+        return range.contains(leftSP) && range.contains(rightSP) &&
+            range.contains(leftVariation?.amountSP ?? 0) && range.contains(rightVariation?.amountSP ?? 0)
+    }
+
+    var neutral: Bool { leftSP == 0 && rightSP == 0 && leftVariation == nil && rightVariation == nil }
 }
 
 public struct LineMeasure: Sendable, Equatable {
@@ -462,8 +499,8 @@ public enum TeXLineBreaker {
 
     /// Expansion changes the score, never the unadjusted geometry returned
     /// for the selected lines. The caller must repack each of those lines.
-    /// Only for autoexpand: the base and expanded fonts share fontdimen 6
-    /// and lp/rp codes, so neither edge contributes a capacity change.
+    /// Autoexpanded characters keep the same quad and margin codes.
+    /// Ligature edges carry a separate substitution adjustment.
     package static func firstPass(_ items: [LineSegment], measureSP: Int64,
                                   settings: LineBreakSettings = .init(),
                                   expansion: [LineExpansionCapacity], stretchSteps: Int64, shrinkSteps: Int64,
@@ -543,8 +580,7 @@ public enum TeXLineBreaker {
             guard settings.looseness == 0, items[0].leading == TeXGlue() else { throw ParagraphBreakError.inputOutsideProfile }
             for (item, margin) in zip(items, margins) {
                 try CompilationDeadline.check()
-                guard dimensions.contains(margin.leftSP), dimensions.contains(margin.rightSP),
-                      !item.discardableAtLineStart || (margin.leftSP == 0 && margin.rightSP == 0),
+                guard margin.valid, !item.discardableAtLineStart || margin.neutral,
                       item.hasFixedMarginEdges else {
                     throw ParagraphBreakError.inputOutsideProfile
                 }
@@ -694,7 +730,9 @@ public enum TeXLineBreaker {
                         }
                         if let expansion, scoredShortfall != 0 {
                             guard first < visibleEnd else { throw ParagraphBreakError.inputOutsideProfile }
-                            scoredShortfall = expansion.residual(scoredShortfall, from: first, to: visibleEnd)
+                            scoredShortfall = expansion.residual(scoredShortfall, from: first, to: visibleEnd,
+                                left: scoringMargins?[first].leftVariation,
+                                right: !final || scoresTerminalRight ? scoringMargins?[visibleEnd - 1].rightVariation : nil)
                         }
                         if let spellings {
                             guard first < visibleEnd else { throw ParagraphBreakError.inputOutsideProfile }

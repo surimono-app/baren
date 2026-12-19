@@ -2,6 +2,29 @@ import XCTest
 @testable import BarenParagraph
 
 final class ParagraphExpansionScoringTests: XCTestCase {
+    func testSignedLigatureVariationAppliesOnlyToEligibleEdges() throws {
+        let both = LineMarginVariation(amountSP: 50, stretch: true, shrink: true)
+        let negative = LineMarginVariation(amountSP: -40, stretch: true, shrink: false)
+        let word = LineSegment(widthSP: 2_000)
+        let scores = try HyphenatedLineScores([word, word], stretchSteps: 20, shrinkSteps: 10) { range in
+            let margin = LineScoringMargin(leftSP: 0, rightSP: 0,
+                leftVariation: range.lowerBound == 0 ? both : nil, rightVariation: negative)
+            return LineSpellingScore(margins: margin, capacity: .init(stretchSP: 100, shrinkSP: 100))
+        }
+        XCTAssertEqual(scores.residual(500, from: 0, to: 2, includeRight: true), 310)
+        XCTAssertEqual(scores.residual(500, from: 0, to: 2, includeRight: false), 350)
+        XCTAssertEqual(scores.residual(-500, from: 0, to: 2, includeRight: true), -250)
+        XCTAssertEqual(scores.residual(500, from: 1, to: 2, includeRight: true), 360)
+        XCTAssertEqual(LineExpansionCapacity.residual(90, capacity: 80, steps: 20, left: both, right: both), 90)
+        XCTAssertEqual(LineExpansionCapacity.residual(-90, capacity: 0, steps: 0, right: both), -90)
+        let invalid = LineMarginVariation(amountSP: .min, stretch: true, shrink: true)
+        let margin = LineScoringMargin(leftSP: 0, rightSP: 0, rightVariation: invalid)
+        XCTAssertThrowsError(try TeXLineBreaker.firstPass([word], measureSP: 3000, scoringMargins: [margin]))
+        XCTAssertThrowsError(try HyphenatedLineScores([word], stretchSteps: 0, shrinkSteps: 0) { _ in
+            LineSpellingScore(margins: margin, capacity: nil)
+        })
+    }
+
     func testSpellingScoresCombineASuffixWholeMiddleWordsAndAPrefix() throws {
         let cut = LineSegment(widthSP: 2_000, hyphenWidthSP: 40, automaticHyphen: true)
         let last = LineSegment(widthSP: 2_000)

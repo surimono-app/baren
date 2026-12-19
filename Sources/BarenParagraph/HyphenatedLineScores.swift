@@ -2,14 +2,12 @@
 /// spelling can be a complete word, a prefix ending in a hyphen,
 /// a suffix or a slice between two successive line breaks.
 package struct LineSpellingScore: Sendable {
-    let left: Int64
-    let right: Int64
+    let margin: LineScoringMargin
     let stretch: Int64
     let shrink: Int64
 
     package init(margins: LineScoringMargin?, capacity: LineExpansionCapacity?) {
-        left = margins?.leftSP ?? 0
-        right = margins?.rightSP ?? 0
+        margin = margins ?? LineScoringMargin(leftSP: 0, rightSP: 0)
         stretch = capacity?.stretchSP ?? 0
         shrink = capacity?.shrinkSP ?? 0
     }
@@ -35,7 +33,6 @@ struct HyphenatedLineScores {
         }
         self.stretchSteps = stretchSteps
         self.shrinkSteps = shrinkSteps
-        let dimensions: ClosedRange<Int64> = -1_073_741_823...1_073_741_823
         var rows: [[LineSpellingScore]] = []
         var starts: [Int] = []
         var prefix = [LineExpansionCapacity(stretchSP: 0, shrinkSP: 0)]
@@ -52,10 +49,10 @@ struct HyphenatedLineScores {
                 for last in start...index {
                     try CompilationDeadline.check()
                     let value = try score(start..<(last + 1))
-                    guard dimensions.contains(value.left), dimensions.contains(value.right),
+                    guard value.margin.valid,
                           (0...1_073_741_823).contains(value.stretch), (0...1_073_741_823).contains(value.shrink),
                           stretchSteps > 0 || value.stretch == 0, shrinkSteps > 0 || value.shrink == 0,
-                          !items[start].discardableAtLineStart || (value.left == 0 && value.right == 0) else {
+                          !items[start].discardableAtLineStart || value.margin.neutral else {
                         throw ParagraphBreakError.inputOutsideProfile
                     }
                     row.append(value)
@@ -82,25 +79,27 @@ struct HyphenatedLineScores {
     func residual(_ shortfall: Int64, from start: Int, to end: Int, includeRight: Bool) -> Int64 {
         let first = rows[start]
         let lastStart = starts[end - 1]
-        let left: Int64, right: Int64, stretch: Int64, shrink: Int64
+        let left, right: LineScoringMargin
+        let stretch, shrink: Int64
         if lastStart <= start {
             let part = first[end - start - 1]
-            left = part.left
-            right = part.right
+            left = part.margin
+            right = part.margin
             stretch = part.stretch
             shrink = part.shrink
         } else {
             let suffix = first.last!
             let head = rows[lastStart][end - lastStart - 1]
             let middle = start + first.count
-            left = suffix.left
-            right = head.right
+            left = suffix.margin
+            right = head.margin
             stretch = suffix.stretch + prefix[lastStart].stretchSP - prefix[middle].stretchSP + head.stretch
             shrink = suffix.shrink + prefix[lastStart].shrinkSP - prefix[middle].shrinkSP + head.shrink
         }
-        let demand = shortfall + left + (includeRight ? right : 0)
+        let demand = shortfall + left.leftSP + (includeRight ? right.rightSP : 0)
         guard demand != 0 else { return 0 }
         return LineExpansionCapacity.residual(demand, capacity: demand > 0 ? stretch : shrink,
-                                              steps: demand > 0 ? stretchSteps : shrinkSteps)
+                                              steps: demand > 0 ? stretchSteps : shrinkSteps,
+                                              left: left.leftVariation, right: includeRight ? right.rightVariation : nil)
     }
 }
