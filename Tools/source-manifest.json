@@ -2584,8 +2584,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineWaitingFloats.swift",
-      "bytes": 22963,
-      "sha256": "3f4528180cedb6aa0a78b5b49928882e386c9285b546f58f9198fccc1667b3ca",
+      "bytes": 25692,
+      "sha256": "a40447a909ef8b388824fe698330357a39416bb4bf1803153fb58d5cb77348a7",
       "mode": "100644"
     },
     {
@@ -7216,8 +7216,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/LegacyClassFloatTests.swift",
-      "bytes": 48020,
-      "sha256": "d91b57f4f9e97f4af1f0be7f621e8da5eadfc45c4430d22167efb7d1f6692a57",
+      "bytes": 50246,
+      "sha256": "5212f5862237edb5b39a944b3d89cbc94db3866e6799ee7a36784c65efb26a02",
       "mode": "100644"
     },
     {

@@ -6,7 +6,14 @@ extension EngineJob {
             throw fail("Changed @resethfps in native float deferral is unsupported", at: source)
         }
         guard register.placement != register.deferredPlacement else { return }
-        for name in ["@latex@warning@no@line", "@latex@warning", "GenericWarning"] {
+        let direct = try hasKernelMeaning(controlToken("GenericWarning"), named: "GenericWarning")
+        let supported = try direct
+            ? hasKernelMeaning(controlToken("GenericWarning "), named: "GenericWarning ")
+            : hasAMSTextWarningWrapper()
+        guard supported else {
+            throw fail("Changed GenericWarning in native float deferral is unsupported", at: source)
+        }
+        for name in ["@latex@warning@no@line", "@latex@warning"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("Changed \(name) in native float deferral is unsupported", at: source)
             }
@@ -17,7 +24,45 @@ extension EngineJob {
         }
         try writeCount(register.number, value: register.deferredPlacement, global: true)
         let prefix = register.placement & 16 == 0 ? "!" : ""
-        messages.append("LaTeX Warning: `" + prefix + "h' float specifier changed to `" + prefix + "ht'")
+        let detail = "`" + prefix + "h' float specifier changed to `" + prefix + "ht'"
+        if direct {
+            messages.append("LaTeX Warning: " + detail)
+        } else {
+            // The amstext wrapper consults the live math-choice flag.
+            // Run the actual warning chain, including its protected worker.
+            let warning = [controlToken("@latex@warning@no@line")] + braceKeyArgument(symbolList(detail, source))
+            let index = messages.count
+            try scanArgument(warning) { try drainStandardOutputActions() }
+            // Keep the native warning format for the ordinary kernel write.
+            let line = "LaTeX Warning: " + detail
+            if messages.count == index + 1, messages[index] == "\n" + line + ".\n" {
+                messages[index] = line
+            }
+        }
+    }
+
+    private func hasAMSTextWarningWrapper() throws -> Bool {
+        guard let choice = primitiveName(controlToken("iffirstchoice@")),
+              choice == "iftrue" || choice == "iffalse",
+              primitiveName(controlToken("csname")) == "csname",
+              primitiveName(controlToken("endcsname")) == "endcsname",
+              primitiveName(controlToken("else")) == "else",
+              primitiveName(controlToken("fi")) == "fi" else { return false }
+        if choice == "iftrue" {
+            guard try hasKernelMeaning(controlToken("m@gobble"), named: "@empty"),
+                  try hasKernelMeaning(controlToken("protect"), named: "protect"),
+                  try hasKernelMeaning(controlToken("GenericWarning "), named: "GenericWarning ") else { return false }
+        } else {
+            guard try hasKernelMeaning(controlToken("m@gobble4"), named: "@gobblefour") else { return false }
+        }
+        let command = controlToken("GenericWarning")
+        var body = [controlToken("csname")]
+        body += "m@gobble".unicodeScalars.map { TeXToken(symbol: .character($0, 11), point: point) }
+        body += [controlToken("iffirstchoice@"), controlToken("else"),
+                 TeXToken(symbol: .character("4", 12), point: point), controlToken("fi"),
+                 controlToken("endcsname"), controlToken("protect"), controlToken("GenericWarning ")]
+        let expected = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil))
+        return sameMeaning(getMeaning(command), expected, leftSymbol: command.symbol, rightSymbol: command.symbol)
     }
 
     // These are copies for the output program, not a second schedule for
