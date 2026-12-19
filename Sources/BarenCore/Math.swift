@@ -212,6 +212,8 @@ struct InlineMathEdges: Sendable {
         guard !items.isEmpty else { return nil }
         var row = Self()
         for (index, item) in items.enumerated() {
+            // An internal space changes width, but neither exposed edge.
+            if case .space = item, index > 0, index + 1 < items.count { continue }
             guard row.append(item, first: index == 0) else { return nil }
         }
         return row
@@ -281,6 +283,20 @@ final class InlineMathBreaks {
     var hasNucleus = false
     var singleCharacter = false
     var marginEdges: InlineMathEdges? = InlineMathEdges()
+    private var pendingSpace = false
+
+    func noteSpace() {
+        if hasNucleus { pendingSpace = true }
+        else { marginEdges = nil }
+    }
+
+    func appendNucleus(_ item: MathItem) {
+        // A second nucleus proves that the preceding space was internal.
+        // Never restore an edge invalidated by a different node.
+        pendingSpace = false
+        if marginEdges?.append(item, first: !hasNucleus) == false { marginEdges = nil }
+        hasNucleus = true
+    }
 
     func collectLeading(_ glue: TeXGlue) -> Bool {
         if hasNucleus { return false }
@@ -290,8 +306,9 @@ final class InlineMathBreaks {
 
     func finish(_ box: MathBox, penalty: Int64?, discretionary: DiscretionaryLists? = nil) {
         segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus,
-                                        singleCharacter: singleCharacter, marginEdges: marginEdges,
+                                        singleCharacter: singleCharacter, marginEdges: pendingSpace ? nil : marginEdges,
                                         penalty: penalty, discretionary: discretionary))
+        pendingSpace = false
         marginEdges = InlineMathEdges()
         leading = []
         hasNucleus = false

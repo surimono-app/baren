@@ -78,6 +78,39 @@ final class MathMarginPackageTests: XCTestCase {
         XCTAssertFalse(accepts([symbol], .automatic))
     }
 
+    func testInternalSpaceKeepsTheTwoExposedCharacters() throws {
+        try check(#"$1\,2$ A."#, offsets: [-78643, 358262, 2383324, 2828970])
+        try check(#"A $1\!2$"#, offsets: [-81920, 2481625, 2700082])
+        try check(#"$1\,\,2$ A."#, offsets: [-78643, 467486, 2383324, 2828970])
+        try check(#"A $1_{m\,2}$"#, offsets: [-81920, 1877146, 2204827, 2759383])
+        try check(#"A $\pi_{m\,h}=2$"#, offsets: [-81920, 558556, 932129, 1486685, 2008316, 2700082])
+        try check(#"A $1\quad 2$"#, offsets: [-81920, 1717040, 2700082])
+        // The surrounding line adjusts explicit math glue. An infinite
+        // stretch absorbs all the shortfall before any font expansion.
+        try check(#"A $1\;2$ B."#, offsets: [-81920, 919025, 1499985, 2383324, 2828970])
+        try check(#"A $1\hskip0pt plus1fil 2$ B."#, offsets: [-81920, 551596, 1871414, 2395703, 2832611])
+        try check(#"A $1\mskip3mu plus4mu minus1mu 2$"#, offsets: [-81920, 2029714, 2700082])
+    }
+
+    func testUnconfirmedSpaceIsLocalToOneMathSegment() {
+        let symbol = MathItem.symbol(MathSymbol(code: 49, text: "1"))
+        let space = MathItem.space(.fixed(7))
+        let breaks = InlineMathBreaks()
+        breaks.appendNucleus(symbol)
+        breaks.noteSpace()
+        breaks.finish(MathBox(), penalty: 500)
+        breaks.appendNucleus(symbol)
+        breaks.finish(MathBox(), penalty: 500)
+        breaks.noteSpace()
+        breaks.appendNucleus(symbol)
+        breaks.finish(MathBox(), penalty: nil)
+        XCTAssertEqual(breaks.segments.map { $0.marginEdges != nil }, [false, true, false])
+        var row = InlineMathEdges()
+        XCTAssertFalse(row.append(.group([symbol, space]), first: true))
+        XCTAssertFalse(row.append(.group([space, symbol]), first: true))
+        XCTAssertFalse(row.append(.group([symbol, .penalty(0), space, symbol]), first: true))
+    }
+
     func testEveryBranchMustCertifyASingleFixedGlyph() {
         func accepts(_ item: MathItem) -> Bool {
             var edge = InlineMathEdges()
