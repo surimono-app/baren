@@ -19,20 +19,24 @@ struct StockT1Metric {
         PSNFSSPalatinoFace.pplr8t.rawValue, PSNFSSPalatinoFace.pplrc8t.rawValue, PSNFSSPalatinoFace.pplb8t.rawValue
     ]
 
+    // An edge metric alone does not establish that the glyphs can expand.
+    private static let expandableEC = ["ecrm", "ecsl", "ecbx", "ecti", "ecbi"]
+
     static func supportsExpansion(_ name: String) -> Bool {
-        (name.hasPrefix("ec") || expandableVirtual.contains(name)) && faces[name] != nil
+        (expandableEC.contains(where: name.hasPrefix) || expandableVirtual.contains(name)) && faces[name] != nil
     }
 
     static let faces: [String: Self] = {
         var result = [
             timesRoman: Self(path: "fonts/tfm/adobe/times/ptmr8t.tfm", bytes: PackageResources.ptmr8t_tfm),
             PSNFSSTimesFace.ptmrc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmrc8t.tfm", bytes: PackageResources.ptmrc8t_tfm),
+            PSNFSSCourierFace.pcrr8t.rawValue: Self(path: "fonts/tfm/adobe/courier/pcrr8t.tfm", bytes: PackageResources.pcrr8t_tfm),
             PSNFSSTimesFace.ptmb8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmb8t.tfm", bytes: PackageResources.ptmb8t_tfm),
             PSNFSSPalatinoFace.pplb8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplb8t.tfm", bytes: PackageResources.pplb8t_tfm),
             PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm),
             PSNFSSPalatinoFace.pplrc8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplrc8t.tfm", bytes: PackageResources.pplrc8t_tfm)
         ]
-        let prefixes = ["ecrm", "ecsl", "ecbx", "ecti", "ecbi"]
+        let prefixes = expandableEC + ["ectt"]
         for (name, bytes) in ECTextFonts.sources where prefixes.contains(where: name.hasPrefix) {
             result[name] = Self(path: "fonts/tfm/jknappen/ec/" + name + ".tfm", bytes: bytes)
         }

@@ -789,6 +789,9 @@ final class MarginProtrusionTests: XCTestCase {
     func testAdditionalT1EdgesUseTheActualQuadAtEachDesignSize() throws {
         // First A in latex's DVI relative to a neutral A (8799519 sp).
         let cases: [(String, String, Int, Int64)] = [
+            ("ectt0800", "8", 125, 8729904), ("ectt1000", "10", 125, 8713524),
+            ("ectt1095", "10.95", 125, 8706812), ("ectt3583", "35.83", 125, 8513767),
+            ("pcrr8t", "10", 125, 8717599),
             ("ptmb8t", "10", 125, 8717599), ("pplb8t", "10", 125, 8717599),
             ("ptmrc8t", "10", 175, 8684831), ("pplr8t", "10", 175, 8684831),
             ("ecrm0500", "5", -100, 8844109), ("ecrm1095", "10.95", 225, 8638971),
@@ -834,8 +837,20 @@ final class MarginProtrusionTests: XCTestCase {
         XCTAssertEqual(StockT1Metric.faces["pplrc8t"]?.path, "fonts/tfm/adobe/palatino/pplrc8t.tfm")
     }
 
+    func testTypewriterEdgeMetricsDoNotAuthorizeExpansion() throws {
+        for size in "0800 0900 1000 1095 1200 1440 1728 2074 2488 2986 3583".split(separator: " ") {
+            let name = "ectt" + String(size)
+            XCTAssertEqual(StockT1Metric.faces[name]?.path, "fonts/tfm/jknappen/ec/" + name + ".tfm")
+            XCTAssertFalse(StockT1Metric.supportsExpansion(name))
+        }
+        XCTAssertNil(StockT1Metric.faces["ectt0500"])
+        XCTAssertEqual(StockT1Metric.faces["pcrr8t"]?.path, "fonts/tfm/adobe/courier/pcrr8t.tfm")
+        XCTAssertFalse(StockT1Metric.supportsExpansion("pcrr8t"))
+    }
+
     func testT1EdgesRejectOtherShapesAtTheSameSize() throws {
         for (name, wrong) in [
+            ("pcrr8t", PackageResources.ptmr8t_tfm), ("ectt1000", PackageResources.ecrm1000_tfm),
             ("ptmb8t", PackageResources.ptmr8t_tfm), ("pplb8t", PackageResources.pplr8t_tfm),
             ("pplrc8t", PackageResources.pplr8t_tfm), ("ecsl1000", PackageResources.ecrm1000_tfm),
             ("ecbx1000", PackageResources.ecrm1000_tfm), ("ecti1000", PackageResources.ecsl1000_tfm),
