@@ -1888,7 +1888,7 @@ final class EngineJob {
         }
     }
 
-    func getMeaning(_ t: TeXToken) -> TeXMeaning? {
+    func getMeaning(_ t: TeXToken, skipped: Bool = false) -> TeXMeaning? {
         if t.alignmentEnd { return nil }
         if t.frozenRelax { return .alias(.control("relax")) }
         if case .character = t.symbol { return nil }
@@ -1898,7 +1898,7 @@ final class EngineJob {
         if t.symbol.observesLastPage {
             refs.observedLastPage = true
         }
-        if let definition = state.definitions[t.symbol] { return definition }
+        if let definition = state.definitions.lookup(t.symbol, skipped: skipped) { return definition }
         return hidesImplicitLink(t.symbol) ? .undefined : nil
     }
 
@@ -2444,11 +2444,12 @@ final class EngineJob {
             // control sequences (including live aliases) for the branch probe.
             if let frame = frames.last, try takeLiteralASCII(frame, append: { _, _ in }) { continue }
             let t = try take("end of conditional from " + branchOrigin.file + ":" + String(branchOrigin.line))
-            if let name = primitiveName(t), conditionalCode(name) != nil {
+            let name = primitiveName(t, skipped: true)
+            if let name, conditionalCode(name) != nil {
                 nesting += 1
                 continue
             }
-            switch primitiveName(t) {
+            switch name {
             case "or" where nesting == 0 && remaining > 0:
                 remaining -= 1
                 if remaining == 0 { return }

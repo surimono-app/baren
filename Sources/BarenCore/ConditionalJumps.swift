@@ -139,7 +139,7 @@ extension EngineJob {
             try JobDeadline.check()
             try spend()
             if let probe = state.definitions.pickupProbe {
-                for i in start..<(start + jump.count) { probe.read(frame.token(at: i).symbol) }
+                for i in start..<(start + jump.count) { probe.read(frame.token(at: i).symbol, skipped: true) }
             }
             frame.cursor += jump.count
             point = frame.token(at: frame.cursor - 1).point

@@ -16,11 +16,13 @@ struct TeXDefinitions {
         key.hashValue & (bucketCount - 1)
     }
 
+    func lookup(_ key: TeXSymbol, skipped: Bool) -> TeXMeaning? {
+        pickupProbe?.read(key, skipped: skipped)
+        return buckets[Self.bucket(key)][key]
+    }
+
     subscript(key: TeXSymbol) -> TeXMeaning? {
-        get {
-            pickupProbe?.read(key)
-            return buckets[Self.bucket(key)][key]
-        }
+        get { lookup(key, skipped: false) }
         set {
             pickupProbe?.write(key)
             if checkedPickupInputs?.symbols.contains(key) == true { checkedPickupInputs = nil }
