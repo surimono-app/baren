@@ -2014,6 +2014,11 @@ final class EngineJob {
             try push(symbolList(name == "ptexrevision" ? ".1" : ".30", p)); return true
         case "pdftexrevision" where engineProfile.usesPDFTeXPrimitives:
             try push(symbolList("26", p)); return true
+        case "pdftexbanner" where engineProfile.usesPDFTeXPrimitives:
+            // The same frozen format identity as pdftexversion/revision.
+            // Expand to character tokens, independent of host OS and locale.
+            let banner = "This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) kpathsea version 6.4.0/dev"
+            try push(symbolList(banner, p)); return true
         case "eTeXrevision":
             try push(symbolList(".6", p)); return true
         case "jobname":
