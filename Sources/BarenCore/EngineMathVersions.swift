@@ -236,15 +236,15 @@ extension EngineJob {
         let limit: Int64 = engineProfile.isJapanese ? 256 : 16
         let temporary = !document || Int64(next) >= limit - state.counts[local, default: 0]
         if let pickup {
-            guard !temporary, version == "normal", name == "mathbf",
-                  mathFonts.alphabets.faces[name]?[version] == "OT1/cmr/bx/n",
+            guard !temporary, version == "normal", let face = Self.normalPickupAlphabets[name],
+                  mathFonts.alphabets.faces[name]?[version] == face,
                   mathFonts.installed.program?.entries.contains(where: { entry in
                       if case .alphabet(let value) = entry.selector {
-                          return value == name && entry.face == "OT1/cmr/bx/n"
+                          return value == name && entry.face == face
                       }
                       return false
                   }) == true else { throw fail("Unsupported alphabet during NFSS pickup: " + name) }
-            try executeBoldAlphabetPickup(pickup, family: next)
+            try executeAlphabetPickup(pickup, family: next, face: face)
             guard state.counts[register, default: 0] == Int64(next), mathFonts.installed.name == version,
                   state.mathVersion == version, try versionCounter(version) == register else {
                 throw fail("Changed math alphabet allocation during NFSS pickup")
