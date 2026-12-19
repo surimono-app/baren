@@ -42,7 +42,7 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if name == "fontcharwd" || name == "pdfprotrudechars" || name == "pdfadjustspacing"
-            || name == "efcode" || FontProtrusionCode.primitives.contains(name) {
+            || name == "efcode" || name == "pdffontexpand" || FontProtrusionCode.primitives.contains(name) {
             return supportsFontCharacterWidth
         }
         if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
@@ -1042,6 +1042,7 @@ extension EngineJob {
             emit(.setSpaceFactor(value, t.point))
         case "lpcode", "rpcode": try assignProtrusionCode(name)
         case "efcode": try assignExpansionCode()
+        case "pdffontexpand": try declareFontExpansion()
         case "hyphenchar": try assignBodyFontHyphenCharacter()
         case "fontdimen":
             let (number, font) = try textFontParameter(deferBranchAt: nil)

@@ -28,7 +28,7 @@ extension EngineJob {
         numexpr omit openin openout or outer output over overfullrule overline overwithdelims par
         parfillskip parindent parshape parshapedimen parshapeindent parshapelength parskip
         outputpenalty maxdeadcycles deadcycles lastpenalty pagegoal pagetotal pageshrink pdfcreationdate pdffilemoddate pdffilesize
-        pdfglyphtounicode pdftexversion pdftexrevision pdfstrcmp pdfmatch pdflastmatch pdfoutput pdfprotrudechars pdfadjustspacing efcode lpcode
+        pdfglyphtounicode pdftexversion pdftexrevision pdfstrcmp pdfmatch pdflastmatch pdfoutput pdfprotrudechars pdfadjustspacing efcode pdffontexpand lpcode
         rpcode pdfpageheight pdfpagewidth pdfsavepos pdflastxpos pdflastypos penalty postdisplaypenalty predisplaypenalty pretolerance
         prevdepth prevgraf protected radical raise read readline relax relpenalty right righthyphenmin
         rightskip romannumeral savingvdiscards pagediscards splitdiscards scantokens scriptfont scriptscriptfont scriptscriptstyle scriptspace

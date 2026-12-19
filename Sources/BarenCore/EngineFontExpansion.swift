@@ -30,3 +30,45 @@ extension EngineJob {
         }
     }
 }
+
+struct FontExpansion: Equatable, Sendable {
+    let stretch: Int
+    let shrink: Int
+    let step: Int
+}
+
+extension EngineJob {
+    // A declaration is global. A saved positive level would become active
+    // when a group closes even if the current value were zero.
+    func requireInactiveExpansion() throws {
+        guard state.paragraph.expansionLevel <= 0,
+              !saved.contains(where: { $0.paragraph.expansionLevel > 0 }) else {
+            throw fail("Active font expansion is unsupported")
+        }
+    }
+
+    // This is a pdfTeX extension command, not an assignment. In particular
+    // it must leave a pending \afterassignment token alone.
+    func declareFontExpansion() throws {
+        guard supportsFontCharacterWidth else { throw fail("Font expansion requires a pdfTeX font profile") }
+        let font = try physicalFontOperand("Font expansion", depth: nil)
+        guard font.name != "nullfont" else { throw fail("Invalid font identifier for expansion") }
+        let key = FontInstance(name: font.name, size: font.size)
+        try scanOptionalEquals()
+        let stretch = min(1000, max(0, try integer()))
+        let shrink = min(500, max(0, try integer()))
+        let step = min(100, max(0, try integer()))
+        guard step > 0 else { throw fail("Invalid font expansion step") }
+        let spec = FontExpansion(stretch: stretch - stretch % step, shrink: shrink - shrink % step, step: step)
+        guard spec.stretch + spec.shrink > 0 else { throw fail("Invalid font expansion limits") }
+        guard try glueKeyword("autoexpand") else { throw fail("Pre-expanded font instances are unsupported") }
+        if let token = try nextExpanded(), token.symbol.category != 10 { try putBackExpanded([token]) }
+        try requireInactiveExpansion()
+        if let prior = expansionFonts[key] {
+            guard prior == spec else { throw fail("Conflicting expansion settings for the same font") }
+            return
+        }
+        guard expansionFonts.count < 4096 else { throw fail("Too many expanded fonts") }
+        expansionFonts[key] = spec
+    }
+}

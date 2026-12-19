@@ -422,6 +422,7 @@ extension EngineJob {
             return true
         default: break
         }
+        if name == "pdffontexpand" && supportsFontCharacterWidth { return true }
         if assignmentCommand(name).usesDispatcher(in: .verticalBox) { return true }
         switch name {
         // A class can capture the kernel's post-clearpage auxiliary group

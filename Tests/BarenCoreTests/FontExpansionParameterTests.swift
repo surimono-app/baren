@@ -54,9 +54,50 @@ final class FontExpansionParameterTests: XCTestCase {
     }
 
     func testExpansionPrimitivesAreProfileSpecific() throws {
-        let source = #"\ifdefined\pdfadjustspacing\bad\fi\ifdefined\efcode\bad\fi X\bye"#
+        let source = #"\ifdefined\pdfadjustspacing\bad\fi\ifdefined\efcode\bad\fi\ifdefined\pdffontexpand\bad\fi X\bye"#
         _ = try compile(source, .pTeX)
         _ = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
                               fontProfile: .bundled, engineProfile: .pdfTeX)
+    }
+
+    func testAutoexpandUsesFontIdentityAndDoesNotCompleteAnAssignment() throws {
+        for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+            let document = try compile(#"""
+            \font\A=cmr10 \font\alias=cmr10 \font\B=cmr10 at 11pt
+            \let\expandfont\pdffontexpand
+            \def\observe{\typeout{C\number\count105}}
+            \count105=3\relax\afterassignment\observe
+            \expandfont\A=41 49 10 AuToExPaNd\relax\count105=9\relax
+            \setbox0=\vbox{\pdffontexpand\alias 40 40 10 autoexpand\relax}
+            \font\C=cmr10 at 12pt
+            \pdffontexpand\C 5 20 10 autoexpand\relax
+            \pdffontexpand\C 0 20 10 autoexpand\relax
+            \pdffontexpand\B 1200 901 121 autoexpand\relax
+            \pdffontexpand\B 1000 500 100 autoexpand\relax
+            \ifpdfprimitive\pdffontexpand\else\bad\fi X\bye
+            """#, mode)
+            XCTAssertEqual(document.messages, ["C9"])
+        }
+    }
+
+    func testAutoexpandRejectsConflictsAndUnimplementedUse() throws {
+        for (body, reason) in [
+            (#"\pdffontexpand\nullfont 40 40 10 autoexpand"#, "Invalid font identifier"),
+            (#"\pdffontexpand\A 40 40 0 autoexpand"#, "step"),
+            (#"\pdffontexpand\A -5 9 10 autoexpand"#, "limits"),
+            (#"\pdffontexpand\A 5 5 10 autoexpand"#, "limits"),
+            (#"\global\setup"#, "global prefix"),
+            (#"\let\e\pdffontexpand\setbox0=\vbox{\e\A 40 40 10 autoexpand}\pdffontexpand\A 30 30 10 autoexpand"#, "Conflicting"),
+            (#"\pdffontexpand\A 40 40 10 \relax"#, "Pre-expanded"),
+            (#"{\setup\relax}\pdffontexpand\font 40 30 10 autoexpand"#, "Conflicting"),
+            (#"\pdfadjustspacing=2\relax\setup"#, "Active font expansion"),
+            (#"\setup\relax\pdfadjustspacing=1"#, "Active font expansion"),
+            (#"\pdfadjustspacing=1\relax{\pdfadjustspacing=0\relax\setup\relax}"#, "Active font expansion")
+        ] {
+            let source = #"\font\A=cmr10 \A\def\setup{\pdffontexpand\A 40 40 10 autoexpand}"#
+            XCTAssertThrowsError(try compile(source + body + #"\relax X\bye"#)) { error in
+                XCTAssertTrue(String(describing: error).contains(reason), "\(body) \(error)")
+            }
+        }
     }
 }
