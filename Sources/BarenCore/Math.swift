@@ -182,31 +182,49 @@ public struct MathParameters: Equatable, Sendable {
     public static let standard = Self()
 }
 
-// pdfTeX descends into a single script's horizontal box. A simultaneous
-// superscript and subscript end in a vertical box, which stops the search
-// even though its last painted glyph belongs to the subscript.
-enum InlineMathEdges: Sendable {
-    case characters, stackedScripts
+// Search the TeX node tree before flattening it into paint order.
+// A horizontal box exposes its children. A vertical box (including
+// stacked scripts, the fraction stack or a radical's overbar) does not.
+struct InlineMathEdges: Sendable {
+    private(set) var left = true
+    private(set) var right = true
 
-    private static func charactersOnly(_ item: MathItem) -> Bool {
-        switch item {
-        case .glyph, .symbol: return true
-        // Class overrides like mathrel preserve the nucleus. Large
-        // operators and operatorNucleus (including limits) are separate.
-        case .classed(_, let body): return charactersOnly(body)
-        case .group(let list): return !list.isEmpty && list.allSatisfy(charactersOnly)
-        default: return false
-        }
+    mutating func append(_ atom: MathItem, first: Bool) -> Bool {
+        guard let child = Self.edges(of: atom) else { return false }
+        if first { left = child.left }
+        right = child.right
+        return true
     }
 
-    init?(atom: MathItem) {
-        if case .scripts(let base, let upper, let lower) = atom {
-            guard Self.charactersOnly(base),
-                  upper.map(Self.charactersOnly) != false, lower.map(Self.charactersOnly) != false else { return nil }
-            self = upper != nil && lower != nil ? .stackedScripts : .characters
-        } else if Self.charactersOnly(atom) {
-            self = .characters
-        } else { return nil }
+    private static func edges(of atom: MathItem) -> Self? {
+        switch atom {
+        case .glyph, .symbol: return Self()
+        case .classed(_, let body): return edges(of: body)
+        case .group(let items):
+            guard !items.isEmpty else { return nil }
+            var row = Self()
+            for (index, item) in items.enumerated() {
+                guard row.append(item, first: index == 0) else { return nil }
+            }
+            return row
+        case .scripts(let base, let upper, let lower):
+            guard let nucleus = edges(of: base), let single = upper ?? lower else { return nil }
+            if upper != nil && lower != nil {
+                return Self(left: nucleus.left, right: false)
+            }
+            guard let script = edges(of: single) else { return nil }
+            return Self(left: nucleus.left, right: script.right)
+        case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
+            return Self(left: false, right: false)
+        case .bar:
+            return Self(left: false, right: false)
+        case .radical(let sign, nil, _) where sign.value == MathDelimiterCode.squareRoot.value:
+            // Use the actual sign on the left. A multi-piece sign is
+            // assembled vertically from extension glyphs, for which no
+            // protrusion codes are admitted. The overbar blocks the right.
+            return Self(left: true, right: false)
+        default: return nil
+        }
     }
 }
 
@@ -228,7 +246,7 @@ final class InlineMathBreaks {
     private var leading: [TeXGlue] = []
     var hasNucleus = false
     var singleCharacter = false
-    var marginEdges: InlineMathEdges? = .characters
+    var marginEdges: InlineMathEdges? = InlineMathEdges()
 
     func collectLeading(_ glue: TeXGlue) -> Bool {
         if hasNucleus { return false }
@@ -240,7 +258,7 @@ final class InlineMathBreaks {
         segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus,
                                         singleCharacter: singleCharacter, marginEdges: marginEdges,
                                         penalty: penalty, discretionary: discretionary))
-        marginEdges = .characters
+        marginEdges = InlineMathEdges()
         leading = []
         hasNucleus = false
     }

@@ -246,8 +246,9 @@ struct RomanParagraphMargins {
                 }
                 return FontProtrusionCode.amount(quad: quad, code: code)
             }
-            let right = after && fragment.inlineMathEdges != .stackedScripts
-            return try LineScoringMargin(leftSP: before ? amount(box.runs.first, right: false) : 0,
+            let left = before && fragment.inlineMathEdges?.left != false
+            let right = after && fragment.inlineMathEdges?.right != false
+            return try LineScoringMargin(leftSP: left ? amount(box.runs.first, right: false) : 0,
                                          rightSP: right ? amount(box.runs.last, right: true) : 0)
         }
         let font = try StockTextFace.select(fragment.font, at: fragment.size)
