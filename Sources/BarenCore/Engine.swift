@@ -1315,7 +1315,7 @@ final class EngineJob {
                 // The inner case command determines the mapping inside its own argument.
             } else if use != .ordinary, case .macro(let macro)? = getMeaning(t), macro.isProtected {
                 // An e-TeX protected control survives an expanded replacement or write.
-            } else if try expandOne(t) { continue }
+            } else if try expandOne(t, listUse: use) { continue }
             if !t.protected && !isDefined(t.symbol) { throw fail("Undefined control sequence " + t.symbol.notation) }
             if balanced {
                 if t.symbol.category == 1 { nesting += 1 }
@@ -1749,7 +1749,8 @@ final class EngineJob {
         return hidesImplicitLink(t.symbol) ? .undefined : nil
     }
 
-    func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false) throws -> Bool {
+    func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false,
+                   listUse: ExpandedListUse? = nil) throws -> Bool {
         if t.protected || t.frozenRelax || t.alignmentEnd { return false }
         if case .character = t.symbol { return false }
         guard canNestExpansion() else { throw fail("Expansion nesting limit exceeded") }
@@ -1790,17 +1791,18 @@ final class EngineJob {
                 try recover(fail("Undefined control sequence " + t.symbol.notation))
                 return true
             case .alias(let original):
-                return try expandPrimitive(original, at: t.point, deferBranchAt: depth, input: t.symbol)
+                return try expandPrimitive(original, at: t.point, deferBranchAt: depth, listUse: listUse, input: t.symbol)
             }
         }
-        if try expandPrimitive(t.symbol, at: t.point, deferBranchAt: depth) { return true }
+        if try expandPrimitive(t.symbol, at: t.point, deferBranchAt: depth, listUse: listUse) { return true }
         if interaction != nil, t.symbol != .loaderBoundary, !isDefined(t.symbol) {
             try recover(fail("Undefined control sequence " + t.symbol.notation))
             return true
         }
         return false
     }
-    func expandPrimitive(_ symbol: TeXSymbol, at p: SourcePoint, deferBranchAt depth: Int?, input: TeXSymbol? = nil) throws -> Bool {
+    func expandPrimitive(_ symbol: TeXSymbol, at p: SourcePoint, deferBranchAt depth: Int?,
+                         listUse: ExpandedListUse?, input: TeXSymbol? = nil) throws -> Bool {
         guard let name = symbol.name else { return false }
         // A conditional can be waiting for a number while an inner \number
         // or \the expands. Leave its delimiter on the input until that
@@ -1911,7 +1913,7 @@ final class EngineJob {
                 throw fail("Unsupported text case conversion: " + mode)
             }
             let tokens = try expandList(argument(), use: .caseConversion)
-            if !tokens.isEmpty { try observeLaTeXCaseConversionForT1(at: p) }
+            try observeLaTeXCaseConversionForT1(tokens, at: p)
             try pushExpansion(casedHeadTokens(tokens, uppercase: mode.hasPrefix("upper")))
             return true
         case "tabular", "endtabular":
@@ -2116,8 +2118,20 @@ final class EngineJob {
             try push([key]); return true
         case "MakeUppercase", "MakeLowercase":
             let tokens = try expandList(argument(), use: .caseConversion)
-            if !tokens.isEmpty { try observeLaTeXCaseConversionForT1(at: p) }
-            try pushExpansion(casedHeadTokens(tokens, uppercase: name == "MakeUppercase")); return true
+            try observeLaTeXCaseConversionForT1(tokens, at: p)
+            let converted = casedHeadTokens(tokens, uppercase: name == "MakeUppercase")
+            // The kernel wraps the converted text in a group. Preserve both
+            // shaping boundaries even through a number scanner or an edef.
+            // String and diagnostic consumers must not acquire literal braces.
+            switch listUse {
+            case nil, .macroReplacement, .expandedText:
+                let open = TeXToken(symbol: .character("{", 1), point: p)
+                let close = TeXToken(symbol: .character("}", 2), point: p)
+                try pushExpansion([open] + converted + [close])
+            case .ordinary, .diagnostic, .caseConversion:
+                try pushExpansion(converted)
+            }
+            return true
         case "unless":
             let token = try take("conditional after unless")
             guard let test = primitiveName(token), test != "ifcase", let type = conditionalCode(test) else {
