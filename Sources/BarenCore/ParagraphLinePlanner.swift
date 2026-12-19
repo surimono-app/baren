@@ -69,7 +69,10 @@ struct ParagraphLinePlanner {
                                               firstLaTeXCaseConversionForTimes: protrusion?.firstLaTeXCaseConversionForTimes,
                                               observeActiveTimesProtrusionEdge: protrusion?.observeActiveTimesProtrusionEdge)
             let selection = try roman.arrange(using: breaker, measure: measure, precedingLines: precedingLines,
-                                              expansion: expansion)
+                                              expansion: expansion) { original in
+                let split = try hyphenator.splitting(original, pass: .withPatterns, parameters: parameters, textFaces: textFaces)
+                return split.count == original.count && !split.contains(where: \.isAutomaticHyphen)
+            }
             adjusted = selection.breaks
             margins = try expansion?.apply(to: &words, lines: selection.breaks.lines,
                                            packing: selection.packing) ?? selection.packing

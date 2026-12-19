@@ -414,6 +414,21 @@ public enum TeXLineBreaker {
                   trace: trace, scoringMargins: scoringMargins)
     }
 
+    /// Second and emergency passes with exactly the original segments.
+    /// The caller must establish that hyphenation creates no new breaks.
+    package static func laterPasses(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
+                                    expansion: [LineExpansionCapacity]?, stretchSteps: Int64, shrinkSteps: Int64,
+                                    scoringMargins: [LineScoringMargin]?) throws -> ParagraphBreaks {
+        var later = settings
+        later.pretolerance = -1
+        let scores = try expansion.map { try ExpansionScores(items, $0, stretchSteps: stretchSteps, shrinkSteps: shrinkSteps) }
+        guard let result = try solve(items, measureSP: measureSP, settings: later, firstPassOnly: false,
+                                     trace: nil, scoringMargins: scoringMargins, expansion: scores) else {
+            throw ParagraphBreakError.noFinalBreak
+        }
+        return result
+    }
+
     private static func solve(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
                               firstPassOnly: Bool, trace: ((LineBreakCandidate) -> Void)?,
                               scoringMargins: [LineScoringMargin]? = nil,
@@ -434,7 +449,7 @@ public enum TeXLineBreaker {
                settings.adjacentDemerits, settings.doubleHyphenDemerits, settings.finalHyphenDemerits].allSatisfy(integers.contains)
         else { throw ParagraphBreakError.inputOutsideProfile }
         if let margins = scoringMargins {
-            guard firstPassOnly, settings.shape.isEmpty, settings.hangingIndentSP == 0, settings.looseness == 0,
+            guard settings.shape.isEmpty, settings.looseness == 0,
                   items[0].leading == TeXGlue() else { throw ParagraphBreakError.inputOutsideProfile }
             for (item, margin) in zip(items, margins) {
                 try CompilationDeadline.check()

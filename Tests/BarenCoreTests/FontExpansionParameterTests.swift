@@ -118,6 +118,73 @@ final class FontExpansionParameterTests: XCTestCase {
         }
     }
 
+    // Positions relative to the first glyph of the first line in pdfTeX
+    // 1.40.26 DVI. The two narrow lines change with the sign of hangafter.
+    func testLaterPassesKeepBothHangingMeasuresAndPhysicalRates() throws {
+        for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+            let source = #"""
+            \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+            \efcode\F65=1000\pdfadjustspacing=2 \pdfprotrudechars=2
+            \lpcode\F65=40\rpcode\F65=60
+            \hsize=1200334sp \parindent=0pt \spaceskip=3pt plus 4000sp minus 4000sp
+            \tolerance=10000 \pretolerance=100 \parfillskip=0pt plus 1fil
+            """#
+            let body = #"\relax\noindent A A A A A A A\par\bye"#
+            let doc = try compile(source + #"\hangindent=1pt\hangafter=2"# + body, mode)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.horizontalPermille), [1020, 1020, 1020, 1020, 1020, 1020, nil])
+            let first = try XCTUnwrap(runs.first)
+            XCTAssertEqual(runs.map { $0.xSP - first.xSP }, [0, 764_519, 0, 764_519, 65_536, 764_519, 65_536])
+            XCTAssertEqual(Set(runs.map(\.ySP)).count, 4)
+
+            let reverse = try compile(source + #"\pdfprotrudechars=0 \hsize=1249486sp \hangindent=-1pt\hangafter=-2"# + body, mode)
+            let reversed = reverse.pages.flatMap(\.runs)
+            XCTAssertEqual(reversed.map(\.horizontalPermille), [1004, 1004, 1004, 1004, 1020, 1020, nil])
+            let start = try XCTUnwrap(reversed.first)
+            XCTAssertEqual(reversed.map { $0.xSP - start.xSP }, [0, 690_463, 0, 690_463, 0, 748_135, 0])
+        }
+    }
+
+    func testProtrusionWithoutExpansionUsesTheHangingMeasure() throws {
+        let doc = try compile(#"""
+        \font\F=cmr10 \F\pdfadjustspacing=0 \pdfprotrudechars=2
+        \lpcode\F65=40\rpcode\F65=60
+        \hsize=1462478sp \parindent=0pt \spaceskip=3pt plus3pt minus1pt
+        \pretolerance=10000 \hangindent=5pt\hangafter=1
+        \noindent A A A A A A A A A\par\bye
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        let first = try XCTUnwrap(runs.first)
+        XCTAssertTrue(runs.allSatisfy { $0.horizontalPermille == nil })
+        XCTAssertEqual(runs.map { $0.xSP - first.xSP },
+                       [0, 1_036_493, 327_680, 1_036_493, 327_680, 1_036_493, 327_680, 1_036_493, 327_680])
+    }
+
+    func testEmergencyOverfullWordKeepsItsExpandedPositions() throws {
+        let doc = try compile(#"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \efcode\F65=1000 \pdfadjustspacing=2 \pdfprotrudechars=2
+        \lpcode\F65=40\rpcode\F65=60
+        \hsize=475136sp \pretolerance=-1 \tolerance=100 \emergencystretch=2pt
+        \noindent AAAA\par\bye
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        let first = try XCTUnwrap(runs.first)
+        XCTAssertEqual(runs.map(\.horizontalPermille), [980, 980, 980, 980])
+        XCTAssertEqual(runs.map { $0.xSP - first.xSP }, [0, 481_691, 963_382, 1_445_073])
+    }
+
+    func testAdditionalHyphenationCannotReuseUnsplitCapacities() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \pdfadjustspacing=2 \pretolerance=-1 \hsize=36pt
+        \hyphenation{abc-def-ghi-jkl}
+        \noindent A abcdefghijkl A\par\bye
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("additional hyphenation points"), "\(error)")
+        }
+    }
+
     func testOutputCannotChangePassiveFontPropertiesWithoutAnEvent() throws {
         for declaration in [false, true] {
             let job = EngineJob(project: .memory([:]), fontProfile: .computerModern, engineProfile: .pdfTeX)

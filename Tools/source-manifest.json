@@ -3292,8 +3292,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphLinePlanner.swift",
-      "bytes": 5985,
-      "sha256": "ff21eed33e47bb7a38730bf7697eb8615c10c496018f4c697c50458c4422fd5e",
+      "bytes": 6243,
+      "sha256": "d6923dd0e3ef9ae8daf3ff706b8c9eb3d5a25a771804c340c0e57626c821d4cf",
       "mode": "100644"
     },
     {
@@ -5542,8 +5542,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanParagraphMargins.swift",
-      "bytes": 10586,
-      "sha256": "c4fa035928c36cdda20f7b456e02cfa80bb08888758c7f81bdb945f9442c2790",
+      "bytes": 11030,
+      "sha256": "d0ba6e9d94e9bbebac5dc73a7681419585f184b0d5692ea4984a095e33adcb43",
       "mode": "100644"
     },
     {
@@ -5716,8 +5716,8 @@
     },
     {
       "path": "Sources/BarenParagraph/LineBreaking.swift",
-      "bytes": 34587,
-      "sha256": "6c93ef6cf12b646f377faeb03f0623a11e52f1a4e44daf6378b2e8a2eccd1c91",
+      "bytes": 35501,
+      "sha256": "2a1e2d2a66023bbd49a324a0d8e95a7d1d3c94ea381d9a81662851a86e64aa5c",
       "mode": "100644"
     },
     {
@@ -6730,8 +6730,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FontExpansionParameterTests.swift",
-      "bytes": 10854,
-      "sha256": "c990353602e6f5b34fe64565932aa9f727ce7b96387635e71c583a2104e07fa1",
+      "bytes": 14378,
+      "sha256": "2cc32aff081320887196f32d0c14ce68117075fa5887c0e9771c6c6b944e600f",
       "mode": "100644"
     },
     {
