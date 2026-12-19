@@ -52,7 +52,7 @@ class ExpansionDVIComparisonTests(unittest.TestCase):
             first, second = self.read(name, design=design)['runs']
             self.assertEqual(first['advanceSP'], width)
             self.assertEqual(second['xSP'] - first['xSP'], width)
-        for name in (b'ecss1000+20', b'ecrm0000+20', b'ptmb8t+20', b'ecrm1000-501'):
+        for name in (b'ecss1000+20', b'ecrm0000+20', b'ptmbo8t+20', b'ecrm1000-501'):
             with self.assertRaises(DVIError):
                 self.read(name)
 
@@ -61,7 +61,8 @@ class ExpansionDVIComparisonTests(unittest.TestCase):
         root = Path(os.environ['BAREN_REFERENCE_TEXMF_DIST']) / 'fonts'
         # DVI from latex at 10pt. A uses +20 normally and +10 at efcode 500.
         for stem, wide, mixed in [('ptmr8t', 482631, 477900), ('ptmrc8t', 516055, 510995),
-                                  ('pplr8t', 520060, 514962), ('pplrc8t', 553484, 548057)]:
+                                  ('pplr8t', 520060, 514962), ('pplrc8t', 553484, 548057),
+                                  ('ptmb8t', 482631, 477900), ('pplb8t', 520060, 514962)]:
             family = 'times' if stem.startswith('ptm') else 'palatino'
 
             def original(key, kind):
@@ -78,7 +79,7 @@ class ExpansionDVIComparisonTests(unittest.TestCase):
                           resolve('cmr10', t) if (k, t) == (stem, 'tfm') else original(k, t))
 
     def test_expanded_psnfss_requires_the_original_virtual_program(self):
-        for stem in ('ptmr8t', 'ptmrc8t', 'pplr8t', 'pplrc8t'):
+        for stem in ('ptmr8t', 'ptmrc8t', 'ptmb8t', 'pplr8t', 'pplrc8t', 'pplb8t'):
             name = (stem + '+20').encode()
             with self.assertRaisesRegex(DVIError, 'requires a verified VF'):
                 self.read(name, lookup=lambda key, kind: None if kind == 'vf' else resolve(key, kind))

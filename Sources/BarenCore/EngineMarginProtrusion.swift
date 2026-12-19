@@ -15,8 +15,8 @@ struct StockT1Metric {
     // The DVI rate applies to the virtual slot's own TFM advance.
     // Only these compiled T1 virtual faces have expansion witnesses.
     static let expandableVirtual: Set<String> = [
-        timesRoman, PSNFSSTimesFace.ptmrc8t.rawValue,
-        PSNFSSPalatinoFace.pplr8t.rawValue, PSNFSSPalatinoFace.pplrc8t.rawValue
+        timesRoman, PSNFSSTimesFace.ptmrc8t.rawValue, PSNFSSTimesFace.ptmb8t.rawValue,
+        PSNFSSPalatinoFace.pplr8t.rawValue, PSNFSSPalatinoFace.pplrc8t.rawValue, PSNFSSPalatinoFace.pplb8t.rawValue
     ]
 
     static func supportsExpansion(_ name: String) -> Bool {
@@ -27,6 +27,8 @@ struct StockT1Metric {
         var result = [
             timesRoman: Self(path: "fonts/tfm/adobe/times/ptmr8t.tfm", bytes: PackageResources.ptmr8t_tfm),
             PSNFSSTimesFace.ptmrc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmrc8t.tfm", bytes: PackageResources.ptmrc8t_tfm),
+            PSNFSSTimesFace.ptmb8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmb8t.tfm", bytes: PackageResources.ptmb8t_tfm),
+            PSNFSSPalatinoFace.pplb8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplb8t.tfm", bytes: PackageResources.pplb8t_tfm),
             PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm),
             PSNFSSPalatinoFace.pplrc8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplrc8t.tfm", bytes: PackageResources.pplrc8t_tfm)
         ]

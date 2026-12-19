@@ -255,7 +255,9 @@ final class FontExpansionParameterTests: XCTestCase {
             ("ptmr8t", 482_631, 463_705, [477_900, 437_120, 167_117]),
             ("ptmrc8t", 516_055, 495_817, [510_995, 469_888, 200_540]),
             ("pplr8t", 520_060, 499_666, [514_962, 400_424, 167_117]),
-            ("pplrc8t", 553_484, 531_778, [548_057, 433_192, 200_540])
+            ("pplrc8t", 553_484, 531_778, [548_057, 433_192, 200_540]),
+            ("ptmb8t", 482_631, 463_705, [477_900, 437_120, 167_117]),
+            ("pplb8t", 520_060, 499_666, [514_962, 437_120, 167_117])
         ]
         for (name, wide, narrow, mixed) in widths {
             func sample(_ width: Int, _ extra: String = "") -> String {
@@ -288,14 +290,30 @@ final class FontExpansionParameterTests: XCTestCase {
         }
     }
 
+    func testBoldVirtualExpansionUsesTheLowercaseBoldAdvances() throws {
+        // A and B alone do not distinguish Times Roman from Times Bold.
+        // Read the advances of a, b and the period from the latex DVI.
+        for (name, b) in [("ptmb8t", Int64(371_664)), ("pplb8t", 408_432)] {
+            let source = #"""
+            \font\F=\#(name) at 10pt \F\hsize=25pt \spaceskip=3pt plus 10pt minus 10pt
+            \parfillskip=0pt \parindent=0pt \pdffontexpand\F 20 20 1 autoexpand\relax
+            \pdfadjustspacing=2 \noindent a b.\par\bye
+            """#
+            for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, mode)
+                XCTAssertEqual(doc.pages.first?.runs.map(\.advanceSP), [334_234, b, 167_117])
+            }
+        }
+    }
+
     func testExpansionDoesNotAdmitOtherPSNFSSVirtualFaces() throws {
         let source = #"""
-        \font\F=ptmb8t at 10pt \F\hsize=30pt \spaceskip=3pt plus 10pt minus 10pt
+        \font\F=ptmbo8t at 10pt \F\hsize=30pt \spaceskip=3pt plus 10pt minus 10pt
         \parfillskip=0pt \pdffontexpand\F 20 20 1 autoexpand\relax
         \pdfadjustspacing=2 \noindent A B.\par\bye
         """#
         XCTAssertThrowsError(try compile(source)) {
-            XCTAssertTrue(String(describing: $0).contains("Unsupported expanded font ptmb8t"), "\($0)")
+            XCTAssertTrue(String(describing: $0).contains("Unsupported expanded font ptmbo8t"), "\($0)")
         }
     }
 

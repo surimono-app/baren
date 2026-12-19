@@ -789,6 +789,7 @@ final class MarginProtrusionTests: XCTestCase {
     func testAdditionalT1EdgesUseTheActualQuadAtEachDesignSize() throws {
         // First A in latex's DVI relative to a neutral A (8799519 sp).
         let cases: [(String, String, Int, Int64)] = [
+            ("ptmb8t", "10", 125, 8717599), ("pplb8t", "10", 125, 8717599),
             ("ptmrc8t", "10", 175, 8684831), ("pplr8t", "10", 175, 8684831),
             ("ecrm0500", "5", -100, 8844109), ("ecrm1095", "10.95", 225, 8638971),
             ("ecrm3583", "35.83", 225, 8326706), ("ecrm1000", "12", 175, 8661927),
@@ -835,6 +836,7 @@ final class MarginProtrusionTests: XCTestCase {
 
     func testT1EdgesRejectOtherShapesAtTheSameSize() throws {
         for (name, wrong) in [
+            ("ptmb8t", PackageResources.ptmr8t_tfm), ("pplb8t", PackageResources.pplr8t_tfm),
             ("pplrc8t", PackageResources.pplr8t_tfm), ("ecsl1000", PackageResources.ecrm1000_tfm),
             ("ecbx1000", PackageResources.ecrm1000_tfm), ("ecti1000", PackageResources.ecsl1000_tfm),
             ("ecbi1000", PackageResources.ecti1000_tfm), ("ecbi1000", PackageResources.ecbx1000_tfm)
@@ -1038,7 +1040,7 @@ final class MarginProtrusionTests: XCTestCase {
             (#"\lpcode\font-1=9 \noindent A\par"#, "eight-bit character code"),
             (#"\rpcode\font256=9 \noindent A\par"#, "eight-bit character code"),
             (#"\font\Other=ptmr7t \lpcode\Other65=9 \noindent A\par"#, "font protrusion codes are supported"),
-            (#"\font\Other=ptmb8t \lpcode\Other65=9 \noindent A\par"#, "font protrusion codes are supported"),
+            (#"\font\Other=ptmbo8t \lpcode\Other65=9 \noindent A\par"#, "font protrusion codes are supported"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \parindent=-3pt \indent AB\par"#, "ordinary roman"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{\kern0pt}{}{}A\par"#, "ordinary roman"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent \'bA\par"#, "ordinary roman"),
