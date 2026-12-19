@@ -133,7 +133,11 @@ struct MathLayout {
             }
             if case .penalty(let value) = atom.item { appendPenalty(value); continue }
             if case .whatsit(let operation) = atom.item {
-                result.addRule(operation.rule(at: result.widthSP))
+                if case .color = operation {
+                    guard paintCount < 32768 else { throw BarenError("Formula exceeds 32768 paint operations") }
+                    paintCount += 1
+                }
+                operation.append(to: &result)
                 breaks?.hasNucleus = true
                 // A whatsit is not an atom: it neither changes adjacent atom
                 // classes nor contributes inter-atom space or box dimensions.

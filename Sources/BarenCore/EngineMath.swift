@@ -544,9 +544,14 @@ extension EngineJob {
                     fragment += "\\barenio " + String(deferredOperations.count) + " "
                     deferredOperations.append(operation)
                 }
-            } else if name == "special" {
+            } else if name == "special" || (name == "pdfcolorstack" && engineProfile == .pdfTeX) {
                 guard deferredOperations.count < 65_536 else { throw fail("Deferred math operation limit exceeded") }
-                let operation = try readMathSpecial(token)
+                let operation: DeferredMathOperation
+                if name == "pdfcolorstack" {
+                    operation = .color(try pdfColorStackSpecial(at: token.point, deferredInMath: true))
+                } else {
+                    operation = try readMathSpecial(token)
+                }
                 fragment = "\\barenio " + String(deferredOperations.count) + " "
                 deferredOperations.append(operation)
             } else if name == "pdfsavepos" || name == "write" || name == "openout" || name == "closeout" {
