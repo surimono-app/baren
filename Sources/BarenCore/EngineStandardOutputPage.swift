@@ -318,8 +318,24 @@ extension EngineJob {
         let fontFields = pickup == nil ? [] : ["f@encoding", "f@family", "f@series", "f@shape",
                                                "f@size", "f@baselineskip", "f@linespread"]
         let previousMeanings = fontFields.map { getMeaning(controlToken($0)) }
+        // The header and footer observe local definitions inside the output
+        // vbox. Also check after the pop, in case a local meaning masked a
+        // global change. Even another valid driver literal may differ from
+        // the meaning observed on entry to this reset.
+        let colorFields = pickup != nil && context.transition.standardFontLocalHookStyle == nil
+            ? ["normalcolor", "default@color", "current@color", "set@color", "reset@color",
+               "color@hbox", "color@endbox", "color@begingroup", "color@endgroup", "XC@ecolor"] : []
+        let colors = colorFields.map { controlToken($0) }.map { ($0, getMeaning($0)) }
+        func checkRunningColor() throws {
+            guard !colors.isEmpty else { return }
+            guard try hasRunningDriverColor(), colors.allSatisfy({ token, meaning in
+                sameMeaning(meaning, getMeaning(token), leftSymbol: token.symbol, rightSymbol: token.symbol)
+            }) else {
+                throw fail("Changed running color during the output font reset")
+            }
+        }
         if pickup != nil {
-            guard context.transition.standardFontLocalHookStyle == .empty, standardOutputRelax("@typeset@protect") else {
+            guard try permitsEmptyPagePickup(context.transition), standardOutputRelax("@typeset@protect") else {
                 throw fail("Unsupported page style during live NFSS pickup")
             }
             context.executingFontPickup = true
@@ -342,6 +358,7 @@ extension EngineJob {
         try scanArgument([controlToken("reset@font"), controlToken("normalsize")]) {
             try scanStandardOutputActions(allowParagraphReset: true, localFontReset: true) { try execute($0) }
         }
+        try checkRunningColor()
         guard pickup == nil || emptyRunningMaterial else {
             throw fail("Changed running material during the output font reset")
         }
@@ -371,6 +388,7 @@ extension EngineJob {
                     throw fail("A persistent NFSS change during the output font reset is unsupported: " + name)
                 }
             }
+            try checkRunningColor()
             try checkEmptyRunningFields(context.transition)
         }
         events.removeSubrange(start...)
