@@ -651,6 +651,14 @@ extension EngineJob {
                 fragment = command
             } else if name == "frac" { fragment = "\\frac " }
             else if symbol.category == 10 { continue }
+            else if name == "ignorespaces" {
+                // This loop already expands tokens and discards category-10
+                // spaces. Preserve the primitive for scan_math, which rejects
+                // it where a single field is required (e.g. after a caret).
+                // It emits no node and does not change lastkern or lastskip.
+                if source.isEmpty || source.hasSuffix(MathParser.ignoreSpaces) { continue }
+                fragment = MathParser.ignoreSpaces
+            }
             else if let char = symbol.literal?.unicodeScalars.first, char.value < 256,
                     state.mathCodes[Int(char.value)] != nil || char == "'" || (0...15).contains(state.mathFamily) {
                 let code = state.mathCodes[Int(char.value)] ?? Self.formatMathCode(Int(char.value))
@@ -672,6 +680,7 @@ extension EngineJob {
             length += fragment.utf8.count
             guard length <= 4096 else { throw fail("Formula exceeds 4096 bytes") }
             source += fragment
+            if name == "ignorespaces" { continue }
             if !fragment.isEmpty, name != "kern", name != "mkern" { mathLastKernSP = 0 }
             if !fragment.isEmpty, fragment != ScannedMathGlue.marker { mathLastSkip = nil }
         }
