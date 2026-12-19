@@ -39,6 +39,7 @@ public struct DVIPaperSpecial: Sendable, Equatable {
                              dviPGFPrologs: document.dviPGFPrologs,
                              pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                              pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
+                             pdfMetadataXML: document.pdfMetadataXML,
                              documentView: document.documentView,
                              dviEmptyCatalogPuts: document.dviEmptyCatalogPuts), selected)
     }

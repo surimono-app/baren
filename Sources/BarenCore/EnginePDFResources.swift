@@ -26,6 +26,12 @@ struct PDFPageResources {
     // number for the stream, which holds up to 100 objects.
     var header: Header?
     var information: [String: String] = [:]
+    struct Metadata {
+        let number: Int
+        let xml: String
+        var installed = false
+    }
+    var metadata: Metadata?
     var outlines: [PDFOutline] = []
     var outlineBytes = 0
     var outlineDestinations: Set<String> = []
@@ -155,7 +161,7 @@ extension EngineJob {
         let actionObjects = target.map { $0 > written.pages ? 2 : 1 } ?? 0
         let streams = pdfResources.objectStreamCount(including: written, hasOpenAction: target != nil)
         let previous = pdfResources.reserved + pdfResources.linkReservations + pdfResources.outlineObjects
-        let assets = pdfImages.count + pdfResources.hatches.count + written.count
+        let assets = pdfImages.count + pdfResources.hatches.count + (pdfResources.metadata == nil ? 0 : 1) + written.count
         return previous + streams + actionObjects + assets + written.pageObjects + 1
     }
 
@@ -174,11 +180,39 @@ extension EngineJob {
         }
     }
 
+    private func scanPDFMetadata(at source: SourcePoint) throws {
+        guard pdfResources.metadata == nil, !isPackingRunningHead, !inMathMode,
+              !isPackingHyperrefPageAnchor, !isMeasuringNativeColumn else {
+            throw fail("Duplicate or misplaced PDF metadata stream", at: source)
+        }
+        // No metadata dictionary or object syntax passes to the writer.
+        // Keep the expanded bytes intact, including packet padding and BOM.
+        let bytes = try pdfStringOperand(deferBranchAt: nil)
+        guard !bytes.isEmpty, bytes.allSatisfy({ $0 >= 32 || $0 == 9 || $0 == 10 || $0 == 13 }),
+              let xml = String(validating: bytes, as: UTF8.self) else {
+            throw fail("Expected UTF-8 PDF metadata", at: source)
+        }
+        if let context = standardOutputPageContext {
+            guard context.transition.physicalPageIndex == 0 else {
+                throw fail("PDF metadata numbering after an earlier shipout is unsupported", at: source)
+            }
+        } else if !preamble {
+            try advanceLayoutProbe()
+            guard pageProbe?.physicalShipoutCount == 0, !dviOutput.firstHookChecked else {
+                throw fail("PDF metadata numbering after an earlier shipout is unsupported", at: source)
+            }
+        }
+        try checkPDFHeader(at: source)
+        let number = nextPDFObjectNumber()
+        pdfResources.metadata = .init(number: number, xml: xml)
+        pdfResources.lastObject = number
+    }
+
     func scanPDFObject(immediate: Bool, at source: SourcePoint) throws {
         // Restrict numbering to the initial reservations. Once output starts
         // the writer can also allocate objects for fonts, pages and images.
         // An open action allocates writer objects while being scanned.
-        if !immediate, preamble, pdfResources.outlines.isEmpty, pdfImages.count == 0, pdfResources.hatches.isEmpty,
+        if !immediate, preamble, pdfResources.metadata == nil, pdfResources.outlines.isEmpty, pdfImages.count == 0, pdfResources.hatches.isEmpty,
            pdfCatalogView?.destination == nil, pdfResources.references.isEmpty,
            pdfResources.reserved < PDFPageResources.Kind.allCases.count, try glueKeyword("reserveobjnum") {
             if let next = try nextExpanded(), !isScannedSpace(next) { try putBackExpanded(next) }
@@ -199,10 +233,17 @@ extension EngineJob {
             return
         }
         if immediate, try glueKeyword("stream"), try glueKeyword("attr") {
+            let attributes = try expandedPDFText()
+            if let keys = PDFWords.read(attributes),
+               keys == ["/Type", "/Metadata", "/Subtype", "/XML"] ||
+               keys == ["/Subtype", "/XML", "/Type", "/Metadata"] {
+                try scanPDFMetadata(at: source)
+                return
+            }
             guard !isPackingRunningHead, !isPackingStandardOutputLayer, !inMathMode,
                   pdfResources.references[.pattern] != nil, pdfResources.references[.colorSpace] != nil,
                   pdfResources.hatches.count < 256,
-                  let cell = try HatchPattern.pdf(attributes: expandedPDFText(), stream: expandedPDFText()) else {
+                  let cell = try HatchPattern.pdf(attributes: attributes, stream: expandedPDFText()) else {
                 throw fail("Unsupported PDF tiling pattern stream", at: source)
             }
             try checkPDFHeader(at: source)

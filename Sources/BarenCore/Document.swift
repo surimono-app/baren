@@ -215,6 +215,8 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var pdfGenerateUnicode: Int64? = nil
     /// Explicit direct-PDF document text, keyed by the PDF name without its leading slash.
     public internal(set) var pdfInfo: [String: String]? = nil
+    /// Expanded UTF-8 catalog metadata. The PDF bridge embeds the packet as data.
+    public internal(set) var pdfMetadataXML: String? = nil
     /// Final DOCVIEW fields selected in physical shipout order.
     public internal(set) var documentView: DocumentView? = nil
     /// One-based physical page numbers of shipped empty Catalog PUT declarations.
@@ -413,6 +415,7 @@ public enum Baren {
                                         dviPGFPrologs: document.dviPGFPrologs,
                                         pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                                         pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
+                                        pdfMetadataXML: document.pdfMetadataXML,
                                         documentView: document.documentView,
                                         dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
             }
@@ -476,6 +479,7 @@ public enum Baren {
         document.pdfGlyphToUnicodeMappings = result.pdfGlyphToUnicodeMappings.isEmpty ? nil : result.pdfGlyphToUnicodeMappings
         document.pdfGenerateUnicode = result.pdfGenerateUnicode
         document.pdfInfo = result.pdfInfo
+        document.pdfMetadataXML = result.pdfMetadataXML
         return document
     }
 

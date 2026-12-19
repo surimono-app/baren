@@ -147,6 +147,7 @@ struct ReaderPageFrame {
                             dviPGFPrologs: original.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: original.pdfGlyphToUnicodeMappings,
                             pdfGenerateUnicode: original.pdfGenerateUnicode, pdfInfo: original.pdfInfo,
+                            pdfMetadataXML: original.pdfMetadataXML,
                             documentView: original.documentView,
                             dviEmptyCatalogPuts: original.dviEmptyCatalogPuts)
     }

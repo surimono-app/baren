@@ -1007,6 +1007,10 @@ final class EngineJob {
         result.firstLaTeXCaseConversionForTimes = firstLaTeXCaseConversionForTimes
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         if !pdfResources.information.isEmpty { result.pdfInfo = pdfResources.information }
+        if let metadata = pdfResources.metadata {
+            guard metadata.installed else { throw fail("Unreferenced PDF metadata stream") }
+            result.pdfMetadataXML = metadata.xml
+        }
         result.pdfGenerateUnicode = state.pdfIntegerParameters.generateUnicode == 1 ? nil : state.pdfIntegerParameters.generateUnicode
         result.dviHeaderFiles = dviOutput.headerFiles
         result.dviPGFPrologs = dviOutput.pgfPrologs

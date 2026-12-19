@@ -221,6 +221,22 @@ test('invalid PNG payloads, placements and missing paint operations are rejected
   await assert.rejects(render({...leaf,images:[],paintOrder:[]}), /Unused PNG/);
 });
 
+test('catalog metadata survives HTML as one opaque UTF-8 packet', async () => {
+  const pdfMetadataXML = '\ufeff<x v="&amp;">印刷 📎\r\n&lt;/script&gt;</x>\n';
+  const html = await prerenderHTML(wrap({...doc, pdfMetadataXML}));
+  assert.equal((html.match(/data-baren-pdf-metadata=/g) || []).length, 1);
+  const attribute = html.match(/data-baren-pdf-metadata="([^"]+)"/)[1].replaceAll('&quot;', '"')
+    .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  assert.equal(JSON.parse(attribute), pdfMetadataXML);
+  assert.ok(!html.includes('<x v='));
+  const atLimit = '字'.repeat(349525) + 'A';
+  assert.equal(Buffer.byteLength(atLimit), 1048576);
+  assert.match(await prerenderHTML(wrap({...doc, pdfMetadataXML:atLimit})), /data-baren-pdf-metadata=/);
+  for (const packet of [null, {}, '', '\0', '\ud800', '字'.repeat(349526)]) {
+    await assert.rejects(prerenderHTML(wrap({...doc, pdfMetadataXML:packet})), /Invalid PDF metadata/);
+  }
+});
+
 test('direct document information is text and is attached once to the first sheet', async () => {
   const pdfInfo = {Title:'本文 📄', Author:'A "B"', Subject:'<a> & </script>', TemplateVersion:'2027.1'};
   const html = await prerenderHTML(wrap({...doc, pdfInfo}));

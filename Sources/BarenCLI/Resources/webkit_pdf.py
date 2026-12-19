@@ -115,6 +115,7 @@ const result = pages.map((page,index) => {
     const toBP = sp => sp / 65536 * 72 / 72.27;
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
         pdfInfo:JSON.parse(page.getAttribute('data-baren-pdf-info')),
+        pdfMetadataXML:JSON.parse(page.getAttribute('data-baren-pdf-metadata')),
         pdfOutlines:JSON.parse(page.getAttribute('data-baren-pdf-outlines')),
         hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
         hdvipsNavigation:JSON.parse(page.getAttribute('data-baren-hdvips-navigation')),
@@ -1024,6 +1025,24 @@ def valid_pdftex_target(name, targets):
             and name in targets)
 
 
+def install_pdftex_metadata(writer, xml):
+    from pypdf.generic import DecodedStreamObject, NameObject
+    if (not isinstance(xml, str) or not xml or len(xml) > 1048576 or
+            any(ord(c) < 32 and c not in '\t\r\n' or 0xd800 <= ord(c) <= 0xdfff for c in xml)):
+        raise ValueError('Invalid PDF metadata')
+    packet = xml.encode('utf-8')
+    if len(packet) > 1048576 or '/Metadata' in writer._root_object:
+        raise ValueError('Invalid PDF metadata size or duplicate stream')
+    # Treat the packet as opaque data. The PDF writer owns the dictionary,
+    # length and reference and never evaluates the XML.
+    stream = DecodedStreamObject()
+    stream[NameObject('/Type')] = NameObject('/Metadata')
+    stream[NameObject('/Subtype')] = NameObject('/XML')
+    stream.set_data(packet)
+    writer._root_object[NameObject('/Metadata')] = writer._add_object(stream)
+    return len(packet)
+
+
 def pdftex_information(fields):
     """Allow only the supported PDF text fields, independently of the renderer."""
     names = {'Author', 'Title', 'Subject', 'Creator', 'Keywords', 'Producer', 'TemplateVersion'}
@@ -1192,6 +1211,10 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     install_pdftex_outlines(writer, pages, pdf_targets, report)
     for index, page in enumerate(pages):
         info = page.get('hdvipsDocInfo')
+        if page.get('pdfMetadataXML') is not None:
+            if index or info is not None:
+                raise ValueError('Conflicting PDF metadata')
+            report['pdf_metadata_bytes'] = install_pdftex_metadata(writer, page['pdfMetadataXML'])
         if page.get('pdfInfo') is not None:
             if index or info is not None:
                 raise ValueError('Conflicting PDF document information')
