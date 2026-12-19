@@ -71,7 +71,7 @@ struct ParagraphLineContents {
                 if index < packedEnd {
                     if index + 1 != packedEnd { continue }
                 } else if fragment.text.isEmpty && !fragment.paragraphIndent &&
-                          !fragment.isRule && fragment.singleMathSymbolFont == nil {
+                          !fragment.isRule && fragment.fixedInlineMath == nil {
                     continue
                 }
                 // TeX intentionally avoids relying on rounded glue_set

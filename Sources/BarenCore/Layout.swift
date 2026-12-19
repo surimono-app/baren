@@ -1941,7 +1941,8 @@ struct ParagraphLayout {
                              discardableTail: !segment.hasNucleus && canDiscard, sealed: !inParagraph,
                              singleCharacter: segment.singleCharacter,
                              verticalBox: parameters.isSoleVerticalBox && segments.count == 1,
-                             loneScript: segment.loneScript)
+                             loneScript: segment.loneScript,
+                             edges: inParagraph ? segment.marginEdges : nil)
             if segment.penalty != nil || segment.discretionary != nil {
                 word.breakPenalty = segment.penalty ?? 0
                 word.discretionary = segment.discretionary
@@ -1953,7 +1954,7 @@ struct ParagraphLayout {
 
     private mutating func appendFormulaBox(_ box: MathBox, opening: Int64, closing: Int64, at point: SourcePoint,
                                            discardableTail: Bool, sealed: Bool, singleCharacter: Bool,
-                                           verticalBox: Bool, loneScript: Bool) {
+                                           verticalBox: Bool, loneScript: Bool, edges: InlineMathEdges?) {
         let width = box.widthSP + opening + closing
         let formula = InlineFormula(box, surround: opening, closingSurround: sealed ? 0 : closing, discardableTail: discardableTail)
         // Nonzero math-on/off nodes stop a packed edge search.
@@ -1963,7 +1964,7 @@ struct ParagraphLayout {
             edge = opening == 0 && closing == 0 ? .scriptGlyph : .opaque
         }
         word.fragments.append(Fragment(isInlineMathBoundary: true, packedMathEdge: edge,
-                                       singleMathCharacter: singleCharacter,
+                                       singleMathCharacter: singleCharacter, inlineMathEdges: edges,
                                        formula: formula, text: "", source: point,
                                        link: nil, size: size, width: width))
         word.width += width

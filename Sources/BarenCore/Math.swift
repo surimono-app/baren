@@ -182,6 +182,34 @@ public struct MathParameters: Equatable, Sendable {
     public static let standard = Self()
 }
 
+// pdfTeX descends into a single script's horizontal box. A simultaneous
+// superscript and subscript end in a vertical box, which stops the search
+// even though its last painted glyph belongs to the subscript.
+enum InlineMathEdges: Sendable {
+    case characters, stackedScripts
+
+    private static func charactersOnly(_ item: MathItem) -> Bool {
+        switch item {
+        case .glyph, .symbol: return true
+        // Class overrides like mathrel preserve the nucleus. Large
+        // operators and operatorNucleus (including limits) are separate.
+        case .classed(_, let body): return charactersOnly(body)
+        case .group(let list): return !list.isEmpty && list.allSatisfy(charactersOnly)
+        default: return false
+        }
+    }
+
+    init?(atom: MathItem) {
+        if case .scripts(let base, let upper, let lower) = atom {
+            guard Self.charactersOnly(base),
+                  upper.map(Self.charactersOnly) != false, lower.map(Self.charactersOnly) != false else { return nil }
+            self = upper != nil && lower != nil ? .stackedScripts : .characters
+        } else if Self.charactersOnly(atom) {
+            self = .characters
+        } else { return nil }
+    }
+}
+
 /// The paragraph breaker owns each boundary's penalty and following discardable
 /// glue. A nested mlist or a restricted horizontal box never receives a collector.
 struct InlineMathSegment {
@@ -190,6 +218,7 @@ struct InlineMathSegment {
     let hasNucleus: Bool
     let singleCharacter: Bool
     var loneScript = false
+    var marginEdges: InlineMathEdges?
     let penalty: Int64?
     var discretionary: DiscretionaryLists? = nil
 }
@@ -199,6 +228,7 @@ final class InlineMathBreaks {
     private var leading: [TeXGlue] = []
     var hasNucleus = false
     var singleCharacter = false
+    var marginEdges: InlineMathEdges? = .characters
 
     func collectLeading(_ glue: TeXGlue) -> Bool {
         if hasNucleus { return false }
@@ -208,7 +238,9 @@ final class InlineMathBreaks {
 
     func finish(_ box: MathBox, penalty: Int64?, discretionary: DiscretionaryLists? = nil) {
         segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus,
-                                        singleCharacter: singleCharacter, penalty: penalty, discretionary: discretionary))
+                                        singleCharacter: singleCharacter, marginEdges: marginEdges,
+                                        penalty: penalty, discretionary: discretionary))
+        marginEdges = .characters
         leading = []
         hasNucleus = false
     }

@@ -234,21 +234,21 @@ struct RomanParagraphMargins {
 
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
         if fragment.isRule || fragment.isFixedParagraphSpacing { return LineScoringMargin(leftSP: 0, rightSP: 0) }
-        if fragment.packedMathEdge == .scriptGlyph || fragment.singleMathSymbolFont != nil {
-            guard let run = fragment.formula?.box.runs.first, let name = run.texFont,
-                  let slot = run.texSlot else { throw Self.unsupportedMaterial }
-            // Use the actual math or script font at its own size.
-            func code(_ right: Bool) -> Int64 {
-                fontProtrusionCodes[FontProtrusionCode(name: name, size: run.sizeSP, slot: slot, right: right), default: 0]
+        if let box = fragment.packedMathEdge == .scriptGlyph ? fragment.formula?.box : fragment.fixedInlineMath {
+            func amount(_ run: MathRun?, right: Bool) throws -> Int64 {
+                guard let run, let name = run.texFont, let slot = run.texSlot else { throw Self.unsupportedMaterial }
+                let key = FontProtrusionCode(name: name, size: run.sizeSP, slot: slot, right: right)
+                let code = fontProtrusionCodes[key, default: 0]
+                if code == 0 { return 0 }
+                guard FontProtrusionCode.supports(name), StockT1Metric.faces[name] == nil,
+                      let quad = try MathFont.declaredMetrics(named: name).quad(at: run.sizeSP), quad >= 0 else {
+                    throw Self.unsupportedMaterial
+                }
+                return FontProtrusionCode.amount(quad: quad, code: code)
             }
-            let left = before ? code(false) : 0, right = after ? code(true) : 0
-            if left == 0 && right == 0 { return LineScoringMargin(leftSP: 0, rightSP: 0) }
-            guard FontProtrusionCode.supports(name), StockT1Metric.faces[name] == nil,
-                  let quad = try MathFont.declaredMetrics(named: name).quad(at: run.sizeSP), quad >= 0 else {
-                throw Self.unsupportedMaterial
-            }
-            return LineScoringMargin(leftSP: FontProtrusionCode.amount(quad: quad, code: left),
-                                     rightSP: FontProtrusionCode.amount(quad: quad, code: right))
+            let right = after && fragment.inlineMathEdges != .stackedScripts
+            return try LineScoringMargin(leftSP: before ? amount(box.runs.first, right: false) : 0,
+                                         rightSP: right ? amount(box.runs.last, right: true) : 0)
         }
         let font = try StockTextFace.select(fragment.font, at: fragment.size)
         // The shaped slot belongs to the TeX font, even when it is virtual.

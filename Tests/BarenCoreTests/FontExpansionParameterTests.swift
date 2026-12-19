@@ -618,7 +618,7 @@ final class FontExpansionParameterTests: XCTestCase {
             (#"\let\e\pdffontexpand\setbox0=\vbox{\e\A 40 40 10 autoexpand}\pdffontexpand\A 30 30 10 autoexpand"#, "Conflicting"),
             (#"\pdffontexpand\A 40 40 10 \relax"#, "Pre-expanded"),
             (#"{\setup\relax}\pdffontexpand\font 40 30 10 autoexpand"#, "Conflicting"),
-            (#"\setup\relax\pdfadjustspacing=2\parindent=0pt\noindent A$\alpha$V\par"#, "ordinary text")
+            (#"\setup\relax\pdfadjustspacing=2\parindent=0pt\mathsurround=1pt\noindent A$\alpha$V\par"#, "ordinary text")
         ] {
             let source = #"\font\A=cmr10 \A\def\setup{\pdffontexpand\A 40 40 10 autoexpand}"#
             XCTAssertThrowsError(try compile(source + body + #"\relax X\bye"#)) { error in
