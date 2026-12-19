@@ -39388,8 +39388,8 @@
     },
     {
       "path": "Tools/compare_tex_document.py",
-      "bytes": 28332,
-      "sha256": "9e0d4b21d87e56d4e87421e08a08abd44a061c41f4ab2e94ce32e0060125fe37",
+      "bytes": 30082,
+      "sha256": "6db43c127358cc161b91b8c4d8eed1bd797a0b7f4a127fda4b9672f5a0c6777d",
       "mode": "100755"
     },
     {
@@ -39430,8 +39430,8 @@
     },
     {
       "path": "Tools/dvi_import.py",
-      "bytes": 17314,
-      "sha256": "3368d3edcdc0ee04640e8e982f431893a99df3f2833bbfc0fc7c1b2152b38c88",
+      "bytes": 17447,
+      "sha256": "400f0b7ab8f49eead08dc6f769fe240014d7313d26a6b3891e80028056993681",
       "mode": "100755"
     },
     {
@@ -39576,6 +39576,12 @@
       "path": "Tools/test_dvi_color_components.py",
       "bytes": 4507,
       "sha256": "1c7698df952544dec3d15c4d5d3b0d2a3aa297ed53276850e244899b408e5446",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_dvi_expansion.py",
+      "bytes": 3538,
+      "sha256": "0b8e0853f965c2d4eba98624d1f9e75357dc17262c6ab73deaefb2ec83041938",
       "mode": "100644"
     },
     {

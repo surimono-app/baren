@@ -37,6 +37,11 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# pdfTeX autoexpand creates these font instances in memory. Restrict
+# the interpretation to explicit signed rates on stock CM text faces.
+AUTOEXPANDED_CM = re.compile(rb'(cm(?:r|bx|bxti|ss|ssbx|ssi|ssdc|sl|tt|itt|sltt|ti|csc)[0-9]{1,2})([+-][1-9][0-9]{0,3})')
+
+
 class PhysicalDVI(Importer):
     """Read an explicit DVI font/slot pair. Only the measured tree may supply metrics."""
     def __init__(self, data, paper, resolve, *, page_media=None):
@@ -138,12 +143,34 @@ class PhysicalDVI(Importer):
             mark['fillRGB'] = self.ink
         super().mark(kind, mark)
 
+    def font_widths(self, name, checksum, size, raw_widths):
+        widths = super().font_widths(name, checksum, size, raw_widths)
+        match = AUTOEXPANDED_CM.fullmatch(name)
+        if match is None:
+            return widths
+        if checksum != 0:
+            self.reject('nonzero checksum for an autoexpanded font')
+        # First scale the base fix_word to the selected size, then round
+        # each width in sp, as in auto_expand_font. These do not commute.
+        scale = 1000 + int(match[2])
+        return {slot: (-1 if w < 0 else 1) * ((abs(w) * scale + 500) // 1000)
+                for slot, w in widths.items()}
+
     def font_data(self, area, name):
+        match = AUTOEXPANDED_CM.fullmatch(name)
+        if match is not None:
+            if area or not -500 <= int(match[2]) <= 1000:
+                self.reject('invalid autoexpanded font')
+            if any(self.resolve(name.decode('ascii'), ext) is not None for ext in ('tfm', 'vf')):
+                self.reject('ambiguous autoexpanded font with separate metrics')
+            name = match[1]
         if area or not re.fullmatch(rb'[A-Za-z0-9_.-]{1,100}', name) or b'..' in name:
             self.reject('unsupported DVI font name or area')
         stem = name.decode('ascii')
         virtual = self.resolve(stem, 'vf')
         if virtual is not None:
+            if match is not None:
+                self.reject('autoexpanded virtual font requires driver expansion')
             # Page IR retains the original virtual slot. Only compare slots whose
             # exact VF bytecode has been compiled into the distributed renderer.
             manifests = ('MANIFEST-BarenDvips.sha256', 'MANIFEST-BarenPSNFSSTimes.sha256', 'MANIFEST-BarenPSNFSSPalatino.sha256',
@@ -227,8 +254,14 @@ def marks(page):
         if 'texFont' in run and 'texSlot' in run:
             values = [(run['texSlot'], 0)]
             font = run['texFont']
+            scale = run.get('horizontalPermille')
+            if scale is not None:
+                if type(scale) is not int or not 500 <= scale <= 2000:
+                    raise ValueError('invalid glyph expansion')
+                if scale != 1000:
+                    font += f'{scale - 1000:+d}'
         else:
-            if 'texSlot' in run or 'texFont' in run:
+            if 'texSlot' in run or 'texFont' in run or 'horizontalPermille' in run:
                 raise ValueError('incomplete raw glyph identity')
             values = list(zip(map(ord, run['text']), run.get('glyphOffsetsSP', [0]), strict=True))
             font = FACES[run.get('fontFace', 'regular')]
