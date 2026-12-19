@@ -178,13 +178,14 @@ extension EngineJob {
                             step += 1
                             if step == required.count {
                                 dviOutput.hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true,
-                                    offset: dviOutput.hdvipsPagePatches[0].declaration.pageOffset, info: info, at: token.point)
+                                    offset: dviOutput.hdvipsPagePatches[0].declaration.pageOffset, info: info,
+                                    leadingHeaders: headers.count, at: token.point)
                             }
                         } else if step == required.count, let stock = try dviPaperSpecial(text, at: token.point) {
                             let size = PDFMediaRegisters(width: stock.widthSP, height: stock.heightSP)
                             guard dviOutput.hdvipsPaper == nil else { throw fail(failure, at: token.point) }
                             dviOutput.hdvipsPaper = size
-                        } else if step == required.count, isStandardDVIHeader(text),
+                        } else if (step == 0 || step == required.count), isStandardDVIHeader(text),
                                   headers.count < 1024 {
                             headers.append("l3backend-dvips.pro")
                         } else {

@@ -87,6 +87,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public static func == (lhs: DVIHyperrefSpecial, rhs: DVIHyperrefSpecial) -> Bool {
         lhs.kind == rhs.kind && lhs.operand == rhs.operand && lhs.nameHex == rhs.nameHex && lhs.source == rhs.source
             && lhs.pageOffset == rhs.pageOffset && lhs.documentInfo == rhs.documentInfo
+            && lhs.leadingHeaderCount == rhs.leadingHeaderCount
             && lhs.outline == rhs.outline && lhs.pageLabels == rhs.pageLabels && lhs.annotation == rhs.annotation
     }
 
@@ -102,6 +103,9 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
 
     let pageOffset: HDvipsPageOffset?
     let documentInfo: HDvipsDocumentInfo?
+    // How many of the standard backend headers preceded the complete
+    // hdvips setup. Absent for the usual setup-first order.
+    let leadingHeaderCount: Int?
     let outline: HDvipsOutline?
     let pageLabels: [HDvipsPageLabel]?
     let annotation: HDvipsAnnotation?
@@ -119,6 +123,11 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
             ? try fields.decode(HDvipsPageOffset.self, forKey: .pageOffset) : nil
         documentInfo = fields.contains(.documentInfo)
             ? try fields.decode(HDvipsDocumentInfo.self, forKey: .documentInfo) : nil
+        leadingHeaderCount = fields.contains(.leadingHeaderCount)
+            ? try fields.decode(Int.self, forKey: .leadingHeaderCount) : nil
+        if let count = leadingHeaderCount, kind != .packageProlog || !(1...1024).contains(count) {
+            throw BarenError("Invalid hdvips leading header count")
+        }
         annotation = fields.contains(.annotation) ? try fields.decode(HDvipsAnnotation.self, forKey: .annotation) : nil
         outline = fields.contains(.outline) ? try fields.decode(HDvipsOutline.self, forKey: .outline) : nil
         pageLabels = fields.contains(.pageLabels) ? try fields.decode([HDvipsPageLabel].self, forKey: .pageLabels) : nil
@@ -128,7 +137,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // information and the position procedures, in that exact order. Only
     // the checked shipout path can construct it from TeX input.
     init(pagePrefix first: Bool, offset: HDvipsPageOffset? = nil,
-         info: HDvipsDocumentInfo? = nil, at source: SourcePoint) {
+         info: HDvipsDocumentInfo? = nil, leadingHeaders: Int = 0, at source: SourcePoint) {
+        leadingHeaderCount = leadingHeaders == 0 ? nil : leadingHeaders
         outline = nil
         pageLabels = nil
         annotation = nil
@@ -150,6 +160,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     init(_ command: HyperrefPositionCommand?, at source: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        leadingHeaderCount = nil
         outline = nil
         pageLabels = nil
         annotation = nil
@@ -168,6 +179,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     private init(navigation: HDvipsNavigation, at point: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        leadingHeaderCount = nil
         operand = nil
         nameHex = nil
         source = point
@@ -181,6 +193,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     private init(annotation: HDvipsAnnotation, at point: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        leadingHeaderCount = nil
         operand = nil
         nameHex = nil
         outline = nil

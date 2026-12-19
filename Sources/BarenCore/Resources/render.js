@@ -245,7 +245,14 @@
               (page.dviBoxRanges?.[0]?.first ?? expected.length) < expected.length) {
             throw new Error("Invalid hdvips page prefix");
           }
-          if (kind === "packageProlog") documentInfo = driverInfo(r.dviHyperref.documentInfo);
+          if (kind === "packageProlog") {
+            const count = r.dviHyperref.leadingHeaderCount;
+            const headers = doc.dviHeaderFiles;
+            if (count !== undefined && (!Number.isInteger(count) || count < 1 || !Array.isArray(headers) ||
+                headers.length > 1024 || count > headers.length || headers.some(name => name !== "l3backend-dvips.pro")))
+              throw new Error("Invalid hdvips leading header count");
+            documentInfo = driverInfo(r.dviHyperref.documentInfo);
+          }
           prefix.add(r);
         });
       });
@@ -322,6 +329,7 @@
       const item = r.dviHyperref;
       if (!item || (item.pageOffset !== undefined && !prefix.has(r)) ||
           (item.documentInfo !== undefined && item.kind !== "packageProlog") ||
+          (item.leadingHeaderCount !== undefined && item.kind !== "packageProlog") ||
           (item.annotation !== undefined && item.kind !== "annotation") ||
           (item.outline !== undefined && item.kind !== "outline") ||
           (item.pageLabels !== undefined && item.kind !== "pageLabels") ||

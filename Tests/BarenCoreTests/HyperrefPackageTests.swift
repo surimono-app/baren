@@ -107,6 +107,43 @@ final class HyperrefPackageTests: XCTestCase {
         }
     }
 
+    func testStandardHeadersKeepTheirSideOfTheDriverSetup() throws {
+        let header = "header=l3backend-dvips.pro"
+        let special = #"\special{header=l3backend-dvips.pro}"#
+        let change = #"\let\oldfirst\Hy@FirstPageHook\def\Hy@FirstPageHook{\#(special)\#(special)\oldfirst\#(special)}"#
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let doc = try compile(change, scale: scale)
+            let encoded = try JSONEncoder().encode(doc)
+            let copy = try JSONDecoder().decode(PageDocument.self, from: encoded)
+            let counts = copy.pages.flatMap(\.rules).compactMap { $0.dviHyperref?.leadingHeaderCount }
+            XCTAssertEqual(counts, [2])
+            let dvi = try copy.classicDVI()
+            XCTAssertEqual(dvi, try doc.classicDVI())
+            let setup = try XCTUnwrap(dvi.range(of: Data(DVIHyperrefSpecial.setup.utf8)))
+            let before = String(decoding: dvi[..<setup.lowerBound], as: UTF8.self)
+            let after = String(decoding: dvi[setup.upperBound...], as: UTF8.self)
+            XCTAssertEqual(before.components(separatedBy: header).count - 1, 2)
+            XCTAssertEqual(after.components(separatedBy: header).count - 1, (doc.dviHeaderFiles?.count ?? 0) - 2)
+            XCTAssertTrue(after.contains(header))
+            let json = String(decoding: encoded, as: UTF8.self)
+            let misplaced = json.replacingOccurrences(of: #""kind":"distiller""#,
+                with: #""kind":"distiller","leadingHeaderCount":1"#)
+            XCTAssertNotEqual(misplaced, json)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(misplaced.utf8)))
+            for bad in ["0", "-1", "1025", "null", "12"] {
+                let forged = json.replacingOccurrences(of: #""leadingHeaderCount":2"#, with: "\"leadingHeaderCount\":" + bad)
+                XCTAssertNotEqual(forged, json)
+                XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(forged.utf8)).classicDVI())
+            }
+        }
+        for wrong in [
+            #"\def\Hy@FirstPageHook{\special{header=other.pro}\oldfirst}"#,
+            #"\def\Hy@FirstPageHook{\special{\#(DVIHyperrefSpecial.setup)}\#(special)\special{\#(DVIHyperrefSpecial.defaultInfo)}\special{\#(DVIHyperrefSpecial.prolog)}}"#
+        ] {
+            XCTAssertThrowsError(try compile(#"\let\oldfirst\Hy@FirstPageHook"# + wrong))
+        }
+    }
+
     func testDriverRunsAtPhysicalShipoutWithOneFirstPageAndTwoPatches() throws {
         for scale in [nil, 80, 137, 200] as [Int?] {
             let result = try compile(scale: scale)
