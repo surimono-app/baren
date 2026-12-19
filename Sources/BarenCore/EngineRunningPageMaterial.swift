@@ -180,6 +180,23 @@ extension EngineJob {
         }
     }
 
+    // The paired builder packs both fields before runStandardOutputPage
+    // expands the live action. A saved kernel page followed by a counter
+    // increment has no work before packing. Leave the actual increment to
+    // the interpreter, after shipout and its deferred writes.
+    private func canPackPairedPageBeforeOutput() throws -> Bool {
+        let action = controlToken("@outputpage")
+        if try hasKernelMeaning(action, named: "@outputpage") { return true }
+        guard let body = standardOutputMacroSymbols(getMeaning(action)), body.count == 5,
+              case .control(let savedPage) = body[0],
+              body[1] == .control("global"), body[2] == .control("advance"),
+              case .control(let counter) = body[3], body[4] == .control("@ne"),
+              isOriginalPrimitive(controlToken("global")), isOriginalPrimitive(controlToken("advance")),
+              case .countRegister(let index)? = getMeaning(controlToken(counter)), index != 0,
+              case .characterConstant(1)? = getMeaning(controlToken("@ne")) else { return false }
+        return try hasKernelMeaning(controlToken(savedPage), named: "@outputpage")
+    }
+
     func packRunningPage(id: Int, even: Bool, page: Int64, width: Int64,
                          marks: TeXMarkSnapshot, measurement: ParagraphLayout?) throws -> RunningPageMaterial {
         if id >= 0 {
@@ -199,14 +216,15 @@ extension EngineJob {
               state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Live running material requires a supported column output scope")
         }
+        let pairedAction = inTwoColumns ? getMeaning(controlToken("@outputpage")) : nil
         if inTwoColumns {
             // The paired builder has consumed both boxes and restored the
             // first-column switch before LaTeX enters the page style. A
-            // wrapped output command would have to run before this point.
+            // wrapper with leading work would have to run before this point.
             guard state.customOutputAt == nil, nativeCustomStandardOutput == nil,
                   balancedColumnActive || hasStockColumnPair,
                   try hasKernelMeaning(controlToken("@opcol"), named: "@opcol"),
-                  try hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage"),
+                  try canPackPairedPageBeforeOutput(),
                   try hasKernelMeaning(controlToken("@firstcolumntrue"), named: "@firstcolumntrue") else {
                 throw fail("Changed two-column output with live running material is unsupported")
             }
@@ -452,6 +470,16 @@ extension EngineJob {
             try endGroup(semi: true)
             resetMeanings = originalReset
             try requireUnchangedFields()
+        }
+        // TeX would already have expanded the wrapper before these fields.
+        // Do not let a global redefinition remove or replace its pending tail.
+        if let pairedAction {
+            let action = controlToken("@outputpage")
+            guard sameMeaning(pairedAction, getMeaning(action), leftSymbol: action.symbol, rightSymbol: action.symbol),
+                  try canPackPairedPageBeforeOutput(),
+                  try hasKernelMeaning(controlToken("@opcol"), named: "@opcol") else {
+                throw fail("Changed two-column output while packing live running material is unsupported")
+            }
         }
         guard let layout = pageProbe, saved.count == scopeDepth else {
             throw fail("Missing live running-page material")

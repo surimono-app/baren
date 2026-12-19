@@ -189,6 +189,61 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FOOT=") }, ["FOOT=1", "FOOT=3"])
     }
 
+    func testPairedPageAdvancesTheOutputCounterOnceAfterBothColumnsAndWrites() throws {
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try latinColumns(#"""
+            \newcount\physical\physical=7
+            \let\savedpage\@outputpage
+            \def\@outputpage{\savedpage\global\advance\physical\@ne}
+            \def\@oddhead{H\the\physical\hfil}\let\@evenhead\@oddhead
+            \def\@oddfoot{F\the\physical\hfil}\let\@evenfoot\@oddfoot
+            \noindent A\write16{W=\the\physical}\newpage B\write16{W=\the\physical}
+            \newpage C\newpage D\clearpage\typeout{END=\the\physical/\thepage}
+            """#, beforeSwitch: false, engine: engine)
+            XCTAssertEqual(fieldText(doc, "header"), ["H7", "H8"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["F7", "F8"])
+            XCTAssertEqual(doc.messages, ["W=7", "W=7", "END=9/3"])
+        }
+    }
+
+    func testPairedPageDoesNotLoseThePendingIncrementWhenAFieldChangesOutput() throws {
+        for change in [
+            #"\gdef\@outputpage{\savedpage}"#,
+            #"\global\let\@outputpage\savedpage"#,
+            #"\gdef\savedpage{\message{extra}}"#
+        ] {
+            let source = #"""
+            \newcount\physical\let\savedpage\@outputpage
+            \def\@outputpage{\savedpage\global\advance\physical\@ne}
+            \def\@oddhead{\#(change)H\hfil}
+            \noindent A\newpage B
+            """#
+            XCTAssertThrowsError(try latinColumns(source, beforeSwitch: true, engine: .pdfTeX), change) {
+                XCTAssertTrue(String(describing: $0).contains("two-column output"), "\(change) \($0)")
+            }
+        }
+    }
+
+    func testPairedPageRejectsWorkBeforeTheSavedPageAndChangedCounterActions() throws {
+        for change in [
+            #"\def\@outputpage{\global\advance\physical\@ne\savedpage}"#,
+            #"\def\@outputpage{\savedpage\global\advance\physical\@ne X}"#,
+            #"\def\savedpage{\message{extra}}"#,
+            #"\let\physical\c@page"#,
+            #"\let\physical\relax"#,
+            #"\chardef\@ne=2"#
+        ] {
+            let source = #"""
+            \newcount\physical\let\savedpage\@outputpage
+            \def\@outputpage{\savedpage\global\advance\physical\@ne}
+            \#(change)\noindent A\newpage B
+            """#
+            XCTAssertThrowsError(try latinColumns(source, beforeSwitch: true, engine: .pdfTeX), change) {
+                XCTAssertTrue(String(describing: $0).contains("two-column output"), "\(change) \($0)")
+            }
+        }
+    }
+
     func testLatinRunningProgramsRejectChangedColumnOutputBeforePainting() throws {
         for helper in ["@opcol", "@outputdblcol", "@outputpage", "@firstcolumntrue"] {
             let source = #"\def\"# + helper + #"{\message{extra}}\noindent A\newpage B"#
