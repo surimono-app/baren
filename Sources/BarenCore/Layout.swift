@@ -4545,16 +4545,26 @@ struct ParagraphLayout {
         return run.texSlot == digit && run.xSP == 0 && run.ySP == 0 && run.advanceSP == stored.width
     }
 
-    private func isPSNFSSTextBox(_ stored: StoredHorizontalBox, math: MathBox) -> Bool {
+    private func packedTextKind(_ stored: StoredHorizontalBox, math: MathBox) -> MathRun.PackedText? {
         guard let f = directTextFragment(stored), !f.text.isEmpty,
-              f.text.utf8.allSatisfy({ $0 == 45 || (65...90).contains($0) || (97...122).contains($0) }),
               f.expandedGlyphs == nil, f.verticalAdjustment == nil, f.leader == nil,
               math.rules.isEmpty, math.destinationIDs.isEmpty,
-              let first = math.runs.first, let name = first.texFont, first.xSP == 0,
+              let first = math.runs.first, let name = first.texFont, first.xSP == 0 else { return nil }
+        if ["cmr5", "cmr6", "cmr7", "cmr8", "cmr9", "cmr10", "cmr12"].contains(name) {
+            // A new selection after pdffontexpand can have different
+            // margin codes despite having the same TFM and size. Do not
+            // infer the nested font's codes from the expanded instance.
+            guard first.sizeSP == f.size, fontExpansion.fonts[FontInstance(name: name, size: f.size)] == nil,
+                  isSingleDigitBox(stored, math: math) else { return nil }
+            return .romanDigit
+        }
+        guard f.text.utf8.allSatisfy({ $0 == 45 || (65...90).contains($0) || (97...122).contains($0) }),
               ["pplrc8t", "pplbc8t", "ptmrc8t", "ptmbc8t",
                "pplr8t", "pplb8t", "ptmr8t", "ptmb8t", "pcrr8t", "pcrb8t"].contains(name),
-              let last = math.runs.last, last.xSP + last.advanceSP == stored.width else { return false }
-        return math.runs.allSatisfy { $0.texFont == name && $0.texSlot != nil && $0.sizeSP == f.size && $0.ySP == 0 }
+              let last = math.runs.last, last.xSP + last.advanceSP == stored.width,
+              math.runs.allSatisfy({ $0.texFont == name && $0.texSlot != nil && $0.sizeSP == f.size && $0.ySP == 0 })
+        else { return nil }
+        return .psnfss
     }
 
     func mathBox(_ stored: StoredHorizontalBox) throws -> MathBox {
@@ -4567,8 +4577,8 @@ struct ParagraphLayout {
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
         box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, centeredScaleMarker: $0.centeredScaleMarker, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID, pdfLink: $0.pdfLink) }
-        if isPSNFSSTextBox(stored, math: box) {
-            for i in box.runs.indices { box.runs[i].packedPSNFSSText = true }
+        if let kind = packedTextKind(stored, math: box) {
+            for i in box.runs.indices { box.runs[i].packedText = kind }
         }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
         guard box.destinationIDs == page.anchors.map(\.id), page.runs.allSatisfy({ $0.link == nil }) else {
@@ -5625,7 +5635,7 @@ struct ParagraphLayout {
                 throw RomanParagraphMargins.unsupportedMaterial
             }
             expansion = expands ? fontExpansion : nil
-            protrusion = protrudes ? .init(codes: fontProtrusionCodes,
+            protrusion = protrudes ? .init(codes: fontProtrusionCodes, expandedFonts: fontExpansion.fonts,
                 firstLaTeXCaseConversionForT1: firstLaTeXCaseConversionForT1,
                 observeActiveT1ProtrusionEdge: observeActiveT1ProtrusionEdge) : nil
         } else {

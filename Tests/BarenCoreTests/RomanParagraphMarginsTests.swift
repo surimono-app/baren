@@ -15,7 +15,7 @@ final class RomanParagraphMarginsTests: XCTestCase {
             FontProtrusionCode(name: "cmr10", size: size, slot: 65, right: false): 100,
             FontProtrusionCode(name: "cmr10", size: size, slot: 46, right: true): 250
         ]
-        return RomanParagraphMargins(words: words, paragraphParameters: parameters, fontProtrusionCodes: codes,
+        return RomanParagraphMargins(words: words, paragraphParameters: parameters, fontProtrusionCodes: codes, expandedFonts: [:],
                                      firstLaTeXCaseConversionForT1: nil, observeActiveT1ProtrusionEdge: nil)
     }
 

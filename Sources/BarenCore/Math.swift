@@ -20,7 +20,8 @@ public struct MathRun: Sendable, Equatable {
     var outlineSizeSP: Int64? = nil
     // A text hbox exposes its outer characters to protrusion, but its
     // contents do not participate in the enclosing line's expansion.
-    var packedPSNFSSText = false
+    enum PackedText: Sendable { case psnfss, romanDigit }
+    var packedText: PackedText?
 }
 
 public struct MathRule: Sendable, Equatable {
@@ -256,10 +257,10 @@ struct InlineMathEdges: Sendable {
         return name.hasPrefix("cmmi") || name.hasPrefix("cmsy") || name.hasPrefix("cmex")
     }
 
-    private static func isPackedPSNFSSText(_ item: MathItem) -> Bool {
+    private static func isPackedText(_ item: MathItem) -> Bool {
         guard case .packed(let box, false) = item, !box.runs.isEmpty,
               box.rules.isEmpty, box.inlineGlues.isEmpty, !box.startsWithGlue else { return false }
-        return box.runs.allSatisfy { $0.packedPSNFSSText }
+        return box.runs.allSatisfy { $0.packedText != nil }
     }
 
     private static func isCenteredSymbol(_ item: MathItem) -> Bool {
@@ -336,14 +337,14 @@ struct InlineMathEdges: Sendable {
             }
             guard let script = edges(of: single, context: context.scriptChild) else { return nil }
             return Self(left: nucleus.left, right: script.right)
-        case .packed where isPackedPSNFSSText(atom):
+        case .packed where isPackedText(atom):
             return Self()
         case .packed where isFixedMathGlyph(atom) || isCenteredSymbol(atom):
             return Self(left: false, right: false)
         case .choice(let choices):
             // An unexpanded choice inside a group may see a different
             // style. Require the same result for every alternative.
-            if choices.count == 4, choices.allSatisfy({ $0.count == 1 && isPackedPSNFSSText($0[0]) }) {
+            if choices.count == 4, choices.allSatisfy({ $0.count == 1 && isPackedText($0[0]) }) {
                 return Self()
             }
             guard choices.count == 4, choices.allSatisfy({ items in
