@@ -1138,6 +1138,42 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("LEAF:") }, ["LEAF:2"])
     }
 
+    func testOnePageRightFolioSelectsItsSizeAtShipoutAndRestoresThePageStyle() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\small{\fontsize{9pt}{11pt}\selectfont}
+        \def\ps@leaf{\let\@oddhead\@empty\let\@evenhead\@empty
+          \def\@oddfoot{\reset@font\small\hfil\thepage}\let\@evenfoot\@oddfoot}
+        \begin{document}
+        \thispagestyle{leaf}A\newpage
+        \thispagestyle{leaf}\def\small{\fontsize{8pt}{9pt}\selectfont}B\newpage
+        C\newpage\thispagestyle{leaf}\thispagestyle{empty}D\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(fieldText(doc, "footer"), ["1", "2", "3", ""])
+        let feet = doc.pages.flatMap { $0.runs.filter { $0.role == "footer" } }
+        XCTAssertEqual(feet.map(\.sizeSP), [9 * 65_536, 8 * 65_536, 10 * 65_536])
+        // Both margins are 62pt, and the text block is exactly 345pt wide.
+        XCTAssertEqual(feet.prefix(2).map { $0.xSP + $0.advanceSP },
+                       Array(repeating: PageCoordinateOrigin.physicalOneInchSP + 407 * 65_536, count: 2))
+    }
+
+    func testOnePageRightFolioNeverIgnoresAnExtraCommand() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \def\ps@leaf{\let\@oddhead\@empty\let\@evenhead\@empty
+          \def\@oddfoot{\hfil\thepage\UnknownAction}\let\@evenfoot\@oddfoot}
+        \begin{document}\thispagestyle{leaf}X\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source))
+        let late = source.replacingOccurrences(of: #"\thepage\UnknownAction"#, with: #"\thepage"#)
+            .replacingOccurrences(of: #"\thispagestyle{leaf}X"#, with:
+                #"\thispagestyle{leaf}\def\ps@leaf{\def\@oddfoot{\hfil\thepage\UnknownAction}}X"#)
+        XCTAssertThrowsError(try compile(late)) {
+            XCTAssertTrue(String(describing: $0).contains("UnknownAction"), String(describing: $0))
+        }
+    }
+
     func testOnePageFooterBoxOnAnEmptyStyleIsLocalAndOnlyRunsWhenSelected() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter

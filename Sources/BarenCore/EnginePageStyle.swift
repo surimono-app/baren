@@ -424,10 +424,10 @@ extension EngineJob {
     }
 
     // On a plain or empty page a one-off title style can still install
-    // a boxed footer. Recognize the assignments, not the class or the box
-    // contents. Do not run the setup just to choose a renderer: the next
+    // a boxed footer or an outer folio. Inspect the assignment tokens
+    // without executing them to choose a renderer. The next
     // override can replace it before this page is ever shipped.
-    private func hasBoxedFooterOverride(_ setup: TeXToken) -> Bool {
+    private func hasLiveFooterOverride(_ setup: TeXToken) -> Bool {
         guard !inTwoColumns, !engineProfile.isJapanese, state.classHeadID == nil,
               state.pageStyle == .plain || state.pageStyle == .empty,
               supportsLiveRunningProfile, isOriginalPrimitive(controlToken("let")),
@@ -440,9 +440,15 @@ extension EngineJob {
                   rest.dropFirst().first == .control("@empty") else { return false }
             rest = rest.dropFirst(2)
         }
-        guard rest.starts(with: [.control("def"), .control("@oddfoot"),
-                                 .character("{", 1), .control("hbox")]) else { return false }
-        rest = rest.dropFirst(4)
+        guard rest.starts(with: [.control("def"), .control("@oddfoot"), .character("{", 1)]) else { return false }
+        rest = rest.dropFirst(3)
+        if rest.first != .control("hbox") {
+            if rest.first == .control("reset@font") { rest = rest.dropFirst() }
+            if rest.first == .control("small") || rest.first == .control("footnotesize") {
+                rest = rest.dropFirst()
+            }
+            guard rest.starts(with: [.control("hfil"), .control("thepage"), .character("}", 2)]) else { return false }
+        }
         var depth = 1
         while let token = rest.popFirst() {
             if token.category == 1 { depth += 1 }
@@ -469,7 +475,7 @@ extension EngineJob {
             guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
             let liveFields = (state.classHeadID ?? 0) < 0
             if once, liveFields || ((!inTwoColumns || engineProfile.isJapanese)
-                    && (state.customOutputAt != nil || hasBoxedFooterOverride(setup))),
+                    && (state.customOutputAt != nil || hasLiveFooterOverride(setup))),
                let id = try liveHeadingOverrideID("ps@" + name) {
                 // A live one-page override is a command,
                 // not preformatted running text. Resolve it at physical
