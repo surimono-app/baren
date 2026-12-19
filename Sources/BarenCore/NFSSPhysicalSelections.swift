@@ -6,12 +6,16 @@
 struct NFSSPhysicalSelections {
     private static let limit = 4096
     private var fonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
+    // The page style asks for one slanted face at the document's normal
+    // size. Measuring it is not a TeX font selection.
+    var headingPreview: NFSSSelectionKey?
 
     subscript(key: NFSSSelectionKey) -> NFSSPhysicalFont? { fonts[key] }
 
     fileprivate mutating func store(_ font: NFSSPhysicalFont, for key: NFSSSelectionKey) -> Bool {
         guard fonts.count < Self.limit || fonts[key] != nil else { return false }
         fonts[key] = font
+        if headingPreview == key { headingPreview = nil }
         return true
     }
 }

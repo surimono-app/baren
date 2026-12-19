@@ -322,6 +322,64 @@ final class NFSSPickupTests: XCTestCase {
 
     private let ecSlant = #"\DeclareFontShape{T1}{cmr}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecsl}{}"#
 
+    func testHeadingsPreviewDoesNotConsumeTheFirstECSlantedPickup() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \#(ecRoman)\#(ecSlant)
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\begin{document}
+        \#(timesPickupObserver)
+        \ifcsname T1/cmr/m/sl/10\endcsname\typeout{TP:early}\fi
+        {\slshape\noindent A\par}
+        \setbox2=\vbox{\slshape\noindent B\par}\box2
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \pagestyle{empty}\noindent C\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") },
+                           Array(repeating: "TP:pickup=1/ecrm1000/ecsl1000", count: 2))
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["ecsl1000", "ecsl1000", "ecrm1000"])
+        }
+    }
+
+    func testHeadingPreviewDoesNotMaskChangedECDeclarations() throws {
+        let shared = ecSlant.replacingOccurrences(of: "{sl}", with: "{other}")
+            .replacingOccurrences(of: "{}", with: #"{\relax}"#)
+        for change in [#"\DeclareFontShape{T1}{cmr}{m}{sl}{<->ecrm1000}{}"#, shared,
+                       #"\DeclareFontFamily{T1}{cmr}{\relax}"#] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \#(ecRoman)\#(ecSlant)
+            \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+            \pagestyle{headings}\begin{document}
+            \#(change)\slshape\noindent B\par\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("change after EC heading preview"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testShippedHeadingCannotBeAssumedToLeaveAColdSlantedSelector() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \#(ecRoman)\#(ecSlant)
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\begin{document}
+        \markboth{Left}{Right}\noindent A\newpage
+        \#(timesPickupObserver)
+        \slshape\noindent B\par\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Unproven cached selector"), "\($0)")
+            }
+        }
+    }
+
     func testECSlantedShapeRunsTheDeclaredMergeAndReusesItsPhysicalFont() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
