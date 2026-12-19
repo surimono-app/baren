@@ -2410,8 +2410,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 56824,
-      "sha256": "baf4e8c5e39eae3923ee4ae5df47975d1f4cc0c6e5675566af206bcd8f47e735",
+      "bytes": 57286,
+      "sha256": "ef2da1e92049913d5d2bf2029ae7f4d925d6430f1fe7412d99ce302353f59083",
       "mode": "100644"
     },
     {
@@ -7558,8 +7558,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeCustomStandardOutputTests.swift",
-      "bytes": 27854,
-      "sha256": "5f0f6e548de21f452f4e17d08e71b1a202891a440b590ab602a4f43724ba69c2",
+      "bytes": 28846,
+      "sha256": "b39febbed9a519ce0afb80e1e4101848206d1f48c0bca5734694404b50526f64",
       "mode": "100644"
     },
     {
