@@ -975,6 +975,29 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testNegativeHangingLabelIsRigidWhileTheFollowingTextShrinks() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \begin{document}\hsize=23pt \parindent=0pt\spaceskip=3pt plus 2pt minus 1pt
+        \lpcode\font65=125\rpcode\font46=200\pdfprotrudechars=2
+        \pdffontexpand\font 20 20 1 autoexpand\pdfadjustspacing=2\relax
+        \noindent \hbox to -4pt{\hss[1]\hss}\hskip0pt A A A A.\par\noindent X\par
+        \end{document}
+        """#
+        let cls = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": cls],
+                                        fontProfile: .computerModern, engineProfile: engine)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last)
+            // latex DVI, measured from the X following the paragraph.
+            XCTAssertEqual(runs.dropLast().map { $0.xSP - origin.xSP },
+                           [-476958, -294913, 32768, -262144, 381746, 1025637, -81920, 409601])
+            XCTAssertTrue(runs.prefix(3).allSatisfy { $0.horizontalPermille == nil })
+            XCTAssertEqual(runs.dropFirst(3).prefix(3).compactMap(\.horizontalPermille), [980, 980, 980])
+        }
+    }
+
     func testCenteredVerticalBoxesKeepTheirInnerLineMargins() throws {
         // Fixed coordinates relative to the left margin in pdfTeX DVI.
         // The outer fil/fill glue must still move the box as a unit.
