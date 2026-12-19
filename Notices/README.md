@@ -27,6 +27,17 @@ The 172 unchanged EC TFM files for T1 Roman, sans and typewriter text and `Baren
 
 ## Other font families
 
+The upright medium [BBM fonts](https://ctan.org/tex-archive/fonts/cm/bbm)
+by Gilles F. Robert provide the original TFM metrics for the eight designs
+from bbm5 through bbm17. BarenBBMDisplay.json contains separately named
+WOFF2 derivatives traced from the 600 dpi METAFONT bitmaps. See the
+[distribution terms](../Sources/BarenCore/Resources/BarenBBM-License.txt)
+and [source hashes](BBM-sources.sha256). To check both metrics and display
+data, run a python3 environment with fonttools[woff] and the noninteractive
+METAFONT executable on PATH as mf, then run
+`python3 Tools/build_bbm.py --texmf /path/to/texmf-dist --check`.
+Baren does not bundle the bbm LaTeX macros or font definition file.
+
 Euler Roman `eurm5/7/10` and `eurb5/7/10` use unchanged AMS TFMs and the corresponding original Type 1 files. Their display derivatives use the name `BarenForms`. Original copyright and SIL OFL 1.1 are retained in `AMS-Fonts-OFL.txt`. Source hashes are listed in [Euler-Roman-TFM.sha256](Euler-Roman-TFM.sha256) and [AMS-Type1-sources.sha256](AMS-Type1-sources.sha256).
 
 Harano Aji derivatives, Japanese source data, and regeneration instructions are described in [Japanese-class-fonts.md](Japanese-class-fonts.md).

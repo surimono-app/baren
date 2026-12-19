@@ -730,6 +730,7 @@ public enum Baren {
                 if PSNFSSHelveticaFace(rawValue: font) != nil { return "BarenPSNFSSHelveticaDisplay" }
                 if PSNFSSPalatinoFace(rawValue: font) != nil { return "BarenPSNFSSPalatinoDisplay" }
                 if font.hasPrefix("lm") || font.hasPrefix("rm-lm") { return "BarenLatinModernDisplay" }
+                if font.hasPrefix("bbm") { return "BarenBBMDisplay" }
                 if font.hasPrefix("ec") { return "BarenECDisplay" }
                 return font.hasPrefix("tc") ? "BarenCompanionDisplay" : "cm-display"
             }
@@ -771,6 +772,7 @@ public enum Baren {
             let groups = Dictionary(grouping: packaged, by: catalog)
             for (database, license) in [("cm-display", "AMS-Fonts-OFL"),
                                         ("BarenCompanionDisplay", "EC-Fonts-License"),
+                                        ("BarenBBMDisplay", "BarenBBM-License"),
                                         ("BarenECDisplay", "EC-Fonts-License"),
                                         ("BarenLatinModernDisplay", "BarenLatinModern-License"),
                                         ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License"),

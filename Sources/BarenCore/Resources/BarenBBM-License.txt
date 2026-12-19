@@ -1,0 +1,12 @@
+Computer Modern Blackboard fonts
+
+Copyright 1993 Gilles F. Robert.
+You may freely use, modify and/or distribute this file.
+This statement added 2008/11/14 by Clea F. Rees on the basis of the email exchange archived at http://lists.debian.org/debian-tex-maint/2008/05/msg00040.html.
+
+The permission above appears in the original BBM font programs.
+Source distribution at https://ctan.org/tex-archive/fonts/cm/bbm
+
+Baren includes unchanged width and height metrics for the upright medium
+designs and a separately named display derivative of their 600 dpi
+METAFONT output. Direct reports about the derivative to the Baren project.

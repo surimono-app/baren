@@ -25,7 +25,9 @@
     "Sources/BarenCore/Resources/BarenPSNFSSHelvetica-License.txt",
     "Notices/PSNFSS-Times/Original-PSNFSS.md",
     "Sources/BarenCore/Resources/BarenPSNFSSMath-License.txt",
-    "Notices/FontAwesome5.md"
+    "Notices/FontAwesome5.md",
+    "Sources/BarenCore/Resources/BarenBBM-License.txt",
+    "Notices/BBM-sources.sha256"
   ],
   "resources": [
     {
@@ -183,6 +185,54 @@
       "symbol": "barenslanted_tfm",
       "bytes": 580,
       "sha256": "603c67718692a5a0c2d85012b350187c1d86f501fd24deb4e3fcc0b486b25f8a"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm10.tfm",
+      "symbol": "bbm10_tfm",
+      "bytes": 560,
+      "sha256": "edad3be0cb07c1e40d5507b7a09656fa54ac5d709cb1fd7a9f277cac569c6ab5"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm12.tfm",
+      "symbol": "bbm12_tfm",
+      "bytes": 556,
+      "sha256": "e2f935b7e301740c3ab2aac8ba9652a7b202426b61bb792fba1b8f2a4a1560a9"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm17.tfm",
+      "symbol": "bbm17_tfm",
+      "bytes": 556,
+      "sha256": "7b01df6e355af5f37e1bd32e9abe21c7450e0301044f6632a08e4a105dcef030"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm5.tfm",
+      "symbol": "bbm5_tfm",
+      "bytes": 556,
+      "sha256": "7009dfa25349573be1be9eff0d1b447d678661ba401bdda9dfdda3cbd7c63d9b"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm6.tfm",
+      "symbol": "bbm6_tfm",
+      "bytes": 560,
+      "sha256": "de01d5f76e051c736cb9f7a075b427f12f9febf84da2de93aedb55420d428d55"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm7.tfm",
+      "symbol": "bbm7_tfm",
+      "bytes": 560,
+      "sha256": "267cae64b4c645f345ebbe563c10ec58cc0eb86cdc07f05589d3b5772f7172ab"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm8.tfm",
+      "symbol": "bbm8_tfm",
+      "bytes": 560,
+      "sha256": "13bf93de2c177446645ec7c1c3820110441d0a445c86cdd37ca067aff7211162"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm9.tfm",
+      "symbol": "bbm9_tfm",
+      "bytes": 564,
+      "sha256": "2d2ad66993eec563edb065ac273da0949ceb1dd91084faea23cb7b96fa9a98d7"
     },
     {
       "path": "Sources/BarenCore/Resources/cmbsy10.tfm",

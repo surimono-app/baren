@@ -43,6 +43,8 @@ def stock_display(assets, names=None):
             return "BarenPSNFSSTimesDisplay"
         if name.startswith(("lm", "rm-lm")):
             return "BarenLatinModernDisplay"
+        if name.startswith("bbm"):
+            return "BarenBBMDisplay"
         if name.startswith("ec"):
             return "BarenECDisplay"
         if name.startswith("tc"):
@@ -50,6 +52,7 @@ def stock_display(assets, names=None):
         return "cm-display"
     for database, license_name in [("cm-display", "AMS-Fonts-OFL.txt"),
                                    ("BarenCompanionDisplay", "EC-Fonts-License.txt"),
+                                   ("BarenBBMDisplay", "BarenBBM-License.txt"),
                                    ("BarenECDisplay", "EC-Fonts-License.txt"),
                                    ("BarenLatinModernDisplay", "BarenLatinModern-License.txt"),
                                    ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License.txt"),
