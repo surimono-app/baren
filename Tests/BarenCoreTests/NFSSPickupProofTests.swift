@@ -194,6 +194,83 @@ final class NFSSPickupProofTests: XCTestCase {
         XCTAssertFalse(inputs.matches(table))
     }
 
+    func testModeSharingRequiresIndependentMatchingObservations() throws {
+        let job = try fixture("")
+        let shared = TeXSymbol.control("MT@key")
+        let font = TeXSymbol.control("OT1/cmr/m/n/10")
+        func proof(math: Bool, boundaries: Int = 1, extra: String? = nil,
+                   conditions: Int = 0) throws -> MathPickupProof {
+            job.inMathMode = math
+            let probe = MathPickupProbe(depth: 0, conditions: conditions)
+            probe.execute("begingroup", at: 0)
+            probe.read(shared)
+            probe.read(font)
+            if let extra { probe.read(.control(extra)) }
+            probe.execute("endgroup", at: 1)
+            return try XCTUnwrap(MathPickupProof(probe, job: job, boundaries: boundaries))
+        }
+
+        let text = try proof(math: false)
+        var repeated = try proof(math: false)
+        repeated.includeObservedMode(of: text, after: job)
+        job.inMathMode = true
+        XCTAssertNil(repeated.checksNeeded(job))
+
+        for var different in [
+            try proof(math: true, boundaries: 2), try proof(math: true, extra: "another"),
+            try proof(math: true, extra: "OT1/cmr/m/n/12"), try proof(math: true, conditions: 1)
+        ] {
+            different.includeObservedMode(of: text, after: job)
+            XCTAssertFalse(different.observedBothModes)
+        }
+        for key in [shared, font] {
+            job.state.definitions[key] = .characterConstant(1)
+            var changed = try proof(math: true)
+            changed.includeObservedMode(of: text, after: job)
+            XCTAssertFalse(changed.observedBothModes)
+            job.state.definitions[key] = nil
+        }
+
+        var math = try proof(math: true)
+        math.includeObservedMode(of: text, after: job)
+        XCTAssertEqual(math.checksNeeded(job), 2)
+        job.inMathMode = false
+        XCTAssertEqual(math.checksNeeded(job), 2)
+        job.state.definitions[shared] = .characterConstant(2)
+        XCTAssertNil(math.checksNeeded(job))
+        job.inMathMode = true
+        XCTAssertNil(math.checksNeeded(job))
+    }
+
+    func testLearnPickupRetainsOnlyPreviouslyObservedModesWithMatchingInputs() throws {
+        let job = try fixture("")
+        let selector = job.controlToken("T1/cmr/m/n/10")
+        let key = TeXSymbol.control("MT@temp")
+        job.state.definitions[key] = .macro(TeXMacro(
+            prefix: [], delimiters: [], body: [job.controlToken("relax")], optionalFirst: nil))
+        func learn(math: Bool, skipped: Bool = false) throws -> MathPickupProof {
+            job.inMathMode = math
+            let probe = MathPickupProbe(depth: 0, conditions: 0)
+            probe.execute("begingroup", at: 0)
+            probe.read(key, skipped: skipped)
+            probe.execute("endgroup", at: 1)
+            let start = job.events.count
+            job.events.append(.textBoundary)
+            job.learnPickup(probe, start: start, selector: selector)
+            return try XCTUnwrap(job.pickupProofs[selector.symbol])
+        }
+        XCTAssertFalse(try learn(math: false, skipped: true).observedBothModes)
+        XCTAssertFalse(try learn(math: true).observedBothModes)
+        XCTAssertTrue(try learn(math: false).observedBothModes)
+        XCTAssertTrue(try learn(math: false).observedBothModes)
+        XCTAssertEqual(job.pickupProofs.count, 1)
+        job.expansionDepth += 1
+        XCTAssertFalse(try learn(math: true).observedBothModes)
+        job.assign(.control("outerMacro"), .macro(TeXMacro(
+            prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)), global: false)
+        XCTAssertFalse(try learn(math: false).observedBothModes)
+    }
+
     func testSharingSavesOnlyCommonLookupsAndRetainsSelectorChecks() throws {
         let job = try fixture("")
         let key = TeXSymbol.control("MT@shared")

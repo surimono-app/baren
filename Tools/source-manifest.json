@@ -3046,8 +3046,8 @@
     },
     {
       "path": "Sources/BarenCore/MathPickupProof.swift",
-      "bytes": 13044,
-      "sha256": "b49e2d64765438d3c5d668593d6ca5db33606c36ce063a4699b4c9a5a2177396",
+      "bytes": 14224,
+      "sha256": "3dd31876e1c03a064755d82235fab088df78c544025360b82b693a583851607a",
       "mode": "100644"
     },
     {
@@ -7636,8 +7636,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupProofTests.swift",
-      "bytes": 14899,
-      "sha256": "f644823e3b559007e12f609bfdfdcb0fca354ff60f49104aacb59aa8cd19a3c8",
+      "bytes": 18576,
+      "sha256": "a622b5d97225d628529e3348ea7df10e42afe11e11c2e7fe2eccbf1339f22316",
       "mode": "100644"
     },
     {
