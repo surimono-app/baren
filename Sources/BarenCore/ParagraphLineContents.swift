@@ -50,9 +50,12 @@ struct ParagraphLineContents {
         var variable = false
         var x = indent - margins.left
         var end = -maximum
-        func add(_ glue: TeXGlue) {
+        func observe(_ glue: TeXGlue) {
             let component = growing ? glue.stretch : glue.shrink
             if adjusting && component.amountSP != 0 && component.order == part.order { variable = true }
+        }
+        func add(_ glue: TeXGlue) {
+            observe(glue)
             x += glue.widthSP
         }
         add(leftSkip)
@@ -70,8 +73,11 @@ struct ParagraphLineContents {
                 x += fragment.width
                 if index < packedEnd {
                     if index + 1 != packedEnd { continue }
-                } else if fragment.text.isEmpty && !fragment.paragraphIndent &&
-                          !fragment.isRule && fragment.fixedInlineMath == nil {
+                } else if let math = fragment.fixedInlineMath {
+                    // The natural width already includes each inter-atom
+                    // space. Its stretch or shrink precedes visible ink.
+                    for space in math.inlineGlues { observe(space.glue) }
+                } else if fragment.text.isEmpty && !fragment.paragraphIndent && !fragment.isRule {
                     continue
                 }
                 // TeX intentionally avoids relying on rounded glue_set

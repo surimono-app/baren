@@ -127,7 +127,7 @@ struct RomanParagraphMargins {
                   // that node nor a penalty supplies replacement glyphs.
                   (word.discretionary == nil || word.discretionary == .empty) &&
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
-                      !word.endsWithMathPenalty &&
+                      (!word.endsWithMathPenalty || word.fragments.last?.fixedInlineMath != nil) &&
                       word.hasMeasurableMarginLeading &&
                       (!word.isDiscardableAtLineStart || word.isDiscretionaryGlueBreak ||
                           (word.emptyDiscardableSegment && word.endsWithExplicitPenalty &&
@@ -301,6 +301,7 @@ struct RomanParagraphMargins {
             var natural = settings.left.widthSP + settings.right.widthSP - left - right
             for i in start..<end {
                 natural += words[i].width
+                for fragment in words[i].fragments { fragment.addElasticity(to: &flex) }
                 if i > start {
                     natural += words[i].leadingGlue.widthSP
                     flex.add(words[i].leadingGlue)

@@ -41,7 +41,7 @@ struct HyphenatedLineScores {
         var prefix = [LineExpansionCapacity(stretchSP: 0, shrinkSP: 0)]
         var first = 0
         for (index, item) in items.enumerated() {
-            guard item.postBreakWidthSP == nil, item.internalGlue == LineElasticity(),
+            guard item.postBreakWidthSP == nil, item.hasStableInternalEdges,
                   item.automaticHyphen ? item.hyphenWidthSP != nil : (item.hyphenWidthSP ?? 0) == 0,
                   index > first || item.discretionaryStart == nil,
                   index == first || (item.leading == TeXGlue() && item.additionalLeading.isEmpty),

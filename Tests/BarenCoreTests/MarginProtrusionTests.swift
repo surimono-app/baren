@@ -643,31 +643,64 @@ final class MarginProtrusionTests: XCTestCase {
             (#"$\mathbf{x}_{mi}$ A."#, [-113049, 284716, 749767, 2383324, 2828970]),
             (#"A $12$"#, [-81920, 2372401, 2700082])
         ]
+        for (text, offsets) in cases {
+            try checkInlineMath(text, width: 44, offsets: offsets)
+        }
+    }
+
+    func testAdjustedMathGlueInsideTheLineAndAtTheBreak() throws {
+        // DVI coordinates relative to X on the following line. The glue
+        // after a chosen binary or relation penalty does not move line two.
+        try checkInlineMath(#"A $x+y$"#, width: 42, offsets: [-81920, 1140036, 1706277, 2407688])
+        try checkInlineMath(#"A $x+y$ B."#, width: 38, offsets: [-81920, 504813, 940542, 1511441, 2014866, 2443036])
+        try checkInlineMath(#"A$x+y$B."#, width: 22, offsets: [-81920, 363726, 932066, 0, 344824, 790470],
+                            baselines: [-1572864, -1572864, -1572864, -786432, -786432, -786432])
+        try checkInlineMath(#"A $\mathbf{x}_{mi}\in X$"#, width: 42,
+                            offsets: [-81920, 970999, 1368764, 1833815, 2315604, 0],
+                            baselines: [-1572864, -1572864, -1474561, -1474561, -1572864, -786432])
+        try checkInlineMath(#"A $1+2=3$ B."#, width: 38, offsets: [-81920, 1437634, 1980642, 0, 547268, 1276580, 1990108, 2435754])
+        // Both the break after + and the pattern break after "hy" are
+        // selected. The 2 starts with its own negative left margin kern.
+        try checkInlineMath(#"A $x+2$ hyphenation."#, width: 36,
+                            offsets: [-81920, 1456136, 2047489, -129106, 1482860, 1828235, 2136474,
+                                      0, 331831, 663662, 949108, 1280939, 1589578, 1821503, 1974930, 2296057, 2627888],
+                            codes: #"\rpcode\font43=302 \rpcode\font61=100 \lpcode\font50=197"#)
+        // Automatic italic correction is a normal kern in pdfTeX. It does
+        // not block the right protrusion of the preceding roman glyph.
+        try checkInlineMath(#"A $\mathrm{f}$"#, width: 44, offsets: [-81920, 2960042])
+    }
+
+    private func checkInlineMath(_ text: String, width: Int, offsets: [Int64],
+                                 baselines: [Int64]? = nil, codes: String = "",
+                                 file: StaticString = #filePath, line: UInt = #line) throws {
         for profile in [BarenEngineProfile.dvi, .pdfTeX] {
-            for (text, offsets) in cases {
-                let source = #"""
-                \documentclass{probe}\pagestyle{empty}
-                \font\smallroman=cmr7 \font\mathbold=cmbx10
-                \begin{document}
-                \lpcode\smallroman50=275 \rpcode\smallroman50=325
-                \lpcode\mathbold120=150 \rpcode\mathbold120=225
-                \lpcode\font49=120 \lpcode\font53=240 \rpcode\font50=220
-                \sffamily\lpcode\font65=125 \rpcode\font46=200
-                \pdffontexpand\font 20 20 1 autoexpand\relax
-                \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=44pt
-                \spaceskip=3pt plus14pt minus 1pt \parfillskip=0pt \parindent=0pt
-                \noindent \#(text)\par
-                \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
-                \end{document}
-                """#
-                let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
-                let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
-                                            fontProfile: .computerModern, engineProfile: profile)
-                let runs = doc.pages.flatMap(\.runs)
-                let x = try XCTUnwrap(runs.last?.xSP)
-                XCTAssertEqual(runs.dropLast().map { $0.xSP - x }, offsets, text)
-                XCTAssertTrue(runs.filter { $0.role == "math" }.allSatisfy { $0.horizontalPermille == nil })
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \font\smallroman=cmr7 \font\mathbold=cmbx10
+            \begin{document}
+            \lpcode\smallroman50=275 \rpcode\smallroman50=325
+            \lpcode\mathbold120=150 \rpcode\mathbold120=225
+            \lpcode\font49=120 \lpcode\font53=240 \rpcode\font50=220
+            \rpcode\font102=500 \rpcode\mathbold102=500 \#(codes)
+            \sffamily\lpcode\font65=125 \rpcode\font46=200
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=\#(width)pt
+            \spaceskip=3pt plus14pt minus 1pt \parfillskip=0pt \parindent=0pt
+            \noindent \#(text)\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last)
+            XCTAssertEqual(runs.dropLast().map { $0.xSP - origin.xSP }, offsets, text, file: file, line: line)
+            if let baselines {
+                XCTAssertEqual(runs.dropLast().map { $0.ySP - origin.ySP }, baselines, text, file: file, line: line)
             }
+            XCTAssertTrue(runs.filter { $0.role == "math" }.allSatisfy { $0.horizontalPermille == nil },
+                          text, file: file, line: line)
         }
     }
 
