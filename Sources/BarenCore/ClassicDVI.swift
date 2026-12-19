@@ -431,8 +431,9 @@ private struct ClassicDVIWriter {
         let stock = try hyperref?.begin(number, paper: paper) ?? paper.payload
         var rules = Set<Int>(), prefixCount = 0
         if hyperref?.hasPackagePrefix == true {
-            // The driver's first-page box precedes the stock and backend
-            // declarations. Its per-page patch follows those declarations.
+            // The backend can register its header before the driver.
+            // Preserve both groups around the intact setup and stock.
+            var leadingHeaders = 0
             let expected: [DVIHyperrefSpecial.Kind] = number == 1 ? [.packageProlog, .distiller] : [.distiller]
             guard let order = page.paintOrder, order.count >= expected.count,
                   (page.dviBoxRanges?.first?.first ?? expected.count) >= expected.count else {
@@ -448,11 +449,16 @@ private struct ClassicDVIWriter {
                 }
                 try move(marker.xSP, marker.ySP)
                 if kind == .packageProlog {
+                    leadingHeaders = marker.dviHyperref?.leadingHeaderCount ?? 0
+                    guard (0...headers.count).contains(leadingHeaders) else {
+                        throw error("missing hdvips leading header")
+                    }
+                    for header in headers.prefix(leadingHeaders) { try special("header=" + header) }
                     try special(DVIHyperrefSpecial.setup)
                     try special(marker.dviHyperref?.documentInfo?.payload() ?? DVIHyperrefSpecial.defaultInfo)
                 } else {
                     try special(stock)
-                    for header in headers { try special("header=" + header) }
+                    for header in headers.dropFirst(leadingHeaders) { try special("header=" + header) }
                 }
                 try rule(marker)
             }
