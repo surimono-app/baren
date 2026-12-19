@@ -147,6 +147,13 @@ extension EngineJob {
             case .character(let c, let cat):
                 return c.value < 128 && [1, 2, 10, 11, 12].contains(cat)
             case .control(let name):
+                // The kernel initializes these three escapes with chardef.
+                // Only accept the original ASCII slots, never a macro or
+                // a different character installed under the same name.
+                if name == "&" || name == "%" || name == "#",
+                   let ascii = name.utf8.first, case .characterConstant(let slot)? = getMeaning(token) {
+                    return slot == Int(ascii)
+                }
                 return (name == "hskip" || name == "relax") && isOriginalPrimitive(token)
             default: return false
             }
