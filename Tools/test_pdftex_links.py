@@ -110,9 +110,10 @@ global.SVGGraphicsElement = class {};
 const box = () => ({left:0, top:0, width:790, height:1110, right:790, bottom:1110});
 const node = attrs => ({id:attrs.id, getBoundingClientRect:box, hasAttribute:k => k in attrs,
                        getAttribute:k => attrs[k] ?? null});
-const a = node({href:'#part*%3Atest', 'data-baren-pdf-link':JSON.stringify(data)});
+const a = node({...(data.uri ? {'aria-disabled':'true'} : {href:'#part*%3Atest'}),
+                'data-baren-pdf-link':JSON.stringify(data)});
 const dest = node({id:data.target, 'data-baren-pdf-anchor-sp':'8799519 9651487'});
-const pages = [{'a':[a]}, {'[id]':[dest]}].map(children => ({
+const pages = [{'a':[a]}, {'[id]':data.uri ? [] : [dest]}].map(children => ({
     ...node({'data-baren-sheet-sp':'39000000 52099153 39000000 55380990'}),
     querySelectorAll:q => children[q] ?? []
 }));
@@ -125,6 +126,18 @@ measure(doc, done => done(), false).then(report => console.log(report));
                                 input=json.dumps(dict(body=bridge.MEASURE_PAGES, data=self.data)))
         self.report = json.loads(result.stdout)
         self.check_cross_page_target()
+
+        # pdfLaTeX, article 10 pt, empty style, hsize 275 pt, no indent.
+        # "ABC " followed by the hyperref user action around "Read".
+        # Run the same measurement callback on an <a> without any href.
+        data = dict(target='', uri='editor@example.org', leftSP=10447024, rightSP=11912484,
+                    topSP=8409944, bottomSP=8865055, appearance=dict(borderWidthBP=1, highlight='N', color=[1, 0, 0]))
+        result = subprocess.run(['node', '-e', program], text=True, capture_output=True, timeout=15, check=True,
+                                input=json.dumps(dict(body=bridge.MEASURE_PAGES, data=data)))
+        self.report = json.loads(result.stdout)
+        link = self.write().pages[0]['/Annots'][0].get_object()
+        self.assertEqual(link['/A'], {'/Type': '/Action', '/S': '/URI', '/URI': 'editor@example.org'})
+        self.assertEqual(link['/Rect'], [158.813, 707.125, 181.091, 714.044])
 
     def test_absent_attributes_stay_absent(self):
         self.data['appearance'] = {}
@@ -139,6 +152,26 @@ measure(doc, done => done(), false).then(report => console.log(report));
         self.assertEqual(bottom, top)
         for change in [dict(zeroAreaContinuation=1), dict(leftSP=self.data['rightSP'] + 1)]:
             self.record['pdfLink'] = dict(self.data, **change)
+            with self.assertRaisesRegex(ValueError, 'Invalid PDF link'):
+                self.write()
+
+    def test_direct_uri_keeps_the_literal_pdf_action(self):
+        for uri, href in [('https://example.org/a(b)', 'https://example.org/a(b)'),
+                          ('mailto:editor@example.org', 'mailto:editor@example.org'),
+                          ('editor@example.org', '')]:
+            self.record.update(href=href, pdfLink=dict(self.data, target='', uri=uri))
+            link = self.write().pages[0]['/Annots'][0].get_object()
+            self.assertEqual(link['/A'], {'/Type': '/Action', '/S': '/URI', '/URI': uri})
+            self.assertEqual(link['/Rect'], [154.496, 706.129, 161.47, 714.929])
+            self.assertEqual(link['/C'], [1, 0, 0])
+            self.assertEqual(link['/F'], 4)
+            self.assertNotIn('/Dest', link)
+
+    def test_uri_and_html_must_describe_the_same_action(self):
+        for uri, href in [('https://example.org', ''), ('file:///a', 'file:///a'), (None, ''),
+                          ('editor@example.org', 'mailto:editor@example.org'),
+                          ('editor@example.org', 'editor@example.org'), ('https://a', 'https://b')]:
+            self.record.update(href=href, pdfLink=dict(self.data, target='', uri=uri))
             with self.assertRaisesRegex(ValueError, 'Invalid PDF link'):
                 self.write()
 

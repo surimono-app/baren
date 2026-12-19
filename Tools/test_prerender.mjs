@@ -278,6 +278,24 @@ test('direct PDF page destinations retain sp coordinates without link annotation
   await assert.rejects(prerenderHTML(wrap({...doc, pages, pdfXYZDestinations:1})), /Invalid PDF destinations/);
 });
 
+test('direct PDF URI actions retain literal addresses and reject mixed targets', async () => {
+  const edge = {target:'', leftSP:pt, topSP:pt, rightSP:2*pt, bottomSP:3*pt, appearance:{borderWidthBP:0}};
+  const sample = data => wrap({...doc, pages:[{...doc.pages[0], pdfLinks:[{...edge, ...data}]}]});
+  for (const uri of ['https://example.org/a(b)', 'mailto:test@example.org']) {
+    const result = await prerenderHTML(sample({uri}));
+    assert.ok(result.includes('href="' + uri + '"'));
+    assert.match(result, /data-baren-pdf-link=/);
+  }
+  const plain = await prerenderHTML(sample({uri:'test@example.org'}));
+  assert.match(plain, /aria-label="PDF URI test@example.org"/);
+  assert.match(plain, /aria-disabled="true"/);
+  assert.doesNotMatch(plain, /href="(?:mailto:)?test@example.org"/);
+  for (const invalid of [{uri:'file:///tmp'}, {uri:null}, {uri:'relative'}, {uri:''}, {uri:'https://bad host'},
+                         {uri:'https://example.org/', target:'dest'}, {uri:'test@127.0.0.1'}]) {
+    await assert.rejects(prerenderHTML(sample(invalid)), /Invalid PDF link/);
+  }
+});
+
 test('direct PDF links preserve the annotation edges and a forward destination without splitting the text', async () => {
   const edge = {target:'Hfootnote.1', leftSP:5*pt+1, topSP:8*pt+2, rightSP:13*pt+2, bottomSP:15*pt+3,
     appearance:{borderWidthBP:1, color:[1,0,0], highlight:'I'}};

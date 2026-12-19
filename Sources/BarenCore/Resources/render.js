@@ -33,7 +33,7 @@
     return rgb == null ? "currentColor" : "#" + rgb.toString(16).padStart(6, "0");
   };
   const sameInk = (a, b) => ink(a.fillRGB, a.fillRGBComponents) === ink(b.fillRGB, b.fillRGBComponents);
-  // Literal hdvips URI actions, using the same ASCII grammar as HDvipsAnnotation.
+  // Literal hdvips and pdfTeX URI actions, using the same ASCII grammar as HDvipsAnnotation.
   const driverURI = s => {
     if (typeof s !== "string" || s.length > 1024 || /[^\x21-\x7e]/.test(s)) return false;
     const host = h => h.length <= 253 && !/(?:^|\.)(?:[0-9]+|0x[0-9a-f]*)$/i.test(h) && h.split(".").every(l =>
@@ -126,13 +126,18 @@
       if (links === undefined) return;
       if (!Array.isArray(links) || !links.length || links.length > 65535) throw new Error("Invalid PDF links");
       for (const link of links) {
-        const {target, appearance, leftSP, topSP, rightSP, bottomSP} = link || {};
+        const {target, uri, appearance, leftSP, topSP, rightSP, bottomSP} = link || {};
         const {borderWidthBP = 1, color = [0, 0, 0], highlight = "I", flags} = appearance || {};
         const page = targets.get(target);
-        if (!page || !validPDFTarget(target) ||
+        // A bare mailbox in a PDF URI is a relative reference. Keep it for
+        // PDF output without exposing a file-relative href in an HTML view.
+        const mailbox = typeof uri === "string" && driverURI("mailto:" + uri);
+        const validAction = uri === undefined ? page && validPDFTarget(target)
+                                              : target === "" && (driverURI(uri) || mailbox);
+        if (!validAction ||
             !appearance || typeof appearance !== "object" || Array.isArray(appearance) ||
             Object.keys(appearance).some(k => !["borderWidthBP", "color", "highlight", "flags"].includes(k)) ||
-            Object.keys(link).some(k => !["target", "appearance", "leftSP", "topSP", "rightSP", "bottomSP", "zeroAreaContinuation"].includes(k)) ||
+            Object.keys(link).some(k => !["target", "uri", "appearance", "leftSP", "topSP", "rightSP", "bottomSP", "zeroAreaContinuation"].includes(k)) ||
             ![0, 1].includes(borderWidthBP) || !["N", "I", "O", "P"].includes(highlight) ||
             (flags !== undefined && flags !== 4) || !Array.isArray(color) || color.length !== 3 ||
             color.some(value => !Number.isFinite(value) || value < 0 || value > 1)) {
@@ -143,16 +148,21 @@
         const zeroArea = width === 0 || height === 0;
         if (width < 0 || height < 0 || link.zeroAreaContinuation !== (zeroArea ? true : undefined))
           throw new Error("Invalid PDF link rectangle");
-        const href = "#" + encodeURIComponent(target);
-        const a = make("a", {href, "aria-label":"Go to page " + page, "data-baren-pdf-link":JSON.stringify(link)});
-        a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
+        const href = uri ?? "#" + encodeURIComponent(target);
+        const label = mailbox ? "PDF URI " + uri : uri ?? "Go to page " + page;
+        const a = make("a", {...(mailbox ? {} : {href}), "aria-label":label, "data-baren-pdf-link":JSON.stringify(link)});
+        if (mailbox) {
+          a.setAttribute("aria-disabled", "true");
+        } else {
+          a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
+        }
         if (zeroArea) {
           a.setAttribute("aria-hidden", "true");
           a.setAttribute("tabindex", "-1");
           a.setAttribute("pointer-events", "none");
         }
         const stroke = borderWidthBP ? "rgb(" + color.map(c => Math.round(c * 255)).join(",") + ")" : "none";
-        a.append(make("rect", {x:left, y:top, width, height, fill:"transparent", "pointer-events":zeroArea ? "none" : "all",
+        a.append(make("rect", {x:left, y:top, width, height, fill:"transparent", "pointer-events":zeroArea || mailbox ? "none" : "all",
           stroke, "stroke-width":borderWidthBP * PT_PER_IN / 72, class:flags === 4 ? "baren-pdf-hit baren-print-link" : "baren-pdf-hit"}));
         svg.append(a);
       }

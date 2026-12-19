@@ -1,4 +1,4 @@
-/// A named GoTo annotation in page coordinates. The four edges are absolute
+/// A named GoTo or literal URI annotation in page coordinates. The four edges are absolute
 /// so a reader frame can round each edge once. Absence of a PDF appearance
 /// entry is distinct from explicitly selecting a zero-width border.
 public struct PDFLinkAnnotation: Codable, Equatable, Sendable {
@@ -9,7 +9,9 @@ public struct PDFLinkAnnotation: Codable, Equatable, Sendable {
         public internal(set) var flags: Int?
     }
 
+    /// The local destination is empty only for an explicit URI action.
     public let target: String
+    public internal(set) var uri: String? = nil
     public let leftSP, topSP, rightSP, bottomSP: Int64
     public let appearance: Appearance
     /// pdfTeX can emit a degenerate /Rect for an intervening number box.
@@ -17,9 +19,38 @@ public struct PDFLinkAnnotation: Codable, Equatable, Sendable {
     public internal(set) var zeroAreaContinuation: Bool? = nil
 
     func mapEdges(_ transform: (Int64) -> Int64) -> Self {
-        Self(target: target, leftSP: transform(leftSP), topSP: transform(topSP),
+        Self(target: target, uri: uri, leftSP: transform(leftSP), topSP: transform(topSP),
              rightSP: transform(rightSP), bottomSP: transform(bottomSP), appearance: appearance,
              zeroAreaContinuation: zeroAreaContinuation)
+    }
+
+    static func validURI(_ address: String) -> Bool {
+        // hyperref also writes an unqualified mailbox literally when passed
+        // to \url. Never invent a scheme or resolve it against a file path.
+        HDvipsAnnotation.acceptsURI(address) || HDvipsAnnotation.acceptsURI("mailto:" + address)
+    }
+
+    // The fixed hpdftex.def action form only. In particular no additional
+    // actions, arbitrary dictionary entries or executable PDF content.
+    static func uriAction(_ text: String) throws -> (address: String, printFlag: Bool)? {
+        guard text.utf8.count <= 8192 else { return nil }
+        var reader = HyperrefPositionTokens(bytes: Array(text.utf8), allowDictionary: true)
+        func name(_ key: String) -> HyperrefPositionTokens.Token { .name(Array(key.utf8)) }
+        guard try reader.next() == name("Subtype"), try reader.next() == name("Link") else { return nil }
+        var key = try reader.next()
+        let printFlag = key == name("F")
+        if printFlag {
+            guard try reader.next() == .atom([52]) else { return nil }
+            key = try reader.next()
+        }
+        guard key == name("A"), try reader.next() == .openDictionary,
+              try reader.next() == name("Type"), try reader.next() == name("Action"),
+              try reader.next() == name("S"), try reader.next() == name("URI"),
+              try reader.next() == name("URI"), case .string(let bytes)? = try reader.next(),
+              try reader.next() == .closeDictionary, try reader.next() == nil else { return nil }
+        let address = String(decoding: bytes, as: UTF8.self)
+        guard validURI(address) else { return nil }
+        return (address, printFlag)
     }
 
     static func validName(_ name: String) -> Bool {
@@ -113,6 +144,7 @@ final class PDFLinkContinuation: Sendable, Equatable {
 public struct PDFLinkBoundary: Sendable, Equatable {
     struct Start: Sendable, Equatable {
         let target: String
+        var uri: String? = nil
         let appearance: PDFLinkAnnotation.Appearance
     }
     let start: Start?
@@ -141,8 +173,18 @@ extension EngineJob {
         } else { number = nil }
         pdfResources.linkReservations += 1
         let style = try glueKeyword("attr") ? try expandedPDFText() : ""
-        guard let appearance = PDFLinkAnnotation.Appearance.parse(style) else {
+        guard var appearance = PDFLinkAnnotation.Appearance.parse(style) else {
             throw fail("Unsupported PDF link attributes", at: source)
+        }
+        if try glueKeyword("user") {
+            let text = try expandedPDFText()
+            guard let action = try? PDFLinkAnnotation.uriAction(text),
+                  !action.printFlag || appearance.flags == nil else {
+                throw fail("Unsupported PDF user link action", at: source)
+            }
+            if action.printFlag { appearance.flags = 4 }
+            pdfResources.lastLink = number
+            return PDFLinkBoundary(start: .init(target: "", uri: action.address, appearance: appearance), source: source)
         }
         guard try glueKeyword("goto"), try glueKeyword("name") else {
             throw fail("Unsupported PDF link action or dimensions", at: source)
@@ -198,7 +240,7 @@ struct PDFLinkShipout {
               !degenerate || (node.box?.isLineNumber == true && node.continuation != nil && margin == 0) else {
             throw EngineDiagnostic(point: node.source, reason: "Invalid PDF link rectangle or too many links")
         }
-        result.append(PDFLinkAnnotation(target: open.start.target, leftSP: left, topSP: top, rightSP: right,
+        result.append(PDFLinkAnnotation(target: open.start.target, uri: open.start.uri, leftSP: left, topSP: top, rightSP: right,
                                         bottomSP: bottom, appearance: open.start.appearance,
                                         zeroAreaContinuation: degenerate ? true : nil))
         pending = nil
