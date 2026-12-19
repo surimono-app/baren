@@ -6,7 +6,7 @@ final class MathMarginPackageTests: XCTestCase {
     // Compare with latex DVI positions relative to X on the next line.
     // Load the packages to exercise mathchoice, NFSS, scripts and
     // delimiter sizing through the actual macros.
-    private func check(_ text: String, offsets: [Int64], extraCodes: String = "",
+    private func check(_ text: String, offsets: [Int64], extraCodes: String = "", slots: [UInt8]? = nil,
                        file: StaticString = #filePath, line: UInt = #line) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -36,6 +36,9 @@ final class MathMarginPackageTests: XCTestCase {
             let last = try XCTUnwrap(runs.last)
             XCTAssertEqual(last.text, "X", file: file, line: line)
             XCTAssertEqual(runs.dropLast().map { $0.xSP - last.xSP }, offsets, text, file: file, line: line)
+            if let slots {
+                XCTAssertEqual(runs.prefix(slots.count).compactMap(\.texSlot), slots, text, file: file, line: line)
+            }
         }
     }
 
@@ -292,6 +295,28 @@ final class MathMarginPackageTests: XCTestCase {
                       offsets: [-81920, 955337, 1294168, 1687384, 2373858, 0, 327681, 509726],
                       extraCodes: codes)
         }
+    }
+
+    func testPackedDashesUseTheirActualLigatureAndMarginSlots() throws {
+        let codes = #"\font\F=pplrc8t at 10pt \lpcode\F97=125 \rpcode\F98=200 \lpcode\F45=125 \rpcode\F45=200"#
+        try check(#"$\mbox{\F a--b}$ A."#, offsets: [-81920, 358480, 718928, 2383324, 2828970],
+                  extraCodes: codes, slots: [97, 21, 98])
+        try check(#"$\mbox{\F -ab}$ A."#, offsets: [-81920, 169080, 609480, 2383324, 2828970],
+                  extraCodes: codes, slots: [45, 97, 98])
+        try check(#"A $\mbox{\F ab-}$"#, offsets: [-81920, 1970681, 2411081, 2763656], extraCodes: codes)
+    }
+
+    func testHyphenatedSmallCapsLabelInAFormulaKeepsItsPackedAdvance() throws {
+        let codes = #"\font\F=pplrc8t at 10pt \lpcode\F98=125 \rpcode\F110=200"#
+        try check(#"$\mbox{\F burn-in}$ A."#,
+                  offsets: [-81920, 270655, 711055, 1093783, 1561703, 1812703, 2021759, 2620751, 3048921],
+                  extraCodes: codes)
+        try check(#"A $\mbox{\F burn-in}$"#,
+                  offsets: [-81920, 477257, 829832, 1270232, 1652960, 2120880, 2371880, 2580936],
+                  extraCodes: codes)
+        try check(#"A $T_{\mbox{\F burn-in}}=0.5$"#,
+                  offsets: [-81920, 477257, 860233, 1212808, 1653208, 2035936, 2503856, 2754856, 2963912,
+                            3646640, 0, 327681, 509726], extraCodes: codes)
     }
 
     func testPackedUprightWordInsideInlineMathDoesNotExpandWithTheLine() throws {
