@@ -1053,6 +1053,8 @@ final class MarginProtrusionTests: XCTestCase {
             ("ectt0800", "8", 125, 8729904), ("ectt1000", "10", 125, 8713524),
             ("ectt1095", "10.95", 125, 8706812), ("ectt3583", "35.83", 125, 8513767),
             ("pcrr8t", "10", 125, 8717599),
+            ("ptmri8t", "10", 125, 8717599), ("ptmbi8t", "10", 125, 8717599),
+            ("pplri8t", "10", 125, 8717599), ("pplbi8t", "10", 125, 8717599),
             ("ptmbc8t", "10", 125, 8717599), ("pplbc8t", "10", 125, 8717599),
             ("ptmb8t", "10", 125, 8717599), ("pplb8t", "10", 125, 8717599),
             ("ptmrc8t", "10", 175, 8684831), ("pplr8t", "10", 175, 8684831),
@@ -1113,6 +1115,8 @@ final class MarginProtrusionTests: XCTestCase {
     func testT1EdgesRejectOtherShapesAtTheSameSize() throws {
         for (name, wrong) in [
             ("pcrr8t", PackageResources.ptmr8t_tfm), ("ectt1000", PackageResources.ecrm1000_tfm),
+            ("ptmri8t", PackageResources.ptmr8t_tfm), ("ptmbi8t", PackageResources.ptmri8t_tfm),
+            ("pplri8t", PackageResources.pplr8t_tfm), ("pplbi8t", PackageResources.pplri8t_tfm),
             ("ptmbc8t", PackageResources.ptmrc8t_tfm), ("pplbc8t", PackageResources.pplrc8t_tfm),
             ("ptmb8t", PackageResources.ptmr8t_tfm), ("pplb8t", PackageResources.pplr8t_tfm),
             ("pplrc8t", PackageResources.pplr8t_tfm), ("ecsl1000", PackageResources.ecrm1000_tfm),
