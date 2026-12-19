@@ -35,6 +35,15 @@ extension Fragment {
         return formula.box
     }
 
+    var isStandalonePDFImage: Bool {
+        guard text.isEmpty, encodedGlyph == nil, japanese == nil, leader == nil, link == nil,
+              expandedGlyphs == nil, mark == nil, let formula,
+              formula.box.runs.isEmpty, formula.box.inlineGlues.isEmpty,
+              formula.box.rules.count == 1,
+              case .pdfImage? = formula.box.rules[0].pgf?.body else { return false }
+        return true
+    }
+
     var isFixedParagraphSpacing: Bool {
         guard text.isEmpty, formula == nil, flexGlue == nil else { return false }
         // A float migrates with its line. It contributes no width or
@@ -138,12 +147,20 @@ extension RomanParagraphMargins {
                         last = nil
                         continue
                     }
+                    // pdfTeX skips transform whatsits during protrusion
+                    // lookup, but stops at an image or a form reference.
+                    // A reference may have been packed to zero width.
+                    if f.isStandalonePDFImage {
+                        found = true
+                        last = nil
+                        continue
+                    }
                     guard f.encodedGlyph == nil, f.japanese == nil, f.leader == nil,
                           f.formula == nil || f.isRule || f.fixedInlineMath != nil || f.packedMathEdge != nil else { throw unsupportedMaterial }
                     if !f.text.isEmpty || f.packedMathEdge == .scriptGlyph || f.fixedInlineMath != nil {
                         character = f
                     } else if f.formula == nil, !f.isRule, f.flexGlue == nil, f.width == 0 {
-                        if case .pgf = f.mark { throw unsupportedMaterial }
+                        if case .pgf(let special)? = f.mark, !special.isPageTransform { throw unsupportedMaterial }
                         continue
                     }
                 }

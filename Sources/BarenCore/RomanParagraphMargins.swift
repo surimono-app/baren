@@ -130,9 +130,8 @@ struct RomanParagraphMargins {
             guard f.text.isEmpty, f.encodedGlyph == nil, f.japanese == nil,
                   f.leader == nil, f.link == nil, f.expandedGlyphs == nil else { return false }
             if f.isRule { hasArtwork = true; continue }
-            if let formula = f.formula {
-                guard formula.box.runs.isEmpty, formula.box.inlineGlues.isEmpty, formula.box.rules.count == 1,
-                      case .pdfImage? = formula.box.rules[0].pgf?.body else { return false }
+            if f.formula != nil {
+                guard f.isStandalonePDFImage else { return false }
                 hasArtwork = true
             }
         }
