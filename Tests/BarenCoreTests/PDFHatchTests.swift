@@ -80,6 +80,16 @@ final class PDFHatchTests: XCTestCase {
             XCTAssertTrue(result.messages.contains("ID=5/6"))
         }
         XCTAssertEqual(doc.pages[0].paths?.first?.clips.count, 1)
+
+        // The catalog action is written during the preamble. Its page
+        // reference and dictionary precede the pattern and image.
+        let action = #"\pdfcatalog{/PageMode/UseNone}openaction goto page1{/FitV null}"#
+        for (level, pattern) in [(0, 5), (1, 6), (2, 6)] {
+            let setup = reserve + "\\pdfobjcompresslevel=\(level) " + action + stream
+            let table = finish.replacingOccurrences(of: "3 0 R", with: "\(pattern) 0 R")
+            let result = try compile(image + printIDs + "X" + table, with: setup, bytes: ["tile.png": data])
+            XCTAssertEqual(result.messages, ["ID=\(pattern)/\(pattern + 1)"])
+        }
     }
 
     func testFirstCompressedDictionaryConsumesOneInternalNumber() throws {

@@ -35,14 +35,14 @@ struct PDFPageResources {
     // One entry for every physical hpdftex wrapper. A disabled page anchor
     // is a real wrapper with no destination, not a missing shipout.
     var hyperrefPageAnchors: [PageAnchor?] = []
-    func objectStreamCount(including images: PDFImageWrites) -> Int {
+    func objectStreamCount(including images: PDFImageWrites, hasOpenAction: Bool) -> Int {
         guard let header, header.compressObjects else { return 0 }
         // Imported PDF objects and the PNG transparency group require
         // level two, while local form dictionaries already use level one.
         let written = images.formCount + (header.compressImports ? images.importedDictionaries : 0)
         // /Page and /Resources are compressible. The page content stream
         // is not. Parents and fonts are only reserved until finalization.
-        let total = objects.count + written + 2 * (images.pages + outlines.count)
+        let total = objects.count + written + 2 * (images.pages + outlines.count) + (hasOpenAction ? 1 : 0)
         return (total + 99) / 100
     }
 
@@ -144,6 +144,19 @@ extension EngineJob {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         return try expandedListBody(use: .expandedText, balanced: true)
+    }
+
+    // A catalog page action reserves one compressible dictionary and
+    // refers to the page object. Once the page ships, its number is
+    // already part of pageObjects and must not be counted a second time.
+    func nextPDFObjectNumber() -> Int {
+        let written = pdfImages.written
+        let target = pdfCatalogView?.destination?.page
+        let actionObjects = target.map { $0 > written.pages ? 2 : 1 } ?? 0
+        let streams = pdfResources.objectStreamCount(including: written, hasOpenAction: target != nil)
+        let previous = pdfResources.reserved + pdfResources.linkReservations + pdfResources.outlineObjects
+        let assets = pdfImages.count + pdfResources.hatches.count + written.count
+        return previous + streams + actionObjects + assets + written.pageObjects + 1
     }
 
     func checkPDFHeader(at source: SourcePoint) throws {

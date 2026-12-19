@@ -101,7 +101,7 @@ extension EngineJob {
         if !preamble || !pattern { try advanceLayoutProbe() }
         let count = pdfImages.count + pdfResources.hatches.count
         let kind = pattern ? "pattern" : "image"
-        guard pdfCatalogView?.destination == nil, count < 4096,
+        guard count < 4096,
               let shipped = pageProbe?.physicalShipoutCount ?? (preamble && pattern ? 0 : nil),
               shipped >= pdfImages.written.pages, shipped > 0 || !dviOutput.firstHookChecked else {
             throw fail("PDF \(kind) object numbering outside the supported range is unsupported", at: point)
@@ -117,10 +117,7 @@ extension EngineJob {
             }
             try includeShippedPDFObjects(pages, at: point)
         }
-        let written = pdfImages.written
-        let streams = pdfResources.objectStreamCount(including: written)
-        let previous = pdfResources.reserved + pdfResources.linkReservations + pdfResources.outlineObjects
-        return previous + streams + count + written.count + written.pageObjects + 1
+        return nextPDFObjectNumber()
     }
 
     private func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {

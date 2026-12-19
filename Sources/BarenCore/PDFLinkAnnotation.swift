@@ -136,9 +136,8 @@ extension EngineJob {
             throw fail("PDF link reservation limit exceeded", at: source)
         }
         let number: Int?
-        if pageProbe?.physicalShipoutCount == 0, !dviOutput.firstHookChecked, pdfCatalogView?.destination == nil {
-            number = pdfResources.reserved + pdfResources.linkReservations + pdfResources.outlineObjects + pdfImages.count +
-                pdfResources.hatches.count + pdfResources.objectStreamCount(including: pdfImages.written) + 1
+        if pageProbe?.physicalShipoutCount == 0, !dviOutput.firstHookChecked {
+            number = nextPDFObjectNumber()
         } else { number = nil }
         pdfResources.linkReservations += 1
         let style = try glueKeyword("attr") ? try expandedPDFText() : ""

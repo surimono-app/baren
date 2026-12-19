@@ -87,6 +87,9 @@ extension EngineJob {
                   fields.dropFirst().allSatisfy({ $0 == "null" }) else {
                 throw fail("Unsupported PDF open destination", at: source)
             }
+            // pdfTeX writes the action immediately and reserves the
+            // destination page even if it has not shipped yet.
+            try checkPDFHeader(at: source)
             view.destination = .init(page: Int(page), kind: kind,
                                      parameters: fields.dropFirst().map { _ in nil })
         }

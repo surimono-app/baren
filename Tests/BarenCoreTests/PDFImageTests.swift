@@ -16,6 +16,47 @@ final class PDFImageTests: XCTestCase {
                                         readerLayout: layout).document
     }
 
+    func testCatalogActionReservesPageAndCompressibleDictionary() throws {
+        let action = #"\pdfcatalog{/PageMode/UseNone}openaction goto page1{/FitV null}"#
+        let image = #"\pdfximage{tile.png}\typeout{IMAGE=\the\pdflastximage}"#
+        let link = #"\noindent\pdfstartlink goto name{a}A\pdfendlink\typeout{LINK=\the\pdflastlink}\par"#
+        let end = #"\noindent X\pdfdest name{a}xyz\relax"#
+        for (level, first) in [(0, 3), (1, 4), (2, 4)] {
+            let body = "\\pdfobjcompresslevel=\(level) " + action + image + link + end
+            let doc = try compile(body)
+            XCTAssertEqual(doc.messages, ["IMAGE=\(first)", "LINK=\(first + 1)"])
+        }
+        let reordered = try compile(image + action + link + image + end)
+        XCTAssertEqual(reordered.messages, ["IMAGE=1", "LINK=5", "IMAGE=6"])
+        let outline = try compile(action + #"\pdfoutline goto name{a}{A}"# + image + end)
+        XCTAssertEqual(outline.messages, ["IMAGE=8"])
+        XCTAssertThrowsError(try compile(action + #"\pdfminorversion=4 "# + image + end)) { error in
+            XCTAssertTrue(String(describing: error).contains("PDF version changed"), "\(error)")
+        }
+    }
+
+    func testCatalogPageReferenceIsCountedOnlyOnceAfterShipout() throws {
+        let first = #"\noindent X\par\newpage "#
+        let tail = #"\pdfximage{tile.png}\typeout{IMAGE=\the\pdflastximage}\noindent Y\par\end{document}"#
+        for page in [1, 2] {
+            let action = #"\pdfcatalog{/PageMode/UseNone}openaction goto page\#(page){/FitV null}"#
+            for body in [action + first, first + action] {
+                let source = #"\documentclass{probe}\pdfobjcompresslevel=2 \begin{document}"# + body + tail
+                let cls = #"""
+                \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+                \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+                \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+                \onecolumn\raggedbottom\pagestyle{empty}
+                """#
+                let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": cls],
+                    byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                    engineProfile: .pdfTeX).document
+                XCTAssertEqual(doc.pages.count, 2)
+                XCTAssertEqual(doc.messages, ["IMAGE=\(page + 7)"])
+            }
+        }
+    }
+
     func testDiscardedAndCopiedLinksReserveObjectsWhenScanned() throws {
         let link = #"\pdfstartlink goto name{dest}\relax B\pdfendlink "#
         let image = #"\pdfximage{tile.png}\typeout{ID=\the\pdflastximage/\the\pdflastlink}\noindent\pdfdest name{dest}xyz\relax A"#
