@@ -75,7 +75,8 @@ struct ParagraphLinePlanner {
         var recompute = false
         if adjustsLines {
             let selection = try roman(words).selectBreaks(using: breaker, measure: measure,
-                                                         precedingLines: precedingLines, expansion: originalExpansion) {
+                                                         precedingLines: precedingLines, expansion: originalExpansion,
+                                                         expansionTable: expansionTable) {
                 try hyphenator.splitting($0, pass: .withPatterns, parameters: parameters, textFaces: textFaces)
             }
             adjusted = selection.breaks

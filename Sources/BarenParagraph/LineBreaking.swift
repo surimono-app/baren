@@ -190,6 +190,16 @@ package struct LineExpansionCapacity: Sendable {
     }
 }
 
+extension LineExpansionCapacity {
+    static func residual(_ shortfall: Int64, capacity: Int64, steps: Int64) -> Int64 {
+        let demand = abs(shortfall)
+        // Only spare capacity incurs pdfTeX's half-step estimate.
+        // A disabled direction has zero capacity and never divides by zero.
+        let amount = demand < capacity ? capacity / steps / 2 : demand - capacity
+        return shortfall > 0 ? amount : -amount
+    }
+}
+
 private struct ExpansionScores {
     private let prefix: [LineExpansionCapacity]
     private let stretchSteps: Int64
@@ -224,12 +234,8 @@ private struct ExpansionScores {
         let stretching = shortfall > 0
         let capacity = stretching ? prefix[end].stretchSP - prefix[start].stretchSP
                                   : prefix[end].shrinkSP - prefix[start].shrinkSP
-        let demand = abs(shortfall)
-        // Only spare capacity incurs pdfTeX's half-step estimate.
-        // A disabled direction has zero capacity and never divides by zero.
-        let steps = stretching ? stretchSteps : shrinkSteps
-        let amount = demand < capacity ? capacity / steps / 2 : demand - capacity
-        return stretching ? amount : -amount
+        return LineExpansionCapacity.residual(shortfall, capacity: capacity,
+                                              steps: stretching ? stretchSteps : shrinkSteps)
     }
 }
 
@@ -442,8 +448,23 @@ public enum TeXLineBreaker {
                   trace: trace, scoringMargins: scoringMargins)
     }
 
-    /// Second and emergency passes with exactly the original segments.
-    /// The caller must establish that hyphenation creates no new breaks.
+    /// A later pass with spelling-specific scores. Restrict the callback
+    /// to preparation: the active-node search itself never shapes text.
+    package static func laterPasses(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
+                                    stretchSteps: Int64, shrinkSteps: Int64,
+                                    score: (Range<Int>) throws -> LineSpellingScore) throws -> ParagraphBreaks {
+        guard settings.looseness == 0 else { throw ParagraphBreakError.inputOutsideProfile }
+        let scores = try HyphenatedLineScores(items, stretchSteps: stretchSteps, shrinkSteps: shrinkSteps, score: score)
+        var later = settings
+        later.pretolerance = -1
+        guard let result = try solve(items, measureSP: measureSP, settings: later, firstPassOnly: false,
+                                     trace: nil, spellings: scores) else {
+            throw ParagraphBreakError.noFinalBreak
+        }
+        return result
+    }
+
+    /// Unchanged segments, or a pass that does not use adjustment scores.
     package static func laterPasses(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
                                     expansion: [LineExpansionCapacity]?, stretchSteps: Int64, shrinkSteps: Int64,
                                     scoringMargins: [LineScoringMargin]?) throws -> ParagraphBreaks {
@@ -460,7 +481,8 @@ public enum TeXLineBreaker {
     private static func solve(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
                               firstPassOnly: Bool, trace: ((LineBreakCandidate) -> Void)?,
                               scoringMargins: [LineScoringMargin]? = nil,
-                              expansion: ExpansionScores? = nil) throws -> ParagraphBreaks? {
+                              expansion: ExpansionScores? = nil,
+                              spellings: HyphenatedLineScores? = nil) throws -> ParagraphBreaks? {
         try CompilationDeadline.check()
         if let margins = scoringMargins, items.count != margins.count {
             throw ParagraphBreakError.inputOutsideProfile
@@ -631,6 +653,10 @@ public enum TeXLineBreaker {
                     }
                     if let expansion, scoredShortfall != 0 {
                         scoredShortfall = expansion.residual(scoredShortfall, from: prev.start, to: end)
+                    }
+                    if let spellings {
+                        scoredShortfall = spellings.residual(scoredShortfall, from: prev.start, to: end,
+                                                             includeRight: !final || scoresTerminalRight)
                     }
                     let stretching = scoredShortfall >= 0
                     let elasticity = g.flex.dominant(stretching: stretching)

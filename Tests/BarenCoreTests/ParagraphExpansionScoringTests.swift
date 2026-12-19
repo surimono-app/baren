@@ -1,7 +1,52 @@
 import XCTest
-import BarenParagraph
+@testable import BarenParagraph
 
 final class ParagraphExpansionScoringTests: XCTestCase {
+    func testSpellingScoresCombineASuffixWholeMiddleWordsAndAPrefix() throws {
+        let cut = LineSegment(widthSP: 2_000, hyphenWidthSP: 40, automaticHyphen: true)
+        let last = LineSegment(widthSP: 2_000)
+        let items = [cut, cut, last, cut, last, cut, last]
+        let scores = try HyphenatedLineScores(items, stretchSteps: 20, shrinkSteps: 10) { range in
+            let lower = Int64(range.lowerBound), upper = Int64(range.upperBound)
+            let value = 100 * (lower + 1) + upper
+            return LineSpellingScore(margins: .init(leftSP: -2 * lower, rightSP: 3 * upper),
+                                     capacity: .init(stretchSP: value, shrinkSP: 2 * value))
+        }
+        // 1..<3, 3..<5 and 5..<6 contribute 203, 405 and 606.
+        XCTAssertEqual(scores.residual(6000, from: 1, to: 6, includeRight: true), 4802)
+        XCTAssertEqual(scores.residual(-6000, from: 1, to: 6, includeRight: false), -3574)
+        // Within one word the shape of the exact slice takes precedence.
+        XCTAssertEqual(scores.residual(6000, from: 1, to: 2, includeRight: true), 5802)
+        XCTAssertEqual(scores.residual(10, from: 1, to: 6, includeRight: true), 30)
+    }
+
+    func testLaterPassMeasuresEachSpellingOnceAndRejectsAnOpenWord() throws {
+        let cut = LineSegment(widthSP: 100, hyphenWidthSP: 20, automaticHyphen: true)
+        let last = LineSegment(widthSP: 200)
+        let items = [cut, cut, last, cut, last, last]
+        var visited: [Range<Int>] = []
+        let result = try TeXLineBreaker.laterPasses(items, measureSP: 300, settings: .init(),
+                                                   stretchSteps: 20, shrinkSteps: 20) { range in
+            visited.append(range)
+            return LineSpellingScore(margins: .init(leftSP: 1, rightSP: 2),
+                                     capacity: .init(stretchSP: 10, shrinkSP: 10))
+        }
+        XCTAssertEqual(result.lines.last?.end, items.count)
+        XCTAssertEqual(visited, [0..<1, 0..<2, 0..<3, 1..<2, 1..<3, 2..<3, 3..<4, 3..<5, 4..<5, 5..<6])
+        for invalid in [[cut], Array(repeating: cut, count: 64) + [last],
+                        [LineSegment(widthSP: 100, automaticHyphen: true), last],
+                        [LineSegment(widthSP: 100, hyphenWidthSP: 5), last]] {
+            XCTAssertThrowsError(try TeXLineBreaker.laterPasses(invalid, measureSP: 300, settings: .init(),
+                                                               stretchSteps: 0, shrinkSteps: 0) { _ in
+                LineSpellingScore(margins: nil, capacity: nil)
+            })
+        }
+        XCTAssertThrowsError(try TeXLineBreaker.laterPasses(items, measureSP: 300, settings: .init(),
+                                                           stretchSteps: 0, shrinkSteps: 1) { _ in
+            LineSpellingScore(margins: nil, capacity: .init(stretchSP: 1, shrinkSP: 0))
+        })
+    }
+
     // Plain pdfTeX 1.40.29, cmr10 at 10pt, autoexpand 40 40 10,
     // efcode A=1000, V=500, pdfadjustspacing=2, pdfprotrudechars=0.
     // Both AV and A\kern-72819sp V measure 910223sp. Their signed limits

@@ -38,9 +38,9 @@ struct ParagraphFontExpansion {
     // adjacent glyph nodes, so it supplies no stretch or shrink. For
     // av-ailable, "v" and its following kern are the replacement. The
     // interrupted kern is the earlier a/v pair, even without a break.
-    static func interruptedKerns(_ pieces: [ParagraphWord], at ends: [Int]) throws -> [Int: Set<Int>] {
+    static func interruptedKerns(_ pieces: [ParagraphWord], at ends: [Int], from first: Int = 0) throws -> [Int: Set<Int>] {
         var result: [Int: Set<Int>] = [:]
-        var start = 0, wordIndex = 0
+        var start = first, wordIndex = 0
         for end in ends {
             var prefix = ""
             for i in start..<end {

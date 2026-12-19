@@ -1482,8 +1482,6 @@ final class MarginProtrusionTests: XCTestCase {
 
     func testUnsupportedProfilesAndMaterialAreNotSilentlyAccepted() throws {
         let boundary: [(String, String)] = [
-            (#"\lpcode\font65=100 \pdfprotrudechars=2 \pretolerance=-1 \hsize=36pt \hyphenation{abc-def-ghi-jkl}\noindent A abcdefghijkl A\par"#,
-             "with additional hyphenation points"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{-}{C}{}B\par"#,
              "requires ordinary roman"),
             (#"\lpcode\font65=100 \pdfprotrudechars=2 \setbox0=\vbox{\noindent AB\par\global\setbox1=\lastbox}\noindent\unhbox1\par"#,
