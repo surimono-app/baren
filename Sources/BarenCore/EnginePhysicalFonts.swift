@@ -127,8 +127,8 @@ extension EngineJob {
         if global, let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup {
             // Record provenance at the definition, before package hooks
             // can reassign or shadow either selector.
-            if selector == .control(acquisition.request.key) {
-                try rememberExecutedBodyFontCache(acquisition.request.key, font: font)
+            if selector == .control(acquisition.selectedKey) {
+                try rememberExecutedBodyFontCache(acquisition.selectedKey, font: font)
             } else if let correction = acquisition.opticalSizeCorrection,
                       selector == .control(correction.key),
                       state.nativeNFSSFontCaches.contains(.control(acquisition.request.key)) {
