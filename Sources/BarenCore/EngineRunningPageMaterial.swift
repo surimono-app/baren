@@ -1,7 +1,10 @@
 // LaTeX-derived reset and packaging portions retain LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources and adaptations.
 // Preserve which local reset the already-packed header actually observed.
-enum RunningSloppyReset: Sendable { case standard, stretch, fuzz }
+enum RunningSloppyReset: Sendable, Equatable {
+    case standard, stretch
+    case fuzz(tolerance: Int, badness: Int, horizontalSP: Int64, verticalSP: Int64)
+}
 
 struct RunningFieldReset: Sendable {
     let classHeadID: Int?
