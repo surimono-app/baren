@@ -1912,6 +1912,31 @@ final class NFSSPickupTests: XCTestCase {
                 }
                 XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["\(family)rc8t", "\(family)rc8t"])
             }
+            // amstext's dispatch checks the current math-choice flag.
+            // The first choice warns. Subsequent branches consume all
+            // four arguments without swallowing following font tokens.
+            let wrapper = #"""
+            \newif\iffirstchoice@ \let\m@gobble\@empty
+            \expandafter\let\csname m@gobble4\endcsname\@gobblefour
+            \toks@{\csname m@gobble\iffirstchoice@\else 4\fi\endcsname\protect}
+            \edef\GenericWarning{\the\toks@\expandafter\noexpand\csname GenericWarning \endcsname}
+            """#
+            let wrapped = source.replacingOccurrences(of: #"\begin{document}\itshape"#,
+                with: wrapper + #"\begin{document}\itshape\firstchoice@true"#)
+                .replacingOccurrences(of: #"{\scshape\inspect B}"#, with: #"{\firstchoice@false\scshape\inspect B}"#)
+            let reversed = wrapped.replacingOccurrences(of: #"\itshape\firstchoice@true"#,
+                with: #"\itshape\firstchoice@false"#)
+                .replacingOccurrences(of: #"\firstchoice@false\scshape"#, with: #"\firstchoice@true\scshape"#)
+            for input in [wrapped, reversed] {
+                let chosen = try compile(input)
+                XCTAssertEqual(chosen.messages.filter { $0.contains("LaTeX Font Warning: Font shape") }.count, 1)
+                XCTAssertEqual(chosen.pages.flatMap(\.runs).map(\.texFont), ["\(family)rc8t", "\(family)rc8t"])
+            }
+            let altered = wrapped.replacingOccurrences(of: #"\firstchoice@true"#,
+                with: #"\firstchoice@true\def\m@gobble{bad}"#)
+            XCTAssertThrowsError(try compile(altered)) {
+                XCTAssertTrue(String(describing: $0).contains("italic small-caps substitution"), "\($0)")
+            }
             let spread = source.replacingOccurrences(of: #"\itshape"#,
                 with: #"\itshape\renewcommand\baselinestretch{1.2}"#)
             XCTAssertThrowsError(try compile(spread)) {
@@ -1923,6 +1948,8 @@ final class NFSSPickupTests: XCTestCase {
                 #"\expandafter\def\csname shape@it@sc\endcsname{{sc}{}}"#,
                 #"\def\merge@font@shape@{\relax}"#,
                 #"\def\@font@warning#1{}"#,
+                #"\def\GenericWarning#1#2{}"#,
+                #"\expandafter\def\csname GenericWarning \endcsname#1#2{}"#,
                 #"\def\@font@shape@subst@warning{\relax}"#
             ] {
                 let changed = source.replacingOccurrences(of: #"\begin{document}"#, with: change + #"\begin{document}"#)
