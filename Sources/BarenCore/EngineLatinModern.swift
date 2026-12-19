@@ -50,7 +50,7 @@ extension EngineJob {
     static func hasDeclaredFontFamily(_ family: String) -> Bool {
         isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "pcr" ||
             family == "phv" || family == "cmtt" ||
-            family == "msa" || family == "eur" || family == TXTextRing.font ||
+            family == "msa" || family == "eur" || family == TXTextRing.font || family == FontAwesomeFree.family ||
             NewTXFonts.declarations[family] != nil
     }
 
@@ -67,6 +67,12 @@ extension EngineJob {
         if let supported = NewTXFonts.declarations[family] {
             guard encoding == "OT1" || encoding == "T1", supported[encoding]?.contains(physical) == true else {
                 throw fail("Unavailable NewTX text font mapping: " + family + "/" + physical)
+            }
+            return .computerModern(physical)
+        }
+        if family == FontAwesomeFree.family || FontAwesomeFree.names.contains(physical) {
+            guard family == FontAwesomeFree.family, encoding == "U", FontAwesomeFree.names.contains(physical) else {
+                throw fail("Unavailable Font Awesome text mapping")
             }
             return .computerModern(physical)
         }

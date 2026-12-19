@@ -743,6 +743,20 @@ public enum Baren {
                          required: "PSNFSS math display requires virtual font outlines")
             try addLocal(packaged.intersection(NewTXFonts.names), newTX?.display,
                          required: "NewTX display catalog required. See Notices/NewTX.md")
+            for name in packaged.intersection(FontAwesomeFree.names) {
+                guard let asset = FontAwesomeFree.displayAsset(name) else {
+                    throw BarenError("Unavailable Font Awesome display face")
+                }
+                for page in document.pages {
+                    for run in page.runs where run.texFont == name {
+                        guard run.texSlot == FontAwesomeFree.circle else {
+                            throw BarenError("Unavailable Font Awesome display slot")
+                        }
+                    }
+                }
+                used[name] = String(decoding: try resource(asset, "json"), as: UTF8.self)
+                packaged.remove(name)
+            }
             if packaged.remove(TXTextRing.font) != nil {
                 for page in document.pages {
                     for run in page.runs where run.texFont == TXTextRing.font {

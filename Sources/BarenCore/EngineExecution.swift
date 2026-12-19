@@ -731,7 +731,7 @@ extension EngineJob {
             assign(target, .japaneseCharacterConstant(code), global: global)
         case "char":
             let code = try integer()
-            if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) ||
+            if try writeIconSlot(code, at: t.point) || writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) ||
                     writeNewTXMathSlot(code, at: t.point) { return .done }
             if try writeEulerTextSlot(code, at: t.point) { return .done }
             if try writeCorkSlot(code, at: t.point) { return .done }

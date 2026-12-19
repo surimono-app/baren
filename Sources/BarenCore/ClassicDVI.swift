@@ -218,6 +218,9 @@ private struct ClassicDVIWriter {
               let font = glyph.texFont, let slot = glyph.texSlot else {
             throw error("expected an encoded Computer Modern glyph")
         }
+        if FontAwesomeFree.names.contains(font), slot != FontAwesomeFree.circle {
+            throw error("Unavailable Font Awesome display slot")
+        }
         try setInk(glyph.fillRGB, components: glyph.fillRGBComponents)
         try select(Font(name: font, size: glyph.sizeSP, horizontalPermille: glyph.horizontalPermille ?? 1000))
         try move(glyph.xSP, glyph.ySP)

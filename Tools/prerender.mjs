@@ -155,6 +155,16 @@ export async function prerenderHTML(inputHTML, options = {}) {
   if (physicalFonts.delete("txsy")) {
     cm.txsy = JSON.parse(await readFile(new URL("BarenTXRing.json", resources), "utf8"));
   }
+  for (const [name, file] of [["fa5free0regular", "BarenFACircleRegular.json"],
+                              ["fa5free0solid", "BarenFACircleSolid.json"]]) {
+    if (!physicalFonts.delete(name)) continue;
+    for (const page of pageDocument.pages) {
+      if (page.runs.some(run => run.texFont === name && run.texSlot !== 187)) {
+        throw new Error("Unavailable Font Awesome display slot");
+      }
+    }
+    cm[name] = JSON.parse(await readFile(new URL(file, resources), "utf8"));
+  }
   let notices = license;
   for (const spec of localCatalogs) {
     const path = options[spec.option];

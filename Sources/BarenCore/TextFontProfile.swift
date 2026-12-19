@@ -99,7 +99,7 @@ struct StockTextFace {
     let name: String
     let metrics: TeXFontMetrics
     static let catalog: Result<[String: StockTextFace], Error> = Result {
-        let sources: [(String, [UInt8])] = ECTextFonts.sources + [
+        let sources: [(String, [UInt8])] = ECTextFonts.sources + FontAwesomeFree.sources + [
             (TXTextRing.font, TXTextRing.metrics),
             ("eurm5", PackageResources.eurm5_tfm),
             ("eurm7", PackageResources.eurm7_tfm),
@@ -256,6 +256,9 @@ struct StockTextFace {
         }
         guard !NewTXFonts.math.contains(name), !NewTXFonts.companion.contains(name) else {
             throw BarenError("NewTX non-text fonts require an explicitly supported slot")
+        }
+        guard !FontAwesomeFree.names.contains(name) else {
+            throw BarenError("Font Awesome symbols require an explicitly supported slot")
         }
         guard name != TXTextRing.font else { throw BarenError("TX symbols require an explicitly supported slot") }
         guard !Self.amsTextNames.contains(name) else {
