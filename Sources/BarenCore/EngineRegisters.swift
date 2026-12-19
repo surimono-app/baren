@@ -91,6 +91,11 @@ extension EngineJob {
             if name == "outputpenalty" { try synchronizeOutputParameters(); return state.outputPenalty }
             if name == "maxdeadcycles" { return state.maxDeadCycles }
             if name == "deadcycles" { try synchronizeOutputParameters(); return explicitOutput.deadCycles }
+            if name == "insertpenalties" {
+                if let active = standardOutputDimensions ?? explicitOutput.activeDimensions { return active.insertPenalties }
+                try synchronizeOutputParameters()
+                return pageProbe?.currentInsertionPenalties ?? 0
+            }
             if name == "tracinglostchars" { return state.tracingLostChars }
             if name == "delimiterfactor" { return state.delimiterFactor }
             if let key = PagePenalties.parameters[name] { return state.pagePenalties[keyPath: key] }

@@ -52,6 +52,37 @@ extension BottomFloatDepthTests {
         }
     }
 
+    func testInsertionPenaltiesSwitchFromPageCostToTheSelectedHoldList() throws {
+        // Same line and same candidate cuts. A costly waiting insertion
+        // moves the winning break before the line, leaving no hold list.
+        for (cost, building, first, next) in [(0, -10_000, 2, 0), (20_000, 30_000, 0, -10_000)] {
+            let doc = try compile(#"""
+                \makeatletter\let\origmakecol\@makecol\let\probe\insertpenalties
+                \def\@makecol{\typeout{PFX:inside=\thepage/\the\probe}\origmakecol}\makeatother
+                \noindent E\par\noindent F\par\penalty0\relax
+                \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}%
+                \insert\footins{\floatingpenalty\#(cost)\hbox{Y}}%
+                \insert\footins{\floatingpenalty\#(cost)\hbox{Y}}B\par
+                \topskip=13pt\relax
+                \typeout{PFX:before=\thepage/\number\insertpenalties}
+                \nobreak\vskip0pt minus18pt\penalty-80\relax\noindent D\par\noindent G\par
+                \typeout{PFX:after=\thepage/\number\insertpenalties}
+                """#, height: 38, pageSetup: #"\raggedbottom\topskip=10pt\relax"#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                ["PFX:before=1/\(building)", "PFX:inside=1/\(first)", "PFX:after=2/\(next)",
+                 "PFX:inside=2/0", "PFX:inside=3/0"])
+        }
+    }
+
+    func testInsertionPenaltyWritesAreNeverDiscarded() throws {
+        for command in [#"\insertpenalties=1"#, #"\global\insertpenalties=0"#,
+                        #"\advance\insertpenalties by 1"#] {
+            XCTAssertThrowsError(try compile(command + #"\relax A"#)) {
+                XCTAssertTrue(String(describing: $0).contains("insertpenalties"), String(describing: $0))
+            }
+        }
+    }
+
     func testWaitingInsertionLeavesItsMarkWithThePrintedLineInLiveOutput() throws {
         let doc = try compile(#"""
             \makeatletter\let\origmakecol\@makecol
@@ -71,6 +102,8 @@ extension BottomFloatDepthTests {
         let setup = #"\raggedbottom\topskip=10pt\relax"#
         func run(_ tail: String) throws -> PageDocument {
             try compile(#"""
+                \makeatletter\let\oldcol\@makecol
+                \def\@makecol{\typeout{PFX:inside=\thepage/\number\insertpenalties}\oldcol}\makeatother
                 \noindent E\par\noindent F\par\penalty0\relax
                 \noindent\rule{0pt}{12pt}A\insert\footins{\hbox{X}}%
                 \insert\footins{\hbox{Y\write16{PFX:Y=\thepage}}\vskip2pt\relax\#(tail)}B\par
@@ -79,7 +112,8 @@ extension BottomFloatDepthTests {
         }
         let doc = try run("")
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABXY", "DG"])
-        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:goal=873816", "PFX:Y=2"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:inside=1/0", "PFX:goal=873816", "PFX:inside=2/0", "PFX:Y=2", "PFX:inside=3/0"])
         XCTAssertEqual(doc.pages.dropFirst().first?.runs.map(\.ySP), [9_061_663, 9_061_663, 10_033_779, 10_481_607])
         for tail in [#"\hbox{Z}"#, #"\write16{PFX:tail=\thepage}"#] {
             XCTAssertThrowsError(try run(tail), tail) {

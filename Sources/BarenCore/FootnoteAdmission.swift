@@ -182,6 +182,7 @@ extension ColumnFootnote {
 struct FootnoteSelection {
     let point: PageBreakPoint
     let heldMarkIDs: [Int]
+    let heldInsertionCount: Int64
     let carriedNotes: [ColumnFootnote]
 
     init(at selected: PageBreakPoint, notes: [ColumnFootnote], allowsWaiting: Bool) throws {
@@ -199,6 +200,9 @@ struct FootnoteSelection {
             throw note.unsupportedSplit
         }
         point = adjusted
+        // Only waiting insertions encountered before best_page_break
+        // enter TeX's hold list. The later contribution suffix does not.
+        heldInsertionCount = Int64(held.count)
         heldMarkIDs = try held.filter(\.migratedFromLine).map { note in
             guard let material = note.material else { throw note.unsupportedSplit }
             return material.box.id
