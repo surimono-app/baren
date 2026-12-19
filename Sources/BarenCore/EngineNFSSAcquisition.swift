@@ -36,10 +36,12 @@ struct NFSSBodyFontRequest {
             case ["T1", "ptm", "b", "n"]: self = .times(.ptmb8t)
             case ["T1", "ptm", "m", "it"]: self = .times(.ptmri8t)
             case ["T1", "ptm", "m", "sc"]: self = .times(.ptmrc8t)
+            case ["T1", "ptm", "b", "sc"]: self = .times(.ptmbc8t)
             case ["T1", "ppl", "m", "n"]: self = .palatino(.pplr8t)
             case ["T1", "ppl", "b", "n"]: self = .palatino(.pplb8t)
             case ["T1", "ppl", "m", "it"]: self = .palatino(.pplri8t)
             case ["T1", "ppl", "m", "sc"]: self = .palatino(.pplrc8t)
+            case ["T1", "ppl", "b", "sc"]: self = .palatino(.pplbc8t)
             case ["T1", "cmtt", "m", "n"]: self = .ecTypewriter
             case ["T1", "pcr", "m", "n"]: self = .courier
             case ["T1", "cmr", "m", "n"]: self = .ec(.roman)
@@ -107,17 +109,19 @@ struct NFSSBodyFontRequest {
         fields == ["T1", "ptm", "bx", "n"] || fields == ["T1", "ppl", "bx", "n"]
     }
 
-    enum SmallCapsFamily: String {
-        case times = "ptm"
-        case palatino = "ppl"
+    enum SmallCapsFace {
+        case times, timesBold, palatino, palatinoBold
 
-        var name: String { self == .times ? "Times" : "Palatino" }
+        var family: String { self == .times || self == .timesBold ? "ptm" : "ppl" }
+        var name: String { family == "ptm" ? "Times" : "Palatino" }
     }
 
-    var smallCapsFamily: SmallCapsFamily? {
+    var smallCapsFace: SmallCapsFace? {
         switch declaredFace {
         case .times(.ptmrc8t): return .times
+        case .times(.ptmbc8t): return .timesBold
         case .palatino(.pplrc8t): return .palatino
+        case .palatino(.pplbc8t): return .palatinoBold
         default: return nil
         }
     }
@@ -725,10 +729,12 @@ extension EngineJob {
         return zip(macro.body, value.utf8).allSatisfy { $0.indexableASCII == $1 }
     }
 
-    private var literalMediumFamily: NFSSBodyFontRequest.SmallCapsFamily? {
-        guard literalPSNFSSField("encoding", is: "T1"), literalPSNFSSField("series", is: "m") else { return nil }
-        if literalPSNFSSField("family", is: "ptm") { return .times }
-        if literalPSNFSSField("family", is: "ppl") { return .palatino }
+    private var literalSmallCapsFace: NFSSBodyFontRequest.SmallCapsFace? {
+        guard literalPSNFSSField("encoding", is: "T1"),
+              literalPSNFSSField("series", is: "m") || literalPSNFSSField("series", is: "b") else { return nil }
+        let bold = literalPSNFSSField("series", is: "b")
+        if literalPSNFSSField("family", is: "ptm") { return bold ? .timesBold : .times }
+        if literalPSNFSSField("family", is: "ppl") { return bold ? .palatinoBold : .palatino }
         return nil
     }
 
@@ -767,7 +773,7 @@ extension EngineJob {
     func performDeclaredSmallCapsMerge() throws -> Bool {
         guard fontProfile == .computerModern, !engineProfile.isJapanese,
               permitsDeclaredPickupContext, !state.font.acquisitionAdjustmentPending,
-              state.font.deferredBodySeries == nil, let family = literalMediumFamily,
+              state.font.deferredBodySeries == nil, let face = literalSmallCapsFace,
               literalPSNFSSField("shape", is: "n") || literalPSNFSSField("shape", is: "sc"),
               case .macro(let size)? = getMeaning(controlToken("f@size")),
               size.prefix.isEmpty, size.delimiters.isEmpty, size.optionalFirst == nil,
@@ -776,7 +782,7 @@ extension EngineJob {
                   token.indexableASCII.map { (48...57).contains($0) || $0 == 46 } ?? false
               }),
               let old = try directBodyFontRequest(includePickupShapes: true) else { return false }
-        let fields = ["T1", family.rawValue, "m", "sc"]
+        let fields = ["T1", face.family, old.fields[2], "sc"]
         let request = NFSSBodyFontRequest(key: fields.joined(separator: "/") + "/" + old.sizeText,
                                           fields: fields, sizeText: old.sizeText, sizeSP: old.sizeSP)
         // Only use this path if the actual declared face and family are
@@ -796,7 +802,7 @@ extension EngineJob {
                      "merge@font@shape", "merge@font@series", "delayed@merge@font@series",
                      "merge@font@series@without@substitution"] {
             if case .macro(let macro)? = getMeaning(controlToken(name)), macro.isOuter {
-                throw fail("Outer control during T1 \(family.name) small-caps selection: " + name)
+                throw fail("Outer control during T1 \(face.name) small-caps selection: " + name)
             }
         }
 
@@ -815,7 +821,7 @@ extension EngineJob {
               let empty = getMeaning(controlToken("@empty")),
               let shape = getMeaning(controlToken("f@shape")),
               let series = getMeaning(controlToken("f@series")) else {
-            throw fail("Unsupported T1 \(family.name) small-caps selection timing")
+            throw fail("Unsupported T1 \(face.name) small-caps selection timing")
         }
         try checkBodySeriesPrimitives()
         // In the pinned format fontshape and selectfont still dispatch to
@@ -825,7 +831,7 @@ extension EngineJob {
         try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "fontshape ", "selectfont ", "curr@fontshape"])
         if !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")) {
             guard try hasStockSmallCapsSpreadUpdate() else {
-                throw fail("Unsupported T1 \(family.name) small-caps selection timing")
+                throw fail("Unsupported T1 \(face.name) small-caps selection timing")
             }
             try checkBodyFontExtractionHelpers()
             try checkOmittedBodyFontHelpers(["split@name", "@font@info"])
@@ -843,7 +849,7 @@ extension EngineJob {
             while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
         }
         let sizeToken = controlToken("f@size")
-        guard literalMediumFamily == family, literalPSNFSSField("shape", is: "sc"),
+        guard literalSmallCapsFace == face, literalPSNFSSField("shape", is: "sc"),
               afterAssignmentToken == nil, state.globalDefinitions == 0,
               sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")),
               sameMeaning(getMeaning(sizeToken), .macro(size), leftSymbol: sizeToken.symbol,
@@ -851,7 +857,7 @@ extension EngineJob {
               try hasSmallCapsShapeProgram(),
               let merged = try directBodyFontRequest(includePickupShapes: true), merged.key == request.key,
               declaredPickupFont(merged) != nil else {
-            throw fail("Unsupported T1 \(family.name) small-caps shape adjustment")
+            throw fail("Unsupported T1 \(face.name) small-caps shape adjustment")
         }
         // Stock maybe@load@fontshape's local setup is unobservable for
         // this still-loaded family. The genuine handler must not read an fd.
@@ -863,7 +869,7 @@ extension EngineJob {
             assign(.control("if@forced@series"), .alias(.control("iffalse")), global: false)
         }
         state.font.explicitFields = true
-        state.font.verifiedSmallCapsFamily = family
+        state.font.verifiedSmallCapsFace = face
         return true
     }
 
@@ -1047,8 +1053,8 @@ extension EngineJob {
 
     private func beginInterpretedPickup() throws {
         if state.font.acquisitionAdjustmentPending {
-            if let family = literalMediumFamily, literalPSNFSSField("shape", is: "sc") {
-                throw fail("Unsupported T1 \(family.name) small-caps shape adjustment")
+            if let face = literalSmallCapsFace, literalPSNFSSField("shape", is: "sc") {
+                throw fail("Unsupported T1 \(face.name) small-caps shape adjustment")
             }
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
@@ -1056,9 +1062,9 @@ extension EngineJob {
               request.fields[1] == "cmr" || request.declaredFace != nil || request.pickupShape != nil else {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
-        if let family = request.smallCapsFamily {
-            guard state.font.verifiedSmallCapsFamily == family, try hasSmallCapsShapeProgram() else {
-                throw fail("Unsupported T1 \(family.name) small-caps shape adjustment")
+        if let face = request.smallCapsFace {
+            guard state.font.verifiedSmallCapsFace == face, try hasSmallCapsShapeProgram() else {
+                throw fail("Unsupported T1 \(face.name) small-caps shape adjustment")
             }
         }
         if request.pickupShape != nil {
@@ -1333,9 +1339,9 @@ extension EngineJob {
                 throw fail("A redefined NFSS body font cache is unsupported: " + request.key)
             }
             if let declared = request.declaredFace {
-                if let family = request.smallCapsFamily {
-                    guard state.font.verifiedSmallCapsFamily == family, try hasSmallCapsShapeProgram() else {
-                        throw fail("Unsupported T1 \(family.name) small-caps shape adjustment")
+                if let face = request.smallCapsFace {
+                    guard state.font.verifiedSmallCapsFace == face, try hasSmallCapsShapeProgram() else {
+                        throw fail("Unsupported T1 \(face.name) small-caps shape adjustment")
                     }
                 }
                 guard acquisition.opticalSizeCorrection == nil else {
@@ -1401,8 +1407,8 @@ extension EngineJob {
                       matchesPlainFontShape(descriptor, specification: spec) else { return }
                 try checkOmittedBodyFontHelpers(["s@fct@ssub", "sub@sfcnt", "do@subst@correction", "extract@font"])
             }
-            if let family = request.smallCapsFamily {
-                guard state.font.verifiedSmallCapsFamily == family, try hasSmallCapsShapeProgram() else { return }
+            if let face = request.smallCapsFace {
+                guard state.font.verifiedSmallCapsFace == face, try hasSmallCapsShapeProgram() else { return }
                 // A later size-only selection can publish another global key
                 // while the verified shape survives a local key redirection.
                 try checkOmittedBodyFontHelpers(["curr@fontshape"])

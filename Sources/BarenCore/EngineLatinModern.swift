@@ -206,7 +206,7 @@ extension EngineJob {
                 recordEarlierEagerPackedFontRequest()
             }
         }
-        state.font.verifiedSmallCapsFamily = nil
+        state.font.verifiedSmallCapsFace = nil
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
         if field == "series" || field == "shape" { state.font.deferredBodySeries?.shapeChanged = true }
         setTokenMacro("f@" + field, tokens)
