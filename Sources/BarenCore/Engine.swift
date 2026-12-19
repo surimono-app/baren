@@ -1255,6 +1255,11 @@ final class EngineJob {
             }
             guard var t = try raw() else { break }
             if t.symbol == .loaderBoundary { throw fail("Incomplete expanded token list at loader boundary") }
+            // In vertical mode an edef would expand the format's hidden
+            // everypar setup. Do not save only the resulting noindent token.
+            if !t.protected, t.symbol.name == "baren@raw@noindent", primitiveName(t) == "noindent" {
+                throw fail("RawNoindent in an expanded token list is unsupported")
+            }
             if !t.protected, primitiveName(t) == "baren@capturefixedtextfont"
                 || (primitiveName(t) == "DeclareFixedFont" && !(engineProfile.isJapanese && pageProfileActive)) {
                 throw fail("Fixed font capture in an expanded token list is unsupported")

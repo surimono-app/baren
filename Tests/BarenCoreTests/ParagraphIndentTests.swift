@@ -19,6 +19,66 @@ final class ParagraphIndentTests: XCTestCase {
         return try XCTUnwrap(doc.pages.first).runs
     }
 
+    func testRawNoindentKeepsEveryparAndTheSavedPrimitive() throws {
+        // latex with article, parindent=17pt. H is supplied by everypar.
+        let cases: [(String, String, [Int64])] = [
+            (#"\RawNoindent A\par B\par"#, "HAHB", [0, 491_521, 1_114_112, 1_605_633]),
+            (#"\setbox8=\vbox{\RawNoindent A\par B\par}\box8"#, "HAHB", [0, 491_521, 1_114_112, 1_605_633]),
+            (#"\setbox8=\vbox{\RawNoindent A\par\RawNoindent B\par}\box8"#, "HAHB", [0, 491_521, 0, 491_521]),
+            (#"\let\N\RawNoindent\def\noindent{X}\N A\par"#, "HA", [0, 491_521]),
+            (#"\setbox8=\vbox{\everypar{}\begingroup\RawNoindent A\relax\endgroup}\box8"#, "A", [0])
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (body, expected, offsets) in cases {
+                let source = #"""
+                \documentclass{baren}\pagestyle{empty}\begin{document}
+                \ifx\RawNoindent\noindent\bad\fi
+                \parindent=17pt \parskip=0pt \hsize=85pt
+                \everypar{H}\#(body)\everypar{}
+                \end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.map(\.text).joined(), expected, body)
+                let start = try XCTUnwrap(runs.first).xSP
+                XCTAssertEqual(runs.map { $0.xSP - start }, offsets, body)
+            }
+        }
+    }
+
+    func testRawNoindentHasTheFormatWriteExpansion() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \ExplSyntaxOn\ifx\para_raw_noindent:\RawNoindent\else\bad\fi\ExplSyntaxOff
+        \typeout{PFX:[\RawNoindent]}X\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertTrue(doc.messages.contains(#"PFX:[\msg_error:nn {latex2e}{raw-para}\tex_noindent:D ]"#), "\(doc.messages)")
+        let edef = #"\documentclass{baren}\begin{document}\let\N\RawNoindent\edef\X{\N}X\end{document}"#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": edef], fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("RawNoindent in an expanded token list"), "\($0)")
+        }
+    }
+
+    func testParagraphErrorInMathKeepsItsMessage() throws {
+        let source = #"\documentclass{baren}\begin{document}$A\errmessage{bad entry}B$\end{document}"#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                               fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("bad entry"), "\($0)")
+        }
+    }
+
+    func testRawNoindentRequiresVerticalMode() throws {
+        for body in [#"A\RawNoindent B"#, #"\hbox{\RawNoindent A}"#, #"\vbox{\noindent A\RawNoindent B}"#, #"$A\RawNoindent B$"#] {
+            let source = #"\documentclass{baren}\begin{document}\#(body)\end{document}"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                                   fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("RawNoindent requires vertical mode"), "\($0)")
+            }
+        }
+    }
+
     func testEveryparSeesTheTwoKernelTokensBeforeLeavevmodeText() throws {
         // The hook can consume \unhbox and its register without eating the
         // first two tokens of the paragraph. A saved alias works the same way.

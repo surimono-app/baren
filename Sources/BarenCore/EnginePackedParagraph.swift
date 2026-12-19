@@ -35,6 +35,21 @@ extension InternalVerticalMode {
 }
 
 extension EngineJob {
+    // The format's hidden everypar restores itself before the user hook.
+    // Baren keeps only that user hook, and startEveryPar already inserts
+    // it at explicit paragraph entry. Preserve the primitive across redefinitions.
+    static let rawParagraphDefinitions = #"""
+    \ExplSyntaxOn
+    \let\tex_noindent:D\noindent
+    \let\baren@raw@noindent\tex_noindent:D
+    \msg_new:nnn{latex2e}{raw-para}{RawNoindent~requires~vertical~mode}
+    \long\def\para_raw_noindent:{
+      \mode_if_vertical:TF{\baren@raw@noindent}
+        {\msg_error:nn{latex2e}{raw-para}\tex_noindent:D}}
+    \let\RawNoindent\para_raw_noindent:
+    \ExplSyntaxOff
+    """#
+
     func appendPackedParagraph(_ first: TeXToken, level: Int) throws {
         if !verticalBoxLevels[level].nodes.isEmpty {
             let skip = glue(.parameter("parskip"))
