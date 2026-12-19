@@ -102,7 +102,7 @@ extension EngineJob {
         let count = pdfImages.count + pdfResources.hatches.count
         let kind = pattern ? "pattern" : "image"
         guard count < 4096,
-              let shipped = pageProbe?.physicalShipoutCount ?? (preamble && pattern ? 0 : nil),
+              let shipped = pageProbe?.pdfAssetShipoutCount ?? (preamble && pattern ? 0 : nil),
               shipped >= pdfImages.written.pages, shipped > 0 || !dviOutput.firstHookChecked else {
             throw fail("PDF \(kind) object numbering outside the supported range is unsupported", at: point)
         }
