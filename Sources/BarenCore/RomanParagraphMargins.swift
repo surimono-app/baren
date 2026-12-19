@@ -14,6 +14,19 @@ struct ParagraphMarginKerns: Sendable {
     }
 }
 
+private extension ParagraphWord {
+    var hasMeasurableMarginLeading: Bool {
+        // Kerns following glue are retained as rigid widths. They stay
+        // between words, or disappear with the glue at a chosen break.
+        guard hasUnretainedLeadingMaterial else { return true }
+        // A zero kern immediately before glue can itself provide the
+        // breakpoint. The original node is still needed for unskip.
+        guard case .explicitKern(let kern)? = glueBreakOrigin,
+              kern.explicitKern, kern.width == 0, additionalLeading.count >= 2 else { return false }
+        return additionalLeading[0] == TeXGlue()
+    }
+}
+
 struct RomanMarginPacking {
     let left: Int64
     let right: Int64
@@ -116,7 +129,7 @@ struct RomanParagraphMargins {
                   (word.discretionary == nil || word.discretionary == .empty) &&
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
                       !word.endsWithMathPenalty &&
-                      !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern &&
+                      word.hasMeasurableMarginLeading &&
                       (!word.isDiscardableAtLineStart || (word.emptyDiscardableSegment && word.endsWithExplicitPenalty &&
                           word.fragments.count == 1 && word.fragments[0].isPenaltyPlaceholder)) &&
                       !word.fragments.isEmpty &&
