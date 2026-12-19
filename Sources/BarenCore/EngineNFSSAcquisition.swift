@@ -705,7 +705,11 @@ extension EngineJob {
     }
 
     private var permitsDeclaredPickupContext: Bool {
-        readerPageFrame == nil && !inMathMode && !isPackingRunningHead && !isPackingRunningPageMaterial &&
+        !inMathMode && ordinaryBodyPickupSite
+    }
+
+    private var ordinaryBodyPickupSite: Bool {
+        readerPageFrame == nil && !isPackingRunningHead && !isPackingRunningPageMaterial &&
             !isPackingStandardOutputLayer && !isRunningNativeCustomOutput && !isMeasuringNativeColumn &&
             io.shippingPage == nil
     }
@@ -1055,7 +1059,7 @@ extension EngineJob {
     // agree before the hook, and again on return. Neither path may load
     // a new shape, publish a selector or correct an optical size.
     private func permitsInterpretedPickup(_ request: NFSSBodyFontRequest, font: FontInstance) throws -> Bool {
-        if permitsDeclaredPickupContext { return true }
+        if ordinaryBodyPickupSite && (!inMathMode || groups.last?.kind == .semiSimple) { return true }
         if request.declaredFace?.permitsRunningDefinition == true {
             // The same font can be selected for the first time in a
             // header and reused in the footer or on a later page.
