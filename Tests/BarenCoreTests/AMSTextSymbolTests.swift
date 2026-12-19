@@ -13,6 +13,26 @@ final class AMSTextSymbolTests: XCTestCase {
             #"\begin{document}"# + body + #"\end{document}"#], fontProfile: .computerModern)
     }
 
+    func testDeclaredAMSaShapeAlsoSuppliesAllThreeMathRegisters() throws {
+        let source = originalShape + #"""
+        \DeclareSymbolFont{AMSa}{U}{msa}{m}{n}
+        \DeclareMathSymbol{\square}{\mathord}{AMSa}{"03}
+        \begin{document}
+        \noindent\fontsize{9}{15}\selectfont $\square_{\square_{\square}}$
+        \typeout{\fontname\textfont\symAMSa/\number\fontdimen6\textfont\symAMSa}
+        \typeout{\fontname\scriptfont\symAMSa/\number\fontdimen6\scriptfont\symAMSa}
+        \typeout{\fontname\scriptscriptfont\symAMSa/\number\fontdimen6\scriptscriptfont\symAMSa}
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: [
+            "main.tex": #"\documentclass{baren}\pagestyle{empty}"# + source
+        ], fontProfile: .computerModern)
+        XCTAssertEqual(doc.messages, ["msam10 at 9.0pt/589825", "msam7 at 6.0pt/460314", "msam5/482424"])
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.texFont), ["msam10", "msam7", "msam5"])
+        XCTAssertTrue(runs.allSatisfy { $0.text == "□" && $0.texSlot == 3 })
+    }
+
     func testOriginalAMSaOpticalBoundariesAndNumericalSlotDimensions() throws {
         let doc = try compile(#"""
         \chardef\qedchar=3

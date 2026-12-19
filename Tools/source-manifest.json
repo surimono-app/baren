@@ -2932,8 +2932,8 @@
     },
     {
       "path": "Sources/BarenCore/MathCM.swift",
-      "bytes": 13198,
-      "sha256": "763fbcf95af7be93687dcb5b5b90f9d907c60569315b4fef1ed96154394479b5",
+      "bytes": 13255,
+      "sha256": "f088a97814c5469f25bff1b7ff8a08c1805ae72133a54b74d515900f47f56eae",
       "mode": "100644"
     },
     {
@@ -5770,8 +5770,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/AMSTextSymbolTests.swift",
-      "bytes": 2697,
-      "sha256": "8144b1ea885259c22cd7015bc89137da51207aef3769c4c2f151a2fd5bdae8de",
+      "bytes": 3809,
+      "sha256": "6bc4b1945646e17a40fca30f6122e236c3923a8b092959e74456eb4d20a6633f",
       "mode": "100644"
     },
     {

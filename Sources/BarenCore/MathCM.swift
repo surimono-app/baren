@@ -108,7 +108,8 @@ struct MathFont {
 
     static func declaredMetrics(named name: String) throws -> TeXFontMetrics {
         if let metrics = try NewTXFonts.lookup(name) { return metrics }
-        if name.hasPrefix("cm") || ECTextFonts.names.contains(name) || EulerRomanText.names.contains(name) {
+        if name.hasPrefix("cm") || ECTextFonts.names.contains(name) || EulerRomanText.names.contains(name)
+            || StockTextFace.amsTextNames.contains(name) {
             if let math = try catalog.get()[name] { return math }
             if let text = try StockTextFace.catalog.get()[name] { return text.metrics }
             throw BarenError("Missing Computer Modern font: " + name)
