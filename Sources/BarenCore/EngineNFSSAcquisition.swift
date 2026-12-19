@@ -836,11 +836,11 @@ extension EngineJob {
             // of either candidate, even an explicit relax, changes ifcsname.
             let prefix = fields.dropLast().joined(separator: "/") + "/"
             guard !isDefined(.control(prefix + "scit")), !isDefined(.control(prefix + "scsl")),
-                  try hasSmallCapsShapeProgram() else {
+                  try hasSmallCapsShapeProgram(), try latexWarningRoute() != nil else {
                 throw fail("Unsupported T1 \(face.name) italic small-caps substitution")
             }
             try checkOmittedBodyFontHelpers(["shape@it@sc", "merge@font@shape", "merge@font@shape@",
-                                            "@font@shape@subst@warning", "@font@warning", "GenericWarning", "GenericWarning ",
+                                            "@font@shape@subst@warning", "@font@warning",
                                             "delayed@merge@font@series", "merge@font@series@without@substitution"])
         } else if try !hasSmallCapsShapeProgram() { return false }
 
