@@ -42,6 +42,56 @@ final class FixedGlueTests: XCTestCase {
         }
     }
 
+    func testLaTeXStretchUsesTheLiveAmountAndSecondOrderGlue() throws {
+        // Measured from latex DVI at 10pt. Retaining the macro, its
+        // terminator and the glue order matters even for negative amounts.
+        for (amount, b) in [(".5", 1_413_272), ("1", 1_874_147), ("-.5", -2_273_731)] {
+            let source = #"""
+            \documentclass{baren}\pagestyle{empty}
+            \begin{document}
+            \def\amount{\#(amount)}\let\saved\stretch
+            \def\stretch#1{3pt}
+            \setbox8=\hbox to 64pt{A\hskip\saved{\amount}B\hfill C}
+            \box8
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+            let glyphs = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+            XCTAssertEqual(glyphs.map(\.text).joined(), "ABC")
+            let x = try XCTUnwrap(glyphs.first?.xSP)
+            XCTAssertEqual(glyphs.map { $0.xSP - x }, [0, Int64(b), 3_720_988])
+        }
+    }
+
+    func testStretchTerminatorDoesNotConsumeTheFollowingLetter() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}
+        \hbox to 64pt{A\hskip\stretch{1}l\hfill C}
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AlC")
+    }
+
+    func testLaTeXStretchSurvivesEdefAndVerticalPacking() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}
+        \baselineskip=12pt % article at 10pt
+        \def\factor{.5}\edef\saved{\stretch{\factor}}\def\factor{2}
+        \skip0=\saved\typeout{GLUE:\the\skip0}
+        \setbox8=\vbox to 56pt{\hbox{A}\vskip\saved\hbox{B}\vfill\hbox{C}}
+        \box8
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertTrue(doc.messages.contains("GLUE:0.0pt plus 0.5fill"))
+        let glyphs = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+        let y = try XCTUnwrap(glyphs.first?.ySP)
+        XCTAssertEqual(glyphs.map { $0.ySP - y }, [0, 1_336_207, 3_222_188])
+    }
+
     func testSavedVerticalFillEndsPackedParagraphAndRetainsItsOrder() throws {
         let source = #"""
         \documentclass{baren}
