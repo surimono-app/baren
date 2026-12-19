@@ -53,6 +53,8 @@ extension EngineJob {
         let alignment = try readMathArrayFormat(columnSeparationParameter: "tabcolsep")
         let axis: Int64
         if alignment.verticalAlignment == "c" {
+            // The alignment adapter does not execute the family program.
+            try checkOmittedBodyFontHelpers(["pickup@font", "define@newfont"])
             // The outer math shift selects family 2 at the requested math
             // size. Its axis can differ from one quarter of the text size.
             let math = MathLayout(baseSize: state.dimensions["fontsize", default: 655360],

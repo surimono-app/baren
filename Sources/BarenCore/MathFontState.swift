@@ -24,6 +24,7 @@ struct MathFontState {
     var boldSymbolFaces = [0: "OT1/cmr/bx/n", 1: "OML/cmm/b/it", 2: "OMS/cmsy/b/n", 3: "OMX/cmex/m/n"]
     var alphabets = Alphabets()
     var allocations: [String: [String: Int]] = [:]
+    var executingPickup = false
     var lastSizes: NFSSMathSizes?
     var lastSettings: (size: Int64, parameters: MathParameters)?
 

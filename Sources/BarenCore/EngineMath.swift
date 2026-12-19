@@ -173,11 +173,6 @@ extension EngineJob {
     }
 
     func currentMathFontParameters(settingFamilies: Bool = false) throws -> MathParameters {
-        if settingFamilies {
-            // Family setup still uses native registers rather than the
-            // public text pickup program; never discard a changed callback.
-            try checkOmittedBodyFontHelpers(["pickup@font", "define@newfont"])
-        }
         var geometry = MathParameters(nullDelimiterSpaceSP: state.dimensions["nulldelimiterspace"]!,
                                       scriptSpaceSP: state.dimensions["scriptspace"]!,
                                       surroundSP: state.dimensions["mathsurround"]!,

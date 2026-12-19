@@ -1677,6 +1677,76 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testMathSetupExecutesGroupedExtensionsInFamilyAndSizeOrder() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \DeclareFontFamily{U}{msa}{}
+        \DeclareFontShape{U}{msa}{m}{n}{<-6>msam5<6-8>msam7<8->msam10}{}
+        \DeclareSymbolFont{AMSa}{U}{msa}{m}{n}
+        \DeclareSymbolFont{AMSb}{U}{msb}{m}{n}
+        \newcount\serial
+        \begin{document}\noindent\fontsize{9}{15}\selectfont
+        \let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup
+          \global\advance\serial by1\relax
+          \typeout{PU:\expandafter\string\font@name/\expandafter\fontname\font@name}%
+        \endgroup}
+        $x$ $y$
+        \let\pickup@font\original
+        \typeout{LAST:\the\serial/\expandafter\string\font@name}
+        \end{document}
+        """#
+        let expected = [
+            "OT1/cmr/m/n/9/cmr9", "OT1/cmr/m/n/6/cmr6", "OT1/cmr/m/n/5/cmr5",
+            "OML/cmm/m/it/9/cmmi9", "OML/cmm/m/it/6/cmmi6", "OML/cmm/m/it/5/cmmi5",
+            "OMS/cmsy/m/n/9/cmsy9", "OMS/cmsy/m/n/6/cmsy6", "OMS/cmsy/m/n/5/cmsy5",
+            "OMX/cmex/m/n/9/cmex10", "OMX/cmex/m/n/6/cmex10", "OMX/cmex/m/n/5/cmex10",
+            "U/msa/m/n/9/msam10 at 9.0pt", "U/msa/m/n/6/msam7 at 6.0pt", "U/msa/m/n/5/msam5",
+            "U/msb/m/n/9/msbm10 at 9.0pt", "U/msb/m/n/6/msbm7 at 6.0pt", "U/msb/m/n/5/msbm5"
+        ].map { "PU:" + $0 }
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, expected)
+            XCTAssertTrue(doc.messages.contains(#"LAST:18/\U/msb/m/n/5"#))
+        }
+    }
+
+    func testMathPickupDoesNotMaskRedefinitionsOrLeakMaterial() {
+        let changed = "unbalanced NFSS math callback"
+        let input = "family input changed"
+        for (change, reason) in [(#"X"#, "Material or unbalanced"), (#"\kern1pt"#, "Layout or delayed output"),
+                                 (#"\glb@settings"#, "Recursive NFSS math pickup"),
+                                 (#"\global\let\pickup@font\relax"#, changed),
+                                 (#"\gdef\font@name{\relax}"#, changed), (#"\afterassignment\relax"#, changed),
+                                 (#"\expandafter\global\expandafter\let\font@name\relax"#, changed),
+                                 (#"\gdef\sf@size{7}"#, input),
+                                 (#"\endgroup\def\sf@size{7}\begingroup"#, input),
+                                 (#"\gdef\math@fonts{X}"#, input), (#"\gdef\extract@font{}"#, "unsupported: extract@font"),
+                                 (#"\gdef\split@name{}"#, "unsupported: split@name"),
+                                 (#"\expandafter\gdef\csname OML/cmm/m/it\endcsname{X}"#, input), (#"\gdef\textfont@name{X}"#, input)] {
+            let source = #"""
+            \documentclass{article}\makeatletter\begin{document}
+            \noindent\fontsize{9}{11}\selectfont
+            \let\original\pickup@font
+            \g@addto@macro\pickup@font{\begingroup \#(change)\endgroup}
+            $x$\let\pickup@font\original\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), change) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\(change): \($0)")
+            }
+        }
+        let replaced = #"""
+        \documentclass{article}\makeatletter\begin{document}
+        \expandafter\def\csname OML/cmm/m/it/10\endcsname{shadow}
+        \let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\typeout{PU:live}\endgroup}
+        $x$\let\pickup@font\original\end{document}
+        """#
+        XCTAssertThrowsError(try compile(replaced)) {
+            XCTAssertTrue(String(describing: $0).contains("altered math font selector"), String(describing: $0))
+        }
+    }
+
     func testMathSetupDoesNotSkipChangedPickup() throws {
         let source = #"""
         \documentclass{article}\makeatletter\begin{document}
