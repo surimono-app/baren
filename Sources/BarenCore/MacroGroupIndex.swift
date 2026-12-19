@@ -50,6 +50,7 @@ final class MacroGroupIndex {
         private let count: Int
         private var openings: [Position] = []
         private var groups: [(Position, Position)] = []
+        private var shortGroups: [(Position, Position)] = []
         private var firstMarker: Int?
         private var suffix = 0
         private var parameters: [Int] = []
@@ -96,9 +97,14 @@ final class MacroGroupIndex {
                 openings.append(Position(original: offset + 1, substitutions: parameters.count))
             case 2:
                 guard let start = openings.popLast() else { invalid = true; return }
+                let end = Position(original: offset, substitutions: parameters.count)
                 if offset - start.original >= 5 {
                     guard groups.count < 64 else { invalid = true; return }
-                    groups.append((start, Position(original: offset, substitutions: parameters.count)))
+                    groups.append((start, end))
+                } else if offset - start.original >= 2, shortGroups.count < 64 {
+                    // Spend spare slots on short groups only after the
+                    // original, longer ranges have all been recorded.
+                    shortGroups.append((start, end))
                 }
             default:
                 if token.symbol == .control("par") { hasParagraph = true }
@@ -142,8 +148,10 @@ final class MacroGroupIndex {
         func finish() -> MacroGroupIndex? {
             endName()
             let names = names ?? []
-            guard !invalid, !positionLimitExceeded, openings.isEmpty, !groups.isEmpty || !names.isEmpty else { return nil }
-            return MacroGroupIndex(count: count, groups: groups, names: names,
+            guard !invalid, !positionLimitExceeded, openings.isEmpty else { return nil }
+            let ranges = groups + shortGroups.prefix(64 - groups.count)
+            guard !ranges.isEmpty || !names.isEmpty else { return nil }
+            return MacroGroupIndex(count: count, groups: ranges, names: names,
                                    parameters: parameters, hasParagraph: hasParagraph)
         }
     }
@@ -195,7 +203,7 @@ final class MacroGroupIndex {
         for (first, end) in groups {
             let start = first.original + shift[first.substitutions]
             let length = end.original + shift[end.substitutions] - start
-            if length >= 5 { lengths[start] = length }
+            if length >= 2 { lengths[start] = length }
         }
         var literals: [Int: String] = [:]
         for name in names {

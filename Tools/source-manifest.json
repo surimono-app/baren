@@ -2968,8 +2968,8 @@
     },
     {
       "path": "Sources/BarenCore/MacroGroupIndex.swift",
-      "bytes": 10153,
-      "sha256": "da42e550a47ac908fbdd428fec608e12cbcf5fb1162a273d0a6267773634abe1",
+      "bytes": 10630,
+      "sha256": "8ae1f02dc54b7d57b0aafa5b62151de7cde0bbef8ca1ac3c06fe9cf074c14828",
       "mode": "100644"
     },
     {
@@ -6040,8 +6040,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BalancedArgumentGroupTests.swift",
-      "bytes": 85122,
-      "sha256": "84c8ecb1615ff092907a251c14d5d8fc89f1b25b629f5c0bb402509f25a1d75a",
+      "bytes": 87770,
+      "sha256": "e514b7f0a387be58c398f5b4069424dcb3edbea5dca1eae92b1c86c7d2a0db39",
       "mode": "100644"
     },
     {
