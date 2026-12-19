@@ -455,8 +455,7 @@ public enum TeXLineBreaker {
                settings.adjacentDemerits, settings.doubleHyphenDemerits, settings.finalHyphenDemerits].allSatisfy(integers.contains)
         else { throw ParagraphBreakError.inputOutsideProfile }
         if let margins = scoringMargins {
-            guard settings.shape.isEmpty, settings.looseness == 0,
-                  items[0].leading == TeXGlue() else { throw ParagraphBreakError.inputOutsideProfile }
+            guard settings.looseness == 0, items[0].leading == TeXGlue() else { throw ParagraphBreakError.inputOutsideProfile }
             for (item, margin) in zip(items, margins) {
                 try CompilationDeadline.check()
                 guard dimensions.contains(margin.leftSP), dimensions.contains(margin.rightSP),
