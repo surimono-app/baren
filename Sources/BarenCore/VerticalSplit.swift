@@ -5,20 +5,49 @@ struct VerticalBreak: Sendable {
     let heightAndDepth: Int64
     let penalty: Int64
 
+    // Scoring a break needs dimensions and legal breakpoints only. Keep
+    // the actual boxes, specials and deferred operations with their owner.
+    enum Item {
+        case box(height: Int64, depth: Int64)
+        case glue(TeXGlue)
+        case kern(Int64)
+        case penalty(Int64)
+        case mark
+        case previousDepth
+
+        init(_ node: PackedVerticalNode) {
+            switch node {
+            case .box(let box): self = .box(height: box.height, depth: box.depth)
+            case let .rule(_, up, down, _): self = .box(height: up, depth: down)
+            case .glue(let glue, _): self = .glue(glue)
+            case .kern(let width): self = .kern(width)
+            case .penalty(let amount): self = .penalty(amount)
+            case .mark, .deferredIO, .color, .positionedSpecial, .destination, .pageSpecial, .pgfDeclaration:
+                self = .mark
+            case .previousDepth: self = .previousDepth
+            }
+        }
+    }
+
     static func select(_ nodes: [PackedVerticalNode], target: Int64, maxDepth: Int64) throws -> Self {
+        try select(items: nodes.lazy.map(Item.init), target: target, maxDepth: maxDepth)
+    }
+
+    static func select<Items: RandomAccessCollection>(items: Items, target: Int64, maxDepth: Int64) throws -> Self
+        where Items.Element == Item, Items.Index == Int {
         var height: Int64 = 0, depth: Int64 = 0
         var flex = PageFlex(), bestCost = PageBreakCost.awful
-        var best = Self(cut: 0, heightAndDepth: 0, penalty: 0), followsBox = false
-        for i in 0...nodes.count {
+        var best = Self(cut: items.startIndex, heightAndDepth: 0, penalty: 0), followsBox = false
+        for i in items.startIndex...items.endIndex {
             try JobDeadline.check()
-            let node = i < nodes.count ? nodes[i] : nil
+            let node = i < items.endIndex ? items[i] : nil
             let penalty: Int64?
             switch node {
             case nil: penalty = -PageBreakCost.forbidden
             case .penalty(let amount): penalty = amount
             case .glue where followsBox: penalty = 0
-            case .kern where i + 1 < nodes.count:
-                if case .glue = nodes[i + 1] { penalty = 0 } else { penalty = nil }
+            case .kern where i + 1 < items.endIndex:
+                if case .glue = items[i + 1] { penalty = 0 } else { penalty = nil }
             default: penalty = nil
             }
             if let penalty, penalty < PageBreakCost.forbidden {
@@ -31,22 +60,18 @@ struct VerticalBreak: Sendable {
             }
             followsBox = false
             switch node {
-            case .box(let box):
-                height += depth + box.height
-                depth = box.depth
-                followsBox = true
-            case let .rule(_, up, down, _):
+            case let .box(up, down):
                 height += depth + up
                 depth = down
                 followsBox = true
-            case .glue(let glue, _):
+            case .glue(let glue):
                 try flex.add(glue)
                 height += depth + glue.widthSP
                 depth = 0
             case .kern(let width):
                 height += depth + width
                 depth = 0
-            case .mark, .deferredIO, .color, .positionedSpecial, .destination, .pageSpecial, .pgfDeclaration: followsBox = true
+            case .mark: followsBox = true
             case .penalty, .previousDepth, nil: break
             }
             if depth > maxDepth {
