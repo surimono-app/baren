@@ -1182,17 +1182,25 @@ final class MarginProtrusionTests: XCTestCase {
             let left = #"$\vcenter{\hbox{A}}$"#
             let right = #"$\vcenter{\hbox{B}}$"#
             for gap in [#" \vspace{10pt} "#, #"\hfill"#, #" \vspace{-4pt} \vspace{3pt} "#] {
-                let pair = left + gap + right + #" \vspace{-5pt}"#
-                let expected = try render(pair, adjustment: 0, profile: profile)
-                XCTAssertEqual(try render(pair, adjustment: 2, profile: profile), expected, pair)
+                for tail in [#" \vspace{-5pt}"#, #" \hfill"#, #" \hfil"#, #" \hskip2pt\hfill"#] {
+                    let pair = left + gap + right + tail
+                    let expected = try render(pair, adjustment: 0, profile: profile)
+                    XCTAssertEqual(try render(pair, adjustment: 2, profile: profile), expected, pair)
+                }
             }
             for box in [#"\box8"#, #"\copy8"#, #"\vtop{\hbox{AB}}"#, #"\vbox{\hbox{AB}}"#] {
                 let surrounded = #"\mathsurround=2pt $\#(box)$"#
                 let expected = try render(surrounded, adjustment: 0, profile: profile)
                 XCTAssertEqual(try render(surrounded, adjustment: 2, profile: profile), expected, box)
             }
+            XCTAssertThrowsError(try render(left + #" \hfill "# + right + #" \special{x}\hfill"#,
+                                            adjustment: 2, profile: profile)) { error in
+                XCTAssertTrue(String(describing: error).contains("special"), "\(error)")
+            }
             for mixed in [#"\hbox{$x\#(table)$}"#, #"\hbox{$\#(table)x$}"#, #"\hbox{$\#(table)^2$}"#,
-                          left + #" \vspace{3pt} X "# + right] {
+                          left + #" \vspace{3pt} X "# + right,
+                          left + #" \hfill "# + right + #" X \hfill"#,
+                          left + #" \hfill "# + right + #"\penalty0 \hfill"#] {
                 XCTAssertThrowsError(try render(mixed, adjustment: 2, profile: profile)) { error in
                     XCTAssertTrue(String(describing: error).contains("Font expansion"), "\(error)")
                 }
