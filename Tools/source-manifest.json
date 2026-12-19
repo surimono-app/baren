@@ -1444,8 +1444,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 134895,
-      "sha256": "87b990e0facb62f9c39ebcca33b065d84219fb6985bbdc9bd0091efb5962aed5",
+      "bytes": 135503,
+      "sha256": "fc854b83372b42904945264afc09dc3da05f68f2f5962a13a19cfec446f7a1ee",
       "mode": "100644"
     },
     {
@@ -6274,8 +6274,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ControlNameFragmentTests.swift",
-      "bytes": 78430,
-      "sha256": "7a1507bdfc0c75c4eff39b3deb9a0a26408a46611a7343416169ac1460ef0dfb",
+      "bytes": 82962,
+      "sha256": "9a974d9ed58fbb74607c3c9c01ba4c06400869ec19d5030eeb51fdd8970a156a",
       "mode": "100644"
     },
     {
