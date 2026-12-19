@@ -414,6 +414,9 @@ extension EngineJob {
         if token.symbol.category == 1 || token.symbol.category == 2 { return true }
         switch name {
         case "begingroup", "endgroup", "bgroup", "egroup": return true
+        // Case shifts put transformed tokens back on the input stack. The
+        // vertical dispatcher still determines whether they begin a paragraph.
+        case "uppercase", "lowercase", "makeatletter", "makeatother": return true
         default: break
         }
         switch getMeaning(token) {
