@@ -26,17 +26,32 @@ extension EngineJob {
               !groups.dropFirst(level).contains(where: { $0.kind == .discretionary }) else { return nil }
         var boundary = false
         var text: String?
+        // A group may select a face and restore it around a single run.
+        // Reconstruct only this matched pair; explicit font selections
+        // also emit a size event and still need a full horizontal list.
+        var restored = false
+        var runFace: BarenFontFace?
         for event in events.reversed() {
             switch event {
             case .textBoundary: boundary = true
+            // This command is a no-op inside a restricted hbox.
+            case .leaveVerticalMode: continue
+            case .fontFace(let face):
+                if text == nil {
+                    guard !restored, face == state.font.face else { return nil }
+                    restored = true
+                } else {
+                    guard restored, runFace == nil else { return nil }
+                    runFace = face
+                }
             case .text(let value, _) where boundary && text == nil:
                 text = value
             case .beginHorizontalBox:
-                guard let text, text.utf8.allSatisfy({
+                guard restored == (runFace != nil), let text, text.utf8.allSatisfy({
                     $0 == 39 || (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0)
                 }) else { return nil }
                 let size = state.dimensions["fontsize"] ?? 655_360
-                let face = try StockTextFace.select(state.font.face, at: size)
+                let face = try StockTextFace.select(runFace ?? state.font.face, at: size)
                 var tail: StockTextGlyph?
                 _ = try face.measure(text, at: size, tail: &tail)
                 guard let tail else { return nil }

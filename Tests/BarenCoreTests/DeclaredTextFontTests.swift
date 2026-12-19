@@ -84,6 +84,33 @@ final class DeclaredTextFontTests: XCTestCase {
             "1031647/455111/127431", "892747/455111/127431", "1162719/455111/127431", "1162719/455111/127431"])
     }
 
+    func testInlineFontCommandUsesTheLiveCorrectionAtGroupExit() throws {
+        // Widths observed in latex and pdflatex with the article class.
+        for (setup, command, width) in [
+            (#"\let\maybe@ic\relax"#, #"\textit{f}"#, "1402471"),
+            (#"\let\maybe@ic\@empty"#, #"\textit{f}"#, "1402471"),
+            (#"\def\maybe@ic{}"#, #"\textit{f}"#, "1402471"),
+            (#"\def\maybe@ic{\kern1pt}"#, #"\textit{f}"#, "1315090"),
+            (#"\def\maybe@ic{\kern1pt}"#, #"\textit{\kern0pt}"#, "1114114"),
+            (#"\def\maybe@ic{\kern1pt}"#, #"\textit{}"#, "1201495"),
+            (#"\def\maybe@ic{\kern1pt}"#, #"\textit{ }"#, "1435966"),
+            (#"\def\maybe@ic{\kern1pt}"#, #"\textit{\nocorr}"#, "1048578"),
+            (#"\def\maybe@ic{\kern1pt}"#, #"\textit{\nocorr f}"#, "1249554"),
+            (#"\def\maybe@ic{\kern1pt}"#, #"\textit{f\nocorr}"#, "1468007"),
+            ("", #"\textit{f}"#, "1541371"),
+            ("", #"f\textit{\nocorr}"#, "1452718"),
+            ("", #"\textit{a\nocorr f}"#, "1737431"),
+            ("", #"\textit{x\textup{ \nocorr y}}"#, "2078948"),
+            ("", #"\textit{{a\nocorr}f}"#, "1876331"),
+            ("", #"\textit{f\global\let\maybe@ic\relax}"#, "1402471"),
+            (#"\let\maybe@ic\relax"#, #"\textbf{\gdef\maybe@ic{\kern2pt}f}"#, "1344399")
+        ] {
+            let doc = try compile(#"\makeatletter"#, setup +
+                #"\setbox8=\hbox{A\#(command) X}\typeout{PFX:\number\wd8}\box8"#)
+            XCTAssertEqual(doc.messages, ["PFX:" + width], setup + command)
+        }
+    }
+
     func testSavedCommandAndRedefinedCorrectionKeepMacroMeaning() throws {
         let document = try compile(#"\makeatletter\DeclareTextFontCommand\myit{\itshape}"#, #"""
         \let\saved\myit\renewcommand\myit[1]{+#1}
