@@ -16,8 +16,8 @@ struct ParagraphLineBreaker {
     }
 
     func materialize(_ words: inout [ParagraphWord], at selected: [Int],
-                     size: Int64, fontProfile: BarenFontProfile) throws -> [Int] {
-        let ends = try coalesceUnbrokenPieces(&words, at: selected, fontProfile: fontProfile)
+                     size: Int64, fontProfile: BarenFontProfile, includeHyphens: Bool = false) throws -> [Int] {
+        let ends = try coalesceUnbrokenPieces(&words, at: selected, fontProfile: fontProfile, includeHyphens: includeHyphens)
         if words.contains(where: { $0.discretionary != nil }) {
             try realizeDiscretionaries(&words, at: ends, size: size)
         }
@@ -28,7 +28,7 @@ struct ParagraphLineBreaker {
     // join pieces of the same original text fragment; retain macro origins,
     // links and font changes at their boundaries.
     private func coalesceUnbrokenPieces(_ words: inout [ParagraphWord], at ends: [Int],
-                                        fontProfile: BarenFontProfile) throws -> [Int] {
+                                        fontProfile: BarenFontProfile, includeHyphens: Bool) throws -> [Int] {
         guard words.contains(where: { $0.isAutomaticHyphen }) else { return ends }
         var merged: [ParagraphWord] = []
         var lineEnds: [Int] = []
@@ -78,8 +78,10 @@ struct ParagraphLineBreaker {
                 current.endsWithExplicitPenalty = next.endsWithExplicitPenalty
                 merged.append(current)
             }
-            if end < words.count, end > start, fontProfile == .computerModern,
-               words[end - 1].hyphenAdjustment != nil {
+            if includeHyphens, end < words.count, end > start, words[end - 1].isAutomaticHyphen {
+                try includeHyphen(in: &merged[merged.count - 1])
+            } else if end < words.count, end > start, fontProfile == .computerModern,
+                      words[end - 1].hyphenAdjustment != nil {
                 try applyHyphenKern(to: &merged[merged.count - 1])
             }
             lineEnds.append(merged.count)
@@ -87,6 +89,23 @@ struct ParagraphLineBreaker {
         }
         words = merged
         return lineEnds
+    }
+
+    // A selected hyphen contributes to the right edge and to the font
+    // expansion of the line. Keep it with the prefix for TFM pair kerns.
+    private func includeHyphen(in word: inout ParagraphWord) throws {
+        guard let hyphen = word.hyphenAtBreak, var last = word.fragments.last,
+              !last.text.isEmpty, last.font == hyphen.font, last.size == hyphen.size else {
+            throw BarenError("Missing automatic hyphen spelling")
+        }
+        let face = try StockTextFace.select(last.font, at: last.size)
+        word.width -= last.width
+        last.text += hyphen.text
+        last.width = try face.shape(last.text, at: last.size).width
+        word.width += last.width
+        word.fragments[word.fragments.count - 1] = last
+        // isAutomaticHyphen still supplies the interline broken penalty.
+        word.hyphenAtBreak = nil
     }
 
     // The breaker shaped the pre-break spelling with its hyphen. Rejoin

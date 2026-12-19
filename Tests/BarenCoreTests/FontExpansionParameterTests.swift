@@ -471,6 +471,51 @@ final class FontExpansionParameterTests: XCTestCase {
         }
     }
 
+    func testPackingMeasuresTheSelectedSpellingAfterAutomaticHyphenation() throws {
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            func typeset(_ text: String, cuts: String, width: Int, adjust: Int = 1, protrude: Int = 1,
+                         offset: Int = 0) throws -> PageDocument {
+                try compile(#"""
+                \font\F=cmr10 \F
+                \lpcode\font65=100 \rpcode\font45=350 \lpcode\font100=125 \rpcode\font46=100
+                \pdffontexpand\font 20 20 1 autoexpand\relax
+                \pdfprotrudechars=\#(protrude) \pdfadjustspacing=\#(adjust) \pretolerance=-1
+                \hsize=\#(width * 65536 + offset)sp
+                \hyphenation{\#(cuts)}
+                \noindent A \#(text) A\par
+                \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par\bye
+                """#, engine)
+            }
+            let word = "abcdefghijkl", cuts = "abc-def-ghi-jkl"
+            // latex DVI, no pattern-free pass. Both the hanging margin
+            // and the expansion rate belong to the pre-break hyphen.
+            for (adjust, protrude, x) in [(0, 1, 2_428_406), (1, 0, 2_447_339), (1, 1, 2_381_803)] {
+                let runs = try typeset(word, cuts: cuts, width: 36, adjust: adjust, protrude: protrude).pages.flatMap(\.runs)
+                let origin = try XCTUnwrap(runs.last?.xSP)
+                let hyphens = runs.filter { $0.texSlot == 45 }
+                XCTAssertEqual(hyphens.map { $0.xSP - origin }, [Int64(x)])
+                XCTAssertEqual(hyphens.first?.horizontalPermille, adjust == 0 ? nil : 980)
+                XCTAssertEqual(runs.compactMap(\.texSlot), Array("Aabcdef-ghijklAX".utf8))
+            }
+            let joined = try typeset("office", cuts: "of-fi-ce", width: 36).pages.flatMap(\.runs)
+            XCTAssertEqual(joined.compactMap(\.texSlot), [65, 111, 14, 99, 101, 65, 88])
+            let broken = try typeset("office", cuts: "of-fi-ce", width: 24).pages.flatMap(\.runs)
+            XCTAssertEqual(broken.compactMap(\.texSlot), [65, 111, 102, 45, 12, 99, 101, 65, 88])
+            // The discretionary before v interrupts only the a/v kern.
+            for (points, rate) in [("av-ail-able", 987), ("avail-able", 986)] {
+                let line = try typeset("available", cuts: points, width: 47).pages.flatMap(\.runs)
+                XCTAssertEqual(line.first?.horizontalPermille, Int64(rate))
+                XCTAssertEqual(line.filter { $0.ySP == line.first?.ySP }.compactMap(\.texSlot), Array("Aavailable".utf8))
+            }
+            // At 1310277sp the same discretionary is selected. The
+            // interrupted kern still contributes no expansion capacity.
+            let split = try typeset("available", cuts: "av-ail-able", width: 20, offset: -443).pages.flatMap(\.runs)
+            let first = split.filter { $0.ySP == split.first?.ySP }
+            XCTAssertEqual(first.compactMap(\.texSlot), Array("Aav-".utf8))
+            XCTAssertEqual(first.compactMap(\.horizontalPermille), [1015, 1015, 1015, 1015])
+        }
+    }
+
     func testAdditionalHyphenationCannotReuseUnsplitCapacities() throws {
         XCTAssertThrowsError(try compile(#"""
         \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax

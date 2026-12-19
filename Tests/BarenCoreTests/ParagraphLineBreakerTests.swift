@@ -119,6 +119,23 @@ final class ParagraphLineBreakerTests: XCTestCase {
         XCTAssertEqual(try layout.segments(for: [first])[0].postBreakWidthSP, 0)
     }
 
+    func testIncludedHyphenStillForbidsAPageBreakWithFullBrokenPenalty() throws {
+        var first = word("av", 655362)
+        first.hyphenAtBreak = word("-", 218453).fragments.first
+        first.isAutomaticHyphen = true
+        var parts = [first, word("ailable", 0)]
+        let ends = try breaker().materialize(&parts, at: [1, 2], size: size, fontProfile: .computerModern,
+                                             includeHyphens: true)
+        XCTAssertEqual(ends, [1, 2])
+        XCTAssertNil(parts[0].hyphenAtBreak)
+        XCTAssertEqual(parts[0].fragments.last?.text, "av-")
+        var penalties = PagePenalties()
+        penalties.broken = 10_000
+        let candidate = InterlineBreak(after: parts[0], first: false, beforeLast: false, beforeDisplay: false,
+                                       penalties: penalties, compactHeading: false, canBreakAtGlue: true)
+        XCTAssertEqual(candidate?.penalty, 10_000)
+    }
+
     func testUnusedAutomaticHyphensJoinOnlyWithinALineAndKeepTheFinalPenalty() throws {
         var a = word("a", 10), b = word("b", 11, penalty: -400)
         a.isAutomaticHyphen = true

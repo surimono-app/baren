@@ -33,7 +33,41 @@ struct ParagraphFontExpansion {
         }
     }
 
-    init?(_ words: [ParagraphWord], table: FontExpansionTable, scoring: Bool) throws {
+    // pdfTeX retains a discretionary node just before a replacement.
+    // A kern across that node keeps its width but is not between two
+    // adjacent glyph nodes, so it supplies no stretch or shrink. For
+    // av-ailable, "v" and its following kern are the replacement. The
+    // interrupted kern is the earlier a/v pair, even without a break.
+    static func interruptedKerns(_ pieces: [ParagraphWord], at ends: [Int]) throws -> [Int: Set<Int>] {
+        var result: [Int: Set<Int>] = [:]
+        var start = 0, wordIndex = 0
+        for end in ends {
+            var prefix = ""
+            for i in start..<end {
+                let piece = pieces[i]
+                if piece.isAutomaticHyphen, piece.prefixWidth != nil,
+                   let part = piece.fragments.first, let hyphen = piece.hyphenAtBreak, i + 1 < pieces.count {
+                    prefix += part.text
+                    if pieces[i + 1].discretionaryStart != nil || piece.hyphenAdjustment != hyphen.width {
+                        let face = try StockTextFace.select(part.font, at: part.size)
+                        if let last = try face.shape(prefix, at: part.size).glyphs.last {
+                            let offset = prefix.utf8.count - last.text.utf8.count
+                            if offset > 0 { result[wordIndex, default: []].insert(offset) }
+                        }
+                    }
+                }
+                if !piece.isAutomaticHyphen || i + 1 == end {
+                    prefix = ""
+                    wordIndex += 1
+                }
+            }
+            start = end
+        }
+        return result
+    }
+
+    init?(_ words: [ParagraphWord], table: FontExpansionTable, scoring: Bool,
+          interruptedKerns: [Int: Set<Int>] = [:]) throws {
         guard !table.fonts.isEmpty else { return nil }
         var runs: [[FontExpansionMeasurement?]] = []
         var capacities: [LineExpansionCapacity] = []
@@ -79,7 +113,8 @@ struct ParagraphFontExpansion {
                 guard shaped.width == fragment.width else {
                     throw EngineDiagnostic(point: fragment.source, reason: "Unretained font kern in expanded text")
                 }
-                let run = try FontExpansionMeasurement(shaped.glyphs, in: instance, font: spec, codes: table.codes)
+                let run = try FontExpansionMeasurement(shaped.glyphs, in: instance, font: spec, codes: table.codes,
+                                                       interruptedKerns: index == 0 ? interruptedKerns[runs.count] ?? [] : [])
                 if scoring { try limits.accept(spec) }
                 stretch += run.capacity.stretchSP
                 shrink += run.capacity.shrinkSP
@@ -99,17 +134,17 @@ struct ParagraphFontExpansion {
         shrinkSteps = limits.step == 0 ? 0 : Int64(limits.shrink / limits.step)
     }
 
-    func apply(to words: inout [ParagraphWord], lines: [BrokenLine],
+    func apply(to words: inout [ParagraphWord], ends: [Int],
                packing: [RomanMarginPacking]) throws -> [RomanMarginPacking] {
-        guard lines.count == packing.count, words.count == runs.count,
-              lines.last?.end == words.count else { throw BarenError("Inconsistent expanded paragraph") }
+        guard ends.count == packing.count, words.count == runs.count,
+              ends.last == words.count else { throw BarenError("Inconsistent expanded paragraph") }
         var start = 0
         var result = packing
-        for (index, line) in lines.enumerated() {
+        for (index, end) in ends.enumerated() {
             try JobDeadline.check()
-            guard start < line.end, line.end <= words.count else { throw BarenError("Invalid expanded line") }
-            let range = start..<line.end
-            start = line.end
+            guard start < end, end <= words.count else { throw BarenError("Invalid expanded line") }
+            let range = start..<end
+            start = end
             let box = packing[index]
             let shortfall = box.shortfall
             let glue = box.elasticity.dominant(stretching: shortfall > 0)

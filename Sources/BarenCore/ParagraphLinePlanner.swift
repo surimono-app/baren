@@ -55,29 +55,36 @@ struct ParagraphLinePlanner {
     func plan(_ words: inout [ParagraphWord], japanese: Bool, capturing: Bool,
               protrusion: Protrusion? = nil, expansionTable: FontExpansionTable? = nil) throws -> ParagraphLinePlan {
         let adjusted: ParagraphBreaks?
-        let margins: [RomanMarginPacking]?
-        let expansion = try expansionTable.flatMap { table -> ParagraphFontExpansion? in
-            guard parameters.expansionLevel > 0 else { return nil }
+        var edges: [LineScoringMargin]?
+        func roman(_ input: [ParagraphWord]) -> RomanParagraphMargins {
+            RomanParagraphMargins(words: input, paragraphParameters: parameters,
+                                  fontProtrusionCodes: protrusion?.codes ?? [:],
+                                  firstLaTeXCaseConversionForT1: protrusion?.firstLaTeXCaseConversionForT1,
+                                  observeActiveT1ProtrusionEdge: protrusion?.observeActiveT1ProtrusionEdge)
+        }
+        func expansion(for input: [ParagraphWord], interruptedKerns: [Int: Set<Int>] = [:]) throws -> ParagraphFontExpansion? {
+            guard let table = expansionTable, parameters.expansionLevel > 0 else { return nil }
             guard !japanese, textFaces.profile == .computerModern else {
                 throw BarenError("Font expansion requires stock roman text")
             }
-            return try ParagraphFontExpansion(words, table: table, scoring: parameters.expansionLevel > 1)
+            return try ParagraphFontExpansion(input, table: table, scoring: parameters.expansionLevel > 1,
+                                              interruptedKerns: interruptedKerns)
         }
-        if protrusion != nil || expansion != nil {
-            let roman = RomanParagraphMargins(words: words, paragraphParameters: parameters,
-                                              fontProtrusionCodes: protrusion?.codes ?? [:],
-                                              firstLaTeXCaseConversionForT1: protrusion?.firstLaTeXCaseConversionForT1,
-                                              observeActiveT1ProtrusionEdge: protrusion?.observeActiveT1ProtrusionEdge)
-            let selection = try roman.arrange(using: breaker, measure: measure, precedingLines: precedingLines,
-                                              expansion: expansion) { original in
-                let split = try hyphenator.splitting(original, pass: .withPatterns, parameters: parameters, textFaces: textFaces)
-                return split.count == original.count && !split.contains(where: \.isAutomaticHyphen)
+        let originalExpansion = try expansion(for: words)
+        let adjustsLines = protrusion != nil || originalExpansion != nil
+        var recompute = false
+        if adjustsLines {
+            let selection = try roman(words).selectBreaks(using: breaker, measure: measure,
+                                                         precedingLines: precedingLines, expansion: originalExpansion) {
+                try hyphenator.splitting($0, pass: .withPatterns, parameters: parameters, textFaces: textFaces)
             }
             adjusted = selection.breaks
-            margins = try expansion?.apply(to: &words, lines: selection.breaks.lines,
-                                           packing: selection.packing) ?? selection.packing
+            edges = selection.edges
+            if let pieces = selection.pieces {
+                words = pieces
+                recompute = true
+            }
         } else {
-            margins = nil
             if japanese || parameters.usesLineSettings || words.contains(where: {
                 $0.endsWithMathPenalty || $0.discretionary != nil || !$0.additionalLeading.isEmpty
                     || $0.fragments.contains(where: \.hasElasticity)
@@ -94,7 +101,18 @@ struct ParagraphLinePlanner {
         let losesNodes = capturing && words.contains {
             $0.discretionary != nil || $0.hyphenAtBreak != nil || $0.isAutomaticHyphen
         }
-        let ends = try breaker.materialize(&words, at: selected, size: textFaces.active.size, fontProfile: textFaces.profile)
+        let interrupted = try recompute && originalExpansion != nil
+            ? ParagraphFontExpansion.interruptedKerns(words, at: selected) : [:]
+        let ends = try breaker.materialize(&words, at: selected, size: textFaces.active.size,
+                                           fontProfile: textFaces.profile, includeHyphens: recompute)
+        let margins: [RomanMarginPacking]?
+        if adjustsLines, let adjusted {
+            let packing = try roman(words).pack(adjusted.lines, ends: ends, edges: edges)
+            let physical = try recompute ? expansion(for: words, interruptedKerns: interrupted) : originalExpansion
+            margins = try physical?.apply(to: &words, ends: ends, packing: packing) ?? packing
+        } else {
+            margins = nil
+        }
         guard ends.count == selected.count, (margins?.count ?? ends.count) == ends.count,
               (ends.last ?? 0) == words.count else {
             throw BarenError("Inconsistent paragraph lines after discretionary substitution")

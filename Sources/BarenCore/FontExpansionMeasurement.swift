@@ -21,7 +21,7 @@ struct FontExpansionMeasurement {
     }
 
     init(_ glyphs: [StockTextGlyph], in instance: FontInstance, font: FontExpansion,
-         codes: [ExpansionCharacter: Int]) throws {
+         codes: [ExpansionCharacter: Int], interruptedKerns: Set<Int> = []) throws {
         guard (1...100).contains(font.step), (0...1000).contains(font.stretch),
               (0...500).contains(font.shrink), font.stretch + font.shrink > 0,
               font.stretch.isMultiple(of: font.step), font.shrink.isMultiple(of: font.step),
@@ -30,6 +30,7 @@ struct FontExpansionMeasurement {
         var stretch: Int64 = 0
         var shrink: Int64 = 0
         entries.reserveCapacity(glyphs.count)
+        var offset = 0
         for (index, glyph) in glyphs.enumerated() {
             try JobDeadline.check()
             let weight = Int64(codes[ExpansionCharacter(font: instance, slot: glyph.slot)] ?? 1000)
@@ -48,7 +49,10 @@ struct FontExpansionMeasurement {
             }
             measure(glyph.width)
             // Only a kern between adjacent glyphs of this font participates.
-            if glyph.kernAfter != 0 && index + 1 < glyphs.count { measure(glyph.kernAfter) }
+            if !interruptedKerns.isEmpty { offset += glyph.text.utf8.count }
+            if glyph.kernAfter != 0 && index + 1 < glyphs.count && !interruptedKerns.contains(offset) {
+                measure(glyph.kernAfter)
+            }
         }
         self.font = font
         self.entries = entries

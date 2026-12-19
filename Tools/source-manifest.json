@@ -2656,8 +2656,8 @@
     },
     {
       "path": "Sources/BarenCore/FontExpansionMeasurement.swift",
-      "bytes": 4499,
-      "sha256": "c7c4b3b69d6d36a90de7139b62f4bce42b6a423afa1f1dd42b2cff2fefc18931",
+      "bytes": 4698,
+      "sha256": "af2373424786e294f7f342b916b23756ecdd7cc6ea62031e9fd58c2ce7cf14a8",
       "mode": "100644"
     },
     {
@@ -3316,8 +3316,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphFontExpansion.swift",
-      "bytes": 7929,
-      "sha256": "97df7cd8513147dd9fd79b484b3606b98f948a90f4200113abfe5eb6b9f2d240",
+      "bytes": 9699,
+      "sha256": "5a7291091f4fa957def92385f5ec7cd7042db8103cbcc69ff38c4b9bd38dd124",
       "mode": "100644"
     },
     {
@@ -3328,14 +3328,14 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphLineBox.swift",
-      "bytes": 3827,
-      "sha256": "93050ce1429c7f6452e03d784152f5ff972d5dd4d41eb370a1b6d5533ca2a0e4",
+      "bytes": 3853,
+      "sha256": "4b0fad74fa06fd9ec6d1e6ed8eca2a02caec4a784bee1ce444844ab064498faf",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/ParagraphLineBreaker.swift",
-      "bytes": 11569,
-      "sha256": "c43d31dca9a6e1441e8164764dca094ab7a5757bc70068c4b5a2dbe91e35d7f9",
+      "bytes": 12699,
+      "sha256": "55e4a0b5f644b225a480b67c67d3385ce0a8f047168f65f1a0feecc72a7da2dd",
       "mode": "100644"
     },
     {
@@ -3358,8 +3358,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphLinePlanner.swift",
-      "bytes": 6232,
-      "sha256": "6f3f128aed7ef19ae0ba18a737eb94b0084440245713ee79fbae019764ae3961",
+      "bytes": 7062,
+      "sha256": "03537ddc6f4bb0b0cb17de70c77dc9300b6a2fa1ad4ac975d0577dfca9516f70",
       "mode": "100644"
     },
     {
@@ -5668,8 +5668,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanParagraphMargins.swift",
-      "bytes": 15919,
-      "sha256": "b952e08f611d6bd0f9b0589d2be52ad925e151d7426cf3bde125f79069458e54",
+      "bytes": 16490,
+      "sha256": "f05699506ada58b55efd50be552643d5a0de8e116eed9b0fe455f1e8e5887add",
       "mode": "100644"
     },
     {
@@ -6868,8 +6868,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FontExpansionParameterTests.swift",
-      "bytes": 31192,
-      "sha256": "fb69616b4b092d1e0821df6293a57bafd68ecb3f785992d3f93df3ab1a30f9f0",
+      "bytes": 34256,
+      "sha256": "59daee2e4949e1c51bcedec9823b8a825e07cb77cd04f4f852b83a198b931d5f",
       "mode": "100644"
     },
     {
@@ -8122,8 +8122,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphLineBreakerTests.swift",
-      "bytes": 9394,
-      "sha256": "0323c15cdc807cc34600dbdfce3d9955d0b6fbbcf2333088e03292707a36852d",
+      "bytes": 10332,
+      "sha256": "7aeb081cc0769a458d1083dd78e9efce2f03a148c4e4c8ebd46b5ea0a8f5c47b",
       "mode": "100644"
     },
     {
@@ -8350,8 +8350,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RomanParagraphMarginsTests.swift",
-      "bytes": 4137,
-      "sha256": "0de6f8763ed067e7e947b83e2de2139e2b4685375ef4bc7984f3e6704f40df57",
+      "bytes": 4276,
+      "sha256": "a1f5c963b932f26841b8ff56dda934a3e6aee7fd5406872f3093ab2be2d65946",
       "mode": "100644"
     },
     {
