@@ -35,6 +35,35 @@ final class RGBPNGTests: XCTestCase {
         }
     }
 
+    func testSRGBRequiresOneValidRenderingIntentBeforeData() throws {
+        // Complete, independently checksummed PNG chunks for intents 0...3.
+        let intents = ["AAAAAXNSR0IArs4c6Q==", "AAAAAXNSR0IB2cksfw==",
+                       "AAAAAXNSR0ICQMB9xQ==", "AAAAAXNSR0IDN8dNUw=="]
+        let source = try bytes(pixel)
+        for intent in intents {
+            var data = source
+            data.insert(contentsOf: try bytes(intent), at: 33)
+            XCTAssertEqual(try RGBPNG(data).pixels, [1, 2, 3])
+            XCTAssertEqual(try RGBPNG.validate(data, remaining: 4).scanlineBytes, 4)
+        }
+
+        let good = try bytes(intents[0])
+        var badCRC = good
+        badCRC[badCRC.count - 1] ^= 1
+        for (chunk, at) in [(try bytes("AAAAAXNSR0IEqaPY8A=="), 33), // intent 4
+                            (try bytes("AAAAAHNSR0IQHNPO"), 33),     // empty
+                            (try bytes("AAAAAnNSR0IAAAt6e00="), 33), // two bytes
+                            (good + good, 33), (badCRC, 33), (good, source.count - 12)] {
+            var data = source
+            data.insert(contentsOf: chunk, at: at)
+            let failure = chunk == badCRC ? "Invalid PNG chunk checksum" : "Invalid PNG sRGB rendering intent"
+            XCTAssertThrowsError(try RGBPNG(data)) { XCTAssertTrue(String(describing: $0).contains(failure), "\($0)") }
+            XCTAssertThrowsError(try RGBPNG.validate(data, remaining: 4)) {
+                XCTAssertTrue(String(describing: $0).contains(failure), "\($0)")
+            }
+        }
+    }
+
     func testRGBAFiltersPreserveUnassociatedAlphaAndAllFourChannels() throws {
         // Three pixels per row, with each filter 0...4 applied once.
         let data = try bytes("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAYAAACAcVaiAAAALklEQVR4nGNgkLUKL5m47vQLViV7xuSGubtKoIApGQkwH7uaXJQDAW9YYKIgZQBBqxo7wyzW2wAAAABJRU5ErkJggg==")
