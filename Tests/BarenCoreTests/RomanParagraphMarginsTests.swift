@@ -29,10 +29,12 @@ final class RomanParagraphMarginsTests: XCTestCase {
         word.width = 491_521 + 182_045
         for level: Int64 in [1, 2] {
             let margins = margins([word], level: level)
-            let result = try margins.arrange(using: breaker, measure: 1, precedingLines: 2)
+            let result = try margins.selectBreaks(using: breaker, measure: 1, precedingLines: 2)
             XCTAssertEqual(result.breaks.lines.map(\.end), [1])
-            XCTAssertEqual(result.packing.count, 1)
-            let line = try XCTUnwrap(result.packing.first)
+            XCTAssertNil(result.pieces)
+            let packed = try margins.pack(result.breaks.lines, ends: [1], edges: result.edges)
+            XCTAssertEqual(packed.count, 1)
+            let line = try XCTUnwrap(packed.first)
             XCTAssertEqual(line.left, 65_536)
             XCTAssertEqual(line.right, 163_840)
             let available = size * 2 - word.width + line.left + line.right
@@ -59,9 +61,9 @@ final class RomanParagraphMarginsTests: XCTestCase {
         let words = [try letter(), middle, last]
         // At level one the final edges are both CMR. At level two every
         // candidate edge needs its document metric, including the middle word.
-        let result = try margins(words, level: 1).arrange(using: breaker, measure: size, precedingLines: 0)
+        let result = try margins(words, level: 1).selectBreaks(using: breaker, measure: size, precedingLines: 0)
         XCTAssertEqual(result.breaks.lines.map(\.end), [3])
-        XCTAssertThrowsError(try margins(words, level: 2).arrange(using: breaker, measure: size, precedingLines: 0)) {
+        XCTAssertThrowsError(try margins(words, level: 2).selectBreaks(using: breaker, measure: size, precedingLines: 0)) {
             XCTAssertTrue(String(describing: $0).contains("requires its document metric observation"))
         }
     }
@@ -70,7 +72,7 @@ final class RomanParagraphMarginsTests: XCTestCase {
         let valid = try letter()
         for input: [ParagraphWord] in [[], [ParagraphWord()], [valid, ParagraphWord()]] {
             let margins = margins(input, level: 2)
-            XCTAssertThrowsError(try margins.arrange(using: breaker, measure: size, precedingLines: 0)) { error in
+            XCTAssertThrowsError(try margins.selectBreaks(using: breaker, measure: size, precedingLines: 0)) { error in
                 XCTAssertEqual(String(describing: error), String(describing: RomanParagraphMargins.unsupportedMaterial))
             }
         }

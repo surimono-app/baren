@@ -14,7 +14,7 @@ struct InterlineBreak {
             // room for the class's club and widow terms on this break.
             cost = 9_000
         }
-        if word.hyphenAtBreak != nil || word.discretionary != nil { cost += penalties.broken }
+        if word.isAutomaticHyphen || word.hyphenAtBreak != nil || word.discretionary != nil { cost += penalties.broken }
         if first { cost += penalties.club }
         if beforeLast { cost += beforeDisplay ? penalties.displayWidow : penalties.widow }
         if cost == 0 {
