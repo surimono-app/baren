@@ -182,6 +182,88 @@ final class MathMarginPackageTests: XCTestCase {
         }
     }
 
+    func testCenteredGraphicxSymbolKeepsTheAxisAndTheSelectedScriptSize() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Offsets from the following X. The DVI driver's paired scales
+        // are applied around their recorded origin, without moving X.
+        let cases: [(String, String, String, Int64, Int64, Int64)] = [
+            (".7", #"$\scaledDot$ A."#, "cmsy10", 0, -848328, 458752),
+            (".7", #"A $a_{\scaledDot h}$"#, "cmsy7", 2356033, -728111, 321126),
+            (".5", #"A $a^{b_{\scaledDot}}$"#, "cmsy5", 2697443, -1000250, 163840),
+            ("1.3", #"A $a_{\scaledDot h}$"#, "cmsy7", 2194922, -664077, 596378)
+        ]
+        for (factor, body, font, x, y, size) in cases {
+            let source = #"""
+            \documentclass{article}\usepackage{graphicx}\pagestyle{empty}
+            \makeatletter
+            \newcommand*\scaledDot{\mathpalette\scaleSymbol{\#(factor)}}
+            \newcommand*\scaleSymbol[2]{\mathbin{\vcenter{\hbox{\scalebox{#2}{$\m@th#1\bullet$}}}}}
+            \begin{document}
+            \sffamily \lpcode\font65=125 \rpcode\font46=200
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \pretolerance=-1 \hsize=44pt
+            \spaceskip=3pt plus18pt minus 1pt \parfillskip=0pt \parindent=0pt
+            \noindent \#(body)\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \noindent X\par
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                    texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: profile).document
+                let runs = try XCTUnwrap(doc.pages.first).runs
+                let last = try XCTUnwrap(runs.last)
+                let symbols = runs.filter { $0.texFont == font && $0.texSlot == 15 }
+                XCTAssertEqual(symbols.count, 1)
+                let dot = try XCTUnwrap(symbols.first)
+                XCTAssertEqual(last.text, "X")
+                XCTAssertEqual(dot.xSP - last.xSP, x)
+                XCTAssertEqual(dot.ySP - last.ySP, y)
+                XCTAssertEqual(dot.sizeSP, size)
+            }
+        }
+    }
+
+    func testScaleProofRequiresAMatchedPairAndOneFixedSymbolBetweenTheMarkers() throws {
+        let point = SourcePoint(file: "scope.tex", line: 1, column: 1)
+        let factor = try XCTUnwrap(GraphicsScale("0.7"))
+        func marker(_ body: GraphicsTransformSpecial.Body) -> MathRule {
+            let special = PGFSpecial(body: .pageTransform(.init(body: body, source: point)), source: point)
+            return MathRule(xSP: 0, ySP: 0, widthSP: 0, heightSP: 0, pgf: special)
+        }
+        let dot = MathRun(text: "•", xSP: 0, ySP: 0, sizeSP: 458752, advanceSP: 268514,
+                          texFont: "cmsy7", texSlot: 15)
+        var box = MathBox(runs: [dot])
+        box.addRule(marker(.beginScale(factor)), first: true)
+        box.addRule(marker(.endScale(factor)))
+        XCTAssertTrue(box.isScaledSymbol)
+        var different = box
+        different.rules[1] = marker(.endScale(try XCTUnwrap(GraphicsScale("0.8"))))
+        XCTAssertFalse(different.isScaledSymbol)
+        different = box
+        different.paintOrder.swapAt(0, 1)
+        XCTAssertFalse(different.isScaledSymbol)
+        different = box
+        different.runs[0].texFont = "cmr7"
+        XCTAssertFalse(different.isScaledSymbol)
+        different = box
+        different.rules[0] = marker(.begin(.left))
+        different.rules[1] = marker(.end)
+        XCTAssertFalse(different.isScaledSymbol)
+        var row = InlineMathEdges()
+        let scaled = MathItem.packed(box, centeredOnAxis: true)
+        let turn = MathItem.packed(different, centeredOnAxis: true)
+        XCTAssertFalse(row.append(.choice([[scaled], [turn], [scaled], [scaled]]), first: true))
+        different = box
+        different.addRule(marker(.beginScale(factor)), first: true)
+        different.addRule(marker(.endScale(factor)))
+        XCTAssertFalse(different.isScaledSymbol)
+        box.runs.append(dot)
+        XCTAssertFalse(box.isScaledSymbol)
+    }
+
     func testEveryBranchMustCertifyASingleFixedGlyph() {
         func accepts(_ item: MathItem) -> Bool {
             var edge = InlineMathEdges()

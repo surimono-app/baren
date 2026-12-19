@@ -290,6 +290,9 @@ struct MathLayout {
             let ascent = symbolParameter(.axis, style) + half(extent)
             var box = MathBox()
             box.place(value, x: 0, y: value.ascentSP - ascent)
+            if value.isScaledSymbol {
+                for i in box.rules.indices { box.rules[i].centeredScaleMarker = true }
+            }
             box.widthSP = value.widthSP
             box.ascentSP = ascent
             box.descentSP = extent - ascent

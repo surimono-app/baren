@@ -2968,8 +2968,8 @@
     },
     {
       "path": "Sources/BarenCore/Math.swift",
-      "bytes": 19382,
-      "sha256": "415f97144599216e6f8a0922fa485f1c6324eb2e81d7b3777761b3824f8f1b59",
+      "bytes": 21451,
+      "sha256": "8518cbc73adee0a63ededbc18ec858a13025de9815afc93a7abb45802069209f",
       "mode": "100644"
     },
     {
@@ -3004,8 +3004,8 @@
     },
     {
       "path": "Sources/BarenCore/MathLayout.swift",
-      "bytes": 26931,
-      "sha256": "cf1b5e9c1b5e419235eacf2f7440314f0550e3c19d847374019f4065ebcd3cca",
+      "bytes": 27070,
+      "sha256": "860dba6b99f07b553e3f2e4147953398d094cfef947a734613e1f37485697d3c",
       "mode": "100644"
     },
     {
@@ -5662,8 +5662,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanMarginEdges.swift",
-      "bytes": 7924,
-      "sha256": "0afe14e0e04300a8b18709bd7538ea9bd936f2bdf485e904e9e3c92c8d12e99a",
+      "bytes": 7952,
+      "sha256": "699b768b138e434579051fef9d76e4edd31906ea663bac954a8d07bb7c051b9d",
       "mode": "100644"
     },
     {
@@ -7456,8 +7456,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathMarginPackageTests.swift",
-      "bytes": 12468,
-      "sha256": "ed9452d67e9a651850a910eb3f6808e94c3c59fc1d79c7cc2408e6d0a17fbd30",
+      "bytes": 16994,
+      "sha256": "4aabb5c43984ec4e503cbed7931a5bf2c3bd450c388baedbdd3647f1dc591228",
       "mode": "100644"
     },
     {
