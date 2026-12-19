@@ -18,6 +18,56 @@ final class FloatLayoutTests: XCTestCase {
         ])
     }
 
+    func testInlineFloatMigratesWithTheSelectedExpandedLine() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \textwidth=345pt\textheight=550pt\onecolumn\pagestyle{empty}
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        let source = #"""
+        \documentclass{floats}
+        \begin{document}
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \efcode\F65=1000 \pdfadjustspacing=2 \pdfprotrudechars=2
+        \lpcode\F65=40 \rpcode\F65=60
+        \hsize=29pt \pretolerance=10000 \tolerance=10000
+        \spaceskip=3pt plus 1pt minus 2pt\relax \parindent=0pt
+        \noindent X\par
+        \noindent A A\begin{figure}[ht]\centering\rule{8pt}{4pt}\end{figure} A A A\par
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "floats.cls": cls],
+                                                  fontProfile: .computerModern, engineProfile: engine)
+            let page = try XCTUnwrap(result.document.pages.first)
+            let left = try XCTUnwrap(page.runs.first).xSP
+            let letters = page.runs.filter { $0.text == "A" }
+            XCTAssertEqual(letters.map { $0.xSP - left }, [-26_214, 706_151, 1_438_515, -26_214, 661_915])
+            XCTAssertEqual(letters.map(\.horizontalPermille), [1020, 1020, 1020, nil, nil])
+            let first = try XCTUnwrap(letters.first)
+            let last = try XCTUnwrap(letters.last)
+            XCTAssertEqual(page.rules.count, 1)
+            let rule = try XCTUnwrap(page.rules.first)
+            XCTAssertEqual(rule.widthSP, 8 * 65_536)
+            XCTAssertGreaterThan(rule.ySP, first.ySP)
+            XCTAssertLessThan(rule.ySP, last.ySP)
+
+            // Moving the marker across the space moves the float below
+            // the second line. It must still expose that line's first A.
+            let moved = source.replacingOccurrences(of: #"\noindent A A\begin"#, with: #"\noindent A A A \begin"#)
+                .replacingOccurrences(of: #"\end{figure} A A A"#, with: #"\end{figure} A A"#)
+            let other = try Baren.compileProject(entry: "main.tex", files: ["main.tex": moved, "floats.cls": cls],
+                                                 fontProfile: .computerModern, engineProfile: engine)
+            let after = try XCTUnwrap(other.document.pages.first)
+            let shifted = after.runs.filter { $0.text == "A" }
+            XCTAssertEqual(shifted.map(\.xSP), letters.map(\.xSP))
+            XCTAssertEqual(shifted.map(\.horizontalPermille), letters.map(\.horizontalPermille))
+            XCTAssertEqual(after.rules.count, 1)
+            XCTAssertGreaterThan(try XCTUnwrap(after.rules.first).ySP, try XCTUnwrap(shifted.last).ySP)
+        }
+    }
+
     func testMinipageTextWidthRestoreDoesNotResizeTheFloatFrame() throws {
         // The document is wider than a single-column float. Only hsize
         // changes the measure inside that frame, including after a group.
