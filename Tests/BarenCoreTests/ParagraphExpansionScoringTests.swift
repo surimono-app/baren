@@ -124,4 +124,56 @@ final class ParagraphExpansionScoringTests: XCTestCase {
         settings.lastLineFill = TeXGlue()
         reject(input, [tfm, tfm, tfm], settings)
     }
+
+    // pdfLaTeX 1.40.26, cmr10, "A A A", pretolerance 100. Candidate
+    // badness from tracingparagraphs on the first pass, with the measure
+    // offset from the width of the first two letters and one space.
+    func testIndependentStretchAndShrinkStepsWithMarginScoring() throws {
+        // The nominal spaceskip is 3pt plus 4000sp minus 4000sp. A
+        // space after A has spacefactor 999, unlike a literal hskip.
+        let deltas: [Int64] = [-13833, -13700, -10000, -9830, -9829, -1, 1, 9829, 9830, 19659, 19660, 19700, 23661]
+        func check(_ stretch: Int64, _ shrink: Int64, _ up: Int64, _ down: Int64,
+                   margins: Bool = false, expected: [Int64?]) throws {
+            let limits = Array(repeating: LineExpansionCapacity(stretchSP: stretch, shrinkSP: shrink), count: 3)
+            // A is expandable. Its lpcode 40 and rpcode 60 are measured
+            // against the same quad before and after auto-expansion.
+            let edges = Array(repeating: LineScoringMargin(leftSP: 26214, rightSP: 39322), count: 3)
+            XCTAssertEqual(deltas.count, expected.count)
+            for explicit in [false, true] {
+                let gap = TeXGlue(widthSP: 196608, stretch: .init(amountSP: explicit ? 4000 : 3996),
+                                  shrink: .init(amountSP: explicit ? 4000 : 4004))
+                let items = [LineSegment(widthSP: 491521), .init(widthSP: 491521, leading: gap),
+                             .init(widthSP: 491521, leading: gap)]
+                for (delta, observed) in zip(deltas, expected) {
+                    let result = try TeXLineBreaker.firstPass(items,
+                        measureSP: 1179650 + delta - (margins ? 65536 : 0),
+                        expansion: limits, stretchSteps: up, shrinkSteps: down,
+                        scoringMargins: margins ? edges : nil)
+                    // 4003sp of residual shrink fits the adjusted space alone.
+                    let badness = explicit && delta == -13833 && shrink == 4915 ? nil : observed
+                    let witness = "\(stretch)/\(shrink), \(delta)sp, margins \(margins), hskip \(explicit)"
+                    XCTAssertEqual(result?.lines.first?.badness, badness, witness)
+                    if badness != nil { XCTAssertEqual(result?.lines.map(\.end), [2, 3], witness) }
+                }
+            }
+        }
+        try check(9830, 9830, 20, 20, expected: [0,0,0,0,0,0,0,0,0,0,0,0,100])
+        for edges in [false, true] {
+            try check(9830, 4915, 4, 2, margins: edges, expected: [99,90,0,0,23,23,23,23,23,23,0,0,100])
+        }
+        try check(4915, 2458, 4, 2, expected: [nil,nil,nil,nil,nil,3,3,3,0,nil,nil,nil,nil])
+        try check(0, 4915, 0, 2, expected: [99,90,0,0,23,23,0,nil,nil,nil,nil,nil,nil])
+        try check(9830, 0, 4, 0, expected: [nil,nil,nil,nil,nil,0,23,23,23,23,0,0,100])
+    }
+
+    func testCapacityMustFitTheSegmentAndEnabledDirection() throws {
+        for (up, down, stretch, shrink) in [
+            (0, 0, 0, 0), (0, 1, 1, 0), (1, 0, 0, 1), (1, 1, -1, 0),
+            (1, 1, 101, 0), (1, 1, 0, 101), (1001, 1, 0, 0), (1, 501, 0, 0)
+        ] {
+            let limit = LineExpansionCapacity(stretchSP: Int64(stretch), shrinkSP: Int64(shrink))
+            XCTAssertThrowsError(try TeXLineBreaker.firstPass([.init(widthSP: 100)], measureSP: 100,
+                expansion: [limit], stretchSteps: Int64(up), shrinkSteps: Int64(down)))
+        }
+    }
 }
