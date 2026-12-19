@@ -161,10 +161,10 @@ final class TokenRegisterAssignmentTests: XCTestCase {
         try drainOrdinary(fused); try drainOrdinary(original)
         XCTAssertEqual(identity(fused.state.tokenLists[232] ?? []), identity(original.state.tokenLists[232] ?? []))
         XCTAssertEqual(fused.messages, original.messages)
-        // Only the macro-backed continuation has an index for "Stored".
-        // Its diagnostic scanner copies those six tokens in one step.
-        let saved = "Stored".utf8.count - 1
-        XCTAssertEqual((original.steps - originalSteps) - (fused.steps - fusedSteps), 9 - saved)
+        XCTAssertEqual(fused.messages, ["Stored"])
+        // The indexed macro and the unindexed continuation now both
+        // copy "Stored" in one step. Only assignment overhead differs.
+        XCTAssertEqual((original.steps - originalSteps) - (fused.steps - fusedSteps), 9)
     }
 
     func testContinuationCopyStillUsesTheCumulativeAllocationBudget() throws {

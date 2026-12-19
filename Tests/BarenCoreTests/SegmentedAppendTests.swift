@@ -166,14 +166,21 @@ final class SegmentedAppendTests: XCTestCase {
         let job = try setup()
         let inputs = [(1024, 1), (1025, 2), (2049, 3)]
         for (length, transfers) in inputs {
-            let other = try setup()
-            let before = other.steps
-            other.expansion = .init()
-            try append(String(repeating: "A", count: length), to: other)
-            XCTAssertEqual(other.expansion.allocated, length + 37)
-            // Read the target and group, transfer the payload, then assign it.
-            XCTAssertEqual(other.steps - before, 1 + 2 + length + transfers + 1)
-            XCTAssertEqual(try result(other).body.count, 37 + length)
+            // Input and transfer are independent. A physical ASCII run
+            // takes one read per interval. A control needs its own read.
+            for (source, reads) in [("A", transfers), (#"\relax"#, length)] {
+                let other = try setup()
+                let before = other.steps
+                other.expansion = .init()
+                try append(String(repeating: source, count: length), to: other)
+                XCTAssertEqual(other.expansion.allocated, length + 37)
+                // Target, braces, input, bounded transfers, assignment.
+                XCTAssertEqual(other.steps - before, 1 + 2 + reads + transfers + 1, source)
+                let body = try result(other).body
+                XCTAssertEqual(body.count, 37 + length)
+                let expected: TeXSymbol = source == "A" ? .character("A", 11) : .control("relax")
+                XCTAssertTrue(body.suffix(length).allSatisfy { $0.symbol == expected }, source)
+            }
         }
         job.expansion = .init(allocated: 5_000_000 - 2049)
         XCTAssertThrowsError(try append(String(repeating: "A", count: 2049), to: job)) {
