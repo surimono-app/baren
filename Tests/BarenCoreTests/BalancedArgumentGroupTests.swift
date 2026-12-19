@@ -739,6 +739,86 @@ final class BalancedArgumentGroupTests: XCTestCase {
         return job
     }
 
+    private func beginPickup(_ engine: EngineJob) {
+        let request = NFSSBodyFontRequest(key: "T1/ptm/m/n/10", fields: ["T1", "ptm", "m", "n"],
+                                          sizeText: "10", sizeSP: 655_360)
+        engine.nfssBodyAcquisition = NFSSBodyAcquisition(request: request, outerDepth: 0,
+            fontNameMeaning: .alias(.control("relax")), conditionState: [], stage: .pickup)
+    }
+
+    func testPickupCopiesOnlyBoundedVerifiedGroups() throws {
+        for count in [18, EngineJob.cancellationInterval, EngineJob.cancellationInterval + 1] {
+            let body = (0..<count).map { character("a", column: 1 + $0) }
+            let engine = try indexed(braces(body) + [character("!")])
+            beginPickup(engine)
+            let before = engine.steps
+            same(try readGroup(engine), body)
+            XCTAssertEqual(engine.steps - before, count <= EngineJob.cancellationInterval ? 3 : count + 2)
+            XCTAssertEqual(try engine.raw()?.symbol, character("!").symbol)
+        }
+    }
+
+    func testPickupCannotCopyDirectOrAliasedContinuationInsideGroups() throws {
+        let prefix = Array(repeating: character("a"), count: 17)
+        for name in ["baren@nfssbodyloaded", "baren@nfssbodyselected"] {
+            for symbol in [TeXSymbol.control(name), .control("alias"), .active("!")] {
+                let hidden = token(symbol, column: 83)
+                let contents = prefix + [hidden, character("z")]
+                let engines = [
+                    try indexed(braces(contents)),
+                    try indexed(braces(parameter(1)), arguments: [contents]),
+                    try forwarded(contents)
+                ]
+                for engine in engines {
+                    // Even a redefined original name is private. Check the
+                    // live meaning of aliases after validating the expansion.
+                    engine.assign(symbol, .alias(.control(symbol.name == name ? "relax" : name)), global: false)
+                    beginPickup(engine)
+                    XCTAssertThrowsError(try readGroup(engine)) {
+                        XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS"), "\($0)")
+                    }
+                    XCTAssertEqual(engine.point, hidden.point)
+                }
+            }
+        }
+    }
+
+    func testPickupChecksTheLastTokenOfEachBoundedSubstitution() throws {
+        let hidden = token(.control("baren@nfssbodyloaded"), column: 2048)
+        let width = EngineJob.cancellationInterval
+        let block = Array(repeating: character("a"), count: width)
+        let unsafe = Array(block.dropLast()) + [hidden]
+        let jobs = [
+            try indexed(braces(unsafe)),
+            try indexed(braces(parameter(1) + parameter(2)), arguments: [block, unsafe]),
+            try indexed(braces(block + unsafe))
+        ]
+        for engine in jobs {
+            beginPickup(engine)
+            XCTAssertThrowsError(try readGroup(engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS"), "\($0)")
+            }
+            XCTAssertEqual(engine.point, hidden.point)
+        }
+    }
+
+    func testPickupLastPageObservationStaysAtTheOrdinaryRead() throws {
+        for name in ["PreviousTotalPages", "@abspage@last"] {
+            let observer = token(.control(name), column: 30)
+            let content = Array(repeating: character("x"), count: 11) + [observer]
+            let engine = try indexed(braces(content))
+            beginPickup(engine)
+            same(try readGroup(engine), content)
+            XCTAssertTrue(engine.refs.observedLastPage)
+
+            let limited = try indexed(braces(content))
+            beginPickup(limited)
+            limited.steps = EngineJob.baseStepLimit - 4
+            XCTAssertThrowsError(try readGroup(limited))
+            XCTAssertFalse(limited.refs.observedLastPage)
+        }
+    }
+
     func testForwardedGroupsNeedNoNameAndRespectRepeatedOccurrences() throws {
         let tokens = (1...2051).map { token(.control("relax"), column: $0) }
         let job = try forwarded(tokens, tail: parameter(1) + [character("!")])
