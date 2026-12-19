@@ -3835,6 +3835,13 @@ struct ParagraphLayout {
             for (font, changes) in running.spacingUpdates {
                 for (number, value) in changes { setFontParameter(value, number: number, for: font) }
             }
+            for (key, value) in running.fontUpdates.protrusion { setFontProtrusionCode(value, for: key) }
+            if !running.fontUpdates.expansion.isEmpty || !running.fontUpdates.codes.isEmpty {
+                updateFontExpansion { table in
+                    for (key, spec) in running.fontUpdates.expansion { table.fonts[key] = spec }
+                    for (key, value) in running.fontUpdates.codes { table.codes[key] = value == 1000 ? nil : value }
+                }
+            }
             writes = running.headerWrites + writes + running.footerWrites
             pages[index] = composed
         } else if runningStyle.style == .headings {

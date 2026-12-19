@@ -169,11 +169,12 @@ extension EngineJob {
     }
 
     func assignProtrusionCode(_ name: String) throws {
-        guard !isPackingRunningHead, !isPackingRunningPageMaterial, !isPackingStandardOutputLayer,
-              !isRunningNativeCustomOutput, !isMeasuringNativeColumn, io.shippingPage == nil else {
+        let key = try protrusionCodeOperand(name, depth: nil)
+        guard isRunningFieldPickup(FontInstance(name: key.name, size: key.size)) ||
+                (!isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer &&
+                 !isRunningNativeCustomOutput && !isMeasuringNativeColumn && io.shippingPage == nil) else {
             throw fail("Changing margin protrusion codes in running page material is unsupported")
         }
-        let key = try protrusionCodeOperand(name, depth: nil)
         try scanOptionalEquals()
         let code = Int64(min(1000, max(-1000, try integer())))
         if code != 0, fontProtrusionCodes[key] == nil, fontProtrusionCodes.count >= 16_384 {
@@ -182,6 +183,7 @@ extension EngineJob {
         if code == 0 { fontProtrusionCodes.removeValue(forKey: key) }
         else { fontProtrusionCodes[key] = code }
         // Like fontdimen, this belongs to the font, not the save stack.
+        runningPagePacking?.fontUpdates.protrusion[key] = code
         emit(.fontProtrusionCode(key.name, key.size, key.slot, key.right, code))
     }
 }

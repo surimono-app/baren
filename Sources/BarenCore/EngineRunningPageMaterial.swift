@@ -10,6 +10,12 @@ struct RunningFieldReset: Sendable {
     let sloppy: RunningSloppyReset
 }
 
+struct RunningFontUpdates: Sendable {
+    var protrusion: [FontProtrusionCode: Int64] = [:]
+    var expansion: [FontInstance: FontExpansion] = [:]
+    var codes: [ExpansionCharacter: Int] = [:]
+}
+
 // Keep the two fields separate: the physical body and its deferred operations
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
@@ -23,9 +29,23 @@ struct RunningPageMaterial: Sendable {
     var footerWrites: [Int] = []
     var globalBoxes: RunningBoxContents? = nil
     var spacingUpdates: [FontInstance: [Int: Int64]] = [:]
+    var fontUpdates = RunningFontUpdates()
 }
 
 extension EngineJob {
+    // The callback may set properties on the physical instance it
+    // just acquired. The field's layout events will be discarded, so
+    // record the last value of each property for both page builders.
+    func isRunningFieldPickup(_ font: FontInstance) -> Bool {
+        guard runningPagePacking?.field != nil, io.shippingPage != nil, !isPackingRunningHead,
+              !isPackingStandardOutputLayer, !isRunningNativeCustomOutput,
+              let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
+              acquisition.request.smallCapsFace != nil,
+              state.nativeNFSSFontCaches.contains(.control(acquisition.request.key)),
+              nfssFonts.body[acquisition.request.key] == font else { return false }
+        return true
+    }
+
     var supportsLiveRunningProfile: Bool {
         !usesBuiltinDocumentClass && fontProfile == .computerModern
     }
@@ -525,6 +545,6 @@ extension EngineJob {
         return RunningPageMaterial(fontPickup: pickup, fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
             headerWrites: headerWrites, footerWrites: footerWrites, globalBoxes: globalBoxes,
-            spacingUpdates: spacingUpdates)
+            spacingUpdates: spacingUpdates, fontUpdates: packing.fontUpdates)
     }
 }
