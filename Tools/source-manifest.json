@@ -1618,8 +1618,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 114893,
-      "sha256": "002446011d9aaf0384617250efcee14d8de3dc16dba39b75eccd70156620c78e",
+      "bytes": 114987,
+      "sha256": "9d67fdcb78c966bf166b16da409a4bf49d86bcf83f387f2a62bfd3320729bc5d",
       "mode": "100644"
     },
     {
@@ -5902,8 +5902,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/AlignmentCallbackTests.swift",
-      "bytes": 1719,
-      "sha256": "699603c0f4ec26b30930db930ce793bb92abe014690d5479b195a44a3d2350a4",
+      "bytes": 3871,
+      "sha256": "f9d20d85da405d1cc5c0dcc177a2c8a77805f57e57093b08085c82ed30c27d35",
       "mode": "100644"
     },
     {
