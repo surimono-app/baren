@@ -748,8 +748,8 @@
     },
     {
       "path": "Notices/MANIFEST-CoreResources.json",
-      "bytes": 71990,
-      "sha256": "bf1b0a28fef6d5b0d7cc8a0a0175d107d8ca89781dbf4e74effb1dd4bed6d143",
+      "bytes": 72928,
+      "sha256": "fb32b5c64bdd84864dc8102b9c0c1ea91cc29b7871b048ff091bf8bcd7d74d82",
       "mode": "100644"
     },
     {
@@ -874,8 +874,8 @@
     },
     {
       "path": "Notices/PSNFSS-Times/Original-PSNFSS.md",
-      "bytes": 894,
-      "sha256": "d51c71d74f00e131222d0d362dbbaed31f6379a51dadfb52748bcf2381e19a2e",
+      "bytes": 1781,
+      "sha256": "84a5b6446e74f83af20d2423b72fde3e761e3d84a6a1a7900aec89c2fc461521",
       "mode": "100644"
     },
     {
@@ -1084,8 +1084,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 7417,
-      "sha256": "0bc64e1d5f5055ab197c4e8a3431a051f9891d765cece085fac13bca52ec4938",
+      "bytes": 7515,
+      "sha256": "bae18e4168ceb90204c73c37ec63da3847bea1b8a7652e341e0268332ad24648",
       "mode": "100644"
     },
     {
@@ -3183,6 +3183,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/PSNFSSMath.swift",
+      "bytes": 1347,
+      "sha256": "fe27c2d6573e795c00701c27b5d14922f7a3cc5b47b56ba2cd48dcafa9847665",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/PSNFSSPalatino.swift",
       "bytes": 1793,
       "sha256": "36c77c6e18e3e499e5e9a62f94b715bc00d02479542bdcc75e595ca627443c73",
@@ -3232,8 +3238,8 @@
     },
     {
       "path": "Sources/BarenCore/PackedResources.swift",
-      "bytes": 1788518,
-      "sha256": "632330cb673bbc01333fadaa41eb00393df3840951f6bbaf203f21fb2d8a38cd",
+      "bytes": 1799149,
+      "sha256": "6b4775abcd169e7e1136bf7f1ce18f2e4b08654731980bc3675cd20b6ee6f770",
       "mode": "100644"
     },
     {
@@ -3528,6 +3534,12 @@
       "path": "Sources/BarenCore/Resources/BarenPSNFSSHelveticaDisplay.json",
       "bytes": 1055254,
       "sha256": "ae1cf6975016e9b5c7a4537c89308677ebe3aa7897e0c2749995c29dc2811da2",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenPSNFSSMath-License.txt",
+      "bytes": 624,
+      "sha256": "6491b06594bb732dc8d2bb42afd6d2c9ce040f19019704e11dc9f3364c359e7a",
       "mode": "100644"
     },
     {
@@ -5565,6 +5577,30 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Resources/zptmcm7m.tfm",
+      "bytes": 2232,
+      "sha256": "1e2e84a2d851fce8688ebdb832f62f4e3d6d2a26d9fef719749e84f3c8f433c1",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/zptmcm7t.tfm",
+      "bytes": 2172,
+      "sha256": "366b0b709ad0ebed1389ea6e73f99bd377f02ba03cddc53ade9730771b499b13",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/zptmcm7v.tfm",
+      "bytes": 1032,
+      "sha256": "96ae4187f21dc7d321bf0f2e77016b5f8077d4436b15b9fd50b6569be61f5e24",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/zptmcm7y.tfm",
+      "bytes": 1520,
+      "sha256": "eb210992fc01ee87591e906d996c92a9f0e825648c5b4ee3d10800659b94e43e",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/ReturnedOutputContributions.swift",
       "bytes": 1362,
       "sha256": "6c3e75390bfdd254b60310d5d560288cc7f277e5cf310d31f441923f2165b2de",
@@ -7354,8 +7390,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathOperatorMetricAdmissionTests.swift",
-      "bytes": 11480,
-      "sha256": "715226f674bd75448a1c3f21831e89ed6f53c0728985a0dd6fbb7fb5d598d5fe",
+      "bytes": 12762,
+      "sha256": "7900543feca186c80a247bd948299f2c167d6a7373cd60494f9f2b7e4e96f007",
       "mode": "100644"
     },
     {
@@ -25090,8 +25126,8 @@
     },
     {
       "path": "Tests/Fixtures/mathptmx-reference/README.md",
-      "bytes": 2521,
-      "sha256": "9ea317396ae8feda25fa0dd6b62ee424bb630082e278deb5fca3ed895919b6ac",
+      "bytes": 2667,
+      "sha256": "411e98543e8591a70f5e1daec15062d5a7e07d3c04b2edef558079caef985bb0",
       "mode": "100644"
     },
     {
@@ -39742,8 +39778,8 @@
     },
     {
       "path": "Tools/test_packed_resources.py",
-      "bytes": 4085,
-      "sha256": "8e1db63672c455038a7446112b8d288f39be4e35285bb0a6fb83d32f86406f14",
+      "bytes": 5315,
+      "sha256": "2a21b5b2583eb964cb4db744c6a777eecea09e7a2fd1a4aef7c8282c71d04e4f",
       "mode": "100644"
     },
     {

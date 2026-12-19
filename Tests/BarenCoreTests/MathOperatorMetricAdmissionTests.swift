@@ -147,8 +147,8 @@ final class MathOperatorMetricAdmissionTests: XCTestCase {
     }
 
     func testOriginalTimesOperatorAtAllThreeRecordedScalesWithExplicitPinnedTFM() throws {
-        // The font stays outside the package. An explicitly provided tree
-        // must supply the exact pin, never a substitute or a silent skip.
+        // A requested external comparison must read the exact TFM from
+        // that tree, even when the same metric is embedded in the package.
         guard let root = ProcessInfo.processInfo.environment["BAREN_REFERENCE_TEXMF_DIST"], !root.isEmpty else {
             throw XCTSkip("Set BAREN_REFERENCE_TEXMF_DIST for the original zptmcm7t metric probe")
         }
@@ -167,8 +167,34 @@ final class MathOperatorMetricAdmissionTests: XCTestCase {
               DisplayCatalogDigest.sha256(data) == "366b0b709ad0ebed1389ea6e73f99bd377f02ba03cddc53ade9730771b499b13" else {
             return XCTFail("Original zptmcm7t.tfm does not match the retained reference")
         }
+        XCTAssertEqual(data, Data(PackageResources.zptmcm7t_tfm))
+        try checkTimesOperator(TeXFontMetrics(data: data))
+    }
+
+    func testEmbeddedTimesOperatorAtAllThreeRecordedScales() throws {
+        try checkTimesOperator(PSNFSSMath.operators.metrics())
+    }
+
+    func testVirtualAdvancesFromMathptmxReference() throws {
+        // DVI from mathptmx.tex, including a script x and two variable operators.
+        let rows: [(PSNFSSMath, String, String, UInt8, Int64, Int64)] = [
+            (.letters, "zptmcm7m", "OML/ztmcm/m/it", 11, 655360, 413528),
+            (.letters, "zptmcm7m", "OML/ztmcm/m/it", 120, 484966, 215322),
+            (.symbols, "zptmcm7y", "OMS/ztmcm/m/n", 20, 655360, 509208),
+            (.largeSymbols, "zptmcm7v", "OMX/ztmcm/m/n", 115, 655360, 655360),
+            (.largeSymbols, "zptmcm7v", "OMX/ztmcm/m/n", 88, 655360, 672391)
+        ]
+        XCTAssertEqual(PSNFSSMath.operators.descriptor, times)
+        XCTAssertNil(PSNFSSMath(rawValue: "ptmr7t"))
+        for (role, name, descriptor, slot, size, advance) in rows {
+            XCTAssertEqual(role.rawValue, name)
+            XCTAssertEqual(role.descriptor, descriptor)
+            XCTAssertEqual(try role.metrics().width(of: slot, at: size), advance)
+        }
+    }
+
+    private func checkTimesOperator(_ metric: TeXFontMetrics) throws {
         let name = "zptmcm7t"
-        let metric = try TeXFontMetrics(data: data)
         let selected = [
             NFSSSelectionKey(descriptor: times, size: timesSizes.text): selection(name, 655360),
             NFSSSelectionKey(descriptor: times, size: timesSizes.script): selection(name, 484966),

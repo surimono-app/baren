@@ -22,7 +22,9 @@
     "Sources/BarenCore/Resources/BarenPSNFSSPalatino-License.txt",
     "Sources/BarenCore/Resources/BarenPSNFSSCourier-License.txt",
     "Sources/BarenCore/Resources/BarenPSNFSSCompanion-License.txt",
-    "Sources/BarenCore/Resources/BarenPSNFSSHelvetica-License.txt"
+    "Sources/BarenCore/Resources/BarenPSNFSSHelvetica-License.txt",
+    "Notices/PSNFSS-Times/Original-PSNFSS.md",
+    "Sources/BarenCore/Resources/BarenPSNFSSMath-License.txt"
   ],
   "resources": [
     {
@@ -2094,6 +2096,30 @@
       "symbol": "ptmro8t_tfm",
       "bytes": 6792,
       "sha256": "fc4f51a7fad0192577f869e5baaaf1cd02881680a4532e20b5eacacbc8d9bd0b"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/zptmcm7m.tfm",
+      "symbol": "zptmcm7m_tfm",
+      "bytes": 2232,
+      "sha256": "1e2e84a2d851fce8688ebdb832f62f4e3d6d2a26d9fef719749e84f3c8f433c1"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/zptmcm7t.tfm",
+      "symbol": "zptmcm7t_tfm",
+      "bytes": 2172,
+      "sha256": "366b0b709ad0ebed1389ea6e73f99bd377f02ba03cddc53ade9730771b499b13"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/zptmcm7v.tfm",
+      "symbol": "zptmcm7v_tfm",
+      "bytes": 1032,
+      "sha256": "96ae4187f21dc7d321bf0f2e77016b5f8077d4436b15b9fd50b6569be61f5e24"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/zptmcm7y.tfm",
+      "symbol": "zptmcm7y_tfm",
+      "bytes": 1520,
+      "sha256": "eb210992fc01ee87591e906d996c92a9f0e825648c5b4ee3d10800659b94e43e"
     }
   ]
 }
