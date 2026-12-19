@@ -114,7 +114,7 @@ struct FontRequest {
     var acquisitionAdjustmentPending = false
     // A checked n/sc -> sc declaration, not a guessed selector from an
     // arbitrary fontshape or from the callback-free resolver.
-    var verifiedTimesSmallCapsShape = false
+    var verifiedSmallCapsFamily: NFSSBodyFontRequest.SmallCapsFamily?
     var deferredBodySeries: NFSSDeferredBodySeries?
 
     // These fields affect persistent layout across native output routines.
@@ -131,7 +131,7 @@ struct FontRequest {
             pending == other.pending &&
             selections == other.selections &&
             acquisitionAdjustmentPending == other.acquisitionAdjustmentPending &&
-            verifiedTimesSmallCapsShape == other.verifiedTimesSmallCapsShape
+            verifiedSmallCapsFamily == other.verifiedSmallCapsFamily
     }
 }
 

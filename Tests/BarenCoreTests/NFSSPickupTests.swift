@@ -1343,36 +1343,93 @@ final class NFSSPickupTests: XCTestCase {
         XCTAssertEqual(runs.map(\.advanceSP), [874257, 710042, 1363475, 339738, 874257, 710042, 1363475, 339738])
     }
 
-    func testDeclaredT1TimesSmallCapsOnlyWarmsStockSelectorKeys() throws {
+    func testPalatinoSmallCapsUsesItsOwnColdAndWarmTitleSelectors() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredPalatino)
+        \DeclareFontShape{T1}{ppl}{m}{sc}{<->pplrc8t}{}
+        \DeclareOldFontCommand{\sc}{\normalfont\scshape}{\@nomath\sc}
+        \begin{document}
+        \#(timesPickupObserver)
+        \def\once{\setbox8=\vbox{\fontsize{17.28}{22}\selectfont\sc\hbox{Aa ffi.}}
+          \typeout{TP:title=\number\wd8/\number\ht8/\number\dp8}\box8}
+        \once\once
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \typeout{TP:outside=\fontname\font}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=1/pplr8t/pplr8t at 17.28pt",
+                "TP:pickup=1/pplr8t at 17.28pt/pplr8t at 17.28pt",
+                "TP:pickup=2/pplr8t at 17.28pt/pplrc8t at 17.28pt",
+                "TP:title=3688405/792716/1133",
+                "TP:pickup=2/pplr8t/pplr8t at 17.28pt",
+                "TP:pickup=2/pplr8t at 17.28pt/pplr8t at 17.28pt",
+                "TP:pickup=2/pplr8t at 17.28pt/pplrc8t at 17.28pt",
+                "TP:title=3688405/792716/1133", "TP:outside=pplr8t"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), Array(repeating: "pplrc8t", count: 8))
+        }
+        for changed in [source.replacingOccurrences(of: "pplrc8t", with: "ptmrc8t"),
+                        source.replacingOccurrences(of: #"\sc\hbox"#, with: #"\fontshape{sc}\selectfont\hbox"#)] {
+            XCTAssertThrowsError(try compile(changed)) {
+                XCTAssertTrue(String(describing: $0).contains("deferred font request"), "\($0)")
+            }
+        }
+    }
+
+    func testDeclaredT1SmallCapsOnlyWarmsStockSelectorKeys() throws {
         // Probe the global cache outside the local redirection. In pdfTeX a
         // redirected key leaves one load outstanding, never a warm hit.
-        for sizeOnly in [false, true] {
-            let initial = sizeOnly ? #"\scshape"# : ""
-            let step = sizeOnly ? #"\LARGE"# : #"\scshape"#
-            for redirect in [false, true] {
-                let localKey = redirect ? #"\def\curr@fontshape{T1/ptm/m/n}"# : ""
-                let source = #"""
-                \documentclass{article}\pagestyle{empty}\makeatletter
-                \#(declaredTimes)
-                \#(declaredTimesSmallCaps)
-                \begin{document}
-                \#(initial){\#(localKey)\#(step)}
-                \newcount\loads\let\olddefine\define@newfont
-                \def\define@newfont{\global\advance\loads by1\relax\olddefine}
-                \#(step)\typeout{TP:counter=\the\loads}%
-                \hbox{A\ifnum\loads=1 C\else B\fi}
-                \let\define@newfont\olddefine
-                \end{document}
-                """#
-                if redirect {
-                    XCTAssertThrowsError(try compile(source, engineProfile: .dvi)) { error in
-                        XCTAssertTrue(String(describing: error).contains("unsupported: curr@fontshape"), "\(error)")
+        for (family, declaration) in [("ptm", declaredTimes), ("ppl", declaredPalatino)] {
+            for sizeOnly in [false, true] {
+                let initial = sizeOnly ? #"\scshape"# : ""
+                let step = sizeOnly ? #"\LARGE"# : #"\scshape"#
+                for redirect in [false, true] {
+                    let localKey = redirect ? #"\def\curr@fontshape{T1/\#(family)/m/n}"# : ""
+                    let source = #"""
+                    \documentclass{article}\pagestyle{empty}\makeatletter
+                    \#(declaration)
+                    \#(declaredTimesSmallCaps.replacingOccurrences(of: "ptm", with: family))
+                    \begin{document}
+                    \#(initial){\#(localKey)\#(step)}
+                    \newcount\loads\let\olddefine\define@newfont
+                    \def\define@newfont{\global\advance\loads by1\relax\olddefine}
+                    \#(step)\typeout{TP:counter=\the\loads}%
+                    \hbox{A\ifnum\loads=1 C\else B\fi}
+                    \let\define@newfont\olddefine
+                    \end{document}
+                    """#
+                    if redirect {
+                        XCTAssertThrowsError(try compile(source, engineProfile: .dvi)) { error in
+                            XCTAssertTrue(String(describing: error).contains("unsupported: curr@fontshape"), "\(error)")
+                        }
+                    } else {
+                        let doc = try compile(source, engineProfile: .dvi)
+                        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:counter=0"])
+                        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texSlot), [65, 66])
                     }
-                } else {
-                    let doc = try compile(source, engineProfile: .dvi)
-                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:counter=0"])
-                    XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texSlot), [65, 66])
                 }
+            }
+        }
+    }
+
+    func testSmallCapsProofDoesNotFollowARewrittenFamilyField() {
+        for (start, end, label) in [("ptm", "ppl", "Palatino"), ("ppl", "ptm", "Times")] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredPalatino)
+            \DeclareFontShape{T1}{ptm}{m}{sc}{<->ptmrc8t}{}
+            \DeclareFontShape{T1}{ppl}{m}{sc}{<->pplrc8t}{}
+            \renewcommand{\rmdefault}{\#(start)}
+            \begin{document}\#(timesPickupObserver)
+            \scshape\def\f@family{\#(end)}\selectfont X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source, engineProfile: .dvi)) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported T1 \(label) small-caps"), "\($0)")
             }
         }
     }
