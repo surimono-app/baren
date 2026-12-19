@@ -2,7 +2,7 @@ extension EngineJob {
     // These expl3 operations set definitions or put tokens back on the input.
     // Process their output with the current math scanner and group stack.
     private static let mathTokenOperations: Set<String> = [
-        "baren@locrescan", "baren@globrescan", "baren@mapprop", "baren@mapseq", "baren@mapclist",
+        "baren@locrescan", "baren@globrescan", "baren@mapprop", "baren@mapseq", "baren@tablecolumns", "baren@mapclist",
         "baren@csnew", "baren@csset", "baren@csgset", "baren@csnewprotected",
         "baren@cssetprotected", "baren@csgsetprotected",
     ]
