@@ -80,6 +80,80 @@ final class NFSSPickupProofTests: XCTestCase {
         }
     }
 
+    func testOnlySkippedMacroBodiesMayChangeAndTheBindingIsStillChecked() throws {
+        let job = try fixture("")
+        let key = TeXSymbol.control("temp")
+        func macro(_ name: String, outer: Bool = false) -> TeXMeaning {
+            .macro(TeXMacro(prefix: [], delimiters: [], body: [job.controlToken(name)],
+                            optionalFirst: nil, isOuter: outer))
+        }
+        func learn(ordinary: Bool) throws -> MathPickupProof {
+            let probe = MathPickupProbe(depth: 0, conditions: 0)
+            probe.execute("begingroup", at: 0)
+            probe.read(key, skipped: true)
+            if ordinary { probe.read(key) }
+            probe.read(key, skipped: true)
+            probe.execute("endgroup", at: 1)
+            return try XCTUnwrap(MathPickupProof(probe, job: job, boundaries: 0))
+        }
+        job.state.definitions[key] = macro("relax")
+        let skipped = try learn(ordinary: false)
+        job.lastPickupInputs = skipped.common
+        let mixed = try learn(ordinary: true)
+        XCTAssertFalse(skipped.common === mixed.common)
+        XCTAssertEqual(skipped.common.skippedMacros, [key])
+        XCTAssertTrue(mixed.common.skippedMacros.isEmpty)
+        XCTAssertEqual(skipped.checksNeeded(job), 1)
+        job.state.rememberCheckedPickup(skipped.common)
+        XCTAssertEqual(skipped.checksNeeded(job), 0)
+        let saved = job.state.definitions
+        job.state.definitions[key] = macro("fi")
+        XCTAssertEqual(skipped.checksNeeded(job), 1)
+        XCTAssertNil(mixed.checksNeeded(job))
+        for invalid: TeXMeaning? in [macro("relax", outer: true), .alias(.control("ifx")),
+                                    .alias(.control("else")), .alias(.control("fi")), .undefined, nil] {
+            job.state.definitions[key] = invalid
+            XCTAssertNil(skipped.checksNeeded(job))
+        }
+        job.state.definitions = saved
+        XCTAssertEqual(skipped.checksNeeded(job), 0)
+    }
+
+    func testReadAfterASkippedBranchRestoresTheFullDependency() throws {
+        for tail in [#"\MT@step"#, #"\ifx\MT@step\MT@original\else\tick\fi"#] {
+            let callback = #"\iffalse\relax\relax\relax\MT@step\else\relax\fi"# + tail
+            let change = #"\def\MT@step{\tick}"#
+            let cached = try fixture(callback, change: change)
+            let ordinary = try fixture(callback, change: change, name: "ordinary@setup")
+            for job in [cached, ordinary] { _ = try job.run("main.tex") }
+            XCTAssertEqual(cached.messages, ordinary.messages)
+            XCTAssertFalse(cached.messages.contains("PFX:b=0"))
+            XCTAssertTrue(cached.messages.contains("PFX:a=0"))
+        }
+        let skipped = try fixture(#"\iffalse\relax\relax\relax\MT@step\else\relax\fi"#,
+                                  change: #"\def\MT@step{\tick}"#)
+        _ = try skipped.run("main.tex")
+        XCTAssertTrue(skipped.pickupProofs.values.contains { $0.common.skippedMacros.contains(.control("MT@step")) })
+        XCTAssertTrue(skipped.messages.contains("PFX:d=0"))
+    }
+
+    func testSkippedMacroMayHaveADefaultOrBeLocallyLetToTheTerminator() throws {
+        for (callback, change) in [
+            (#"\iftrue\else\MT@step\fi"#, #"\let\MT@step\undefined\newcommand\MT@step[1][x]{\tick}"#),
+            (#"\let\MT@step\fi\iftrue\else\MT@step"#, #"\def\MT@step{\tick}"#)
+        ] {
+            let observed = try fixture(callback, change: change)
+            let ordinary = try fixture(callback, change: change, name: "my@setupfont")
+            _ = try observed.run("main.tex")
+            _ = try ordinary.run("main.tex")
+            XCTAssertFalse(observed.pickupProofs.isEmpty)
+            XCTAssertEqual(observed.messages, ordinary.messages)
+            XCTAssertTrue(observed.messages.contains("PFX:d=0"))
+            XCTAssertEqual(observed.events.count, ordinary.events.count)
+            XCTAssertLessThan(observed.execution.count, ordinary.execution.count)
+        }
+    }
+
     func testChangedBranchMarkerInsideSkippedTextIsRechecked() throws {
         let job = try fixture(#"\iftrue\else\MT@step\fi"#, change: #"\let\MT@step\iftrue"#)
         XCTAssertThrowsError(try job.run("main.tex")) {

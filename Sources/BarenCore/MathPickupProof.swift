@@ -8,6 +8,7 @@ final class MathPickupProbe {
     private(set) var closed = false
     private(set) var rejected = false
     private(set) var controls = Set<TeXSymbol>()
+    private(set) var ordinaryReads = Set<TeXSymbol>()
     private var approvedWrite: TeXSymbol?
 
     init(depth: Int, conditions: Int) {
@@ -17,12 +18,13 @@ final class MathPickupProbe {
 
     func reject() { rejected = true }
 
-    func read(_ symbol: TeXSymbol) {
+    func read(_ symbol: TeXSymbol, skipped: Bool = false) {
         guard !rejected else { return }
         if case .character = symbol { return }
         guard case .control(let name) = symbol, name.utf8.count <= 96, !symbol.observesLastPage,
               name != "section" else { return reject() }
         controls.insert(symbol)
+        if !skipped { ordinaryReads.insert(symbol) }
         if controls.count > 128 { reject() }
     }
 
@@ -81,20 +83,25 @@ final class MathPickupProbe {
 }
 
 // Consecutive selectors usually inspect the same definitions. Share the
-// checked meanings only when the complete set of keys and values matches.
+// checked meanings only when the exact and skipped-only keys match.
 // The table invalidates the check on any change to one of those keys.
 final class MathPickupInputs {
     let symbols: Set<TeXSymbol>
     let values: [(TeXSymbol, TeXMeaning?)]
+    let skippedMacros: Set<TeXSymbol>
 
-    init(_ values: [(TeXSymbol, TeXMeaning?)]) {
+    init(_ values: [(TeXSymbol, TeXMeaning?)], skippedMacros: Set<TeXSymbol> = []) {
         self.values = values
-        self.symbols = Set(values.map { $0.0 })
+        self.skippedMacros = skippedMacros
+        symbols = Set(values.map { $0.0 }).union(skippedMacros)
     }
 
     func matches(_ definitions: TeXDefinitions) -> Bool {
-        definitions.checkedPickupInputs === self ||
-            values.allSatisfy { MathPickupProof.same($1, definitions[$0], for: $0) }
+        if definitions.checkedPickupInputs === self { return true }
+        for key in skippedMacros {
+            guard case .macro(let macro)? = definitions[key], !macro.isOuter else { return false }
+        }
+        return values.allSatisfy { MathPickupProof.same($1, definitions[$0], for: $0) }
     }
 }
 
@@ -114,9 +121,17 @@ struct MathPickupProof {
         guard probe.started, probe.closed, !probe.rejected, (0...Self.maximumBoundaries).contains(boundaries) else { return nil }
         var values: [(TeXSymbol, TeXMeaning?)] = []
         var remaining = 2048
+        var skipped = Set<TeXSymbol>()
         for key in probe.controls {
             let value = job.state.definitions[key]
             if case .macro(let m)? = value {
+                // A non-outer macro seen only by the branch scanner
+                // cannot open or close a conditional. Never inspect its
+                // body on replay, but keep the slot in the invalidation set.
+                if !probe.ordinaryReads.contains(key), !m.isOuter {
+                    skipped.insert(key)
+                    continue
+                }
                 remaining -= m.body.count + m.prefix.count + m.delimiters.count
                 for delimiter in m.delimiters { remaining -= delimiter.count }
                 guard remaining >= 0 else { return nil }
@@ -130,11 +145,12 @@ struct MathPickupProof {
             return name == "font@name" || name.contains("/") || name.hasSuffix("@alias")
         }
         let keys = values[..<split]
-        if let recent = job.lastPickupInputs, recent.symbols.count == keys.count,
+        if let recent = job.lastPickupInputs, recent.values.count == keys.count,
+           recent.skippedMacros == skipped,
            keys.allSatisfy({ recent.symbols.contains($0.0) }), recent.matches(job.state.definitions) {
             common = recent
         } else {
-            common = MathPickupInputs(Array(keys))
+            common = MathPickupInputs(Array(keys), skippedMacros: skipped)
         }
         other = Array(values[split...])
         self.inMath = job.inMathMode
@@ -187,7 +203,7 @@ struct MathPickupProof {
               job.expansionDepth <= expansionDepth, job.conditions.count <= conditionDepth,
               other.allSatisfy({ Self.same($1, definitions[$0], for: $0) }),
               common.matches(definitions) else { return nil }
-        return other.count + (definitions.checkedPickupInputs === common ? 0 : common.values.count)
+        return other.count + (definitions.checkedPickupInputs === common ? 0 : common.symbols.count)
     }
 }
 

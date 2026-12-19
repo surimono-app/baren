@@ -51,8 +51,8 @@ extension EngineJob {
         return index
     }
 
-    func primitiveName(_ token: TeXToken) -> String? {
-        switch getMeaning(token) {
+    func primitiveName(_ token: TeXToken, skipped: Bool = false) -> String? {
+        switch getMeaning(token, skipped: skipped) {
         case .alias(let original)?: return original.name
         case .noexpandRelax?: return "relax"
         case nil: return token.symbol.name
