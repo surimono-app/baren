@@ -146,7 +146,7 @@ def run_mf(args, directory, environment):
         raise RuntimeError(result.stdout.decode(errors="replace"))
 
 
-def font_from_gf(raw, family, inventory, metrics, notice=LICENSE):
+def font_from_gf(raw, family, inventory, metrics, notice=LICENSE, *, copyright_text=COPYRIGHT, credit=CREDIT):
     masks, design, hppp, vppp = read_gf(raw)
     sx, sy = EM / (design * hppp), EM / (design * vppp)
     glyphs = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph()}
@@ -181,7 +181,7 @@ def font_from_gf(raw, family, inventory, metrics, notice=LICENSE):
                   usWinAscent=EM, usWinDescent=EM//2)
     font.setupNameTable({"familyName": family, "styleName": "Regular", "psName": family, "fullName": family,
                          "uniqueFontIdentifier": "Baren/1/" + family, "version": "Version 1.0",
-                         "copyright": COPYRIGHT, "description": CREDIT, "licenseDescription": notice})
+                         "copyright": copyright_text, "description": credit, "licenseDescription": notice})
     font.setupPost()
     font.font["head"].created = font.font["head"].modified = 2082844800
     font.font.recalcTimestamp = False

@@ -60,6 +60,14 @@ struct MathFont {
 
     static let catalog = Result {
         let files: [(String, [UInt8])] = [
+            ("bbm5", PackageResources.bbm5_tfm),
+            ("bbm6", PackageResources.bbm6_tfm),
+            ("bbm7", PackageResources.bbm7_tfm),
+            ("bbm8", PackageResources.bbm8_tfm),
+            ("bbm9", PackageResources.bbm9_tfm),
+            ("bbm10", PackageResources.bbm10_tfm),
+            ("bbm12", PackageResources.bbm12_tfm),
+            ("bbm17", PackageResources.bbm17_tfm),
             ("eurb10", PackageResources.eurb10_tfm),
             ("eurb5", PackageResources.eurb5_tfm),
             ("eurb7", PackageResources.eurb7_tfm),
@@ -142,6 +150,7 @@ struct MathFont {
     }
 
     func textForAlphabetSlot(_ slot: UInt8) -> String {
+        if name.hasPrefix("bbm") { return String(Unicode.Scalar(slot)) }
         if EulerRomanText.names.contains(name) { return EulerRomanText.characters[Int(slot)] ?? "" }
         if ECTextFonts.names.contains(name) || NewTXFonts.t1.contains(name) || name.hasPrefix("cmtt") || name == "pcrr8t" {
             return StockTextGlyph(slot: slot, text: String(Unicode.Scalar(slot)), width: 0).logicalText(in: name)
@@ -233,6 +242,17 @@ extension MathLayout {
             }
             let selected = try StockTextFace.select(face, at: pointSize)
             return MathFont(name: selected.name, metrics: selected.metrics, size: pointSize)
+        case "U/bbm/m/n" where parameters.usesComputerModern:
+            // ubbm.fd selects the design for each math style at its requested size.
+            scale = requestedSize(style)
+            switch scale {
+            case 327680, 393216, 458752, 524288, 589824, 655360, 786432:
+                face = "bbm" + String(scale / 65536)
+            case 717619: face = "bbm10"
+            case 943718: face = "bbm12"
+            case 1132462, 1359217, 1630536: face = "bbm17"
+            default: throw BarenError("Unavailable BBM math size: " + String(scale))
+            }
         case "U/msa/m/n", "U/msb/m/n", "U/euf/m/n", "U/euf/b/n":
             let prefix = ["U/msa/m/n": "msam", "U/msb/m/n": "msbm", "U/euf/m/n": "eufm", "U/euf/b/n": "eufb"][descriptor!]!
             let requested = requestedSize(style)

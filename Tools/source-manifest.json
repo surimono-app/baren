@@ -507,6 +507,12 @@
       "mode": "100644"
     },
     {
+      "path": "Notices/BBM-sources.sha256",
+      "bytes": 2352,
+      "sha256": "6608c80a7530fd3d73625c94691e2f28a1a41a687c0dd5fc88058a78b7d500ac",
+      "mode": "100644"
+    },
+    {
       "path": "Notices/Balanced-columns.md",
       "bytes": 952,
       "sha256": "9c7a76e185cd5333cadd674431818140c2814b27c771874da26b75b64603d8b0",
@@ -754,8 +760,8 @@
     },
     {
       "path": "Notices/MANIFEST-CoreResources.json",
-      "bytes": 73417,
-      "sha256": "fb1d012614f2339d1056eba570a5ed91f7af70e5ae7b51992486be942177511f",
+      "bytes": 75097,
+      "sha256": "f6d2a702b1fec5fc90263306e646f81914505638f8d56a5c8d6f45c4b2e17f82",
       "mode": "100644"
     },
     {
@@ -910,8 +916,8 @@
     },
     {
       "path": "Notices/README.md",
-      "bytes": 5328,
-      "sha256": "12774e38ef479333799e5fc6c15e7e5237c9db96a2ba3cb953e7b0bfd794914a",
+      "bytes": 6021,
+      "sha256": "3a15bf39f1e5f8a76c6459d7b7f5921efd99b95bc42bed05400eab2dfbf45ba5",
       "mode": "100644"
     },
     {
@@ -1096,8 +1102,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 7571,
-      "sha256": "f3a611f8fe070f025aa44681a7519624697172cb7a29e69fba5062843c11ed7b",
+      "bytes": 7686,
+      "sha256": "6c306c547e10c54b120f693c0698a1b5d679ff8df958f429ac1919c94c9bbf8a",
       "mode": "100644"
     },
     {
@@ -1378,8 +1384,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 48682,
-      "sha256": "41a2c1bf59e9da731f1cb7f316d71b7a2bd51702c41a3e8a1132a6518d7de873",
+      "bytes": 48833,
+      "sha256": "fcb58709e6ae15a0581f5879a633825fbb680e3ca9ddf896afdc67c82aaaea59",
       "mode": "100644"
     },
     {
@@ -2986,8 +2992,8 @@
     },
     {
       "path": "Sources/BarenCore/MathCM.swift",
-      "bytes": 14944,
-      "sha256": "9e2e44637acf1e9f73ede99217e74b785757bc7bd0166b4f9bcd1dddfef3f052",
+      "bytes": 15994,
+      "sha256": "d5d1ee4bd3ce0fe06adb9aee0ad7bd2a5170f1e519d111f6f35b37f701a075d4",
       "mode": "100644"
     },
     {
@@ -3268,8 +3274,8 @@
     },
     {
       "path": "Sources/BarenCore/PackedResources.swift",
-      "bytes": 1803021,
-      "sha256": "b0b1c1edf7e4f43d25cc02b04dad3664b7d8742bee17f8e6f10f5a9ca4a17eb5",
+      "bytes": 1810694,
+      "sha256": "b85fcf61693e2d4c4e99c71afd175cba07bc9f42daceb26b8bbdd75c45388761",
       "mode": "100644"
     },
     {
@@ -3462,6 +3468,18 @@
       "path": "Sources/BarenCore/Resources/AMS-Fonts-OFL.txt",
       "bytes": 4989,
       "sha256": "f8ed9fd03069cbfe26362c862d10e19b7cf77af06977e2bf3f8e61edb858b4fd",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenBBM-License.txt",
+      "bytes": 628,
+      "sha256": "b36057e351af88e5153eada5669a7d75f211079ebc223aa59a758b57c3dc3e9d",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenBBMDisplay.json",
+      "bytes": 74558,
+      "sha256": "8462ba7d6559b0c6a511678985ad59bb024977ba727194b5013e88ff75d4c824",
       "mode": "100644"
     },
     {
@@ -3666,6 +3684,54 @@
       "path": "Sources/BarenCore/Resources/barenslanted.tfm",
       "bytes": 580,
       "sha256": "603c67718692a5a0c2d85012b350187c1d86f501fd24deb4e3fcc0b486b25f8a",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm10.tfm",
+      "bytes": 560,
+      "sha256": "edad3be0cb07c1e40d5507b7a09656fa54ac5d709cb1fd7a9f277cac569c6ab5",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm12.tfm",
+      "bytes": 556,
+      "sha256": "e2f935b7e301740c3ab2aac8ba9652a7b202426b61bb792fba1b8f2a4a1560a9",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm17.tfm",
+      "bytes": 556,
+      "sha256": "7b01df6e355af5f37e1bd32e9abe21c7450e0301044f6632a08e4a105dcef030",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm5.tfm",
+      "bytes": 556,
+      "sha256": "7009dfa25349573be1be9eff0d1b447d678661ba401bdda9dfdda3cbd7c63d9b",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm6.tfm",
+      "bytes": 560,
+      "sha256": "de01d5f76e051c736cb9f7a075b427f12f9febf84da2de93aedb55420d428d55",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm7.tfm",
+      "bytes": 560,
+      "sha256": "267cae64b4c645f345ebbe563c10ec58cc0eb86cdc07f05589d3b5772f7172ab",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm8.tfm",
+      "bytes": 560,
+      "sha256": "13bf93de2c177446645ec7c1c3820110441d0a445c86cdd37ca067aff7211162",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/bbm9.tfm",
+      "bytes": 564,
+      "sha256": "2d2ad66993eec563edb065ac273da0949ceb1dd91084faea23cb7b96fa9a98d7",
       "mode": "100644"
     },
     {
@@ -5940,6 +6006,12 @@
       "path": "Tests/BarenCoreTests/AuxiliaryWriteConvergenceTests.swift",
       "bytes": 8679,
       "sha256": "3ae6faa2cd3795d186d8e6bbafaeed0e03709b0a106d6faba8594fae67328d1a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BBMMathTests.swift",
+      "bytes": 4548,
+      "sha256": "10d83b73d7a9bf2f36dffb6fa99cbdfdc4b368578f25d492fe6fd5ab33e2d6ce",
       "mode": "100644"
     },
     {
@@ -39441,6 +39513,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/build_bbm.py",
+      "bytes": 3431,
+      "sha256": "d708c96229287697812ea593d10d9329e44d2378f697bc2bafd440010fb97b34",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/build_cm_glyph_assets.py",
       "bytes": 14031,
       "sha256": "d34f0a4366a19480492bf92235e1388a4a6e6fdbc9d53889ee87b672dcb3eae1",
@@ -39586,8 +39664,8 @@
     },
     {
       "path": "Tools/companion_display.py",
-      "bytes": 7753,
-      "sha256": "7e4dbcce195b2bac6130eb69628742184823ae2bf88634a192ac3e4e1c88b01d",
+      "bytes": 7802,
+      "sha256": "942b73404be21ada9630843bc045c069bf7de9da9b10a8745f305d6f50d2eaa4",
       "mode": "100644"
     },
     {
@@ -39700,8 +39778,8 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 15492,
-      "sha256": "e4c6538bfe98586e4fb13f730ef919ca7e056ea27dfab791c215aaf00d204c58",
+      "bytes": 15582,
+      "sha256": "2ae7322212d22760d82518a6cec4a50820b4e6a0992b5c40eb7de79327b3f255",
       "mode": "100755"
     },
     {
@@ -39748,8 +39826,8 @@
     },
     {
       "path": "Tools/render_pages.py",
-      "bytes": 10680,
-      "sha256": "1ce030b462f4a26a4b08a138640f1fba2af48f339bd869a9b91b3dc75d4c17ea",
+      "bytes": 10832,
+      "sha256": "06f8397b9e28cfaba3806a7cfcf8e3ffd20b3282d51554b3ed89a365c4d5ac6f",
       "mode": "100644"
     },
     {
