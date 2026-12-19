@@ -2751,6 +2751,56 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testColoredEmptyOverrideRunsBothLivePickupsBeforeTheFieldColorGroups() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func run(_ package: String, _ engine: BarenEngineProfile, regular: Bool = false,
+                 change: String = "") throws -> PageDocument {
+            let source = #"""
+            \documentclass{article}
+            \usepackage{\#(package)}\makeatletter
+            \newcount\serial
+            \let\savedreset\reset@color
+            \def\report#1{\typeout{PU:#1/\thepage/\the\serial/\f@size/\current@color}}
+            \AddToHook{shipout/before}{\report{before}}
+            \begin{document}\#(regular ? #"\pagestyle{empty}"# : #"\thispagestyle{empty}"#)
+            \fontsize{9}{14}\selectfont
+            \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+              \report{\expandafter\fontname\font@name}\#(change)\endgroup}
+            \noindent A\clearpage\report{end}
+            \end{document}
+            """#
+            try source.write(to: root.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "test.tex", root: root, maxPasses: 1,
+                                            texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern,
+                                            engineProfile: engine).document
+        }
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for package in ["color", "xcolor"] {
+                let ink = engine == .pdfTeX ? "0 g 0 G" : (package == "color" ? " Black" : "gray 0")
+                let doc = try run(package, engine)
+                let regular = try run(package, engine, regular: true)
+                XCTAssertEqual(regular.messages.filter { $0.hasPrefix("PU:") }, doc.messages.filter { $0.hasPrefix("PU:") })
+                let calls = ["PU:cmr9/1/1/9", "PU:cmr10/1/2/10", "PU:before/1/2/9", "PU:end/2/2/9"]
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, calls.map { $0 + "/" + ink })
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text), ["A"])
+                XCTAssertEqual(doc.pages.first?.runs.first?.sizeSP, 589_824)
+            }
+            for change in [#"\gdef\reset@color{}"#, #"\gdef\color@hbox{}"#,
+                           #"\endgroup\def\default@color{junk}\begingroup"#,
+                           #"\endgroup\global\let\reset@color\relax\let\reset@color\savedreset\begingroup"#,
+                           engine == .pdfTeX ? #"\gdef\default@color{1 g 1 G}"# : #"\gdef\default@color{gray 1}"#] {
+                XCTAssertThrowsError(try run("color", engine, change: change)) {
+                    XCTAssertTrue(String(describing: $0).contains("running color"), "\($0)")
+                }
+            }
+            XCTAssertThrowsError(try run("xcolor", engine, change: #"\gdef\@oddhead{extra}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("running material"), "\($0)")
+            }
+        }
+    }
+
     func testEmptyPageRunsBothLivePickupsBeforeShipoutAndRestoresBodySize() throws {
         let source = #"""
         \documentclass{article}\makeatletter\pagestyle{empty}

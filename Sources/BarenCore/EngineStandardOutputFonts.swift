@@ -816,6 +816,17 @@ extension EngineJob {
         return tokens.finished()
     }
 
+    // In the kernel's output vbox, reset@font and normalsize precede
+    // the separate color groups for the header and footer. A verified
+    // driver and empty fields allow those font callbacks to run without
+    // weakening restrictions on omitted local selectfont hooks.
+    func permitsEmptyPagePickup(_ transition: StandardOutputTransition?) throws -> Bool {
+        guard let transition else { return false }
+        if transition.standardFontLocalHookStyle == .empty { return true }
+        guard transition.standardParagraphResetStyle == .empty else { return false }
+        return try hasRunningDriverColor()
+    }
+
     enum StandardOutputFontUse {
         case probe, runningFields, pageReset
     }
@@ -851,8 +862,8 @@ extension EngineJob {
         if let packedPickup, livePickup != packedPickup {
             throw fail("The running-page pickup changed before shipout")
         }
-        let executesPickup = use == .runningFields || packedPickup != nil ||
-            (forPageReset && standardOutputPageContext?.transition.standardFontLocalHookStyle == .empty)
+        let executesPickup = try use == .runningFields || packedPickup != nil ||
+            (forPageReset && livePickup != nil && permitsEmptyPagePickup(standardOutputPageContext?.transition))
         if livePickup == nil || !executesPickup {
             try requireUnchangedOmittedFontControl("pickup@font")
         }
