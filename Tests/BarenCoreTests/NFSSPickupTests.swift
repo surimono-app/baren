@@ -2940,6 +2940,76 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testVersionSwitchKeepsTheOriginalProgramOrderForAnAllocatedAlphabet() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \newcount\picks
+        \begin{document}\noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\global\advance\picks1\relax
+          \typeout{PU:\expandafter\fontname\font@name}\endgroup}%
+        $\mathbf{X}$ {\boldmath $z$} $\mathbf{Y}$%
+        \let\pickup@font\original
+        \typeout{LAST:\the\picks/\the\c@mv@normal/\the\c@mv@bold}
+        \end{document}
+        """#
+        let extra = #"""
+        \DeclareFontFamily{U}{msa}{}
+        \DeclareFontShape{U}{msa}{m}{n}{<-6>msam5<6-8>msam7<8->msam10}{}
+        \DeclareSymbolFont{AMSa}{U}{msa}{m}{n}
+        \DeclareSymbolFont{AMSb}{U}{msb}{m}{n}
+        """#
+        let bold = ["cmbx10", "cmbx7", "cmbx5"]
+        let symbols = ["cmmib10", "cmmib7", "cmmib5", "cmbsy10", "cmbsy7", "cmbsy5"]
+        let normal = ["cmr10", "cmr7", "cmr5", "cmmi10", "cmmi7", "cmmi5", "cmsy10", "cmsy7", "cmsy5"]
+        let large = Array(repeating: "cmex10", count: 3)
+        let ams = ["msam10", "msam7", "msam5", "msbm10", "msbm7", "msbm5"]
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for additional in [false, true] {
+                let input = additional ? source.replacingOccurrences(of: #"\begin{document}"#,
+                                                                      with: extra + #"\begin{document}"#) : source
+                let doc = try compile(input, engineProfile: engine)
+                var expected = bold + bold + symbols + large
+                if additional { expected += ams }
+                expected += normal + large + bold
+                if additional { expected += ams }
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, expected.map { "PU:" + $0 })
+                XCTAssertTrue(doc.messages.contains(additional ? "LAST:42/7/6" : "LAST:30/5/4"))
+                XCTAssertEqual(doc.pages.flatMap(\.runs).filter { ["X", "z", "Y"].contains($0.text) }.map(\.texFont),
+                               ["cmbx10", "cmmib10", "cmbx10"])
+            }
+        }
+    }
+
+    func testEulerSymbolPickupSwitchesWeightAndRestoresItsPosition() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \DeclareFontFamily{U}{eur}{\skewchar\font'177}
+        \DeclareFontShape{U}{eur}{m}{n}{<-6>eurm5<6-8>eurm7<8->eurm10}{}
+        \DeclareFontShape{U}{eur}{b}{n}{<-6>eurb5<6-8>eurb7<8->eurb10}{}
+        \DeclareSymbolFont{eu}{U}{eur}{m}{n}
+        \SetSymbolFont{eu}{bold}{U}{eur}{b}{n}
+        \newcount\picks
+        \begin{document}\noindent $x^2$\let\original\pickup@font
+        \g@addto@macro\pickup@font{\begingroup\global\advance\picks1\relax
+          \typeout{PU:\expandafter\fontname\font@name/\the\picks}\endgroup}%
+        $\mathbf{X}$ {\boldmath $z$} $a$\let\pickup@font\original
+        \typeout{LAST:\the\picks/\the\c@mv@normal/\the\c@mv@bold}
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:eur") }, [
+                "PU:eurb10/16", "PU:eurb7/17", "PU:eurb5/18", "PU:eurm10/34", "PU:eurm7/35", "PU:eurm5/36"
+            ])
+            XCTAssertTrue(doc.messages.contains("LAST:36/6/5"))
+            let unsupported = source.replacingOccurrences(of: #"$\mathbf{X}$ {\boldmath $z$}"#,
+                                                          with: #"{\boldmath $\mathbf{z}$}"#)
+            XCTAssertThrowsError(try compile(unsupported, engineProfile: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported alphabet during NFSS pickup"), "\($0)")
+            }
+        }
+    }
+
     func testNewBoldMathAlphabetRunsEachPickupBeforeAllocatingItsFamily() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter\newcount\picks
