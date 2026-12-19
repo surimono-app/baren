@@ -249,6 +249,15 @@ final class LineNumberOutputTests: XCTestCase {
             let input = equations + "\n" + setup + "\n" + body
             let doc = try compile(input)
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:page=off", "PFX:body=on"])
+            let opening = #"""
+            \def\ps@opening{\ps@empty
+              \def\@oddhead{\typeout{HEAD=\ifLineNumbers on\else off\fi}H\hfil}
+              \def\@oddfoot{\typeout{FOOT=\ifLineNumbers on\else off\fi}\hfil F}}
+            \pagestyle{opening}
+            """#
+            let live = try compile(input.replacingOccurrences(of: #"\thispagestyle{plain}"#, with: opening))
+            XCTAssertEqual(live.messages.filter { $0.hasPrefix("HEAD=") || $0.hasPrefix("FOOT=") ||
+                $0.hasPrefix("PFX:") }, ["HEAD=off", "FOOT=off", "PFX:page=off", "PFX:body=on"])
             for replacement in [#"\def\nolinenumbers{\global\LineNumbersfalse}"#,
                                 #"\def\LineNumbersfalse{\global\let\ifLineNumbers\iffalse}"#] {
                 let changed = input.replacingOccurrences(of: #"\thispagestyle"#, with: replacement + #"\thispagestyle"#)

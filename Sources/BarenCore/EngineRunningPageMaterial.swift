@@ -207,11 +207,13 @@ extension EngineJob {
             throw fail("Suppressed font resets in live running material are unsupported")
         }
         let indexed = try hasIndexedRunningHeads()
-        let localReset = try (indexed || engineProfile.isJapanese) ? localParagraphReset() : nil
+        // amsmath and lineno also install local resets in ordinary Latin
+        // classes. The head and foot must observe them before they are packed.
+        let localReset = try localParagraphReset()
         let sloppy = try runningSloppyReset()
         // In the stock program protect=noexpand suppresses robust sloppy.
         // The simplified float reset would instead overwrite live tolerance.
-        let replayParagraph = indexed || engineProfile.isJapanese
+        let replayParagraph = indexed || engineProfile.isJapanese || localReset != nil
         let fieldReset: RunningFieldReset?
         if replayParagraph {
             for helper in ["@resetactivechars", "@newlistfalse", "@normalcr"] {

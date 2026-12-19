@@ -107,7 +107,7 @@ extension EngineJob {
         if let packed = transition.runningFieldReset {
             guard transition.styleOverride == nil,
                   packed.indexed == (try hasIndexedRunningHeads()),
-                  packed.indexed || engineProfile.isJapanese,
+                  packed.indexed || engineProfile.isJapanese || packed.localReset != nil,
                   packed.classHeadID == state.classHeadID,
                   (packed.localReset != nil) == changed, packed.localReset == localReset,
                   packed.sloppy == (try runningSloppyReset()) else {
