@@ -260,7 +260,7 @@ struct RomanParagraphMargins {
                 let key = FontProtrusionCode(name: name, size: run.sizeSP, slot: slot, right: right)
                 let code = fontProtrusionCodes[key, default: 0]
                 let stockT1 = StockT1Metric.faces[name] != nil
-                if stockT1, MathFont.localTextDescriptors[name] != nil {
+                if stockT1, MathFont.localTextDescriptors[name] != nil || run.packedSmallCaps {
                     // A zero code still exposes a T1 character to the
                     // same metric and case checks as ordinary text.
                     try observeStockEdge(name, size: run.sizeSP, source: fragment.source)
@@ -270,7 +270,11 @@ struct RomanParagraphMargins {
                 // face into a URL. Its T1 slot and quad still refer to
                 // the document's original text TFM, not the paint font.
                 let metrics: TeXFontMetrics
-                if stockT1 {
+                if run.packedSmallCaps, let face = PSNFSSPalatinoFace(rawValue: name) {
+                    metrics = try face.metrics()
+                } else if run.packedSmallCaps, let face = PSNFSSTimesFace(rawValue: name) {
+                    metrics = try face.metrics()
+                } else if stockT1 {
                     guard MathFont.localTextDescriptors[name] != nil else { throw Self.unsupportedMaterial }
                     metrics = try MathFont.localText(FontInstance(name: name, size: run.sizeSP)).metrics
                 } else {

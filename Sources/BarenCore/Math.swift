@@ -18,6 +18,9 @@ public struct MathRun: Sendable, Equatable {
     var inkOffsetSP: Int64? = nil
     var japaneseDVICharacter: Int? = nil
     var outlineSizeSP: Int64? = nil
+    // A text hbox exposes its outer characters to protrusion, but its
+    // contents do not participate in the enclosing line's expansion.
+    var packedSmallCaps = false
 }
 
 public struct MathRule: Sendable, Equatable {
@@ -208,6 +211,12 @@ struct InlineMathEdges: Sendable {
         return name.hasPrefix("cmmi") || name.hasPrefix("cmsy") || name.hasPrefix("cmex")
     }
 
+    private static func isPackedSmallCaps(_ item: MathItem) -> Bool {
+        guard case .packed(let box, false) = item, !box.runs.isEmpty,
+              box.rules.isEmpty, box.inlineGlues.isEmpty, !box.startsWithGlue else { return false }
+        return box.runs.allSatisfy { $0.packedSmallCaps }
+    }
+
     private static func groupEdges(_ items: ArraySlice<MathItem>) -> Self? {
         guard !items.isEmpty else { return nil }
         var row = Self()
@@ -248,11 +257,16 @@ struct InlineMathEdges: Sendable {
             }
             guard let script = edges(of: single) else { return nil }
             return Self(left: nucleus.left, right: script.right)
+        case .packed where isPackedSmallCaps(atom):
+            return Self()
         case .packed where isFixedMathGlyph(atom):
             return Self(left: false, right: false)
         case .choice(let choices):
             // An unexpanded choice inside a group may see a different
             // style. Require the same result for every alternative.
+            if choices.count == 4, choices.allSatisfy({ $0.count == 1 && isPackedSmallCaps($0[0]) }) {
+                return Self()
+            }
             guard choices.count == 4, choices.allSatisfy({ $0.count == 1 && isFixedMathGlyph($0[0]) }) else { return nil }
             return Self(left: false, right: false)
         case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
