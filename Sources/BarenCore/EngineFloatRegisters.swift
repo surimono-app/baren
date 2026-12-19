@@ -35,14 +35,11 @@ extension EngineJob {
         "let", "f@nch@topfloat", "@toplist", "let", "f@nch@botfloat", "@botlist", "latex@makecol"
     ].map(TeXSymbol.control)
 
-    func observesPairedColumn() throws -> Bool {
-        guard inTwoColumns, !usesBuiltinDocumentClass, !engineProfile.isJapanese,
-              state.customOutputAt == nil,
-              case .macro(let program)? = getMeaning(controlToken("@makecol")),
+    private func hasColumnObserver() throws -> Bool {
+        guard case .macro(let program)? = getMeaning(controlToken("@makecol")),
               program.body.count == Self.pairedColumnObserver.count,
               standardOutputMacroSymbols(.macro(program)) == Self.pairedColumnObserver,
               ["ifvoid", "iffalse", "iftrue", "else", "fi", "let"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
-              try hasKernelMeaning(controlToken("latex@makecol"), named: "@makecol"),
               try hasKernelMeaning(controlToken("footins"), named: "footins") else { return false }
         for value in ["false", "true"] {
             let setter = controlToken("f@nch@footnote" + value)
@@ -50,6 +47,27 @@ extension EngineJob {
                 [.control("let"), .control("iff@nch@footnote"), .control("if" + value)] else { return false }
         }
         return true
+    }
+
+    struct PairedColumnBuilder {
+        let observes: Bool
+        let series: PlainFootnoteSeries?
+    }
+
+    /// Peel the outer observer first. Its void test sees only the primary
+    /// insertion, before any additional series are joined. Each saved
+    /// delegate must lead to the original kernel builder.
+    func pairedColumnBuilder() throws -> PairedColumnBuilder? {
+        guard inTwoColumns, !usesBuiltinDocumentClass, !engineProfile.isJapanese,
+              state.customOutputAt == nil else { return nil }
+        let observes = try hasColumnObserver()
+        let delegate = observes ? "latex@makecol" : "@makecol"
+        if observes, try hasKernelMeaning(controlToken(delegate), named: "@makecol") {
+            return PairedColumnBuilder(observes: true, series: nil)
+        }
+        guard try delegatesFootnoteSeries(delegate, to: "@makecol"),
+              let series = try plainFootnoteSeries() else { return nil }
+        return PairedColumnBuilder(observes: observes, series: series)
     }
 
     // The first column closes its own output group. Only the second one's

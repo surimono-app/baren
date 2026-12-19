@@ -48,6 +48,72 @@ final class PlainFootnoteSeriesTests: XCTestCase {
         }
     }
 
+    func testColumnSwitchAndPrimaryFootnotesReachTheSavedKernel() throws {
+        let simple = try compile(#"\noindent A\par\newpage\noindent B\par"#, columns: "[twocolumn]")
+        XCTAssertEqual(simple.pages.map { $0.runs.map(\.text).joined() }, ["AB"])
+        let observed = try compile(#"""
+        \twocolumn[\hbox{T}]
+        \insert\footins{\hbox{F}}\noindent A\strut\par
+        """#, observer: true)
+        XCTAssertEqual(observed.pages.map { $0.runs.map(\.text).joined() }, ["TAF"])
+        // LaTeX article 10pt with the same two declared series.
+        XCTAssertEqual(observed.pages[0].runs.map(\.ySP), [8_657_523, 9_312_883, 44_250_874])
+        XCTAssertEqual(observed.pages[0].rules.count, 1)
+    }
+
+    func testSeriesWidthFollowsBothColumnSwitches() throws {
+        let doc = try compile(#"""
+        \def\showwidth{\typeout{WIDTH:\number\MFL@columnwidth}}
+        \showwidth\twocolumn[\hbox{T}]\showwidth\noindent B\par
+        \onecolumn\showwidth\noindent C\par
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WIDTH:") },
+                       ["WIDTH:22609920", "WIDTH:10977280", "WIDTH:22609920"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["TB", "C"])
+    }
+
+    func testLocalSeriesWidthFollowsTheLiveRegister() throws {
+        let doc = try compile(#"""
+        \let\MFL@columnwidth\anotherwidth
+        \def\showwidth{\typeout{WIDTH:\number\anotherwidth}}
+        \clearpage\showwidth\begingroup\twocolumn\showwidth\endgroup
+        \showwidth\noindent A\par\clearpage\showwidth
+        """#, extra: #"\newdimen\anotherwidth"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WIDTH:") },
+                       ["WIDTH:0", "WIDTH:10977280", "WIDTH:0", "WIDTH:0"])
+    }
+
+    func testHeadingSeesTheOldSeriesWidthEvenWithRestoredClearPage() throws {
+        for restore in ["", #"\let\@doclearpage\MFL@doclearpage"#] {
+            let doc = try compile(restore + #"""
+            \def\showwidth{\typeout{WIDTH:\number\MFL@columnwidth}}
+            \twocolumn[\showwidth\hbox{T}]\showwidth\noindent X\par
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WIDTH:") }, ["WIDTH:22609920", "WIDTH:10977280"])
+        }
+    }
+
+    func testUnknownInsertionIsNeverDiscarded() throws {
+        XCTAssertThrowsError(try compile(#"\insert\unused{\hbox{LOST}}\noindent A\par"#,
+                                         columns: "[twocolumn]", extra: #"\newinsert\unused"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported insertion class"), "\($0)")
+        }
+    }
+
+    func testColumnDelegatesCannotSkipExtraActions() throws {
+        for (observer, mutation) in [
+            (false, #"\def\MFL@makecol{\typeout{LOST}}"#),
+            (true, #"\def\latex@makecol{\MFL@joinnotes\MFL@makecol\typeout{LOST}}"#),
+            (true, #"\def\MFL@makecol{\typeout{LOST}}"#),
+            (true, #"\def\f@nch@footnotefalse{\typeout{LOST}}"#)
+        ] {
+            XCTAssertThrowsError(try compile(mutation + #"\noindent X\par"#,
+                                              columns: "[twocolumn]", observer: observer)) {
+                XCTAssertTrue(String(describing: $0).contains("redefined @makecol"), "\(mutation) \($0)")
+            }
+        }
+    }
+
     func testModifiedOrNonemptySeriesCannotBeBypassedByClearPage() throws {
         for change in [
             #"\def\MFL@doclearpage{\typeout{LOST}}"#,

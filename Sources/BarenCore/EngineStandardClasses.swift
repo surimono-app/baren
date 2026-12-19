@@ -579,6 +579,7 @@ extension EngineJob {
         // column did not ship anything (for example on an empty page).
         // With a heading, \@topnewpage waits until the inner group closes.
         if resetQuotas && heading == nil { emitFloatDefaults(resetCurrent: true) }
+        if heading == nil { try refreshPlainSeriesWidth() }
         tracksColumnShipouts = two
         if two { assign(.control("if@firstcolumn"), .alias(.control("iftrue")), global: true) }
         if let heading {

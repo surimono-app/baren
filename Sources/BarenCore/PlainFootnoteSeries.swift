@@ -57,7 +57,7 @@ extension EngineJob {
 
     // After shipping a page the class runs @floatplacement again. The
     // native quota reset must not swallow an action added to its tail.
-    private func hasPlainSeriesPlacement() throws -> Bool {
+    private func plainSeriesWidthRegister() throws -> Int? {
         guard let base = standardOutputMacroSymbols(try Self.kernelControlMeaning("@floatplacement")),
               let placement = footnoteProgram("@floatplacement"),
               placement == base + [.control("MFL@ifmcol"), .character("{", 1), .character("}", 2),
@@ -67,8 +67,18 @@ extension EngineJob {
               case .dimensionRegister(let width)? = getMeaning(controlToken("MFL@columnwidth")),
               try isAllocatedOutputDimension(width),
               case .dimensionRegister(let column)? = getMeaning(controlToken("columnwidth")),
-              Self.formatDimensions[column] == "columnwidth" else { return false }
-        return true
+              Self.formatDimensions[column] == "columnwidth" else { return nil }
+        return width
+    }
+
+    // @floatplacement snapshots the new measure *after* the optional
+    // full-width heading, even if an independent clear-page delegate has
+    // been restored. The assignment to the live dimension register is local.
+    func refreshPlainSeriesWidth() throws {
+        guard document, !engineProfile.isJapanese, !usesBuiltinDocumentClass,
+              let width = try plainSeriesWidthRegister(),
+              let column = state.dimensions["columnwidth"] else { return }
+        try setDimension(.numbered(width), column, global: state.globalDefinitions > 0)
     }
 
     /// Interpret the live list in declaration order. Only plain whole
@@ -76,7 +86,7 @@ extension EngineJob {
     func plainFootnoteSeries() throws -> PlainFootnoteSeries? {
         guard !usesBuiltinDocumentClass, !engineProfile.isJapanese, state.customOutputAt == nil,
               state.globalDefinitions == 0, state.holdingInserts <= 0,
-              let list = footnoteProgram("MFL@list"), try hasPlainSeriesPlacement(),
+              let list = footnoteProgram("MFL@list"), try plainSeriesWidthRegister() != nil,
               primitiveName(controlToken("ifMFL@joined")) == "iffalse",
               footnoteProgram("MFL@joinedtrue") == [.control("let"), .control("ifMFL@joined"), .control("iftrue")],
               footnoteProgram("MFL@joinedfalse") == [.control("let"), .control("ifMFL@joined"), .control("iffalse")],

@@ -842,6 +842,7 @@ extension EngineJob {
             emit(.endColumnHeading)
             try advanceLayoutProbe()
             updateOutputColumnDimensions()
+            try refreshPlainSeriesWidth()
             // A heading can change the defaults for the following body,
             // but its own live quota assignments end with the heading.
             if tracksColumnQuotas {
