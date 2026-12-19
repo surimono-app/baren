@@ -9,6 +9,71 @@ final class DeclaredTextFontTests: XCTestCase {
         """# + body + #"\end{document}"#], fontProfile: .computerModern)
     }
 
+    func testTextscStartsEvenAnEmptySubtitleLineAndRestoresTheOuterFont() throws {
+        // Measured with LaTeX and pdfLaTeX. The subtitle follows a rule
+        // in vertical mode and the line break belongs to the outer center.
+        for (argument, extra, height) in [("", "", 1_769_472), (#"\under"#, "", 1_769_472),
+                                         ("", "[3pt]", 1_966_080), ("One", "", 2_228_220)] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}\makeatletter
+            \DeclareFontFamily{T1}{ppl}{}
+            \DeclareFontShape{T1}{ppl}{m}{n}{<->pplr8t}{}
+            \DeclareFontShape{T1}{ppl}{m}{sc}{<->pplrc8t}{}
+            \renewcommand{\encodingdefault}{T1}\renewcommand{\rmdefault}{ppl}
+            \def\under{}
+            \begin{document}
+            \setbox8=\vbox{\hsize=125pt \parindent=0pt \centering
+              \hrule height 2pt\vskip 6pt
+              \textsc{\#(argument)}\ifhmode\typeout{TP:horizontal}\fi\\\#(extra)
+              \vskip 7pt\noindent After.\par}
+            \typeout{TP:title=\number\wd8/\number\ht8/\number\dp8}
+            \box8\typeout{TP:after=\fontname\font}
+            \end{document}
+            """#
+            for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: [
+                    "main.tex": source,
+                    "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+                ], fontProfile: .computerModern, engineProfile: mode)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                    "TP:horizontal", "TP:title=8192000/\(height)/14088", "TP:after=pplr8t"
+                ])
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.filter { $0.texFont == "pplrc8t" }.map(\.text).joined(),
+                               argument == "One" ? "One" : "")
+                XCTAssertEqual(runs.last?.texFont, "pplr8t")
+            }
+        }
+    }
+
+    func testSmallCapsRespectMathTextSizingAndProtectedContentsWrites() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for ams in [false, true] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \DeclareFontFamily{T1}{ppl}{}
+            \DeclareFontShape{T1}{ppl}{m}{n}{<->pplr8t}{}
+            \DeclareFontShape{T1}{ppl}{m}{sc}{<->pplrc8t}{}
+            \renewcommand{\encodingdefault}{T1}\renewcommand{\rmdefault}{ppl}
+            \#(ams ? #"\usepackage{amstext}"# : "")
+            \begin{document}
+            $\textsc{a}^{\textsc{b}}$\addcontentsline{toc}{section}{\textsc{Notes}}\par
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            let out = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .dvi)
+            let glyphs = out.document.pages.flatMap(\.runs)
+            XCTAssertEqual(glyphs.map(\.texFont), ["pplrc8t", "pplrc8t"])
+            XCTAssertEqual(glyphs.map(\.sizeSP), [655_360, ams ? 458_752 : 655_360])
+            XCTAssertEqual(glyphs.map(\.advanceSP), [440_400, ams ? 246_802 : 352_575])
+            let aux = try XCTUnwrap(out.auxiliary.files["main.aux"])
+            XCTAssertTrue(aux.contains(#"\contentsline {section}{\textsc  {Notes}}{1}{}"#), aux)
+        }
+    }
+
     func testDeclaredFontHonorsCorrectionSuppressionAndPenaltyNodeOrder() throws {
         let document = try compile(#"\DeclareTextFontCommand\myit{\itshape}"#, #"""
         \probe{a\myit{f}b}\probe{a\myit{f\nocorr}b}
