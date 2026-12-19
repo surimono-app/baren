@@ -50,7 +50,7 @@ extension EngineJob {
         let (name, size) = try nfssSizeRule(specification, at: target.sizeSP,
                                           descriptor: target.fields.joined(separator: "/"))
         let instance = FontInstance(name: String(name), size: size)
-        if !nfssFonts.physical.contains(instance) { acquisition.newSubstitutionFont = instance }
+        if !nfssFonts.physical.contains(instance) { acquisition.freshTypewriterFont = instance }
         acquisition.stage = .typewriterSubstitution
         nfssBodyAcquisition = acquisition
         // The source program owns both the nested loader group and its
@@ -97,7 +97,8 @@ extension EngineJob {
         } else { throw fail("Hyphenchar assignment requires a selected text font") }
         try scanOptionalEquals()
         let value = try integer()
-        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .typewriterSubstitution else {
+        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .typewriterSubstitution ||
+                (isDeclaredTypewriter(font) && value == -1) else {
             // The original roman and upright sans families retain the existing
             // hyphen slot on explicit pickup as well as implicit selection.
             // Do not allow any actual change to a shared physical font.
@@ -114,7 +115,7 @@ extension EngineJob {
             throw fail("Unsupported NFSS hyphen slot: " + String(value))
         }
         try checkBodyPhysicalFontPolicy(font, newHyphen: value,
-                                       initiallyAbsent: acquisition.newSubstitutionFont == font)
+                                       initiallyAbsent: acquisition.freshTypewriterFont == font)
         guard fontHyphenCharacters[font] != nil || fontHyphenCharacters.count < 4096 else {
             throw fail("Too many modified font instances")
         }
@@ -122,8 +123,8 @@ extension EngineJob {
     }
 
     func checkPhysicalFontPolicyDuringSubstitution(_ font: FontInstance) throws {
-        if let acquisition = nfssBodyAcquisition, acquisition.stage == .typewriterSubstitution,
-           acquisition.newSubstitutionFont == font, fontHyphenCharacters[font] == nil {
+        if let acquisition = nfssBodyAcquisition, acquisition.stage == .typewriterSubstitution || isDeclaredTypewriter(font),
+           acquisition.freshTypewriterFont == font, fontHyphenCharacters[font] == nil {
             // The original font primitive creates this fresh instance before
             // executing the fixed cmtt family setup. Keep the transient 45
             // value observable, but check that the coming -1 setup cannot

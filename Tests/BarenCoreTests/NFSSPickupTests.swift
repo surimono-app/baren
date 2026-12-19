@@ -54,6 +54,72 @@ final class NFSSPickupTests: XCTestCase {
       \typeout{TP:pickup=\the\loads/\fontname\font/\expandafter\fontname\font@name}}
     """#
 
+    private let courierFile = #"""
+    \DeclareFontFamily{T1}{pcr}{\hyphenchar\font\m@ne}
+    \DeclareFontShape{T1}{pcr}{m}{n}{<->pcrr8t}{}
+    """#
+
+    func testDeclaredTypewriterRunsFamilyHookBeforePickupAndKeepsPhysicalPolicy() throws {
+        for (base, roman, family, name, width, first) in [
+            (declaredTimes, "ptmr8t", "cmtt", "ectt1000", "1719900", "yes"),
+            (declaredPalatino, "pplr8t", "pcr", "pcrr8t", "1966080", "no")
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(base)
+            \renewcommand\ttdefault{\#(family)}
+            \typeout{TP:helper=\meaning\EC@ttfamily}
+            \def\trace#1{\typeout{TP:#1=\f@family/\f@series/\fontname\font/\ifcsname T1+\#(family)\endcsname yes\else no\fi}}
+            \AddToHook{ttfamily}{\trace{hook}}
+            \begin{document}
+            \#(timesPickupObserver)
+            \def\pickup@font{\trace{enter}\oldpick}
+            \def\once{\setbox8=\vbox{\hbox{\ttfamily
+              \typeout{TP:font=\fontname\font/\the\hyphenchar\font}Aa B.}}
+              \typeout{TP:w=\number\wd8}\box8}
+            \once\once\let\pickup@font\oldpick\let\define@newfont\olddefine
+            \typeout{TP:end=\the\loads/\fontname\font}
+            \end{document}
+            """#
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, files: ["t1pcr.fd": courierFile, "t1cmtt.fd": #"\MustNotReopen"#],
+                                      engineProfile: engine)
+                let hook = "\(family)/m/\(roman)/"
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                    "TP:helper=undefined", "TP:hook=" + hook + first, "TP:enter=" + hook + first, "TP:font=\(name)/-1", "TP:w=" + width,
+                    "TP:hook=" + hook + "yes", "TP:enter=" + hook + "yes", "TP:font=\(name)/-1", "TP:w=" + width,
+                    "TP:end=1/" + roman
+                ])
+                XCTAssertEqual(Set(doc.pages.flatMap(\.runs).compactMap(\.texFont)), [name])
+            }
+        }
+    }
+
+    func testCourierPickupChecksLoadedFileAndExistingPhysicalInstance() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \renewcommand\ttdefault{pcr}
+        \begin{document}
+        \#(timesPickupObserver)
+        \hbox{\ttfamily X}
+        \end{document}
+        """#
+        for file in [courierFile.replacingOccurrences(of: "pcrr8t", with: "pcrb8t"),
+                     courierFile.replacingOccurrences(of: #"\hyphenchar\font\m@ne"#, with: "")] {
+            XCTAssertThrowsError(try compile(source, files: ["t1pcr.fd": file], engineProfile: .dvi)) {
+                XCTAssertTrue(String(describing: $0).lowercased().contains("unsupported"), "\($0)")
+            }
+        }
+        for size in [10, 12] {
+            let shared = source.replacingOccurrences(of: #"\begin{document}"#,
+                with: #"\begin{document}\font\existing=pcrr8t at \#(size)pt\relax"#)
+            XCTAssertThrowsError(try compile(shared, files: ["t1pcr.fd": courierFile], engineProfile: .dvi)) {
+                XCTAssertTrue(String(describing: $0).contains("hyphen"), "\($0)")
+            }
+        }
+    }
+
     func testDocumentEntryChoosesTheSeriesAfterBeforeHooksAndPreservesCustomDefaults() throws {
         let doc = try compile(#"""
         \documentclass{article}\pagestyle{empty}\makeatletter

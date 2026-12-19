@@ -73,10 +73,6 @@ struct NFSSFontInventory {
         bodyHyphenation[font.name] = (0...255).contains(hyphen)
     }
 
-    mutating func retainHyphenation(for name: String) {
-        bodyHyphenation[name] = true
-    }
-
     /// A successful running head can load new physical fonts. Its local
     /// body selectors and acquisition policies belong to the child.
     mutating func includePhysicalFonts(from child: Self) {

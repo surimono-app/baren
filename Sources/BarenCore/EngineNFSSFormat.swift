@@ -151,6 +151,29 @@ extension EngineJob {
       \UseHook{mdseries}\selectfont}
     """#
 
+    // fonttext.ltx inputs t1cmtt.fd at format creation. These declarations
+    // must already be visible to the first family hook. Adapted from the
+    // standard t1cmtt.fd under LPPL-1.3c-or-later.
+    static let t1TypewriterDefinitions = #"""
+    \begingroup
+    \long\def\EC@ttfamily#1#2#3#4#5{%
+      \DeclareFontShape{#1}{#2}{#3}{#4}%
+      {<5><6><7><8>#50800<9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*#5}{}}
+    \DeclareFontFamily{T1}{cmtt}{\hyphenchar\font\m@ne}
+    \EC@ttfamily{T1}{cmtt}{m}{n}{ectt}
+    \EC@ttfamily{T1}{cmtt}{m}{sl}{ecst}
+    \EC@ttfamily{T1}{cmtt}{m}{it}{ecit}
+    \EC@ttfamily{T1}{cmtt}{m}{sc}{ectc}
+    \DeclareFontShape{T1}{cmtt}{bx}{n}{<->ssub*cmtt/m/n}{}
+    \DeclareFontShape{T1}{cmtt}{bx}{it}{<->ssub*cmtt/m/it}{}
+    \endgroup
+    \def\baren@body@ttfamily{%
+       \not@math@alphabet\ttfamily\mathtt
+       \prepare@family@series@update{tt}\ttdefault
+       \UseHook{ttfamily}%
+       \selectfont}
+    """#
+
     // The family-dependent part of the kernel's init@series@setup.
     // Execute it after begindocument/before so the last preamble choice
     // wins. Keep the original one-step expansion and meaning checks.

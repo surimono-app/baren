@@ -18,6 +18,17 @@ struct NFSSBodyFontRequest {
             case boldItalic = "ecbi"
         }
         case ec(EC)
+        case ecTypewriter
+        case courier
+
+        var isTypewriter: Bool {
+            switch self {
+            case .ecTypewriter, .courier: return true
+            default: return false
+            }
+        }
+
+        var hyphen: Int { isTypewriter ? -1 : 45 }
 
         init?(_ fields: [String]) {
             switch fields {
@@ -29,6 +40,8 @@ struct NFSSBodyFontRequest {
             case ["T1", "ppl", "b", "n"]: self = .palatino(.pplb8t)
             case ["T1", "ppl", "m", "it"]: self = .palatino(.pplri8t)
             case ["T1", "ppl", "m", "sc"]: self = .palatino(.pplrc8t)
+            case ["T1", "cmtt", "m", "n"]: self = .ecTypewriter
+            case ["T1", "pcr", "m", "n"]: self = .courier
             case ["T1", "cmr", "m", "n"]: self = .ec(.roman)
             case ["T1", "cmr", "m", "sl"]: self = .ec(.slanted)
             case ["T1", "cmr", "bx", "n"]: self = .ec(.bold)
@@ -58,6 +71,9 @@ struct NFSSBodyFontRequest {
             switch self {
             case .times(let face): return "<->" + face.rawValue
             case .palatino(let face): return "<->" + face.rawValue
+            case .courier: return "<->pcrr8t"
+            case .ecTypewriter:
+                return "<5><6><7><8>ectt0800<9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ectt"
             case .ec(let face):
                 return "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*" + face.rawValue
             }
@@ -67,6 +83,8 @@ struct NFSSBodyFontRequest {
             switch self {
             case .times: return "Times"
             case .palatino: return "Palatino"
+            case .courier: return "Courier"
+            case .ecTypewriter: return "EC typewriter"
             case .ec(.roman): return "EC roman"
             case .ec(.slanted): return "EC slanted"
             case .ec(.bold): return "EC bold"
@@ -132,7 +150,7 @@ struct NFSSBodyAcquisition {
     // do@subst@correction when the definition group closes.
     var opticalSizeCorrection: (key: String, font: FontInstance)?
     var font: FontInstance?
-    var newSubstitutionFont: FontInstance?
+    var freshTypewriterFont: FontInstance?
 }
 
 struct NFSSDeferredBodySeries {
@@ -697,7 +715,11 @@ extension EngineJob {
     }
 
     private func literalPSNFSSField(_ name: String, is value: String) -> Bool {
-        guard case .macro(let macro)? = getMeaning(controlToken("f@" + name)),
+        literalNFSSValue("f@" + name, is: value)
+    }
+
+    func literalNFSSValue(_ name: String, is value: String) -> Bool {
+        guard case .macro(let macro)? = getMeaning(controlToken(name)),
               macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
               !macro.isProtected, macro.body.count == value.utf8.count else { return false }
         return zip(macro.body, value.utf8).allSatisfy { $0.indexableASCII == $1 }
@@ -870,11 +892,23 @@ extension EngineJob {
         guard let face = request.declaredFace else { return nil }
         let descriptor = request.physicalKey.descriptor
         let sizeRule = face.sizeRule
+        let setup = face.isTypewriter ? ["hyphenchar", "font", "m@ne"].map(controlToken) : []
         guard textShapeSpecification(descriptor) == sizeRule,
-              matchesFontMacro("T1+" + request.fields[1], body: []),
+              matchesFontMacro("T1+" + request.fields[1], body: setup),
               matchesPlainFontShape(descriptor, specification: sizeRule) else { return nil }
+        return expectedDeclaredFont(request, face: face, live: live)
+    }
+
+    private func expectedDeclaredFont(_ request: NFSSBodyFontRequest, face: NFSSBodyFontRequest.DeclaredFace,
+                                      live: Bool) -> FontInstance? {
+        let sizeRule = face.sizeRule, descriptor = request.physicalKey.descriptor
         guard let (expression, size) = try? nfssSizeRule(sizeRule, at: request.sizeSP, descriptor: descriptor) else {
             return nil
+        }
+        if case .ecTypewriter = face {
+            let name = expression == "genb*ectt" ? "ectt" + generatedFontSuffix(size) : String(expression)
+            guard ECTextFonts.names.contains(name), size == request.sizeSP else { return nil }
+            return FontInstance(name: name, size: size)
         }
         if case .ec(let ec) = face {
             let name = ec.rawValue + generatedFontSuffix(size)
@@ -882,6 +916,19 @@ extension EngineJob {
             return FontInstance(name: name, size: size)
         }
         return FontInstance(name: String(expression), size: size)
+    }
+
+    // Leave the actual file read inside define@newfont. The expected
+    // instance is only a prediction until pickup has finished: validate
+    // the loaded family, both declaration macros and the real selector then.
+    private func unloadedCourier(_ request: NFSSBodyFontRequest) -> FontInstance? {
+        guard case .courier? = request.declaredFace, permitsDeclaredPickupContext,
+              availableForDefinition(.control("T1+" + request.fields[1])),
+              availableForDefinition(.control(request.physicalKey.descriptor)),
+              textShapeSpecification(request.physicalKey.descriptor) == nil,
+              selectedLatinFonts[request.physicalKey] == nil,
+              nfssFonts.body[request.key] == nil else { return nil }
+        return expectedDeclaredFont(request, face: .courier, live: true)
     }
 
     func loadPackedFontShape(_ token: TeXToken, kind: GroupKind, adjustment: Bool, level: Int) throws {
@@ -937,7 +984,8 @@ extension EngineJob {
               caller.token(at: caller.cursor - 1).symbol == .control("try@load@fontshape"),
               try hasUnchangedBodyFontLoader(),
               let request = try directBodyFontRequest(includePickupShapes: true),
-              request.key == acquisition.request.key, try hasLoadedPickupShape(request),
+              request.key == acquisition.request.key,
+              try hasLoadedPickupShape(request) || (acquisition.stage == .pickup && unloadedCourier(request) != nil),
               sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else { return false }
         // Both callers take the already-loaded branch. The adjustment
@@ -1021,7 +1069,7 @@ extension EngineJob {
         }
         var correction: (key: String, font: FontInstance)?
         if let declared = request.declaredFace {
-            guard let font = declaredPickupFont(request, live: true),
+            guard let font = declaredPickupFont(request, live: true) ?? unloadedCourier(request),
                   try permitsInterpretedPickup(request, font: font), try hasUnchangedBodyFontLoader() else {
                 throw fail("Unsupported declared T1 \(declared.family) pickup context or declaration")
             }
@@ -1294,9 +1342,9 @@ extension EngineJob {
                     throw fail("Missing EC optical-size correction: " + request.key)
                 }
                 guard try permitsInterpretedPickup(request, font: font), declaredPickupFont(request, live: true) == font,
-                      fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
+                      fontHyphenCharacters[font, default: 45] == declared.hyphen, try hasUnchangedBodyFontLoader(),
                       nfssFonts.physical.allSatisfy({
-                          $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
+                          $0.name != font.name || fontHyphenCharacters[$0, default: 45] == declared.hyphen
                       }) else {
                     throw fail("Unsupported declared T1 \(declared.family) pickup font or hyphen policy")
                 }
@@ -1314,7 +1362,7 @@ extension EngineJob {
                 }
                 try checkBodyPhysicalFontPolicy(font, newHyphen: nil)
             }
-            nfssFonts.retainHyphenation(for: font.name)
+            nfssFonts.recordAcquisition(font, hyphen: fontHyphenCharacters[font, default: 45])
         }
         if acquisition.stage == .typewriterSubstitution {
             let target = typewriterSubstitutionTarget(acquisition.request)
@@ -1495,6 +1543,12 @@ extension EngineJob {
         }
     }
 
+    func isDeclaredTypewriter(_ font: FontInstance) -> Bool {
+        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
+              acquisition.request.declaredFace?.isTypewriter == true else { return false }
+        return declaredPickupFont(acquisition.request, live: true) == font
+    }
+
     func isAdditionalStockPickup(_ font: FontInstance) -> Bool {
         guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
               acquisition.request.pickupShape != nil else { return false }
@@ -1509,7 +1563,7 @@ extension EngineJob {
         let old = fontHyphenCharacters[font, default: 45]
         let retainingStock = (font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") ||
             isAdditionalStockPickup(font)) && old == 45 && (newHyphen == nil || newHyphen == 45)
-        guard typewriters.contains(font.name) || retainingStock else {
+        guard typewriters.contains(font.name) || retainingStock || isDeclaredTypewriter(font) else {
             throw fail("Changing a shared physical font during NFSS body acquisition is unsupported")
         }
         let target = newHyphen ?? old

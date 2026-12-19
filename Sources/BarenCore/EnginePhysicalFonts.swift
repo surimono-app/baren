@@ -109,6 +109,10 @@ extension EngineJob {
         }
         guard (1..<(1 << 27)).contains(size) else { throw fail("Invalid physical font size") }
         let font = FontInstance(name: name, size: size)
+        if global, let acquisition = nfssBodyAcquisition, selector == .control(acquisition.request.key),
+           !nfssFonts.physical.contains(font), isDeclaredTypewriter(font) {
+            nfssBodyAcquisition?.freshTypewriterFont = font
+        }
         nfssFonts.record(font)
         try checkPhysicalFontPolicyDuringSubstitution(font)
         let identifier: String
