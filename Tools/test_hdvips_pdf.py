@@ -203,7 +203,14 @@ class HDvipsBridgeTests(unittest.TestCase):
             self.assertEqual(result.metadata.creator, 'LaTeX with hyperref')
             self.assertEqual([result.metadata[k] for k in ['/Title', '/Subject', '/Author', '/Keywords']],
                              ['港', '', 'A(B)', '\U0001f680'])
-        for malformed in [1, 'hex:///', 'hex:feff6e2f//', 'hex:feff///', 'hex:00///', 'hex:ff///',
+            for creator, expected in [('feff6771', '東'), ('41', 'A'), ('', '')]:
+                report['pages'][0]['hdvipsDocInfo'] = 'hex5:' + info[4:] + '/' + creator
+                bridge.finalize_logical_pdf(raw, target, report)
+                self.assertEqual(PdfReader(target).metadata.creator, expected)
+        full = 'hex5:' + ('61' * 1024 + '/') * 4 + '62' * 226
+        self.assertEqual(bridge.driver_info_fields(full)[-1], 'b' * 226)
+        for malformed in [full + '62', 'hex5:////feffd800', 'hex5:////4c615465582077697468206879706572726566',
+                          'hex5:////41/42', 'hex:///', 'hex:feff6e2f//', 'hex:feff///', 'hex:00///', 'hex:ff///',
                           'hex://feffd800/', 'hex:61/6/7/8', 'hex:' + '61' * 1025 + '///',
                           'hex:feff0001///', 'hex:6F///', 'hex:feffd8000062///']:
             with self.assertRaisesRegex(ValueError, 'Invalid hdvips document information'):

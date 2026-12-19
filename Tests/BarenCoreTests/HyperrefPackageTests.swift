@@ -230,6 +230,45 @@ final class HyperrefPackageTests: XCTestCase {
         }
     }
 
+    func testClassSuppliedCreatorIsTextAndSurvivesDVIExport() throws {
+        func withCreator(_ text: String) -> String {
+            DVIHyperrefSpecial.defaultInfo.replacingOccurrences(of: "LaTeX with hyperref", with: text)
+        }
+        for (text, expected) in [("Typesetter", "Typesetter"), (#"A\(B\)"#, "A(B)"),
+                                 (#"\376\377\156\057"#, "港"), ("", "")] {
+            let record = try HDvipsDocumentInfo.parse(withCreator(text))
+            let creator = try HyperrefStringBytes(hex: XCTUnwrap(record.creatorHex))
+            XCTAssertEqual(creator.documentText, expected)
+            XCTAssertEqual(try HDvipsDocumentInfo.parse(record.payload()), record)
+            XCTAssertTrue(try record.payload().contains("/Creator (" + creator.octal + ")"))
+        }
+        let info = withCreator("Writer (v2)")
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(pageAnchor, profile: profile, info: info)
+            let encoded = try JSONEncoder().encode(doc)
+            let copy = try JSONDecoder().decode(PageDocument.self, from: encoded)
+            let record = try HDvipsDocumentInfo.parse(info)
+            XCTAssertEqual(copy.pages.flatMap(\.rules).compactMap { $0.dviHyperref?.documentInfo }, [record])
+            XCTAssertNotNil(try copy.classicDVI().range(of: Data(try record.payload().utf8)))
+            let forged = String(decoding: encoded, as: UTF8.self)
+                .replacingOccurrences(of: try XCTUnwrap(record.creatorHex), with: "feffd800")
+            XCTAssertNotEqual(Data(forged.utf8), encoded)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(forged.utf8)).classicDVI())
+        }
+        for malformed in ["X) other (Y", #"\376\377\330\000"#, #"\010"#, String(repeating: "a", count: 1025)] {
+            XCTAssertThrowsError(try HDvipsDocumentInfo.parse(withCreator(malformed)))
+        }
+        let long = String(repeating: "y", count: 1024)
+        let tooLong = withCreator(long).replacingOccurrences(of: "()", with: "(" + long + ")")
+        XCTAssertThrowsError(try HDvipsDocumentInfo.parse(tooLong))
+        // 119 fixed bytes and 4 octal characters per input byte.
+        let limit = withCreator(String(repeating: "c", count: 226)).replacingOccurrences(of: "()", with: "(" + long + ")")
+        XCTAssertEqual(try HDvipsDocumentInfo.parse(limit).payload().utf8.count, 17_407)
+        XCTAssertThrowsError(try HDvipsDocumentInfo.parse(limit.replacingOccurrences(of: "/Creator (", with: "/Creator (c")))
+        let bad = #"{"titleHex":"61","subjectHex":"","authorHex":"","keywordsHex":"","creatorHex":null}"#
+        XCTAssertThrowsError(try JSONDecoder().decode(HDvipsDocumentInfo.self, from: Data(bad.utf8)))
+    }
+
     func testDocumentInfoRoundTripsByFieldAndNeverAsCode() throws {
         let payload = DVIHyperrefSpecial.defaultInfo
             .replacingOccurrences(of: "/Title ()", with: #"/Title (\376\377\156\057)"#)
@@ -251,6 +290,7 @@ final class HyperrefPackageTests: XCTestCase {
             let exported = try doc.classicDVI()
             XCTAssertNotNil(exported.range(of: Data(try record.payload().utf8)))
             let bytes = try JSONEncoder().encode(doc)
+            XCTAssertFalse(String(decoding: bytes, as: UTF8.self).contains("creatorHex"))
             let copy = try JSONDecoder().decode(PageDocument.self, from: bytes)
             XCTAssertEqual(try copy.classicDVI(), exported)
             for bad in ["feff", "feff002", "feffd800", "feff0000", "ff", "0d", "3A", String(repeating: "42", count: 1025)] {

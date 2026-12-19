@@ -110,14 +110,18 @@ enum HyperrefPositionCommand: Equatable, Sendable {
 }
 
 // Only the fixed pdfmark.def document-information record is supported.
-// Data is kept as bytes, never an executable PostScript tail. Producer and
-// Creator are driver constants; only the other four fields are variable.
+// The driver fixes Producer. A class may supply its own Creator. Preserve
+// the variable fields as text bytes, never as an executable PostScript tail.
 struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
     let titleHex, subjectHex, authorHex, keywordsHex: String
+    // Absence is the original driver default, including in older documents.
+    let creatorHex: String?
+    private static let driverCreator = "LaTeX with hyperref"
+    private static let payloadLimit = 17_408
 
     static func parse(_ payload: String) throws -> Self {
         let error = BarenError("Unsupported hdvips document information")
-        guard payload.utf8.count <= 17_408 else { throw error }
+        guard payload.utf8.count <= payloadLimit else { throw error }
         var scanner = HyperrefPositionTokens(bytes: Array(payload.utf8))
         func expect(_ token: HyperrefPositionTokens.Token) throws {
             guard try scanner.next() == token else { throw error }
@@ -132,15 +136,17 @@ struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
         try expect(.delimiter(91))
         guard try field("Producer") == Array("dvips + Distiller".utf8) else { throw error }
         let title = try field("Title"), subject = try field("Subject")
-        guard try field("Creator") == Array("LaTeX with hyperref".utf8) else { throw error }
+        let creator = try field("Creator")
         let author = try field("Author"), keywords = try field("Keywords")
         try expect(.name(Array("DOCINFO".utf8)))
         try expect(.atom(Array("pdfmark".utf8)))
         try expect(.atom(Array("end".utf8)))
         guard try scanner.next() == nil else { throw error }
         let info = try Self(titleHex: HyperrefStringBytes(title).hex, subjectHex: HyperrefStringBytes(subject).hex,
-                            authorHex: HyperrefStringBytes(author).hex, keywordsHex: HyperrefStringBytes(keywords).hex)
-        _ = try info.checkedFields()
+                            authorHex: HyperrefStringBytes(author).hex, keywordsHex: HyperrefStringBytes(keywords).hex,
+                            creatorHex: creator.elementsEqual(driverCreator.utf8) ? nil : HyperrefStringBytes(creator).hex)
+        // The canonical octal spelling can be longer than the input.
+        _ = try info.payload()
         return info
     }
 
@@ -149,7 +155,7 @@ struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
     private func checkedFields() throws -> [HyperrefStringBytes] {
         let error = BarenError("Invalid hdvips document text")
         let values = [titleHex, subjectHex, authorHex, keywordsHex]
-        guard values.contains(where: { !$0.isEmpty }) else { throw error }
+        guard creatorHex != nil || values.contains(where: { !$0.isEmpty }) else { throw error }
         return try values.map(Self.checkedText)
     }
 
@@ -161,9 +167,33 @@ struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
 
     func payload() throws -> String {
         let fields = try checkedFields().map(\.octal)
-        return "ps:SDict begin [/Producer (dvips + Distiller)/Title (" + fields[0] +
-            ")/Subject (" + fields[1] + ")/Creator (LaTeX with hyperref)/Author (" +
+        let creator: String
+        if let creatorHex {
+            let value = try Self.checkedText(creatorHex)
+            guard !value.bytes.elementsEqual(Self.driverCreator.utf8) else {
+                throw BarenError("Noncanonical hdvips document creator")
+            }
+            creator = value.octal
+        } else {
+            creator = Self.driverCreator
+        }
+        let payload = "ps:SDict begin [/Producer (dvips + Distiller)/Title (" + fields[0] +
+            ")/Subject (" + fields[1] + ")/Creator (" + creator + ")/Author (" +
             fields[2] + ")/Keywords (" + fields[3] + ") /DOCINFO pdfmark end"
+        guard payload.utf8.count <= Self.payloadLimit else { throw BarenError("Oversized hdvips document information") }
+        return payload
+    }
+}
+
+extension HDvipsDocumentInfo {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        titleHex = try values.decode(String.self, forKey: .titleHex)
+        subjectHex = try values.decode(String.self, forKey: .subjectHex)
+        authorHex = try values.decode(String.self, forKey: .authorHex)
+        keywordsHex = try values.decode(String.self, forKey: .keywordsHex)
+        creatorHex = values.contains(.creatorHex) ? try values.decode(String.self, forKey: .creatorHex) : nil
+        _ = try payload()
     }
 }
 
