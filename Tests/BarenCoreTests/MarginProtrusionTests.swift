@@ -224,10 +224,43 @@ final class MarginProtrusionTests: XCTestCase {
             XCTAssertEqual(try positions(#"\setbox7=\hbox{\box8}\noindent\unhbox7\par"#, top: top), [adjusted])
             XCTAssertEqual(try positions(#"\noindent\box8\setbox7=\lastbox\box7\par"#, top: top), [adjusted])
         }
-        for mixed in [#"\noindent\hbox{A}\box8\par"#, #"\noindent\box8 A\par"#] {
+        for mixed in [#"\noindent\hbox{A}\box8\par"#, #"\noindent\box8 A\par"#,
+                      #"\noindent\hfil\box8\hfil A\par"#,
+                      #"\noindent\xleaders\hbox{A}\hfil\box8\par"#] {
             XCTAssertThrowsError(try positions(mixed)) {
                 XCTAssertTrue(String(describing: $0).contains("ordinary unindented"), "\(mixed): \($0)")
             }
+        }
+    }
+
+    func testCenteredVerticalBoxesKeepTheirInnerLineMargins() throws {
+        // Fixed coordinates relative to the left margin in pdfTeX DVI.
+        // The outer fil/fill glue must still move the box as a unit.
+        let cases: [(String, [Int64])] = [
+            (#"\noindent\hfil\box8"#, [1_218_970, 1_907_099]),
+            (#"\noindent\hfil\box9\hfil\hbox{}"#, [803_909, 1_492_038]),
+            (#"\indent\hfil\box8"#, [1_218_970, 1_907_099]),
+            (#"\noindent\hfil\copy8\hfill\box9\hfil\hbox{}"#, [-26_214, 661_915, 2_464_154, 3_152_283])
+        ]
+        let cls = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for (body, expected) in cases {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+            \pdfadjustspacing=2 \pdfprotrudechars=2 \lpcode\F65=40\rpcode\F65=60
+            \hsize=62pt \parindent=0pt \spaceskip=3pt plus 4000sp minus 4000sp
+            \tolerance=10000 \pretolerance=100 \parfillskip=0pt plus 1fil\relax
+            \setbox8=\vbox{\hsize=24pt\noindent A A\par}
+            \setbox9=\vtop{\hsize=24pt\noindent A A\par}
+            \#(body)\par
+            \pdfadjustspacing=0 \pdfprotrudechars=0 \noindent A\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cls],
+                                        fontProfile: .computerModern, engineProfile: .dvi)
+            let lines = rows(doc)
+            let origin = try XCTUnwrap(lines.last?.first)
+            XCTAssertEqual(lines.dropLast().map { $0.map { $0 - origin } }, [expected], body)
         }
     }
 
