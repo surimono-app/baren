@@ -1534,8 +1534,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 39517,
-      "sha256": "45279c6ae0fae590aa630d9933e49d269c9434141f4cccd92a130c855e690db3",
+      "bytes": 39635,
+      "sha256": "23dc6b5b997e1a56bf0dda74f99172317c429f4b980e2b570460f0ed71bb9d85",
       "mode": "100644"
     },
     {
@@ -1594,8 +1594,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentLifecycle.swift",
-      "bytes": 3398,
-      "sha256": "b58cad2588b8f7e10d9ea93f1e87fde04dd740ebf8cf720e7e5e1f50f3586ebc",
+      "bytes": 3501,
+      "sha256": "12c5eca151eccb917e9fda16395c8dd276158840ce01ce15a80dd5f1b142d6c5",
       "mode": "100644"
     },
     {
@@ -2068,8 +2068,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 49408,
-      "sha256": "d75e77e024d1c4877e7794fec215bafb604730ed8480eebb09e93dec525031f2",
+      "bytes": 49421,
+      "sha256": "2d34e9cb45f341e03ca710a89028703f5c0f4503fe0fc7e2df83b5205aa34c91",
       "mode": "100644"
     },
     {
@@ -2164,14 +2164,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 83810,
-      "sha256": "80cfa08808c4cbaa836354194bd88f91fa66f6fd4d11b64b775abdb5630f07d5",
+      "bytes": 88016,
+      "sha256": "2bf0ad8040dd2b3581f099c71c0815f9490f2d705a1d09313926e7e49aec957f",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNFSSFormat.swift",
-      "bytes": 21697,
-      "sha256": "b941dcf2644d5bc49d8b98404bb28b149d04fd2943d0d9badfcef5ee738f7d90",
+      "bytes": 22531,
+      "sha256": "33a1e7f60df21a9bf7bd10d15c94b60a5291446e61c35c1b03d2610dcb423f5c",
       "mode": "100644"
     },
     {
@@ -7534,8 +7534,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 129494,
-      "sha256": "3c0841e7652b90eeb808208b088dda2c5df4ae829e2494c19acb64fbbac6842a",
+      "bytes": 134262,
+      "sha256": "59c301a93a1943224554dab352b5ca27b177425d468b82e3d229f74e4b73dc84",
       "mode": "100644"
     },
     {

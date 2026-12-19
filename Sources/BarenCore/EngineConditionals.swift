@@ -488,6 +488,7 @@ extension EngineJob {
         let bodyShapes = TeXReader(file: "<Baren body typewriter shapes>",
                                    text: EngineJob.bodyTypewriterShapeDefinitions)
         try readFormatFragment(bodyShapes)
+        try readFormatFragment(TeXReader(file: "<Baren initial family series>", text: EngineJob.initialFamilySeries))
         // A separate fragment leaves the source map of the existing kernel intact.
         try readFormatFragment(TeXReader(file: "<Baren roman italic shapes>",
                                          text: EngineJob.preloadedRomanItalicDefinitions))

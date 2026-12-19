@@ -22,8 +22,12 @@ struct NFSSBodyFontRequest {
         init?(_ fields: [String]) {
             switch fields {
             case ["T1", "ptm", "m", "n"]: self = .times(.ptmr8t)
+            case ["T1", "ptm", "b", "n"]: self = .times(.ptmb8t)
+            case ["T1", "ptm", "m", "it"]: self = .times(.ptmri8t)
             case ["T1", "ptm", "m", "sc"]: self = .times(.ptmrc8t)
             case ["T1", "ppl", "m", "n"]: self = .palatino(.pplr8t)
+            case ["T1", "ppl", "b", "n"]: self = .palatino(.pplb8t)
+            case ["T1", "ppl", "m", "it"]: self = .palatino(.pplri8t)
             case ["T1", "ppl", "m", "sc"]: self = .palatino(.pplrc8t)
             case ["T1", "cmr", "m", "n"]: self = .ec(.roman)
             case ["T1", "cmr", "m", "sl"]: self = .ec(.slanted)
@@ -34,9 +38,20 @@ struct NFSSBodyFontRequest {
             }
         }
 
+        // Stock selectors must follow a bold selection back to italic.
+        // This does not authorize the live loader for an italic request.
+        var requiresStockSelector: Bool {
+            switch self {
+            case .times(.ptmri8t), .palatino(.pplri8t): return true
+            default: return false
+            }
+        }
+
         var permitsSeriesAdjustment: Bool {
-            if case .ec = self { return true }
-            return false
+            switch self {
+            case .ec, .times(.ptmr8t), .times(.ptmb8t), .palatino(.pplr8t), .palatino(.pplb8t): return true
+            default: return false
+            }
         }
 
         var sizeRule: String {
@@ -62,6 +77,18 @@ struct NFSSBodyFontRequest {
     }
 
     var declaredFace: DeclaredFace? { DeclaredFace(fields) }
+
+    func replacingSeries(_ series: String) -> Self {
+        var changed = fields
+        changed[2] = series
+        return Self(key: changed.joined(separator: "/") + "/" + sizeText,
+                    fields: changed, sizeText: sizeText, sizeSP: sizeSP)
+    }
+
+    static func isBoldSubstitution(_ fields: [String]) -> Bool {
+        fields == ["T1", "ptm", "bx", "n"] || fields == ["T1", "ppl", "bx", "n"]
+    }
+
     enum SmallCapsFamily: String {
         case times = "ptm"
         case palatino = "ppl"
@@ -177,8 +204,10 @@ extension EngineJob {
         let fields = try ["encoding", "family", "series", "shape"].map {
             try textValue([controlToken("f@" + $0)])
         }
-        let stockSelector = includeStockSelectors && fields[0] == "OT1" && Self.isStockTextFamily(fields[1])
-        let declaredPickup = includePickupShapes && NFSSBodyFontRequest.DeclaredFace(fields) != nil
+        let stockSelector = includeStockSelectors && ((fields[0] == "OT1" && Self.isStockTextFamily(fields[1])) ||
+            NFSSBodyFontRequest.isBoldSubstitution(fields))
+        let face = NFSSBodyFontRequest.DeclaredFace(fields)
+        let declaredPickup = includePickupShapes && face != nil && (includeStockSelectors || face?.requiresStockSelector == false)
         let extraShape = includePickupShapes && NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil
         guard stockSelector || declaredPickup || extraShape || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
@@ -221,6 +250,16 @@ extension EngineJob {
     private func hasFiniteBodyFontFields() throws -> Bool {
         let fields = try ["encoding", "family", "series", "shape"].map { try textField($0) }
         if let face = NFSSBodyFontRequest.DeclaredFace(fields) {
+            if ["ptm", "ppl"].contains(fields[1]) {
+                // A partial declaration must not turn an eager request in
+                // a packed extractor into a new, deferred request.
+                guard nfssBodyAcquisition == nil, let current = try directBodyFontRequest(includePickupShapes: true) else {
+                    return false
+                }
+                for series in ["m", "b"] {
+                    guard declaredPickupFont(current.replacingSeries(series)) != nil else { return false }
+                }
+            }
             return try face.permitsSeriesAdjustment && permitsDeclaredPickupContext &&
                 !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
         }
@@ -300,6 +339,22 @@ extension EngineJob {
         }
     }
 
+    private func usesPlainBoldSeries(_ name: String) -> Bool {
+        matchesFontMacro(name, body: [TeXToken(symbol: .character("b", 11), point: point)])
+    }
+
+    // Only the kernel's two literal bold defaults can be used by the
+    // callback-free adapter. Preserve the rm, sf, tt precedence.
+    func stockBoldSeries() throws -> String {
+        let family = try textField("family")
+        for kind in ["rm", "sf", "tt"] {
+            if try family == textValue([controlToken(kind + "default")]) {
+                return usesPlainBoldSeries("bfseries@" + kind) ? "b" : "bx"
+            }
+        }
+        return "bx"
+    }
+
     // The older callback-free adapters still handle other families, profiles,
     // preamble selection and running material. Exposing the default controls
     // must not make those adapters silently ignore a newly observable hook,
@@ -311,9 +366,14 @@ extension EngineJob {
                 throw fail("Series declaration hooks outside bounded roman body acquisition are unsupported")
             }
         }
+        for name in ["bfseries@rm", "bfseries@sf", "bfseries@tt"] {
+            if !usesPlainBoldSeries(name) {
+                try checkOmittedBodyFontHelpers([name])
+            }
+        }
         try checkOmittedBodyFontHelpers([
             "bfdefault", "mddefault", "bfdefault@previous", "mddefault@previous",
-            "bfseries@rm", "bfseries@sf", "bfseries@tt", "mdseries@rm", "mdseries@sf", "mdseries@tt",
+            "mdseries@rm", "mdseries@sf", "mdseries@tt",
             "expand@font@defaults", "maybe@update@bfseries@defaults", "maybe@update@mdseries@defaults",
             "not@math@alphabet", "@empty", "series@maybe@drop@one@m", "series@maybe@drop@one@m@x",
             "series@check@toks", "series@drop@one@m", "UseHook", "fontseries"
@@ -335,7 +395,10 @@ extension EngineJob {
         // program, after the declaration hook. The completed request is still
         // checked against the supported acquisition scope.
         if !familyDefault {
-            guard ["m", "bx"].contains(try textValue(raw)) else {
+            let series = try textValue(raw)
+            let bold = try series == "b" && textField("encoding") == "T1" &&
+                ["ptm", "ppl"].contains(textField("family")) && textField("shape") == "n"
+            guard ["m", "bx"].contains(series) || bold else {
                 throw fail("This deferred series merge during NFSS body acquisition is unsupported")
             }
         }
@@ -1279,8 +1342,17 @@ extension EngineJob {
         guard !isPackingRunningHead, io.shippingPage == nil,
               let request = try directBodyFontRequest(includeStockSelectors: true, includePickupShapes: true),
               try hasUnchangedBodyFontLoader() else { return }
-        if request.declaredFace != nil {
-            guard permitsDeclaredPickupContext, let declared = declaredPickupFont(request) else { return }
+        let substitution = NFSSBodyFontRequest.isBoldSubstitution(request.fields)
+        let target = substitution ? request.replacingSeries("b") : request
+        if target.declaredFace != nil {
+            guard permitsDeclaredPickupContext, let declared = declaredPickupFont(target) else { return }
+            if substitution {
+                let spec = "<->ssub*" + request.fields[1] + "/b/n"
+                let descriptor = request.fields.joined(separator: "/")
+                guard textShapeSpecification(descriptor) == spec,
+                      matchesPlainFontShape(descriptor, specification: spec) else { return }
+                try checkOmittedBodyFontHelpers(["s@fct@ssub", "sub@sfcnt", "do@subst@correction", "extract@font"])
+            }
             if let family = request.smallCapsFamily {
                 guard state.font.verifiedSmallCapsFamily == family, try hasSmallCapsShapeProgram() else { return }
                 // A later size-only selection can publish another global key
@@ -1299,6 +1371,19 @@ extension EngineJob {
                   leftSymbol: key.symbol, rightSymbol: .control("relax")) else { return }
         let selected = try selectedTextFont()
         let font = FontInstance(name: selected.name, size: selected.size)
+        if substitution {
+            // The requested bx key stays in font@name. The original silent
+            // substitution also makes its b target available after the group.
+            try checkSubstitutionCapacity(request, target: target)
+            if nfssFonts.body[target.key] == nil {
+                let existing = getMeaning(controlToken(target.key))
+                guard existing == nil || sameMeaning(existing, nil, leftSymbol: .control(target.key),
+                                                      rightSymbol: .control("relax")) else {
+                    throw fail("A changed bold substitution target is unsupported")
+                }
+                try rememberNativeBodyFontCache(target.key, font: font)
+            }
+        }
         if !isFiniteBodyFontFields(request.fields) {
             // Unchanged stock selections still publish the requested key,
             // even when the physical descriptor uses a substituted size.

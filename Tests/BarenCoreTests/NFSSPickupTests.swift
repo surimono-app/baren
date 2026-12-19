@@ -54,6 +54,94 @@ final class NFSSPickupTests: XCTestCase {
       \typeout{TP:pickup=\the\loads/\fontname\font/\expandafter\fontname\font@name}}
     """#
 
+    func testDocumentEntryChoosesTheSeriesAfterBeforeHooksAndPreservesCustomDefaults() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \def\bfseries@sf{sb}
+        \def\report#1{\typeout{TP:#1=\bfseries@rm/\bfseries@sf/\bfseries@tt}}
+        \AddToHook{begindocument/before}{\def\ttdefault{pcr}\report{before}}
+        \AtBeginDocument{\report{after}\def\ttdefault{cmtt}}
+        \begin{document}\report{body}X\end{document}
+        """#, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:before=bx/sb/bx", "TP:after=b/sb/b", "TP:body=b/sb/b"
+        ])
+    }
+
+    func testTimesAndPalatinoBoldSeriesUseTheirOwnLoadedShapes() throws {
+        for (base, family, dimensions) in [(declaredTimes, "ptm", "1833039/451540/7860"),
+                                            (declaredPalatino, "ppl", "1893974/458748/7531")] {
+            for step in [#"\bfseries"#, #"\fontseries{b}\selectfont"#] {
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \#(base)
+                \DeclareFontShape{T1}{\#(family)}{b}{n}{<->\#(family)b8t}{}
+                \DeclareFontShape{T1}{\#(family)}{bx}{n}{<->ssub*\#(family)/b/n}{}
+                \begin{document}\#(timesPickupObserver)
+                \def\once{\setbox8=\vbox{\fontsize{10}{22}\selectfont\#(step)\hbox{Aa To.}}
+                  \typeout{TP:title=\number\wd8/\number\ht8/\number\dp8}\box8}
+                \once\once
+                \let\pickup@font\oldpick\let\define@newfont\olddefine
+                \typeout{TP:end=\the\loads/\fontname\font}
+                \end{document}
+                """#
+                for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                    let doc = try compile(source, engineProfile: mode)
+                    let normal = family + "r8t", bold = family + "b8t"
+                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                        "TP:pickup=0/\(normal)/\(normal)", "TP:pickup=1/\(normal)/\(bold)",
+                        "TP:title=\(dimensions)", "TP:pickup=1/\(normal)/\(normal)",
+                        "TP:pickup=1/\(normal)/\(bold)", "TP:title=\(dimensions)", "TP:end=1/\(normal)"
+                    ])
+                    XCTAssertEqual(Set(doc.pages.flatMap(\.runs).compactMap(\.texFont)), [bold])
+                }
+                let changed = source.replacingOccurrences(of: "<->" + family + "b8t", with: "<->" + family + "r8t")
+                XCTAssertThrowsError(try compile(changed, engineProfile: .dvi)) {
+                    XCTAssertTrue(String(describing: $0).contains("unsupported") ||
+                                  String(describing: $0).contains("Unsupported"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testStockBoldAndExplicitSubstitutionRetainTheirRequestedSeries() throws {
+        for (base, family) in [(declaredTimes, "ptm"), (declaredPalatino, "ppl")] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(base)
+            \DeclareFontShape{T1}{\#(family)}{b}{n}{<->\#(family)b8t}{}
+            \DeclareFontShape{T1}{\#(family)}{bx}{n}{<->ssub*\#(family)/b/n}{}
+            \def\bfseries@rm{bx}
+            \begin{document}
+            {\fontseries{bx}\selectfont\typeout{TP:\expandafter\string\font@name/\fontname\font}Y}
+            \ifcsname T1/\#(family)/b/n/10\endcsname\typeout{TP:target}\fi
+            {\bfseries\typeout{TP:\f@series/\fontname\font}X}
+            \end{document}
+            """#
+            let doc = try compile(source, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:\\T1/\(family)/bx/n/10/\(family)b8t", "TP:target", "TP:b/\(family)b8t"
+            ])
+            for order in [#"\fontshape{it}\fontseries{b}"#, #"\fontseries{b}\fontshape{it}"#] {
+                let changed = source.replacingOccurrences(of: #"\bfseries\typeout"#,
+                    with: timesPickupObserver + order + #"\selectfont\typeout"#)
+                XCTAssertThrowsError(try compile(changed, engineProfile: .dvi)) {
+                    XCTAssertTrue(String(describing: $0).contains("unsupported"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testPlainBoldIsNotAnAliasForExtendedComputerModern() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\makeatletter\def\bfseries@rm{b}
+        \begin{document}\bfseries X\end{document}
+        """#, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("OT1/cmr/b/n"), "\($0)")
+        }
+    }
+
     func testStockTimesBoldCacheConsumerRetainsTheSubsequentItalicFace() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter

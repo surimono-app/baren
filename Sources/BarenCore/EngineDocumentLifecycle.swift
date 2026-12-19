@@ -49,7 +49,10 @@ extension EngineJob {
            try hasKernelMeaning(backend, named: "@expl@sys@load@backend@@") {
             initialization[0] = controlToken("sys_ensure_backend:")
         }
-        if loader.loaded["baren.cls"] == nil { initialization.insert(controlToken("reset@font"), at: 0) }
+        if loader.loaded["baren.cls"] == nil {
+            initialization.insert(controlToken("reset@font"), at: 0)
+            initialization.insert(controlToken("baren@init@family@series"), at: 0)
+        }
         try push(initialization)
         try useNamedHookOnce("begindocument/before")
     }
