@@ -2224,8 +2224,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFImages.swift",
-      "bytes": 13390,
-      "sha256": "53e7a6d079d60b2d254b823465d7cedafbbf2d8e4580ffd9f3b2f188d2852869",
+      "bytes": 15684,
+      "sha256": "3eb85268c16d6cbf614f2e399a8d604bf9dc9e7ed75d6e4221d9b237d6ae9876",
       "mode": "100644"
     },
     {
@@ -3196,8 +3196,8 @@
     },
     {
       "path": "Sources/BarenCore/PSNFSSMath.swift",
-      "bytes": 2449,
-      "sha256": "e9bf02d0a27100053c320e743aa68eb2ef37622c089438777d6bb689ea8d4506",
+      "bytes": 3652,
+      "sha256": "64f87c8e31f85d8beb40f200d1f0da8a16a91c3ad82ae5210235ab3820c22496",
       "mode": "100644"
     },
     {
@@ -7768,8 +7768,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFImageTests.swift",
-      "bytes": 32067,
-      "sha256": "8f6a934179445833a62cfa2399fa8e78d73b8c0c4ccba47f2f931a908d15695c",
+      "bytes": 33344,
+      "sha256": "817ed0c9cd617f962fef14f22f0eaf42c015e8ba9b8de30f10c2a3ba1ecec601",
       "mode": "100644"
     },
     {
@@ -7900,8 +7900,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PSNFSSMathTests.swift",
-      "bytes": 14657,
-      "sha256": "daf95310bb47f9b21deb8daca5578d4d764f3b99f335a5a6459f231e81e262e3",
+      "bytes": 17332,
+      "sha256": "903fdc2d1eee80190f1e8a53295540b7eda5a3ce02745b4e9e297857b938dada",
       "mode": "100644"
     },
     {

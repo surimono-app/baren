@@ -120,6 +120,34 @@ extension EngineJob {
         return nextPDFObjectNumber()
     }
 
+    // The bound OT1 and T1 text VFs use one 8r face. Small caps mix
+    // sizes of that same face. Do not infer a binding for arbitrary TFMs.
+    private static let psnfssTextPDFNames: [String: String] = {
+        let names = PSNFSSTimesFace.allCases.map(\.rawValue) + PSNFSSCourierFace.allCases.map(\.rawValue)
+            + PSNFSSHelveticaFace.allCases.map(\.rawValue) + PSNFSSPalatinoFace.allCases.map(\.rawValue)
+        return Dictionary(uniqueKeysWithValues: names.map { name in
+            var stem = String(name.dropLast(2))
+            if stem.last == "c" { stem.removeLast() }
+            return (name, stem + "8r")
+        })
+    }()
+
+    // VF warning packets, the T1 compound word mark and the visible
+    // space (drawn with rules) do not select an 8r font in the PDF.
+    private func usesPhysicalTextFont(_ font: String, run: GlyphRun) throws -> Bool {
+        func usesFont(_ slot: UInt8) -> Bool {
+            guard slot != 32, slot != 23 || !font.hasSuffix("8t") else { return false }
+            return PSNFSSTimesFace(rawValue: font)?.missingGlyph(slot) == nil
+                && PSNFSSCourierFace(rawValue: font)?.missingGlyph(slot) == nil
+                && PSNFSSHelveticaFace(rawValue: font)?.missingGlyph(slot) == nil
+                && PSNFSSPalatinoFace(rawValue: font)?.missingGlyph(slot) == nil
+        }
+        if let slot = run.texSlot { return usesFont(slot) }
+        guard run.texFont == nil else { throw fail("Missing virtual text slot for PDF image numbering") }
+        let face = try StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP)
+        return try face.shape(run.text, at: run.sizeSP).glyphs.contains { usesFont($0.slot) }
+    }
+
     private func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {
         for page in pages.dropFirst(pdfImages.written.pages) {
             try spend(page.runs.count + page.rules.count + 1)
@@ -134,8 +162,19 @@ extension EngineJob {
                 // The probe precedes expandStockText, so ordinary text may
                 // still be a whole run. Use the same optical substitution.
                 let font = try run.texFont ?? StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP).name
+                if let physical = Self.psnfssTextPDFNames[font] {
+                    if !pdfImages.written.fonts.contains(physical), try usesPhysicalTextFont(font, run: run) {
+                        pdfImages.written.fonts.insert(physical)
+                    }
+                    continue
+                }
+                if let math = PSNFSSMath(rawValue: font), let slot = run.texSlot {
+                    pdfImages.written.fonts.insert(try math.physicalPDFName(slot))
+                    continue
+                }
                 guard try StockTextFace.catalog.get()[font] != nil ||
-                        (font.hasPrefix("cm") && MathFont.catalog.get()[font] != nil) else {
+                        ((font.hasPrefix("cm") || font.hasPrefix("msam") || font.hasPrefix("msbm"))
+                         && MathFont.catalog.get()[font] != nil) else {
                     throw fail("Unsupported PDF font for image numbering after shipout", at: point)
                 }
                 pdfImages.written.fonts.insert(font)
