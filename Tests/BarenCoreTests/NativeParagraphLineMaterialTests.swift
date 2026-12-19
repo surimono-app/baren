@@ -2,11 +2,13 @@ import XCTest
 @testable import BarenCore
 
 final class NativeParagraphLineMaterialTests: XCTestCase {
-    private func replay(_ body: String, preamble: String = "", trackBoxes: Bool = false) throws
+    private func replay(_ body: String, preamble: String = "", trackBoxes: Bool = false,
+                        engine: BarenEngineProfile = .standard) throws
         -> (PageDocument, [NativeParagraphLineMaterial], [StandardOutputTransition]) {
         let source = #"\documentclass{baren}\pagestyle{empty}\raggedbottom"# + preamble
             + #"\begin{document}"# + body + #"\end{document}"#
-        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern)
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]),
+                            fontProfile: .computerModern, engineProfile: engine)
         let result = try job.run("main.tex")
         var unchanged = try ParagraphLayout.start(profile: .computerModern, trackDVIBoxes: trackBoxes)
         let expected = try unchanged.build(result)
@@ -43,6 +45,35 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         XCTAssertEqual(actual.runs.map(\.source), original.map(\.source))
         XCTAssertEqual(actual.runs.map(\.xSP), original.map { $0.xSP - line.originX })
         XCTAssertEqual(actual.runs.map(\.ySP), original.map { $0.ySP - line.baseline })
+    }
+
+    func testNativeColumnKeepsAdjustedMarginsAndExpandedGlyphsInThePackedLine() throws {
+        let body = #"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \efcode\F65=1000 \pdfadjustspacing=2 \pdfprotrudechars=2
+        \lpcode\F65=40 \rpcode\F65=60 \spaceskip=3pt plus 4000sp minus 4000sp
+        \tolerance=10000 \pretolerance=100 \parfillskip=0pt plus 1fil
+        \parshape 2 1pt 1134798sp 3pt 1126198sp\relax
+        \noindent A A A A A A A\par
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let (doc, lines, _) = try replay(body, engine: engine)
+            XCTAssertEqual(lines.map(\.width), [1_134_798, 1_126_198, 1_126_198, 1_126_198])
+            XCTAssertEqual(lines.map(\.shift), [65_536, 196_608, 196_608, 196_608])
+            for line in lines {
+                let actual = try page(line)
+                let original = doc.pages[line.pageIndex].runs.filter { $0.ySP == line.baseline && $0.role == "body" }
+                XCTAssertEqual(actual.runs.first?.xSP, -26_214)
+                XCTAssertEqual(actual.runs.map(\.xSP), original.map { $0.xSP - line.originX })
+                XCTAssertEqual(actual.runs.map(\.advanceSP), original.map(\.advanceSP))
+                XCTAssertEqual(actual.runs.map(\.horizontalPermille), original.map(\.horizontalPermille))
+                var target = try ParagraphLayout.start(profile: .computerModern)
+                let box = try line.install(as: 10, in: &target)
+                XCTAssertThrowsError(try target.consume(.unpackHorizontalBox(box.material, writes: [:], line.source))) {
+                    XCTAssertTrue(String(describing: $0).contains("Missing unpacked horizontal box material"), "\($0)")
+                }
+            }
+        }
     }
 
     func testOnlyTheCurrentLineRetainsExpandedLeadersAndWrites() throws {

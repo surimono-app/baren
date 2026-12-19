@@ -5668,8 +5668,9 @@ struct ParagraphLayout {
                 let actualMeasure = flushingOuterVerticalBox
                     ? LineMeasure(indentSP: 0, widthSP: capture.word.width) : lineMeasure
                 try deliverNativeLine(capture.word, originX: origin, measure: actualMeasure,
-                                      height: line.height, depth: line.depth, penalty: penalty, raw: nativeOuterBoxRaw,
-                                      marginPacked: line.selected.margins != nil, source: line.source)
+                                      height: line.height, depth: line.depth, penalty: penalty,
+                                      raw: line.selected.margins == nil ? nativeOuterBoxRaw : nil,
+                                      source: line.source)
             }
         }
         if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
@@ -6185,7 +6186,7 @@ extension ParagraphLayout {
 
     private mutating func deliverNativeLine(_ original: ParagraphWord, originX: Int64, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: ParagraphWord? = nil,
-                                            marginPacked: Bool = false, source fallbackSource: SourcePoint? = nil,
+                                            source fallbackSource: SourcePoint? = nil,
                                             displayBaseline: Int64? = nil) throws {
         guard capturesNativeLines else { return }
         let capturedNativeLineMigrations = lineMigrations.nativeMarks
@@ -6215,9 +6216,9 @@ extension ParagraphLayout {
             deferredOperations: writes, migrations: capturedNativeLineMigrations,
             originX: originX, baseline: displayBaseline ?? bodyPosition.y,
             pageIndex: pages.count - 1) { [line, raw] id, destination in
-                guard !marginPacked else {
-                    throw EngineDiagnostic(point: source, reason: "Reusing native line material with margin protrusion is unsupported")
-                }
+                // The capture stores the final glyph offsets, including the
+                // leading margin kern. Preserve those fixed positions and
+                // the declared line width; do not invent an unpacked list.
                 guard id >= 0, destination.storedBoxes[id] == nil, destination.rawStoredBoxes[id] == nil else {
                     throw EngineDiagnostic(point: source, reason: "Native paragraph line material ID is already in use")
                 }
