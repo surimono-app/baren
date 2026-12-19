@@ -547,9 +547,16 @@ extension EngineJob {
             // parameters. The display skips are local to the output vbox.
             // Validate their complete syntax and the live unit bindings
             // before omitting those otherwise unobservable assignments.
-            guard tokens.glue("abovedisplayskip"), tokens.glue("abovedisplayshortskip"),
-                  tokens.take(.control("belowdisplayskip")), tokens.take(.control("abovedisplayskip")),
-                  tokens.glue("belowdisplayshortskip"), tokens.finished() else { return nil }
+            guard tokens.glue("abovedisplayskip"), tokens.glue("abovedisplayshortskip") else { return nil }
+            if tokens.take(.control("belowdisplayskip")) {
+                guard tokens.take(.control("abovedisplayskip")), tokens.glue("belowdisplayshortskip") else { return nil }
+            } else {
+                guard tokens.glue("belowdisplayshortskip"), tokens.take(.control("belowdisplayskip")),
+                      tokens.take(.control("abovedisplayskip")), tokens.take(.control("let")),
+                      tokens.take(.control("@listi")), tokens.take(.control("@listI")),
+                      isOriginalPrimitive(controlToken("let")) else { return nil }
+            }
+            guard tokens.finished() else { return nil }
             return StandardOutputSize(requestSP: size, baselineSP: baseline, stock: true)
         }
         guard tokens.finished() else { return nil }

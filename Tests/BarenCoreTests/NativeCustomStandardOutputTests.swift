@@ -349,10 +349,29 @@ final class NativeCustomStandardOutputTests: XCTestCase {
             \abovedisplayskip 19pt
             \noindent A\par\noindent B\par\#(change)\newpage
             \typeout{After=\the\abovedisplayskip}
+            \typeout{List=\meaning\@listi}
             \noindent C\par\end{document}
             """#
             return try Baren.compile(entry: "main.tex", files: ["main.tex": src, "probe.cls": initial],
                                      fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        let reset = #"""
+        \abovedisplayskip 10\p@
+        \abovedisplayshortskip \z@
+        \belowdisplayshortskip 6\p@
+        \belowdisplayskip \abovedisplayskip
+        \let\@listi\@listI
+        """#
+        let restored = try run(reset, change: #"\def\@listi{kept}"#, baseline: #"\@xiipt"#)
+        XCTAssertEqual(restored.pages.count, 2)
+        XCTAssertTrue(restored.messages.contains("Size=786432"))
+        XCTAssertTrue(restored.messages.contains("After=19.0pt"))
+        XCTAssertTrue(restored.messages.contains("List=macro:->kept"), "\(restored.messages)")
+        for bad in [reset + #"\typeout{extra}"#, reset.replacingOccurrences(of: #"\@listI"#, with: #"\@listii"#),
+                    reset.replacingOccurrences(of: #"\let\@listi\@listI"#, with: "")] {
+            XCTAssertThrowsError(try run(bad)) {
+                XCTAssertTrue(String(describing: $0).contains("redefined normalsize"), "\($0)")
+            }
         }
         let normal = try run(tail)
         XCTAssertEqual(normal.pages.count, 2)
