@@ -1,0 +1,205 @@
+// A grouped math font pickup often discovers that every property has already
+// been installed. Only remember a completed, local lookup. Arbitrary package
+// code keeps using the interpreter, including its first state-changing call.
+final class MathPickupProbe {
+    let depth: Int
+    let conditionDepth: Int
+    private(set) var started = false
+    private(set) var closed = false
+    private(set) var rejected = false
+    private(set) var controls = Set<TeXSymbol>()
+    private var approvedWrite: TeXSymbol?
+
+    init(depth: Int, conditions: Int) {
+        self.depth = depth
+        conditionDepth = conditions
+    }
+
+    func reject() { rejected = true }
+
+    func read(_ symbol: TeXSymbol) {
+        guard !rejected else { return }
+        if case .character = symbol { return }
+        guard case .control(let name) = symbol, name.utf8.count <= 96, !symbol.observesLastPage,
+              name != "section" else { return reject() }
+        controls.insert(symbol)
+        if controls.count > 128 { reject() }
+    }
+
+    func approve(_ symbol: TeXSymbol, global: Bool, depth: Int) {
+        guard !global, depth == self.depth + 1, !closed,
+              case .control(let name) = symbol, name.utf8.count <= 96,
+              name.hasPrefix("MT@") || name.hasPrefix("ifMT@") || name == "%" || name == "#" else {
+            return reject()
+        }
+        approvedWrite = symbol
+    }
+
+    func write(_ symbol: TeXSymbol) {
+        if symbol != approvedWrite { reject() }
+        approvedWrite = nil
+    }
+
+    func primitive(_ name: String, conditions: Int) {
+        switch name {
+        case "begingroup", "endgroup", "chardef", "csname", "def", "edef", "escapechar",
+             "expandafter", "fontdimen", "ifcsname", "iffalse", "ifnum", "iftrue",
+             "ifx", "let", "number", "relax", "string": break
+        case "else", "fi": if conditions <= conditionDepth { reject() }
+        default: reject()
+        }
+    }
+
+    func execute(_ name: String?, at depth: Int) {
+        guard !closed else { return reject() }
+        if !started {
+            guard name == "begingroup", depth == self.depth else { return reject() }
+            started = true
+            return
+        }
+        guard depth == self.depth + 1 else { return reject() }
+        switch name {
+        case "endgroup": closed = true
+        case "chardef", "def", "edef", "escapechar", "let", "relax": break
+        default: reject()
+        }
+    }
+
+    func register(_ register: NumericRegister) {
+        // Only LaTeX's m@ne and z@. Check both values before reuse.
+        switch register {
+        case .count(22), .dimension(.numbered(12)): break
+        default: reject()
+        }
+    }
+
+    func fontParameter(_ number: Int, meaning: TeXMeaning?) {
+        // The quad is immutable. In particular \font and family registers
+        // must not turn into untracked inputs through a fontdimen read.
+        guard number == 6, case .textFont? = meaning else { return reject() }
+    }
+}
+
+struct MathPickupProof {
+    let inMath: Bool
+    let outer: Bool
+    let expansionDepth: Int
+    let conditionDepth: Int
+    let boundaries: Int
+    let inputs: [(TeXSymbol, TeXMeaning?)]
+
+    init?(_ probe: MathPickupProbe, job: EngineJob, boundaries: Int) {
+        guard probe.started, probe.closed, !probe.rejected else { return nil }
+        var values: [(TeXSymbol, TeXMeaning?)] = []
+        var remaining = 2048
+        for key in probe.controls {
+            let value = job.state.definitions[key]
+            if case .macro(let m)? = value {
+                remaining -= m.body.count + m.prefix.count + m.delimiters.count
+                for delimiter in m.delimiters { remaining -= delimiter.count }
+                guard remaining >= 0 else { return nil }
+            }
+            values.append((key, value))
+        }
+        self.inputs = values
+        self.inMath = job.inMathMode
+        self.outer = job.hasDefinedOuterMacro
+        self.expansionDepth = job.expansionDepth
+        self.conditionDepth = probe.conditionDepth
+        self.boundaries = boundaries
+        guard matches(job) else { return nil }
+    }
+
+    // A new macro body or parameter layout invalidates the proof. Compare
+    // shared immutable arrays without materializing a replacement or relying
+    // on a hash. The one-token font@name is freshly defined at every call.
+    private func same(_ old: TeXMeaning?, _ current: TeXMeaning?, for key: TeXSymbol) -> Bool {
+        switch (old, current) {
+        case (nil, nil), (.undefined?, .undefined?): return true
+        case let (.alias(a)?, .alias(b)?): return a == b
+        case let (.textFont(a)?, .textFont(b)?): return a == b
+        case let (.countRegister(a)?, .countRegister(b)?),
+             let (.dimensionRegister(a)?, .dimensionRegister(b)?),
+             let (.characterConstant(a)?, .characterConstant(b)?): return a == b
+        case let (.macro(a)?, .macro(b)?):
+            guard a.isLong == b.isLong, a.isProtected == b.isProtected, !b.isOuter,
+                  b.optionalFirst == nil, b.documentArguments == nil, !b.readsReferenceRecord,
+                  !b.isDocumentCommandWrapper, b.mathVersionProgram == nil,
+                  a.parameterMarkers == b.parameterMarkers,
+                  Self.shared(a.prefix, b.prefix), Self.shared(a.delimiters, b.delimiters) else { return false }
+            if key == .control("font@name") {
+                guard a.body.count == 1, b.body.count == 1 else { return false }
+                let t = b.body[0]
+                return a.body[0].symbol == t.symbol && !t.frozenRelax && !t.protected &&
+                    !t.storedAfterNoexpand && !t.alignmentEnd && t.alignmentRead == 0
+            }
+            if let segments = a.body.segments { return segments === b.body.segments }
+            guard let x = a.body.plain, let y = b.body.plain else { return false }
+            return Self.shared(x, y)
+        default: return false
+        }
+    }
+
+    private static func shared<T>(_ a: [T], _ b: [T]) -> Bool {
+        a.count == b.count && (a.isEmpty || a.withUnsafeBufferPointer { x in
+            b.withUnsafeBufferPointer { y in x.baseAddress == y.baseAddress }
+        })
+    }
+
+    func matches(_ job: EngineJob) -> Bool {
+        guard job.inMathMode == inMath, job.hasDefinedOuterMacro == outer,
+              job.expansionDepth <= expansionDepth, job.conditions.count <= conditionDepth else { return false }
+        return inputs.allSatisfy { same($1, job.state.definitions[$0], for: $0) }
+    }
+}
+
+extension EngineJob {
+    func canObservePickup(_ pickup: [TeXSymbol], depth: Int) -> Bool {
+        // scanArgument suspends the caller's input frames. An enclosing
+        // alignment cannot consume tokens on this deeper stream.
+        state.definitions.pickupProbe == nil && document && pending.isEmpty &&
+            pickup.contains(.control("MT@setupfont")) && !beginningDocument &&
+            state.counts[22] == -1 && (state.numberedDimensions[12] ?? 0) == 0 &&
+            state.globalDefinitions == 0 && state.escapeCharacter == -1 &&
+            conditions.last?.branch != .scanning && dimensionBranchDepth == nil &&
+            depth < 510 && interaction == nil && loader.stack.isEmpty &&
+            assignmentPrefixes.isEmpty && afterAssignmentToken == nil &&
+            !isPackingRunningHead && !isPackingRunningPageMaterial && !isMeasuringNativeColumn &&
+            !isRunningNativeCustomOutput && io.shippingPage == nil && !isPackingStandardOutputLayer &&
+            nfssBodyAcquisition == nil && (tabularCellDepth == nil || tabularCellHasMaterial) &&
+            (primitiveAlignmentEntry?.stream ?? 0) <= inputContext.streamDepth
+    }
+
+    func learnPickup(_ probe: MathPickupProbe, start: Int, selector: TeXToken) {
+        guard events.count - start <= 32,
+              events[start...].allSatisfy({ if case .textBoundary = $0 { return true }; return false }),
+              pickupProofs.count < 64 || pickupProofs[selector.symbol] != nil,
+              let proof = MathPickupProof(probe, job: self, boundaries: events.count - start) else { return }
+        pickupProofs[selector.symbol] = proof
+    }
+
+    func observePickup<T>(_ probe: MathPickupProbe?, _ body: () throws -> T) rethrows -> T {
+        guard let probe else { return try body() }
+        // Changing only the observer must not invalidate conditional jumps.
+        state.setPickupProbe(probe)
+        defer {
+            state.setPickupProbe(nil)
+            // A failed read can leave the callback's group open. Never
+            // restore its observer if error recovery later closes it.
+            if saved.count > probe.depth {
+                for i in probe.depth..<saved.count where saved[i].definitions.pickupProbe === probe {
+                    saved[i].setPickupProbe(nil)
+                }
+            }
+        }
+        return try body()
+    }
+}
+
+private extension TeXState {
+    mutating func setPickupProbe(_ probe: MathPickupProbe?) {
+        let stamp = branchMeanings
+        definitions.pickupProbe = probe
+        branchMeanings = stamp
+    }
+}

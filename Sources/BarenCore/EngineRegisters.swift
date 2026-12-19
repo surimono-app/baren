@@ -74,6 +74,7 @@ extension EngineJob {
     }
 
     func value(of register: NumericRegister) throws -> Int64 {
+        state.definitions.pickupProbe?.register(register)
         switch register {
         case .magnification: return state.magnification
         case .parameter(let name):

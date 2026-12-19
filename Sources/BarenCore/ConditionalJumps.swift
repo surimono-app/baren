@@ -138,6 +138,9 @@ extension EngineJob {
            jump.source === source, start + jump.count < limit {
             try JobDeadline.check()
             try spend()
+            if let probe = state.definitions.pickupProbe {
+                for i in start..<(start + jump.count) { probe.read(frame.token(at: i).symbol) }
+            }
             frame.cursor += jump.count
             point = frame.token(at: frame.cursor - 1).point
             execution.preservePollDistance(afterReading: jump.count)

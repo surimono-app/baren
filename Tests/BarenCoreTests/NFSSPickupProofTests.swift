@@ -1,0 +1,110 @@
+import XCTest
+@testable import BarenCore
+
+final class NFSSPickupProofTests: XCTestCase {
+    private func fixture(_ callback: String, change: String = "", name: String = "MT@setupfont") throws -> EngineJob {
+        let input = #"""
+        \documentclass{probe}\pagestyle{empty}\makeatletter
+        \newcount\cnt \newcount\MT@c \count250=0
+        \font\bigfont=cmr10 at 12pt
+        \font\smallfont=cmr10 at 10pt
+        \def\tick{\global\advance\cnt1\relax}
+        \def\MT@step{}\let\MT@original\MT@step
+        \let\MT@testfont\smallfont\chardef\MT@num=0
+        \begin{document}\parindent=0pt\noindent $x^2$\let\savedpickup\pickup@font
+        \def\\#(name){\#(callback)}
+        \g@addto@macro\pickup@font{\begingroup\\#(name)\endgroup}
+        \def\lineup{\par\noindent {\boldmath $x$} $y$\par}
+        \lineup\lineup\lineup\typeout{PFX:a=\the\cnt}
+        \begingroup \#(change)\relax\lineup\typeout{PFX:b=\the\cnt}
+        \lineup\typeout{PFX:c=\the\cnt}\endgroup
+        \lineup\typeout{PFX:d=\the\cnt}
+        \let\pickup@font\savedpickup
+        \end{document}
+        """#
+        return EngineJob(project: try ProjectInputs(files: [
+            "main.tex": input,
+            "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        ]), fontProfile: .computerModern, engineProfile: .pdfTeX)
+    }
+
+    func testRepeatedLocalSetupUsesFewerStepsWithoutChangingBoundaries() throws {
+        let callback = #"\edef\MT@tmp{\expandafter\string\font@name}\ifnum\fontdimen6\font@name>0 \def\MT@local{ok}\fi"#
+        let observed = try fixture(callback)
+        let ordinary = try fixture(callback, name: "my@setupfont")
+        _ = try observed.run("main.tex")
+        _ = try ordinary.run("main.tex")
+        XCTAssertFalse(observed.pickupProofs.isEmpty)
+        XCTAssertTrue(ordinary.pickupProofs.isEmpty)
+        XCTAssertLessThan(observed.execution.count, ordinary.execution.count)
+        XCTAssertLessThan(observed.expansion.allocated, ordinary.expansion.allocated)
+        XCTAssertEqual(observed.messages, ordinary.messages)
+        func boundaries(_ job: EngineJob) -> [Int] {
+            job.events.indices.filter { if case .textBoundary = job.events[$0] { return true }; return false }
+        }
+        XCTAssertFalse(boundaries(ordinary).isEmpty)
+        XCTAssertEqual(boundaries(observed), boundaries(ordinary))
+        XCTAssertNil(observed.state.definitions.pickupProbe)
+    }
+
+    func testReadDependenciesAndDynamicOperandsDoNotHideAssignments() throws {
+        let examples = [
+            (#"\MT@step"#, #"\def\MT@step{\tick}"#),
+            (#"\MT@step"#, #"\g@addto@macro\MT@step{\tick}"#),
+            (#"\ifcsname MT@new\endcsname\tick\fi"#, #"\def\MT@new{}"#),
+            (#"\ifx\MT@step\MT@original\else\tick\fi"#, #"\def\MT@step{1}"#),
+            (#"\ifnum\MT@num>0 \tick\fi"#, #"\chardef\MT@num=1"#),
+            (#"\ifnum\count250>0 \tick\fi"#, #"\count250=1"#),
+            (#"\ifnum\MT@c>0 \tick\fi"#, #"\MT@c=1"#),
+            (#"\ifnum\fontdimen6\font>700000 \tick\fi"#, #"\bigfont"#),
+            (#"\ifnum\fontdimen6\MT@testfont>700000 \tick\fi"#, #"\let\MT@testfont\bigfont"#),
+            (#"\ifcsname MT@local\endcsname\tick\else\def\MT@local{\relax}\fi"#, #"\let\MT@local\relax"#)
+        ]
+        for (callback, change) in examples {
+            let job = try fixture(callback, change: change)
+            _ = try job.run("main.tex")
+            // g@addto@macro is global even inside the explicit group.
+            let last = change.hasPrefix(#"\g@addto@macro"#) ? 72 : 48
+            XCTAssertEqual(job.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:a=0", "PFX:b=24", "PFX:c=48", "PFX:d=\(last)"], change)
+        }
+    }
+
+    func testNonlocalEffectsAlwaysRun() throws {
+        for callback in [#"\tick"#, #"\aftergroup\tick"#] {
+            let job = try fixture(callback)
+            _ = try job.run("main.tex")
+            XCTAssertTrue(job.pickupProofs.isEmpty, callback)
+            XCTAssertEqual(job.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:a=72", "PFX:b=96", "PFX:c=120", "PFX:d=144"], callback)
+        }
+    }
+
+    func testChangedBranchMarkerInsideSkippedTextIsRechecked() throws {
+        let job = try fixture(#"\iftrue\else\MT@step\fi"#, change: #"\let\MT@step\iftrue"#)
+        XCTAssertThrowsError(try job.run("main.tex")) {
+            XCTAssertTrue(String(describing: $0).lowercased().contains("conditional"), "\($0)")
+        }
+        XCTAssertTrue(job.messages.contains("PFX:a=0"))
+        XCTAssertFalse(job.messages.contains { $0.hasPrefix("PFX:b=") })
+        XCTAssertNil(job.state.definitions.pickupProbe)
+    }
+
+    func testCallerConditionsAndRegisterDefaultsAreProtected() throws {
+        let probe = MathPickupProbe(depth: 1, conditions: 1)
+        probe.primitive("fi", conditions: 1)
+        XCTAssertTrue(probe.rejected)
+        let job = try fixture("")
+        job.document = true
+        job.state.escapeCharacter = -1
+        job.state.counts[22] = -1
+        job.state.numberedDimensions[12] = 0
+        let pickup = [TeXSymbol.control("MT@setupfont")]
+        XCTAssertTrue(job.canObservePickup(pickup, depth: 1))
+        job.state.counts[22] = 0
+        XCTAssertFalse(job.canObservePickup(pickup, depth: 1))
+        job.state.counts[22] = -1
+        job.state.numberedDimensions[12] = 1
+        XCTAssertFalse(job.canObservePickup(pickup, depth: 1))
+    }
+}
