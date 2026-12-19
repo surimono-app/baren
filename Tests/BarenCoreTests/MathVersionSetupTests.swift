@@ -27,6 +27,37 @@ final class MathVersionSetupTests: XCTestCase {
                        Array(repeating: "cmmi10", count: 5))
     }
 
+    func testVerticalBoxRestoresTheOuterMathVersionBeforeItsNextNode() throws {
+        for kind in ["vbox", "vtop"] {
+            let result = try compile(#"""
+            \setbox1=\\#(kind){{\mathversion{bold}\setbox2\hbox{$x$}\checkoperator}
+              \checkoperator\hbox{$1a$}}\checkoperator
+            \noindent X\box1 $2b$\checkoperator
+            """#)
+            XCTAssertEqual(result.document.messages, ["F:cmbx10", "F:cmr10", "F:cmr10", "F:cmr10"], kind)
+            XCTAssertEqual(result.document.pages.flatMap(\.runs).compactMap(\.texFont),
+                           ["cmr10", "cmr10", "cmmi10", "cmr10", "cmmi10"], kind)
+        }
+    }
+
+    func testVerticalTitleRestoresTheVersionEvenWithoutAnInnerFormula() throws {
+        let result = try compile(#"""
+        \mathversion{bold}\setbox0\hbox{$x$}
+        \setbox1=\vbox{{\large\bfseries\mathversion{normal}Title\par}
+          \checkoperator\hbox{$1$}}\checkoperator\noindent\box1
+        """#)
+        XCTAssertEqual(result.document.messages, ["F:cmbx10", "F:cmbx10"])
+        XCTAssertEqual(result.document.pages.flatMap(\.runs).last?.texFont, "cmbx10")
+    }
+
+    func testVerticalRestorationRunsTheCurrentAfterGroupBinding() throws {
+        let result = try compile(#"""
+        \def\glb@settings{\typeout{RESTORE}}
+        \setbox1=\vbox{{\mathversion{bold}}\typeout{NEXT}}\noindent X
+        """#)
+        XCTAssertEqual(result.document.messages, ["RESTORE", "NEXT"])
+    }
+
     func testNestedFormulaInstallsThenRestoresTheMathVersion() throws {
         let result = try compile(#"$a\begingroup\B\checkoperator\hbox{$\checkoperator b$}\checkoperator\endgroup c\checkoperator$"#)
         XCTAssertEqual(result.document.messages, ["F:cmr10", "F:cmbx10", "F:cmbx10", "F:cmr10"])
