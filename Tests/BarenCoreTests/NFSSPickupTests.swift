@@ -585,6 +585,43 @@ final class NFSSPickupTests: XCTestCase {
 
     private let ecSlant = #"\DeclareFontShape{T1}{cmr}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecsl}{}"#
 
+    func testRunningFieldsReselectWarmTimesAndPalatinoFacesInOrder() throws {
+        for (family, declarations, font) in [("ptm", declaredTimes, "ptmr8t"), ("ppl", declaredPalatino, "pplr8t")] {
+            let source = #"""
+            \documentclass{article}\pagestyle{plain}\makeatletter
+            \#(declarations)
+            \newcount\serial
+            \def\report#1{\typeout{PU:#1/\thepage/\the\serial/\f@size}}
+            \def\@oddhead{\fontsize{9}{11}\selectfont\report{H}H\hfil}
+            \def\@oddfoot{\report{G}\hfil G}
+            \begin{document}
+            {\fontsize{9}{11}\selectfont}%
+            \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+              \report{\expandafter\fontname\font@name}\endgroup}
+            \noindent A\newpage\noindent B\par\end{document}
+            """#
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: engine)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [
+                    "PU:\(font)/1/1/10", "PU:\(font)/1/2/10", "PU:\(font) at 9.0pt/1/3/9", "PU:H/1/3/9", "PU:G/1/3/10",
+                    "PU:\(font)/2/4/10", "PU:\(font)/2/5/10", "PU:\(font) at 9.0pt/2/6/9", "PU:H/2/6/9", "PU:G/2/6/10"
+                ])
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.filter { $0.text == "H" }.map(\.sizeSP), [589_824, 589_824])
+                XCTAssertEqual(runs.filter { $0.text == "G" }.map(\.sizeSP), [655_360, 655_360])
+                XCTAssertTrue(runs.allSatisfy { $0.texFont == font })
+                let warm = #"{\fontsize{9}{11}\selectfont}"#
+                for change in ["", warm + #"\global\expandafter\let\csname T1/\#(family)/m/n/9\endcsname\relax"#] {
+                    let changed = source.replacingOccurrences(of: warm, with: change)
+                    XCTAssertThrowsError(try compile(changed, engineProfile: engine)) {
+                        let familyName = family == "ptm" ? "Times" : "Palatino"
+                        XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1 \(familyName) pickup context"), "\($0)")
+                    }
+                }
+            }
+        }
+    }
+
     func testLiveRunningFieldsReselectOnlyProvenECRomanFonts() throws {
         func input(_ before: String) -> String {
             #"""
