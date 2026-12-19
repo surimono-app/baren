@@ -228,12 +228,13 @@ extension EngineJob {
                                    declarations: [String]) throws {
         let probe: MathPickupProbe?
         if canObservePickup(pickup, depth: depth) {
-            if let proof = pickupProofs[selector.symbol], proof.matches(self),
+            if let proof = pickupProofs[selector.symbol], let checks = proof.checksNeeded(self),
                state.nativeNFSSFontCaches.contains(selector.symbol),
                try scopedFontPickup() == pickup,
                standardOutputMacroSymbols(getMeaning(controlToken("font@name"))) == [selector.symbol] {
                 try JobDeadline.check()
-                try spend(proof.inputs.count + proof.boundaries)
+                try spend(max(1, checks + proof.boundaries))
+                state.rememberCheckedPickup(proof.common)
                 for _ in 0..<proof.boundaries { emit(.textBoundary) }
                 return
             }

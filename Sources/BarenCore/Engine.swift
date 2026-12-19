@@ -220,6 +220,7 @@ final class EngineJob {
     var normalRunningFrenchSpacing = false
     var mathFonts = MathFontState()
     var pickupProofs: [TeXSymbol: MathPickupProof] = [:]
+    var lastPickupInputs: MathPickupInputs?
     var temporaryAlphabetStarts: [String: Int] = [:]
     var classHeadPrograms: [([TeXToken], [TeXToken])] = []
     var liveRunningPageStyleCount = 0

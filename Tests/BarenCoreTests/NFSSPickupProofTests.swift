@@ -90,6 +90,73 @@ final class NFSSPickupProofTests: XCTestCase {
         XCTAssertNil(job.state.definitions.pickupProbe)
     }
 
+    func testCheckedDefinitionsFollowTableCopiesAndMissingKeys() {
+        var table = TeXDefinitions()
+        let key = TeXSymbol.control("MT@config")
+        let missing = TeXSymbol.control("MT@missing")
+        table[key] = .countRegister(3)
+        let inputs = MathPickupInputs([(key, table[key]), (missing, nil)])
+        table.checkedPickupInputs = inputs
+        let saved = table
+
+        table[.control("unrelated")] = .characterConstant(0)
+        XCTAssertTrue(table.checkedPickupInputs === inputs)
+        table[key] = .countRegister(4)
+        XCTAssertNil(table.checkedPickupInputs)
+        XCTAssertFalse(inputs.matches(table))
+        XCTAssertTrue(saved.checkedPickupInputs === inputs)
+
+        table = saved
+        table[missing] = .undefined
+        XCTAssertNil(table.checkedPickupInputs)
+        XCTAssertFalse(inputs.matches(table))
+        table = saved
+        table.removeValue(forKey: key)
+        XCTAssertFalse(inputs.matches(table))
+        var defaults = TeXDefinitions()
+        defaults[missing] = .characterConstant(1)
+        table = saved
+        table.fillMissing(from: defaults)
+        XCTAssertFalse(inputs.matches(table))
+    }
+
+    func testSharingSavesOnlyCommonLookupsAndRetainsSelectorChecks() throws {
+        let job = try fixture("")
+        let key = TeXSymbol.control("MT@shared")
+        let selector = TeXSymbol.control("T1/cmr/m/n/10")
+        let probe = MathPickupProbe(depth: 0, conditions: 0)
+        probe.execute("begingroup", at: 0)
+        probe.read(key)
+        probe.read(selector)
+        probe.execute("endgroup", at: 1)
+        let proof = try XCTUnwrap(MathPickupProof(probe, job: job, boundaries: 0))
+        XCTAssertEqual(proof.checksNeeded(job), 2)
+        job.state.rememberCheckedPickup(proof.common)
+        XCTAssertEqual(proof.checksNeeded(job), 1)
+        job.state.definitions[selector] = .characterConstant(0)
+        XCTAssertNil(proof.checksNeeded(job))
+        job.state.definitions[selector] = nil
+        XCTAssertEqual(proof.checksNeeded(job), 1)
+        job.state.definitions[key] = .characterConstant(1)
+        XCTAssertNil(proof.checksNeeded(job))
+    }
+
+    func testWarmSelectorsShareOnlyVerifiedDefinitions() throws {
+        let job = try fixture(#"\MT@step"#)
+        _ = try job.run("main.tex")
+        let checked = Set(job.pickupProofs.values.map { ObjectIdentifier($0.common) })
+        XCTAssertFalse(checked.isEmpty)
+        XCTAssertLessThan(checked.count, job.pickupProofs.count)
+    }
+
+    func testGlobalWritesDuringOneSelectorReachLaterSelectors() throws {
+        let job = try fixture(#"\ifnum\MT@num>0 \tick\fi\MT@step"#,
+                              change: #"\def\MT@step{\global\chardef\MT@num=1\global\let\MT@step\relax}"#)
+        _ = try job.run("main.tex")
+        XCTAssertEqual(job.messages.filter { $0.hasPrefix("PFX:") },
+                       ["PFX:a=0", "PFX:b=23", "PFX:c=47", "PFX:d=71"])
+    }
+
     func testCallerConditionsAndRegisterDefaultsAreProtected() throws {
         let probe = MathPickupProbe(depth: 1, conditions: 1)
         probe.primitive("fi", conditions: 1)
