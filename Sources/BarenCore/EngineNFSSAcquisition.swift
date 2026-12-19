@@ -1042,8 +1042,12 @@ extension EngineJob {
         case .ec(.roman)?:
             guard isPackingRunningPageMaterial else { return false }
         case .times(.ptmr8t)?, .palatino(.pplr8t)?:
-            guard !isPackingRunningPageMaterial, standardOutputPageContext?.executingFontPickup == true,
-                  !isMeasuringNativeColumn else { return false }
+            // Live headers and footers pack in their own measurement
+            // frame. The separate empty-page reset must stay outside it.
+            guard isPackingRunningPageMaterial ||
+                (standardOutputPageContext?.executingFontPickup == true && !isMeasuringNativeColumn) else {
+                return false
+            }
         default: return false
         }
         guard io.shippingPage != nil, !isPackingRunningHead,
