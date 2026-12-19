@@ -136,7 +136,7 @@ extension EngineJob {
         guard let name = symbol.name else { return true }
         if name == "DeclareFixedFont" { return !(engineProfile.isJapanese && pageProfileActive) }
         if ["jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis", "kansuji"].contains(name), engineProfile.isJapanese { return true }
-        if ["pdftexrevision", "pdfstrcmp", "pdfmatch", "pdflastmatch"].contains(name), engineProfile.usesPDFTeXPrimitives { return true }
+        if ["pdftexrevision", "pdftexbanner", "pdfstrcmp", "pdfmatch", "pdflastmatch"].contains(name), engineProfile.usesPDFTeXPrimitives { return true }
         if ["ptexrevision", "uptexrevision"].contains(name), engineProfile == .pTeX { return true }
         return Self.suppressedExpandableNames.contains(name) || name == "unless" || conditionalCode(name) != nil
             || !(isBuiltin(name) || engineProfile.hasJapanesePrimitive(name) || ["hyphenchar", "skewchar"].contains(name) || Self.glueParameterNames.contains(name)

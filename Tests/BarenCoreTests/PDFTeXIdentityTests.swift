@@ -29,6 +29,32 @@ final class PDFTeXIdentityTests: XCTestCase {
         }
     }
 
+    func testBannerExpansionAndRetokenizationMatchTheFormat() throws {
+        // Captured with latex and pdflatex in the pinned TeX Live profile.
+        let banner = "This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) kpathsea version 6.4.0/dev"
+        let source = #"""
+        \let\B\pdftexbanner
+        \edef\versiontext{\B}
+        \typeout{\versiontext}
+        \typeout{\meaning\B}
+        {\def\pdftexbanner{Other}\typeout{\pdftexbanner}\typeout{\B}}
+        \typeout{\ifpdfprimitive\pdftexbanner Y\else N\fi/\ifpdfprimitive\B Y\else N\fi}
+        \def\first#1#2\relax{\ifcat#1a\bad\else\typeout{other}\fi}
+        \expandafter\first\pdftexbanner\relax
+        \def\splitword#1 #2\relax{\typeout{[#1]}}
+        \expandafter\splitword\pdftexbanner\relax
+        \def\publisher#1{\scantokens{\makeatletter\striphead#1\relax}}
+        \def\striphead This is #1\relax{\gdef\publishername{#1}}
+        \expandafter\publisher\expandafter{\pdftexbanner}
+        \typeout{\publishername}
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+            XCTAssertEqual(try messages(source, profile),
+                           [banner, #"\pdftexbanner"#, "Other", banner, "Y/N", "other", "[This]",
+                            String(banner.dropFirst("This is ".count))])
+        }
+    }
+
     func testNumericOperandAndExpandableRevisionAreDistinct() throws {
         let source = #"""
         \ifdefined\pdftexversion\else\bad\fi
@@ -47,6 +73,7 @@ final class PDFTeXIdentityTests: XCTestCase {
         for profile in [BarenEngineProfile.pTeX, .upTeX] {
             XCTAssertEqual(try messages(#"""
             \ifdefined\pdftexversion\bad\fi
+            \ifdefined\pdftexbanner\bad\fi
             \ifcsname pdftexrevision\endcsname\bad\fi
             \typeout{OTHER}
             """#, profile), ["OTHER"])
