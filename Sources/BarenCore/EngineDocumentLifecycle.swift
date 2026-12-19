@@ -38,7 +38,11 @@ extension EngineJob {
         // and before backend loading. The compact built-in Baren class keeps
         // the preamble's physical font as part of its separate input contract.
         let backend = controlToken("@expl@sys@load@backend@@")
-        var initialization = [backend, controlToken("baren@begindocument")]
+        // ltfiles.dtx records the actual class penalty here. A later
+        // heading temporarily sets \clubpenalty to 10000 and restores
+        // this register on the second paragraph.
+        var initialization = [backend, controlToken("@clubpenalty"), controlToken("clubpenalty"),
+                              controlToken("baren@begindocument")]
         // The real backend contributes the dvips header to shipout/firstpage.
         if usesHDvipsPackage { pageProbe?.startDVIBoxTracking() }
         // Wrapping either kernel filename macro also makes the automatic

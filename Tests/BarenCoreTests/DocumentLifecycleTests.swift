@@ -20,6 +20,63 @@ final class DocumentLifecycleTests: XCTestCase {
                        cases[name + ".tex"]?["trace"] as? [String], name)
     }
 
+    func testDocumentSavesTheClubPenaltyForParagraphsAfterAHeading() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // latex snapshots the preamble after /before but before the
+        // regular hook. The second paragraph restores that snapshot.
+        let cases = [
+            (217, "", 217, 217),
+            (10000, "", 10000, 10000),
+            (10000, #"\AddToHook{begindocument/before}{\clubpenalty=655\relax}"#, 655, 655),
+            (10000, #"\AtBeginDocument{\clubpenalty=444\relax}"#, 10000, 444)
+        ]
+        for (initial, hook, saved, active) in cases {
+            let source = #"""
+            \documentclass{article}\makeatletter\pagestyle{empty}
+            \clubpenalty=\#(initial) \textheight=62pt
+            \def\report#1{\typeout{PFX:#1:\the\@clubpenalty/\the\clubpenalty}}
+            \report{PRE}\#(hook)
+            \AddToHook{begindocument/end}{\report{END}}
+            \begin{document}\report{BEGIN}
+            \section{Summary}
+            One.\report{1}\par
+            Two.\report{2}\par
+            Three.\report{3} Third\\fourth\\fifth\\sixth\\seventh\\eighth.\par
+            \report{AFTER}
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            let doc = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .dvi).document
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:PRE:150/\(initial)", "PFX:END:\(saved)/\(active)", "PFX:BEGIN:\(saved)/\(active)",
+                "PFX:1:\(saved)/10000", "PFX:2:\(saved)/\(saved)", "PFX:3:\(saved)/\(saved)",
+                "PFX:AFTER:\(saved)/\(saved)"
+            ])
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(doc.pages.count, saved == 10000 ? 3 : 2)
+            XCTAssertEqual(page.runs.map(\.text).joined(), saved == 10000
+                           ? "1SummaryOne.Two." : "1SummaryOne.Two.Three.Third")
+        }
+    }
+
+    func testDocumentClubRegisterExistsForBuiltInAndExternalClasses() throws {
+        for name in ["baren", "probe"] {
+            let source = #"""
+            \documentclass{\#(name)}\makeatletter
+            \clubpenalty=431\relax\begin{document}
+            \typeout{PFX:\the\@clubpenalty}X
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: [
+                "main.tex": source, "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+            ], fontProfile: .computerModern)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:431"])
+        }
+    }
+
     func testEntryWrappersAndHooksUseOriginalOrder() throws { try compare("wrapper-order") }
     func testEntryAppendCanEmitMaterialBeforeTheBody() throws { try compare("wrapper-material") }
     func testEntryAliasAndLocalRedefinitionRetainTheirMeanings() throws { try compare("saved-entry") }
