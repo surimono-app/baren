@@ -863,7 +863,8 @@ extension EngineJob {
                 && frames.contains { $0.completesDocumentHook == .begin && $0.cursor > 0 }
             let outputReset = try standardOutputPageContext?.executingFontPickup == true
                 && scopedFontPickup() != nil
-            guard body || beginHook || outputReset, !isPackingRunningPageMaterial,
+            let fields = try isPackingRunningPageMaterial && scopedFontPickup() != nil
+            guard body || beginHook || outputReset || fields,
                   fontProfile == .computerModern, !engineProfile.isJapanese else {
                 throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
             }
@@ -875,7 +876,8 @@ extension EngineJob {
         let unchanged = try hasUnchangedBodyFontLoader()
         if isPackingRunningPageMaterial {
             guard unchanged else { throw fail("A changed NFSS loader in live running material is unsupported") }
-            try checkOmittedBodyFontHelpers(["pickup@font", "curr@fontshape", "@forced@seriesfalse", "define@newfont", "split@name"])
+            if !changedPickup { try checkOmittedBodyFontHelpers(["pickup@font"]) }
+            try checkOmittedBodyFontHelpers(["curr@fontshape", "@forced@seriesfalse", "define@newfont", "split@name"])
         }
         if state.font.deferredBodySeries != nil {
             try beginBodySeriesAdjustment()

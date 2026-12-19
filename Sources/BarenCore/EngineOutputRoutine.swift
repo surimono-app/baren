@@ -159,6 +159,7 @@ struct StandardOutputTransition {
     var usesLiveEmptyFields = false
     enum HeadOnlyStyle { case compact, program(Int) }
     var headOnlyStyle: HeadOnlyStyle? = nil
+    var runningFontPickup: [TeXSymbol]? = nil
     var runningFieldReset: RunningFieldReset? = nil
     var runningParagraphTarget: RunningParagraphProgram? = nil
     var styleOverride: (style: PageStyle, command: String, resetsTopSkip: Bool)? = nil

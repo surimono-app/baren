@@ -809,11 +809,16 @@ extension EngineJob {
         return tokens.finished()
     }
 
+    enum StandardOutputFontUse {
+        case probe, runningFields, pageReset
+    }
+
     // Validation can also run while probing material. Only the actual page
     // reset may commit a selector returned by this function.
     @discardableResult
-    func validateStandardOutputFonts(forPageReset: Bool = false,
+    func validateStandardOutputFonts(_ use: StandardOutputFontUse = .probe,
                                      runningParagraphTarget: RunningParagraphProgram? = nil) throws -> String? {
+        let forPageReset = use == .pageReset
         for name in ["selectfont", "normalfont", "fontsize", "fontencoding", "UseHook"] {
             try requireStandardOutputFontControl(name)
             guard getMeaning(controlToken(name + " ")) == nil else {
@@ -834,9 +839,14 @@ extension EngineJob {
         // format supplies a concrete NFSS extraction implementation.
         let japaneseLookup = try size.japanese
             && !hasKernelMeaning(controlToken("get@external@font"), named: "get@external@font")
-        let livePickup = try forPageReset && standardOutputPageContext?.transition.standardFontLocalHookStyle == .empty
-            && scopedFontPickup() != nil
-        if !livePickup {
+        let packedPickup = forPageReset ? standardOutputPageContext?.transition.runningFontPickup : nil
+        let livePickup = try scopedFontPickup()
+        if let packedPickup, livePickup != packedPickup {
+            throw fail("The running-page pickup changed before shipout")
+        }
+        let executesPickup = use == .runningFields || packedPickup != nil ||
+            (forPageReset && standardOutputPageContext?.transition.standardFontLocalHookStyle == .empty)
+        if livePickup == nil || !executesPickup {
             try requireUnchangedOmittedFontControl("pickup@font")
         }
         for name in ["curr@fontshape", "@forced@seriesfalse", "extract@font",

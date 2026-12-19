@@ -123,6 +123,7 @@ struct RunningPageStyle {
         transition.standardFontLocalHookStyle = ink == nil ? reset : nil
         transition.usesLiveEmptyFields = isRegularEmpty
         transition.headOnlyStyle = headOnlyStyle
+        transition.runningFontPickup = packed?.fontPickup
         transition.runningFieldReset = resolved == .headings ? packed?.fieldReset : nil
         transition.runningParagraphTarget = resolved == .headings ? packed?.paragraphTarget : nil
         transition.styleOverride = overrideHead(twoColumns: twoColumns) == nil ? next.command : nil

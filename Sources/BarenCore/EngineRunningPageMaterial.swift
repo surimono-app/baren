@@ -13,6 +13,7 @@ struct RunningFieldReset: Sendable {
 // Keep the two fields separate: the physical body and its deferred operations
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
+    var fontPickup: [TeXSymbol]? = nil
     var fieldReset: RunningFieldReset? = nil
     var paragraphTarget: RunningParagraphProgram? = nil
     let header: BarenPage
@@ -202,7 +203,7 @@ extension EngineJob {
         let paragraphTarget = try hookRegistry["selectfont"].flatMap {
             try runningParagraphProgram($0)
         }
-        try validateStandardOutputFonts(runningParagraphTarget: paragraphTarget)
+        try validateStandardOutputFonts(.runningFields, runningParagraphTarget: paragraphTarget)
         guard standardOutputRelax("@typeset@protect") else {
             throw fail("Suppressed font resets in live running material are unsupported")
         }
@@ -272,7 +273,9 @@ extension EngineJob {
         let packing = RunningPagePacking(baselineRegister: baseline, replayParagraph: replayParagraph,
                                          colored: colored, paragraphTarget: paragraphTarget?.name)
         let resetNames = packing.resetTargets.sorted()
-        let resetMeanings = resetNames.map { getMeaning(controlToken($0)) }
+        let pickup = try scopedFontPickup()
+        let originalReset = resetNames.map { getMeaning(controlToken($0)) }
+        var resetMeanings = originalReset
         func requireUnchangedFields() throws {
             for (name, meaning) in zip(fieldNames, fieldMeanings) {
                 let token = controlToken(name)
@@ -280,7 +283,7 @@ extension EngineJob {
                     throw fail("A running-field definition changed during physical page packaging")
                 }
             }
-            guard packing.resetAssignment == nil else {
+            guard packing.resetAssignment == nil, try scopedFontPickup() == pickup else {
                 throw fail("A running-page reset helper changed during physical page packaging")
             }
             for (name, meaning) in zip(resetNames, resetMeanings) {
@@ -289,7 +292,7 @@ extension EngineJob {
                     throw fail("A running-page reset helper changed during physical page packaging")
                 }
             }
-            try validateStandardOutputFonts(runningParagraphTarget: paragraphTarget)
+            try validateStandardOutputFonts(.runningFields, runningParagraphTarget: paragraphTarget)
         }
         let scopeDepth = saved.count
         let persistent = saved[scopeDepth - 1]
@@ -326,6 +329,31 @@ extension EngineJob {
             emittedFontHyphenation = oldEmittedHyphenation
         }
 
+        // The two running fields share one frame. A live pickup must run
+        // exactly once per selector, before either field inspects its state.
+        if pickup != nil {
+            guard paragraphTarget == nil, try hasSupportedStandardOutputSpaceFactors(),
+                  try hasKernelMeaning(controlToken("reset@font"), named: "reset@font") else {
+                throw fail("Unsupported update during running-page NFSS pickup")
+            }
+            beginGroup(.semiSimple, semi: true)
+            var commands = ["let", "protect", "noexpand"]
+            if replayParagraph {
+                commands += ["language", "document@default@language", "@resetactivechars", "let", "@@if@newlist",
+                             "if@newlist", "@newlistfalse"]
+            }
+            commands += ["@arrayparboxrestore", "let", "\\", "@normalcr", "let", "protect", "relax",
+                         "reset@font", "normalsize", "normalsfcodes", "let", "label", "@gobble",
+                         "let", "index", "@gobble", "let", "glossary", "@gobble"]
+            try scanArgument(commands.map { controlToken($0) }) {
+                try scanStandardOutputActions(allowParagraphReset: true, localFontReset: true) { try execute($0) }
+            }
+            guard saved.count == scopeDepth + 1, state.globalDefinitions == 0, afterAssignmentToken == nil,
+                  assignmentPrefixes.isEmpty else { throw fail("Unbalanced running-page NFSS pickup") }
+            resetMeanings = resetNames.map { getMeaning(controlToken($0)) }
+            try requireUnchangedFields()
+        }
+        let fieldDepth = saved.count
         func capture(_ tokens: [TeXToken], footer: Bool = false) throws -> StoredHorizontalBox {
             guard (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
                   (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true),
@@ -346,22 +374,24 @@ extension EngineJob {
             // Establish the color scope before any NFSS helper can open
             // a transient group at the same depth.
             var reset: [TeXToken] = colored ? [open] : []
-            if replayParagraph {
-                // Model the list flag locally in each field. The physical
-                // reset still owns its sole global save and restoration.
-                reset += controls(["let", "protect", "noexpand", "language", "document@default@language",
-                    "@resetactivechars", "let", "@@if@newlist", "if@newlist", "@newlistfalse",
-                    "@arrayparboxrestore", "let", "\\", "@normalcr"])
+            if pickup == nil {
+                if replayParagraph {
+                    // Model the list flag locally in each field. The physical
+                    // reset still owns its sole global save and restoration.
+                    reset += controls(["let", "protect", "noexpand", "language", "document@default@language",
+                        "@resetactivechars", "let", "@@if@newlist", "if@newlist", "@newlistfalse",
+                        "@arrayparboxrestore", "let", "\\", "@normalcr"])
+                }
+                // The font hook observes the paragraph box reset and can change
+                // resulting lengths. Both fields inherit that local result.
+                if paragraphTarget != nil {
+                    reset += controls(["let", "protect", "noexpand", "@parboxrestore"])
+                }
+                reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
+                    "let", "index", "@gobble", "let", "glossary", "@gobble",
+                    "normalfont", "normalsize", "normalsfcodes"])
+                if !replayParagraph && paragraphTarget == nil { reset += controls(["@parboxrestore"]) }
             }
-            // The font hook observes the paragraph box reset and can change
-            // resulting lengths. Both fields inherit that local result.
-            if paragraphTarget != nil {
-                reset += controls(["let", "protect", "noexpand", "@parboxrestore"])
-            }
-            reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
-                "let", "index", "@gobble", "let", "glossary", "@gobble",
-                "normalfont", "normalsize", "normalsfcodes"])
-            if !replayParagraph && paragraphTarget == nil { reset += controls(["@parboxrestore"]) }
             reset += controls(["normalcolor", "lineskip"])
             reset += symbolList("0pt", source) + controls(["lineskiplimit"])
             reset += symbolList("0pt", source) + controls(["baselineskip"])
@@ -377,7 +407,7 @@ extension EngineJob {
             let end = colored ? [close, close, close] : [close, close]
             try push([open] + reset + inner + tokens + end)
             let box = try captureHorizontalBox(kind: .adjustedHBox, at: source)
-            guard saved.count == scopeDepth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
+            guard saved.count == fieldDepth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
                 throw fail("Unbalanced groups or pending assignments in live running material")
             }
             return box
@@ -395,6 +425,14 @@ extension EngineJob {
         header.depth = 0
         let footer = try capture([controlToken(even ? "@evenfoot" : "@oddfoot")], footer: true)
         try requireUnchangedFields()
+        if pickup != nil {
+            guard afterGroupTokens[saved.count]?.isEmpty != false else {
+                throw fail("Aftergroup at the running-page NFSS boundary is unsupported")
+            }
+            try endGroup(semi: true)
+            resetMeanings = originalReset
+            try requireUnchangedFields()
+        }
         guard let layout = pageProbe, saved.count == scopeDepth else {
             throw fail("Missing live running-page material")
         }
@@ -484,7 +522,7 @@ extension EngineJob {
         }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
-        return RunningPageMaterial(fieldReset: fieldReset, paragraphTarget: paragraphTarget,
+        return RunningPageMaterial(fontPickup: pickup, fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
             headerWrites: headerWrites, footerWrites: footerWrites, globalBoxes: globalBoxes,
             spacingUpdates: spacingUpdates)
