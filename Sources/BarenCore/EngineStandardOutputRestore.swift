@@ -39,13 +39,10 @@ extension EngineJob {
            ["tolerance", "emergencystretch", "relax"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }) {
             return .stretch
         }
-        if engineProfile.isJapanese,
-           symbols == (try Self.standardOutputFontSymbols(#"\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@"#)),
-           ["tolerance", "hbadness", "hfuzz", "vfuzz"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
-           case .dimensionRegister(11)? = getMeaning(controlToken("p@")), state.dimensions["p@"] == 65536 {
-            return .fuzz
-        }
-        return nil
+        guard ["tolerance", "hbadness", "hfuzz", "vfuzz"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+              case .dimensionRegister(11)? = getMeaning(controlToken("p@")),
+              state.dimensions["p@"] == 65536 else { return nil }
+        return RunningSloppyReset.literalFuzz(symbols)
     }
 
     func hasStandardOutputResetMeaning(_ name: String) throws -> Bool {

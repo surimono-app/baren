@@ -119,6 +119,29 @@ private struct StandardOutputFontTokens {
     }
 }
 
+extension RunningSloppyReset {
+    // The live field interpreter still executes the assignments. Record
+    // the values so a different reset cannot validate an already packed box.
+    static func literalFuzz(_ symbols: [TeXSymbol]) -> Self? {
+        var input = StandardOutputFontTokens(symbols: symbols)
+        func threshold(_ name: String) -> Int? {
+            guard input.take(.control(name)), let digits = input.decimal(),
+                  let value = Int(digits), value <= 10_000 else { return nil }
+            return value
+        }
+        func length(_ name: String) -> Int64? {
+            guard input.take(.control(name)), let number = input.decimal(),
+                  input.take(.control("p@")), let sp = texDimension(number + "pt"),
+                  sp <= 1_073_741_823 else { return nil }
+            return sp
+        }
+        guard let tolerance = threshold("tolerance"), let badness = threshold("hbadness"),
+              let horizontal = length("hfuzz"), let vertical = length("vfuzz"),
+              input.finished() else { return nil }
+        return .fuzz(tolerance: tolerance, badness: badness, horizontalSP: horizontal, verticalSP: vertical)
+    }
+}
+
 extension EngineJob {
     private static let standardOutputDefaultNames = [
         "encodingdefault", "familydefault", "seriesdefault", "shapedefault"

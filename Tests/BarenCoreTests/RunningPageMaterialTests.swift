@@ -494,6 +494,47 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testRunningFieldsObserveLiteralSloppyAssignmentsInTheirOwnGroup() throws {
+        let source = splitFields + #"\makeatletter"# + equationReset + #"""
+        \def\sloppy{\tolerance9999\hbadness4000\hfuzz1\p@ \vfuzz1\p@}
+        \def\observe{\the\tolerance/\the\hbadness/\number\hfuzz/\number\vfuzz}
+        \def\ps@opening{\ps@empty\def\@oddhead{\observe\hfil}\def\@oddfoot{\hfil\observe}}
+        \begin{document}
+        \tolerance237 \hbadness713 \hfuzz.25pt \vfuzz.75pt
+        \thispagestyle{opening}\noindent A\clearpage
+        \typeout{BODY=\observe}\noindent B\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(fieldText(doc, "header"), ["9999/4000/65536/65536", "H2"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["9999/4000/65536/65536", "F2"])
+        XCTAssertTrue(doc.messages.contains("BODY=237/713/16384/49152"))
+        let rebound = source.replacingOccurrences(of: #"\def\@oddhead{\observe"#,
+            with: #"\def\@oddhead{\gdef\sloppy{\tolerance9999\hbadness4000\hfuzz2\p@ \vfuzz1\p@}\observe"#)
+        XCTAssertThrowsError(try compile(rebound)) {
+            XCTAssertTrue(String(describing: $0).contains("running-page reset helper changed"), "\($0)")
+        }
+        for bad in [#"\vfuzz1\p@ X"#, #"\vfuzz1\p@ \global\hbadness77"#, #"\vfuzz\hfuzz"#] {
+            XCTAssertThrowsError(try compile(source.replacingOccurrences(of: #"\vfuzz1\p@"#, with: bad)), bad)
+        }
+    }
+
+    func testSloppyResetIdentityIncludesEachLiteralValue() throws {
+        let original = #"\tolerance899\hbadness7600\hfuzz1.125\p@ \vfuzz.375\p@"#
+        func reset(_ text: String) throws -> RunningSloppyReset? {
+            RunningSloppyReset.literalFuzz(try EngineJob.standardOutputFontSymbols(text))
+        }
+        let expected = try XCTUnwrap(reset(original))
+        XCTAssertEqual(expected, .fuzz(tolerance: 899, badness: 7600, horizontalSP: 73728, verticalSP: 24576))
+        for number in ["899", "7600", "1.125", ".375"] {
+            let changed = try XCTUnwrap(reset(original.replacingOccurrences(of: number, with: "2")))
+            XCTAssertNotEqual(changed, expected, number)
+        }
+        XCTAssertNotNil(try reset(original.replacingOccurrences(of: "899", with: "10000")))
+        for bad in ["899.5", "10001", "99999999999999999999", #"\count0"#] {
+            XCTAssertNil(try reset(original.replacingOccurrences(of: "899", with: bad)), bad)
+        }
+    }
+
     func testJapanesePhysicalFieldsObserveLocalEquationAndToleranceReset() throws {
         let body = #"""
         \def\tag{X}\tolerance237 \hbadness713
@@ -511,6 +552,11 @@ final class RunningPageMaterialTests: XCTestCase {
             XCTAssertEqual(fieldText(doc, "header"), expected)
             XCTAssertEqual(fieldText(doc, "footer"), expected)
             XCTAssertTrue(doc.messages.contains("BODY=X237/713"))
+            let other = equationReset + #"\def\sloppy{\tolerance899\hbadness4000\hfuzz1\p@ \vfuzz.25\p@}"#
+            let changed = try japaneseColumns(body, preamble: other, engine: engine)
+            XCTAssertEqual(fieldText(changed, "header"), Array(repeating: "T899/4000/1.0pt", count: 2))
+            XCTAssertEqual(fieldText(changed, "footer"), Array(repeating: "T899/4000/1.0pt", count: 2))
+            XCTAssertTrue(changed.messages.contains("BODY=X237/713"))
         }
     }
 
