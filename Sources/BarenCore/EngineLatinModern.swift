@@ -237,26 +237,33 @@ extension EngineJob {
         installMathSizes(sizes, for: request)
     }
 
-    func updateGlobalMathFontSettings() throws {
-        // NFSS's restoration macro temporarily changes f@size without
-        // selecting a text font. Its math size follows that macro, not the
-        // still-selected font of the enclosing hbox.
-        let requested = try sizeDimension([controlToken("f@size")])
+    // The restoration macro can request a new math size while retaining
+    // the current text font. Limit the temporary size to family resolution:
+    // pickup@font reads the real current font and its physical parameters.
+    private func resolveMathSettings(_ requested: Int64) throws
+        -> (parameters: MathParameters, size: Int64, pickup: [TeXSymbol]?) {
         let oldFont = state.font
         let oldSize = state.dimensions["fontsize"]
         defer { state.font = oldFont; state.dimensions["fontsize"] = oldSize }
         state.font.selectedRequestSP = requested
-        state.dimensions["fontsize"] = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
+        let size = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
+        state.dimensions["fontsize"] = size
         try prepareMathSizes(requested)
+        guard !mathFonts.executingPickup else { throw fail("Recursive NFSS math pickup is unsupported") }
+        try activateMathVersion()
+        let pickup = try scopedFontPickup()
+        try checkOmittedBodyFontHelpers(pickup == nil ? ["pickup@font", "define@newfont"] : ["define@newfont"])
+        return try (currentMathFontParameters(settingFamilies: true), size, pickup)
+    }
+
+    func updateGlobalMathFontSettings() throws {
+        let requested = try sizeDimension([controlToken("f@size")])
         // Resolve against the requested version. On failure keep the markers
         // of the last installation; the TeX version request itself is not undone.
-        guard !mathFonts.executingPickup else { throw fail("Recursive NFSS math pickup is unsupported") }
         let previous = mathFonts.installed
         do {
-            try activateMathVersion()
-            let pickup = try scopedFontPickup()
-            try checkOmittedBodyFontHelpers(pickup == nil ? ["pickup@font", "define@newfont"] : ["define@newfont"])
-            try recordMathFontSettings(currentMathFontParameters(settingFamilies: true), pickup: pickup)
+            let settings = try resolveMathSettings(requested)
+            try recordMathFontSettings(settings.parameters, at: settings.size, pickup: settings.pickup)
         } catch {
             mathFonts.installed = previous
             throw error
@@ -270,8 +277,9 @@ extension EngineJob {
         try push([the, hook])
     }
 
-    func recordMathFontSettings(_ parameters: MathParameters, pickup: [TeXSymbol]? = nil) throws {
-        let size = state.dimensions["fontsize", default: 655360]
+    func recordMathFontSettings(_ parameters: MathParameters, at mathSize: Int64? = nil,
+                                pickup: [TeXSymbol]? = nil) throws {
+        let size = mathSize ?? state.dimensions["fontsize", default: 655360]
         // An unresolved compact family must leave the installed registers
         // and any local overrides intact, including in saved scopes.
         let layout = MathLayout(baseSize: size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
