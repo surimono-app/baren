@@ -477,7 +477,16 @@ test('hdvips uses final byte names, sheet coordinates and separate fragment ids'
   const meta = {titleHex:'feff6e2f', subjectHex:'', authorHex:'41284229', keywordsHex:'feffd83dde80'};
   attributed.rules[0].dviHyperref.documentInfo = meta;
   assert.match(await prerenderHTML(wrapped([attributed])), /data-baren-hdvips-docinfo="hex:feff6e2f\/\/41284229\/feffd83dde80"/);
+  const custom = structuredClone(attributed);
+  custom.rules[0].dviHyperref.documentInfo.creatorHex = 'feff6771';
+  assert.match(await prerenderHTML(wrapped([custom])), /data-baren-hdvips-docinfo="hex5:feff6e2f\/\/41284229\/feffd83dde80\/feff6771"/);
+  const block = '61'.repeat(1024);
+  const full = {titleHex:block, subjectHex:block, authorHex:block, keywordsHex:block, creatorHex:'62'.repeat(226)};
+  custom.rules[0].dviHyperref.documentInfo = full;
+  assert.match(await prerenderHTML(wrapped([custom])), /data-baren-hdvips-docinfo="hex5:/);
   for (const bad of [null, {}, {...meta, authorHex:'ff'}, {...meta, titleHex:'feffd8000062'},
+                     {...meta, creatorHex:null}, {...meta, creatorHex:'feffd800'},
+                     {...meta, creatorHex:'4c615465582077697468206879706572726566'}, {...full, creatorHex:'62'.repeat(227)},
                      {...meta, titleHex:'feffdc00'}, {...meta, keywordsHex:'feff0010'},
                      {...meta, titleHex:'61'.repeat(1025)}, {...meta, titleHex:'feff'},
                      {...meta, titleHex:'5c"/Title'}]) {

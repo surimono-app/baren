@@ -198,8 +198,15 @@
     const fields = [info.titleHex, info.subjectHex, info.authorHex, info.keywordsHex];
     // Carry only checked hex strings through the DOM, never interpolated TeX
     // or PostScript. Preserve BOM and literal bytes for the PDF writer.
-    if (!fields.every(validDriverText) || !fields.some(Boolean)) throw new Error("Invalid hdvips document information");
-    return "hex:" + fields.join("/");
+    const custom = Object.hasOwn(info, "creatorHex");
+    if (custom) fields.push(info.creatorHex);
+    // The fixed driver syntax takes 119 bytes. Each hex pair becomes
+    // four octal characters in the 17408-byte DVI special.
+    if (!fields.every(validDriverText) || (!custom && !fields.some(Boolean)) ||
+        (custom && info.creatorHex === "4c615465582077697468206879706572726566") ||
+        fields.reduce((sum, field) => sum + field.length, 0) > 2 * 4322)
+      throw new Error("Invalid hdvips document information");
+    return (custom ? "hex5:" : "hex:") + fields.join("/");
   }
   function driverTargets(doc, occupiedIDs) {
     const targets = new Map(), pending = new Map();

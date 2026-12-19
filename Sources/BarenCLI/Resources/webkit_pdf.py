@@ -899,19 +899,26 @@ def install_driver_navigation(writer, pages, report):
 
 def driver_info_fields(info):
     """Match the named hdvips fields. UTF-16BE requires a BOM and complete scalars."""
+    creator = 'LaTeX with hyperref'
     if info == 'default':
-        return ('', '', '', '')
+        return ('', '', '', '', creator)
     error = 'Invalid hdvips document information'
-    if not isinstance(info, str) or len(info) > 8199 or not info.startswith('hex:'):
+    # 4322 bytes of text after reserving the fixed DVI syntax and
+    # quoting each byte as four characters. Allow the tag and separators.
+    if not isinstance(info, str) or len(info) > 2 * 4322 + 9:
         raise ValueError(error)
-    fields = info[4:].split('/')
-    if len(fields) != 4 or not any(fields):
+    tag, _, data = info.partition(':')
+    fields = data.split('/')
+    if tag == 'hex5' and len(fields) == 5:
+        if sum(map(len, fields)) > 2 * 4322:
+            raise ValueError(error)
+        custom_hex = fields.pop()
+        if custom_hex == creator.encode('ascii').hex():
+            raise ValueError(error)
+        creator = driver_text(custom_hex, error)
+    elif tag != 'hex' or len(fields) != 4 or not any(fields):
         raise ValueError(error)
-    values = []
-    for field in fields:
-        value = driver_text(field, error)
-        values.append(value)
-    return values
+    return (*[driver_text(field, error) for field in fields], creator)
 
 
 def install_driver_destinations(writer, pages):
@@ -1246,8 +1253,8 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             raise ValueError('Invalid hdvips document information')
         # Like Ghostscript, retain the actual PDF producer. The driver names
         # Distiller in its default pdfmark even when another writer is used.
-        title, subject, author, keywords = driver_info_fields(info)
-        writer.add_metadata({'/Creator': 'LaTeX with hyperref', '/Title': title, '/Subject': subject,
+        title, subject, author, keywords, creator = driver_info_fields(info)
+        writer.add_metadata({'/Creator': creator, '/Title': title, '/Subject': subject,
                              '/Author': author, '/Keywords': keywords})
         report['pdf_hdvips_document_info'] = 'default' if info == 'default' else 'custom'
     # Rebuild link annotations from the same document as the painted pages.
