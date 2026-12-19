@@ -84,7 +84,7 @@ extension EngineJob {
       \edef\f@family{\familydefault}%
       \edef\f@series{\seriesdefault}%
       \edef\f@shape{\shapedefault}}
-    """# + preloadedTypewriterDefinitions + preloadedShapeDefinitions(preloadedRomanAcquisitionShapes)
+    """# + preloadedTypewriterDefinitions + preloadedShapeDefinitions(preloadedUprightRomanShapes)
 
     // ltfssini.dtx / ltfntcmd.dtx and fonttext.ltx, as generated in the
     // pinned latex.ltx. The ordinary helpers preserve local definitions,
@@ -177,10 +177,16 @@ extension EngineJob {
     // is read. Keep their observable control meanings without replacing the
     // established callback-free stock-face resolver with a declared face.
     // Values are adapted from ot1cmr.fd under LPPL-1.3c-or-later.
-    static let preloadedRomanAcquisitionShapes = [
+    private static let preloadedUprightRomanShapes = [
         "OT1/cmr/m/n": "<5><6><7><8><9><10><12>gen*cmr<10.95>cmr10<14.4>cmr12<17.28><20.74><24.88>cmr17",
         "OT1/cmr/bx/n": "<5><6><7><8><9>gen*cmbx<10><10.95>cmbx10<12><14.4><17.28><20.74><24.88>cmbx12"
     ]
+
+    private static let preloadedItalicRomanShapes = [
+        "OT1/cmr/m/it": "<5><6><7>cmti7<8>cmti8<9>cmti9<10><10.95>cmti10<12><14.4><17.28><20.74><24.88>cmti12"
+    ]
+    static let preloadedRomanAcquisitionShapes = preloadedUprightRomanShapes.merging(preloadedItalicRomanShapes) { existing, _ in existing }
+    static let preloadedRomanItalicDefinitions = preloadedShapeDefinitions(preloadedItalicRomanShapes)
 
     // ot1cmss.fd is already part of the LaTeX format. The repeated name
     // in bx/n matters because the complete size rule names a TeX macro.

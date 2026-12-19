@@ -473,6 +473,9 @@ extension EngineJob {
         let bodyShapes = TeXReader(file: "<Baren body typewriter shapes>",
                                    text: EngineJob.bodyTypewriterShapeDefinitions)
         try readFormatFragment(bodyShapes)
+        // A separate fragment leaves the source map of the existing kernel intact.
+        try readFormatFragment(TeXReader(file: "<Baren roman italic shapes>",
+                                         text: EngineJob.preloadedRomanItalicDefinitions))
         // latex.ltx selects the empty style before any document class.
         // The initial meanings are observable through ifx and renewcommand.
         // Give the setup its own reader to preserve saved source positions.

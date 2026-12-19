@@ -236,6 +236,69 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testRomanItalicsUseTheLivePickupAndRestoreTheSavedShape() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \begin{document}
+        \#(timesPickupObserver)
+        \noindent{\fontsize{7}{12}\selectfont\itshape A\upshape B\fontshape{it}\selectfont C}\par
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \typeout{TP:outside=\fontname\font}
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=1/cmr10/cmr7", "TP:pickup=2/cmr7/cmti7",
+                "TP:pickup=2/cmti7/cmr7", "TP:pickup=2/cmr7/cmti7", "TP:outside=cmr10"
+            ])
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.texFont), ["cmti7", "cmr7", "cmti7"])
+            XCTAssertTrue(runs.allSatisfy { $0.sizeSP == 458_752 })
+        }
+    }
+
+    func testRomanItalicsRetainTheRequestedSizeAcrossMediumSeries() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \begin{document}
+        \#(timesPickupObserver)
+        {\fontsize{10.95}{12}\selectfont\itshape\mdseries A}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \end{document}
+        """#
+        let doc = try compile(source, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/cmr10/cmr10 at 10.95pt", "TP:pickup=2/cmr10 at 10.95pt/cmti10 at 10.95pt",
+            "TP:pickup=2/cmti10 at 10.95pt/cmti10 at 10.95pt"
+        ])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["cmti10"])
+    }
+
+    func testRomanItalicsCannotUseAChangedShapeOrCrossFamilies() throws {
+        for (body, reason) in [
+            (#"\expandafter\def\csname OT1/cmr/m/it\endcsname{<->cmti10}\itshape"#, "unverified roman italic pickup"),
+            (#"\fontshape{it}\fontfamily{cmtt}\selectfont"#, "family after a deferred NFSS shape"),
+            (#"\def\try@load@fontshape{}\fontfamily{cmtt}\fontshape{it}\fontfamily{cmr}\selectfont"#,
+             "family after a deferred NFSS shape"),
+            (#"\def\itdefault{sl}\itshape"#, "nonliteral NFSS shape default"),
+            (#"\itshape\bfseries"#, "deferred series merge"),
+            (#"\def\pickup@font{\oldpick\hyphenchar\font@name=-1\relax}\itshape"#, "Hyphenchar assignment")
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(body)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \noindent A\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source, engineProfile: .dvi), body) { error in
+                XCTAssertTrue(String(describing: error).contains(reason), "\(body) — \(error)")
+            }
+        }
+    }
+
     func testBoldSansDeclarationRetainsItsSizeControlName() throws {
         // ot1cmss.fd v2.5n, lines 83-86. Both groups of sizes name cmssbx10.
         let doc = try compile(#"""

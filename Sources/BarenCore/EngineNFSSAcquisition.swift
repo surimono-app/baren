@@ -17,7 +17,14 @@ struct NFSSBodyFontRequest {
     }
 
     var declaredTimesFace: PSNFSSTimesFace? { Self.declaredTimesFace(for: fields) }
-    var isUprightSans: Bool { EngineJob.preloadedSansAcquisitionShapes[physicalKey.descriptor] != nil }
+    // These additional physical faces may take the live pickup path
+    // only with their exact preloaded size rules and unmodified loader.
+    static func pickupShape(_ descriptor: String) -> String? {
+        if descriptor == "OT1/cmr/m/it" { return EngineJob.preloadedRomanAcquisitionShapes[descriptor] }
+        return EngineJob.preloadedSansAcquisitionShapes[descriptor]
+    }
+    var pickupShape: String? { Self.pickupShape(physicalKey.descriptor) }
+    var pickupFaceName: String { fields[1] == "cmr" ? "roman italic" : "sans serif" }
     var physicalKey: NFSSSelectionKey {
         NFSSSelectionKey(descriptor: fields.joined(separator: "/"), size: sizeSP)
     }
@@ -42,6 +49,7 @@ struct NFSSDeferredBodySeries {
     struct Request {
         let field: String
         let tokens: [TeXToken]
+        var shapeFamily: String? = nil
     }
     var requests: [Request]
     var expectedMeaning: TeXMeaning
@@ -107,8 +115,8 @@ extension EngineJob {
         }
         let stockSelector = includeStockSelectors && fields[0] == "OT1" && Self.isStockTextFamily(fields[1])
         let declaredTimes = includePickupShapes && NFSSBodyFontRequest.declaredTimesFace(for: fields) != nil
-        let uprightSans = includePickupShapes && Self.preloadedSansAcquisitionShapes[fields.joined(separator: "/")] != nil
-        guard stockSelector || declaredTimes || uprightSans || isFiniteBodyFontFields(fields) else { return nil }
+        let extraShape = includePickupShapes && NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil
+        guard stockSelector || declaredTimes || extraShape || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
         // Decimal point spellings are intentionally not canonicalized.
@@ -128,9 +136,9 @@ extension EngineJob {
         // A pickup wrapper can inspect the selected series and the saved
         // defaults even if it leaves the file loader completely unchanged.
         if try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
-           try textField("encoding") == "OT1", try textField("shape") == "n",
-           ["cmr", "cmss"].contains(try textField("family")) {
-            return true
+           try textField("encoding") == "OT1", ["cmr", "cmss"].contains(try textField("family")) {
+            if try textField("shape") == "n" { return true }
+            if try textField("family") == "cmr", try textField("shape") == "it", try textField("series") == "m" { return true }
         }
         return !(try hasUnchangedBodyFontLoader())
     }
@@ -143,7 +151,7 @@ extension EngineJob {
 
     private func hasFiniteBodyFontFields() throws -> Bool {
         let fields = try ["encoding", "family", "series", "shape"].map { try textField($0) }
-        if Self.preloadedSansAcquisitionShapes[fields.joined(separator: "/")] != nil {
+        if NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil {
             return try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
         }
         return isFiniteBodyFontFields(fields)
@@ -174,10 +182,15 @@ extension EngineJob {
         return true
     }
 
+    private func canDeferBodyShape() throws -> Bool {
+        guard try canDeferBodySeries(), try hasFiniteBodyFontFields() else { return false }
+        if try textField("family") == "cmtt" { return true }
+        return try textField("family") == "cmr" && textField("series") == "m" &&
+            !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
+    }
+
     func beginBodyShapeDeclaration(_ command: String) throws -> Bool {
-        guard ["itshape", "upshape"].contains(command), !inMathMode,
-              try canDeferBodySeries(), try hasFiniteBodyFontFields(),
-              try textField("family") == "cmtt" else { return false }
+        guard ["itshape", "upshape"].contains(command), !inMathMode, try canDeferBodyShape() else { return false }
         guard afterAssignmentToken == nil else {
             throw fail("Pending afterassignment during NFSS shape declaration is unsupported")
         }
@@ -281,8 +294,7 @@ extension EngineJob {
     }
 
     func deferBodyShapeRequest(_ raw: [TeXToken]) throws -> Bool {
-        guard try canDeferBodySeries(), try hasFiniteBodyFontFields(),
-              try textField("family") == "cmtt" else { return false }
+        guard try canDeferBodyShape() else { return false }
         try checkBodySeriesPrimitives()
         guard afterAssignmentToken == nil else {
             throw fail("Pending afterassignment during deferred NFSS shape request is unsupported")
@@ -309,7 +321,7 @@ extension EngineJob {
             throw fail("A changed deferred series program during NFSS body acquisition is unsupported")
         }
         var requests = state.font.deferredBodySeries?.requests ?? []
-        requests.append(.init(field: "shape", tokens: raw))
+        requests.append(.init(field: "shape", tokens: raw, shapeFamily: try textField("family")))
         try installDeferredBodyRequests(requests)
         return true
     }
@@ -352,7 +364,8 @@ extension EngineJob {
             throw fail("A changed deferred series rule during NFSS body acquisition is unsupported")
         }
         if pending.requests.contains(where: { $0.field == "shape" }) {
-            guard try textField("family") == "cmtt" else {
+            let family = try textField("family")
+            guard pending.requests.allSatisfy({ $0.field != "shape" || $0.shapeFamily == family }) else {
                 throw fail("Changing the family after a deferred NFSS shape request is unsupported")
             }
             try checkBodyShapeMergeHelpers()
@@ -764,9 +777,9 @@ extension EngineJob {
         return true
     }
 
-    private func matchesSansPickup(_ font: FontInstance, _ request: NFSSBodyFontRequest) throws -> Bool {
+    private func matchesStockPickup(_ font: FontInstance, _ request: NFSSBodyFontRequest) throws -> Bool {
         let descriptor = request.physicalKey.descriptor
-        guard let stock = Self.preloadedSansAcquisitionShapes[descriptor] else { return false }
+        guard let stock = request.pickupShape else { return false }
         let (name, size) = try nfssSizeRule(stock, at: request.sizeSP, descriptor: descriptor)
         return font.name == name && font.size == size && size == request.sizeSP
     }
@@ -779,7 +792,7 @@ extension EngineJob {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
         guard let request = try directBodyFontRequest(includePickupShapes: true),
-              request.fields[1] == "cmr" || request.declaredTimesFace != nil || request.isUprightSans else {
+              request.fields[1] == "cmr" || request.declaredTimesFace != nil || request.pickupShape != nil else {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
         if request.declaredTimesFace == .ptmrc8t {
@@ -787,9 +800,9 @@ extension EngineJob {
                 throw fail("Unsupported T1 Times small-caps shape adjustment")
             }
         }
-        if request.isUprightSans {
+        if request.pickupShape != nil {
             guard try hasUnchangedBodyFontLoader(), try hasLoadedPickupShape(request) else {
-                throw fail("A changed or unverified sans serif pickup is unsupported")
+                throw fail("A changed or unverified \(request.pickupFaceName) pickup is unsupported")
             }
             try checkBodyFontExtractionHelpers()
         }
@@ -1053,9 +1066,9 @@ extension EngineJob {
                 // the original pickup macro or the surrounding group ends.
                 try retainDeclaredTimesSelection(font, for: request)
             } else {
-                if request.isUprightSans {
-                    guard try hasLoadedPickupShape(request), try matchesSansPickup(font, request) else {
-                        throw fail("A changed or unverified sans serif pickup is unsupported")
+                if request.pickupShape != nil {
+                    guard try hasLoadedPickupShape(request), try matchesStockPickup(font, request) else {
+                        throw fail("A changed or unverified \(request.pickupFaceName) pickup is unsupported")
                     }
                 } else if !font.name.hasPrefix("cmr") && !font.name.hasPrefix("cmbx") {
                     throw fail("A nonroman physical font during NFSS pickup is unsupported")
@@ -1221,10 +1234,10 @@ extension EngineJob {
         }
     }
 
-    func isUprightSansPickup(_ font: FontInstance) -> Bool {
+    func isAdditionalStockPickup(_ font: FontInstance) -> Bool {
         guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
-              acquisition.request.isUprightSans else { return false }
-        return (try? matchesSansPickup(font, acquisition.request)) == true
+              acquisition.request.pickupShape != nil else { return false }
+        return (try? matchesStockPickup(font, acquisition.request)) == true
     }
 
     func checkBodyPhysicalFontPolicy(_ font: FontInstance, newHyphen: Int?, initiallyAbsent: Bool = false) throws {
@@ -1234,7 +1247,7 @@ extension EngineJob {
         let typewriters: Set<String> = ["cmtt8", "cmtt9", "cmtt10", "cmtt12", "cmitt10", "cmsltt10", "cmtcsc10"]
         let old = fontHyphenCharacters[font, default: 45]
         let retainingStock = (font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") ||
-            isUprightSansPickup(font)) && old == 45 && (newHyphen == nil || newHyphen == 45)
+            isAdditionalStockPickup(font)) && old == 45 && (newHyphen == nil || newHyphen == 45)
         guard typewriters.contains(font.name) || retainingStock else {
             throw fail("Changing a shared physical font during NFSS body acquisition is unsupported")
         }
