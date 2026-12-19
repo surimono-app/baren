@@ -166,9 +166,36 @@ public struct LineSegment: Sendable {
     // The preceding penalty prevents it from ever starting a line and
     // the nonzero fill stops the search for a protruding right glyph.
     package static func permitsMarginBreaks(_ items: [LineSegment]) -> Bool {
+        // A run-in heading can end with a fixed skip, two empty
+        // no-break penalties and the fill of a forced newline (~\\).
+        // A break before the skip discards this entire sequence. On the
+        // same line the fill still shields the rightmost glyph.
+        func hasFixedSkipBeforeNewline(at i: Int) -> Bool {
+            guard i > 0, i + 3 < items.count,
+                  items[i - 1].penalty == 0, items[i - 1].hyphenWidthSP == nil,
+                  !items[i - 1].discardableAtLineStart, items[i - 1].widthSP > 0,
+                  items[i + 2].penalty <= -10_000, items[i + 2].discardableAtLineStart,
+                  items[i + 2].hasFixedMarginEdges, items[i + 2].internalGlue == LineElasticity(),
+                  !items[i + 3].discardableAtLineStart, items[i + 3].widthSP > 0 else { return false }
+            for item in items[i...(i + 1)] {
+                guard item.penalty == 10_000, item.discardableAtLineStart,
+                      item.widthSP == 0, item.hyphenWidthSP == nil, item.hasFixedMarginEdges,
+                      item.leading == TeXGlue(), item.internalGlue == LineElasticity() else { return false }
+            }
+            // A zero kern directly before the skip can supply the
+            // breakpoint. It adds no width or elasticity (e.g. after
+            // a typewriter group at the end of the heading).
+            let gaps = items[i].additionalLeading
+            guard items[i + 1].additionalLeading.isEmpty,
+                  gaps.count == 1 || (gaps.count == 2 && gaps[0] == TeXGlue()),
+                  let skip = gaps.last else { return false }
+            return skip.widthSP > 0 && skip.stretch == TeXGluePart() && skip.shrink == TeXGluePart()
+        }
+
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
                 if item.discardableAtLineStart {
+                    if hasFixedSkipBeforeNewline(at: index) { continue }
                     if index > 0, index + 1 < items.count, item.followsEmptyDiscretionary(items[index - 1]) {
                         continue
                     }
@@ -199,7 +226,7 @@ public struct LineSegment: Sendable {
             guard index + 1 < items.count, item.hyphenWidthSP == nil else { return false }
             if !item.discardableAtLineStart { continue }
             guard index > 0, items[index - 1].penalty >= 10_000,
-                  !items[index - 1].discardableAtLineStart,
+                  (!items[index - 1].discardableAtLineStart || hasFixedSkipBeforeNewline(at: index - 2)),
                   item.widthSP == 0, item.leading == TeXGlue(),
                   item.additionalLeading.count == 1, let fill = item.additionalLeading.first,
                   fill.widthSP == 0, fill.stretch.order > 0, fill.stretch.amountSP > 0,

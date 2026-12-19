@@ -128,6 +128,34 @@ final class ParagraphMarginScoringTests: XCTestCase {
         }
     }
 
+    func testRunInBreakRequiresTheEntireFixedSkipAndFillSequence() throws {
+        let word = LineSegment(widthSP: 491521)
+        let empty = LineSegment(widthSP: 0, penalty: 10_000, discardableAtLineStart: true)
+        let forced = LineSegment(widthSP: 0, additionalLeading: [.init(stretch: .init(amountSP: 65536, order: 1))],
+                                 penalty: -10_000, discardableAtLineStart: true)
+        func first(_ gap: TeXGlue) -> LineSegment {
+            LineSegment(widthSP: 0, additionalLeading: [gap], penalty: 10_000, discardableAtLineStart: true)
+        }
+        let skip = TeXGlue(widthSP: 655360)
+        let good = first(skip)
+        for (gaps, expected) in [([TeXGlue(), skip], true), ([TeXGlue(widthSP: 1), skip], false),
+                                 ([TeXGlue(), TeXGlue(), skip], false)] {
+            let item = LineSegment(widthSP: 0, additionalLeading: gaps, penalty: 10_000,
+                                   discardableAtLineStart: true)
+            XCTAssertEqual(LineSegment.permitsMarginBreaks([word, item, empty, forced, word]), expected)
+        }
+        XCTAssertTrue(LineSegment.permitsMarginBreaks([word, good, empty, forced, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, good, empty, forced]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, good, empty, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, good, good, forced, word]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([word, good, empty, empty, forced, word]))
+        for gap in [TeXGlue(), TeXGlue(widthSP: -1),
+                    TeXGlue(widthSP: 1, stretch: .init(amountSP: 1)),
+                    TeXGlue(widthSP: 1, shrink: .init(amountSP: 1))] {
+            XCTAssertFalse(LineSegment.permitsMarginBreaks([word, first(gap), empty, forced, word]))
+        }
+    }
+
     func testNeutralScoringMatchesExistingPassAndUnsupportedInputStops() throws {
         let input = words(), measure: Int64 = 19 * 65536
         let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))
