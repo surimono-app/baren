@@ -84,7 +84,7 @@ extension EngineJob {
       \edef\f@family{\familydefault}%
       \edef\f@series{\seriesdefault}%
       \edef\f@shape{\shapedefault}}
-    """# + preloadedTypewriterDefinitions + preloadedRomanAcquisitionDefinitions
+    """# + preloadedTypewriterDefinitions + preloadedShapeDefinitions(preloadedRomanAcquisitionShapes)
 
     // ltfssini.dtx / ltfntcmd.dtx and fonttext.ltx, as generated in the
     // pinned latex.ltx. The ordinary helpers preserve local definitions,
@@ -182,12 +182,23 @@ extension EngineJob {
         "OT1/cmr/bx/n": "<5><6><7><8><9>gen*cmbx<10><10.95>cmbx10<12><14.4><17.28><20.74><24.88>cmbx12"
     ]
 
-    private static let preloadedRomanAcquisitionDefinitions =
-        preloadedRomanAcquisitionShapes.sorted { $0.key < $1.key }.map { descriptor, specification in
+    // ot1cmss.fd is already part of the LaTeX format. The repeated name
+    // in bx/n matters because the complete size rule names a TeX macro.
+    static let boldSansSpecification = "<5><6><7><8><9>cmssbx10<10><10.95><12><14.4><17.28><20.74><24.88>cmssbx10"
+    static let preloadedSansAcquisitionShapes = [
+        "OT1/cmss/m/n": "<5><6><7><8>cmss8<9>cmss9<10><10.95>cmss10<12><14.4>cmss12<17.28><20.74><24.88>cmss17",
+        "OT1/cmss/bx/n": boldSansSpecification
+    ]
+
+    static let preloadedSansDefinitions = preloadedShapeDefinitions(preloadedSansAcquisitionShapes)
+
+    private static func preloadedShapeDefinitions(_ shapes: [String: String]) -> String {
+        shapes.sorted { $0.key < $1.key }.map { descriptor, specification in
             "\\expandafter\\edef\\csname " + descriptor + "\\endcsname{"
                 + "\\expandafter\\noexpand\\csname " + specification + "\\endcsname}"
                 + "\\expandafter\\def\\csname " + specification + "\\endcsname{}"
         }.joined(separator: "\n")
+    }
 
     // fonttext.ltx loads ot1cmtt.fd into the LaTeX format before a class or
     // package is read. Keep those declarations observable to packages such as

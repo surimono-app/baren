@@ -98,11 +98,12 @@ extension EngineJob {
         try scanOptionalEquals()
         let value = try integer()
         guard let acquisition = nfssBodyAcquisition, acquisition.stage == .typewriterSubstitution else {
-            // The original OT1+cmr family program retains the existing
+            // The original roman and upright sans families retain the existing
             // hyphen slot on explicit pickup as well as implicit selection.
             // Do not allow any actual change to a shared physical font.
             guard fontProfile == .computerModern, !engineProfile.isJapanese,
-                  font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx"),
+                  font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") ||
+                    isUprightSansPickup(font),
                   value == 45, fontHyphenCharacters[font, default: 45] == value else {
                 throw fail("Hyphenchar assignment outside bounded body font extraction is unsupported")
             }

@@ -204,6 +204,71 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testUprightSansPickupUsesTheDeclaredOpticalSizeAndCache() throws {
+        // latex and pdflatex, ot1cmss.fd. The large bold face is a scaled
+        // 10pt design. The 12pt medium face has its own design.
+        for (series, outside, selected, dimensions, physical) in [
+            ("", "cmr10", "cmss12", "508808/546132/0", "cmss12"),
+            (#"\bfseries"#, "cmbx10", "cmssbx10 at 12.0pt", "576720/546133/0", "cmssbx10")
+        ] {
+            for warm in [false, true] {
+                let select = #"\fontfamily{cmss}\fontsize{12}{22}\selectfont"#
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \begin{document}\#(series)
+                \#(warm ? "{" + select + "}" : "")
+                \#(timesPickupObserver)
+                \setbox8=\vbox{\#(select)\hbox{A}}
+                \let\pickup@font\oldpick \let\define@newfont\olddefine
+                \typeout{TP:box=\number\wd8/\number\ht8/\number\dp8}
+                \typeout{TP:outside=\fontname\font}
+                \box8\end{document}
+                """#
+                let doc = try compile(source, engineProfile: .dvi)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                    "TP:pickup=\(warm ? 0 : 1)/\(outside)/\(selected)",
+                    "TP:box=\(dimensions)", "TP:outside=\(outside)"
+                ])
+                let run = try XCTUnwrap(doc.pages.flatMap(\.runs).first { $0.texSlot == 65 })
+                XCTAssertEqual(run.texFont, physical)
+                XCTAssertEqual(run.sizeSP, 12 * 65536)
+            }
+        }
+    }
+
+    func testBoldSansDeclarationRetainsItsSizeControlName() throws {
+        // ot1cmss.fd v2.5n, lines 83-86. Both groups of sizes name cmssbx10.
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \begin{document}
+        \typeout{TP:\expandafter\meaning\csname OT1/cmss/bx/n\endcsname}
+        X\end{document}
+        """#)
+        let expected = #"TP:macro:->\<5><6><7><8><9>cmssbx10<10><10.95><12><14.4><17.28><20.74><24.88>cmssbx10 "#
+        XCTAssertTrue(doc.messages.contains(expected), "\(doc.messages)")
+    }
+
+    func testUprightSansPickupRejectsReplacedDeclarationAndForeignSelector() {
+        for (change, size, reason) in [
+            (#"\expandafter\def\csname OT1+cmss\endcsname{}"#, "12", "unverified sans serif pickup"),
+            (#"\expandafter\def\csname OT1/cmss/m/n\endcsname{<->cmss10}"#, "12", "unverified sans serif pickup"),
+            (#"\expandafter\let\csname OT1/cmss/m/n/12\endcsname\font"#, "12", "altered NFSS body acquisition"),
+            (#"\font\q=cmss12 \hyphenchar\q=-1\relax"#, "12", "Hyphenchar assignment"),
+            ("", "11", "Hyphenchar assignment")
+        ] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \begin{document}
+            \let\oldpick\pickup@font\def\pickup@font{\oldpick\relax}
+            \#(change)
+            \fontfamily{cmss}\fontsize{\#(size)}{15}\selectfont X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source, engineProfile: .pdfTeX), change) { error in
+                XCTAssertTrue(String(describing: error).contains(reason), "\(change): \(error)")
+            }
+        }
+    }
+
     func testPackedRomanSizesLoadOnceAndRestoreTheOuterFont() throws {
         // Stock latex, OT1/cmr/m/n at 17.28pt, cold and already loaded.
         for (preload, box, size) in [
