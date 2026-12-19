@@ -136,6 +136,7 @@ public struct MathParameters: Equatable, Sendable {
     var relationPenalty: Int64 = 500
     var capturedBoxes: [MathBox] = []
     var isSoleVerticalBox = false
+    var hasDigitChoices = false
     var discretionaries: [DiscretionaryLists] = []
     var scannedGlues: [ScannedMathGlue] = []
     var deferredOperations: [DeferredMathOperation] = []
@@ -274,6 +275,7 @@ public enum DisplayMath {
         breaks?.singleCharacter = list.count == 1 && list[0].singleGlyph
         let box = try MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters)
             .row(list, style: presentation == .display ? .display : .text, collectInlineGlue: collectInlineGlue, breaks: breaks)
-        return (box, list.count == 1 && list[0].isLoneScriptGlyph)
+        let digitChoice = parameters.hasDigitChoices && MathItem.isScriptDigitChoice(list)
+        return (box, digitChoice || (list.count == 1 && list[0].isLoneScriptGlyph))
     }
 }

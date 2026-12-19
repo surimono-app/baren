@@ -4516,6 +4516,21 @@ struct ParagraphLayout {
         return page
     }
 
+    // A single painted digit might hide a nested box, a kern or a
+    // zero-width glue. Check the source list before math loses those nodes.
+    func isSingleDigitBox(_ stored: StoredHorizontalBox, math: MathBox) -> Bool {
+        guard stored.verticalList == nil, stored.writes.isEmpty,
+              let raw = rawStoredBoxes[stored.material], raw.packedSpans.isEmpty,
+              !raw.hasLeadingGap, raw.additionalLeading.isEmpty,
+              raw.fragments.count == 1, let f = raw.fragments.first,
+              f.text.utf8.count == 1, let digit = f.text.utf8.first, (48...57).contains(digit),
+              f.formula == nil, f.mark == nil, f.link == nil, f.flexGlue == nil,
+              f.encodedGlyph == nil, f.japanese == nil, f.shiftedBaselineSP == 0,
+              math.runs.count == 1, let run = math.runs.first else { return false }
+        return run.texSlot == digit && run.xSP == 0 && run.ySP == 0 &&
+            run.advanceSP == stored.width && f.width == stored.width
+    }
+
     func mathBox(_ stored: StoredHorizontalBox) throws -> MathBox {
         let page = try storedBoxPage(stored, role: "body", mathCapture: true)
         var box = MathBox(widthSP: stored.width, ascentSP: stored.height, descentSP: stored.depth)

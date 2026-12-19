@@ -563,6 +563,50 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testPackedScriptChoiceProtrudesWithTheSelectedTextDigit() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        func run(_ selected: String, font: String = "cmr7", level: Int = 2, right: Bool = false,
+                 profile: BarenEngineProfile = .dvi) throws -> [Int64] {
+            let text = right ? #"\parfillskip=0pt \noindent A \hbox{\digit}"# : #"\noindent \hbox{\digit} A."#
+            let code = font == "cmr7" ? #"\lpcode\S50=125 \rpcode\S50=200"# : ""
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\S=\#(font) at 7pt \font\Q=\#(font) at 5pt
+            \lpcode\font65=125 \rpcode\font46=200 \#(code)
+            \hsize=33pt \parindent=0pt \spaceskip=3pt plus 15pt minus 1pt
+            \pdfprotrudechars=\#(level)
+            \def\digit{$\scriptstyle{\mathchoice{\hbox{2}}{\hbox{2}}{\#(selected)}{\hbox{\Q 2}}}$}
+            \#(text)\par
+            \pdfprotrudechars=0 \noindent X\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last?.xSP)
+            let chosen = try XCTUnwrap(runs.first { $0.texSlot == 50 })
+            XCTAssertEqual(chosen.texFont, font)
+            XCTAssertEqual(chosen.sizeSP, 7 * 65536)
+            return runs.dropLast().map { $0.xSP - origin }
+        }
+        let digit = #"\hbox{\S 2}"#
+        // DVI offsets from latex. The cmr7 quad is not the cmr10 quad.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for level in [1, 2] {
+                XCTAssertEqual(try run(digit, level: level, profile: profile), [-65309, 392534, 884055])
+                XCTAssertEqual(try run(digit, level: level, right: true, profile: profile), [-81920, 2005947])
+                XCTAssertEqual(try run(digit, font: "ptmr8t", level: level, profile: profile), [0, 425984, 917505])
+            }
+        }
+        for other in [#"\hbox{\S 2\hskip0pt}"#, #"\hbox{\S\hskip0pt 2}"#, #"\hbox{\S 2\penalty0}"#,
+                      #"\hbox{\S 2\kern0pt}"#, #"\hbox{\hbox{\S 2}}"#, #"\raise1pt\hbox{\S 2}"#,
+                      #"\hbox{\S A}"#, #"\hbox{\S 22}"#, #"\hbox{\S 2}\kern0pt"#] {
+            XCTAssertThrowsError(try run(other), other) {
+                XCTAssertTrue(String(describing: $0).contains("ordinary roman paragraph material"), String(describing: $0))
+            }
+        }
+    }
+
     func testPackedFootnoteMarksUseTheScriptFontAtTheMargin() throws {
         // Positions from latex with pdfTeX protrusion, relative to a plain final line.
         let cases: [(String, [Int64])] = [
