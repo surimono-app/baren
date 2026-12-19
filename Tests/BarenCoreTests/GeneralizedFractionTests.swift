@@ -6,6 +6,36 @@ final class GeneralizedFractionTests: XCTestCase {
         try Baren.compile(entry: "main.tex", files: ["main.tex": #"\documentclass{baren}\begin{document}"# + source + #"\end{document}"#])
     }
 
+    func testKernelFractionsUseTheLiveAtopWithDelimitersPrimitive() throws {
+        func compileDVI(_ text: String) throws -> PageDocument {
+            let source = #"\documentclass{baren}\begin{document}"# + text + #"\end{document}"#
+            return try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                     fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        for (name, pair) in [("choose", "()"), ("brack", "[]"), ("brace", #"\{\}"#)] {
+            for body in [#"$n\op 4$"#, #"$x^{12\op k}$"#, #"\[a+b\op c\]"#] {
+                let alias = "\\let\\saved\\" + name + "\\def\\" + name + "{9}"
+                let actual = try compileDVI(alias + body.replacingOccurrences(of: #"\op"#, with: #"\saved"#))
+                let reference = try compileDVI(body.replacingOccurrences(of: #"\op"#, with: #"\atopwithdelims"# + pair))
+                XCTAssertFalse(actual.pages.isEmpty)
+                XCTAssertEqual(try actual.classicDVI(), try reference.classicDVI(), name + body)
+            }
+            let changed = try compileDVI(#"\def\atopwithdelims#1#2{7}A$1\\#(name) 2$Z"#)
+            XCTAssertEqual(changed.pages[0].runs.filter { $0.role == "math" }.map(\.text), ["1", "7", "2"])
+        }
+        // latex's 10pt article selects the first CMEX brace pair for this
+        // inline fraction, rather than the smaller CMSY text braces.
+        let braces = try compileDVI(#"A $n\brace 4$ Z."#).pages[0].runs.filter { $0.texFont == "cmex10" }
+        XCTAssertEqual(braces.map(\.texSlot), [8, 9])
+        XCTAssertEqual(try XCTUnwrap(braces.last).xSP - XCTUnwrap(braces.first).xSP, 706_261)
+        let bundled = try compile(#"$n\choose 4$"#)
+        XCTAssertEqual(bundled.pages[0].runs.filter { $0.role == "math" }.map(\.text), ["(", "n", "4", ")"])
+        XCTAssertThrowsError(try compile(#"A\choose B"#)) {
+            XCTAssertTrue(String(describing: $0).contains(#"\atopwithdelims"#), "\($0)")
+        }
+        XCTAssertThrowsError(try compileDVI(#"$1\choose 2\brack 3$"#))
+    }
+
     func testAllSixPrimitivesPreserveTheirMeaningThroughLet() throws {
         for name in ["over", "atop", "above", "overwithdelims", "atopwithdelims", "abovewithdelims"] {
             let operands = (name.hasSuffix("withdelims") ? ".." : "") + (name.hasPrefix("above") ? "1pt " : "")

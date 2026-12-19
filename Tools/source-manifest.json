@@ -2128,8 +2128,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathFormat.swift",
-      "bytes": 15287,
-      "sha256": "4a2c7742a0a9a223daba88cc2efd7ded22f99be43b31ca201002f082a8c0feea",
+      "bytes": 15405,
+      "sha256": "572f03f6669c69a935ce172d5db4ee70cfe4e48d2a9e3cda01b31ac223d7a68d",
       "mode": "100644"
     },
     {
@@ -6916,8 +6916,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/GeneralizedFractionTests.swift",
-      "bytes": 3909,
-      "sha256": "9e0df8b1da4b0b7a1df8243c3c72508bef3e684073fc39197c81af4224c62165",
+      "bytes": 5972,
+      "sha256": "ed3367a72b38a8df93463bce8304910234b7c1f60829064d36a04a5c57a13163",
       "mode": "100644"
     },
     {

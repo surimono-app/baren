@@ -170,7 +170,8 @@ extension EngineJob {
         """#)
         lines.append(#"\chardef\strutbox=11 \let\frozen@everymath\everymath \let\frozen@everydisplay\everydisplay"# +
                      #"\def\defaultscriptratio{.7}\def\defaultscriptscriptratio{.5}"#)
-        lines.append(#"\def\operator@font{\mathgroup\symoperators}\def\m@th{\mathsurround\z@}"#)
+        lines.append(#"\def\operator@font{\mathgroup\symoperators}\def\m@th{\mathsurround\z@}"# +
+                     #"\def\choose{\atopwithdelims()}\def\brack{\atopwithdelims[]}\def\brace{\atopwithdelims\{\}}"#)
         for name in ["sin","arcsin","sinh","cos","arccos","cosh","tan","arctan","tanh","cot","coth","sec","csc","log","lg","ln","exp","ker","dim","hom","arg","deg"] {
             lines.append("\\DeclareRobustCommand\\" + name + "{\\mathop{\\operator@font " + name + "}\\nolimits}")
         }
