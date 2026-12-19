@@ -135,6 +135,70 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testECRomanQueueRunsBeforeEachPickupInBodyAndPackedMaterial() throws {
+        for body in [#"{\fontsize{9}{12}\selectfont\mdseries\upshape\noindent X\par}"#,
+                     #"\setbox2=\vbox{\fontsize{9}{12}\selectfont\mdseries\upshape\noindent X\par}\box2"#] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(ecRoman)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(body)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \noindent Y\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: profile)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                    "TP:pickup=1/ecrm1000/ecrm0900", "TP:pickup=1/ecrm0900/ecrm0900", "TP:pickup=1/ecrm0900/ecrm0900"
+                ])
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["ecrm0900", "ecrm1000"])
+            }
+        }
+    }
+
+    func testECUprightExposesPendingRequestsUntilSelectfont() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \def\showstate{\typeout{Q:\ifx\delayed@f@adjustment\@empty no\else yes\fi/\f@series/\f@shape}}
+        \begin{document}
+        \#(timesPickupObserver)
+        \fontseries{m}\fontshape{n}\showstate\selectfont\showstate
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \noindent X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("Q:") || $0.hasPrefix("TP:") },
+                           ["Q:yes/m/n", "TP:pickup=0/ecrm1000/ecrm1000", "Q:no/m/n"])
+        }
+    }
+
+    func testECRomanQueueDoesNotAcceptAlteredSeriesRulesOrUnverifiedBold() throws {
+        for (change, expected) in [
+            (#"\expandafter\def\csname series@m@m\endcsname{{bx}{}}\mdseries"#, "changed deferred series rule"),
+            (#"\bfseries"#, "altered deferred series merge continuation"),
+            (#"\itshape"#, "altered deferred series merge continuation"),
+            (#"\expandafter\def\csname T1/cmr/m/n\endcsname{<->ecrm1000}\mdseries"#, "pickup context or declaration")
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(ecRoman)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(change)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \noindent X\end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains(expected), "\(change): \($0)")
+                }
+            }
+        }
+    }
+
     func testECRomanPickupStopsOnAlteredRulesOrAnUnverifiedSize() throws {
         for command in [#"\fontsize{11}{13}\selectfont"#,
                         #"\expandafter\def\csname T1/cmr/m/n\endcsname{<->ecrm1000}\selectfont"#] {
