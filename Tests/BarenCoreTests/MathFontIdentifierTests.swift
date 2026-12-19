@@ -94,6 +94,77 @@ final class MathFontIdentifierTests: XCTestCase {
         }
     }
 
+    func testMathFontPickupUsesTheInstalledOrderForAdditionalSymbolFamilies() throws {
+        for (packages, extras) in [
+            ("amsfonts,upgreek,mathrsfs", ["msa", "msb", "eur", "rsfs"]),
+            ("mathrsfs,upgreek,amsfonts", ["rsfs", "eur", "msa", "msb"])
+        ] {
+            let project = try latexSymbolProject(#"""
+            \noindent\let\original\pickup@font
+            \g@addto@macro\pickup@font{\begingroup
+              \global\advance\serial by1\relax
+              \typeout{PU:\expandafter\string\font@name/\expandafter\fontname\font@name}%
+            \endgroup}
+            $A_2$ $B$\let\pickup@font\original
+            \typeout{LAST:\the\serial/\expandafter\string\font@name}
+            """#, declarations: additionalSymbols + #"\makeatletter\newcount\serial"#, package: packages)
+            let out = try Baren.compileProject(entry: project.entry, files: project.files,
+                byteFiles: project.byteFiles ?? [:], origins: project.origins,
+                distributionFiles: project.distributionFiles ?? [], fontProfile: .computerModern)
+            let trace = out.document.messages.filter { $0.hasPrefix("PU:") }
+            XCTAssertEqual(trace.count, 27)
+            XCTAssertEqual(Array(trace.prefix(12)), [
+                "PU:OT1/cmr/m/n/10/cmr10", "PU:OT1/cmr/m/n/7/cmr7", "PU:OT1/cmr/m/n/5/cmr5",
+                "PU:OML/cmm/m/it/10/cmmi10", "PU:OML/cmm/m/it/7/cmmi7", "PU:OML/cmm/m/it/5/cmmi5",
+                "PU:OMS/cmsy/m/n/10/cmsy10", "PU:OMS/cmsy/m/n/7/cmsy7", "PU:OMS/cmsy/m/n/5/cmsy5",
+                "PU:OMX/cmex/m/n/10/cmex10", "PU:OMX/cmex/m/n/7/cmex7", "PU:OMX/cmex/m/n/5/cmex7 at 5.0pt"
+            ])
+            let names = ["msa": "msam", "msb": "msbm", "eur": "eurm", "rsfs": "rsfs"]
+            var expected = extras.flatMap { family in
+                [10, 7, 5].map { "PU:U/\(family)/m/n/\($0)/\(names[family]!)\($0)" }
+            }
+            expected += ["PU:OML/txmi/m/it/10/txmi", "PU:OML/txmi/m/it/7/txmi at 7.0pt",
+                         "PU:OML/txmi/m/it/5/txmi at 5.0pt"]
+            XCTAssertEqual(Array(trace.dropFirst(12)), expected)
+            XCTAssertTrue(out.document.messages.contains(#"LAST:27/\OML/txmi/m/it/5"#))
+            XCTAssertEqual(out.document.pages.flatMap(\.runs).map(\.text).joined(), "A2B")
+        }
+    }
+
+    func testAdditionalMathPickupKeepsTheRequestedSizeOrStops() throws {
+        let source = #"""
+        \noindent\fontsize{12}{15}\selectfont\let\orig\pickup@font
+        \g@addto@macro\pickup@font{\begingroup
+          \typeout{PU:\expandafter\string\font@name/\expandafter\fontname\font@name}%
+        \endgroup}
+        $A$\let\pickup@font\orig
+        """#
+        let project = try latexSymbolProject(source, declarations: #"\makeatletter"#, package: "upgreek,mathrsfs")
+        let doc = try Baren.compileProject(entry: project.entry, files: project.files,
+            byteFiles: project.byteFiles ?? [:], origins: project.origins,
+            distributionFiles: project.distributionFiles ?? [], fontProfile: .computerModern).document
+        XCTAssertEqual(Array(doc.messages.filter { $0.hasPrefix("PU:") }.suffix(6)), [
+            "PU:U/eur/m/n/12/eurm10 at 12.0pt", "PU:U/eur/m/n/8/eurm10 at 8.0pt",
+            "PU:U/eur/m/n/6/eurm7 at 6.0pt", "PU:U/rsfs/m/n/12/rsfs10 at 12.0pt",
+            "PU:U/rsfs/m/n/8/rsfs10 at 8.0pt", "PU:U/rsfs/m/n/6/rsfs5 at 6.0pt"
+        ])
+        XCTAssertThrowsError(try latexSymbolProject(source, declarations: #"\makeatletter"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported NFSS math pickup context"), "\($0)")
+        }
+    }
+
+    func testMathPickupCannotRewriteAnInspectedShapeAdjustment() {
+        let body = #"""
+        \noindent\g@addto@macro\pickup@font{\begingroup
+          \expandafter\gdef\csname <->txmi\endcsname{X}\endgroup}
+        $A$
+        """#
+        XCTAssertThrowsError(try latexSymbolProject(body, declarations: additionalSymbols + #"\makeatletter"#,
+                                                    package: "mathrsfs")) {
+            XCTAssertTrue(String(describing: $0).contains("family input changed during math pickup"), "\($0)")
+        }
+    }
+
     func testRegisterMetricsDoNotAuthorizeGlyphsOrAlteredRSFSAndTXMIPrograms() {
         for body in [#"$\mathscr{A}$"#, #"$\altv$"#] {
             XCTAssertThrowsError(try latexSymbolProject(body, declarations: additionalSymbols, package: "mathrsfs")) {

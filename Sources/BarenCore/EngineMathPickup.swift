@@ -16,7 +16,10 @@ extension EngineJob {
 
     func executeMathFontPickup(_ pickup: [TeXSymbol], layout: MathLayout) throws {
         let extra = layout.parameters.familyFaces
-        guard extra.isEmpty || extra == [4: "U/msa/m/n", 5: "U/msb/m/n"],
+        // Use the installed version's order and symbol names. Loading an
+        // optional family before AMS changes every following family number.
+        let supported = ["U/msa/m/n", "U/msb/m/n", "U/eur/m/n", "U/rsfs/m/n", "OML/txmi/m/it"]
+        guard extra.allSatisfy({ (4...15).contains($0.key) && supported.contains($0.value) }),
               mathFonts.installed.name == "normal", let program = mathFonts.installed.program,
               saved.count < 512, nfssBodyAcquisition == nil, state.globalDefinitions == 0,
               afterAssignmentToken == nil, assignmentPrefixes.isEmpty else {
@@ -41,8 +44,8 @@ extension EngineJob {
         setTokenMacro("math@fonts", assignments)
         let declarations = families.flatMap { _, name, face -> [String] in
             let parts = face.split(separator: "/")
-            return [name, face, parts.prefix(2).joined(separator: "+")] +
-                (textShapeSpecification(face).map { [$0] } ?? [])
+            let spec = RegisterSymbolFamily(face: face)?.skewedSizeRule ?? textShapeSpecification(face)
+            return [name, face, parts.prefix(2).joined(separator: "+")] + (spec.map { [$0] } ?? [])
         }
         var selectors: [TeXSymbol] = []
         for (family, familyName, face) in families {
@@ -59,6 +62,11 @@ extension EngineJob {
                 }
                 let selected = try inspectedMathFont(layout, family: family, face: face, style: style)
                 let font = FontInstance(name: selected.name, size: selected.size)
+                // Additional families have no correction here for a
+                // selector at a different optical size.
+                if family >= 4, font.size != size {
+                    throw fail("A substituted symbol size during NFSS math pickup is unsupported")
+                }
                 let key = face + "/" + nfssSizeString(size)
                 let selector = controlToken(key)
                 // AMS can release the preloaded extension selector after

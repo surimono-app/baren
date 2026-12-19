@@ -6,6 +6,16 @@ extension EngineJob {
 
         var encoding: String { self == .txmi ? "OML" : "U" }
 
+        // The compact font inventory does not store the adjustment macro
+        // for these two descriptors. Pickup callbacks can still change it.
+        var skewedSizeRule: String? {
+            switch self {
+            case .rsfs: return "<5><6>rsfs5<7>rsfs7<8><9><10><10.95><12><14.4><17.28><20.74><24.88>rsfs10"
+            case .txmi: return "<->txmi"
+            case .lasy: return nil
+            }
+        }
+
         init?(face: String) {
             switch face {
             case "U/lasy/m/n", "U/lasy/b/n": self = .lasy
@@ -24,13 +34,11 @@ extension EngineJob {
               engineProfile.usesPDFTeXPrimitives, let symbol = RegisterSymbolFamily(face: face) else {
             return try layout.font(family: family, style: style)
         }
-        if symbol != .lasy {
+        if let spec = symbol.skewedSizeRule {
             // The .fd uses ignored spaces under NFSS catcodes. Only the
             // literal, original skew setup can supply the register value.
             let skew = controlToken("skewchar"), font = controlToken("font")
             let setup = [skew, font] + symbolList("127", point)
-            let spec = symbol == .txmi ? "<->txmi" :
-                "<5><6>rsfs5<7>rsfs7<8><9><10><10.95><12><14.4><17.28><20.74><24.88>rsfs10"
             guard isOriginalPrimitive(skew), isOriginalPrimitive(font),
                   matchesFontMacro(symbol.encoding + "+" + symbol.rawValue, body: setup),
                   matchesPlainFontShape(face, specification: spec) else {
