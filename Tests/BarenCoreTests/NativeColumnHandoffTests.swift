@@ -25,12 +25,17 @@ final class NativeColumnHandoffTests: XCTestCase {
         check(\.pending, true)
         check(\.selections, 1)
         check(\.acquisitionAdjustmentPending, true)
-        check(\.verifiedSmallCapsFamily, .times)
-        check(\.verifiedSmallCapsFamily, .palatino)
+        check(\.verifiedSmallCapsFace, .times)
+        check(\.verifiedSmallCapsFace, .palatino)
         var times = original, palatino = original
-        times.verifiedSmallCapsFamily = .times
-        palatino.verifiedSmallCapsFamily = .palatino
+        times.verifiedSmallCapsFace = .times
+        palatino.verifiedSmallCapsFace = .palatino
         XCTAssertFalse(times.hasSameNativeOutputState(as: palatino))
+        var bold = times
+        bold.verifiedSmallCapsFace = .timesBold
+        XCTAssertFalse(times.hasSameNativeOutputState(as: bold))
+        bold.verifiedSmallCapsFace = .palatinoBold
+        XCTAssertFalse(palatino.hasSameNativeOutputState(as: bold))
 
         var deferred = original
         deferred.deferredBodySeries = NFSSDeferredBodySeries(requests: [], expectedMeaning: .characterConstant(0))

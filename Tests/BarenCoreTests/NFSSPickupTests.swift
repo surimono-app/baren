@@ -135,6 +135,59 @@ final class NFSSPickupTests: XCTestCase {
         ])
     }
 
+    func testBoldSmallCapsKeepTheSeriesAndWarmOnlyTheVerifiedShape() throws {
+        for (base, family, dimensions) in [(declaredTimes, "ptm", "2177096/453176/7531"),
+                                            (declaredPalatino, "ppl", "2282598/440396/7204")] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(base)
+            \DeclareFontShape{T1}{\#(family)}{b}{n}{<->\#(family)b8t}{}
+            \DeclareFontShape{T1}{\#(family)}{m}{sc}{<->\#(family)rc8t}{}
+            \DeclareFontShape{T1}{\#(family)}{b}{sc}{<->\#(family)bc8t}{}
+            \begin{document}\#(timesPickupObserver)
+            \def\once{\setbox8=\vbox{\bfseries\scshape\hbox{Aa To.}}
+              \typeout{TP:title=\f@series/\number\wd8/\number\ht8/\number\dp8}\box8}
+            \once\once
+            \let\pickup@font\oldpick\let\define@newfont\olddefine
+            \typeout{TP:end=\the\loads/\fontname\font}
+            \end{document}
+            """#
+            for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: mode)
+                let roman = family + "r8t", bold = family + "b8t", small = family + "bc8t"
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                    "TP:pickup=1/\(roman)/\(bold)", "TP:pickup=2/\(bold)/\(small)", "TP:title=m/" + dimensions,
+                    "TP:pickup=2/\(roman)/\(bold)", "TP:pickup=2/\(bold)/\(small)", "TP:title=m/" + dimensions,
+                    "TP:end=2/" + roman
+                ])
+                XCTAssertEqual(Set(doc.pages.flatMap(\.runs).compactMap(\.texFont)), [small])
+            }
+            let redirected = source.replacingOccurrences(of: family + "bc8t", with: family + "rc8t")
+            XCTAssertThrowsError(try compile(redirected, engineProfile: .dvi)) {
+                XCTAssertTrue(String(describing: $0).contains("deferred font request after pickup"), "\($0)")
+            }
+            // The verified medium shape cannot authorize a series change
+            // that bypassed the declaration, even at the original size.
+            for (step, reason) in [
+                (#"\scshape\def\f@series{b}\selectfont"#, "small-caps shape adjustment"),
+                (#"\bfseries\scshape\def\f@series{m}\selectfont"#, "small-caps shape adjustment"),
+                (#"\scshape\bfseries"#, "deferred font request after pickup")
+            ] {
+                let bypassed = source.replacingOccurrences(of: #"\bfseries\scshape"#, with: step)
+                XCTAssertThrowsError(try compile(bypassed, engineProfile: .dvi)) {
+                    XCTAssertTrue(String(describing: $0).contains(reason), "\($0)")
+                }
+            }
+            let resized = source.replacingOccurrences(of: #"\bfseries\scshape"#,
+                                                      with: #"\bfseries\scshape\fontsize{12}{14}\selectfont"#)
+            for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(resized, engineProfile: mode)
+                XCTAssertEqual(Set(doc.pages.flatMap(\.runs).compactMap(\.texFont)), [family + "bc8t"])
+                XCTAssertEqual(Set(doc.pages.flatMap(\.runs).map(\.sizeSP)), [786432])
+            }
+        }
+    }
+
     func testTimesAndPalatinoBoldSeriesUseTheirOwnLoadedShapes() throws {
         for (base, family, dimensions) in [(declaredTimes, "ptm", "1833039/451540/7860"),
                                             (declaredPalatino, "ppl", "1893974/458748/7531")] {
