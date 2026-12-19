@@ -306,6 +306,22 @@ final class FontExpansionParameterTests: XCTestCase {
         }
     }
 
+    func testTypewriterEdgeMetricsStillRejectExpansionInParagraphs() throws {
+        for name in ["ectt1000", "pcrr8t"] {
+            let source = #"""
+            \font\F=\#(name) at 10pt \F\hsize=30pt \spaceskip=3pt plus 10pt minus 10pt
+            \lpcode\F65=125 \pdfprotrudechars=2
+            \parfillskip=0pt \pdffontexpand\F 20 20 5 autoexpand\relax
+            \pdfadjustspacing=2 \noindent A B.\par\bye
+            """#
+            for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, mode)) {
+                    XCTAssertTrue(String(describing: $0).contains("Unsupported expanded font " + name), "\($0)")
+                }
+            }
+        }
+    }
+
     func testExpansionDoesNotAdmitOtherPSNFSSVirtualFaces() throws {
         let source = #"""
         \font\F=ptmbo8t at 10pt \F\hsize=30pt \spaceskip=3pt plus 10pt minus 10pt
