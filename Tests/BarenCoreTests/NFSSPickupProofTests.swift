@@ -141,6 +141,54 @@ final class NFSSPickupProofTests: XCTestCase {
         XCTAssertNil(proof.checksNeeded(job))
     }
 
+    func testBoundaryReplayKeepsEveryIndexAndChargesOneBoundedCopy() throws {
+        let probe = MathPickupProbe(depth: 0, conditions: 0)
+        probe.execute("begingroup", at: 0)
+        probe.execute("endgroup", at: 1)
+        let limit = MathPickupProof.maximumBoundaries
+        for count in [0, 1, limit - 1, limit] {
+            let job = try fixture("")
+            let proof = try XCTUnwrap(MathPickupProof(probe, job: job, boundaries: count))
+            job.events.append(.pageBreak)
+            let before = job.steps
+            job.cancellationCheckAt = before + 11
+            XCTAssertTrue(try job.replayMathPickup(proof, checks: 3))
+            XCTAssertEqual(job.steps - before, count == 0 ? 3 : 4)
+            XCTAssertEqual(job.execution.untilPoll, count < 8 ? 8 - count : 8 + EngineJob.cancellationInterval - count)
+            XCTAssertEqual(job.events.count, count + 1)
+            guard case .pageBreak = job.events.first else { return XCTFail("lost the preceding event") }
+            for event in job.events.dropFirst() {
+                guard case .textBoundary = event else { return XCTFail("changed a text boundary") }
+            }
+            XCTAssertTrue(job.state.definitions.checkedPickupInputs === proof.common)
+        }
+        let job = try fixture("")
+        XCTAssertNil(MathPickupProof(probe, job: job, boundaries: limit + 1))
+        XCTAssertNil(MathPickupProof(probe, job: job, boundaries: -1))
+        let proof = try XCTUnwrap(MathPickupProof(probe, job: job, boundaries: limit))
+        job.steps = job.inputBudget.stepLimit - 4
+        XCTAssertThrowsError(try job.replayMathPickup(proof, checks: 3)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertTrue(job.events.isEmpty)
+        XCTAssertNil(job.state.definitions.checkedPickupInputs)
+
+        job.steps = 0
+        job.pending = "A"
+        XCTAssertFalse(try job.replayMathPickup(proof, checks: 3))
+        XCTAssertEqual(job.pending, "A")
+        job.pending = ""
+        let full = job.inputBudget.stepLimit - limit + 1
+        job.events = Array(repeating: .textBoundary, count: full)
+        XCTAssertFalse(try job.replayMathPickup(proof, checks: 3))
+        XCTAssertEqual(job.events.count, full)
+        XCTAssertEqual(job.steps, 0)
+        XCTAssertNil(job.state.definitions.checkedPickupInputs)
+        job.events.removeLast()
+        XCTAssertTrue(try job.replayMathPickup(proof, checks: 3))
+        XCTAssertEqual(job.events.count, job.inputBudget.stepLimit)
+    }
+
     func testWarmSelectorsShareOnlyVerifiedDefinitions() throws {
         let job = try fixture(#"\MT@step"#)
         _ = try job.run("main.tex")

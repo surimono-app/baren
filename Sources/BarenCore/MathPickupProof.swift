@@ -99,16 +99,19 @@ final class MathPickupInputs {
 }
 
 struct MathPickupProof {
+    static let maximumBoundaries = 32
     let inMath: Bool
     let outer: Bool
     let expansionDepth: Int
     let conditionDepth: Int
-    let boundaries: Int
+    // A learned callback emitted only text boundaries. Keep an exact,
+    // bounded block so replay can preserve every event index in one copy.
+    let boundaryEvents: [EngineEvent]
     let common: MathPickupInputs
     private let other: [(TeXSymbol, TeXMeaning?)]
 
     init?(_ probe: MathPickupProbe, job: EngineJob, boundaries: Int) {
-        guard probe.started, probe.closed, !probe.rejected else { return nil }
+        guard probe.started, probe.closed, !probe.rejected, (0...Self.maximumBoundaries).contains(boundaries) else { return nil }
         var values: [(TeXSymbol, TeXMeaning?)] = []
         var remaining = 2048
         for key in probe.controls {
@@ -138,7 +141,7 @@ struct MathPickupProof {
         self.outer = job.hasDefinedOuterMacro
         self.expansionDepth = job.expansionDepth
         self.conditionDepth = probe.conditionDepth
-        self.boundaries = boundaries
+        boundaryEvents = Array(repeating: .textBoundary, count: boundaries)
         guard checksNeeded(job) != nil else { return nil }
     }
 
@@ -205,8 +208,25 @@ extension EngineJob {
             (primitiveAlignmentEntry?.stream ?? 0) <= inputContext.streamDepth
     }
 
+    func replayMathPickup(_ proof: MathPickupProof, checks: Int) throws -> Bool {
+        let block = proof.boundaryEvents
+        // A boundary never snapshots a font or emits text. The caller
+        // has checked that nothing is pending. Fall back to interpretation
+        // before repeated copies could grow the list past the live budget.
+        guard pending.isEmpty, block.isEmpty || block.count <= inputBudget.stepLimit - events.count else { return false }
+        try JobDeadline.check()
+        try spend(max(1, checks + (block.isEmpty ? 0 : 1)))
+        state.rememberCheckedPickup(proof.common)
+        if !block.isEmpty {
+            flushText()
+            events.append(contentsOf: block)
+            execution.preservePollDistance(afterReading: block.count)
+        }
+        return true
+    }
+
     func learnPickup(_ probe: MathPickupProbe, start: Int, selector: TeXToken) {
-        guard events.count - start <= 32,
+        guard events.count - start <= MathPickupProof.maximumBoundaries,
               events[start...].allSatisfy({ if case .textBoundary = $0 { return true }; return false }),
               pickupProofs.count < 64 || pickupProofs[selector.symbol] != nil,
               let proof = MathPickupProof(probe, job: self, boundaries: events.count - start) else { return }
