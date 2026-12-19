@@ -603,7 +603,9 @@ final class MarginProtrusionTests: XCTestCase {
         let cases: [(String, String, Int, Int64)] = [
             ("ptmrc8t", "10", 175, 8684831), ("pplr8t", "10", 175, 8684831),
             ("ecrm0500", "5", -100, 8844109), ("ecrm1095", "10.95", 225, 8638971),
-            ("ecrm3583", "35.83", 225, 8326706), ("ecrm1000", "12", 175, 8661927)
+            ("ecrm3583", "35.83", 225, 8326706), ("ecrm1000", "12", 175, 8661927),
+            ("pplrc8t", "17.28", 175, 8601338), ("ecsl0500", "5", -100, 8844109),
+            ("ecsl1095", "10.95", 225, 8638971), ("ecsl3583", "35.83", 225, 8326706)
         ]
         for (name, size, code, x) in cases {
             let source = #"""
@@ -621,6 +623,35 @@ final class MarginProtrusionTests: XCTestCase {
                 let positions = rows(doc).compactMap(\.first)
                 let origin = try XCTUnwrap(positions.first)
                 XCTAssertEqual(positions.map { $0 - origin }, [0, x - 8799519, x - 8799519], name)
+            }
+        }
+    }
+
+    func testSlantedECMetricsStayDistinctEvenWhenTheirQuadsMatchRoman() throws {
+        let sizes = "0500 0600 0700 0800 0900 1000 1095 1200 1440 1728 2074 2488 2986 3583".split(separator: " ")
+        for size in sizes {
+            let roman = try XCTUnwrap(StockT1Metric.faces["ecrm" + size])
+            let slanted = try XCTUnwrap(StockT1Metric.faces["ecsl" + size])
+            XCTAssertEqual(slanted.path, "fonts/tfm/jknappen/ec/ecsl\(size).tfm")
+            XCTAssertNotEqual(roman.bytes, slanted.bytes, String(size))
+        }
+        XCTAssertEqual(StockT1Metric.faces["pplrc8t"]?.path, "fonts/tfm/adobe/palatino/pplrc8t.tfm")
+    }
+
+    func testSlantedAndPalatinoCapsCannotUseTheUprightMetricAtTheSameSize() throws {
+        for (name, wrong) in [("pplrc8t", PackageResources.pplr8t_tfm), ("ecsl1000", PackageResources.ecrm1000_tfm)] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\test=\#(name) \lpcode\test65=125
+            \noindent A\par\end{document}
+            """#
+            let files = ["test.tex": source, "probe.cls": t1Probe]
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try Baren.compileProject(entry: "test.tex", files: files, byteFiles: [:],
+                                                               stockT1Metrics: [name: Data(wrong)],
+                                                               maxPasses: 1, fontProfile: .computerModern, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("Conflicting \(name).tfm"), "\($0)")
+                }
             }
         }
     }
@@ -737,7 +768,7 @@ final class MarginProtrusionTests: XCTestCase {
                 XCTAssertTrue(String(describing: $0).contains("Times margin protrusion with LaTeX text case conversion"), "\($0)")
             }
         }
-        for face in ["pplr8t", "ptmrc8t", "ecrm1095"] {
+        for face in ["pplr8t", "pplrc8t", "ptmrc8t", "ecrm1095", "ecsl1095"] {
             let base = #"\font\test=\#(face) at 10.95pt \test \lpcode\font65=125"#
             let active = #"\pdfprotrudechars=2 \noindent A.\par"#
             let conversion = #"\noindent\MakeUppercase{a}\par"#

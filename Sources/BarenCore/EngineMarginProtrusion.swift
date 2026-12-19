@@ -16,9 +16,10 @@ struct StockT1Metric {
         var result = [
             timesRoman: Self(path: "fonts/tfm/adobe/times/ptmr8t.tfm", bytes: PackageResources.ptmr8t_tfm),
             PSNFSSTimesFace.ptmrc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmrc8t.tfm", bytes: PackageResources.ptmrc8t_tfm),
-            PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm)
+            PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm),
+            PSNFSSPalatinoFace.pplrc8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplrc8t.tfm", bytes: PackageResources.pplrc8t_tfm)
         ]
-        for (name, bytes) in ECTextFonts.sources where name.hasPrefix("ecrm") {
+        for (name, bytes) in ECTextFonts.sources where name.hasPrefix("ecrm") || name.hasPrefix("ecsl") {
             result[name] = Self(path: "fonts/tfm/jknappen/ec/" + name + ".tfm", bytes: bytes)
         }
         return result

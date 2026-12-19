@@ -2116,8 +2116,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMarginProtrusion.swift",
-      "bytes": 7129,
-      "sha256": "0c7da506ba16f8ac5214fd6742cf8e14053e9ac9d6d3a9bbfe7dab8ccac93e7c",
+      "bytes": 7293,
+      "sha256": "957278b23fd942d290b9d47c36ac79af995cdfa4c9e4ebba0596cc1744cd014d",
       "mode": "100644"
     },
     {
@@ -7360,8 +7360,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 49241,
-      "sha256": "511a9639dcf050d689df2bfc6091fa0e77e82b3a492c5a2ab320219320f11ccb",
+      "bytes": 51098,
+      "sha256": "d62a58cb964395f43cfe88af92d3d4846d4781bd60958b8a446ed35f1102bf89",
       "mode": "100644"
     },
     {
@@ -40810,8 +40810,8 @@
     },
     {
       "path": "Web/app.js",
-      "bytes": 31560,
-      "sha256": "abf1b448df833004bf60d2d0fe703d209727f1a8808d7d1e988af6e5948f8fc8",
+      "bytes": 31569,
+      "sha256": "b3e624e0c9fba5cfcac2769d0b8452e584d33cace681483091703979d8bb4d92",
       "mode": "100644"
     },
     {
@@ -40822,8 +40822,8 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 18809,
-      "sha256": "c457bd5afea906ffdcd9527c483a96e8f4c891ccfee051fd2607ab80c15bf1fe",
+      "bytes": 18887,
+      "sha256": "b7343fc1a0946e0b44d28840354b3dc80b2f2360d629b03d3637dd8c75a7cc78",
       "mode": "100644"
     },
     {
