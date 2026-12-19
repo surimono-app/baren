@@ -126,7 +126,7 @@ extension EngineJob {
         \DeclareRobustCommand\emph[1]{\baren@textfont{\em}{#1}}
         \DeclareRobustCommand\textit[1]{\baren@textfont{\itshape}{#1}}
         \DeclareRobustCommand\textsl[1]{\baren@textfont{\slshape}{#1}}
-        \protected\def\textsc#1{{\scshape#1}}
+        % textsc is installed by DeclareTextFontCommand during format setup.
         \DeclareRobustCommand\textup[1]{\baren@textfont{\upshape}{#1}}
         \protected\def\enspace{\ifvmode\indent\fi\kern.5em }
         \def\removelastskip{\ifdim\lastskip=\z@\else\vskip-\lastskip\fi}

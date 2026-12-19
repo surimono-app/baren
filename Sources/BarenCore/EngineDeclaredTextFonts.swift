@@ -95,6 +95,6 @@ extension EngineJob {
         \penalty \count@
       \fi
     }
-    \@onlypreamble\DeclareTextFontCommand
+    \DeclareTextFontCommand{\textsc}{\scshape}\@onlypreamble\DeclareTextFontCommand
     """#
 }

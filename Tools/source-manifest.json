@@ -1558,8 +1558,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDeclaredTextFonts.swift",
-      "bytes": 2855,
-      "sha256": "9a0aa99e289739dd614ae84e66ca75f9b9af3d7ba4dbcfc1218d531e3dbdd062",
+      "bytes": 2897,
+      "sha256": "3b33118a8320cf986ecf11c30eb0f86d46ba8d19819575583c8b575faf2532dc",
       "mode": "100644"
     },
     {
@@ -2410,8 +2410,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardClasses.swift",
-      "bytes": 32399,
-      "sha256": "b715150383c6c657ac5b21e83f22876cabfc356b30f89b24b7af2d921777c74d",
+      "bytes": 32430,
+      "sha256": "6e84be702ef8d7745ef7c4a149c89d221082076b81a9f3976a1e33bf570dc0cb",
       "mode": "100644"
     },
     {
@@ -6238,8 +6238,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DeclaredTextFontTests.swift",
-      "bytes": 6169,
-      "sha256": "2295c4627dd961597649362f74be3586c1a127b9e7c3c5d03d344d567b26c46a",
+      "bytes": 9896,
+      "sha256": "102420b94113ab47ec6f6d5c9ccfd0de1afafc96aca5233661ff399ea956e638",
       "mode": "100644"
     },
     {
