@@ -53,6 +53,45 @@ final class ColorSpecialTests: XCTestCase {
         }
     }
 
+    func testColorOperationsLeaveBothEdgesOfInlineMathVisible() throws {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let red = profile == .pdfTeX ? #"\pdfcolorstack0 push{1 0 0 rg 1 0 0 RG}"# : #"\special{color push rgb 1 0 0}"#
+            let pop = profile == .pdfTeX ? #"\pdfcolorstack0 pop "# : #"\special{color pop}"#
+            let main = #"""
+            \documentclass{baren}\pagestyle{empty}\begin{document}
+            \def\R{\#(red)}\def\P{\#(pop)}
+            \font\F=cmss10 \F\lpcode\font65=125 \rpcode\font46=200
+            \font\Rfont=cmr10 \lpcode\Rfont49=125 \rpcode\Rfont49=250
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \hsize=100pt \parindent=0pt
+            \noindent ${\R1}\P$ A.\par
+            \noindent ${\R1\P}$ A.\par
+            \leftskip=0pt plus1fil \parfillskip=0pt
+            \noindent A ${\R1}\P$\par
+            \noindent A ${\R1\P}$\par
+            \pdfprotrudechars=0 \pdfadjustspacing=0 \leftskip=0pt \parfillskip=0pt plus1fil \noindent X\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": main],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            let runs = doc.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last?.xSP)
+            XCTAssertEqual(runs.map { $0.xSP - origin },
+                           [-81920, 464214, 901122, -81920, 464214, 901122, 5734398, 6389759, 5734398, 6389759, 0])
+            XCTAssertEqual(runs.map(\.fillRGB), [0xff0000, nil, nil, 0xff0000, nil, nil, nil, 0xff0000, nil, 0xff0000, nil])
+            // pdfTeX skips color changes. A bare leading change or
+            // a color-only group still lacks an edge proof here.
+            for other in [#"$\R1\P$"#, #"${\R\P}$"#, #"$\special{foo}1$"#] {
+                for prefix in [#"\noindent "#, #"\noindent A "#] {
+                    let negative = main.replacingOccurrences(of: prefix + #"${\R1}\P$"#, with: prefix + other)
+                    XCTAssertNotEqual(negative, main)
+                    XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": negative],
+                                                           fontProfile: .computerModern, engineProfile: profile), other)
+                }
+            }
+        }
+    }
+
     func testShipoutLayersRequireIndependentColorScopes() throws {
         for profile in [BarenEngineProfile.pdfTeX, .dvi] {
             let push = profile == .pdfTeX ? #"\pdfcolorstack0 push{.7 g .7 G}"# : #"\special{color push gray .7}"#

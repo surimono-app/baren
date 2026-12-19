@@ -271,10 +271,17 @@ struct InlineMathEdges: Sendable {
 
     private static func groupEdges(_ items: ArraySlice<MathItem>, context: Context) -> Self? {
         guard !items.isEmpty else { return nil }
+        var visible = items
+        // Color changes stay in the paint list, but neither edge
+        // of a group is determined by a color whatsit.
+        while case .whatsit(.color)? = visible.first { visible = visible.dropFirst() }
+        while case .whatsit(.color)? = visible.last { visible = visible.dropLast() }
+        guard !visible.isEmpty else { return nil }
         var row = Self()
-        for (index, item) in items.enumerated() {
+        for (index, item) in visible.enumerated() {
+            if case .whatsit(.color) = item { continue }
             // An internal space changes width, but neither exposed edge.
-            if case .space = item, index > 0, index + 1 < items.count { continue }
+            if case .space = item, index > 0, index + 1 < visible.count { continue }
             guard row.append(item, first: index == 0, context: context) else { return nil }
         }
         return row
