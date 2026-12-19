@@ -1031,16 +1031,24 @@ extension EngineJob {
         return font.name == name && font.size == size && size == request.sizeSP
     }
 
-    // A standard running field can reselect a body font to execute its
-    // scoped pickup hook. Require both caches and the TeX control to agree
-    // before the hook, and again on return. Do not give a field permission
-    // to load a new shape, publish a selector or correct an optical size.
+    // Running fields and the empty-page reset each reselect a known
+    // subset of body fonts. Require both caches and the TeX control to
+    // agree before the hook, and again on return. Neither path may load
+    // a new shape, publish a selector or correct an optical size.
     private func permitsInterpretedPickup(_ request: NFSSBodyFontRequest, font: FontInstance) throws -> Bool {
         if permitsDeclaredPickupContext { return true }
         let key = TeXSymbol.control(request.key)
-        guard isPackingRunningPageMaterial, io.shippingPage != nil, !isPackingRunningHead,
+        switch request.declaredFace {
+        case .ec(.roman)?:
+            guard isPackingRunningPageMaterial else { return false }
+        case .times(.ptmr8t)?, .palatino(.pplr8t)?:
+            guard !isPackingRunningPageMaterial, standardOutputPageContext?.executingFontPickup == true,
+                  !isMeasuringNativeColumn else { return false }
+        default: return false
+        }
+        guard io.shippingPage != nil, !isPackingRunningHead,
               !inMathMode, readerPageFrame == nil, !isPackingStandardOutputLayer, !isRunningNativeCustomOutput,
-              case .ec(.roman)? = request.declaredFace, font.size == request.sizeSP,
+              font.size == request.sizeSP,
               state.nativeNFSSFontCaches.contains(key), nfssFonts.body[request.key] == font,
               case .textFont(let current)? = getMeaning(controlToken(request.key)), current == font,
               selectedLatinFonts[request.physicalKey] == NFSSPhysicalFont(

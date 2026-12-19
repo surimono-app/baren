@@ -2801,6 +2801,55 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testEmptyPageReusesDeclaredT1BodyAndNormalFacesThroughLivePickup() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for (package, font) in [("times", "ptmr8t"), ("palatino", "pplr8t")] {
+            let source = #"""
+            \documentclass{article}
+            \usepackage[T1]{fontenc}
+            \usepackage{\#(package)}
+            \usepackage{xcolor}\makeatletter
+            \newcount\serial
+            \def\report#1{\typeout{PU:#1/\thepage/\the\serial/\f@size}}
+            \AddToHook{shipout/before}{\report{before}}
+            \begin{document}
+            \thispagestyle{empty}
+            \fontsize{9}{14}\selectfont
+            \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+              \report{\expandafter\fontname\font@name}\endgroup}
+            \noindent A\clearpage\report{end}
+            \end{document}
+            """#
+            try source.write(to: root.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compileProject(entry: "test.tex", root: root, maxPasses: 1,
+                                                   texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern,
+                                                   engineProfile: engine).document
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [
+                    "PU:\(font) at 9.0pt/1/1/9", "PU:\(font)/1/2/10", "PU:before/1/2/9", "PU:end/2/2/9"
+                ])
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text), ["A"])
+                XCTAssertEqual(doc.pages.first?.runs.first?.sizeSP, 589_824)
+                XCTAssertEqual(doc.pages.first?.runs.first?.texFont, font)
+            }
+            let family = package == "times" ? "ptm" : "ppl"
+            for (change, reason) in [
+                (#"\thispagestyle{plain}"#, "redefined pickup@font"),
+                (#"\thispagestyle{empty}\renewcommand\familydefault{phv}"#, "font defaults"),
+                (#"\thispagestyle{empty}\expandafter\let\csname T1/\#(family)/m/n/10\endcsname\relax"#, "NFSS font cache")
+            ] {
+                let changed = source.replacingOccurrences(of: #"\thispagestyle{empty}"#, with: change)
+                try changed.write(to: root.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
+                XCTAssertThrowsError(try Baren.compileProject(entry: "test.tex", root: root, maxPasses: 1,
+                    texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .dvi)) {
+                    XCTAssertTrue(String(describing: $0).contains(reason), "\($0)")
+                }
+            }
+        }
+    }
+
     func testEmptyPageRunsBothLivePickupsBeforeShipoutAndRestoresBodySize() throws {
         let source = #"""
         \documentclass{article}\makeatletter\pagestyle{empty}
