@@ -1798,7 +1798,7 @@ final class MarginProtrusionTests: XCTestCase {
     func testASCIICaseConversionKeepsTheKernAndLigatureBoundaries() throws {
         // latex, ptmr8t at 10pt. A and V kern inside a group but not
         // across its boundary. The same distinction applies to fi.
-        let source = #"""
+        let source = ##"""
         \documentclass{article}\pagestyle{empty}
         \begin{document}
         \font\F=ptmr8t at 10pt\F
@@ -1817,9 +1817,18 @@ final class MarginProtrusionTests: XCTestCase {
         \noindent \MakeLowercase{F}i.\par
         \noindent f\MakeLowercase{I}.\par
         \noindent \MakeLowercase{FI}.\par
+        \lpcode\font38=100 \rpcode\font38=250
+        \noindent \MakeUppercase{\&av}\par
+        \noindent \MakeUppercase{a\%v}\par
+        \noindent \MakeUppercase{a\#v}\par
+        \lpcode\font37=150 \lpcode\font35=200
+        \noindent \MakeUppercase{\%a}\par
+        \noindent \MakeUppercase{\#a}\par
+        \leftskip=0pt plus 1fil\parfillskip=0pt
+        \noindent \MakeUppercase{a\&}\par
         \pdfprotrudechars=0 \noindent X\par
         \end{document}
-        """#
+        """##
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -1829,14 +1838,21 @@ final class MarginProtrusionTests: XCTestCase {
                                                     texmf: ReferenceTeX.current.distribution(),
                                                     fontProfile: .computerModern, engineProfile: profile).document
             let runs = document.pages.flatMap(\.runs)
-            let origin = try XCTUnwrap(runs.last?.xSP)
+            let origin = try XCTUnwrap(runs.dropFirst(18).first?.xSP)
             XCTAssertEqual(runs.prefix(10).map { $0.xSP - origin },
                            [-81920, 391248, -81920, 391248, -81920, 302775, -81920, 391248, -81920, 391248])
             // Both the public command and the kernel helper must keep
             // the full 1em after A (473168 + 655360sp between origins).
             XCTAssertEqual(runs.dropFirst(10).prefix(8).map { $0.xSP - origin },
                            [-81920, 1046608, 1483728, -81920, 391248, -81920, 1046608, 1483728])
-            XCTAssertEqual(runs.dropFirst(18).compactMap(\.texSlot), [102, 105, 46, 102, 105, 46, 28, 46, 88])
+            XCTAssertEqual(runs.dropFirst(18).compactMap(\.texSlot),
+                           [102, 105, 46, 102, 105, 46, 28, 46, 38, 65, 86, 65, 37, 86, 65, 35, 86,
+                            37, 65, 35, 65, 65, 38, 88])
+            XCTAssertEqual(runs.dropFirst(26).prefix(13).map { $0.xSP - origin },
+                           [-65536, 444327, 829022, -81920, 391248, 937160, -81920, 391248, 718928,
+                            -98304, 447608, -131072, 196608])
+            let rightOrigin = try XCTUnwrap(runs.last?.xSP)
+            XCTAssertEqual(runs.suffix(3).map { $0.xSP - rightOrigin }, [-346023, 127145, 0])
         }
     }
 
@@ -1862,6 +1878,8 @@ final class MarginProtrusionTests: XCTestCase {
                                             fontProfile: .computerModern, engineProfile: .dvi).document
         }
         for body in [
+            "\(setup) \(keys) \(#"\chardef\&=65 \pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{\&}A\par"#)",
+            "\(setup) \(keys) \(#"\protected\def\&{A}\pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{\&}A\par"#)",
             "\(setup) \(keys) \(#"\pdfprotrudechars=1 \noindent%"#)\n\(macro)%\n\(#"A\par"#)",
             "\(setup) \(keys) \(#"\pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{ß}"#)%\n\(#"A\par"#)",
             "\(setup) \(#"\noindent"#)\n\(macro)\n\(lateKeys) A\(#"\par"#)",
