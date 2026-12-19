@@ -140,6 +140,28 @@ final class MathMarginPackageTests: XCTestCase {
         try check(#"A $1\mskip3mu plus4mu minus1mu 2$"#, offsets: [-81920, 2029714, 2700082])
     }
 
+    func testSpaceAfterAnAutomaticMathPenaltyKeepsBothExposedEdges() throws {
+        try check(#"A $1=\;2$"#, offsets: [-81920, 1034210, 1638046, 2700082])
+        try check(#"$1+\;2$ A."#, offsets: [-78643, 431334, 1397056, 2383324, 2828970])
+        try check(#"A $1=\!2$"#, offsets: [-81920, 1310030, 1968645, 2700082])
+        try check(#"A $1=\kern2pt2$"#, offsets: [-81920, 1138048, 1762506, 2700082])
+        try check(#"A $1=\;\;2$"#, offsets: [-81920, 880314, 1453585, 2700082])
+        try check(#"A $1=\kern1pt\;2$"#, offsets: [-81920, 993143, 1588823, 2700082])
+        // In both examples the continuation moves to a new line. Its
+        // first glyph must not inherit the discardable spacing.
+        try check(#"A $\big[\delta\mid\;\relbar\big]$ B."#,
+                  offsets: [-81920, 1703347, 1976415, 2701539, 0, 894060, 2383324, 2828970])
+        try check(#"A $12=\;12=\,12$ B."#,
+                  offsets: [-81920, 1374715, 1702396, 2373858, -78643, 249038, 758759,
+                            1559749, 1887430, 2408082, 2836252])
+        for text in [#"A $\;1$"#, #"A $1=\;$"#, #"A $1\penalty10\;2$"#,
+                     #"A $1=\;\penalty10000\;2$"#] {
+            XCTAssertThrowsError(try check(text, offsets: [])) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+            }
+        }
+    }
+
     func testUnconfirmedSpaceIsLocalToOneMathSegment() {
         let symbol = MathItem.symbol(MathSymbol(code: 49, text: "1"))
         let space = MathItem.space(.fixed(7))
