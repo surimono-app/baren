@@ -61,6 +61,20 @@
       !["pages", "baren-document", "baren-document-view", "baren-paper-style"].includes(target);
   }
 
+  function directPDFMetadata(xml) {
+    if (xml === undefined) return;
+    if (typeof xml !== "string" || !xml || xml.length > 1048576 ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]/u.test(xml)) throw new Error("Invalid PDF metadata");
+    let bytes = 0;
+    for (const scalar of xml) {
+      const code = scalar.codePointAt(0);
+      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+      if (bytes > 1048576) throw new Error("Invalid PDF metadata size");
+    }
+    // JSON protects embedded line endings when the sheet is serialized as HTML.
+    return JSON.stringify(xml);
+  }
+
   function directPDFInfo(fields) {
     if (fields === undefined) return;
     const names = ["Author", "Title", "Subject", "Creator", "Keywords", "Producer", "TemplateVersion"];
@@ -390,6 +404,8 @@
     const occupiedIDs = new Set(doc.pages.flatMap(page => (page.anchors || []).map(anchor => String(anchor.id))));
     const driver = driverTargets(doc, occupiedIDs);
     const pdfInfo = directPDFInfo(doc.pdfInfo);
+    const pdfMetadata = directPDFMetadata(doc.pdfMetadataXML);
+    if (pdfMetadata && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF metadata");
     if (pdfInfo && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF document information");
     if (doc.pdfXYZDestinations !== undefined && doc.pdfXYZDestinations !== true) throw new Error("Invalid PDF destinations");
     const pdfOutlines = directPDFOutlines(doc);
@@ -455,6 +471,7 @@
       sheet.dataset.bitmapOrigin = bitmapOrigin;
       if (pdfOutlines && idx === 0) sheet.setAttribute("data-baren-pdf-outlines", pdfOutlines);
       if (pdfInfo && idx === 0) sheet.setAttribute("data-baren-pdf-info", pdfInfo);
+      if (pdfMetadata && idx === 0) sheet.setAttribute("data-baren-pdf-metadata", pdfMetadata);
       if (driver.documentInfo && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", driver.documentInfo);
       sheet.setAttribute("aria-label", "Page " + (idx + 1));
       sheet.style.cssText = "width:" + w/PT_PER_IN + "in;height:" + h/PT_PER_IN + "in;page:" + pageName;

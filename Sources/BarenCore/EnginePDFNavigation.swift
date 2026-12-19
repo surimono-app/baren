@@ -53,6 +53,12 @@ extension EngineJob {
         var entries = words.makeIterator()
         while let key = entries.next() {
             switch key {
+            case "/Metadata":
+                guard let metadata = pdfResources.metadata, !metadata.installed,
+                      entries.next() == String(metadata.number), entries.next() == "0", entries.next() == "R" else {
+                    throw fail("Invalid or duplicate PDF catalog metadata reference", at: source)
+                }
+                pdfResources.metadata?.installed = true
             case "/PageMode" where view.pageMode == nil:
                 guard let name = entries.next(), name.first == "/",
                       let mode = DocumentView.PageMode(rawValue: String(name.dropFirst())) else {

@@ -8,6 +8,9 @@ extension PageDocument {
     /// DVI v2 shipout of encoded glyphs, horizontal JFMs, rules and typed dvips paths.
     /// A driver operation with no equivalent in this writer is a diagnostic.
     public func classicDVI() throws -> Data {
+        guard pdfMetadataXML == nil else {
+            throw BarenError("Classic DVI: direct PDF metadata is unsupported")
+        }
         guard pdfInfo == nil else {
             throw BarenError("Classic DVI: direct PDF document information is unsupported")
         }

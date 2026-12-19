@@ -10,6 +10,56 @@ final class PDFInformationTests: XCTestCase {
                                         fontProfile: font, engineProfile: profile, readerLayout: reader).document
     }
 
+    private let stream = #"\immediate\pdfobj stream attr {/Type /Metadata /Subtype /XML}"#
+    private let catalog = #"\pdfcatalog{/Metadata \the\pdflastobj\space 0 R}"#
+
+    func testMetadataBytePacketAndObjectReferenceSurviveOutput() throws {
+        let xml = "\u{feff}<x>印刷 📎</x>\r\n   \n"
+        let hex = xml.utf8.map { String(format: "%02X", Int($0)) }.joined()
+        let code = stream + #"{\pdfunescapehex{"# + hex + #"}}"# + catalog
+        let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                                      marginsMM: .init(top: 12.25, right: 8.5, bottom: 16.25, left: 5.125))
+        for frame in [nil, reader] {
+            let doc = try compile(#"\pdfinfo{/Title(A)}\pdfcatalog{/Lang(en)}"# + code, reader: frame)
+            XCTAssertEqual(try XCTUnwrap(doc.pdfMetadataXML).utf8.map { $0 }, Array(xml.utf8))
+            XCTAssertEqual(doc.pdfInfo, ["Title": "A"])
+            XCTAssertEqual(doc.documentView?.language, "en")
+            let copy = try JSONDecoder().decode(PageDocument.self, from: JSONEncoder().encode(doc))
+            XCTAssertEqual(copy.pdfMetadataXML, xml)
+            XCTAssertThrowsError(try copy.classicDVI()) {
+                XCTAssertTrue(String(describing: $0).contains("direct PDF metadata"))
+            }
+        }
+        let literal = "<x>é©×Àÿàßø</x>"
+        let direct = try compile(stream + "{" + literal + "}" + catalog)
+        XCTAssertEqual(try XCTUnwrap(direct.pdfMetadataXML).utf8.map { $0 }, Array(literal.utf8))
+        XCTAssertNil(try compile("").pdfMetadataXML)
+    }
+
+    func testFinalLayerMetadataReservesAStreamOnEachPass() throws {
+        for level in [0, 2] {
+            let setup = #"\pdfobjcompresslevel=\#(level) \pdfcatalog{} openaction goto page 1 {/Fit}"#
+            let code = stream + #"{<x>\thetotalpages</x>}\typeout{ID:\the\pdflastobj}"# + catalog
+            let doc = try compile(setup + #"\AddToHook{shipout/lastpage}{"# + code + "}",
+                                  body: "X", font: .computerModern)
+            XCTAssertEqual(doc.pdfMetadataXML, "<x>1</x>")
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ID:") }, [level == 0 ? "ID:3" : "ID:4"])
+        }
+    }
+
+    func testMetadataRejectsMalformedOrUnboundStreams() {
+        let code = stream + "{<x/>}"
+        for input in [catalog, code, code + #"\pdfcatalog{/Metadata 2 0 R}"#,
+                      code + #"\pdfcatalog{/Metadata 1 1 R}"#, code + catalog + catalog,
+                      code + code + catalog, stream + "{}" + catalog,
+                      stream + #"{\pdfunescapehex{ff}}"# + catalog,
+                      stream + #"{\pdfunescapehex{00}}"# + catalog,
+                      code.replacingOccurrences(of: "/XML", with: "/XML /Other 1") + catalog] {
+            XCTAssertThrowsError(try compile(input), input)
+        }
+        XCTAssertThrowsError(try compile("", body: #"A\clearpage "# + code + catalog + "B", font: .computerModern))
+    }
+
     func testInformationIsExpandedOnceAndSurvivesUnusedBoxesAndPageConversion() throws {
         let setup = #"""
         \ifpdfprimitive\pdfinfo\else\bad\fi

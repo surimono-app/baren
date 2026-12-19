@@ -277,6 +277,7 @@ public struct DocumentViewSpecial: Equatable, Sendable {
                             dviHeaderFiles: document.dviHeaderFiles, dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                             pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
+                            pdfMetadataXML: document.pdfMetadataXML,
                             documentView: selected,
                             dviEmptyCatalogPuts: catalogPuts.isEmpty ? nil : catalogPuts)
     }
