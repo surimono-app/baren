@@ -29,3 +29,28 @@ The digests in `Notices/MANIFEST-CoreResources.json` also match the original
 LaTeX measurements in `Tests/Fixtures/mathptmx-reference/reference.json`.
 These TFM files contain numeric information about virtual slots. A display
 backend needs the corresponding VF programs and actual physical glyphs.
+
+## Local virtual math display data
+
+The optional local conversion uses the same TFM and VF files, eight actual
+Type 1 sources, the 8r encoding and nine physical mappings. The reference
+inputs are identified in `math-display.json`. Use a separate output path
+and fontTools 4.69.1. The tool never installs a font.
+
+```sh
+python3 Tools/build_psnfss_math_display.py /path/to/texmf-dist \
+  --pdftex-map /path/to/pdftex.map --output /local/path/mathptmx.json
+```
+
+Supply the effective map with the exact nine bindings listed by the tool,
+including rsfs10. With the pinned reference tree, omit the map option to
+use its captured subset. The map is data only. It cannot configure paths
+or run commands. A basic TeX installation may lack RSFS or its mapping.
+
+The expected file has 506183 bytes and SHA-256
+`cfd59309772dc81445039ba621a50fb6f92de5d82cc2037cd59427601cc37856`.
+The 508 supported slots use the original virtual advances. The six upstream
+warning packets have no display glyph. This repository does not include
+the converted catalog. Keep it local. Check the applicable original
+licenses for all physical fonts, including URW, AMS and RSFS, before
+sharing the catalog or any document embedding its fonts.

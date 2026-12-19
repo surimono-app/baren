@@ -126,7 +126,10 @@ def characters(name, number, original):
 
 
 def part_characters(metrics_file):
-    chars = TFM(str(metrics_file)).chars
+    return part_aliases(TFM(str(metrics_file)).chars)
+
+
+def part_aliases(chars):
     symbols = ("(", ")", "[", "]", "⌊", "⌋", "⌈", "⌉", "{", "}", "⟨", "⟩",
                "|", "‖", "/", "∖")
     aliases = {}
