@@ -55,6 +55,13 @@ struct NFSSBodyFontRequest {
             }
         }
 
+        var permitsRunningDefinition: Bool {
+            switch self {
+            case .times(.ptmrc8t), .palatino(.pplrc8t), .times(.ptmri8t), .palatino(.pplri8t): return true
+            default: return false
+            }
+        }
+
         var permitsSeriesAdjustment: Bool {
             switch self {
             case .ec, .times(.ptmr8t), .times(.ptmb8t), .times(.ptmri8t), .times(.ptmbi8t),
@@ -237,10 +244,16 @@ extension EngineJob {
                                    fields: fields, sizeText: spelling, sizeSP: size)
     }
 
+    private var livePSNFSSField: Bool {
+        liveRunningField && literalPSNFSSField("encoding", is: "T1") &&
+            (literalPSNFSSField("family", is: "ptm") || literalPSNFSSField("family", is: "ppl"))
+    }
+
     private func canDeferBodySeries() throws -> Bool {
         guard fontProfile == .computerModern, !engineProfile.isJapanese, document,
-              !beginningDocument, !isPackingRunningHead, !isPackingRunningPageMaterial,
-              io.shippingPage == nil else { return false }
+              !beginningDocument, !isPackingRunningHead else { return false }
+        if livePSNFSSField { return try scopedFontPickup() != nil }
+        guard !isPackingRunningPageMaterial, io.shippingPage == nil else { return false }
         if state.font.deferredBodySeries != nil { return true }
         // A pickup wrapper can inspect the selected series and the saved
         // defaults even if it leaves the file loader completely unchanged.
@@ -276,7 +289,7 @@ extension EngineJob {
                     guard declaredPickupFont(current.replacingSeries(series)) != nil else { return false }
                 }
             }
-            return try face.permitsSeriesAdjustment && permitsDeclaredPickupContext &&
+            return try face.permitsSeriesAdjustment && (permitsDeclaredPickupContext || livePSNFSSField) &&
                 !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
         }
         if NFSSBodyFontRequest.pickupShape(fields.joined(separator: "/")) != nil {
@@ -583,7 +596,8 @@ extension EngineJob {
         try checkGlobalDefinitionsSupport(for: "selectfont")
         guard let pending = state.font.deferredBodySeries, !pending.shapeChanged,
               fontProfile == .computerModern, !engineProfile.isJapanese,
-              document, !beginningDocument, !isPackingRunningHead, !isPackingRunningPageMaterial, io.shippingPage == nil,
+              document, !beginningDocument, !isPackingRunningHead,
+              (livePSNFSSField || (!isPackingRunningPageMaterial && io.shippingPage == nil)),
               try hasFiniteBodyFontFields() else {
             throw fail("Series or shape adjustment with a changed NFSS loader is unsupported")
         }
@@ -1042,12 +1056,13 @@ extension EngineJob {
     // a new shape, publish a selector or correct an optical size.
     private func permitsInterpretedPickup(_ request: NFSSBodyFontRequest, font: FontInstance) throws -> Bool {
         if permitsDeclaredPickupContext { return true }
-        let key = TeXSymbol.control(request.key)
-        switch request.declaredFace {
-        case .times(.ptmrc8t)?, .palatino(.pplrc8t)?:
+        if request.declaredFace?.permitsRunningDefinition == true {
             // The same font can be selected for the first time in a
             // header and reused in the footer or on a later page.
             return try liveRunningField && font.size == request.sizeSP && scopedFontPickup() != nil
+        }
+        let key = TeXSymbol.control(request.key)
+        switch request.declaredFace {
         case .ec(.roman)?:
             guard isPackingRunningPageMaterial else { return false }
         case .times(.ptmr8t)?, .palatino(.pplr8t)?:
@@ -1075,7 +1090,7 @@ extension EngineJob {
     // both its frame and its caller, not just the font token's location.
     func permitsRunningFontDefinition(at point: SourcePoint) throws -> Bool {
         guard liveRunningField, let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
-              acquisition.request.smallCapsFace != nil,
+              acquisition.request.declaredFace?.permitsRunningDefinition == true,
               saved.count == acquisition.outerDepth + 1, groups.last?.kind == .semiSimple,
               afterAssignmentToken == nil, state.globalDefinitions == 0,
               !state.nativeNFSSFontCaches.contains(.control(acquisition.request.key)),
@@ -1106,7 +1121,7 @@ extension EngineJob {
 
     func checkRunningFontDefinition(_ font: FontInstance, selector: TeXSymbol) throws {
         guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
-              acquisition.request.smallCapsFace != nil, selector == .control(acquisition.request.key),
+              acquisition.request.declaredFace?.permitsRunningDefinition == true, selector == .control(acquisition.request.key),
               declaredPickupFont(acquisition.request, live: true) == font else {
             throw fail("A changed running font definition is unsupported")
         }

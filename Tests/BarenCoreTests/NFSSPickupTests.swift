@@ -585,6 +585,54 @@ final class NFSSPickupTests: XCTestCase {
 
     private let ecSlant = #"\DeclareFontShape{T1}{cmr}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecsl}{}"#
 
+    func testRunningTextCommandsAcquireItalicWithoutLeakingTheShape() throws {
+        for (family, base) in [("ptm", declaredTimes), ("ppl", declaredPalatino)] {
+            let italic = #"\DeclareFontShape{T1}{ppl}{m}{it}{<->pplri8t}{}"#
+            let source = #"""
+            \documentclass{article}\pagestyle{plain}\makeatletter
+            \#(base)
+            \#(family == "ppl" ? italic : "")
+            \DeclareFontShape{T1}{\#(family)}{b}{n}{<->\#(family)b8t}{}
+            \DeclareFontShape{T1}{\#(family)}{b}{it}{<->\#(family)bi8t}{}
+            \def\@oddhead{\textit{H}J\hfil}
+            \def\@oddfoot{\hfil\itshape\fontsize{9}{11}\selectfont G}
+            \begin{document}
+            \g@addto@macro\pickup@font{\begingroup
+              \typeout{PU:\thepage/\expandafter\fontname\font@name}\endgroup}
+            \noindent A\newpage\noindent B\par\clearpage
+            \typeout{END:\fontname\font}
+            \end{document}
+            """#
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: engine)
+                let regular = family + "r8t", slanted = family + "ri8t"
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [1, 2].flatMap { page in
+                    ["PU:\(page)/\(regular)", "PU:\(page)/\(regular)", "PU:\(page)/\(slanted)",
+                     "PU:\(page)/\(slanted)", "PU:\(page)/\(slanted) at 9.0pt"]
+                })
+                XCTAssertTrue(doc.messages.contains("END:\(regular)"))
+                let runs = doc.pages.flatMap(\.runs)
+                XCTAssertEqual(runs.filter { $0.text == "H" }.map(\.texFont), [slanted, slanted])
+                XCTAssertEqual(runs.filter { $0.text == "J" }.map(\.texFont), [regular, regular])
+                XCTAssertEqual(runs.filter { $0.text == "G" }.map(\.sizeSP), [589_824, 589_824])
+                let changed = source.replacingOccurrences(of: slanted, with: regular)
+                XCTAssertThrowsError(try compile(changed, engineProfile: engine)) {
+                    XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1"), "\($0)")
+                }
+                let restored = source.replacingOccurrences(of: #"\textit{H}"#, with: #"\textit{\textup{X}H}"#)
+                let nested = try compile(restored, engineProfile: engine).pages.flatMap(\.runs)
+                XCTAssertEqual(nested.filter { $0.text == "X" }.map(\.texFont), [regular, regular])
+                XCTAssertEqual(nested.filter { $0.text == "H" }.map(\.texFont), [slanted, slanted])
+                for command in [#"\textbf{H}"#, #"\bfseries H"#, #"\textit{\textbf{H}}"#] {
+                    let bold = source.replacingOccurrences(of: #"\textit{H}"#, with: command)
+                    XCTAssertThrowsError(try compile(bold, engineProfile: engine)) {
+                        XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1"), "\($0)")
+                    }
+                }
+            }
+        }
+    }
+
     func testRunningPickupRetainsTheAcquiredFontsPropertiesAfterShipout() throws {
         let source = #"""
         \documentclass{article}\pagestyle{plain}\makeatletter
