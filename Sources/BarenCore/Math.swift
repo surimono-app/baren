@@ -384,13 +384,21 @@ final class InlineMathBreaks {
     }
 
     func noteSpace() {
-        if hasNucleus { pendingSpace = true }
-        else { marginEdges = nil }
+        if !hasNucleus {
+            guard let previous = segments.last, previous.penalty != nil,
+                  previous.hasNucleus, previous.marginEdges != nil else {
+                marginEdges = nil
+                return
+            }
+        }
+        pendingSpace = true
     }
 
     func appendNucleus(_ item: MathItem, style: MathStyle) {
-        // A second nucleus proves that the preceding space was internal.
-        // Never restore an edge invalidated by a different node.
+        // A space after a binary or relation penalty is collected as
+        // leading glue. The line builder keeps it on an unbroken line
+        // and drops it at a break. Require both the glue and its nucleus.
+        if pendingSpace && !hasNucleus && leading.isEmpty { marginEdges = nil }
         pendingSpace = false
         let context = InlineMathEdges.Context(style: style, fixedOperators: fixedOperators)
         if marginEdges?.append(item, first: !hasNucleus, context: context) == false { marginEdges = nil }
