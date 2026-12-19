@@ -5469,9 +5469,11 @@ struct ParagraphLayout {
         }
         let protrusion: ParagraphLinePlanner.Protrusion?
         // With no stored codes, the normal breaker applies at any level.
-        if paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty {
-            guard !beforeDisplay, !centered, !flushingOuterVerticalBox, measuredBoxDepth == 0,
-                  enclosingLayouts.isEmpty, packedParagraph == nil, openFloat == nil, capturingColumnHeading == nil else {
+        // An outer box reaches this painter as one object, not a new
+        // paragraph. Its line margins have already been applied.
+        if !flushingOuterVerticalBox, paragraphParameters.protrusionLevel > 0, !fontProtrusionCodes.isEmpty {
+            guard !beforeDisplay, !centered, measuredBoxDepth == 0,
+                  enclosingLayouts.isEmpty || packedParagraph != nil, openFloat == nil, capturingColumnHeading == nil else {
                 throw RomanParagraphMargins.unsupportedMaterial
             }
             protrusion = .init(codes: fontProtrusionCodes,
@@ -5665,7 +5667,10 @@ struct ParagraphLayout {
         var placement = try ParagraphLinePlacement(line: line.selected, origin: position.paintOrigin,
                                                    leftSkip: paragraphParameters.lineSettings.left)
         let contents = ParagraphLineContents(words, in: line.selected.range)
-        let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries
+        // The raw list has no representation for pdfTeX margin kerns.
+        // Preserve the adjusted packed line but refuse to unpack lost nodes.
+        let hasMarginKern = line.selected.margins.map { $0.left != 0 || $0.right != 0 } ?? false
+        let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries && !hasMarginKern
             ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
                                        fallbackSource: packedParagraph?.source) : nil
         if let open = runningLink {
