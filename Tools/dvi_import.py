@@ -153,6 +153,9 @@ class Importer:
             self.reject('unsupported font; expected a bundled Baren face with no area')
         return read_limited(self.tfm_dir / (name.decode('ascii') + '.tfm'), 32767 * 4 + 512)
 
+    def font_widths(self, name, checksum, size, raw_widths):
+        return {slot: scale_fix_word(raw, size) for slot, raw in raw_widths.items()}
+
     def define_font(self, n):
         key = self.r.number(n)
         checksum, size, design = (self.r.number(4) for _ in range(3))
@@ -174,9 +177,8 @@ class Importer:
         else:
             if len(self.fonts) >= MAX_FONTS:
                 self.reject('font definition budget exceeded')
-            self.fonts[key] = Font(name, checksum, size, design, {
-                slot: scale_fix_word(raw, size) for slot, raw in raw_widths.items()
-            })
+            self.fonts[key] = Font(name, checksum, size, design,
+                                   self.font_widths(name, checksum, size, raw_widths))
         if self.post is not None:
             self.post_fonts.add(key)
 
