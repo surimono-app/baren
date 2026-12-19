@@ -27,6 +27,7 @@ struct TeXMacro {
     var body: TeXMacroBody {
         didSet {
             isDocumentCommandWrapper = false
+            readsReferenceRecord = false
             mathVersionProgram = nil
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
@@ -44,6 +45,8 @@ struct TeXMacro {
     var documentArguments: [DocumentArgument]?
     // Mandatory-only wrappers also delegate to a separate " code" command.
     var isDocumentCommandWrapper = false
+    // Follows copies of the format's expandable label readers, not their names.
+    var readsReferenceRecord = false
     // Like the other body indexes, this follows value copies and is
     // invalidated when the tokens change. It does not affect meaning.
     var mathVersionProgram: NFSSMathVersion?
@@ -1362,6 +1365,7 @@ final class EngineJob {
     }
 
     func macroCall(_ m: TeXMacro, ordinaryExecution: Bool = false) throws {
+        if m.readsReferenceRecord { refs.used = true }
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         if let specification = m.documentArguments {

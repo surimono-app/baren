@@ -40,6 +40,16 @@ extension EngineJob {
         kernel.installFormatRegistersAndSymbols()
         try kernel.readSupplementaryFormat()
         try kernel.initializeMathVersions()
+        // ifthen saves these as local copies of ref and pageref. Only an
+        // actual expansion needs to participate in auxiliary convergence.
+        for name in ["@kernel@ref@exp", "@kernel@pageref@exp"] {
+            let symbol = TeXSymbol.control(name)
+            guard case .macro(var reader)? = kernel.state.definitions[symbol] else {
+                throw BarenError("Missing expandable reference reader: " + name)
+            }
+            reader.readsReferenceRecord = true
+            kernel.state.definitions[symbol] = .macro(reader)
+        }
 
         // Keep one common snapshot. The class and Japanese fragments run in
         // order on the same temporary job, each exporting only its own names.
@@ -414,6 +424,7 @@ extension EngineJob {
             EngineJob.explStringCaseDefinitions,
             EngineJob.explUnbracedValues,
             EngineJob.explStringUseDefinitions,
+            EngineJob.expandableReferenceDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         return [
