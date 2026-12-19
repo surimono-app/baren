@@ -1260,13 +1260,13 @@ final class TeXFrame {
 
     // A complete literal group can survive an argument scan and one or
     // more substitutions. Require both braces inside this occurrence,
-    // including the close still owned by the caller's ordinary scanner.
+    // including the close, which is excluded from the returned length.
     func verifiedGroupLength(allowParagraph: Bool) -> Int? {
         if let local = verifiedGroups, allowParagraph || local.paragraphFree,
            let count = local.lengths[cursor] { return count }
         // A repeated argument has a different base at every occurrence.
-        // Keep both braces inside the same occurrence and leave the close
-        // to the ordinary scanner. Exclude any unresolved paragraph test.
+        // Keep both braces inside the same occurrence. Exclude any
+        // unresolved paragraph test.
         if !delimiterViews.isEmpty {
             let position = insertionIndex(after: cursor)
             if position > 0 {

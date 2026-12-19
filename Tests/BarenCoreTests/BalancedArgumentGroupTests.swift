@@ -271,7 +271,10 @@ final class BalancedArgumentGroupTests: XCTestCase {
                 same(result, body)
                 XCTAssertEqual(engine.point, flat.point)
                 XCTAssertEqual(engine.frames.last?.cursor, flat.frames.last?.cursor)
-                XCTAssertEqual(flat.steps - prior - (engine.steps - before), body.count - 1)
+                // Both read the opening. The complete verified slice
+                // includes the close, saving a further token dispatch.
+                XCTAssertEqual(engine.steps - before, 2)
+                XCTAssertEqual(flat.steps - prior - (engine.steps - before), body.count)
                 XCTAssertEqual(engine.cancellationCheckAt - engine.steps, flat.cancellationCheckAt - flat.steps)
                 same(try engine.argument(), try flat.argument())
                 XCTAssertEqual(engine.point, value.last?.point)
@@ -996,6 +999,63 @@ final class BalancedArgumentGroupTests: XCTestCase {
         }
     }
 
+    func testVerifiedFinalSliceConsumesOnlyItsOwnClosingBrace() throws {
+        for length in [2, 3, 1023, 1024, 1025] {
+            let body = (1...length).map { token(.control("relax"), column: $0) }
+            let close = character("}", category: 2, column: 4000)
+            let tokens = [character("{", category: 1)] + body + [close, close, token(.control("after"))]
+            for distance in [1, 2, length, length + 1, length + 2] {
+                let indexed = try self.indexed(Array(tokens.dropLast(2)))
+                indexed.frames.insert(TeXFrame(Array(tokens.suffix(2))), at: 0)
+                let flat = try flattenedCopy(of: indexed)
+                for job in [indexed, flat] {
+                    _ = try job.raw()
+                    job.cancellationCheckAt = job.steps + distance
+                    let start = job.steps
+                    same(try job.groupBody(), body)
+                    XCTAssertEqual(job.steps - start, job === indexed ? length / 1024 + 1 : length + 1)
+                    XCTAssertEqual(job.point, close.point)
+                }
+                XCTAssertEqual(indexed.execution.untilPoll, flat.execution.untilPoll)
+                XCTAssertEqual(try indexed.raw()?.symbol.category, 2)
+                XCTAssertEqual(try indexed.raw()?.symbol, .control("after"))
+            }
+        }
+        let short = [token(.control("relax")), token(.control("relax"), column: 2)]
+        let limited = try indexed(braces(short))
+        _ = try limited.raw()
+        limited.steps = EngineJob.baseStepLimit - 2
+        limited.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try limited.groupBody()) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertEqual(limited.frames.last?.cursor, 3)
+        XCTAssertEqual(limited.point, short.last?.point)
+    }
+
+    func testCancellationAtTheVerifiedCloseKeepsTheLastCopiedPoint() async throws {
+        let task = Task.detached {
+            let last = SourcePoint(file: "copy.tex", line: 7, column: 3)
+            let close = SourcePoint(file: "copy.tex", line: 7, column: 4)
+            let body = TeXToken(symbol: .control("relax"), point: last)
+            let frame = TeXFrame([body, body, TeXToken(symbol: .character("}", 2), point: close)])
+            let job = EngineJob(project: .memory(["main.tex": .text("")]))
+            job.frames = [frame]
+            job.cancellationCheckAt = 3
+            try job.spend()
+            frame.cursor = 2
+            job.point = last
+            withUnsafeCurrentTask { $0?.cancel() }
+            do { _ = try job.consumeVerifiedGroupClose(frame, after: 2); XCTFail("Cancelled close was read") }
+            catch is CancellationError {
+                XCTAssertEqual(job.steps, 2)
+                XCTAssertEqual(frame.cursor, 2)
+                XCTAssertEqual(job.point, last)
+            }
+        }
+        try await task.value
+    }
+
     func testForwardedGroupsNeedNoNameAndRespectRepeatedOccurrences() throws {
         let tokens = (1...2051).map { token(.control("relax"), column: $0) }
         let job = try forwarded(tokens, tail: parameter(1) + [character("!")])
@@ -1012,7 +1072,7 @@ final class BalancedArgumentGroupTests: XCTestCase {
             XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: false), tokens.count)
             let before = job.steps
             same(try job.groupBody(allowParagraph: false), try readGroup(flat, allowParagraph: false))
-            XCTAssertEqual(job.steps - before, 4) // Three bounded copies and the close.
+            XCTAssertEqual(job.steps - before, 3) // Final bounded copy includes the close.
             XCTAssertEqual(job.point, flat.point)
             XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
             XCTAssertEqual(frame.cursor, start + tokens.count + 2)
