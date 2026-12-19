@@ -6395,6 +6395,8 @@ extension ParagraphLayout {
         var child = try Self.start(profile: textFaces.profile, japaneseOutput: japaneseOutput)
         if scope == .nested { child.enclosingLayouts = [self] }
         child.observeBoxPacking = observeBoxPacking
+        child.observeActiveT1ProtrusionEdge = observeActiveT1ProtrusionEdge
+        child.firstLaTeXCaseConversionForT1 = firstLaTeXCaseConversionForT1
         child.classDocument = true
         child.textWidth = width
         child.paperWidth = width

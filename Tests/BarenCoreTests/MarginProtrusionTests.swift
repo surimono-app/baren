@@ -656,6 +656,38 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testVerticalBoxesShareTheDocumentT1MarginObserver() throws {
+        for (pack, close) in [(#"\vbox"#, ""), (#"\vtop"#, ""), (#"\vbox{\vtop"#, "}")] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\one=ptmrc8t at 10pt \one \lpcode\font65=125
+            \font\two=pplr8t at 10pt \two
+            \setbox2=\#(pack){\pdfprotrudechars=0 \noindent A.\par
+                \pdfprotrudechars=2 \noindent A.\par
+                \one \noindent A.\par}\#(close)
+            \box2
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                func run(_ metrics: [String: Data], input: String) throws -> PageDocument {
+                    try Baren.compileProject(entry: "test.tex", files: ["test.tex": input, "probe.cls": t1Probe],
+                        byteFiles: [:], stockT1Metrics: metrics, maxPasses: 1, fontProfile: .computerModern,
+                        engineProfile: profile).document
+                }
+                let x = rows(try run([:], input: source)).compactMap(\.first)
+                let origin = try XCTUnwrap(x.first)
+                XCTAssertEqual(x.map { $0 - origin }, [0, 0, -81920], pack)
+                // A font at the edge is observed even if no code was assigned to that font.
+                let conflict = ["pplr8t": Data(PackageResources.ptmrc8t_tfm)]
+                let inactive = source.replacingOccurrences(of: #"\pdfprotrudechars=2"#, with: #"\pdfprotrudechars=0"#)
+                XCTAssertNoThrow(try run(conflict, input: inactive))
+                XCTAssertThrowsError(try run(conflict, input: source)) {
+                    XCTAssertTrue(String(describing: $0).contains("Conflicting pplr8t.tfm"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testMetricChecksAreIndependentForEqualSizeT1InstancesAndCachedAbsence() throws {
         let source = #"""
         \documentclass{probe}\begin{document}
@@ -772,7 +804,9 @@ final class MarginProtrusionTests: XCTestCase {
             let base = #"\font\test=\#(face) at 10.95pt \test \lpcode\font65=125"#
             let active = #"\pdfprotrudechars=2 \noindent A.\par"#
             let conversion = #"\noindent\MakeUppercase{a}\par"#
-            for input in [conversion + base + active, base + active + conversion] {
+            let nested = #"\setbox2=\vbox{\vtop{\#(active)}}\box2"#
+            for input in [conversion + base + active, base + active + conversion,
+                          conversion + base + nested, base + nested + conversion] {
                 XCTAssertThrowsError(try compile(input)) {
                     XCTAssertTrue(String(describing: $0).contains("margin protrusion with LaTeX text case conversion"), "\(face): \($0)")
                 }
