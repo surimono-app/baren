@@ -43,6 +43,54 @@ final class ExplProtectedValueTests: XCTestCase {
         }
     }
 
+    func testLastUnbracedVariableFeedsConsecutiveParametersWithoutExpandingItsContents() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}\ExplSyntaxOn
+        \def\leaf{old}\def\prefix{va}
+        \def\value{{\leaf}{B}}\def\drop#1#2{#2}\def\pair#1#2{(#1/#2)}
+        \def\trace#1{\edef\answer{#1}\typeout{PFX:[\answer]}}
+        \trace{\exp_last_unbraced:NV\pair\value}
+        \def\value{{\unavailable}{B}}
+        \trace{\exp_last_unbraced:Nv\drop{\prefix lue}}
+        \def\value{AB}\trace{\exp_last_unbraced:Nv\pair{value}}
+        \def\value{}\trace{\exp_last_unbraced:NV\pair\value{C}{D}}
+        \def\collect#1!{#1}
+        \countdef\counter=92\counter=-42
+        \trace{\exp_last_unbraced:NV\collect\counter!}
+        \dimendef\length=80\length=12pt
+        \trace{\exp_last_unbraced:Nv\collect{length}!}
+        \toksdef\listvalue=23\listvalue={{\leaf}{Z}}
+        \def\late#1#2{\def\leaf{new}\typeout{PFX:[#1/#2]}}
+        \exp_last_unbraced:Nv\late{listvalue}
+        \let\saved\exp_last_unbraced:NV\def\exp_last_unbraced:NV{other}
+        \protected\def\value{{\leaf}{Y}}
+        \trace{\saved\pair\value}
+        \ExplSyntaxOff X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                        engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["(old/B)", "B", "(A/B)", "(C/D)", "-42", "12.0pt", "new/Z", "(new/Y)"].map { "PFX:[\($0)]" })
+        }
+    }
+
+    func testLastUnbracedUndefinedVariablesRejectBothLookupForms() throws {
+        let cases = [
+            (#"\exp_last_unbraced:NV\use:n\missing"#, #"Undefined expl3 variable: \missing"#),
+            (#"\exp_last_unbraced:Nv\use:n{missing}"#, "Expected an internal integer, dimension, glue or token register")
+        ]
+        for (call, diagnostic) in cases {
+            let source = #"\documentclass{probe}\begin{document}\ExplSyntaxOn"# + call + #"{X}\ExplSyntaxOff\end{document}"#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                                       engineProfile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+                }
+            }
+        }
+    }
+
     func testNestedMacroTokensRemainUnexpanded() throws { try compare("macro-values.tex") }
     func testNumericAndTokenRegistersUseCurrentValues() throws { try compare("register-values.tex") }
     func testScopedRedefinitionRestoresAtDocumentEntry() throws { try compare("scoped-current-values.tex") }
