@@ -763,6 +763,33 @@ final class EngineJob {
                 execution.preservePollDistance(afterReading: frame.cursor - start)
                 continue
             }
+            // Scan one physical run without re-entering raw() for each
+            // literal. Keep argument metadata in lockstep with the caller.
+            if let reader = frames.last?.reader, alignmentAllowsBatchRead {
+                let limit = min(Self.cancellationInterval, 249_999 - list.count)
+                if limit >= 2, execution.available(before: inputBudget.stepLimit) >= limit,
+                   reader.hasGroupCharacter(state.categories) {
+                    // A poll inside a run must not split its cost. Stop
+                    // immediately before that character for the check,
+                    // so cancellation exposes the same input position.
+                    try spend()
+                    let start = list.count
+                    let count = reader.appendGroupCharacters(to: &list, categories: state.categories,
+                                                             limit: min(limit, execution.untilPoll))
+                    point = reader.lastInputPoint
+                    if count == execution.untilPoll, count < limit, reader.hasGroupCharacter(state.categories) {
+                        try JobDeadline.check()
+                        _ = reader.appendGroupCharacters(to: &list, categories: state.categories, limit: limit - count)
+                        point = reader.lastInputPoint
+                    }
+                    execution.preservePollDistance(afterReading: list.count - start)
+                    for i in start..<list.count {
+                        if depth == 1 { literal.delimiters?.observe(list[i], at: i) }
+                        literal.append(list[i])
+                    }
+                    continue
+                }
+            }
             // A plain token frame has no read actions before its end. Keep the
             // frame while scanning its next run instead of resolving the input
             // stack and copying the current source point for every token.

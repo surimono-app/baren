@@ -28,6 +28,85 @@ final class GroupBodyBatchTests: XCTestCase {
         XCTAssertEqual(actual.spelling, expected.spelling, file: file, line: line)
     }
 
+    func testPhysicalGroupRunsKeepTheSingleTokenSpellingAndSource() throws {
+        let long = String(repeating: "Ab.9", count: 540)
+        for body in [#"ab{cd{ef}}g"#, "a b  c   d", "abc%end\nNEXT", "ASCIIé漢<>XYZ",
+                     #"ab^^41cde\test^^2fUVW"#, #"ABC$XYZ&DEF#1!GHI"#, long] {
+            let source = "{" + body + "}Z"
+            let reader = TeXReader(file: "file.tex", text: source, firstLine: 5)
+            let engine = job([], ordinaryReads: false)
+            engine.frames = [TeXFrame(reader, restoreAt: nil)]
+            engine.state.categories["!"] = 13
+            let tokens = try engine.argument()
+            let sequential = TeXReader(file: "file.tex", text: source, firstLine: 5)
+            func next() throws -> TeXToken {
+                try XCTUnwrap(sequential.next(categories: engine.state.categories))
+            }
+            _ = try next()
+            for actual in tokens { sameToken(actual, try next()) }
+            let closing = try next()
+            XCTAssertEqual(closing.symbol, .character("}", 2))
+            XCTAssertEqual(reader.lastInputPoint, closing.point)
+            XCTAssertEqual(engine.point, closing.point)
+            sameToken(try XCTUnwrap(engine.raw()), try next())
+            if body == long {
+                XCTAssertLessThan(engine.steps, 20)
+                let distance = ExecutionSteps.pollInterval - (tokens.count + 3) % ExecutionSteps.pollInterval
+                XCTAssertEqual(engine.cancellationCheckAt - engine.steps, distance)
+            }
+        }
+    }
+
+    func testPhysicalGroupChecksLimitsBeforeReadingTheNextCharacter() throws {
+        for remaining in 1...4 {
+            let engine = job([], ordinaryReads: false)
+            let reader = TeXReader(file: "file.tex", text: "{ABCDE}")
+            engine.frames = [TeXFrame(reader, restoreAt: nil)]
+            _ = try engine.raw()
+            engine.steps = EngineJob.baseStepLimit - remaining
+            XCTAssertThrowsError(try engine.groupBody()) { error in
+                XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(engine.steps, EngineJob.baseStepLimit)
+            XCTAssertEqual(reader.lastInputPoint.column, remaining)
+            XCTAssertEqual(try reader.next()?.point.column, remaining + 1)
+        }
+    }
+
+    func testPhysicalGroupRunCostDoesNotDependOnPollPhase() throws {
+        for distance in [1, 2, 8, 9, 10, 30, 1024] {
+            let engine = job([], ordinaryReads: false)
+            let reader = TeXReader(file: "file.tex", text: "{abcdefgh}Q")
+            engine.frames = [TeXFrame(reader, restoreAt: nil)]
+            _ = try engine.raw()
+            engine.steps = EngineJob.baseStepLimit - ExecutionSteps.pollInterval - 1
+            engine.cancellationCheckAt = engine.steps + distance
+            XCTAssertEqual(try engine.groupBody().count, 8)
+            XCTAssertEqual(engine.steps, EngineJob.baseStepLimit - ExecutionSteps.pollInterval + 1)
+            XCTAssertEqual(engine.cancellationCheckAt - engine.steps, distance > 9 ? distance - 9 :
+                           distance - 9 + ExecutionSteps.pollInterval)
+            XCTAssertEqual(try reader.next()?.symbol, .character("Q", 11))
+        }
+    }
+
+    func testPhysicalGroupKeepsTheNextCancellationSite() async throws {
+        let task = Task.detached {
+            let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+            let reader = TeXReader(file: "file.tex", text: "{abcdefghi}")
+            engine.frames = [TeXFrame(reader, restoreAt: nil)]
+            _ = try engine.raw()
+            engine.cancellationCheckAt = 6
+            withUnsafeCurrentTask { $0?.cancel() }
+            do { _ = try engine.groupBody(); XCTFail("Cancelled scanner completed") }
+            catch is CancellationError {
+                XCTAssertEqual(reader.lastInputPoint.column, 5)
+                XCTAssertEqual(engine.point, reader.lastInputPoint)
+                XCTAssertEqual(try reader.next()?.symbol, .character("e", 11))
+            }
+        }
+        try await task.value
+    }
+
     func testNestedGroupsKeepExactTokensAcrossSplicesAndFrameEnds() throws {
         let opening = token("{", category: 1), closing = token("}", category: 2, column: 9)
         let unusual = TeXToken(symbol: .active("!"), point: SourcePoint(file: "active.tex", line: 5, column: 4),
