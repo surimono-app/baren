@@ -8,6 +8,24 @@ extension EngineJob {
         ("^", 7), ("_", 11), ("|", 12), ("~", 10)
     ]
 
+    // Keep a nested preamble braced while reading it. Exposing a bare
+    // alignment tab here would prematurely end the enclosing math cell.
+    func countTableColumns() throws {
+        let tokens = try argument()
+        var depth = 0, columns = 1
+        for (index, token) in tokens.enumerated() {
+            if index % Self.cancellationInterval == 0 { try JobDeadline.check() }
+            switch token.symbol.category {
+            case 1: depth += 1
+            case 2: depth -= 1
+            case 4 where depth == 0 && token.symbol == .character("&", 4): columns += 1
+            default: break
+            }
+        }
+        try push([controlToken("tl_gset:Nn"), controlToken("g__tbl_table_cols_tl")]
+                 + braceKeyArgument(symbolList(String(columns), point)))
+    }
+
     func setExplSyntax(_ enabled: Bool) {
         if enabled {
             if state.explSyntax == nil {
@@ -686,13 +704,13 @@ extension EngineJob {
     \def\DebugTablesOff{\cs_set_eq:NN\__tbl_trace:n\use_none:n}
     \cs_new_eq:NN\__tbl_trace:n\use_none:n
     \protected\def\tbl_save_outer_table_cols:{\let\l__tbl_saved_table_cols_tl\g__tbl_table_cols_tl}
-    \def\baren@tbl@end{\baren@tbl@end}
-    \long\def\baren@tbl@column#1&{\advance\@tempcnta\@ne\futurelet\@let@token\baren@tbl@next}
-    \def\baren@tbl@next{\ifx\@let@token\baren@tbl@end\expandafter\@gobble\else
-      \expandafter\baren@tbl@column\fi}
-    \def\tbl_count_table_cols:{\begingroup\@tempcnta\z@
-      \expandafter\baren@tbl@column\@preamble&\baren@tbl@end
-      \xdef\g__tbl_table_cols_tl{\the\@tempcnta}\endgroup}
+    \def\tbl_count_table_cols:{
+      \expandafter\baren@tablecolumns\expandafter{\@preamble}
+      \__tbl_trace:n{
+        ==>~Table~has~
+        \g__tbl_table_cols_tl\space columns
+      }
+    }
     \protected\def\tbl_init_cell_data_for_table:{
       \edef\l__tbl_saved_col_tl{\the\g__tbl_col_int}\edef\l__tbl_saved_row_tl{\the\g__tbl_row_int}
       \let\l__tbl_saved_span_tl\g__tbl_span_tl\UseTaggingSocket{tbl/init/celldata}

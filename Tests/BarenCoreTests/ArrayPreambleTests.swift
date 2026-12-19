@@ -48,6 +48,55 @@ final class ArrayPreambleTests: XCTestCase {
     func testAssignmentCallbackRunsBeforeColumnScanning() throws { try compare("assignment-callback") }
     func testCurrentErrorHandlerAndOriginalHelp() throws { try compare("error-callback") }
 
+    func testNestedArrayDoesNotEndTheOuterAlignmentCellWhileCountingColumns() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Row positions in the reference DVI, including the following paragraph.
+        for (inner, step, after) in [(#"\begin{cases}x& y\\c&d\end{cases}"#, 943_715, 1_229_032),
+                                     (#"\begin{array}{ll}x&y\\c&d\end{array}"#, 786_432, 1_142_512)] {
+            let source = #"""
+            \documentclass{article}\usepackage{amsmath,array,xcolor,colortbl}\pagestyle{empty}
+            \begin{document}
+            \ExplSyntaxOn\def\g__tbl_table_cols_tl{7}\ExplSyntaxOff
+            \noindent A.\par
+            \begin{equation*}
+            \begin{aligned}f(x)=\#(inner)\end{aligned}
+            \end{equation*}
+            \noindent B.\par
+            \ExplSyntaxOn\typeout{COLUMNS=\g__tbl_table_cols_tl}\ExplSyntaxOff
+            \end{document}
+            """#
+            try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+                    texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: profile).document
+                XCTAssertTrue(doc.messages.contains("COLUMNS=7"), inner)
+                let cells = doc.pages.flatMap(\.runs).suffix(6)
+                XCTAssertEqual(cells.map(\.text).joined(), "xycdB.", inner)
+                let y = cells.map(\.ySP)
+                guard y.count == 6 else { continue }
+                XCTAssertEqual(y[2] - y[0], Int64(step), inner)
+                XCTAssertEqual(y[4] - y[2], Int64(after), inner)
+            }
+        }
+    }
+
+    func testTableColumnCountSplitsOnlyAtTopLevelAlignmentTabs() throws {
+        let source = #"""
+        \documentclass{baren}
+        \begin{document}
+        \makeatletter\ExplSyntaxOn
+        \def\amp{&}
+        {\def\@preamble{&a{b&c}&\amp&&}\tbl_count_table_cols:}
+        \typeout{COLUMNS=\g__tbl_table_cols_tl}
+        \ExplSyntaxOff\makeatother
+        A\end{document}
+        """#
+        let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(output.document.messages, ["COLUMNS=5"])
+    }
+
     func testArrayProtectedLineBreakAfterAnEmptyFinalColumn() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
