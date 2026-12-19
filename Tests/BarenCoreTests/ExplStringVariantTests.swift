@@ -18,6 +18,36 @@ final class ExplStringVariantTests: XCTestCase {
         XCTAssertEqual(output.messages.filter { $0.hasPrefix("TEST-") }, expected)
     }
 
+    func testStringCasesExpandOnceAndAppendOnlyTheSelectedContinuation() throws {
+        let main = #"""
+        \documentclass{baren}\begin{document}\ExplSyntaxOn
+        \def\name{blue}\def\alias{\name}\def\bad{\UndefinedBranch}
+        \def\trace#1{\edef\answer{#1}\typeout{PFX:[\answer]}}
+        \trace{\str_case:nnTF{\name}{{blue}{\bad}{\name}{N}}{T}{\bad}}
+        \trace{\str_case:nnT{red}{{red}{}}{T}}
+        \trace{\str_case:on\name{{blue}{B}}}
+        \trace{\str_case:nnTF{red}{{blue}{\bad}}{\bad}{F}}
+        \trace{\str_case:onTF\name{{blue}{B}{blue}{\bad}}{T}{\bad}}
+        \trace{\str_case:onTF\alias{{blue}{\bad}{\name}{N}}{T}{\bad}}
+        \trace{\str_case:onTF\name{{blue}{}}{T}{\bad}}
+        \trace{\str_case:onT{red}{{blue}{\bad}}{\bad}}
+        \trace{\str_case:onF{red}{{blue}{\bad}}{F}}
+        \trace{\str_case:onTF\c_sys_engine_str{{xetex}{}{luatex}{}}{\bad}{pdf}}
+        \def\identity#1{#1}
+        \trace{\str_case:onTF{\identity{two}}{{two}{2}}{T}{\bad}}
+        \def\pick#1{(#1)}
+        \trace{\str_case:nnTF{red}{{red}{\pick}}{{Y}}{\bad}}
+        \let\saved\str_case:onTF\def\str_case:onTF{other}
+        \trace{\saved\name{{blue}{B}}{T}{\bad}}
+        \ExplSyntaxOff X\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": main], engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["NT", "T", "B", "F", "BT", "NT", "T", "", "F", "pdf", "2T", "(Y)", "BT"].map { "PFX:[\($0)]" })
+        }
+    }
+
     func testStringsGeneratedVariantsAndPropertyTokensMatchUpLaTeX() throws {
         try checkReference("operations")
     }

@@ -1883,8 +1883,9 @@ final class EngineJob {
             let result = last.map { Array(trimmed[...$0]) } ?? []
             try push([controlToken("unexpanded")] + braceKeyArgument(result))
             return true
-        case "baren@strcase", "baren@strcasef", "baren@strcasevf":
-            try stringCase(variable: name == "baren@strcasevf", fallback: name != "baren@strcase")
+        case "baren@strcase", "baren@strcasef", "baren@strcasetf", "baren@strcasevf":
+            try stringCase(variable: name == "baren@strcasevf", success: name == "baren@strcasetf",
+                           fallback: name != "baren@strcase")
             return true
         case "baren@strlowercase", "baren@struppercase", "baren@strcasefold":
             try expandStringCase(name == "baren@struppercase" ? .upper : name == "baren@strcasefold" ? .fold : .lower, at: p)
