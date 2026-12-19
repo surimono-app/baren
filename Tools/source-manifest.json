@@ -2601,6 +2601,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/FontExpansionMeasurement.swift",
+      "bytes": 4499,
+      "sha256": "c7c4b3b69d6d36a90de7139b62f4bce42b6a423afa1f1dd42b2cff2fefc18931",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/FootnoteAdmission.swift",
       "bytes": 9844,
       "sha256": "5d5c3907da9d5c2ed94e92c558c59626008a52ac749e3ab6b2fc9e21ff05a4d1",
@@ -6690,6 +6696,12 @@
       "path": "Tests/BarenCoreTests/FontEncodingTests.swift",
       "bytes": 2765,
       "sha256": "f8e24046eacedde44a3db1bb23c2ba4d472f871f253e8fe49448e6d8b7f05c13",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/FontExpansionMeasurementTests.swift",
+      "bytes": 6149,
+      "sha256": "07e4a93c35461c32a112ca9986d72c1dedf4d3cbed7c572f7ba4232103c0df8c",
       "mode": "100644"
     },
     {
