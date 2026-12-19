@@ -73,15 +73,21 @@ struct FontExpansionMeasurement {
         return shortfallSP < 0 ? -magnitude : magnitude
     }
 
-    func placements(ratio: Int64) throws -> [Placement] {
-        guard (-1000...1000).contains(ratio) else { throw BarenError("Invalid font expansion ratio") }
+    // Quantize the integer request in the same order for substitution
+    // and margin scoring. Parameters have already been checked by the
+    // expansion table and the measurement of this run.
+    static func rate(ratio: Int64, weight: Int64, font: FontExpansion) -> Int64 {
         let step = Int64(font.step)
         let limit = Int64(ratio < 0 ? font.shrink : font.stretch)
+        let request = (abs(ratio) * weight * limit + 500_000) / 1_000_000
+        return ((request + step / 2) / step) * (ratio < 0 ? -step : step)
+    }
+
+    func placements(ratio: Int64) throws -> [Placement] {
+        guard (-1000...1000).contains(ratio) else { throw BarenError("Invalid font expansion ratio") }
         return try entries.map { glyph, weight in
             try JobDeadline.check()
-            // Quantize the integer request, not the unrounded product.
-            let request = (abs(ratio) * weight * limit + 500_000) / 1_000_000
-            let rate = ((request + step / 2) / step) * (ratio < 0 ? -step : step)
+            let rate = Self.rate(ratio: ratio, weight: weight, font: font)
             let width = Self.weighted(glyph.width, by: 1000 + rate)
             guard width <= 1_073_741_823 else { throw BarenError("Expanded glyph is too wide") }
             return Placement(glyph: glyph, rate: rate, advanceSP: width)
