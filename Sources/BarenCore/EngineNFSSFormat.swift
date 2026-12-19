@@ -167,6 +167,13 @@ extension EngineJob {
       \else\edef\f@shape{#1}\fi}
     \let\delayed@merge@font@shape\merge@font@shape@without@substitution
     \long\def\itdefault{it}\long\def\updefault{up}
+    \long\def\sldefault{sl}
+    \expandafter\def\csname shape@n@sl\endcsname{{sl}{it}}
+    \expandafter\def\csname shape@it@sl\endcsname{{sl}{it}}
+    \expandafter\def\csname shape@sl@it\endcsname{{it}{sl}}
+    \expandafter\def\csname shape@sl@up\endcsname{{n}{}}
+    \def\baren@body@slshape{\not@math@alphabet\slshape\relax
+      \fontshape\sldefault\selectfont}
     \def\baren@body@itshape{\not@math@alphabet\itshape\mathit
       \fontshape\itdefault\selectfont}
     \def\baren@body@upshape{\not@math@alphabet\upshape\relax
