@@ -78,6 +78,44 @@ final class PSNFSSCourierTests: XCTestCase {
         XCTAssertNotNil(dvi.range(of: t1))
     }
 
+    func testLocalTypewriterMathUsesTheRequestedCourierEncoding() throws {
+        for (encoding, face) in [("OT1", "pcrr7t"), ("T1", "pcrr8t")] {
+            let doc = try compile(#"""
+            {\usefont{\#(encoding)}{pcr}{m}{n}%
+            \def\done{\typeout{DONE}}\noindent$\fam0\afterassignment\done\textfont0\font
+            \typeout{FACES:\fontname\textfont0/\fontname\scriptfont0}A_1\mathchar64B$}%
+            \typeout{RESTORED:\fontname\textfont0}$12$
+            """#)
+            XCTAssertTrue(doc.messages.contains("DONE"))
+            XCTAssertTrue(doc.messages.contains("FACES:" + face + "/cmr7"), doc.messages.description)
+            XCTAssertTrue(doc.messages.contains("RESTORED:cmr10"))
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "A1@B12")
+            XCTAssertEqual(runs.compactMap(\.texFont), [face, "cmr7", face, face, "cmr10", "cmr10"])
+            XCTAssertEqual(runs.compactMap(\.texSlot), [65, 49, 64, 66, 49, 50])
+            XCTAssertNoThrow(try doc.classicDVI())
+            XCTAssertNoThrow(try Baren.html(doc))
+        }
+    }
+
+    func testLocalCourierDoesNotHideWarningsOrAcceptOtherShapes() throws {
+        for (encoding, slot) in [("OT1", 0), ("OT1", 17), ("T1", 24), ("T1", 26), ("T1", 141), ("T1", 173)] {
+            let input = #"{\usefont{\#(encoding)}{pcr}{m}{n}$\fam0\textfont0\font\mathchar\#(slot)$}"#
+            XCTAssertThrowsError(try compile(input)) { error in
+                XCTAssertTrue(String(describing: error).contains("Unavailable PSNFSS Courier"), String(describing: error))
+            }
+        }
+        let space = try compile(#"{\usefont{OT1}{pcr}{m}{n}$\fam0\textfont0\font\mathchar32$}"#)
+        XCTAssertEqual(space.pages.first?.runs.first?.text, "␣")
+        XCTAssertEqual(space.pages.first?.runs.first?.texSlot, 32)
+        for (series, shape) in [("b", "n"), ("m", "sl")] {
+            let input = #"{\usefont{OT1}{pcr}{\#(series)}{\#(shape)}$\fam0\textfont0\font X$}"#
+            XCTAssertThrowsError(try compile(input)) { error in
+                XCTAssertTrue(String(describing: error).contains("requires a stock upright typewriter font"))
+            }
+        }
+    }
+
     func testPhysicalNameCannotClaimTheOtherEncoding() {
         let declarations = #"""
         \DeclareFontFamily{OT1}{pcr}{}

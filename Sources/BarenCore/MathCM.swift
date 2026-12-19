@@ -106,6 +106,20 @@ struct MathFont {
         return try Dictionary(uniqueKeysWithValues: files.map { ($0.0, try TeXFontMetrics(data: Data($0.1))) })
     }
 
+    // A local \textfont0\font changes only the text and display styles.
+    // It neither declares an NFSS symbol font nor replaces the script sizes.
+    static let localTextDescriptors = [
+        "cmtt8": "OT1/cmtt/m/n", "cmtt9": "OT1/cmtt/m/n",
+        "cmtt10": "OT1/cmtt/m/n", "cmtt12": "OT1/cmtt/m/n",
+        "pcrr7t": "OT1/pcr/m/n", "pcrr8t": "T1/pcr/m/n"
+    ]
+
+    static func localText(_ assigned: FontInstance) throws -> MathFont {
+        guard localTextDescriptors[assigned.name] != nil else { throw BarenError("Unknown local textfont mapping") }
+        let metrics = try PSNFSSCourierFace(rawValue: assigned.name)?.metrics() ?? declaredMetrics(named: assigned.name)
+        return MathFont(name: assigned.name, metrics: metrics, size: assigned.size)
+    }
+
     static func declaredMetrics(named name: String) throws -> TeXFontMetrics {
         if let face = PSNFSSMath(rawValue: name) { return try face.metrics() }
         if let times = PSNFSSTimesFace(rawValue: name), PSNFSSMath.alphabets.values.contains(times) {
@@ -123,14 +137,14 @@ struct MathFont {
 
     func textForAlphabetSlot(_ slot: UInt8) -> String {
         if EulerRomanText.names.contains(name) { return EulerRomanText.characters[Int(slot)] ?? "" }
-        if ECTextFonts.names.contains(name) || NewTXFonts.t1.contains(name) || name.hasPrefix("cmtt") {
+        if ECTextFonts.names.contains(name) || NewTXFonts.t1.contains(name) || name.hasPrefix("cmtt") || name == "pcrr8t" {
             return StockTextGlyph(slot: slot, text: String(Unicode.Scalar(slot)), width: 0).logicalText(in: name)
         }
         if ["lmsy", "lmbsy", "cmsy", "cmbsy"].contains(where: { name.hasPrefix($0) }) && (65...90).contains(slot) {
             return String(Unicode.Scalar(slot))
         }
         guard NewTXFonts.ot1.contains(name) || name == PSNFSSMath.operators.rawValue ||
-                name == "ptmb7t" || name == "ptmri7t" ||
+                name == "ptmb7t" || name == "ptmri7t" || name == "pcrr7t" ||
                 ["rm-lm", "cmr", "cmbx", "cmti", "cmss"].contains(where: { name.hasPrefix($0) }) else { return "" }
         let literal: String
         switch slot {
@@ -147,6 +161,9 @@ struct MathFont {
 
     func glyph(_ slot: UInt8, text: String, italic: Bool = true) throws -> MathBox {
         try PSNFSSMath(rawValue: name)?.checkSlot(slot)
+        if let missing = PSNFSSCourierFace(rawValue: name)?.missingGlyph(slot) {
+            throw BarenError("Unavailable PSNFSS Courier math alphabet glyph: " + missing)
+        }
         if let missing = PSNFSSTimesFace(rawValue: name)?.missingGlyph(slot) {
             throw BarenError("Unavailable PSNFSS Times math alphabet glyph: " + missing)
         }
@@ -170,7 +187,7 @@ struct MathFont {
 extension MathLayout {
     func font(family: Int, style: MathStyle) throws -> MathFont {
         if family == 0, style == .text || style == .display, let assigned = parameters.localTextFontZero {
-            return MathFont(name: assigned.name, metrics: try MathFont.declaredMetrics(named: assigned.name), size: assigned.size)
+            return try MathFont.localText(assigned)
         }
         let suffix: String
         switch style {
