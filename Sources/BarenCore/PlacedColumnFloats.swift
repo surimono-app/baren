@@ -92,8 +92,8 @@ struct PlacedColumnFloats {
         return FloatAdmission(placement: p, height: box.height, limits: limits ?? p.nextColumn,
             available: available, minimumText: minimumText, totalCount: count,
             topCount: top.count, bottomCount: bottom.count, topReserve: topReserve, bottomReserve: bottomReserve,
-            queued: queued, inText: inTextKinds.contains(p.type),
-            atBottom: bottom.contains { $0.placement.type == p.type })
+            queued: queued, inText: inTextKinds.contains(where: p.blocked(by:)),
+            atBottom: bottom.contains { p.blocked(by: $0.placement.type) })
     }
 
     mutating func reserve(_ box: TypesetFloat, at margin: FloatAdmission.Margin) {

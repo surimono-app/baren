@@ -6763,7 +6763,7 @@ extension ParagraphLayout {
         let p = box.placement
         let minimum = columnWidth == nil ? p.minimumText : bodyColumnHeight * p.minimumTextRatio / 65536
         return placedFloats.admission(for: box, available: currentColumnRoom - footnoteReserve,
-                                      minimumText: minimum, queued: deferredFloats.contains { $0.placement.type == p.type })
+                                      minimumText: minimum, queued: deferredFloats.contains { p.blocked(by: $0.placement.type) })
     }
 
     private mutating func reserve(_ box: TypesetFloat, at margin: FloatAdmission.Margin) {
@@ -6834,7 +6834,7 @@ extension ParagraphLayout {
             let limits = spanningLimits ?? p.nextColumn
             let room = (flexible ? textHeight : limits.topLimit) - spanningReserve
             let permitsTop = p.options.contains("t") || p.options.filter { $0 != "!" } == "h"
-            if p.spanning, permitsTop, !blocked.contains(p.type),
+            if p.spanning, permitsTop, !blocked.contains(where: p.blocked(by:)),
                flexible || spanningTop.count < limits.topCount, box.height < room {
                 let gap = spanningTop.isEmpty ? (floatGlues[42] ?? p.textSep) : (floatGlues[41] ?? p.floatSep)
                 spanningReserve += box.height + gap.widthSP

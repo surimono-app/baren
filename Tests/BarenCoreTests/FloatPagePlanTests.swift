@@ -46,6 +46,18 @@ final class FloatPagePlanTests: XCTestCase {
         XCTAssertEqual(plan?.indices, [4])
     }
 
+    func testOnlyAnOddQuotientBlocksAnOtherwiseReadyFloatPage() {
+        for spanning in [false, true] {
+            for (first, second, blocked) in [(10, 2, true), (2, 10, false), (6, 3, false), (4, 3, true)] {
+                let queue = [box(1, type: Int64(first), height: 150, spanning: spanning, options: "t"),
+                             box(2, type: Int64(second), height: 120, spanning: spanning)]
+                let page = FloatPagePlan.select(from: queue, spanning: spanning, forced: false, height: 200,
+                                                minimum: 100, glues: [:])
+                XCTAssertEqual(page?.indices, blocked ? nil : [1])
+            }
+        }
+    }
+
     func testPackingUsesLiveSeparationAndFirstBoxFallbacks() throws {
         let first = FloatPageSkips(top: .init(stretch: .init(amountSP: 65536, order: 1)),
                                    separation: .init(widthSP: 40),

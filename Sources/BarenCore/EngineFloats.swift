@@ -44,6 +44,15 @@ public struct FloatPlacement: Sendable {
     let nextColumn: FloatColumnLimits
     let minimumText: Int64
     let minimumTextRatio: Int64
+
+    // LaTeX's \@bitor divides each earlier box count by the incoming
+    // type (both scaled by 32) and tests the quotient for oddness. The
+    // low five placement bits never change that quotient. This reduces
+    // to equality for powers of two, but the test is directional for
+    // other types, such as algorithm2e's 10.
+    func blocked(by earlier: Int64) -> Bool {
+        (earlier / type) & 1 != 0
+    }
 }
 
 extension EngineJob {
@@ -302,8 +311,8 @@ extension EngineJob {
         }
         func glue(_ index: Int) -> TeXGlue { state.glues[.numbered(index)] ?? TeXGlue() }
         let type = try scanArgument([controlToken("ftype@" + kind)]) { try integer() }
-        guard type > 0, type.nonzeroBitCount == 1, type <= 1 << 25 else {
-            throw fail("Float type must be a single positive bit in a TeX count")
+        guard type > 0, type <= 0x7fff_ffff / 32 else {
+            throw fail("Float type and placement bits must fit in a positive TeX count")
         }
         guard case .countRegister(floatPenaltyIndex)? = getMeaning(controlToken("@floatpenalty")),
               state.globalDefinitions == 0, afterAssignmentToken == nil else {
