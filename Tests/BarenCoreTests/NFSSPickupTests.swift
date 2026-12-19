@@ -1747,6 +1747,60 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testEmptyPageRunsBothLivePickupsBeforeShipoutAndRestoresBodySize() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \newcount\serial
+        \def\report#1{\typeout{PU:#1/\thepage/\the\serial/\f@size}}
+        \AddToHook{shipout/before}{\report{before}}
+        \begin{document}\fontsize{9}{11}\selectfont
+        \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+          \report{\expandafter\fontname\font@name}\endgroup}
+        \noindent A\clearpage\report{body}\noindent B\clearpage\report{end}
+        \end{document}
+        """#
+        let expected = [
+            "PU:cmr9/1/1/9", "PU:cmr10/1/2/10", "PU:before/1/2/9", "PU:body/2/2/9",
+            "PU:cmr9/2/3/9", "PU:cmr10/2/4/10", "PU:before/2/4/9", "PU:end/3/4/9"
+        ]
+        let doc = try compile(source)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, expected)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.sizeSP), [589_824, 589_824])
+    }
+
+    func testOutputPickupRejectsPaintAndPersistentChangesInTheReset() {
+        for (change, reason) in [(#"X"#, "Text in standard output"), (#"\kern1pt"#, "Layout or delayed"),
+                                 (#"\global\topskip=27pt"#, "persistent change"),
+                                 (#"\gdef\@oddhead{X}"#, "Changed running material"),
+                                 (#"\global\let\pickup@font\relax"#, "changed NFSS pickup"),
+                                 (#"\gdef\f@family{cmss}"#, "Changing the request"),
+                                 (#"\xdef\f@size{12}"#, "Changing the request")] {
+            let source = #"""
+            \documentclass{article}\makeatletter\pagestyle{empty}
+            \begin{document}\noindent A\par
+            \g@addto@macro\pickup@font{\begingroup \#(change)\endgroup}
+            \clearpage\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), change) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\(change): \($0)")
+            }
+        }
+    }
+
+    func testEmptyOverrideTakesEffectBeforeTheLiveFontReset() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\pagestyle{plain}
+        \begin{document}\thispagestyle{empty}
+        \g@addto@macro\pickup@font{\begingroup
+          \typeout{PU:\ifx\@oddfoot\@empty empty\else plain\fi}\endgroup}
+        \noindent A\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, ["PU:empty", "PU:empty"])
+        XCTAssertEqual(doc.pages.first?.runs.map(\.text), ["A"])
+    }
+
     func testMathSetupDoesNotSkipChangedPickup() throws {
         let source = #"""
         \documentclass{article}\makeatletter\begin{document}

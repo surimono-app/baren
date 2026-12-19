@@ -6,7 +6,7 @@ import BarenParagraph
 
 enum LocalParagraphReset: Sendable { case equations, lineNumbers, numberedEquations }
 
-private struct StandardOutputPersistentLayout: Equatable {
+struct StandardOutputPersistentLayout: Equatable {
     let dimensions: [String: Int64]
     let glues: [GlueRegister: TeXGlue]
     let paragraph: ParagraphParameters

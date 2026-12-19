@@ -834,7 +834,12 @@ extension EngineJob {
         // format supplies a concrete NFSS extraction implementation.
         let japaneseLookup = try size.japanese
             && !hasKernelMeaning(controlToken("get@external@font"), named: "get@external@font")
-        for name in ["pickup@font", "curr@fontshape", "@forced@seriesfalse", "extract@font",
+        let livePickup = try forPageReset && standardOutputPageContext?.transition.standardFontLocalHookStyle == .empty
+            && scopedFontPickup() != nil
+        if !livePickup {
+            try requireUnchangedOmittedFontControl("pickup@font")
+        }
+        for name in ["curr@fontshape", "@forced@seriesfalse", "extract@font",
                      "define@newfont", "baren@fontshapeloader", "wrong@fontshape"] {
             try requireUnchangedOmittedFontControl(name)
         }

@@ -2128,8 +2128,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 74278,
-      "sha256": "1f9c4ab5b7d9cfb2337d4aadf8591461ea8764414a262cbbcdc35565bf7a0354",
+      "bytes": 74427,
+      "sha256": "6cd014f64e43488e69fa0f61af682d8ff5b1a7f5de0cf5dcd087149f55cfdfb7",
       "mode": "100644"
     },
     {
@@ -2380,8 +2380,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 56097,
-      "sha256": "685ba73eea1d4330c85d121af1e96677552f69a7b9198bc04ea8511019b46677",
+      "bytes": 56344,
+      "sha256": "f64e8e5e31fa4f0071061cdddbe0110842fd1a43ec13f8b94dfbefdf30da8d19",
       "mode": "100644"
     },
     {
@@ -2398,14 +2398,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 23705,
-      "sha256": "67f0b51c2cb6cb1d032d6a7151227ba206a5600a4e27e4a746f032b355c0aecd",
+      "bytes": 26427,
+      "sha256": "e04f2f2ccfd6587cdb6eff384019c1678100652da216fe9e477ba7a2edc7b90f",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputRestore.swift",
-      "bytes": 13780,
-      "sha256": "98ed1ac87e78b830c4503c8eaea13236294bb212c7aa46fa80d441895a655d1f",
+      "bytes": 13772,
+      "sha256": "2aac1ed6ff974d7d67d7fe646ccc85b2f923528c79be0ea55fdf5186c3e388e7",
       "mode": "100644"
     },
     {
@@ -7402,8 +7402,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 92346,
-      "sha256": "9f14d30afc422b3ef7a4fcc0fe09e1996cdb68f889a83aa2c935cd5c520b52cd",
+      "bytes": 95095,
+      "sha256": "fcc8e0a035c47414d644a9622b1c685ac97d1b6c8b4543e90dca11a6b7c7aa29",
       "mode": "100644"
     },
     {

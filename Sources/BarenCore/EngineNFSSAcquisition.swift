@@ -861,7 +861,9 @@ extension EngineJob {
                 && !isPackingRunningHead && io.shippingPage == nil
                 && hookRegistry.documentHook(.begin)?.phase == .running
                 && frames.contains { $0.completesDocumentHook == .begin && $0.cursor > 0 }
-            guard body || beginHook, !isPackingRunningPageMaterial,
+            let outputReset = try standardOutputPageContext?.executingFontPickup == true
+                && scopedFontPickup() != nil
+            guard body || beginHook || outputReset, !isPackingRunningPageMaterial,
                   fontProfile == .computerModern, !engineProfile.isJapanese else {
                 throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
             }
