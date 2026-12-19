@@ -16,7 +16,7 @@ final class RomanParagraphMarginsTests: XCTestCase {
             FontProtrusionCode(name: "cmr10", size: size, slot: 46, right: true): 250
         ]
         return RomanParagraphMargins(words: words, paragraphParameters: parameters, fontProtrusionCodes: codes,
-                                     firstLaTeXCaseConversionForTimes: nil, observeActiveTimesProtrusionEdge: nil)
+                                     firstLaTeXCaseConversionForT1: nil, observeActiveT1ProtrusionEdge: nil)
     }
 
     func testFinalPackingUsesBothEdgesEvenWithNonzeroParFillSkip() throws {

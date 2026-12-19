@@ -48,8 +48,8 @@ struct ParagraphLinePlanner {
 
     struct Protrusion {
         let codes: [FontProtrusionCode: Int64]
-        let firstLaTeXCaseConversionForTimes: EngineDiagnostic?
-        let observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
+        let firstLaTeXCaseConversionForT1: EngineDiagnostic?
+        let observeActiveT1ProtrusionEdge: ((FontInstance, SourcePoint) throws -> Void)?
     }
 
     func plan(_ words: inout [ParagraphWord], japanese: Bool, capturing: Bool,
@@ -66,8 +66,8 @@ struct ParagraphLinePlanner {
         if protrusion != nil || expansion != nil {
             let roman = RomanParagraphMargins(words: words, paragraphParameters: parameters,
                                               fontProtrusionCodes: protrusion?.codes ?? [:],
-                                              firstLaTeXCaseConversionForTimes: protrusion?.firstLaTeXCaseConversionForTimes,
-                                              observeActiveTimesProtrusionEdge: protrusion?.observeActiveTimesProtrusionEdge)
+                                              firstLaTeXCaseConversionForT1: protrusion?.firstLaTeXCaseConversionForT1,
+                                              observeActiveT1ProtrusionEdge: protrusion?.observeActiveT1ProtrusionEdge)
             let selection = try roman.arrange(using: breaker, measure: measure, precedingLines: precedingLines,
                                               expansion: expansion) { original in
                 let split = try hyphenator.splitting(original, pass: .withPatterns, parameters: parameters, textFaces: textFaces)

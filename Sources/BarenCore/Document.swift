@@ -474,7 +474,7 @@ public enum Baren {
             var layout = try ParagraphLayout.start(profile: job.fontProfile, compactHandout: job.readerPageFrame?.compactHandout == true,
                                                    trackDVIBoxes: job.acceptsHDvipsPositions,
                                                    japaneseOutput: job.engineProfile.isJapanese)
-            layout.observeActiveTimesProtrusionEdge = job.activeTimesProtrusionEdgeObserver
+            layout.observeActiveT1ProtrusionEdge = job.activeT1ProtrusionEdgeObserver
             document = try layout.build(result)
         }
         // A page probe can finish before the final auxiliary replay. Publish

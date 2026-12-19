@@ -923,14 +923,38 @@ final class NFSSPickupTests: XCTestCase {
         ])
     }
 
+    func testTimesSmallCapsPickupKeepsItsOwnProtrusionCodes() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \begin{document}
+        \#(timesPickupObserver)
+        {\scshape\lpcode\font65=39\relax}
+        \typeout{TP:text=\the\lpcode\font65}
+        \scshape\typeout{TP:caps=\the\lpcode\font65}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \noindent A\par
+        \pdfprotrudechars=2 \noindent A\par
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertTrue(doc.messages.contains("TP:text=0"))
+            XCTAssertTrue(doc.messages.contains("TP:caps=39"))
+            let marks = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+            XCTAssertEqual(marks.map(\.texFont), ["ptmrc8t", "ptmrc8t"])
+            XCTAssertEqual(try XCTUnwrap(marks.first).xSP - XCTUnwrap(marks.last).xSP, 25559)
+        }
+    }
+
     func testDeclaredT1TimesSmallCapsDoesNotGeneralizeOtherRoutes() throws {
         for (setup, step, expected) in [
             ("", #"\bfseries"#, "changed NFSS pickup outside direct roman"),
             (#"\def\scdefault{it}"#, #"\scshape"#, "small-caps shape adjustment"),
             (#"\expandafter\def\csname shape@n@sc\endcsname{{it}{}}"#, #"\scshape"#, "small-caps shape adjustment"),
             (#"\DeclareFontShape{T1}{ptm}{m}{sc}{<->ptmb8t}{}"#, #"\scshape"#, "small-caps shape adjustment"),
-            ("", #"\fontshape{sc}\selectfont"#, "small-caps shape adjustment"),
-            ("", #"\scshape\lpcode\font65=39\relax"#, "font protrusion codes are supported")
+            ("", #"\fontshape{sc}\selectfont"#, "small-caps shape adjustment")
         ] {
             let source = #"""
             \documentclass{article}\pagestyle{empty}\makeatletter

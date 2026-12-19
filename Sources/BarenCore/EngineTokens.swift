@@ -220,7 +220,7 @@ public struct EngineResult: Sendable {
     public var pdfInfo: [String: String]? = nil
     public var pdfMetadataXML: String? = nil
     // The public event replay uses the expansions captured at each original shipout.
-    var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
+    var firstLaTeXCaseConversionForT1: EngineDiagnostic?
     var pageOutput = PageOutputRecords()
     var dviHeaderFiles: [String] = []
     var dviPGFPrologs: [Int] = []
