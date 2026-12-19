@@ -655,6 +655,41 @@ final class TeXReader {
         reduced = nil
     }
 
+    // The opening token has already installed this line's endlinechar.
+    // A run of literal input characters cannot change brace depth, invoke
+    // an outer macro, form a ^^ spelling, or advance to a new line. Leave
+    // spaces and all non-ASCII input to next(), including partially read
+    // bytes and reductions found by an earlier control-word lookahead.
+    func hasGroupCharacter(_ categories: TeXCategories) -> Bool {
+        configuredLine == line && reduced == nil && encodedBytes.isEmpty &&
+            line <= (endLine ?? Int.max) && index < input.count && groupCategory(categories) != nil
+    }
+
+    private func groupCategory(_ categories: TeXCategories) -> Int? {
+        let scalar = input[index]
+        guard scalar.value >= 33 && scalar.value <= 126 else { return nil }
+        let category = categories[scalar]
+        return category == 11 || category == 12 ? category : nil
+    }
+
+    func appendGroupCharacters(to output: inout [TeXToken], categories: TeXCategories, limit: Int) -> Int {
+        let start = index
+        let stop = start + min(input.count - start, limit)
+        while index < stop, let category = groupCategory(categories) {
+            let scalar = input[index]
+            output.append(TeXToken(symbol: .character(scalar, category),
+                                   point: SourcePoint(file: file, line: line, column: column)))
+            index += 1
+            column += 1
+        }
+        if start != index {
+            state = .midLine
+            lastTokenLine = line
+            lastTokenColumn = column - 1
+        }
+        return index - start
+    }
+
     // The main execution loop can append adjacent, ordinary ASCII tokens to
     // the same source line in one operation. Stop before anything which the
     // usual scanner must translate, expand, skip, or diagnose.
