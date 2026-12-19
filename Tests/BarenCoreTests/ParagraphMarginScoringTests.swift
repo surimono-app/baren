@@ -83,6 +83,23 @@ final class ParagraphMarginScoringTests: XCTestCase {
         XCTAssertEqual(leftOnly.lines.map(\.end), [2])
     }
 
+    func testAnInterwordGlueSequenceIsDiscardedTogetherAtTheChosenBreak() throws {
+        let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))
+        let gap = TeXGlue(widthSP: 65536)
+        let split = [words()[0], LineSegment(widthSP: 673566, leading: gap, additionalLeading: [gap, gap])]
+        for width: Int64 in [19 * 65536, 22 * 65536] {
+            let original = try XCTUnwrap(TeXLineBreaker.firstPass(words(), measureSP: width, settings: values,
+                                                                 scoringMargins: margins()))
+            let multi = try XCTUnwrap(TeXLineBreaker.firstPass(split, measureSP: width, settings: values,
+                                                              scoringMargins: margins()))
+            XCTAssertEqual(multi.lines.map(\.end), original.lines.map(\.end))
+            XCTAssertEqual(multi.lines.map(\.totalDemerits), original.lines.map(\.totalDemerits))
+        }
+        let initial = LineSegment(widthSP: 600000, additionalLeading: [.init()])
+        XCTAssertThrowsError(try TeXLineBreaker.firstPass([initial, split[1]], measureSP: 22 * 65536,
+                                                         settings: values, scoringMargins: margins()))
+    }
+
     func testNeutralScoringMatchesExistingPassAndUnsupportedInputStops() throws {
         let input = words(), measure: Int64 = 19 * 65536
         let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))
@@ -95,7 +112,6 @@ final class ParagraphMarginScoringTests: XCTestCase {
         let nonplain = [
             LineSegment(widthSP: 600000, hyphenWidthSP: 200000),
             .init(widthSP: 600000, penalty: -10_000),
-            .init(widthSP: 600000, additionalLeading: [.init()]),
             .init(widthSP: 600000, discardableAtLineStart: true)
         ]
         for item in nonplain {

@@ -8,6 +8,13 @@ extension ParagraphWord.PackedSpan {
     }
 }
 
+extension Fragment {
+    var isFixedParagraphSpacing: Bool {
+        (explicitKern || (paragraphIndent && width == 0)) && text.isEmpty &&
+            formula == nil && mark == nil && flexGlue == nil
+    }
+}
+
 extension RomanParagraphMargins {
     static func supportsLineMaterial(_ word: ParagraphWord) -> Bool {
         var end = 0
@@ -22,6 +29,7 @@ extension RomanParagraphMargins {
                 guard !fragment.hasElasticity else { return false }
                 continue
             }
+            if fragment.isFixedParagraphSpacing { continue }
             guard fragment.encodedGlyph == nil, fragment.japanese == nil,
                   fragment.mark == nil, fragment.link == nil, fragment.flexGlue == nil,
                   fragment.leader == nil, !fragment.explicitKern, !fragment.paragraphIndent,
@@ -35,12 +43,15 @@ extension RomanParagraphMargins {
         return true
     }
 
-    static func edgeCharacters(in word: ParagraphWord) throws -> (Fragment?, Fragment?) {
-        if word.packedSpans.isEmpty { return (word.fragments.first, word.fragments.last) }
+    static func edgeCharacters(in word: ParagraphWord, startingAt offset: Int) throws -> (Fragment?, Fragment?) {
+        if word.packedSpans.isEmpty, !word.fragments[offset].isFixedParagraphSpacing,
+           word.fragments.last?.isFixedParagraphSpacing != true {
+            return (word.fragments[offset], word.fragments.last)
+        }
         // Use the unpacked lists. Padding added for a box of specified
         // width is not an extra kern. A zero-width glue node (e.g. hfil)
         // still stops the search, unlike an explicit zero kern.
-        var stack: [(ParagraphWord, Int)] = [(word, 0)]
+        var stack: [(ParagraphWord, Int)] = [(word, offset)]
         var first: Fragment?, last: Fragment?
         var found = false
         while let (list, start) = stack.popLast() {
