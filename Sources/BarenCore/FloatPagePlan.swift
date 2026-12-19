@@ -37,7 +37,7 @@ struct FloatPagePlan {
         var blocked: Set<Int64> = []
         for (start, first) in queue.enumerated() {
             let p = first.placement
-            guard p.spanning == spanning, first.height <= height, !blocked.contains(p.type),
+            guard p.spanning == spanning, first.height <= height, !blocked.contains(where: p.blocked(by:)),
                   forced || p.options.contains("p") else {
                 blocked.insert(p.type)
                 continue
@@ -48,7 +48,7 @@ struct FloatPagePlan {
             for i in queue.indices.dropFirst(start + 1) {
                 let candidate = queue[i], next = candidate.placement
                 let addition = skips.separation.widthSP + candidate.height
-                if next.spanning == spanning, !rejected.contains(next.type),
+                if next.spanning == spanning, !rejected.contains(where: next.blocked(by:)),
                    forced || next.options.contains("p"), used + addition <= height {
                     selected.append(i)
                     used += addition

@@ -446,6 +446,39 @@ final class LegacyClassFloatTests: XCTestCase {
         }
     }
 
+    func testDeferredFloatClassesUseTheDirectionalQuotientFromLaTeX() throws {
+        // In the reference LaTeX DVI, F is held for a float page.
+        // Whether T can pass it depends on the order of the type codes.
+        for (first, second, blocked) in [(10, 2, true), (2, 10, false), (10, 8, true), (8, 10, false),
+                                          (4, 3, true), (6, 3, false), (10, 10, true), (1, 2, false),
+                                          (67_108_863, 33_554_432, true)] {
+            let doc = try compile(#"""
+            \def\ftype@figure{\#(first)}
+            \noindent A\par
+            \begin{figure}[p]\noindent F\write16{PFX:F/\thepage}\par\end{figure}
+            \def\ftype@figure{\#(second)}
+            \noindent B\par
+            \begin{figure}[t]\noindent T\write16{PFX:T/\thepage}\par\end{figure}
+            \noindent C\par
+            \newpage\noindent D\par
+            \clearpage\noindent E\par
+            """#)
+            let pair = "\(first)/\(second)"
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() },
+                           blocked ? ["ABC", "D", "FT", "E"] : ["TABC", "D", "F", "E"], pair)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           blocked ? ["PFX:F/3", "PFX:T/3"] : ["PFX:T/1", "PFX:F/3"], pair)
+        }
+    }
+
+    func testFloatTypesMustLeaveRoomForTheFivePlacementBits() {
+        for type in [-1, 0, 67_108_864] {
+            XCTAssertThrowsError(try compile(#"\def\ftype@figure{\#(type)}\begin{figure}[htbp]F\end{figure}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("Float type and placement bits"), "\($0)")
+            }
+        }
+    }
+
     func testEachStoredBoxInALiveFloatKeepsWriteOrder() throws {
         let doc = try compile(#"""
         \let\base\@makecol\def\@makecol{\base}
