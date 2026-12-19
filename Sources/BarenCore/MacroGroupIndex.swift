@@ -54,7 +54,7 @@ final class MacroGroupIndex {
         private var suffix = 0
         private var parameters: [Int] = []
         private var positionLimitExceeded = false
-        private var hasDoubledMarker = false
+        private var hasSubstitution = false
         private var hasParagraph = false
         private var invalid = false
         private var nameStart: Position?
@@ -119,16 +119,21 @@ final class MacroGroupIndex {
             // Conditional edges need only the endpoints and whether every
             // marker substitutes a parameter. Keep observing late markers
             // and input boundaries without growing the offset table.
-            if number == 0 { hasDoubledMarker = true }
+            if number != 0 { hasSubstitution = true }
             if parameters.count < 64 { parameters.append(number) }
             else { positionLimitExceeded = true }
         }
 
         func conditionalEdges() -> ConditionalEdges? {
             let prefix = firstMarker ?? count
-            let canBind = firstMarker != nil && !hasDoubledMarker
+            // A doubled marker contributes exactly its second token,
+            // always a literal category-6 character. Like any other
+            // fixed token its position depends only on the definition
+            // and the widths of the preceding substitutions. Count both
+            // input markers outside the unchanged prefix and suffix.
+            let canBind = hasSubstitution
             // A literal edge also guarantees a nonempty expansion even
-            // when every argument is empty. Doubled markers are excluded.
+            // when every argument is empty.
             guard !invalid, openings.isEmpty, prefix >= 5 || suffix >= 5 ||
                   (canBind && prefix + suffix > 0 && count >= 7) else { return nil }
             return ConditionalEdges(prefix: prefix, suffix: suffix, acceptsLiteralArguments: canBind)
