@@ -297,6 +297,8 @@ struct RomanParagraphMargins {
                 let metrics: TeXFontMetrics
                 if run.packedPSNFSSText, let face = PSNFSSPalatinoFace(rawValue: name) {
                     metrics = try face.metrics()
+                } else if run.packedPSNFSSText, let face = PSNFSSCourierFace(rawValue: name) {
+                    metrics = try face.metrics()
                 } else if run.packedPSNFSSText, let face = PSNFSSTimesFace(rawValue: name) {
                     metrics = try face.metrics()
                 } else if stockT1 {

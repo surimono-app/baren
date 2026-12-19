@@ -4553,7 +4553,7 @@ struct ParagraphLayout {
               math.rules.isEmpty, math.destinationIDs.isEmpty,
               let first = math.runs.first, let name = first.texFont, first.xSP == 0,
               ["pplrc8t", "pplbc8t", "ptmrc8t", "ptmbc8t",
-               "pplr8t", "pplb8t", "ptmr8t", "ptmb8t"].contains(name),
+               "pplr8t", "pplb8t", "ptmr8t", "ptmb8t", "pcrr8t", "pcrb8t"].contains(name),
               let last = math.runs.last, last.xSP + last.advanceSP == stored.width else { return false }
         return math.runs.allSatisfy { $0.texFont == name && $0.texSlot != nil && $0.sizeSP == f.size && $0.ySP == 0 }
     }
