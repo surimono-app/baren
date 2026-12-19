@@ -103,7 +103,7 @@ extension EngineJob {
             // Do not allow any actual change to a shared physical font.
             guard fontProfile == .computerModern, !engineProfile.isJapanese,
                   font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") ||
-                    isUprightSansPickup(font),
+                    isAdditionalStockPickup(font),
                   value == 45, fontHyphenCharacters[font, default: 45] == value else {
                 throw fail("Hyphenchar assignment outside bounded body font extraction is unsupported")
             }
