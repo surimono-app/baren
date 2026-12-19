@@ -45,6 +45,34 @@ final class PDFLinkTests: XCTestCase {
         }
     }
 
+    func testFinalOutlineCountsFollowTheChildrenActuallyWritten() throws {
+        let entry = #"\pdfoutline goto name{Hfootnote.1}count "#
+        func entries(_ counts: [Int]) -> String {
+            counts.enumerated().map { entry + String($0.element) + "{Mark \($0.offset)}" }.joined()
+        }
+        // Two bookmarks can name the same destination and both announce
+        // its four children. The second then consumes all the leaves.
+        for (declared, expected) in [
+            ([-4, -4, 0, 0, 0, 0], [-1, -4, 0, 0, 0, 0]),
+            ([3, 2, 0], [1, 1, 0]),
+            ([1, -3, 0, 0], [1, -2, 0, 0]),
+            ([-2, 0, 2, 0], [-2, 0, 1, 0]),
+            ([2, 0, 1, 0, 0], [2, 0, 1, 0, 0]),
+        ] {
+            let doc = try compile(entries(declared) + #"\noindent "# + target + "X")
+            let items = try XCTUnwrap(doc.pdfOutlines)
+            XCTAssertEqual(items.map(\.count), expected)
+            XCTAssertEqual(items.map(\.title), declared.indices.map { "Mark \($0)" })
+            XCTAssertEqual(items.map(\.target), Array(repeating: "Hfootnote.1", count: declared.count))
+        }
+        XCTAssertThrowsError(try compile(entries([3, 1]) + #"\noindent "# + target + "X")) {
+            XCTAssertTrue(String(describing: $0).contains("Incomplete PDF outline tree"), "\($0)")
+        }
+        XCTAssertThrowsError(try compile(entries([3, 0]) + "X")) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved PDF outline destination"), "\($0)")
+        }
+    }
+
     func testOutlineObjectReservationsAgreeWithCompressedAndPlainPDFs() throws {
         let entry = #"\pdfoutline goto name{Hfootnote.1}{T}"#
         let check = #"\setbox0=\hbox{"# + start + "X" + end + #"}\typeout{ID=\the\pdflastlink}\noindent "# + target + "Y"

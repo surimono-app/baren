@@ -56,6 +56,18 @@ class PDFTeXLinkTests(unittest.TestCase):
         self.assertNotIn('/Dest', leaf)
         self.assertEqual(self.report['pdf_pdftex_outlines'], 5)
 
+    def test_finalized_closed_branch_has_only_one_visible_child_in_parent(self):
+        first = self.report['pages'][0]
+        # The engine finalized the declared [1, -3, 0, 0] at end of input.
+        first['pdfOutlines'] = [dict(title=title, target='part*:test', count=count)
+                                for title, count in [('A', 1), ('B', -2), ('C', 0), ('D', 0)]]
+        root = self.write().trailer['/Root']['/Outlines']
+        parent = root['/First']
+        branch = parent['/First']
+        self.assertEqual((root['/Count'], parent['/Count'], branch['/Count']), (2, 1, -2))
+        self.assertEqual((branch['/First']['/Title'], branch['/Last']['/Title']), ('C', 'D'))
+        self.assertEqual(root['/Last']['/Title'], 'A')
+
     def test_invalid_bookmarks_cannot_disappear(self):
         first, second = self.report['pages']
         item = dict(target='part*:test', title='T', count=0)
