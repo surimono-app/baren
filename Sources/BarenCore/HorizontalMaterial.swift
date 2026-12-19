@@ -226,7 +226,8 @@ struct Fragment: Sendable {
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
     var isInlineMathBoundary = false
-    var isPackedVerticalMath = false
+    enum PackedMathEdge { case opaque, scriptGlyph }
+    var packedMathEdge: PackedMathEdge? = nil
     var singleMathCharacter = false
     var formula: InlineFormula? = nil
     var leader: HorizontalLeader? = nil

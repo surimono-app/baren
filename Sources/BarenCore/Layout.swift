@@ -1940,7 +1940,8 @@ struct ParagraphLayout {
             appendFormulaBox(segment.box, opening: opening, closing: closing, at: point,
                              discardableTail: !segment.hasNucleus && canDiscard, sealed: !inParagraph,
                              singleCharacter: segment.singleCharacter,
-                             verticalBox: parameters.isSoleVerticalBox && segments.count == 1)
+                             verticalBox: parameters.isSoleVerticalBox && segments.count == 1,
+                             loneScript: segment.loneScript)
             if segment.penalty != nil || segment.discretionary != nil {
                 word.breakPenalty = segment.penalty ?? 0
                 word.discretionary = segment.discretionary
@@ -1952,10 +1953,16 @@ struct ParagraphLayout {
 
     private mutating func appendFormulaBox(_ box: MathBox, opening: Int64, closing: Int64, at point: SourcePoint,
                                            discardableTail: Bool, sealed: Bool, singleCharacter: Bool,
-                                           verticalBox: Bool) {
+                                           verticalBox: Bool, loneScript: Bool) {
         let width = box.widthSP + opening + closing
         let formula = InlineFormula(box, surround: opening, closingSurround: sealed ? 0 : closing, discardableTail: discardableTail)
-        word.fragments.append(Fragment(isInlineMathBoundary: true, isPackedVerticalMath: sealed && verticalBox,
+        // Nonzero math-on/off nodes stop a packed edge search.
+        var edge: Fragment.PackedMathEdge?
+        if sealed && verticalBox { edge = .opaque }
+        if sealed && loneScript && box.runs.count == 1 && box.rules.isEmpty && box.inlineGlues.isEmpty {
+            edge = opening == 0 && closing == 0 ? .scriptGlyph : .opaque
+        }
+        word.fragments.append(Fragment(isInlineMathBoundary: true, packedMathEdge: edge,
                                        singleMathCharacter: singleCharacter,
                                        formula: formula, text: "", source: point,
                                        link: nil, size: size, width: width))

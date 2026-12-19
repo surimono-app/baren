@@ -104,8 +104,8 @@ extension RomanParagraphMargins {
                 } else {
                     i += 1
                     guard f.encodedGlyph == nil, f.japanese == nil, f.leader == nil,
-                          f.formula == nil || f.isRule || f.isPackedVerticalMath else { throw unsupportedMaterial }
-                    if !f.text.isEmpty {
+                          f.formula == nil || f.isRule || f.packedMathEdge != nil else { throw unsupportedMaterial }
+                    if !f.text.isEmpty || f.packedMathEdge == .scriptGlyph {
                         character = f
                     } else if f.formula == nil, !f.isRule, f.flexGlue == nil, f.width == 0 {
                         if case .pgf = f.mark { throw unsupportedMaterial }

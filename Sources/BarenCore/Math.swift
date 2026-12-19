@@ -188,6 +188,7 @@ struct InlineMathSegment {
     let leading: [TeXGlue]
     let hasNucleus: Bool
     let singleCharacter: Bool
+    var loneScript = false
     let penalty: Int64?
     var discretionary: DiscretionaryLists? = nil
 }
@@ -220,7 +221,7 @@ public enum DisplayMath {
     /// design-size-specific metrics, kerning, accents, and extensions.
     public static func typeset(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
                                presentation: MathPresentation = .display, parameters: MathParameters = .standard) throws -> MathBox {
-        try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: presentation, parameters: parameters, collectInlineGlue: false, breaks: nil)
+        try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: presentation, parameters: parameters, collectInlineGlue: false, breaks: nil).box
     }
 
     /// Display packing needs the outer glue's shrink components when the
@@ -228,7 +229,7 @@ public enum DisplayMath {
     static func displayList(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
                             parameters: MathParameters) throws -> MathBox {
         try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .display,
-                    parameters: parameters, collectInlineGlue: true, breaks: nil)
+                    parameters: parameters, collectInlineGlue: true, breaks: nil).box
     }
 
     /// Only the outer list of an inline formula in a paragraph contributes
@@ -239,13 +240,16 @@ public enum DisplayMath {
         let breaks = inParagraph ? InlineMathBreaks() : nil
         let last = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
                                parameters: parameters, collectInlineGlue: true, breaks: breaks)
-        guard let breaks else { return [InlineMathSegment(box: last, leading: [], hasNucleus: true, singleCharacter: false, penalty: nil)] }
-        breaks.finish(last, penalty: nil)
+        guard let breaks else {
+            return [InlineMathSegment(box: last.box, leading: [], hasNucleus: true, singleCharacter: false,
+                                      loneScript: last.loneScript, penalty: nil)]
+        }
+        breaks.finish(last.box, penalty: nil)
         return breaks.segments
     }
 
     private static func convert(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics, presentation: MathPresentation,
-                                parameters: MathParameters, collectInlineGlue: Bool, breaks: InlineMathBreaks?) throws -> MathBox {
+                                parameters: MathParameters, collectInlineGlue: Bool, breaks: InlineMathBreaks?) throws -> (box: MathBox, loneScript: Bool) {
         guard source.utf8.count <= 4096 else { throw BarenError("Display formula exceeds 4096 bytes") }
         guard sizeSP > 0 && sizeSP < (1 << 27) else { throw BarenError("Invalid math font size") }
         guard [parameters.nullDelimiterSpaceSP, parameters.scriptSpaceSP, parameters.surroundSP, parameters.delimiterShortfallSP,
@@ -259,7 +263,7 @@ public enum DisplayMath {
         guard (-2_147_483_647...2_147_483_647).contains(parameters.delimiterFactor) else {
             throw BarenError("Delimiter factor exceeds the TeX integer range")
         }
-        if source.allSatisfy({ $0.isWhitespace }) && presentation == .inline { return MathBox() }
+        if source.allSatisfy({ $0.isWhitespace }) && presentation == .inline { return (MathBox(), false) }
         guard !parameters.usesComputerModern || MathLayout.stockSizes[sizeSP] != nil || parameters.requestedFontSizeSP != nil else {
             throw BarenError("Unsupported Computer Modern math base size; expected a declared NFSS size between 5 and 24.88 pt")
         }
@@ -268,6 +272,8 @@ public enum DisplayMath {
         // A lone character is an outer character node in pTeX. A box
         // painting one glyph is not interchangeable with that node.
         breaks?.singleCharacter = list.count == 1 && list[0].singleGlyph
-        return try MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters).row(list, style: presentation == .display ? .display : .text, collectInlineGlue: collectInlineGlue, breaks: breaks)
+        let box = try MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters)
+            .row(list, style: presentation == .display ? .display : .text, collectInlineGlue: collectInlineGlue, breaks: breaks)
+        return (box, list.count == 1 && list[0].isLoneScriptGlyph)
     }
 }
