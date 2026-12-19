@@ -402,6 +402,9 @@ public enum Baren {
             if let inputs = job.io.capture { try captured.merge(inputs) }
             guard let completion = try history.finish(pass: pass, initial: initial, written: written,
                                                        references: job.refs, tools: tools, files: job.io.files) else { continue }
+            guard !job.refs.missedLastPage else {
+                throw BarenError("The final shipout layer requires another auxiliary pass")
+            }
             if let warning = completion.warning(pass: pass) { toolWarnings.append(warning) }
             if !toolWarnings.isEmpty {
                 document = PageDocument(version: document.version, units: document.units, producer: document.producer,

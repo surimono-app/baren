@@ -92,6 +92,76 @@ final class StandardOutputPageTests: XCTestCase {
         }
     }
 
+    func testFinalLayerDoesNotExposeTemporaryBoxBadness() throws {
+        try check("unsupported-lastpage-hook", pages: 1)
+        XCTAssertThrowsError(try compile("current-alias") { _ in
+            #"""
+            \documentclass{article}\AddToHook{shipout/lastpage}{\hbox to1pt{xxxx}}
+            \begin{document}\noindent A\write16{SHIP-BAD:\the\badness}\par\end{document}
+            """#
+        }) {
+            XCTAssertTrue(String(describing: $0).contains("standard physical page packing"), String(describing: $0))
+        }
+    }
+
+    func testEarlierAuxiliaryTargetMovesToTheFinalPageOnTheNextPass() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\AddToHook{shipout/lastpage}{L}
+        \begin{document}A\newpage B\end{document}
+        """#
+        let files = ["main.tex": source, "main.aux": "\\gdef \\@abspage@last{1}\n"]
+        let result = try Baren.compileProject(entry: "main.tex", files: files,
+                                              maxPasses: 4, fontProfile: .computerModern)
+        XCTAssertEqual(result.auxiliary.passes, 2)
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        XCTAssertEqual(result.document.pages.map { $0.runs.map(\.text).joined() }, ["A", "BL"])
+        let report = try TeXEngine.inspect(entry: "main.tex", files: files, fontProfile: .computerModern) { _ in .stop }
+        XCTAssertEqual(report.status, .failed)
+        XCTAssertTrue(report.diagnostics.last?.reason.contains("another auxiliary pass") == true)
+    }
+
+    func testFinalLayerUsesTheBackendOriginAfterForegroundAndBeforeShipout() throws {
+        for finish in ["", #"\clearpage"#] {
+            let doc = try compile("current-alias") { _ in
+                #"""
+                \documentclass{article}\pagestyle{empty}\unitlength=3pt
+                \AddToHook{shipout/foreground}{\typeout{PFX:F\thepage}\put(1,-3){F}}
+                \AddToHook{shipout/background}{\typeout{PFX:B\thepage}\put(2,-6){G}}
+                \AddToHook{shipout/lastpage}{\typeout{PFX:L\thepage/\the\unitlength}%
+                   \setbox0=\hbox{H\penalty10000\ Y}\kern12.5pt L}
+                \AddToHook{shipout}{\typeout{PFX:S\thepage}}
+                \begin{document}\setcounter{page}{8}\noindent A\newpage\noindent B\par\#(finish)\end{document}
+                """#
+            }
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:F8", "PFX:B8", "PFX:S8", "PFX:F9", "PFX:B9", "PFX:L9/3.0pt", "PFX:S9"])
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["GAF", "GBFL"])
+            let final = try XCTUnwrap(doc.pages.last?.runs.last)
+            XCTAssertEqual(final.xSP, 4_736_287 + 819_200)
+            XCTAssertEqual(final.ySP, 4_736_287)
+        }
+    }
+
+    func testMissedFinalLayerCannotBeReturnedAsASuccess() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \AddToHook{shipout/lastpage}{L}
+        \begin{document}A\clearpage\end{document}
+        """#
+        for (setup, limit) in [("", 1), (#"\nofiles"#, 4)] {
+            let input = source.replacingOccurrences(of: #"\pagestyle"#, with: setup + #"\pagestyle"#)
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": input],
+                                                         maxPasses: limit, fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("another auxiliary pass"), String(describing: $0))
+            }
+        }
+        let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                              maxPasses: 4, fontProfile: .computerModern)
+        XCTAssertEqual(result.auxiliary.passes, 2)
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        XCTAssertEqual(result.document.pages.map { $0.runs.map(\.text).joined() }, ["AL"])
+    }
+
     func testNextUseHooksWaitForPhysicalShipoutAndRunOnce() throws {
         try check("hook-next-use", pages: 2)
     }
@@ -374,7 +444,7 @@ final class StandardOutputPageTests: XCTestCase {
                      "unsupported-explicit-shipout", "invalid-output-group-reopen",
                      "unsupported-before-afterassignment", "unsupported-generic-afterassignment",
                      "unsupported-after-afterassignment", "invalid-before-magnification",
-                     "unsupported-lastpage-hook", "unsupported-protection-helper",
+                     "unsupported-protection-helper",
                      "output-state-normalsfcodes-current", "output-state-parboxrestore-current",
                      "output-state-resetactivechars-current", "output-state-resetfont-current",
                      "output-state-sloppy-current", "output-state-normalsize-current",

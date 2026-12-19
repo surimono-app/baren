@@ -1049,7 +1049,6 @@
     },
     "unsupported-lastpage-hook.tex": {
       "sha256": "2f75b776fd1f11ea97c40086086e75c3a91c430324f9fefa6e1fe9410dd17583",
-      "diagnostic": "A nonempty shipout/lastpage hook during standard page output is unsupported",
       "exit": 0,
       "trace": [
         "BAREN-MN:LASTPAGE"
