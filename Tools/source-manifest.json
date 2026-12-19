@@ -2734,8 +2734,8 @@
     },
     {
       "path": "Sources/BarenCore/HorizontalMaterial.swift",
-      "bytes": 14533,
-      "sha256": "838563db6b3a1f0d9af0e79de9de01058b7035dc3d6f462ef693547542cadc4c",
+      "bytes": 14706,
+      "sha256": "278d18005e270e20c9a6cc0238c6742dec829520b35a57904d7849fef5defcb0",
       "mode": "100644"
     },
     {
@@ -2932,8 +2932,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 404309,
-      "sha256": "4c39742eb40727c262ee14782003ddc95218d3998ff0a9c854a01fe59ff71ead",
+      "bytes": 404487,
+      "sha256": "d81781e90f0e0ec0bfbe47c08591a6d718e2870cc977957cf2298793a5bd9e6e",
       "mode": "100644"
     },
     {
@@ -3394,8 +3394,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphWord.swift",
-      "bytes": 8758,
-      "sha256": "f499dfe91ab0cd22293799b67ff333234a2f752a5a1c33329a3e130411985618",
+      "bytes": 8718,
+      "sha256": "4b7db1c86c7db2854dc439ebc93839654c417a174bfac17209615c9e4d6bc037",
       "mode": "100644"
     },
     {
@@ -5740,8 +5740,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanParagraphMargins.swift",
-      "bytes": 25085,
-      "sha256": "f86a68dd32fe29320f7125d9a39d0b305f7613cfd8b0911fa53a5deffe4b2b2a",
+      "bytes": 25088,
+      "sha256": "9cd5876f8c6c1040019229cbb73209d456202322a7c89ba79d19af8d8dec72b3",
       "mode": "100644"
     },
     {
@@ -8278,8 +8278,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphUnskipTests.swift",
-      "bytes": 12137,
-      "sha256": "4c0ee5a2db6196775f5af46b89a4c06cba2a1e45140c472b2556d030273b73eb",
+      "bytes": 15218,
+      "sha256": "cbe404f35984aa6c10892be04bdb2b72105a96de6dc1708b0750fbbe6e8728ba",
       "mode": "100644"
     },
     {

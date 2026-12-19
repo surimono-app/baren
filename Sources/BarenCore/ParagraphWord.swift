@@ -41,7 +41,7 @@ struct ParagraphWord: Sendable {
     enum GlueBreakOrigin {
         case word
         case japaneseMetric
-        indirect case explicitKern(Fragment, restoredItalicCorrection: Bool = false)
+        indirect case explicitKern(Fragment)
         case mathSurround(InlineFormula)
         case afterDiscretionary
         case leadingKern
