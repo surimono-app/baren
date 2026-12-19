@@ -148,6 +148,14 @@ public struct LineSegment: Sendable {
             && !automaticHyphen && internalGlue == LineElasticity()
     }
 
+    // A zero-width discretionary followed immediately by glue offers
+    // two distinct penalties for the same visible end of line.
+    fileprivate func followsEmptyDiscretionary(_ previous: LineSegment) -> Bool {
+        discardableAtLineStart && penalty == 0 && widthSP == 0 && leading == TeXGlue() &&
+            additionalLeading.isEmpty && hyphenWidthSP == nil && hasFixedMarginEdges &&
+            previous.hyphenWidthSP == 0 && previous.hasFixedMarginEdges && !previous.discardableAtLineStart
+    }
+
     // A penalty attached to a word leaves its glyph edges intact. In
     // \nobreak\hfil\break the forced break occupies a separate segment.
     // The preceding penalty prevents it from ever starting a line and
@@ -156,6 +164,16 @@ public struct LineSegment: Sendable {
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
                 if item.discardableAtLineStart {
+                    if index > 0, index + 1 < items.count, item.followsEmptyDiscretionary(items[index - 1]) {
+                        continue
+                    }
+                    // The following glue can itself precede a forbidden
+                    // penalty. A break here drops both on the next line.
+                    if index > 1, index + 1 < items.count, item.penalty >= 10_000,
+                       item.widthSP == 0, item.hyphenWidthSP == nil, item.hasFixedMarginEdges,
+                       items[index - 1].followsEmptyDiscretionary(items[index - 2]) {
+                        continue
+                    }
                     // A forbidden penalty after an interword space can
                     // follow a chosen break. The penalty and any following
                     // space disappear together at the start of that line.
@@ -172,6 +190,7 @@ public struct LineSegment: Sendable {
                 }
                 continue
             }
+            if index + 2 < items.count, items[index + 1].followsEmptyDiscretionary(item) { continue }
             guard index + 1 < items.count, item.hyphenWidthSP == nil else { return false }
             if !item.discardableAtLineStart { continue }
             guard index > 0, items[index - 1].penalty >= 10_000,
@@ -632,6 +651,8 @@ public enum TeXLineBreaker {
                 if !final && (item.penalty >= 10_000 || (pass == .first && item.automaticHyphen)) { continue }
                 let p = final ? -10_000 : max(-10_000, item.penalty)
                 let flagged = final || item.hyphenWidthSP != nil
+                let glueAfterDisc = item.discardableAtLineStart && end > 1 && item.followsEmptyDiscretionary(items[end - 2])
+                let visibleEnd = glueAfterDisc ? end - 1 : end
                 var survivors: [Int] = []
                 var best = [Node?](repeating: nil, count: 4)
                 var minimum = Int64.max
@@ -655,19 +676,23 @@ public enum TeXLineBreaker {
                     let g = geometry(prev.start, end, prev.lineCount)
                     var scoredShortfall = g.shortfall
                     let first = prev.start == 0 || nextNonDiscardable.isEmpty ? prev.start : nextNonDiscardable[prev.start]
-                    if let margins = scoringMargins {
-                        guard first < end else { throw ParagraphBreakError.inputOutsideProfile }
-                        scoredShortfall += margins[first].leftSP
-                        if !final || scoresTerminalRight { scoredShortfall += margins[end - 1].rightSP }
-                    }
-                    if let expansion, scoredShortfall != 0 {
-                        guard first < end else { throw ParagraphBreakError.inputOutsideProfile }
-                        scoredShortfall = expansion.residual(scoredShortfall, from: first, to: end)
-                    }
-                    if let spellings {
-                        guard first < end else { throw ParagraphBreakError.inputOutsideProfile }
-                        scoredShortfall = spellings.residual(scoredShortfall, from: first, to: end,
-                                                             includeRight: !final || scoresTerminalRight)
+                    // A candidate starting at the first break and ending
+                    // at the second contains neither ink nor expansion.
+                    if !glueAfterDisc || first < visibleEnd {
+                        if let margins = scoringMargins {
+                            guard first < visibleEnd else { throw ParagraphBreakError.inputOutsideProfile }
+                            scoredShortfall += margins[first].leftSP
+                            if !final || scoresTerminalRight { scoredShortfall += margins[visibleEnd - 1].rightSP }
+                        }
+                        if let expansion, scoredShortfall != 0 {
+                            guard first < visibleEnd else { throw ParagraphBreakError.inputOutsideProfile }
+                            scoredShortfall = expansion.residual(scoredShortfall, from: first, to: visibleEnd)
+                        }
+                        if let spellings {
+                            guard first < visibleEnd else { throw ParagraphBreakError.inputOutsideProfile }
+                            scoredShortfall = spellings.residual(scoredShortfall, from: first, to: visibleEnd,
+                                                                 includeRight: !final || scoresTerminalRight)
+                        }
                     }
                     let stretching = scoredShortfall >= 0
                     let elasticity = g.flex.dominant(stretching: stretching)

@@ -4779,7 +4779,14 @@ struct ParagraphLayout {
             if closing != 0 { word.additionalLeading.append(TeXGlue(widthSP: closing)) }
         } else if horizontalBoxes.isEmpty, word.fragments.isEmpty, word.additionalLeading.isEmpty,
                   !word.hasLeadingGap, words.last?.discretionary != nil {
-            appendGap(0, at: point)
+            // Keep the unflagged break before glue distinct from the
+            // flagged break at a discretionary with empty lists.
+            if words.last?.discretionary == .empty {
+                word.fragments.append(Fragment(breakPlaceholder: .discretionaryGlue, text: "", source: point,
+                                               link: nil, size: size, width: 0))
+            } else {
+                appendGap(0, at: point)
+            }
             word.emptyDiscardableSegment = true
             try finishWord()
             word.glueBreakOrigin = .afterDiscretionary
@@ -4845,7 +4852,7 @@ struct ParagraphLayout {
         if word.fragments.isEmpty {
             // Adjacent glue and explicit penalties remain distinct breakpoints.
             word.emptyDiscardableSegment = word.discretionary == nil && word.hyphenAtBreak == nil
-            word.fragments.append(Fragment(isPenaltyPlaceholder: true, text: "", source: point, link: nil, size: size, width: 0))
+            word.fragments.append(Fragment(breakPlaceholder: .penalty, text: "", source: point, link: nil, size: size, width: 0))
         }
         word.breakPenalty = value
         word.endsWithExplicitPenalty = true
