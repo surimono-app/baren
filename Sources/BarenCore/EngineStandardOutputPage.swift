@@ -271,12 +271,27 @@ extension EngineJob {
         // space-factor settings. Empty macros remain inert even when their
         // long/protected flags distinguish them from the kernel's empty one.
         if macro.body.isEmpty { return true }
+        // AMS punctuation uses six distinct factors so that addpunct can
+        // distinguish terminal punctuation. The running frame executes
+        // the original short assignments, including their final delimiter.
+        if macro.body.count == Self.amsSpaceFactors.count,
+           isOriginalPrimitive(controlToken("sfcode")),
+           standardOutputMacroSymbols(getMeaning(token)) == Self.amsSpaceFactors { return true }
         guard macro.body.count == 1, let bodyToken = macro.body.first,
               !bodyToken.protected, !bodyToken.frozenRelax,
               case .control(let name) = bodyToken.symbol,
               name == "frenchspacing" || name == "nonfrenchspacing" else { return false }
         return try hasKernelMeaning(bodyToken, named: name)
     }
+
+    private static let amsSpaceFactors: [TeXSymbol] = {
+        var result: [TeXSymbol] = []
+        for (index, mark) in [".", "?", "!", ":", ";", ","].enumerated() {
+            result += [.control("sfcode"), .character("`", 12), .control(mark)]
+            result += String(1006 - index).unicodeScalars.map { .character($0, 12) }
+        }
+        return result + [.character(" ", 10)]
+    }()
 
     private func checkStandardShipoutContinuation() throws {
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {
