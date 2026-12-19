@@ -34,6 +34,28 @@ final class ControlNameFragmentTests: XCTestCase {
         return job
     }
 
+    func testUnindexedNameStopsForLiveExpansionAndRetainsTheLastInputBoundary() throws {
+        let body = chars("abc@12") + [token(.control("insert"))] + chars("tail") + [stop]
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        job.frames = [TeXFrame(body)]
+        job.assign(.control("insert"), .macro(TeXMacro(prefix: [], delimiters: [], body: chars("MID"),
+                                                       optionalFirst: nil)), global: false)
+        job.cancellationCheckAt = 4
+        let result = try job.scanControlName(deferBranchAt: nil)
+        XCTAssertEqual(result.symbol, .control("abc@12MIDtail"))
+        XCTAssertEqual(job.point, stop.point)
+        XCTAssertEqual(job.frames.last?.cursor, body.count)
+        XCTAssertEqual(job.csNameDepth, 0)
+
+        let plain = EngineJob(project: .memory(["main.tex": .text("")]))
+        let word = String(repeating: "R", count: EngineJob.cancellationInterval + 9)
+        plain.frames = [TeXFrame(chars(word) + [stop])]
+        plain.cancellationCheckAt = 7
+        XCTAssertEqual(try plain.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        XCTAssertEqual(plain.steps, 3)
+        XCTAssertEqual(plain.execution.untilPoll, EngineJob.cancellationInterval - 3)
+    }
+
     func testShortRegisterExpansionProvesOnlyTheInstalledValueAndChargesItsScan() throws {
         for count in [0, 2, 3, 64, 65] {
             let word = String(repeating: "q", count: count)
@@ -349,7 +371,7 @@ final class ControlNameFragmentTests: XCTestCase {
         flat.frames = [TeXFrame(chars(word) + [stop])]
         XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, .control(word))
         XCTAssertEqual(job.steps - before, 1)
-        XCTAssertEqual(job.steps - before + word.utf8.count, flat.steps)
+        XCTAssertEqual(flat.steps, 2) // The unindexed terminator is a separate read.
         try macro.editBody(in: job) { $0[0] = self.token(.character("x", 11)) }
         XCTAssertNil(macro.branchLiterals)
         XCTAssertNil(macro.groupIndex)
@@ -587,7 +609,7 @@ final class ControlNameFragmentTests: XCTestCase {
             let before = job.steps
             job.cancellationCheckAt = before + 5
             XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
-            XCTAssertEqual(job.steps - before, 3 + (indexed ? 1 : word.count + 1))
+            XCTAssertEqual(job.steps - before, 3 + (indexed ? 1 : 2))
             XCTAssertEqual(job.cancellationCheckAt - job.steps, EngineJob.cancellationInterval + 5 - 3 - word.count - 1)
             XCTAssertEqual(job.point, stop.point)
         }
@@ -634,8 +656,13 @@ final class ControlNameFragmentTests: XCTestCase {
                     XCTAssertEqual(job.frames.last?.cursor, length + 1)
                     XCTAssertEqual(try job.take("tail").symbol, .control("after"))
                 }
-                XCTAssertEqual(fast.steps - before, indexed ? 2 : length + 2)
-                XCTAssertEqual(slow.steps - ordinary, length + 2)
+                let interval = EngineJob.cancellationInterval
+                let runs = (length + interval - 1) / interval
+                XCTAssertEqual(fast.steps - before, indexed ? 2 : runs + 2)
+                XCTAssertEqual(slow.steps - ordinary, runs + 2)
+                let elapsed = length + 2
+                let polls = elapsed < distance ? 0 : (elapsed - distance) / interval + 1
+                XCTAssertEqual(slow.execution.untilPoll, distance + polls * interval - elapsed)
                 XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
             }
         }
@@ -677,7 +704,10 @@ final class ControlNameFragmentTests: XCTestCase {
                     XCTAssertEqual(name.symbol, .control(String(repeating: word, count: copies)))
                     XCTAssertEqual(e.point, stop.point)
                 }
-                XCTAssertEqual(job.steps - before + (indexed ? (length - 1) * copies + 1 : 0), flat.steps)
+                // Each proof is local to its substitution. A flat list has
+                // just one continuous run and a separate terminator.
+                XCTAssertEqual(job.steps - before, indexed ? copies : 2)
+                XCTAssertEqual(flat.steps, 2)
                 XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
                 frame.balancedArguments = [:]
                 frame.cursor = 0
@@ -843,7 +873,7 @@ final class ControlNameFragmentTests: XCTestCase {
                     XCTAssertEqual(frame.literalName, expected)
                     let before = job.steps
                     XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(String(word.dropFirst())))
-                    XCTAssertEqual(job.steps - before, expected == nil ? length : 1)
+                    XCTAssertEqual(job.steps - before, expected == nil ? 2 : 1)
                     XCTAssertEqual(job.point, stop.point)
                     XCTAssertEqual(frame.cursor, offset + length + 1)
                 }
@@ -1061,7 +1091,8 @@ final class ControlNameFragmentTests: XCTestCase {
                 XCTAssertEqual(name.symbol, .control(String(repeating: word, count: copies)))
                 XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, name.symbol)
                 XCTAssertEqual(job.point, flat.point)
-                XCTAssertEqual(job.steps - before + (indexed ? copies * (length - 1) + 1 : 0), flat.steps)
+                XCTAssertEqual(job.steps - before, indexed ? copies : 2)
+                XCTAssertEqual(flat.steps, 2)
                 XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
                 frame.tokens = chars("stale") + [stop]
                 frame.cursor = 0
