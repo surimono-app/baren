@@ -5,6 +5,26 @@ import Foundation
 #endif
 import BarenParagraph
 
+/// The physical name selects both a fixed distribution path and the
+/// original TFM. Neither the document nor a replay packet supplies a path.
+struct StockT1Metric {
+    let path: String
+    let bytes: [UInt8]
+
+    static let timesRoman = PSNFSSTimesFace.ptmr8t.rawValue
+    static let faces: [String: Self] = {
+        var result = [
+            timesRoman: Self(path: "fonts/tfm/adobe/times/ptmr8t.tfm", bytes: PackageResources.ptmr8t_tfm),
+            PSNFSSTimesFace.ptmrc8t.rawValue: Self(path: "fonts/tfm/adobe/times/ptmrc8t.tfm", bytes: PackageResources.ptmrc8t_tfm),
+            PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm)
+        ]
+        for (name, bytes) in ECTextFonts.sources where name.hasPrefix("ecrm") {
+            result[name] = Self(path: "fonts/tfm/jknappen/ec/" + name + ".tfm", bytes: bytes)
+        }
+        return result
+    }()
+}
+
 struct FontProtrusionCode: Hashable, Sendable {
     let name: String
     let size: Int64
@@ -61,7 +81,10 @@ extension EngineJob {
 
     private func checkTimesProtrusionMetric(size: Int64, at point: SourcePoint) throws {
         guard !checkedTimesProtrusionMetricSizes.contains(size) else { return }
-        let stock = TeXInputFile(data: Data(PackageResources.ptmr8t_tfm))
+        guard let metric = StockT1Metric.faces[StockT1Metric.timesRoman] else {
+            throw fail("Missing stock Times metric", at: point)
+        }
+        let stock = TeXInputFile(data: Data(metric.bytes))
         func check(_ input: ResolvedInput) throws {
             try chargeInput(input.file.byteCount, for: .data, at: point)
             guard input.file.sameBytes(as: stock) else {
@@ -70,9 +93,9 @@ extension EngineJob {
         }
         if let local = try virtualSource("./ptmr8t.tfm") { try check(local) }
         if !checkedDistributionStockTimesMetric {
-            if let input = try project.distributionStockTimesMetric() {
+            if let input = try project.distributionStockMetric(StockT1Metric.timesRoman) {
                 try check(input)
-                io.capture?.stockTimesMetric = input.file.originalBytes
+                io.capture?.stockMetrics[StockT1Metric.timesRoman] = input.file.originalBytes
             }
             checkedDistributionStockTimesMetric = true
         }

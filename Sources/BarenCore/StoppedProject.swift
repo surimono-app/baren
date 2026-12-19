@@ -44,7 +44,7 @@ package struct StoppedProject: Codable {
     private func inputs() throws -> ProjectInputs {
         try ProjectInputs(files: project.files, byteFiles: project.byteFiles ?? [:], origins: project.origins,
                           distributionFiles: project.distributionFiles ?? [], fileTimes: project.fileTimes ?? [:],
-                          stockTimesMetric: project.stockTimesMetric)
+                          stockTimesMetric: project.stockTimesMetric, stockT1Metrics: project.stockT1Metrics ?? [:])
     }
 
     #if !os(WASI)
@@ -58,8 +58,8 @@ package struct StoppedProject: Codable {
             capture.record(ResolvedInput(path: path, file: file, origin: origin,
                                          isDistribution: isDistribution), as: path)
         }
-        if case let .found(_, file, _, _)? = reads.stockTimesMetric {
-            capture.stockTimesMetric = file.originalBytes
+        for (name, observation) in reads.stockMetrics {
+            if case let .found(_, file, _, _) = observation { capture.stockMetrics[name] = file.originalBytes }
         }
         for (name, time) in reads.fileTimes { try capture.observe(time, for: name) }
         return capture
@@ -100,8 +100,10 @@ package struct StoppedProject: Codable {
                     throw BarenError("Cannot reproduce project lookup: " + name)
                 }
             }
-            if let metric = reads.stockTimesMetric, !metric.matches(try portable.distributionStockTimesMetric()) {
-                throw BarenError("Cannot reproduce the stock Times distribution metric")
+            for (name, metric) in reads.stockMetrics {
+                guard metric.matches(try portable.distributionStockMetric(name)) else {
+                    throw BarenError("Cannot reproduce stock T1 distribution metric: " + name)
+                }
             }
             return (stop, diagnostic)
         }
