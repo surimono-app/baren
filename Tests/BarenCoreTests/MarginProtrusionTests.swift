@@ -1312,6 +1312,51 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testASCIICaseConversionKeepsTheKernAndLigatureBoundaries() throws {
+        // latex, ptmr8t at 10pt. A and V kern inside a group but not
+        // across its boundary. The same distinction applies to fi.
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}
+        \begin{document}
+        \font\F=ptmr8t at 10pt\F
+        \lpcode\font65=125 \rpcode\font46=200
+        \hsize=55pt \parindent=0pt \pdfprotrudechars=2
+        \noindent \MakeUppercase{a}V\par
+        \noindent A\MakeUppercase{v}\par
+        \noindent \MakeUppercase{av}\par
+        \noindent \count8=1\MakeUppercase{a}V\par
+        \edef\A{\MakeUppercase{a}}\noindent \A V\par
+        \noindent \MakeUppercase{a\hskip 1em\relax b.}\par
+        \makeatletter
+        \noindent {\@@text@case@aux{upper}{}{a}}V\par
+        \noindent \@@text@case@aux{upper}{}{a\hskip 1em\relax b.}\par
+        \makeatother
+        \noindent \MakeLowercase{F}i.\par
+        \noindent f\MakeLowercase{I}.\par
+        \noindent \MakeLowercase{FI}.\par
+        \pdfprotrudechars=0 \noindent X\par
+        \end{document}
+        """#
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try source.write(to: root.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let document = try Baren.compileProject(entry: "test.tex", root: root, maxPasses: 1,
+                                                    texmf: ReferenceTeX.current.distribution(),
+                                                    fontProfile: .computerModern, engineProfile: profile).document
+            let runs = document.pages.flatMap(\.runs)
+            let origin = try XCTUnwrap(runs.last?.xSP)
+            XCTAssertEqual(runs.prefix(10).map { $0.xSP - origin },
+                           [-81920, 391248, -81920, 391248, -81920, 302775, -81920, 391248, -81920, 391248])
+            // Both the public command and the kernel helper must keep
+            // the full 1em after A (473168 + 655360sp between origins).
+            XCTAssertEqual(runs.dropFirst(10).prefix(8).map { $0.xSP - origin },
+                           [-81920, 1046608, 1483728, -81920, 391248, -81920, 1046608, 1483728])
+            XCTAssertEqual(runs.dropFirst(18).compactMap(\.texSlot), [102, 105, 46, 102, 105, 46, 28, 46, 88])
+        }
+    }
+
     func testUnverifiedCaseConversionDoesNotClaimNewTimesEdges() throws {
         let setup = #"\font\Times=ptmr8t \Times"#
         let keys = #"\lpcode\font223=175 \lpcode\font255=-499 \rpcode\font223=175"#
@@ -1347,7 +1392,7 @@ final class MarginProtrusionTests: XCTestCase {
         for face in ["pplr8t", "pplrc8t", "ptmrc8t", "ecrm1095", "ecsl1095"] {
             let base = #"\font\test=\#(face) at 10.95pt \test \lpcode\font65=125"#
             let active = #"\pdfprotrudechars=2 \noindent A.\par"#
-            let conversion = #"\noindent\MakeUppercase{a}\par"#
+            let conversion = #"\noindent\MakeUppercase{\ss}\par"#
             let nested = #"\setbox2=\vbox{\vtop{\#(active)}}\box2"#
             for input in [conversion + base + active, base + active + conversion,
                           conversion + base + nested, base + nested + conversion] {
@@ -1356,6 +1401,8 @@ final class MarginProtrusionTests: XCTestCase {
                 }
             }
             XCTAssertNoThrow(try compile(base + conversion))
+            let ascii = #"\noindent\MakeUppercase{a\hskip 1em\relax b.}\par"#
+            XCTAssertNoThrow(try compile(ascii + base + nested + ascii))
         }
         let caseWithoutProtrusion = try compile("\(setup) \(keys) \(#"\pdfprotrudechars=0 \noindent"#) \(macro) A\(#"\par"#)")
         XCTAssertEqual(caseWithoutProtrusion.pages.first?.runs.first?.texSlot, 255)

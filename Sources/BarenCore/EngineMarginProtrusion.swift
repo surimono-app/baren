@@ -137,8 +137,19 @@ extension EngineJob {
     // LaTeX's full case-mapping machinery does not yet have exact T1
     // equivalence. Case results can be saved and used in later paragraphs
     // and markup; do not guess their glyph provenance from visible tokens.
-    func observeLaTeXCaseConversionForT1(at point: SourcePoint) throws {
-        guard supportsFontCharacterWidth else { return }
+    func observeLaTeXCaseConversionForT1(_ tokens: [TeXToken], at point: SourcePoint) throws {
+        guard supportsFontCharacterWidth, !tokens.isEmpty else { return }
+        // ASCII case changes preserve the single-byte Cork slot mapping.
+        // A heading may retain an explicit skip between number and text.
+        if tokens.allSatisfy({ token in
+            switch token.symbol {
+            case .character(let c, let cat):
+                return c.value < 128 && [1, 2, 10, 11, 12].contains(cat)
+            case .control(let name):
+                return (name == "hskip" || name == "relax") && isOriginalPrimitive(token)
+            default: return false
+            }
+        }) { return }
         if firstLaTeXCaseConversionForT1 == nil {
             firstLaTeXCaseConversionForT1 = fail(
                 "Stock T1 EC, Palatino or Times margin protrusion with LaTeX text case conversion in the same document is unsupported",
