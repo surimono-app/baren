@@ -20,6 +20,7 @@ final class RunningPagePacking {
         }
     }
 
+    var fontUpdates = RunningFontUpdates()
     private let baselineRegister: Int
     let resetTargets: Set<String>
     private(set) var resetAssignment: String?

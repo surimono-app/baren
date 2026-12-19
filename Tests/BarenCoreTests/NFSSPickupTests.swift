@@ -585,6 +585,84 @@ final class NFSSPickupTests: XCTestCase {
 
     private let ecSlant = #"\DeclareFontShape{T1}{cmr}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecsl}{}"#
 
+    func testRunningPickupRetainsTheAcquiredFontsPropertiesAfterShipout() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{plain}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \def\@oddhead{\scshape H\hfil}
+        \def\@oddfoot{\hfil G}
+        \newcount\serial
+        \def\setprops#1{\lpcode#165=39 \rpcode#146=99 \efcode#165=72
+          \pdffontexpand#1 20 20 1 autoexpand\relax}
+        \def\report{\typeout{PU:\fontname\font/\the\lpcode\font65/\the\rpcode\font46/\the\efcode\font65}}
+        \begin{document}
+        \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+          \ifnum\serial=3 \expandafter\setprops\font@name\fi\endgroup}
+        \noindent B\par\clearpage
+        \report\scshape\report
+        \noindent A\par\pdfprotrudechars=2 \noindent A\par
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, ["PU:ptmr8t/0/0/1000", "PU:ptmrc8t/39/99/72"])
+            let rows = doc.pages.flatMap(\.runs).filter { $0.text == "A" }
+            XCTAssertEqual(rows.count, 2)
+            XCTAssertEqual(try XCTUnwrap(rows.first).xSP - XCTUnwrap(rows.last).xSP, 25_559)
+            let reset = source.replacingOccurrences(of: #"\lpcode#165=39 "#,
+                with: #"\lpcode#165=39 \lpcode#165=0 \efcode#165=72 \efcode#165=1000 "#)
+                .replacingOccurrences(of: #"\rpcode#146=99 \efcode#165=72"#, with: #"\rpcode#146=99 "#)
+            let restored = try compile(reset, engineProfile: engine)
+            XCTAssertTrue(restored.messages.contains("PU:ptmrc8t/0/99/1000"))
+            XCTAssertEqual(Set(restored.pages.flatMap(\.runs).filter { $0.text == "A" }.map(\.xSP)).count, 1)
+            for command in [#"\lpcode\font65=40 "#, #"\efcode\font65=40 "#,
+                            #"\pdffontexpand\font 20 20 1 autoexpand\relax"#] {
+                let changed = source.replacingOccurrences(of: #"\expandafter\setprops\font@name"#, with: command)
+                XCTAssertThrowsError(try compile(changed, engineProfile: engine)) {
+                    XCTAssertTrue(String(describing: $0).contains("running page material"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testRunningPickupOverwritesAndClearsExistingParagraphTables() throws {
+        for reset in [false, true] {
+            let settings = reset
+                ? #"\lpcode#165=0 \rpcode#146=0 \efcode#165=1000 \efcode#166=1000 "#
+                : #"\lpcode#165=39 \rpcode#146=99 \efcode#165=500 \efcode#166=0 "#
+            let source = #"""
+            \documentclass{article}\pagestyle{plain}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \newcount\serial
+            \def\setprops#1{\#(settings)\pdffontexpand#1 20 20 1 autoexpand\relax}
+            \def\@oddhead{\scshape H\hfil}\def\@oddfoot{\hfil G}
+            \begin{document}
+            {\scshape\lpcode\font65=23 \rpcode\font46=80 \efcode\font65=0 \efcode\font66=80 }
+            \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+              \ifnum\serial=3 \expandafter\setprops\font@name\fi\endgroup}
+            \noindent B\par\clearpage\scshape
+            {\pdfprotrudechars=2 \parfillskip=0pt \spaceskip=3pt plus 500pt
+             \setbox8=\vbox{\noindent A B.\par}
+             \setbox8=\vbox{\unvbox8\global\setbox9=\lastbox}
+             \dimen0=\leftmarginkern9\relax\dimen2=\rightmarginkern9\relax
+             \typeout{PU:\number\dimen0/\number\dimen2}}
+            {\hsize=22pt \spaceskip=3pt plus 10pt minus 10pt
+             \parfillskip=0pt \parindent=0pt \pdfadjustspacing=2 \noindent A B.\par}
+            \end{document}
+            """#
+            for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try compile(source, engineProfile: engine)
+                XCTAssertTrue(doc.messages.contains(reset ? "PU:0/0" : "PU:-25559/-64881"))
+                let row = try XCTUnwrap(doc.pages.last).runs.filter { $0.role == "body" }
+                XCTAssertEqual(row.map(\.text), ["A", "B", "."])
+                XCTAssertEqual(row.map(\.horizontalPermille), reset ? [1020, 1020, 1020] : [1010, nil, 1020])
+                XCTAssertEqual(row.map(\.advanceSP), reset ? [516_055, 479_286, 200_540] : [510_995, 469_888, 200_540])
+            }
+        }
+    }
+
     func testSmallCapsFirstSelectedInAHeaderUseTheSamePhysicalKeyOnReuse() throws {
         for (family, base) in [("ptm", declaredTimes), ("ppl", declaredPalatino)] {
             let source = #"""

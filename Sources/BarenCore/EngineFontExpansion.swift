@@ -1,6 +1,6 @@
 // Expansion weights belong to the loaded font, including its size.
 // Registering a weight alone never enables expansion of that font.
-struct ExpansionCharacter: Hashable {
+struct ExpansionCharacter: Hashable, Sendable {
     let font: FontInstance
     let slot: UInt8
 }
@@ -20,7 +20,7 @@ extension EngineJob {
         try scanOptionalEquals()
         let value = min(1000, max(0, try integer()))
         guard expansionCodes[key, default: 1000] != value else { return }
-        try checkExpansionContext()
+        if !isRunningFieldPickup(key.font) { try checkExpansionContext() }
         // Like a fontdimen, this value survives the current group.
         if value == 1000 {
             expansionCodes.removeValue(forKey: key)
@@ -30,6 +30,7 @@ extension EngineJob {
             }
             expansionCodes[key] = value
         }
+        runningPagePacking?.fontUpdates.codes[key] = value
         emit(.fontExpansionCode(key.font.name, key.font.size, key.slot, value))
     }
 }
@@ -70,12 +71,13 @@ extension EngineJob {
             guard prior == spec else { throw fail("Conflicting expansion settings for the same font") }
             return
         }
-        try checkExpansionContext()
+        if !isRunningFieldPickup(key) { try checkExpansionContext() }
         if StockT1Metric.supportsExpansion(key.name) {
             try checkStockT1Metric(key, at: point, expansion: true)
         }
         guard expansionFonts.count < 4096 else { throw fail("Too many expanded fonts") }
         expansionFonts[key] = spec
+        runningPagePacking?.fontUpdates.expansion[key] = spec
         emit(.fontExpansion(key.name, key.size, stretch: spec.stretch, shrink: spec.shrink, step: spec.step))
     }
 }
