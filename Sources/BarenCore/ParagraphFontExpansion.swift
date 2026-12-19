@@ -64,8 +64,8 @@ struct ParagraphFontExpansion {
                 let face = try StockTextFace.select(fragment.font, at: fragment.size)
                 let instance = FontInstance(name: face.name, size: fragment.size)
                 guard let spec = table.fonts[instance] else { line.append(nil); continue }
-                guard face.name.hasPrefix("cm") || StockT1Metric.supportsPhysicalExpansion(face.name),
-                      try StockTextFace.catalog.get()[face.name] != nil else {
+                guard try StockT1Metric.supportsExpansion(face.name) ||
+                        (face.name.hasPrefix("cm") && StockTextFace.catalog.get()[face.name] != nil) else {
                     throw EngineDiagnostic(point: fragment.source, reason: "Unsupported expanded font " + face.name)
                 }
                 let shaped = try face.shape(fragment.text, at: fragment.size)

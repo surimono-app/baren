@@ -1240,8 +1240,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 30635,
-      "sha256": "c42fbb11c7074458fef17a555597fc484283ad6fa734ee1e38288057b4452f24",
+      "bytes": 30703,
+      "sha256": "114d4a39747990f38cc689269604ebaac106e05d75f8d214c73a548a5688429a",
       "mode": "100644"
     },
     {
@@ -1930,8 +1930,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontExpansion.swift",
-      "bytes": 3899,
-      "sha256": "f61e012948566c635a0884f70ebf1e16b81efb6883fa16d3c26511fcb9a87ddf",
+      "bytes": 3891,
+      "sha256": "c291c9a90c2ca5fe73d4361e14fb80f802706f5f89a249c417ea01885f47c26a",
       "mode": "100644"
     },
     {
@@ -2116,8 +2116,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMarginProtrusion.swift",
-      "bytes": 7674,
-      "sha256": "dad043b1c8ed1f7b8b357e282f0f58688a95d7bf3ce9f1bf5a318ede31d6ff99",
+      "bytes": 7904,
+      "sha256": "87ed8f6e9d97330eeb00714e83db7810b154d9051f119ce365a59f008afccb8e",
       "mode": "100644"
     },
     {
@@ -3316,8 +3316,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphFontExpansion.swift",
-      "bytes": 7577,
-      "sha256": "27aa0b7eeb5f4f73c7e9ce9103d9d4e1fc462209c410e0c9da9d1ec99e56a36d",
+      "bytes": 7575,
+      "sha256": "1d6ef6eb876a5c9dcb5a9944bd5dfa3a9530cfdbf20f39d942e1a056c5af9095",
       "mode": "100644"
     },
     {
@@ -6868,8 +6868,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FontExpansionParameterTests.swift",
-      "bytes": 25072,
-      "sha256": "ba41761f71477d586ae7896088a1484d2c402e8504030150e0102647c917f555",
+      "bytes": 27906,
+      "sha256": "3a54a403cd757a9eb407113b0defa25e4a997c0ed94ac994beff0234080fa732",
       "mode": "100644"
     },
     {
@@ -39580,8 +39580,8 @@
     },
     {
       "path": "Tools/compare_tex_document.py",
-      "bytes": 30207,
-      "sha256": "e519d93d6fc058d5324b7fb2ee8b7379a5d3c43eb3e5d550f4da2300b744d2f8",
+      "bytes": 30796,
+      "sha256": "d19d8a361e4bd696176a4c690c9aeb8412685a37664b7b5ad67abcf58e92cd5c",
       "mode": "100755"
     },
     {
@@ -39790,8 +39790,8 @@
     },
     {
       "path": "Tools/test_dvi_expansion.py",
-      "bytes": 4404,
-      "sha256": "2e80b12395f22fe52a675c253b955d34cb26525f602337a3a457819ceb69d158",
+      "bytes": 6416,
+      "sha256": "25e37ccd7295d8f4c1d90323a28918df2560f1db3df7cb9d3e1cb0b1c66fcaca",
       "mode": "100644"
     },
     {

@@ -12,10 +12,15 @@ struct StockT1Metric {
     let bytes: [UInt8]
 
     static let timesRoman = PSNFSSTimesFace.ptmr8t.rawValue
-    // The EC entries have physical TFM widths. A virtual font needs
-    // separate evidence for its expanded component fonts.
-    static func supportsPhysicalExpansion(_ name: String) -> Bool {
-        name.hasPrefix("ec") && faces[name] != nil
+    // The DVI rate applies to the virtual slot's own TFM advance.
+    // Only these compiled T1 virtual faces have expansion witnesses.
+    static let expandableVirtual: Set<String> = [
+        timesRoman, PSNFSSTimesFace.ptmrc8t.rawValue,
+        PSNFSSPalatinoFace.pplr8t.rawValue, PSNFSSPalatinoFace.pplrc8t.rawValue
+    ]
+
+    static func supportsExpansion(_ name: String) -> Bool {
+        (name.hasPrefix("ec") || expandableVirtual.contains(name)) && faces[name] != nil
     }
 
     static let faces: [String: Self] = {
