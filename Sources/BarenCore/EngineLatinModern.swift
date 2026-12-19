@@ -310,6 +310,25 @@ extension EngineJob {
         setTokenMacro("S@" + nfssSizeString(key), body, global: true)
     }
 
+    func beginBodyFamilyDeclaration(_ command: String) throws -> Bool {
+        guard command == "sffamily" || command == "rmfamily",
+              fontProfile == .computerModern, !engineProfile.isJapanese,
+              document, !beginningDocument, !inMathMode,
+              !isPackingRunningHead, !isPackingRunningPageMaterial, !isPackingStandardOutputLayer,
+              !isRunningNativeCustomOutput, !isMeasuringNativeColumn, io.shippingPage == nil,
+              nfssBodyAcquisition == nil, state.font.deferredBodySeries == nil,
+              !state.font.acquisitionAdjustmentPending, afterAssignmentToken == nil,
+              try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
+              try textField("encoding") == "OT1", try textField("shape") == "n",
+              ["cmr", "cmss"].contains(try textField("family")),
+              ["m", "bx"].contains(try textField("series")),
+              try bodyFontHelperIsUnchanged(command + " ") else { return false }
+        let adapter = "baren@body@" + command
+        try checkOmittedBodyFontHelpers([adapter])
+        try push([controlToken(adapter)])
+        return true
+    }
+
     func selectTextDeclaration(_ command: String) throws {
         if ["rmfamily", "sffamily", "ttfamily"].contains(command) {
             // These legacy adapters only assign the family before dispatching

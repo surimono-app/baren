@@ -192,6 +192,70 @@ extension EngineJob {
 
     static let preloadedSansDefinitions = preloadedShapeDefinitions(preloadedSansAcquisitionShapes)
 
+    // Adapted from ltfssini.dtx. Family hooks see the
+    // new NFSS fields and the previous physical font until selectfont.
+    static let bodyFamilyDefinitions = #"""
+    \def\@meta@family@list{\@elt{rm}\@elt{sf}\@elt{tt}}
+    \def\prepare@family@series@update#1#2{%
+     \if@forced@series
+       \fontfamily#2%
+     \else
+       \expand@font@defaults
+       \let\target@series@value\@empty
+       \def\target@meta@family@value{#1}%
+       \expandafter\edef\csname ??def@ult\endcsname{\f@family}%
+       \let\@elt\update@series@target@value
+          \@meta@family@list
+          \@elt{??}%
+       \let\@elt\relax
+       \fontfamily#2%
+       \ifx\target@series@value\@empty
+       \else
+         \ifx \f@series\target@series@value
+         \else
+           \maybe@load@fontshape
+           \series@maybe@drop@one@m\target@series@value\f@series
+         \fi
+       \fi
+     \fi
+    }
+    \def\update@series@target@value#1{%
+      \def\reserved@a{#1}%
+      \ifx\target@meta@family@value\reserved@a
+      \else
+        \expandafter\ifx\csname#1def@ult\endcsname\f@family
+          \let\@elt\@gobble
+          \expandafter\let\expandafter\reserved@b
+                          \csname mdseries@\target@meta@family@value\endcsname
+          \expandafter\let\expandafter\reserved@c
+                          \csname bfseries@\target@meta@family@value\endcsname
+          \expandafter\series@maybe@drop@one@m
+              \csname mdseries@#1\endcsname\reserved@d
+          \ifx\reserved@d\f@series
+                                          \let\target@series@value\reserved@b
+          \else
+            \expandafter\series@maybe@drop@one@m
+               \csname bfseries@#1\endcsname\reserved@d
+            \ifx\reserved@d\f@series
+                                          \let\target@series@value\reserved@c
+          \else\ifx\f@series\mddef@ult    \let\target@series@value\reserved@b
+          \else\ifx\f@series\bfdef@ult    \let\target@series@value\reserved@c
+          \fi\fi\fi\fi
+        \fi
+      \fi
+    }
+    \def\baren@body@rmfamily{%
+       \not@math@alphabet\rmfamily\mathrm
+       \prepare@family@series@update{rm}\rmdefault
+       \UseHook{rmfamily}%
+       \selectfont}
+    \def\baren@body@sffamily{%
+       \not@math@alphabet\sffamily\mathsf
+       \prepare@family@series@update{sf}\sfdefault
+       \UseHook{sffamily}%
+       \selectfont}
+    """#
+
     private static func preloadedShapeDefinitions(_ shapes: [String: String]) -> String {
         shapes.sorted { $0.key < $1.key }.map { descriptor, specification in
             "\\expandafter\\edef\\csname " + descriptor + "\\endcsname{"
