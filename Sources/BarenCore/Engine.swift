@@ -439,6 +439,7 @@ final class EngineJob {
     var fontParameters: [FontInstance: [Int: Int64]] = [:]
     var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     var expansionCodes: [ExpansionCharacter: Int] = [:]
+    var expansionFonts: [FontInstance: FontExpansion] = [:]
     var checkedTimesProtrusionMetricSizes: Set<Int64> = []
     var checkedDistributionStockTimesMetric = false
     var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
@@ -499,6 +500,8 @@ final class EngineJob {
         fontHyphenCharacters = parent.fontHyphenCharacters
         nfssFonts = parent.nfssFonts
         fontIdentifiers = parent.fontIdentifiers
+        expansionCodes = parent.expansionCodes
+        expansionFonts = parent.expansionFonts
         pdfLastMatch = parent.pdfLastMatch
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
@@ -526,7 +529,10 @@ final class EngineJob {
                 nfssFonts.externalMetrics[name] = loaded
             }
         }
+        if !child.expansionFonts.isEmpty { try requireInactiveExpansion() }
         fontIdentifiers = child.fontIdentifiers
+        expansionCodes = child.expansionCodes
+        expansionFonts = child.expansionFonts
         pdfLastMatch = child.pdfLastMatch
     }
 
