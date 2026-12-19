@@ -605,7 +605,12 @@ final class MarginProtrusionTests: XCTestCase {
             ("ecrm0500", "5", -100, 8844109), ("ecrm1095", "10.95", 225, 8638971),
             ("ecrm3583", "35.83", 225, 8326706), ("ecrm1000", "12", 175, 8661927),
             ("pplrc8t", "17.28", 175, 8601338), ("ecsl0500", "5", -100, 8844109),
-            ("ecsl1095", "10.95", 225, 8638971), ("ecsl3583", "35.83", 225, 8326706)
+            ("ecsl1095", "10.95", 225, 8638971), ("ecsl3583", "35.83", 225, 8326706),
+            ("ecbx0500", "5", -100, 8849205), ("ecbx1095", "10.95", 225, 8615056),
+            ("ecbx3583", "35.83", 225, 8257982), ("ecti0500", "5", -100, 8846146),
+            ("ecbi0500", "5", -100, 8847343),
+            ("ecti1095", "10.95", 225, 8635768), ("ecti3583", "35.83", 225, 8316836),
+            ("ecbi1095", "10.95", 225, 8610427), ("ecbi3583", "35.83", -100, 9046762)
         ]
         for (name, size, code, x) in cases {
             let source = #"""
@@ -627,19 +632,25 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
-    func testSlantedECMetricsStayDistinctEvenWhenTheirQuadsMatchRoman() throws {
+    func testECMetricsStayDistinctEvenWhenTheirQuadsMatchRoman() throws {
         let sizes = "0500 0600 0700 0800 0900 1000 1095 1200 1440 1728 2074 2488 2986 3583".split(separator: " ")
         for size in sizes {
-            let roman = try XCTUnwrap(StockT1Metric.faces["ecrm" + size])
-            let slanted = try XCTUnwrap(StockT1Metric.faces["ecsl" + size])
-            XCTAssertEqual(slanted.path, "fonts/tfm/jknappen/ec/ecsl\(size).tfm")
-            XCTAssertNotEqual(roman.bytes, slanted.bytes, String(size))
+            var metrics = Set<Data>()
+            for name in ["ecrm", "ecsl", "ecbx", "ecti", "ecbi"] {
+                let face = try XCTUnwrap(StockT1Metric.faces[name + size])
+                XCTAssertEqual(face.path, "fonts/tfm/jknappen/ec/\(name)\(size).tfm")
+                XCTAssertTrue(metrics.insert(Data(face.bytes)).inserted, name + size)
+            }
         }
         XCTAssertEqual(StockT1Metric.faces["pplrc8t"]?.path, "fonts/tfm/adobe/palatino/pplrc8t.tfm")
     }
 
-    func testSlantedAndPalatinoCapsCannotUseTheUprightMetricAtTheSameSize() throws {
-        for (name, wrong) in [("pplrc8t", PackageResources.pplr8t_tfm), ("ecsl1000", PackageResources.ecrm1000_tfm)] {
+    func testT1EdgesRejectOtherShapesAtTheSameSize() throws {
+        for (name, wrong) in [
+            ("pplrc8t", PackageResources.pplr8t_tfm), ("ecsl1000", PackageResources.ecrm1000_tfm),
+            ("ecbx1000", PackageResources.ecrm1000_tfm), ("ecti1000", PackageResources.ecsl1000_tfm),
+            ("ecbi1000", PackageResources.ecti1000_tfm), ("ecbi1000", PackageResources.ecbx1000_tfm)
+        ] {
             let source = #"""
             \documentclass{probe}\begin{document}
             \font\test=\#(name) \lpcode\test65=125
@@ -726,22 +737,27 @@ final class MarginProtrusionTests: XCTestCase {
         let source = #"""
         \documentclass{probe}\begin{document}
         \font\one=ecrm1095 at 10.95pt \lpcode\one65=125
+        \font\three=ecbi1095 at 10.95pt \lpcode\three65=125
         \font\two=pplr8t \lpcode\two65=200
         \noindent A.\par\end{document}
         """#
         try source.write(to: project.appendingPathComponent("test.tex"), atomically: true, encoding: .utf8)
         try t1Probe.write(to: project.appendingPathComponent("probe.cls"), atomically: true, encoding: .utf8)
         let bytes = Data(PackageResources.ecrm1095_tfm)
-        for path in ["fonts/tfm/jknappen/ec/ecrm1095.tfm", "fonts/tfm/adobe/palatino/pplr8t.tfm"] {
+        let boldItalic = Data(PackageResources.ecbi1095_tfm)
+        for (path, metric) in [
+            ("fonts/tfm/jknappen/ec/ecrm1095.tfm", bytes), ("fonts/tfm/jknappen/ec/ecbi1095.tfm", boldItalic),
+            ("fonts/tfm/adobe/palatino/pplr8t.tfm", bytes)
+        ] {
             let file = dist.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try bytes.write(to: file)
+            try metric.write(to: file)
         }
         let (stop, original) = try StoppedProject.capture(entry: "test.tex", root: project, texmf: dist, maxPasses: 1,
                                                           fontProfile: .computerModern, engineProfile: .dvi)
         XCTAssertTrue(original.contains("Conflicting pplr8t.tfm"), original)
         XCTAssertNil(stop.project.stockTimesMetric)
-        XCTAssertEqual(stop.project.stockT1Metrics, ["ecrm1095": bytes, "pplr8t": bytes])
+        XCTAssertEqual(stop.project.stockT1Metrics, ["ecrm1095": bytes, "ecbi1095": boldItalic, "pplr8t": bytes])
         XCTAssertEqual(try stop.replay(), original)
     }
 

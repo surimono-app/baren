@@ -19,7 +19,8 @@ struct StockT1Metric {
             PSNFSSPalatinoFace.pplr8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplr8t.tfm", bytes: PackageResources.pplr8t_tfm),
             PSNFSSPalatinoFace.pplrc8t.rawValue: Self(path: "fonts/tfm/adobe/palatino/pplrc8t.tfm", bytes: PackageResources.pplrc8t_tfm)
         ]
-        for (name, bytes) in ECTextFonts.sources where name.hasPrefix("ecrm") || name.hasPrefix("ecsl") {
+        let prefixes = ["ecrm", "ecsl", "ecbx", "ecti", "ecbi"]
+        for (name, bytes) in ECTextFonts.sources where prefixes.contains(where: name.hasPrefix) {
             result[name] = Self(path: "fonts/tfm/jknappen/ec/" + name + ".tfm", bytes: bytes)
         }
         return result
