@@ -153,13 +153,68 @@ final class ControlNameFragmentTests: XCTestCase {
         XCTAssertNil(job.frames.last?.verifiedGroups)
     }
 
+    // Keep a scalar reference reader for the indexed and unindexed
+    // paths. Previously read alignment tokens cannot be batched. Their
+    // source, category and expansion here are unchanged.
+    private func scalarReference(_ tokens: [TeXToken]) -> [TeXToken] {
+        tokens.map { var token = $0; token.alignmentRead = 17; return token }
+    }
+
+    func testUnindexedExpansionRetainsProtectedControlsBracesAndPolls() throws {
+        let word = chars(String(repeating: "Ab: ", count: 300))
+        var protected = token(.control("undefined"), 1201)
+        protected.protected = true
+        let open = token(.character("{", 1), 1202), close = token(.character("}", 2), 1203)
+        let body = word + [protected, open] + chars("text") + [close]
+        for use in [EngineJob.ExpandedListUse.ordinary, .macroReplacement, .expandedText, .diagnostic, .caseConversion] {
+            let fast = EngineJob(project: .memory(["main.tex": .text("")]))
+            let plain = EngineJob(project: .memory(["main.tex": .text("")]))
+            for job in [fast, plain] {
+                job.frames = [TeXFrame((job === fast ? body : scalarReference(body)) + [close, stop])]
+                job.cancellationCheckAt = 39
+            }
+            let observed = try fast.expandedListBody(use: use, balanced: true)
+            let expected = try plain.expandedListBody(use: use, balanced: true)
+            XCTAssertEqual(observed.map(\.symbol), expected.map(\.symbol))
+            XCTAssertEqual(observed.map(\.point), body.map(\.point))
+            XCTAssertEqual(observed.map(\.spelling), expected.map(\.spelling))
+            XCTAssertEqual(observed.map(\.storedAfterNoexpand), expected.map(\.storedAfterNoexpand))
+            XCTAssertEqual(observed.map(\.frozenRelax), expected.map(\.frozenRelax))
+            XCTAssertEqual(observed.map(\.protected), expected.map(\.protected))
+            XCTAssertEqual(observed.map(\.alignmentEnd), expected.map(\.alignmentEnd))
+            XCTAssertEqual(observed.map(\.alignmentRead), body.map(\.alignmentRead))
+            XCTAssertFalse(observed[word.count].protected)
+            XCTAssertEqual(fast.steps, use == .caseConversion ? plain.steps : 7)
+            XCTAssertEqual(fast.execution.untilPoll, plain.execution.untilPoll)
+            XCTAssertEqual(try fast.raw()?.symbol, stop.symbol)
+        }
+    }
+
+    func testUnindexedExpansionDoesNotCrossTheBudgetOrAlignmentEntry() throws {
+        let word = chars("prefix")
+        let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+        engine.frames = [TeXFrame(word)]
+        engine.steps = EngineJob.baseStepLimit - 3
+        engine.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try engine.expandedListBody(use: .ordinary, balanced: false))
+        XCTAssertEqual(engine.frames.last?.cursor, 2)
+        let aligned = EngineJob(project: .memory(["main.tex": .text("")]))
+        aligned.frames = [TeXFrame(word)]
+        let entry = PrimitiveAlignmentEntry(after: [])
+        entry.identifier = 42
+        entry.begin(group: 0, scan: 0, stream: 0)
+        aligned.primitiveAlignmentEntry = entry
+        let value = try aligned.expandedListBody(use: .ordinary, balanced: false)
+        XCTAssertEqual(value.map(\.alignmentRead), Array(repeating: 42, count: word.count))
+    }
+
     func testExpandedListsCopyVerifiedCharactersWithTheirPositionsAndCategories() throws {
         let word = chars("ab c:de")
         for use in [EngineJob.ExpandedListUse.ordinary, .macroReplacement, .expandedText, .diagnostic, .caseConversion] {
             for balanced in [true, false] {
                 let engine = try prepared(word)
                 let flat = EngineJob(project: .memory(["main.tex": .text("")]))
-                flat.frames = [TeXFrame(word)]
+                flat.frames = [TeXFrame(scalarReference(word))]
                 for job in [engine, flat] {
                     if balanced {
                         job.frames.insert(TeXFrame([token(.character("}", 2), 82), stop]), at: 0)
@@ -189,7 +244,7 @@ final class ControlNameFragmentTests: XCTestCase {
         word[64] = token(.character("&", 4), 65)
         for use in [EngineJob.ExpandedListUse.macroReplacement, .expandedText, .caseConversion] {
             let fast = try prepared(word, args: [chars("unused")])
-            let flat = try prepared(word, args: [chars("unused")], index: false)
+            let flat = try prepared(scalarReference(word), args: [chars("unused")], index: false)
             XCTAssertEqual(fast.frames.last?.literalExpansionCount, 64)
             XCTAssertNil(flat.frames.last?.literalExpansionCount)
             for job in [fast, flat] {
@@ -333,6 +388,29 @@ final class ControlNameFragmentTests: XCTestCase {
                 }
                 XCTAssertEqual(engine.point, end[2].point)
                 XCTAssertEqual(frame.cursor, 3)
+            }
+        }
+    }
+
+    func testUnindexedTailReportsTheExactFirstExcessCharacter() throws {
+        let word = chars("abc")
+        let close = token(.character("}", 2))
+        for room in 0...3 {
+            for tail in [word, scalarReference(word)] {
+                let job = try registerExpansion(Array(repeating: word[0], count: 250_000 - room))
+                let frame = TeXFrame(tail + [close])
+                job.frames = [frame, TeXFrame([job.controlToken("the"), job.controlToken("storage")])]
+                if room == word.count {
+                    let output = try job.expandedListBody(use: .expandedText, balanced: true)
+                    XCTAssertEqual(output.count, 250_000)
+                    XCTAssertEqual(output.suffix(3).map(\.point), word.map(\.point))
+                } else {
+                    XCTAssertThrowsError(try job.expandedListBody(use: .expandedText, balanced: true)) {
+                        XCTAssertTrue(String(describing: $0).contains("Expanded token list is too large"))
+                    }
+                    XCTAssertEqual(job.point, word[room].point)
+                }
+                XCTAssertEqual(frame.cursor, room + 1)
             }
         }
     }

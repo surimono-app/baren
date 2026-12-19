@@ -1303,6 +1303,15 @@ final class EngineJob {
                 execution.preservePollDistance(afterReading: frame.cursor - old)
                 continue
             }
+            // Unindexed argument and mixed replacement frames can also
+            // contain long spans of ordinary characters. Only use the
+            // reader's inert ASCII fast path. Leave case conversion, the
+            // token over the output limit and all frame actions to raw().
+            if use != .caseConversion, let input = frames.last, input.hasReadyToken,
+               input.token(at: input.cursor).indexableASCII != nil,
+               try takeLiteralASCII(input, maximum: 250_000 - result.count, append: { token, _ in result.append(token) }) {
+                continue
+            }
             guard var t = try raw() else { break }
             if t.symbol == .loaderBoundary { throw fail("Incomplete expanded token list at loader boundary") }
             // In vertical mode an edef would expand the format's hidden
