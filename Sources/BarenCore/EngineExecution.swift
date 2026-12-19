@@ -1226,8 +1226,10 @@ extension EngineJob {
         case "baren@include": try includePart()
         case "baren@setpartlist": try setPartList()
         case "sffamily", "rmfamily", "ttfamily":
-            try selectTextDeclaration(name)
-            try useNamedHook(name)
+            if try !beginBodyFamilyDeclaration(name) {
+                try selectTextDeclaration(name)
+                try useNamedHook(name)
+            }
         case "baren@onceplainfont","baren@plainfont":
             let once = name == "baren@onceplainfont"
             let size = state.dimensions["fontsize", default: 655360]

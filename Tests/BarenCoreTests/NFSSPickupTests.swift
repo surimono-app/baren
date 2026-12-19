@@ -383,6 +383,67 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testBodyFamilyHooksObservePendingSeriesBeforePhysicalSelection() throws {
+        // latex and pdflatex both run the family hook with the old physical
+        // font. The second (roman) switch reuses the previously loaded face.
+        func trace(_ command: String, _ profile: BarenEngineProfile) throws -> [String] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \begin{document}
+            \#(timesPickupObserver)
+            \let\pre\prepare@family@series@update
+            \def\prepare@family@series@update#1#2{\typeout{TP:prep-#1-#2-\f@family}\pre{#1}#2}
+            \AddToHook{expand@font@defaults}{\typeout{TP:F-\rmdef@ult-\sfdef@ult-\f@series}}
+            \AddToHook{sffamily}{\typeout{TP:SF-\f@family-\f@series-\target@series@value-\fontname\font}}
+            \AddToHook{rmfamily}{\typeout{TP:RM-\f@family-\f@series-\target@series@value-\fontname\font}}
+            \setbox8=\vbox{\fontsize{12}{22}\selectfont\sffamily\#(command)\hbox{A}}
+            \let\prepare@family@series@update\pre
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \typeout{TP:D\number\wd8/\number\ht8/\number\dp8}
+            \typeout{TP:out-\fontname\font}
+            \box8\par\end{document}
+            """#
+            return try compile(source, engineProfile: profile).messages.filter { $0.hasPrefix("TP:") }
+        }
+        let prefix = [
+            "TP:pickup=1/cmr10/cmr12", "TP:prep-sf-cmss-cmr", "TP:F-cmr-cmss-m",
+            "TP:SF-cmss-m-m-cmr12", "TP:pickup=2/cmr12/cmss12"
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertEqual(try trace(#"\bfseries"#, profile), prefix + [
+                "TP:F-cmr-cmss-m", "TP:pickup=3/cmss12/cmssbx10 at 12.0pt",
+                "TP:D576720/546133/0", "TP:out-cmr10"
+            ])
+            XCTAssertEqual(try trace(#"\rmfamily"#, profile), prefix + [
+                "TP:prep-rm-cmr-cmss", "TP:F-cmr-cmss-m", "TP:RM-cmr-m-m-cmss12",
+                "TP:pickup=2/cmss12/cmr12", "TP:D577257/537395/0", "TP:out-cmr10"
+            ])
+        }
+    }
+
+    func testBodyFamilyRunsOnceAndCannotReplaceItsAdapter() throws {
+        func source(_ prefix: String) -> String {
+            #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \begin{document}
+            \#(timesPickupObserver)
+            \AddToHook{sffamily}{\typeout{TP:sf-\f@family-\fontname\font}}
+            \#(prefix)\sffamily A\par
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \end{document}
+            """#
+        }
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source(""), engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:sf-cmss-cmr10", "TP:pickup=1/cmr10/cmss10"
+            ])
+            XCTAssertThrowsError(try compile(source(#"\def\baren@body@sffamily{}"#), engineProfile: profile)) { error in
+                XCTAssertTrue(String(describing: error).contains("unsupported: baren@body@sffamily"), "\(error)")
+            }
+        }
+    }
+
     func testPackedRomanLoaderDoesNotReadAnUnprovedDeclaration() throws {
         for change in [
             #"\expandafter\let\csname OT1+cmr\endcsname\relax"#,

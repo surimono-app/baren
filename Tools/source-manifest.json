@@ -628,8 +628,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 54218,
-      "sha256": "f3f99e5593e76185c04d46878ae2fc64bd07c03f8de259154f89e7a3bcc782a2",
+      "bytes": 54390,
+      "sha256": "23983c6d5cfd9bd1407f147ae9e58c9b04067714409e00f898e0813eaf3ace33",
       "mode": "100644"
     },
     {
@@ -1492,8 +1492,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 38315,
-      "sha256": "3b56215add548ba393decb7942ec1240ee1db5e92e4a8da091a1e6a7fac67985",
+      "bytes": 38348,
+      "sha256": "2b05ec04af9792c054ae97c7c29099a12ac0ac6e862d8940bc25057329193ac4",
       "mode": "100644"
     },
     {
@@ -1576,8 +1576,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 113576,
-      "sha256": "add00d84f1802d35a5bd150f671b17ac792c933fc06c79619807e59e9cffa964",
+      "bytes": 113653,
+      "sha256": "10e2d1ce264f47a880b27bc085df8b81d082f322dc929d7f968d2b1739ceb232",
       "mode": "100644"
     },
     {
@@ -2026,8 +2026,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 45785,
-      "sha256": "6c0ad749b029ef4dbb2d56b0fad0960d18e73dcbede15290447fb667cd18c6ce",
+      "bytes": 46949,
+      "sha256": "8a36815dc06e4d1e6929e0061348ec172b12c5b44387c7aa9219f158da85aa0f",
       "mode": "100644"
     },
     {
@@ -2122,8 +2122,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSFormat.swift",
-      "bytes": 18547,
-      "sha256": "32c136e22cc9bb80c5797fca8806fde4feccff32453e0d4334cd8db62f41cce4",
+      "bytes": 20917,
+      "sha256": "ee80edaac56d31bf267fa8a4337ba4ac4f0db06865f3b7ff721ca41fd1da7cf6",
       "mode": "100644"
     },
     {
@@ -7354,8 +7354,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 82238,
-      "sha256": "d5e798f9fe3df2c9392730283af66fd3e1a35bcd702ed70240a0b11ee78d43c6",
+      "bytes": 85422,
+      "sha256": "8832db0f8a98f2bbc073f3b6de33493f43f0fd0d9e50f598a6cf6a2b8f9f0edf",
       "mode": "100644"
     },
     {
