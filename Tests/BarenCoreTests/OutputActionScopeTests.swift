@@ -5,14 +5,14 @@ final class OutputActionScopeTests: XCTestCase {
     private func entry(_ job: EngineJob) -> StandardOutputEntry {
         StandardOutputEntry(number: 17, marks: TeXMarkSnapshot(first: [0: [job.controlToken("entry")]]),
                             firstColumn: false, penalty: -10_000,
-                            dimensions: StandardOutputDimensions(goal: 20, total: 15, shrink: 2))
+                            dimensions: StandardOutputDimensions(goal: 20, total: 15, flex: PageFlex(shrink: 2)))
     }
 
     func testCounterActionSharesEntryDimensionsAndRestoresTheCurrentPage() throws {
         let job = EngineJob(project: .memory([:]))
         job.io.shippingPage = 12
         job.activeOutputMarks = TeXMarkSnapshot(first: [0: [job.controlToken("outer")]])
-        job.standardOutputDimensions = StandardOutputDimensions(goal: 8, total: 7, shrink: 1)
+        job.standardOutputDimensions = StandardOutputDimensions(goal: 8, total: 7, flex: PageFlex(shrink: 1))
         job.events.append(.textBoundary)
         let scope = job.activateStandardOutputEntry(entry(job))
         job.beginGroup(.output, semi: false)

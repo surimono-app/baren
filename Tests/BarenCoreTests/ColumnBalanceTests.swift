@@ -2,6 +2,15 @@ import XCTest
 @testable import BarenCore
 
 final class ColumnBalanceTests: XCTestCase {
+    func testBalancingRejectsInfiniteShrinkBeforeMeasuringTheColumn() throws {
+        let settings = ColumnBalanceSettings(goal: 1000, topSkip: TeXGlue(), baseline: 10, splitMaxDepth: 0)
+        let glue = TeXGlue(shrink: .init(amountSP: 65_536, order: 1))
+        XCTAssertThrowsError(try BalancedColumnSplit.select([.box(height: 12, depth: 0), .glue(glue)],
+                                                          settings: settings)) {
+            XCTAssertTrue(String(describing: $0).contains("Infinite glue shrinkage"), "\($0)")
+        }
+    }
+
     private let initial = #"""
     \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
     \paperwidth=8.5in\paperheight=11in

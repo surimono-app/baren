@@ -82,7 +82,7 @@ final class InTextFloatSpacingTests: XCTestCase {
             spacing.appendKern(99, depth: 9)
             try end.apply(to: &spacing, depth: 1)
             XCTAssertEqual(spacing.contributed.width, 8 - (cancellation?.0 ?? 0))
-            XCTAssertEqual(spacing.contributed.shrink, 2 - (cancellation?.1?.shrink.amountSP ?? 0))
+            XCTAssertEqual(spacing.contributed.flex.shrink, 2 - (cancellation?.1?.shrink.amountSP ?? 0))
             XCTAssertEqual(spacing.flex.stretch, -(cancellation?.1?.stretch.amountSP ?? 0))
             XCTAssertEqual(spacing.flex.fil, 3)
             XCTAssertFalse(spacing.canBreakAtGlue)

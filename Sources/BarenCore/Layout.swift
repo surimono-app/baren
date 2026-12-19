@@ -243,20 +243,23 @@ struct ParagraphLayout {
             // It already excludes any admitted top and bottom floats.
             let goal = needPage ? bodyColumnHeight - footnoteReserve : pageGoal
             return StandardOutputDimensions(goal: columnFootnotes.isEmpty && enlargement.isEmpty ? 1_073_741_823 : goal,
-                total: 0, shrink: columnFootnotes.isEmpty ? 0 : currentPageShrink)
+                total: 0, flex: columnFootnotes.isEmpty ? PageFlex() : currentPageFlex)
         }
         // Once the first glue or kern is contributed, page_total includes
         // the depth TeX had held separately after the last box.
         let spacing = activeParagraphGlue.map {
             bodyPosition.spacing.width + min(last.depth, activeMaxDepth) + $0.widthSP
         } ?? bodyPosition.spacing.contributed.width
-        return StandardOutputDimensions(goal: pageGoal, total: total(at: last) + spacing, shrink: currentPageShrink)
+        return StandardOutputDimensions(goal: pageGoal, total: total(at: last) + spacing, flex: currentPageFlex)
     }
 
-    private var currentPageShrink: Int64 {
-        (boxes.last?.cumulativeFlex.shrink ?? 0) + bodyPosition.spacing.contributed.shrink
-            + (activeParagraphGlue?.shrink.amountSP ?? 0)
-            + insertions.flex.shrink + pageShrinkAdjustment
+    private var currentPageShrink: Int64 { currentPageFlex.shrink }
+
+    private var currentPageFlex: PageFlex {
+        var flex = (boxes.last?.cumulativeFlex ?? PageFlex()) + bodyPosition.spacing.contributed.flex
+        if let glue = activeParagraphGlue { flex.addValidated(glue) }
+        flex.shrink += pageShrinkAdjustment
+        return flex + insertions.flex
     }
 
     var pageGoalAssignmentBoundary: String? {
@@ -2801,7 +2804,7 @@ struct ParagraphLayout {
 
     private func leadingBoxDimensions(topSkip: TeXGlue? = nil) throws -> StandardOutputDimensions {
         try StandardOutputDimensions(goal: pageGoal, total: topSkip?.widthSP ?? max(0, firstBaselineOffset),
-                                     shrink: currentPageShrink + topFlex().shrink)
+                                     flex: currentPageFlex + topFlex())
     }
 
     // Unlike a newpage penalty, the empty clearpage box actually
@@ -3170,9 +3173,9 @@ struct ParagraphLayout {
         return StandardOutputDimensions(goal: pageGoal,
             total: accumulated + (observed?.trailingWidth ?? bodyPosition.spacing.width)
                 + (observed?.contributedDepth ?? bodyPosition.spacing.outputDepth),
-            shrink: (count == 0 ? 0 : boxes[count - 1].cumulativeFlex.shrink)
-                + (observed?.trailingFlex.shrink ?? bodyPosition.spacing.flex.shrink)
-                + insertions.flex.shrink + pageShrinkAdjustment)
+            flex: (count == 0 ? PageFlex() : boxes[count - 1].cumulativeFlex)
+                + (observed?.contributedFlex ?? bodyPosition.spacing.flex)
+                + insertions.flex + PageFlex(shrink: pageShrinkAdjustment))
     }
 
     @discardableResult
@@ -6217,7 +6220,7 @@ extension ParagraphLayout {
         let skip = columnTopSkip.adjustedForFirstBox(height: box.height)
         let goal = verticalPageSize ?? bodyColumnHeight
         let dimensions = try StandardOutputDimensions(goal: goal, total: skip.widthSP + box.height,
-                                                      shrink: topFlex().shrink)
+                                                      flex: topFlex())
         texMarks.advance(pendingMarks.compactMap { if case .pageMark(.tex(let m)) = $0 { return m }; return nil })
         var nodes = pendingMarks.map { NativeColumnNode.mark($0, source) }
         nodes += [.mark(.write(write), source), .glue(skip),
@@ -6940,7 +6943,7 @@ extension ParagraphLayout {
         // no physical sheet remains. That output entry advances deadcycles,
         // consumes a pending afterassignment, and does not run @makecol.
         let dimensions = try held?.dimensions ?? StandardOutputDimensions(goal: verticalPageSize ?? bodyColumnHeight,
-            total: max(0, firstBaselineOffset), shrink: topFlex().shrink)
+            total: max(0, firstBaselineOffset), flex: topFlex())
         try startStandardOutput(dimensions: dimensions, penalty: -10_001)
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
@@ -6991,7 +6994,7 @@ extension ParagraphLayout {
         // The kernel completes the right column with an empty box. Its
         // zero height still admits topskip into the new column's page_total.
         let emptyColumn = try StandardOutputDimensions(goal: pageGoal, total: max(0, firstBaselineOffset),
-            shrink: topFlex().shrink)
+            flex: topFlex())
         try shipPage(at: pages.count - 1, dimensions: emptyColumn)
     }
 
