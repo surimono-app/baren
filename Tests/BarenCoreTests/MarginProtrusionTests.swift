@@ -695,6 +695,18 @@ final class MarginProtrusionTests: XCTestCase {
         try checkInlineMath(#"A $x_{\frac{1}{2}}$"#, width: 44, offsets: [-81920, 2095966, 2549165, 2549165])
     }
 
+    func testZeroKernScriptInURLLeavesTheNucleusAtTheLineEdge() throws {
+        // url.sty attaches an invisible script to suppress ligatures.
+        // Its script space still advances the following glyph.
+        let codes = #"\lpcode\font50=125 \rpcode\font50=220"#
+        for script in [#"_{\/}"#, #"^{\/}"#, #"_{\kern0pt}"#, #"^{\kern0pt}"#] {
+            try checkInlineMath("A $2\(script)$", width: 35, offsets: [-81920, 2077490], codes: codes)
+            try checkInlineMath("$2\(script)2$ A.", width: 35, offsets: [-81920, 278529, 1793500, 2239146], codes: codes)
+        }
+        try checkInlineMath(#"A $1+2_{\/}$"#, width: 35, offsets: [-81920, 895557, 1395501, 2077490], codes: codes)
+        try checkInlineMath(#"A ${22}_{\/}$"#, width: 35, offsets: [-81920, 1749809, 2077490], codes: codes)
+    }
+
     private func checkInlineMath(_ text: String, width: Int, offsets: [Int64],
                                  baselines: [Int64]? = nil, codes: String = "",
                                  file: StaticString = #filePath, line: UInt = #line) throws {
