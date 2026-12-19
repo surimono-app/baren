@@ -9,6 +9,65 @@ final class ExplTokenListMappingTests: XCTestCase {
     }
 
     // Expansion results and box dimensions are from the pinned LaTeX format.
+    func testMathRescanRestoresLocalTokensAndCommitsGlobalOnes() throws {
+        let page = try compile(#"""
+        \tl_set:Nn\l_tmpa_tl{Z}\tl_gset:Nn\g_tmpa_tl{W}
+        \setbox0=\hbox{$\tl_set_rescan:Nnn\l_tmpa_tl{}{A+B}
+          \tl_gset_rescan:Nnn\g_tmpa_tl{}{C+D}\tl_use:N\l_tmpa_tl$}
+        \typeout{TOKENS=\tl_use:N\l_tmpa_tl/\tl_use:N\g_tmpa_tl}
+        """#)
+        XCTAssertEqual(page.messages, ["TOKENS=Z/C+D", "SIZE=1822488/447828/54613"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A+B")
+    }
+
+    func testMathDefinitionsRespectGroupingAndProtectedCalls() throws {
+        let page = try compile(#"""
+        \cs_set:Nn\demo_fn:n{R#1}
+        \setbox0=\hbox{$\cs_set_protected:Nn\demo_fn:n{#1+S}
+          \cs_new:Nn\demo_new:n{N#1}\cs_gset:Nn\demo_global:n{G#1}
+          \demo_fn:n{A}$}
+        \typeout{RESTORE=\demo_fn:n{X}/\demo_new:n{Y}/\demo_global:n{Z}}
+        """#)
+        XCTAssertEqual(page.messages, ["RESTORE=RX/NY/GZ", "SIZE=1732147/447828/54613"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A+S")
+    }
+
+    func testMathMappingReturnsTokensToTheCurrentList() throws {
+        let page = try compile(#"""
+        \seq_set_from_clist:Nn\l_tmpa_seq{A,B,C}
+        \prop_new:N\l_demo_prop\prop_put:Nnn\l_demo_prop{X}{Y}
+        \setbox0=\hbox{$\clist_map_inline:nn{A,B}{\seq_map_inline:Nn\l_tmpa_seq{#1+##1}}$}
+        \setbox2=\hbox{$\prop_map_inline:Nn\l_demo_prop{#1+#2}$}
+        \typeout{PROP=\number\wd2}\box2
+        """#)
+        XCTAssertEqual(page.messages, ["PROP=1921473", "SIZE=10943982/447828/54613"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "X+YA+AA+BA+CB+AB+BB+C")
+    }
+
+    func testAssignmentsCanFollowADisplayAlignmentWithoutAddingMath() throws {
+        let page = try compile(#"""
+        \cs_set:Nn\demo:n{X}
+        $$\halign{#\cr X\cr}\clist_map_inline:nn{A}{\cs_gset:Nn\demo:n{#1}}$$
+        \typeout{VALUE=\demo:n{B}}\setbox0=\hbox{X}
+        """#)
+        XCTAssertEqual(page.messages.first, "VALUE=A")
+    }
+
+    func testInvalidMathTokenOperationsDoNotDisappear() {
+        for (input, reason) in [
+            (#"$\cs_new:Nn\demo:n{A}\cs_new:Nn\demo:n{B}$"#, "already defined"),
+            (#"$\clist_map_inline:nn{A,B}{\undefinedOperation{#1}}$"#, #"\undefinedOperation"#),
+            (#"$X^\cs_set:Nn\demo:n{#1}Y$"#, "Expected a math field"),
+            (#"$X^\tl_set_rescan:Nnn\l_tmpa_tl{}{Q}Y$"#, "Expected a math field"),
+            (#"$$\halign{#\cr X\cr}\clist_map_inline:nn{A}{#1}$$"#, "Material after display alignment"),
+            (#"$$\halign{#\cr X\cr}\tl_gset_rescan:Nnn\g_tmpa_tl{}{A}$$"#, "Material after display alignment"),
+        ] {
+            XCTAssertThrowsError(try compile(input), input) { error in
+                XCTAssertTrue(String(describing: error).contains(reason), "\(input): \(error)")
+            }
+        }
+    }
+
     func testCountUnexpandedItemsAndSkipSpaces() throws {
         let page = try compile(#"""
         \def\forbidden{\never}

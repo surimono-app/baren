@@ -1,4 +1,12 @@
 extension EngineJob {
+    // These expl3 operations set definitions or put tokens back on the input.
+    // Process their output with the current math scanner and group stack.
+    private static let mathTokenOperations: Set<String> = [
+        "baren@locrescan", "baren@globrescan", "baren@mapprop", "baren@mapseq", "baren@mapclist",
+        "baren@csnew", "baren@csset", "baren@csgset", "baren@csnewprotected",
+        "baren@cssetprotected", "baren@csgsetprotected",
+    ]
+
     /// Convert dimension operands while the caller's TeX registers and the
     /// input token stream are still available. `primitiveName` preserves the
     /// meaning of a command saved with \let even after the name is redefined.
@@ -634,6 +642,12 @@ extension EngineJob {
                     box.descentSP = max(0, box.descentSP + shift)
                 }
                 capturedBoxes.append(box)
+            } else if let name, Self.mathTokenOperations.contains(name) {
+                try execute(token)
+                // Like \ignorespaces, a protected operation is not an atom.
+                // Keep the scan_math boundary in e.g. an unbraced superscript.
+                if source.isEmpty || source.hasSuffix(MathParser.ignoreSpaces) { continue }
+                fragment = MathParser.ignoreSpaces
             } else if let name, assignmentCommand(name).usesDispatcher(in: .math) ||
                         (engineProfile.usesPDFTeXPrimitives && name == "pdfglyphtounicode") ||
                         ["relax", "mathversion", "glb@settings", "aftergroup", "afterassignment", "setcounter", "addtocounter", "ref", "pageref", "label", "typeout", "errmessage", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
@@ -690,7 +704,7 @@ extension EngineJob {
             length += fragment.utf8.count
             guard length <= 4096 else { throw fail("Formula exceeds 4096 bytes") }
             source += fragment
-            if name == "ignorespaces" { continue }
+            if fragment == MathParser.ignoreSpaces { continue }
             if !fragment.isEmpty, name != "kern", name != "mkern" { mathLastKernSP = 0 }
             if !fragment.isEmpty, fragment != ScannedMathGlue.marker { mathLastSkip = nil }
         }
