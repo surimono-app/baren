@@ -329,9 +329,9 @@ extension EngineJob {
                 }
                 // Resume outside the output group and read only the same
                 // insertion class, without executing TeX or delivering more work.
-                guard let inheritedInsertion,
-                      case .characterConstant(let current)? = self.getMeaning(self.controlToken("footins")),
-                      current == inheritedInsertion, self.state.counts[current] == 1000 else { return nil }
+                guard let current = inheritedInsertion, self.state.counts[current] == 1000,
+                      case .characterConstant(let primary)? = self.getMeaning(self.controlToken("footins")),
+                      try current == primary || self.isLiveSingleColumnSeries(current) else { return nil }
                 return FootnoteRegisters(register: current, skip: self.glue(.numbered(current)),
                     limit: self.state.numberedDimensions[current] ?? 0, emptyBox: self.state.boxes[current] == nil)
             }

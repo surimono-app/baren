@@ -3271,8 +3271,8 @@ struct ParagraphLayout {
     private mutating func shipOne(at selected: PageBreakPoint, dimensions: StandardOutputDimensions)
         throws -> OutputBreak? {
         if let note = columnFootnotes.first(where: { $0.supplementary }),
-           holdingInserts > 0 || customOutputAt != nil || columnWidth == nil {
-            throw EngineDiagnostic(point: note.source, reason: "Supplementary insertions require an unheld column pair")
+           holdingInserts > 0 || customOutputAt != nil {
+            throw EngineDiagnostic(point: note.source, reason: "Supplementary insertions require an unheld standard column")
         }
         let selection = try FootnoteSelection(at: selected, notes: columnFootnotes,
             allowsWaiting: holdingInserts <= 0 && customOutputAt == nil && columnWidth == nil)
@@ -3293,6 +3293,10 @@ struct ParagraphLayout {
         let carriedNotes = selection.carriedNotes
         if outputHistory.hasReplayColumn(at: pages.count - 1) {
             return try replaySelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
+        }
+        if columnWidth == nil, columnFootnotes.contains(where: { $0.supplementary }),
+           route != .helper || applyNativeColumnOutput == nil {
+            throw BarenError("Supplementary insertions require the live column builder")
         }
         if captureNativeColumnMaterial != nil || route != .stock {
             let column = try selectedColumnMaterial(selection, dimensions: dimensions, route: route)
