@@ -140,9 +140,19 @@ indirect enum MathItem {
         return script.singleGlyph
     }
 
+    // The accent builder moves scripts into the nucleus before stacking
+    // the accent only for a single math character.
+    var accentAbsorbingScripts: (MathAccent, MathItem)? {
+        guard case .accent(let accent, let body) = self, body.singleGlyph else { return nil }
+        return (accent, body)
+    }
+
     var singleGlyph: Bool {
         if case .glyph = self { return true }
         if case .symbol = self { return true }
+        // An explicit ordinary noad can carry the same character field
+        // as an implicit one when a group is reduced to its nucleus.
+        if case .classed(.ordinary, let body) = self { return body.singleGlyph }
         if case .group(let children) = self, children.count == 1, children[0].atomClass == .ordinary {
             return children[0].singleGlyph
         }
@@ -274,7 +284,10 @@ struct MathParser {
             var upper: MathItem?, lower: MathItem?
             // TeX removes a surrounding ordinary atom when its sole field is
             // an accent noad. New scripts then attach to that accent's nucleus.
-            if case .group(let fields) = item, fields.count == 1 {
+            let ordinaryField: MathItem
+            if case .classed(.ordinary, let body) = item { ordinaryField = body }
+            else { ordinaryField = item }
+            if case .group(let fields) = ordinaryField, fields.count == 1 {
                 switch fields[0] {
                 case .accent: item = fields[0]
                 case .scripts(let accent, let existingUpper, let existingLower):

@@ -231,6 +231,11 @@ struct InlineMathEdges: Sendable {
         case .classed(_, let body), .operatorNucleus(let body, .side): return edges(of: body)
         case .group(let items): return groupEdges(items[...])
         case .scripts(let base, let upper, let lower):
+            // A single-character accent absorbs its scripts inside the
+            // vertical box. With a longer nucleus the scripts sit outside.
+            if base.accentAbsorbingScripts != nil {
+                return Self(left: false, right: false)
+            }
             guard let nucleus = edges(of: base), let single = upper ?? lower else { return nil }
             if upper != nil && lower != nil {
                 return Self(left: nucleus.left, right: false)
@@ -252,7 +257,7 @@ struct InlineMathEdges: Sendable {
             return Self(left: false, right: false)
         case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
             return Self(left: false, right: false)
-        case .bar:
+        case .bar, .accent:
             return Self(left: false, right: false)
         case .radical(let sign, nil, _) where sign.value == MathDelimiterCode.squareRoot.value:
             // Use the actual sign on the left. A multi-piece sign is
