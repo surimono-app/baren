@@ -8524,8 +8524,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/SegmentedAppendTests.swift",
-      "bytes": 19639,
-      "sha256": "81f282e9148f0741b6f4a28335fed8aa01029573c609b28eb0ea778d9a883e82",
+      "bytes": 20134,
+      "sha256": "5ce378eabb5ea5268b9ce07c2ab01285f2b7ce65879fd525ce5d082009f93c8a",
       "mode": "100644"
     },
     {
@@ -8716,8 +8716,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TokenRegisterAssignmentTests.swift",
-      "bytes": 11324,
-      "sha256": "6c78cdd08edb6feeb1ce898822153ddc0c7378a84379b77ae4989e25b69a086a",
+      "bytes": 11320,
+      "sha256": "1e5c4a6d1843981bc9a69c12c9935b6f900f1303b11eee70cdcec608c88fb6a6",
       "mode": "100644"
     },
     {
