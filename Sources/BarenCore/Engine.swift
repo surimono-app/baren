@@ -1242,7 +1242,7 @@ final class EngineJob {
             // no expansion or brace tracking. Copy the original tokens in
             // bounded slices, including their categories and source points.
             // Case conversion and the first token past the limit stay on raw().
-            if use != .caseConversion, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
+            if use != .caseConversion, primitiveAlignmentEntry == nil,
                let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
                let count = frame.literalExpansionCount,
                count >= 2, count <= Self.cancellationInterval, count + result.count <= 250_000 {
@@ -2200,7 +2200,7 @@ final class EngineJob {
             if let frame = frames.last, let literal = frame.literalName,
                literal.utf8.count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
-               primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
+               primitiveAlignmentEntry == nil {
                 try JobDeadline.check()
                 try spend()
                 let count = literal.utf8.count
@@ -2264,7 +2264,7 @@ final class EngineJob {
                    ?? frame.literalName?.utf8.count,
                count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
-               primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
+               primitiveAlignmentEntry == nil {
                 try JobDeadline.check()
                 // One bounded cursor jump replaces count calls to raw().
                 // No per-token scan or copy occurs during the jump.
