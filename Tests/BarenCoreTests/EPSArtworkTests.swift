@@ -181,9 +181,11 @@ final class EPSArtworkTests: XCTestCase {
             XCTAssertTrue(doc.messages.contains("LAST=\(number)"), "\(pages) pages")
             XCTAssertEqual(doc.pages.count, pages + 1)
         }
-        XCTAssertThrowsError(try compile(conversion + #"\pdfdest name{before} xyz A"# + next, profile: .pdfTeX)) { error in
-            XCTAssertTrue(String(describing: error).contains("object numbering after shipout"), "\(error)")
-        }
+        let withDestination = try compile(conversion + #"\pdfdest name{before} xyz A"# + next
+            + #"\typeout{LAST=\the\pdflastximage}"#, profile: .pdfTeX)
+        XCTAssertTrue(withDestination.messages.contains("LAST=8"))
+        XCTAssertEqual(withDestination.pages.first?.anchors.map(\.id), ["before"])
+        XCTAssertEqual(withDestination.pages.last?.paths?.count, 2)
     }
 
     func testNextImageCountsOnlyFontsUsedOnThePhysicalPage() throws {

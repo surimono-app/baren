@@ -1746,7 +1746,7 @@ extension EngineJob {
             assign(.control("protected@write"), .macro(swallow), global: true)
         case "hypertarget":
             let id = try textArg(), content = try argument()
-            try observePDFDestinationFeature(.target, at: t.point)
+            try observePDFDestinationFeature([.target, .logicalAnchor], at: t.point)
             emit(.anchor(id,t.point)); try push(content)
         case "indent","noindent": if !preamble || !measuredGroups.isEmpty || storesBoxWrites { emit(.indent(name == "indent", t.point)) }
         case "relax": textGroupBoundary()

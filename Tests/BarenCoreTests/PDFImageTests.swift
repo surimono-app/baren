@@ -106,6 +106,77 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testShippedDestinationsCopiesAndLineContinuationsAffectTheNextImage() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        let link = #"\pdfstartlink goto name{A}m\pdfendlink"#
+        let dest = #"\pdfdest name{A}xyz\relax "#
+        let outline = #"\pdfoutline goto name{A}{See}"#
+        let wrapped = #"\pdfstartlink goto name{A}one two three four five six seven eight nine ten eleven.\pdfendlink"#
+        let examples: [(String, Int, Int)] = [
+            (dest + "Y", 8, 0), (link + dest, 9, 1),
+            (link + link + link + dest, 11, 3),
+            (#"\setbox4=\hbox{"# + link + "}Y", 8, 0),
+            (#"\setbox4=\hbox{"# + link + #"}\copy4\copy4\box4"# + dest, 11, 3),
+            (#"\setbox4=\hbox{"# + link + #"}\copy4\newpage\noindent\box4"# + dest, 13, 2),
+            (wrapped + dest, 11, 3), (outline + link + dest, 12, 1),
+            (outline + outline + link + dest, 15, 1),
+            (String(repeating: link, count: 108) + dest, 117, 108)
+        ]
+        func check(_ body: String, _ first: Int, _ second: Int, _ links: Int,
+                   preamble: String = "", definitions: String = "", end: String = "") throws {
+            let source = #"""
+            \documentclass{probe}\pdfobjcompresslevel=2 \textwidth=\#(body.hasPrefix(wrapped) ? 76 : 345)pt
+            \#(preamble)
+            \begin{document}\noindent \#(body)\par\newpage
+            \noindent\pdfximage{tile.png}\typeout{ID=\the\pdflastximage}\pdfrefximage\pdflastximage\par
+            \#(definitions)
+            \newpage\noindent\pdfximage{tile.png}\typeout{ID=\the\pdflastximage}X\#(end)\end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": cls],
+                byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                engineProfile: .pdfTeX).document
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ID=") }, ["ID=\(first)", "ID=\(second)"])
+            XCTAssertEqual(doc.pages.reduce(0) { $0 + ($1.pdfLinks?.count ?? 0) }, links)
+        }
+        for (body, first, links) in examples { try check(body, first, first + 4, links) }
+
+        // pdfTeX starts the next object stream on the 101st dictionary.
+        // A forward GoTo reserves the name, but writes it only at the target.
+        try check(String(repeating: link, count: 96), 104, 108, 96, end: dest)
+        try check(String(repeating: link, count: 96) + dest, 104, 109, 96)
+        try check(String(repeating: link, count: 97) + dest, 105, 110, 97)
+        try check(String(repeating: link, count: 98), 106, 111, 98, end: dest)
+        try check(String(repeating: link, count: 98) + dest, 107, 111, 98)
+
+        let reserve = String(repeating: #"\pdfobj reserveobjnum "#, count: 3)
+            + #"\pdfpageresources{/ExtGState 1 0 R /Pattern 2 0 R /ColorSpace 3 0 R}"#
+        let define = (1...3).map { #"\immediate\pdfobj useobjnum \#($0) {<<>>}"# }.joined()
+        let body = dest + "X" + String(repeating: link, count: 95)
+        try check(body, 106, 111, 95, preamble: reserve, definitions: define)
+        try check(body, 107, 111, 95, preamble: reserve + define)
+    }
+
+    func testSyntheticAnchorsCannotBeCountedAsPDFObjectReservations() throws {
+        let next = #"\newpage\noindent B\pdfximage{tile.png}"#
+        func run(_ first: String) throws -> PageDocument {
+            let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}"# + first + next + #"\end{document}"#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                engineProfile: .pdfTeX).document
+        }
+        XCTAssertEqual(try run("A").pages.count, 2)
+        for first in [#"\hypertarget{before}{A}"#, #"A\label{before}"#] {
+            XCTAssertThrowsError(try run(first)) { error in
+                XCTAssertTrue(String(describing: error).contains("object numbering after shipout"), "\(error)")
+            }
+        }
+    }
+
     func testDiscardedAndCopiedLinksReserveObjectsWhenScanned() throws {
         let link = #"\pdfstartlink goto name{dest}\relax B\pdfendlink "#
         let image = #"\pdfximage{tile.png}\typeout{ID=\the\pdflastximage/\the\pdflastlink}\noindent\pdfdest name{dest}xyz\relax A"#

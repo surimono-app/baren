@@ -146,6 +146,7 @@ public struct PDFLinkBoundary: Sendable, Equatable {
         let target: String
         var uri: String? = nil
         let appearance: PDFLinkAnnotation.Appearance
+        let reservation: Int
     }
     let start: Start?
     let source: SourcePoint
@@ -184,7 +185,8 @@ extension EngineJob {
             }
             if action.printFlag { appearance.flags = 4 }
             pdfResources.lastLink = number
-            return PDFLinkBoundary(start: .init(target: "", uri: action.address, appearance: appearance), source: source)
+            return PDFLinkBoundary(start: .init(target: "", uri: action.address, appearance: appearance,
+                                                reservation: pdfResources.linkReservations), source: source)
         }
         guard try glueKeyword("goto"), try glueKeyword("name") else {
             throw fail("Unsupported PDF link action or dimensions", at: source)
@@ -199,7 +201,8 @@ extension EngineJob {
             throw fail("Unsupported window option on a local PDF link", at: source)
         }
         pdfResources.lastLink = number
-        return PDFLinkBoundary(start: .init(target: target, appearance: appearance), source: source)
+        return PDFLinkBoundary(start: .init(target: target, appearance: appearance,
+                                            reservation: pdfResources.linkReservations), source: source)
     }
 }
 

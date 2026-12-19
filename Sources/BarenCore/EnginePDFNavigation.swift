@@ -9,6 +9,8 @@ struct PDFDestinationFeatures: OptionSet {
     static let link = Self(rawValue: 8)
     static let linkMargin = Self(rawValue: 16)
     static let namedXYZ = Self(rawValue: 32)
+    // A built-in label or hypertarget is not a pdfTeX object reservation.
+    static let logicalAnchor = Self(rawValue: 64)
 }
 
 // Only typed navigation settings reach the output document. Other catalog

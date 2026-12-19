@@ -34,10 +34,32 @@ struct PDFPageResources {
     var metadata: Metadata?
     var outlines: [PDFOutline] = []
     var outlineBytes = 0
-    var outlineDestinations: Set<String> = []
-    // A named GoTo action references the destination once per unique name.
-    // The outline node, action and title each reserve one object per item.
-    var outlineObjects: Int { 3 * outlines.count + outlineDestinations.count }
+    // A named destination has a single object, whether first mentioned
+    // by an outline, a shipped GoTo action, or the destination itself.
+    var namedDestinations: Set<String> = []
+    private var writtenDestinations: Set<String> = []
+    private var usedLinkReservations: Set<Int> = []
+    private var extraLinkObjects = 0
+    private var writtenLinks = 0
+    var navigationObjects: Int {
+        3 * outlines.count + namedDestinations.count + linkReservations + extraLinkObjects
+    }
+
+    mutating func includeDestination(_ target: PageAnchor) {
+        namedDestinations.insert(target.id)
+        writtenDestinations.insert(target.id)
+    }
+
+    mutating func includeLink(_ boundary: PDFLinkBoundary) {
+        guard let start = boundary.start else { return }
+        // A copied start or an extra line gets its own annotation. A
+        // discarded start has a reservation but no compressed dictionary.
+        if boundary.continuation != nil || !usedLinkReservations.insert(start.reservation).inserted {
+            extraLinkObjects += 1
+        }
+        writtenLinks += 1
+        if start.uri == nil { namedDestinations.insert(start.target) }
+    }
     // One entry for every physical hpdftex wrapper. A disabled page anchor
     // is a real wrapper with no destination, not a missing shipout.
     var hyperrefPageAnchors: [PageAnchor?] = []
@@ -48,7 +70,8 @@ struct PDFPageResources {
         let written = images.formCount + (header.compressImports ? images.importedDictionaries : 0)
         // /Page and /Resources are compressible. The page content stream
         // is not. Parents and fonts are only reserved until finalization.
-        let total = objects.count + written + 2 * (images.pages + outlines.count) + (hasOpenAction ? 1 : 0)
+        let total = objects.count + written + writtenLinks + writtenDestinations.count
+            + 2 * (images.pages + outlines.count) + (hasOpenAction ? 1 : 0)
         return (total + 99) / 100
     }
 
@@ -160,7 +183,7 @@ extension EngineJob {
         let target = pdfCatalogView?.destination?.page
         let actionObjects = target.map { $0 > written.pages ? 2 : 1 } ?? 0
         let streams = pdfResources.objectStreamCount(including: written, hasOpenAction: target != nil)
-        let previous = pdfResources.reserved + pdfResources.linkReservations + pdfResources.outlineObjects
+        let previous = pdfResources.reserved + pdfResources.navigationObjects
         let assets = pdfImages.count + pdfResources.hatches.count + (pdfResources.metadata == nil ? 0 : 1) + written.count
         return previous + streams + actionObjects + assets + written.pageObjects + 1
     }
