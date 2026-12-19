@@ -457,7 +457,12 @@
         throw new Error("Unexpected PNG format or dimensions");
       }
       const channels = format === 0x08060000 ? 4 : 3;
-      if ((decodedBytes += (channels*w+1)*h) > 8388608) throw new Error("Invalid PNG resource");
+      // Match RGBPNG's per-image limit and PDFImageStore's document
+      // limit. Reused placements share one definition and one charge.
+      const scanlines = (channels*w+1)*h;
+      if (scanlines > 8*1024*1024 || (decodedBytes += scanlines) > 64*1024*1024) {
+        throw new Error("Invalid PNG resource");
+      }
       const id = imageID(), href = "data:image/png;base64," + png;
       if (typeof Image === "function") imageLoads.push(href);
       const defs = make("defs");

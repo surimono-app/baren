@@ -92,7 +92,10 @@ struct PDFImageStore {
     var forms: [Int: PDFImageBox] = [:]
     var lastImage = 0
     var lastForm = 0
-    var decodedBytes = 0
+    // Work budget across distinct assets. Each scan still has the
+    // 8 MiB scanline ceiling and keeps at most 32 KiB of inflated history.
+    static let validationLimit = 64 * 1024 * 1024
+    var validatedScanlineBytes = 0
     var count: Int { images.count + forms.count }
 }
 
@@ -236,10 +239,11 @@ extension EngineJob {
                 asset = known.id
                 metrics = known.metrics
             } else {
-                let png = try RGBPNG(Array(bytes), remaining: ProjectInputs.jobLimit - pdfImages.decodedBytes)
+                let png = try RGBPNG.validate(Array(bytes),
+                    remaining: PDFImageStore.validationLimit - pdfImages.validatedScanlineBytes)
                 metrics = png.metrics
                 asset = id
-                pdfImages.decodedBytes += png.scanlineBytes
+                pdfImages.validatedScanlineBytes += png.scanlineBytes
                 pdfImages.validated[bytes] = (id, metrics)
                 pdfImages.assets[id] = PageRaster(pixelWidth: metrics.width, pixelHeight: metrics.height, png: bytes)
             }

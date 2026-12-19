@@ -121,14 +121,56 @@ struct PNGInflate {
     private static let lengths = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
                                   35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
 
-    private mutating func block(_ tables: (Alphabet, Alphabet), into output: inout [UInt8], limit: Int) throws {
+    // Validation needs only the RFC 1950 history window, not the pixels.
+    // Both paths check the same stream, exact length and Adler-32.
+    private struct Output {
+        var storage: [UInt8]
+        let mask: Int
+        let rowBytes: Int
+        private(set) var count = 0
+        private var nextFilter = 0
+        private var a: UInt32 = 1
+        private var b: UInt32 = 0
+
+        init(expected: Int, window: Int, rowBytes: Int) {
+            self.rowBytes = rowBytes
+            storage = [UInt8](repeating: 0, count: rowBytes == 0 ? expected : min(expected, window))
+            mask = rowBytes == 0 ? Int.max : window - 1
+        }
+
+        mutating func append(_ value: UInt8) throws {
+            if rowBytes > 0, count == nextFilter {
+                guard value <= 4 else { throw BarenError("Invalid PNG scanline filter") }
+                nextFilter += rowBytes
+            }
+            storage[count & mask] = value
+            count += 1
+            a += UInt32(value)
+            b += a
+            // A 4096-byte batch keeps the larger sum below UInt32.max.
+            if count.isMultiple(of: 4096) {
+                a %= 65521
+                b %= 65521
+                try JobDeadline.check()
+            }
+        }
+
+        mutating func copy(distance: Int, length: Int) throws {
+            // Reads may overlap the destination, even across a window wrap.
+            for _ in 0..<length { try append(storage[(count - distance) & mask]) }
+        }
+
+        var checksum: UInt32 { ((b % 65521) << 16) | (a % 65521) }
+    }
+
+    private mutating func block(_ tables: (Alphabet, Alphabet), into output: inout Output, limit: Int) throws {
         while true {
             try checkWork()
             let op = try tables.0.symbol(&self)
             if op == 256 { return }
             guard op < 286, output.count < limit else { throw BarenError("Invalid or oversized PNG block") }
             if op < 256 {
-                output.append(UInt8(op))
+                try output.append(UInt8(op))
                 continue
             }
             let index = op - 257
@@ -142,18 +184,27 @@ struct PNGInflate {
             guard distance <= min(window, output.count), length <= limit - output.count else {
                 throw BarenError("Invalid or oversized PNG back-reference")
             }
-            // DEFLATE deliberately permits the source and destination to overlap.
-            for _ in 0..<length { output.append(output[output.count - distance]) }
+            try output.copy(distance: distance, length: length)
         }
     }
 
     mutating func decode(expected: Int) throws -> [UInt8] {
+        try inflate(expected: expected, rowBytes: 0)
+    }
+
+    mutating func validate(expected: Int, rowBytes: Int) throws {
+        guard rowBytes > 0, rowBytes <= expected, expected.isMultiple(of: rowBytes) else {
+            throw BarenError("Invalid PNG row length")
+        }
+        _ = try inflate(expected: expected, rowBytes: rowBytes)
+    }
+
+    private mutating func inflate(expected: Int, rowBytes: Int) throws -> [UInt8] {
         guard expected > 0 && expected <= ProjectInputs.jobLimit else {
             throw BarenError("PNG scanline limit exceeded")
         }
         try JobDeadline.check()
-        var output: [UInt8] = []
-        output.reserveCapacity(expected)
+        var output = Output(expected: expected, window: window, rowBytes: rowBytes)
         var final = false
         while !final {
             try JobDeadline.check()
@@ -165,7 +216,7 @@ struct PNGInflate {
                 guard count ^ inverted == 65535, count <= expected - output.count,
                       count <= (bitLimit - bitIndex) / 8 else { throw BarenError("Invalid PNG stored block") }
                 let start = bitIndex / 8
-                output.append(contentsOf: bytes[start..<(start + count)])
+                for byte in bytes[start..<(start + count)] { try output.append(byte) }
                 bitIndex += count * 8
             case 1:
                 try block(Self.fixed.get(), into: &output, limit: expected)
@@ -178,14 +229,9 @@ struct PNGInflate {
         guard output.count == expected && (bitIndex + 7) / 8 == bytes.count - 4 else {
             throw BarenError("PNG scanline length mismatch")
         }
-        var a: UInt32 = 1, b: UInt32 = 0
-        for (index, byte) in output.enumerated() {
-            if index.isMultiple(of: 16384) { try JobDeadline.check() }
-            a = (a + UInt32(byte)) % 65521
-            b = (b + a) % 65521
-        }
+        try JobDeadline.check()
         let checksum = bytes.suffix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
-        guard (b << 16) | a == checksum else { throw BarenError("Invalid PNG stream checksum") }
-        return output
+        guard output.checksum == checksum else { throw BarenError("Invalid PNG stream checksum") }
+        return output.storage
     }
 }

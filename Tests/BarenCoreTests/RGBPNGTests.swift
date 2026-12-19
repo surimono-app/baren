@@ -24,6 +24,15 @@ final class RGBPNGTests: XCTestCase {
         let image = try RGBPNG(bytes(black))
         XCTAssertEqual(image.pixels, [UInt8](repeating: 0, count: 192 * 72 * 3))
         XCTAssertEqual(image.scanlineBytes, 41544)
+        for fixture in [pixel, tile, black] {
+            let data = try bytes(fixture)
+            let decoded = try RGBPNG(data)
+            let checked = try RGBPNG.validate(data, remaining: decoded.scanlineBytes)
+            XCTAssertEqual(checked.scanlineBytes, decoded.scanlineBytes)
+            XCTAssertEqual(checked.metrics.width, decoded.metrics.width)
+            XCTAssertEqual(checked.metrics.height, decoded.metrics.height)
+            XCTAssertThrowsError(try RGBPNG.validate(data, remaining: decoded.scanlineBytes - 1))
+        }
     }
 
     func testRGBAFiltersPreserveUnassociatedAlphaAndAllFourChannels() throws {
@@ -31,6 +40,7 @@ final class RGBPNGTests: XCTestCase {
         let data = try bytes("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAYAAACAcVaiAAAALklEQVR4nGNgkLUKL5m47vQLViV7xuSGubtKoIApGQkwH7uaXJQDAW9YYKIgZQBBqxo7wyzW2wAAAABJRU5ErkJggg==")
         let image = try RGBPNG(data, remaining: 65)
         XCTAssertTrue(image.metrics.hasAlpha)
+        XCTAssertTrue(try RGBPNG.validate(data, remaining: 65).metrics.hasAlpha)
         XCTAssertFalse(try RGBPNG(bytes(pixel)).metrics.hasAlpha)
         XCTAssertEqual(image.scanlineBytes, 65)
         XCTAssertEqual(image.pixels, (0..<60).map { UInt8(truncatingIfNeeded: $0 * 29 + ($0 / 12) * 7) })
@@ -50,6 +60,7 @@ final class RGBPNGTests: XCTestCase {
         ] {
             let data = try bytes(fixture)
             XCTAssertThrowsError(try RGBPNG(data))
+            XCTAssertThrowsError(try RGBPNG.validate(data, remaining: PDFImageStore.validationLimit))
         }
     }
 
@@ -87,6 +98,7 @@ final class RGBPNGTests: XCTestCase {
             var corrupt = data
             corrupt[index] ^= 1
             XCTAssertThrowsError(try RGBPNG(corrupt), "byte " + String(index))
+            XCTAssertThrowsError(try RGBPNG.validate(corrupt, remaining: .max), "byte " + String(index))
         }
         let header = Array(data[8..<33])
         XCTAssertThrowsError(try RGBPNG(data + [0]))
@@ -114,6 +126,28 @@ final class RGBPNGTests: XCTestCase {
         }
         XCTAssertThrowsError(try RGBPNG(bytes(black), remaining: 41543))
         XCTAssertNoThrow(try RGBPNG(bytes(black), remaining: 41544))
+    }
+
+    func testValidationWrapsItsHistoryWithoutLosingFiltersLengthOrChecksum() throws {
+        // zlib: 65 rows each consisting of a zero and 1023 bytes of 0xff.
+        // Long overlapping copies wrap twice. Exercise the largest Adler sums.
+        let compressed = try bytes("eJzt0zEBAAAIgDD7l9YYHmwJeJgFquY7AHjjf+jyP3T5H7r8D13+hy7/Q5f/ocv/0OV/6PI/dPkfuvwPXf6HLv9Dl/+hy//Q5X/o8j90+R+6/A9d/ocu/0OX/6HL/9Dlf+jyP3T5H7r8D13+hy7/Q5f/ocv/0OV/6PI/dPkfuvwPXf6HLv9Dl/+hy//Q5X/o8j90+R+6/A9d/ocu/0OX/6HL/9Dlf+jyP3T5H7r8D13+hy7/Q5f/ocv/0OV/6PI/dPkfuvwPXf6HLv9Dl/+h6wBH5cpg")
+        func validate(_ data: [UInt8], rows: Int = 65, stride: Int = 1024) throws {
+            var stream = try PNGInflate(data)
+            try stream.validate(expected: rows * stride, rowBytes: stride)
+        }
+        try validate(compressed)
+        XCTAssertThrowsError(try validate(compressed, rows: 64))
+        XCTAssertThrowsError(try validate(compressed, rows: 66))
+        XCTAssertThrowsError(try validate(compressed, rows: 130, stride: 512)) {
+            XCTAssertTrue(String(describing: $0).contains("filter"))
+        }
+        var corrupt = compressed
+        corrupt[corrupt.count - 1] ^= 1
+        XCTAssertThrowsError(try validate(corrupt)) {
+            XCTAssertTrue(String(describing: $0).contains("checksum"))
+        }
+        XCTAssertThrowsError(try validate(compressed + [0]))
     }
 
     func testRestrictedWindowAndReservedHuffmanSymbols() throws {
