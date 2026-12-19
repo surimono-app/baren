@@ -52,8 +52,23 @@ extension EngineJob {
     }
 
     func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
-        while let top = frames.last {
+        while var top = frames.last {
             try spend()
+            // Return from one exhausted list directly into its caller.
+            // Never fuse a hook, an empty caller, a file or option read.
+            // Reserve both original steps near the limit, and still
+            // check cancellation before consuming the caller's token.
+            if top.canFinishBeforeExpansion, frames.count > 1,
+               frames[frames.count - 2].hasReadyToken, execution.available(before: inputBudget.stepLimit) > 0 {
+                frames.removeLast()
+                top = frames[frames.count - 1]
+                if execution.untilPoll > 1 {
+                    execution.preservePollDistance(afterReading: 2)
+                } else {
+                    try spend()
+                    execution.combineOperandReads()
+                }
+            }
             let next: TeXToken?
             if let reader = top.reader {
                 next = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter)

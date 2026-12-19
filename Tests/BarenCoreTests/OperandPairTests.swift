@@ -16,6 +16,91 @@ final class OperandPairTests: XCTestCase {
         return job
     }
 
+    func testPlainFrameReturnReadsOneTokenAndKeepsBothPollSites() throws {
+        var first = a
+        first.protected = true
+        for distance in 1...3 {
+            let engine = job([first, b])
+            let previous = job([first, b])
+            engine.frames.append(TeXFrame([]))
+            engine.cancellationCheckAt = distance
+            previous.cancellationCheckAt = distance
+            try previous.spend() // ordinary end-of-list dispatch
+            let next = try XCTUnwrap(engine.raw())
+            XCTAssertEqual(next.point, try previous.raw()?.point)
+            XCTAssertTrue(next.protected)
+            XCTAssertEqual(engine.frames.count, 1)
+            XCTAssertEqual(engine.steps, 1)
+            XCTAssertEqual(engine.cancellationCheckAt - engine.steps,
+                           previous.cancellationCheckAt - previous.steps)
+            XCTAssertEqual(try engine.raw()?.point, b.point)
+        }
+    }
+
+    func testFrameReturnDoesNotCombineABoundaryAnEmptyCallerOrAReader() throws {
+        let options = job([a])
+        let boundary = TeXFrame([])
+        boundary.endsOptionBody = true
+        options.frames.append(boundary)
+        XCTAssertEqual(try options.raw()?.symbol, .loaderBoundary)
+        XCTAssertEqual(options.frames.count, 2)
+        XCTAssertEqual(options.frames.first?.cursor, 0)
+        XCTAssertEqual(try options.raw()?.point, a.point)
+
+        let empty = job([])
+        empty.frames.append(TeXFrame([]))
+        XCTAssertNil(try empty.raw())
+        XCTAssertEqual(empty.steps, 2)
+        let reader = job([])
+        reader.frames = [TeXFrame(TeXReader(file: "input.tex", text: "ab"), restoreAt: nil), TeXFrame([])]
+        XCTAssertEqual(try reader.raw()?.symbol, a.symbol)
+        XCTAssertEqual(reader.steps, 2)
+        let queued = job([b])
+        let action = TeXFrame([])
+        action.startsAlignmentEntry = true
+        queued.frames.append(action)
+        XCTAssertEqual(try queued.raw()?.point, b.point)
+        XCTAssertEqual(queued.steps, 2)
+    }
+
+    func testFrameReturnStillRunsTheOptionDispatcherBeforeItsStoredTokens() throws {
+        let engine = job([a])
+        let caller = try XCTUnwrap(engine.frames.first)
+        let file = LaTeXFileOptions(name: "sample", ext: "sty", options: [], minimum: nil)
+        caller.optionExecution = LaTeXOptionExecution(file, [], restore: nil, processing: false)
+        engine.frames.append(TeXFrame([]))
+        XCTAssertNil(try engine.raw())
+        XCTAssertEqual(caller.cursor, 0)
+        XCTAssertTrue(engine.frames.isEmpty)
+        XCTAssertEqual(engine.steps, 2)
+    }
+
+    func testFrameReturnChecksTheLimitAndCancellationBeforeTheCallerToken() async throws {
+        for distance in 1...2 {
+            let engine = job([a, b])
+            engine.frames.append(TeXFrame([]))
+            engine.steps = EngineJob.baseStepLimit - distance
+            XCTAssertThrowsError(try engine.raw()) { error in
+                XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(engine.frames.count, 3 - distance)
+            XCTAssertEqual(engine.frames.first?.cursor, 0)
+
+            let interrupted = Task.detached { () throws -> [Int] in
+                let job = EngineJob(project: .memory(["main.tex": .text("")]))
+                let caller = TeXFrame([job.controlToken("relax")])
+                job.frames = [caller, TeXFrame([])]
+                job.cancellationCheckAt = distance
+                withUnsafeCurrentTask { $0?.cancel() }
+                do { _ = try job.raw() }
+                catch is CancellationError { return [job.frames.count, caller.cursor] }
+                return []
+            }
+            let state = try await interrupted.value
+            XCTAssertEqual(state, [3 - distance, 0])
+        }
+    }
+
     func testPairedReadRetainsFlagsPositionsAndRemainingPollDistance() throws {
         var first = a, second = b
         first.protected = true
