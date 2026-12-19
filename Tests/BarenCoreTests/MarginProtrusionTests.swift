@@ -50,13 +50,19 @@ final class MarginProtrusionTests: XCTestCase {
                        Array(repeating: [491521, 464215, 182045], count: 5).flatMap { $0 })
     }
 
-    func testUprightSansProtrusionUsesTheSelectedPhysicalQuad() throws {
+    func testSansAndItalicProtrusionUseTheSelectedPhysicalQuad() throws {
         // Positions in latex's DVI, relative to the first (neutral) A.
         let cases: [(String, Int, [Int64], [Int64])] = [
             ("cmss12", -101, [0, 10040616 - 8799519, 10551699 - 8799519],
              [8877293 - 8799519, 9885068 - 8799519, 10396151 - 8799519]),
             ("cmssbx10", 101, [0, 9948579 - 8799519, 10525299 - 8799519],
-             [8712146 - 8799519, 10123325 - 8799519, 10700045 - 8799519])
+             [8712146 - 8799519, 10123325 - 8799519, 10700045 - 8799519]),
+            ("cmti7", 101, [0, 1_029_527, 1_676_471], [-95_821, 1_221_169, 1_868_113]),
+            ("cmti8", 101, [0, 1_113_563, 1_707_212], [-87_152, 1_287_867, 1_881_516]),
+            ("cmti9", 101, [0, 1_150_267, 1_718_496], [-83_353, 1_316_973, 1_885_202]),
+            ("cmti10", 101, [0, 1_171_352, 1_724_909], [-81_194, 1_333_741, 1_887_298]),
+            ("cmti12", 101, [0, 1_188_742, 1_730_148], [-79_430, 1_347_603, 1_889_009]),
+            ("cmbxti10", 101, [0, 1_044_215, 1_686_462], [-93_903, 1_232_020, 1_874_267])
         ]
         for (face, code, normal, adjusted) in cases {
             let source = #"""
