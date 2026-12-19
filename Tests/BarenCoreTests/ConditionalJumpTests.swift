@@ -589,7 +589,7 @@ final class ConditionalJumpTests: XCTestCase {
         frozen[0].frozenRelax = true
         var aligned = letters(2)
         aligned[1].alignmentRead = 1
-        for value in [[], [split], flagged, frozen, aligned, [token(.active("!"))],
+        for value in [[split], flagged, frozen, aligned, [token(.active("!"))],
                       letters(65), letters(1, "é"), letters(3) + [split]] {
             let frame = try invoke(macro, in: engine, values: [value])
             XCTAssertEqual(frame.conditionalArgumentWidths, 0)
@@ -629,17 +629,23 @@ final class ConditionalJumpTests: XCTestCase {
         }
     }
 
-    func testUnindexedOptionalTextStaysLive() throws {
+    func testShortOptionalTextIsCheckedIncludingTheDefault() throws {
         let engine = job()
         let withOptional = other + first + [split, end]
         var optional = TeXMacro(prefix: [], delimiters: [[]], body: withOptional, optionalFirst: letters(3))
         try optional.validateDefinition(in: engine)
-        for _ in 0...1 {
+        for pass in 0...1 {
             try start(optional, in: engine, argument: letters(3))
-            XCTAssertEqual(engine.frames.last?.conditionalArgumentWidths, 0)
-            XCTAssertGreaterThan(try skip(engine), 2)
+            XCTAssertEqual(engine.frames.last?.conditionalArgumentWidths, 3)
+            let cost = try skip(engine)
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
             XCTAssertEqual(engine.point, split.point)
         }
+        optional.optionalFirst = [token(.control("relax")), end, token(.control("relax"))]
+        try start(optional, in: engine, argument: letters(3))
+        XCTAssertEqual(engine.frames.last?.conditionalArgumentWidths, 0)
+        XCTAssertGreaterThan(try skip(engine), 2)
+        XCTAssertEqual(engine.point, end.point)
     }
 
     func testDoubledMarkersAreFixedWhileConditionalParametersStayLive() throws {
@@ -672,6 +678,77 @@ final class ConditionalJumpTests: XCTestCase {
             XCTAssertEqual(engine.point, ends ? end.point : split.point)
             XCTAssertEqual(engine.frames.last?.cursor, other.count + (argument[0].symbol == .active("~") ? 5 : 2))
         }
+    }
+
+    func testEmptyArgumentsHaveTheirOwnWidthOnlyOnANonemptyReplacement() throws {
+        let engine = job()
+        let macro = try definition(other + first + first + [split, end], in: engine, parameter: true)
+        for pass in 0...1 {
+            let frame = try invoke(macro, in: engine, values: [[]])
+            XCTAssertEqual(frame.conditionalArgumentWidths, 1 << 63)
+            XCTAssertEqual(try skip(engine), pass == 0 ? 7 : 2)
+            XCTAssertEqual(engine.point, split.point)
+            XCTAssertEqual(try engine.raw()?.point, end.point)
+        }
+        let unverified = try invoke(macro, in: engine, values: [[end]])
+        XCTAssertEqual(unverified.conditionalArgumentWidths, 0)
+        XCTAssertEqual(try skip(engine), 7)
+        XCTAssertEqual(engine.point, end.point)
+    }
+
+    func testWidthVectorKeepsEmptySlotsAndIndexedArgumentsDoNotSpendTheInspectionBudget() throws {
+        let engine = job()
+        var macro = TeXMacro(prefix: [], delimiters: [[], []],
+                             body: other + first + [marker, token(.character("2", 12)), split, end],
+                             optionalFirst: nil)
+        try macro.validateDefinition(in: engine)
+        let one = letters(1)
+        let mixed = Array(repeating: token(.control("inert")), count: 16)
+        let cases: [([[TeXToken]], UInt64)] = [
+            ([[], []], 1 << 63), ([[], one], 1 << 7), ([one, []], 1),
+            ([one, mixed], 1 + (16 << 7)), ([letters(3), mixed], 3 + (16 << 7))
+        ]
+        for pass in 0...1 {
+            for (values, expected) in cases {
+                let frame = try invoke(macro, in: engine, values: values)
+                XCTAssertEqual(frame.conditionalArgumentWidths, expected)
+                let cost = try skip(engine)
+                if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+                XCTAssertEqual(engine.point, split.point)
+            }
+        }
+        XCTAssertEqual(engine.branchJumps.count, cases.count)
+    }
+
+    func testEveryUnindexedControlMustStayInertAndTheWholeCallIsBounded() throws {
+        let engine = job()
+        let second = [marker, token(.character("2", 12))]
+        let inert = token(.control("inert"))
+        let alias = token(.control("alias"), 94)
+        var macro = TeXMacro(prefix: [], delimiters: [[], []],
+                             body: other + first + second + [split, end], optionalFirst: nil)
+        try macro.validateDefinition(in: engine)
+        let left = [inert, alias] + letters(6)
+        let right = Array(repeating: inert, count: 8)
+        for pass in 0...1 {
+            let frame = try invoke(macro, in: engine, values: [left, right])
+            XCTAssertEqual(frame.conditionalArgumentWidths, 8 + (8 << 7))
+            XCTAssertTrue(frame.conditionalMeanings === engine.state.branchMeanings)
+            let cost = try skip(engine)
+            if pass == 0 { XCTAssertGreaterThan(cost, 2) } else { XCTAssertEqual(cost, 2) }
+            XCTAssertEqual(engine.point, split.point)
+        }
+        for extra in [right + [inert], [inert, token(.active("!"))], [inert, end]] {
+            let frame = try invoke(macro, in: engine, values: [left, extra])
+            XCTAssertEqual(frame.conditionalArgumentWidths, 0)
+            XCTAssertNil(frame.conditionalMeanings)
+            XCTAssertGreaterThan(try skip(engine), 2)
+        }
+        _ = try invoke(macro, in: engine, values: [left, right])
+        engine.assign(alias.symbol, .alias(.control("fi")), global: false)
+        XCTAssertGreaterThan(try skip(engine), 2)
+        XCTAssertEqual(engine.point, alias.point)
+        XCTAssertTrue(engine.conditions.isEmpty)
     }
 
     func testAllEmptySubstitutionsCannotAnnotateTheCaller() throws {

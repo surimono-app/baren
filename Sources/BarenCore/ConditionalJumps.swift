@@ -1,7 +1,7 @@
 // Both literal ends of a validated replacement can be reused unconditionally.
 // A span crossing a marker also needs a per-call proof that each substituted
 // token is inert and every parameter occupies the same number of slots.
-// For a single control token this also requires the same live branch roles.
+// Each control in a substituted list also needs the same live branch roles.
 // The definition keeps its identity across copies, including \let aliases.
 final class ConditionalEdges {
     let prefix: Int
