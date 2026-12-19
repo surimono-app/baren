@@ -140,6 +140,61 @@ final class MathMarginPackageTests: XCTestCase {
         try check(#"A $1\mskip3mu plus4mu minus1mu 2$"#, offsets: [-81920, 2029714, 2700082])
     }
 
+    func testVariableDelimiterEdgesUseTheOuterGlyphsAndRespectNullBoxes() throws {
+        let codes = #"\lpcode\font40=315 \rpcode\font41=294 \lpcode\font91=345 \rpcode\font93=384"#
+        try check(#"$\left(12\right)$ A."#, offsets: [-206439, 48424, 376105, 703786, 2383324, 2828970],
+                  extraCodes: codes)
+        try check(#"A $\left(12\right)$"#, offsets: [-81920, 1911172, 2166035, 2493716, 2821397], extraCodes: codes)
+        try check(#"A $\left[12\right]$"#, offsets: [-81920, 2115791, 2297836, 2625517, 2953198], extraCodes: codes)
+        try check(#"A $\left.12\right)$"#, offsets: [-81920, 2166035, 2493716, 2821397], extraCodes: codes)
+        try check(#"$\left(12\right.$ A."#, offsets: [-206439, 48424, 376105, 2383324, 2828970], extraCodes: codes)
+        try check(#"$\left(\frac{1}{2}\right)$ A."#, offsets: [0, 379018, 379018, 718896, 2383324, 2828970],
+                  extraCodes: codes)
+        try check(#"A $\left(1+2\right)$ B."#, offsets: [-81920, 1110182, 1365045, 1838358, 2493716, 2821397, 0, 445646],
+                  extraCodes: codes)
+        try check(#"$\mathrm F_j^{-1}\big(\Phi\left(z_{ij}/ c_j \big) \right)$ A."#,
+                  offsets: [0, 427806, 837407, 427806, 1131410, 1431785, 2014325, 2314700, 2619475,
+                            2804895, 3081035, 3408716, 3692327, 3968467, 4268842, -81920, 363726], extraCodes: codes)
+    }
+
+    func testVariableDelimiterEdgesUseTheFinalScopeAndScriptStyle() throws {
+        let codes = #"\lpcode\font40=315 \rpcode\font41=294 \lpcode\smallroman40=261 \rpcode\smallroman41=341"#
+        try check(#"$\scriptstyle\left(12\right)$ A."#, offsets: [-136364, 68437, 329672, 590907, 2383324, 2828970],
+                  extraCodes: codes)
+        try check(#"A $1_{\left(12\right)}$"#, offsets: [-81920, 1769225, 2096906, 2301707, 2562942, 2824177],
+                  extraCodes: codes)
+        try check(#"$\left\{1\right\}$ A."#, offsets: [0, 327681, 655362, 2383324, 2828970], extraCodes: codes)
+        // The assignment in the inner group has ended before TeX builds
+        // the list. The original null delimiter width is again 1.2pt.
+        try check(#"$\left.\nulldelimiterspace=0pt 1\right)$ A."#, offsets: [78643, 406324, 2383324, 2828970],
+                  extraCodes: codes)
+        for text in [#"$\nulldelimiterspace=0pt\left.12\right)$ A."#,
+                     #"$\left(1\right)\nulldelimiterspace=0pt$ A."#] {
+            XCTAssertThrowsError(try check(text, offsets: [], extraCodes: codes)) {
+                XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+            }
+        }
+    }
+
+    func testFenceEdgesRequireKnownCodesAndUnalteredFamilies() {
+        func permits(_ parameters: MathParameters, left: Int = 0x028300) -> Bool {
+            let breaks = InlineMathBreaks(parameters: parameters)
+            breaks.appendNucleus(.delimited(MathDelimiterCode(left), [], MathDelimiterCode(0x029301)), style: .text)
+            return breaks.marginEdges != nil
+        }
+        let stock = MathParameters.standard
+        XCTAssertTrue(permits(stock))
+        XCTAssertFalse(permits(stock, left: 0x141300))
+        for index in [0, 2, 3] {
+            var changed = stock
+            changed.familyFaces[index] = "OML/cmm/m/it"
+            XCTAssertFalse(permits(changed))
+        }
+        var assigned = stock
+        assigned.localTextFontZero = FontInstance(name: "pplr8t", size: 655360)
+        XCTAssertFalse(permits(assigned))
+    }
+
     func testSpaceAfterAnAutomaticMathPenaltyKeepsBothExposedEdges() throws {
         try check(#"A $1=\;2$"#, offsets: [-81920, 1034210, 1638046, 2700082])
         try check(#"$1+\;2$ A."#, offsets: [-78643, 431334, 1397056, 2383324, 2828970])
