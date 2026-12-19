@@ -1294,8 +1294,8 @@
     },
     {
       "path": "Sources/BarenCore/ConditionalJumps.swift",
-      "bytes": 7685,
-      "sha256": "2f61e2d5c05a627e3f0bab10ce4386994d24e0d172870b6bce6ac9a4b64e97fd",
+      "bytes": 7679,
+      "sha256": "f32ae2d9c05e26b093b84d53cc91a817d6c4f62be65fd9aa38cc71294f8867e8",
       "mode": "100644"
     },
     {
@@ -1438,8 +1438,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 127663,
-      "sha256": "b037654c647c48281fbd8c4d4ef1c1c094a671fd9a4c2ca94853e2fefa862180",
+      "bytes": 127615,
+      "sha256": "c1c9ca50f1ae040942ae72626ee9eafc1bb207dcc818696fd748e75d846a6056",
       "mode": "100644"
     },
     {
@@ -2518,8 +2518,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 26868,
-      "sha256": "9d1ab9281f8f901b456bff5e029c93e181be369a73f30a8266efcf642f56f903",
+      "bytes": 27204,
+      "sha256": "eab6ed6e9a5d8dd7f1a6774031740d1aaade371fb064ff9d97eda65d388a342b",
       "mode": "100644"
     },
     {
@@ -8260,8 +8260,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PrimitiveAlignmentPrefixTests.swift",
-      "bytes": 11383,
-      "sha256": "872f56d5f95e91e2bb4efb77f1d027ea55e217c6f3916af19517a548863512de",
+      "bytes": 13701,
+      "sha256": "50bc831df7d70881c204681f285be1c5bf55926a35601bd6e291d44d028593b7",
       "mode": "100644"
     },
     {

@@ -9,6 +9,54 @@ final class PrimitiveAlignmentPrefixTests: XCTestCase {
             fontProfile: .computerModern)
     }
 
+    // The pinned LaTeX format gives the same cell widths when the
+    // condition or delimiter is scanned again in a nested expansion.
+    func testNestedExpansionsResumeAtTheRightColumnAndRow() throws {
+        for definition in [
+            #"\def\A#1{\iffalse{hi}ABC\else#1\fi}"#,
+            #"\def\A#1{\iftrue#1\else\iftrue#1\else{ABC}\fi\fi}"#,
+            #"\def\AA#1#2{#2}\def\A#1{\AA{a{b}c}{#1}}"#,
+            #"\def\AA#1,#2\STOP{#2}\def\A#1{\AA aaaa{bcd},#1\STOP}"#,
+            #"\def\ABCDEFGHIJK#1{#1}\def\A#1{\csname ABCDEFGHIJK\endcsname{#1}}"#,
+        ] {
+            let result = try compile(definition + #"""
+            \def\Pre{\edef\B{\A{C}}\B}\def\Post{\edef\B{\A{D}}\B}
+            \baselineskip=12pt\setbox0=\vbox{\halign{\Pre#\Post&#\cr
+              \edef\B{\A{A}}\B&B\cr\edef\B{\A{A}}\B&C\cr}}
+            """#)
+            XCTAssertEqual(result.document.messages, ["DIM=1938776/1234260/0"], definition)
+            XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "CADBCADC", definition)
+        }
+    }
+
+    func testInnerAlignmentReadsCannotHideTheOuterTerminator() throws {
+        let result = try compile(#"""
+        \def\A#1{\iffalse{hi}ABC\else#1\fi}
+        \baselineskip=12pt\setbox0=\vbox{\halign{#&#\cr
+          \vbox{\halign{#&#\cr\A{A}&D\cr}}&B\cr
+          \vbox{\halign{#&#\cr\A{A}&D\cr}}&C\cr}}
+        """#)
+        XCTAssertEqual(result.document.messages, ["DIM=1465460/1234260/0"])
+        XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "ADBADC")
+    }
+
+    func testExpansionInMessageDoesNotModifyTheOuterCell() throws {
+        let result = try compile(#"""
+        \def\A#1{\iftrue#1\else\iftrue#1\else{ABC}\fi\fi}
+        \setbox0=\vbox{\halign{#&#\cr \typeout{TRACE=\A{X}\A{Y}}\A{A}&B\cr}}
+        """#)
+        XCTAssertEqual(result.document.messages, ["TRACE=XY", "DIM=955736/447828/0"])
+        XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "AB")
+    }
+
+    func testSuffixArgumentCannotReadThePrivateTemplateEnd() {
+        XCTAssertThrowsError(try compile(#"""
+        \def\G#1\stop{X}\setbox0=\vbox{\halign{#\G abcdefgh\cr A\cr}}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Forbidden alignment template end"))
+        }
+    }
+
     func testLookaheadPrefixMayOpenAnImplicitHorizontalBox() throws {
         let result = try compile(#"\def\Start{\hbox\bgroup}\def\Peek{\futurelet\Next\Start}\setbox0=\vbox{\halign{\Peek#\egroup\cr A\cr}}"#)
         XCTAssertEqual(result.document.messages, ["DIM=491521/447828/0"])

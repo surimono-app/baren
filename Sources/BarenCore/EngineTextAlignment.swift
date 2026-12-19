@@ -65,6 +65,13 @@ extension EngineJob {
         groups.reduce(0) { $0 + ([.mathShift, .mathLeft, .semiSimple].contains($1.kind) ? 0 : 1) }
     }
 
+    // A nested input stream cannot switch a template on the suspended
+    // stream or change its brace depth. Recheck at each frame boundary.
+    var alignmentAllowsBatchRead: Bool {
+        guard let entry = primitiveAlignmentEntry else { return true }
+        return !entry.active || inputContext.streamDepth != entry.stream
+    }
+
     func switchAlignmentTemplate(_ token: inout TeXToken, entry: PrimitiveAlignmentEntry, startingArgument: Bool = false) throws -> Bool {
         guard !token.alignmentEnd, entry.active, inputContext.streamDepth == entry.stream else { return false }
         if !entry.replaysTerminator {
