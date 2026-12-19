@@ -43,4 +43,61 @@ final class PackedTokenTests: XCTestCase {
         """#)
         XCTAssertEqual(doc.messages, ["inner-12", "in-yes/11", "again-12", "out-12"])
     }
+
+    func testConditionalInputRunsHooksAndRestoresNestedFileContexts() throws {
+        let files = [
+            "comb.cfg": #"""
+                \typeout{comb-\CurrentFile}
+                \InputIfFileExists{part.cfg}{}{\bad}
+                \typeout{resume-\CurrentFile}
+                """#,
+            "part.cfg": #"\typeout{part-\CurrentFile-\value}\def\value{included}\hbox{Z}"#
+        ]
+        let doc = try compile(#"""
+        \baselineskip=12pt
+        \def\value{outside}
+        \AddToHook{file/part.cfg/before}{\typeout{before-\CurrentFile}}
+        \AddToHook{file/part.cfg/after}{\typeout{after-\CurrentFile}}
+        \let\readif\InputIfFileExists
+        \setbox8=\vbox{
+          \readif{comb.cfg}{\typeout{yes-\CurrentFile}}{\bad}
+          \hbox{\value}}
+        \typeout{restored-\value}
+        \typeout{D\number\wd8/\number\ht8/\number\dp8}
+        \noindent\box8\par
+        """#, files: files)
+        XCTAssertEqual(doc.messages, [
+            "yes-comb.cfg", "comb-comb.cfg", "before-part.cfg", "part-part.cfg-outside",
+            "after-part.cfg", "resume-comb.cfg", "restored-outside", "D2402992/1234260/0"
+        ])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "Zincluded")
+    }
+
+    func testEndInputFinishesTheCurrentLineBeforeTheFileHook() throws {
+        let doc = try compile(#"""
+        \AddToHook{file/part.cfg/after}{\typeout{done-\CurrentFile}}
+        \setbox0=\vbox{\InputIfFileExists{part.cfg}{}{\bad}\hbox{R}}
+        \box0
+        """#, files: ["part.cfg": #"""
+        \hbox{Z}\endinput\hbox{Q}
+        \bad
+        """#])
+        XCTAssertEqual(doc.messages, ["done-part.cfg"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ZQR")
+    }
+
+    func testPackedFileProbesKeepTheirBranchesInsideTheBox() throws {
+        let doc = try compile(#"""
+        \setbox8=\vtop{
+          \IfFileExists{part.cfg}{\hbox{Y}}{\bad}
+          \InputIfFileExists{missing.cfg}{\bad}{\hbox{N}}
+          \IfFileExists{missing.cfg}{\bad}{\hbox{M}}}
+        \noindent\copy8\box8\par
+        """#, files: ["part.cfg": #"\bad"#])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "YNMYNM")
+        XCTAssertThrowsError(try compile(#"\setbox0=\vbox{\InputIfFileExists{part.cfg}{}{}}\box0"#,
+                                         files: ["part.cfg": #"\bad"#])) { error in
+            XCTAssertTrue(String(describing: error).contains(#"\bad"#), "\(error)")
+        }
+    }
 }
