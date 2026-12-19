@@ -174,6 +174,55 @@ final class FontExpansionParameterTests: XCTestCase {
         XCTAssertEqual(runs.map { $0.xSP - first.xSP }, [0, 481_691, 963_382, 1_445_073])
     }
 
+    func testRulesBlockProtrusionWithoutExpandingOrPaintingZeroWidthInk() throws {
+        // pdfTeX 1.40.26 DVI, fixed zero-width strut on the left or a
+        // vertical rule of running height on the right. Both edges matter.
+        let setup = #"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \efcode\F65=1000\pdfadjustspacing=2 \pdfprotrudechars=2
+        \lpcode\F65=40\rpcode\F65=60
+        \hsize=1134798sp \baselineskip=12pt \parindent=0pt \spaceskip=3pt plus 4000sp minus 4000sp
+        \tolerance=10000 \pretolerance=100 \parfillskip=0pt\relax\noindent
+        """#
+        for mode in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (body, rate, distance, dy) in [
+                (#"\rule{0pt}{8pt}A A"#, 994, Int64(685_548), Int64(0)),
+                (#"\vrule width0pt A A"#, 994, 685_548, 0),
+                (#" A A\vrule width0pt height5pt"#, 981, 678_830, 0),
+                (#"\rule{0pt}{8pt}A A\vrule width0pt height4pt depth1pt"#, 1020, -26_214, 786_432)
+            ] {
+                let doc = try compile(setup + body + #"\par\bye"#, mode)
+                let page = try XCTUnwrap(doc.pages.first)
+                XCTAssertTrue(page.rules.isEmpty)
+                XCTAssertEqual(page.runs.map(\.text), ["A", "A"], body)
+                let expected: [Int64?] = [Int64(rate), Int64(rate)]
+                XCTAssertEqual(page.runs.map(\.horizontalPermille), expected, body)
+                let a = try XCTUnwrap(page.runs.first), b = try XCTUnwrap(page.runs.last)
+                XCTAssertEqual(b.xSP - a.xSP, distance, body)
+                XCTAssertEqual(b.ySP - a.ySP, dy, body)
+            }
+        }
+    }
+
+    func testVisibleRuleFollowsTheExpandedGlyphBeforeIt() throws {
+        let doc = try compile(#"""
+        \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+        \efcode\F65=1000\pdfadjustspacing=2 \pdfprotrudechars=2
+        \lpcode\F65=40\rpcode\F65=60
+        \hsize=1200334sp \parindent=0pt \spaceskip=3pt plus 4000sp minus 4000sp
+        \tolerance=10000 \pretolerance=100 \parfillskip=0pt
+        \noindent A\rule{1pt}{5pt} A\par\bye
+        """#, .dvi)
+        let page = try XCTUnwrap(doc.pages.first)
+        let first = try XCTUnwrap(page.runs.first), rule = try XCTUnwrap(page.rules.first)
+        XCTAssertEqual(page.runs.map(\.horizontalPermille), [1020, 1020])
+        XCTAssertEqual(page.runs.map { $0.xSP - first.xSP }, [0, 764_519])
+        XCTAssertEqual(rule.xSP - first.xSP, 501_351)
+        XCTAssertEqual(rule.ySP - first.ySP, -327_680)
+        XCTAssertEqual(rule.widthSP, 65_536)
+        XCTAssertEqual(rule.heightSP, 327_680)
+    }
+
     func testAdditionalHyphenationCannotReuseUnsplitCapacities() throws {
         XCTAssertThrowsError(try compile(#"""
         \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
