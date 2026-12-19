@@ -175,11 +175,11 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
-    func testECRomanQueueDoesNotAcceptAlteredSeriesRulesOrUnverifiedBold() throws {
+    func testECRomanQueueDoesNotAcceptAlteredSeriesRulesOrMissingFaces() throws {
         for (change, expected) in [
             (#"\expandafter\def\csname series@m@m\endcsname{{bx}{}}\mdseries"#, "changed deferred series rule"),
-            (#"\bfseries"#, "altered deferred series merge continuation"),
-            (#"\itshape"#, "altered deferred series merge continuation"),
+            (#"\bfseries"#, "Deferred NFSS series fallback"),
+            (#"\itshape"#, "Deferred NFSS series fallback"),
             (#"\expandafter\def\csname T1/cmr/m/n\endcsname{<->ecrm1000}\mdseries"#, "pickup context or declaration")
         ] {
             let source = #"""
@@ -194,6 +194,73 @@ final class NFSSPickupTests: XCTestCase {
             for profile in [BarenEngineProfile.dvi, .pdfTeX] {
                 XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
                     XCTAssertTrue(String(describing: $0).contains(expected), "\(change): \($0)")
+                }
+            }
+        }
+    }
+
+    private let ecBoldAndItalic = #"""
+    \DeclareFontShape{T1}{cmr}{bx}{n}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecbx}{}
+    \DeclareFontShape{T1}{cmr}{m}{it}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecti}{}
+    \DeclareFontShape{T1}{cmr}{bx}{it}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecbi}{}
+    """#
+
+    func testECBodySeriesAndShapeUseTheSelectedDesignAndShareCacheHits() throws {
+        // Matching \pickup@font and \define@newfont traces from LaTeX.
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \#(ecBoldAndItalic)
+        \begin{document}
+        \#(timesPickupObserver)
+        \setbox2=\vbox{\fontsize{10.95}{20}\selectfont
+           \bfseries\itshape\mdseries\bfseries
+           \typeout{EC:shape=\f@series/\f@shape/\f@size}\noindent A\par}
+        \box2
+        {\fontsize{10.95}{20}\fontshape{it}\fontseries{bx}\selectfont
+         \noindent B\upshape C\mdseries D\par}
+        \typeout{EC:end=\the\loads/\fontname\font}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \noindent E\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=1/ecrm1000/ecrm1095", "TP:pickup=2/ecrm1095/ecbx1095",
+                "TP:pickup=3/ecbx1095/ecbi1095", "TP:pickup=4/ecbi1095/ecti1095",
+                "TP:pickup=4/ecti1095/ecbi1095", "TP:pickup=4/ecrm1000/ecbi1095",
+                "TP:pickup=4/ecbi1095/ecbx1095", "TP:pickup=4/ecbx1095/ecrm1095"
+            ])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("EC:") }, [
+                "EC:shape=bx/it/10.95", "EC:end=4/ecrm1000"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont),
+                           ["ecbi1095", "ecbi1095", "ecbx1095", "ecrm1095", "ecrm1000"])
+        }
+    }
+
+    func testECBodyRejectsWrongMetricsAndUnverifiedBoldSlantedShape() throws {
+        for (name, request, expected) in [
+            ("ecbx", #"\bfseries"#, "EC bold pickup"),
+            ("ecti", #"\itshape"#, "EC italic pickup"),
+            ("ecbi", #"\fontseries{bx}\fontshape{it}\selectfont"#, "EC bold italic pickup"),
+            ("ecbl", #"\bfseries\slshape"#, "altered deferred series merge continuation")
+        ] {
+            let shapes = name == "ecbl" ? ecBoldAndItalic : ecBoldAndItalic.replacingOccurrences(
+                of: "genb*" + name, with: "genb*ecrm")
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(ecRoman)
+            \#(shapes)
+            \DeclareFontShape{T1}{cmr}{bx}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*ecbl}{}
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(request) X
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                XCTAssertThrowsError(try compile(source, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains(expected), "\(name): \($0)")
                 }
             }
         }

@@ -14,6 +14,9 @@ struct NFSSBodyFontRequest {
         enum EC: String {
             case roman = "ecrm"
             case slanted = "ecsl"
+            case bold = "ecbx"
+            case italic = "ecti"
+            case boldItalic = "ecbi"
         }
         case ec(EC)
 
@@ -24,6 +27,9 @@ struct NFSSBodyFontRequest {
             case ["T1", "ppl", "m", "n"]: self = .palatino
             case ["T1", "cmr", "m", "n"]: self = .ec(.roman)
             case ["T1", "cmr", "m", "sl"]: self = .ec(.slanted)
+            case ["T1", "cmr", "bx", "n"]: self = .ec(.bold)
+            case ["T1", "cmr", "m", "it"]: self = .ec(.italic)
+            case ["T1", "cmr", "bx", "it"]: self = .ec(.boldItalic)
             default: return nil
             }
         }
@@ -48,6 +54,9 @@ struct NFSSBodyFontRequest {
             case .palatino: return "Palatino"
             case .ec(.roman): return "EC roman"
             case .ec(.slanted): return "EC slanted"
+            case .ec(.bold): return "EC bold"
+            case .ec(.italic): return "EC italic"
+            case .ec(.boldItalic): return "EC bold italic"
             }
         }
     }
@@ -236,7 +245,10 @@ extension EngineJob {
     private func canDeferBodyShape() throws -> Bool {
         guard try canDeferBodySeries(), try hasFiniteBodyFontFields() else { return false }
         if try textField("family") == "cmtt" { return true }
-        return try textField("family") == "cmr" && textField("series") == "m" &&
+        // hasFiniteBodyFontFields has already restricted T1/cmr to the
+        // declared faces. Both medium and bold can change shape.
+        return try textField("family") == "cmr" &&
+            (textField("encoding") == "T1" || textField("series") == "m") &&
             !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") && hasUnchangedBodyFontLoader()
     }
 
