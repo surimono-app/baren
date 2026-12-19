@@ -78,6 +78,51 @@ final class PDFImageTests: XCTestCase {
         XCTAssertThrowsError(try compile(entry + #"\pdfminorversion=4 "# + entry + text))
     }
 
+    func testFigureWithOnlyImageOrRulesRetainsUnexpandedLineGeometry() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        let figure = #"""
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        func render(expand: Int, protrude: Int, suffix: String = "") throws -> Data {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
+            \lpcode\F65=40\rpcode\F65=60
+            \pdfadjustspacing=\#(expand) \pdfprotrudechars=\#(protrude)
+            \pdfximage{tile.png}
+            \begin{figure}[ht]\centering
+              \rule{28mm}{2mm}\par
+              \parindent=0pt\indent\hbox{\pdfrefximage\pdflastximage}\par
+              \setbox0=\hbox{\pdfrefximage\pdflastximage}\wd0=0pt
+              \noindent\pdfsave\pdfsetmatrix{.5 0 0 .5}\box0\pdfrestore\kern96bp\#(suffix)\par
+            \end{figure}
+            \pdfadjustspacing=0 \pdfprotrudechars=0 \noindent A\par\end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": cls + "\n" + figure],
+                byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                engineProfile: .pdfTeX).document
+            XCTAssertEqual(doc.pages.count, 1)
+            XCTAssertEqual(doc.pages.first?.images?.count, 2)
+            XCTAssertEqual(doc.pages.first?.rules.filter { $0.widthSP == 5_221_103 }.count, 1)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return try encoder.encode(doc.pages)
+        }
+        let plain = try render(expand: 0, protrude: 0)
+        for (expansion, protrusion) in [(0, 2), (2, 0), (2, 2)] {
+            XCTAssertEqual(try render(expand: expansion, protrude: protrusion), plain)
+        }
+        XCTAssertThrowsError(try render(expand: 2, protrude: 2, suffix: " A")) { error in
+            XCTAssertTrue(String(describing: error).contains("Font expansion"), "\(error)")
+        }
+    }
+
     func testPendingBitmapUsesTheSideChosenAtPhysicalOutput() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}\makeatletter\@twosidetrue\makeatother

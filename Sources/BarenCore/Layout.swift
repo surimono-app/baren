@@ -5497,7 +5497,7 @@ struct ParagraphLayout {
         // An outer box reaches this painter as one object, not a new
         // paragraph. Its line margins have already been applied.
         if !flushingOuterVerticalBox, protrudes || expands,
-           !RomanParagraphMargins.onlyVerticalBoxes(words) {
+           !RomanParagraphMargins.onlyVerticalBoxes(words), !RomanParagraphMargins.onlyArtwork(words) {
             guard !beforeDisplay, !centered, measuredBoxDepth == 0,
                   enclosingLayouts.isEmpty || packedParagraph != nil, openFloat == nil, capturingColumnHeading == nil else {
                 if expands { throw BarenError("Font expansion in this paragraph context is unsupported") }
