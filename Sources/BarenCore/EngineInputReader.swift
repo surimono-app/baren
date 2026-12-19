@@ -41,11 +41,19 @@ extension EngineJob {
         frames.append(TeXFrame(reader, restoreAt: previous))
     }
 
-    // A raw read normally pops exhausted frames before fetching its token.
-    // Let bounded readers see the next frame's metadata first. Charge each
-    // return as usual and leave every observable completion on raw().
-    func returnEmptyTokenFrames() throws {
+    enum NextFrameScan { case any, literal, group }
+
+    // Expose a caller's metadata before any bulk read. When the caller
+    // starts with a nonliteral that needs an ordinary read anyway, let
+    // raw() return and read that token in a single checked operation.
+    func returnEmptyTokenFrames(for scan: NextFrameScan = .any) throws {
         while frames.last?.canFinishBeforeExpansion == true {
+            if scan != .any, frames.count > 1 {
+                let caller = frames[frames.count - 2]
+                if caller.hasReadyToken, caller.token(at: caller.cursor).indexableASCII == nil,
+                   scan != .group || (caller.balancedArguments[caller.cursor] == nil &&
+                                     (caller.cursor != 0 || caller.verifiedGroups == nil)) { return }
+            }
             try spend()
             frames.removeLast()
         }

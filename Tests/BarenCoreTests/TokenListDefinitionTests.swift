@@ -64,8 +64,8 @@ final class TokenListDefinitionTests: XCTestCase {
                 XCTAssertEqual(job.frames.last?.literalName, indexed ? text : nil)
                 let before = job.steps
                 XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(text))
-                // One name run, the exhausted list, then the caller's terminator.
-                XCTAssertEqual(job.steps - before, 3)
+                // One name run, then the direct return to the terminator.
+                XCTAssertEqual(job.steps - before, 2)
             }
         }
     }

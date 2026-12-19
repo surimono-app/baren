@@ -116,7 +116,7 @@ final class TokenRegisterAppendTests: XCTestCase {
 
     func testLongPrefixIsNotDispatchedAgain() throws {
         try checkLongPrefix(String(repeating: "x", count: 8_000), saving: 11)
-        try checkLongPrefix(String(repeating: "\\relax ", count: 8_000), saving: 8_003)
+        try checkLongPrefix(String(repeating: "\\relax ", count: 8_000), saving: 8_002)
     }
 
     private func checkLongPrefix(_ text: String, saving: Int) throws {
