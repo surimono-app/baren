@@ -23,6 +23,11 @@ def pdf_view(reader):
     catalog = reader.trailer['/Root']
     if '/PageMode' in catalog:
         result['pageMode'] = str(catalog['/PageMode'])[1:]
+    if '/Lang' in catalog:
+        result['language'] = str(catalog['/Lang'])
+    preferences = catalog.get('/ViewerPreferences')
+    if preferences is not None and '/DisplayDocTitle' in preferences.get_object():
+        result['displayDocTitle'] = preferences.get_object()['/DisplayDocTitle'].value
     action = catalog.get('/OpenAction')
     if action is not None:
         result['destination'] = {
@@ -133,7 +138,8 @@ class DocumentViewPDFTests(unittest.TestCase):
                 writer.add_blank_page(width=210, height=110)
             with raw.open('wb') as f:
                 writer.write(f)
-            view = {'pageMode': 'UseOutlines', 'destination': {'page': 2, 'kind': 'XYZ', 'parameters': [-10.25, 20.5, 1.25]}}
+            view = {'pageMode': 'UseOutlines', 'language': 'en-US', 'displayDocTitle': True,
+                    'destination': {'page': 2, 'kind': 'XYZ', 'parameters': [-10.25, 20.5, 1.25]}}
             report = {'pages': [{'width': 200 * 4 / 3, 'height': 100 * 4 / 3, 'links': []} for _ in range(2)],
                       'pdf_document_view': view}
             bridge.finalize_logical_pdf(raw, output, report)
@@ -142,8 +148,28 @@ class DocumentViewPDFTests(unittest.TestCase):
             self.assertTrue(all(tuple(page.mediabox) == (0, 0, 200, 100) for page in pdf.pages))
             self.assertEqual(report['pdf_document_view_applied'], view)
 
+    def test_language_and_title_preference_survive_serialization(self):
+        from pypdf import PdfReader, PdfWriter
+        from pypdf.generic import BooleanObject, DictionaryObject, NameObject
+        for language, display in [('en', True), ('ja-JP', False)]:
+            writer = PdfWriter()
+            writer.add_blank_page(200, 100)
+            writer._root_object[NameObject('/ViewerPreferences')] = DictionaryObject({
+                NameObject('/HideToolbar'): BooleanObject(True)})
+            view = {'language': language, 'displayDocTitle': display, 'pageMode': 'UseOutlines'}
+            self.assertEqual(bridge.apply_document_view(writer, view), view)
+            out = io.BytesIO()
+            writer.write(out)
+            root = PdfReader(out).trailer['/Root']
+            self.assertEqual(root['/Lang'], language)
+            self.assertEqual(root['/PageMode'], '/UseOutlines')
+            prefs = root['/ViewerPreferences']
+            self.assertIs(prefs['/DisplayDocTitle'].value, display)
+            self.assertIs(prefs['/HideToolbar'].value, True)
+
     def test_static_and_dynamic_metadata_have_identical_plans(self):
-        view = {'pageMode': 'UseThumbs', 'destination': {'page': 1, 'kind': 'FitH', 'parameters': [None]}}
+        view = {'pageMode': 'UseThumbs', 'language': 'ja', 'displayDocTitle': False,
+                'destination': {'page': 1, 'kind': 'FitH', 'parameters': [None]}}
         dynamic = '<script type="application/json" id="baren-document">' + json.dumps({'pages': [{}, {}], 'documentView': view}) + '</script>'
         static = '<script type="application/json" id="baren-document-view">' + json.dumps({'pageCount': 2, 'documentView': view}) + '</script>'
         self.assertEqual(bridge.document_view_plan(dynamic), view)
@@ -154,6 +180,8 @@ class DocumentViewPDFTests(unittest.TestCase):
 
     def test_malformed_metadata_and_unshipped_destinations_cannot_reach_pdf(self):
         values = [{}, [], {'pageMode': 'FullScreen'}, {'Action': {'S': 'JavaScript'}},
+                  {'language': None}, {'language': 'a'}, {'language': 'en_US'}, {'language': 'en)/X('},
+                  {'displayDocTitle': 0}, {'displayDocTitle': 'true'}, {'displayDocTitle': None},
                   {'destination': {'page': 3, 'kind': 'Fit', 'parameters': []}},
                   {'destination': {'page': True, 'kind': 'Fit', 'parameters': []}},
                   {'destination': {'page': 1, 'kind': 'FitH', 'parameters': [float('inf')]}},

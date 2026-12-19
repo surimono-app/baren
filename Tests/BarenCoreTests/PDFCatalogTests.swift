@@ -57,6 +57,42 @@ final class PDFCatalogTests: XCTestCase {
         XCTAssertThrowsError(try compile(action + resource + write))
     }
 
+    func testLanguageAndTitlePreferenceCombineWithOpenAction() throws {
+        let doc = try compile(#"""
+        \def\languagevalue{en-US}
+        \pdfcatalog{/PageMode/UseOutlines}
+        \pdfcatalog{/ViewerPreferences<</DisplayDocTitle true>>/Lang(\languagevalue)}
+          openaction goto page1{/FitH null}
+        """#)
+        let expected = DocumentView(pageMode: .useOutlines, destination: .init(page: 1, kind: .fitH, parameters: [nil]),
+                                    language: "en-US", displayDocTitle: true)
+        XCTAssertEqual(doc.documentView, expected)
+        XCTAssertEqual(try JSONDecoder().decode(DocumentView.self, from: JSONEncoder().encode(expected)), expected)
+        XCTAssertThrowsError(try doc.classicDVI()) { error in
+            XCTAssertTrue(String(describing: error).contains("viewer preferences"))
+        }
+        let language = try compile(#"\pdfcatalog{/Lang(ja)}"#)
+        XCTAssertEqual(language.documentView, DocumentView(language: "ja"))
+        XCTAssertThrowsError(try language.classicDVI())
+        let title = try compile(#"\pdfcatalog{/ViewerPreferences << /DisplayDocTitle false >>}"#)
+        XCTAssertEqual(title.documentView, DocumentView(displayDocTitle: false))
+        XCTAssertThrowsError(try title.classicDVI())
+        XCTAssertNil(PDFWords.read("/Lang(en)"))
+    }
+
+    func testUnsupportedCatalogLiteralsAndPreferencesAreRejected() {
+        for body in [
+            "/Lang()", "/Lang(a)", "/Lang(en-)", "/Lang(en_Us)", "/Lang(en US)", "/Lang(1e)",
+            "/Lang((en))", "/Lang(en)/Lang(fr)", "/Lang/English", "/Lang(en)/F 1", "/PageMode(UseNone)",
+            "/ViewerPreferences<</DisplayDocTitle 1>>", "/ViewerPreferences<</DisplayDocTitle True>>",
+            "/ViewerPreferences<</DisplayDocTitle true/HideToolbar false>>",
+            "/ViewerPreferences<</DisplayDocTitle false>>/ViewerPreferences<</DisplayDocTitle true>>"
+        ] {
+            XCTAssertThrowsError(try compile("\\pdfcatalog{" + body + "}"), body)
+        }
+        XCTAssertThrowsError(try compile(#"\pdfcatalog{/Lang(en)}\pdfcatalog{/Lang(ja)}"#))
+    }
+
     func testCatalogDoesNotAcceptUnrepresentedContent() {
         let act = #"\pdfcatalog{}openaction "#
         let view = #"\pdfcatalog{/PageMode/UseOutlines}"#
@@ -64,7 +100,7 @@ final class PDFCatalogTests: XCTestCase {
             view + view, view + #"\pdfcatalog{/PageMode/UseThumbs}"#,
             #"\pdfcatalog{/PageMode/FullScreen}"#, #"\pdfcatalog{/PageMode/UseNone /F 1}"#,
             #"\pdfcatalog{/PageMode UseNone}"#, #"\pdfcatalog{/PageMode/UseNone/}"#,
-            #"\pdfcatalog{/ViewerPreferences<<>>}"#, #"\pdfcatalog{/Lang(en)}"#,
+            #"\pdfcatalog{/ViewerPreferences<<>>}"#, #"\pdfcatalog{/Lang<656E>}"#,
             #"\protected\def\emptyvalue{}\pdfcatalog{\emptyvalue}"#,
             act + "goto page1{/Fit}" + act + "goto page1{/Fit}",
             act + "goto page0{/Fit}", act + "goto page2{/Fit}", act + "goto page65536{/Fit}",

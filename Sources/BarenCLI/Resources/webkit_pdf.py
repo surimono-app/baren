@@ -159,7 +159,7 @@ def document_view_number(value):
 
 def validate_document_view(value, page_count):
     """Validate finite DOCVIEW data before touching a PDF or initializing GTK."""
-    if not isinstance(value, dict) or not value or set(value) - {'pageMode', 'destination'}:
+    if not isinstance(value, dict) or not value or set(value) - {'pageMode', 'destination', 'language', 'displayDocTitle'}:
         raise ValueError('Invalid PDF document view')
     result = {}
     if 'pageMode' in value:
@@ -167,6 +167,15 @@ def validate_document_view(value, page_count):
         if mode not in ('UseNone', 'UseOutlines', 'UseThumbs'):
             raise ValueError('Unsupported PDF document PageMode')
         result['pageMode'] = mode
+    if 'language' in value:
+        language = value['language']
+        if not isinstance(language, str) or not re.fullmatch(r'[A-Za-z]{2,3}(?:-[A-Za-z]{2})?', language):
+            raise ValueError('Unsupported PDF catalog language')
+        result['language'] = language
+    if 'displayDocTitle' in value:
+        if not isinstance(value['displayDocTitle'], bool):
+            raise ValueError('Invalid PDF title preference')
+        result['displayDocTitle'] = value['displayDocTitle']
     if 'destination' in value:
         dest = value['destination']
         if not isinstance(dest, dict) or set(dest) != {'page', 'kind', 'parameters'}:
@@ -202,7 +211,8 @@ def document_view_plan(html):
 
 
 def apply_document_view(writer, value):
-    from pypdf.generic import ArrayObject, FloatObject, NameObject, NullObject
+    from pypdf.generic import (ArrayObject, BooleanObject, DictionaryObject, FloatObject,
+                               NameObject, NullObject, TextStringObject)
     from decimal import Decimal
     class ViewNumber(FloatObject):
         # Retain the accepted decimal operands without changing the writer
@@ -212,6 +222,13 @@ def apply_document_view(writer, value):
     view = validate_document_view(value, len(writer.pages))
     if 'pageMode' in view:
         writer._root_object[NameObject('/PageMode')] = NameObject('/' + view['pageMode'])
+    if 'language' in view:
+        writer._root_object[NameObject('/Lang')] = TextStringObject(view['language'])
+    if 'displayDocTitle' in view:
+        preferences = writer._root_object.get('/ViewerPreferences')
+        preferences = DictionaryObject() if preferences is None else preferences.get_object()
+        preferences[NameObject('/DisplayDocTitle')] = BooleanObject(view['displayDocTitle'])
+        writer._root_object[NameObject('/ViewerPreferences')] = preferences
     if 'destination' in view:
         dest = view['destination']
         writer._root_object[NameObject('/OpenAction')] = ArrayObject([

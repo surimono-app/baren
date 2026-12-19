@@ -3,7 +3,7 @@
 // Reject strings, comments, escapes and binary data instead of reinterpreting
 // them as resource names or drawing commands.
 enum PDFWords {
-    static func read(_ text: String) -> [String]? {
+    static func read(_ text: String, catalogStrings: Bool = false) -> [String]? {
         guard text.utf8.count <= 65_536 else { return nil }
         let bytes = Array(text.utf8)
         var result: [String] = [], i = 0
@@ -13,6 +13,10 @@ enum PDFWords {
             i += 1
             switch byte {
             case 9, 10, 12, 13, 32: continue
+            case 40 where catalogStrings: // Only a simple literal for /Lang, no escapes or nesting.
+                while i < bytes.count, isWordByte(bytes[i]) { i += 1 }
+                guard i < bytes.count, bytes[i] == 41 else { return nil }
+                i += 1
             case 91, 93: break // [ ]
             case 60, 62: // << >>
                 guard i < bytes.count, bytes[i] == byte else { return nil }
