@@ -6,6 +6,9 @@
 // Bucket positions and iteration order are local to this process.
 struct TeXDefinitions {
     var pickupProbe: MathPickupProbe?
+    // This table and its saved copies may share a checked set. A write
+    // invalidates only the copy being changed, even for a global assignment.
+    var checkedPickupInputs: MathPickupInputs?
     private static let bucketCount = 128
     private var buckets = Array(repeating: [TeXSymbol: TeXMeaning](), count: bucketCount)
 
@@ -20,6 +23,7 @@ struct TeXDefinitions {
         }
         set {
             pickupProbe?.write(key)
+            if checkedPickupInputs?.symbols.contains(key) == true { checkedPickupInputs = nil }
             buckets[Self.bucket(key)][key] = newValue
         }
     }
@@ -27,11 +31,13 @@ struct TeXDefinitions {
     @discardableResult
     mutating func removeValue(forKey key: TeXSymbol) -> TeXMeaning? {
         pickupProbe?.reject()
+        checkedPickupInputs = nil
         return buckets[Self.bucket(key)].removeValue(forKey: key)
     }
 
     mutating func fillMissing(from defaults: TeXDefinitions) {
         pickupProbe?.reject()
+        checkedPickupInputs = nil
         for i in buckets.indices where !defaults.buckets[i].isEmpty {
             if buckets[i].isEmpty {
                 buckets[i] = defaults.buckets[i]

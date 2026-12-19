@@ -80,13 +80,32 @@ final class MathPickupProbe {
     }
 }
 
+// Consecutive selectors usually inspect the same definitions. Share the
+// checked meanings only when the complete set of keys and values matches.
+// The table invalidates the check on any change to one of those keys.
+final class MathPickupInputs {
+    let symbols: Set<TeXSymbol>
+    let values: [(TeXSymbol, TeXMeaning?)]
+
+    init(_ values: [(TeXSymbol, TeXMeaning?)]) {
+        self.values = values
+        self.symbols = Set(values.map { $0.0 })
+    }
+
+    func matches(_ definitions: TeXDefinitions) -> Bool {
+        definitions.checkedPickupInputs === self ||
+            values.allSatisfy { MathPickupProof.same($1, definitions[$0], for: $0) }
+    }
+}
+
 struct MathPickupProof {
     let inMath: Bool
     let outer: Bool
     let expansionDepth: Int
     let conditionDepth: Int
     let boundaries: Int
-    let inputs: [(TeXSymbol, TeXMeaning?)]
+    let common: MathPickupInputs
+    private let other: [(TeXSymbol, TeXMeaning?)]
 
     init?(_ probe: MathPickupProbe, job: EngineJob, boundaries: Int) {
         guard probe.started, probe.closed, !probe.rejected else { return nil }
@@ -101,19 +120,32 @@ struct MathPickupProof {
             }
             values.append((key, value))
         }
-        self.inputs = values
+        // A partition for reuse, never an exemption. Font selectors,
+        // family aliases and the live font name vary between calls.
+        let split = values.partition { symbol, _ in
+            guard case .control(let name) = symbol else { return true }
+            return name == "font@name" || name.contains("/") || name.hasSuffix("@alias")
+        }
+        let keys = values[..<split]
+        if let recent = job.lastPickupInputs, recent.symbols.count == keys.count,
+           keys.allSatisfy({ recent.symbols.contains($0.0) }), recent.matches(job.state.definitions) {
+            common = recent
+        } else {
+            common = MathPickupInputs(Array(keys))
+        }
+        other = Array(values[split...])
         self.inMath = job.inMathMode
         self.outer = job.hasDefinedOuterMacro
         self.expansionDepth = job.expansionDepth
         self.conditionDepth = probe.conditionDepth
         self.boundaries = boundaries
-        guard matches(job) else { return nil }
+        guard checksNeeded(job) != nil else { return nil }
     }
 
     // A new macro body or parameter layout invalidates the proof. Compare
     // shared immutable arrays without materializing a replacement or relying
     // on a hash. The one-token font@name is freshly defined at every call.
-    private func same(_ old: TeXMeaning?, _ current: TeXMeaning?, for key: TeXSymbol) -> Bool {
+    fileprivate static func same(_ old: TeXMeaning?, _ current: TeXMeaning?, for key: TeXSymbol) -> Bool {
         switch (old, current) {
         case (nil, nil), (.undefined?, .undefined?): return true
         case let (.alias(a)?, .alias(b)?): return a == b
@@ -146,10 +178,13 @@ struct MathPickupProof {
         })
     }
 
-    func matches(_ job: EngineJob) -> Bool {
+    func checksNeeded(_ job: EngineJob) -> Int? {
+        let definitions = job.state.definitions
         guard job.inMathMode == inMath, job.hasDefinedOuterMacro == outer,
-              job.expansionDepth <= expansionDepth, job.conditions.count <= conditionDepth else { return false }
-        return inputs.allSatisfy { same($1, job.state.definitions[$0], for: $0) }
+              job.expansionDepth <= expansionDepth, job.conditions.count <= conditionDepth,
+              other.allSatisfy({ Self.same($1, definitions[$0], for: $0) }),
+              common.matches(definitions) else { return nil }
+        return other.count + (definitions.checkedPickupInputs === common ? 0 : common.values.count)
     }
 }
 
@@ -175,6 +210,7 @@ extension EngineJob {
               events[start...].allSatisfy({ if case .textBoundary = $0 { return true }; return false }),
               pickupProofs.count < 64 || pickupProofs[selector.symbol] != nil,
               let proof = MathPickupProof(probe, job: self, boundaries: events.count - start) else { return }
+        lastPickupInputs = proof.common
         pickupProofs[selector.symbol] = proof
     }
 
@@ -193,6 +229,15 @@ extension EngineJob {
             }
         }
         return try body()
+    }
+}
+
+extension TeXState {
+    mutating func rememberCheckedPickup(_ inputs: MathPickupInputs) {
+        guard definitions.checkedPickupInputs !== inputs else { return }
+        let stamp = branchMeanings
+        definitions.checkedPickupInputs = inputs
+        branchMeanings = stamp
     }
 }
 
