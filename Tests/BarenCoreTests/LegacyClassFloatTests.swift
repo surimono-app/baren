@@ -40,6 +40,47 @@ final class LegacyClassFloatTests: XCTestCase {
         }
     }
 
+    func testDeferredHereWarningWithAMSTextChoiceGuard() throws {
+        let setup = #"""
+        \newif\iffirstchoice@ \let\m@gobble\@empty
+        \expandafter\let\csname m@gobble4\endcsname\@gobblefour
+        \toks@{\csname m@gobble\iffirstchoice@\else 4\fi\endcsname\protect}
+        \edef\GenericWarning{\the\toks@\expandafter\noexpand\csname GenericWarning \endcsname}
+        """#
+        let body = #"""
+        \noindent A\par\global\@colroom=1pt\global\@topnum=0\relax
+        \begin{figure}[!h]\noindent F\end{figure}
+        \noindent B
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let regular = try compile(body, engine: engine).messages.filter { $0.contains("float specifier") }
+            XCTAssertEqual(regular, ["LaTeX Warning: `!h' float specifier changed to `!ht'"])
+            for enabled in [true, false] {
+                let choice = enabled ? #"\firstchoice@true"# : #"\firstchoice@false"#
+                let doc = try compile(setup + choice + body, engine: engine)
+                XCTAssertEqual(doc.messages.filter { $0.contains("float specifier") }, enabled ? regular : [])
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined().filter { $0 == "F" }, "F")
+            }
+        }
+        let local = try compile(setup + #"""
+        \firstchoice@true
+        \noindent A\par\global\@colroom=1pt\global\@topnum=0\relax
+        {\firstchoice@false\begin{figure}[!h]\noindent F\end{figure}}
+        \iffirstchoice@\typeout{PFX:restored}\fi\noindent B
+        """#)
+        XCTAssertFalse(local.messages.contains { $0.contains("float specifier") })
+        XCTAssertTrue(local.messages.contains("PFX:restored"))
+        let worker = #"\expandafter\def\csname GenericWarning \endcsname#1#2{}"#
+        XCTAssertThrowsError(try compile(worker + body)) {
+            XCTAssertTrue(String(describing: $0).contains("Changed GenericWarning"), "\($0)")
+        }
+        for change in [#"\def\m@gobble{bad}"#, worker] {
+            XCTAssertThrowsError(try compile(setup + #"\firstchoice@true"# + change + body)) {
+                XCTAssertTrue(String(describing: $0).contains("Changed GenericWarning"), "\($0)")
+            }
+        }
+    }
+
     func testNativeDeferralDoesNotSkipAChangedPlacementHelper() throws {
         for (placement, name) in [("h", "@resethfps"), ("t", "@resethfps"),
                                   ("h", "@latex@warning@no@line"), ("!h", "@latex@warning"),
