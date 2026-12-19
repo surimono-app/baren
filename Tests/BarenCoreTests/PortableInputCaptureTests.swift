@@ -8,7 +8,7 @@ final class PortableInputCaptureTests: XCTestCase {
         let packet = try JSONDecoder().decode(PortableProject.self, from: encoded)
         return try Baren.compileProject(entry: packet.entry, files: packet.files, byteFiles: packet.byteFiles ?? [:],
             origins: packet.origins, distributionFiles: packet.distributionFiles ?? [],
-            fileTimes: packet.fileTimes ?? [:], stockTimesMetric: packet.stockTimesMetric,
+            fileTimes: packet.fileTimes ?? [:], stockTimesMetric: packet.stockTimesMetric, stockT1Metrics: packet.stockT1Metrics ?? [:],
             maxPasses: packet.maxPasses ?? 5, fontProfile: packet.fontProfile ?? .bundled,
             engineProfile: packet.engineProfile ?? .standard, readerLayout: packet.readerLayout,
             generateBibliography: packet.generateBibliography ?? false, generateIndex: packet.generateIndex ?? false,
@@ -85,6 +85,49 @@ final class PortableInputCaptureTests: XCTestCase {
         }
     }
 
+    func testNamedDistributionMetricsDoNotBecomeTeXInputOrAliasTheLegacyField() throws {
+        var first = PortableInputCapture(), second = PortableInputCapture()
+        first.stockMetrics["ptmr8t"] = Data([0])
+        XCTAssertNil(first.project(entry: "main.tex").stockT1Metrics)
+        first.stockMetrics["pplr8t"] = Data([1])
+        second.stockMetrics["ecrm1095"] = Data([2])
+        try first.merge(second)
+        let packet = try JSONDecoder().decode(PortableProject.self, from: JSONEncoder().encode(first.project(entry: "main.tex")))
+        XCTAssertEqual(packet.stockTimesMetric, Data([0]))
+        XCTAssertEqual(packet.stockT1Metrics, ["pplr8t": Data([1]), "ecrm1095": Data([2])])
+        let inputs = try ProjectInputs(files: [:], stockTimesMetric: packet.stockTimesMetric,
+                                       stockT1Metrics: try XCTUnwrap(packet.stockT1Metrics))
+        let observations = InputDependencies()
+        let observed = ProjectInputs.recording(inputs, observations)
+        for (name, data) in first.stockMetrics {
+            let resolved = try XCTUnwrap(observed.distributionStockMetric(name))
+            XCTAssertEqual(resolved.file.originalBytes, data)
+            XCTAssertTrue(resolved.isDistribution)
+            XCTAssertNil(try observed.readIfPresent(name + ".tfm"))
+            XCTAssertNil(try observed.readIfPresent(resolved.path))
+        }
+        XCTAssertNil(try observed.distributionStockMetric("ptmrc8t"))
+        XCTAssertEqual(observations.stockMetrics.count, 4)
+        XCTAssertTrue(observations.cacheable)
+        let later = try ProjectInputs(files: [:], stockT1Metrics: ["ptmrc8t": Data([3])])
+        _ = try ProjectInputs.recording(later, observations).distributionStockMetric("ptmrc8t")
+        XCTAssertFalse(observations.cacheable)
+    }
+
+    func testNamedT1MetricsUseKnownPhysicalNamesAndShareTheInputLimit() throws {
+        for name in ["ptmr8t", "../ptmrc8t", "ecrm1095.tfm", "ecrm1100", ""] {
+            XCTAssertThrowsError(try ProjectInputs(files: [:], stockT1Metrics: [name: Data()]))
+        }
+        XCTAssertThrowsError(try ProjectInputs(files: [:]).distributionStockMetric("../pplr8t"))
+        let full = Data(repeating: 0, count: ProjectInputs.fileLimit)
+        XCTAssertThrowsError(try ProjectInputs(files: [:], stockT1Metrics: ["ptmrc8t": full + Data([0])]))
+        let inputs = Dictionary(uniqueKeysWithValues: (0..<6).map { ("image\($0)", full) })
+        XCTAssertNoThrow(try ProjectInputs(files: [:], byteFiles: inputs, stockTimesMetric: full,
+                                           stockT1Metrics: ["ecrm1095": full]))
+        XCTAssertThrowsError(try ProjectInputs(files: [:], byteFiles: inputs, stockTimesMetric: full,
+                                               stockT1Metrics: ["ecrm1095": full, "pplr8t": Data([1])]))
+    }
+
     func testMergedPassesCountEachPathOnceAndIncludeTheStockMetric() throws {
         var all = PortableInputCapture(), pass = PortableInputCapture()
         let bytes = Data(repeating: 1, count: ProjectInputs.fileLimit)
@@ -95,7 +138,7 @@ final class PortableInputCaptureTests: XCTestCase {
         try all.merge(pass)
         try all.merge(pass)
         var metric = PortableInputCapture()
-        metric.stockTimesMetric = Data([42])
+        metric.stockMetrics["ptmr8t"] = Data([42])
         XCTAssertThrowsError(try all.merge(metric))
         var paths = PortableInputCapture(), extra = PortableInputCapture()
         for i in 0..<256 {

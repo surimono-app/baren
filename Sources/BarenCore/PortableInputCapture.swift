@@ -9,7 +9,7 @@ import Foundation
 struct PortableInputCapture {
     private(set) var files: [String: ResolvedInput] = [:]
     private var fileTimes: [String: BarenFileTime] = [:]
-    var stockTimesMetric: Data?
+    var stockMetrics: [String: Data] = [:]
 
     mutating func record(_ input: ResolvedInput, as path: String) {
         files[path] = input
@@ -28,9 +28,10 @@ struct PortableInputCapture {
         for (name, time) in pass.fileTimes { try observe(time, for: name) }
         // Replace bytes, origin and search scope together on a new pass.
         files.merge(pass.files) { _, new in new }
-        if let metric = pass.stockTimesMetric { stockTimesMetric = metric }
+        stockMetrics.merge(pass.stockMetrics) { _, new in new }
+        let metricBytes = stockMetrics.values.reduce(0) { $0 + $1.count }
         guard files.count <= ProjectInputs.fileCountLimit,
-              files.values.reduce(stockTimesMetric?.count ?? 0, { $0 + $1.file.byteCount }) <= ProjectInputs.jobLimit else {
+              files.values.reduce(metricBytes, { $0 + $1.file.byteCount }) <= ProjectInputs.jobLimit else {
             throw BarenError("Portable project exceeds the virtual project limit")
         }
     }
@@ -46,9 +47,12 @@ struct PortableInputCapture {
             origins[path] = input.origin
             if input.isDistribution { distribution.append(path) }
         }
+        var otherMetrics = stockMetrics
+        let times = otherMetrics.removeValue(forKey: StockT1Metric.timesRoman)
         return PortableProject(entry: entry, files: text, origins: origins,
             distributionFiles: distribution.isEmpty ? nil : distribution.sorted(),
-            byteFiles: bytes.isEmpty ? nil : bytes, stockTimesMetric: stockTimesMetric,
+            byteFiles: bytes.isEmpty ? nil : bytes, stockTimesMetric: times,
+            stockT1Metrics: otherMetrics.isEmpty ? nil : otherMetrics,
             fileTimes: fileTimes.isEmpty ? nil : fileTimes)
     }
 }

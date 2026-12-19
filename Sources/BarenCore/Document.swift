@@ -280,6 +280,9 @@ public struct PortableProject: Codable, Sendable {
     /// Observed bytes of the selected distribution's canonical Times TFM.
     /// Kept separate because it is not in the TeX source search path.
     public var stockTimesMetric: Data? = nil
+    /// Other observed stock T1 metrics keyed by physical name (without .tfm).
+    /// Older readers use the dedicated stockTimesMetric field for ptmr8t.
+    public var stockT1Metrics: [String: Data]? = nil
     /// Only inputs whose modification date the document actually queried.
     public var fileTimes: [String: BarenFileTime]? = nil
     public var fontProfile: BarenFontProfile? = nil
@@ -331,12 +334,12 @@ public enum Baren {
     /// Compile mixed-encoding input without transcoding it on the host.
     public static func compileProject(entry: String, files: [String: String], byteFiles: [String: Data], origins: [String: String] = [:],
                                       distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:],
-                                      stockTimesMetric: Data? = nil, maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
+                                      stockTimesMetric: Data? = nil, stockT1Metrics: [String: Data] = [:], maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
                                       engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil,
                                       generateBibliography: Bool = false, generateIndex: Bool = false,
                                       indexStyle: String? = nil) throws -> CompilationOutput {
         try compileProject(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles,
-                                                                   fileTimes: fileTimes, stockTimesMetric: stockTimesMetric),
+                                                                   fileTimes: fileTimes, stockTimesMetric: stockTimesMetric, stockT1Metrics: stockT1Metrics),
                            maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile,
                            readerLayout: readerLayout, generateBibliography: generateBibliography,
                            generateIndex: generateIndex, indexStyle: indexStyle).output

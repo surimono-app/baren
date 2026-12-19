@@ -27,7 +27,7 @@ public struct BarenCompilationCache: Sendable {
         let inputs: [String: InputObservation]
         let conditionalOnly: Set<String>
         let fileTimes: [String: BarenFileTime]
-        let stockTimesMetric: InputObservation?
+        let stockMetrics: [String: InputObservation]
         let output: CompilationOutput
     }
     private var previous: Entry?
@@ -51,7 +51,7 @@ public struct BarenCompilationCache: Sendable {
     /// status invalidate the cached result, just as they do for filesystem input.
     public mutating func compileProject(entry: String, files: [String: String], byteFiles: [String: Data],
                                         origins: [String: String] = [:], distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:],
-                                        stockTimesMetric: Data? = nil,
+                                        stockTimesMetric: Data? = nil, stockT1Metrics: [String: Data] = [:],
                                         maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
                                         engineProfile: BarenEngineProfile = .standard,
                                         readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false,
@@ -61,7 +61,7 @@ public struct BarenCompilationCache: Sendable {
                       generateIndex: generateIndex, indexStyle: indexStyle)
         return try compile(key, project: ProjectInputs(files: files, byteFiles: byteFiles,
                                                       origins: origins, distributionFiles: distributionFiles, fileTimes: fileTimes,
-                                                      stockTimesMetric: stockTimesMetric))
+                                                      stockTimesMetric: stockTimesMetric, stockT1Metrics: stockT1Metrics))
     }
 
     #if !os(WASI)
@@ -104,8 +104,9 @@ public struct BarenCompilationCache: Sendable {
                     break
                 }
             }
-            if unchanged, let expected = previous.stockTimesMetric {
-                do { unchanged = expected.matches(try project.distributionStockTimesMetric()) }
+            for (name, expected) in previous.stockMetrics where unchanged {
+                try JobDeadline.check()
+                do { unchanged = expected.matches(try project.distributionStockMetric(name)) }
                 catch is CancellationError { throw CancellationError() }
                 catch { unchanged = false }
             }
@@ -127,7 +128,7 @@ public struct BarenCompilationCache: Sendable {
             previous = Entry(key: key, clock: observed.readClock ? clock : nil,
                              pdfTime: observed.readPDFTime ? pdfTime : nil,
                              inputs: observed.files, conditionalOnly: observed.conditionalOnly,
-                             fileTimes: observed.fileTimes, stockTimesMetric: observed.stockTimesMetric,
+                             fileTimes: observed.fileTimes, stockMetrics: observed.stockMetrics,
                              output: output)
         } else {
             previous = nil
@@ -165,7 +166,7 @@ final class InputDependencies {
     // A directory can be a miss only for a conditional lookup. If any
     // pass also reads the same query strictly, strict revalidation wins.
     private(set) var conditionalOnly: Set<String> = []
-    private(set) var stockTimesMetric: InputObservation? = nil
+    private(set) var stockMetrics: [String: InputObservation] = [:]
     private(set) var cacheable = true
     var readClock = false
     var readPDFTime = false
@@ -177,18 +178,18 @@ final class InputDependencies {
     func invalidate() {
         files.removeAll()
         conditionalOnly.removeAll()
-        stockTimesMetric = nil
+        stockMetrics.removeAll()
         cacheable = false
     }
-    func recordStockTimesMetric(_ input: ResolvedInput?) {
+    func recordStockMetric(_ name: String, _ input: ResolvedInput?) {
         guard cacheable else { return }
-        if let old = stockTimesMetric {
+        if let old = stockMetrics[name] {
             if !old.matches(input) { invalidate() }
             return
         }
         bytes += input?.file.byteCount ?? 0
         guard bytes <= ProjectInputs.jobLimit else { invalidate(); return }
-        stockTimesMetric = InputObservation(input)
+        stockMetrics[name] = InputObservation(input)
     }
 
     func record(_ name: String, _ input: ResolvedInput?, conditional: Bool = false) {

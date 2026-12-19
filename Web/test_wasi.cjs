@@ -113,6 +113,38 @@ test('project import counts text and original bytes once toward 8 MiB', async ()
   await assert.rejects(read(mixedProject(1)),/8 MiB/);
 });
 
+function measuredProject(extra) {
+  return {...mixedProject(extra-3), stockTimesMetric:'AA==', stockT1Metrics:{ecrm1095:'AQ==',pplr8t:'Ag=='}};
+}
+
+test('project import keeps named T1 evidence within byte limits and outside source paths', async () => {
+  const read = projectImporter();
+  await read(measuredProject(0));
+  await assert.rejects(read(measuredProject(1)), /8 MiB/);
+  const base = projectWithText('');
+  for (const stockT1Metrics of [[], 3, {ptmr8t:''}, {'../ecrm1095':''}, {ecrm1100:''},
+    {ecrm1095:null}, {pplr8t:'Ab=='}, {ptmrc8t:Buffer.alloc(1048577).toString('base64')}]) {
+    await assert.rejects(read({...base,stockT1Metrics}), /stock T1/);
+  }
+  await read({...base,stockT1Metrics:{ptmrc8t:'AA==',ecrm0500:'',ecrm3583:''}});
+});
+
+test('Swift WASM validates named T1 evidence alongside the legacy Times field', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const sizes = '0500 0600 0700 0800 0900 1000 1095 1200 1440 1728 2074 2488 2986 3583'.split(' ');
+  const names = ['ptmrc8t','pplr8t',...sizes.map(size=>'ecrm'+size)];
+  const stockT1Metrics = Object.fromEntries(names.map(name=>[name,'AA==']));
+  const all = {...projectWithText(''),stockTimesMetric:'AQ==',stockT1Metrics};
+  await projectImporter()(all);
+  assert.equal((await BarenWASI.compileProject(module,all)).document.pages.length,1);
+  assert.equal((await BarenWASI.compileProject(module,measuredProject(0))).document.pages.length,1);
+  await assert.rejects(BarenWASI.compileProject(module,measuredProject(1)),/exceeds the project input limit/);
+  for (const name of ['ptmr8t','../ecrm1095','ecrm1100']) {
+    await assert.rejects(BarenWASI.compileProject(module,{...projectWithText(''),stockT1Metrics:{[name]:''}}),
+      /Invalid stock T1 metric name/);
+  }
+});
+
 test('Swift WASM agrees with the editor at UTF-8 file boundaries', {skip: !wasmPath}, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   for (const [text, allowed] of textBoundaries()) {
