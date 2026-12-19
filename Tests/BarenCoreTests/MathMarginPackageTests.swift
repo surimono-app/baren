@@ -48,6 +48,18 @@ final class MathMarginPackageTests: XCTestCase {
                                                        1847488, 2192312, 2486315, 2759383])
     }
 
+    func testSmashedRelationKeepsTheFixedMathEdgeInEveryStyle() throws {
+        try check(#"$\relbar$ A."#, offsets: [0, 2383324, 2828970])
+        try check(#"A $\relbar$"#, offsets: [-81920, 2373858])
+        try check(#"A $\relbar^2$"#, offsets: [-81920, 2249657, 2759383])
+        try check(#"A ${\relbar}_2$"#, offsets: [-81920, 2249657, 2759383])
+        try check(#"A $1\relbar 2$"#, offsets: [-81920, 1231857, 1874947, 2700082])
+        try check(#"$\big[\relbar\big]$ A."#, offsets: [0, 564023, 1364704, 2383324, 2828970])
+        XCTAssertThrowsError(try check(#"A ${\smash{2}}$"#, offsets: [])) {
+            XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary text"), "\($0)")
+        }
+    }
+
     func testOperatorNameRetainsItsEdgesAndSideScripts() throws {
         try check(#"$\operatorname{diag}$ A."#, offsets: [0, 364090, 546135, 873816, 2383324, 2828970])
         try check(#"$\operatorname{12}$ A."#, offsets: [-78643, 249038, 2383324, 2828970])
@@ -254,6 +266,7 @@ final class MathMarginPackageTests: XCTestCase {
         XCTAssertFalse(different.isScaledSymbol)
         var row = InlineMathEdges()
         let scaled = MathItem.packed(box, centeredOnAxis: true)
+        XCTAssertFalse(row.append(.choice(Array(repeating: [.group([]), scaled], count: 4)), first: true))
         let turn = MathItem.packed(different, centeredOnAxis: true)
         XCTAssertFalse(row.append(.choice([[scaled], [turn], [scaled], [scaled]]), first: true))
         different = box
@@ -276,6 +289,11 @@ final class MathMarginPackageTests: XCTestCase {
         let packed = MathItem.packed(box, centeredOnAxis: false)
         let text = MathItem.packed(MathBox(runs: [letter]), centeredOnAxis: false)
         XCTAssertTrue(accepts(.choice([[packed], [packed], [packed], [packed]])))
+        let smashed: [MathItem] = [.group([]), packed]
+        XCTAssertTrue(accepts(.choice(Array(repeating: smashed, count: 4))))
+        XCTAssertFalse(accepts(.choice([smashed, smashed, smashed, [.group([]), text]])))
+        XCTAssertFalse(accepts(.choice([smashed, smashed, smashed, [.group([packed]), packed]])))
+        XCTAssertFalse(accepts(.choice([smashed, smashed, smashed, [packed, .group([])]])))
         XCTAssertFalse(accepts(.choice([[packed], [packed], [packed], [text]])))
         XCTAssertFalse(accepts(.choice([[packed], [packed], [packed], []])))
         XCTAssertFalse(accepts(.packed(box, centeredOnAxis: true)))

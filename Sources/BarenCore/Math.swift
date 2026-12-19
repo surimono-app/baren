@@ -307,8 +307,13 @@ struct InlineMathEdges: Sendable {
             if choices.count == 4, choices.allSatisfy({ $0.count == 1 && isPackedSmallCaps($0[0]) }) {
                 return Self()
             }
-            guard choices.count == 4, choices.allSatisfy({
-                $0.count == 1 && (isFixedMathGlyph($0[0]) || isCenteredSymbol($0[0]))
+            guard choices.count == 4, choices.allSatisfy({ items in
+                if items.count == 1 { return isFixedMathGlyph(items[0]) || isCenteredSymbol(items[0]) }
+                // The mathpalette expansion of smash can insert an empty
+                // group before a single math box. Neither node exposes a
+                // character with a protrusion code. Keep text boxes out.
+                guard items.count == 2, case .group(let empty) = items[0], empty.isEmpty else { return false }
+                return isFixedMathGlyph(items[1])
             }) else { return nil }
             return Self(left: false, right: false)
         case .fraction(_, _, let shape) where shape.left.value == 0 && shape.right.value == 0:
