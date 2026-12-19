@@ -801,11 +801,24 @@ final class EngineJob {
             if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, alignmentAllowsBatchRead,
                let frame = frames.last, frame.reader == nil, frame.optionExecution == nil {
                 let start = frame.cursor
-                let count = min(frame.nextBalancedArgumentStart(after: start) - start,
-                                execution.beforeNextCheck(limit: inputBudget.stepLimit), 249_999 - list.count)
+                let room = min(frame.nextBalancedArgumentStart(after: start) - start, 249_999 - list.count)
+                // Stop at argument boundaries so their own source and
+                // delimiter proofs are still applied on the next iteration.
+                if room >= 2, frame.token(at: start).indexableASCII != nil,
+                   frame.token(at: start + 1).indexableASCII != nil,
+                   try takeLiteralASCII(frame, maximum: room, append: { token, _ in
+                       if depth == 1 { literal.delimiters?.observe(token, at: list.count) }
+                       literal.append(token)
+                       list.append(token)
+                   }) { continue }
+                let count = min(room, execution.beforeNextCheck(limit: inputBudget.stepLimit))
                 var cursor = start
                 while cursor < start + count {
                     let token = frame.token(at: cursor)
+                    // Enter every new run at its first byte, even when
+                    // the scalar scan would end midway through it at a poll.
+                    if cursor > start, cursor + 1 < start + room, token.indexableASCII != nil,
+                       frame.token(at: cursor + 1).indexableASCII != nil { break }
                     if token.alignmentEnd || token.symbol == .loaderBoundary ||
                        (!allowParagraph && token.symbol == .control("par")) { break }
                     switch token.symbol.category {

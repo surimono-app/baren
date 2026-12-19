@@ -126,6 +126,50 @@ final class GroupBodyBatchTests: XCTestCase {
         sameToken(try XCTUnwrap(fast.raw()), try XCTUnwrap(slow.raw()))
     }
 
+    func testUnindexedRunsPreserveBracesSpellingAndPollPhase() throws {
+        let open = token("{", category: 1), close = token("}", category: 2, column: 80)
+        let run = (1...20).map { token("a", column: $0) }
+        let body = run + [open] + run + [close] + run
+        for phase in [1, 3, 19, 20, 21, 22, 40, 41, 42, 43, 61, 62, 63, 64] {
+            let fast = job(body + [close, token("Z")], ordinaryReads: false)
+            let slow = job(body + [close, token("Z")], ordinaryReads: true)
+            fast.cancellationCheckAt = phase
+            slow.cancellationCheckAt = phase
+            let actual = try fast.groupBody(), expected = try slow.groupBody()
+            XCTAssertEqual(actual.count, body.count)
+            for (a, b) in zip(actual, expected) { sameToken(a, b) }
+            XCTAssertEqual(fast.point, close.point)
+            XCTAssertEqual(fast.frames.last?.cursor, body.count + 1)
+            XCTAssertEqual(fast.steps, 6)
+            XCTAssertEqual(slow.steps, body.count + 1)
+            XCTAssertEqual(fast.execution.untilPoll, slow.execution.untilPoll)
+            sameToken(try XCTUnwrap(fast.raw()), try XCTUnwrap(slow.raw()))
+        }
+    }
+
+    func testUnindexedRunsStopForBalancedSubstitutionsAndTightBudgets() throws {
+        let letters = (1...80).map { token("A", column: $0) }
+        let close = token("}", category: 2, column: 81)
+        let fast = job(letters + [close], ordinaryReads: false)
+        let frame = try XCTUnwrap(fast.frames.last)
+        frame.retainBalancedArgument(Array(letters[20..<60]), index: 1, offset: 20,
+                                     balanced: 1, paragraphFree: 1)
+        let result = try fast.groupBody()
+        XCTAssertEqual(result.count, letters.count)
+        for (actual, expected) in zip(result, letters) { sameToken(actual, expected) }
+        XCTAssertEqual(fast.steps, 4) // prefix, argument, suffix, close
+        for ordinary in [false, true] {
+            let limited = job(letters + [close], ordinaryReads: ordinary)
+            limited.steps = EngineJob.baseStepLimit - 30
+            limited.cancellationCheckAt = Int.max
+            XCTAssertThrowsError(try limited.groupBody()) {
+                XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(limited.frames.last?.cursor, 29)
+            XCTAssertEqual(limited.point, letters[28].point)
+        }
+    }
+
     func testParagraphAndLoaderFailuresKeepTheirReadPosition() throws {
         let point = SourcePoint(file: "failure.tex", line: 9, column: 17)
         for symbol in [TeXSymbol.control("par"), .loaderBoundary] {
@@ -140,7 +184,9 @@ final class GroupBodyBatchTests: XCTestCase {
             XCTAssertEqual(errors.first, errors.last)
             XCTAssertEqual(fast.point, point)
             XCTAssertEqual(fast.point, slow.point)
-            XCTAssertEqual(fast.steps, slow.steps)
+            XCTAssertEqual(fast.steps, 2) // AB, then the failing token
+            XCTAssertEqual(slow.steps, 3)
+            XCTAssertEqual(fast.execution.untilPoll, slow.execution.untilPoll)
             XCTAssertEqual(fast.frames.map(\.cursor), slow.frames.map(\.cursor))
         }
     }
