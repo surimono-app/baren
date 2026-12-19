@@ -96,7 +96,13 @@ struct RomanParagraphMargins {
                     if case .pgf(let special)? = fragment.mark {
                         guard special.isPageTransform, fragment.width == 0 else { return false }
                     } else {
-                        guard fragment.mark == nil, fragment.paragraphIndent ||
+                        // A trailing fill replaces the last of several
+                        // skips. A zero-width fragment keeps the earlier
+                        // glue in the line breaker without adding any ink.
+                        let retainedGap = word.fragments.count == 1 && word.hasLeadingGap &&
+                            !word.leadingEndsInKern && fragment.width == 0 && fragment.breakPlaceholder == nil &&
+                            fragment.horizontalPenalty == nil && !fragment.isInlineMathBoundary
+                        guard fragment.mark == nil, fragment.paragraphIndent || retainedGap ||
                               fragment.flexGlue != nil || fragment.explicitKern else { return false }
                     }
                     index += 1
