@@ -5662,8 +5662,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanMarginEdges.swift",
-      "bytes": 5683,
-      "sha256": "2dae63dcbe975620cedad2d6758d04a81551a2c597e2a7e3e49e25e90b88195f",
+      "bytes": 5944,
+      "sha256": "095aea2ac13c720d5f87df53e6b0981e8616315f890764635e9054d5d78dcd8a",
       "mode": "100644"
     },
     {
@@ -7828,8 +7828,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFLinkTests.swift",
-      "bytes": 20348,
-      "sha256": "50b8850e46e9a37b946328709a9ca6463726525d348728e5cd59d593d4291580",
+      "bytes": 22781,
+      "sha256": "c385ef3d1aab0ca84a809c0800d264dd7406f90d789b8fd0189e8cb4dfe4172c",
       "mode": "100644"
     },
     {

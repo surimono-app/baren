@@ -27,7 +27,11 @@ extension Fragment {
         // They supply neither an edge character nor expandable width.
         if verticalAdjustment != nil || mark != nil {
             guard width == 0, encodedGlyph == nil, japanese == nil, leader == nil,
-                  link == nil, verticalRule == nil else { return false }
+                  link == nil else { return false }
+            // A running link borrows height and depth from the finished
+            // line. Its boundary is a whatsit with zero horizontal width.
+            if case .pdfLink? = mark { return verticalAdjustment == nil }
+            guard verticalRule == nil else { return false }
             if verticalAdjustment != nil { return mark == nil }
             if case .color? = mark { return true }
             return false

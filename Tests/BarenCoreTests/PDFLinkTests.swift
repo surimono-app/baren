@@ -134,6 +134,44 @@ final class PDFLinkTests: XCTestCase {
         XCTAssertThrowsError(try document.classicDVI())
     }
 
+    func testLinkBoundariesPreserveExpansionAndLineEdgeProtrusion() throws {
+        let setup = #"""
+        \pdflinkmargin=1pt \def\L{\pdfstartlink attr{/Border[0 0 0]}goto name{Hfootnote.1}\relax}\def\R{\pdfendlink}
+        \hsize=33pt \parindent=0pt \spaceskip=3pt plus 50pt minus 10pt
+        \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+        \parfillskip=0pt \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2\relax
+        """#
+        // pdfLaTeX /Rect in thousandths of a bp. A packed box can
+        // protrude, but the glyphs inside it must not be expanded again.
+        for (text, rectangles) in [
+            (#"A\break\L B.\R"#, [[132772, 694174, 144785, 702974]]),
+            (#"\L A B.\R\break C"#, [[131527, 706129, 169634, 714929]]),
+            (#"\L A\R B."#, [[131527, 706129, 141141, 714929]]),
+            (#"A \L B.\R"#, [[157621, 706129, 169634, 714929]]),
+            (#"\L A B.\break A B.\R"#, [[131527, 706129, 167641, 714929],
+                                         [132772, 694174, 169634, 702974]]),
+            (#"A \hbox{\L B.\R}"#, [[157817, 706129, 169634, 714929]]),
+            (#"\hbox{\L A\R} B."#, [[131527, 706129, 140991, 714929]])
+        ] as [(String, [[Int64]])] {
+            let doc = try compile(setup + #"\noindent "# + text
+                + #"\par\pdfprotrudechars=0 \pdfadjustspacing=0 \noindent"# + target + #"Z\par"#)
+            let page = try XCTUnwrap(doc.pages.first)
+            let links = try XCTUnwrap(page.pdfLinks)
+            let sheet = page.mediaHeightSP ?? page.heightSP
+            XCTAssertEqual(page.anchors.map(\.id), ["Hfootnote.1"])
+            XCTAssertEqual(page.runs.first?.xSP, 8717599, text)
+            XCTAssertEqual(links.map(\.target), Array(repeating: "Hfootnote.1", count: rectangles.count))
+            XCTAssertEqual(links.map { link in
+                [PageCoordinateOrigin.texPosition(link.leftSP), sheet - PageCoordinateOrigin.texPosition(link.bottomSP),
+                 PageCoordinateOrigin.texPosition(link.rightSP), sheet - PageCoordinateOrigin.texPosition(link.topSP)]
+                    .map { ($0 * 100_000 + 3_289_088) / 6_578_176 }
+            }, rectangles, text)
+        }
+        XCTAssertThrowsError(try compile(setup + #"\noindent \L A B.\break C\par"# + target + "Z")) {
+            XCTAssertTrue(String(describing: $0).contains("Unclosed PDF link"), String(describing: $0))
+        }
+    }
+
     func testRunningLinkUsesEachLineMeasureAndNotTheLastGlyphOrLeftSkip() throws {
         let text = #"\noindent X"# + start + #"AB\hfil\break CD"# + end + #"E\par\noindent "# + target + "X"
         for (setup, expected) in [
