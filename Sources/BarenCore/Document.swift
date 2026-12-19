@@ -655,6 +655,14 @@ public enum Baren {
     public static func html(_ document: PageDocument, newTX: NewTXDisplayCatalog?,
                             psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
                             bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
+        try html(document, psnfssMath: nil, newTX: newTX, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin)
+    }
+
+    /// Render virtual PSNFSS math with a locally generated, verified catalog.
+    /// Only faces used by the document are embedded in the resulting HTML.
+    public static func html(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
+                            newTX: NewTXDisplayCatalog? = nil, psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
+                            bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
         try document.validateExportFormat()
         // A caller may have decoded and edited the link table. Recompute
         // its device rectangles from the actual paint order before handing
@@ -716,17 +724,19 @@ public enum Baren {
                 if font.hasPrefix("ec") { return "BarenECDisplay" }
                 return font.hasPrefix("tc") ? "BarenCompanionDisplay" : "cm-display"
             }
-            guard !cmNames.contains(where: { PSNFSSMath(rawValue: $0) != nil }) else {
-                throw BarenError("PSNFSS math display requires virtual font outlines")
-            }
             var packaged = cmNames
-            let local = packaged.intersection(NewTXFonts.names)
-            if !local.isEmpty {
-                guard let newTX else { throw BarenError("NewTX display catalog required. See Notices/NewTX.md") }
-                used = try newTX.displayFaces(local, in: document)
-                notice += "\n\n" + newTX.notice
-                packaged.subtract(local)
+            func addLocal(_ names: Set<String>, _ display: LocalDisplayCatalog?, required: String) throws {
+                guard !names.isEmpty else { return }
+                guard let display else { throw BarenError(required) }
+                let faces = try display.displayFaces(names, in: document)
+                try used.merge(faces) { _, _ in throw BarenError("Duplicate TeX display face") }
+                notice += "\n\n" + display.notice
+                packaged.subtract(names)
             }
+            try addLocal(packaged.intersection(PSNFSSMath.allCases.map(\.rawValue)), psnfssMath?.display,
+                         required: "PSNFSS math display requires virtual font outlines")
+            try addLocal(packaged.intersection(NewTXFonts.names), newTX?.display,
+                         required: "NewTX display catalog required. See Notices/NewTX.md")
             if packaged.remove(TXTextRing.font) != nil {
                 for page in document.pages {
                     for run in page.runs where run.texFont == TXTextRing.font {
