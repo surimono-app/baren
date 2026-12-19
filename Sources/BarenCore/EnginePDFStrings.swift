@@ -1,3 +1,70 @@
+// pdfTeX's four expandable byte conversions (pdftex.web, utils.c).
+// The result of str_toks is made of other-character tokens and real spaces,
+// independent of the current catcodes. Never interpret a raw byte as UTF-8.
+enum PDFTeXEscape: String, CaseIterable {
+    case hex = "pdfescapehex", decode = "pdfunescapehex"
+    case name = "pdfescapename", string = "pdfescapestring"
+
+    static let names = Set(allCases.map(\.rawValue))
+    private static let digits = Array("0123456789ABCDEF".utf8)
+    private static let delimiters = Set("#%()/<>[]{}".utf8)
+
+    func convert(_ bytes: [UInt8], in job: EngineJob, at source: SourcePoint) throws -> [TeXToken] {
+        var tokens: [TeXToken] = []
+        tokens.reserveCapacity(min(bytes.count, 250_000))
+        func emit(_ byte: UInt8) throws {
+            guard tokens.count < 250_000 else { throw job.fail("Expanded token list is too large", at: source) }
+            tokens.append(TeXToken(symbol: .character(Unicode.Scalar(byte), byte == 32 ? 10 : 12), point: source))
+        }
+        func hexPair(_ byte: UInt8) throws {
+            try emit(Self.digits[Int(byte >> 4)])
+            try emit(Self.digits[Int(byte & 15)])
+        }
+        var high: UInt8?
+        for (index, byte) in bytes.enumerated() {
+            if index % EngineJob.cancellationInterval == 0 {
+                try JobDeadline.check()
+                try job.spend()
+            }
+            switch self {
+            case .hex:
+                try hexPair(byte)
+            case .decode:
+                // Ignore non-hex bytes. Pad a trailing high nibble with zero.
+                let nibble: UInt8
+                switch byte {
+                case 48...57: nibble = byte - 48
+                case 65...70: nibble = byte - 55
+                case 97...102: nibble = byte - 87
+                default: continue
+                }
+                if let first = high {
+                    try emit(first | nibble)
+                    high = nil
+                } else { high = nibble << 4 }
+            case .name:
+                if byte == 0 { continue }
+                if byte < 33 || byte > 126 || Self.delimiters.contains(byte) {
+                    try emit(35)
+                    try hexPair(byte)
+                } else { try emit(byte) }
+            case .string:
+                if byte < 33 || byte > 126 {
+                    try emit(92)
+                    try emit(48 + (byte >> 6))
+                    try emit(48 + ((byte >> 3) & 7))
+                    try emit(48 + (byte & 7))
+                } else {
+                    if byte == 40 || byte == 41 || byte == 92 { try emit(92) }
+                    try emit(byte)
+                }
+            }
+        }
+        if let high { try emit(high) }
+        return tokens
+    }
+}
+
 extension EngineJob {
     // pdfTeX compares the serialized, expanded token lists as unsigned bytes.
     // TeX octets, UTF-8 source scalars and control-word separators must not

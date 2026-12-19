@@ -49,7 +49,7 @@ extension EngineJob {
         if engineProfile.usesPDFTeXPrimitives,
            name == "pdfoutput" || name == "pdfinfo" || name == "pdffilesize" || name == "pdffilemoddate" || name == "pdfglyphtounicode" ||
            name == "pdftexversion" || name == "pdftexrevision" || name == "pdftexbanner" || name == "pdfstrcmp" ||
-           name == "pdfmatch" || name == "pdflastmatch" ||
+           name == "pdfmatch" || name == "pdflastmatch" || PDFTeXEscape.names.contains(name) ||
            PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
