@@ -83,6 +83,29 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testTextVirtualPacketsWithoutGlyphsDoNotAllocateFontObjects() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        let fd = #"\DeclareFontFamily{T1}{ptm}{}\DeclareFontShape{T1}{ptm}{m}{n}{<->ptmr8t}{}"#
+        for (slot, expected) in [(23, 6), (32, 6), (65, 7)] {
+            let source = #"""
+            \documentclass{probe}\pdfobjcompresslevel=2 \begin{document}
+            \noindent \usefont{T1}{ptm}{m}{n}\hbox{\char\#(slot)\relax}\newpage
+            \pdfximage{tile.png}\typeout{ID=\the\pdflastximage}
+            \noindent\pdfrefximage\pdflastximage\end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex",
+                files: ["main.tex": source, "probe.cls": cls, "t1ptm.fd": fd],
+                byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                engineProfile: .pdfTeX).document
+            XCTAssertTrue(doc.messages.contains("ID=\(expected)"), "\(slot) \(doc.messages)")
+        }
+    }
+
     func testDiscardedAndCopiedLinksReserveObjectsWhenScanned() throws {
         let link = #"\pdfstartlink goto name{dest}\relax B\pdfendlink "#
         let image = #"\pdfximage{tile.png}\typeout{ID=\the\pdflastximage/\the\pdflastlink}\noindent\pdfdest name{dest}xyz\relax A"#

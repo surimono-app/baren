@@ -150,10 +150,55 @@ final class PSNFSSMathTests: XCTestCase {
         }
     }
 
+    func testLateImagesCountPhysicalMathFacesAndShareThemAcrossSizes() throws {
+        let pixel = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC"))
+        // x and y use ptmri8r, + and = use cmr10, and 1 uses ptmr8r.
+        for (formula, id) in [("xyz", 7), ("x^{y}", 7), ("x+y=z", 8), ("x^{y}+z=1", 9)] {
+            let input = files(#"""
+            \noindent $\#(formula)$\par\newpage
+            \pdfximage{tile.png}\typeout{ID=\the\pdflastximage}
+            \noindent\pdfrefximage\pdflastximage
+            """#)
+            let doc = try Baren.compileProject(entry: "main.tex", files: input, byteFiles: ["tile.png": pixel],
+                fontProfile: .computerModern, engineProfile: .pdfTeX).document
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ID=") }, ["ID=\(id)"], formula)
+            XCTAssertEqual(doc.pages.last?.images?.count, 1)
+        }
+    }
+
+    func testPhysicalPDFNamesMatchTheBoundVirtualPackets() throws {
+        // Independent VF inspection using build_psnfss_math_display.recipes.
+        // Digits index the physical names. A dash marks a warning packet.
+        let names = ["psyr", "ptmr8r", "cmr10", "psyro", "cmmi10", "ptmri8r", "cmsy10", "rsfs10", "cmex10"]
+        let packets: [(PSNFSSMath, String)] = [
+            (.operators, "00000000000111111-11111111111111-1111111221211111111111111111211"
+                + "1111111111111111111111111112121111111111111111111111111111111111"),
+            (.letters, "3333333333333333333333333333333333333333444444444444444444444444"
+                + "355555555555555555555555555444444555555555555555555555555555-344"),
+            (.symbols, "6666666666666666666666666666666666666666666666606066666666610066"
+                + "0777777777777777777777777776666666666666666666666-06666611116666"),
+            (.largeSymbols, "8888888888888888888888888888888888888888888888888888888888888888"
+                + "88888888888888880088888800888888--888888888888888888888888888888")
+        ]
+        for (face, row) in packets {
+            XCTAssertEqual(row.count, 128)
+            for (slot, digit) in row.enumerated() {
+                if let index = digit.wholeNumberValue {
+                    XCTAssertEqual(try face.physicalPDFName(UInt8(slot)), names[index], "\(face):\(slot)")
+                } else {
+                    XCTAssertThrowsError(try face.physicalPDFName(UInt8(slot)))
+                }
+            }
+            XCTAssertThrowsError(try face.physicalPDFName(128))
+        }
+    }
+
     func testWarningPacketsNeverBecomeInventedMathGlyphs() throws {
         for (role, slots) in [(PSNFSSMath.operators, [17, 32]), (.letters, [124]), (.symbols, [113]), (.largeSymbols, [96, 97])] {
             let font = MathFont(name: role.rawValue, metrics: try role.metrics(), size: 655360)
             for slot in slots {
+                XCTAssertThrowsError(try role.physicalPDFName(UInt8(slot)))
                 XCTAssertThrowsError(try font.glyph(UInt8(slot), text: "X")) {
                     XCTAssertTrue(String(describing: $0).contains("Unavailable PSNFSS math glyph"))
                 }

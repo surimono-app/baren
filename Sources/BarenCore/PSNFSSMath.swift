@@ -45,6 +45,40 @@ enum PSNFSSMath: String, CaseIterable, Sendable {
         }
     }
 
+    /// The VF packet can draw more than one mark, but each supported
+    /// slot uses just one physical TFM. pdfTeX shares its object across
+    /// sizes and across the four virtual faces.
+    func physicalPDFName(_ slot: UInt8) throws -> String {
+        try checkSlot(slot)
+        guard slot < 128 else { throw BarenError("Invalid PSNFSS math slot") }
+        switch self {
+        case .operators:
+            switch slot {
+            case 0...10: return "psyr"
+            case 40, 41, 43, 61, 91, 93: return "cmr10"
+            default: return "ptmr8r"
+            }
+        case .letters:
+            switch slot {
+            case 0...39, 64, 125: return "psyro"
+            case 40...63, 91...96, 126, 127: return "cmmi10"
+            default: return "ptmri8r"
+            }
+        case .symbols:
+            switch slot {
+            case 47, 49, 60, 61, 64, 114: return "psyr"
+            case 59, 120...123: return "ptmr8r"
+            case 65...90: return "rsfs10"
+            default: return "cmsy10"
+            }
+        case .largeSymbols:
+            switch slot {
+            case 80, 81, 88, 89: return "psyr"
+            default: return "cmex10"
+            }
+        }
+    }
+
     private var bytes: [UInt8] {
         switch self {
         case .operators: return PackageResources.zptmcm7t_tfm
