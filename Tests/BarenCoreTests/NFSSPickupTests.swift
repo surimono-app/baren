@@ -3115,6 +3115,76 @@ final class NFSSPickupTests: XCTestCase {
         XCTAssertEqual(doc.pages.first?.runs.map(\.text), ["A"])
     }
 
+    func testLocalMathTextSizeChangesBoxesAndRestoresTheOuterSelection() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \def\info{\typeout{F:\fontname\font/\f@size/\the\baselineskip/\fontname\textfont0}}
+        \def\local#1{\begingroup\fontsize{9}{11}\selectfont\info#1\endgroup\info}
+        \begin{document}
+        \noindent A $x+\local{y+\hbox{T}}+z$ B.\par
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F:") },
+                           ["F:cmr9/9/11.0pt/cmr10", "F:cmr10/10/12.0pt/cmr10"])
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.filter { $0.texFont == "cmr9" }.map(\.text), ["T"])
+            XCTAssertEqual(runs.filter { $0.texFont == "cmmi10" }.map(\.text), ["x", "y", "z"])
+            XCTAssertEqual(runs.last?.texFont, "cmr10")
+        }
+    }
+
+    func testLocalMathTextSelectionRunsPickupAndSelectfontHook() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \begin{document}\noindent $x$\let\savedpickup\pickup@font
+        \g@addto@macro\pickup@font{\begingroup
+          \typeout{PU:\expandafter\fontname\font@name}\endgroup}%
+        \AddToHookNext{selectfont}{\typeout{HOOK:\fontname\font/\the\baselineskip}}%
+        $\begingroup\fontsize{9}{11}\selectfont\hbox{T}\endgroup$%
+        \let\pickup@font\savedpickup
+        \end{document}
+        """#
+        let doc = try compile(source, engineProfile: .pdfTeX)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") || $0.hasPrefix("HOOK:") },
+                       ["PU:cmr9", "HOOK:cmr9/12.0pt"])
+        let changed = source.replacingOccurrences(of: #"\typeout{PU:\expandafter\fontname\font@name}"#,
+                                                  with: #"\global\let\pickup@font\relax"#)
+        let observed = changed.replacingOccurrences(of: #"\let\pickup@font\savedpickup"#,
+            with: #"\ifx\pickup@font\relax\typeout{PU:changed}\fi\let\pickup@font\savedpickup"#)
+        XCTAssertTrue(try compile(observed, engineProfile: .pdfTeX).messages.contains("PU:changed"))
+        let rebound = changed.replacingOccurrences(of: #"\global\let\pickup@font\relax"#,
+                                                   with: #"\gdef\font@name{X}"#)
+        XCTAssertThrowsError(try compile(rebound, engineProfile: .pdfTeX)) {
+            XCTAssertTrue(String(describing: $0).contains("Changing the font key"), "\($0)")
+        }
+    }
+
+    func testTextDesignAndLineSpacingAfterALocalECSelection() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(ecRoman)
+        \begin{document}
+        \noindent A\par
+        \noindent B $\begingroup\fontsize{9}{11}\selectfont\hbox{T}\endgroup$ C\par
+        \noindent D\par
+        \end{document}
+        """#
+        let grouped = source.replacingOccurrences(of: #"\begingroup"#, with: "{")
+                            .replacingOccurrences(of: #"\endgroup"#, with: "}")
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, engineProfile: engine)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.texFont), ["ecrm1000", "ecrm1000", "ecrm0900", "ecrm1000", "ecrm1000"])
+            let baseline = runs.filter { ["A", "B", "D"].contains($0.text) }.map(\.ySP)
+            XCTAssertEqual(zip(baseline.dropFirst(), baseline).map { $0 - $1 }, [786432, 786432])
+            XCTAssertThrowsError(try compile(grouped, engineProfile: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported math command"), "\($0)")
+            }
+        }
+    }
+
     func testMathSetupDoesNotSkipChangedPickup() throws {
         let source = #"""
         \documentclass{article}\makeatletter\begin{document}

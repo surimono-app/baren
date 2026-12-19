@@ -175,6 +175,25 @@ enum MathDelimiter {
 }
 
 extension EngineJob {
+    private func isMathTextSelection(_ token: TeXToken, name: String?) -> Bool {
+        switch name {
+        case "baren@fontrequest", "selectfont", "baren@selectfontafterrequest", "baren@updatesize":
+            return true
+        default: break
+        }
+        // A fresh text font can require the full shape loader and a
+        // package callback. Only admit these operations during acquisition.
+        guard nfssBodyAcquisition != nil else { return false }
+        switch name {
+        case "baren@nfssbodyloaded", "baren@nfssbodyselected", "try@load@fontshape", "uppercase", "lowercase":
+            return true
+        case "pdffontexpand": return engineProfile.usesPDFTeXPrimitives
+        default:
+            if case .textFont? = getMeaning(token) { return true }
+            return false
+        }
+    }
+
     func mathSymbol(_ token: TeXToken) -> TeXSymbol {
         if case .alias(let original)? = getMeaning(token) { return original }
         return token.symbol
@@ -648,6 +667,11 @@ extension EngineJob {
                 // Keep the scan_math boundary in e.g. an unbraced superscript.
                 if source.isEmpty || source.hasSuffix(MathParser.ignoreSpaces) { continue }
                 fragment = MathParser.ignoreSpaces
+            } else if groups.last?.kind == .semiSimple, isMathTextSelection(token, name: name) {
+                // Keep the formula's installed math families. The ordinary
+                // text selection, hooks and baseline update affect local boxes.
+                try execute(token)
+                continue
             } else if let name, assignmentCommand(name).usesDispatcher(in: .math) ||
                         (engineProfile.usesPDFTeXPrimitives && name == "pdfglyphtounicode") ||
                         ["relax", "mathversion", "glb@settings", "aftergroup", "afterassignment", "setcounter", "addtocounter", "ref", "pageref", "label", "typeout", "errmessage", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
