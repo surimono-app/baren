@@ -234,6 +234,8 @@ struct InlineMathEdges: Sendable {
     private(set) var left = true
     private(set) var right = true
 
+    mutating func stopRightEdge() { right = false }
+
     mutating func append(_ atom: MathItem, first: Bool,
                          context: Context = .init(style: .text, fixedOperators: false)) -> Bool {
         guard let child = Self.edges(of: atom, context: context) else { return false }
@@ -412,7 +414,16 @@ final class InlineMathBreaks {
             }
     }
 
-    func noteSpace() {
+    private var rigidTail = false
+
+    func noteSpace(_ space: MathSpace) {
+        switch space {
+        case .fixed(let amount): rigidTail = amount > 0
+        case .quad: rigidTail = true
+        case .glue(let glue, false):
+            rigidTail = glue.widthSP > 0 && glue.stretch == TeXGluePart() && glue.shrink == TeXGluePart()
+        default: rigidTail = false
+        }
         if !hasNucleus {
             guard let previous = segments.last, previous.penalty != nil,
                   previous.hasNucleus, previous.marginEdges != nil else {
@@ -442,8 +453,17 @@ final class InlineMathBreaks {
     }
 
     func finish(_ box: MathBox, penalty: Int64?, discretionary: DiscretionaryLists? = nil) {
+        if pendingSpace {
+            // At a formula end a positive, rigid skip masks the last
+            // glyph. Keep a pending break or discretionary conservative.
+            if hasNucleus && rigidTail && penalty == nil && discretionary == nil {
+                marginEdges?.stopRightEdge()
+            } else {
+                marginEdges = nil
+            }
+        }
         segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus,
-                                        singleCharacter: singleCharacter, marginEdges: pendingSpace ? nil : marginEdges,
+                                        singleCharacter: singleCharacter, marginEdges: marginEdges,
                                         penalty: penalty, discretionary: discretionary))
         pendingSpace = false
         marginEdges = InlineMathEdges()

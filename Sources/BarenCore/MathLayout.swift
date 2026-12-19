@@ -127,7 +127,7 @@ struct MathLayout {
                 hasFirstNode = true
             }
             switch atom.item {
-            case .space: breaks?.noteSpace()
+            case .space(let space): breaks?.noteSpace(space)
             // A color change after a nucleus cannot hide either
             // visible edge. Retain its paint order in the box below.
             case .whatsit(.color) where breaks?.hasNucleus == true: break

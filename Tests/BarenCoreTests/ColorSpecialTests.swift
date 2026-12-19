@@ -79,9 +79,31 @@ final class ColorSpecialTests: XCTestCase {
             XCTAssertEqual(runs.map { $0.xSP - origin },
                            [-81920, 464214, 901122, -81920, 464214, 901122, 5734398, 6389759, 5734398, 6389759, 0])
             XCTAssertEqual(runs.map(\.fillRGB), [0xff0000, nil, nil, 0xff0000, nil, nil, nil, 0xff0000, nil, 0xff0000, nil])
+            for (tail, left, right) in [(#"\quad"#, 1119575, 5570558), (#"\quad\quad"#, 1774936, 4915197),
+                                         (#"\kern3pt"#, 660822, 6029311), (#"\hskip3pt"#, 660822, 6029311)] {
+                // The same digit still protrudes on the left. A rigid
+                // space on the right masks its code but keeps its width.
+                let spaced = main.replacingOccurrences(of: #"\P$"#, with: #"\P"# + tail + "$")
+                let result = try Baren.compile(entry: "main.tex", files: ["main.tex": spaced],
+                                              fontProfile: .computerModern, engineProfile: profile)
+                let ink = result.pages.flatMap(\.runs)
+                let start = try XCTUnwrap(ink.last?.xSP)
+                let x = ink.map { $0.xSP - start }
+                XCTAssertEqual(x.count, 11)
+                XCTAssertEqual(Array(x.prefix(2)), [-81920, Int64(left)], tail)
+                XCTAssertEqual(x.dropFirst(7).first, Int64(right), tail)
+                XCTAssertEqual(ink.map(\.fillRGB), runs.map(\.fillRGB))
+                let beforePop = main.replacingOccurrences(of: #"\P$"#, with: tail + #"\P$"#)
+                let inside = try Baren.compile(entry: "main.tex", files: ["main.tex": beforePop],
+                                               fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertEqual(inside.pages.flatMap(\.runs).map(\.xSP), ink.map(\.xSP), tail)
+                XCTAssertEqual(inside.pages.flatMap(\.runs).map(\.fillRGB), ink.map(\.fillRGB), tail)
+            }
             // pdfTeX skips color changes. A bare leading change or
             // a color-only group still lacks an edge proof here.
-            for other in [#"$\R1\P$"#, #"${\R\P}$"#, #"$\special{foo}1$"#] {
+            for other in [#"$\R1\P$"#, #"${\R\P}$"#, #"$\special{foo}1$"#,
+                          #"$1\kern0pt$"#, #"$1\kern-1pt$"#, #"$1\hskip1pt plus1pt$"#,
+                          #"$1\hskip3pt minus1pt$"#, #"$1\kern3pt\kern0pt$"#, #"$1\kern3pt\penalty0 2$"#] {
                 for prefix in [#"\noindent "#, #"\noindent A "#] {
                     let negative = main.replacingOccurrences(of: prefix + #"${\R1}\P$"#, with: prefix + other)
                     XCTAssertNotEqual(negative, main)
