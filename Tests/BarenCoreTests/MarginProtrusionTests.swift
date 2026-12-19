@@ -480,13 +480,12 @@ final class MarginProtrusionTests: XCTestCase {
         for line in lines.prefix(2) {
             XCTAssertEqual(line.map { $0 - origin }, [-81_920, 913_679, 1_387_178])
         }
-        // Other zero-width operations still require their own support.
-        let writing = source.replacingOccurrences(of: "A B.", with: #"A\write16{test} B."#)
+        let writing = source.replacingOccurrences(of: "A B.", with: #"A\write16{PFX:first} B."#)
         try writing.write(to: url, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", root: root, texmf: dist,
-            fontProfile: .computerModern, engineProfile: .dvi)) {
-            XCTAssertTrue(String(describing: $0).contains("Font expansion requires ordinary"), "\($0)")
-        }
+        let written = try Baren.compileProject(entry: "main.tex", root: root, texmf: dist,
+            fontProfile: .computerModern, engineProfile: .dvi).document
+        XCTAssertEqual(rows(written), lines)
+        XCTAssertEqual(written.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:first"])
     }
 
     func testProtrusionDoesNotDescendIntoVerticalBoxes() throws {

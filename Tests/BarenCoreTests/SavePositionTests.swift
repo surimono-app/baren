@@ -58,6 +58,37 @@ final class SavePositionTests: XCTestCase {
         }
         return try XCTUnwrap(last)
     }
+    func testSavedPositionsFollowExpansionAndBothProtrudingEdges() throws {
+        let input = #"""
+        \documentclass{article}\pagestyle{empty}\begin{document}
+        \hsize=22pt \parfillskip=0pt \spaceskip=3pt plus 10pt minus 2pt \parindent=0pt
+        \lpcode\font65=125 \rpcode\font46=200 \pdfprotrudechars=2
+        \pdffontexpand\font 20 20 1 autoexpand\pdfadjustspacing=2
+        \def\observe{\pdfsavepos\write16{PFX:\number\pdflastxpos/\number\pdflastypos}}
+        \noindent\observe A\observe\space B.\observe\space A\observe\space B.\observe\par
+        \noindent X Z.\par\end{document}
+        """#
+        // latex and pdflatex agree before the first character, after the
+        // expanded A, and after the period on each of the two lines.
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(input, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:8717598/46515936", "PFX:9218949/46515936", "PFX:10372382/46515936",
+                "PFX:9218949/45729504", "PFX:10372382/45729504"
+            ])
+            let next = input.replacingOccurrences(of: #"\observe\space A"#, with: #"\observe\space\observe A"#)
+            let marked = try compile(next, engine: engine)
+            XCTAssertEqual(marked.messages.filter { $0.hasPrefix("PFX:") }, [
+                "PFX:8717598/46515936", "PFX:9218949/46515936", "PFX:10372382/46515936",
+                "PFX:8717598/45729504", "PFX:9218949/45729504", "PFX:10372382/45729504"
+            ])
+            XCTAssertEqual(marked.pages.flatMap(\.runs).map(\.xSP), doc.pages.flatMap(\.runs).map(\.xSP))
+            for page in marked.pages + doc.pages {
+                XCTAssertTrue(page.rules.allSatisfy { $0.deferredIO == nil })
+            }
+        }
+    }
+
     func testPositionChangesOnlyAtPhysicalShipout() throws { try compare("basic") }
     func testEachBoxCopyKeepsItsOwnPhysicalPosition() throws { try compare("copied-boxes") }
     func testTwoColumnsShipTogetherInListOrder() throws { try compare("columns") }

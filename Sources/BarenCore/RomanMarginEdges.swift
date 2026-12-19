@@ -48,6 +48,8 @@ extension Fragment {
             guard verticalRule == nil else { return false }
             if verticalAdjustment != nil { return mark == nil }
             if case .color? = mark { return true }
+            if case .write? = mark { return true }
+            if case .savePosition? = mark { return true }
             return false
         }
         return explicitKern || (paragraphIndent && width >= 0)
