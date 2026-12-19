@@ -66,19 +66,12 @@ struct RomanParagraphMargins {
               words.allSatisfy({ word in
                   // Literal hyphens leave an empty discretionary. Neither
                   // that node nor a penalty supplies replacement glyphs.
-                  word.packedSpans.isEmpty && (word.discretionary == nil || word.discretionary == .empty) &&
+                  (word.discretionary == nil || word.discretionary == .empty) &&
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
                       (!word.endsWithExplicitPenalty || word.breakPenalty > -10_000) && !word.endsWithMathPenalty &&
                       !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern && !word.isDiscardableAtLineStart &&
                       word.additionalLeading.isEmpty && !word.fragments.isEmpty &&
-                      word.fragments.allSatisfy { fragment in
-                          guard fragment.encodedGlyph == nil, fragment.japanese == nil,
-                                fragment.mark == nil, fragment.link == nil, fragment.flexGlue == nil,
-                                fragment.leader == nil, !fragment.explicitKern, !fragment.paragraphIndent,
-                                fragment.shiftedBaselineSP == 0 else { return false }
-                          if fragment.isRule { return fragment.text.isEmpty }
-                          return fragment.formula == nil && !fragment.text.isEmpty
-                      }
+                      Self.supportsLineMaterial(word)
               }) else {
             if expansion != nil { throw BarenError("Font expansion requires ordinary unindented paragraph material") }
             throw Self.unsupportedMaterial
@@ -121,17 +114,19 @@ struct RomanParagraphMargins {
 
     private func scoringEdges() throws -> [LineScoringMargin]? {
         guard protruding && paragraphParameters.protrusionLevel > 1 else { return nil }
-        // No shaping or word traversal in the score loop. All words in
-        // this profile have concrete, unchanged glyph edges at any break.
-        return try words.map { word in
-            try JobDeadline.check()
-            if word.fragments.count == 1 {
-                return try glyphMargins(of: word.fragments[0], before: true, after: true)
-            }
-            let left = try glyphMargins(of: word.fragments.first!, before: true, after: false).leftSP
-            let right = try glyphMargins(of: word.fragments.last!, before: false, after: true).rightSP
-            return LineScoringMargin(leftSP: left, rightSP: right)
+        // Resolve packed edges once, outside the break scoring loop.
+        return try words.map { try margins(of: $0, before: true, after: true) }
+    }
+
+    private func margins(of word: ParagraphWord, before: Bool, after: Bool) throws -> LineScoringMargin {
+        try JobDeadline.check()
+        if word.fragments.count == 1, word.packedSpans.isEmpty {
+            return try glyphMargins(of: word.fragments[0], before: before, after: after)
         }
+        let (first, last) = try Self.edgeCharacters(in: word)
+        let left = try before ? first.map { try glyphMargins(of: $0, before: true, after: false).leftSP } : nil
+        let right = try after ? last.map { try glyphMargins(of: $0, before: false, after: true).rightSP } : nil
+        return LineScoringMargin(leftSP: left ?? 0, rightSP: right ?? 0)
     }
 
     private func glyphMargins(of fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
@@ -169,9 +164,9 @@ struct RomanParagraphMargins {
             // Unlike scoring, final line packing uses the actual right
             // glyph before parfillskip even when that glue is nonzero.
             let left = try edges?[start].leftSP ?? (protruding
-                ? glyphMargins(of: words[start].fragments.first!, before: true, after: false).leftSP : 0)
+                ? margins(of: words[start], before: true, after: false).leftSP : 0)
             let right = try edges?[line.end - 1].rightSP ?? (protruding
-                ? glyphMargins(of: words[line.end - 1].fragments.last!, before: false, after: true).rightSP : 0)
+                ? margins(of: words[line.end - 1], before: false, after: true).rightSP : 0)
             var flex = LineElasticity()
             flex.add(settings.left)
             flex.add(settings.right)

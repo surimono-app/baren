@@ -43,8 +43,18 @@ struct ParagraphFontExpansion {
             try JobDeadline.check()
             var line: [FontExpansionMeasurement?] = []
             var stretch: Int64 = 0, shrink: Int64 = 0
-            for fragment in word.fragments {
+            // hpack substitutes characters in this list only. The
+            // flattened ink of a child box is already at its final size.
+            var packedUntil = 0
+            for (index, fragment) in word.fragments.enumerated() {
                 try JobDeadline.check()
+                if let span = word.packedSpans[index] {
+                    guard index >= packedUntil, span.horizontalContents(remaining: word.fragments.count - index) != nil else {
+                        throw BarenError("Unsupported packed material in font expansion")
+                    }
+                    packedUntil = index + span.count
+                }
+                if index < packedUntil { line.append(nil); continue }
                 if fragment.isRule { line.append(nil); continue }
                 guard fragment.formula == nil, fragment.encodedGlyph == nil, fragment.japanese == nil,
                       fragment.expandedGlyphs == nil, !fragment.text.isEmpty else {
