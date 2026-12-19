@@ -5562,7 +5562,7 @@ struct ParagraphLayout {
         try finishWord()
     }
 
-    private mutating func planParagraph(beforeDisplay: Bool, precedingLines: Int) throws -> ParagraphLinePlan {
+    private mutating func planParagraph(precedingLines: Int) throws -> ParagraphLinePlan {
         let japanese = japaneseParagraphSettingsWereUsed && words.contains { $0.hasUnboxedJapanese || $0.japaneseBoundary != nil }
         if japanese { try adjustJapaneseParagraph() }
         // The outer vertical list also uses this path to position a single
@@ -5578,7 +5578,7 @@ struct ParagraphLayout {
         // paragraph. Its line margins have already been applied.
         if !flushingOuterVerticalBox, protrudes || expands,
            !RomanParagraphMargins.onlyVerticalBoxes(words), !RomanParagraphMargins.onlyArtwork(words) {
-            guard !beforeDisplay, !centered, measuredBoxDepth == 0,
+            guard !centered, measuredBoxDepth == 0,
                   enclosingLayouts.isEmpty || packedParagraph != nil, openFloat == nil, capturingColumnHeading == nil else {
                 if expands { throw BarenError("Font expansion in this paragraph context is unsupported") }
                 throw RomanParagraphMargins.unsupportedMaterial
@@ -5616,7 +5616,7 @@ struct ParagraphLayout {
         resumesAfterDisplay = false
         horizontalMode = false
         try validate()
-        let plan = try planParagraph(beforeDisplay: beforeDisplay, precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
+        let plan = try planParagraph(precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
         // A packed outer box (including an alignment row) goes through
         // this painter without contributing another paragraph line.
         if !flushingOuterVerticalBox { previousParagraphLines += plan.count }
@@ -5681,6 +5681,11 @@ struct ParagraphLayout {
             try positionBaseline(for: line)
             lastWidth = try paintLine(line, number: number, in: plan, beginsNewParagraph: beginsNewParagraph,
                                       verticalPenalty: penalty, role: role, runningLink: &runningLink)
+            if beforeDisplay, end == words.count, let margins = selected.margins {
+                let contents = ParagraphLineContents(words, in: selected.range)
+                lastWidth = contents.widthBeforeDisplay(margins: margins, indent: selected.measure?.indentSP ?? 0,
+                                                        leftSkip: paragraphParameters.lineSettings.left)
+            }
             try migrateLine(endingAt: end, link: runningLink)
         }
         bodyPosition.previousLine?.paragraphSkip = paragraphSkip

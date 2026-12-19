@@ -14,6 +14,40 @@ final class DisplayParagraphTests: XCTestCase {
         return try DisplayMathRow(formula: formula, measure: 64, number: number, usesDisplaySkips: true)
     }
 
+    func testAdjustedTextUsesItsLastVisibleNodeForDisplaySpacing() throws {
+        // latex and pdflatex, 10pt article. A final kern or the right
+        // margin does not extend the visible part of the preceding line.
+        let settings = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for (measure, before, short) in [
+            (60, "A.", false), (68, "A.", true), (76, "A A", false), (96, "A A", true),
+            (76, #"A.\kern16pt"#, true), (96, #"A\hbox{b}\kern15pt"#, true),
+            (96, #"A\hbox to24pt{b\hfil}"#, false),
+            (126, #"\leftskip=0pt plus1fil A."#, false),
+            (126, #"\rightskip=0pt plus1fil A."#, true)
+        ] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \begin{document}
+            \lpcode\font65=100 \rpcode\font46=350 \rpcode\font65=150
+            \pdffontexpand\font 20 20 1 autoexpand\relax
+            \pdfprotrudechars=2 \pdfadjustspacing=2 \hsize=\#(measure)pt
+            \abovedisplayskip=16pt \abovedisplayshortskip=2pt
+            \belowdisplayskip=13pt \belowdisplayshortskip=5pt
+            \noindent \#(before)$$x$$\pdfprotrudechars=0 \pdfadjustspacing=0 B\par
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": settings],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = try XCTUnwrap(doc.pages.first).runs
+                let origin = try XCTUnwrap(runs.first).ySP
+                XCTAssertEqual(runs.suffix(2).map(\.text), ["x", "B"])
+                XCTAssertEqual(runs.suffix(2).map { $0.ySP - origin },
+                               short ? [917_504, 2_031_616] : [1_835_008, 3_473_408], "\(measure)pt \(before)")
+            }
+        }
+    }
+
     func testShortSkipRequiresClearanceBeyondTheTwoQuads() throws {
         let paragraph = DisplayParagraph(horizontal: true, width: 12, line: line, textQuad: 5)
         let formula = try row()
