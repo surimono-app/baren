@@ -138,8 +138,14 @@ public struct LineSegment: Sendable {
     }
 
     fileprivate var isOrdinaryWord: Bool {
-        hyphenWidthSP == nil && postBreakWidthSP == nil && discretionaryStart == nil
-            && !automaticHyphen && !discardableAtLineStart && penalty == 0
+        hyphenWidthSP == nil && penalty == 0 && hasFixedMarginEdges
+    }
+
+    // The caller has checked that any discretionary has three empty
+    // lists. Its zero pre-break width still marks a flagged breakpoint.
+    fileprivate var hasFixedMarginEdges: Bool {
+        (hyphenWidthSP ?? 0) == 0 && postBreakWidthSP == nil && discretionaryStart == nil
+            && !automaticHyphen && !discardableAtLineStart && penalty > -10_000
             && additionalLeading.isEmpty && internalGlue == LineElasticity()
     }
 }
@@ -335,7 +341,7 @@ public enum TeXLineBreaker {
                          trace: nil, expansionPrefix: prefix)
     }
 
-    /// Only for ordinary word segments whose score edges are known before
+    /// Only for segments whose score edges are known before
     /// breaking. The caller must pack the selected lines independently.
     package static func firstPass(_ items: [LineSegment], measureSP: Int64,
                                   settings: LineBreakSettings = .init(), scoringMargins: [LineScoringMargin],
@@ -369,7 +375,7 @@ public enum TeXLineBreaker {
             for (item, margin) in zip(items, margins) {
                 try CompilationDeadline.check()
                 guard dimensions.contains(margin.leftSP), dimensions.contains(margin.rightSP),
-                      item.isOrdinaryWord else {
+                      item.hasFixedMarginEdges else {
                     throw ParagraphBreakError.inputOutsideProfile
                 }
             }

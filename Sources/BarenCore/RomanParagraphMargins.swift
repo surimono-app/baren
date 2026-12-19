@@ -36,8 +36,11 @@ struct RomanParagraphMargins {
               settings.shape.isEmpty, settings.hangingIndentSP == 0, settings.looseness == 0,
               let first = words.first, !first.hasLeadingGap, first.additionalLeading.isEmpty,
               words.allSatisfy({ word in
-                  word.packedSpans.isEmpty && word.discretionary == nil && word.hyphenAtBreak == nil &&
-                      word.verticalAdjustments.isEmpty && !word.endsWithExplicitPenalty && !word.endsWithMathPenalty &&
+                  // Literal hyphens leave an empty discretionary. Neither
+                  // that node nor a penalty supplies replacement glyphs.
+                  word.packedSpans.isEmpty && (word.discretionary == nil || word.discretionary == .empty) &&
+                      word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
+                      (!word.endsWithExplicitPenalty || word.breakPenalty > -10_000) && !word.endsWithMathPenalty &&
                       !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern && !word.isDiscardableAtLineStart &&
                       word.additionalLeading.isEmpty && !word.fragments.isEmpty &&
                       word.fragments.allSatisfy { fragment in
