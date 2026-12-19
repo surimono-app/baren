@@ -77,7 +77,7 @@ public struct LineElasticity: Sendable, Equatable {
         return capacity.order != 0 || required <= capacity.available
     }
 
-    func dominant(stretching: Bool) -> (order: Int, available: Int64) {
+    package func dominant(stretching: Bool) -> (order: Int, available: Int64) {
         let v = stretching ? stretch : shrink
         if v.3 != 0 { return (3, v.3) }
         if v.2 != 0 { return (2, v.2) }

@@ -5674,6 +5674,7 @@ struct ParagraphLayout {
         // Preserve the adjusted packed line but refuse to unpack lost nodes.
         let hasMarginKern = line.selected.margins.map { $0.left != 0 || $0.right != 0 } ?? false
         let rawLine = packedParagraph != nil && !plan.hasUnretainedDiscretionaries && !hasMarginKern
+            && line.selected.margins?.hasExpandedGlyphs != true
             ? contents.unadjustedNodes(settings: paragraphParameters.lineSettings, size: size,
                                        fallbackSource: packedParagraph?.source) : nil
         if let open = runningLink {

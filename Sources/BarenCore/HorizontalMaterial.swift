@@ -176,6 +176,7 @@ struct Fragment: Sendable {
     }
     var encoded: Encoded? = nil
     var encodedGlyph: EncodedTextGlyph? { encoded?.glyph }
+    var expandedGlyphs: [FontExpansionMeasurement.Placement]? = nil
     var stockTail: StockTextGlyph? = nil
     var needsStockMeasurement = false
     var origins: [(offset: Int, point: SourcePoint)] = []
