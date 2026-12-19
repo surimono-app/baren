@@ -269,6 +269,31 @@ final class MathMarginPackageTests: XCTestCase {
         try check(#"A $\hat{\mathord{x^2}}^2$"#, offsets: [-81920, 2261263, 2090824, 2465380, 2759383])
     }
 
+    func testPackedCourierKeepsOtherFormsAndBodyExpansionOutsideTheSupportedSet() throws {
+        let setup = #"\font\F=pcrr8t at 10pt \pdffontexpand\F 20 20 1 autoexpand\relax"#
+        for (input, codes) in [(#"A $\mbox{\F C1}$"#, setup),
+                               (#"A $\mbox{\F CL}$"#, #"\font\F=pcrro8t at 10pt"#)] {
+            XCTAssertThrowsError(try check(input, offsets: [], extraCodes: codes)) { error in
+                XCTAssertTrue(String(describing: error).contains("Font expansion requires ordinary text"), "\(error)")
+            }
+        }
+        XCTAssertThrowsError(try check(#"A {\F CL}"#, offsets: [], extraCodes: setup)) { error in
+            XCTAssertTrue(String(describing: error).contains("Unsupported expanded font pcrr8t"), "\(error)")
+        }
+    }
+
+    func testPackedCourierSubscriptMarginsAndPosition() throws {
+        for face in ["pcrr8t", "pcrb8t"] {
+            let codes = #"\font\F=\#(face) at 10pt \lpcode\F67=125 \rpcode\F76=200"#
+            try check(#"$\mbox{\F CL}$ A."#, offsets: [-81920, 311296, 2383324, 2828970], extraCodes: codes)
+            try check(#"A $\rho_{\mbox{\F CL}}$"#, offsets: [-81920, 1856625, 2195456, 2588672],
+                      extraCodes: codes)
+            try check(#"A $\rho_{\mbox{\F CL}}=0.5$"#,
+                      offsets: [-81920, 955337, 1294168, 1687384, 2373858, 0, 327681, 509726],
+                      extraCodes: codes)
+        }
+    }
+
     func testPackedUprightWordInsideInlineMathDoesNotExpandWithTheLine() throws {
         func setup(_ face: String, first: Int = 97, last: Int = 120) -> String {
             #"\font\F=\#(face) at 10pt \lpcode\F\#(first)=125 \rpcode\F\#(last)=200 \pdffontexpand\F 20 20 1 autoexpand\relax"#
