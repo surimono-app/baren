@@ -1152,7 +1152,7 @@ final class MarginProtrusionTests: XCTestCase {
         \newcounter{table}\def\ftype@table{2}\def\fps@table{tbp}\def\ext@table{lot}
         \newenvironment{table}{\@float{table}}{\end@float}
         """#
-        func render(_ content: String, adjustment: Int, profile: BarenEngineProfile) throws -> Data {
+        func render(_ paragraph: String, adjustment: Int, profile: BarenEngineProfile) throws -> Data {
             let input = #"""
             \documentclass{probe}\pagestyle{empty}\begin{document}
             \font\F=cmr10 \F\pdffontexpand\F 20 20 1 autoexpand\relax
@@ -1160,7 +1160,7 @@ final class MarginProtrusionTests: XCTestCase {
             \pdfadjustspacing=\#(adjustment) \pdfprotrudechars=\#(adjustment)
             \setbox8=\vbox{\halign{#&#\cr A&B\cr}}
             \begin{table}[ht]\centering
-            \noindent\hbox{$\#(content)$}\par
+            \noindent\#(paragraph)\par
             \end{table}
             \pdfadjustspacing=0 \pdfprotrudechars=0 \noindent X\par\end{document}
             """#
@@ -1175,10 +1175,24 @@ final class MarginProtrusionTests: XCTestCase {
         for profile in [BarenEngineProfile.dvi, .pdfTeX] {
             for body in [table, #"\vbox{\halign{#&#\cr A&B\cr}}"#, #"\vtop{\halign{#&#\cr A&B\cr}}"#,
                          #"\box8"#, #"\copy8"#] {
-                let expected = try render(body, adjustment: 0, profile: profile)
-                XCTAssertEqual(try render(body, adjustment: 2, profile: profile), expected, body)
+                let wrapped = #"\hbox{$\#(body)$}"#
+                let expected = try render(wrapped, adjustment: 0, profile: profile)
+                XCTAssertEqual(try render(wrapped, adjustment: 2, profile: profile), expected, body)
             }
-            for mixed in ["x" + table, table + "x", table + "^2"] {
+            let left = #"$\vcenter{\hbox{A}}$"#
+            let right = #"$\vcenter{\hbox{B}}$"#
+            for gap in [#" \vspace{10pt} "#, #"\hfill"#, #" \vspace{-4pt} \vspace{3pt} "#] {
+                let pair = left + gap + right + #" \vspace{-5pt}"#
+                let expected = try render(pair, adjustment: 0, profile: profile)
+                XCTAssertEqual(try render(pair, adjustment: 2, profile: profile), expected, pair)
+            }
+            for box in [#"\box8"#, #"\copy8"#, #"\vtop{\hbox{AB}}"#, #"\vbox{\hbox{AB}}"#] {
+                let surrounded = #"\mathsurround=2pt $\#(box)$"#
+                let expected = try render(surrounded, adjustment: 0, profile: profile)
+                XCTAssertEqual(try render(surrounded, adjustment: 2, profile: profile), expected, box)
+            }
+            for mixed in [#"\hbox{$x\#(table)$}"#, #"\hbox{$\#(table)x$}"#, #"\hbox{$\#(table)^2$}"#,
+                          left + #" \vspace{3pt} X "# + right] {
                 XCTAssertThrowsError(try render(mixed, adjustment: 2, profile: profile)) { error in
                     XCTAssertTrue(String(describing: error).contains("Font expansion"), "\(error)")
                 }

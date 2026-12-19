@@ -1959,7 +1959,9 @@ struct ParagraphLayout {
         let formula = InlineFormula(box, surround: opening, closingSurround: sealed ? 0 : closing, discardableTail: discardableTail)
         // Nonzero math-on/off nodes stop a packed edge search.
         var edge: Fragment.PackedMathEdge?
-        if sealed && verticalBox { edge = .verticalBox }
+        // A sole vertical box hides its ink both inside a horizontal
+        // wrapper and directly on the surrounding paragraph list.
+        if verticalBox { edge = .verticalBox }
         if sealed && loneScript && box.runs.count == 1 && box.rules.isEmpty && box.inlineGlues.isEmpty {
             edge = opening == 0 && closing == 0 ? .scriptGlyph : .opaque
         }

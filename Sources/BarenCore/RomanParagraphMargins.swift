@@ -77,6 +77,10 @@ struct RomanParagraphMargins {
                     index += span.count
                 } else {
                     let fragment = word.fragments[index]
+                    if isMigratingAdjustment(fragment) {
+                        index += 1
+                        continue
+                    }
                     // A tabular can wrap the alignment in a single math
                     // vcenter. Only the scanner can prove it contains
                     // exactly that vertical box, independent of its ink.
@@ -102,6 +106,11 @@ struct RomanParagraphMargins {
         return hasVerticalBox
     }
 
+    private static func isMigratingAdjustment(_ fragment: Fragment) -> Bool {
+        fragment.verticalAdjustment != nil && fragment.mark == nil && fragment.breakPlaceholder == nil &&
+            fragment.expandedGlyphs == nil && fragment.isFixedParagraphSpacing
+    }
+
     // A standalone figure does not supply any character to expand
     // or protrude. Keep the full normal line and placement calculation,
     // including centering glue and the graphic's transform markers.
@@ -114,10 +123,7 @@ struct RomanParagraphMargins {
         for tail in words.dropFirst() {
             guard tail.discretionary == nil, tail.hyphenAtBreak == nil, !tail.isAutomaticHyphen,
                   tail.packedSpans.isEmpty, !tail.fragments.isEmpty else { return false }
-            for f in tail.fragments {
-                guard f.verticalAdjustment != nil, f.mark == nil, f.breakPlaceholder == nil,
-                      f.expandedGlyphs == nil, f.isFixedParagraphSpacing else { return false }
-            }
+            guard tail.fragments.allSatisfy(isMigratingAdjustment) else { return false }
         }
         var hasArtwork = false
         for f in word.fragments {
