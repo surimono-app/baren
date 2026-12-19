@@ -23,7 +23,7 @@ extension EngineJob {
         assign(.control("l__kernel_expl_bool"), .characterConstant(enabled ? 1 : 0), global: false)
     }
 
-    func stringCase(variable: Bool, fallback: Bool) throws {
+    func stringCase(variable: Bool, success: Bool, fallback: Bool) throws {
         let subject = try spellTokens(argument())
         let pairs: [TeXToken]
         if variable {
@@ -33,6 +33,7 @@ extension EngineJob {
             }
             pairs = try replacingParameters(in: value.body.tokens(in: self), arguments: [])
         } else { pairs = try argument() }
+        let matched = success ? try argument() : []
         let otherwise = fallback ? try argument() : []
         let result = try scanArgument(pairs) {
             var selected: [TeXToken]?
@@ -42,7 +43,9 @@ extension EngineJob {
                 let candidate = try spellTokens(argument()), value = try argument()
                 if selected == nil && candidate.utf8.elementsEqual(subject.utf8) { selected = value }
             }
-            return selected ?? otherwise
+            // An empty replacement is still a match. Its continuation
+            // belongs after the selected value and is expanded with it.
+            return selected.map { $0 + matched } ?? otherwise
         }
         try push(result)
     }
@@ -128,6 +131,16 @@ extension EngineJob {
                           body: body, optionalFirst: nil, isLong: true, isProtected: protected)
         assign(symbol, .macro(fn), global: global || new)
     }
+
+    // l3str. The o argument expands once before the ordinary nn lookup.
+    static let explStringCaseDefinitions = #"""
+    \ExplSyntaxOn
+    \let\str_case:nnTF\baren@strcasetf
+    \long\def\str_case:nnT#1#2#3{\str_case:nnTF{#1}{#2}{#3}{}}
+    \def\str_case:on{\exp_args:No\str_case:nn} \def\str_case:onT{\exp_args:No\str_case:nnT}
+    \def\str_case:onF{\exp_args:No\str_case:nnF} \def\str_case:onTF{\exp_args:No\str_case:nnTF}
+    \ExplSyntaxOff
+    """#
 
     // Aliases and one-step expansion from l3basics/l3expan. The protected
     // wrappers survive edef/write expansion. See Notices/LaTeX-command-format.md.
