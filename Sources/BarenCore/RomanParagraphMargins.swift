@@ -43,6 +43,26 @@ struct RomanParagraphMargins {
         return hasVerticalBox
     }
 
+    // A standalone figure does not supply any character to expand
+    // or protrude. Keep the full normal line and placement calculation,
+    // including centering glue and the graphic's transform markers.
+    static func onlyArtwork(_ words: [ParagraphWord]) -> Bool {
+        guard words.count == 1, let word = words.first, word.discretionary == nil,
+              word.hyphenAtBreak == nil, !word.isAutomaticHyphen else { return false }
+        var hasArtwork = false
+        for f in word.fragments {
+            guard f.text.isEmpty, f.encodedGlyph == nil, f.japanese == nil,
+                  f.leader == nil, f.link == nil, f.expandedGlyphs == nil else { return false }
+            if f.isRule { hasArtwork = true; continue }
+            if let formula = f.formula {
+                guard formula.box.runs.isEmpty, formula.box.inlineGlues.isEmpty, formula.box.rules.count == 1,
+                      case .pdfImage? = formula.box.rules[0].pgf?.body else { return false }
+                hasArtwork = true
+            }
+        }
+        return hasArtwork
+    }
+
     static var unsupportedMaterial: BarenError {
         BarenError("Margin protrusion requires ordinary unindented roman paragraph material")
     }
