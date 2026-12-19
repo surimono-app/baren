@@ -49,7 +49,7 @@ extension EngineJob {
         return true
     }
 
-    struct PairedColumnBuilder {
+    struct WrappedColumnBuilder {
         let observes: Bool
         let series: PlainFootnoteSeries?
     }
@@ -57,17 +57,27 @@ extension EngineJob {
     /// Peel the outer observer first. Its void test sees only the primary
     /// insertion, before any additional series are joined. Each saved
     /// delegate must lead to the original kernel builder.
-    func pairedColumnBuilder() throws -> PairedColumnBuilder? {
-        guard inTwoColumns, !usesBuiltinDocumentClass, !engineProfile.isJapanese,
+    func pairedColumnBuilder() throws -> WrappedColumnBuilder? {
+        guard inTwoColumns else { return nil }
+        return try wrappedColumnBuilder()
+    }
+
+    func isLiveSingleColumnSeries(_ register: Int) throws -> Bool {
+        guard !inTwoColumns, let series = try wrappedColumnBuilder()?.series else { return false }
+        return series.entries.contains { $0.register == register }
+    }
+
+    func wrappedColumnBuilder() throws -> WrappedColumnBuilder? {
+        guard !usesBuiltinDocumentClass, !engineProfile.isJapanese,
               state.customOutputAt == nil else { return nil }
         let observes = try hasColumnObserver()
         let delegate = observes ? "latex@makecol" : "@makecol"
         if observes, try hasKernelMeaning(controlToken(delegate), named: "@makecol") {
-            return PairedColumnBuilder(observes: true, series: nil)
+            return WrappedColumnBuilder(observes: true, series: nil)
         }
         guard try delegatesFootnoteSeries(delegate, to: "@makecol"),
               let series = try plainFootnoteSeries() else { return nil }
-        return PairedColumnBuilder(observes: observes, series: series)
+        return WrappedColumnBuilder(observes: observes, series: series)
     }
 
     // The first column closes its own output group. Only the second one's

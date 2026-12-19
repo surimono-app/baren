@@ -142,10 +142,51 @@ extension EngineJob {
         return box
     }
 
-    private func exposeNativeFootnotes(_ notes: [ColumnFootnote], at source: SourcePoint) throws -> Int? {
-        guard !notes.isEmpty else { return nil }
-        guard case .characterConstant(let index)? = getMeaning(controlToken("footins")),
-              index != 255, state.boxes[index] == nil, state.counts[index] == 1000 else {
+    private struct ExposedFootnotes {
+        var registers: [Int] = []
+        var scratch: (register: GlueRegister, value: TeXGlue)?
+    }
+
+    private func exposeNativeFootnotes(_ notes: [ColumnFootnote], at source: SourcePoint) throws -> ExposedFootnotes {
+        var exposed = ExposedFootnotes()
+        guard !notes.isEmpty else { return exposed }
+        guard case .characterConstant(let primary)? = getMeaning(controlToken("footins")) else {
+            throw fail("Missing primary insertion register", at: source)
+        }
+        var allowed = Set([primary])
+        if notes.contains(where: { $0.supplementary }) {
+            let present = Set(notes.compactMap { $0.material?.register })
+            guard let series = try wrappedColumnBuilder()?.series,
+                  let last = series.entries.last(where: { present.contains($0.register) }),
+                  try hasKernelMeaning(controlToken("@tempskipa"), named: "@tempskipa"),
+                  case .skipRegister(let scratch)? = getMeaning(controlToken("@tempskipa")) else {
+                throw fail("Missing live builder or scratch skip for supplementary insertions", at: source)
+            }
+            // The wrapper leaves the last nonempty series' skip in a local
+            // scratch register. Check both the exact value and its scope.
+            exposed.scratch = (.numbered(scratch), glue(.numbered(last.register)))
+            allowed.formUnion(series.entries.map(\.register))
+        }
+        var byRegister: [Int: [ColumnFootnote]] = [:]
+        for note in notes {
+            guard let index = note.material?.register, allowed.contains(index),
+                  note.supplementary == (index != primary) else {
+                throw fail("Missing or changed original footnote insertion", at: note.source)
+            }
+            if byRegister[index] == nil { exposed.registers.append(index) }
+            byRegister[index, default: []].append(note)
+        }
+        // Install in encounter order. The live output token list owns
+        // the actual join order, separators and deferred operations.
+        for index in exposed.registers {
+            guard let group = byRegister[index] else { throw fail("Missing insertion group", at: source) }
+            try installNativeFootnotes(group, in: index, at: source)
+        }
+        return exposed
+    }
+
+    private func installNativeFootnotes(_ notes: [ColumnFootnote], in index: Int, at source: SourcePoint) throws {
+        guard index != 255, state.boxes[index] == nil, state.counts[index] == 1000 else {
             throw fail("A live column needs an empty unscaled footnote register", at: source)
         }
         var list: [PackedVerticalNode] = []
@@ -181,7 +222,6 @@ extension EngineJob {
             }
         }
         storeBox(packed, in: index, global: true)
-        return index
     }
 
     // Use one list for deciding when to run the real column builder and
@@ -362,7 +402,7 @@ extension EngineJob {
         let margins = try exposeMarginFloats(column, in: &measurement, emptyWrite: emptyWrite)
         let waitingBoxes = try packWaitingFloats(column, in: &measurement, emptyWrite: emptyWrite)
         pageProbe = measurement
-        let footnoteRegister = try exposeNativeFootnotes(column.footnotes, at: source)
+        let exposed = try exposeNativeFootnotes(column.footnotes, at: source)
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
         // Verify the transfer before TeX can intentionally discard, split
         // or copy this box. A missing node must not look like a real discard.
@@ -408,7 +448,7 @@ extension EngineJob {
             throw fail("Unbalanced groups or pending assignment in a native column helper", at: source)
         }
         guard state.boxes[255] == nil else { throw fail("Output routine did not use all of box 255", at: source) }
-        if let index = footnoteRegister, state.boxes[index] != nil || saved[scope.depth].boxes[index] != nil {
+        for index in exposed.registers where state.boxes[index] != nil || saved[scope.depth].boxes[index] != nil {
             throw fail("A native column helper retained the footnote insertion", at: source)
         }
         let outputRegister = try scanArgument([controlToken("@outputbox")]) { try countIndex() }
@@ -418,9 +458,16 @@ extension EngineJob {
         // The suspended outer builder cannot yet accept changed page or
         // paragraph geometry. Box-local changes have already been restored;
         // reject remaining changes instead of silently deleting their events.
+        var expectedGlues = oldState.glues
+        if let scratch = exposed.scratch {
+            guard saved[scope.depth].glues == oldState.glues else {
+                throw fail("Persistent skip assignment in supplementary footnotes", at: source)
+            }
+            expectedGlues[scratch.register] = scratch.value
+        }
         let layoutDimensions = oldState.dimensions.filter { $0.key != "maxdepth" }
         guard state.dimensions.filter({ $0.key != "maxdepth" }) == layoutDimensions,
-              state.glues == oldState.glues, state.paragraph == oldState.paragraph,
+              state.glues == expectedGlues, state.paragraph == oldState.paragraph,
               state.pagePenalties == oldState.pagePenalties,
               state.font.selections == oldState.font.selections,
               saved[scope.depth].font.hasSameNativeOutputState(as: oldState.font),

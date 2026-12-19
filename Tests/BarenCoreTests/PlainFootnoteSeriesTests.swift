@@ -93,6 +93,75 @@ final class PlainFootnoteSeriesTests: XCTestCase {
         }
     }
 
+    private let mixedNotes = #"""
+    \def\A#1#2{\insert#1{\hbox{#2\write16{NOTE:#2-\thepage}}}}
+    \def\mix{\A\footinsnotice{A}\A\footinscredit{B}\A\footins{C}\A\footinsnotice{D}\A\footinscredit{E}}
+    """#
+
+    func testLiveSeriesOwnEachRegisterAndItsDeferredWrites() throws {
+        let doc = try compile(#"\mix\noindent A\strut\par"#, observer: true, extra: mixedNotes)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "ACBEAD")
+        // The DVI positions include natural inter-series glue, even when
+        // the page itself is stretched to a target height.
+        XCTAssertEqual(page.runs.map(\.ySP),
+                       [8_865_055, 41_280_184, 42_317_836, 42_765_664, 43_803_316, 44_251_144])
+        XCTAssertEqual(page.rules.count, 3)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NOTE:") }, ["C", "B", "E", "A", "D"].map { "NOTE:\($0)-1" })
+    }
+
+    func testSeriesSkipIsLocalAndSelectedInDeclarationOrder() throws {
+        let doc = try compile(#"""
+        \@tempskipa=1pt
+        \skip\footinsnotice=7pt\skip\footinscredit=13pt\mix\noindent A\strut\par
+        \clearpage\typeout{SCRATCH:\the\@tempskipa}
+        \noindent B\par
+        """#, extra: mixedNotes)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.pages.first?.runs.map(\.ySP),
+                       [8_865_055, 41_149_126, 42_448_922, 42_896_750, 43_803_330, 44_251_158])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SCRATCH:") }, ["SCRATCH:1.0pt"])
+        XCTAssertEqual(doc.pages.last?.runs.map(\.text).joined(), "B")
+    }
+
+    func testClearWithOnlyASecondaryInsertionShipsItsOwnWrite() throws {
+        for (text, expected, baseline) in [("", "B", Int64(44_254_495)), (#"\noindent A\par"#, "AB", 44_250_826)] {
+            let doc = try compile(#"\A\footinscredit{B}"# + text + #"\clearpage"#,
+                                  observer: true, extra: mixedNotes)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, [expected])
+            XCTAssertEqual(doc.pages.first?.runs.last?.ySP, baseline)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NOTE:") }, ["NOTE:B-1"])
+        }
+    }
+
+    func testBreakBeforeASecondaryInsertionRetainsItsOwnSkipAndWrite() throws {
+        // LaTeX: 22 lines, 20 lines and the held note, then five lines.
+        let line = #"\noindent X\strut\par"#
+        let body = #"\skip\footinscredit=300pt"# + String(repeating: line, count: 23)
+            + #"\A\footinscredit{B}"# + String(repeating: line, count: 24)
+        let doc = try compile(body, observer: true, extra: mixedNotes)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() },
+                       [String(repeating: "X", count: 22), String(repeating: "X", count: 20) + "B", "XXXXX"])
+        XCTAssertEqual(doc.pages.map { $0.rules.count }, [0, 1, 0])
+        XCTAssertEqual(doc.pages.map { $0.runs.last?.ySP }, [25_380_127, 25_080_847, 12_010_783])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NOTE:") }, ["NOTE:B-2"])
+    }
+
+    func testLiveBuilderCannotLoseAPreviouslyAdmittedSeries() throws {
+        for mutation in [#"\let\@makecol\MFL@makecol"#, #"\def\MFL@list{}"#,
+                         #"\let\@tempskipa\@tempskipb"#, #"\def\MFL@makecol{\typeout{LOST}}"#] {
+            let note = #"\insert\footinscredit{\hbox{C}}"#
+            XCTAssertThrowsError(try compile(note + mutation + #"\noindent A\par"#)) { error in
+                let problem = String(describing: error)
+                let expected = mutation.hasPrefix(#"\let\@makecol"#)
+                    ? "Supplementary insertions require the live column builder"
+                    : "Missing live builder or scratch skip for supplementary insertions"
+                XCTAssertTrue(problem.contains(expected), "\(mutation) \(problem)")
+            }
+        }
+    }
+
     func testUnknownInsertionIsNeverDiscarded() throws {
         XCTAssertThrowsError(try compile(#"\insert\unused{\hbox{LOST}}\noindent A\par"#,
                                          columns: "[twocolumn]", extra: #"\newinsert\unused"#)) {

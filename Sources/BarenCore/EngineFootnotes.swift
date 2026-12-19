@@ -254,7 +254,8 @@ extension EngineJob {
         }
         if index != assigned {
             guard state.holdingInserts <= 0,
-                  try pairedInsertionSteps()?.contains(where: { $0.register == index }) == true else {
+                  try pairedInsertionSteps()?.contains(where: { $0.register == index }) == true
+                    || isLiveSingleColumnSeries(index) else {
                 throw fail("Unsupported insertion class or nested insertion")
             }
         }
