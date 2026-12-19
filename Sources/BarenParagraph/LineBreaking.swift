@@ -150,6 +150,61 @@ public struct LineSegment: Sendable {
     }
 }
 
+/// Net changes in word width at the two limits, already weighted and
+/// including any font kern contribution. Amounts are positive magnitudes.
+package struct LineExpansionCapacity: Sendable {
+    package let stretchSP: Int64
+    package let shrinkSP: Int64
+
+    package init(stretchSP: Int64, shrinkSP: Int64) {
+        self.stretchSP = stretchSP
+        self.shrinkSP = shrinkSP
+    }
+}
+
+private struct ExpansionScores {
+    private let prefix: [LineExpansionCapacity]
+    private let stretchSteps: Int64
+    private let shrinkSteps: Int64
+
+    init(_ items: [LineSegment], _ capacities: [LineExpansionCapacity],
+         stretchSteps: Int64, shrinkSteps: Int64) throws {
+        try CompilationDeadline.check()
+        guard items.count == capacities.count, items.count <= 8192,
+              (0...1000).contains(stretchSteps), (0...500).contains(shrinkSteps),
+              stretchSteps > 0 || shrinkSteps > 0 else { throw ParagraphBreakError.inputOutsideProfile }
+        self.stretchSteps = stretchSteps
+        self.shrinkSteps = shrinkSteps
+        // At most 8192 * max_dimen in either direction. Score a candidate
+        // in constant time even when the two limits and their steps differ.
+        var sums = [LineExpansionCapacity(stretchSP: 0, shrinkSP: 0)]
+        sums.reserveCapacity(items.count + 1)
+        for (item, limit) in zip(items, capacities) {
+            try CompilationDeadline.check()
+            guard item.hasFixedMarginEdges, (0...1_073_741_823).contains(item.widthSP),
+                  (0...item.widthSP).contains(limit.stretchSP), (0...item.widthSP).contains(limit.shrinkSP),
+                  stretchSteps > 0 || limit.stretchSP == 0, shrinkSteps > 0 || limit.shrinkSP == 0 else {
+                throw ParagraphBreakError.inputOutsideProfile
+            }
+            let prev = sums.last!
+            sums.append(.init(stretchSP: prev.stretchSP + limit.stretchSP, shrinkSP: prev.shrinkSP + limit.shrinkSP))
+        }
+        prefix = sums
+    }
+
+    func residual(_ shortfall: Int64, from start: Int, to end: Int) -> Int64 {
+        let stretching = shortfall > 0
+        let capacity = stretching ? prefix[end].stretchSP - prefix[start].stretchSP
+                                  : prefix[end].shrinkSP - prefix[start].shrinkSP
+        let demand = abs(shortfall)
+        // Only spare capacity incurs pdfTeX's half-step estimate.
+        // A disabled direction has zero capacity and never divides by zero.
+        let steps = stretching ? stretchSteps : shrinkSteps
+        let amount = demand < capacity ? capacity / steps / 2 : demand - capacity
+        return stretching ? amount : -amount
+    }
+}
+
 /// Signed protrusion credits for the exposed glyph at either end of an
 /// ordinary segment. Credits affect candidate scores, not packed positions.
 package struct LineScoringMargin: Sendable {
@@ -324,10 +379,6 @@ public enum TeXLineBreaker {
               settings.lastLineFill == LineBreakSettings().lastLineFill,
               items.isEmpty || items[0].leading == TeXGlue()
         else { throw ParagraphBreakError.inputOutsideProfile }
-        // The same segment and dimension limits as solve bound the prefix
-        // to 8192 * max_dimen. No scan of a candidate's interior is needed.
-        var prefix: [Int64] = [0]
-        prefix.reserveCapacity(items.count + 1)
         for (item, limit) in zip(items, fourStepExpansionSP) {
             try CompilationDeadline.check()
             let gap = item.leading
@@ -335,10 +386,23 @@ public enum TeXLineBreaker {
                   limit >= 0, limit <= item.widthSP, gap.stretch.order == 0, gap.shrink.order == 0,
                   gap.stretch.amountSP >= 0, gap.shrink.amountSP >= 0, gap.shrink.amountSP <= gap.widthSP
             else { throw ParagraphBreakError.inputOutsideProfile }
-            prefix.append(prefix.last! + limit)
         }
+        return try firstPass(items, measureSP: measureSP, settings: settings,
+                             expansion: fourStepExpansionSP.map { LineExpansionCapacity(stretchSP: $0, shrinkSP: $0) },
+                             stretchSteps: 4, shrinkSteps: 4)
+    }
+
+    /// Expansion changes the score, never the unadjusted geometry returned
+    /// for the selected lines. The caller must repack each of those lines.
+    /// Only for autoexpand: the base and expanded fonts share fontdimen 6
+    /// and lp/rp codes, so neither edge contributes a capacity change.
+    package static func firstPass(_ items: [LineSegment], measureSP: Int64,
+                                  settings: LineBreakSettings = .init(),
+                                  expansion: [LineExpansionCapacity], stretchSteps: Int64, shrinkSteps: Int64,
+                                  scoringMargins: [LineScoringMargin]? = nil) throws -> ParagraphBreaks? {
+        let scores = try ExpansionScores(items, expansion, stretchSteps: stretchSteps, shrinkSteps: shrinkSteps)
         return try solve(items, measureSP: measureSP, settings: settings, firstPassOnly: true,
-                         trace: nil, expansionPrefix: prefix)
+                         trace: nil, scoringMargins: scoringMargins, expansion: scores)
     }
 
     /// Only for segments whose score edges are known before
@@ -353,7 +417,7 @@ public enum TeXLineBreaker {
     private static func solve(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
                               firstPassOnly: Bool, trace: ((LineBreakCandidate) -> Void)?,
                               scoringMargins: [LineScoringMargin]? = nil,
-                              expansionPrefix: [Int64]? = nil) throws -> ParagraphBreaks? {
+                              expansion: ExpansionScores? = nil) throws -> ParagraphBreaks? {
         try CompilationDeadline.check()
         if let margins = scoringMargins, items.count != margins.count {
             throw ParagraphBreakError.inputOutsideProfile
@@ -515,13 +579,8 @@ public enum TeXLineBreaker {
                         scoredShortfall += margins[prev.start].leftSP
                         if !final || scoresTerminalRight { scoredShortfall += margins[end - 1].rightSP }
                     }
-                    if let expansionPrefix, scoredShortfall != 0 {
-                        let capacity = expansionPrefix[end] - expansionPrefix[prev.start]
-                        let demand = abs(scoredShortfall)
-                        // With spare capacity pdfTeX estimates half a step
-                        // of residual error; exact saturation leaves zero.
-                        let residual = demand < capacity ? capacity / 4 / 2 : demand - capacity
-                        scoredShortfall = scoredShortfall < 0 ? -residual : residual
+                    if let expansion, scoredShortfall != 0 {
+                        scoredShortfall = expansion.residual(scoredShortfall, from: prev.start, to: end)
                     }
                     let stretching = scoredShortfall >= 0
                     let elasticity = g.flex.dominant(stretching: stretching)
