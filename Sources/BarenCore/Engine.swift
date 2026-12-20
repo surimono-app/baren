@@ -2643,12 +2643,32 @@ final class EngineJob {
                 }
                 return result
             }
-            return x.isLong == y.isLong && x.isOuter == y.isOuter && x.isProtected == y.isProtected && symbols(x.prefix) == symbols(y.prefix) && symbols(macroBodyForMeaning(x.body)) == symbols(macroBodyForMeaning(y.body))
-                && x.parameterMarkers == y.parameterMarkers
-                && x.delimiters.map(symbols) == y.delimiters.map(symbols)
-                && x.optionalFirst.map(symbols) == y.optionalFirst.map(symbols)
-                && x.isDocumentCommandWrapper == y.isDocumentCommandWrapper
-                && x.documentArguments == y.documentArguments
+            // A compact UTF-8 input token can denote several bytes. Fall
+            // back to comparing the full normalized streams at such a token.
+            func equal<T: Collection>(_ a: T, _ b: T) -> Bool where T.Element == TeXToken, T.Index == Int {
+                var i = a.startIndex, j = b.startIndex
+                while i != a.endIndex && j != b.endIndex {
+                    let u = a[i], v = b[j]
+                    if u.spelling == .utf8Scalar || v.spelling == .utf8Scalar {
+                        return symbols(a) == symbols(b)
+                    }
+                    if u.symbol != v.symbol { return false }
+                    a.formIndex(after: &i)
+                    b.formIndex(after: &j)
+                }
+                return i == a.endIndex && j == b.endIndex
+            }
+            guard x.isLong == y.isLong, x.isOuter == y.isOuter, x.isProtected == y.isProtected,
+                  x.parameterMarkers == y.parameterMarkers, x.delimiters.count == y.delimiters.count,
+                  x.isDocumentCommandWrapper == y.isDocumentCommandWrapper, x.documentArguments == y.documentArguments,
+                  equal(x.prefix, y.prefix),
+                  equal(macroBodyForMeaning(x.body), macroBodyForMeaning(y.body)) else { return false }
+            for i in x.delimiters.indices where !equal(x.delimiters[i], y.delimiters[i]) { return false }
+            switch (x.optionalFirst, y.optionalFirst) {
+            case (nil, nil): return true
+            case (.some(let a), .some(let b)): return equal(a, b)
+            default: return false
+            }
         }
         if case .macro(_)? = left { return false }
         if case .macro(_)? = right { return false }

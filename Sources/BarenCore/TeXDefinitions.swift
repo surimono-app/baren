@@ -94,6 +94,22 @@ struct TeXDefinitions {
         }
     }
 
+    // Standard output checks the bindings of layout registers across a
+    // real group. Scan only the tags of other commands, without creating
+    // iterators for the flattened sequence or collecting every binding.
+    func includeLayoutRegisters(in keys: inout Set<TeXSymbol>) {
+        for row in rows {
+            for bucket in row {
+                for (symbol, meaning) in bucket {
+                    switch meaning {
+                    case .dimensionRegister, .skipRegister: keys.insert(symbol)
+                    default: break
+                    }
+                }
+            }
+        }
+    }
+
     var entries: some Sequence<(key: TeXSymbol, value: TeXMeaning)> {
         rows.joined().joined()
     }
