@@ -166,6 +166,7 @@ extension EngineJob {
             let token = try singleInputToken(take("primitive identity"))
             truth = isOriginalPrimitive(token)
         case "ifeof":
+            project.recordInputStream()
             let stream = try integer(deferBranchAt: conditions.count)
             if stream == 18 { truth = true } // Baren has no shell escape stream.
             else {

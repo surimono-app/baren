@@ -225,6 +225,50 @@ final class HostInputsTests: XCTestCase {
         }
     }
 
+    func testHostDistinguishesExecutedInputStreamsFromSkippedTokensAndOrdinaryInputs() throws {
+        for (setup, streams) in [
+            (#"\openin1=part.tex \read1 to \valueX \closein1 \valueX"#, true),
+            (#"\let\reader\openin \reader1=part.tex \readline1 to \valueX \valueX"#, true),
+            (#"\openin1=missing.tex "#, true),
+            (#"\closein1 "#, true),
+            (#"\ifeof1 Lake\else Ocean\fi "#, true),
+            (#"\input{part.tex}"#, false),
+            (#"\def\later{\readline1 to\x}"#, false),
+            (#"\iffalse \openin1=part.tex \read1 to\x \closein1 \ifeof1\fi\fi "#, false)
+        ] {
+            let text = #"\documentclass{baren}\begin{document}"# + setup + #" \UnknownControl\end{document}"#
+            let host = try HostInputs(entry: "main.tex", source: .text(text),
+                                      dependencyLimit: 3, probeLimit: 12) { path, _ in
+                path == "part.tex" ? (Data("Lake\n".utf8), false) : nil
+            }
+            let project = ProjectInputs.recording(.recording(.host(host), InputDependencies()), InputDependencies())
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5)) { error in
+                XCTAssertTrue((error as? EngineDiagnostic)?.reason.contains("UnknownControl") == true, "\(setup): \(error)")
+            }
+            XCTAssertEqual(host.usedInputStream, streams, setup)
+            XCTAssertFalse(host.requiresPhysicalEncoding, setup)
+        }
+    }
+
+    func testHostPreservesStreamUseAcrossAnIndependentRootDecoding() throws {
+        let text = #"\documentclass{baren}\begin{document}\openin1=other.tex \typeout{Café}Lake\end{document}"#
+        let raw = Data(text.unicodeScalars.map { UInt8($0.value) })
+        let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: raw), decodedEntry: text,
+                                  dependencyLimit: 2, probeLimit: 12) { _, _ in nil }
+        do {
+            _ = try Baren.compileProject(entry: "main.tex", project: .host(host), maxPasses: 5)
+            XCTFail("The raw entry must first reject an unassigned byte")
+        } catch let diagnostic as EngineDiagnostic {
+            XCTAssertTrue(host.usedInputStream)
+            XCTAssertFalse(host.requiresPhysicalEncoding)
+            let next = try XCTUnwrap(host.decodingEntry(after: diagnostic))
+            XCTAssertTrue(next.usedInputStream)
+            XCTAssertFalse(next.requiresPhysicalEncoding)
+            let output = try Baren.compileProject(entry: "main.tex", project: .host(next), maxPasses: 5).output
+            XCTAssertEqual(output.document.messages, ["Café"])
+        }
+    }
+
     func testHostSeesByteUsageEvenOnAnUnrelatedFailure() throws {
         for (setup, locked) in [
             (#"{\catcode147=13 \def^^93{Lake}\noindent “ }\par "#, true),
