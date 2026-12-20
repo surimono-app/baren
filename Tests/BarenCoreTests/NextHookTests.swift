@@ -18,6 +18,62 @@ final class NextHookTests: XCTestCase {
         XCTAssertEqual(try run(source), expected)
     }
 
+    func testItemHookPatchesTheCurrentMeaningOnlyOnce() throws {
+        let before = #"""
+        \def\item{\typeout{early}}
+        \let\saved\item
+        \AddToHook{cmd/item/before}{\typeout{before}}
+        \def\item{\typeout{current}}
+        """#
+        let body = #"""
+        \let\copy\item
+        \AddToHookNext{cmd/item/before}{\typeout{next}}
+        \saved\copy\item
+        \AddToHookNext{cmd/item/before}{\typeout{cleared}}
+        \ClearHookNext{cmd/item/before}\item
+        \RemoveFromHook{cmd/item/before}[*]\copy X
+        """#
+        XCTAssertEqual(try run(before, body), ["early", "before", "next", "current", "before", "current",
+                                             "before", "current", "current"])
+    }
+
+    func testItemCanScheduleTheNextParagraphTarget() throws {
+        let body = #"""
+        \def\item{\typeout{item}}
+        \let\saved\item
+        \begingroup
+        \AddToHookNext{cmd/item/before}{\AddToHookNext{para/begin}{\typeout{target}}}
+        \endgroup
+        \saved\noindent Z\par\typeout{after-saved}
+        \item\setbox0=\vbox{\everypar{}\RawNoindent Q\par}
+        \noindent A\par\item B\par
+        """#
+        XCTAssertEqual(try run("", body), ["item", "after-saved", "item", "target", "item"])
+    }
+
+    func testItemRegistrationDuringDocumentInitializationAndLocalReplacement() throws {
+        let preamble = #"""
+        \def\item{\typeout{initial}}
+        \AtBeginDocument{\AddToHook{cmd/item/before}{\typeout{before}}}
+        \AddToHook{begindocument/end}{\item}
+        """#
+        XCTAssertEqual(try run(preamble, #"\item X"#), ["before", "initial", "before", "initial"])
+
+        // The kernel globally patches the meaning visible at registration,
+        // including a local replacement introduced by the surrounding group.
+        let body = #"""
+        {\def\item{\typeout{local}}\AddToHookNext{cmd/item/before}{\typeout{before}}}
+        \item\item X
+        """#
+        XCTAssertEqual(try run(#"\def\item{\typeout{outer}}"#, body), ["before", "local", "local"])
+    }
+
+    func testItemHookStopsForParameterizedReplacement() {
+        XCTAssertThrowsError(try run(#"\def\item#1{#1}\AddToHookNext{cmd/item/before}{Q}"#, #"\item{X}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("parameterless item"), "\($0)")
+        }
+    }
+
     func testNextCodeRunsAtDocumentEntryAndExit() throws {
         let result = try run(#"""
         \AddToHook{begindocument}[base]{\typeout{begin-base}\AddToHookNext{begindocument}{\typeout{begin-added}}}

@@ -57,6 +57,11 @@ The paragraph entry adapter in `EngineParagraphShape.swift` follows the
 (`latex.ltx` lines 8616–8650, 8688–8700, LPPL 1.3c or later).
 The raw unindented form bypasses the named hook.
 
+`EngineDocumentHooks.swift` implements the deferred patch of an ordinary
+parameterless `item` for `cmd/item/before` following the command-hook
+protocol in `ltcmdhooks.dtx` (`latex.ltx` lines 6493–6537 and 6658–6682,
+LPPL 1.3c or later).
+
 ## Relative paragraph settings
 
 The token patterns in `EngineLocalParagraphFontUpdates.swift` adapt the paragraph update and default-unit protocols in `scrkernel-paragraphs.dtx`, as used by KOMA-Script 3.43 (2024-10-24). Copyright (c) 1994–2022 Markus Kohm. See the [original KOMA-Script package and sources](https://ctan.org/pkg/koma-script) and [LPPL 1.3c](LPPL-1.3c.tex). Baren maintains this separate, modified recognizer under the LPPL. The recognizer verifies the declarations in a document before Baren executes those declarations in the local page group.
