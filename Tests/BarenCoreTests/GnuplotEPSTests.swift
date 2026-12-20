@@ -83,6 +83,26 @@ final class GnuplotEPSTests: XCTestCase {
         }
     }
 
+    func testPatternBackgroundAndHatchingAreBoundedByTheSameRegion() throws {
+        let rectangle = "LT0 0 0 80 80 40 45 2 PatternFill"
+        let polygon = "LT0 gsave 0 0 N 80 0 V 0 80 V -80 0 V Pattern2 fill grestore"
+        for result in [try draw(rectangle), try draw(polygon)] {
+            let fill = try XCTUnwrap(result.firstIndex(of: .paint(.fill, thenStroke: false)))
+            let clip = try XCTUnwrap(result.firstIndex(of: .clip(evenOdd: false)))
+            XCTAssertEqual(Array(result[3..<fill]), Array(result[(fill + 1)..<clip]))
+            XCTAssertEqual(result[2], .color(RGBComponents(packed: 0xffffff), stroke: false))
+            XCTAssertEqual(result.suffix(2), [.paint(.stroke, thenStroke: false), .restore])
+        }
+        let result = try draw(polygon)
+        XCTAssertTrue(result.contains(.geometry(.move([-10, -10]))))
+        XCTAssertTrue(result.contains(.geometry(.line([90, 90]))))
+        XCTAssertTrue(result.contains(.geometry(.width(10))))
+        for bad in ["LT0 0 0 30000 80 1 45 2 PatternFill", "LT0 0 0 80 80 0 45 2 PatternFill",
+                    "LT0 gsave 0 0 N 2 0 V 0 2 V stroke", "LT0 0 0 N 2 0 V 0 2 V Pattern2 fill grestore"] {
+            XCTAssertThrowsError(try draw(bad))
+        }
+    }
+
     func testHeaderCannotAuthorizeUnverifiedDefinitions() {
         let prefix = """
         %!PS-Adobe-2.0 EPSF-2.0
@@ -122,6 +142,10 @@ final class GnuplotEPSTests: XCTestCase {
             let plot = try GnuplotEPS(text, at: source)
             XCTAssertEqual(plot.boundingBox.count, 4)
             XCTAssertFalse(plot.data.isEmpty)
+            var program = GnuplotDrawing(profile: plot.profile, data: plot.data, at: source)
+            let commands = try program.decode()
+            XCTAssertTrue(commands.contains(.paint(.stroke, thenStroke: false)))
+            XCTAssertTrue(commands.contains(.paint(.fill, thenStroke: false)))
             XCTAssertFalse(plot.data.contains(0))
             XCTAssertTrue(text.contains("/Color true def"))
             let changed = text.replacingOccurrences(of: "/Color true def", with: "/Color false def")

@@ -3,6 +3,8 @@
 /// operator. This is not an interpreter or a general drawing stack.
 struct GnuplotDrawing {
     let profile: GnuplotEPS.Profile
+    let corner: (x: Double, y: Double)
+    private var pattern = false
     var cursor: GnuplotCursor
     var commands: [PDFDrawing] = [.geometry(.miter(3.8))]
     var path: [PDFDrawing] = []
@@ -14,7 +16,8 @@ struct GnuplotDrawing {
     private var start: (x: Double, y: Double)?
     private var temporary: GnuplotEPS.Profile.Stroke?
 
-    init(profile: GnuplotEPS.Profile, data: [UInt8], at source: SourcePoint) {
+    init(profile: GnuplotEPS.Profile, data: [UInt8], corner: (Double, Double) = (0, 0), at source: SourcePoint) {
+        self.corner = corner
         self.profile = profile
         cursor = GnuplotCursor(bytes: data, source: source)
     }
@@ -37,13 +40,16 @@ struct GnuplotDrawing {
                 throw cursor.error("Gnuplot drawing limit exceeded")
             }
         }
-        guard numbers.isEmpty, path.isEmpty, temporary == nil, commands.count > 1 else {
+        guard numbers.isEmpty, path.isEmpty, temporary == nil, !pattern, commands.count > 1 else {
             throw cursor.error("Incomplete Gnuplot drawing")
         }
         return commands
     }
 
     private mutating func execute(_ op: String, _ values: [Double]) throws {
+        if pattern && !["N", "M", "V", "L", "R", "Z", "Pattern2"].contains(op) {
+            throw cursor.error("Unexpected operator in Gnuplot pattern")
+        }
         switch (op, values.count) {
         case ("M", 2), ("N", 2), ("L", 2), ("V", 2), ("R", 2):
             if op == "N" { clearPath() }
@@ -101,8 +107,16 @@ struct GnuplotDrawing {
                 temporary = style
                 stroke?.dash = []
             } else {
-                throw cursor.error("Unsupported Gnuplot save")
+                pattern = true
             }
+        case ("Pattern2", 0):
+            guard pattern, hasLine else { throw cursor.error("Missing Gnuplot pattern region") }
+            try cursor.require("fill", "grestore")
+            try patternFill()
+            clearPath()
+            pattern = false
+        case ("PatternFill", 7):
+            try legend(values)
         case ("grestore", 0):
             guard path.isEmpty, let prior = temporary else { throw cursor.error("Unexpected plot restore") }
             stroke = prior
