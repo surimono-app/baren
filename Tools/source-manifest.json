@@ -652,8 +652,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 55677,
-      "sha256": "6e985bfa5376aab5978191d8ba58b4d97c00dbb3071b4bcb00ab125c667dbb05",
+      "bytes": 55977,
+      "sha256": "3f317ddd624edecdc7fe6b7176de467d3e71e96bd9158eb55f134e3836423ee1",
       "mode": "100644"
     },
     {
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 40074,
-      "sha256": "d51db147c56e8e0914bcd9115e16444e1003309a33d1bea38b2875e5a4862289",
+      "bytes": 40148,
+      "sha256": "8076a7e635fa3d7de1c49567beb4564a6c4c92370424845abad4b44d685f37cb",
       "mode": "100644"
     },
     {
@@ -7288,8 +7288,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/KernelLinkTargetTests.swift",
-      "bytes": 12085,
-      "sha256": "7835953d0f724bfd8d0ab764d47a68751bf2e799cffe676ddcb80259fcb7c48d",
+      "bytes": 14009,
+      "sha256": "2b6ee4fac226f10438a51ed1aea6bd1580759393272b90d74b48a8022ea0638f",
       "mode": "100644"
     },
     {

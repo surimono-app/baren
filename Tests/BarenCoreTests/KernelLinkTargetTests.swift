@@ -42,6 +42,44 @@ final class KernelLinkTargetTests: XCTestCase {
         return try XCTUnwrap(last)
     }
 
+    func testSharedTheoremCountersCreateOneKernelTargetPerHeading() throws {
+        // Original latex and pdflatex, with and without an optional title.
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \newtheorem{Root}{Theorem}\newtheorem{Statement}[Root]{Result}
+        \begin{document}
+        \let\savedSocket\UseTaggingSocket
+        \def\UseTaggingSocket#1{\typeout{SOCKET:#1}\savedSocket{#1}}
+        \begin{Statement}[Main]\typeout{TARGET:\@currentcounter/\@currentlabel/\@currentHref}A\end{Statement}
+        \begin{Statement}\typeout{TARGET:\@currentcounter/\@currentlabel/\@currentHref}B\end{Statement}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let doc = try compile(source, profile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TARGET:") },
+                           ["TARGET:Root/1/target*.1", "TARGET:Root/2/target*.2"])
+            XCTAssertEqual(doc.messages.filter { $0 == "SOCKET:recordtarget" }.count, 2)
+        }
+    }
+
+    func testTheoremTargetPrecedesTheLabelSeparationGlue() throws {
+        for option in ["", "[Main]"] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \newtheorem{Root}{Theorem}\newtheorem{Statement}[Root]{Result}
+            \begin{document}
+            \def\MakeLinkTarget#1{\pdfdest name{#1.\@currentlabel}xyz\relax}
+            \labelsep=13pt
+            \begin{Statement}\#(option)Text.\end{Statement}
+            \end{document}
+            """#
+            let page = try XCTUnwrap(try compile(source, profile: .pdfTeX).pages.first)
+            let target = try XCTUnwrap(page.anchors.first { $0.id == "Root.1" })
+            let heading = try XCTUnwrap(page.runs.first { $0.text == "R" })
+            XCTAssertEqual(heading.xSP - target.xSP, 13 * 65536)
+        }
+    }
+
     func testReservedCounterNamesAndVerticalNodeIdentity() throws { try compare("vertical-names") }
     func testNameAndCounterAssignmentsSurviveOrdinaryGroups() throws { try compare("global-name-and-counter") }
     func testHorizontalCallRestoresSpaceFactor() throws { try compare("horizontal-spacefactor") }

@@ -50,6 +50,13 @@ The indexed size, spacing, running head and one-page style patterns in `EngineSt
 
 The local paragraph reset in `EngineStandardOutputRestore.swift` recognizes the same classes' tolerance and emergency-stretch assignments. Its equation reset and the test `paragraph-reset.tex` adapt a fragment of `amsmath.dtx` (amsmath 2.17t, 2024-11-05). Copyright (C) 1995, 1999, 2000, 2013 American Mathematical Society and (C) 2016–2024 LaTeX Project and American Mathematical Society. These adaptations retain LPPL 1.3c or later. See the [original amsmath package](https://ctan.org/pkg/amsmath) and the [source distribution](LaTeX-base/README.md). Baren maintains the separate reset recognizer, execution checks and test.
 
+## Theorem headings
+
+The counter update and target placement in `EngineConditionals.swift`
+adapt `ltthm.dtx` (`latex.ltx` lines 15570–15584, LPPL 1.3c or later).
+The label builds its link target before the label separation glue, with
+the command definitions in effect when the theorem is typeset.
+
 ## Paragraph entry
 
 The paragraph entry adapter in `EngineParagraphShape.swift` follows the

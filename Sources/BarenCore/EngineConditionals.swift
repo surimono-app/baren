@@ -144,11 +144,11 @@ extension EngineJob {
         \def\baren@sharedthm#1[#2]#3{\@ifundefined{c@#2}{\errmessage{Unknown shared theorem counter}}{
           \expandafter\@ifdefinable\csname#1\endcsname{\global\@namedef{the#1}{\csname the#2\endcsname}\baren@thmenv{#1}{#2}{#3}}}}
         \def\baren@thmenv#1#2#3{\global\@namedef{#1}{\@thm{#2}{#3}}\global\@namedef{end#1}{\@endtheorem}}
-        \def\@thm#1#2{\refstepcounter{#1}\@ifnextchar[{\@ythm{#1}{#2}}{\@xthm{#1}{#2}}}
+        \def\@thm#1#2{\@kernel@refstepcounter{#1}\@ifnextchar[{\@ythm{#1}{#2}}{\@xthm{#1}{#2}}}
         \def\@xthm#1#2{\@begintheorem{#2}{\csname the#1\endcsname}\ignorespaces}
         \def\@ythm#1#2[#3]{\@opargbegintheorem{#2}{\csname the#1\endcsname}{#3}\ignorespaces}
-        \def\@begintheorem#1#2{\trivlist\item[\hskip\labelsep{\bfseries#1\ #2}]\itshape}
-        \def\@opargbegintheorem#1#2#3{\trivlist\item[\hskip\labelsep{\bfseries#1\ #2\ (#3)}]\itshape}
+        \def\@begintheorem#1#2{\trivlist\item[\MakeLinkTarget{\@currentcounter}\hskip\labelsep{\bfseries#1\ #2}]\itshape}
+        \def\@opargbegintheorem#1#2#3{\trivlist\item[\MakeLinkTarget{\@currentcounter}\hskip\labelsep{\bfseries#1\ #2\ (#3)}]\itshape}
         \def\@endtheorem{\endtrivlist}
         \protected\def\vert{\delimiter"026A30C }\protected\def\Vert{\delimiter"026B30D }
         \DeclareRobustCommand\;{\tmspace+\thickmuskip{.2777em}}
