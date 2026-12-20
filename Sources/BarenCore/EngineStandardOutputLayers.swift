@@ -1,6 +1,37 @@
 // LaTeX-derived box grouping follows latex.ltx's shipout picture overlay.
 // See Notices/LaTeX-command-format.md for the original source and license.
 
+// The hbox used by a picture hook sits one level above a body
+// line. Its direct hbox children can therefore receive running links,
+// even if there is no painted text or rule to put on the page.
+enum PDFPictureCoverage {
+    case empty
+    case point(x: Int64, y: Int64)
+    case unsupported
+
+    func pointStart(for link: PDFLinkContinuation, box: PDFLinkBox) -> PDFLinkBoundary {
+        PDFLinkBoundary(start: link.action, source: link.source, box: box, height: 0, depth: 0, continuation: link)
+    }
+
+    func prepend(to page: inout BarenPage, link: PDFLinkContinuation) throws {
+        switch self {
+        case .empty: return
+        case .unsupported:
+            throw EngineDiagnostic(point: link.source, reason: "Unsupported background in a PDF link continuation")
+        case .point(let x, let y):
+            let box = PDFLinkBox(.picture)
+            let start = pointStart(for: link, box: box)
+            let end = PDFLinkBoundary(start: nil, source: link.source, box: box, height: 0, depth: 0, continuation: link)
+            let first = page.rules.count
+            for boundary in [start, end] {
+                page.rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, pdfLink: PackedPDFLink(boundary)))
+            }
+            page.paintOrder?.insert(contentsOf: [PaintStep(kind: "rule", index: first),
+                                                  PaintStep(kind: "rule", index: first + 1)], at: 0)
+        }
+    }
+}
+
 struct StandardShipoutLayers {
     var background: BarenPage?
     var foreground: BarenPage?
@@ -9,13 +40,15 @@ struct StandardShipoutLayers {
 
     // Even an unpainted picture layer may contain an hbox at the
     // surrounding body's link depth.
-    var hasBackgroundPicture = false
+    var backgroundCoverage = PDFPictureCoverage.empty
     var hasForegroundPicture = false
 
     func compose(on page: inout BarenPage) throws {
-        if let link = page.edgeLink(incoming: true, role: .header),
-           hasBackgroundPicture || legacyPrefix != nil || background != nil {
-            throw EngineDiagnostic(point: link.source, reason: "Unsupported background in a PDF link continuation")
+        if let link = page.edgeLink(incoming: true, role: .header) {
+            guard legacyPrefix == nil, background == nil else {
+                throw EngineDiagnostic(point: link.source, reason: "Unsupported background in a PDF link continuation")
+            }
+            try backgroundCoverage.prepend(to: &page, link: link)
         }
         if let link = page.edgeLink(incoming: false, role: .footer),
            hasForegroundPicture || foreground != nil || lastPage != nil {
@@ -95,6 +128,7 @@ extension EngineJob {
         guard !["pdfhorigin", "pdfvorigin", "pdfvariable"].contains(where: { isDefined(.control($0)) }) else {
             throw fail("A nonstandard backend origin in a standard shipout layer is unsupported")
         }
+        var coverage = PDFPictureCoverage.unsupported
         let page = try captureStandardOutputLayer {
             let fuzz = state.dimensions["vfuzz", default: 6554]
             let badness = state.paragraph.verticalBadness
@@ -129,10 +163,14 @@ extension EngineJob {
             try scanArgument(standardOutputLayerTokens("\\vfuzz\(fuzz)sp\\vbadness\(badness) ")) {
                 while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
             }
+            if background, engineProfile == .pdfTeX, let layout = pageProbe {
+                coverage = layout.pictureCoverage(captured, materials: knownBoxMaterials, wrapped: usesHPDFTeXPackage,
+                    offsetX: state.dimensions["hoffset", default: 0], offsetY: state.dimensions["voffset", default: 0])
+            }
             return captured
         }
         if let pageIndex, engineProfile == .pdfTeX {
-            if background { shipoutLayers[pageIndex, default: StandardShipoutLayers()].hasBackgroundPicture = true }
+            if background { shipoutLayers[pageIndex, default: StandardShipoutLayers()].backgroundCoverage = coverage }
             else { shipoutLayers[pageIndex, default: StandardShipoutLayers()].hasForegroundPicture = true }
         }
         if name == "shipout/lastpage" {

@@ -575,10 +575,7 @@ extension EngineJob {
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
         func linkFields() throws -> PDFRunningFields? {
-            // Without hyperref's extra vbox a graphics driver can
-            // introduce a picture at the same depth as the text lines.
             guard engineProfile == .pdfTeX, nativeCustomStandardOutput == nil,
-                  usesHPDFTeXPackage || !inputBudget.loadedTeXSources.contains("pdftex.def"),
                   head.width == width, footer.width == width,
                   try hasKernelMeaning(controlToken("hb@xt@"), named: "hb@xt@") else { return nil }
             // The kernel and color.sty both nest the measured hbox in

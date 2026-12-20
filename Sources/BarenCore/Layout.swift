@@ -4472,6 +4472,39 @@ struct ParagraphLayout {
         }
     }
 
+    // Walk the actual kernel picture wrapper before its zero-sized
+    // boxes are flattened. A live put can shift a nonempty, zero-sized
+    // hbox even when the final layer contains no ink.
+    func pictureCoverage(_ wrapper: StoredHorizontalBox, materials: [Int: StoredHorizontalBox], wrapped: Bool,
+                         offsetX: Int64, offsetY: Int64) -> PDFPictureCoverage {
+        let inch = PageCoordinateOrigin.texOneInchSP
+        guard let nodes = wrapper.verticalList, nodes.count == 1, case .box(let outer) = nodes[0],
+              outer.horizontalShift == 0, let shell = rawStoredBoxes[outer.material],
+              shell.packedSpans.count == 1, let span = shell.packedSpans[1], span.isVertical,
+              shell.fragments.count == span.count + 1, shell.fragments[0].width == -inch,
+              let id = span.material, let stack = materials[id], let parts = stack.verticalList,
+              parts.count == 3, case .kern(-inch) = parts[0], case .box(let line) = parts[1],
+              case .glue(_, nil) = parts[2], line.verticalList == nil, line.horizontalShift == 0,
+              line.width == 0, line.height == 0, line.depth == 0,
+              let picture = rawStoredBoxes[line.material],
+              let end = picture.fragments.last?.flexGlue, end.widthSP == 0,
+              end.stretch.order == 1, end.stretch.amountSP == 65_536, end.stretch == end.shrink
+        else { return .unsupported }
+        // The stock picture always contains hss. With hyperref's
+        // extra vbox around the body, only its direct hbox children
+        // are at the same nesting level as the text.
+        let origin = PageCoordinateOrigin.physicalOneInchSP - inch
+        if !wrapped { return .point(x: origin + offsetX, y: origin + offsetY) }
+        if picture.fragments.count == 1 && picture.packedSpans.isEmpty { return .empty }
+        guard picture.packedSpans.count == 1, let child = picture.packedSpans[0], !child.isVertical,
+              child.count + 1 == picture.fragments.count, child.raw?.fragments.isEmpty == false,
+              child.boxHeight == 0, child.boxDepth == 0,
+              picture.fragments.prefix(child.count).reduce(Int64(0), { $0 + $1.width }) == 0 else {
+            return .unsupported
+        }
+        return .point(x: origin + offsetX, y: origin + offsetY + child.shift)
+    }
+
     func storedBoxPage(_ stored: StoredHorizontalBox, role: String, allowNavigation: Bool = false,
                        destinationsAtWrites: [Int: String] = [:], mathCapture: Bool = false,
                        verticalOffsets: [Int: Int64] = [:]) throws -> BarenPage {
