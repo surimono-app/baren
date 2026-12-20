@@ -567,6 +567,30 @@ final class TeXReader {
         self.octetPositions = bytePositions
     }
 
+    // Share the immutable scalar and octet buffers. The cursor, any
+    // pending ^^ reduction and the bytes of the current scalar belong
+    // to one pass, including when the boundary falls mid-line.
+    init(copying source: TeXReader) {
+        file = source.file
+        input = source.input
+        literalLineFeeds = source.literalLineFeeds
+        octetPositions = source.octetPositions
+        physicalOctets = source.physicalOctets
+        terminalLine = source.terminalLine
+        index = source.index
+        line = source.line
+        column = source.column
+        endLine = source.endLine
+        lastTokenLine = source.lastTokenLine
+        lastTokenColumn = source.lastTokenColumn
+        state = source.state
+        encodedBytes = source.encodedBytes
+        byteIndex = source.byteIndex
+        reduced = source.reduced
+        endLineScalar = source.endLineScalar
+        configuredLine = source.configuredLine
+    }
+
     private func isLineBoundary(_ i: Int) -> Bool {
         input[i] == "\n" && !literalLineFeeds.contains(i)
     }
@@ -1408,6 +1432,25 @@ final class TeXFrame {
     var emittedLoaderBoundary = false
     var emittedEOF = false
     var restoreAt: Int?
+    // Only a root reader and untouched, ordinary lists may straddle
+    // the checkpoint. Never carry a borrowed cursor or a return action.
+    var canResumePreamble: Bool {
+        cursor == 0 && restoreAt == nil && !emittedEOF && !emittedLoaderBoundary &&
+            !endsLoader && !requiresInputReturnAssignments && !endsOptionBody &&
+            !startsAlignmentEntry && optionExecution == nil && completesDocumentHook == nil &&
+            !kernelDisplayPrefix && displayDelimiterSite == nil && !kernelTextBreak &&
+            borrowedTokens == nil && segmentedTokens == nil && fixedList == nil &&
+            verifiedGroups == nil && balancedArguments.isEmpty && conditionalEdges == nil &&
+            branchLiteralLengths == nil && !hasLongLiteralBody && argumentNames.isEmpty &&
+            literalViews.isEmpty && delimiterViews.isEmpty && tokenCount == tokens.count &&
+            (reader == nil || (tokens.isEmpty && reader?.forceEOF == false))
+    }
+
+    func copyPreambleFrame() -> TeXFrame {
+        if let reader { return TeXFrame(TeXReader(copying: reader), restoreAt: nil) }
+        return TeXFrame(tokens)
+    }
+
     init(_ tokens: [TeXToken]) { self.tokens = tokens; tokenCount = tokens.count }
     init(fixedBodyOf macro: TeXMacro) {
         tokens = macro.body.plain ?? []

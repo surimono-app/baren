@@ -269,6 +269,15 @@ extension EngineJob {
         if !hasPageProbe {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true,
                                                   trackDVIBoxes: acceptsHDvipsPositions, japaneseOutput: engineProfile.isJapanese)
+            bindPageProbe()
+        }
+    }
+
+    // Rebind every callback, including the standard output entry scope,
+    // when installing a value snapshot into a different pass.
+    @inline(never)
+    func bindPageProbe() {
+        if hasPageProbe {
             attachBoxPackingObserver()
             pageProbe?.retainNativeColumns = outputProduct == .events
             pageProbe?.observeActiveT1ProtrusionEdge = activeT1ProtrusionEdgeObserver

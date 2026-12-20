@@ -93,6 +93,28 @@ final class TeXFileState {
     // its original operation identity even when a copy gets a fresh ID.
     var recoveredDestinations: [String: Deferred] = [:]
     var shippingPage: Int64?
+    // A preamble can report messages and resolve inputs. A deferred
+    // write is an immutable instruction. Copy its queue and counter, never
+    // the stream objects or an already published result.
+    var canResumeBeforeOutput: Bool {
+        readers.isEmpty && writers.isEmpty && files.isEmpty && inherited.isEmpty &&
+            epsPaths.isEmpty && convertedEPS.isEmpty && byteCount == 0 &&
+            storedWrites.isEmpty && pending.count <= 256 && recoveredDestinations.isEmpty && shippingPage == nil
+    }
+
+    func restoreBeforeOutput(from source: TeXFileState) {
+        nextID = source.nextID
+        pending = source.pending
+        pendingRepeats = source.pendingRepeats
+        entry = source.entry
+        inputs = source.inputs
+        seenInputs = source.seenInputs
+        pathSpellings = source.pathSpellings
+        capture = source.capture
+        logOnly = source.logOnly
+        transcriptBytes = source.transcriptBytes
+    }
+
     var auxPath: String {
         let name = entry.split(separator: "/").last.map(String.init) ?? "texput"
         let stem = name.lastIndex(of: ".").map { String(name[..<$0]) } ?? name

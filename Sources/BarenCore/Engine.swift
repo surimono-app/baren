@@ -265,6 +265,7 @@ final class EngineJob {
     }
     var didFinishContents = false
     var beginningDocument = false
+    var passCheckpoint: PassPreamble?
     var documentInitializationStarted = false
     var frames: [TeXFrame] = []
     var inputContext = TeXInputContext()
@@ -1055,8 +1056,8 @@ final class EngineJob {
         guard inputBudget.charge(count, for: use) else { throw fail(use.failure, at: origin) }
     }
 
-    func run(_ entry: String) throws -> EngineResult {
-        do { return try runDocument(entry) }
+    func run(_ entry: String, resumingPreamble: Bool = false) throws -> EngineResult {
+        do { return try runDocument(entry, resumingPreamble: resumingPreamble) }
         catch let error as EngineDiagnostic where error.inputStack.isEmpty {
             throw fail(error.reason, at: error.point)
         }
@@ -1068,12 +1069,15 @@ final class EngineJob {
             tracksColumnTopGlue || !classHeadPrograms.isEmpty
     }
 
-    private func runDocument(_ entry: String) throws -> EngineResult {
+    private func runDocument(_ entry: String, resumingPreamble: Bool) throws -> EngineResult {
         try JobDeadline.check()
-        io.entry = try ProjectInputs.relativePath(entry)
-        try installKernelConditionals()
-        try JobDeadline.check()
-        try readFile(entry)
+        if !resumingPreamble {
+            io.entry = try ProjectInputs.relativePath(entry)
+            try installKernelConditionals()
+            passCheckpoint?.clock = state.clock
+            try JobDeadline.check()
+            try readFile(entry)
+        }
         while !done, let token = try raw(ordinaryExecution: true) {
             if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false || explicitOutput.tracksListTail,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
@@ -1121,6 +1125,10 @@ final class EngineJob {
             if try executeTokenRegisterAppend(token) { continue }
             if try expandOne(token, ordinaryExecution: true) { continue }
             try execute(token)
+            if beginningDocument, let checkpoint = passCheckpoint {
+                passCheckpoint = nil
+                checkpoint.capture(self)
+            }
         }
         guard pdfResources.resolved else {
             throw fail("Unresolved PDF page resource object")
@@ -2680,5 +2688,20 @@ final class EngineJob {
             if case .alias(let original)? = m { return original }; return symbol
         }
         return original(left,leftSymbol).formatCharacterMeaning == original(right,rightSymbol).formatCharacterMeaning
+    }
+}
+
+extension EngineJob {
+    // Keep private counters and the interpreter state they describe
+    // together. The packing observer fires on assignment, so restore its
+    // revision after restoring the last measured box.
+    func restorePreambleCounters(from source: EngineJob) {
+        missingFontWarnings = source.missingFontWarnings
+        nullFontEvents = source.nullFontEvents
+        hasDefinedOuterMacro = source.hasDefinedOuterMacro
+        inputBudget = source.inputBudget
+        lastBoxPacking = source.lastBoxPacking
+        boxPackingRevision = source.boxPackingRevision
+        mathPackingRevision = source.mathPackingRevision
     }
 }

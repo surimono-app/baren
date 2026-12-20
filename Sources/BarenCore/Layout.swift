@@ -593,6 +593,12 @@ struct ParagraphLayout {
     private(set) var shippedPages = 0
     private var nativeCustomPhysicalPageOffset = 0
     var physicalShipoutCount: Int { nativeCustomPhysicalPageOffset + shippedPages }
+
+    var canResumePreamble: Bool {
+        enclosingLayouts.isEmpty && physicalShipoutCount == 0 && columnShipouts == 0 &&
+            isFirstColumn && captureNativeParagraphLine == nil &&
+            captureNativeColumnLines == nil && captureNativeColumnMaterial == nil
+    }
     var firstShippedMedia: (width: Int64, height: Int64)? {
         guard shippedPages > 0, let first = pages.first else { return nil }
         return (first.widthSP, first.heightSP)
