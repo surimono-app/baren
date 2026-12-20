@@ -49,6 +49,40 @@ final class GnuplotEPSTests: XCTestCase {
         }
     }
 
+    func testEnhancedLabelsKeepTheirOwnPositionAndAdvance() throws {
+        let before = "LTb 100 200 M currentpoint gsave translate -270 rotate 0 0 moveto "
+        let parts = #"[ [(Arial) 200 0 true true 1 (r)] [(Arial) 200 60 false true 2 (^)] [(Helvetica) 120 -50 true true 0 (0)] ] -60 MRshow"#
+        let result = try draw(before + parts + " grestore")
+        XCTAssertEqual(result[2], .geometry(.transform([0, 1, -1, 0, 100, 200])))
+        XCTAssertEqual(result.filter { $0 == .paint(.fill, thenStroke: false) }.count, 3)
+        func firstMove(_ code: UInt8, x: Double, y: Double, scale: Double) throws -> PDFDrawing {
+            let glyph = try PDFVectorGlyph.find(code, in: .helvetica)
+            let p = try XCTUnwrap(glyph.segments.first).points
+            return .geometry(.move([x + p[0] * scale, y + p[1] * scale]))
+        }
+        let w = 333.0 * 0.2, digit = 556.0 * 0.12, hat = 469.0 * 0.2
+        var i = 4
+        for move in [try firstMove(114, x: -(w + digit), y: -60, scale: 0.2),
+                     try firstMove(94, x: -(w + digit) + w / 2 - hat / 2, y: 0, scale: 0.2),
+                     try firstMove(48, x: -(w + digit) + w, y: -110, scale: 0.12)] {
+            XCTAssertEqual(result[i], move)
+            i = try XCTUnwrap(result[i...].firstIndex(of: .paint(.fill, thenStroke: false))) + 1
+        }
+        XCTAssertEqual(result[i], .restore)
+        let escaped = try draw(#"LTb 0 0 M [ [(Helvetica) 123 0 true true 0 (\(0\))] ] 0 MCshow"#)
+        XCTAssertEqual(escaped.filter { $0 == .paint(.fill, thenStroke: false) }.count, 3)
+    }
+
+    func testUnsupportedLabelsFailRatherThanChangingTheirWidths() {
+        let before = "LTb 10 10 M [ "
+        for label in ["[(Times) 10 0 true true 0 (a)]", "[(Arial) 10 0 true false 0 (a)]",
+                      "[(Arial) 200 0 true true 1 (r)]", "[(Arial) 12 5 false true 2 (^)]",
+                      #"[(Helvetica) 10 0 true true 0 (\101)]"#, "[(Arial) 0 0 true true 0 (a)]",
+                      "[(Arial) 10 0 true true 0 (" + String(repeating: "a", count: 257) + ")]"] {
+            XCTAssertThrowsError(try draw(before + label + " ] 0 MLshow"))
+        }
+    }
+
     func testHeaderCannotAuthorizeUnverifiedDefinitions() {
         let prefix = """
         %!PS-Adobe-2.0 EPSF-2.0

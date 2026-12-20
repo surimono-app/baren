@@ -2722,14 +2722,20 @@
     },
     {
       "path": "Sources/BarenCore/GnuplotDrawing.swift",
-      "bytes": 7594,
-      "sha256": "3782892d9524fd8c1ab58a175f1c131d3dcb76a37e8cd2ddba2f36cc13b1f8c0",
+      "bytes": 7841,
+      "sha256": "fce5ccbe7c5e230d11f2a4164b6827a16f29f986c68289a7abc9f5068630bdc0",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/GnuplotEPS.swift",
       "bytes": 6268,
       "sha256": "d93ec2c090a3a1f11c09fbb911ae88e70dc5d04b78043c577407379af04db1cd",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/GnuplotLabels.swift",
+      "bytes": 4714,
+      "sha256": "9e3495899d6621560ed99a170bc1d6d392e511ab169a212b5f69f3c249647ea1",
       "mode": "100644"
     },
     {
@@ -7180,8 +7186,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/GnuplotEPSTests.swift",
-      "bytes": 5043,
-      "sha256": "14766bcceff583faa91fee316a347248406edb5763bb578abfb3d71f2ffccbfb",
+      "bytes": 7205,
+      "sha256": "d3ae2db4136b685fe1c5d4d11313fc8597ff121f34ec3efc05bf84f4fd440d0e",
       "mode": "100644"
     },
     {

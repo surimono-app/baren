@@ -90,6 +90,10 @@ struct GnuplotDrawing {
             }
             hasLine = true
             try flush()
+        case ("[", 0), ("currentpoint", 0):
+            guard let point = current, !hasLine else { throw cursor.error("Expected an isolated label position") }
+            clearPath()
+            try label(at: point, rotated: op == "currentpoint")
         case ("gsave", 0):
             guard path.isEmpty, temporary == nil, let style = stroke else { throw cursor.error("Unexpected plot save") }
             if cursor.peek() == 91 {
