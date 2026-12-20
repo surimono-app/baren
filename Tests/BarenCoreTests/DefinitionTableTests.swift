@@ -53,6 +53,30 @@ final class DefinitionTableTests: XCTestCase {
         }
     }
 
+    func testDenseDefaultMergePreservesBothSnapshotsAndLocalBindings() throws {
+        let keys = (0..<4096).map { TeXSymbol.control("format@\($0)") }
+        var format = TeXDefinitions()
+        var local = TeXDefinitions()
+        var expected: [TeXSymbol: Int] = [:]
+        for (i, key) in keys.enumerated() {
+            format[key] = .characterConstant(i)
+            if i.isMultiple(of: 3) { local[key] = .characterConstant(i + 8000) }
+            expected[key] = i.isMultiple(of: 3) ? i + 8000 : i
+        }
+        let oldFormat = format
+        let oldLocal = local
+        local.fillMissing(from: format)
+        format[keys[1]] = nil
+        local[keys[7]] = nil
+        expected[keys[7]] = nil
+        XCTAssertEqual(try numbers(local), expected)
+        XCTAssertEqual(try numbers(oldFormat).count, keys.count)
+        XCTAssertEqual(try numbers(oldLocal).count, (keys.count + 2) / 3)
+        XCTAssertNil(oldLocal[keys[1]])
+        XCTAssertEqual(try numbers(format)[keys[7]], 7)
+        XCTAssertEqual(try numbers(oldLocal)[keys[3]], 8003)
+    }
+
     func testDefaultsRespectExistingUndefinedAliasesAndUnicodeEquality() throws {
         var source = TeXDefinitions()
         var target = TeXDefinitions()
