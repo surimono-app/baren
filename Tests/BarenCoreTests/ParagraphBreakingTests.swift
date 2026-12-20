@@ -8,6 +8,43 @@ final class ParagraphBreakingTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source])
     }
 
+    func testShapedParagraphKeepsCompetingLineCountsAcrossAForcedBreak() throws {
+        let gap = TeXGlue(widthSP: 1, stretch: .init(amountSP: 9), shrink: .init(amountSP: 2))
+        var settings = LineBreakSettings()
+        settings.pretolerance = 0
+        settings.tolerance = 600
+        settings.emergencyStretchSP = 14
+        settings.shape = [
+            LineMeasure(indentSP: 3, widthSP: 27),
+            LineMeasure(indentSP: -2, widthSP: 21),
+            LineMeasure(indentSP: 0, widthSP: 29)
+        ]
+        let words: [Int64] = [10, 9, 6, 7, 6, 9, 9, 7, 8, 10, 7, 8, 7, 7, 9, 6, 8, 8]
+        let items = words.enumerated().map { i, width in
+            LineSegment(widthSP: width, leading: gap, penalty: i == 7 ? -10_000 : 0)
+        }
+
+        // The first pass can reach only word 3. On the next pass the
+        // forced break at 8 has competing prefixes of different lengths.
+        let cases: [(Int64, [Int], Int64, Int)] = [
+            (0, [2, 5, 8, 11, 14, 17, 18], 3_914, 36),
+            (1, [2, 4, 6, 8, 11, 14, 17, 18], 174_693, 65),
+            (-1, [2, 5, 8, 11, 15, 18], 8_138, 65)
+        ]
+        for (looseness, ends, demerits, candidates) in cases {
+            settings.looseness = looseness
+            var trace: [LineBreakCandidate] = []
+            let result = try TeXLineBreaker.breakLines(items, measureSP: 29, settings: settings) { trace.append($0) }
+            XCTAssertEqual(result.pass, .hyphenated)
+            XCTAssertEqual(result.lines.map(\.end), ends)
+            XCTAssertEqual(result.lines.last?.totalDemerits, demerits)
+            XCTAssertEqual(trace.count, candidates)
+            XCTAssertEqual(trace.filter { $0.pass == .first }.map(\.end), [3])
+            XCTAssertFalse(trace.contains(where: \.artificial))
+            XCTAssertFalse(trace.contains { $0.start < 8 && $0.end > 8 })
+        }
+    }
+
     func testDiscardableTailCancelsFillUntilTheParagraphEnd() throws {
         let end = LineSegment(widthSP: 0, discardableAtLineStart: true)
         let ordinary = LineSegment(widthSP: 30, penalty: -10_000)
