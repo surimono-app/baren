@@ -52,7 +52,11 @@ extension EngineJob {
     }
 
     func primitiveName(_ token: TeXToken, skipped: Bool = false) -> String? {
-        switch getMeaning(token, skipped: skipped) {
+        primitiveName(token, meaning: getMeaning(token, skipped: skipped))
+    }
+
+    func primitiveName(_ token: TeXToken, meaning: TeXMeaning?) -> String? {
+        switch meaning {
         case .alias(let original)?: return original.name
         case .noexpandRelax?: return "relax"
         case nil: return token.symbol.name
@@ -61,9 +65,10 @@ extension EngineJob {
     }
 
     func numericRegister(_ token: TeXToken, deferBranchAt depth: Int? = nil) throws -> NumericRegister? {
-        if case .dimensionRegister(let index)? = getMeaning(token) { return .dimension(.numbered(index)) }
-        if case .countRegister(let index)? = getMeaning(token) { return .count(index) }
-        guard let name = primitiveName(token) else { return nil }
+        let meaning = getMeaning(token)
+        if case .dimensionRegister(let index)? = meaning { return .dimension(.numbered(index)) }
+        if case .countRegister(let index)? = meaning { return .count(index) }
+        guard let name = primitiveName(token, meaning: meaning) else { return nil }
         if let part = BoxDimension(rawValue: name) { return try .dimension(.box(boxIndex(deferBranchAt: depth, inspecting: true), part)) }
         if name == "mag" { return .magnification }
         if isIntegerParameter(name) { return .parameter(name) }

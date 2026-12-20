@@ -5,6 +5,17 @@ extension EngineJob {
     // other replacements use the ordinary materializing path.
     func segmentedMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
                                    balancedArguments: UInt16, paragraphFreeArguments: UInt16) throws -> TeXFrame? {
+        // Each substitution consumes a pair of tokens. If even replacing
+        // every pair with the largest argument cannot reach the slice
+        // threshold, let the caller materialize and validate just once.
+        if body.count < 32, arguments.count <= 16 {
+            try JobDeadline.check()
+            var width = 2
+            for argument in arguments {
+                width = max(width, min(32, argument.count))
+            }
+            if body.count + (body.count / 2) * (width - 2) < 32 { return nil }
+        }
         var slices: [ArraySlice<TeXToken>] = []
         var proofs: [Int: BalancedMacroArgument] = [:]
         var cursor = 0, literalStart = 0, count = 0, nextDeadlineCheck = 0

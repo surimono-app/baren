@@ -60,9 +60,9 @@ extension EngineJob {
     // TeX expands commands while it is still collecting a character run.
     // An executed assignment or other noncharacter primitive ends that run
     // before its operands are scanned; char/chardef remain character input.
-    func endsTextRunWhenExecuted(_ token: TeXToken) -> Bool {
+    func endsTextRunWhenExecuted(_ token: TeXToken, meaning: TeXMeaning?) -> Bool {
         let name: String?
-        switch getMeaning(token) {
+        switch meaning {
         case .noexpandRelax?, .textFont?, .japaneseFont?, .mathCharacterConstant?, .dimensionRegister?,
              .countRegister?, .skipRegister?, .muSkipRegister?, .tokenRegister?: return true
         case .characterConstant?, .japaneseCharacterConstant?: return false

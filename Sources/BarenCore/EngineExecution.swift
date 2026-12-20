@@ -558,21 +558,25 @@ extension EngineJob {
         // This continuation must not consume an assignment prefix or end a
         // text run until it has checked the public update macro. In fallback
         // mode that macro can begin with a different assignment or characters.
-        if primitiveName(t) == "baren@updatesize" {
+        // Nothing between name classification and dispatch redefines the
+        // token. The update continuation returns before any later dispatch.
+        let meaning = getMeaning(t)
+        let primitive = primitiveName(t, meaning: meaning)
+        if primitive == "baren@updatesize" {
             try checkRunningHeadCommand("baren@updatesize", global: assignmentIsGlobal(assignmentPrefixes.contains(.global)), at: t.point)
             try updateSelectedFontSize()
             return
         }
         if tabularCellDepth != nil, !tabularCellHasMaterial, t.symbol.category != 10 {
-            let command = primitiveName(t)
+            let command = primitive
             if command != "end", command != "baren@endtabular", command != "baren@tabularnewline", command != "noalign" {
                 tabularCellHasMaterial = true
             }
         }
         if t.frozenRelax { textGroupBoundary(); return }
-        if endsTextRunWhenExecuted(t) { textGroupBoundary() }
+        if endsTextRunWhenExecuted(t, meaning: meaning) { textGroupBoundary() }
         var symbol = t.symbol
-        if let meaning = getMeaning(t) {
+        if let meaning {
             guard let resolved = try executeBoundCommand(meaning, for: t) else { return }
             symbol = resolved
         }

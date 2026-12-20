@@ -792,18 +792,20 @@ final class EngineJob {
                list.count + segment.tokens.count < 250_000, try canReadGroup(frame, count: segment.tokens.count) {
                 if depth == 1 { literal.delimiters?.bulk(frame, count: segment.tokens.count, at: list.count) }
                 literal.append(segment.tokens.count, from: frame)
+                // Forward a whole first argument by value. Additional tokens
+                // detach it on write. Still charge and poll every interval.
+                let forward = list.isEmpty
                 var copied = 0
                 while copied < segment.tokens.count {
                     try JobDeadline.check()
-                    // One bulk copy is actual interpreter work. Token budget
-                    // accounting still belongs to replacement construction.
                     try spend()
                     let end = min(copied + Self.cancellationInterval, segment.tokens.count)
-                    list.append(contentsOf: segment.tokens[copied..<end])
+                    if !forward { list.append(contentsOf: segment.tokens[copied..<end]) }
                     frame.cursor += end - copied
                     point = segment.tokens[end - 1].point
                     copied = end
                 }
+                if forward { list = segment.tokens }
                 continue
             }
             if let verified, verified.frame === frames.last, verified.frame.cursor < verified.end,
@@ -2536,7 +2538,7 @@ final class EngineJob {
             // Literal characters have no conditional meaning. Leave all
             // control sequences (including live aliases) for the branch probe.
             if let frame = frames.last, try takeLiteralASCII(frame, append: { _, _ in }) { continue }
-            let t = try take("end of conditional from " + branchOrigin.file + ":" + String(branchOrigin.line))
+            let t = try take(describing: { "end of conditional from " + branchOrigin.file + ":" + String(branchOrigin.line) })
             let name = primitiveName(t, skipped: true)
             if let name, conditionalCode(name) != nil {
                 nesting += 1
