@@ -22,6 +22,35 @@ final class ParagraphHyphenatorTests: XCTestCase {
         words.map { $0.fragments.map(\.text).joined() }
     }
 
+    func testLeadingPunctuationIsNotPartOfTheWordOrItsMinima() throws {
+        let faces = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
+        var hyphenator = ParagraphHyphenator()
+        hyphenator.merge(["boson": [1, 2, 3], "remarkable": [2, 6]], language: 0)
+        var quoted = word("``Boson")
+        quoted.language.leftMinimum = 2
+        quoted.language.rightMinimum = 3
+        var parameters = ParagraphParameters()
+        let split = try hyphenator.splitting([quoted, word("23:(remarkable),"), word("X:remarkable")],
+                                              pass: .exceptionsOnly, parameters: parameters, textFaces: faces)
+        XCTAssertEqual(spellings(split), ["``Bo", "son", "23:(re", "mark", "able),", "X:remarkable"])
+        parameters.uppercaseHyphenation = 0
+        let intact = try hyphenator.splitting([quoted], pass: .exceptionsOnly, parameters: parameters, textFaces: faces)
+        XCTAssertEqual(spellings(intact), ["``Boson"])
+    }
+
+    func testReconstructionDoesNotJoinSeparateOpeningQuotes() throws {
+        let regular = try StockTextFace.select(.regular, at: size)
+        let faces = LayoutTextMetrics(regular: regular.metrics, profile: .computerModern)
+        var hyphenator = ParagraphHyphenator()
+        hyphenator.merge(["efficient": [2, 4]], language: 0)
+        var marked = word("`")
+        marked.fragments += [fragment("`ef"), fragment("ficient")]
+        let split = try hyphenator.splitting([marked], pass: .exceptionsOnly,
+                                              parameters: ParagraphParameters(), textFaces: faces)
+        XCTAssertEqual(spellings(split), ["``ef", "fi", "cient"])
+        XCTAssertEqual(split.first?.fragments.map(\.text), ["`", "`ef"])
+    }
+
     func testLeadingLinkBoundariesStayWithTheFirstHyphenatedPiece() throws {
         let faces = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
         var hyphenator = ParagraphHyphenator()

@@ -46,6 +46,11 @@ struct ParagraphHyphenator: Sendable {
         let separatesPunctuation: Bool
     }
 
+    private func letterRange(in bytes: [UInt8], lower: (UInt8) -> Int) -> Range<Int> {
+        let start = bytes.firstIndex { lower($0) != 0 } ?? bytes.count
+        return start..<bytes[start...].prefix { lower($0) != 0 }.endIndex
+    }
+
     private func collect(_ unsplit: ParagraphWord, profile: BarenFontProfile,
                          lower: (UInt8) -> Int) -> CollectedWord {
         // Adjustments after a letter run do not suppress its hyphenation,
@@ -55,7 +60,8 @@ struct ParagraphHyphenator: Sendable {
         var trailingAdjustments: [Fragment] = []
         var separatesPunctuation = false
         if original.fragments.contains(where: { $0.verticalAdjustment != nil }) {
-            let letters = original.fragments.flatMap { Array($0.text.utf8) }.prefix { lower($0) != 0 }.count
+            let bytes = original.fragments.flatMap { Array($0.text.utf8) }
+            let letters = letterRange(in: bytes, lower: lower).upperBound
             var offset = 0
             var cutsLetters = false
             for fragment in original.fragments {
@@ -132,9 +138,11 @@ struct ParagraphHyphenator: Sendable {
                 continue
             }
             let bytes = original.fragments.flatMap { Array($0.text.utf8) }
-            // TeX stops collecting letters at the first nonletter. Further
-            // character nodes in the same run do not invalidate that prefix.
-            let alphabetic = bytes.prefix { lower($0) != 0 }
+            // TeX skips nonletters after glue before looking for the
+            // first word. Keep those glyphs in the first piece, including
+            // a leading quote ligature, outside the pattern and minima.
+            let letters = letterRange(in: bytes, lower: lower)
+            let alphabetic = bytes[letters]
             let language = original.language
             guard let initial = alphabetic.first, alphabetic.count <= 63,
                   parameters.uppercaseHyphenation > 0 || lower(initial) == Int(initial) else {
@@ -142,7 +150,8 @@ struct ParagraphHyphenator: Sendable {
                 continue
             }
             let name = String(String.UnicodeScalarView(alphabetic.compactMap { Unicode.Scalar(lower($0)) }))
-            var cuts = Set(positions(in: name, count: alphabetic.count, language: language, pass: pass))
+            let offsets = positions(in: name, count: alphabetic.count, language: language, pass: pass)
+            var cuts = Set(offsets.map { letters.lowerBound + $0 })
             let stock = try textFaces.profile == .computerModern ? StockTextFace.select(first.font, at: first.size) : nil
             if let stock, !cuts.isEmpty,
                original.fragments.allSatisfy({ $0.link == first.link && $0.role == first.role
@@ -150,7 +159,7 @@ struct ParagraphHyphenator: Sendable {
                 // Groups do not survive as TeX list nodes. On a hyphenating
                 // pass their same-font letters are reconstructed together,
                 // including ligatures that cross the former group boundary.
-                let reconstructed = reconstitutedHyphenationWord(original, letters: alphabetic.count,
+                let reconstructed = reconstitutedHyphenationWord(original, letters: letters,
                                                                   separatesPunctuation: collected.separatesPunctuation)
                 var pieces = try stockDiscretionaries(reconstructed, bytes: bytes, positions: cuts.sorted(), face: stock)
                 if !pieces.isEmpty {
@@ -254,25 +263,33 @@ struct ParagraphHyphenator: Sendable {
         }
     }
 
-    private func reconstitutedHyphenationWord(_ original: ParagraphWord, letters: Int,
+    private func reconstitutedHyphenationWord(_ original: ParagraphWord, letters: Range<Int>,
                                             separatesPunctuation: Bool = false) -> ParagraphWord {
         guard original.fragments.count > 1 else { return original }
         var result = original
-        var joined = original.fragments[0]
+        // Keep complete punctuation fragments separate. A group between
+        // two backticks must not create a ligature when the word is rebuilt.
+        var start = 0
+        var leading = 0
+        while leading + original.fragments[start].text.utf8.count <= letters.lowerBound {
+            leading += original.fragments[start].text.utf8.count
+            start += 1
+        }
+        var joined = original.fragments[start]
         joined.text = ""
         joined.origins = []
         joined.stockTail = nil
         joined.needsStockMeasurement = false
         var offset = 0
         var count = 0
-        for fragment in original.fragments {
+        for fragment in original.fragments.dropFirst(start) {
             // TeX also uses the following glyph as right-hand lig/kern
             // context. If the letters end exactly at a group boundary,
             // retain the next original run with them (e.g. staff{'}).
             // Stop before any later punctuation boundary so ' {} ' never
             // becomes a double-quote ligature as a side effect.
-            guard offset <= letters else { break }
-            if separatesPunctuation, count > 0, offset == letters { break }
+            guard offset + leading <= letters.upperBound else { break }
+            if separatesPunctuation, count > 0, offset + leading == letters.upperBound { break }
             if offset > 0 { joined.origins.append((offset: offset, point: fragment.source)) }
             joined.origins += fragment.origins.map { (offset: offset + $0.offset, point: $0.point) }
             joined.text += fragment.text
@@ -281,7 +298,7 @@ struct ParagraphHyphenator: Sendable {
         }
         // Keep later punctuation boundaries outside the right-hand context:
         // efficient'{}' still contains two separate quotation glyphs.
-        result.fragments = [joined] + original.fragments.dropFirst(count)
+        result.fragments.replaceSubrange(start..<(start + count), with: [joined])
         return result
     }
 
