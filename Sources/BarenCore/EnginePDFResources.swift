@@ -216,8 +216,19 @@ extension EngineJob {
             throw fail("Expected UTF-8 PDF metadata", at: source)
         }
         if let context = standardOutputPageContext {
-            guard context.transition.physicalPageIndex == 0 else {
-                throw fail("PDF metadata numbering after an earlier shipout is unsupported", at: source)
+            if context.transition.physicalPageIndex != 0 {
+                // The current page is still in its output routine. Count only
+                // earlier physical pages, even if the builder queued more.
+                // Unlike a body image scan this runs during page counter
+                // actions, with the standard output dimensions installed.
+                guard context.executingLastPageLayer, isPackingStandardOutputLayer,
+                      let index = context.transition.physicalPageIndex, let pages = shipoutBoxes?.physicalPages,
+                      index > 0, index <= pages.count, index >= pdfImages.written.pages,
+                      pdfResources.hatches.isEmpty, !isRunningNativeCustomOutput, !isPackingRunningPageMaterial,
+                      pdfDestinationFeatures.intersection([.logicalAnchor, .link]).isEmpty else {
+                    throw fail("PDF metadata numbering after an earlier shipout is unsupported", at: source)
+                }
+                try includeShippedPDFObjects(pages.prefix(index), at: source)
             }
         } else if !preamble {
             try advanceLayoutProbe()

@@ -90,6 +90,8 @@ extension EngineJob {
         let current = state.counts[shipoutRegister, default: 0]
         guard try lastPhysicalPageTarget() == current else { return }
         guard refs.handledLastPage == nil else { throw fail("Repeated final shipout layer") }
+        standardOutputPageContext?.executingLastPageLayer = true
+        defer { standardOutputPageContext?.executingLastPageLayer = false }
         let declarations = try executeStandardOutputLayer("shipout/lastpage", pageIndex: pageIndex)
         guard declarations.isEmpty else { throw fail("Driver declarations in a final shipout layer are unsupported") }
         // Its last inner hbox is not the repacked physical page. A
