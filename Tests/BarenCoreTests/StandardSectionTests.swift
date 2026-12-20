@@ -15,6 +15,32 @@ final class StandardSectionTests: XCTestCase {
         ])
     }
 
+    func testNumberedHeadingKeepsTheCounterTokensForReferencesAndContents() throws {
+        // The kernel passes the original #1 through to both commands. Packages
+        // compare it by meaning with a name from a parent's reset list.
+        let setup = #"""
+        \makeatletter
+        \newcounter{rootz}
+        \@addtoreset{sec}{rootz}
+        {\def\@elt#1{\gdef\stored{#1}}\cl@rootz}
+        \let\savedstep\refstepcounter
+        \def\refstepcounter#1{\def\seen{#1}%
+          \ifx\seen\stored\typeout{STEP=letter}\else\typeout{STEP=other}\fi
+          \savedstep{#1}}
+        \def\addcontentsline#1#2#3{\def\seen{#2}%
+          \ifx\seen\stored\typeout{TOC=letter}\else\typeout{TOC=other}\fi}
+        \def\countername{sec}
+        \def\runin{\@startsection{\countername}{1}{0pt}{2pt}{-4pt}{\bfseries}}
+        \makeatother
+        """#
+        let doc = try compile(setup, #"""
+        \s{First}Body.\par\runin{Next}More.\par
+        \setcounter{secnumdepth}{0}\s{Unnumbered}Last.
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("STEP=") || $0.hasPrefix("TOC=") },
+                       ["STEP=letter", "TOC=letter", "STEP=other", "TOC=other", "TOC=letter"])
+    }
+
     func testDisplayedHeadingsRunTheCurrentParagraphEndBeforeLeavingTheirStyle() throws {
         let setup = #"""
         \makeatletter
