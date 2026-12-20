@@ -19,7 +19,7 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(records, ["MARK=1", "BODY=1/one", "MARK=7", "BODY=7/seven", "MARK=2", "COUNT=2"])
     }
 
-    private func compileInsertions(_ body: String) throws -> CompilationOutput {
+    private func compileInsertions(_ body: String, engineProfile: BarenEngineProfile = .standard) throws -> CompilationOutput {
         let source = "\\documentclass{probe}\n\\begin{document}\n" + body + "\n\\end{document}"
         return try Baren.compileProject(entry: "main.tex", files: [
             "main.tex": source,
@@ -28,7 +28,7 @@ final class FootnoteTests: XCTestCase {
             \def\note#1{\insert\footins{\hbox{#1}}}
             \def\footnoterule{\kern-2pt\hrule width20pt height1pt\kern1pt}
             """#
-        ], fontProfile: .computerModern)
+        ], fontProfile: .computerModern, engineProfile: engineProfile)
     }
 
     func testFootnoteRuleExpansionsPublishTheirSavedMatch() throws {
@@ -309,6 +309,63 @@ final class FootnoteTests: XCTestCase {
         """#)) {
             XCTAssertTrue(String(describing: $0).contains("Special output penalty after a split insertion"),
                           String(describing: $0))
+        }
+    }
+
+    func testFixedSeparatorGlueRetainsPositionAndVerticalTailAtShipout() throws {
+        let base = try compileInsertions(#"""
+        \def\footnoterule{\kern-2pt\hrule width20pt height1pt\kern1pt}
+        A\note{X}
+        """#).document
+        let glued = try compileInsertions(#"""
+        \let\spaceBeforeRule\vskip\skip0=0pt
+        \def\footnoterule{\spaceBeforeRule-1pt\vskip\lastskip
+          \kern0pt\relax\vskip\skip0 \ifnum\lastnodetype=11 \hrule width20pt height1pt\relax\else BAD\fi
+          \ifdim\lastskip=0pt \kern1pt\relax\else BAD\fi
+          \ifdim\lastkern=1pt \vskip0pt\else BAD\fi}
+        A\note{X}
+        """#).document
+        func rectangles(_ doc: PageDocument) -> [[Int64]] {
+            doc.pages.flatMap(\.rules).map { [$0.xSP, $0.ySP, $0.widthSP, $0.heightSP] }
+        }
+        XCTAssertEqual(rectangles(glued), rectangles(base))
+        XCTAssertEqual(glued.pages.flatMap(\.runs).map(\.ySP), base.pages.flatMap(\.runs).map(\.ySP))
+        let extra = try compileInsertions(#"""
+        \def\footnoterule{\kern-2pt\hrule width20pt height1pt\kern1pt\vskip1.5pt}
+        A\note{X}
+        """#).document
+        let first = try XCTUnwrap(base.pages.first?.rules.first)
+        let raised = try XCTUnwrap(extra.pages.first?.rules.first)
+        XCTAssertEqual(raised.ySP, first.ySP - 98_304)
+    }
+
+    func testInsertionSkipIsVisibleUntilTheColorDriverOrTheNextNode() throws {
+        let body = #"""
+        \skip\footins=3pt
+        \def\footnoterule{\ifdim\lastskip=3pt \hrule width11pt height1pt\relax
+            \else\ifnum\lastnodetype=9 \hrule width8pt height1pt\relax\else BAD\fi\fi
+            \kern5pt\relax\vskip2pt \ifdim\lastkern=5pt \hrule width9pt height1pt\relax\else BAD\fi}
+        A\note{X}
+        """#
+        let driver = #"""
+        \makeatletter
+        \def\default@color{gray 0}
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \makeatother
+        """#
+        for (prefix, first) in [("", Int64(11)), (driver, Int64(8))] {
+            let result = try compileInsertions(prefix + "\n" + body, engineProfile: .dvi)
+            XCTAssertEqual(result.document.pages.flatMap(\.rules).map(\.widthSP), [first * 65_536, 9 * 65_536])
+        }
+    }
+
+    func testStretchAndShrinkCannotDisappearInAFootnoteSeparator() throws {
+        for glue in ["0pt plus1fil", "1pt minus2pt"] {
+            XCTAssertThrowsError(try compileInsertions(#"\def\footnoterule{\vskip"# + glue + #"}A\note{X}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("Flexible glue in footnote separator"), "\($0)")
+            }
         }
     }
 
