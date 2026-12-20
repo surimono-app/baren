@@ -121,6 +121,39 @@ final class DefinitionTableTests: XCTestCase {
         XCTAssertEqual(letters, "EDDFD")
     }
 
+    func testSmallBindingsKeepMacroSnapshotsIndependent() throws {
+        // A register or a primitive alias must not reserve an entire macro.
+        XCTAssertLessThan(MemoryLayout<TeXMeaning>.stride, MemoryLayout<TeXMacro>.stride)
+
+        let point = SourcePoint(file: "defs.tex", line: 3, column: 5)
+        let original = TeXToken(symbol: .control("first"), point: point)
+        let replacement = TeXToken(symbol: .active("!"), point: point)
+        let macro = TeXMacro(prefix: [], delimiters: [[]], body: [original],
+                             optionalFirst: nil, isLong: true, isProtected: true)
+        let key = TeXSymbol.control("answer")
+        var table = TeXDefinitions()
+        table[key] = .macro(macro)
+        let saved = table
+        table[.active("!")] = table[key]
+        guard case .macro(var local)? = table[key] else { return XCTFail("Missing macro") }
+        local.body = TeXMacroBody([replacement])
+        local.isLong = false
+        local.delimiters[0].append(replacement)
+        table[key] = .macro(local)
+        for binding in [saved[key], table[.active("!")]] {
+            guard case .macro(let copy)? = binding else { return XCTFail("Lost copy") }
+            XCTAssertEqual(copy.body.first?.symbol, original.symbol)
+            XCTAssertEqual(copy.body.first?.point, point)
+            XCTAssertTrue(copy.delimiters[0].isEmpty)
+            XCTAssertTrue(copy.isLong && copy.isProtected)
+        }
+        guard case .macro(let changed)? = table[key] else { return XCTFail("Lost local macro") }
+        XCTAssertEqual(changed.body.first?.symbol, replacement.symbol)
+        XCTAssertEqual(changed.delimiters[0].first?.symbol, replacement.symbol)
+        XCTAssertFalse(changed.isLong)
+        XCTAssertNil(saved[.active("!")])
+    }
+
     func testDirectChangesInvalidateOnlyTheEditedState() {
         let original = BranchMeanings()
         var base = TeXState()

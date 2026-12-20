@@ -120,7 +120,9 @@ enum TeXMeaning {
     case skipRegister(Int)
     case muSkipRegister(Int)
     case tokenRegister(Int)
-    case macro(TeXMacro)
+    // Copies of a meaning can share the immutable macro payload. Pattern
+    // matching still returns a value, so redefining a copy stays local.
+    indirect case macro(TeXMacro)
     case alias(TeXSymbol)
     // A let of a noexpanded control has relax's command, but TeX's
     // no_expand_flag makes this meaning distinct in an ifx comparison.
