@@ -160,6 +160,42 @@ final class SourceTreeAndJobTests: XCTestCase {
         for (index, text) in results { XCTAssertEqual(text, String(index) + "\n") }
     }
 
+    func testPageProbeIsDetachedOnlyDuringConsumptionAndRestoredOnError() throws {
+        let job = EngineJob(project: .memory([:]))
+        try job.advanceLayoutProbe()
+        let point = SourcePoint(file: "main.tex", line: 1, column: 1)
+        let snapshot = try XCTUnwrap(job.pageProbe)
+        let originalDepth = snapshot.currentPreviousDepth
+        XCTAssertNotEqual(originalDepth, 123)
+        var calls = 0
+        job.pageProbe?.observeBoxPacking = { [weak job] _ in
+            guard let job else { return XCTFail("Missing engine") }
+            calls += 1
+            XCTAssertNil(job.pageProbe)
+            // A nested measurement can temporarily install its own layout.
+            job.pageProbe = snapshot
+            XCTAssertEqual(job.pageProbe?.currentPreviousDepth, originalDepth)
+            // Leave the temporary layout installed. Returning from the
+            // callback must still restore the suspended builder.
+        }
+        job.events = [.setPreviousDepth(123, point), .completedNaturalBoxPack,
+                      // Even a failing table close reports packing from defer.
+                      // The callback installs a temporary layout on this throw.
+                      .endTabular(point), .completedNaturalBoxPack]
+        XCTAssertThrowsError(try job.advanceLayoutProbe()) {
+            XCTAssertTrue(String(describing: $0).contains("Closing an unopened tabular"))
+        }
+        XCTAssertEqual(job.pageProbeIndex, 2)
+        XCTAssertEqual(job.pageProbe?.currentPreviousDepth, 123)
+        XCTAssertEqual(calls, 2)
+        job.events[2] = .setPreviousDepth(456, point)
+        try job.advanceLayoutProbe()
+        XCTAssertEqual(job.pageProbeIndex, 4)
+        XCTAssertEqual(job.pageProbe?.currentPreviousDepth, 456)
+        XCTAssertEqual(snapshot.currentPreviousDepth, originalDepth)
+        XCTAssertEqual(calls, 3)
+    }
+
     // Swift workers have a smaller stack than the main thread. Exercise
     // recursive text events, box packing, paragraph ends and physical output.
     func testDetachedLayoutKeepsBoxesMathAndParagraphsAcrossPages() async throws {

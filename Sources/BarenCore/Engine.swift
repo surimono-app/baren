@@ -413,7 +413,43 @@ final class EngineJob {
     var checkingInsertionPlacement = false
     var observesFloatQueues = false
     var lastFloatQueues = FloatQueueOccupancy()
-    var pageProbe: ParagraphLayout?
+
+    // Own one slot per live probe. Values saved for a box, a running field
+    // or a nested output remain independent ParagraphLayout snapshots.
+    private final class PageProbeSlot {
+        var layout: ParagraphLayout?
+    }
+    private var pageProbeSlot: PageProbeSlot?
+    private var attachedProbe: PageProbeSlot {
+        if let slot = pageProbeSlot { return slot }
+        let slot = PageProbeSlot()
+        pageProbeSlot = slot
+        return slot
+    }
+    var pageProbe: ParagraphLayout? {
+        _read { yield attachedProbe.layout }
+        _modify { yield &attachedProbe.layout }
+    }
+
+    // These two observations are made for every probe, including an empty
+    // one. Inspect the slot directly to avoid materializing a layout snapshot.
+    var hasPageProbe: Bool {
+        guard let slot = pageProbeSlot else { return false }
+        return slot.layout != nil
+    }
+    var probedColumnShipouts: Int { attachedProbe.layout!.columnShipouts }
+
+    // The output routine can re-enter the job while consume has exclusive
+    // access to this layout. Detach the slot, not every field of the layout.
+    // A temporary probe installed by the callback gets a distinct slot.
+    func consumeDetachedPageEvent(_ event: EngineEvent) throws -> [StandardOutputTransition] {
+        let slot = attachedProbe
+        pageProbeSlot = nil
+        defer { pageProbeSlot = slot }
+        try slot.layout!.consume(event)
+        return slot.layout!.takeStandardOutputTransitions()
+    }
+
     var explicitOutput = ExplicitOutputState()
     // Read-only state while the detached layout builder delivers a page.
     // Output expansion must never create another builder for the same job.
