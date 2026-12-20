@@ -55,6 +55,14 @@ final class HostInputs {
         return next
     }
 
+    // After the host has discarded a failed job and selected another
+    // profile, its initial read is not a second stream in the new job.
+    // A real reopen or byte assignment has already cleared decodedEntry.
+    // Never restore it, clear a failure, or reset dependencies and limits.
+    func discardFailedProfile() {
+        if failure == nil, decodedEntry != nil { entryWasRead = false }
+    }
+
     fileprivate func retainPhysicalEncoding() {
         decodedEntry = nil
     }
@@ -84,7 +92,7 @@ final class HostInputs {
             try JobDeadline.check()
             if let input = files[path], !projectOnly || !input.isDistribution {
                 // Another open may have observed the original octets through
-                // a stream, metadata probe, profile retry or earlier pass.
+                // a stream, metadata probe or earlier pass of this job.
                 // The current reader alone cannot certify a new decoding.
                 if decodedEntry != nil, path == entryPath {
                     if entryWasRead { decodedEntry = nil }
