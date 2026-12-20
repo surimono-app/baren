@@ -161,6 +161,17 @@ public struct LineSegment: Sendable {
             previous.hyphenWidthSP == 0 && previous.hasFixedMarginEdges && !previous.discardableAtLineStart
     }
 
+    // A link target can contribute one empty, forbidden penalty
+    // before the first box. It has neither width nor a margin edge.
+    package static func hasInitialMarginPenalty(_ items: [LineSegment]) -> Bool {
+        guard items.count > 1, let item = items.first, item.discardableAtLineStart,
+              item.penalty >= 10_000, item.widthSP == 0, item.hyphenWidthSP == nil,
+              item.leading == TeXGlue(), item.additionalLeading.isEmpty,
+              item.internalGlue == LineElasticity(), item.hasFixedMarginEdges else { return false }
+        let next = items[1]
+        return !next.discardableAtLineStart && next.leading == TeXGlue() && next.additionalLeading.isEmpty
+    }
+
     // A penalty attached to a word leaves its glyph edges intact. In
     // \nobreak\hfil\break the forced break occupies a separate segment.
     // The preceding penalty prevents it from ever starting a line and
@@ -235,6 +246,7 @@ public struct LineSegment: Sendable {
         for (index, item) in items.enumerated() {
             guard item.penalty <= -10_000 else {
                 if item.discardableAtLineStart {
+                    if index == 0 && hasInitialMarginPenalty(items) { continue }
                     if hasFixedSkipBeforeNewline(at: index) || hasPenaltyPairBeforeNewline(at: index) ||
                         hasPairedSpacesBeforeFinalMarker(at: index) { continue }
                     if index > 0, index + 1 < items.count, item.followsEmptyDiscretionary(items[index - 1]) {
@@ -694,6 +706,7 @@ public enum TeXLineBreaker {
         }
         // A sequence of penalties can leave more than one discardable segment
         // at the beginning of a line. Index the next box once for all candidates.
+        let firstEdge = LineSegment.hasInitialMarginPenalty(items) ? 1 : 0
         var nextNonDiscardable = [Int]()
         if items.contains(where: \.discardableAtLineStart) {
             nextNonDiscardable = [Int](repeating: items.count, count: items.count + 1)
@@ -788,7 +801,8 @@ public enum TeXLineBreaker {
                     }
                     let g = geometry(prev.start, end, prev.lineCount)
                     var scoredShortfall = g.shortfall
-                    let first = prev.start == 0 || nextNonDiscardable.isEmpty ? prev.start : nextNonDiscardable[prev.start]
+                    let first = prev.start == 0 ? firstEdge :
+                        (nextNonDiscardable.isEmpty ? prev.start : nextNonDiscardable[prev.start])
                     // A candidate starting at the first break and ending
                     // at the second contains neither ink nor expansion.
                     let betweenNewlines = p <= -10_000 && item.discardableAtLineStart && prev.start > 0 &&
