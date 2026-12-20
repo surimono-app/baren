@@ -62,6 +62,51 @@ final class PackedDisplayTests: XCTestCase {
         XCTAssertEqual(y.ySP - x.ySP, 18 * 65_536)
     }
 
+    func testPackedAlignmentRetainsRowGlueAndBothOuterSkips() throws {
+        let doc = try compile(#"""
+        \hsize=200pt\linewidth=\hsize\jot=3pt
+        \vrule height10pt width0pt depth0pt\begin{eqnarray}x&=&1\\y&=&2\end{eqnarray}
+        """#)
+        XCTAssertEqual(doc.messages, ["BOX=200.0pt/59.5pt/0.0pt"])
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        let x = try XCTUnwrap(runs.first { $0.text == "x" })
+        let y = try XCTUnwrap(runs.first { $0.text == "y" })
+        XCTAssertEqual(y.ySP - x.ySP, 15 * 65_536)
+        XCTAssertEqual(runs.map(\.text).joined(), "x=1(1)y=2(2)End.")
+    }
+
+    func testNoAlignKernsAndPenaltyAppearOnceInTheOuterList() throws {
+        let text = #"""
+        \documentclass{baren}\begin{document}
+        \global\setbox77=\vbox{\hsize=200pt\noindent A.
+        $$\halign to\displaywidth{\tabskip=0pt plus1fil$#$\hfil\cr
+          a\cr\noalign{\kern2pt\penalty-173\kern3pt}b\cr}$$}
+        \copy77\end{document}
+        """#
+        let job = EngineJob(project: .memory(["main.tex": .text(text)]), fontProfile: .computerModern)
+        _ = try job.run("main.tex")
+        let nodes = try XCTUnwrap(job.state.boxes[77]?.verticalList)
+        let observed = nodes.compactMap { node -> String? in
+            switch node {
+            case .penalty(-173): return "penalty"
+            case .kern(let width): return "kern=\(width)"
+            default: return nil
+            }
+        }
+        XCTAssertEqual(observed, ["kern=131072", "penalty", "kern=196608"])
+    }
+
+    func testNoAlignRuleResetsDepthAndTheRowOwnsItsDeferredWrite() throws {
+        let doc = try compile(#"""
+        \hsize=200pt\linewidth=\hsize
+        \noindent Text.$$\halign to\displaywidth{\tabskip=0pt plus1fil$\hfil#$&$#$\hfil\cr
+        a&=1\write16{AT=\thepage}\cr\noalign{\hrule height1pt}b&=2\cr}$$
+        \par\edef\pg{\number\prevgraf}\typeout{PG=\pg}
+        """#)
+        XCTAssertEqual(doc.messages, ["PG=4", "BOX=200.0pt/46.77776pt/0.0pt", "AT=1"])
+        XCTAssertEqual(doc.pages.first?.rules.first?.heightSP, 65_536)
+    }
+
     func testDisplayTagAndWriteStayInStoredMaterialUntilUse() throws {
         let doc = try compile(#"""
         $$x=4\write16{SHIP=\thepage}\eqno(5)$$

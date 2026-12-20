@@ -27,6 +27,22 @@ struct PackedParagraph {
     // lines. The final skip must survive even without a resumed line.
     private(set) var insertions: [Int: [PackedVerticalNode]] = [:]
 
+    var recordingAlignment = false
+
+    // Alignment rows already travel through the stored-box path. The
+    // scanner also emits spacing fixed at row completion, including the
+    // prevdepth reset that prevents a second automatic baseline skip.
+    mutating func recordAlignmentSpacing(_ event: EngineEvent) {
+        switch event {
+        case .addVerticalGlue(let glue): insert(.glue(glue))
+        case .verticalLeaders(let glue, let leader): insert(.glue(glue, leader: leader))
+        case .verticalKern(let width): insert(.kern(width))
+        case .penalty(let value, _): insert(.penalty(value))
+        case .setPreviousDepth(let depth, _): insert(.previousDepth(depth))
+        default: break
+        }
+    }
+
     mutating func insert(_ node: PackedVerticalNode) {
         insertions[lines.count, default: []].append(node)
     }
