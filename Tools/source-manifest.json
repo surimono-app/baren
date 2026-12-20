@@ -1186,8 +1186,8 @@
     },
     {
       "path": "Sources/BarenCore/BalancedColumnPlacement.swift",
-      "bytes": 6491,
-      "sha256": "1d4b95e0355d0d7d9efff54d4ce1aef1526b1bdd505b9b59f6252d0bbb664cfa",
+      "bytes": 2605,
+      "sha256": "bdcf76301809f24fd2ab07e88b4bac143e56042b6b313ffdc2741dcc38caab17",
       "mode": "100644"
     },
     {
@@ -1290,6 +1290,12 @@
       "path": "Sources/BarenCore/ColumnPacking.swift",
       "bytes": 3340,
       "sha256": "bb5862af023932c9a64b2d1d1968526db0d58e9eb1a35e65c31113eb8ff67101",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/ColumnPaintPlan.swift",
+      "bytes": 4779,
+      "sha256": "9e66bf5d383688e5fee33745717b366bf71bf602ea3baf04e18610a7502cbc32",
       "mode": "100644"
     },
     {
