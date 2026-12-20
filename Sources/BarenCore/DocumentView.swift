@@ -146,6 +146,7 @@ public struct DocumentViewSpecial: Equatable, Sendable {
     enum Operation: Equatable, Sendable {
         case documentView(DocumentView)
         case emptyCatalogPut
+        case catalogPut(String?, Bool?)
     }
     let operation: Operation
     let source: SourcePoint
@@ -237,6 +238,7 @@ public struct DocumentViewSpecial: Equatable, Sendable {
     static func resolve(_ document: PageDocument, applies: Bool) throws -> PageDocument {
         var selected = document.documentView
         var catalogPuts = document.dviEmptyCatalogPuts ?? []
+        var preferences = document.dviCatalogPuts ?? []
         var pages: [BarenPage] = []
         for (pageIndex, original) in document.pages.enumerated() {
             guard original.rules.contains(where: { $0.documentView != nil }) else { pages.append(original); continue }
@@ -258,8 +260,17 @@ public struct DocumentViewSpecial: Equatable, Sendable {
                             if let mode = value.pageMode { selected?.pageMode = mode }
                             if let destination = value.destination { selected?.destination = destination }
                         }
+                    case .catalogPut(let language, let title):
+                        guard catalogPuts.count + preferences.count < EmptyCatalogPut.maximumDeclarations else {
+                            throw EngineDiagnostic(point: special.source, reason: "Catalog PUT declaration limit exceeded")
+                        }
+                        let entry = DVICatalogPut(page: pageIndex + 1, language: language, displayDocTitle: title)
+                        var view = selected ?? DocumentView()
+                        entry.apply(to: &view)
+                        selected = view
+                        preferences.append(entry)
                     case .emptyCatalogPut:
-                        guard catalogPuts.count < EmptyCatalogPut.maximumDeclarations else {
+                        guard catalogPuts.count + preferences.count < EmptyCatalogPut.maximumDeclarations else {
                             throw EngineDiagnostic(point: special.source, reason: "Empty Catalog PUT declaration limit exceeded")
                         }
                         catalogPuts.append(pageIndex + 1)
@@ -279,6 +290,7 @@ public struct DocumentViewSpecial: Equatable, Sendable {
                             pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
                             pdfMetadataXML: document.pdfMetadataXML,
                             documentView: selected,
-                            dviEmptyCatalogPuts: catalogPuts.isEmpty ? nil : catalogPuts)
+                            dviEmptyCatalogPuts: catalogPuts.isEmpty ? nil : catalogPuts,
+                            dviCatalogPuts: preferences.isEmpty ? nil : preferences)
     }
 }

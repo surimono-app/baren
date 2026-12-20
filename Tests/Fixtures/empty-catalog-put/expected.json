@@ -451,7 +451,7 @@
     },
     "nonempty-language.tex": {
       "sha256": "d608b973c04839ae5586a60d7256b010b69de59a5a8c766227f4e8fcc1ced578",
-      "supported": false,
+      "supported": true,
       "referencePages": 2,
       "referencePUTPages": [
         1
@@ -464,13 +464,22 @@
           "/Type": "/Catalog"
         }
       },
-      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDocumentView": {
+        "language": "en"
+      },
+      "referenceCatalogPuts": [
+        {
+          "page": 1,
+          "language": "en"
+        }
+      ],
       "referenceDirectPDF": {
         "pages": 2,
         "catalog": {
           "/Type": "/Catalog"
         }
-      }
+      },
+      "referenceEmptyPUTPages": []
     },
     "nonempty-mark.tex": {
       "sha256": "5f12d44bb3692a422bb1a99ba373e00040e3d5c9d0e8cdd8e776520310e5d8dd",
@@ -813,6 +822,107 @@
       "referenceDocumentView": null,
       "referenceDirectPDF": {
         "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "language-override.tex": {
+      "sha256": "f6d340c5a2598c9cbad29d7c71afaf1a8d9b38628e757f0fcac5115b15934f5d",
+      "supported": true,
+      "observedFormats": {
+        "latex": "4db2fb1818aacee24cee841cb5a0837b8a549e9a484e000e05e360f78affb712",
+        "pdflatex": "5f7100acaff8705e8398c30ce39035ab0147918a0d89d219cb227f76202a4342"
+      },
+      "referencePages": 2,
+      "referencePUTPages": [
+        1,
+        2,
+        2
+      ],
+      "referenceEmptyPUTPages": [],
+      "referenceCatalogPuts": [
+        {
+          "page": 1,
+          "language": "it"
+        },
+        {
+          "page": 2,
+          "language": "it"
+        },
+        {
+          "page": 2,
+          "displayDocTitle": true,
+          "language": "ja-JP"
+        }
+      ],
+      "referenceDocumentView": {
+        "language": "ja-JP",
+        "pageMode": "UseOutlines",
+        "displayDocTitle": true
+      },
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Lang": "ja-JP",
+          "/PageMode": "/UseOutlines",
+          "/Type": "/Catalog",
+          "/ViewerPreferences": {
+            "/DisplayDocTitle": true
+          }
+        }
+      },
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "title-false-and-empty.tex": {
+      "sha256": "0dfde45dcf399225c82cebe49ac880be7019cce4afc268ec6d2209f6c53fbe0d",
+      "supported": true,
+      "observedFormats": {
+        "latex": "4db2fb1818aacee24cee841cb5a0837b8a549e9a484e000e05e360f78affb712",
+        "pdflatex": "5f7100acaff8705e8398c30ce39035ab0147918a0d89d219cb227f76202a4342"
+      },
+      "referencePages": 1,
+      "referencePUTPages": [
+        1,
+        1,
+        1
+      ],
+      "referenceEmptyPUTPages": [
+        1
+      ],
+      "referenceCatalogPuts": [
+        {
+          "page": 1,
+          "language": "ja-JP"
+        },
+        {
+          "page": 1,
+          "displayDocTitle": false
+        }
+      ],
+      "referenceDocumentView": {
+        "language": "ja-JP",
+        "displayDocTitle": false
+      },
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 1,
+        "catalog": {
+          "/Lang": "ja-JP",
+          "/Type": "/Catalog",
+          "/ViewerPreferences": {
+            "/DisplayDocTitle": false
+          }
+        }
+      },
+      "referenceDirectPDF": {
+        "pages": 1,
         "catalog": {
           "/Type": "/Catalog"
         }

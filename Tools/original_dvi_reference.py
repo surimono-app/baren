@@ -82,6 +82,8 @@ def complete_original_documents(expected, report, fixtures, dist, work, missing_
         document = {'pages': importer.run()}
         if importer.document_view is not None:
             document['documentView'] = importer.document_view
+        if importer.catalog_puts:
+            document['dviCatalogPuts'] = importer.catalog_puts
         if importer.empty_catalog_put_pages:
             document['dviEmptyCatalogPuts'] = importer.empty_catalog_put_pages
         require(len(document['pages']) == len(papers), 'Original paper-size and DVI page counts differ: ' + name)

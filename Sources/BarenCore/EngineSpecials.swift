@@ -56,7 +56,7 @@ extension EngineJob {
             return .paper(paper)
         }
         if let view = try DocumentViewSpecial.parse(payload, at: source)
-            ?? DocumentViewSpecial.parseEmptyCatalogPut(payload, at: source) {
+            ?? DocumentViewSpecial.parseCatalogPut(payload, at: source) {
             return .view(view)
         }
         return nil

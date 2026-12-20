@@ -19,7 +19,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from build_companion_assets import DESIGNS, FAMILIES, metric_record
-from catalog_put_special import parse_empty_catalog_put
+from catalog_put_special import parse_catalog_put
 from docview_special import merge_docview, parse_docview
 from dvi_import import DVIError, Importer, MAX_INPUT, ONE_INCH_SP, read_limited
 from serve_playground import PAPER, reference_runtime, run_tex
@@ -61,16 +61,21 @@ class PhysicalDVI(Importer):
         self.pgf_prologs = []
         self.document_view = None
         self.empty_catalog_put_pages = []
+        self.catalog_puts = []
 
     def special(self, payload):
         try:
-            catalog_put = parse_empty_catalog_put(payload)
+            catalog_put = parse_catalog_put(payload)
         except (ValueError, UnicodeError) as exc:
             self.reject(str(exc))
-        if catalog_put:
-            if len(self.empty_catalog_put_pages) >= 1024:
-                self.reject('Empty Catalog PUT declaration limit exceeded')
-            self.empty_catalog_put_pages.append(len(self.pages) + 1)
+        if catalog_put is not None:
+            if len(self.empty_catalog_put_pages) + len(self.catalog_puts) >= 1024:
+                self.reject('Catalog PUT declaration limit exceeded')
+            if catalog_put:
+                self.catalog_puts.append(dict(page=len(self.pages) + 1, **catalog_put))
+                self.document_view = merge_docview(self.document_view, catalog_put)
+            else:
+                self.empty_catalog_put_pages.append(len(self.pages) + 1)
             return
         try:
             view = parse_docview(payload)
@@ -489,6 +494,8 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_
         reference = {'pages':importer.run()}
         if importer.document_view is not None:
             reference['documentView'] = importer.document_view
+        if importer.catalog_puts:
+            reference['dviCatalogPuts'] = importer.catalog_puts
         if importer.empty_catalog_put_pages:
             reference['dviEmptyCatalogPuts'] = importer.empty_catalog_put_pages
         if len(papers) != len(reference['pages']):
@@ -526,6 +533,10 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_
         comparison['nativePGFPrologs'] = actual.get('dviPGFPrologs', [])
     if not comparison['pgfDeclarationsEqual']:
         comparison['status'] = 'different'
+    comparison['catalogPutsEqual'] = importer.catalog_puts == actual.get('dviCatalogPuts', [])
+    if not comparison['catalogPutsEqual']:
+        comparison.update(status='different', referenceCatalogPuts=importer.catalog_puts,
+                          nativeCatalogPuts=actual.get('dviCatalogPuts', []))
     comparison['emptyCatalogPutsEqual'] = importer.empty_catalog_put_pages == actual.get('dviEmptyCatalogPuts', [])
     if importer.empty_catalog_put_pages or actual.get('dviEmptyCatalogPuts'):
         comparison['referenceEmptyCatalogPuts'] = importer.empty_catalog_put_pages

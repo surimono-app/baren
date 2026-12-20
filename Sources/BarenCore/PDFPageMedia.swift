@@ -86,6 +86,7 @@ extension EngineJob {
                             pdfMetadataXML: document.pdfMetadataXML,
                             documentView: pdfCatalogView ?? document.documentView,
                             dviEmptyCatalogPuts: document.dviEmptyCatalogPuts,
+                            dviCatalogPuts: document.dviCatalogPuts,
                             dviHyperrefDefaultA4: namedA4 ? true : nil)
     }
 }

@@ -412,7 +412,7 @@ private struct ClassicDVIWriter {
         if let pending { try annotation(pending, height: height) }
     }
 
-    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?, emptyCatalogPutCount: Int) throws {
+    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?, preferences: [String], emptyCatalogPutCount: Int) throws {
         let width = page.mediaWidthSP ?? page.widthSP
         let height = page.mediaHeightSP ?? page.heightSP
         guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil else {
@@ -477,6 +477,7 @@ private struct ClassicDVIWriter {
         for index in pgfPrologs { try special(PGFStandardPrologs.payloads[index]) }
         // Empty updates preserve the Catalog and can be emitted at the start
         // of their shipped page. Only the fixed trusted payload is reconstructed.
+        for payload in preferences { try special(payload) }
         for _ in 0..<emptyCatalogPutCount { try special(EmptyCatalogPut.payload) }
         if !page.anchors.isEmpty || page.runs.contains(where: { $0.link != nil }) {
             let restore = x != oneInchSP || y != oneInchSP
@@ -560,7 +561,7 @@ private struct ClassicDVIWriter {
         hyperref = try DVIHyperrefShipout(document)
         let headers = document.dviHeaderFiles ?? []
         let pgfPrologs = document.dviPGFPrologs ?? []
-        let documentView = try document.documentView?.dviPayload(pageCount: document.pages.count)
+        let (documentView, preferences) = try DVICatalogPut.prepare(document)
         let catalogPuts = document.dviEmptyCatalogPuts ?? []
         try EmptyCatalogPut.validate(catalogPuts, pageCount: document.pages.count)
         let catalogPutCounts = catalogPuts.reduce(into: [Int: Int]()) { $0[$1, default: 0] += 1 }
@@ -585,6 +586,7 @@ private struct ClassicDVIWriter {
             let start = Int64(data.count)
             try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [],
                      pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil,
+                     preferences: preferences[index + 1, default: []],
                      emptyCatalogPutCount: catalogPutCounts[index + 1, default: 0])
             previous = start
         }

@@ -225,6 +225,8 @@ public struct PageDocument: Codable, Sendable {
     /// One-based physical page numbers of shipped empty Catalog PUT declarations.
     /// Duplicates retain box-copy effects; no manuscript PostScript is stored.
     public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
+    /// Nonempty literal dvips Catalog updates, in physical shipout order.
+    public internal(set) var dviCatalogPuts: [DVICatalogPut]? = nil
     /// Only present for the pinned dvips protocol on a shipped DVI page.
     public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
     public internal(set) var dviHyperrefLinks: [DVIHyperrefLink]? = nil
@@ -423,7 +425,8 @@ public enum Baren {
                                         pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
                                         pdfMetadataXML: document.pdfMetadataXML,
                                         documentView: document.documentView,
-                                        dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
+                                        dviEmptyCatalogPuts: document.dviEmptyCatalogPuts,
+                                        dviCatalogPuts: document.dviCatalogPuts)
             }
             document = try job.resolveOutputMedia(document)
             try verifyResolvedPaint(document)
