@@ -150,7 +150,8 @@ struct ReaderPageFrame {
                             pdfMetadataXML: original.pdfMetadataXML,
                             documentView: original.documentView,
                             dviEmptyCatalogPuts: original.dviEmptyCatalogPuts,
-                            dviCatalogPuts: original.dviCatalogPuts)
+                            dviCatalogPuts: original.dviCatalogPuts,
+                            dviMetadataPage: original.dviMetadataPage)
     }
 }
 

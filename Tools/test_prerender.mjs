@@ -255,6 +255,10 @@ test('catalog metadata survives HTML as one opaque UTF-8 packet', async () => {
     .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
   assert.equal(JSON.parse(attribute), pdfMetadataXML);
   assert.ok(!html.includes('<x v='));
+  assert.match(await prerenderHTML(wrap({...doc, pdfMetadataXML, dviMetadataPage:1})), /data-baren-pdf-metadata=/);
+  for (const page of [0, null, -1, 1.5, '1', doc.pages.length + 1])
+    await assert.rejects(prerenderHTML(wrap({...doc, pdfMetadataXML, dviMetadataPage:page})), /Invalid DVI metadata/);
+  await assert.rejects(prerenderHTML(wrap({...doc, dviMetadataPage:1})), /Invalid DVI metadata/);
   const atLimit = '字'.repeat(349525) + 'A';
   assert.equal(Buffer.byteLength(atLimit), 1048576);
   assert.match(await prerenderHTML(wrap({...doc, pdfMetadataXML:atLimit})), /data-baren-pdf-metadata=/);

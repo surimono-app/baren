@@ -190,6 +190,7 @@ extension EngineJob {
         page.trackPaintOrder()
         var declarations: [Int] = []
         var seen: Set<Int> = []
+        var metadata: [DVIXMPMark] = []
         // Inspect only the final box list. Color instructions in discarded
         // boxes do not participate. Without painted content a balanced
         // scope restores the incoming color and has no observable effect.
@@ -206,8 +207,17 @@ extension EngineJob {
                 colorDepth -= 1
                 continue
             }
-            guard step.kind == "rule", page.rules.indices.contains(step.index), seen.insert(step.index).inserted,
-                  let marker = page.rules[step.index].pgf else {
+            guard step.kind == "rule", page.rules.indices.contains(step.index), seen.insert(step.index).inserted else {
+                throw fail("Painted or observable material in a standard shipout layer is unsupported")
+            }
+            if let special = page.rules[step.index].documentView, case .xmp(let mark) = special.operation {
+                guard slot == \.lastPage, metadata.count < 6 else {
+                    throw fail("Misplaced or repeated dvips XMP declaration", at: special.source)
+                }
+                metadata.append(mark)
+                continue
+            }
+            guard let marker = page.rules[step.index].pgf else {
                 throw fail("Painted or observable material in a standard shipout layer is unsupported")
             }
             switch marker.body {
@@ -228,6 +238,12 @@ extension EngineJob {
         guard colorDepth == 0 else { throw fail("Unbalanced Color stack in a shipout layer") }
         guard seen.count == page.rules.count else {
             throw fail("Painted or observable material in a standard shipout layer is unsupported")
+        }
+        if !metadata.isEmpty {
+            guard let pageIndex, dviOutput.metadata == nil, metadata.count == page.rules.count, page.runs.isEmpty else {
+                throw fail("Unsupported mixed or repeated dvips XMP layer")
+            }
+            dviOutput.metadata = (pageIndex + 1, try DVIXMPMark.assembled(metadata))
         }
         if !page.runs.isEmpty {
             guard let pageIndex, page.rules.isEmpty else {
@@ -413,6 +429,10 @@ extension EngineJob {
                 }
             case .hyperrefSpecial:
                 guard isPackingHyperrefPageAnchor else {
+                    throw fail("Painted or observable material in a standard shipout layer is unsupported")
+                }
+            case .documentViewSpecial(let special, _):
+                guard case .xmp = special.operation, !isPackingHyperrefPageAnchor else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
             case .pgfSpecial(let instruction, _):

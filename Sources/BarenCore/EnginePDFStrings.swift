@@ -70,7 +70,11 @@ extension EngineJob {
     // TeX octets, UTF-8 source scalars and control-word separators must not
     // be normalized by Swift's Unicode string comparison.
     func pdfStringOperand(deferBranchAt depth: Int?) throws -> [UInt8] {
-        let tokens = try expandedPDFTokens(deferBranchAt: depth)
+        try driverStringBytes(expandedPDFTokens(deferBranchAt: depth))
+    }
+
+    // Both pdfTeX strings and dvips stream literals serialize TeX octets.
+    func driverStringBytes(_ tokens: [TeXToken]) throws -> [UInt8] {
         let limit = ProjectInputs.fileLimit
         var bytes: [UInt8] = []
         bytes.reserveCapacity(tokens.count)

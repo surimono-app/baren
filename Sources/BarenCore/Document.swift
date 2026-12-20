@@ -227,6 +227,8 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
     /// Nonempty literal dvips Catalog updates, in physical shipout order.
     public internal(set) var dviCatalogPuts: [DVICatalogPut]? = nil
+    /// One-based physical page that installed the XMP packet through pdfmark.
+    public internal(set) var dviMetadataPage: Int? = nil
     /// Only present for the pinned dvips protocol on a shipped DVI page.
     public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
     public internal(set) var dviHyperrefLinks: [DVIHyperrefLink]? = nil

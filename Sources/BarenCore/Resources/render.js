@@ -440,6 +440,9 @@
     const driver = driverTargets(doc, occupiedIDs);
     const pdfInfo = directPDFInfo(doc.pdfInfo);
     const pdfMetadata = directPDFMetadata(doc.pdfMetadataXML);
+    if (doc.dviMetadataPage !== undefined && (!pdfMetadata || !Number.isInteger(doc.dviMetadataPage) ||
+        doc.dviMetadataPage < 1 || doc.dviMetadataPage > doc.pages.length))
+      throw new Error("Invalid DVI metadata page");
     if (pdfMetadata && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF metadata");
     if (pdfInfo && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF document information");
     if (doc.pdfXYZDestinations !== undefined && doc.pdfXYZDestinations !== true) throw new Error("Invalid PDF destinations");
