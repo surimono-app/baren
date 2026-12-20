@@ -30,6 +30,20 @@ enum StripColumnOutput {
 
     private static let routine = Result { try EngineJob.standardOutputFontSymbols(dispatch) }
     static let columns = Result { try EngineJob.standardOutputFontSymbols(pair) }
+    static let open = #"\ifinner\@parmoderr\viper@penalty\z@\else\viper@penalty=-\@Mv\fi\global\setbox\@viper\vbox\bgroup\hsize\textwidth"#
+        + #"\@parboxrestore\col@number=\@ne\vrule height\topskip width\z@ depth\z@"#
+
+    static let finish = #"\egroup\ifnum\viper@penalty<-\@Mii\penalty-\@Miv\ifvmode\@tempdima\prevdepth\vbox{}\prevdepth\@tempdima\penalty-\@Mv\relax"#
+        + #"\else\par\penalty-\@Mv\noindent\fi\fi"#
+
+    static let output = #"\global\setbox\@holdpg\vbox{\unvbox\@holdpg\unvbox\@cclv\setbox\@tempboxa\lastbox\unskip}\@pagedp=\dp\@holdpg\@pageht=\ht"#
+        + #"\@holdpg\ifvoid\@viper\else\advance\@pageht by\@pagedp\ifvoid\footins\else\advance\@pageht by\ht\footins\advance\@pageht by"#
+        + #"\skip\footins\advance\@pageht by\dp\footins\fi\ifvbox\@kludgeins\ifdim\wd\@kludgeins=\z@\advance\@pageht by\ht\@kludgeins\fi"#
+        + #"\fi\@reinserts\@addviper\fi"#
+
+    static let stripStart = Result { try EngineJob.standardOutputFontSymbols(open) }
+    static let stripEnd = Result { try EngineJob.standardOutputFontSymbols(finish) }
+    static let stripOutput = Result { try EngineJob.standardOutputFontSymbols(output) }
     static let actions = Result { try EngineJob.standardOutputFontSymbols(special) }
     static let clearFlag = Result { try EngineJob.standardOutputFontSymbols(reset) }
 
@@ -53,7 +67,7 @@ extension EngineJob {
     // An ordinary pair does not unpack a strip. Recheck the live switch,
     // held registers and helpers at the break, not just at installation.
     // Never consume a pending full-width box as an empty column.
-    func validateStripOutput() throws {
+    func validateStripOutput(transferring: Bool = false) throws {
         guard inTwoColumns, !engineProfile.isJapanese, state.globalDefinitions == 0,
               afterAssignmentToken == nil, state.lineNumberOutputAt == nil,
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
@@ -67,7 +81,7 @@ extension EngineJob {
               case .characterConstant(let next)? = getMeaning(controlToken("@viper")),
               held != next, min(held, next) > 51, Int64(max(held, next)) <= state.counts[14, default: 0],
               [held, next].allSatisfy({ $0 >= 256 || Int64($0) < state.counts[20, default: 0] }),
-              state.boxes[held] == nil, state.boxes[next] == nil,
+              stripRegistersMatch(held: held, next: next, transferring: transferring),
               try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor") || hasRunningDriverColor() else {
             throw fail("Changed column output or pending full-width strip is unsupported")
         }

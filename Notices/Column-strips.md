@@ -10,9 +10,14 @@ package sources and documentation.
 
 Baren tokenizes the patterns to identify a supported output routine,
 its two-column assembly and its special output branches. It uses its
-own column builder for ordinary pages where both strip boxes are empty.
-The tests use the command patterns with a minimal class. Baren does
-not ship the generated style file.
+own column builder for ordinary pages. In a supported first column,
+it transfers the selected material and placeholder to the live TeX
+special-output handler in two passes. The package computes the split
+and the strip box. Baren places that box above the following column pair.
+
+The tests use the command patterns with a minimal class and can also
+run the reference installation. Baren does not ship the generated
+style file.
 
 The original work is copyright 1997–2021 Sigitas Tolušis, UAB VTeX.
 It is licensed under the LaTeX Project Public License 1.3 or later.
