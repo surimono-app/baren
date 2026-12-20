@@ -8,7 +8,7 @@ extension PageDocument {
     /// DVI v2 shipout of encoded glyphs, horizontal JFMs, rules and typed dvips paths.
     /// A driver operation with no equivalent in this writer is a diagnostic.
     public func classicDVI() throws -> Data {
-        guard pdfMetadataXML == nil else {
+        guard (pdfMetadataXML == nil) == (dviMetadataPage == nil) else {
             throw BarenError("Classic DVI: direct PDF metadata is unsupported")
         }
         guard pdfInfo == nil else {
@@ -412,7 +412,7 @@ private struct ClassicDVIWriter {
         if let pending { try annotation(pending, height: height) }
     }
 
-    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?, preferences: [String], emptyCatalogPutCount: Int) throws {
+    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?, preferences: [String], metadata: String?, emptyCatalogPutCount: Int) throws {
         let width = page.mediaWidthSP ?? page.widthSP
         let height = page.mediaHeightSP ?? page.heightSP
         guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil else {
@@ -550,6 +550,9 @@ private struct ClassicDVIWriter {
                 try run(item)
             }
         }
+        if let metadata {
+            for payload in try DVIXMPMark.payloads(metadata) { try special(payload) }
+        }
         try setInk(nil, components: nil)
         data.append(140)
     }
@@ -560,6 +563,16 @@ private struct ClassicDVIWriter {
             throw error("PDF images cannot be represented by Classic DVI")
         }
         guard !document.pages.isEmpty, document.pages.count <= 65_535 else { throw error("invalid page count") }
+        if let page = document.dviMetadataPage {
+            guard page > 0, page <= document.pages.count, document.pdfMetadataXML != nil else {
+                throw error("invalid DVI metadata page")
+            }
+            for rule in document.pages[0].rules where rule.dviHyperref?.kind == .packageProlog {
+                guard rule.dviHyperref?.omitsDocumentInfo == true else {
+                    throw error("conflicting hdvips document information and XMP packet")
+                }
+            }
+        }
         hyperref = try DVIHyperrefShipout(document)
         let headers = document.dviHeaderFiles ?? []
         let pgfPrologs = document.dviPGFPrologs ?? []
@@ -589,6 +602,7 @@ private struct ClassicDVIWriter {
             try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [],
                      pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil,
                      preferences: preferences[index + 1, default: []],
+                     metadata: document.dviMetadataPage == index + 1 ? document.pdfMetadataXML : nil,
                      emptyCatalogPutCount: catalogPutCounts[index + 1, default: 0])
             previous = start
         }

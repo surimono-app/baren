@@ -77,16 +77,23 @@ extension EngineJob {
             if page.rules.contains(where: { $0.dviHyperref != nil }) { try page.retainDVIBoxRanges() }
             return page
         }
+        if let metadata = dviOutput.metadata {
+            guard engineProfile == .dvi, document.pdfMetadataXML == nil, metadata.page > 0, metadata.page <= pages.count,
+                  dviOutput.hdvipsFirstPage == nil || dviOutput.hdvipsFirstPage?.omitsDocumentInfo == true else {
+                throw fail("Conflicting or misplaced dvips XMP metadata")
+            }
+        }
         return PageDocument(version: document.version, units: document.units, producer: document.producer,
                             pages: pages, inputs: document.inputs, messages: document.messages,
                             dviHeaderFiles: document.dviHeaderFiles,
                             dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                             pdfGenerateUnicode: document.pdfGenerateUnicode, pdfInfo: document.pdfInfo,
-                            pdfMetadataXML: document.pdfMetadataXML,
+                            pdfMetadataXML: dviOutput.metadata?.xml ?? document.pdfMetadataXML,
                             documentView: pdfCatalogView ?? document.documentView,
                             dviEmptyCatalogPuts: document.dviEmptyCatalogPuts,
                             dviCatalogPuts: document.dviCatalogPuts,
+                            dviMetadataPage: dviOutput.metadata?.page,
                             dviHyperrefDefaultA4: namedA4 ? true : nil)
     }
 }

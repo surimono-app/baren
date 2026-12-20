@@ -13,7 +13,15 @@ enum DVIListSpecial {
 extension EngineJob {
     func specialPayload(at token: TeXToken) throws -> String {
         guard engineProfile == .pdfTeX else {
-            return try spellTokens(expandList(argument()))
+            let tokens = try expandList(argument())
+            let text = try spellTokens(tokens)
+            if isPackingStandardOutputLayer, engineProfile == .dvi, text.hasPrefix(DVIXMPMark.prefix + "(") {
+                guard let raw = String(validating: try driverStringBytes(tokens), as: UTF8.self) else {
+                    throw fail("Expected UTF-8 dvips metadata", at: token.point)
+                }
+                return raw
+            }
+            return text
         }
         // pdfTeX still creates a whatsit (which affects box layout), but
         // there is no driver operation to perform for a truly empty list.
@@ -100,6 +108,10 @@ extension EngineJob {
                 default:
                     throw fail("Only scoped colors are supported in a standard shipout layer", at: token.point)
                 }
+            }
+            if engineProfile == .dvi, let mark = try DVIXMPMark.parse(payload, at: token.point) {
+                emit(.documentViewSpecial(DocumentViewSpecial(operation: .xmp(mark), source: token.point), token.point))
+                return
             }
             guard let declaration = try PGFSpecial.layerDeclaration(payload, at: token.point) else {
                 throw fail("Painted or observable material in a standard shipout layer is unsupported")

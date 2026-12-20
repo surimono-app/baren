@@ -147,6 +147,7 @@ public struct DocumentViewSpecial: Equatable, Sendable {
         case documentView(DocumentView)
         case emptyCatalogPut
         case catalogPut(String?, Bool?)
+        case xmp(DVIXMPMark)
     }
     let operation: Operation
     let source: SourcePoint
@@ -260,6 +261,8 @@ public struct DocumentViewSpecial: Equatable, Sendable {
                             if let mode = value.pageMode { selected?.pageMode = mode }
                             if let destination = value.destination { selected?.destination = destination }
                         }
+                    case .xmp:
+                        throw EngineDiagnostic(point: special.source, reason: "Misplaced dvips XMP declaration")
                     case .catalogPut(let language, let title):
                         guard catalogPuts.count + preferences.count < EmptyCatalogPut.maximumDeclarations else {
                             throw EngineDiagnostic(point: special.source, reason: "Catalog PUT declaration limit exceeded")

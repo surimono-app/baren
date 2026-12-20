@@ -26,3 +26,15 @@ The upstream work is maintained by the LaTeX Project and distributed under
 the LaTeX Project Public License, version 1.3 or later. See the
 [included LPPL 1.3c](LPPL-1.3c.tex). The Baren adaptations of these declarations
 are distributed under LPPL 1.3c or later and maintained by the Baren project.
+
+## XMP metadata
+
+The six dvips packet records are based on DVI output observed with
+[hyperxmp](https://ctan.org/pkg/hyperxmp) v5.13 (2024-03-17), copyright
+2011–2023 Scott Pakin. The SHA-256 digest of the reference hyperxmp.sty is
+24fdc66d629c408d88dd699467446b621a8a726c561d86d580670931f702c86d.
+The original package and source are available from CTAN under the
+[LPPL 1.3c or later](https://www.latex-project.org/lppl/lppl-1-3c/).
+Baren maintains the adapted driver records under the same license.
+Baren emits the packet bytes as a hexadecimal string and does not install
+or distribute the original package.
