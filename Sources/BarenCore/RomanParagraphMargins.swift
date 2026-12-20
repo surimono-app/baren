@@ -160,7 +160,7 @@ struct RomanParagraphMargins {
                       precedingLines: Int, expansion: ParagraphFontExpansion? = nil,
                       expansionTable: FontExpansionTable? = nil,
                       hyphenate: (([ParagraphWord]) throws -> [ParagraphWord])? = nil)
-        throws -> (breaks: ParagraphBreaks, edges: [LineScoringMargin]?, pieces: [ParagraphWord]?) {
+        throws -> (breaks: ParagraphBreaks, edges: [LineScoringMargin]?, firstEdge: Int, pieces: [ParagraphWord]?) {
         let settings = paragraphParameters.lineSettings
         guard paragraphParameters.protrusionLevel > 0 || expansion != nil,
               settings.looseness == 0,
@@ -192,7 +192,8 @@ struct RomanParagraphMargins {
         // here even when no margin or expansion scores go to the breaker.
         guard LineSegment.permitsMarginBreaks(segments) else { throw Self.unsupportedMaterial }
         let variationTable = paragraphParameters.expansionLevel > 1 && expansion != nil ? expansionTable : nil
-        let edges = try scoringEdges(variationTable)
+        let firstEdge = LineSegment.hasInitialMarginPenalty(segments) ? 1 : 0
+        let edges = try scoringEdges(variationTable, firstEdge: firstEdge)
         let selected: ParagraphBreaks?
         if plain.pretolerance < 0 {
             selected = nil
@@ -206,7 +207,7 @@ struct RomanParagraphMargins {
         } else {
             selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain)
         }
-        if let selected { return (selected, edges, nil) }
+        if let selected { return (selected, edges, firstEdge, nil) }
         // Defer pattern work until the first pass really fails. A new
         // discretionary invalidates both the word capacities and the edges.
         guard let split = try hyphenate?(words) else { throw unsupported }
@@ -226,7 +227,7 @@ struct RomanParagraphMargins {
                     stretchSteps: scoring?.stretchSteps ?? 0, shrinkSteps: scoring?.shrinkSteps ?? 0) { range in
                     let word = try paragraphBreaker.spelling(split[range])
                     let margin = try edges == nil ? nil : margins(of: word, before: true, after: true,
-                                                                 skipInitialKerns: range.lowerBound == 0,
+                                                                 skipInitialKerns: range.lowerBound == firstEdge,
                                                                  variations: variationTable)
                     var capacity: LineExpansionCapacity?
                     if scoring != nil, let table = expansionTable {
@@ -238,23 +239,23 @@ struct RomanParagraphMargins {
                     return LineSpellingScore(margins: margin, capacity: capacity)
                 }
             }
-            return (later, nil, split)
+            return (later, nil, firstEdge, split)
         }
         let later = try TeXLineBreaker.laterPasses(segments, measureSP: measure, settings: plain,
             expansion: scoring?.capacities, stretchSteps: scoring?.stretchSteps ?? 0,
             shrinkSteps: scoring?.shrinkSteps ?? 0, scoringMargins: edges)
-        return (later, edges, nil)
+        return (later, edges, firstEdge, nil)
     }
 
     private var protruding: Bool {
         paragraphParameters.protrusionLevel > 0 && !fontProtrusionCodes.isEmpty
     }
 
-    private func scoringEdges(_ table: FontExpansionTable?) throws -> [LineScoringMargin]? {
+    private func scoringEdges(_ table: FontExpansionTable?, firstEdge: Int) throws -> [LineScoringMargin]? {
         guard protruding && paragraphParameters.protrusionLevel > 1 else { return nil }
         // Resolve packed edges once, outside the break scoring loop.
         return try words.enumerated().map { index, word in
-            try margins(of: word, before: true, after: true, skipInitialKerns: index == 0, variations: table)
+            try margins(of: word, before: true, after: true, skipInitialKerns: index == firstEdge, variations: table)
         }
     }
 
@@ -369,7 +370,8 @@ struct RomanParagraphMargins {
                                  rightVariation: after ? variation(shaped.glyphs.last) : nil)
     }
 
-    func pack(_ lines: [BrokenLine], ends: [Int], edges: [LineScoringMargin]?) throws -> [RomanMarginPacking] {
+    func pack(_ lines: [BrokenLine], ends: [Int], edges: [LineScoringMargin]?,
+              firstEdge: Int) throws -> [RomanMarginPacking] {
         guard lines.count == ends.count, ends.last == words.count, edges == nil || edges?.count == words.count else {
             throw BarenError("Inconsistent paragraph margin indices")
         }
@@ -392,9 +394,13 @@ struct RomanParagraphMargins {
             }
             // Unlike scoring, final line packing uses the actual right
             // glyph before parfillskip even when that glue is nonzero.
-            let keepInitialKern = start == 0 && words[0].fragments.first?.explicitKern == true
-            let left = try (keepInitialKern ? nil : edges?[start].leftSP) ?? (protruding
-                ? margins(of: words[start], before: true, after: false).leftSP : 0)
+            // The initial penalty is retained in the output list. Only
+            // the margin search skips it, after permitsMarginBreaks.
+            let leftIndex = start == 0 ? firstEdge : start
+            guard leftIndex >= start, leftIndex < end else { throw Self.unsupportedMaterial }
+            let keepInitialKern = start == 0 && words[leftIndex].fragments.first?.explicitKern == true
+            let left = try (keepInitialKern ? nil : edges?[leftIndex].leftSP) ?? (protruding
+                ? margins(of: words[leftIndex], before: true, after: false).leftSP : 0)
             let rightIndex = words[end - 1].isDiscretionaryGlueBreak ? end - 2 : end - 1
             guard rightIndex >= start else { throw Self.unsupportedMaterial }
             let right = try edges?[rightIndex].rightSP ?? (protruding

@@ -134,7 +134,12 @@ extension RomanParagraphMargins {
                         stack.append((raw, 0))
                         break
                     }
-                    if span.height == 0, span.depth == 0, f.width == 0 { continue }
+                    // A raise/lower changes the enclosing line metrics,
+                    // not the dimensions used by pdfTeX's cp_skipable.
+                    // A shifted span may also carry its width in a
+                    // trailing fragment instead of its first one.
+                    if (span.boxHeight ?? span.height) == 0, (span.boxDepth ?? span.depth) == 0,
+                       list.fragments[(i - span.count)..<i].allSatisfy({ $0.width == 0 }) { continue }
                 } else {
                     i += 1
                     if let glyph = f.encodedGlyph, PSNFSSCompanion.names.contains(glyph.font),

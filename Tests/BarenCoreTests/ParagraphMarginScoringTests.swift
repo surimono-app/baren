@@ -100,6 +100,27 @@ final class ParagraphMarginScoringTests: XCTestCase {
                                                          settings: values, scoringMargins: margins()))
     }
 
+    func testInitialForbiddenPenaltyScoresTheFirstBox() throws {
+        let prefix = LineSegment(widthSP: 0, penalty: 10_000, discardableAtLineStart: true)
+        let input = [prefix] + words()
+        let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))
+        let edges = [LineScoringMargin(leftSP: 0, rightSP: 0)] + margins(left: 131072)
+        let adjusted = try XCTUnwrap(TeXLineBreaker.firstPass(input, measureSP: 19 * 65536,
+                                                              settings: values, scoringMargins: edges))
+        XCTAssertEqual(adjusted.lines.map(\.end), [3])
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([prefix]))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([prefix] + input))
+        XCTAssertFalse(LineSegment.permitsMarginBreaks([prefix, words()[1]]))
+        for invalid in [
+            LineSegment(widthSP: 1, penalty: 10_000, discardableAtLineStart: true),
+            LineSegment(widthSP: 0, penalty: 9999, discardableAtLineStart: true),
+            LineSegment(widthSP: 0, leading: .init(widthSP: 1), penalty: 10_000, discardableAtLineStart: true),
+            LineSegment(widthSP: 0, penalty: 10_000, hyphenWidthSP: 0, discardableAtLineStart: true)
+        ] {
+            XCTAssertFalse(LineSegment.permitsMarginBreaks([invalid] + words()))
+        }
+    }
+
     func testRepeatedForbiddenPenaltyHasNoBreakOrMarginOfItsOwn() throws {
         let first = LineSegment(widthSP: 491521, penalty: 10_000)
         let last = LineSegment(widthSP: 673566)

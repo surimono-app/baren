@@ -69,7 +69,7 @@ final class RomanParagraphMarginsTests: XCTestCase {
             let result = try margins.selectBreaks(using: breaker, measure: 1, precedingLines: 2)
             XCTAssertEqual(result.breaks.lines.map(\.end), [1])
             XCTAssertNil(result.pieces)
-            let packed = try margins.pack(result.breaks.lines, ends: [1], edges: result.edges)
+            let packed = try margins.pack(result.breaks.lines, ends: [1], edges: result.edges, firstEdge: result.firstEdge)
             XCTAssertEqual(packed.count, 1)
             let line = try XCTUnwrap(packed.first)
             XCTAssertEqual(line.left, 65_536)

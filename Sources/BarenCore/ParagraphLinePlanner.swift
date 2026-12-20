@@ -57,6 +57,7 @@ struct ParagraphLinePlanner {
               protrusion: Protrusion? = nil, expansionTable: FontExpansionTable? = nil) throws -> ParagraphLinePlan {
         let adjusted: ParagraphBreaks?
         var edges: [LineScoringMargin]?
+        var firstEdge = 0
         func roman(_ input: [ParagraphWord]) -> RomanParagraphMargins {
             RomanParagraphMargins(words: input, paragraphParameters: parameters,
                                   fontProtrusionCodes: protrusion?.codes ?? [:],
@@ -83,6 +84,7 @@ struct ParagraphLinePlanner {
             }
             adjusted = selection.breaks
             edges = selection.edges
+            firstEdge = selection.firstEdge
             if let pieces = selection.pieces {
                 words = pieces
                 recompute = true
@@ -110,7 +112,7 @@ struct ParagraphLinePlanner {
                                            fontProfile: textFaces.profile, includeHyphens: recompute)
         let margins: [RomanMarginPacking]?
         if adjustsLines, let adjusted {
-            let packing = try roman(words).pack(adjusted.lines, ends: ends, edges: edges)
+            let packing = try roman(words).pack(adjusted.lines, ends: ends, edges: edges, firstEdge: firstEdge)
             let physical = try recompute ? expansion(for: words, interruptedKerns: interrupted) : originalExpansion
             margins = try physical?.apply(to: &words, ends: ends, packing: packing) ?? packing
         } else {

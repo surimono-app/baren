@@ -27,6 +27,70 @@ final class MarginProtrusionTests: XCTestCase {
         }
     }
 
+    func testInitialForbiddenPenaltyKeepsTheFirstGlyphMargin() throws {
+        // LaTeX and pdfLaTeX, cmr10: A protrudes 2pt, even past
+        // the empty raised box. A nonempty box supplies its own edge.
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for level in [1, 2] {
+                let source = #"""
+                \documentclass{baren}\pagestyle{empty}\begin{document}
+                \lpcode\font65=200 \pdfprotrudechars=\#(level)
+                \noindent\penalty10000 A\par
+                \noindent\penalty10001\raise3pt\hbox{}A\par
+                \noindent\penalty10000\lower3pt\hbox{}A\par
+                \noindent\penalty10000\raise3pt\hbox to 1pt{}A\par
+                \noindent\penalty10000\hbox{X}A\par
+                \pdfprotrudechars=0 \noindent A\par\end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let runs = doc.pages.flatMap(\.runs)
+                let origin = try XCTUnwrap(runs.last?.xSP)
+                XCTAssertEqual(runs.map(\.text).joined(), "AAAAXAA")
+                XCTAssertEqual(runs.prefix(5).map { $0.xSP - origin }, [-131072, -131072, -131072, 65536, 0])
+            }
+        }
+    }
+
+    func testLeadingPenaltyKeepsBreakScoringAndHyphenatedSpelling() throws {
+        // latex / pdflatex, offsets relative to the final X. Only level
+        // two considers the first A's left margin when choosing a break.
+        let cases: [(String, [[Int64]])] = [
+            (#"""
+            \pdfprotrudechars=1 \lpcode\font65=200
+            \hsize=19pt \rightskip=0pt plus100pt \spaceskip=3pt \parindent=0pt
+            \noindent\penalty10000 A A. ZZ\par
+            """#, [[-131072], [-131072, 360449], [0, 400498], [0]]),
+            (#"""
+            \pdfprotrudechars=2 \lpcode\font65=200
+            \hsize=19pt \rightskip=0pt plus100pt \spaceskip=3pt \parindent=0pt
+            \noindent\penalty10000 A A. ZZ\par
+            """#, [[-131072, 557057, 1048578], [0, 400498], [0]]),
+            (#"""
+            \font\F=cmr10\F\pdffontexpand\F 20 20 1 autoexpand\relax
+            \pdfadjustspacing=2 \pdfprotrudechars=2 \lpcode\F12=125 \rpcode\F12=60 \lpcode\F65=125
+            \hsize=23pt \hyphenation{de-fine}
+            \spaceskip=2pt plus 2pt minus 2pt\parindent=0pt\pretolerance=-1 \tolerance=10000
+            \noindent\penalty10000 A define B define C.\par
+            """#, [[-81920, 616038, 987410, 1284506], [-81920, 289452, 660824], [0, 616038, 987410, 1284506],
+                   [-81920, 274888, 631696, 917142, 1380992], [0]])
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (body, expected) in cases {
+                let source = #"""
+                \documentclass{probe}\pagestyle{empty}\begin{document}
+                \#(body)
+                \pdfadjustspacing=0 \pdfprotrudechars=0 \noindent X\par\end{document}
+                """#
+                let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+                let doc = try Baren.compile(entry: "main.tex", files: ["probe.cls": cl, "main.tex": source],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                let origin = try XCTUnwrap(doc.pages.first?.runs.last?.xSP)
+                XCTAssertEqual(rows(doc).map { $0.map { $0 - origin } }, expected, body)
+            }
+        }
+    }
+
     func testCodesFollowPhysicalInstanceAndIgnoreGrouping() throws {
         let document = try compile("01-state")
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("MT:") }, [
