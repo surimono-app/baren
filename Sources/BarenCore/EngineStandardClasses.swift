@@ -11,6 +11,14 @@ extension EngineJob {
     \def\@setsize#1#2#3#4{\@setfontsize#1{#4}{#2}}
     """#
 
+    static let documentClassHookDefinition = #"""
+    \def\@documentclasshook{%
+      \ifx\@normalsize\@undefined
+        \let\@normalsize\normalsize
+      \fi
+    }
+    """#
+
     static let loadedVersionDefinition = #"""
     % Run the live version test after the file and its hooks, while its
     % name is still current. Even an empty date is observable: packages
