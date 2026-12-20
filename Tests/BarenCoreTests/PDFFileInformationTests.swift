@@ -10,6 +10,54 @@ final class PDFFileInformationTests: XCTestCase {
                                         engineProfile: profile).document
     }
 
+    private var pngEnvelope: Data {
+        // Storage classification alone must never certify an image.
+        let head: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]
+        let end: [UInt8] = [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
+        return Data(head) + Data(repeating: 0, count: ProjectInputs.fileLimit - head.count - end.count) + Data(end)
+    }
+
+    func testRasterStorageUsesTheSameLimitsInCaptureAndPortableReplay() throws {
+        let png = pngEnvelope
+        let block = String(repeating: "x", count: ProjectInputs.fileLimit)
+        var capture = PortableInputCapture()
+        for n in 0..<8 {
+            for (name, file) in [("s\(n).tex", TeXInputFile.text(block)), ("r\(n).png", .bytes(png))] {
+                capture.record(ResolvedInput(path: name, file: file, origin: name), as: name)
+            }
+        }
+        var merged = PortableInputCapture()
+        try merged.merge(capture)
+        let packet = merged.project(entry: "s0.tex")
+        var assets = try XCTUnwrap(packet.byteFiles)
+        XCTAssertNoThrow(try ProjectInputs(files: packet.files, byteFiles: assets))
+        for (name, file) in [("extra.png", TeXInputFile.bytes(png)), ("extra.tex", .text("x"))] {
+            var extra = PortableInputCapture()
+            extra.record(ResolvedInput(path: name, file: file, origin: name), as: name)
+            var copy = merged
+            XCTAssertThrowsError(try copy.merge(extra))
+        }
+        assets["extra.png"] = png
+        XCTAssertThrowsError(try ProjectInputs(files: packet.files, byteFiles: assets))
+        XCTAssertThrowsError(try ProjectInputs(files: packet.files, byteFiles: ["extra.tex": png]))
+        XCTAssertThrowsError(try ProjectInputs(files: packet.files, byteFiles: ["extra.png": png.dropLast()]))
+        XCTAssertThrowsError(try ProjectInputs(files: packet.files, byteFiles: ["extra.png": png.dropFirst()]))
+        XCTAssertThrowsError(try ProjectInputs(files: [:], byteFiles: ["large.png": png + Data([0])]))
+    }
+
+    func testPNGMetadataChargesEveryProbeAndImageScanStillValidates() throws {
+        let assets = ["asset.png": pngEnvelope]
+        let probe = #"\edef\size{\pdffilesize{asset.png}}"#
+        let doc = try run(String(repeating: probe, count: 8) + #"\typeout{SIZE=\size}"#, assets)
+        XCTAssertTrue(doc.messages.contains("SIZE=1048576"))
+        XCTAssertThrowsError(try run(String(repeating: probe, count: 9), assets)) {
+            XCTAssertTrue(String(describing: $0).contains("PNG metadata input limit"), "\($0)")
+        }
+        XCTAssertThrowsError(try run(#"\pdfximage{asset.png}"#, assets)) {
+            XCTAssertTrue(String(describing: $0).contains("PNG chunk checksum"), "\($0)")
+        }
+    }
+
     func testModificationDateUsesPortableSnapshotAndTeXSearch() throws {
         let source = #"""
         \documentclass{baren}\begin{document}

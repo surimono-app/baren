@@ -20,6 +20,24 @@ final class TeXInputBudgetTests: XCTestCase {
         }
     }
 
+    func testPNGReadsDoNotEarnStepsOrExemptSourceReads() {
+        var budget = TeXInputBudget()
+        for use in [TeXInputBudget.Use.pngImage, .pngMetadata] {
+            XCTAssertTrue(budget.charge(ProjectInputs.rasterLimit - 1, for: use))
+            XCTAssertTrue(budget.charge(1, for: use))
+            XCTAssertFalse(budget.charge(1, for: use))
+        }
+        XCTAssertEqual(budget.bytesRead, 0)
+        XCTAssertEqual(budget.pngImageBytes, ProjectInputs.rasterLimit)
+        XCTAssertEqual(budget.pngMetadataBytes, ProjectInputs.rasterLimit)
+        XCTAssertEqual(budget.stepLimit, TeXInputBudget.baseStepLimit)
+        XCTAssertTrue(budget.loadedTeXSources.isEmpty)
+        XCTAssertTrue(budget.charge(ProjectInputs.jobLimit, for: .data))
+        XCTAssertFalse(budget.charge(1, for: .source("figure.png")))
+        XCTAssertEqual(budget.stepLimit, TeXInputBudget.baseStepLimit)
+        XCTAssertTrue(budget.loadedTeXSources.isEmpty)
+    }
+
     func testOnlyTheFirstTeXReadOfEachPathAddsStepCredit() {
         var budget = TeXInputBudget()
         XCTAssertTrue(budget.charge(262_144, for: .data))

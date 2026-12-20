@@ -18,6 +18,26 @@ enum ProjectInputs {
     static let fileCountLimit = 256
     static let fileLimit = 1_048_576
     static let jobLimit = 8 * fileLimit
+    static let rasterLimit = 8 * fileLimit
+
+    // Project storage and portable capture count the same physical bytes.
+    // Header recognition allocates a budget only. Painting still validates
+    // every chunk, the complete compressed stream and the decoded work.
+    struct ByteBudget {
+        private var ordinary = 0
+        private var raster = 0
+
+        mutating func add(_ count: Int, png: Bool = false) -> Bool {
+            if png {
+                guard count <= rasterLimit - raster else { return false }
+                raster += count
+            } else {
+                guard count <= jobLimit - ordinary else { return false }
+                ordinary += count
+            }
+            return true
+        }
+    }
 
     /// Swift String equality folds canonical Unicode spellings. Virtual paths
     /// retain their UTF-8 spelling, so a lookup must not silently select an
@@ -45,29 +65,26 @@ enum ProjectInputs {
          stockT1Metrics: [String: Data] = [:]) throws {
         guard files.count + byteFiles.count <= Self.fileCountLimit else { throw BarenError("Project file count exceeds 256") }
         var normalized: [String: TeXInputFile] = [:]
-        var total = 0
-        func add(_ name: String, _ file: TeXInputFile) throws {
+        var budget = ByteBudget()
+        func insert(_ name: String, size: Int, png: Bool = false, file: @autoclosure () -> TeXInputFile) throws {
             let path = try Self.relativePath(name)
             guard normalized[path] == nil else { throw BarenError("Duplicate project path: " + path) }
-            let size = file.byteCount
             guard size <= Self.fileLimit else { throw BarenError("Input exceeds 1 MiB: " + path) }
-            total += size
-            guard total <= Self.jobLimit else { throw BarenError("Job input limit exceeded") }
-            normalized[path] = file
+            guard budget.add(size, png: png) else { throw BarenError("Job input limit exceeded") }
+            // Preflight the physical size before decoding or taking an owned copy.
+            normalized[path] = file()
         }
-        for (name, value) in files { try add(name, .text(value)) }
+        for (name, value) in files {
+            try insert(name, size: value.utf8.count, file: .text(value))
+        }
         for (name, data) in byteFiles {
-            // Enforce physical limits before decoding or taking an owned copy.
-            guard data.count <= Self.fileLimit else { throw BarenError("Input exceeds 1 MiB: " + name) }
-            guard data.count <= Self.jobLimit - total else { throw BarenError("Job input limit exceeded") }
-            try add(name, TeXInputFile(data: data))
+            try insert(name, size: data.count, png: TeXInputFile.hasPNGEnvelope(data, path: name), file: TeXInputFile(data: data))
         }
         var metrics: [String: TeXInputFile] = [:]
         func addMetric(_ name: String, _ data: Data) throws {
-            guard data.count <= Self.fileLimit, data.count <= Self.jobLimit - total else {
+            guard data.count <= Self.fileLimit, budget.add(data.count) else {
                 throw BarenError("Stock T1 metric evidence exceeds the project input limit")
             }
-            total += data.count
             metrics[name] = TeXInputFile(data: data)
         }
         if let stockTimesMetric { try addMetric(StockT1Metric.timesRoman, stockTimesMetric) }

@@ -303,8 +303,18 @@
   }
   const fileByteLimit = 1024 * 1024;
   const base64Limit = 4 * Math.ceil(fileByteLimit / 3);
-  function validName(name) {
-    return typeof name === "string" && name.length <= 255 && /^[A-Za-z0-9_./-]+\.(tex|sty|cls|clo|def|cfg|fd|ldf|ltx|txt|aux|toc|ind|bbl|bib|bst|eps)$/.test(name) && name.split("/").every(part => part && part !== "." && part !== "..");
+  function validName(name, binary = false) {
+    if (typeof name !== "string" || name.length > 255 || !/^[A-Za-z0-9_./-]+\.[A-Za-z0-9]+$/.test(name) ||
+        !name.split("/").every(part => part && part !== "." && part !== "..")) return false;
+    return /\.(tex|sty|cls|clo|def|cfg|fd|ldf|ltx|txt|aux|toc|ind|bbl|bib|bst|eps)$/.test(name) ||
+      (binary && /\.(png|pdf|tfm)$/.test(name));
+  }
+  // Match TeXInputFile's storage classification. The compiler validates
+  // the complete stream at the point where the image is used.
+  function hasPNGEnvelope(name, bytes) {
+    return name.endsWith(".png") && bytes.length >= 45 &&
+      bytes.startsWith("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR") &&
+      bytes.endsWith("\x00\x00\x00\x00IEND\xae\x42\x60\x82");
   }
   function projectFiles(data) {
     if (!data || !validName(data.entry) || !data.entry.endsWith(".tex") || !data.files || typeof data.files !== "object" || Array.isArray(data.files)) throw Error("Provide project JSON with a .tex entry file.");
@@ -315,7 +325,7 @@
     if (bytes.length && mode !== "swift") throw Error("Open projects with non-UTF-8 bytes in Swift / WASM mode.");
     if (entries.length + bytes.length > 256 || !(Object.hasOwn(data.files,data.entry) || Object.hasOwn(byteFiles,data.entry))) throw Error("Provide at most 256 files, including the entry file.");
     const encoder = new TextEncoder();
-    let total = 0;
+    let total = 0, raster = 0;
     for (const [name, text] of entries) {
       if (!validName(name) || typeof text !== "string") throw Error("Invalid source name or type: "+name);
       // In Unicode mode the range matches only unpaired surrogates. Encoding
@@ -326,11 +336,12 @@
       total += size;
     }
     for (const [name, base64] of bytes) {
-      if (!validName(name) || Object.hasOwn(data.files,name) || typeof base64 !== "string" || base64.length > base64Limit) throw Error("Invalid byte source: "+name);
+      if (!validName(name,true) || Object.hasOwn(data.files,name) || typeof base64 !== "string" || base64.length > base64Limit) throw Error("Invalid byte source: "+name);
       let binary;
       try { binary = atob(base64); } catch { throw Error("Could not decode Base64 source: "+name); }
       if (binary.length > fileByteLimit || btoa(binary) !== base64) throw Error("Invalid byte count or Base64 encoding: "+name);
-      total += binary.length;
+      if (hasPNGEnvelope(name,binary)) raster += binary.length;
+      else total += binary.length;
     }
     const addMetric = (value, label) => {
       if (typeof value !== "string" || value.length > base64Limit) throw Error("Invalid stock "+label+" metric.");
@@ -344,13 +355,18 @@
     const metrics = data.stockT1Metrics ?? {};
     if (typeof metrics !== "object" || Array.isArray(metrics)) throw Error("Invalid stock T1 metrics.");
     // Mirror StockT1Metric.faces. ptmr8t retains its original wire field.
-    const supported = /^(?:ptmrc8t|pplrc?8t|ec(?:rm|sl|bx|ti|bi)(?:0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583))$/;
+    const fixed = /^(?:ptm(?:rc|ri|b|bc|bi)|ppl[rb][ci]?|pcr[rb])8t$/;
+    const ec = /^ec(rm|sl|bx|ti|bi|tt)(0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583)$/;
     for (const [name, value] of Object.entries(metrics)) {
-      if (!supported.test(name)) throw Error("Invalid stock T1 metric name: "+name);
+      const face = ec.exec(name);
+      if (!fixed.test(name) && (!face || (face[1] === "tt" && Number(face[2]) < 800))) {
+        throw Error("Invalid stock T1 metric name: "+name);
+      }
       addMetric(value,"T1");
     }
     const stockT1Metrics = Object.keys(metrics).length ? copy(metrics) : undefined;
-    if (total > 8 * fileByteLimit) throw Error("The project must not exceed 8 MiB.");
+    if (total > 8 * fileByteLimit) throw Error("The project excluding binary PNGs must not exceed 8 MiB.");
+    if (raster > 8 * fileByteLimit) throw Error("Binary PNGs must not exceed 8 MiB in total.");
     const origins = data.origins ?? {};
     if (typeof origins !== "object" || Array.isArray(origins)) throw Error("Check the project origin metadata.");
     const hasInput = name => Object.hasOwn(data.files,name) || Object.hasOwn(byteFiles,name);
@@ -413,7 +429,7 @@
     if (valid()) { s.files = checked.files; s.byteFiles = checked.byteFiles; s.fileTimes = checked.fileTimes; s.origins = checked.origins; s.distributionFiles = checked.distributionFiles; s.selected = files[0].name; tabs(); changed(); }
   });
   ui.import.onchange = () => fileAction(ui.import, async ([file], valid) => {
-    if (file.size > 12*1048576) throw Error("Project JSON must not exceed 12 MiB.");
+    if (file.size > 24*1048576) throw Error("Project JSON must not exceed 24 MiB.");
     const files = projectFiles(JSON.parse(await file.text()));
     if (valid()) { state().files = files.files; state().byteFiles = files.byteFiles; state().fileTimes = files.fileTimes; state().origins = files.origins; state().distributionFiles = files.distributionFiles; state().stockTimesMetric = files.stockTimesMetric; state().stockT1Metrics = files.stockT1Metrics; state().fontProfile = files.fontProfile; state().engineProfile = files.engineProfile; state().latexEngine = files.latexEngine; state().readerLayout = files.readerLayout; state().generateBibliography = files.generateBibliography; state().generateIndex = files.generateIndex; state().indexStyle = files.indexStyle; state().maxPasses = files.maxPasses; state().entry = files.entry; state().selected = files.entry; syncReaderSettings(); tabs(); changed(); }
   });

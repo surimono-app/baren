@@ -74,7 +74,8 @@ func readRequest() throws -> Request {
             guard ferror(stdin) == 0 else { throw BarenError("Failed to read input") }
             break
         }
-        guard data.count + count <= 12 * 1_048_576 else { throw BarenError("JSON input exceeds 12 MiB") }
+        // Two 8 MiB byte budgets, with room for Base64 and JSON metadata.
+        guard data.count + count <= 24 * 1_048_576 else { throw BarenError("JSON input exceeds 24 MiB") }
         data.append(contentsOf: buffer.prefix(count))
     }
     return try JSONDecoder().decode(Request.self, from: data)

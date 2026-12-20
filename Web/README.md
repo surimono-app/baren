@@ -19,6 +19,12 @@ Omit `--wasm` to build a page that displays the included reference samples and a
 
 The reference samples are fixed DVI observations at two text widths. Live Swift compilation and these precomposed samples are separate modes. Japanese text in examples is intentional compiler input. A supported example does not imply compatibility with every package or engine.
 
+## Project size
+
+The Swift/Wasm editor accepts up to 256 files of 1 MiB each. Sources, font metrics and ordinary assets share an 8 MiB budget. Binary PNG files with a PNG header and end marker have a separate 8 MiB budget. The JSON envelope allows 24 MiB including Base64 encoding and metadata. Supply PNG, PDF and TFM assets in `byteFiles`. Importing a file does not guarantee that its contents can be typeset.
+
+The compiler counts repeated PNG metadata queries and image scans separately, up to 8 MiB for each per pass. Reading an image as TeX input uses the ordinary budget. Images never raise the interpreter step limit.
+
 ## Switching files
 
 Open a project JSON with **Open project**. The entry file comes first in the source panel. Up to six files have individual buttons. Larger projects use a single **Project file** menu so package files leave room for the source. Switching files retains edits. Sources stored as original bytes stay read-only.

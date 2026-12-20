@@ -2236,8 +2236,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFFileInformation.swift",
-      "bytes": 1775,
-      "sha256": "8ba75f692323943b01539c68ec62478db5c514c8dea2c8efaa0fa19c3ad0a61f",
+      "bytes": 1921,
+      "sha256": "0411ccdfb9a92cd66af43ee633ddc9fb37c9ad1ad73e0d182edef0450f2a88b5",
       "mode": "100644"
     },
     {
@@ -2248,8 +2248,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFImages.swift",
-      "bytes": 17941,
-      "sha256": "bd1678d87a87b874aa4bdb312abe00295f6cc617033cdea991488f4244aecfce",
+      "bytes": 17954,
+      "sha256": "23127dc2886587cbfa449f68d2760c431eab9b62d11004fd49c90ab0c3868c03",
       "mode": "100644"
     },
     {
@@ -3448,14 +3448,14 @@
     },
     {
       "path": "Sources/BarenCore/PortableInputCapture.swift",
-      "bytes": 2591,
-      "sha256": "c8192caae62a0e12f0863927ca75792da7342456ef29ed8b1b443a37627833b3",
+      "bytes": 2684,
+      "sha256": "ca7f5aa34c331c29e33249d400c196f80960ad70114a98a7d5c99b7b5e9e5f3a",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/ProjectInputs.swift",
-      "bytes": 11610,
-      "sha256": "10b55a7c6c5d0026f49f9660778591a826992b547a9e85eaa5e3409271b17f12",
+      "bytes": 12227,
+      "sha256": "2e41a37f39b7e25fefb95715fdc95601e8b814c02d7f5e672955efd9eaa26a27",
       "mode": "100644"
     },
     {
@@ -5806,8 +5806,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXInputBudget.swift",
-      "bytes": 1994,
-      "sha256": "d28a9312199c67fb63a876cdecacf5801df4bec915f9c931945adf0d23dee67a",
+      "bytes": 2842,
+      "sha256": "bd1ea7e3e41a9c4d3f175b43615046ca56401ee0f2d011a06f8cc0e9e7c0f031",
       "mode": "100644"
     },
     {
@@ -5818,8 +5818,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXInputFile.swift",
-      "bytes": 3833,
-      "sha256": "75f14209f1615c2dfe4d0df8d4b340ebe05302c337dfb17428c6be115ed92a74",
+      "bytes": 4371,
+      "sha256": "5d94d9f8ff7f8534fe306c6d2d1012936816401d8e032247ecf43dbfc3cfd251",
       "mode": "100644"
     },
     {
@@ -5968,8 +5968,8 @@
     },
     {
       "path": "Sources/BarenWasm/main.swift",
-      "bytes": 5745,
-      "sha256": "f103a5c92b2aebfa19e3ddba253e525d5e474b82871d71329026d1541dc8ecf8",
+      "bytes": 5820,
+      "sha256": "33067bcc1a0eace4bf95291553a443cd1106b4b0c46ff3d1a4acd718ce26110b",
       "mode": "100644"
     },
     {
@@ -7906,8 +7906,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFFileInformationTests.swift",
-      "bytes": 13824,
-      "sha256": "ba07a930c38d5b222c0900469fc5ffc413a081206945822c60a0b690b5dd35fc",
+      "bytes": 16564,
+      "sha256": "8fd0befd68d4a63f448490768ac7e823c2770321be0768f7122e4c4190979bc4",
       "mode": "100644"
     },
     {
@@ -8656,8 +8656,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TeXInputBudgetTests.swift",
-      "bytes": 4068,
-      "sha256": "17ae4bbb97f0f2febf8982505e612fd22764057fd4aa665cbcbb401b9f386759",
+      "bytes": 5023,
+      "sha256": "2eeb4be832041ec60f4c349a41dada9ac7d509ce89fb1c68c889b40eef911e4a",
       "mode": "100644"
     },
     {
@@ -40930,14 +40930,14 @@
     },
     {
       "path": "Web/README.md",
-      "bytes": 3637,
-      "sha256": "c3724bcdf28775200f8a94f1eeed8dab32bb0887d44e103c0c76017fbbf95a42",
+      "bytes": 4263,
+      "sha256": "6b2a244b0a5d57e60c176b098c82af5f76d7dee791ed6cda5acf9109cb89e2ca",
       "mode": "100644"
     },
     {
       "path": "Web/app.js",
-      "bytes": 31578,
-      "sha256": "fd27b8f2ad53f20246d01927761c09fe2df98a4fd10fc80e66d293cb5f24d191",
+      "bytes": 32424,
+      "sha256": "f1a5b880f08cf6c2bf78741c369e7c50b02b55251f0a7944cd9ca61d18ae21f9",
       "mode": "100644"
     },
     {
@@ -40948,14 +40948,14 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 18971,
-      "sha256": "7c37db8a657027f0bbc8e42f63512dd348919f08fb4f04ee3b654066cab02f00",
+      "bytes": 20963,
+      "sha256": "6a17b84506a7929b9faec048b3becc8cb402812375e97739abcdd12c00e62152",
       "mode": "100644"
     },
     {
       "path": "Web/wasi-host.js",
       "bytes": 8883,
-      "sha256": "ca5897db29ad07a36f9045d30d32a35847661143d7ce9cd6bd4341c0a754d4a2",
+      "sha256": "928cf3162c6906e9b6b7721bf6d420c2dee40024565edbba168157aece41eb8d",
       "mode": "100644"
     },
     {

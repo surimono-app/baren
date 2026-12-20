@@ -113,8 +113,56 @@ test('project import counts text and original bytes once toward 8 MiB', async ()
   await assert.rejects(read(mixedProject(1)),/8 MiB/);
 });
 
+function withRasters(extra = false) {
+  const project = mixedProject(0);
+  const png = Buffer.alloc(1048576);
+  Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(png);
+  Buffer.from('0000000049454e44ae426082','hex').copy(png,png.length-12);
+  const encoded = png.toString('base64');
+  for (let i=0; i<(extra ? 9 : 8); ++i) project.byteFiles['figure'+i+'.png'] = encoded;
+  return project;
+}
+
+test('binary PNG storage stays separate from TeX, font metrics and ordinary byte files', async () => {
+  const read = projectImporter();
+  const full = withRasters();
+  await read(full);
+  await assert.rejects(read(withRasters(true)), /PNG.*8 MiB/);
+  const raw = full.byteFiles['figure0.png'];
+  for (const [name,bytes] of [['bad.png','AA=='],['bad.tex',raw],['bad.pdf',raw],['bad.tfm',raw]]) {
+    const packet = mixedProject(0);
+    packet.byteFiles[name] = bytes;
+    await assert.rejects(read(packet), /8 MiB/);
+  }
+  await read({...projectWithText(''),byteFiles:{'plot.pdf':'AA==','font.tfm':'AA=='}});
+  await assert.rejects(read({...projectWithText(''),byteFiles:{'../plot.png':raw}}), /Invalid byte source/);
+});
+
+test('Swift WASM applies the PNG allowance after decoding a project larger than 12 MiB',
+     {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const full = withRasters();
+  assert.ok(Buffer.byteLength(JSON.stringify(full)) > 12*1048576);
+  assert.equal((await BarenWASI.compileProject(module,full)).document.pages.length,1);
+  await assert.rejects(BarenWASI.compileProject(module,withRasters(true)), /Job input limit/);
+  full.files['main.tex'] += 'x';
+  await assert.rejects(BarenWASI.compileProject(module,full), /Job input limit/);
+});
+
 function measuredProject(extra) {
   return {...mixedProject(extra-3), stockTimesMetric:'AA==', stockT1Metrics:{ecrm1095:'AQ==',pplr8t:'Ag=='}};
+}
+
+function namedT1Project() {
+  const sizes = '0500 0600 0700 0800 0900 1000 1095 1200 1440 1728 2074 2488 2986 3583'.split(' ');
+  const names = [
+    'ptmrc8t','ptmri8t','ptmb8t','ptmbc8t','ptmbi8t','pcrr8t','pcrb8t',
+    'pplr8t','pplrc8t','pplri8t','pplb8t','pplbc8t','pplbi8t',
+    ...sizes.flatMap(size=>['ecrm','ecsl','ecbx','ecti','ecbi'].map(face=>face+size)),
+    ...sizes.slice(3).map(size=>'ectt'+size)
+  ];
+  const stockT1Metrics = Object.fromEntries(names.map(name=>[name,'AA==']));
+  return {...projectWithText(''),stockTimesMetric:'AQ==',stockT1Metrics};
 }
 
 test('project import keeps named T1 evidence within byte limits and outside source paths', async () => {
@@ -122,24 +170,21 @@ test('project import keeps named T1 evidence within byte limits and outside sour
   await read(measuredProject(0));
   await assert.rejects(read(measuredProject(1)), /8 MiB/);
   const base = projectWithText('');
-  for (const stockT1Metrics of [[], 3, {ptmr8t:''}, {'../ecrm1095':''}, {ecrm1100:''}, {ecsl1100:''}, {pplri8t:''}, {ecbl1000:''}, {ecbx1100:''},
+  for (const stockT1Metrics of [[], 3, {ptmr8t:''}, {'../ecrm1095':''}, {ecrm1100:''}, {ecsl1100:''}, {pplri9t:''}, {ectt0500:''}, {ectt0600:''}, {ectt0700:''}, {pcrri8t:''}, {ecbl1000:''}, {ecbx1100:''},
     {ecrm1095:null}, {pplr8t:'Ab=='}, {ptmrc8t:Buffer.alloc(1048577).toString('base64')}]) {
     await assert.rejects(read({...base,stockT1Metrics}), /stock T1/);
   }
-  await read({...base,stockT1Metrics:{ptmrc8t:'AA==',ecrm0500:'',ecrm3583:''}});
+  await read(namedT1Project());
 });
 
 test('Swift WASM validates named T1 evidence alongside the legacy Times field', {skip: !wasmPath}, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
-  const sizes = '0500 0600 0700 0800 0900 1000 1095 1200 1440 1728 2074 2488 2986 3583'.split(' ');
-  const names = ['ptmrc8t','pplr8t','pplrc8t',...sizes.flatMap(size=>['ecrm','ecsl','ecbx','ecti','ecbi'].map(face=>face+size))];
-  const stockT1Metrics = Object.fromEntries(names.map(name=>[name,'AA==']));
-  const all = {...projectWithText(''),stockTimesMetric:'AQ==',stockT1Metrics};
+  const all = namedT1Project();
   await projectImporter()(all);
   assert.equal((await BarenWASI.compileProject(module,all)).document.pages.length,1);
   assert.equal((await BarenWASI.compileProject(module,measuredProject(0))).document.pages.length,1);
   await assert.rejects(BarenWASI.compileProject(module,measuredProject(1)),/exceeds the project input limit/);
-  for (const name of ['ptmr8t','../ecrm1095','ecrm1100','ecsl1100','pplri8t','ecbl1000','ecbx1100']) {
+  for (const name of ['ptmr8t','../ecrm1095','ecrm1100','ecsl1100','pplri9t','ectt0500','ectt0600','ectt0700','pcrri8t','ecbl1000','ecbx1100']) {
     await assert.rejects(BarenWASI.compileProject(module,{...projectWithText(''),stockT1Metrics:{[name]:''}}),
       /Invalid stock T1 metric name/);
   }

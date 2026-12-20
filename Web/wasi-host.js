@@ -4,13 +4,13 @@
   "use strict";
   const ERR = {badf:8, invalid:28, noent:44, nosys:52, notsup:58, perm:63, pipe:70, spipe:70};
   const OUTPUT_LIMIT = 48 * 1024 * 1024;
-  const INPUT_LIMIT = 12 * 1024 * 1024;
+  const INPUT_LIMIT = 24 * 1024 * 1024;
   const textEncoder = new TextEncoder();
   const textDecoder = new TextDecoder("utf-8", {fatal:true});
 
   function createHost(input, limits = {}) {
     const bytes = textEncoder.encode(input);
-    if (bytes.length > INPUT_LIMIT) throw new Error("The manuscript must not exceed 12 MiB in total.");
+    if (bytes.length > INPUT_LIMIT) throw new Error("The manuscript must not exceed 24 MiB in total.");
     const cap = limits.outputBytes ?? OUTPUT_LIMIT;
     let memory, cursor = 0, outputSize = 0;
     const pieces = [[], [], []], closed = new Set();
