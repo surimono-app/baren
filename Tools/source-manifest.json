@@ -40936,8 +40936,8 @@
     },
     {
       "path": "Web/app.js",
-      "bytes": 32276,
-      "sha256": "ad5ae6897a8ad19ea4ee2e34cee32d2d5b11f467afeef877e70e4f76cf2cd121",
+      "bytes": 32424,
+      "sha256": "f1a5b880f08cf6c2bf78741c369e7c50b02b55251f0a7944cd9ca61d18ae21f9",
       "mode": "100644"
     },
     {
@@ -40948,8 +40948,8 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 20692,
-      "sha256": "b078d515f83fb72cb0a8e8a5a84386b529b7a399c45f0ed17b687b4a8446ad34",
+      "bytes": 20963,
+      "sha256": "6a17b84506a7929b9faec048b3becc8cb402812375e97739abcdd12c00e62152",
       "mode": "100644"
     },
     {

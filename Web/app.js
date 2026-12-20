@@ -355,9 +355,13 @@
     const metrics = data.stockT1Metrics ?? {};
     if (typeof metrics !== "object" || Array.isArray(metrics)) throw Error("Invalid stock T1 metrics.");
     // Mirror StockT1Metric.faces. ptmr8t retains its original wire field.
-    const supported = /^(?:ptmrc8t|pplrc?8t|ec(?:rm|sl|bx|ti|bi)(?:0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583))$/;
+    const fixed = /^(?:ptm(?:rc|ri|b|bc|bi)|ppl[rb][ci]?|pcr[rb])8t$/;
+    const ec = /^ec(rm|sl|bx|ti|bi|tt)(0500|0600|0700|0800|0900|1000|1095|1200|1440|1728|2074|2488|2986|3583)$/;
     for (const [name, value] of Object.entries(metrics)) {
-      if (!supported.test(name)) throw Error("Invalid stock T1 metric name: "+name);
+      const face = ec.exec(name);
+      if (!fixed.test(name) && (!face || (face[1] === "tt" && Number(face[2]) < 800))) {
+        throw Error("Invalid stock T1 metric name: "+name);
+      }
       addMetric(value,"T1");
     }
     const stockT1Metrics = Object.keys(metrics).length ? copy(metrics) : undefined;
