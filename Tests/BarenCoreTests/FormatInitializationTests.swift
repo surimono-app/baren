@@ -3,6 +3,18 @@ import XCTest
 @testable import BarenCore
 
 final class FormatInitializationTests: XCTestCase {
+    func testFormatNameMatchesTheLiteralMacroUsedByGraphicsDrivers() throws {
+        let source = #"""
+        \def\expected{LaTeX2e}
+        \ifx\fmtname\expected\typeout{FORMAT:yes}\else\typeout{FORMAT:no}\fi
+        \documentclass{baren}
+        \begin{document}\fmtname\end{document}
+        """#
+        let output = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertTrue(output.messages.contains("FORMAT:yes"))
+        XCTAssertEqual(output.pages.flatMap(\.runs).map(\.text).joined(), "LaTeX2e")
+    }
+
     private var fixtures: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/format-initialization")

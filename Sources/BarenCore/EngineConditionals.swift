@@ -430,6 +430,7 @@ extension EngineJob {
             EngineJob.smallCapsMergeDefinitions,
             EngineJob.symbolFallbackDefinitions,
             EngineJob.documentClassHookDefinition,
+            #"\def\fmtname{LaTeX2e}"#,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         return [
