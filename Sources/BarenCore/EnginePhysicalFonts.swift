@@ -8,7 +8,13 @@ extension EngineJob {
             case "barenroman": face = .regular
             case "barenbold": face = .bold
             case "barenslanted": face = .slanted
-            default: throw fail("Unavailable physical text font: " + name)
+            default:
+                var diagnostic = fail("Unavailable physical text font: " + name)
+                if let face = BarenFontFace(rawValue: name), face.hasDeclaredSize,
+                   (try? StockTextFace.select(face, at: 655360)) != nil {
+                    diagnostic.requirement = .stockTextFont
+                }
+                throw diagnostic
             }
             return try (face, Self.metrics(for: face, regular: Self.fixedFontMetrics.get()))
         }

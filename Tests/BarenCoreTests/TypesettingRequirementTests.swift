@@ -38,6 +38,62 @@ final class TypesettingRequirementTests: XCTestCase {
         }
     }
 
+    func testStockMetricsAreRequestedOnlyByAnExecutedSupportedSelector() throws {
+        let physical = #"\font\demo=cmr10 \demo A"#
+        let nfss = #"\fontfamily{ptm}\selectfont A"#
+        for (body, reason) in [
+            (physical, "Unavailable physical text font: cmr10"),
+            (nfss, "Font family ptm requires a supported stock text encoding")
+        ] {
+            XCTAssertThrowsError(try compile(body)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(d.reason, reason)
+                XCTAssertEqual(d.requirement, .stockTextFont)
+                do {
+                    let data = try JSONEncoder().encode(d)
+                    let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                    XCTAssertEqual(Set(fields.keys), ["point", "reason", "inputStack"])
+                } catch { XCTFail(String(describing: error)) }
+            }
+        }
+        let source = #"\documentclass{baren}\begin{document}"# + physical + #"\end{document}"#
+        _ = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        _ = try compile(#"\iffalse\font\demo=cmr10 \fi\font\local=barenroman \local A"#)
+    }
+
+    func testTheStockProfileLoadsTheDeclaredFamilyAndStillRequiresTheShape() throws {
+        let source = #"\documentclass{baren}\begin{document}\fontfamily{ptm}\selectfont A\end{document}"#
+        let definition = #"""
+        \DeclareFontFamily{OT1}{ptm}{}
+        \DeclareFontShape{OT1}{ptm}{m}{n}{<->ptmr7t}{}
+        \endinput
+        """#
+        let input = ["main.tex": source, "ot1ptm.fd": definition]
+        let output = try Baren.compileProject(entry: "main.tex", files: input, fontProfile: .computerModern)
+        XCTAssertTrue(output.document.pages.flatMap(\.runs).contains { $0.texFont == "ptmr7t" })
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                                     fontProfile: .computerModern)) { error in
+            XCTAssertTrue(String(describing: error).contains("ot1ptm.fd"))
+            XCTAssertNil((error as? EngineDiagnostic)?.requirement)
+        }
+    }
+
+    func testUnknownStockNamesUnsupportedEncodingsAndErrorTextDoNotRequestAProfile() throws {
+        for input in [
+            #"\font\demo=missing \demo A"#,
+            #"\font\demo=rm-lmunknown \demo A"#,
+            #"\font\demo=regular \demo A"#,
+            #"\fontencoding{OT1}\fontfamily{ppl}\selectfont A"#,
+            #"\errmessage{Unavailable physical text font: cmr10}"#,
+            #"\errmessage{Font family ptm requires a supported stock text encoding}"#
+        ] {
+            XCTAssertThrowsError(try compile(input), input) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertNil(d.requirement, input)
+            }
+        }
+    }
+
     func testOnlyAMissingRequiredImageHasAnInputRequirement() throws {
         func run(_ body: String) throws {
             let source = #"\documentclass{baren}\begin{document}"# + "\n" + body + "\n" + #"\end{document}"#
