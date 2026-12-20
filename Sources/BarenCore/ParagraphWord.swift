@@ -102,6 +102,18 @@ struct ParagraphWord: Sendable {
     }
 
     var fragments: [Fragment] = []
+
+    // A completed measurement no longer appends to this buffer. Avoid
+    // retaining the unused tail of every geometrically grown array for
+    // the lifetime of the job. Leave small buffers and close fits alone.
+    mutating func trimMeasuredFragments() {
+        let unused = fragments.capacity - fragments.count
+        guard fragments.count >= 8, unused >= 5 else { return }
+        var packed: [Fragment] = []
+        packed.reserveCapacity(fragments.count)
+        packed.append(contentsOf: fragments)
+        fragments = packed
+    }
     var additionalLeading: [TeXGlue] = []
     // Some older paragraph paths encode kern or math boundary nodes in the
     // same array as glue. Do not claim an unpackable list after that loss.

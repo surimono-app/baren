@@ -4,7 +4,7 @@ import BarenParagraph
 /// breakers, then realize only the selected discretionary alternatives.
 /// The page builder owns the vertical consequences of the chosen lines.
 struct ParagraphLineBreaker {
-    let storedBoxes: [Int: ParagraphWord]
+    let storedBoxes: LayoutBoxStore
     let penalties: PagePenalties
 
     // TeX represents a truly empty list by nil. A non-nil reference must
