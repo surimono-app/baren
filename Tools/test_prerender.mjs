@@ -501,6 +501,19 @@ test('hdvips uses final byte names, sheet coordinates and separate fragment ids'
   const wrapped = pages => wrap({...sample, pages, dviHyperrefDestinations:[]});
   const withHeader = await prerenderHTML(wrapped([first, next]));
   assert.equal((withHeader.match(/data-baren-hdvips-docinfo="default"/g) || []).length, 1);
+  const omitted = (flag, index = 0, info) => {
+    const copy = structuredClone(first);
+    const marker = copy.rules[index].dviHyperref;
+    marker.omitsDocumentInfo = flag;
+    if (info !== undefined) marker.documentInfo = info;
+    return wrapped([copy]);
+  };
+  assert.doesNotMatch(await prerenderHTML(omitted(true)), /data-baren-hdvips-docinfo/);
+  for (const flag of [false, null, 1, "true"])
+    await assert.rejects(() => prerenderHTML(omitted(flag)));
+  await assert.rejects(() => prerenderHTML(omitted(true, 1)));
+  await assert.rejects(() => prerenderHTML(omitted(true, 0,
+    {titleHex:'', subjectHex:'', authorHex:'', keywordsHex:''})));
   const leading = (count, headers, index = 0) => {
     const copy = structuredClone(first);
     copy.rules[index].dviHyperref.leadingHeaderCount = count;

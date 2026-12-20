@@ -158,6 +158,7 @@ extension EngineJob {
               hyperrefPagePatchCount == 1, dviOutput.hdvipsFirstPage == nil else { throw fail(failure) }
         let required = direct ? [] : [DVIHyperrefSpecial.setup, DVIHyperrefSpecial.defaultInfo, DVIHyperrefSpecial.prolog]
         var info: HDvipsDocumentInfo?
+        var omitsInfo = false
         var step = 0, headers: [String] = []
         let depth = saved.count, conditionDepth = conditions.count
         beginGroup(.hbox, semi: false)
@@ -170,6 +171,13 @@ extension EngineJob {
                     case "special" where !direct:
                         guard assignmentPrefixes.isEmpty else { throw fail(failure) }
                         let text = try spellTokens(expandList(argument()))
+                        // Some metadata packages leave the two driver setup
+                        // specials adjacent. A missing DOCINFO is distinct from
+                        // the usual empty-title/default-creator declaration.
+                        if step == 1 && text.utf8.elementsEqual(DVIHyperrefSpecial.prolog.utf8) {
+                            omitsInfo = true
+                            step += 1
+                        }
                         if step == 1 && !text.utf8.elementsEqual(DVIHyperrefSpecial.defaultInfo.utf8) {
                             do { info = try HDvipsDocumentInfo.parse(text) }
                             catch { throw fail("Unsupported hdvips first-page declaration", at: token.point) }
@@ -179,7 +187,7 @@ extension EngineJob {
                             if step == required.count {
                                 dviOutput.hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true,
                                     offset: dviOutput.hdvipsPagePatches[0].declaration.pageOffset, info: info,
-                                    leadingHeaders: headers.count, at: token.point)
+                                    omitsInfo: omitsInfo, leadingHeaders: headers.count, at: token.point)
                             }
                         } else if step == required.count, let stock = try dviPaperSpecial(text, at: token.point) {
                             let size = PDFMediaRegisters(width: stock.widthSP, height: stock.heightSP)
