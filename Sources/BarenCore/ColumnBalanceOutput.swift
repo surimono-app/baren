@@ -17,8 +17,10 @@ enum ColumnBalanceOutput {
 
 extension EngineJob {
     var hasStockColumnPair: Bool {
+        if runsFlushPair { return (try? savedFlushPairMatches()) == true }
         if usesStripOutput { return (try? hasStripPair()) == true }
         guard let active = getMeaning(controlToken("@outputdblcol")) else { return true }
+        if case .undefined = active, mayFlushColumns, case .undefined? = getMeaning(controlToken("saved@orig@@outputdblcol")) { return true }
         // \nobalance restores a saved undefined control in the native format.
         if case .undefined = active, case .undefined? = getMeaning(controlToken("@@utputdblcol")) { return true }
         return false

@@ -40,6 +40,7 @@ struct HeldPageColumn {
     var page: BarenPage
     let material: PageOutputMaterial
     let hasFloatingMaterial: Bool
+    var flushSource: FlushColumnSource?
 
     // LaTeX's @outputdblcol temporarily restores the first column's top
     // and first class-zero marks for @outputpage. An empty splitfirstmark
@@ -58,9 +59,9 @@ struct HeldPageColumn {
     /// Use the second column's snapshot as the base. Only the copy used
     /// for shipout changes, never the live marks in the page builder.
     mutating func complete(with second: inout BarenPage, output: inout PageOutputMaterial,
-                           frame: TwoColumnPageFrame, top: FullWidthPageTop?) {
+                           frame: TwoColumnPageFrame, top: FullWidthPageTop?, includeRule: Bool = true) {
         restoreHeadMarks(in: &output.outputMarks)
-        if frame.ruleWidth > 0, frame.columnHeight > 0 {
+        if includeRule, frame.ruleWidth > 0, frame.columnHeight > 0 {
             page.trackPaintOrder()
             page.paintOrder?.append(PaintStep(kind: "rule", index: page.rules.count))
             page.rules.append(PageRule(xSP: frame.ruleX, ySP: frame.originY,

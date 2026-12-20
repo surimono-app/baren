@@ -527,6 +527,10 @@ struct ParagraphLayout {
     private var frenchRunningHeads = false
     var makeColumnTopGlue: ((Int64, TeXMarkSnapshot) throws -> TeXGlue)?
     var balanceSettings: (() throws -> ColumnBalanceSettings?)?
+    var mayFlushColumns: (() -> Bool)?
+    var flushSettings: (() throws -> FlushColumnSettings?)?
+    var finishFlush: (() throws -> Void)?
+    @PendingMaterial private var pendingFlushSource: FlushColumnSource?
     var finishBalance: ((BalancedColumnSplit, [TeXPageMark]) throws -> Void)?
     private var columnTopGlue = TeXGlue()
     private var raggedBottom = false
@@ -2494,6 +2498,12 @@ struct ParagraphLayout {
 
     private var heldOutputDepth: Int64 { min(boxes.last?.depth ?? 0, activeMaxDepth) }
 
+    private mutating func recordColumnDiscard(_ width: Int64) {
+        guard width != 0, boxes.isEmpty, enclosingLayouts.isEmpty, !retainsFloatNodes,
+              firstColumn?.flushSource?.awaitsFirstBox == true else { return }
+        firstColumn?.flushSource?.discarded += width
+    }
+
     private mutating func insertSourceKern(_ amount: Int64) {
         insertVerticalKern(amount, retain: !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil)
     }
@@ -2503,7 +2513,7 @@ struct ParagraphLayout {
     private mutating func insertVerticalKern(_ amount: Int64, retain: Bool) {
         verticalTail.clearGlue()
         observeVerticalNode(12, kern: amount)
-        guard retain else { return }
+        guard retain else { recordColumnDiscard(amount); return }
         if recordsNativeColumnNodes { nativeColumnNodes.append(.kern(amount)) }
         bodyPosition.spacing.appendKern(amount, depth: heldOutputDepth)
     }
@@ -2517,6 +2527,7 @@ struct ParagraphLayout {
         bodyPosition.spacing.canBreakAtGlue = false
         observeVerticalNode(11)
         guard !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil else {
+            recordColumnDiscard(glue.widthSP)
             verticalTail.setGlue(glue, retained: false)
             return
         }
@@ -2636,6 +2647,8 @@ struct ParagraphLayout {
         }
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.glue(pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip)))
+        } else if !resumesAfterDisplay {
+            recordColumnDiscard(pageGlues["parskip"]?.widthSP ?? paragraphSkip)
         }
         bodyPosition.spacing.canBreakAtGlue = false
         verticalTail.startParagraph()
@@ -3122,6 +3135,7 @@ struct ParagraphLayout {
 
     private mutating func packPage(at point: PageBreakPoint) throws -> PackedColumnFootnotes? {
         let cut = point.cut
+        pendingFlushSource = nil
         let liveTop = try makeColumnTopGlue?(pageNumber, texMarks)
         columnTopGlue = outputHistory.columnTop(liveTop)
         // hasUnplacedFloats covers both margin lists and spanningTop.
@@ -3147,6 +3161,14 @@ struct ParagraphLayout {
         }
         let packing = try measureColumn(at: point, separator: separator).packing
         let notes = try PackedColumnFootnotes(separator: separator, packing: packing, origin: top - firstBaselineOffset)
+        // A package can switch at enddocument after the ordinary left
+        // column has been held. Only keep natural nodes for that protocol.
+        if columnWidth != nil, mayFlushColumns?() == true || outputHistory.replaysFlush(sheet: pages.count - 1),
+           !hasFloatingMaterial, columnHeading == nil, columnTopGlue == TeXGlue(), columnFootnotes.isEmpty,
+           cut.footnotes == 0, enlargement.isEmpty, lineNumberOutput?() == nil {
+            pendingFlushSource = FlushColumnSource(boxes: boxes, nodes: nativeColumnNodes, point: point,
+                ragged: raggedBottom, height: bodyColumnHeight, packing: packing)
+        }
         if let adjustment = packing.bodyAdjustment {
             adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
                              through: cut, boxes: boxes, verticalIOFlex: verticalIOFlex)
@@ -4046,15 +4068,30 @@ struct ParagraphLayout {
             return output
         }
         completedColumns += 1
+        let containsFloats = floatOnly || hasFloatingMaterial
+        let source = breakPoint == nil ? nil : pendingFlushSource
+        pendingFlushSource = nil
         guard var first = firstColumn else {
-            let containsFloats = floatOnly || hasFloatingMaterial
-            firstColumn = HeldPageColumn(page: pages.removeLast(), material: output, hasFloatingMaterial: containsFloats)
+            firstColumn = HeldPageColumn(page: pages.removeLast(), material: output,
+                                         hasFloatingMaterial: containsFloats, flushSource: source)
             resetColumnFloats()
             standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
                 columnDimensions: outputColumnDimensions, floatQuotas: placedFloats.initialQuotas))
             return nil
         }
         firstColumn = nil
+        let flush = outputHistory.takeFlush(sheet: index, live: try flushSettings?())
+        if let flush {
+            guard !containsFloats, !first.hasFloatingMaterial, columnHeading == nil,
+                  breakPoint == nil || source != nil else {
+                throw BarenError("Final column balancing with floats, insertions or a heading is unsupported")
+            }
+            if source?.full != true {
+                try FlushColumnPlacement.apply(first: &first, second: &pages[index], right: source,
+                                               frame: frame, settings: flush)
+            }
+            try finishFlush?()
+        }
         // The frame retains bodyColumnHeight before consuming the heading or spanning reserve.
         let topMaterial: FullWidthPageTop?
         if let heading = columnHeading {
@@ -4076,7 +4113,7 @@ struct ParagraphLayout {
         } else {
             topMaterial = nil
         }
-        first.complete(with: &pages[index], output: &output, frame: frame, top: topMaterial)
+        first.complete(with: &pages[index], output: &output, frame: frame, top: topMaterial, includeRule: flush == nil || source?.full == true)
         return output
     }
 
@@ -6471,7 +6508,13 @@ extension ParagraphLayout {
 
     private mutating func appendNativeInterlineGlue(height: Int64, previousDepth: Int64?) {
         guard !boxes.isEmpty else {
-            if !retainsFloatNodes { nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: height))) }
+            if !retainsFloatNodes {
+                if let depth = previousDepthOverride,
+                   let glue = interline.nativeGlue(previousDepth: depth, height: height, registers: pageGlues) {
+                    recordColumnDiscard(glue.widthSP)
+                }
+                nativeColumnNodes.append(.glue(columnTopSkip.adjustedForFirstBox(height: height)))
+            }
             return
         }
         let depth = previousDepthOverride ?? previousDepth ?? 0

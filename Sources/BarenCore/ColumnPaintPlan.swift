@@ -53,7 +53,8 @@ struct ColumnPaintPlan {
         guard shifts.count == boxes.count else { throw BarenError("Incomplete balanced column material") }
     }
 
-    func apply(to page: inout BarenPage, boxes: [PageBox], cut: PageCut, frame: TwoColumnPageFrame, ruleHeight: Int64) {
+    func apply(to page: inout BarenPage, boxes: [PageBox], cut: PageCut, frame: TwoColumnPageFrame,
+               ruleHeight: Int64, ruleOffset: Int64 = 0) {
         // A vertical destination or write can sit in the discarded gap.
         // Its new position is independent of both neighboring boxes.
         for i in boxes.indices {
@@ -89,7 +90,7 @@ struct ColumnPaintPlan {
             page.trackPaintOrder()
             let index = rightPaint ?? page.paintCount
             page.paintOrder?.insert(PaintStep(kind: "rule", index: page.rules.count), at: index)
-            page.rules.append(PageRule(xSP: frame.ruleX, ySP: frame.originY, widthSP: frame.ruleWidth, heightSP: ruleHeight))
+            page.rules.append(PageRule(xSP: frame.ruleX + ruleOffset, ySP: frame.originY, widthSP: frame.ruleWidth, heightSP: ruleHeight))
         }
     }
 }

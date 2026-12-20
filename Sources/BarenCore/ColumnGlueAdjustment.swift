@@ -6,7 +6,7 @@ struct ColumnGlueAdjustment {
     let beforeBody: PageFlex
     let set: PageGlueSet
 
-    private func movement(at prefix: PageFlex) -> Int64 {
+    func movement(at prefix: PageFlex) -> Int64 {
         top + set.offset(beforeBody + prefix)
     }
 

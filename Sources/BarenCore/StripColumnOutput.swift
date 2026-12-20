@@ -72,7 +72,7 @@ extension EngineJob {
               afterAssignmentToken == nil, state.lineNumberOutputAt == nil,
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
               state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true,
-              try hasStripPair(),
+              try hasStripPair() || (!transferring && runsFlushPair && savedFlushPairMatches()),
               try standardOutputMacroSymbols(getMeaning(controlToken("@specialoutput"))) == StripColumnOutput.actions.get(),
               try standardOutputMacroSymbols(getMeaning(controlToken("@lastviperfalse"))) == StripColumnOutput.clearFlag.get(),
               case .alias(.control("iffalse"))? = getMeaning(controlToken("if@lastviper")),
