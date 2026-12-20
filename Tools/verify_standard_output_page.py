@@ -61,6 +61,35 @@ def original(source, runtime, directory, mode, prefix='BAREN-MN:', passes=1):
     return result
 
 
+def portable_input(cli, source, dist, passes, work, expected, expected_diagnostic):
+    request = subprocess.run([str(cli), 'project', str(source), '--texmf', str(dist),
+                              '--font-profile', 'computer-modern', '--max-passes', str(passes)],
+                             capture_output=True, timeout=45)
+    if request.returncode == 0:
+        return request.stdout
+    if (not expected_diagnostic or request.returncode != 1 or
+            expected_diagnostic.encode('utf-8') not in request.stderr):
+        request.check_returncode()
+
+    # An expected boundary may stop before project export. Reuse only the
+    # dependencies of a successful article, with this case's own pass limit.
+    seed = json.loads((work / 'package-load-only' / 'project.json').read_bytes())
+    previous = seed['entry']
+    for key in ('files', 'byteFiles', 'origins'):
+        seed.get(key, {}).pop(previous, None)
+    name = source.name
+    seed['entry'] = name
+    seed['maxPasses'] = passes
+    seed['files'][name] = source.read_text(encoding='utf-8')
+    seed.setdefault('origins', {})[name] = name
+    for logical, relative in BOUNDARY_DEPENDENCIES.get(name, {}).items():
+        if relative not in expected['reference']['sources']:
+            raise ValueError('Boundary dependency is not frozen: ' + relative)
+        seed['files'][logical] = (dist / relative).read_text(encoding='utf-8')
+        seed['origins'][logical] = 'texmf-dist/' + relative
+    return json.dumps(seed).encode()
+
+
 def verify(cli, dist, wasm=None, keep=None):
     expected = json.loads((FIXTURES / 'expected.json').read_bytes())
     boundaries_by_name = {name: item['diagnostic'] for name, item in expected['cases'].items() if 'diagnostic' in item}
@@ -90,7 +119,8 @@ def verify(cli, dist, wasm=None, keep=None):
             output = directory / 'out'
             if name in boundaries_by_name or name in EMPTY_CASES:
                 native = subprocess.run([str(cli), 'build', str(source), '--texmf', str(dist),
-                                         '--font-profile', 'computer-modern', '--emit', 'json', '-o', str(output)],
+                                         '--font-profile', 'computer-modern', '--max-passes', str(passes),
+                                         '--emit', 'json', '-o', str(output)],
                                         capture_output=True, text=True, timeout=45)
                 (directory / 'native-stdout.txt').write_text(native.stdout)
                 (directory / 'native-stderr.txt').write_text(native.stderr)
@@ -137,27 +167,8 @@ def verify(cli, dist, wasm=None, keep=None):
                         row.update(nativeIncompatibleWarningCount=count,
                                    nativeWarningCountMatchesFrozen=count == frozen['incompatibleWarningCount'])
             if wasm:
-                request = subprocess.run([str(cli), 'project', str(source), '--texmf', str(dist),
-                                          '--font-profile', 'computer-modern'], capture_output=True, timeout=45)
-                # Boundary inputs stop before project export. Reuse the unchanged
-                # dependencies of a successful article and add each boundary's
-                # explicitly frozen package inputs before replacing its entry.
-                if request.returncode:
-                    seed = json.loads((work / 'package-load-only' / 'project.json').read_bytes())
-                    previous = seed['entry']
-                    for key in ('files', 'byteFiles', 'origins'):
-                        seed.get(key, {}).pop(previous, None)
-                    seed['entry'] = name
-                    seed['files'][name] = source.read_text()
-                    seed.setdefault('origins', {})[name] = name
-                    for logical, relative in BOUNDARY_DEPENDENCIES.get(name, {}).items():
-                        if relative not in expected['reference']['sources']:
-                            raise ValueError('Boundary dependency is not frozen: ' + relative)
-                        seed['files'][logical] = (dist / relative).read_text(encoding='utf-8')
-                        seed['origins'][logical] = 'texmf-dist/' + relative
-                    request_bytes = json.dumps(seed).encode()
-                else:
-                    request_bytes = request.stdout
+                request_bytes = portable_input(cli, source, dist, passes, work, expected,
+                                               boundaries_by_name.get(name))
                 path = directory / 'project.json'
                 path.write_bytes(request_bytes)
                 portable = subprocess.run(['node', str(ROOT / 'Tools/run_wasm.cjs'), '--full', str(path), str(wasm)],

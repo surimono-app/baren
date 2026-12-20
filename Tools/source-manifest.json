@@ -40347,6 +40347,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_standard_output_page.py",
+      "bytes": 2362,
+      "sha256": "3c25cb741dc48ca9f15674dacee302dc85568f0be2fcaa5fc65083e5a24e1b91",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_tx_text_ring.py",
       "bytes": 1959,
       "sha256": "0735041db5f098f1e62a700bcdbd22acb6641422b795d2bb966be928f16064ca",
@@ -41098,8 +41104,8 @@
     },
     {
       "path": "Tools/verify_standard_output_page.py",
-      "bytes": 15096,
-      "sha256": "8b481da0751ba1c53a3a6cb13f7e54cc4a3ca4580a292830b81c8a2f1c90528a",
+      "bytes": 15337,
+      "sha256": "409f1da083e06a211eec2bea7b2c0e846bafa4b76827ce9e67812aeec8ba0ec0",
       "mode": "100644"
     },
     {
