@@ -14,6 +14,58 @@ final class DefinitionTableTests: XCTestCase {
         return result
     }
 
+    func testLayoutRegistersUseTheRequestedGroupSnapshotAndKeepExistingKeys() {
+        var table = TeXDefinitions()
+        let dim = TeXSymbol.control("dimen@"), glue = TeXSymbol.control("leftskip")
+        let active = TeXSymbol.active("!"), other = TeXSymbol.control("other")
+        table[dim] = .dimensionRegister(1)
+        table[glue] = .skipRegister(2)
+        table[other] = .muSkipRegister(3)
+        table[active] = .countRegister(4)
+        let saved = table
+        table[dim] = .undefined
+        _ = table.removeValue(forKey: glue)
+        table[active] = .dimensionRegister(5)
+        var keys: Set<TeXSymbol> = [other]
+        table.includeLayoutRegisters(in: &keys)
+        XCTAssertEqual(keys, [active, other])
+        var savedKeys: Set<TeXSymbol> = []
+        saved.includeLayoutRegisters(in: &savedKeys)
+        XCTAssertEqual(savedKeys, [dim, glue])
+    }
+
+    func testMacroComparisonNormalizesCompactInputInEveryField() throws {
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": ""]), engineProfile: .pdfTeX)
+        let point = SourcePoint(file: "a.tex", line: 2, column: 9)
+        let prefix = TeXToken(symbol: .control("item"), point: point)
+        let compact = TeXToken(symbol: .character("é", 12), point: point, spelling: .utf8Scalar)
+        let bytes = "é".utf8.map { TeXToken(symbol: .character(Unicode.Scalar($0), 12), point: point) }
+        func macro(_ sequence: [TeXToken]) -> TeXMacro {
+            let tokens = [prefix] + sequence
+            return TeXMacro(prefix: tokens, delimiters: [[], tokens], body: tokens, optionalFirst: tokens)
+        }
+        let original = macro([compact]), expanded = macro(bytes)
+        func matches(_ rhs: TeXMacro) -> Bool {
+            job.sameMeaning(.macro(original), .macro(rhs), leftSymbol: .control("a"), rightSymbol: .control("b"))
+        }
+        XCTAssertTrue(matches(expanded))
+        var changed = expanded
+        changed.delimiters[1].removeLast()
+        XCTAssertFalse(matches(changed))
+        changed = expanded
+        changed.optionalFirst = nil
+        XCTAssertFalse(matches(changed))
+        changed = expanded
+        changed.prefix = []
+        XCTAssertFalse(matches(changed))
+        changed = expanded
+        changed.body = macro(bytes + [prefix]).body
+        XCTAssertFalse(matches(changed))
+        changed = expanded
+        changed.isOuter = true
+        XCTAssertFalse(matches(changed))
+    }
+
     func testCopiesRetainTheirOwnBindingsAcrossManyGroups() throws {
         let keys = (0..<1024).map { TeXSymbol.control("a\($0)") }
             + [.active("!"), .character("!", 12), .character("!", 13), .control("!")]
