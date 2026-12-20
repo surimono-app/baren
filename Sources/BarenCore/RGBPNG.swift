@@ -46,6 +46,7 @@ struct RGBPNG {
         let metrics: Metrics
         let channels: Int
         let compressed: [UInt8]
+        let profile: Range<Int>?
         var rowBytes: Int { channels * metrics.width + 1 }
         var scanlineBytes: Int { rowBytes * metrics.height }
     }
@@ -55,8 +56,12 @@ struct RGBPNG {
     private static func validText(_ bytes: ArraySlice<UInt8>) -> Bool {
         guard let separator = bytes.prefix(80).firstIndex(of: 0), separator > bytes.startIndex,
               !bytes[(separator + 1)...].contains(0) else { return false }
+        return validKeyword(bytes[..<separator])
+    }
+
+    private static func validKeyword(_ bytes: ArraySlice<UInt8>) -> Bool {
         var space = true
-        for byte in bytes[..<separator] {
+        for byte in bytes {
             guard (32...126).contains(byte) || byte >= 161 else { return false }
             if byte == 32 && space { return false }
             space = byte == 32
@@ -88,6 +93,7 @@ struct RGBPNG {
         var offset = 8, sawPhysical = false, sawSRGB = false, sawData = false, sawEnd = false
         var sawGamma = false, sawTime = false, endedData = false
         var sawBackground = false, sawExif = false
+        var profile: Range<Int>?
         var compressed: [UInt8] = []
         let budget = min(remaining, ProjectInputs.jobLimit)
         while offset < data.count {
@@ -119,10 +125,20 @@ struct RGBPNG {
             case 0x73524742: // sRGB
                 // The complete source, including rendering intent, reaches
                 // the image decoder unchanged. This chunk must precede IDAT.
-                guard !sawSRGB, !sawData, size == 1, data[start] <= 3 else {
+                guard !sawSRGB, profile == nil, !sawData, size == 1, data[start] <= 3 else {
                     throw BarenError("Invalid PNG sRGB rendering intent")
                 }
                 sawSRGB = true
+            case 0x69434350: // iCCP
+                guard profile == nil, !sawSRGB, !sawData,
+                      let nul = data[start..<end].prefix(80).firstIndex(of: 0), nul > start,
+                      validKeyword(data[start..<nul]), end - nul > 2, data[nul + 1] == 0 else {
+                    throw BarenError("Invalid PNG ICC profile")
+                }
+                var stream = try PNGInflate(Array(data[(nul + 2)..<end]))
+                let bytes = try stream.decode(upTo: 16_384)
+                guard RGBDisplayProfile.accepts(bytes) else { throw BarenError("Unsupported PNG ICC profile") }
+                profile = offset..<(end + 4)
             case 0x67414d41: // gAMA
                 // PNG 3 table 17 specifies this exact fallback for sRGB.
                 // A standalone gamma needs its own color interpretation.
@@ -184,7 +200,7 @@ struct RGBPNG {
         }
         guard sawEnd else { throw BarenError("Missing PNG end chunk") }
         let metrics = Metrics(width: width, height: height, hasAlpha: channels == 4, dpiX: x, dpiY: y)
-        return Payload(metrics: metrics, channels: channels, compressed: compressed)
+        return Payload(metrics: metrics, channels: channels, compressed: compressed, profile: profile)
     }
 
     // Accept only one IFD pointing to an Exif IFD with two matching LONG
@@ -213,12 +229,13 @@ struct RGBPNG {
 
     // All samples in the supported RGB8/RGBA8 profile are legal. Once
     // each filter byte and the entire compressed stream have been checked,
-    // unfiltering cannot affect acceptance. Keep the original PNG for output.
-    static func validate(_ data: [UInt8], remaining: Int) throws -> (metrics: Metrics, scanlineBytes: Int) {
+    // unfiltering cannot affect acceptance. Keep the original IDAT stream.
+    static func validate(_ data: [UInt8], remaining: Int) throws
+        -> (metrics: Metrics, scanlineBytes: Int, profile: Range<Int>?) {
         let input = try payload(data, remaining: remaining)
         var stream = try PNGInflate(input.compressed)
         try stream.validate(expected: input.scanlineBytes, rowBytes: input.rowBytes)
-        return (input.metrics, input.scanlineBytes)
+        return (input.metrics, input.scanlineBytes, input.profile)
     }
 
     init(_ data: [UInt8], remaining: Int = ProjectInputs.jobLimit) throws {

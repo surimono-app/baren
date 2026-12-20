@@ -1,5 +1,5 @@
-// Bounded RFC 1950/1951 decoder for RGB and RGBA PNG scanlines. The host and
-// WebAssembly use the same validation before the original PNG is retained.
+// Bounded RFC 1950/1951 decoder shared by the host and WebAssembly.
+// Scanlines require an exact size. Metadata has a separate upper bound.
 struct PNGInflate {
     private let bytes: [UInt8]
     private let bitLimit: Int
@@ -192,6 +192,10 @@ struct PNGInflate {
         try inflate(expected: expected, rowBytes: 0)
     }
 
+    mutating func decode(upTo limit: Int) throws -> [UInt8] {
+        try inflate(expected: limit, rowBytes: 0, exact: false)
+    }
+
     mutating func validate(expected: Int, rowBytes: Int) throws {
         guard rowBytes > 0, rowBytes <= expected, expected.isMultiple(of: rowBytes) else {
             throw BarenError("Invalid PNG row length")
@@ -199,7 +203,7 @@ struct PNGInflate {
         _ = try inflate(expected: expected, rowBytes: rowBytes)
     }
 
-    private mutating func inflate(expected: Int, rowBytes: Int) throws -> [UInt8] {
+    private mutating func inflate(expected: Int, rowBytes: Int, exact: Bool = true) throws -> [UInt8] {
         guard expected > 0 && expected <= ProjectInputs.jobLimit else {
             throw BarenError("PNG scanline limit exceeded")
         }
@@ -226,12 +230,13 @@ struct PNGInflate {
             default: throw BarenError("Reserved PNG compression block")
             }
         }
-        guard output.count == expected && (bitIndex + 7) / 8 == bytes.count - 4 else {
+        guard (!exact || output.count == expected) && (bitIndex + 7) / 8 == bytes.count - 4 else {
             throw BarenError("PNG scanline length mismatch")
         }
         try JobDeadline.check()
         let checksum = bytes.suffix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         guard output.checksum == checksum else { throw BarenError("Invalid PNG stream checksum") }
+        if !exact { output.storage.removeLast(expected - output.count) }
         return output.storage
     }
 }

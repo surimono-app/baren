@@ -262,7 +262,16 @@ extension EngineJob {
                 asset = id
                 pdfImages.validatedScanlineBytes += png.scanlineBytes
                 pdfImages.validated[bytes] = (id, metrics)
-                pdfImages.assets[id] = PageRaster(pixelWidth: metrics.width, pixelHeight: metrics.height, png: bytes)
+                // pdfTeX emits the original samples in DeviceRGB. Letting the
+                // browser apply the source profile here would change them.
+                // Only the presentation copy loses iCCP. File identity, size,
+                // dependency capture and the cache key use the original bytes.
+                var display = bytes
+                if let range = png.profile {
+                    let base = display.startIndex
+                    display.removeSubrange((base + range.lowerBound)..<(base + range.upperBound))
+                }
+                pdfImages.assets[id] = PageRaster(pixelWidth: metrics.width, pixelHeight: metrics.height, png: display)
             }
             (width, height) = try metrics.dimensions(fallbackDPI: density)
         } catch let error as BarenError {
