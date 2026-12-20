@@ -23,6 +23,29 @@ final class PDFDrawingTests: XCTestCase {
         return try XCTUnwrap(pages[0].paths)
     }
 
+    func testLongCurvesUseOneDispatchAndStillChargePaintedSegments() throws {
+        // Each segment is constructed once and charged again when painted.
+        // A separate one-element PGF program per segment would count it a
+        // third time. Keep the job-wide limit and the per-path limit.
+        let curve = PDFDrawing.geometry(.curve([1, 2, 3, 4, 5, 6]))
+        var path: [PDFDrawing] = [.geometry(.move([0, 0]))]
+        path += Array(repeating: curve, count: 4095)
+        path.append(.paint(.stroke, thenStroke: false))
+        var ops: [PDFDrawing] = [.save]
+        for _ in 0..<42 { ops += path }
+        let paths = try paint(ops + [.restore])
+        XCTAssertEqual(paths.count, 42)
+        XCTAssertTrue(paths.allSatisfy { $0.segments.count == 4096 })
+        for _ in 0..<20 { ops += path }
+        XCTAssertThrowsError(try paint(ops + [.restore])) {
+            XCTAssertTrue(String(describing: $0).contains("drawing work limit exceeded"))
+        }
+        let long = [.save, PDFDrawing.geometry(.move([0, 0]))] + Array(repeating: curve, count: 8192)
+        XCTAssertThrowsError(try paint(long + [.paint(.stroke, thenStroke: false), .restore])) {
+            XCTAssertTrue(String(describing: $0).contains("path limit exceeded"))
+        }
+    }
+
     func testFillAndStrokeOpacityAreIndependentAndScoped() throws {
         let both: [PDFDrawing] = [.geometry(.rectangle([1, 2, 0, 0])), .paint(.fill, thenStroke: true)]
         var ops: [PDFDrawing] = [.save, .opacity(0.2, stroke: false)]
