@@ -49,6 +49,13 @@ enum ProjectInputs {
         }
     }
 
+    var isEditorInput: Bool {
+        switch self {
+        case .memory, .portable: return true
+        default: return false
+        }
+    }
+
     func checkPathSpelling(_ path: String) throws {
         switch self {
         case let .recording(base, dependencies):

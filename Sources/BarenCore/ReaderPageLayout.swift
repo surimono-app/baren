@@ -59,7 +59,7 @@ public struct ReaderPageLayout: Codable, Hashable, Sendable {
 /// Compose in source-size units. A 125% reading scale fits 100/125 of the physical
 /// measure and page goal. The ordinary font, math and cross-reference engines then
 /// operate on the same geometry on every pass, including deferred writes at shipout.
-struct ReaderPageFrame {
+struct ReaderPageFrame: Equatable {
     let width, height: Int64
     let logicalWidth, logicalHeight, left, top, measure, bodyHeight: Int64
     let percent, bottom: Int64

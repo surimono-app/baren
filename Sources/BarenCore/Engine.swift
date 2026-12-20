@@ -2712,11 +2712,11 @@ extension EngineJob {
     // Keep private counters and the interpreter state they describe
     // together. The packing observer fires on assignment, so restore its
     // revision after restoring the last measured box.
-    func restorePreambleCounters(from source: EngineJob) {
+    func restorePreambleCounters(from source: EngineJob, budget: TeXInputBudget?) {
         missingFontWarnings = source.missingFontWarnings
         nullFontEvents = source.nullFontEvents
         hasDefinedOuterMacro = source.hasDefinedOuterMacro
-        inputBudget = source.inputBudget
+        inputBudget = budget ?? source.inputBudget
         lastBoxPacking = source.lastBoxPacking
         boxPackingRevision = source.boxPackingRevision
         mathPackingRevision = source.mathPackingRevision

@@ -4,6 +4,10 @@ import FoundationEssentials
 import Foundation
 #endif
 
+#if compiler(>=6.0) && canImport(Synchronization)
+import Synchronization
+#endif
+
 /// An optional, single-document cache. Keep one value per open editor document.
 /// A successful hit returns both Page IR and the final auxiliary files.
 public struct BarenCompilationCache: Sendable {
@@ -26,8 +30,10 @@ public struct BarenCompilationCache: Sendable {
         let pdfTime: PDFCreationTime?
         let inputs: RecordedInputs
         let output: CompilationOutput
+        var preamble: EditorPreambleBuffer?
     }
     private var previous: Entry?
+    private(set) var resumedPreamble = false
 
     public init() {}
 
@@ -78,6 +84,7 @@ public struct BarenCompilationCache: Sendable {
         try JobDeadline.check()
         let clock = EngineClock.start()
         let pdfTime = PDFCreationTime.start()
+        var sameContext = false
         if let previous, previous.key == key, previous.key.entry.utf8.elementsEqual(key.entry.utf8),
            (previous.key.indexStyle ?? "").utf8.elementsEqual((key.indexStyle ?? "").utf8),
            previous.clock == nil || previous.clock == clock,
@@ -86,26 +93,91 @@ public struct BarenCompilationCache: Sendable {
                previous.pdfTime == nil || previous.pdfTime == PDFCreationTime.start() {
                 try JobDeadline.check()
                 reusedLastCompilation = true
+                resumedPreamble = false
                 return previous.output
             }
+            sameContext = true
         }
-        let observed = InputDependencies(editor: project)
-        let output = try Baren.compileProject(entry: key.entry, project: .recording(project, observed),
-                                              maxPasses: key.maxPasses, fontProfile: key.font,
-                                              engineProfile: key.engine, readerLayout: key.readerLayout, generateBibliography: key.generateBibliography, generateIndex: key.generateIndex, indexStyle: key.indexStyle).output
-        try JobDeadline.check()
+        // A new job cannot mutate an earlier snapshot, even after a
+        // value copy. Only publish its own checkpoint on success.
+        let portable = key.root == nil && key.maxPasses > 1 && key.engine != .pTeX
+        if !sameContext { previous?.preamble = nil }
+        let canEvict = previous != nil && isKnownUniquelyReferenced(&previous!.preamble)
+        let prior = portable ? previous?.preamble : nil
+        let next = portable ? EditorPreambleBuffer() : nil
+        let observed = InputDependencies(editor: project, rootQuery: key.entry)
+        var didResume = false
+        func build(_ slot: EditorPreamble?) throws -> CompilationOutput {
+            let result = try Baren.compileProject(
+                entry: key.entry, project: .recording(project, observed),
+                maxPasses: key.maxPasses, fontProfile: key.font, engineProfile: key.engine,
+                readerLayout: key.readerLayout, generateBibliography: key.generateBibliography,
+                generateIndex: key.generateIndex, indexStyle: key.indexStyle, editorPreamble: slot)
+            didResume = slot?.resumed == true
+            try JobDeadline.check()
+            return result.output
+        }
+        func borrow(_ source: EditorPreamble?) throws -> CompilationOutput {
+            guard let next else { return try build(nil) }
+            return try next.access { current in
+                current?.prior = source
+                current?.evictOnMiss = canEvict
+                defer { current?.prior = nil }
+                return try build(current)
+            }
+        }
+        let output: CompilationOutput
+        do {
+            output = try prior?.access(borrow) ?? borrow(nil)
+            try JobDeadline.check()
+        } catch {
+            // Preserve the last committed edit on interruption or a typo.
+            // Drop it if the caller can no longer access its dependencies.
+            if (try? shouldDiscard(key, project: project)) == true { previous = nil }
+            throw error
+        }
         // Date-independent documents remain reusable across minute boundaries.
         if observed.cacheable, !observed.readClock || clock == EngineClock.start(),
            !observed.readPDFTime || pdfTime == PDFCreationTime.start() {
             previous = Entry(key: key, clock: observed.readClock ? clock : nil,
                              pdfTime: observed.readPDFTime ? pdfTime : nil,
                              inputs: RecordedInputs(observed),
-                             output: output)
+                             output: output, preamble: next)
         } else {
             previous = nil
         }
+        resumedPreamble = didResume
         reusedLastCompilation = false
         return output
+    }
+
+    // If a deadline or cancellation interrupts validation, keep the prior
+    // entry for revalidation on a later call. Never replace the job's error.
+    private func shouldDiscard(_ key: Key, project: ProjectInputs) throws -> Bool {
+        try JobDeadline.check()
+        guard key.root == nil, let previous, previous.key.root == nil,
+              previous.key.entry.utf8.elementsEqual(key.entry.utf8) else { return true }
+        return try !previous.inputs.stillAccessible(in: project)
+    }
+}
+
+// EngineJob is not Sendable. Borrow it only for a synchronous call.
+// A concurrent edit of a copied cache can fall back to a fresh compile
+// immediately. No lock spans an await, or nests a second shared lock.
+private final class EditorPreambleBuffer: Sendable {
+    let access: @Sendable ((EditorPreamble?) throws -> CompilationOutput) throws -> CompilationOutput
+
+    init() {
+        #if compiler(>=6.0) && canImport(Synchronization)
+        if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *) {
+            let buffer = Mutex(EditorPreamble())
+            access = { build in
+                try buffer.withLockIfAvailable { slot in try build(slot) } ?? build(nil)
+            }
+            return
+        }
+        #endif
+        access = { try $0(nil) }
     }
 }
 
@@ -139,7 +211,23 @@ struct RecordedInputs: Sendable {
         }
     }
 
-    func match(_ project: ProjectInputs) throws -> Bool {
+    // A failed edit of an included chapter is just as undoable as an
+    // edit of the root. Only retain results whose sources are still
+    // available under the same provenance. This never authorizes a hit.
+    func stillAccessible(in project: ProjectInputs) throws -> Bool {
+        for (name, expected) in inputs {
+            try JobDeadline.check()
+            let current = try? project.readIfPresent(name, conditional: conditionalOnly.contains(name))
+            if !expected.hasAccess(to: current) { return false }
+        }
+        for (name, expected) in stockMetrics {
+            try JobDeadline.check()
+            if !expected.hasAccess(to: try? project.distributionStockMetric(name)) { return false }
+        }
+        return true
+    }
+
+    func match(_ project: ProjectInputs, excludingRoot: String? = nil) throws -> Bool {
         // Opening a virtual output checks its spelling against the project
         // without reading the file. Its content and existence are immaterial.
         for name in spellingOnly {
@@ -148,6 +236,7 @@ struct RecordedInputs: Sendable {
             catch { return false }
         }
         for (name, expected) in inputs {
+            if let excludingRoot, name.utf8.elementsEqual(excludingRoot.utf8) { continue }
             try JobDeadline.check()
             do {
                 let now = try project.readIfPresent(name, conditional: conditionalOnly.contains(name))
@@ -210,17 +299,25 @@ enum InputObservation: Sendable {
         else { self = .missing }
     }
 
+    func hasAccess(to input: ResolvedInput?) -> Bool {
+        switch self {
+        case .missing: return true
+        case let .found(path, _, origin, distributed), let .shared(path, _, origin, distributed):
+            guard let input else { return false }
+            return path.utf8.elementsEqual(input.path.utf8) && origin.utf8.elementsEqual(input.origin.utf8)
+                && distributed == input.isDistribution
+        }
+    }
+
     func matches(_ input: ResolvedInput?) -> Bool {
         switch (self, input) {
         case (.missing, nil): return true
-        case let (.shared(path, raster, origin, isDistribution), input?):
-            return path.utf8.elementsEqual(input.path.utf8) && origin.utf8.elementsEqual(input.origin.utf8)
-                && isDistribution == input.isDistribution && raster.matches(input.file)
-        case let (.found(path, file, origin, isDistribution), input?):
+        case let (.shared(_, raster, _, _), input?):
+            return hasAccess(to: input) && raster.matches(input.file)
+        case let (.found(_, file, _, _), input?):
             // TeX consumes scalars. Swift String equality folds canonically
             // equivalent Unicode spellings, which can have different TeX tokens.
-            return path.utf8.elementsEqual(input.path.utf8) && origin.utf8.elementsEqual(input.origin.utf8)
-                && isDistribution == input.isDistribution && file.sameBytes(as: input.file)
+            return hasAccess(to: input) && file.sameBytes(as: input.file)
         default: return false
         }
     }
@@ -243,14 +340,14 @@ final class InputDependencies {
     var fileTimes: [String: BarenFileTime] = [:]
     private var bytes = 0
 
-    init(editor: ProjectInputs? = nil) {
+    private(set) var rootQuery: String?
+
+    init(editor: ProjectInputs? = nil, rootQuery: String? = nil) {
+        self.rootQuery = rootQuery
         // Both forms of in-memory editor input own these bytes for the
         // entire invocation. Filesystem, diagnostic replay and ordinary
         // pass recorders must continue charging every read immediately.
-        switch editor {
-        case .memory?, .portable?: inMemoryEditor = true
-        default: inMemoryEditor = false
-        }
+        inMemoryEditor = editor?.isEditorInput == true
     }
 
     // A snapshot cannot escape over budget. Reconcile the borrowed bytes
@@ -318,6 +415,7 @@ final class InputDependencies {
             }
         }
         if let index = files.index(forKey: name) {
+            if name == rootQuery { rootQuery = nil }
             let previous = files[index]
             if name.utf8.elementsEqual(previous.key.utf8), previous.value.matches(input) {
                 if !conditional { conditionalOnly.remove(name) }
