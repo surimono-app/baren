@@ -226,11 +226,14 @@ public struct EngineResult: Sendable {
     var dviPGFPrologs: [Int] = []
 }
 
-// An embedding host may offer another profile after a failed attempt.
+// An embedding host may offer another profile or request access to a file.
 // This is local to the actual operation that failed. Neither source text
 // nor the wording of a diagnostic establishes a requirement.
 enum TypesettingRequirement: Sendable, Equatable {
-    case japaneseFontDefinition, directPDFImage, encodedDVIGlyph
+    case japaneseFontDefinition, directPDFImage, directPDFNavigation, encodedDVIGlyph
+    // A valid name was looked up and no candidate was present. Only the host
+    // knows whether its project is available to search.
+    case missingImageInput
 }
 
 public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {
