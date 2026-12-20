@@ -330,6 +330,19 @@ extension EngineJob {
                 self.balancedColumnActive = false
                 entryScope = try self.beginStandardOutputEntry(entry)
             }
+            pageProbe?.resumeFloatOutput = { [weak self] page, marks, dimensions in
+                guard let self else { throw BarenError("Float output outside its document") }
+                guard entryScope == nil, self.groups.last?.kind != .output else { return false }
+                guard self.state.globalDefinitions == 0, self.afterAssignmentToken == nil,
+                      !self.isApplyingPageCounterActions, self.saved.count < 512,
+                      self.state.customOutputAt == nil, self.nativeCustomStandardOutput == nil else {
+                    throw self.fail("Unsupported state while resuming a float output group")
+                }
+                entryScope = self.activateStandardOutputEntry(page: page, marks: marks, dimensions: dimensions)
+                self.beginGroup(.output, semi: false)
+                self.assign(.control("par"), self.meaningForLet(self.controlToken("@@par")), global: false)
+                return true
+            }
             pageProbe?.endStandardOutput = { [weak self] inheritedInsertion in
                 defer { self?.balancedColumnActive = false }
                 guard let self else { throw BarenError("Page output outside its document") }
