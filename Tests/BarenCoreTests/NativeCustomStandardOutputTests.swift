@@ -332,6 +332,57 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testNormalSizeChoosesCurrentColumnBranchAndChecksSkippedSelectors() throws {
+        let definition = #"""
+        \if@twocolumn\@setfontsize\normalsize\@xpt{12.5pt}%
+        \else\ifcompact\@setfontsize\normalsize{11pt}\@xiipt
+        \else\@setfontsize\normalsize{9.5pt}{11.5pt}\fi\fi
+        \abovedisplayskip=2.25 mm plus 4pt minus 3pt
+        \belowdisplayskip=3mm plus6pt minus4pt
+        \abovedisplayshortskip=0.0 mm plus1pt
+        \belowdisplayshortskip 2mm plus4pt minus3pt
+        \let\@listi\@listI
+        """#
+        func run(_ mode: String, replace: String? = nil) throws -> PageDocument {
+            let late = replace.map { #"\renewcommand\normalsize{"# + $0 + "}" } ?? ""
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \newif\ifcompact
+            \renewcommand\normalsize{\#(definition)}
+            \#(mode)\normalsize\pagestyle{plain}
+            \begin{document}
+            \normalsize
+            \typeout{B=\number\baselineskip}
+            \abovedisplayskip=19pt \noindent A\par\noindent B\par
+            \#(late)\clearpage\typeout{D=\the\abovedisplayskip}
+            \noindent C\end{document}
+            """#
+            return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                     fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        // The selected CM fonts are 9 pt and 10.95 pt for 9.5 and 11 pt
+        // requests. Check the actual folio font as well as the baseline.
+        for (mode, baseline, size) in [("", 753_664, 589_824), (#"\compacttrue"#, 786_432, 717_619),
+                                       (#"\twocolumn"#, 819_200, 655_360)] {
+            let doc = try run(mode)
+            XCTAssertTrue(doc.messages.contains("B=\(baseline)"))
+            XCTAssertTrue(doc.messages.contains("D=19.0pt"))
+            XCTAssertEqual(doc.pages.count, 2)
+            XCTAssertEqual(doc.pages.map { $0.runs.first { $0.role == "footer" }?.sizeSP },
+                           [Int64(size), Int64(size)])
+        }
+        for change in [("3mm", "3m m"), ("6pt", "6pt X"), ("plus1pt", "pl us1pt"),
+                       (#"\ifcompact"#, #"\ifnum1=1 "#), ("9.5pt", "9.5pt X"),
+                       ("12.5pt", "12.5pt X"), (#"\@listI"#, #"\@listI\typeout{LATE}"#)] {
+            let altered = definition.replacingOccurrences(of: change.0, with: change.1)
+            for mode in ["", #"\twocolumn"#] {
+                XCTAssertThrowsError(try run(mode, replace: altered)) {
+                    XCTAssertTrue(String(describing: $0).contains("redefined normalsize"), "\($0)")
+                }
+            }
+        }
+    }
+
     func testLocalDisplayGlueDoesNotReplaceNormalSizeOrLeakIntoShipout() throws {
         let tail = #"""
         \abovedisplayskip 7\p@ \@plus 2\p@ \@minus 5\p@
