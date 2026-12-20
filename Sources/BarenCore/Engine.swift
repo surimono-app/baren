@@ -415,6 +415,7 @@ final class EngineJob {
     // Output expansion must never create another builder for the same job.
     var standardOutputDimensions: StandardOutputDimensions?
     var balancedColumnActive = false
+    var stripHandoff: StripHandoff?
     var pageProbeIndex = 0
     var localPageUpdates: Set<Int> = []
     var localFloatQuotaWrites: [Int: Set<FloatQuota>] = [:]
@@ -1134,6 +1135,7 @@ final class EngineJob {
         }
         result.pageOutput = builder.outputHistory.records
         try applyStandardOutputTransitions(builder.takeStandardOutputTransitions())
+        guard stripHandoff == nil else { throw fail("An unfinished full-width strip cannot be discarded") }
         guard shipoutLayers.isEmpty else { throw fail("Unplaced physical shipout layer") }
         return document
     }

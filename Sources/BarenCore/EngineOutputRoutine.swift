@@ -13,6 +13,8 @@ public enum OutputParameterAssignment: Sendable {
     case holdingInserts(Int64)
     case marks(TeXMarkSnapshot)
     case detachedPendingMarks
+    case trackStripColumns
+    case detachStripColumn(lines: [Int], placeholder: Bool)
 }
 
 extension EngineJob {
@@ -197,6 +199,7 @@ extension EngineJob {
                 for index in saved.indices { saved[index].outputPenalty = penalty }
             }
             if transition.ships {
+                if stripHandoff != nil { try finishStripShipout() }
                 if let step = transition.pageCounterStep, tracksColumnShipouts {
                     assign(.control("if@firstcolumn"), .alias(.control(step.firstColumn ? "iftrue" : "iffalse")), global: true)
                 }

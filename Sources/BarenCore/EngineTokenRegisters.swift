@@ -195,6 +195,7 @@ extension EngineJob {
             if let resumed {
                 try appendResumedExplicitPage(resumed, at: token.point)
             }
+            if paired { emit(.outputParameter(.trackStripColumns, global: true)) }
             emit(.outputParameter(.customRoutine(customAt), global: global))
         }
         storeTokenList(index, tokens, global: global)

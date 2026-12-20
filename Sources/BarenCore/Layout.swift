@@ -454,6 +454,7 @@ struct ParagraphLayout {
     var captureNativeColumnMaterial: ((NativeColumnMaterial) throws -> Void)?
     private var nativeColumnLines: [NativeParagraphLineMaterial] = []
     private var nativeColumnNodes: [NativeColumnNode] = []
+    private var stripPhase = StripColumnPhase.inactive
     private var flushingOuterVerticalBox = false
     @PendingMaterial private var nativeOuterBoxRaw: ParagraphWord?
     @PendingMaterial private var nativeOuterStoredBox: NativeStoredBoxMaterial?
@@ -462,12 +463,12 @@ struct ParagraphLayout {
     private var capturesNativeLines: Bool {
         captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil
             || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil || retainsFloatNodes
-            || outputHistory.replaysBalancedPages
+            || stripPhase.tracksNodes || outputHistory.replaysBalancedPages
     }
     private var recordsNativeColumnNodes: Bool {
         measuredBoxDepth == 0 && (retainsFloatNodes || (enclosingLayouts.isEmpty &&
             (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil
-                || outputHistory.replaysBalancedPages)))
+                || stripPhase.tracksNodes || outputHistory.replaysBalancedPages)))
     }
     private(set) var measuredParagraphLines: [StoredHorizontalBox] = []
     private(set) var measuredParagraphInsertions: [Int: [PackedVerticalNode]] = [:]
@@ -2918,6 +2919,10 @@ struct ParagraphLayout {
         // ensurePage created a single working column after the shipped
         // prefix. A held first column or an outstanding float is excluded.
         guard pages.count == shippedPages + 1 else { throw BarenError("Invalid final clearpage column") }
+        removeWorkingColumn()
+    }
+
+    private mutating func removeWorkingColumn() {
         let index = pages.count - 1
         for id in pendingIO.removeValue(forKey: index) ?? [] { verticalIOFlex.removeValue(forKey: id) }
         runningMarks.removeValue(forKey: index)
@@ -3727,6 +3732,10 @@ struct ParagraphLayout {
         case .holdingInserts(let value): holdingInserts = value
         case .marks(let value): texMarks = value
         case .detachedPendingMarks: detachPendingMarks()
+        case .trackStripColumns:
+            if stripPhase == .inactive { stripPhase = .collecting }
+        case let .detachStripColumn(lines, placeholder):
+            try detachStripColumn(lines: lines, placeholder: placeholder)
         }
         if global {
             for index in enclosingLayouts.indices {
@@ -4041,7 +4050,16 @@ struct ParagraphLayout {
         // The frame retains bodyColumnHeight before consuming the heading or spanning reserve.
         let topMaterial: FullWidthPageTop?
         if let heading = columnHeading {
-            topMaterial = heading
+            if stripPhase == .placed {
+                // The output routine stacks two boxes. The gap belongs to
+                // the physical sheet, not to the earlier column height.
+                let gap = interline.nativeGlue(previousDepth: 0, height: frame.columnHeight, registers: pageGlues)
+                topMaterial = FullWidthPageTop(page: heading.page, height: heading.height + (gap?.widthSP ?? 0),
+                                               writes: heading.writes, marks: heading.marks)
+                stripPhase = .collecting
+            } else {
+                topMaterial = heading
+            }
             columnHeading = nil
         } else if !spanningTop.isEmpty {
             topMaterial = try .spanning(spanningTop, reserve: spanningReserve, glues: floatGlues, frame: frame)
@@ -6578,6 +6596,7 @@ extension ParagraphLayout {
         let height = (boxes.last.map { $0.baseline + $0.depth } ?? 0) + bodyPosition.spacing.width
         resumeOuterLayout(&outer)
         try resolveOuterRules(in: boxes.count, on: 0)
+        if outer.stripPhase == .awaitingHeading { outer.stripPhase = .placed }
         outer.columnHeading = FullWidthPageTop(page: pages[0], height: height,
                                                writes: pendingIO[0] ?? [], marks: runningMarks[0] ?? [])
         for anchor in pages[0].anchors {
@@ -7174,4 +7193,66 @@ extension ParagraphLayout {
         needPage = true
         bodyPosition.previousLine = nil
     }
+}
+
+// The real strip handler takes the current first column, then the empty
+// box contributed by the end of the environment. No page ships at either
+// break. The same removal is replayed before the saved full-width heading.
+extension ParagraphLayout {
+    func stripInput(placeholder: Bool) throws -> StripInput {
+        guard stripPhase == (placeholder ? .held : .collecting),
+              columnWidth != nil, firstColumn == nil, columnHeading == nil,
+              enclosingLayouts.isEmpty, !horizontalMode, measuredBoxDepth == 0,
+              !needPage, pages.count == shippedPages + 1, !boxes.isEmpty,
+              !hasFloatingMaterial, placedFloats.top.isEmpty, placedFloats.bottom.isEmpty,
+              !placedFloats.hasMargins, columnFootnotes.isEmpty, enlargement.isEmpty,
+              pendingMarks.isEmpty, !nativeSource.hasPending, header.isEmpty else {
+            throw BarenError("A full-width strip requires an ordinary first column without insertions")
+        }
+        let index = pages.count - 1
+        let writes = pendingIO[index] ?? []
+        let boxCount = nativeColumnNodes.reduce(into: 0) { count, node in
+            switch node {
+            case .box, .line, .emptyVBox: count += 1
+            default: break
+            }
+        }
+        guard boxCount == boxes.count, (runningMarks[index] ?? []).isEmpty,
+              NativeColumnMaterial.unsupportedNodes(nativeColumnNodes).isEmpty,
+              NativeColumnMaterial.operations(in: nativeColumnNodes) == writes else {
+            throw BarenError("Unrepresented marks, destinations or writes before a full-width strip")
+        }
+        if placeholder {
+            guard boxes.count == 1, nativeColumnNodes.count == 2, case .glue = nativeColumnNodes[0],
+                  case .box(let item) = nativeColumnNodes[1], item.box.verticalList?.isEmpty == true,
+                  item.box.width == 0, item.box.height == 0, item.box.depth == 0, writes.isEmpty else {
+                throw BarenError("Changed full-width strip placeholder")
+            }
+        }
+        return StripInput(nodes: nativeColumnNodes, goal: pageGoal, maximumDepth: activeMaxDepth, writes: writes,
+                          destinations: pages[index].anchors.map(\.id))
+    }
+
+    private mutating func detachStripColumn(lines: [Int], placeholder: Bool) throws {
+        let input = try stripInput(placeholder: placeholder)
+        var ids = lines.makeIterator()
+        for case .line(let line) in input.nodes {
+            guard let id = ids.next() else { throw BarenError("Missing line in strip column replay") }
+            _ = try line.install(as: id, in: &self)
+        }
+        guard ids.next() == nil else { throw BarenError("Extra line in strip column replay") }
+        anchorNames.subtract(input.destinations)
+        removeWorkingColumn()
+        hasBody = false
+        nativeFramePrefix = nil
+        bodyPosition.previousLine = nil
+        stripPhase = placeholder ? .awaitingHeading : .held
+    }
+
+    var readyForStripHeading: Bool {
+        stripPhase == .awaitingHeading && needPage && !horizontalMode && pendingMarks.isEmpty
+            && columnHeading == nil && firstColumn == nil
+    }
+
+    var hasPlacedStrip: Bool { stripPhase == .placed && columnHeading != nil }
 }

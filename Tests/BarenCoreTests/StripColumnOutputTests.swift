@@ -31,6 +31,110 @@ final class StripColumnOutputTests: XCTestCase {
                                  fontProfile: .computerModern, engineProfile: engine)
     }
 
+    private func compileStrip(_ body: String, setup: String = "",
+                              engine: BarenEngineProfile = .dvi) throws -> PageDocument {
+        let dist = try ReferenceTeX.current.distribution()
+        let style = dist.appendingPathComponent("tex/latex/sttools/cuted.sty")
+        guard let data = try? Data(contentsOf: style),
+              DisplayCatalogDigest.sha256(data) == "c5b36722c0e04a4257740233f0fed963a95c4b354fe00d0b4b2c3b737d54e5d5" else {
+            throw XCTSkip("Requires the cuted 2.0 reference distribution")
+        }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = #"""
+        \documentclass[twocolumn]{article}
+        \usepackage{cuted}
+        \pagestyle{empty}
+        \makeatletter
+        \#(setup)
+        \begin{document}
+        \#(body)
+        \end{document}
+        """#
+        try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
+        return try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+            texmf: dist, fontProfile: .computerModern, engineProfile: engine).document
+    }
+
+    func testFirstColumnSplitsAboveTheStripAndHooksPrecedeFollowingBody() throws {
+        let doc = try compileStrip(#"""
+        \noindent A\write16{PFX:A=\thepage}\par\noindent B.\par
+        \noindent F.\par\noindent G.\par
+        \begin{strip}
+        \noindent H\write16{PFX:H=\thepage}\par
+        \end{strip}
+        \ifvoid\hold@viper\errmessage{lost strip}\fi
+        \noindent R\write16{PFX:R=\thepage}\par\clearpage
+        \ifvoid\hold@viper\else\errmessage{retained strip}\fi
+        \noindent End.\par
+        """#, setup: #"\preCutedStrip{\vskip2pt}\postCutedStrip{\vskip1pt}"#)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:A=1", "PFX:H=1", "PFX:R=1"])
+        let first = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(first.map(\.text).joined(), "AB.F.G.HR")
+        let a = try XCTUnwrap(first.first { $0.text == "A" })
+        let f = try XCTUnwrap(first.first { $0.text == "F" })
+        XCTAssertEqual(f.xSP - a.xSP, 239 * 65_536 + 32_768)
+        XCTAssertEqual(a.ySP, f.ySP)
+        XCTAssertEqual(first.first { $0.text == "H" }?.ySP, 11_486_495)
+        XCTAssertEqual(first.first { $0.text == "R" }?.ySP, 13_255_967)
+        XCTAssertEqual(doc.pages.last?.runs.map(\.text).joined(), "End.")
+    }
+
+    func testStripDestinationsMoveWithTheirBoxesAndRemainUnique() throws {
+        let source = #"""
+        \noindent A\pdfdest name {early} xyz\par\noindent B\par
+        \begin{strip}\noindent X\pdfdest name {wide} xyz\par\end{strip}
+        \noindent C\pdfdest name {late} xyz\par
+        """#
+        let doc = try compileStrip(source, engine: .pdfTeX)
+        let anchors = doc.pages.flatMap(\.anchors)
+        XCTAssertEqual(anchors.map(\.id), ["early", "wide", "late"])
+        XCTAssertEqual(anchors.map(\.ySP), [8_865_055, 10_568_991, 12_272_927])
+        XCTAssertThrowsError(try compileStrip(source.replacingOccurrences(of: "{late}", with: "{early}"),
+                                              engine: .pdfTeX)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+        }
+    }
+
+    func testStripRegisterCanBeReusedOnNextPageBeforeAFloatPage() throws {
+        let doc = try compileStrip(#"""
+        \noindent A\par\noindent B\par\begin{strip}X\par\end{strip}
+        \noindent C\par\clearpage
+        \noindent D\par\noindent E\par\begin{strip}Y\par\end{strip}
+        \noindent F\par\clearpage
+        \begin{figure*}[p]\noindent T\end{figure*}\clearpage
+        \noindent Last.\par
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABXC", "DEYF", "T", "Last."])
+    }
+
+    func testRecordingOrdinaryColumnsDoesNotConsumeInsertions() throws {
+        let doc = try compileStrip(#"""
+        \markboth{L}{R}
+        \noindent A\footnote{Note.}\par
+        \begin{figure}[b]\noindent Fig.\end{figure}
+        \newpage\noindent B\par
+        """#)
+        XCTAssertEqual(doc.pages.count, 1)
+        let text = doc.pages.flatMap(\.runs).map(\.text).joined()
+        for item in ["A", "B", "Fig.", "Note."] {
+            XCTAssertEqual(text.components(separatedBy: item).count, 2, text)
+        }
+    }
+
+    func testUnsupportedStripCannotLoseEitherColumnOrAChangedBox() throws {
+        let body = #"\noindent A.\par\noindent B.\par\begin{strip}Wide.\par\end{strip}"#
+        _ = try compileStrip(body + #"\noindent Last."#)
+        for input in [#"\noindent Left.\par\newpage"# + body, body + #"\setbox\hold@viper=\box\voidb@x X"#,
+                      body + #"\global\ht\hold@viper=1pt X"#, body + #"\par"# + body] {
+            XCTAssertThrowsError(try compileStrip(input)) {
+                XCTAssertTrue(String(describing: $0).lowercased().contains("strip"), "\($0)")
+            }
+        }
+    }
+
     func testOrdinaryPairsPreserveDeferredWritesAndColumnOrder() throws {
         for engine in [BarenEngineProfile.dvi, .pdfTeX] {
             let doc = try compile(#"""

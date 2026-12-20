@@ -838,7 +838,11 @@ extension EngineJob {
         case "mag": try scanOptionalEquals(); try setMagnification(Int64(integer()), global: global)
         case "penalty":
             let penalty = Int64(try integer())
-            if try !buildExplicitOutput(at: t.point, adding: .penalty(penalty)) { emit(.penalty(penalty, t.point)) }
+            if (penalty == -10_004 || penalty == -10_005), environmentStack.last?.name == "strip", usesStripOutput {
+                try transferStripColumn(placeholder: penalty == -10_005, at: t.point)
+            } else if try !buildExplicitOutput(at: t.point, adding: .penalty(penalty)) {
+                emit(.penalty(penalty, t.point))
+            }
         case "pdfglyphtounicode" where engineProfile.usesPDFTeXPrimitives:
             try registerPDFGlyphToUnicode()
         case _ where isIntegerParameter(name):
