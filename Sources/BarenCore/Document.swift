@@ -250,6 +250,7 @@ public struct PageDocument: Codable, Sendable {
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
+    var requirement: TypesettingRequirement?
     public let description: String
     public init(_ message: String) { self.description = message }
 }
