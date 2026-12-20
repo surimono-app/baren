@@ -576,6 +576,12 @@
         } else if (path.style === "fill" || path.style === "evenOdd") {
           attrs.fill = ink(path.rgb, path.rgbComponents); attrs["fill-rule"] = path.style === "evenOdd" ? "evenodd" : "nonzero";
         } else throw new Error("Invalid vector path style");
+        if (path.opacity !== undefined) {
+          if (!Number.isFinite(path.opacity) || path.opacity < 0 || path.opacity > 1) {
+            throw new Error("Invalid vector paint opacity");
+          }
+          attrs[path.style === "stroke" ? "stroke-opacity" : "fill-opacity"] = path.opacity;
+        }
         let target = svg;
         for (const clip of path.clips) {
           let id;
@@ -585,6 +591,21 @@
           const defs = make("defs"); defs.append(cp); svg.append(defs);
           const group = make("g",{"clip-path":"url(#"+id+")"});
           target.append(group); target = group;
+        }
+        if (path.knockoutFill !== undefined) {
+          const fill = path.knockoutFill;
+          if (path.style !== "stroke" || !fill || typeof fill.evenOdd !== "boolean" ||
+              !Number.isFinite(path.opacity) || !Number.isFinite(fill.opacity) ||
+              fill.opacity < 0 || fill.opacity > path.opacity) {
+            throw new Error("Invalid vector knockout fill");
+          }
+          // Paint an opaque outline before applying the common opacity.
+          // This also survives printing where WebKit can omit SVG masks.
+          attrs.fill = ink(fill.rgb, fill.rgbComponents);
+          attrs["fill-rule"] = fill.evenOdd ? "evenodd" : "nonzero";
+          attrs["fill-opacity"] = path.opacity === 0 ? 0 : fill.opacity / path.opacity;
+          attrs["stroke-opacity"] = 1;
+          attrs.opacity = path.opacity;
         }
         target.append(make("path",attrs));
       }

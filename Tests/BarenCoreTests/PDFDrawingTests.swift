@@ -12,6 +12,69 @@ final class PDFDrawingTests: XCTestCase {
         Int64((bp * (72.27 / 72 * 65536)).rounded())
     }
 
+    private func paint(_ ops: [PDFDrawing]) throws -> [PagePath] {
+        let source = SourcePoint(file: "figure.pdf", line: 1, column: 1)
+        let special = PGFSpecial(body: .pdfLiteral(ops), source: source)
+        var page = BarenPage(widthSP: 12_000_000, heightSP: 12_000_000)
+        page.rules = [PageRule(xSP: 100, ySP: 200, widthSP: 0, heightSP: 0, pgf: special)]
+        page.paintOrder = [PaintStep(kind: "rule", index: 0)]
+        var pages = [page]
+        _ = try PGFDriver.resolve(&pages)
+        return try XCTUnwrap(pages[0].paths)
+    }
+
+    func testFillAndStrokeOpacityAreIndependentAndScoped() throws {
+        let both: [PDFDrawing] = [.geometry(.rectangle([1, 2, 0, 0])), .paint(.fill, thenStroke: true)]
+        var ops: [PDFDrawing] = [.save, .opacity(0.2, stroke: false)]
+        ops += both
+        ops += [.save, .opacity(0.502, stroke: true), .opacity(0, stroke: false)]
+        ops += both
+        ops.append(.restore)
+        ops += both
+        ops.append(.opacity(1, stroke: false))
+        ops += both
+        ops.append(.restore)
+        let paths = try paint(ops)
+        XCTAssertEqual(paths.map(\.opacity), [0.2, nil, 0.502, 0.2, nil, nil, nil])
+        XCTAssertEqual(paths[2].knockoutFill?.opacity, 0)
+        XCTAssertEqual(paths[2].knockoutFill?.evenOdd, false)
+        XCTAssertEqual(paths.compactMap(\.knockoutFill).count, 1)
+        XCTAssertEqual(paths[0].style, .fill)
+        XCTAssertEqual(paths[1].style, .stroke)
+        for value in [-0.001, 1.001, .infinity, .nan] {
+            XCTAssertThrowsError(try paint([.save, .opacity(value, stroke: false)] + both + [.restore])) {
+                XCTAssertTrue(String(describing: $0).contains("Invalid PDF paint opacity"))
+            }
+        }
+        let hatch = PDFDrawing.hatch(1, RGBComponents(packed: 0x004400))
+        for stroke in [true, false] {
+            XCTAssertThrowsError(try paint([.save, .opacity(0.5, stroke: stroke), hatch] + both + [.restore])) {
+                XCTAssertTrue(String(describing: $0).contains("Transparent PDF hatching"))
+            }
+        }
+    }
+
+    func testKnockoutOnlyAppliesToCombinedPaint() throws {
+        let rect = PDFDrawing.geometry(.rectangle([1, 2, 0, 0]))
+        XCTAssertThrowsError(try compile(#"\pdfliteral{q /GS0 gs 1 2 4 6 re B Q}X"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported PDF drawing operator or operands: /GS0"), "\($0)")
+        }
+        XCTAssertThrowsError(try paint([.save, .opacity(0.5, stroke: true), rect,
+                                        .paint(.fill, thenStroke: true), .restore])) {
+            XCTAssertTrue(String(describing: $0).contains("PDF knockout fill"))
+        }
+        let paths = try paint([.save, .opacity(0.5, stroke: true), .opacity(0.25, stroke: false),
+                               .color(RGBComponents(packed: 0xff0000), stroke: false),
+                               rect, .paint(.evenOdd, thenStroke: true),
+                               rect, .paint(.fill, thenStroke: false), rect, .paint(.stroke, thenStroke: false), .restore])
+        XCTAssertEqual(paths.map(\.opacity), [0.5, 0.25, 0.5])
+        let fill = try XCTUnwrap(paths.first?.knockoutFill)
+        XCTAssertEqual(fill.rgb, 0xff0000)
+        XCTAssertTrue(fill.evenOdd)
+        XCTAssertEqual(fill.opacity, 0.25)
+        XCTAssertEqual(paths.compactMap(\.knockoutFill).count, 1)
+    }
+
     func testPDFPaintOrderStrokeFillAndClip() throws {
         let doc = try compile(#"""
         \pdfliteral{q 0 0 20 12 re W*}\pdfliteral{n}%

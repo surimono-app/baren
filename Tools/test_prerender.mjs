@@ -1174,6 +1174,32 @@ test('static HTML preserves DOCVIEW for PDF export without executing input scrip
 });
 
 
+test('vector paint opacity follows the individual path style', async () => {
+  const path = {style:'stroke',segments:[{kind:'move',pointsSP:[pt,pt]},{kind:'line',pointsSP:[3*pt,pt]}],
+    rgb:0x112233,widthSP:pt,lineCap:0,lineJoin:0,miterLimit:10,dashSP:[],dashPhaseSP:0,clips:[]};
+  const render = paths => prerenderHTML(wrap({version:1,units:'sp',pages:[{
+    widthSP:20*pt,heightSP:20*pt,runs:[],rules:[],paths,paintOrder:paths.map((_,index)=>({kind:'path',index}))
+  }]}));
+  const result = await render([{...path,opacity:0.502},{...path,style:'fill',opacity:0},
+    {...path,style:'evenOdd',opacity:0.2},path]);
+  assert.match(result,/stroke-opacity="0\.502"/);
+  assert.match(result,/fill-opacity="0"/);
+  assert.match(result,/fill-opacity="0\.2"/);
+  assert.equal((result.match(/-opacity="/g)||[]).length,3);
+  const knockoutFill = {rgb:0xff0000,evenOdd:true,opacity:0.25};
+  const combined = await render([{...path,opacity:0.5,knockoutFill,dashSP:[pt,pt]}]);
+  assert.match(combined,/fill="#ff0000" stroke="#112233"[^>]*stroke-dasharray="1 1"/);
+  assert.match(combined,/stroke-opacity="1" fill-rule="evenodd" fill-opacity="0.5" opacity="0.5"/);
+  const zero = await render([{...path,opacity:0,knockoutFill:{...knockoutFill,opacity:0}}]);
+  assert.match(zero,/fill-opacity="0" opacity="0"/);
+  await assert.rejects(render([{...path,opacity:0.1,knockoutFill}]), /Invalid vector knockout/);
+  await assert.rejects(render([{...path,opacity:0.5,style:'fill',knockoutFill}]), /Invalid vector knockout/);
+  for (const opacity of [-1,1.01,null,'0.2']) {
+    await assert.rejects(render([{...path,opacity:0.5,knockoutFill:{...knockoutFill,opacity}}]), /Invalid vector knockout/);
+    await assert.rejects(render([{...path,opacity}]), /Invalid vector paint opacity/);
+  }
+});
+
 test('precise PGF components survive SVG paths, text grouping and rules', async () => {
   const precise = [0.25, 0.5, 0.75];
   const glyph = (text, x, components) => ({text, texFont:'cmr10', texSlot:text.charCodeAt(0),
