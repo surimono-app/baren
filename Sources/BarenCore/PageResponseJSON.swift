@@ -1,0 +1,131 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// Encode the command response before writing any bytes to stdout. A large
+/// page may contain many thousands of paths with their own clip geometry.
+/// Keeping the entire intermediate JSON tree as well as the final bytes can
+/// exhaust the guest heap even when the response fits the host's limit.
+package struct PageResponseJSON {
+    private let json: JSONEncoder
+
+    package init() {
+        json = JSONEncoder()
+        json.outputFormatting = [.sortedKeys]
+    }
+
+    /// The command envelope must be a nonempty, flat keyed record.
+    package func encode<Response: Encodable>(_ response: Response) throws -> [Data] {
+        try object(response)
+    }
+
+    private func object<T: Encodable>(_ model: T) throws -> [Data] {
+        // Use the synthesized keys and encodeIfPresent behavior of the
+        // command, document and page. Only these three flat keyed records
+        // are intercepted. All leaf objects use Foundation's normal encoder.
+        let fields = Fields(writer: self)
+        let remainder = try JSONEncoder().encode(Record(model: model, fields: fields))
+        guard remainder == Data("{}".utf8), !fields.values.isEmpty else {
+            throw BarenError("Unexpected document encoding shape")
+        }
+        return try members(fields.values) { $0 }
+    }
+
+    private func members<Value>(_ values: [String: Value], encode: (Value) throws -> [Data]) throws -> [Data] {
+        var parts = [Data("{".utf8)]
+        for (index, item) in values.sorted(by: { $0.key < $1.key }).enumerated() {
+            if index != 0 { parts.append(Data(",".utf8)) }
+            parts.append(try json.encode(item.key))
+            parts.append(Data(":".utf8))
+            parts.append(contentsOf: try encode(item.value))
+        }
+        parts.append(Data("}".utf8))
+        return parts
+    }
+
+    private func field<T: Encodable>(_ value: T) throws -> [Data] {
+        if T.self == PageDocument.self { return try object(value) }
+        if T.self == [BarenPage].self, let pages = value as? [BarenPage] {
+            var parts = [Data("[".utf8)]
+            for (index, page) in pages.enumerated() {
+                if index != 0 { parts.append(Data(",".utf8)) }
+                parts.append(contentsOf: try object(page))
+            }
+            parts.append(Data("]".utf8))
+            return parts
+        }
+        if T.self == [PagePath].self, let paths = value as? [PagePath] { return try batches(paths) }
+        if T.self == [GlyphRun].self, let runs = value as? [GlyphRun] { return try batches(runs) }
+        if T.self == [PaintStep].self, let order = value as? [PaintStep] { return try batches(order) }
+        if T.self == [PageRule].self, let rules = value as? [PageRule] { return try batches(rules) }
+        if T.self == [String: PageRaster].self, let images = value as? [String: PageRaster] {
+            return try members(images) { [try json.encode($0)] }
+        }
+        return [try json.encode(value)]
+    }
+
+    private func batches<Element: Encodable>(_ values: [Element]) throws -> [Data] {
+        let count = 256
+        guard values.count > count else { return [try json.encode(values)] }
+        var parts = [Data("[".utf8)]
+        for start in stride(from: 0, to: values.count, by: count) {
+            if start != 0 { parts.append(Data(",".utf8)) }
+            let chunk = try json.encode(Array(values[start..<min(start + count, values.count)]))
+            // Foundation encoded a nonempty array. Only remove its brackets.
+            parts.append(chunk.dropFirst().dropLast())
+        }
+        parts.append(Data("]".utf8))
+        return parts
+    }
+
+    private final class Fields {
+        let writer: PageResponseJSON
+        var values: [String: [Data]] = [:]
+        init(writer: PageResponseJSON) { self.writer = writer }
+    }
+
+    private struct Record<Model: Encodable>: Encodable {
+        let model: Model
+        let fields: Fields
+        func encode(to encoder: Encoder) throws {
+            try model.encode(to: Collector(base: encoder, fields: fields))
+        }
+    }
+
+    // Forward unsupported container shapes to the backing encoder. A future
+    // change to a record's representation must fail the empty-object check
+    // above instead of silently omitting data.
+    private struct Collector: Encoder {
+        let base: Encoder
+        let fields: Fields
+        var codingPath: [CodingKey] { base.codingPath }
+        var userInfo: [CodingUserInfoKey: Any] { base.userInfo }
+        func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
+            KeyedEncodingContainer(Members(base: base.container(keyedBy: type), fields: fields))
+        }
+        func unkeyedContainer() -> UnkeyedEncodingContainer { base.unkeyedContainer() }
+        func singleValueContainer() -> SingleValueEncodingContainer { base.singleValueContainer() }
+    }
+
+    private struct Members<Key: CodingKey>: KeyedEncodingContainerProtocol {
+        var base: KeyedEncodingContainer<Key>
+        let fields: Fields
+        var codingPath: [CodingKey] { base.codingPath }
+        mutating func encodeNil(forKey key: Key) throws {
+            fields.values[key.stringValue] = [Data("null".utf8)]
+        }
+        mutating func encode<T: Encodable>(_ value: T, forKey key: Key) throws {
+            fields.values[key.stringValue] = try fields.writer.field(value)
+        }
+        mutating func nestedContainer<K: CodingKey>(keyedBy type: K.Type, forKey key: Key) -> KeyedEncodingContainer<K> {
+            base.nestedContainer(keyedBy: type, forKey: key)
+        }
+        mutating func nestedUnkeyedContainer(forKey key: Key) -> UnkeyedEncodingContainer {
+            base.nestedUnkeyedContainer(forKey: key)
+        }
+        mutating func superEncoder() -> Encoder { base.superEncoder() }
+        mutating func superEncoder(forKey key: Key) -> Encoder { base.superEncoder(forKey: key) }
+    }
+}

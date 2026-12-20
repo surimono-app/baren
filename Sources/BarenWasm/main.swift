@@ -125,14 +125,14 @@ func compile() -> CompileResponse {
     }
 }
 
-let encoder = JSONEncoder()
-encoder.outputFormatting = [.sortedKeys]
 do {
-    let response = try encoder.encode(compile())
-    let written = response.withUnsafeBytes { bytes in
-        fwrite(bytes.baseAddress, 1, bytes.count, stdout)
+    for response in try PageResponseJSON().encode(compile()) {
+        let written = response.withUnsafeBytes { bytes in
+            fwrite(bytes.baseAddress, 1, bytes.count, stdout)
+        }
+        if written != response.count { exit(1) }
     }
-    if written != response.count || fflush(stdout) != 0 { exit(1) }
+    if fflush(stdout) != 0 { exit(1) }
 } catch {
     print(#"{"ok":false,"error":"Cannot encode result"}"#)
 }

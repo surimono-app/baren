@@ -312,6 +312,40 @@ test('a group-heavy document fits the fixed WASM memory bound without dropping g
   assert.equal(body[1].xSP, body[0].xSP + body[0].advanceSP);
 });
 
+test('page JSON preserves path and glyph batches, paint order and embedded PNG data',
+  {skip: !wasmPath}, async () => {
+    const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg==';
+    const boxes = Array.from({length:513}, (_, i) => '\\pdfliteral{q '+i+' 0 1 1 re f Q}').join('');
+    const source = '\\documentclass{baren}\\pagestyle{empty}\\begin{document}' +
+        '\\pdfximage{tile.png}\\noindent\\pdfrefximage\\pdflastximage' +
+        boxes + 'A'.repeat(259) + '\\par\\newpage\\noindent End\\end{document}';
+    const request = {entry:'main.tex',fontProfile:'computer-modern',engineProfile:'pdftex',
+      files:{'main.tex':source},byteFiles:{'tile.png':png}};
+    const result = await BarenWASI.compileProject(module,request);
+    const doc = result.document, [first, last] = doc.pages;
+    assert.equal(doc.pages.length,2);
+    assert.equal(first.paths.length,513);
+    const start = first.paths[0].segments[0].pointsSP[0];
+    for (const [i, p] of first.paths.entries()) {
+      assert.equal(p.segments[0].pointsSP[0],start + Math.round(i * 65781.76));
+    }
+    assert.equal(first.runs.length,259);
+    assert.equal(first.runs.map(g => g.text).join(''),'A'.repeat(259));
+    assert.equal(first.paintOrder.length,773);
+    assert.equal(last.runs.map(g => g.text).join(''),'End');
+    assert.equal('paths' in last,false);
+    assert.equal('paintOrder' in last,false);
+    assert.equal(Object.values(doc.rasterImages).length,1);
+    assert.equal(Object.values(doc.rasterImages)[0].png,png);
+    if (process.env.BAREN_NATIVE_WASM) {
+      const native = require('node:child_process').spawnSync(process.env.BAREN_NATIVE_WASM,[],
+        {input:JSON.stringify(request),encoding:'utf8',maxBuffer:4*1024*1024});
+      assert.equal(native.status,0,native.stderr);
+      assert.deepEqual(result,JSON.parse(native.stdout));
+    }
+  });
+
 test('real Swift WASM processes isolated projects and fails explicitly on invalid input', { skip: !wasmPath }, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const root = path.resolve(__dirname,'../Examples/fieldnote');
