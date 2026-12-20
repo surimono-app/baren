@@ -134,6 +134,26 @@ final class PDFLinkTests: XCTestCase {
         XCTAssertThrowsError(try document.classicDVI())
     }
 
+    func testALinkStartingAfterGlueAllowsTheFirstWordToHyphenate() throws {
+        let setup = #"""
+        \hyphenation{re-mark-able}
+        \hsize=41pt\lefthyphenmin=2\righthyphenmin=3
+        \pretolerance=-1\tolerance=10000\rightskip=0pt plus 45pt
+        """#
+        let doc = try compile(setup + target + #"\noindent X "# + start + "remarkable essay" + end + #"Y\par"#)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "Xre-markableessayY")
+        let links = try XCTUnwrap(page.pdfLinks)
+        XCTAssertEqual(links.map(\.target), Array(repeating: "Hfootnote.1", count: 3))
+        // pdfLaTeX /Rect with 10 pt Computer Modern, in thousandths of a bp.
+        let sheet = page.mediaHeightSP ?? page.heightSP
+        XCTAssertEqual(links.map { link in
+            [PageCoordinateOrigin.texPosition(link.leftSP), sheet - PageCoordinateOrigin.texPosition(link.bottomSP),
+             PageCoordinateOrigin.texPosition(link.rightSP), sheet - PageCoordinateOrigin.texPosition(link.topSP)]
+                .map { ($0 * 100_000 + 3_289_088) / 6_578_176 }
+        }, [[145218, 707125, 174615, 713933], [133768, 695170, 174615, 702088], [133768, 681278, 156018, 690023]])
+    }
+
     func testLinkBoundariesPreserveExpansionAndLineEdgeProtrusion() throws {
         let setup = #"""
         \pdflinkmargin=1pt \def\L{\pdfstartlink attr{/Border[0 0 0]}goto name{Hfootnote.1}\relax}\def\R{\pdfendlink}
