@@ -317,6 +317,7 @@ package struct CompilationWork: Equatable {
     package var budgetedTextBytes = 0
     var reusedRasters = 0
     var reusedFigures = 0
+    var reusedPreambles = 0
 }
 
 public enum Baren {
@@ -362,7 +363,7 @@ public enum Baren {
         let portable: PortableProject?
     }
 
-    static func compileProject(entry: String, project: ProjectInputs, maxPasses: Int, captureInputs: Bool = false, reuseImageValidation: Bool = true, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
+    static func compileProject(entry: String, project: ProjectInputs, maxPasses: Int, captureInputs: Bool = false, reuseImageValidation: Bool = true, reusePreamble: Bool = true, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
                                        onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> MeasuredOutput {
         let style = try (generateIndex || indexStyle != nil) ? MakeIndexStyle(indexStyle) : nil
         guard (1...8).contains(maxPasses) else { throw BarenError("Pass limit must be between 1 and 8") }
@@ -374,10 +375,13 @@ public enum Baren {
         var work = CompilationWork()
         let pdfTime = PDFCreationTime.start()
         var nextImages = PDFImageStore()
+        let checkpoint = maxPasses > 1 && reusePreamble ? PassPreamble(project) : nil
         for pass in 1...maxPasses {
             try JobDeadline.check()
-            let job = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile,
-                                outputProduct: .document)
+            let firstPass = pass == 1 ? checkpoint : nil
+            let job = EngineJob(project: firstPass?.recording ?? project, fontProfile: fontProfile,
+                                engineProfile: engineProfile, outputProduct: .document)
+            job.passCheckpoint = firstPass
             job.jobPDFTime = pdfTime
             job.pdfImages = nextImages
             nextImages = PDFImageStore()
@@ -389,7 +393,11 @@ public enum Baren {
             #if !os(WASI)
             let start = DispatchTime.now().uptimeNanoseconds
             #endif
-            let result = try job.run(entry)
+            // A pass notification may have changed the physical inputs.
+            // Validate after it and before executing any of the saved lists.
+            let resumed = try pass > 1 && checkpoint?.restore(job) == true
+            if resumed { work.reusedPreambles += 1 }
+            let result = try job.run(entry, resumingPreamble: resumed)
             if frame != nil && !job.appliedReaderPageFrame {
                 throw BarenError("Reader layout requires a LaTeX document environment")
             }

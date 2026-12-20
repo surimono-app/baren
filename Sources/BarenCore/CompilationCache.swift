@@ -24,10 +24,7 @@ public struct BarenCompilationCache: Sendable {
         let key: Key
         let clock: EngineClock?
         let pdfTime: PDFCreationTime?
-        let inputs: [String: InputObservation]
-        let conditionalOnly: Set<String>
-        let fileTimes: [String: BarenFileTime]
-        let stockMetrics: [String: InputObservation]
+        let inputs: RecordedInputs
         let output: CompilationOutput
     }
     private var previous: Entry?
@@ -85,32 +82,7 @@ public struct BarenCompilationCache: Sendable {
            (previous.key.indexStyle ?? "").utf8.elementsEqual((key.indexStyle ?? "").utf8),
            previous.clock == nil || previous.clock == clock,
            previous.pdfTime == nil || previous.pdfTime == pdfTime {
-            var unchanged = true
-            for (name, expected) in previous.inputs {
-                try JobDeadline.check()
-                do {
-                    let now = try project.readIfPresent(name, conditional: previous.conditionalOnly.contains(name))
-                    if let now, let time = previous.fileTimes[now.path], now.modificationTime != time {
-                        unchanged = false
-                        break
-                    }
-                    if !expected.matches(now) { unchanged = false; break }
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    // A changed source may no longer ask for this invalid or ambiguous file.
-                    // Only the current compiler run can decide whether to diagnose it.
-                    unchanged = false
-                    break
-                }
-            }
-            for (name, expected) in previous.stockMetrics where unchanged {
-                try JobDeadline.check()
-                do { unchanged = expected.matches(try project.distributionStockMetric(name)) }
-                catch is CancellationError { throw CancellationError() }
-                catch { unchanged = false }
-            }
-            if unchanged, previous.clock == nil || previous.clock == EngineClock.start(),
+            if try previous.inputs.match(project), previous.clock == nil || previous.clock == EngineClock.start(),
                previous.pdfTime == nil || previous.pdfTime == PDFCreationTime.start() {
                 try JobDeadline.check()
                 reusedLastCompilation = true
@@ -127,14 +99,68 @@ public struct BarenCompilationCache: Sendable {
            !observed.readPDFTime || pdfTime == PDFCreationTime.start() {
             previous = Entry(key: key, clock: observed.readClock ? clock : nil,
                              pdfTime: observed.readPDFTime ? pdfTime : nil,
-                             inputs: observed.files, conditionalOnly: observed.conditionalOnly,
-                             fileTimes: observed.fileTimes, stockMetrics: observed.stockMetrics,
+                             inputs: RecordedInputs(observed),
                              output: output)
         } else {
             previous = nil
         }
         reusedLastCompilation = false
         return output
+    }
+}
+
+// Immutable prefix of the dependency trace. A fresh read must match
+// content, resolution, file times actually queried and failed lookups.
+struct RecordedInputs: Sendable {
+    let inputs: [String: InputObservation]
+    let conditionalOnly: Set<String>
+    let fileTimes: [String: BarenFileTime]
+    let stockMetrics: [String: InputObservation]
+
+    init(_ reads: InputDependencies) {
+        inputs = reads.files
+        conditionalOnly = reads.conditionalOnly
+        fileTimes = reads.fileTimes
+        stockMetrics = reads.stockMetrics
+    }
+
+    // The virtual layer checks the normalized spelling before trying
+    // a physical read. Even a missing ./ query can be shadowed by a
+    // generated file. Matching by Swift key also catches a canonically
+    // equivalent spelling, which the normal interpreter must diagnose.
+    func overlaps(_ inherited: [String: String]) -> Bool {
+        guard !inherited.isEmpty else { return false }
+        return inputs.keys.contains { key in
+            let path = key.hasPrefix("./") ? String(key.dropFirst(2)) : key
+            return inherited.index(forKey: path) != nil
+        }
+    }
+
+    func match(_ project: ProjectInputs) throws -> Bool {
+        for (name, expected) in inputs {
+            try JobDeadline.check()
+            do {
+                let now = try project.readIfPresent(name, conditional: conditionalOnly.contains(name))
+                if let now, let time = fileTimes[now.path], now.modificationTime != time {
+                    return false
+                }
+                if !expected.matches(now) { return false }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // A changed source may no longer ask for this invalid or ambiguous file.
+                // Only the current compiler run can decide whether to diagnose it.
+                return false
+            }
+        }
+        for (name, expected) in stockMetrics {
+            try JobDeadline.check()
+            do {
+                if !expected.matches(try project.distributionStockMetric(name)) { return false }
+            } catch is CancellationError { throw CancellationError() }
+            catch { return false }
+        }
+        return true
     }
 }
 
