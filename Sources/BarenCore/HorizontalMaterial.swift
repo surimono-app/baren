@@ -157,6 +157,9 @@ extension MathBox {
 
 // Horizontally packed material keeps glyphs, math and marks together so that
 // its position can be decided after all glue in the enclosing list is known.
+// A packed paragraph can retain many copies of the same fragment. Keep
+// infrequently used payloads off the common path and share their immutable
+// values until a new box resolves a rule, changes a tail, or replaces a mark.
 struct Fragment: Sendable {
     var shiftedBaselineSP: Int64 = 0
     var packedJapaneseLength = 0
@@ -168,7 +171,7 @@ struct Fragment: Sendable {
     var suppressesTrailingJFM = false
     var automaticJapaneseGlue = false
     var japaneseSpacingAdjustment = false
-    var japanese: JapaneseGlyph? = nil
+    @PendingMaterial var japanese: JapaneseGlyph? = nil
     var paragraphIndent = false
     // Keep overprint and accent metrics out of every ordinary text, glue
     // and rule fragment. Once packed, boxes and lines share a frozen value.
@@ -179,7 +182,7 @@ struct Fragment: Sendable {
     var encoded: Encoded? = nil
     var encodedGlyph: EncodedTextGlyph? { encoded?.glyph }
     var expandedGlyphs: [FontExpansionMeasurement.Placement]? = nil
-    var stockTail: StockTextGlyph? = nil
+    @PendingMaterial var stockTail: StockTextGlyph? = nil
     var needsStockMeasurement = false
     var origins: [(offset: Int, point: SourcePoint)] = []
     func origin(at offset: Int) -> SourcePoint {
@@ -187,7 +190,7 @@ struct Fragment: Sendable {
     }
     // A TeX rule with an omitted height/depth inherits that dimension
     // from the actual enclosing box (after line breaking or a box edit).
-    var verticalRule: (height: Int64?, depth: Int64?)?
+    @PendingMaterial var verticalRule: (height: Int64?, depth: Int64?)? = nil
     // A link uses running rule dimensions too, but is a whatsit. Only
     // an actual rule stops a search for a protruding margin character.
     var isRule: Bool { mark == nil && (verticalRule != nil || formula?.isRule == true) }
@@ -233,13 +236,13 @@ struct Fragment: Sendable {
     enum PackedMathEdge { case opaque, verticalBox, scriptGlyph }
     var packedMathEdge: PackedMathEdge? = nil
     var singleMathCharacter = false
-    var inlineMathEdges: InlineMathEdges? = nil
+    @PendingMaterial var inlineMathEdges: InlineMathEdges? = nil
     var formula: InlineFormula? = nil
-    var leader: HorizontalLeader? = nil
-    var flexGlue: TeXGlue? = nil
+    @PendingMaterial var leader: HorizontalLeader? = nil
+    @PendingMaterial var flexGlue: TeXGlue? = nil
     var role: String = "body"
     var font: BarenFontFace = .regular
-    var mark: LayoutMark? = nil
+    @PendingMaterial var mark: LayoutMark? = nil
     // An adjustment has no horizontal dimensions or ink. Paragraph packing
     // extracts its original vertical list after the line containing this node.
     var verticalAdjustment: Int? = nil

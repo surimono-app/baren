@@ -7,6 +7,50 @@ final class ParagraphLineBoxTests: XCTestCase {
     private let measure = LineMeasure(indentSP: -3, widthSP: 20)
     private var glyph: Fragment { Fragment(text: "X", source: source, link: nil, size: 10, width: 6) }
 
+    func testSavedFragmentKeepsItsOwnTailAndRunningRule() {
+        let tail = StockTextGlyph(slot: 88, text: "X", width: 6)
+        let original = Fragment(stockTail: tail, verticalRule: (nil, 2), text: "",
+                                source: source, link: nil, size: 10, width: 6)
+        var copy = original
+        copy.stockTail?.kernAfter = -1
+        copy.resolveRule(height: 7, depth: 9)
+        XCTAssertEqual(copy.stockTail?.kernAfter, -1)
+        XCTAssertNil(copy.verticalRule)
+        XCTAssertTrue(copy.formula?.isRule == true)
+        XCTAssertEqual(original.stockTail?.kernAfter, 0)
+        XCTAssertNil(original.verticalRule?.height)
+        XCTAssertEqual(original.verticalRule?.depth, 2)
+        XCTAssertNil(original.formula)
+        copy.stockTail = nil
+        XCTAssertNil(copy.stockTail)
+        XCTAssertEqual(original.stockTail?.slot, 88)
+        XCTAssertNil(glyph.stockTail)
+    }
+
+    func testLargeOptionalPayloadsStayOutsideTheCommonFragment() {
+        XCTAssertNil(MemoryLayout<Fragment>.offset(of: \.japanese))
+        XCTAssertNil(MemoryLayout<Fragment>.offset(of: \.leader))
+        XCTAssertNil(MemoryLayout<Fragment>.offset(of: \.mark))
+        XCTAssertNil(MemoryLayout<Fragment>.offset(of: \.stockTail))
+        XCTAssertLessThan(MemoryLayout<PendingMaterial<LayoutMark>>.stride, MemoryLayout<LayoutMark?>.stride)
+    }
+
+    func testSavedLinkRetainsRunningDimensionsWhenACopyIsResolved() throws {
+        let end = PDFLinkBoundary(start: nil, source: source)
+        let original = Fragment(verticalRule: (nil, nil), mark: .pdfLink(end), text: "",
+                                source: source, link: nil, size: 10, width: 0)
+        var copy = original
+        copy.resolveRule(height: 8, depth: 3)
+        guard case let .pdfLink(saved) = original.mark, case let .pdfLink(resolved) = copy.mark else {
+            return XCTFail("Lost PDF link boundary")
+        }
+        XCTAssertEqual(saved, end)
+        XCTAssertNotNil(original.verticalRule)
+        XCTAssertNil(copy.verticalRule)
+        XCTAssertEqual(resolved.height, 8)
+        XCTAssertEqual(resolved.depth, 3)
+    }
+
     func testTwoLinesAccumulateClubAndWidowAndOnlyOneBrokenTerm() {
         var word = ParagraphWord()
         word.hyphenAtBreak = glyph
