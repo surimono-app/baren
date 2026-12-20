@@ -22,6 +22,25 @@ final class ParagraphHyphenatorTests: XCTestCase {
         words.map { $0.fragments.map(\.text).joined() }
     }
 
+    func testLeadingLinkBoundariesStayWithTheFirstHyphenatedPiece() throws {
+        let faces = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
+        var hyphenator = ParagraphHyphenator()
+        hyphenator.merge(["remarkable": [2, 6]], language: 0)
+        let boundary = PDFLinkBoundary(start: nil, source: point)
+        let marker = Fragment(mark: .pdfLink(boundary), text: "", source: point, link: nil, size: size, width: 0)
+        var linked = word("remarkable")
+        linked.fragments.insert(contentsOf: [marker, marker], at: 0)
+        var initial = linked
+        initial.hasLeadingInterwordGlue = false
+        var interrupted = word("re")
+        interrupted.fragments += [marker, fragment("markable")]
+        let split = try hyphenator.splitting([linked, initial, interrupted], pass: .exceptionsOnly,
+                                              parameters: ParagraphParameters(), textFaces: faces)
+        XCTAssertEqual(spellings(split), ["re", "mark", "able", "remarkable", "remarkable"])
+        XCTAssertEqual(split.map { $0.fragments.compactMap(\.mark).count }, [2, 0, 0, 2, 1])
+        XCTAssertEqual(split.first?.fragments.prefix(2).compactMap(\.mark).count, 2)
+    }
+
     func testExceptionsOverridePatternsEvenWhenTheReplacementListIsEmpty() throws {
         let faces = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
         let name = "internationalization"

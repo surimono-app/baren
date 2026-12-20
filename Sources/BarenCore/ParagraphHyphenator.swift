@@ -100,7 +100,16 @@ struct ParagraphHyphenator: Sendable {
             parameters.lowercaseCodes[Int(byte)] ?? EngineJob.defaultCaseCode(Int(byte), upper: false)
         }
         for unsplit in words {
-            let collected = collect(unsplit, profile: textFaces.profile, lower: lower)
+            // pdfTeX passes whatsits before the first letter after glue. A
+            // link boundary is not a letter or a discretionary replacement.
+            // Leave it before the first piece, never on a continuation.
+            let boundaries = unsplit.fragments.prefix { fragment in
+                guard case .pdfLink = fragment.mark else { return false }
+                return fragment.width == 0 && fragment.text.isEmpty
+            }
+            var spelling = unsplit
+            if !boundaries.isEmpty { spelling.fragments.removeFirst(boundaries.count) }
+            let collected = collect(spelling, profile: textFaces.profile, lower: lower)
             let original = collected.prefix
             guard (original.hasLeadingInterwordGlue || original.gapBefore > 0 || !original.additionalLeading.isEmpty),
                   original.hyphenAtBreak == nil, original.discretionary == nil,
@@ -136,6 +145,7 @@ struct ParagraphHyphenator: Sendable {
                                                                   separatesPunctuation: collected.separatesPunctuation)
                 var pieces = try stockDiscretionaries(reconstructed, bytes: bytes, positions: cuts.sorted(), face: stock)
                 if !pieces.isEmpty {
+                    if !boundaries.isEmpty { pieces[0].fragments.insert(contentsOf: boundaries, at: 0) }
                     pieces[pieces.count - 1].fragments += collected.trailingAdjustments
                     if !collected.suffix.isEmpty {
                         try appendHyphenationSuffix(collected.suffix, to: &pieces[pieces.count - 1])
@@ -159,7 +169,9 @@ struct ParagraphHyphenator: Sendable {
             }
             guard !cuts.isEmpty else { resulting.append(unsplit); continue }
             let selected = try textFaces.scaled(first.font, at: first.size)
+            let firstPiece = resulting.count
             try appendPieces(collected, cuts: cuts, stock: stock, selected: selected, to: &resulting)
+            if !boundaries.isEmpty { resulting[firstPiece].fragments.insert(contentsOf: boundaries, at: 0) }
         }
         guard resulting.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
         return resulting

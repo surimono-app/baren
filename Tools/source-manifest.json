@@ -3406,8 +3406,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphHyphenator.swift",
-      "bytes": 19037,
-      "sha256": "0667e4432b138a4e61f5ebfc7fbaf2d391e414cc4efab8e31ec7184071094101",
+      "bytes": 19870,
+      "sha256": "8ac1d11c0432593199d9562e80adf78562a8bd880bdb6d3fc4d0ffb9434052c2",
       "mode": "100644"
     },
     {
@@ -8020,8 +8020,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFLinkTests.swift",
-      "bytes": 28699,
-      "sha256": "375c15339cc588f412ac33123c17750b87657345f04c43b3f4d7a6c39697d464",
+      "bytes": 29936,
+      "sha256": "b843d42818e19b18953f487411fd88348502a0c5d09865e7938bc5620343469f",
       "mode": "100644"
     },
     {
@@ -8332,8 +8332,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphHyphenatorTests.swift",
-      "bytes": 10321,
-      "sha256": "9fe9e37ac90e7aef1c3ffeac971cfab0fe43671f14bcd4cdbc9da6a63771ce43",
+      "bytes": 11536,
+      "sha256": "753b9e2b5d6b1789dc14e496620b317731981be27f4be4832bfdea704a643c48",
       "mode": "100644"
     },
     {
