@@ -948,11 +948,85 @@
         ]
       }
     },
-    "negative/line-post.tex": {
+    "line-post.tex": {
       "sha256": "fcc0efe693ef269c54ba840e58043c03e4fbd073a7d6ffd4896e4a57b08c886f",
       "exit": 0,
       "trace": [],
-      "errors": []
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 500623
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 10437919,
+                "advanceSP": 491521
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 10437919,
+                "advanceSP": 327681
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9618721,
+                "ySP": 10437919,
+                "advanceSP": 464215
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 11748639,
+                "advanceSP": 473316
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "run",
+                "index": 4
+              }
+            ]
+          }
+        ]
+      }
     },
     "line-repeated.tex": {
       "sha256": "ec7ce19fae74509e44a7e1522429fbe044e21d79b6b15510f5f21348eec52f1a",

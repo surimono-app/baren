@@ -38704,8 +38704,8 @@
     },
     {
       "path": "Tests/Fixtures/wrapped-float-output/expected.json",
-      "bytes": 347098,
-      "sha256": "7b9c3656a50f799ad0c19412b4af42a25b4b05396fa624c9c2ef0dcbfe5c1418",
+      "bytes": 349006,
+      "sha256": "195c1aaa9032a38470f7b84062ce58559836aaf86b31ec1cf613bc9d8f35229f",
       "mode": "100644"
     },
     {
@@ -38787,6 +38787,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/wrapped-float-output/line-post.tex",
+      "bytes": 200,
+      "sha256": "fcc0efe693ef269c54ba840e58043c03e4fbd073a7d6ffd4896e4a57b08c886f",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/wrapped-float-output/line-repeated.tex",
       "bytes": 182,
       "sha256": "ec7ce19fae74509e44a7e1522429fbe044e21d79b6b15510f5f21348eec52f1a",
@@ -38838,12 +38844,6 @@
       "path": "Tests/Fixtures/wrapped-float-output/negative/line-foot.tex",
       "bytes": 182,
       "sha256": "3a859b9136e42b78c7e44840c7574c7282855253d8cbfa81b8f4f361d79e7b94",
-      "mode": "100644"
-    },
-    {
-      "path": "Tests/Fixtures/wrapped-float-output/negative/line-post.tex",
-      "bytes": 200,
-      "sha256": "fcc0efe693ef269c54ba840e58043c03e4fbd073a7d6ffd4896e4a57b08c886f",
       "mode": "100644"
     },
     {
@@ -41128,8 +41128,8 @@
     },
     {
       "path": "Tools/verify_text_tabular_template.py",
-      "bytes": 2087,
-      "sha256": "18ddeb33656c8f176af41abb272dc9bda39abf240960189e1b08ae1bc8526943",
+      "bytes": 2049,
+      "sha256": "d856029d4563630d863877c527cf25ed2bb5f661d23a5428e1dedf394efb49a2",
       "mode": "100644"
     },
     {
@@ -41170,8 +41170,8 @@
     },
     {
       "path": "Tools/verify_wrapped_float_output.py",
-      "bytes": 9390,
-      "sha256": "21a6adf15f24f4fed2861064d2c3a1085fdb76e51d378dc09f5a13747155d172",
+      "bytes": 9268,
+      "sha256": "acc84da6ae3b4c605a65d51bc19e7d0508287c8639317e8ba6933ab9e7aefa53",
       "mode": "100644"
     },
     {
