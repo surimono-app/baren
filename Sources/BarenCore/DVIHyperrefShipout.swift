@@ -11,7 +11,7 @@ final class DVIHyperrefShipout {
     private var table = HyperrefDestinationTable()
     private var navigation = HDvipsNavigationState()
     private var annotations: [DVIHyperrefLink] = []
-    private var references: [(HyperrefDestinationName, SourcePoint)] = []
+    private var references: [(Int, HyperrefDestinationName, SourcePoint)] = []
     var links: [DVIHyperrefLink]? { annotations.isEmpty ? nil : annotations }
     private let anchors: Set<[UInt8]>
     private var byteCount = 0
@@ -117,7 +117,7 @@ final class DVIHyperrefShipout {
                 let name = try annotation.checkedDestination()
                 let link = try DVIHyperrefLink(annotation, state: state, geometry: geometry, page: page)
                 annotations.append(link)
-                if let name { references.append((name, node.source)) }
+                if let name { references.append((annotations.count - 1, name, node.source)) }
                 return try budget(annotation.payload())
             }
             if let payload = try navigation.emit(node) { return try budget(payload) }
@@ -148,8 +148,15 @@ final class DVIHyperrefShipout {
 
     func finish() throws {
         try navigation.finish(pages: page, destinations: table)
-        for (name, point) in references where table.values[name] == nil {
-            throw EngineDiagnostic(point: point, reason: "Missing hdvips link destination")
+        // Only the package route has a checked prolog and a declaration
+        // for each physical page. Preserve its literal /Dest, even for
+        // an author's broken hyperlink. Standalone specials, geometry
+        // and outlines retain their strict checks.
+        for (index, name, point) in references where table.values[name] == nil {
+            guard hasPackagePrefix else {
+                throw EngineDiagnostic(point: point, reason: "Missing hdvips link destination")
+            }
+            annotations[index].unresolved = true
         }
     }
 

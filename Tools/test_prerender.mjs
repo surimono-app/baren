@@ -378,6 +378,37 @@ test('hdvips URI links keep the literal target and reject mixed or unsafe fields
   }
 });
 
+test('missing hdvips annotations require a package and stay inert without an invented target', async () => {
+  const mark = dviHyperref => ({xSP:4736287, ySP:4736287, widthSP:0, heightSP:0, dviHyperref});
+  const annotation = {nameHex:'61', color:[1, 0, 0], borderWidth:1, highlight:'I'};
+  const area = {nameHex:'61', page:1, leftBP:7, bottomBP:48, rightBP:19, topBP:72, unresolved:true};
+  const rules = [mark({kind:'packageProlog'}), mark({kind:'distiller'}), mark({kind:'start'}),
+    mark({kind:'line', operand:12}), mark({kind:'annotation', annotation})];
+  const sample = {version:1, units:'sp', pages:[{widthSP:100*pt, heightSP:120*pt, runs:[], rules,
+    paintOrder:rules.map((_,index) => ({kind:'rule',index}))}], dviHyperrefDestinations:[], dviHyperrefLinks:[area]};
+  const html = await prerenderHTML(wrap(sample));
+  assert.match(html, /<a aria-disabled="true" aria-label="Unresolved named destination"/);
+  assert.doesNotMatch(html, /<a [^>]*href=/);
+  assert.match(html, /pointer-events="none"/);
+  for (const [mutate, failure] of [
+    [d => { delete d.dviHyperrefLinks[0].unresolved; }, /Invalid hdvips link/],
+    [d => { d.dviHyperrefLinks[0].unresolved = 1; }, /Invalid unresolved hdvips link/],
+    [d => {
+      const page = d.pages[0];
+      page.rules[0].dviHyperref.kind = 'prolog';
+      page.rules.splice(1, 1);
+      page.paintOrder = page.rules.map((_,index) => ({kind:'rule',index}));
+    }, /Invalid unresolved hdvips link/],
+    [d => { d.dviHyperrefDestinations = [{page:1, nameHex:'61', xBP:3, yBP:4}]; },
+      /Invalid unresolved hdvips link/],
+    [d => { d.dviHyperrefLinks[0].nameHex = '62'; }, /Invalid hdvips link/]
+  ]) {
+    const bad = structuredClone(sample);
+    mutate(bad);
+    await assert.rejects(prerenderHTML(wrap(bad)), failure);
+  }
+});
+
 test('hdvips link areas retain the device rectangle and reference the final generated id', async () => {
   const mark = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
   const annotation = {nameHex:'61', color:[1, 0, 0], borderWidth:1, highlight:'I'};

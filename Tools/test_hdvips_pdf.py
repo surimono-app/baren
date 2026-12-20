@@ -11,6 +11,35 @@ spec.loader.exec_module(bridge)
 
 
 class HDvipsBridgeTests(unittest.TestCase):
+    def test_unresolved_link_retains_name_without_fabricated_destination(self):
+        from pypdf import PdfReader, PdfWriter
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder) / 'original.pdf'
+            target = Path(folder) / 'final.pdf'
+            writer = PdfWriter()
+            writer.add_blank_page(width=210, height=120)
+            with raw.open('wb') as stream:
+                writer.write(stream)
+            payload = dict(nameHex='616263', unresolved=True, highlight='I', borderWidth=0,
+                           rectBP=[10, 30, 14, 40], color=[1, 0, 0])
+            record = dict(href='', rect=[0, 0, 1, 1], hdvipsLink=payload)
+            report = dict(pages=[dict(width=280, height=160, links=[record], anchors=[])])
+            bridge.finalize_logical_pdf(raw, target, report)
+            pdf = PdfReader(target)
+            link = pdf.pages[0]['/Annots'][0].get_object()
+            self.assertEqual(link['/Dest'].original_bytes, b'abc')
+            self.assertEqual(link['/Rect'], payload['rectBP'])
+            self.assertNotIn('/A', link)
+            self.assertEqual(pdf.named_destinations, {})
+            record['href'] = '#baren-hdvips-1'
+            with self.assertRaisesRegex(ValueError, 'Invalid hdvips link target'):
+                bridge.finalize_logical_pdf(raw, target, report)
+            for extra in [dict(unresolved=1), dict(nameHex='00'), dict(nameHex='0x00'),
+                          dict(nameHex='ff' * 1025), dict(nameHex=''), dict(uri='https://example.org/')]:
+                with self.assertRaisesRegex(ValueError, 'Invalid hdvips link'):
+                    bridge.install_driver_link(writer, 0, dict(payload, **extra), {})
+            with self.assertRaisesRegex(ValueError, 'Invalid hdvips link'):
+                bridge.install_driver_link(writer, 0, payload, {'616263': 0})
     def test_literal_uri_actions_keep_the_physical_hit_box(self):
         from pypdf import PdfReader, PdfWriter
         with tempfile.TemporaryDirectory() as folder:
