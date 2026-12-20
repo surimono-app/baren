@@ -770,6 +770,10 @@ public enum TeXLineBreaker {
         func run(_ pass: ParagraphBreaks.Pass, threshold: Int64, lastPass: Bool) throws -> ParagraphBreaks? {
             var nodes = [Node(start: 0, lineCount: 0, previous: nil, fitness: 2, badness: 0, demerits: 0, flagged: false)]
             var active = [0]
+            // Each pass owns two active lists. The next breakpoint can fill
+            // the previous list's storage after the current scan has ended.
+            var survivors: [Int] = []
+            var best = [Node?](repeating: nil, count: 4)
             for end in 1...items.count {
                 if end % 32 == 1 { try CompilationDeadline.check() }
                 let item = items[end-1]
@@ -779,11 +783,11 @@ public enum TeXLineBreaker {
                 let flagged = final || item.hyphenWidthSP != nil
                 let glueAfterDisc = item.discardableAtLineStart && end > 1 && item.followsEmptyDiscretionary(items[end - 2])
                 let visibleEnd = glueAfterDisc ? end - 1 : end
-                var survivors: [Int] = []
-                var best = [Node?](repeating: nil, count: 4)
+                survivors.removeAll(keepingCapacity: true)
+                for slot in best.indices { best[slot] = nil }
                 var minimum = Int64.max
                 func appendBest() {
-                    for node in best.compactMap({ $0 }) where node.demerits - minimum <= abs(settings.adjacentDemerits) {
+                    for case let node? in best where node.demerits - minimum <= abs(settings.adjacentDemerits) {
                         survivors.append(nodes.count)
                         nodes.append(node)
                     }
@@ -795,7 +799,7 @@ public enum TeXLineBreaker {
                     let group = settings.looseness == 0 ? min(finalDemeritGroup, prev.lineCount) : prev.lineCount
                     if (settings.looseness != 0 || unequalLines > 0) && groupLine != group {
                         appendBest()
-                        best = [Node?](repeating: nil, count: 4)
+                        for slot in best.indices { best[slot] = nil }
                         minimum = Int64.max
                         groupLine = group
                     }
@@ -858,7 +862,7 @@ public enum TeXLineBreaker {
                     survivors.sort { nodes[$0].lineCount < nodes[$1].lineCount }
                     guard nodes.count <= 200_000 else { throw ParagraphBreakError.inputOutsideProfile }
                 }
-                active = survivors
+                swap(&active, &survivors)
                 if active.isEmpty { return nil }
             }
             guard var winner = active.min(by: { nodes[$0].demerits < nodes[$1].demerits }) else { return nil }
