@@ -135,6 +135,217 @@ final class HostInputsTests: XCTestCase {
         }
     }
 
+    func testHostDecodingKeepsEveryDependencyAndProbeAcrossTheRestart() throws {
+        let source = #"\documentclass{baren}\begin{document}X\typeout{Café}\end{document}"#
+        var original = Data(#"\documentclass{baren}\begin{document}X\typeout{Caf"#.utf8)
+        original.append(0xE9)
+        original.append(contentsOf: #"}\end{document}"#.utf8)
+        var visits: [String] = []
+        let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: original), decodedEntry: source,
+                                  dependencyLimit: 1, probeLimit: 8) { path, _ in
+            visits.append(path)
+            return path == "part" ? (Data("Y".utf8), false) : nil
+        }
+        let project = ProjectInputs.host(host)
+        XCTAssertNil(try project.readIfPresent("absent"))
+        XCTAssertEqual(try project.readIfPresent("part")?.text, "Y")
+        let diagnostic: EngineDiagnostic
+        do {
+            _ = try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5)
+            return XCTFail("The raw entry must reject a byte without a category")
+        } catch let error as EngineDiagnostic { diagnostic = error }
+        XCTAssertEqual(diagnostic.requirement, .unassignedInputByte)
+        XCTAssertEqual(diagnostic.point.file, "main.tex")
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(diagnostic), as: UTF8.self).contains("requirement"))
+        for i in visits.count..<8 {
+            let name = "absent-\(i)"
+            XCTAssertNil(try project.readIfPresent(name))
+        }
+        let originalVisits = visits
+        let next = try XCTUnwrap(host.decodingEntry(after: diagnostic))
+        XCTAssertNil(try host.decodingEntry(after: diagnostic))
+        let decoded = ProjectInputs.host(next)
+        XCTAssertEqual(try decoded.readIfPresent("part")?.text, "Y")
+        XCTAssertNil(try decoded.readIfPresent("absent"))
+        let output = try Baren.compileProject(entry: "main.tex", project: decoded, maxPasses: 5).output
+        let expected = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(try Baren.json(output.document), try Baren.json(expected.document))
+        XCTAssertEqual(try project.readIfPresent("main.tex")?.file.originalBytes, original)
+        XCTAssertNil(try next.decodingEntry(after: diagnostic))
+        XCTAssertThrowsError(try decoded.readIfPresent("third"))
+        XCTAssertEqual(visits, originalVisits)
+    }
+
+    func testHostDoesNotRedecodeOtherFilesOrAnExplicitByteRegime() throws {
+        let prefix = Data(#"\documentclass{baren}\begin{document}"#.utf8)
+        let suffix = Data([0xED]) + Data(#"\end{document}"#.utf8)
+        let original = prefix + suffix
+        let entry = try HostInputs(entry: "main.tex", source: TeXInputFile(data: original), decodedEntry: "X",
+                                   dependencyLimit: 1, probeLimit: 4) { _, _ in nil }
+        let cases: [(String, Data, TypesettingRequirement?)] = [
+            ("other.tex", original, .unassignedInputByte),
+            ("main.tex", prefix + Data(#"\catcode233=13 "#.utf8) + suffix, nil),
+            ("main.tex", prefix + Data(#"{\catcode233=13 \def^^e9{Y}"#.utf8)
+                + Data([0xE9, 0x7D]) + suffix, nil)
+        ]
+        XCTAssertNotNil(try ProjectInputs.host(entry).readIfPresent("main.tex"))
+        for (file, bytes, hint) in cases {
+            do {
+                _ = try Baren.compileProject(entry: file, files: [:], byteFiles: [file: bytes])
+                XCTFail("Unassigned octet after an explicit category")
+            } catch let d as EngineDiagnostic {
+                XCTAssertEqual(d.requirement, hint)
+                XCTAssertNil(try entry.decodingEntry(after: d))
+            }
+        }
+    }
+
+    func testAnEarlierHighByteAssignmentPreventsReinterpretationAfterTheGroup() throws {
+        let cases = [
+            #"{\catcode233=13 \gdef^^e9{Y}}"#,
+            #"{\catcode233=12 }"#,
+            #"\lccode`\~=233 \lowercase{\gdef~{Y}}"#
+        ]
+        for setup in cases {
+            let text = #"\documentclass{baren}"# + setup + #"\begin{document}X\iffalse é\fi\end{document}"#
+            let original = Data(text.unicodeScalars.map { UInt8($0.value) })
+            let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: original), decodedEntry: text,
+                                      dependencyLimit: 1, probeLimit: 8) { _, _ in nil }
+            let project = ProjectInputs.recording(.host(host), InputDependencies())
+            do {
+                _ = try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5)
+                XCTFail("A restored category must not hide the unassigned byte")
+            } catch let error as EngineDiagnostic {
+                XCTAssertTrue(error.reason.contains("0xE9"))
+                XCTAssertNil(try host.decodingEntry(after: error))
+            }
+        }
+    }
+
+    func testASecondOpenOfTheRootForbidsRedecodingAcrossReadersAndPasses() throws {
+        // The plain stream case must be independent of the category guard.
+        for setup in ["", #"\catcode233=13 \def^^e9{Y}"#] {
+            let source = "%é\n" + #"""
+            \documentclass{baren}
+            \begin{document}
+            {\#(setup)\openin1=main.tex \readline1 to\currentline \closein1}
+            \iffalse é\fi X
+            \end{document}
+            """#
+            let input = Data(source.unicodeScalars.map { UInt8($0.value) })
+            let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: input), decodedEntry: source,
+                                      dependencyLimit: 1, probeLimit: 8) { _, _ in nil }
+            let project = ProjectInputs.host(host)
+            do {
+                _ = try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5)
+                XCTFail("A previous stream already observed raw input")
+            } catch let diagnostic as EngineDiagnostic {
+                XCTAssertEqual(diagnostic.requirement, .unassignedInputByte)
+                XCTAssertTrue(diagnostic.reason.contains("0xE9"))
+                XCTAssertNil(try host.decodingEntry(after: diagnostic))
+            }
+        }
+        let text = "é"
+        let bytes = Data([0xE9])
+        var hint = EngineDiagnostic(point: .init(file: "main.tex", line: 1, column: 1), reason: "raw")
+        hint.requirement = .unassignedInputByte
+        let shared = try HostInputs(entry: "main.tex", source: TeXInputFile(data: bytes), decodedEntry: text,
+                                    dependencyLimit: 1, probeLimit: 8) { _, _ in nil }
+        XCTAssertNil(try shared.decodingEntry(after: hint))
+        for name in ["main.tex", "./main.tex"] {
+            let pass = ProjectInputs.recording(.host(shared), InputDependencies())
+            XCTAssertEqual(try pass.readIfPresent(name)?.file.originalBytes, bytes)
+        }
+        XCTAssertNil(try shared.decodingEntry(after: hint))
+    }
+
+    func testWesternRetryIsUnavailableInJapaneseProfiles() throws {
+        let raw = Data(#"\documentclass{baren}\begin{document}X\iffalse "#.utf8) +
+            Data([0x82, 0xA0]) + Data(#"\fi\end{document}"#.utf8)
+        let western = String(decoding: raw.map { UInt16($0) }, as: UTF16.self)
+        for profile: BarenEngineProfile in [.pTeX, .upTeX] {
+            let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: raw), decodedEntry: western,
+                                      dependencyLimit: 1, probeLimit: 8) { _, _ in nil }
+            do {
+                _ = try Baren.compileProject(entry: "main.tex", project: .host(host), maxPasses: 5, engineProfile: profile)
+                XCTFail("A byte in Japanese input is not evidence of a Western encoding")
+            } catch let d as EngineDiagnostic {
+                XCTAssertTrue(d.reason.contains("0x82"))
+                XCTAssertNil(d.requirement)
+                XCTAssertNil(try host.decodingEntry(after: d))
+            }
+        }
+    }
+
+    func testDependentByteDoesNotTriggerRootDecoding() throws {
+        let text = "%é\n" + #"\documentclass{baren}\begin{document}X\input{other.tex}\end{document}"#
+        let raw = Data(text.unicodeScalars.map { UInt8($0.value) })
+        let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: raw), decodedEntry: text,
+                                  dependencyLimit: 1, probeLimit: 8) { path, _ in
+            path == "other.tex" ? (Data([0xE9]), false) : nil
+        }
+        do {
+            _ = try Baren.compileProject(entry: "main.tex", project: .host(host), maxPasses: 5)
+            XCTFail("An unassigned byte in a separate file must be diagnosed")
+        } catch let d as EngineDiagnostic {
+            XCTAssertEqual(d.point.file, "other.tex")
+            XCTAssertEqual(d.requirement, .unassignedInputByte)
+            XCTAssertNil(try host.decodingEntry(after: d))
+        }
+    }
+
+    func testFileSizeKeepsPhysicalBytesAfterHostDecoding() throws {
+        let source = #"\documentclass{baren}\begin{document}\iffalse é\fi\typeout{File=\pdffilesize{main.tex}}Done\end{document}"#
+        let original = Data(source.unicodeScalars.map { UInt8($0.value) })
+        let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: original), decodedEntry: source,
+                                  dependencyLimit: 0, probeLimit: 32) { _, _ in nil }
+        func compile(_ inputs: HostInputs) throws -> CompilationOutput {
+            try Baren.compileProject(entry: "main.tex", project: .host(inputs), maxPasses: 5, engineProfile: .pdfTeX).output
+        }
+        do {
+            _ = try compile(host)
+            XCTFail("The original byte needs a decoding")
+        } catch let diagnostic as EngineDiagnostic {
+            let next = try XCTUnwrap(host.decodingEntry(after: diagnostic))
+            let output = try compile(next)
+            XCTAssertEqual(output.document.messages, ["File=\(original.count)"])
+            let value = try XCTUnwrap(ProjectInputs.host(next).readIfPresent("main.tex")?.file)
+            XCTAssertEqual(value.originalBytes, original)
+            XCTAssertEqual(value.byteCount, source.utf8.count)
+            XCTAssertGreaterThan(value.byteCount, value.physicalByteCount)
+            XCTAssertFalse(value.sameBytes(as: .decodedUTF8("different", original)))
+        }
+    }
+
+    func testHostDecodingChargesTheLargerRepresentationFromTheFirstAttempt() throws {
+        let original = Data([0xED])
+        let full = Data(repeating: 32, count: ProjectInputs.fileLimit)
+        func input(_ text: String?) throws -> HostInputs {
+            try HostInputs(entry: "main.tex", source: TeXInputFile(data: original), decodedEntry: text,
+                           dependencyLimit: 9, probeLimit: 10) { name, _ in
+                switch name {
+                case "last": return (full.dropLast(2), false)
+                case "one": return (Data([65]), false)
+                default: return (full, false)
+                }
+            }
+        }
+        XCTAssertThrowsError(try input(String(repeating: "é", count: ProjectInputs.fileLimit)))
+        var diagnostic = EngineDiagnostic(point: .init(file: "main.tex", line: 1, column: 1), reason: "raw")
+        let host = try input("í")
+        XCTAssertNil(try host.decodingEntry(after: diagnostic))
+        diagnostic.requirement = .unassignedInputByte
+        XCTAssertNil(try input(nil).decodingEntry(after: diagnostic))
+        let project = ProjectInputs.host(host)
+        XCTAssertNotNil(try project.readIfPresent("main.tex"))
+        for i in 0..<7 { XCTAssertNotNil(try project.readIfPresent("part\(i)")) }
+        XCTAssertNotNil(try project.readIfPresent("last"))
+        let next = try XCTUnwrap(host.decodingEntry(after: diagnostic))
+        XCTAssertThrowsError(try ProjectInputs.host(next).readIfPresent("one"))
+        XCTAssertThrowsError(try project.readIfPresent("one"))
+        XCTAssertThrowsError(try host.decodingEntry(after: diagnostic))
+    }
+
     func testOriginalOctetsAndLimitsArePreservedOnEntry() throws {
         var bytes = Data("\\documentclass{baren}\n%".utf8)
         bytes.append(0xed)

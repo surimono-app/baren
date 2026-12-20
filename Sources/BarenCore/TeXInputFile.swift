@@ -9,8 +9,8 @@ import Foundation
 enum TeXInputFile: Sendable {
     case text(String)
     case bytes(Data)
-    // Foundation may consume a UTF-8 BOM while decoding. Keep that physical
-    // spelling for dependency identity and limits without changing TeX input.
+    // Unicode text with a distinct physical representation. The host may
+    // supply a lossless decoding or Foundation may consume a UTF-8 BOM.
     case decodedUTF8(String, Data)
 
     init(data: Data) {
@@ -37,7 +37,13 @@ enum TeXInputFile: Sendable {
         return false
     }
 
+    // Input limits must cover both the original and the decoded text.
     var byteCount: Int {
+        if case let .decodedUTF8(text, original) = self { return max(text.utf8.count, original.count) }
+        return physicalByteCount
+    }
+
+    var physicalByteCount: Int {
         switch self {
         case .text(let text): return text.utf8.count
         case .bytes(let bytes), .decodedUTF8(_, let bytes): return bytes.count
@@ -57,8 +63,9 @@ enum TeXInputFile: Sendable {
     func sameBytes(as other: Self) -> Bool {
         switch (self, other) {
         case let (.text(left), .text(right)): return left.utf8.elementsEqual(right.utf8)
-        case let (.bytes(left), .bytes(right)),
-             let (.decodedUTF8(_, left), .decodedUTF8(_, right)): return left == right
+        case let (.bytes(left), .bytes(right)): return left == right
+        case let (.decodedUTF8(lhs, left), .decodedUTF8(rhs, right)):
+            return left == right && lhs.utf8.elementsEqual(rhs.utf8)
         default: return false
         }
     }

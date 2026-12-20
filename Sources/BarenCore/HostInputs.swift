@@ -10,6 +10,9 @@ import Foundation
 final class HostInputs {
     typealias Lookup = (_ relative: String, _ projectOnly: Bool) throws -> (data: Data, distribution: Bool)?
 
+    private let entryPath: String
+    private var decodedEntry: String?
+    private var entryWasRead = false
     private let lookup: Lookup
     private let dependencyLimit: Int
     private let probeLimit: Int
@@ -18,16 +21,42 @@ final class HostInputs {
     private var probed = Set<String>()
     private(set) var failure: Error?
 
-    init(entry: String, source: TeXInputFile, dependencyLimit: Int, probeLimit: Int,
+    init(entry: String, source: TeXInputFile, decodedEntry: String? = nil, dependencyLimit: Int, probeLimit: Int,
          lookup: @escaping Lookup) throws {
         let path = try ProjectInputs.relativePath(entry)
-        let size = source.byteCount
+        entryPath = path
+        // Keep the host's pre-existing UTF-8 limit even when a single-byte
+        // file is smaller and succeeds without a second attempt.
+        self.decodedEntry = decodedEntry
+        let size = max(source.byteCount, decodedEntry?.utf8.count ?? 0)
         guard size <= ProjectInputs.fileLimit else { throw BarenError("Input exceeds 1 MiB: " + path) }
         files = [path: ResolvedInput(path: path, file: source, origin: path)]
         bytes = size
         self.dependencyLimit = min(dependencyLimit, ProjectInputs.fileCountLimit - 1)
         self.probeLimit = min(probeLimit, 1024)
         self.lookup = lookup
+    }
+
+    // A host may already have a lossless decoding of a single-byte root.
+    // Start a separate job only for the root's own unassigned byte. Keep
+    // the lookup results and the original reservation across this restart.
+    func decodingEntry(after diagnostic: EngineDiagnostic) throws -> HostInputs? {
+        if let failure { throw failure }
+        guard entryWasRead, diagnostic.requirement == .unassignedInputByte,
+              diagnostic.point.file.utf8.elementsEqual(entryPath.utf8),
+              let decodedEntry, let entry = files[entryPath], case .bytes(let original) = entry.file else { return nil }
+        try JobDeadline.check()
+        let next = try HostInputs(entry: entryPath, source: .decodedUTF8(decodedEntry, original),
+                                  dependencyLimit: dependencyLimit, probeLimit: probeLimit, lookup: lookup)
+        self.decodedEntry = nil
+        next.bytes = bytes
+        next.probed = probed
+        for (name, input) in files where name != entryPath { next.files[name] = input }
+        return next
+    }
+
+    fileprivate func retainPhysicalEncoding() {
+        decodedEntry = nil
     }
 
     func checkSpelling(_ path: String) throws {
@@ -53,7 +82,16 @@ final class HostInputs {
         if let failure { throw failure }
         do {
             try JobDeadline.check()
-            if let input = files[path], !projectOnly || !input.isDistribution { return input }
+            if let input = files[path], !projectOnly || !input.isDistribution {
+                // Another open may have observed the original octets through
+                // a stream, metadata probe, profile retry or earlier pass.
+                // The current reader alone cannot certify a new decoding.
+                if decodedEntry != nil, path == entryPath {
+                    if entryWasRead { decodedEntry = nil }
+                    entryWasRead = true
+                }
+                return input
+            }
             let query = projectOnly ? "./" + path : path
             if probed.contains(query) { return nil }
             guard probed.count < probeLimit else { throw BarenError("Baren exceeded its file lookup limit.") }
@@ -88,6 +126,18 @@ final class HostInputs {
             // again before it accepts output or retries another profile.
             failure = error
             throw error
+        }
+    }
+}
+
+extension ProjectInputs {
+    // The decision belongs to the invocation. Leaving a group restores
+    // catcodes, but it cannot undo the interpretation of earlier input.
+    func retainPhysicalEncoding() {
+        switch self {
+        case .host(let inputs): inputs.retainPhysicalEncoding()
+        case .recording(let base, _): base.retainPhysicalEncoding()
+        default: break
         }
     }
 }
