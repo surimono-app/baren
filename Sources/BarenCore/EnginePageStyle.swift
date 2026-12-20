@@ -266,7 +266,7 @@ extension EngineJob {
     // event can synchronously ship a column or run output callbacks.
     @inline(never)
     private func installPageProbeIfNeeded() throws {
-        if pageProbe == nil {
+        if !hasPageProbe {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true,
                                                   trackDVIBoxes: acceptsHDvipsPositions, japaneseOutput: engineProfile.isJapanese)
             attachBoxPackingObserver()
@@ -418,16 +418,9 @@ extension EngineJob {
             if case .outputParameter(.customRoutine(nil), _) = events[pageProbeIndex] {
                 restoreExplicitOutputTailToStandardLayout()
             }
-            // A physical output callback reads engine state while consume
-            // mutates this builder. Detach it to avoid overlapping accesses
-            // through the optional pageProbe property, including on throws.
-            var builder = pageProbe!
-            pageProbe = nil
-            do { try builder.consume(events[pageProbeIndex]) }
-            catch { pageProbe = builder; throw error }
-            pageProbe = builder
+            let transitions = try consumeDetachedPageEvent(events[pageProbeIndex])
             pageProbeIndex += 1
-            try applyStandardOutputTransitions(pageProbe!.takeStandardOutputTransitions())
+            try applyStandardOutputTransitions(transitions)
         }
     }
 
@@ -435,8 +428,9 @@ extension EngineJob {
     private func synchronizeProbedPage() throws {
         if state.customOutputAt == nil { restoreExplicitOutputTailToStandardLayout() }
         if observesFloatQueues { updateFloatQueueMacros(pageProbe!.floatQueueOccupancy) }
-        if lastColumnShipout != pageProbe!.columnShipouts {
-            lastColumnShipout = pageProbe!.columnShipouts
+        let shipouts = probedColumnShipouts
+        if lastColumnShipout != shipouts {
+            lastColumnShipout = shipouts
             updateOutputColumnDimensions()
             assign(.control("if@firstcolumn"), .alias(.control(pageProbe!.isFirstColumn ? "iftrue" : "iffalse")), global: true)
         }
