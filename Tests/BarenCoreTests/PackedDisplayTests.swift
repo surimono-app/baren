@@ -17,6 +17,39 @@ final class PackedDisplayTests: XCTestCase {
         """#], fontProfile: .computerModern, engineProfile: .dvi)
     }
 
+    func testKernelBracketsHaveBothMeaningsAcrossEngineProfiles() throws {
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX, .pTeX, .upTeX] {
+            let job = EngineJob(project: .memory(["main.tex": .text(#"\bye"#)]), engineProfile: profile)
+            _ = try job.run("main.tex")
+            for name in ["[", "[ "] {
+                XCTAssertTrue(try job.hasKernelMeaning(job.controlToken(name), named: name), profile.rawValue)
+            }
+        }
+    }
+
+    func testOnlyTheKernelBracketAddsTheVerticalModePrefix() throws {
+        let kernel = try compile(#"\[y^2=3\]"#)
+        XCTAssertEqual(kernel.messages, ["BOX=155.0pt/33.94444pt/0.0pt"])
+        for definition in [#"\def\[{$$}\def\]{$$}"#,
+                           #"\DeclareRobustCommand{\[}{$$}\DeclareRobustCommand{\]}{$$}"#] {
+            let changed = try compile(definition + #"\[y^2=3\]"#)
+            XCTAssertEqual(changed.messages, ["BOX=155.0pt/19.94444pt/0.0pt"], definition)
+            XCTAssertEqual(changed.pages.flatMap(\.runs).map(\.text), kernel.pages.flatMap(\.runs).map(\.text))
+        }
+    }
+
+    func testPlainMacroCanAlsoStartDisplayMath() throws {
+        let doc = try Baren.compile(entry: "main.tex", files: [
+            "main.tex": #"\def\[{$}\def\]{$}\[x\]\bye"#
+        ], fontProfile: .computerModern)
+        XCTAssertTrue(doc.pages.flatMap(\.runs).contains { $0.text == "x" })
+    }
+
+    func testKernelBracketAtNewParagraphClearsThePreviousBoxDepth() throws {
+        let doc = try compile(#"\noindent A.\par\[y^2=3\]"#)
+        XCTAssertEqual(doc.messages, ["BOX=155.0pt/40.77776pt/0.0pt"])
+    }
+
     func testConsecutiveNumberedDisplaysSurvivePacking() throws {
         let doc = try compile(#"""
         \vrule height10pt width0pt depth0pt\begin{equation}x=1\end{equation}\begin{equation}y=2\end{equation}

@@ -1552,7 +1552,12 @@ struct ParagraphLayout {
                 // An outer vertical $$ first opens an indented, empty paragraph.
                 // The kernel's vertical-mode \[ instead suppresses interline
                 // glue and puts an invisible .6\linewidth box in that paragraph.
-                if bracketWidth != nil { previousDepthOverride = InterlineGap.ignoredDepth }
+                if bracketWidth != nil {
+                    previousDepthOverride = InterlineGap.ignoredDepth
+                    // The implicit line also enters the enclosing vbox. Its
+                    // preceding depth belongs to that list, not this capture.
+                    packedParagraph?.insert(.previousDepth(InterlineGap.ignoredDepth))
+                }
                 try consume(.indent(true, point))
                 if let bracketWidth { appendGap(bracketWidth, at: point) }
             }
