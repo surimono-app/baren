@@ -17,6 +17,9 @@ final class HostInputs {
     // even a failed compilation must not be retried by a text-only host.
     // Consuming a valid decoding candidate alone is not such a restriction.
     private(set) var requiresPhysicalEncoding = false
+    // A text-only host cannot reproduce a stream's contents or EOF state.
+    // Opening a separate file need not prevent decoding the root in TeX.
+    fileprivate(set) var usedInputStream = false
     private let lookup: Lookup
     private let dependencyLimit: Int
     private let probeLimit: Int
@@ -55,6 +58,7 @@ final class HostInputs {
         self.decodedEntry = nil
         next.bytes = bytes
         next.probed = probed
+        next.usedInputStream = usedInputStream
         for (name, input) in files where name != entryPath { next.files[name] = input }
         return next
     }
@@ -152,10 +156,18 @@ extension ProjectInputs {
     // The decision belongs to the invocation. Leaving a group restores
     // catcodes, but it cannot undo the interpretation of earlier input.
     func retainPhysicalEncoding() {
+        hostInputs?.retainPhysicalEncoding()
+    }
+
+    func recordInputStream() {
+        hostInputs?.usedInputStream = true
+    }
+
+    private var hostInputs: HostInputs? {
         switch self {
-        case .host(let inputs): inputs.retainPhysicalEncoding()
-        case .recording(let base, _): base.retainPhysicalEncoding()
-        default: break
+        case .host(let inputs): return inputs
+        case .recording(let base, _): return base.hostInputs
+        default: return nil
         }
     }
 }
