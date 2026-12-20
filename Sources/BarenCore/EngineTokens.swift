@@ -315,7 +315,7 @@ enum TeXSymbol: Equatable, Hashable, Sendable {
 
 struct TeXToken: Sendable {
     var symbol: TeXSymbol {
-        didSet { commandID = TeXDefinitions.commandID(symbol) }
+        didSet { lookupCode = TeXDefinitions.lookupCode(symbol) }
     }
     var protected = false
     var frozenRelax = false
@@ -349,7 +349,8 @@ struct TeXToken: Sendable {
     var alignmentEnd = false
     // Keep this index beside the flags. The source spelling and symbol
     // remain authoritative when the token is inspected or transformed.
-    private(set) var commandID: UInt16
+    private(set) var lookupCode: UInt16
+    var commandID: UInt16 { TeXDefinitions.directID(lookupCode) }
     // Nonzero only after a primitive alignment reads this token. Unreading
     // that token must undo its explicit-brace contribution in the same entry.
     var alignmentRead: UInt32 = 0
@@ -364,7 +365,7 @@ struct TeXToken: Sendable {
         self.spelling = spelling
         self.alignmentEnd = alignmentEnd
         self.alignmentRead = alignmentRead
-        self.commandID = TeXDefinitions.commandID(symbol)
+        self.lookupCode = TeXDefinitions.lookupCode(symbol)
     }
 
     // Expanded lists copy character tokens verbatim. Unlike a control name

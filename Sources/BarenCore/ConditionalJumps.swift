@@ -29,22 +29,22 @@ final class BranchMeanings {
 }
 
 extension TeXState {
-    mutating func defineSymbol(_ target: TeXSymbol, as value: TeXMeaning, conditionalCode: (String) -> Int?) {
+    mutating func defineSymbol(_ target: TeXDefinitions.Destination, as value: TeXMeaning,
+                               conditionalCode: (String) -> Int?) {
         // Match primitiveName and skipBranch. Skipped tests are never
         // evaluated, so any two opening conditionals have the same role.
         func role(_ meaning: TeXMeaning?) -> String? {
             let name: String?
             switch meaning {
-            case nil: name = target.name
+            case nil: name = target.symbol.name
             case .alias(let original)?: name = original.name
             default: return nil
             }
             return BranchMeanings.role(of: name, conditionalCode: conditionalCode)
         }
         let previous = branchMeanings
-        let unchanged = previous != nil && role(definitions[target]) == role(value)
-        definitions[target] = value
-        if unchanged { branchMeanings = previous }
+        let old = definitions.replace(target, with: value, observingPrevious: previous != nil)
+        if let previous, role(old) == role(value) { branchMeanings = previous }
     }
 }
 

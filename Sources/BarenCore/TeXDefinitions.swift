@@ -23,12 +23,30 @@ struct TeXDefinitions {
         "ht", "wd", "dp", "hbox", "vbox", "setbox", "box", "copy", "par", "space",
         "z@", "p@", "@ne", "m@ne", "@empty", "count@", "dimen@", "toks@", "@tempcnta", "@tempcntb"
     ]
-    private static let commandIDs = Dictionary(uniqueKeysWithValues:
-        commandNames.enumerated().map { ($0.element, UInt16($0.offset + 1)) })
+    private static let commandIDs: [String: UInt16] = {
+        precondition(commandNames.count < Int(bucketFlag) && bits * 2 < UInt16.bitWidth)
+        return Dictionary(uniqueKeysWithValues:
+            commandNames.enumerated().map { ($0.element, UInt16($0.offset + 1)) })
+    }()
 
     static func commandID(_ key: TeXSymbol) -> UInt16 {
         guard case .control(let name) = key else { return 0 }
         return commandIDs[name] ?? 0
+    }
+
+    // This process-local hint fits the existing two-byte token field.
+    // It selects either a direct slot or a bucket, never a meaning.
+    // The bucket still compares the full symbol, including on collisions.
+    private static let bucketFlag: UInt16 = 0x8000
+
+    static func lookupCode(_ key: TeXSymbol) -> UInt16 {
+        guard case .control(let name) = key else { return 0 }
+        if let id = commandIDs[name] { return id }
+        return bucketFlag | UInt16(key.hashValue & (side * side - 1))
+    }
+
+    static func directID(_ code: UInt16) -> UInt16 {
+        code & bucketFlag == 0 ? code : 0
     }
 
     // Keep the symbol table authoritative for enumeration and non-token
@@ -45,9 +63,12 @@ struct TeXDefinitions {
     }
 
     func lookup(_ token: TeXToken, skipped: Bool) -> TeXMeaning? {
-        if token.commandID == 0 { return lookup(token.symbol, skipped: skipped) }
+        let code = token.lookupCode
+        if code == 0 { return lookup(token.symbol, skipped: skipped) }
         pickupProbe?.read(token.symbol, skipped: skipped)
-        return direct[Int(token.commandID)]
+        if code & Self.bucketFlag == 0 { return direct[Int(code)] }
+        let (row, column) = Self.address(hash: Int(code))
+        return rows[row][column][token.symbol]
     }
 
     private static let bits = 5
@@ -55,7 +76,10 @@ struct TeXDefinitions {
     private var rows = Array(repeating: Array(repeating: Bucket(), count: side), count: side)
 
     private static func address(_ key: TeXSymbol) -> (Int, Int) {
-        let hash = key.hashValue
+        address(hash: key.hashValue)
+    }
+
+    private static func address(hash: Int) -> (Int, Int) {
         return ((hash >> bits) & (side - 1), hash & (side - 1))
     }
 
@@ -65,16 +89,39 @@ struct TeXDefinitions {
         return rows[row][column][key]
     }
 
+    // One global assignment updates the current table and each saved
+    // group. Only the key's address is shared. Every table supplies its
+    // own previous meaning and keeps its own probes and invalidations.
+    struct Destination {
+        let symbol: TeXSymbol
+        fileprivate let row: Int
+        fileprivate let column: Int
+        fileprivate let slot: Int
+
+        init(_ symbol: TeXSymbol) {
+            self.symbol = symbol
+            (row, column) = TeXDefinitions.address(symbol)
+            slot = Int(TeXDefinitions.commandID(symbol))
+        }
+    }
+
+    @discardableResult
+    mutating func replace(_ target: Destination, with value: TeXMeaning?,
+                          observingPrevious: Bool = false) -> TeXMeaning? {
+        let key = target.symbol
+        if observingPrevious { pickupProbe?.read(key) }
+        pickupProbe?.write(key)
+        if checkedPickupInputs?.symbols.contains(key) == true { checkedPickupInputs = nil }
+        if target.slot != 0 { direct[target.slot] = value }
+        if let value {
+            return rows[target.row][target.column].updateValue(value, forKey: key)
+        }
+        return rows[target.row][target.column].removeValue(forKey: key)
+    }
+
     subscript(key: TeXSymbol) -> TeXMeaning? {
         get { lookup(key, skipped: false) }
-        set {
-            pickupProbe?.write(key)
-            if checkedPickupInputs?.symbols.contains(key) == true { checkedPickupInputs = nil }
-            let (row, column) = Self.address(key)
-            rows[row][column][key] = newValue
-            let slot = Self.commandID(key)
-            if slot != 0 { direct[Int(slot)] = newValue }
-        }
+        set { replace(Destination(key), with: newValue) }
     }
 
     @discardableResult
