@@ -224,14 +224,25 @@ extension EngineJob {
         try endGroup(semi: true)
     }
 
+    // The caller obtained the whole program through scopedFontPickup.
+    // Require that exact program again, including the token flags checked
+    // by the reader. Only the live bindings need to be reread per selector.
+    private func stillUsesPickup(_ pickup: [TeXSymbol], selector: TeXSymbol) throws -> Bool {
+        guard let body = standardOutputMacroBody(getMeaning(controlToken("pickup@font"))),
+              body.count == pickup.count, body.elementsEqual(pickup, by: { $0.symbol == $1 }),
+              try hasUnchangedBodyFontLoader(),
+              let name = standardOutputMacroBody(getMeaning(controlToken("font@name"))),
+              name.count == 1 else { return false }
+        return name[0].symbol == selector
+    }
+
     private func runMathFontPickup(_ pickup: [TeXSymbol], selector: TeXToken, depth: Int,
                                    declarations: [String]) throws {
         let probe: MathPickupProbe?
         if canObservePickup(pickup, depth: depth) {
             if let proof = pickupProofs[selector.symbol], let checks = proof.checksNeeded(self),
                state.nativeNFSSFontCaches.contains(selector.symbol),
-               try scopedFontPickup() == pickup,
-               standardOutputMacroSymbols(getMeaning(controlToken("font@name"))) == [selector.symbol],
+               try stillUsesPickup(pickup, selector: selector.symbol),
                try replayMathPickup(proof, checks: checks) {
                 return
             }

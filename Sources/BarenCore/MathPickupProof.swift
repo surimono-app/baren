@@ -185,9 +185,7 @@ struct MathPickupProof {
                 return a.body[0].symbol == t.symbol && !t.frozenRelax && !t.protected &&
                     !t.storedAfterNoexpand && !t.alignmentEnd && t.alignmentRead == 0
             }
-            if let segments = a.body.segments { return segments === b.body.segments }
-            guard let x = a.body.plain, let y = b.body.plain else { return false }
-            return Self.shared(x, y)
+            return a.body.sharesTokens(with: b.body)
         default: return false
         }
     }

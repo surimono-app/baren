@@ -300,13 +300,17 @@ extension EngineJob {
         return parser.state.definitions
     }
 
-    func standardOutputMacroSymbols(_ meaning: TeXMeaning?) -> [TeXSymbol]? {
+    func standardOutputMacroBody(_ meaning: TeXMeaning?) -> TeXMacroBody? {
         guard case .macro(let macro)? = meaning,
               macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
               macro.documentArguments == nil, !macro.isOuter,
               macro.body.count <= 512,
               macro.body.allSatisfy({ !$0.protected && !$0.frozenRelax }) else { return nil }
-        return macro.body.map(\.symbol)
+        return macro.body
+    }
+
+    func standardOutputMacroSymbols(_ meaning: TeXMeaning?) -> [TeXSymbol]? {
+        standardOutputMacroBody(meaning)?.map(\.symbol)
     }
 
     // This is a bounded inspection, not TeX expansion. Only parameter-free

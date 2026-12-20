@@ -17,6 +17,17 @@ struct TeXMacroBody: RandomAccessCollection {
         segments?.slices ?? (flat.isEmpty ? [] : [flat[...]])
     }
 
+    // A let or a group snapshot can share immutable tokens. Compare
+    // storage only while both buffers are alive. This is sufficient for
+    // identity, never a reason to reject an equal, separately built body.
+    func sharesTokens(with other: Self) -> Bool {
+        if let segments { return segments === other.segments }
+        guard other.segments == nil, flat.count == other.flat.count else { return false }
+        return flat.isEmpty || flat.withUnsafeBufferPointer { left in
+            other.flat.withUnsafeBufferPointer { right in left.baseAddress == right.baseAddress }
+        }
+    }
+
     func tokens(in job: EngineJob) throws -> [TeXToken] {
         guard let segments else { return flat }
         return try job.macroBodyCache.materialize(segments, in: job)
