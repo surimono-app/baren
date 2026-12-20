@@ -49,12 +49,26 @@ final class HyperrefMaterialTests: XCTestCase {
         let encoded = try JSONEncoder().encode(doc)
         var copy = try JSONDecoder().decode(PageDocument.self, from: encoded)
         XCTAssertEqual(try copy.classicDVI(), dvi)
+        func stagedHTML(_ document: PageDocument) throws -> String {
+            var writes = 0
+            defer { XCTAssertEqual(writes, 1) }
+            return try Baren.buildHTML(document, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                       bitmapOrigin: .metafont) { data in
+                writes += 1
+                XCTAssertEqual(data, try Baren.json(document))
+            }
+        }
+        func checkRejected(_ document: PageDocument) {
+            var reason: String?
+            XCTAssertThrowsError(try document.classicDVI()) { reason = String(describing: $0) }
+            XCTAssertThrowsError(try stagedHTML(document)) { XCTAssertEqual(String(describing: $0), reason) }
+            XCTAssertThrowsError(try Baren.html(document)) { XCTAssertEqual(String(describing: $0), reason) }
+        }
+        XCTAssertEqual(try stagedHTML(copy), try Baren.html(copy))
         copy.dviHyperrefLinks = links.reversed()
-        XCTAssertThrowsError(try copy.classicDVI())
-        XCTAssertThrowsError(try Baren.html(copy))
+        checkRejected(copy)
         copy.dviHyperrefLinks = nil
-        XCTAssertThrowsError(try copy.classicDVI())
-        XCTAssertThrowsError(try Baren.html(copy))
+        checkRejected(copy)
         for edit in [("highlight", "X"), ("nameHex", "00")] {
             let json = String(decoding: encoded, as: UTF8.self)
             let before = edit.0 == "highlight" ? "I" : "61"

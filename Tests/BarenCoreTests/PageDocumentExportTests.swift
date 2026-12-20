@@ -20,6 +20,38 @@ final class PageDocumentExportTests: XCTestCase {
         XCTAssertTrue(try Baren.html(decoded).contains(#"id="baren-document""#))
     }
 
+    func testStagedJSONMatchesStandaloneExportsAndEscapesScriptEnd() throws {
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Baren.json(sample())) as? [String: Any])
+        let marker = "</script><script>__BAREN_RENDERER__</script>"
+        fields["pdfMetadataXML"] = marker
+        let document = try JSONDecoder().decode(PageDocument.self, from: JSONSerialization.data(withJSONObject: fields))
+        let expected = try Baren.json(document)
+        var writes = [Data]()
+        let html = try Baren.buildHTML(document, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                       bitmapOrigin: .dvipdfmx) { writes.append($0) }
+        XCTAssertEqual(writes, [expected])
+        XCTAssertEqual(html, try Baren.html(document, bitmapOrigin: .dvipdfmx))
+        XCTAssertFalse(html.contains(marker))
+        let open = try XCTUnwrap(html.range(of: #"data-bitmap-origin="dvipdfmx">"#))
+        let close = try XCTUnwrap(html.range(of: "</script>", range: open.upperBound..<html.endIndex))
+        let payload = String(html[open.upperBound..<close.lowerBound])
+        XCTAssertFalse(payload.contains("<"))
+        let restored = try JSONDecoder().decode(PageDocument.self, from: Data(payload.utf8))
+        XCTAssertEqual(restored.pdfMetadataXML, marker)
+        XCTAssertEqual(try Baren.json(restored), expected)
+    }
+
+    func testStagingFailureStopsBeforeHTML() throws {
+        enum Failure: Error { case write }
+        var writes = 0
+        XCTAssertThrowsError(try Baren.buildHTML(sample(), psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                                  bitmapOrigin: .metafont) { _ in
+            writes += 1
+            throw Failure.write
+        }) { XCTAssertEqual($0 as? Failure, .write) }
+        XCTAssertEqual(writes, 1)
+    }
+
     func testUnsupportedPageHeadersAreNotReexportedAsKnownGeometry() throws {
         let bytes = try Baren.json(sample())
         var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
@@ -34,6 +66,9 @@ final class PageDocumentExportTests: XCTestCase {
             }
             XCTAssertThrowsError(try Baren.json(decoded), "\(version)/\(units)", check)
             XCTAssertThrowsError(try Baren.html(decoded), "\(version)/\(units)", check)
+            XCTAssertThrowsError(try Baren.buildHTML(decoded, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                                      bitmapOrigin: .metafont) { _ in XCTFail("Unexpected write") },
+                                 "staged export", check)
             XCTAssertThrowsError(try decoded.classicDVI(), "\(version)/\(units)", check)
         }
     }
