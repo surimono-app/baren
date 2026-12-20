@@ -579,6 +579,32 @@
           return spec[0] + segment.pointsSP.map(point => unit(point, "path coordinate")).join(" ");
         }).join(" ");
       }
+      // A page may be transferred, printed or removed independently. Keep
+      // references within its SVG, and never reuse a clip across pages.
+      const vectorClips = new Map();
+      let clipKeyUnits = 0;
+      function vectorClip(clip) {
+        // Check every occurrence, even when an earlier path had the same
+        // geometry. Maintain the serial sequence and anchor collision rules.
+        let id;
+        do { id = "baren-pgf-clip-" + (++clipSerial); } while (occupiedIDs.has(id));
+        const d = pathData(clip.segments), rule = clip.evenOdd ? "evenodd" : "nonzero";
+        // Keys contain the exact path as rendered, with an unambiguous rule.
+        // When full, keep drawing new shapes without growing the index.
+        if (d.length <= 65536) {
+          const key = rule + ":" + d;
+          const existing = vectorClips.get(key);
+          if (existing !== undefined) return existing;
+          if (vectorClips.size < 512 && clipKeyUnits + key.length <= 262144) {
+            vectorClips.set(key, id);
+            clipKeyUnits += key.length;
+          }
+        }
+        const cp = make("clipPath", {id, clipPathUnits:"userSpaceOnUse"});
+        cp.append(make("path", {d, "clip-rule":rule}));
+        const defs = make("defs"); defs.append(cp); svg.append(defs);
+        return id;
+      }
       function addPath(path) {
         const attrs = {d:pathData(path.segments)};
         if (path.style === "stroke") {
@@ -602,11 +628,7 @@
         }
         let target = svg;
         for (const clip of path.clips) {
-          let id;
-          do { id = "baren-pgf-clip-" + (++clipSerial); } while (occupiedIDs.has(id));
-          const cp = make("clipPath",{id,clipPathUnits:"userSpaceOnUse"});
-          cp.append(make("path",{d:pathData(clip.segments),"clip-rule":clip.evenOdd ? "evenodd" : "nonzero"}));
-          const defs = make("defs"); defs.append(cp); svg.append(defs);
+          const id = vectorClip(clip);
           const group = make("g",{"clip-path":"url(#"+id+")"});
           target.append(group); target = group;
         }

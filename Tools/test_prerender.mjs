@@ -1226,6 +1226,52 @@ test('static HTML preserves DOCVIEW for PDF export without executing input scrip
 });
 
 
+test('vector clips share only identical page-local geometry and rule without merging paint groups', async () => {
+  const shape = x => [{kind:'move',pointsSP:[0,0]},{kind:'line',pointsSP:[x,0]},
+                      {kind:'line',pointsSP:[x,pt]},{kind:'close',pointsSP:[]}];
+  const clip = x => ({segments:shape(x),evenOdd:false});
+  const path = (...clips) => ({style:'fill',segments:shape(3*pt),rgb:0x123456,clips});
+  function page(paths, anchors=[]) {
+    return {widthSP:20*pt,heightSP:20*pt,runs:[],rules:[],anchors,paths,
+            paintOrder:paths.map((_,index) => ({kind:'path',index}))};
+  }
+  const render = (...pages) => prerenderHTML(wrap({version:1,units:'sp',pages}));
+  const a = clip(pt), b = {...a,evenOdd:true};
+  const output = await render(
+    page([path(a,b),path(structuredClone(a)),path(b,a),path(clip(pt+1))]),
+    page([path(a)], [{id:'baren-pgf-clip-1',xSP:pt,ySP:pt}]));
+  const refs = html => [...html.matchAll(/clip-path="url\(#baren-pgf-clip-(\d+)\)"/g)].map(m=>+m[1]);
+  const ids = html => [...html.matchAll(/<clipPath id="baren-pgf-clip-(\d+)"/g)].map(m=>+m[1]);
+  assert.deepEqual(ids(output), [2,3,7,8]);
+  assert.deepEqual(refs(output), [2,3,2,3,2,7,8]);
+  assert.match(output, /clip-path="url\(#baren-pgf-clip-2\)"><g clip-path="url\(#baren-pgf-clip-3\)">/);
+  assert.equal((output.match(/clip-rule="evenodd"/g)||[]).length, 1);
+  assert.equal((output.match(/fill="#123456"/g)||[]).length, 5);
+  await assert.rejects(render(page([path(a),path(clip(0.1))])), /Invalid sp/);
+  await assert.rejects(render(page([path(a),path({segments:[{kind:'move',pointsSP:[0]}]})])),
+                       /Invalid vector path segment/);
+  const many = Array.from({length:512}, (_,i) => path(clip(pt+i)));
+  const full = await render(page([...many,path(clip(2*pt)),path(clip(2*pt)),path(a),path(clip(pt+511))]));
+  assert.equal(ids(full).length,514);
+  assert.deepEqual(refs(full).slice(-4),[513,514,1,512]);
+
+  // "M0 0", one " L0 1" per segment and " Z". Vary the initial
+  // coordinate to reach the exact character limits without rounding.
+  const longClip = (lines, start) => ({
+    segments:[{kind:'move',pointsSP:[start*pt,0]},
+              ...Array(lines).fill({kind:'line',pointsSP:[0,pt]}),
+              {kind:'close',pointsSP:[]}],
+    evenOdd:false
+  });
+  const exact = longClip(13106,0), over = longClip(13106,10);
+  const long = await render(page([path(exact),path(exact),path(over),path(over)]));
+  assert.deepEqual(refs(long),[1,1,3,4]);
+  // Each key occupies 65,528 path characters + 8 for "nonzero:".
+  const four = [100,101,102,103].map(x => longClip(13104,x));
+  const atLimit = await render(page([...four.map(x => path(x)),path(four[3]),path(a),path(a)]));
+  assert.deepEqual(refs(atLimit),[1,2,3,4,4,6,7]);
+});
+
 test('vector paint opacity follows the individual path style', async () => {
   const path = {style:'stroke',segments:[{kind:'move',pointsSP:[pt,pt]},{kind:'line',pointsSP:[3*pt,pt]}],
     rgb:0x112233,widthSP:pt,lineCap:0,lineJoin:0,miterLimit:10,dashSP:[],dashPhaseSP:0,clips:[]};
