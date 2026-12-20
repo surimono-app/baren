@@ -21,6 +21,25 @@ final class ConditionalProfileTests: XCTestCase {
                        expected)
     }
 
+    func testDispatchUsesResolvedMeaningsForCommonNamesAndBranchAliases() throws {
+        // The input names of these aliases look unrelated to their primitives.
+        // Keep the original meanings when the same spelling is redefined.
+        let source = #"""
+        \let\cmp\ifnum \let\other\else \let\stop\fi
+        \let\assign\def \let\asnumber\number
+        \begingroup
+          \assign\def{D}\assign\relax{R}\assign\hbox{H}
+          \assign\ifnum{I}\assign\number{N}
+          \edef\result{\def\relax\hbox\ifnum\number/\cmp1=\asnumber1\other X\stop}
+          \message{[\result]}
+          \cmp0=1 \cmp1=1 X\other Y\stop\other\message{nested}\stop
+        \endgroup
+        \ifnum1=1 \message{restored}\fi
+        """#
+        XCTAssertEqual(try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source]).messages,
+                       [#"[DRHIN/\relax ]"#, "nested", "restored"])
+    }
+
     func testCatcodeReadPreservesFormatGuardDiagnostic() throws {
         let source = #"""
         \ifnum\catcode`\{=1
