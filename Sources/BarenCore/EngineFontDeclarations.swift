@@ -231,7 +231,13 @@ extension EngineJob {
                 encoding == "T1" && (["ptm", "ppl", "pcr", "phv"].contains(family) || Self.isStockTextFamily(family) ||
                     NewTXFonts.declarations[family]?["T1"] != nil) ||
                 encoding == "U" && ["msa", "eur", FontAwesomeFree.family].contains(family)
-            guard fontProfile == .computerModern, encodingSupported else { throw fail("Font family " + family + " requires a supported stock text encoding") }
+            guard fontProfile == .computerModern, encodingSupported else {
+                var diagnostic = fail("Font family " + family + " requires a supported stock text encoding")
+                // Family loading executes the .fd file in the selected profile.
+                // A retry must still resolve and validate the actual shape.
+                if fontProfile == .bundled, encodingSupported { diagnostic.requirement = .stockTextFont }
+                throw diagnostic
+            }
             let physical = try latinPhysicalFont(descriptor, at: state.font.sizeSP)
             if !Self.isStockTextFamily(family), !NewTXFonts.text.contains(physical.name),
                physical.sizeSP != state.font.sizeSP { throw fail("Fixed-size NFSS text is unsupported") }
