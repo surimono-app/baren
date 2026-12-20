@@ -3819,16 +3819,16 @@ struct ParagraphLayout {
             try prepareClassHead(at: index, id: program, verso: verso, marks: outputMarks)
             guard let running = outputHistory[headAt: index] else { throw BarenError("Missing running head for shipped page") }
             var composed = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
-            if let ink = runningStyle.ink { composed.appendColor(.pushRGB(ink)) }
-            composed.appendContents(of: running.header, x: left, y: top - firstBaselineOffset - headSeparation)
-            if runningStyle.ink != nil { composed.appendColor(.pop) }
+            let fields = columnWidth == nil ? running.pdfFields : nil
+            composed.appendRunningField(running.header, x: left, y: top - firstBaselineOffset - headSeparation,
+                ink: runningStyle.ink, fields: fields, header: true,
+                link: pages[index].edgeLink(incoming: true, role: .ordinary))
             composed.appendContents(of: pages[index], x: 0, y: 0)
             if let footer = running.footer {
-                if let ink = runningStyle.ink { composed.appendColor(.pushRGB(ink)) }
                 let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
                     + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + running.footerHeight)
-                composed.appendContents(of: footer, x: left, y: baseline)
-                if runningStyle.ink != nil { composed.appendColor(.pop) }
+                composed.appendRunningField(footer, x: left, y: baseline, ink: runningStyle.ink,
+                    fields: fields, header: false, link: pages[index].edgeLink(incoming: false, role: .ordinary))
             }
             // The field lists were measured separately and the current
             // page is already packed. Both the live and replay layouts
@@ -6102,7 +6102,7 @@ extension ParagraphLayout {
         // is enough to enter hlist_out even when it paints no glyph.
         if let link, box.verticalList == nil, box.representedVerticalNodeType == nil,
            rawStoredBoxes[box.material]?.fragments.isEmpty != true {
-            let identity = PDFLinkBox(isLineNumber: true)
+            let identity = PDFLinkBox(.lineNumber)
             func edge(_ start: Bool) -> LayoutMark {
                 .pdfLink(PDFLinkBoundary(start: start ? link.action : nil, source: link.source,
                     box: identity, height: box.height, depth: box.depth, continuation: link))

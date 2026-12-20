@@ -1124,7 +1124,7 @@ final class EngineJob {
         let document = try builder.build(result, fromEvent: pageProbeIndex) { pages in
             for (index, layers) in self.shipoutLayers {
                 guard pages.indices.contains(index) else { throw self.fail("Missing shipout layer page") }
-                layers.compose(on: &pages[index])
+                try layers.compose(on: &pages[index])
             }
             self.shipoutLayers.removeAll()
         }

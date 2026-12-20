@@ -134,10 +134,18 @@ enum PageRotation {
     }
 
     static func resolve(_ pages: inout [BarenPage], imagePaths: [Int: Set<Int>]) throws {
+        var carry: PDFLinkContinuation?
         for index in pages.indices {
+            let incoming = pages[index].edgeLink(incoming: true, role: .header)
+            if let link = carry ?? incoming, carry !== incoming {
+                throw EngineDiagnostic(point: link.source, reason: "Separated PDF link continuation across physical pages")
+            }
             guard pages[index].anchorOnlyPaintOrder
                 || pages[index].rules.contains(where: { $0.pgf?.isPagePlacement == true || $0.rotationAnchorID != nil || $0.pdfLink != nil }) else { continue }
-            try resolve(&pages[index], imagePaths: imagePaths[index] ?? [])
+            let outgoing = index + 1 < pages.count
+                ? pages[index].edgeLink(incoming: false, role: .footer) : nil
+            try resolve(&pages[index], imagePaths: imagePaths[index] ?? [], incoming: incoming, outgoing: outgoing)
+            carry = outgoing
         }
     }
 
@@ -153,7 +161,8 @@ enum PageRotation {
         }
     }
 
-    private static func resolve(_ page: inout BarenPage, imagePaths: Set<Int>) throws {
+    private static func resolve(_ page: inout BarenPage, imagePaths: Set<Int>,
+                                incoming: PDFLinkContinuation?, outgoing: PDFLinkContinuation?) throws {
         guard let order = page.paintOrder else {
             guard !page.rules.contains(where: { $0.pgf?.isPagePlacement == true || $0.pdfLink != nil }) else {
                 throw BarenError("Rotation nodes require a physical paint order")
@@ -175,7 +184,7 @@ enum PageRotation {
             ruleIndices.append(rules.count)
             if rule.pgf?.isPagePlacement != true && rule.rotationAnchorID == nil && rule.pdfLink == nil { rules.append(rule) }
         }
-        var links = PDFLinkShipout()
+        var links = PDFLinkShipout(continuation: incoming)
         var anchorIndices: [String: Int] = [:]
         for (index, anchor) in page.anchors.enumerated() {
             guard anchorIndices.updateValue(index, forKey: anchor.id) == nil else { throw BarenError("Duplicate rotation destination anchor: " + anchor.id) }
@@ -339,7 +348,7 @@ enum PageRotation {
             let reason = saved.last!.scale == nil ? "Unclosed graphics rotation at page boundary" : "Unclosed graphics scale at page boundary"
             throw EngineDiagnostic(point: saved.last!.source, reason: reason)
         }
-        page.pdfLinks = try links.finish()
+        page.pdfLinks = try links.finish(continuing: outgoing)
         page.rules = rules
         page.images = images.isEmpty ? nil : images
         page.paintOrder = page.anchorOnlyPaintOrder && images.isEmpty ? nil : painted
