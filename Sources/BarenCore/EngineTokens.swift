@@ -1381,6 +1381,7 @@ final class TeXFrame {
     var optionExecution: LaTeXOptionExecution?
     var startsAlignmentEntry = false
     var displayDelimiterSite: SourcePoint?
+    var kernelDisplayPrefix = false
     var completesDocumentHook: DocumentHookKind?
     var endsOptionBody = false
     var endsLoader = false

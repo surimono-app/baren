@@ -611,8 +611,10 @@ extension EngineJob {
                 } else {
                     let next = try take("math formula")
                     if mathSymbol(next).category == 3 {
-                        let bracket = frames.reversed().compactMap(\.displayDelimiterSite).first
-                        try scanMath(at: bracket ?? t.point, delimiter: bracket == nil ? .doubleDollar : .latexBracket)
+                        let origin = frames.lastIndex { $0.displayDelimiterSite != nil }
+                        let site = origin.flatMap { frames[$0].displayDelimiterSite }
+                        let kernel = origin.map { frames[$0].kernelDisplayPrefix } ?? false
+                        try scanMath(at: site ?? t.point, delimiter: kernel ? .latexBracket : .doubleDollar)
                     } else {
                         try push([next])
                         try scanMath(at: t.point, delimiter: .dollar)

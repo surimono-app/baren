@@ -1958,7 +1958,15 @@ final class EngineJob {
                    try hasKernelMeaning(t, named: "@gnewline") {
                     frames.last?.kernelTextBreak = true
                 }
-                if t.symbol == .control("["), !m.body.isEmpty { frames.last?.displayDelimiterSite = t.point }
+                if t.symbol == .control("["), !m.body.isEmpty {
+                    // Keep the call site even for a replacement. Only the
+                    // unmodified kernel front end and its protected body
+                    // imply the invisible .6\linewidth prefix.
+                    let kernel = try hasKernelMeaning(t, named: "[") &&
+                        hasKernelMeaning(controlToken("[ "), named: "[ ")
+                    frames.last?.displayDelimiterSite = t.point
+                    frames.last?.kernelDisplayPrefix = kernel
+                }
                 return true
             case .undefined:
                 try recover(fail("Undefined control sequence " + t.symbol.notation))
