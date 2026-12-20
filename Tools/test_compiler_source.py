@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from compiler_source import MANIFEST, source_archive
+from compiler_source import MANIFEST, manifest_files, source_archive
 
 
 class CompilerSourceTests(unittest.TestCase):
@@ -32,6 +32,18 @@ class CompilerSourceTests(unittest.TestCase):
             with ZipFile(BytesIO(first)) as archive:
                 self.assertEqual(archive.namelist(), ["Baren/Sources/Main.swift", "Baren/" + MANIFEST])
                 self.assertEqual(archive.read("Baren/Sources/Main.swift"), b"// Public source\n")
+
+    def test_subset_checks_listed_bytes_without_collecting_local_files(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.make_project(root)
+            (root / "Sources/local.swift").write_text("Local source")
+            selected = lambda name: name.startswith("Sources/")
+            self.assertEqual([name for name, _, _ in manifest_files(root, include=selected)],
+                             ["Sources/Main.swift"])
+            (root / "Sources/Main.swift").write_text("Changed source")
+            with self.assertRaisesRegex(ValueError, "Public source changed"):
+                manifest_files(root, include=selected)
 
     def test_changed_bytes_and_symbolic_links_are_rejected(self):
         with TemporaryDirectory() as temporary:

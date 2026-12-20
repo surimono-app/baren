@@ -34,7 +34,8 @@ def source_path(root: Path, name: str) -> Path:
     return current
 
 
-def manifest_files(root: Path):
+def manifest_files(root: Path, *, include=None):
+    """Verify every selected entry, even for builds that omit the source ZIP."""
     raw = source_path(root, MANIFEST).read_bytes()
     value = json.loads(raw)
     if value.get("schema") != 1 or not isinstance(value.get("files"), list):
@@ -44,6 +45,8 @@ def manifest_files(root: Path):
         raise ValueError("The source manifest must contain sorted unique paths")
     files = []
     for row in value["files"]:
+        if include is not None and not include(row["path"]):
+            continue
         path = source_path(root, row["path"])
         data = path.read_bytes()
         if len(data) != row["bytes"] or hashlib.sha256(data).hexdigest() != row["sha256"]:
@@ -51,7 +54,8 @@ def manifest_files(root: Path):
         if row["mode"] not in ("100644", "100755"):
             raise ValueError("Unsupported source file mode: " + row["path"])
         files.append((row["path"], data, row["mode"]))
-    files.append((MANIFEST, raw, "100644"))
+    if include is None or include(MANIFEST):
+        files.append((MANIFEST, raw, "100644"))
     return sorted(files)
 
 
