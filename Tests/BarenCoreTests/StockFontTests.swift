@@ -59,6 +59,21 @@ final class StockFontTests: XCTestCase {
         XCTAssertEqual(glyphs.map(\.texFont), ["cmr10","cmbx10","cmr12","cmr10"])
     }
 
+    func testBuiltInHeadingUsesPhysicalOT1SizeAndRestoresBody() throws {
+        // LaTeX's OT1/cmr and OT1/cmbx declarations select 12pt for
+        // a 13pt request. The bundled profile can use 13pt directly.
+        for (prefix, headingFont, bodyFont) in [("", "cmr12", "cmr10"), (#"\bfseries"#, "cmbx12", "cmbx10")] {
+            let page = try compile(prefix + #"\section{X}Y"#)
+            let runs = page.runs.filter { $0.text == "X" || $0.text == "Y" }
+            XCTAssertEqual(runs.map(\.role), ["heading", "body"])
+            XCTAssertEqual(runs.map(\.texFont), [headingFont, bodyFont])
+            XCTAssertEqual(runs.map(\.sizeSP), [12 * 65536, 10 * 65536])
+        }
+        let page = try compile(#"\section{X}Y"#, profile: .bundled)
+        let runs = page.runs.filter { $0.text == "X" || $0.text == "Y" }
+        XCTAssertEqual(runs.map(\.sizeSP), [13 * 65536, 10 * 65536])
+    }
+
     func testSharedFontProfileRemainsAvailable() throws {
         let page = try compile("office", profile:.bundled)
         XCTAssertNil(page.runs.first?.texFont)

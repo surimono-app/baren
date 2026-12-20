@@ -108,6 +108,15 @@ struct LayoutTextMetrics: Sendable {
         return try ScaledTextFace(metrics(for: font, at: size), size: size, font: font)
     }
 
+    // Built-in styling requests a family at a nominal size. Like a
+    // family change, resolve that request through the OT1 declarations.
+    // Sizes already chosen by NFSS stay on the exact selection path.
+    mutating func selectFamily(_ family: BarenFontFace, at requested: Int64) throws {
+        let size = profile == .computerModern && !family.hasDeclaredSize
+            ? StockTextFace.canonicalSize(requested) : requested
+        try selectSize(size, font: family)
+    }
+
     mutating func selectSize(_ size: Int64, font: BarenFontFace? = nil) throws {
         guard size > 0, size < 1 << 27 else {
             throw BarenError("Font size outside the bundled TFM range")
