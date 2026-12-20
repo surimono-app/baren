@@ -9,6 +9,7 @@ import Foundation
 enum ProjectInputs {
     case memory([String: TeXInputFile])
     case portable(files: [String: TeXInputFile], origins: [String: String], distributionFiles: Set<String>, fileTimes: [String: BarenFileTime] = [:], stockMetrics: [String: TeXInputFile] = [:])
+    case host(HostInputs)
     indirect case recording(ProjectInputs, InputDependencies)
     #if !os(WASI)
     case directory(URL)
@@ -61,6 +62,7 @@ enum ProjectInputs {
         case let .recording(base, dependencies):
             try base.checkPathSpelling(path)
             dependencies.recordSpelling(path)
+        case .host(let inputs): try inputs.checkSpelling(path)
         case let .memory(files), let .portable(files, _, _, _, _):
             try Self.checkPathSpelling(path, in: files)
         #if !os(WASI)
@@ -165,6 +167,8 @@ enum ProjectInputs {
                 dependencies.invalidate()
                 throw error
             }
+        case .host(let inputs):
+            return try inputs.read(relative, projectOnly: projectOnly)
         case .memory(let files):
             guard let file = files[relative] else { return nil }
             return ResolvedInput(path: relative, file: file, origin: relative)
@@ -201,7 +205,7 @@ enum ProjectInputs {
                 dependencies.invalidate()
                 throw error
             }
-        case .memory: return nil
+        case .memory, .host: return nil
         case let .portable(_, _, _, _, metrics): metric = metrics[name]
         #if !os(WASI)
         case .directory: return nil
