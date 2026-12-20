@@ -313,8 +313,14 @@
       const link = links?.[linkIndex++];
       const {nameHex, uri, color, borderWidth, highlight} = item || {};
       const {leftBP, bottomBP, rightBP, topBP} = link || {};
+      const unresolved = link?.unresolved;
+      if (unresolved !== undefined &&
+          (!packageUsed || unresolved !== true || uri !== undefined || pending.has(nameHex))) {
+        throw new Error("Invalid unresolved hdvips link");
+      }
       const target = uri === undefined
-        ? rawName(nameHex) && nameHex && !nameHex.match(/../g).includes("00") && pending.get(nameHex)
+        ? rawName(nameHex) && nameHex && !nameHex.match(/../g).includes("00") &&
+          (unresolved ? {} : pending.get(nameHex))
         : nameHex === "" && driverURI(uri) && {};
       if (!target || uri !== link?.uri ||
           !Array.isArray(color) || color.length !== 3 || color.some(n => !Number.isFinite(n) || n < 0 || n > 1) ||
@@ -322,7 +328,7 @@
           !["N", "I", "P", "O"].includes(highlight) || link?.nameHex !== nameHex || link?.page !== page ||
           ![leftBP, bottomBP, rightBP, topBP].every(x => Number.isFinite(x) && Math.abs(x) <= 4000000) ||
           leftBP >= rightBP || bottomBP >= topBP) throw new Error("Invalid hdvips link");
-      return {id:target.id, page:target.expected, data:{nameHex, uri, color, borderWidth, highlight,
+      return {id:target.id, page:target.expected, data:{nameHex, uri, unresolved, color, borderWidth, highlight,
         rectBP:[leftBP, bottomBP, rightBP, topBP]}};
     }
     function consume(r, page) {
@@ -527,11 +533,14 @@
         const factor = PT_PER_IN / 72;
         const href = data.uri ?? "#" + id;
         const label = data.uri ?? "Go to page " + page;
-        const a = make("a", {href, "aria-label":label, "data-baren-hdvips-link":JSON.stringify(data)});
-        a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
+        const attrs = data.unresolved
+          ? {"aria-disabled":"true", "aria-label":"Unresolved named destination"}
+          : {href, "aria-label":label};
+        const a = make("a", {...attrs, "data-baren-hdvips-link":JSON.stringify(data)});
+        if (!data.unresolved) a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
         const stroke = data.borderWidth ? "rgb(" + data.color.map(x => Math.round(x * 255)).join(",") + ")" : "none";
         a.append(make("rect", {x:x0*factor, y:h-y1*factor, width:(x1-x0)*factor, height:(y1-y0)*factor,
-          fill:"transparent", "pointer-events":"all", stroke, "stroke-width":data.borderWidth*factor,
+          fill:"transparent", "pointer-events":data.unresolved ? "none" : "all", stroke, "stroke-width":data.borderWidth*factor,
           class:"baren-hdvips-hit"}));
         svg.append(a);
       }

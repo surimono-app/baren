@@ -248,6 +248,8 @@
           if (aux.status === "cycle" || aux.status === "passLimit") refs += "Reference values have not converged. ";
           if (aux.unresolved.length) refs += "Unresolved references: "+aux.unresolved.join(", ")+". ";
         }
+        const missing = s.doc.dviHyperrefLinks?.filter(link => link.unresolved).length;
+        if (missing) refs += " " + missing + " link(s) have no named destination.";
         report(s.name+" compiled "+s.doc.pages.length+" pages in "+ms+" ms."+refs+(rev===s.revision?"":" The source changed during compilation."));
       } catch (error) {
         if (active !== job || currentMode !== mode) return;

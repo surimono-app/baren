@@ -172,6 +172,9 @@ public struct DVIHyperrefLink: Codable, Equatable, Sendable {
     public let uri: String?
     public let page: Int
     public let leftBP, bottomBP, rightBP, topBP: Double
+    /// A literal named annotation emitted by hyperref without a matching
+    /// shipped destination. It has no interactive target in the preview.
+    public internal(set) var unresolved: Bool? = nil
 
     init(_ annotation: HDvipsAnnotation, state: HyperrefPositionState,
          geometry: Dvips600PageGeometry, page: Int) throws {

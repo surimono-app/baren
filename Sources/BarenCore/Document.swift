@@ -198,7 +198,7 @@ public struct PageDocument: Codable, Sendable {
     public let producer: String
     public let pages: [BarenPage]
     public let inputs: [String]
-    public let messages: [String]
+    public internal(set) var messages: [String]
     /// Supported PostScript dependencies emitted once on the first DVI page.
     /// HTML rendering uses Baren's corresponding native drawing operations.
     public internal(set) var dviHeaderFiles: [String]? = nil

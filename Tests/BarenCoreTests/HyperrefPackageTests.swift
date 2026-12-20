@@ -57,6 +57,26 @@ final class HyperrefPackageTests: XCTestCase {
                                         fontProfile: .computerModern, engineProfile: profile, readerLayout: layout).document
     }
 
+    func testPackagePreservesDanglingNamedAnnotationsWithAnExplicitWarning() throws {
+        let body = #"""
+        \def\link#1{\special{ps:SDict begin H.S end}X\special{ps:SDict begin H.R end}%
+        \special{ps:SDict begin [/Color [1 0 0]/H /I/Border [0 0 0]BorderArrayPatch/Subtype /Link/Dest (#1) cvn H.B /ANN pdfmark end}}
+        \noindent\link{a}\link{b}\link{a}\newpage\noindent\point{b}B
+        """#
+        var doc = try compile(body: body)
+        let links = try XCTUnwrap(doc.dviHyperrefLinks)
+        XCTAssertEqual(links.map(\.unresolved), [true, nil, true])
+        XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.nameHex), ["62"])
+        XCTAssertTrue(doc.messages.contains { $0.contains("2 link(s) reference 1 missing destination(s)") })
+        let data = try doc.classicDVI()
+        XCTAssertNotNil(data.range(of: Data(#"/Dest (\141) cvn H.B /ANN pdfmark"#.utf8)))
+        doc.dviHyperrefLinks?[0].unresolved = nil
+        XCTAssertThrowsError(try doc.classicDVI())
+        let resolved = try compile(body: body + #"\point{a}"#)
+        XCTAssertTrue(try XCTUnwrap(resolved.dviHyperrefLinks).allSatisfy { $0.unresolved == nil })
+        XCTAssertFalse(resolved.messages.contains { $0.contains("missing destination") })
+    }
+
     func testOnlyEnabledPhysicalPageAnchorsReserveANameBeforeTheNextImage() throws {
         let png = try XCTUnwrap(Data(base64Encoded:
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC"))

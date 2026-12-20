@@ -57,7 +57,11 @@ const result = pages.map((page,index) => {
         if (a.hasAttribute('data-baren-hdvips-link')) {
             const data = JSON.parse(a.getAttribute('data-baren-hdvips-link'));
             const target = href.startsWith('#') && document.getElementById(href.slice(1));
-            if (data && 'uri' in data) {
+            if (data && data.unresolved === true) {
+                if (href || 'uri' in data || a.getAttribute('aria-disabled') !== 'true') {
+                    throw Error('Invalid unresolved hdvips link');
+                }
+            } else if (data && 'uri' in data) {
                 if (data.nameHex !== '' || data.uri !== href) throw Error('Invalid hdvips URI target');
             } else if (!target || !data || target.getAttribute('data-baren-dest-hex') !== data.nameHex) {
                 throw Error('Invalid hdvips fragment target');
@@ -998,13 +1002,17 @@ def install_driver_link(writer, index, data, names):
 
     error = 'Invalid hdvips link annotation'
     fields = {'nameHex', 'rectBP', 'color', 'borderWidth', 'highlight'}
-    if not isinstance(data, dict) or set(data) not in (fields, fields | {'uri'}):
+    if not isinstance(data, dict) or set(data) not in (fields, fields | {'uri'}, fields | {'unresolved'}):
         raise ValueError(error)
     name, rect, color = data['nameHex'], data['rectBP'], data['color']
+    unresolved = 'unresolved' in data
+    if unresolved and data['unresolved'] is not True:
+        raise ValueError(error)
     if 'uri' in data:
         if name != '' or not valid_driver_uri(data['uri']):
             raise ValueError(error)
-    elif not isinstance(name, str) or not name or name not in names or b'\0' in bytes.fromhex(name):
+    elif (not isinstance(name, str) or not re.fullmatch(r'(?:[0-9a-f]{2}){1,1024}', name)
+          or (name in names) == unresolved or b'\0' in bytes.fromhex(name)):
         raise ValueError(error)
     width, highlight = data['borderWidth'], data['highlight']
     if (not isinstance(rect, list) or len(rect) != 4
@@ -1015,8 +1023,17 @@ def install_driver_link(writer, index, data, names):
             or type(width) not in (int, float) or not 0 <= width <= 32
             or highlight not in ('N', 'I', 'P', 'O')):
         raise ValueError(error)
-    annotation = (Link(rect=tuple(rect), url=data['uri']) if 'uri' in data
-                  else Link(rect=tuple(rect), target_page_index=names[name]))
+    if unresolved:
+        # A named /Dest may be absent from the name tree. Do not create
+        # a page reference or URI to stand in for the missing target.
+        from pypdf.generic import DictionaryObject, RectangleObject
+        annotation = DictionaryObject({
+            NameObject('/Type'): NameObject('/Annot'), NameObject('/Subtype'): NameObject('/Link'),
+            NameObject('/Rect'): RectangleObject(tuple(rect)),
+        })
+    else:
+        annotation = (Link(rect=tuple(rect), url=data['uri']) if 'uri' in data
+                      else Link(rect=tuple(rect), target_page_index=names[name]))
     written = writer.add_annotation(page_number=index, annotation=annotation)
     if 'uri' not in data:
         written[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(name))
@@ -1277,8 +1294,11 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
                 continue
             if 'hdvipsLink' in link:
                 payload = link['hdvipsLink']
-                valid_target = (payload['uri'] == href if isinstance(payload, dict) and 'uri' in payload
-                                else isinstance(href, str) and re.fullmatch(r'#baren-hdvips-[1-9][0-9]*', href))
+                if isinstance(payload, dict) and payload.get('unresolved') is True:
+                    valid_target = href == '' and 'uri' not in payload
+                else:
+                    valid_target = (payload['uri'] == href if isinstance(payload, dict) and 'uri' in payload
+                                    else isinstance(href, str) and re.fullmatch(r'#baren-hdvips-[1-9][0-9]*', href))
                 if not valid_target or driver_links >= 65535:
                     raise ValueError('Invalid hdvips link target')
                 install_driver_link(writer, index, link['hdvipsLink'], driver_names)

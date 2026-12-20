@@ -148,6 +148,8 @@ For classic DVI, use `--font-profile computer-modern --emit dvi` with `--latex-e
 baren build main.tex --texmf /path/to/texmf --latex-engine uplatex --font-profile computer-modern --emit dvi -o output
 ```
 
+For the checked hyperref dvips package route, an annotation can reference a name absent from the shipped pages. Baren reports this in the compilation messages and sets `unresolved: true` on the corresponding link. The preview disables that hit area. Classic DVI and printed PDF keep the literal destination name and rectangle without inventing a page. Standalone specials and outline entries still require a shipped destination.
+
 Generated Classic DVI PDF links and named destinations follow the same `dvips` offset and magnification as the painted page. The [physical print check](Tools/verify_dvips_navigation.py) measures both axes and link rectangles with `dvips` and Ghostscript, including default stock. Other PostScript drivers and arbitrary input PostScript do not gain support.
 
 Horizontal pLaTeX uses JIS codes and upLaTeX uses Unicode for the supported Japanese faces. The DVI file references the original JFMs and virtual fonts. Its viewer or driver needs matching font files and maps. Vertical writing, transformed or directly linked Japanese runs, and unverified character packets produce diagnostics.

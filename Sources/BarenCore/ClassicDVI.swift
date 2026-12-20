@@ -34,6 +34,10 @@ extension PageDocument {
         _ = try writer.encode(self)
         dviHyperrefDestinations = writer.hyperref?.destinations
         dviHyperrefLinks = writer.hyperref?.links
+        if let missing = dviHyperrefLinks?.filter({ $0.unresolved == true }), let first = missing.first {
+            let count = Set(missing.map(\.nameHex)).count
+            messages.append("hdvips warning: \(missing.count) link(s) reference \(count) missing destination(s). First target (hex): \(first.nameHex)")
+        }
     }
 }
 
