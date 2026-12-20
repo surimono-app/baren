@@ -14,6 +14,18 @@ import Glibc
 import Musl
 #endif
 
+enum CompileOperation: String, Decodable {
+    case compileProject, classicDVI, inspectExpansion
+
+    init(from decoder: Decoder) throws {
+        let input = try decoder.singleValueContainer()
+        guard let name = try? input.decode(String.self), let operation = Self(rawValue: name) else {
+            throw BarenError("Unsupported Baren operation. Use compileProject, classicDVI or inspectExpansion.")
+        }
+        self = operation
+    }
+}
+
 struct CompileRequest: Decodable {
     let entry: String
     let files: [String: String]
@@ -23,7 +35,7 @@ struct CompileRequest: Decodable {
     var distributionFiles: [String]?
     var stockTimesMetric: Data?
     var stockT1Metrics: [String: Data]?
-    var operation: String?
+    var operation: CompileOperation?
     var inspectionReplies: [String]?
     var maxPasses: Int?
     var timeoutMilliseconds: Int?
@@ -49,11 +61,20 @@ enum Request: Decodable {
     case compile(CompileRequest)
     case replayStop(StoppedProject)
 
-    private enum Key: String, CodingKey { case replayStop }
+    private enum Key: String, CodingKey { case protocolVersion, operation, replayStop }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
+        // Requests predating the version field use the original protocol.
+        // A future protocol, even on a diagnostic request, is not version 1.
+        if container.contains(.protocolVersion),
+           (try? container.decode(Int.self, forKey: .protocolVersion)) != 1 {
+            throw BarenError("Unsupported Baren request protocol version. Expected 1.")
+        }
         if container.contains(.replayStop) {
+            guard !container.contains(.operation) else {
+                throw BarenError("Diagnostic replay cannot specify a compilation operation.")
+            }
             self = .replayStop(try container.decode(StoppedProject.self, forKey: .replayStop))
         } else {
             self = .compile(try CompileRequest(from: decoder))
@@ -91,7 +112,11 @@ func compile() -> CompileResponse {
             request = job
         }
         let profile = try BarenEngineProfile.resolve(latexEngine: request.latexEngine, engineProfile: request.engineProfile)
-        if request.operation == "inspectExpansion" {
+        let emitDVI: Bool
+        switch request.operation ?? .compileProject {
+        case .compileProject: emitDVI = false
+        case .classicDVI: emitDVI = true
+        case .inspectExpansion:
             let answers = request.inspectionReplies ?? []
             var cursor = 0
             func readReply() -> String? {
@@ -110,7 +135,6 @@ func compile() -> CompileResponse {
             }
             return CompileResponse(ok: true, inspection: report)
         }
-        let emitDVI = request.operation == "classicDVI"
         if emitDVI { try profile.validateClassicDVIOutput(fontProfile: request.fontProfile ?? .bundled) }
         return try Baren.withTimeLimit(milliseconds: request.timeoutMilliseconds) {
             let compiled = try Baren.compileProject(entry: request.entry, files: request.files, byteFiles: request.byteFiles ?? [:], origins: request.origins ?? [:], distributionFiles: request.distributionFiles ?? [], fileTimes: request.fileTimes ?? [:], stockTimesMetric: request.stockTimesMetric, stockT1Metrics: request.stockT1Metrics ?? [:], maxPasses: request.maxPasses ?? 5, fontProfile: request.fontProfile ?? .bundled, engineProfile: profile, readerLayout: request.readerLayout, generateBibliography: request.generateBibliography ?? false, generateIndex: request.generateIndex ?? false, indexStyle: request.indexStyle)

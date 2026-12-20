@@ -122,6 +122,22 @@
   class WASIExit extends Error {
     constructor(code) { super("WASI exit " + code); this.code = code; }
   }
+  // Check the requested operation before a helper adds its own selector.
+  // Older modules may otherwise silently return a regular compilation.
+  function checkRequest(project, operation) {
+    if (project?.protocolVersion !== undefined && project.protocolVersion !== 1) {
+      throw new Error("Unsupported Baren request protocol version. Expected 1.");
+    }
+    // JSON.stringify omits an undefined property but preserves null.
+    const replay = project != null && Object.hasOwn(project, "replayStop") && project.replayStop !== undefined;
+    if (replay && (project.operation !== undefined || operation !== "compileProject")) {
+      throw new Error("Diagnostic replay cannot specify a compilation operation.");
+    }
+    if (project?.operation != null && project.operation !== operation) {
+      throw new Error("Unsupported Baren operation for " + operation + ".");
+    }
+    return replay;
+  }
   async function executeRequest(module, project, options = {}) {
     const host = createHost(JSON.stringify(project), options);
     const instance = await WebAssembly.instantiate(module, {wasi_snapshot_preview1:host.calls});
@@ -144,11 +160,19 @@
     return result;
   }
   async function compileProject(module, project, options) {
+    const replay = checkRequest(project, "compileProject");
     const result = await executeRequest(module, project, options);
+    // A stopped job only reports a diagnostic. An older module might
+    // ignore the envelope and compile other fields on the same object.
+    if (replay) throw new Error("Diagnostic replay cannot return a successful compilation.");
     if (!result.document) throw new Error("The WASM typesetting result does not contain page information.");
+    if (result.document.version !== 1 || result.document.units !== "sp" || !Array.isArray(result.document.pages)) {
+      throw new Error("Unsupported Baren page document: expected version 1 and units sp");
+    }
     return result;
   }
   async function classicDVI(module, project, options) {
+    checkRequest(project, "classicDVI");
     const result = await executeRequest(module, {...project, operation: "classicDVI"}, options);
     // An older module may ignore the operation and return the usual JSON.
     if (typeof result.dvi !== "string" || !result.dvi.length) {
@@ -160,6 +184,7 @@
     return output;
   }
   async function inspectExpansion(module, project, replies = [], options) {
+    checkRequest(project, "inspectExpansion");
     if (!Array.isArray(replies) || !replies.every(line => typeof line === "string")) {
       throw new Error("Diagnostic replies must be an array of strings.");
     }

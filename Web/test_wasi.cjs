@@ -87,6 +87,130 @@ function projectWithText(text) {
   return {entry:'main.tex', files:{'main.tex':'A\\end','chapter.tex':text}};
 }
 
+test('Studio imports current and legacy projects without downgrading another operation', async () => {
+  const read = projectImporter();
+  const p = projectWithText('A');
+  await read(p);
+  await read({...p, operation:null});
+  await read({...p, protocolVersion:1, operation:'compileProject'});
+  for (const protocolVersion of [0, 2, '1', null, true]) {
+    await assert.rejects(read({...p, protocolVersion}), /protocol version/);
+    await assert.rejects(BarenWASI.compileProject(null, {...p, protocolVersion}), /protocol version/);
+  }
+  for (const operation of ['classicDVI', 'inspectExpansion', 'future', '']) {
+    await assert.rejects(read({...p, operation}), /not an editable/);
+  }
+  await assert.rejects(read({...p, replayStop:{}}), /Diagnostic replay/);
+  for (const method of ['compileProject','classicDVI','inspectExpansion']) {
+    const request = selector => BarenWASI[method](null,{...p,operation:selector});
+    for (const invalid of ['future','',0,false,{},[],method==='classicDVI'?'inspectExpansion':'classicDVI']) {
+      await assert.rejects(request(invalid),/Unsupported Baren operation/);
+    }
+    await assert.rejects(BarenWASI[method](null,{...p,replayStop:{},operation:method}),/Diagnostic replay/);
+    await assert.rejects(BarenWASI[method](null,{...p,protocolVersion:2}),/protocol version/);
+  }
+});
+
+test('versioned host helpers accept their own selectors with an omitted replay', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const p = {entry:'main.tex', files:{'main.tex':'\\hbox{ABC}\\end'},
+             fontProfile:'computer-modern', latexEngine:'latex', protocolVersion:1, replayStop:undefined};
+  const compiled = await BarenWASI.compileProject(module,{...p,operation:'compileProject'});
+  assert.equal(compiled.document.pages.length,1);
+  const dvi = await BarenWASI.classicDVI(module,{...p,operation:'classicDVI'});
+  assert.deepEqual([...dvi.subarray(0,2)],[247,2]);
+  const report = await BarenWASI.inspectExpansion(module,{...p,operation:'inspectExpansion'});
+  assert.ok(report);
+  await assert.rejects(BarenWASI.classicDVI(module,{...p,replayStop:null}),/Diagnostic replay/);
+});
+
+test('raw WASI request dispatch refuses unsupported operations before compiling', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const p = projectWithText('A');
+  async function raw(input) {
+    const host = BarenWASI.createHost(JSON.stringify(input));
+    const exit = new Error('WASI normal exit');
+    const calls = {...host.calls, proc_exit(code) { assert.equal(code,0); throw exit; }};
+    const w = await WebAssembly.instantiate(module,{wasi_snapshot_preview1:calls});
+    host.attach(w.exports.memory);
+    try { w.exports._start(); } catch (err) { if (err !== exit) throw err; }
+    const result = JSON.parse(host.readOutput(1));
+    if (process.env.BAREN_NATIVE_WASM) {
+      const native = require('node:child_process').spawnSync(process.env.BAREN_NATIVE_WASM, [],
+        {input:JSON.stringify(input),encoding:'utf8'});
+      assert.equal(native.status,0,native.stderr);
+      assert.deepEqual(result,JSON.parse(native.stdout));
+    }
+    return result;
+  }
+  const first = await raw(p);
+  assert.equal(first.ok,true);
+  assert.equal(first.document.version,1);
+  assert.equal(first.document.units,'sp');
+  assert.deepEqual(await raw({...p,operation:'compileProject',protocolVersion:1}),first);
+  assert.deepEqual(await raw({...p,operation:null}),first);
+  assert.deepEqual(await raw({...p,protocolVersion:1,extraField:true}),first);
+  const dvi = await raw({protocolVersion:1,entry:'main.tex',files:{'main.tex':'\\hbox{ABC}\\end'},
+                         fontProfile:'computer-modern',latexEngine:'latex',operation:'classicDVI'});
+  assert.equal(dvi.ok,true);
+  assert.deepEqual([...Buffer.from(dvi.dvi,'base64').subarray(0,2)],[247,2]);
+  assert.equal(dvi.document,undefined);
+  const expansion = await raw({...p,protocolVersion:1,operation:'inspectExpansion'});
+  assert.equal(expansion.ok,true);
+  assert.ok(expansion.inspection);
+  assert.equal(expansion.document,undefined);
+  const project = {entry:'main.tex',files:{'main.tex':'\\missingControl'},origins:{'main.tex':'main.tex'}};
+  const stop = await raw({protocolVersion:1,replayStop:{project,found:['main.tex'],missing:[]}});
+  assert.equal(stop.ok,false);
+  assert.match(stop.error,/Unsupported control sequence \\missingControl/);
+  assert.equal(stop.document,undefined);
+  for(const [fields,expected] of [
+    [{operation:'compileProjcet'},/Unsupported Baren operation/],
+    [{operation:''},/Unsupported Baren operation/],
+    [{operation:false},/Unsupported Baren operation/],
+    [{operation:null,replayStop:{}},/Diagnostic replay/],
+    [{protocolVersion:2,replayStop:{}},/protocol version/],
+    [{operation:'classicDVI',replayStop:{}},/Diagnostic replay/],
+    ...[0,2,null,'1',true].map(protocolVersion=>[{protocolVersion},/protocol version/])
+  ]) {
+    const result = await raw({...p,...fields});
+    assert.equal(result.ok,false);
+    assert.match(result.error,expected);
+    assert.deepEqual(Object.keys(result).sort(),['error','ok']);
+  }
+});
+
+test('compileProject rejects unknown PageDocument headers from a module', async () => {
+  // A minimal command host stub writes one envelope using the actual WASI
+  // fd_write path. Validation must run even for an otherwise successful reply.
+  const vm = require('node:vm');
+  const wasm = {
+    Memory:WebAssembly.Memory,
+    async instantiate(document, {wasi_snapshot_preview1:imports}) {
+      const memory = new WebAssembly.Memory({initial:1});
+      return {exports:{memory, _start() {
+        const view = new DataView(memory.buffer);
+        const data = new TextEncoder().encode(JSON.stringify({ok:true,document}));
+        new Uint8Array(memory.buffer).set(data,32);
+        view.setUint32(0,32,true);
+        view.setUint32(4,data.length,true);
+        assert.equal(imports.fd_write(1,0,1,16),0);
+        assert.equal(view.getUint32(16,true),data.length);
+      }}};
+    }
+  };
+  const context = {TextEncoder,TextDecoder,WebAssembly:wasm};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'wasi-host.js'),'utf8'),context);
+  const compile = document => context.BarenWASI.compileProject(document,projectWithText('A'));
+  const v1 = {version:1,units:'sp',pages:[]};
+  await assert.rejects(context.BarenWASI.compileProject(v1,{...projectWithText('A'),replayStop:{}}),
+                       /Diagnostic replay cannot return/);
+  assert.equal((await compile({...v1,additionalField:true})).document.additionalField,true);
+  for (const fields of [{version:2},{version:'1'},{units:'pt'},{units:null},{pages:{}}]) {
+    await assert.rejects(compile({...v1,...fields}),/Unsupported Baren page document/);
+  }
+});
+
 function textBoundaries() {
   const japanese = '文'.repeat(349525);
   return [[japanese,true], [japanese+'a',true], [japanese+'文',false], ['文'.repeat(400000),false],

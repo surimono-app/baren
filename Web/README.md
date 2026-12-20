@@ -29,6 +29,37 @@ The compiler counts repeated PNG metadata queries and image scans separately, up
 
 Open a project JSON with **Open project**. The entry file comes first in the source panel. Up to six files have individual buttons. Larger projects use a single **Project file** menu so package files leave room for the source. Switching files retains edits. Sources stored as original bytes stay read-only.
 
+## WASI request compatibility
+
+The command accepts one UTF-8 JSON object on standard input. Existing projects
+without a protocol version use version 1. An explicit `protocolVersion` must
+be the number `1`. The request protocol is separate from the page format
+and the version of the Swift package.
+
+| Request | Selector | Successful payload |
+| --- | --- | --- |
+| Typeset | omit `operation`, use `null`, or use `"compileProject"` | `document` and `auxiliary` |
+| Write classic DVI | `"classicDVI"` | `dvi` (base64) |
+| Inspect expansion | `"inspectExpansion"` | `inspection` |
+| Replay a stop | provide `replayStop` and omit `operation` | diagnostic only |
+
+For example, `{"protocolVersion":1,"entry":"a.tex","files":{"a.tex":"A\\end"}}`
+requests ordinary typesetting. Check `ok` on the response before reading any
+payload. A normal diagnostic has `ok: false` and an `error` string. A successful
+WASI process exit alone does not imply a successful compilation.
+
+Older builds could treat an unknown operation as ordinary typesetting.
+Version 1 readers reject unknown operations and unsupported protocol versions.
+Use one selector or omit it and call the corresponding JavaScript helper.
+The helpers reject mismatched selectors before launching the module.
+Studio imports editable typesetting projects only. Keep other operations in
+their original request files and run them through the command or the host API.
+
+The JavaScript host checks that a regular response contains a version 1 page
+document with units `sp` and a pages array. Readers can ignore additive metadata.
+Check any new feature that changes interpretation before using it. A new request
+version or page format requires a compatible reader.
+
 ## Optional local reference compiler
 
 The editor probes a reference service only when opened on a loopback HTTP host. `Tools/serve_playground.py --help` describes how to select the generated HTML and explicitly enable local TeX reference compilation. This mode sends the manuscript to the local TeX process and requires TeX Live. Browser-only Swift compilation does not require a server or TeX installation.
