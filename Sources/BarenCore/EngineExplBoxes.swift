@@ -2,6 +2,14 @@
 // Originals: l3box, l3prg and l3skip in l3kernel 2025-01-18.
 // See Notices/LaTeX-command-format.md.
 extension EngineJob {
+    static let explBoxMovementDefinitions = #"""
+    \ExplSyntaxOn
+    \let\__box_dim_eval:w\dimexpr
+    \long\def\__box_dim_eval:n#1{\__box_dim_eval:w#1\scan_stop:}
+    \protected\long\def\box_move_up:nn#1#2{\tex_raise:D\__box_dim_eval:n{#1}#2}
+    \ExplSyntaxOff
+    """#
+
     static let explBoxDefinitions = #"""
     \ExplSyntaxOn
     % Fixed e-TeX registers from the reference format. Do not allocate them

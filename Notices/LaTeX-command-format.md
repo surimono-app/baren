@@ -149,7 +149,7 @@ The output-route selection and dependency-date checks in `EngineExplSyntax.swift
 
 `EngineExplTokenLookahead.swift` adapts token constants, category setters, primitive aliases and single-token lookahead, removal and classification from `l3token.dtx` and `l3names.dtx`. The adaptations remain under LPPL 1.3c or later.
 
-`EngineExplBoxes.swift` adapts the box registers, primitive aliases, inspection, copying, use, unpacking, clearing, construction and horizontal overlaps from `l3box.dtx`, the conditional definitions from `l3prg.dtx`, and the zero dimension from `l3skip.dtx`. These definitions retain LPPL 1.3c or later.
+`EngineExplBoxes.swift` adapts the box registers, primitive aliases, inspection, copying, use, unpacking, clearing, construction, dimension evaluation, upward movement and horizontal overlaps from `l3box.dtx`, the conditional definitions from `l3prg.dtx`, and the zero dimension from `l3skip.dtx`. These definitions retain LPPL 1.3c or later.
 
 `EngineExplVariables.swift` supplies the named constructor variants from `l3tl.dtx`, `l3str.dtx`, `l3clist.dtx`, `l3seq.dtx`, `l3prop.dtx`, `l3bool.dtx`, `l3int.dtx`, `l3skip.dtx`, and `l3box.dtx`. It also adapts global integer initialization, token-list creation or clearing, and named assignment from `l3int.dtx` and `l3tl.dtx`. The comma-list constructor retains the upstream token-list alias. These adaptations also retain LPPL 1.3c or later.
 
