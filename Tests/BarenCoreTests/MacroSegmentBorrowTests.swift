@@ -185,6 +185,37 @@ final class MacroSegmentBorrowTests: XCTestCase {
         }
     }
 
+    func testShortBodyBoundIncludesRepeatedParametersAndLiteralTails() throws {
+        for length in [14, 15, 16, 32] {
+            let engine = job()
+            let argument = Array(repeating: character("x"), count: length)
+            let tail = [character("y"), character("z")]
+            try engine.installMacroReplacement(parameter(1) + parameter(1) + tail, arguments: [argument])
+            let frame = try XCTUnwrap(engine.frames.last)
+            let expected = argument + argument + tail
+            XCTAssertEqual(frame.segmentedTokens != nil, expected.count >= 32)
+            XCTAssertEqual(engine.expansion.allocated, expected.count < 32 ? expected.count : 0)
+            same((0..<frame.tokenCount).map { frame.token(at: $0) }, expected)
+        }
+    }
+
+    func testForwardedFirstGroupCannotMutateANewerReadOfTheArgument() throws {
+        let engine = job()
+        let argument = Array(repeating: character("x"), count: 80)
+        engine.frames = [TeXFrame(braces(argument))]
+        let body = braces(parameter(1)) + braces(parameter(1) + [character("y")])
+        try engine.macroCall(TeXMacro(prefix: [], delimiters: [[]], body: body, optionalFirst: nil))
+        let frame = try XCTUnwrap(engine.frames.last)
+        XCTAssertNotNil(frame.segmentedTokens)
+        _ = try engine.raw()
+        var first = try engine.groupBody()
+        same(first, argument)
+        first[0] = character("z")
+        _ = try engine.raw()
+        same(try engine.groupBody(), argument + [character("y")])
+        same(frame.token(at: 1), argument[0])
+    }
+
     func testSmallAndFragmentedReplacementsKeepTheirRealAllocationCharge() throws {
         for count in [31, 32] {
             let engine = job()

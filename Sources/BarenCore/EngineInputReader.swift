@@ -192,8 +192,12 @@ extension EngineJob {
     }
 
     func take(_ what: String, ordinaryExecution: Bool = false) throws -> TeXToken {
-        guard let token = try raw(ordinaryExecution: ordinaryExecution) else { throw fail("Unexpected end of input while reading " + what) }
-        if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
+        try take(describing: { what }, ordinaryExecution: ordinaryExecution)
+    }
+
+    func take(describing what: () -> String, ordinaryExecution: Bool = false) throws -> TeXToken {
+        guard let token = try raw(ordinaryExecution: ordinaryExecution) else { throw fail("Unexpected end of input while reading " + what()) }
+        if token.symbol == .loaderBoundary { throw fail("Incomplete " + what() + " at loader boundary") }
         return token
     }
 
