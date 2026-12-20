@@ -1,0 +1,249 @@
+{
+  "kernels": {
+    "2024-11-01": {
+      "engine": [
+        "This is e-upTeX, Version 3.141592653-p4.1.1-u1.30-230214-2.6 (utf8.uptex) (TeX Live 2025/dev/Debian) (preloaded format=uplatex 2025.1.1)  1 JAN 2025 00:00",
+        "pLaTeX2e <2023-02-14u04>+1, based on",
+        "LaTeX2e <2024-11-01> patch level 2",
+        "L3 programming layer <2025-01-18>"
+      ],
+      "files": {
+        "etoolbox.sty": "23e5277f81dc963963081c91b1f674055914bd2ab1b479c522ed3e747fa9d10e",
+        "everyhook.sty": "fad8836cf5417512d394c1e641f2f23b06db23be1b139cfe1282afa5f04033b3",
+        "filehook-2020.sty": "2ef587c224f1643eb0c6ce662e725b91bcfe55e86d5f2405d799c13ad5d687bd",
+        "filehook.sty": "ace487ce68a394cc554f56a48f33c931c3079d50c714944cb7ba3643896a3722",
+        "l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
+        "lmodern.sty": "d2877369dcb4bfe7b1b6bba1a3d96c46e93366459c9b46576f1b221009bbe359",
+        "ot1lmr.fd": "51291fc1c1086c51d64f914ecc8051fe0dbe3f7601e89f2a5e18a5df5c6da1ea",
+        "svn-prov.sty": "6f0b39c7abf51d54b7f7f0f632ac0afa1d42ff649c82034796963f6c0d493621",
+        "ot1lmss.fd": "2303c5155c2c5ea74d876ece518f95cea0e8da0530af70c01069af483de8a718"
+      },
+      "metrics": {
+        "ujlreq-v.tfm": "a15a3ffdbb035e4a44b9ebed5b8f2644e7e625eac5b8f60b1c47af92eaa3f99e",
+        "ujlreq.tfm": "8dd0ac5878d14c60be95808a785345476ff9f594510b10d7d194bd41d880b4f0",
+        "cmr8.tfm": "4c5ae243ac0aa254e7ec7f0602cc2a4351e5011ff0cb6dc150a5f6de19585de6",
+        "cmr9.tfm": "2ffa73e8446c1d46c3509a0f65ff97d4d09de46f48e1ce578a1004498b67dba9",
+        "rm-lmr10.tfm": "50dc8240a67003c1ec5bcd55f703c87189aeab0d199c42b4dc3e141a02488998",
+        "rm-lmr9.tfm": "ef6f318763d0052fc82dde4d73071a894ab6dfaa06890800ddd9b4a65657c0df",
+        "rm-lmr12.tfm": "9d4e3d8e39a41b93d91f79c1c47d2297efb7b1af220b94860693c08361f227aa",
+        "ujlreqg-v.tfm": "a15a3ffdbb035e4a44b9ebed5b8f2644e7e625eac5b8f60b1c47af92eaa3f99e",
+        "ujlreqg.tfm": "8dd0ac5878d14c60be95808a785345476ff9f594510b10d7d194bd41d880b4f0",
+        "rm-lmss12.tfm": "f829132cdf5e2ae74f11cb1359979c02423d5f2619849dbdccc5577d3397d089",
+        "rm-lmssbx10.tfm": "dfacd56b3c239a9d558ae8a0fbb22dee92a8046f4ba5a5567633dfd70190656f",
+        "rm-lmss10.tfm": "fa1bbbfbd9c0cf29a03d63c4fd8c7f4b63f3fb35be2396ea16cfde00052f0c7c",
+        "rm-lmbx10.tfm": "2b9ed6698b37f0276ba76fd4f1bb60f4378eac10121ebc9913eddec542ecb0a4"
+      }
+    },
+    "2025-11-01": {
+      "engine": [
+        "This is e-upTeX, Version 3.141592653-p4.1.2-u2.02-251130-2.6 (utf8.uptex) (TeX Live 2026) (preloaded format=uplatex 2026.11.21)  1 JAN 2025 00:00",
+        "pLaTeX2e <2023-02-14u04>+1, based on",
+        "LaTeX2e <2025-11-01>",
+        "L3 programming layer <2026-01-19>"
+      ],
+      "files": {
+        "etoolbox.sty": "e48026fcea59b4906d1fd47bde658cb5caf0a7928c45a45ea563b18d5b40ebd4",
+        "everyhook.sty": "fad8836cf5417512d394c1e641f2f23b06db23be1b139cfe1282afa5f04033b3",
+        "filehook-2020.sty": "2ef587c224f1643eb0c6ce662e725b91bcfe55e86d5f2405d799c13ad5d687bd",
+        "filehook.sty": "ace487ce68a394cc554f56a48f33c931c3079d50c714944cb7ba3643896a3722",
+        "l3backend-dvips.def": "4ff5bd8c08d79f817d2b478cc95dc2c1b9eef550af8b0a831e2489fb6083a3d4",
+        "lmodern.sty": "d2877369dcb4bfe7b1b6bba1a3d96c46e93366459c9b46576f1b221009bbe359",
+        "ot1lmr.fd": "51291fc1c1086c51d64f914ecc8051fe0dbe3f7601e89f2a5e18a5df5c6da1ea",
+        "svn-prov.sty": "6f0b39c7abf51d54b7f7f0f632ac0afa1d42ff649c82034796963f6c0d493621",
+        "ot1lmss.fd": "2303c5155c2c5ea74d876ece518f95cea0e8da0530af70c01069af483de8a718"
+      },
+      "metrics": {
+        "ujlreq-v.tfm": "a15a3ffdbb035e4a44b9ebed5b8f2644e7e625eac5b8f60b1c47af92eaa3f99e",
+        "ujlreq.tfm": "8dd0ac5878d14c60be95808a785345476ff9f594510b10d7d194bd41d880b4f0",
+        "cmr8.tfm": "4c5ae243ac0aa254e7ec7f0602cc2a4351e5011ff0cb6dc150a5f6de19585de6",
+        "cmr9.tfm": "2ffa73e8446c1d46c3509a0f65ff97d4d09de46f48e1ce578a1004498b67dba9",
+        "rm-lmr10.tfm": "50dc8240a67003c1ec5bcd55f703c87189aeab0d199c42b4dc3e141a02488998",
+        "rm-lmr9.tfm": "ef6f318763d0052fc82dde4d73071a894ab6dfaa06890800ddd9b4a65657c0df",
+        "rm-lmr12.tfm": "9d4e3d8e39a41b93d91f79c1c47d2297efb7b1af220b94860693c08361f227aa",
+        "ujlreqg-v.tfm": "a15a3ffdbb035e4a44b9ebed5b8f2644e7e625eac5b8f60b1c47af92eaa3f99e",
+        "ujlreqg.tfm": "8dd0ac5878d14c60be95808a785345476ff9f594510b10d7d194bd41d880b4f0",
+        "rm-lmss12.tfm": "f829132cdf5e2ae74f11cb1359979c02423d5f2619849dbdccc5577d3397d089",
+        "rm-lmssbx10.tfm": "dfacd56b3c239a9d558ae8a0fbb22dee92a8046f4ba5a5567633dfd70190656f",
+        "rm-lmss10.tfm": "fa1bbbfbd9c0cf29a03d63c4fd8c7f4b63f3fb35be2396ea16cfde00052f0c7c",
+        "rm-lmbx10.tfm": "2b9ed6698b37f0276ba76fd4f1bb60f4378eac10121ebc9913eddec542ecb0a4"
+      }
+    }
+  },
+  "classes": {
+    "2024-10-04": {
+      "files": {
+        "jlreq-complements.sty": "67a1674f677b6b4a7db60fccedc2b5f321c7475d3e1a66ae6fff44ade7f9882d",
+        "jlreq-helpers.sty": "9f4f3fbf9a8dd65cdf3cfea343bbce0f09fcbd5c88e51fafe3806f77b5c13840",
+        "jlreq.cls": "307fdd0f025dae2e030873d6c881408135f254c152b1c18f48fdbb3996afc662"
+      }
+    },
+    "2026-07-17": {
+      "files": {
+        "jlreq-complements.sty": "68a5c5563b2875d2e08cd661c380215fe51c1bbe0e15fec6f191565659f027f3",
+        "jlreq-helpers.sty": "9f4f3fbf9a8dd65cdf3cfea343bbce0f09fcbd5c88e51fafe3806f77b5c13840",
+        "jlreq.cls": "e662dea84d667964a6bf5d0c9c22c4bc6ecfa785ff91ed59e8dd70345d2e7b7b"
+      }
+    }
+  },
+  "fixtures": {
+    "01-jlreq": {
+      "source": "Tests/Fixtures/uptex-documents/jlreq.tex",
+      "sha256": "1d2944d4aaa244318f4ef44c19b111bb7cd9cabebdc3a0385cf9a3e388144e91",
+      "expected": {
+        "pages": 1,
+        "glyphs": "4d5d91655107155ff5ad9616842ff8e8b77de0b03fe82ff9bd968981f5d2d160",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {},
+        "auxiliary": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "02-consecutive": {
+      "source": "Tests/Fixtures/jlreq-headings/consecutive.tex",
+      "sha256": "a49e9461396118d37942650029582ab2cea5c9101066edd8c83cd881191e9024",
+      "expected": {
+        "pages": 1,
+        "glyphs": "e57873db51482345b5c6e813f296c3e7c54b8db8d2a28ff52d795e0f6cad9bb0",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {},
+        "auxiliary": "d4d275bda87cf7e99abc8a74e313b0368ef85fdea2ca76ce08b85e0087913ba2"
+      },
+      "extra": [
+        "ot1lmss.fd"
+      ]
+    },
+    "03-multipage": {
+      "source": "Tests/Fixtures/jlreq-headings/multipage.tex",
+      "sha256": "a1478a4c0a565e8d01b37fc31333ba263c8c772940b8b63fe29b5ae0c2e45635",
+      "expected": {
+        "pages": 2,
+        "glyphs": "9261dedf2a818b649f1156f0a0b3b973f4923aaa28ba58ce0b8d74170d580626",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {},
+        "auxiliary": "63fd2f579bbde0e3e8ebc9bde38a3bc9b18739fc0270ce95906bbac43451940f"
+      },
+      "changes": {
+        "2026-07-17": {
+          "auxiliary": "9d6c9a682fe4d121aa48f093ff670f90220fac95d4863836fa1dd66c4c1379b0"
+        }
+      },
+      "extra": [
+        "ot1lmss.fd"
+      ]
+    },
+    "04-standalone": {
+      "source": "Tests/Fixtures/jlreq-headings/standalone.tex",
+      "sha256": "30f7678b30a16dc11408eff2ff971598f5ba9babe3d3f86846d492574269b312",
+      "expected": {
+        "pages": 1,
+        "glyphs": "3d2ac21714a90a79469a2714b4961cfda1e4d5ea609f2b28379a154f6c4885e7",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {},
+        "auxiliary": "84aa4c303c53acc4f7fa8be20b937a580d8e3e82386200fa6bdf339dafba3927"
+      },
+      "changes": {
+        "2026-07-17": {
+          "auxiliary": "b7ef77076c29e603ac5f44f5f06fe7605195e9ecb81a327b3322142ad476c34d"
+        }
+      },
+      "extra": [
+        "ot1lmss.fd"
+      ]
+    },
+    "05-wrapped": {
+      "source": "Tests/Fixtures/jlreq-headings/wrapped.tex",
+      "sha256": "bb0d84b3fcc9fcef370f2e07385b5b9cf302a0cb1d4526012028071718253cbb",
+      "expected": {
+        "pages": 1,
+        "glyphs": "6de22905e491392d41ad7a51e7f35f888f476744648ba1977c81506a4e2103a3",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {},
+        "auxiliary": "cc9690ddf160de286478c4d8c3c4dc0faf8edd42ef7792bf0a99b87d73bedbd1"
+      },
+      "changes": {
+        "2026-07-17": {
+          "glyphs": "fb5b0967229de9e2efd5e48328d5cc8b2ddad72eb939df9a49120f7963d0db23"
+        }
+      },
+      "extra": [
+        "ot1lmss.fd"
+      ]
+    },
+    "06-column-breaks": {
+      "source": "Tests/Fixtures/two-column/jlreq/column-breaks.tex",
+      "sha256": "9de36b5c330e07dc64f66feb093c68d3a9cd2fbb7ae47ee0fa25ef49b203f639",
+      "expected": {
+        "pages": 3,
+        "glyphs": "14ce0c6e1a852fb65f1054116b12fbcf5c6e343775458efa2616785786dc5130",
+        "rules": "6a4200b58f1daf6bd482e6b2799a5839a294e4040f465ebfc7e172fe23dec5b2",
+        "observations": {},
+        "auxiliary": "79d5a1ce849d65906afbdd28f723ee8fb213ab629c5b264cb4b682f31b89f608"
+      }
+    },
+    "07-column-state": {
+      "source": "Tests/Fixtures/two-column/jlreq/column-state.tex",
+      "sha256": "13502cf3f5b824604d41890657675a0a6977aee8c087fadd840516dc5df098ff",
+      "expected": {
+        "pages": 3,
+        "glyphs": "d119413e9352cd0a8c992cb819656a4d847f4afb9c2933462d764e6a38525457",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {
+          "pageA": "1",
+          "columnA": "1",
+          "pageB": "1",
+          "columnB": "2",
+          "pageC": "2",
+          "columnC": "1",
+          "pageD": "3",
+          "columnD": "1"
+        },
+        "auxiliary": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "08-natural": {
+      "source": "Tests/Fixtures/two-column/jlreq/natural.tex",
+      "sha256": "911793f29bc83cccbea8cf0eb8339087d64a28334a2203264bfeb3780cf8fdaf",
+      "expected": {
+        "pages": 6,
+        "glyphs": "d38be0928eca4a69894832a0f255260cab9e8ca6412dcae8ad5a34fa3c2274da",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {},
+        "auxiliary": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "09-odd-clear": {
+      "source": "Tests/Fixtures/two-column/jlreq/odd-clear.tex",
+      "sha256": "3b3f37f979c73cc4a2075d78e6e90746015e6f69bbdc54fe3e248cd6a6658243",
+      "expected": {
+        "pages": 5,
+        "glyphs": "07cdbf73c4ac0e7a0cb7aed2f20a1d0ba5df6419aca14456d382d65f91d0ab29",
+        "rules": "7572247c6b1c10057c3de8303944fd24f3473677931d6fa818aa81210fe90f81",
+        "observations": {},
+        "auxiliary": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "10-switch": {
+      "source": "Tests/Fixtures/two-column/jlreq/switch.tex",
+      "sha256": "df6607fd7b00d2195d1492a442d12ca1d7c24810691e3bde9a86dd1ff08721b0",
+      "expected": {
+        "pages": 3,
+        "glyphs": "3610432162a7c1e1eb6fbcdc3db9ce42a51e68397ffbd83cc1281f1ec8c02764",
+        "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "observations": {},
+        "auxiliary": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "commonInputs": [
+    "etoolbox.sty",
+    "everyhook.sty",
+    "filehook-2020.sty",
+    "filehook.sty",
+    "jlreq-complements.sty",
+    "jlreq-helpers.sty",
+    "jlreq.cls",
+    "l3backend-dvips.def",
+    "lmodern.sty",
+    "ot1lmr.fd",
+    "svn-prov.sty"
+  ]
+}

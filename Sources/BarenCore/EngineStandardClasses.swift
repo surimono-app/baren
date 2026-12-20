@@ -531,7 +531,7 @@ extension EngineJob {
                 throw fail("A blank verso with a custom output routine is unsupported")
             }
         } else if name == "cleardoublepage" && sameMeaning(controlToken("if@twoside"), controlToken("iftrue")) {
-            guard state.tokenLists[Self.everyVBoxRegister]?.isEmpty != false else {
+            guard hasEmptyBoxHook(Self.everyVBoxRegister) else {
                 throw fail("Box callbacks in a two-sided native cleardoublepage are unsupported")
             }
             // pLaTeX's horizontal output routine suppresses the blank

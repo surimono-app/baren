@@ -3,7 +3,8 @@
 // from amsclass.dtx retain LPPL-1.3c-or-later. See Notices/LaTeX-command-format.md.
 // The page builder has already selected the physical header/footer fonts.
 // Omit the original temporary NFSS work only when its current commands have
-// a recognized, callback-free meaning and still request those same fonts.
+// a recognized meaning and still request those same fonts. Checked local
+// spacing adjustments run through the scoped page reset.
 // A class name or a snapshot of arbitrary class code is not such a proof.
 struct StandardOutputFontSnapshot {
     let requestSP: Int64
@@ -113,7 +114,7 @@ private struct StandardOutputFontTokens {
         return true
     }
 
-    private mutating func keyword(_ word: String) -> Bool {
+    mutating func keyword(_ word: String) -> Bool {
         spaces()
         var cursor = index
         for scalar in word.unicodeScalars {
@@ -517,6 +518,51 @@ extension EngineJob {
         }
     }
 
+    // A horizontal class can keep the body size in a dimension register
+    // and express the leading as a multiple of a full-width Japanese glyph.
+    // Only inspect a bounded, literal expression. In particular we must not
+    // run arbitrary code to check the output routine.
+    private func relativeOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
+        var input = StandardOutputFontTokens(symbols: symbols)
+        guard input.take(.control("@setfontsize")), input.argument() == [.control("normalsize")],
+              let request = input.bracedArgument(), request.count == 1, case .control(let unit) = request[0],
+              case .dimensionRegister(let index)? = getMeaning(controlToken(unit)),
+              try isAllocatedOutputDimension(index),
+              let size = state.numberedDimensions[index], (1..<(2048 * 65536)).contains(size),
+              let leading = input.bracedArgument(), leading.count == 3, leading[0] == .control("dimexpr"),
+              case .control(let name) = leading[1], leading[2] == .control("relax"),
+              isOriginalPrimitive(controlToken("dimexpr")), isOriginalPrimitive(controlToken("relax")),
+              case .macro(let macro)? = getMeaning(controlToken(name)), !macro.isProtected,
+              macro.parameterMarkers.isEmpty, let body = standardOutputMacroSymbols(.macro(macro)) else { return nil }
+        var length = StandardOutputFontTokens(symbols: body)
+        guard let factor = length.decimal(), length.keyword("zw"),
+              length.take(.character("/", 12)), let text = length.decimal(), length.finished(),
+              let divisor = Int64(text), (1...2_147_483_647).contains(divisor),
+              let font = state.japaneseHorizontalFont else { return nil }
+        let width = try font.metrics().dimensions(of: 0, at: font.sizeSP).widthSP
+        let scaled = try internalUnit(factor, size: width)
+        let baseline = try roundedQuotient(scaled, by: divisor)
+        guard (1...1_073_741_823).contains(baseline) else { return nil }
+
+        func measure() throws -> Bool {
+            if input.take(.control("z@")) { return true }
+            guard let amount = input.decimal(), input.take(.control(unit)) else { return false }
+            return try (0...1_073_741_823).contains(internalUnit(amount, size: size))
+        }
+        func skip(_ command: String) throws -> Bool {
+            guard input.take(.control(command)), try measure() else { return false }
+            for part in ["@plus", "@minus"] where input.take(.control(part)) {
+                guard try measure() else { return false }
+            }
+            return true
+        }
+        guard try skip("abovedisplayskip"), try skip("abovedisplayshortskip"), try skip("belowdisplayskip"),
+              input.take(.control("belowdisplayshortskip")), input.take(.control("belowdisplayskip")),
+              input.take(.control("let")), input.take(.control("@listi")), input.take(.control("@listI")),
+              input.finished() else { return nil }
+        return StandardOutputSize(requestSP: size, baselineSP: baseline, stock: true, usesJapaneseLengths: true)
+    }
+
     private func japaneseLengthSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
         var input = StandardOutputFontTokens(symbols: symbols)
         guard input.take(.control("@setfontsize")), input.argument() == [.control("normalsize")],
@@ -546,6 +592,9 @@ extension EngineJob {
         let prefix = try Self.standardOutputFontSymbols(
             #"\@nomath#1\ifx\protect\@typeset@protect\let\@currsize#1\fi\fontsize{#2}{#3}\selectfont"#)
         let symbols = macro.body.map(\.symbol)
+        let compact = try Self.standardOutputFontSymbols(
+            #"\ifx\protect\@typeset@protect\let\@currsize#1\fi\fontsize{#2}{#3}\selectfont"#)
+        if symbols == compact { return true }
         guard symbols.starts(with: prefix) else { return false }
         var input = StandardOutputFontTokens(symbols: symbols, index: prefix.count)
         return input.glue("kanjiskip", unit: .zw, assignment: true)
@@ -602,7 +651,10 @@ extension EngineJob {
            symbols == standardOutputMacroSymbols(expected) {
             return try recognizedJapaneseOutputSize()
         }
-        if engineProfile.isJapanese, let size = try japaneseLengthSize(symbols) { return size }
+        if engineProfile.isJapanese {
+            if let size = try japaneseLengthSize(symbols) { return size }
+            if let size = try relativeOutputSize(symbols) { return size }
+        }
         tokens = StandardOutputFontTokens(symbols: symbols)
         let legacy = tokens.take(.control("@setsize"))
         if legacy { try requireStandardOutputFontControl("@setsize") }
@@ -714,6 +766,79 @@ extension EngineJob {
             throw fail("A redefined normalsize during standard page output is unsupported")
         }
         return result
+    }
+
+    // The local reset executes this callback, including its conditionals.
+    // Recognize literal, nonpainting adjustments only. Inspect nested length
+    // macros without executing them, and check live branch helpers as well.
+    private func isOutputSpacingCallback(_ symbol: TeXSymbol) throws -> Bool {
+        guard case .control(let name) = symbol, case .macro(let macro)? = getMeaning(controlToken(name)),
+              !macro.isProtected, macro.parameterMarkers.isEmpty,
+              macro.body.allSatisfy({ !$0.alignmentEnd }),
+              let body = standardOutputMacroSymbols(.macro(macro)) else { return false }
+        var input = StandardOutputFontTokens(symbols: body)
+        func length(glue: Bool) throws -> String? {
+            input.spaces()
+            guard input.index < body.count, case .control(let register) = body[input.index],
+                  let text = standardOutputFontLiteral(register, numeric: true) else { return nil }
+            input.index += 1
+            if !glue && text.isEmpty { return register }
+            var value = StandardOutputFontTokens(symbols: try Self.standardOutputFontSymbols(text))
+            func measure() -> Bool {
+                guard let n = value.decimal(), let size = texDimension(n + "pt") else { return false }
+                return value.keyword("pt") || (size <= 16 * 65536 && value.keyword("zw"))
+            }
+            guard measure() else { return nil }
+            if glue {
+                for part in ["plus", "minus"] where value.keyword(part) {
+                    guard measure() else { return nil }
+                }
+            }
+            return value.finished() ? register : nil
+        }
+        let positiveIndent = try Self.standardOutputFontSymbols(#"\parindent>0pt"#)
+        if input.take(.control("tl_if_empty:VF")) {
+            guard let indent = try length(glue: false), input.take(.character("{", 1)),
+                  input.take(.control("dim_compare:nT")), input.bracedArgument() == positiveIndent,
+                  input.take(.character("{", 1)), input.take(.control("setlength")),
+                  input.bracedArgument() == [.control("parindent")],
+                  input.bracedArgument() == [.control(indent)],
+                  input.take(.character("}", 2)), input.take(.character("}", 2)) else { return false }
+            for command in ["tl_if_empty:VF", "exp_args:NV", "tl_if_empty:nF", "tl_if_empty:nTF",
+                            "dim_compare:nT", "dim_compare:nTF", "setlength", "parindent",
+                            "if", "else", "relax", "detokenize", "@firstoftwo", "@secondoftwo"] {
+                try requireStandardOutputFontControl(command)
+            }
+        }
+        guard input.take(.control("kanjiskip")), input.take(.character("=", 12)),
+              try length(glue: true) != nil, input.take(.control("ifdim")),
+              input.take(.control("xkanjiskip")), input.take(.character(">", 12)), input.decimal() == "0",
+              input.keyword("pt"), input.take(.control("xkanjiskip")), input.take(.character("=", 12)),
+              try length(glue: true) != nil, input.take(.control("fi")), input.finished() else { return false }
+        return ["expandafter", "def", "kanjiskip", "xkanjiskip", "ifdim", "fi"].allSatisfy {
+            isOriginalPrimitive(controlToken($0))
+        }
+    }
+
+    // A font selector can append a token-list callback to the ordinary
+    // size update. Preserve the complete kernel body and argument scanner.
+    // Only a zero-argument tail is eligible for a live, scoped reset.
+    private func outputSizeCallback() throws -> TeXSymbol? {
+        let command = controlToken("set@fontsize")
+        guard case .macro(var live)? = getMeaning(command),
+              case .macro(let normal)? = try Self.kernelControlMeaning("set@fontsize"),
+              live.body.count == normal.body.count + 9,
+              live.body.allSatisfy({ !$0.frozenRelax && !$0.protected && !$0.alignmentEnd }) else { return nil }
+        let tail = live.body.suffix(9).map(\.symbol)
+        let hook = tail[7]
+        guard tail == [.control("expandafter"), .control("def"), .control("expandafter"),
+                       .control("size@update"), .control("expandafter"), .character("{", 1),
+                       .control("size@update"), hook, .character("}", 2)],
+              try isOutputSpacingCallback(hook) else { return nil }
+        live.body = TeXMacroBody(Array(live.body.prefix(normal.body.count)))
+        guard sameMeaning(.macro(live), .macro(normal), leftSymbol: command.symbol, rightSymbol: command.symbol)
+        else { return nil }
+        return hook
     }
 
     private func requireStandardOutputFontControl(_ name: String) throws {
@@ -934,7 +1059,13 @@ extension EngineJob {
             let spacing = try size.usesJapaneseLengths && hasJapaneseSpacingSelector()
             if !spacing { try requireStandardOutputFontControl("@setfontsize") }
         }
-        for name in ["set@fontsize", "@nomath", "@@enc@update",
+        if forPageReset { standardOutputPageContext?.sizeUpdateCallback = nil }
+        if size.usesJapaneseLengths, let callback = try outputSizeCallback() {
+            if forPageReset { standardOutputPageContext?.sizeUpdateCallback = callback }
+        } else {
+            try requireStandardOutputFontControl("set@fontsize")
+        }
+        for name in ["@nomath", "@@enc@update",
                      "@current@cmd", "@changed@cmd", "@height", "@depth", "@width"] {
             try requireStandardOutputFontControl(name)
         }
@@ -968,8 +1099,8 @@ extension EngineJob {
         let suppressesRobustFonts = sameMeaning(getMeaning(protect), nil,
             leftSymbol: protect.symbol, rightSymbol: .control("noexpand"))
         guard standardOutputRelax("@typeset@protect") || suppressesRobustFonts,
-              (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
-              (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
+              hasEmptyBoxHook(Self.everyHBoxRegister),
+              hasEmptyBoxHook(Self.everyVBoxRegister) else {
             throw fail("Box callbacks or nonstandard font protection during standard page output are unsupported")
         }
         // A class may allocate a private normal baseline. It must already

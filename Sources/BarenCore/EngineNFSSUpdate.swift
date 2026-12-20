@@ -42,13 +42,15 @@ extension EngineJob {
     }
 
     private func lowerStandardSizeUpdate() throws -> Bool {
+        let tail = standardOutputPageContext?.executingSizeUpdate
         guard assignmentPrefixes.isEmpty,
-              !engineProfile.isJapanese, state.globalDefinitions == 0, afterAssignmentToken == nil,
-              (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true), saved.count < 512,
+              (!engineProfile.isJapanese || tail != nil), state.globalDefinitions == 0, afterAssignmentToken == nil,
+              tail == nil ? (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true) : hasEmptyBoxHook(Self.everyHBoxRegister),
+              saved.count < 512,
               case .macro(let update)? = getMeaning(controlToken("size@update")),
               update.prefix.isEmpty, update.delimiters.isEmpty, update.optionalFirst == nil,
               update.documentArguments == nil, !update.isLong, !update.isProtected, !update.isOuter,
-              update.body.count == Self.standardSizeUpdateBody.count,
+              update.body.count == Self.standardSizeUpdateBody.count + (tail == nil ? 0 : 1),
               zip(update.body, Self.standardSizeUpdateBody).allSatisfy({ token, expected in
                   token.symbol == expected && !token.protected && !token.frozenRelax
               }),
@@ -67,10 +69,13 @@ extension EngineJob {
               let spread = texDimension((spreadText.isEmpty ? "1" : spreadText) + "pt"),
               (0...1_073_741_823).contains(spread) else { return false }
 
+        if let tail {
+            guard let token = update.body.last, token.symbol == tail, !token.protected, !token.frozenRelax, !token.alignmentEnd else { return false }
+        }
         let scaled = baseline * spread / 65536
         guard scaled <= 1_073_741_823 else { return false }
-        // Keep both assignments and their order. There are no callbacks on
-        // this path; callback-bearing updates use the original tokens above.
+        // Lower only the format prefix. During an isolated output reset the
+        // checked spacing callback still runs, after the strut assignment.
         // The immutable zero-width rule material needs no new layout-probe
         // fragments, but each box assignment still gets a distinct identity.
         try spend(5)
@@ -83,6 +88,7 @@ extension EngineJob {
         // pending real box endings without forcing a new layout traversal.
         emit(.completedNaturalBoxPack)
         assign(.control("size@update"), .alias(.control("relax")), global: false)
+        if tail != nil, let token = update.body.last { try push([token]) }
         return true
     }
 }
