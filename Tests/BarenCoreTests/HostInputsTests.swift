@@ -163,6 +163,8 @@ final class HostInputsTests: XCTestCase {
         }
         let originalVisits = visits
         let next = try XCTUnwrap(host.decodingEntry(after: diagnostic))
+        XCTAssertFalse(host.requiresPhysicalEncoding)
+        XCTAssertFalse(next.requiresPhysicalEncoding)
         XCTAssertNil(try host.decodingEntry(after: diagnostic))
         let decoded = ProjectInputs.host(next)
         XCTAssertEqual(try decoded.readIfPresent("part")?.text, "Y")
@@ -217,8 +219,27 @@ final class HostInputsTests: XCTestCase {
                 XCTFail("A restored category must not hide the unassigned byte")
             } catch let error as EngineDiagnostic {
                 XCTAssertTrue(error.reason.contains("0xE9"))
+                XCTAssertTrue(host.requiresPhysicalEncoding)
                 XCTAssertNil(try host.decodingEntry(after: error))
             }
+        }
+    }
+
+    func testHostSeesByteUsageEvenOnAnUnrelatedFailure() throws {
+        for (setup, locked) in [
+            (#"{\catcode147=13 \def^^93{Lake}\noindent “ }\par "#, true),
+            (#"% “"# + "\n", false)
+        ] {
+            let text = #"\documentclass{baren}\begin{document}"# + setup + #"\UnknownControl\end{document}"#
+            let raw = Data(text.unicodeScalars.map { $0.value == 0x201C ? 147 : UInt8($0.value) })
+            let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: raw), decodedEntry: text,
+                                      dependencyLimit: 1, probeLimit: 8) { _, _ in nil }
+            let project = ProjectInputs.recording(.host(host), InputDependencies())
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5)) { error in
+                XCTAssertTrue((error as? EngineDiagnostic)?.reason.contains("UnknownControl") == true)
+            }
+            host.discardFailedProfile()
+            XCTAssertEqual(host.requiresPhysicalEncoding, locked, setup)
         }
     }
 
@@ -242,6 +263,7 @@ final class HostInputsTests: XCTestCase {
             } catch let diagnostic as EngineDiagnostic {
                 XCTAssertEqual(diagnostic.requirement, .unassignedInputByte)
                 XCTAssertTrue(diagnostic.reason.contains("0xE9"))
+                XCTAssertTrue(host.requiresPhysicalEncoding)
                 XCTAssertNil(try host.decodingEntry(after: diagnostic))
             }
         }
@@ -299,6 +321,7 @@ final class HostInputsTests: XCTestCase {
                 XCTAssertTrue(d.reason.contains("0xE9"))
                 let decoded = try host.decodingEntry(after: d)
                 XCTAssertEqual(decoded != nil, mayDecode, setup)
+                XCTAssertEqual(host.requiresPhysicalEncoding, !mayDecode, setup)
                 if let decoded {
                     let actual = try compile(decoded, fonts: .computerModern)
                     let reference = try Baren.compileProject(entry: "main.tex", files: ["main.tex": text],

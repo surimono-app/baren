@@ -13,6 +13,10 @@ final class HostInputs {
     private let entryPath: String
     private var decodedEntry: String?
     private var entryWasRead = false
+    // After a byte assignment or an independent read of the raw entry,
+    // even a failed compilation must not be retried by a text-only host.
+    // Consuming a valid decoding candidate alone is not such a restriction.
+    private(set) var requiresPhysicalEncoding = false
     private let lookup: Lookup
     private let dependencyLimit: Int
     private let probeLimit: Int
@@ -69,6 +73,7 @@ final class HostInputs {
     }
 
     fileprivate func retainPhysicalEncoding() {
+        requiresPhysicalEncoding = true
         decodedEntry = nil
     }
 
@@ -100,7 +105,7 @@ final class HostInputs {
                 // a stream, metadata probe or earlier pass of this job.
                 // The current reader alone cannot certify a new decoding.
                 if decodedEntry != nil, path == entryPath {
-                    if entryWasRead { decodedEntry = nil }
+                    if entryWasRead { retainPhysicalEncoding() }
                     entryWasRead = true
                 }
                 return input
