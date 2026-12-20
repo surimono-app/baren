@@ -6,7 +6,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-from compiler_source import source_archive
+from compiler_source import manifest_files, source_archive
 from render_pages import stock_display
 import re
 import tempfile
@@ -36,7 +36,53 @@ def project(name):
     return {file.name: read(file) for file in names}
 
 
+REQUIRED_NOTICES = (
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "Sources/BarenCore/Resources/CMU-Fonts-OFL.txt",
+    "Sources/BarenCore/Resources/BarenLatinModern-License.txt",
+    "Examples/japanese-chapters/LICENSE-jsclasses.txt",
+)
+
+
+def is_notice(name):
+    if name in REQUIRED_NOTICES:
+        return True
+    if name.startswith("Notices/"):
+        return True
+    return (name.startswith(("Sources/BarenCore/Resources/", "Sources/BarenCore/JapaneseTables/"))
+            and name.lower().endswith(("-license.txt", "-ofl.txt")))
+
+
+def offline_notices():
+    # Display exact text, including "--" that cannot be preserved in an HTML comment.
+    # Identical copies share a body but retain every source path.
+    texts = {}
+    archives = []
+    entries = {name: raw for name, raw, _ in manifest_files(ROOT, include=is_notice)}
+    for name in REQUIRED_NOTICES:
+        if name not in entries:
+            raise ValueError("Missing required notice: " + name)
+        texts.setdefault(entries.pop(name), []).append(name)
+    for name, raw in entries.items():
+        if name.endswith(".zip"):
+            filename = Path(name).name
+            label = "Original EC font distribution and license (ZIP)" if filename == "ec-original.zip" else filename
+            archives.append({"filename": filename, "label": label, "source": name,
+                             "sha256": hashlib.sha256(raw).hexdigest(),
+                             "base64": base64.b64encode(raw).decode("ascii")})
+        else:
+            texts.setdefault(raw, []).append(name)
+    sections = ["Baren"]
+    for raw, paths in texts.items():
+        sections.append("\n".join(paths) + "\n\n" + raw.decode("utf-8"))
+    for item in archives:
+        sections.append(item["source"] + "\nThe complete original archive is included. Use the download button above to save it.")
+    return "\n\n".join(sections), archives
+
+
 def build(wasm):
+    notices, archives = offline_notices()
     version = source_version(read(ROOT / "Sources/BarenCLI/main.swift"))
     assets = {
         "sourceVersion": version,
@@ -66,8 +112,8 @@ def build(wasm):
         "reference": project("reference"),
         "proofs": {v: json.loads(read(ROOT / "Examples" / "compiled" / (v + ".json"))) for v in "AB"},
         "worker": read(WEB / "wasi-host.js") + "\n" + read(WEB / "worker.js"),
-        "notices": "Baren\n\n" + read(ROOT / "LICENSE") + "\n\nCMU Fonts\n\n" + read(RES / "CMU-Fonts-OFL.txt"),
-        "noticeArchives": [],
+        "notices": notices,
+        "noticeArchives": archives,
         "wasm": None,
     }
     # Two engine declarations share upstream jsreport and its license. Each
@@ -75,12 +121,6 @@ def build(wasm):
     chapter = assets["japaneseChapters"]
     platex = chapter.pop("platex.tex")
     assets["platexChapters"] = {**chapter, "main.tex": platex}
-    for notice in sorted((ROOT / "Notices").rglob("*.zip")):
-        raw = notice.read_bytes()
-        assets["noticeArchives"].append({"filename": notice.name,
-            "label": "Original EC font distribution and license (ZIP)" if notice.name == "ec-original.zip" else notice.name,
-            "source": str(notice.relative_to(ROOT)), "sha256": hashlib.sha256(raw).hexdigest(),
-            "base64": base64.b64encode(raw).decode("ascii")})
     if wasm:
         raw = wasm.read_bytes()
         if raw[:8] != b"\0asm\x01\0\0\0":
@@ -89,14 +129,6 @@ def build(wasm):
             raise ValueError("Expected a module at most 128 MiB")
         assets["wasm"] = base64.b64encode(gzip.compress(raw, compresslevel=6, mtime=0)).decode("ascii")
         assets["wasmSHA256"] = hashlib.sha256(raw).hexdigest()
-    # Fonts are present even when the user supplies the Wasm module later.
-    for notice in sorted((ROOT / "Notices").rglob("*")):
-        if notice.is_file():
-            if notice.suffix == ".zip":
-                assets["notices"] += "\n\n" + str(notice.relative_to(ROOT)) + "\nThe complete original archive is included. Use the download button above to save it."
-            else:
-                assets["notices"] += "\n\n" + str(notice.relative_to(ROOT)) + "\n\n" + read(notice)
-    assets["notices"] += "\n\njsclasses (jsreport.cls, jslogo.sty)\n\n" + assets["japaneseChapters"]["LICENSE-jsclasses.txt"]
     stock_fonts, stock_notice = stock_display(RES)
     # Only inflate the Latin Modern designs actually used in the document.
     assets["latinModernFonts"] = {}
@@ -105,7 +137,6 @@ def build(wasm):
             face = json.dumps(stock_fonts.pop(name), separators=(",", ":")).encode()
             packed = gzip.compress(face, compresslevel=6, mtime=0)
             assets["latinModernFonts"][name] = base64.b64encode(packed).decode("ascii")
-    assets["notices"] += "\n\n" + read(RES / "BarenLatinModern-License.txt")
     values = {
         "__BAREN_VERSION__": version,
         "__BAREN_JP_FONT__": base64.b64encode((RES / "BarenJPMincho.woff2").read_bytes()).decode("ascii"),

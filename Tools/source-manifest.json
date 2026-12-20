@@ -39868,8 +39868,8 @@
     },
     {
       "path": "Tools/build_playground.py",
-      "bytes": 7739,
-      "sha256": "ede3047320b1ec94ba7b1cb0ee6345b719549dbe49b27ed901976fffbce6348e",
+      "bytes": 8478,
+      "sha256": "69774781cc0b70b9b48e772adae7456ac0bf184aff12139ecf1a4f2d960725b6",
       "mode": "100755"
     },
     {
@@ -39958,8 +39958,8 @@
     },
     {
       "path": "Tools/compiler_source.py",
-      "bytes": 5398,
-      "sha256": "ae1457f4d19f8dd706640bea9c190a699c2aec475d98035867d209d2801f3368",
+      "bytes": 5627,
+      "sha256": "187efa6c38504764623715438d90cd6bd3924ce9827170489545d79930f4cfa3",
       "mode": "100644"
     },
     {
@@ -40138,8 +40138,8 @@
     },
     {
       "path": "Tools/test_compiler_source.py",
-      "bytes": 2223,
-      "sha256": "36b8f9ecd0e9ac8da1a50ce4e55a19b5fc0cb5b820fef4900525e8988f8588d9",
+      "bytes": 2922,
+      "sha256": "58ceba9156d4e2650613a03072701d93cf8a799031f13a4032c441936b6e3688",
       "mode": "100644"
     },
     {
@@ -40294,8 +40294,8 @@
     },
     {
       "path": "Tools/test_playground_version.py",
-      "bytes": 838,
-      "sha256": "b0886e5b74d8e39fdcbb6c31e757decbc2ee49da619a76453d06a9e34dfe88a2",
+      "bytes": 3417,
+      "sha256": "978394b3bec4c55370785cca3b0a28fd91c0829be95d8cd3f39473fd41e1892f",
       "mode": "100644"
     },
     {
