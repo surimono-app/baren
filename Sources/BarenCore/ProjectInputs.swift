@@ -51,7 +51,9 @@ enum ProjectInputs {
 
     func checkPathSpelling(_ path: String) throws {
         switch self {
-        case let .recording(base, _): try base.checkPathSpelling(path)
+        case let .recording(base, dependencies):
+            try base.checkPathSpelling(path)
+            dependencies.recordSpelling(path)
         case let .memory(files), let .portable(files, _, _, _, _):
             try Self.checkPathSpelling(path, in: files)
         #if !os(WASI)

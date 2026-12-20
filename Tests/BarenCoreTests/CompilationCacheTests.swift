@@ -70,6 +70,66 @@ final class CompilationCacheTests: XCTestCase {
         XCTAssertTrue(cache.reusedLastCompilation)
     }
 
+    func testWriteOnlyNameCannotBypassSpellingCheckOnAnEditorHit() throws {
+        // U+212A is canonically equivalent to ASCII K, so even an
+        // all-ASCII output path needs its original spelling rechecked.
+        for (name, alias) in [("caf\u{e9}.txt", "cafe\u{301}.txt"), ("K.txt", "\u{212a}.txt")] {
+            for portable in [false, true] {
+                let source = "\\immediate\\openout3=\(name) \\immediate\\write3{note}\\immediate\\closeout3 Done"
+                var files = ["main.tex": source]
+                let origins = portable ? ["main.tex": "project/main.tex"] : [:]
+                var cache = BarenCompilationCache()
+                func compile() throws -> CompilationOutput {
+                    try cache.compileProject(entry: "main.tex", files: files, byteFiles: [:], origins: origins)
+                }
+                _ = try compile()
+                files[name] = "Same spelling, never read."
+                _ = try compile()
+                XCTAssertTrue(cache.reusedLastCompilation)
+                files.removeValue(forKey: name)
+                files[alias] = "Other spelling."
+                var expected: String?
+                XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: files,
+                                                              byteFiles: [:], origins: origins)) {
+                    expected = String(describing: $0)
+                }
+                XCTAssertTrue(expected?.contains("Canonically equivalent Unicode filenames") == true)
+                XCTAssertThrowsError(try compile()) { XCTAssertEqual(String(describing: $0), expected) }
+                files.removeValue(forKey: alias)
+                XCTAssertEqual(try compile().document.pages.count, 1)
+            }
+        }
+    }
+
+    func testSpellingObservationsAreBoundedAndFollowLookups() throws {
+        let reads = InputDependencies(editor: .memory([:]))
+        let project = ProjectInputs.recording(.memory([:]), reads)
+        try project.checkPathSpelling("a.tex")
+        XCTAssertEqual(reads.spellingOnly, ["a.tex"])
+        XCTAssertTrue(RecordedInputs(reads).overlaps(["a.tex": "generated"]))
+        XCTAssertFalse(RecordedInputs(reads).overlaps(["b.tex": "other"]))
+        for _ in 0..<2 {
+            _ = try project.readIfPresent("./a.tex")
+            XCTAssertTrue(reads.spellingOnly.isEmpty)
+        }
+        try project.checkPathSpelling("K.txt")
+        try project.checkPathSpelling("\u{212a}.txt")
+        XCTAssertFalse(reads.cacheable)
+
+        let miss = InputDependencies(editor: .memory([:]))
+        let source = ProjectInputs.recording(.memory([:]), miss)
+        XCTAssertNil(try source.readIfPresent("caf\u{e9}.txt", conditional: true))
+        try source.checkPathSpelling("cafe\u{301}.txt")
+        XCTAssertFalse(miss.cacheable)
+
+        let bounded = InputDependencies(editor: .memory([:]))
+        for i in 0..<1024 { bounded.recordSpelling("out-\(i)") }
+        bounded.recordSpelling("out-0")
+        XCTAssertTrue(bounded.cacheable)
+        bounded.recordSpelling("overflow")
+        XCTAssertFalse(bounded.cacheable)
+    }
+
     func testPassCountEntryAndReaderSettingsAreDependencies() throws {
         var cache = BarenCompilationCache()
         let source = #"\documentclass{baren}\begin{document}Text \ref{a}\label{a}\end{document}"#

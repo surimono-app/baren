@@ -113,12 +113,14 @@ public struct BarenCompilationCache: Sendable {
 // content, resolution, file times actually queried and failed lookups.
 struct RecordedInputs: Sendable {
     let inputs: [String: InputObservation]
+    let spellingOnly: Set<String>
     let conditionalOnly: Set<String>
     let fileTimes: [String: BarenFileTime]
     let stockMetrics: [String: InputObservation]
 
     init(_ reads: InputDependencies) {
         inputs = reads.files
+        spellingOnly = reads.spellingOnly
         conditionalOnly = reads.conditionalOnly
         fileTimes = reads.fileTimes
         stockMetrics = reads.stockMetrics
@@ -130,6 +132,7 @@ struct RecordedInputs: Sendable {
     // equivalent spelling, which the normal interpreter must diagnose.
     func overlaps(_ inherited: [String: String]) -> Bool {
         guard !inherited.isEmpty else { return false }
+        if spellingOnly.contains(where: { inherited[$0] != nil }) { return true }
         return inputs.keys.contains { key in
             let path = key.hasPrefix("./") ? String(key.dropFirst(2)) : key
             return inherited.index(forKey: path) != nil
@@ -137,6 +140,13 @@ struct RecordedInputs: Sendable {
     }
 
     func match(_ project: ProjectInputs) throws -> Bool {
+        // Opening a virtual output checks its spelling against the project
+        // without reading the file. Its content and existence are immaterial.
+        for name in spellingOnly {
+            try JobDeadline.check()
+            do { try project.checkPathSpelling(name) }
+            catch { return false }
+        }
         for (name, expected) in inputs {
             try JobDeadline.check()
             do {
@@ -224,7 +234,8 @@ final class InputDependencies {
     private(set) var conditionalOnly: Set<String> = []
     private(set) var stockMetrics: [String: InputObservation] = [:]
     private var valid = true
-    private let borrowRasters: Bool
+    private let inMemoryEditor: Bool
+    private(set) var spellingOnly = Set<String>()
     private var borrowedBytes = 0
     var cacheable: Bool { valid && bytes + borrowedBytes <= ProjectInputs.jobLimit }
     var readClock = false
@@ -237,8 +248,8 @@ final class InputDependencies {
         // entire invocation. Filesystem, diagnostic replay and ordinary
         // pass recorders must continue charging every read immediately.
         switch editor {
-        case .memory?, .portable?: borrowRasters = true
-        default: borrowRasters = false
+        case .memory?, .portable?: inMemoryEditor = true
+        default: inMemoryEditor = false
         }
     }
 
@@ -263,6 +274,7 @@ final class InputDependencies {
     // Neither reuse nor a portable replay may silently turn it into a miss.
     func invalidate() {
         files.removeAll()
+        spellingOnly.removeAll()
         conditionalOnly.removeAll()
         stockMetrics.removeAll()
         valid = false
@@ -278,8 +290,33 @@ final class InputDependencies {
         stockMetrics[name] = InputObservation(input)
     }
 
+    // Only in-memory projects compare virtual names against an input map.
+    // Swift also folds some ASCII keys (for example K and the Kelvin sign).
+    func recordSpelling(_ path: String) {
+        guard valid, inMemoryEditor else { return }
+        if let existing = files.index(forKey: path) {
+            if !files[existing].key.utf8.elementsEqual(path.utf8) { invalidate() }
+        } else if let existing = spellingOnly.firstIndex(of: path) {
+            if !spellingOnly[existing].utf8.elementsEqual(path.utf8) { invalidate() }
+        } else {
+            guard spellingOnly.count < 1024, path.utf8.count <= ProjectInputs.jobLimit - bytes
+            else { invalidate(); return }
+            spellingOnly.insert(path)
+            bytes += path.utf8.count
+        }
+    }
+
     func record(_ name: String, _ input: ResolvedInput?, conditional: Bool = false) {
         guard valid else { return }
+        // A full lookup will recheck the spelling. Transfer its charge
+        // instead of retaining the same name twice at the input limit.
+        if !spellingOnly.isEmpty {
+            let path = name.hasPrefix("./") ? String(name.dropFirst(2)) : name
+            if let old = spellingOnly.remove(path) {
+                guard old.utf8.elementsEqual(path.utf8) else { invalidate(); return }
+                bytes -= old.utf8.count
+            }
+        }
         if let index = files.index(forKey: name) {
             let previous = files[index]
             if name.utf8.elementsEqual(previous.key.utf8), previous.value.matches(input) {
@@ -288,7 +325,7 @@ final class InputDependencies {
             }
         } else {
             bytes += name.utf8.count
-            if borrowRasters, let input, input.file.hasPNGEnvelope(path: input.path) {
+            if inMemoryEditor, let input, input.file.hasPNGEnvelope(path: input.path) {
                 borrowedBytes += input.file.byteCount
                 guard borrowedBytes <= ProjectInputs.rasterLimit else { invalidate(); return }
             } else {
