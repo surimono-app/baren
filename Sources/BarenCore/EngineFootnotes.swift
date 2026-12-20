@@ -300,9 +300,34 @@ extension EngineJob {
             result.insertionRegister = index
             result.skip = child.glue(.numbered(index))
         }
+        // The separator is read inside the column vbox. Its rules are
+        // placed directly, but expansions can still query the last node.
+        // Retain just that node, updating it after all operands are read.
+        child.verticalBoxLevels = [InternalVerticalMode(group: 0)]
+        func recordTail(_ node: PackedVerticalNode) {
+            child.verticalBoxLevels[0].nodes = [node]
+            child.verticalBoxLevels[0].refreshLastSkip()
+        }
+        if try hasRunningDriverColor() {
+            // The color reset contributes a whatsit after the insertion
+            // skip. Only its node type is observable here, never its ink.
+            recordTail(.color(.push(0), child.controlToken("normalcolor").point))
+        } else if let skip = result.skip {
+            recordTail(.glue(skip))
+        }
         while let token = try child.nextExpanded(ordinaryExecution: true) {
             switch child.primitiveName(token) {
-            case "kern": result.height += try child.readDimension()
+            case "kern":
+                let amount = try child.readDimension()
+                result.height += amount
+                recordTail(.kern(amount))
+            case "vskip":
+                let skip = try child.readGlue()
+                guard skip.stretch.amountSP == 0, skip.shrink.amountSP == 0 else {
+                    throw child.fail("Flexible glue in footnote separator is unsupported", at: token.point)
+                }
+                result.height += skip.widthSP
+                recordTail(.glue(skip))
             case "hrule":
                 guard case let .rule(width, height, depth, _) = try child.readHorizontalRule(at: token.point) else {
                     throw child.fail("Invalid footnote rule")
@@ -314,6 +339,7 @@ extension EngineJob {
                     result.page.rules.append(PageRule(xSP: 0, ySP: result.height, widthSP: ruleWidth, heightSP: height + depth))
                 }
                 result.height += height + depth
+                recordTail(.rule(width: width, height: height, depth: depth, point: token.point))
             case "relax": break
             default:
                 guard token.symbol.category == 10 else {
