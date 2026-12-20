@@ -783,6 +783,12 @@
       "mode": "100644"
     },
     {
+      "path": "Notices/PDFVector.md",
+      "bytes": 1994,
+      "sha256": "8789210edaaffc92e75634cdcc4b830081cc74d7f74870f9c3eab3e781515b5a",
+      "mode": "100644"
+    },
+    {
       "path": "Notices/PGF-standard-prologs.json",
       "bytes": 12389,
       "sha256": "29d3c3c4a739002eae29ef8616aa9514edb80e48887209a5ed95ff8294fe88d6",
@@ -3186,6 +3192,18 @@
       "path": "Sources/BarenCore/PDFPageMedia.swift",
       "bytes": 5552,
       "sha256": "dc5d47cd562dc3604d247f2497c3b36482fc991685e1463b2a760d4e4b653d70",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/PDFVectorFontData.swift",
+      "bytes": 82036,
+      "sha256": "042dbaa38e417904d8ff0c689c9f9deab1baa48634bba118d545c75b2662f1b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/PDFVectorGlyph.swift",
+      "bytes": 2546,
+      "sha256": "70c9fcebaa4e5b8a55f56d260b78caf4b3df82b17e635678e29c2f110108e6d2",
       "mode": "100644"
     },
     {
@@ -5992,8 +6010,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 4963,
-      "sha256": "b4f622409fc7b11d9c2624534c894a660ebc58a13035e289d1271e4400ab8ca3",
+      "bytes": 5119,
+      "sha256": "36eed7f5eeca5bce0a21f0cec4b9244b04347283f7e4b7622d0a6de5578b4709",
       "mode": "100644"
     },
     {
@@ -8028,6 +8046,12 @@
       "path": "Tests/BarenCoreTests/PDFUnicodeGenerationMetadataTests.swift",
       "bytes": 5575,
       "sha256": "96db61528f1276449318a19caa323742dce2ab94f29c9b1b5919dd05804d6745",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PDFVectorGlyphTests.swift",
+      "bytes": 2139,
+      "sha256": "a85eba6dd3d28d7ef3c643034edea116a0f73b98bdd02c31ea1ddbbf75b55ce9",
       "mode": "100644"
     },
     {
@@ -39654,6 +39678,12 @@
       "path": "Tools/build_newtx_metrics.py",
       "bytes": 2376,
       "sha256": "75b43b51b2e4417771e3670f28d8b77fd6b85f58ebbcc40fd858f4c4d51480b9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/build_pdf_vector_fonts.py",
+      "bytes": 4670,
+      "sha256": "cc1c454b26783c92b7082ce9435f6d9e3e7258898473ee100d0e1e159bc47c5f",
       "mode": "100644"
     },
     {
