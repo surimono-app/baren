@@ -2665,7 +2665,8 @@ final class EngineJob {
                   x.parameterMarkers == y.parameterMarkers, x.delimiters.count == y.delimiters.count,
                   x.isDocumentCommandWrapper == y.isDocumentCommandWrapper, x.documentArguments == y.documentArguments,
                   equal(x.prefix, y.prefix),
-                  equal(macroBodyForMeaning(x.body), macroBodyForMeaning(y.body)) else { return false }
+                  x.body.sharesTokens(with: y.body) ||
+                    equal(macroBodyForMeaning(x.body), macroBodyForMeaning(y.body)) else { return false }
             for i in x.delimiters.indices where !equal(x.delimiters[i], y.delimiters[i]) { return false }
             switch (x.optionalFirst, y.optionalFirst) {
             case (nil, nil): return true

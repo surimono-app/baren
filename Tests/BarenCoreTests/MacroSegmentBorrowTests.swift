@@ -27,6 +27,48 @@ final class MacroSegmentBorrowTests: XCTestCase {
         for (a, b) in zip(actual, expected) { same(a, b, file: file, line: line) }
     }
 
+    func testBodyIdentityDoesNotReplaceMeaningComparison() throws {
+        let engine = job()
+        var buffer = [character("A"), character("B")]
+        let original = TeXMacro(prefix: [], delimiters: [[]], body: buffer, optionalFirst: nil)
+        var other = original
+        func equal() -> Bool {
+            engine.sameMeaning(.macro(original), .macro(other),
+                               leftSymbol: .control("a"), rightSymbol: .control("b"))
+        }
+
+        XCTAssertTrue(original.body.sharesTokens(with: other.body))
+        XCTAssertTrue(equal())
+        other.isLong = true
+        XCTAssertFalse(equal())
+        other = original
+        other.delimiters = [[character("Q")]]
+        XCTAssertFalse(equal())
+        other = original
+        other.optionalFirst = [character("O")]
+        XCTAssertFalse(equal())
+
+        other = original
+        buffer[0] = character("A", file: "separate.tex")
+        other.body = TeXMacroBody(buffer)
+        XCTAssertFalse(original.body.sharesTokens(with: other.body))
+        XCTAssertTrue(equal())
+        try other.editBody(in: engine) { $0[0] = character("C") }
+        XCTAssertFalse(equal())
+        XCTAssertEqual(original.body[0].symbol, .character("A", 11))
+    }
+
+    func testBodyIdentityOnlySharesTheSameImmutableSegmentList() {
+        let source = [character("a"), character("b"), character("c")]
+        let slices = [source[1...], source[..<1]]
+        let segments = TeXTokenSegments(slices)
+        let body = TeXMacroBody(segments)
+        XCTAssertTrue(body.sharesTokens(with: TeXMacroBody(segments)))
+        XCTAssertFalse(body.sharesTokens(with: TeXMacroBody(TeXTokenSegments(slices.reversed()))))
+        XCTAssertFalse(body.sharesTokens(with: TeXMacroBody(Array(body))))
+        XCTAssertFalse(TeXMacroBody([]).sharesTokens(with: body))
+    }
+
     func testSlicesShareBodyAndRepeatedArgumentsWithoutFlattening() throws {
         let engine = job()
         var unusual = character("!", category: 13, file: "argument.tex", column: 17)
