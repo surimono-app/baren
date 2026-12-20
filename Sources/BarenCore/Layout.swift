@@ -1607,9 +1607,7 @@ struct ParagraphLayout {
             packedParagraph?.recordingAlignment = false
             packedParagraph?.displaySpacing(penalties.afterDisplay, skips.below)
             try finishDisplaySpacing(skips.below)
-            horizontalMode = true
-            resumesAfterDisplay = true
-            previousParagraphLines += 3
+            resumeAfterDisplay(continuingParagraph: true)
             bodyPosition.previousLine?.paragraphSkip = 0
         case let .configuredDisplayMath(sourceText, point, skips, parameters):
             try placeMath(sourceText, at: point, skips: skips, parameters: parameters)
@@ -2125,13 +2123,21 @@ struct ParagraphLayout {
                                      precedingPenalty: 10_000, at: point)
             lastDepth = tag.descentSP
         }
-        horizontalMode = true
-        resumesAfterDisplay = skips != nil
-        if resumesAfterDisplay { previousParagraphLines += 3 }
+        resumeAfterDisplay(continuingParagraph: skips != nil)
         bodyPosition.previousLine = resumesAfterDisplay ? (baseline, lastDepth, 0) : nil
         bodyPosition.y = baseline + lastDepth + max(0, interline.leading) + (resumesAfterDisplay ? 0 : paragraphSkip)
         packedParagraph?.displaySpacing(penalties.afterDisplay, below)
         try finishDisplaySpacing(below)
+    }
+
+    private mutating func resumeAfterDisplay(continuingParagraph: Bool) {
+        // TeX resumes in a fresh horizontal list. In particular, a label's
+        // space hook must not see a skip from the line before the display.
+        horizontalMode = true
+        lastHorizontalGlue = nil
+        spaceFactor = 1000
+        resumesAfterDisplay = continuingParagraph
+        if continuingParagraph { previousParagraphLines += 3 }
     }
 
     private mutating func finishDisplaySpacing(_ below: TeXGlue?) throws {
