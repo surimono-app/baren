@@ -240,7 +240,9 @@ extension EngineJob {
     // Only the real entry may perform a wrapper's global assignment.
     // Other callers preflight helpers or transfer already selected boxes.
     func prepareNativeClearPage(atEntry: Bool) throws {
-        if try !hasKernelMeaning(controlToken("@specialoutput"), named: "@specialoutput") {
+        if usesStripOutput {
+            try validateStripOutput()
+        } else if try !hasKernelMeaning(controlToken("@specialoutput"), named: "@specialoutput") {
             guard atEntry, state.outputPenalty == -10_001, let index = try clearPageDimensionReset() else {
                 throw fail("A redefined @specialoutput in native clearpage output is unsupported")
             }

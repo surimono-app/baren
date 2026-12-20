@@ -17,6 +17,7 @@ enum ColumnBalanceOutput {
 
 extension EngineJob {
     var hasStockColumnPair: Bool {
+        if usesStripOutput { return (try? hasStripPair()) == true }
         guard let active = getMeaning(controlToken("@outputdblcol")) else { return true }
         // \nobalance restores a saved undefined control in the native format.
         if case .undefined = active, case .undefined? = getMeaning(controlToken("@@utputdblcol")) { return true }
@@ -24,6 +25,10 @@ extension EngineJob {
     }
 
     func columnBalanceSettings() throws -> ColumnBalanceSettings? {
+        if usesStripOutput {
+            try validateStripOutput()
+            return nil
+        }
         guard !hasStockColumnPair else { return nil }
         let patterns = try ColumnBalanceOutput.commands.get()
         guard standardOutputMacroSymbols(getMeaning(controlToken("@outputdblcol"))) == patterns[0] else {

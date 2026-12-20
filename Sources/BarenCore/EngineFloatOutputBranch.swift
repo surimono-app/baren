@@ -41,7 +41,10 @@ extension EngineJob {
             "ht", "dp", "wd", "skip", "penalty", "lastskip", "relax", "expandafter", "def", "gdef",
             "@colroom", "textheight", "baselineskip", "vsize", "maxdimen", "@emptycol", "@latex@warning@no@line",
         ]
+        let paired = usesStripOutput
+        if paired { try validateStripOutput() }
         for name in names {
+            if paired && name == "@specialoutput" { continue }
             let token = controlToken(name)
             guard sameMeaning(getMeaning(token), try Self.kernelControlMeaning(name),
                               leftSymbol: token.symbol, rightSymbol: token.symbol) else {
