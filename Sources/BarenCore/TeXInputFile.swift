@@ -112,6 +112,7 @@ struct ResolvedInput {
     let file: TeXInputFile
     let origin: String
     var isDistribution = false
+    var verifiedTextForUpTeX = false
     var modificationTime: BarenFileTime? = nil
     var text: String { get throws { try file.utf8Text(path: path) } }
 
@@ -120,6 +121,7 @@ struct ResolvedInput {
         // scantokens input reaches everyeof immediately without this line.
         let source = file.forTeX()
         return TeXReader(file: path, text: source.text.isEmpty ? "\n" : source.text,
-                         octets: source.rawOctets, physicalOctets: !source.rawOctets.isEmpty)
+                         octets: source.rawOctets, physicalOctets: !source.rawOctets.isEmpty,
+                         verifiedTextForUpTeX: verifiedTextForUpTeX)
     }
 }

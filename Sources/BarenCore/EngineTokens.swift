@@ -529,6 +529,7 @@ final class TeXReader {
     private let literalLineFeeds: Set<Int>
     private let octetPositions: Set<Int>
     private let physicalOctets: Bool
+    private let verifiedTextForUpTeX: Bool
     private var consumedPhysicalOctet = false
     let terminalLine: Bool
     private var index = 0
@@ -550,7 +551,8 @@ final class TeXReader {
     // A real file has CR, LF or CRLF line endings. In a pseudo-file only
     // newlinechar separates lines. A CR or LF inside such a line keeps its
     // own character code and is tokenized under the current catcodes.
-    init(file: String, text: String, firstLine: Int = 1, pseudoSeparator: Int? = nil, octets: Set<Int> = [], physicalOctets: Bool = false, terminalLine: Bool = false) {
+    init(file: String, text: String, firstLine: Int = 1, pseudoSeparator: Int? = nil, octets: Set<Int> = [],
+         physicalOctets: Bool = false, terminalLine: Bool = false, verifiedTextForUpTeX: Bool = false) {
         self.line = firstLine
         self.lastTokenLine = firstLine
         self.file = file
@@ -586,6 +588,7 @@ final class TeXReader {
         }
         self.terminalLine = terminalLine
         self.physicalOctets = physicalOctets
+        self.verifiedTextForUpTeX = verifiedTextForUpTeX
         self.input = chars
         self.literalLineFeeds = literalLF
         self.octetPositions = bytePositions
@@ -600,6 +603,7 @@ final class TeXReader {
         literalLineFeeds = source.literalLineFeeds
         octetPositions = source.octetPositions
         physicalOctets = source.physicalOctets
+        verifiedTextForUpTeX = source.verifiedTextForUpTeX
         consumedPhysicalOctet = source.consumedPhysicalOctet
         terminalLine = source.terminalLine
         line = source.line
@@ -728,9 +732,10 @@ final class TeXReader {
         let byte = String(input[index].value, radix: 16, uppercase: true)
         var diagnostic = EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
                                           reason: "Input byte 0x" + byte + " is not valid UTF-8 and has no assigned TeX category")
-        // A Western single-byte decoder cannot identify Japanese input
-        // by round trip alone. Leave those profiles' diagnostics intact.
-        if !categories.profile.isJapanese, !consumedPhysicalOctet, !categories.hasAssignedHighBytes {
+        // A single-byte round trip alone cannot identify Japanese input.
+        // Only the original host can authorize its own upTeX text candidate.
+        let canDecode = !categories.profile.isJapanese || (verifiedTextForUpTeX && categories.profile == .upTeX)
+        if canDecode, !consumedPhysicalOctet, !categories.hasAssignedHighBytes {
             diagnostic.requirement = .unassignedInputByte
         }
         throw diagnostic
