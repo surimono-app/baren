@@ -116,6 +116,12 @@ struct PDFImageStore {
         return next
     }
 
+    func presentation(of source: Data, in document: PageDocument) -> (png: Data, profile: Range<Int>?)? {
+        guard let known = validated[source],
+              let output = document.rasterImages?["png" + String(known.id)] else { return nil }
+        return (output.png, known.info.profile)
+    }
+
     mutating func raster(_ bytes: Data, id: Int) throws -> (id: Int, metrics: RGBPNG.Metrics) {
         if let known = validated[bytes] { return (known.id, known.info.metrics) }
         let remaining = Self.validationLimit - validatedScanlineBytes

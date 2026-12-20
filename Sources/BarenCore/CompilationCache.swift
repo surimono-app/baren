@@ -89,7 +89,7 @@ public struct BarenCompilationCache: Sendable {
                 return previous.output
             }
         }
-        let observed = InputDependencies()
+        let observed = InputDependencies(editor: project)
         let output = try Baren.compileProject(entry: key.entry, project: .recording(project, observed),
                                               maxPasses: key.maxPasses, fontProfile: key.font,
                                               engineProfile: key.engine, readerLayout: key.readerLayout, generateBibliography: key.generateBibliography, generateIndex: key.generateIndex, indexStyle: key.indexStyle).output
@@ -164,9 +164,36 @@ struct RecordedInputs: Sendable {
     }
 }
 
+/// A cached page already owns these pixels. Keep only the missing chunk
+/// separately, without a slice retaining the full original PNG allocation.
+struct SharedRasterInput: Sendable {
+    let display: Data
+    let offset: Int
+    let chunk: Data
+
+    init?(source: Data, display: Data, profile: Range<Int>?) {
+        self.display = display
+        let omitted = profile ?? (0..<0)
+        guard omitted.lowerBound >= 0, omitted.upperBound <= source.count else { return nil }
+        offset = omitted.lowerBound
+        chunk = source.subdata(in: (source.startIndex + offset)..<(source.startIndex + omitted.upperBound))
+        // A future presentation transform must never weaken byte identity.
+        guard matches(.bytes(source)) else { return nil }
+    }
+
+    func matches(_ file: TeXInputFile) -> Bool {
+        guard case let .bytes(data) = file, data.count == display.count + chunk.count else { return false }
+        if chunk.isEmpty { return data == display }
+        return data.prefix(offset) == display.prefix(offset)
+            && data.dropFirst(offset).prefix(chunk.count) == chunk
+            && data.dropFirst(offset + chunk.count) == display.dropFirst(offset)
+    }
+}
+
 enum InputObservation: Sendable {
     case missing
     case found(path: String, file: TeXInputFile, origin: String, isDistribution: Bool)
+    case shared(path: String, raster: SharedRasterInput, origin: String, isDistribution: Bool)
 
     init(_ input: ResolvedInput?) {
         if let input { self = .found(path: input.path, file: input.file, origin: input.origin, isDistribution: input.isDistribution) }
@@ -176,6 +203,9 @@ enum InputObservation: Sendable {
     func matches(_ input: ResolvedInput?) -> Bool {
         switch (self, input) {
         case (.missing, nil): return true
+        case let (.shared(path, raster, origin, isDistribution), input?):
+            return path.utf8.elementsEqual(input.path.utf8) && origin.utf8.elementsEqual(input.origin.utf8)
+                && isDistribution == input.isDistribution && raster.matches(input.file)
         case let (.found(path, file, origin, isDistribution), input?):
             // TeX consumes scalars. Swift String equality folds canonically
             // equivalent Unicode spellings, which can have different TeX tokens.
@@ -193,11 +223,41 @@ final class InputDependencies {
     // pass also reads the same query strictly, strict revalidation wins.
     private(set) var conditionalOnly: Set<String> = []
     private(set) var stockMetrics: [String: InputObservation] = [:]
-    private(set) var cacheable = true
+    private var valid = true
+    private let borrowRasters: Bool
+    private var borrowedBytes = 0
+    var cacheable: Bool { valid && bytes + borrowedBytes <= ProjectInputs.jobLimit }
     var readClock = false
     var readPDFTime = false
     var fileTimes: [String: BarenFileTime] = [:]
     private var bytes = 0
+
+    init(editor: ProjectInputs? = nil) {
+        // Both forms of in-memory editor input own these bytes for the
+        // entire invocation. Filesystem, diagnostic replay and ordinary
+        // pass recorders must continue charging every read immediately.
+        switch editor {
+        case .memory?, .portable?: borrowRasters = true
+        default: borrowRasters = false
+        }
+    }
+
+    // A snapshot cannot escape over budget. Reconcile the borrowed bytes
+    // only against PNGs present in the final, returned page document.
+    func shareRasters(_ images: PDFImageStore, in document: PageDocument) throws {
+        guard valid, borrowedBytes > 0, !cacheable, document.rasterImages != nil else { return }
+        for name in Array(files.keys) {
+            try JobDeadline.check()
+            guard case let .found(path, file, origin, distributed) = files[name],
+                  file.hasPNGEnvelope(path: path), case let .bytes(source) = file,
+                  let output = images.presentation(of: source, in: document),
+                  let raster = SharedRasterInput(source: source, display: output.png, profile: output.profile)
+            else { continue }
+            files[name] = .shared(path: path, raster: raster, origin: origin, isDistribution: distributed)
+            borrowedBytes -= source.count
+            bytes += raster.chunk.count
+        }
+    }
 
     // A failed physical read is different from a successful "not found".
     // Neither reuse nor a portable replay may silently turn it into a miss.
@@ -205,10 +265,10 @@ final class InputDependencies {
         files.removeAll()
         conditionalOnly.removeAll()
         stockMetrics.removeAll()
-        cacheable = false
+        valid = false
     }
     func recordStockMetric(_ name: String, _ input: ResolvedInput?) {
-        guard cacheable else { return }
+        guard valid else { return }
         if let old = stockMetrics[name] {
             if !old.matches(input) { invalidate() }
             return
@@ -219,7 +279,7 @@ final class InputDependencies {
     }
 
     func record(_ name: String, _ input: ResolvedInput?, conditional: Bool = false) {
-        guard cacheable else { return }
+        guard valid else { return }
         if let index = files.index(forKey: name) {
             let previous = files[index]
             if name.utf8.elementsEqual(previous.key.utf8), previous.value.matches(input) {
@@ -227,7 +287,13 @@ final class InputDependencies {
                 return
             }
         } else {
-            bytes += (input?.file.byteCount ?? 0) + name.utf8.count
+            bytes += name.utf8.count
+            if borrowRasters, let input, input.file.hasPNGEnvelope(path: input.path) {
+                borrowedBytes += input.file.byteCount
+                guard borrowedBytes <= ProjectInputs.rasterLimit else { invalidate(); return }
+            } else {
+                bytes += input?.file.byteCount ?? 0
+            }
             if files.count < 1024 && bytes <= ProjectInputs.jobLimit {
                 files[name] = InputObservation(input)
                 if conditional { conditionalOnly.insert(name) }
