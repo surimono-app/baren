@@ -13,6 +13,24 @@ final class RGBPNGTests: XCTestCase {
         Array(try XCTUnwrap(Data(base64Encoded: s)))
     }
 
+    func testInflateUpperBoundDoesNotWeakenExactScanlineChecks() throws {
+        let compressed = try bytes("eJxzdHJ2AQACmAEL")
+        for limit in [4, 5, 16_384] {
+            var stream = try PNGInflate(compressed)
+            XCTAssertEqual(try stream.decode(upTo: limit), Array("ABCD".utf8))
+        }
+        for limit in [0, 3, ProjectInputs.jobLimit + 1] {
+            var stream = try PNGInflate(compressed)
+            XCTAssertThrowsError(try stream.decode(upTo: limit))
+        }
+        var strict = try PNGInflate(compressed)
+        XCTAssertThrowsError(try strict.decode(expected: 5))
+        var trailing = try PNGInflate(compressed + [0])
+        XCTAssertThrowsError(try trailing.decode(upTo: 32))
+        var corrupt = try PNGInflate(Array(compressed.dropLast()) + [0])
+        XCTAssertThrowsError(try corrupt.decode(upTo: 32))
+    }
+
     func testStoredFixedAndDynamicStreamsAndAllRowFilters() throws {
         let one = try RGBPNG(bytes(pixel))
         XCTAssertEqual(one.pixels, [1, 2, 3])

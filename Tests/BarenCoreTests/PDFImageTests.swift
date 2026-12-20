@@ -40,6 +40,58 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testRGBMatrixProfileKeepsOriginalFileSizeAndDeviceRGBSamples() throws {
+        let original = try XCTUnwrap(Data(base64Encoded: black))
+        var data = original
+        // Synthetic v2 display profile with a shared tone curve.
+        let profile = try XCTUnwrap(Data(base64Encoded: "AAAAv2lDQ1BSR0IAAHicY2BgPMAABExAnJtXUhTk7qQQERmlwIAEEpOLCxjwgm/XGBhB9GVd/OqwAs7ykoISIP0BiEWKgJYzMDCygNjpELYEiJ0EYeuA1YQEOQPZDkA2XzoSOwmJnVxQBDSTMQDI5k1JLU4GshOA7HiE3xBuRojlL2ZgsPjOwMA8ESGWNIWBYXs7A4PEHYSYynwGBv4mBoZtB5JLi8qg/mBkMmZgKEmtAPmFISS1GExD7AYDVpgYNQEAgvMzFnq/1Gk="))
+        data.insert(contentsOf: profile, at: 33)
+        let source = #"\pdfximage{tile.png}\noindent\pdfrefximage\pdflastximage"#
+        let expected = try compile(source, data: original)
+        let document = try compile(source + #"\typeout{SIZE=\pdffilesize{tile.png}}"#, data: data)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        XCTAssertEqual(try encoder.encode(document.pages), try encoder.encode(expected.pages))
+        XCTAssertEqual(document.rasterImages?["png1"]?.png, original)
+        XCTAssertTrue(document.messages.contains("SIZE=\(data.count)"))
+
+        // Three different alphas (255, 128, 0) with unassociated RGB values.
+        let rgba = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGMQWXDpv9uCSw0VCy4xAAAsaAao8fEgZQAAAABJRU5ErkJggg=="))
+        var tagged = rgba
+        tagged.insert(contentsOf: profile, at: 33)
+        let alpha = try compile(source, data: tagged)
+        XCTAssertEqual(alpha.rasterImages?["png1"]?.png, rgba)
+
+        // Truncation, conflicting intents, invalid compression, duplicated
+        // profiles and an out-of-order chunk must fail before presentation.
+        let intent = try XCTUnwrap(Data(base64Encoded: "AAAAAXNSR0IArs4c6Q=="))
+        let truncated = try XCTUnwrap(Data(base64Encoded: "AAAAv2lDQ1BSR0IAAHicY2BgPMAABExAnJtXUhTk7qQQERmlwIAEEpOLCxjwgm/XGBhB9GVd/OqwAs7ykoISIP0BiEWKgJYzMDCygNjpELYEiJ0EYeuA1YQEOQPZDkA2XzoSOwmJnVxQBDSTMQDI5k1JLU4GshOA7HiE3xBuRojlL2ZgsPjOwMA8ESGWNIWBYXs7A4PEHYSYynwGBv4mBoZtB5JLi8qg/mBkMmZgKEmtAPmFISS1GExD7AYDVpgY9QAAHMczFgMDQ5w="))
+        let invalid = try XCTUnwrap(Data(base64Encoded: "AAAAv2lDQ1BSR0IAAHicY2BgPMAABExAnJtXUhTk7qQQERmlwIAEEpOLCxjwgm/XGBhB9GVd/OqwAs7ykoISIP0BiEWKgJYzMDCygNjpELYEiJ0EYeuA1YQEOQPZDkA2XzoSOwmJnVxQBDSTMQDI5k1JLU4GshOA7HiE3xBuRojlL2ZgsPjOwMA8ESGWNIWBYXs7A4PEHYSYynwGBv4mBoZtB5JLi8qg/mBkMmZgKEmtAPmFISS1GExD7AYDVpgYNQEAgvMzFeO2hdM="))
+        let oversized = try XCTUnwrap(Data(base64Encoded: "AAAA8GlDQ1BSR0IAAHic7c+vTsNQGIbx9wwQE4BBVFYgN4VBEhBYslTADKylmQKatvzRGPSSeQT3ALb3QILiIlBg97UdOU0gu4Lnl5ycJ19OenokV8n0bF1dl/no+DA8PRuH6pgkRaaVvj/k6v19uPrcv/r3ZVba/mVrJ7fLJbde97TtoO647UFzJhodWR9Yb007HXc6yXL7pjux3rxMi8T6wvrcv83/s5/dvEj7P9LazM/iufT2JAWffrb7LG0/Sq9VcpvfLd/hentSmT7Ub1GUFs3e3t3Y+J0BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPDHAonsMxbmtdGx"))
+        for chunk in [profile + intent, intent + profile, profile + profile,
+                      truncated, invalid, oversized] {
+            var bad = original
+            bad.insert(contentsOf: chunk, at: 33)
+            XCTAssertThrowsError(try compile(source, data: bad))
+        }
+        var late = original
+        late.insert(contentsOf: profile, at: late.count - 12)
+        XCTAssertThrowsError(try compile(source, data: late))
+
+        var stream = try PNGInflate(Array(profile[13..<(profile.count - 4)]))
+        let bytes = try stream.decode(upTo: 16_384)
+        XCTAssertTrue(RGBDisplayProfile.accepts(bytes))
+        // Profile length, class, channels, signature, tag count, missing
+        // signature, offset, length, shared range and curve size.
+        for (i, value) in [(0, 1), (12, 0), (16, 0), (36, 0), (128, 255),
+                           (136, 255), (140, 255), (151, 241), (144, 119), (331, 2)] {
+            var bad = bytes
+            bad[i] = UInt8(value)
+            XCTAssertFalse(RGBDisplayProfile.accepts(bad), "offset \(i)")
+        }
+    }
+
     func testCatalogActionReservesPageAndCompressibleDictionary() throws {
         let action = #"\pdfcatalog{/PageMode/UseNone}openaction goto page1{/FitV null}"#
         let image = #"\pdfximage{tile.png}\typeout{IMAGE=\the\pdflastximage}"#
