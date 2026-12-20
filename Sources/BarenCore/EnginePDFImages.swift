@@ -94,7 +94,10 @@ struct PDFImageWrites {
 struct PDFImageStore {
     var written = PDFImageWrites()
     var assets: [Int: PageRaster] = [:]
-    var validated: [Data: (id: Int, metrics: RGBPNG.Metrics)] = [:]
+    private typealias PNGInfo = (metrics: RGBPNG.Metrics, scanlineBytes: Int, profile: Range<Int>?)
+    private var validated: [Data: (id: Int, info: PNGInfo)] = [:]
+    private var previous: [Data: PNGInfo] = [:]
+    private(set) var reusedRasters = 0
     var figures = PDFFigureStore()
     var images: [Int: PDFImageBox] = [:]
     var forms: [Int: PDFImageBox] = [:]
@@ -105,6 +108,41 @@ struct PDFImageStore {
     static let validationLimit = 64 * 1024 * 1024
     var validatedScanlineBytes = 0
     var count: Int { images.count + forms.count }
+
+    func nextPass() -> Self {
+        var next = Self()
+        next.figures = figures.nextPass()
+        next.previous = validated.mapValues { $0.info }
+        return next
+    }
+
+    mutating func raster(_ bytes: Data, id: Int) throws -> (id: Int, metrics: RGBPNG.Metrics) {
+        if let known = validated[bytes] { return (known.id, known.info.metrics) }
+        let remaining = Self.validationLimit - validatedScanlineBytes
+        let png: PNGInfo
+        try JobDeadline.check()
+        if let prior = previous.removeValue(forKey: bytes), prior.scanlineBytes <= remaining {
+            png = prior
+            reusedRasters += 1
+        } else {
+            // Retain at most one pass worth of input. If the budget changed,
+            // validate again so failures still point at the current scan.
+            previous = [:]
+            png = try RGBPNG.validate(Array(bytes), remaining: remaining)
+        }
+        validatedScanlineBytes += png.scanlineBytes
+        validated[bytes] = (id, png)
+        // pdfTeX emits the original samples in DeviceRGB. Only the
+        // presentation copy loses iCCP. Source identity, dependencies,
+        // size, and the cache key use the full original bytes.
+        var display = bytes
+        if let range = png.profile {
+            let base = display.startIndex
+            display.removeSubrange((base + range.lowerBound)..<(base + range.upperBound))
+        }
+        assets[id] = PageRaster(pixelWidth: png.metrics.width, pixelHeight: png.metrics.height, png: display)
+        return (id, png.metrics)
+    }
 }
 
 extension EngineJob {
@@ -291,27 +329,7 @@ extension EngineJob {
         let asset: Int, width: Int64, height: Int64, metrics: RGBPNG.Metrics
         do {
             let density = state.pdfIntegerParameters.imageResolution
-            if let known = pdfImages.validated[bytes] {
-                asset = known.id
-                metrics = known.metrics
-            } else {
-                let png = try RGBPNG.validate(Array(bytes),
-                    remaining: PDFImageStore.validationLimit - pdfImages.validatedScanlineBytes)
-                metrics = png.metrics
-                asset = id
-                pdfImages.validatedScanlineBytes += png.scanlineBytes
-                pdfImages.validated[bytes] = (id, metrics)
-                // pdfTeX emits the original samples in DeviceRGB. Letting the
-                // browser apply the source profile here would change them.
-                // Only the presentation copy loses iCCP. File identity, size,
-                // dependency capture and the cache key use the original bytes.
-                var display = bytes
-                if let range = png.profile {
-                    let base = display.startIndex
-                    display.removeSubrange((base + range.lowerBound)..<(base + range.upperBound))
-                }
-                pdfImages.assets[id] = PageRaster(pixelWidth: metrics.width, pixelHeight: metrics.height, png: display)
-            }
+            (asset, metrics) = try pdfImages.raster(bytes, id: id)
             (width, height) = try metrics.dimensions(fallbackDPI: density)
         } catch let error as BarenError {
             throw fail(error.description, at: point)

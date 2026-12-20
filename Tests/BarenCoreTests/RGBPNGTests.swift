@@ -13,6 +13,87 @@ final class RGBPNGTests: XCTestCase {
         Array(try XCTUnwrap(Data(base64Encoded: s)))
     }
 
+    func testProjectRevalidatesNewImagesAndRenumbersObjectsAfterAuxiliaryInput() throws {
+        try compareImagePasses(adding: true)
+        try compareImagePasses(adding: false)
+    }
+
+    private func compareImagePasses(adding: Bool) throws {
+        let branch = adding ? "" : #"\else"#
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}\makeatletter
+        \def\draw#1{\pdfximage{#1}\typeout{IMAGE=\the\pdflastximage}\pdfrefximage\pdflastximage}
+        \noindent\draw{a.png}\draw{plot.pdf}%
+        \ifcsname r@here\endcsname\#(branch)\draw{b.png}\fi
+        \draw{a.png}\draw{plot.pdf}\pageref{here}\label{here}
+        \end{document}
+        """#
+        let project = try ProjectInputs(files: ["main.tex": source], byteFiles: [
+            "a.png": Data(try bytes(pixel)), "b.png": Data(try bytes(tile)),
+            "plot.pdf": Data(VectorPDFFixture.page())
+        ])
+        let cold = try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5,
+                                            reuseImageValidation: false, engineProfile: .pdfTeX)
+        let reused = try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5,
+                                              engineProfile: .pdfTeX)
+        XCTAssertEqual(cold.work.reusedRasters, 0)
+        XCTAssertEqual(cold.work.reusedFigures, 0)
+        XCTAssertGreaterThan(reused.work.reusedRasters, 0)
+        XCTAssertGreaterThan(reused.work.reusedFigures, 0)
+        XCTAssertEqual(reused.output.auxiliary.status, .stable)
+        XCTAssertGreaterThan(reused.output.auxiliary.passes, 1)
+        let doc = reused.output.document
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("IMAGE=") }, (1...(adding ? 5 : 4)).map { "IMAGE=\($0)" })
+        XCTAssertEqual(doc.rasterImages?.count, adding ? 2 : 1)
+        XCTAssertEqual(doc.pages.first?.paths?.count, 2)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        XCTAssertEqual(try encoder.encode(doc), try encoder.encode(cold.output.document))
+        XCTAssertEqual(try encoder.encode(reused.output.auxiliary), try encoder.encode(cold.output.auxiliary))
+    }
+
+    func testPassReuseCopiesOnlyValidationAndChecksTheCurrentBudget() throws {
+        let a = Data(try bytes(pixel))
+        var first = PDFImageStore()
+        let original = try first.raster(a, id: 5)
+        XCTAssertEqual(original.id, 5)
+        XCTAssertEqual(first.validatedScanlineBytes, 4)
+        var next = first.nextPass()
+        XCTAssertEqual(next.validatedScanlineBytes, 0)
+        XCTAssertTrue(next.assets.isEmpty)
+        // Same file with another base offset and a new object number.
+        let sliced = (Data([0]) + a).dropFirst()
+        XCTAssertEqual(try next.raster(sliced, id: 3).id, 3)
+        XCTAssertEqual(try next.raster(a, id: 4).id, 3)
+        XCTAssertEqual(next.reusedRasters, 1)
+        XCTAssertEqual(next.validatedScanlineBytes, 4)
+        XCTAssertEqual(next.assets[3]?.png, a)
+        XCTAssertNil(next.assets[4])
+        XCTAssertNil(next.assets[5])
+
+        var changed = first.nextPass()
+        var bad = a
+        bad[bad.count - 1] ^= 1
+        XCTAssertThrowsError(try changed.raster(bad, id: 1))
+        XCTAssertEqual(changed.validatedScanlineBytes, 0)
+        XCTAssertTrue(changed.assets.isEmpty)
+        _ = try changed.raster(a, id: 2)
+        XCTAssertEqual(changed.reusedRasters, 0)
+
+        var limited = first.nextPass()
+        limited.validatedScanlineBytes = PDFImageStore.validationLimit - 3
+        XCTAssertThrowsError(try limited.raster(a, id: 3))
+        XCTAssertTrue(limited.assets.isEmpty)
+        XCTAssertEqual(limited.reusedRasters, 0)
+        XCTAssertEqual(limited.validatedScanlineBytes, PDFImageStore.validationLimit - 3)
+        var exact = first.nextPass()
+        exact.validatedScanlineBytes = PDFImageStore.validationLimit - 4
+        _ = try exact.raster(a, id: 7)
+        XCTAssertEqual(exact.reusedRasters, 1)
+        XCTAssertEqual(exact.validatedScanlineBytes, PDFImageStore.validationLimit)
+    }
+
     func testInflateUpperBoundDoesNotWeakenExactScanlineChecks() throws {
         let compressed = try bytes("eJxzdHJ2AQACmAEL")
         for limit in [4, 5, 16_384] {

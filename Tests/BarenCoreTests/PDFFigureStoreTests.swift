@@ -53,6 +53,95 @@ final class PDFFigureStoreTests: XCTestCase {
         XCTAssertEqual(cache.commandCount, first.commands.count)
     }
 
+    func testExactStreamAndCommandBudgetsMatchRevalidation() throws {
+        let bytes = Fixture.page()
+        var store = PDFFigureStore()
+        let figure = try store.resolve(Data(bytes), at: SourcePoint(file: "page.tex", line: 1, column: 1))
+        let count = figure.commands.count
+        let limit = figure.decodedBytes
+        XCTAssertGreaterThan(limit, 0)
+        XCTAssertTrue(figure.fits(remainingBytes: limit, remainingCommands: count))
+        XCTAssertFalse(figure.fits(remainingBytes: limit - 1, remainingCommands: count))
+        XCTAssertFalse(figure.fits(remainingBytes: limit, remainingCommands: count - 1))
+        XCTAssertNoThrow(try PDFVectorPage(bytes, remaining: limit))
+        XCTAssertThrowsError(try PDFVectorPage(bytes, remaining: limit - 1))
+    }
+
+    func testEmptyCompressedStreamStillRequiresPositiveBudget() throws {
+        let base = ["<<>>", "<< /Type /Catalog /Pages 3 0 R >>",
+                    "<< /Type /Pages /Kids [4 0 R] /Count 1 /MediaBox [0 0 24 60] >>",
+                    "<< /Type /Page /Parent 3 0 R /Contents 5 0 R /Resources 6 0 R >>"]
+        let empty = Fixture.stream([120, 156, 3, 0, 0, 0, 0, 1], filter: "/Filter /FlateDecode")
+        let bytes = Fixture.make(base.map { Array($0.utf8) } + [empty, Array("<< /ProcSet [/PDF /Text] >>".utf8)])
+        var store = PDFFigureStore()
+        let figure = try store.resolve(Data(bytes), at: SourcePoint(file: "page.tex", line: 1, column: 1))
+        XCTAssertEqual(figure.decodedBytes, 0)
+        XCTAssertEqual(figure.minimumStreamBudget, 1)
+        XCTAssertThrowsError(try PDFVectorPage(bytes, remaining: 0))
+        XCTAssertNoThrow(try PDFVectorPage(bytes, remaining: figure.minimumStreamBudget))
+    }
+
+    func testPassReuseRequiresTheCompletePDFAndRenewsTheBudget() throws {
+        let a = Data(Fixture.page("1 0 0 rg 0 0 20 20 re f"))
+        let b = Data(Fixture.page("0 1 0 rg 0 0 20 20 re f"))
+        let point = SourcePoint(file: "main.tex", line: 1, column: 2)
+        let other = SourcePoint(file: "fig.tex", line: 4, column: 5)
+        var first = PDFFigureStore()
+        let red = try first.resolve(a, at: point)
+        var next = first.nextPass()
+        XCTAssertEqual(next.decodedBytes, 0)
+        XCTAssertEqual(next.commandCount, 0)
+        let second = try next.resolve(a, at: other)
+        XCTAssertEqual(second.commands, red.commands)
+        XCTAssertEqual(second.objects, red.objects)
+        XCTAssertEqual(second.streams, red.streams)
+        XCTAssertEqual(next.reusedFigures, 1)
+        _ = try next.resolve(a, at: point)
+        XCTAssertEqual(next.decodedBytes, first.decodedBytes)
+        XCTAssertEqual(next.commandCount, first.commandCount)
+        XCTAssertEqual(next.reusedFigures, 1)
+        var changed = next.nextPass()
+        let green = try changed.resolve(b, at: point)
+        XCTAssertEqual(green.width, red.width)
+        XCTAssertEqual(green.height, red.height)
+        XCTAssertNotEqual(green.commands, red.commands)
+        XCTAssertEqual(changed.reusedFigures, 0)
+        // A miss discarded all older parses. Late references to the old
+        // bytes still work, but are charged and parsed normally.
+        let original = try changed.resolve(a, at: other)
+        XCTAssertEqual(original.commands, red.commands)
+        XCTAssertEqual(changed.commandCount, red.commands.count + green.commands.count)
+        XCTAssertEqual(changed.reusedFigures, 0)
+        var empty = next.nextPass().nextPass()
+        _ = try empty.resolve(a, at: point)
+        XCTAssertEqual(empty.reusedFigures, 0)
+        var invalid = first.nextPass()
+        XCTAssertThrowsError(try invalid.resolve(Data(a.prefix(16)), at: other))
+        XCTAssertEqual(invalid.decodedBytes, 0)
+        XCTAssertEqual(invalid.commandCount, 0)
+    }
+
+    func testPassReuseChargesTheFullCommandBudget() throws {
+        let commands = String(repeating: "q Q ", count: PDFVectorProgram.commandLimit / 4)
+        let a = Data(Fixture.page(commands))
+        let b = Data(Fixture.page(commands + " "))
+        let point = SourcePoint(file: "fig.tex", line: 1, column: 1)
+        var first = PDFFigureStore()
+        let figure = try first.resolve(a, at: point)
+        XCTAssertGreaterThan(figure.commands.count, PDFVectorProgram.commandLimit / 2)
+        var next = first.nextPass()
+        _ = try next.resolve(a, at: point)
+        XCTAssertEqual(next.reusedFigures, 1)
+        XCTAssertEqual(next.commandCount, figure.commands.count)
+        for var store in [first, next] {
+            XCTAssertThrowsError(try store.resolve(b, at: point)) { error in
+                XCTAssertTrue(String(describing: error).contains("PDF figure command limit exceeded"), "\(error)")
+            }
+            XCTAssertEqual(store.commandCount, figure.commands.count)
+            XCTAssertEqual(store.decodedBytes, first.decodedBytes)
+        }
+    }
+
     func testNextObjectCountsAnImportedInfoDictionaryAfterShipout() throws {
         let item = #"\pdfximage{plot.pdf}\typeout{N=\the\pdflastximage}\pdfrefximage\pdflastximage\newpage\noindent "#
         for (settings, expected) in [("", [1, 8, 13]), (#"\pdfobjcompresslevel=0 "#, [1, 7, 12])] {

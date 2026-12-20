@@ -1414,8 +1414,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 49381,
-      "sha256": "f83f726e5852dfd6689a12bed79c41c632f3706e29500a72323e033382d497f7",
+      "bytes": 49831,
+      "sha256": "e45e792ee83f04b7e0a9ebc62975ee65d2aaf3965ac99303b0a1161f08397ae0",
       "mode": "100644"
     },
     {
@@ -2278,8 +2278,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFImages.swift",
-      "bytes": 20036,
-      "sha256": "58f9c577afc26205d24ec909f4c1f69ead1f7333b4ba416e72fc9f39bba509a9",
+      "bytes": 20659,
+      "sha256": "47e8923359c20e09e79fac665ff099d61e33f0f23482357a23327316291c185d",
       "mode": "100644"
     },
     {
@@ -3250,8 +3250,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFFigureStore.swift",
-      "bytes": 1469,
-      "sha256": "0b3efcfd4dc856584c231f246cf02a7a691bda2f38c06ec988bb4dd6b3c20e84",
+      "bytes": 3382,
+      "sha256": "e97ce80fcab56e6eed33040398ee5075afdeb643fbec138df9c6f98007f9c9e8",
       "mode": "100644"
     },
     {
@@ -8080,8 +8080,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFFigureStoreTests.swift",
-      "bytes": 6852,
-      "sha256": "5340a74cf6eeef3022a4070f182212adad0c1429c4e3e19e90b23904a1dee637",
+      "bytes": 11720,
+      "sha256": "8b7d9c4206d8209d4b693a65a6b62e0b8c45e1f9172ed8f80354783187b09779",
       "mode": "100644"
     },
     {
@@ -8110,8 +8110,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFImageTests.swift",
-      "bytes": 54751,
-      "sha256": "9d8121c1a563df90f553faf4bcccb317f9bcdf6001e5982415e444d87a8e6d7b",
+      "bytes": 55130,
+      "sha256": "7d3069b4b40170a57191b7c329defb9e8bda3c8e5e51c6b435900a48f69184b7",
       "mode": "100644"
     },
     {
@@ -8632,8 +8632,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RGBPNGTests.swift",
-      "bytes": 21791,
-      "sha256": "29f78c4f472611f0c6d6c4c29a7737c19b6f6f1a9186d4bc21471a2f4f7be399",
+      "bytes": 25881,
+      "sha256": "1ba19afb54a7f18f6569eef54d6db6b482b55bca7e33fe526985c1fa082765cf",
       "mode": "100644"
     },
     {
