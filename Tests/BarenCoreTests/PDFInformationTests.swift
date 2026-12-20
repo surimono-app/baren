@@ -47,6 +47,73 @@ final class PDFInformationTests: XCTestCase {
         }
     }
 
+    func testFinalLayerCountsOnlyPrecedingPagesAndTheirResourceObjects() throws {
+        // Original pdfTeX at 0 and 2, including the second group of six
+        // page dictionaries. A font shared by the old pages is counted once.
+        for level in [0, 2] {
+            for (count, uncompressed) in [(2, 6), (3, 9), (7, 21), (8, 25)] {
+                let body = Array(repeating: "T", count: count).joined(separator: #"\newpage "#)
+                let record = stream + #"{<x>\thetotalpages</x>}\typeout{ID:\the\pdflastobj}"# + catalog
+                let setup = #"\pdfobjcompresslevel=\#(level) \AddToHook{shipout/lastpage}{\#(record)}"#
+                let doc = try compile(setup, body: body, font: .computerModern)
+                XCTAssertEqual(doc.pages.count, count)
+                XCTAssertEqual(doc.pdfMetadataXML, "<x>\(count)</x>")
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ID:") },
+                               ["ID:\(uncompressed + (level == 0 ? 0 : 1))"])
+                XCTAssertThrowsError(try doc.classicDVI())
+            }
+        }
+    }
+
+    func testFinalMetadataUsesTheOriginalHyperrefObjectNumber() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = #"""
+        \documentclass{article}
+        \pdfobjcompresslevel=2
+        \usepackage[bookmarks=false]{hyperref}
+        \AddToHook{shipout/lastpage}{%
+        \immediate\pdfobj stream attr {/Type /Metadata /Subtype /XML}{<x>Meta</x>}%
+        \typeout{ID:\the\pdflastobj}%
+        \pdfcatalog{/Metadata \the\pdflastobj\space 0 R}}
+        \begin{document}
+        \noindent T1 \hypertarget{t1}{B}\hyperlink{t1}{jump} \href{https://example.org/}{Site}
+        \newpage
+        \noindent T2 \hypertarget{t2}{B}\hyperlink{t1}{jump} \href{https://example.org/}{Site}
+        \end{document}
+        """#
+        try source.write(to: root.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+        let result = try Baren.compileProject(entry: "main.tex", root: root,
+            texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .pdfTeX)
+        XCTAssertEqual(result.document.pdfMetadataXML, "<x>Meta</x>")
+        XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("ID:") }, ["ID:15"])
+        XCTAssertEqual(result.document.pages.map { $0.pdfLinks?.count }, [2, 2])
+    }
+
+    func testFinalMetadataIncludesDistinctEarlierPictureFontsOnly() throws {
+        let record = stream + #"{<x/>}\typeout{ID:\the\pdflastobj}"# + catalog
+        let setup = #"\pdfobjcompresslevel=0 \AddToHook{shipout/lastpage}{\#(record)}"#
+        let background = #"\AddToHook{shipout/background}{\put(2,-6){\bfseries G}}"#
+        let foreground = #"\AddToHook{shipout/foreground}{\put(1,-3){\itshape F}}"#
+        for (layers, id) in [(background, 7), (foreground, 7), (background + foreground, 8)] {
+            let doc = try compile(setup + layers, body: #"T\newpage T"#, font: .computerModern)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ID:") }, ["ID:\(id)"])
+        }
+        let compressed = #"\pdfobjcompresslevel=2 \AddToHook{shipout/lastpage}{\#(record)}"#
+        let body = Array(repeating: "T", count: 8).joined(separator: #"\newpage "#)
+        let doc = try compile(compressed + background + foreground, body: body, font: .computerModern)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ID:") }, ["ID:28"])
+        XCTAssertThrowsError(try compile(setup, body: #"\href{https://example.org/}{A}\newpage T"#,
+                                         font: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("metadata numbering after an earlier shipout"), "\($0)")
+        }
+        let late = #"\AddToHookNext{shipout/foreground}{\#(record)}"#
+        XCTAssertThrowsError(try compile("", body: #"T\clearpage "# + late + "T", font: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("metadata numbering after an earlier shipout"), "\($0)")
+        }
+    }
+
     func testMetadataRejectsMalformedOrUnboundStreams() {
         let code = stream + "{<x/>}"
         for input in [catalog, code, code + #"\pdfcatalog{/Metadata 2 0 R}"#,

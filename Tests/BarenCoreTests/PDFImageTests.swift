@@ -111,6 +111,25 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testBodyImageIncludesFontsUsedOnlyByShippedLayers() throws {
+        for (level, id) in [(0, 7), (2, 8)] {
+            let source = #"""
+            \documentclass{probe}
+            \pdfobjcompresslevel=\#(level)
+            \AddToHook{shipout/background}{\put(2,-6){\bfseries G}}
+            \begin{document}
+            \noindent T1\newpage
+            \pdfximage{tile.png}\typeout{ID=\the\pdflastximage}\noindent\pdfrefximage\pdflastximage
+            \end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                engineProfile: .pdfTeX).document
+            XCTAssertEqual(doc.pages.count, 2)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ID=") }, ["ID=\(id)"])
+        }
+    }
+
     func testCatalogPageReferenceIsCountedOnlyOnceAfterShipout() throws {
         let first = #"\noindent X\par\newpage "#
         let tail = #"\pdfximage{tile.png}\typeout{IMAGE=\the\pdflastximage}\noindent Y\par\end{document}"#

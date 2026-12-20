@@ -158,7 +158,49 @@ extension EngineJob {
         return try face.shape(run.text, at: run.sizeSP).glyphs.contains { usesFont($0.slot) }
     }
 
-    private func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {
+    private func includeShippedPDFFonts(_ runs: [GlyphRun], at point: SourcePoint) throws {
+        for run in runs {
+            guard fontProfile == .computerModern, run.link == nil, run.japaneseFont == nil,
+                  run.texFont != nil || run.role != "math" else {
+                throw fail("PDF image numbering requires known Computer Modern page fonts", at: point)
+            }
+            // The probe precedes expandStockText, so ordinary text may
+            // still be a whole run. Use the same optical substitution.
+            let font = try run.texFont ?? StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP).name
+            if PSNFSSCompanion.names.contains(font) {
+                // Each supported packet in these Times and Courier
+                // 8c VFs paints one glyph from the same 8r face as
+                // the body. A symbol must not reserve a second font.
+                guard let slot = run.texSlot, PSNFSSCompanion.supportedSlots.contains(slot) else {
+                    throw fail("Unsupported TS1 packet for PDF image numbering after shipout", at: point)
+                }
+                pdfImages.written.fonts.insert(String(font.dropLast()) + "r")
+                continue
+            }
+            if let physical = Self.psnfssTextPDFNames[font] {
+                if !pdfImages.written.fonts.contains(physical), try usesPhysicalTextFont(font, run: run) {
+                    pdfImages.written.fonts.insert(physical)
+                }
+                continue
+            }
+            if let math = PSNFSSMath(rawValue: font), let slot = run.texSlot {
+                pdfImages.written.fonts.insert(try math.physicalPDFName(slot))
+                continue
+            }
+            if font.hasPrefix("bbm"), try MathFont.catalog.get()[font] != nil {
+                pdfImages.written.bitmapFonts.insert(FontInstance(name: font, size: run.sizeSP))
+                continue
+            }
+            guard try StockTextFace.catalog.get()[font] != nil ||
+                    ((font.hasPrefix("cm") || font.hasPrefix("msam") || font.hasPrefix("msbm"))
+                     && MathFont.catalog.get()[font] != nil) else {
+                throw fail("Unsupported PDF font for image numbering after shipout", at: point)
+            }
+            pdfImages.written.fonts.insert(font)
+        }
+    }
+
+    func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {
         for page in pages.dropFirst(pdfImages.written.pages) {
             try spend(page.runs.count + page.rules.count + 1)
             if usesHPDFTeXPackage || !pdfResources.hyperrefPageAnchors.isEmpty {
@@ -169,44 +211,16 @@ extension EngineJob {
                 if let anchor = pdfResources.hyperrefPageAnchors[index] { pdfResources.includeDestination(anchor) }
             }
             for target in page.anchors { pdfResources.includeDestination(target) }
-            for run in page.runs {
-                guard fontProfile == .computerModern, run.link == nil, run.japaneseFont == nil,
-                      run.texFont != nil || run.role != "math" else {
-                    throw fail("PDF image numbering requires known Computer Modern page fonts", at: point)
+            try includeShippedPDFFonts(page.runs, at: point)
+            // The probe still owns the uncomposed body. A previous picture
+            // or wrapper can have selected a font never used in that body.
+            // Only text layers survive registerShipoutLayer. Count their
+            // resources without copying the page or resolving its links.
+            if let layers = shipoutLayers[pdfImages.written.pages] {
+                for case let layer? in [layers.legacyPrefix, layers.background, layers.foreground, layers.lastPage] {
+                    try spend(layer.runs.count)
+                    try includeShippedPDFFonts(layer.runs, at: point)
                 }
-                // The probe precedes expandStockText, so ordinary text may
-                // still be a whole run. Use the same optical substitution.
-                let font = try run.texFont ?? StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP).name
-                if PSNFSSCompanion.names.contains(font) {
-                    // Each supported packet in these Times and Courier
-                    // 8c VFs paints one glyph from the same 8r face as
-                    // the body. A symbol must not reserve a second font.
-                    guard let slot = run.texSlot, PSNFSSCompanion.supportedSlots.contains(slot) else {
-                        throw fail("Unsupported TS1 packet for PDF image numbering after shipout", at: point)
-                    }
-                    pdfImages.written.fonts.insert(String(font.dropLast()) + "r")
-                    continue
-                }
-                if let physical = Self.psnfssTextPDFNames[font] {
-                    if !pdfImages.written.fonts.contains(physical), try usesPhysicalTextFont(font, run: run) {
-                        pdfImages.written.fonts.insert(physical)
-                    }
-                    continue
-                }
-                if let math = PSNFSSMath(rawValue: font), let slot = run.texSlot {
-                    pdfImages.written.fonts.insert(try math.physicalPDFName(slot))
-                    continue
-                }
-                if font.hasPrefix("bbm"), try MathFont.catalog.get()[font] != nil {
-                    pdfImages.written.bitmapFonts.insert(FontInstance(name: font, size: run.sizeSP))
-                    continue
-                }
-                guard try StockTextFace.catalog.get()[font] != nil ||
-                        ((font.hasPrefix("cm") || font.hasPrefix("msam") || font.hasPrefix("msbm"))
-                         && MathFont.catalog.get()[font] != nil) else {
-                    throw fail("Unsupported PDF font for image numbering after shipout", at: point)
-                }
-                pdfImages.written.fonts.insert(font)
             }
             if let incoming = page.edgeLink(incoming: true, role: .header),
                let coverage = shipoutLayers[pdfImages.written.pages]?.backgroundCoverage,

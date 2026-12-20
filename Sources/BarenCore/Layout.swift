@@ -35,7 +35,14 @@ final class ShipoutBoxTransfer {
     fileprivate let original: RunningBoxContents
     var additions: [RunningBoxContents] = []
 
-    fileprivate init(original: RunningBoxContents) { self.original = original }
+    // The layer builder is detached from the physical page list. Lend the
+    // existing slice only for the lifetime of this synchronous callback.
+    let physicalPages: ArraySlice<BarenPage>?
+
+    fileprivate init(original: RunningBoxContents, physicalPages: ArraySlice<BarenPage>?) {
+        self.original = original
+        self.physicalPages = physicalPages
+    }
 }
 
 struct ParagraphLayout {
@@ -3789,7 +3796,8 @@ struct ParagraphLayout {
     private mutating func finishStandardOutput(closeEntry: Bool = true,
                                                carriedInsertionRegister: Int? = nil) throws -> FootnoteRegisters? {
         if let applyPhysicalOutput {
-            let boxes = ShipoutBoxTransfer(original: RunningBoxContents(packed: storedBoxes, raw: rawStoredBoxes))
+            let boxes = ShipoutBoxTransfer(original: RunningBoxContents(packed: storedBoxes, raw: rawStoredBoxes),
+                                            physicalPages: shippedPDFPages)
             if let skip = try applyPhysicalOutput(takeStandardOutputTransitions(), boxes) {
                 pageGlues["topskip"] = skip
                 try setDimension("topskip", skip.widthSP)

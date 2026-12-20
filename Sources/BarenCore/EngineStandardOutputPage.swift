@@ -12,6 +12,7 @@ final class StandardOutputPageContext {
     var usesIndexedSize = false
     var localParagraphUpdate: String?
     var executingFontPickup = false
+    var executingLastPageLayer = false
 
     init(_ transition: StandardOutputTransition, outputGroupDepth: Int, needsFirstMarkAlias: Bool) {
         self.transition = transition
