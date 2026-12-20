@@ -1091,7 +1091,7 @@ struct CapturedArgumentLiterals {
 }
 
 final class TeXFrame {
-    var reader: TeXReader?
+    let reader: TeXReader?
     var tokens: [TeXToken] {
         didSet {
             borrowedTokens = nil
@@ -1389,7 +1389,12 @@ final class TeXFrame {
     // meanings. Only this reader owns its sequential lookup hint.
     private var currentSlice = 0
     @inline(__always) func token(at index: Int) -> TeXToken {
-        borrowedTokens?[index] ?? segmentedTokens?.token(at: index, hint: &currentSlice) ?? tokens[index]
+        // Both a splice and a segmented list own an empty flat array.
+        // Replacing tokens detaches either view before the next read.
+        if !tokens.isEmpty { return tokens[index] }
+        if let segmentedTokens { return segmentedTokens.token(at: index, hint: &currentSlice) }
+        guard let borrowedTokens else { preconditionFailure("Read past the end of a token list") }
+        return borrowedTokens[index]
     }
 
     func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
@@ -1411,12 +1416,12 @@ final class TeXFrame {
         }
         return cursor == start ? nil : (cursor - start, token(at: cursor - 1).point)
     }
-    var hasReadyToken: Bool { reader == nil && optionExecution == nil && cursor < tokenCount }
+    @inline(__always) var hasReadyToken: Bool { cursor < tokenCount && reader == nil && optionExecution == nil }
 
     /// Only a plain, exhausted token list has no return action. Loaders, hooks
     /// and display boundaries must still unwind through raw().
-    var canFinishBeforeExpansion: Bool {
-        reader == nil && cursor == tokenCount && optionExecution == nil &&
+    @inline(__always) var canFinishBeforeExpansion: Bool {
+        cursor == tokenCount && reader == nil && optionExecution == nil &&
             !startsAlignmentEntry && displayDelimiterSite == nil && completesDocumentHook == nil && !endsOptionBody && !endsLoader
     }
     var optionExecution: LaTeXOptionExecution?
@@ -1451,16 +1456,17 @@ final class TeXFrame {
         return TeXFrame(tokens)
     }
 
-    init(_ tokens: [TeXToken]) { self.tokens = tokens; tokenCount = tokens.count }
+    init(_ tokens: [TeXToken]) { reader = nil; self.tokens = tokens; tokenCount = tokens.count }
     init(fixedBodyOf macro: TeXMacro) {
+        reader = nil
         tokens = macro.body.plain ?? []
         segmentedTokens = macro.body.segments
         tokenCount = macro.body.count
         branchLiteralLengths = macro.branchLiterals
         hasLongLiteralBody = macro.hasLongLiteralBody
     }
-    init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice; tokenCount = splice.count }
-    init(_ segments: TeXTokenSegments) { tokens = []; segmentedTokens = segments; tokenCount = segments.count }
+    init(_ splice: TeXTokenSplice) { reader = nil; tokens = []; borrowedTokens = splice; tokenCount = splice.count }
+    init(_ segments: TeXTokenSegments) { reader = nil; tokens = []; segmentedTokens = segments; tokenCount = segments.count }
     init(_ reader: TeXReader, restoreAt: Int?) {
         self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; tokenCount = 0
     }
