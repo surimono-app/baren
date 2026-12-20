@@ -318,6 +318,15 @@ extension EngineJob {
                 guard let self else { throw BarenError("Column balance outside its document") }
                 return try self.columnBalanceSettings()
             }
+            pageProbe?.mayFlushColumns = { [weak self] in self?.mayFlushColumns == true }
+            pageProbe?.flushSettings = { [weak self] in
+                guard let self else { throw BarenError("Column balance outside its document") }
+                return try self.flushColumnSettings()
+            }
+            pageProbe?.finishFlush = { [weak self] in
+                guard let self else { throw BarenError("Column balance outside its document") }
+                try self.finishFlushColumns()
+            }
             pageProbe?.finishBalance = { [weak self] split, marks in
                 guard let self else { throw BarenError("Column balance outside its document") }
                 try self.finishColumnBalance(split, marks: marks)

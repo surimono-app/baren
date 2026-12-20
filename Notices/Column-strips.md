@@ -23,3 +23,23 @@ The original work is copyright 1997–2021 Sigitas Tolušis, UAB VTeX.
 It is licensed under the LaTeX Project Public License 1.3 or later.
 The Baren project maintains these adaptations under the
 [LaTeX Project Public License 1.3c or later](LPPL-1.3c.tex).
+
+## Final column balancing
+
+Baren recognizes the live dispatch and helpers of
+[flushend](https://ctan.org/pkg/flushend) 4.0 (2021-10-04).
+The reference file generated from `flushend.dtx` has SHA-256
+`b3529f122af87bc0e438c6e428bddc3bf8319a60c199d909f17e5ee35a7cbc42`.
+`FlushColumnOutput.swift` checks the token sequences using their
+parameter counts, control names, character codes and category codes.
+The token digests apply to the meanings at shipout, independent of the
+installed file path or line numbers.
+
+The Swift implementation in `FlushColumnSplit.swift` and
+`FlushColumnPlacement.swift` adapts the vertical-list operations
+and trial split algorithm for ordinary final columns. It retains both
+the already typeset left column and the spacing discarded at the old
+break. It does not implement the package's extraction of footnotes or
+top floats, arbitrary token-list hooks, or diagnostic rules.
+The original 1997–2021 copyright, authors, distribution and license
+above also apply to flushend. No generated package file is bundled.

@@ -8,6 +8,7 @@ struct PageOutputRecords: Sendable {
     var heldFootnotes: [HeldFootnoteAdmission] = []
     var nativeColumns: [Int: RecordedNativeColumn] = [:]
     var balances: [Int: ColumnBalanceSettings] = [:]
+    var flushes: [Int: FlushColumnSettings] = [:]
     // A document-only job records that a helper ran without retaining
     // a second copy of its paint. That partial stream cannot be replayed.
     var nativeColumnCount = 0
@@ -51,7 +52,18 @@ struct PageOutputHistory {
     private var replayedColumns: Int?
     private var replayedBalances = 0
 
-    var replaysBalancedPages: Bool { replayedColumns != nil && !records.balances.isEmpty }
+    var replaysBalancedPages: Bool {
+        replayedColumns != nil && (!records.balances.isEmpty || !records.flushes.isEmpty)
+    }
+
+    func replaysFlush(sheet: Int) -> Bool { replayedColumns != nil && records.flushes[sheet] != nil }
+
+    mutating func takeFlush(sheet: Int, live: FlushColumnSettings?) -> FlushColumnSettings? {
+        if let live { records.flushes[sheet] = live }
+        guard let settings = records.flushes[sheet] else { return nil }
+        if replayedColumns != nil { replayedBalances += 1 }
+        return settings
+    }
 
     mutating func shouldBalance(sheet: Int, live: ColumnBalanceSettings?) -> Bool {
         if let live { records.balances[sheet] = live }
@@ -87,6 +99,7 @@ struct PageOutputHistory {
         records.nativeColumnCount = source.nativeColumnCount
         records.nativeColumns = source.nativeColumns
         records.balances = source.balances
+        records.flushes = source.flushes
         if replayedColumns == nil { replayedColumns = 0 }
     }
 
@@ -120,7 +133,7 @@ struct PageOutputHistory {
     }
 
     func validateReplay() throws {
-        if replayedColumns != nil, replayedBalances != records.balances.count {
+        if replayedColumns != nil, replayedBalances != records.balances.count + records.flushes.count {
             throw BarenError("Unused balanced column at page output")
         }
         if let replayedColumns, replayedColumns != records.nativeColumns.count {
