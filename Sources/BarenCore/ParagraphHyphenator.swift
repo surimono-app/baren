@@ -103,12 +103,21 @@ struct ParagraphHyphenator: Sendable {
             // pdfTeX passes whatsits before the first letter after glue. A
             // link boundary is not a letter or a discretionary replacement.
             // Leave it before the first piece, never on a continuation.
-            let boundaries = unsplit.fragments.prefix { fragment in
+            func linkBoundary(_ fragment: Fragment) -> Bool {
                 guard case .pdfLink = fragment.mark else { return false }
                 return fragment.width == 0 && fragment.text.isEmpty
             }
+            let boundaries = unsplit.fragments.prefix(while: linkBoundary)
             var spelling = unsplit
             if !boundaries.isEmpty { spelling.fragments.removeFirst(boundaries.count) }
+            // A whatsit after the word also permits hyphenation. Keep
+            // trailing boundaries outside spelling and ligature repair.
+            var trailing = ArraySlice<Fragment>()
+            if let last = spelling.fragments.last, linkBoundary(last) {
+                let end = spelling.fragments.lastIndex { !linkBoundary($0) }.map { $0 + 1 } ?? 0
+                trailing = spelling.fragments[end...]
+                spelling.fragments.removeSubrange(end...)
+            }
             let collected = collect(spelling, profile: textFaces.profile, lower: lower)
             let original = collected.prefix
             guard (original.hasLeadingInterwordGlue || original.gapBefore > 0 || !original.additionalLeading.isEmpty),
@@ -150,6 +159,7 @@ struct ParagraphHyphenator: Sendable {
                     if !collected.suffix.isEmpty {
                         try appendHyphenationSuffix(collected.suffix, to: &pieces[pieces.count - 1])
                     }
+                    if !trailing.isEmpty { pieces[pieces.count - 1].fragments += trailing }
                 }
                 guard resulting.count + pieces.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
                 resulting.append(contentsOf: pieces)
@@ -172,6 +182,7 @@ struct ParagraphHyphenator: Sendable {
             let firstPiece = resulting.count
             try appendPieces(collected, cuts: cuts, stock: stock, selected: selected, to: &resulting)
             if !boundaries.isEmpty { resulting[firstPiece].fragments.insert(contentsOf: boundaries, at: 0) }
+            if !trailing.isEmpty { resulting[resulting.count - 1].fragments += trailing }
         }
         guard resulting.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
         return resulting
