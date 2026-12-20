@@ -6,6 +6,8 @@ enum PDFDrawing: Sendable, Equatable {
     case paint(PagePath.Style, thenStroke: Bool)
     case clip(evenOdd: Bool)
     case color(RGBComponents, stroke: Bool)
+    // Only a resolved external graphics state can supply these values.
+    case opacity(Double, stroke: Bool)
     case hatch(Int, RGBComponents)
 
     static func parse(_ text: String, at source: SourcePoint) throws -> [PDFDrawing] {

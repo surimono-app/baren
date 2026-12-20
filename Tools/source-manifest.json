@@ -1360,8 +1360,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIPathEncoding.swift",
-      "bytes": 3833,
-      "sha256": "1076ff3e2851d69e983251b69447454492ab888cb5abd0d09401bccf1cae0100",
+      "bytes": 4022,
+      "sha256": "d848802829bd951ac9c3b8b13b5935730628fb9ca409cc481987e5b1415d0482",
       "mode": "100644"
     },
     {
@@ -3154,8 +3154,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFDrawing.swift",
-      "bytes": 5355,
-      "sha256": "5f7a7e34b069a60ded7c7ef9586f4a375d24fdbbf1182f277477a7fa74e96431",
+      "bytes": 5466,
+      "sha256": "09a094b5d99b662b2d309ac2f31762e4e12bba46ce48457cde7c4fdcbdc970e3",
       "mode": "100644"
     },
     {
@@ -3190,8 +3190,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 33482,
-      "sha256": "09b1afc41a2b989f03231da3daca8d2265029b6cebf5beeecdbac7e0e257bc32",
+      "bytes": 35586,
+      "sha256": "0e5a21f33be1ca63c6cd3cfd1bcf608b0911e6e145fc4fd807e72e06ec463296",
       "mode": "100644"
     },
     {
@@ -5716,8 +5716,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 55386,
-      "sha256": "a1b0c94fb54b95f590bd088170356fb684330779af3cba6fff8f09b2b14d89c0",
+      "bytes": 56539,
+      "sha256": "3005c3c33eef6b561250ef196699e7d6674bf575d390bca4e33a065bda64e8cd",
       "mode": "100644"
     },
     {
@@ -6334,8 +6334,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DVIPathEncodingTests.swift",
-      "bytes": 5830,
-      "sha256": "d11215856bd6dd5485b0c9b3b105a73846041bdaa6d97758860c167a7b1c1c10",
+      "bytes": 6170,
+      "sha256": "9a3629df97ba5c4ac0e9c87b133fcfcc3ce75bc166932c842fa058bdc5e7cfa0",
       "mode": "100644"
     },
     {
@@ -7900,8 +7900,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFDrawingTests.swift",
-      "bytes": 10813,
-      "sha256": "61f69f79a65da100d3f7931baa17da4b048e80b9ef06c142f6e24e50e4eb0d3f",
+      "bytes": 14208,
+      "sha256": "1e51a32853a99e43912f34b1ee69ffddb05977d69eb3051cd3ec12e991d89545",
       "mode": "100644"
     },
     {
@@ -40054,8 +40054,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 73475,
-      "sha256": "cebf622199c06858468d2c216a555f5b50dfb26021f1665cd32c1a329ba3c39a",
+      "bytes": 75251,
+      "sha256": "8aea80a9bae38c09eeb2dfa1cca4dd66bf1d4bc902967d32877d30fca8341e3f",
       "mode": "100644"
     },
     {

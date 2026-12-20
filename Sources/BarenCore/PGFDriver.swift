@@ -22,6 +22,18 @@ public struct PagePath: Codable, Sendable, Equatable {
     public var dashSP: [Int64]
     public var dashPhaseSP: Int64
     public var clips: [Clip]
+    /// Non-opaque paint in the normal PDF blend mode. The implicit
+    /// opaque default keeps existing page data unchanged.
+    public var opacity: Double? = nil
+    /// ISO 32000-1 §11.7.4.4. A translucent stroke painted by B/B*
+    /// replaces the fill underneath it, unlike a separate f followed by S.
+    public struct KnockoutFill: Codable, Sendable, Equatable {
+        public let evenOdd: Bool
+        public let rgb: Int?
+        public let rgbComponents: RGBComponents?
+        public let opacity: Double?
+    }
+    public var knockoutFill: KnockoutFill? = nil
 
     func mapDimensions(_ f: (Int64) -> Int64) -> Self {
         var result = self
@@ -67,6 +79,7 @@ struct PGFDriver {
         var path: [PagePath.Segment] = []
         var clips: [PagePath.Clip] = []
         var rgb: RGBComponents?, strokeColor: RGBComponents?, fillColor: RGBComponents?
+        var strokeOpacity: Double?, fillOpacity: Double?
         var width = 1.0, miterLimit = 10.0, dashPhase = 0.0
         var dash: [Double] = []
         var cap = 0, join = 0
@@ -406,6 +419,11 @@ struct PGFDriver {
             case let .color(ink, stroke):
                 if stroke { state.strokeColor = ink }
                 else { state.fillColor = ink; state.pdfHatch = nil }
+            case let .opacity(value, stroke):
+                guard value.isFinite, (0...1).contains(value) else { throw error("Invalid PDF paint opacity") }
+                let amount = value == 1 ? nil : value
+                if stroke { state.strokeOpacity = amount }
+                else { state.fillOpacity = amount }
             case let .hatch(id, ink):
                 state.fillColor = ink
                 state.pdfHatch = id
@@ -419,14 +437,28 @@ struct PGFDriver {
                 // origin checks above still apply. Never replay the last path.
                 if style == .stroke && !thenStroke && state.path.isEmpty { continue }
                 guard !state.path.isEmpty else { throw error("Empty PDF drawing path") }
-                if style != .stroke {
+                let knockout = style != .stroke && thenStroke && state.strokeOpacity != nil
+                if knockout && state.pdfHatch != nil { throw error("Transparent PDF hatching is unsupported") }
+                if style != .stroke && !knockout {
                     state.rgb = state.fillColor
+                    if state.pdfHatch != nil, state.fillOpacity != nil {
+                        throw error("Transparent PDF hatching is unsupported")
+                    }
                     paths.append(try paintedPath(style))
                     if let id = state.pdfHatch { pendingHatches[paths.count - 1] = .pdf(id) }
                 }
                 if style == .stroke || thenStroke {
                     state.rgb = state.strokeColor
-                    let path = try paintedPath(.stroke)
+                    var path = try paintedPath(.stroke)
+                    if knockout {
+                        // A common opacity after painting the opaque outline
+                        // works exactly when the fill is no more opaque.
+                        guard (state.fillOpacity ?? 1) <= (state.strokeOpacity ?? 1) else {
+                            throw error("PDF knockout fill more opaque than its stroke is unsupported")
+                        }
+                        path.knockoutFill = .init(evenOdd: style == .evenOdd, rgb: state.fillColor?.packed,
+                                                  rgbComponents: state.fillColor?.unquantized, opacity: state.fillOpacity)
+                    }
                     guard path.widthSP > 0 else { throw error("PDF stroke width outside supported range") }
                     paths.append(path)
                 }
@@ -625,6 +657,7 @@ struct PGFDriver {
                             widthSP: style == .stroke ? scaled(state.width * scale) : 0,
                             lineCap: state.cap, lineJoin: state.join, miterLimit: state.miterLimit,
                             dashSP: style == .stroke ? state.dash.map { try scaled($0 * scale) } : [],
-                            dashPhaseSP: style == .stroke ? scaled(state.dashPhase * scale) : 0, clips: state.clips)
+                            dashPhaseSP: style == .stroke ? scaled(state.dashPhase * scale) : 0, clips: state.clips,
+                            opacity: style == .stroke ? state.strokeOpacity : state.fillOpacity)
     }
 }

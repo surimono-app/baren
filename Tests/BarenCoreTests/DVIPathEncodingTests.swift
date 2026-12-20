@@ -25,6 +25,16 @@ final class DVIPathEncodingTests: XCTestCase {
         return String(decoding: try document.classicDVI(), as: UTF8.self)
     }
 
+    func testClassicDVIDoesNotSilentlyMakeTransparentPathsOpaque() throws {
+        var item = path()
+        item.opacity = 1
+        XCTAssertEqual(try encode([item]), try encode([path()]))
+        for opacity in [0.0, 0.2, 0.999] {
+            item.opacity = opacity
+            XCTAssertThrowsError(try encode([item]))
+        }
+    }
+
     func testStrokeKeepsIntegerDimensionsPreciseInkStateAndClipOrder() throws {
         var item = path()
         item.rgbComponents = try RGBComponents(red: 0.25, green: 0.5, blue: 0.75)

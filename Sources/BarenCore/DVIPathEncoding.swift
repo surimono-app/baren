@@ -4,6 +4,9 @@
 /// all clipping. Input specials and user-defined names never reach this code.
 enum DVIPathEncoding {
     static func payload(for path: PagePath, color: RGBComponents) throws -> String {
+        guard path.knockoutFill == nil, path.opacity == nil || path.opacity == 1 else {
+            throw BarenError("Transparent vector paint cannot be exported to classic DVI")
+        }
         // A physical inch is 72.27 * 65536 sp. The DVI pen starts at the
         // nearest integer sp to one inch on each axis. Use that same origin
         // for every path. The writer first positions the pen at DVI (0, 0).
