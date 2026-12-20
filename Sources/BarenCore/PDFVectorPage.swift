@@ -11,8 +11,8 @@ struct PDFVectorPage {
     let content: [UInt8]
     let fonts: [String: Font]
     let alpha: [String: Alpha]
-    let hasSRGB: Bool
-    let importedObjectCount: Int
+    var hasSRGB: Bool { importedStreamCount > 0 }
+    let importedObjectCount, importedStreamCount, decodedBytes: Int
     static let streamLimit = 2 * ProjectInputs.fileLimit
 
     init(_ data: [UInt8], remaining: Int = Self.streamLimit) throws {
@@ -47,13 +47,21 @@ struct PDFVectorPage {
         try resources.expect("]")
         fonts = try graph.fonts(&resources)
         alpha = try graph.alpha(&resources)
-        hasSRGB = try graph.colorSpace(&resources)
+        let budget = min(remaining, Self.streamLimit)
+        let profileBytes = try graph.colorSpace(&resources, remaining: budget)
+        // Only the verified ICC stream may be referenced. Fonts with
+        // embedded programs or ToUnicode streams are rejected above.
+        importedStreamCount = profileBytes > 0 ? 1 : 0
         try resources.closeDictionary()
         guard graph.visited.count == table.count else { throw BarenError("Unreferenced PDF objects") }
-        // Info, catalog, page tree, page and content are not copied as resources.
+        // pdfTeX copies Info for PTEX.InfoDict, but writes the page's
+        // Resources dictionary inline. Catalog, page tree, page, content
+        // and the Resources container therefore do not get object numbers.
         importedObjectCount = table.count - 5
         try commands.expect("<<")
-        content = try commands.stream(limit: min(remaining, Self.streamLimit))
+        guard budget > profileBytes else { throw BarenError("PDF figure stream budget exceeded") }
+        content = try commands.stream(limit: budget - profileBytes)
+        decodedBytes = profileBytes + content.count
     }
 
     private struct Graph {
@@ -140,8 +148,8 @@ struct PDFVectorPage {
             return result
         }
 
-        mutating func colorSpace(_ input: inout PDFByteReader) throws -> Bool {
-            guard try input.consume("/ColorSpace") else { return false }
+        mutating func colorSpace(_ input: inout PDFByteReader, remaining: Int) throws -> Int {
+            guard try input.consume("/ColorSpace") else { return 0 }
             try input.expectAll("<<", "/sRGB")
             var space = try object(input.reference())
             try input.expect(">>")
@@ -150,10 +158,11 @@ struct PDFVectorPage {
             try space.expect("]")
             try space.finish()
             try profile.expectAll("<<", "/Alternate", "/DeviceRGB", "/N", "3")
-            guard try RGBDisplayProfile.accepts(profile.stream(limit: 16_384), requireSRGB: true) else {
+            let bytes = try profile.stream(limit: min(16_384, remaining))
+            guard RGBDisplayProfile.accepts(bytes, requireSRGB: true) else {
                 throw BarenError("Unsupported PDF RGB profile")
             }
-            return true
+            return bytes.count
         }
     }
 }

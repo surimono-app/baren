@@ -47,10 +47,11 @@ struct PDFImageWrites {
     }
 
     private var pending: [String: Pending] = [:]
-    private var sourceOf: [Int: (path: String, objects: Int)] = [:]
+    private var sourceOf: [Int: (path: String, objects: Int, streams: Int)] = [:]
     private var forms = Set<Int>()
     private var masks = Set<Int>()
     private var importedObjects = 0
+    private var importedStreams = 0
     private var groupReserved = false
 
     // The first RGBA scan reserves one shared transparency group. Its
@@ -58,7 +59,7 @@ struct PDFImageWrites {
     // a stream and cannot be placed in a compressed object stream.
     mutating func reserveTransparencyGroup() { groupReserved = true }
     var formCount: Int { forms.count }
-    var importedDictionaries: Int { importedObjects + (masks.isEmpty ? 0 : 1) }
+    var importedDictionaries: Int { importedObjects - importedStreams + (masks.isEmpty ? 0 : 1) }
     var count: Int { formCount + importedObjects + masks.count + (groupReserved ? 1 : 0) }
     var pages = 0
     var fonts = Set<String>()
@@ -71,16 +72,19 @@ struct PDFImageWrites {
     // Upper tree nodes and font programs are written at document close.
     var pageObjects: Int { 3 * pages + (pages + 5) / 6 + fonts.count + bitmapFonts.count }
 
-    mutating func register(_ id: Int, path: String, importedObjects: Int) {
+    mutating func register(_ id: Int, path: String, importedObjects: Int, streams: Int = 0) {
         pending[path, default: Pending()].remaining += 1
-        sourceOf[id] = (path, importedObjects)
+        sourceOf[id] = (path, importedObjects, streams)
     }
 
     mutating func include(_ box: PDFImageBox) {
         if let id = box.formObject { forms.insert(id) }
         if let id = box.alphaImage { masks.insert(id) }
         guard let file = sourceOf.removeValue(forKey: box.asset), var open = pending[file.path] else { return }
-        if !open.copied { importedObjects += file.objects }
+        if !open.copied {
+            importedObjects += file.objects
+            importedStreams += file.streams
+        }
         open.copied = true
         open.remaining -= 1
         pending[file.path] = open.remaining == 0 ? nil : open
@@ -91,6 +95,7 @@ struct PDFImageStore {
     var written = PDFImageWrites()
     var assets: [Int: PageRaster] = [:]
     var validated: [Data: (id: Int, metrics: RGBPNG.Metrics)] = [:]
+    var figures = PDFFigureStore()
     var images: [Int: PDFImageBox] = [:]
     var forms: [Int: PDFImageBox] = [:]
     var lastImage = 0
@@ -254,6 +259,21 @@ extension EngineJob {
         case .text: throw fail("Expected a binary RGB or RGBA PNG input", at: point)
         }
         let id = try nextPDFAssetID(at: point)
+        if bytes.starts(with: "%PDF-".utf8) {
+            guard let header = pdfResources.header, header.major > 1 || header.minor >= 4 else {
+                throw fail("PDF figure requires PDF 1.4 or later", at: point)
+            }
+            let figure: PDFFigureStore.Figure
+            do { figure = try pdfImages.figures.resolve(bytes, at: point) }
+            catch let error as BarenError { throw fail(error.description, at: point) }
+            let box = PDFImageBox(asset: id, width: figure.width, height: figure.height,
+                                  pixelBoxWidth: figure.width, pixelBoxHeight: figure.height, vector: figure.commands)
+            pdfImages.images[id] = box
+            pdfImages.written.register(id, path: input.path, importedObjects: figure.objects, streams: figure.streams)
+            if immediate { pdfImages.written.include(box) }
+            pdfImages.lastImage = id
+            return
+        }
         let asset: Int, width: Int64, height: Int64, metrics: RGBPNG.Metrics
         do {
             let density = state.pdfIntegerParameters.imageResolution

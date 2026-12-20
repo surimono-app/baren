@@ -1,0 +1,121 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class PDFFigureStoreTests: XCTestCase {
+    private typealias Fixture = VectorPDFFixture
+
+    private func compile(_ body: String, _ data: [UInt8]) throws -> PageDocument {
+        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\noindent "# + body + #"\end{document}"#
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                        byteFiles: ["plot.pdf": Data(data)], engineProfile: .pdfTeX).document
+    }
+
+    func testNaturalDimensionsCurvesAndScopedOpacity() throws {
+        let bytes = Fixture.page("/GS1 gs 0 0 1 rg 0 0 m 1 2 3 4 5 6 c h f",
+                                 resources: "/ExtGState <</GS1 7 0 R>>",
+                                 objects: [Array("<< /Type /ExtGState /ca 0.25 >>".utf8)])
+        let doc = try compile(#"""
+            \pdfximage page 1 mediabox {plot.pdf}\setbox0=\hbox{\pdfrefximage\pdflastximage}
+            \typeout{BOX=\number\wd0/\number\ht0/\number\dp0}\copy0\box0
+            """#, bytes)
+        XCTAssertTrue(doc.messages.contains("BOX=1578762/3946906/0"), "\(doc.messages)")
+        let paths = try XCTUnwrap(doc.pages.first?.paths)
+        XCTAssertEqual(paths.count, 2)
+        for path in paths {
+            XCTAssertEqual(path.rgb, 0x0000ff)
+            XCTAssertEqual(path.opacity, 0.25)
+            XCTAssertEqual(path.segments.map(\.kind), [.move, .curve, .close])
+            XCTAssertEqual(path.clips.count, 1)
+        }
+        XCTAssertNil(doc.rasterImages)
+        XCTAssertTrue(doc.inputs.contains("plot.pdf"))
+    }
+
+    func testImmediateAndDeferredObjectNumbersAndSharedData() throws {
+        let bytes = Fixture.page()
+        let scan = #"\pdfximage{plot.pdf}\typeout{SCAN=\the\pdflastximage}"#
+        let immediate = #"\immediate"# + scan
+        for (settings, expected) in [("", [1, 4, 6]), (#"\pdfobjcompresslevel=0 "#, [1, 3, 5])] {
+            let doc = try compile(settings + immediate + immediate + scan + #"\pdfrefximage\pdflastximage"#, bytes)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SCAN=") }, expected.map { "SCAN=\($0)" })
+        }
+        let repeated = try compile(scan + scan + "X", bytes)
+        XCTAssertEqual(repeated.messages.filter { $0.hasPrefix("SCAN=") }, ["SCAN=1", "SCAN=2"])
+        XCTAssertNil(repeated.pages.first?.paths)
+
+        var cache = PDFFigureStore()
+        let point = SourcePoint(file: "main.tex", line: 1, column: 1)
+        let first = try cache.resolve(Data(bytes), at: point)
+        let count = cache.decodedBytes
+        XCTAssertEqual(try cache.resolve(Data(bytes), at: point).commands, first.commands)
+        XCTAssertEqual(cache.decodedBytes, count)
+        XCTAssertEqual(cache.commandCount, first.commands.count)
+    }
+
+    func testNextObjectCountsAnImportedInfoDictionaryAfterShipout() throws {
+        let item = #"\pdfximage{plot.pdf}\typeout{N=\the\pdflastximage}\pdfrefximage\pdflastximage\newpage\noindent "#
+        for (settings, expected) in [("", [1, 8, 13]), (#"\pdfobjcompresslevel=0 "#, [1, 7, 12])] {
+            let doc = try compile(settings + item + item + #"\pdfximage{plot.pdf}\typeout{N=\the\pdflastximage}X"#, Fixture.page())
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("N=") }, expected.map { "N=\($0)" })
+        }
+    }
+
+    func testProfileStreamIsImportedButDoesNotEnterTheObjectStream() throws {
+        let profile = Fixture.stream(Fixture.colorProfile(), fields: "/Alternate /DeviceRGB /N 3 ")
+        let data = Fixture.page(resources: "/ColorSpace <</sRGB 7 0 R>>",
+                                objects: [Array("[/ICCBased 8 0 R]".utf8), profile])
+        var store = PDFFigureStore()
+        let figure = try store.resolve(Data(data), at: SourcePoint(file: "main.tex", line: 1, column: 1))
+        XCTAssertEqual(store.decodedBytes, Fixture.colorProfile().count + "0 0 20 20 re f\n".utf8.count)
+        XCTAssertNoThrow(try PDFVectorPage(data, remaining: store.decodedBytes))
+        XCTAssertThrowsError(try PDFVectorPage(data, remaining: store.decodedBytes - 1))
+        var writes = PDFImageWrites()
+        for id in [1, 2] {
+            writes.register(id, path: "plot.pdf", importedObjects: figure.objects, streams: figure.streams)
+        }
+        for id in [1, 2] {
+            writes.include(PDFImageBox(asset: id, width: 1, height: 1, pixelBoxWidth: 1, pixelBoxHeight: 1))
+            XCTAssertEqual(writes.count, 3)
+            XCTAssertEqual(writes.importedDictionaries, 2)
+        }
+    }
+
+    func testImmediateProfileNumbersMatchPDFTeXWithAndWithoutCompression() throws {
+        let profile = Fixture.stream(Fixture.colorProfile(), fields: "/Alternate /DeviceRGB /N 3 ")
+        let bytes = Fixture.page(resources: "/ColorSpace <</sRGB 7 0 R>>",
+                                 objects: [Array("[/ICCBased 8 0 R]".utf8), profile])
+        let scan = #"\pdfximage{plot.pdf}\typeout{SCAN=\the\pdflastximage}"#
+        let immediate = #"\immediate"# + scan
+        for (settings, expected) in [("", [1, 6, 10]), (#"\pdfcompresslevel=0 "#, [1, 6, 10]),
+                                     (#"\pdfobjcompresslevel=0 "#, [1, 5, 9])] {
+            let doc = try compile(settings + immediate + immediate + scan + #"\pdfrefximage\pdflastximage"#, bytes)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SCAN=") }, expected.map { "SCAN=\($0)" })
+        }
+    }
+
+    func testUnsupportedImportPoliciesCannotSilentlyChangeObjectNumbers() {
+        let scan = #"\pdfximage{plot.pdf}\pdfrefximage\pdflastximage"#
+        for setting in ["pdfsuppressptexinfo", "pdfinclusionerrorlevel"] {
+            XCTAssertThrowsError(try compile("\\" + setting + "=8 " + scan, Fixture.page())) { error in
+                XCTAssertTrue(String(describing: error).contains("Unsupported control sequence \\" + setting))
+            }
+        }
+        var newer = Fixture.page()
+        newer[7] = 55 // %PDF-1.7
+        XCTAssertThrowsError(try compile(scan, newer)) { error in
+            XCTAssertTrue(String(describing: error).contains("Unsupported PDF header"))
+        }
+    }
+
+    func testUnrecognizedFigureIsRejectedEvenIfBoxIsDiscarded() throws {
+        for data in [Fixture.page("/X1 Do"), Fixture.page("BT ET"), Fixture.page("0 0 m"),
+                     Fixture.page("0 0 4 4 re f", page: "/Annots [7 0 R]"),
+                     Fixture.page(page: "/CropBox [0 0 12 12]"),
+                     Fixture.page(resources: "/Font <</F6 7 0 R>>",
+                                  objects: [Array("<< /Type /Font /Subtype /Type1 /Name /F6 /BaseFont /Symbol /ToUnicode 8 0 R >>".utf8),
+                                            Fixture.stream([65])]), Array("%PDF-1.4\n".utf8)] {
+            XCTAssertThrowsError(try compile(#"\pdfximage{plot.pdf}X"#, data))
+        }
+    }
+}
