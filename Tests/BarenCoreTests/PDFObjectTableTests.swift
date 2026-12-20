@@ -1,0 +1,87 @@
+import XCTest
+@testable import BarenCore
+
+/// Byte-built fixtures keep object numbers independent of file order and
+/// include binary bytes in stream lengths and cross-reference offsets.
+enum VectorPDFFixture {
+    static func make(_ bodies: [[UInt8]], info: Int = 1, root: Int = 2,
+                     offset: (Int, Int) -> Int = { _, value in value }) -> [UInt8] {
+        var result = Array("%PDF-1.4\n".utf8) + [37, 255, 254, 250, 249, 10]
+        var offsets = [Int](repeating: 0, count: bodies.count + 1)
+        for i in bodies.indices.reversed() {
+            offsets[i + 1] = offset(i + 1, result.count)
+            result += "\(i + 1) 0 obj\n".utf8
+            result += bodies[i]
+            result += "\nendobj\n".utf8
+        }
+        let start = result.count, size = offsets.count
+        result += "xref\n0 \(size)\n0000000000 65535 f \n".utf8
+        for position in offsets.dropFirst() {
+            result += ("0000000000" + String(position)).suffix(10).utf8
+            result += " 00000 n \n".utf8
+        }
+        result += "trailer\n<< /Size \(size) /Info \(info) 0 R /Root \(root) 0 R >>\n".utf8
+        result += "startxref\n\(start)\n%%EOF\n".utf8
+        return result
+    }
+
+    static func stream(_ data: [UInt8], fields: String = "", length: Int? = nil, filter: String = "") -> [UInt8] {
+        Array("<< \(fields)/Length \(length ?? data.count) \(filter)>>\nstream\n".utf8) + data + Array("endstream".utf8)
+    }
+}
+
+final class PDFObjectTableTests: XCTestCase {
+    private let empty = Array("<<>>".utf8)
+    private let compressed: [UInt8] = [120, 156, 51, 84, 48, 82, 200, 85, 48, 86, 48,
+                                       81, 200, 81, 8, 230, 2, 0, 20, 134, 2, 193]
+
+    private func decode(_ body: [UInt8], limit: Int = 100) throws -> [UInt8] {
+        let table = try PDFObjectTable(VectorPDFFixture.make([empty, empty, body]))
+        XCTAssertEqual(table.root, 2)
+        XCTAssertEqual(table.info, 1)
+        XCTAssertEqual(table.count, 3)
+        var input = try table.reader(3)
+        try input.expect("<<")
+        return try input.stream(limit: limit)
+    }
+
+    func testReadsExactBinaryLengthAndBoundedFlate() throws {
+        let stream = VectorPDFFixture.stream(compressed, filter: "/Filter /FlateDecode")
+        let expected = Array("1 2 m 3 4 l S\n".utf8)
+        XCTAssertEqual(try decode(stream, limit: expected.count), expected)
+        XCTAssertEqual(try decode(stream, limit: 100), expected)
+        XCTAssertThrowsError(try decode(stream, limit: expected.count - 1))
+        let binary = [0, 255] + Array("endstream\nendobj\nxref\n".utf8)
+        XCTAssertEqual(try decode(VectorPDFFixture.stream(binary)), binary)
+        XCTAssertThrowsError(try decode(VectorPDFFixture.stream(binary), limit: 2))
+    }
+
+    func testRejectsIncorrectStreamsAndUnconsumedData() throws {
+        for length in [0, 1, 20, 23, Int.max] {
+            XCTAssertThrowsError(try decode(VectorPDFFixture.stream(compressed, length: length)))
+        }
+        for filter in ["/Filter /LZWDecode", "/Length 22", "0 R", "/Filter /FlateDecode /DecodeParms <<>>"] {
+            XCTAssertThrowsError(try decode(VectorPDFFixture.stream(compressed, filter: filter)))
+        }
+        let bad = Array(compressed.dropLast()) + [0]
+        XCTAssertThrowsError(try decode(VectorPDFFixture.stream(bad, filter: "/Filter /FlateDecode")))
+        XCTAssertThrowsError(try decode(VectorPDFFixture.stream(compressed) + [65]))
+    }
+
+    func testRejectsBadOffsetsOutOfRangeReferencesAndRevisions() throws {
+        let bodies = [empty, empty]
+        let bytes = VectorPDFFixture.make(bodies)
+        let table = try PDFObjectTable(bytes)
+        XCTAssertThrowsError(try table.reader(0))
+        XCTAssertThrowsError(try table.reader(3))
+        XCTAssertThrowsError(try PDFObjectTable(VectorPDFFixture.make(bodies, info: 2)))
+        XCTAssertThrowsError(try PDFObjectTable(VectorPDFFixture.make(bodies, root: 3)))
+        XCTAssertThrowsError(try PDFObjectTable(VectorPDFFixture.make(bodies) { _, _ in 15 }))
+        XCTAssertThrowsError(try PDFObjectTable(VectorPDFFixture.make(bodies) { _, x in x + 1 }))
+        XCTAssertThrowsError(try PDFObjectTable(VectorPDFFixture.make(Array(repeating: empty, count: 65))))
+        XCTAssertThrowsError(try PDFObjectTable(bytes + bytes))
+        for i in 0..<(bytes.count - 1) {
+            XCTAssertThrowsError(try PDFObjectTable(Array(bytes.prefix(i))))
+        }
+    }
+}
