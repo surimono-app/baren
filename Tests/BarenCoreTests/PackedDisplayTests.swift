@@ -23,6 +23,15 @@ final class PackedDisplayTests: XCTestCase {
             _ = try job.run("main.tex")
             for name in ["[", "[ "] {
                 XCTAssertTrue(try job.hasKernelMeaning(job.controlToken(name), named: name), profile.rawValue)
+                let symbol = TeXSymbol.control(name)
+                guard case .macro(var macro)? = job.state.definitions[symbol] else {
+                    return XCTFail("Missing display opener for \(profile.rawValue)")
+                }
+                XCTAssertEqual(macro.kernelDisplayOpener, name == "[" ? .command : .implementation)
+                // The role belongs to execution, not the token comparison in ifx.
+                macro.kernelDisplayOpener = nil
+                XCTAssertTrue(job.sameMeaning(.macro(macro), job.state.definitions[symbol],
+                                              leftSymbol: symbol, rightSymbol: symbol))
             }
         }
     }
@@ -35,6 +44,34 @@ final class PackedDisplayTests: XCTestCase {
             let changed = try compile(definition + #"\[y^2=3\]"#)
             XCTAssertEqual(changed.messages, ["BOX=155.0pt/19.94444pt/0.0pt"], definition)
             XCTAssertEqual(changed.pages.flatMap(\.runs).map(\.text), kernel.pages.flatMap(\.runs).map(\.text))
+        }
+    }
+
+    func testSavedKernelOpenerKeepsVerticalSpacingInsideAReplacement() throws {
+        let original = try compile(#"A\par\[x\]B"#)
+        // The article fixture's two consecutive baselines are 22pt apart.
+        let ys = try XCTUnwrap(original.pages.first).runs.prefix(3).map(\.ySP)
+        XCTAssertEqual(ys.map { $0 - (ys.first ?? 0) }, [0, 22 * 65_536, 44 * 65_536])
+        // Same opening as the token-register fixture. The saved meaning
+        // still inserts the kernel's prefix after the wrapper stores #1.
+        for opener in [#"\let\savedopen\[\def\[#1{\toks0{#1}\savedopen}A\par\[{saved}x\]B"#,
+                       #"\let\savedopen\[\def\[{$$}A\par\savedopen x\]B"#,
+                       #"\expandafter\let\expandafter\savedopen\csname[ \endcsname A\par\savedopen x\]B"#] {
+            let doc = try compile(opener)
+            XCTAssertEqual(doc.messages, original.messages, opener)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            XCTAssertEqual(runs.map(\.text), original.pages[0].runs.map(\.text), opener)
+            XCTAssertEqual(runs.map(\.ySP), original.pages[0].runs.map(\.ySP), opener)
+        }
+    }
+
+    func testSavedCommandUsesTheCurrentProtectedBody() throws {
+        let plain = try compile(#"A\par$$x$$B"#)
+        for command in [#"\["#, #"\savedopen "#] {
+            let changed = try compile(#"\let\savedopen\[\expandafter\def\csname[ \endcsname{$$}A\par"#
+                                      + command + #"x\]B"#)
+            XCTAssertEqual(changed.messages, plain.messages)
+            XCTAssertEqual(changed.pages[0].runs.map(\.ySP), plain.pages[0].runs.map(\.ySP))
         }
     }
 

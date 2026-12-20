@@ -40,6 +40,14 @@ extension EngineJob {
         kernel.installFormatRegistersAndSymbols()
         try kernel.readSupplementaryFormat()
         try kernel.initializeMathVersions()
+        for name in ["[", "[ "] {
+            let symbol = TeXSymbol.control(name)
+            guard case .macro(var opener)? = kernel.state.definitions[symbol] else {
+                throw BarenError("Missing display opener: " + name)
+            }
+            opener.kernelDisplayOpener = name == "[" ? .command : .implementation
+            kernel.state.definitions[symbol] = .macro(opener)
+        }
         // ifthen saves these as local copies of ref and pageref. Only an
         // actual expansion needs to participate in auxiliary convergence.
         for name in ["@kernel@ref@exp", "@kernel@pageref@exp"] {
