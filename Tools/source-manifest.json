@@ -3369,6 +3369,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/PageResponseJSON.swift",
+      "bytes": 5959,
+      "sha256": "8bbb2645e13c419c8321ea8e5c8f096c588f62bb2b80605ea382b1dda08cb9df",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/PageRotation.swift",
       "bytes": 21004,
       "sha256": "cd663cfe3caa1af9e1ada9e6e30e80b1d7035b3f993e4f9cc36dea1eb166c1db",
@@ -6016,8 +6022,8 @@
     },
     {
       "path": "Sources/BarenWasm/main.swift",
-      "bytes": 5820,
-      "sha256": "33067bcc1a0eace4bf95291553a443cd1106b4b0c46ff3d1a4acd718ce26110b",
+      "bytes": 5803,
+      "sha256": "869e11414d1d978f769bc619e27b04f7321fef99748a7d2f41748f83c75ea65e",
       "mode": "100644"
     },
     {
@@ -8256,6 +8262,12 @@
       "path": "Tests/BarenCoreTests/PagePenaltyTests.swift",
       "bytes": 15029,
       "sha256": "61f1bcd67a8738fc7ca51f5fee2f363224fd14b6a64c365826f9d61c10c56320",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PageResponseJSONTests.swift",
+      "bytes": 3414,
+      "sha256": "5fb2f621c4805c19ae7a15db0eae7bcb5d305bc09d21839f43f04522605466c1",
       "mode": "100644"
     },
     {
@@ -41038,8 +41050,8 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 20963,
-      "sha256": "6a17b84506a7929b9faec048b3becc8cb402812375e97739abcdd12c00e62152",
+      "bytes": 22943,
+      "sha256": "fe80a5023496c28311e44a9c841067361903da2584ff216c836752c1049f63ae",
       "mode": "100644"
     },
     {
