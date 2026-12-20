@@ -229,12 +229,13 @@ extension EngineJob {
     /// emitting a glyph directly would silently omit the paragraph hook.
     /// Existing horizontal paragraphs and restricted boxes need no new hook.
     func checkAccentParagraphHook(at point: SourcePoint) throws {
-        guard state.tokenLists[12]?.isEmpty == false,
+        guard hookRegistry.startsParagraph || state.tokenLists[12]?.isEmpty == false,
               document || !verticalBoxLevels.isEmpty,
               !inMathMode, !inRestrictedHorizontalBox else { return }
         try advanceLayoutProbe()
         guard pageProbe?.currentSpaceFactor != nil else {
-            throw fail("Starting a paragraph with this accent and a nonempty everypar is unsupported; start the paragraph explicitly first", at: point)
+            let hook = hookRegistry.startsParagraph ? "an active para/begin hook" : "a nonempty everypar"
+            throw fail("Starting a paragraph with this accent and \(hook) is unsupported; start the paragraph explicitly first", at: point)
         }
     }
 }
