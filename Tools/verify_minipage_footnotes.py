@@ -13,7 +13,7 @@ from verify_native_custom_output import verify_reexport
 
 FIXTURES = ROOT / 'Tests/Fixtures/minipage-footnotes'
 BOUNDARIES = {
-    'negative/badmark.tex': 'Alphabetic page counter outside 1...26',
+    'negative/badmark.tex': 'LaTeX error: Counter too large',
     'negative/dup.tex': r'Control sequence already defined: \@mpfootnotetext',
     'negative/tabtest.tex': r'Unsupported control sequence \halign',
     'negative/undefined.tex': r'Unsupported control sequence \notaprovidedcommand',

@@ -670,8 +670,8 @@
     },
     {
       "path": "Notices/LaTeX-format-initialization.md",
-      "bytes": 1572,
-      "sha256": "e9e2ecefb7c9b6d36b1fdaee305dcf62482ff04ff0171d8c86a476f86145d7eb",
+      "bytes": 1580,
+      "sha256": "5ed99cf7ba5d1c19cc1963e8c39e40404b6a719e467070d4e36270e73e0ac64e",
       "mode": "100644"
     },
     {
@@ -1990,8 +1990,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFormatInitialization.swift",
-      "bytes": 1918,
-      "sha256": "a4f77185412c5aaf58e1a4aea70d11327eaf5fcda079032f0616a1d8b3d50803",
+      "bytes": 1893,
+      "sha256": "4f6cd6117857ac018a34b425ff1ef7c16bb7af6994ce7d13d47e5878a2884fca",
       "mode": "100644"
     },
     {
@@ -7774,8 +7774,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MinipageFootnoteTests.swift",
-      "bytes": 4119,
-      "sha256": "45c1034757584c1453a0c3a6385254f253184f56197aac9d3f43b3750e053788",
+      "bytes": 4686,
+      "sha256": "7d79d3c62b69ec5d6f974df8d9db69474e1468eb72727c25c09bd7df19faa355",
       "mode": "100644"
     },
     {
@@ -40876,8 +40876,8 @@
     },
     {
       "path": "Tools/verify_minipage_footnotes.py",
-      "bytes": 3985,
-      "sha256": "db35144ecd42fb6299f70a5fd89a8926f9e7dd6eba0e2c44826d44a90eed65bb",
+      "bytes": 3977,
+      "sha256": "e37ce6ee66f498d23bb763a484366be4a95eba74f9ef53ce43c03205cbcee8cf",
       "mode": "100644"
     },
     {
