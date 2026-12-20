@@ -179,6 +179,53 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testPairedHeadingWithNoFooterUsesTheLiveClassHookAndTitleOverride() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter\@twosidetrue
+        \def\ps@headings{\let\@oddfoot\@empty\let\@evenfoot\@empty
+          \def\@oddhead{\csname journalflag\endcsname\hfil\llap{\thepage}}
+          \def\@evenhead{\rlap{\thepage}\hfil\csname journalflag\endcsname}}
+        \def\ps@empty{\def\@oddhead{TEMP\hfil}}
+        \twocolumn\pagestyle{headings}\begin{document}
+        \thispagestyle{empty}\noindent A\newpage
+        \def\ps@empty{\def\@oddhead{\typeout{TITLE=\thepage}T\hfil}}
+        \noindent B\newpage\noindent C\newpage
+        \def\journalflag{\typeout{RUN=\thepage}R}
+        \noindent D\newpage\noindent E\par
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(fieldText(doc, "body"), ["AB", "CD", "E"])
+            XCTAssertEqual(fieldText(doc, "header"), ["T", "2R", "R3"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["", "", ""])
+            XCTAssertEqual(doc.messages, ["TITLE=1", "RUN=2", "RUN=3"])
+        }
+        let bad = source.replacingOccurrences(of: #"\typeout{TITLE=\thepage}"#, with: #"\undefinedtitle"#)
+        let hooked = source.replacingOccurrences(of: #"\thispagestyle{empty}"#,
+                                                 with: #"\everyhbox{\relax}\thispagestyle{empty}\everyhbox{}"#)
+        let second = source.replacingOccurrences(of: #"\thispagestyle{empty}\noindent A\newpage"#,
+                                                 with: #"\noindent A\newpage\thispagestyle{empty}"#)
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            func render(_ text: String) throws -> PageDocument {
+                try Baren.compile(entry: "main.tex", files: ["main.tex": text, "probe.cls": initial],
+                                  fontProfile: .computerModern, engineProfile: engine)
+            }
+            XCTAssertThrowsError(try render(bad)) {
+                XCTAssertTrue(String(describing: $0).contains("undefinedtitle"), "\($0)")
+            }
+            // Selection cannot install the live override with a box
+            // callback. The compact path must still check the late title.
+            XCTAssertThrowsError(try render(hooked)) {
+                XCTAssertTrue(String(describing: $0).contains("Changed one-page empty style"), "\($0)")
+            }
+            XCTAssertEqual(fieldText(try render(second), "header"), ["T", "2R", "R3"])
+        }
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                               fontProfile: .bundled, engineProfile: .dvi))
+    }
+
     func testLatinColumnPairResolvesFieldsLateAndHonorsAnEmptyPage() throws {
         let doc = try latinColumns(#"""
         \noindent A\newpage\def\@oddhead{X\hfil\thepage}B\newpage
