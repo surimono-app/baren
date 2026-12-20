@@ -242,6 +242,77 @@ final class DefinitionTableTests: XCTestCase {
         XCTAssertFalse(probe.rejected)
     }
 
+    func testUnindexedNamesUseTheFullSymbolAcrossCollisionsAndSnapshots() {
+        let point = SourcePoint(file: "collision.tex", line: 1, column: 1)
+        var seen = [UInt16: TeXToken]()
+        // More controls than buckets. Never assume a particular hash seed.
+        for n in 0...1024 {
+            let b = TeXToken(symbol: .control("untagged@\(n)"), point: point)
+            XCTAssertEqual(b.commandID, 0)
+            guard let a = seen.updateValue(b, forKey: b.lookupCode) else { continue }
+            var table = TeXDefinitions()
+            table[a.symbol] = .characterConstant(1)
+            XCTAssertNil(table.lookup(b, skipped: false))
+            let saved = table
+            table[b.symbol] = .characterConstant(2)
+            table.removeValue(forKey: a.symbol)
+            XCTAssertNil(saved.lookup(b, skipped: false))
+            XCTAssertNil(table.lookup(a, skipped: true))
+            guard case .characterConstant(1)? = saved.lookup(a, skipped: false),
+                  case .characterConstant(2)? = table.lookup(b, skipped: false) else {
+                return XCTFail("Bindings were confused across a saved group")
+            }
+            return
+        }
+        XCTFail("The test needs more names than the table has buckets")
+    }
+
+    func testGlobalAssignmentsCompareRolesAndInvalidateOnlyTheirOwnInputs() throws {
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": ""]))
+        let target = TeXSymbol.control("ifMT@custom")
+        let token = TeXToken(symbol: target, point: .init(file: "test.tex", line: 2, column: 3))
+        let parent = BranchMeanings(), child = BranchMeanings()
+        let input = MathPickupInputs([(target, .alias(.control("iftrue")))])
+        let unrelated = MathPickupInputs([(.control("untouched"), nil)])
+        job.assign(target, .alias(.control("iftrue")), global: false)
+        job.state.definitions.checkedPickupInputs = input
+        job.state.branchMeanings = parent
+        job.saved.append(job.state)
+        job.assign(target, .alias(.control("fi")), global: false)
+        job.state.definitions.checkedPickupInputs = unrelated
+        job.state.branchMeanings = child
+        let saved = job.state
+        let probe = MathPickupProbe(depth: 0, conditions: 0)
+        job.state.definitions.pickupProbe = probe
+        job.state.branchMeanings = child
+        _ = job.state.definitions.lookup(token, skipped: true)
+        XCTAssertEqual(probe.controls, [target])
+        XCTAssertTrue(probe.ordinaryReads.isEmpty)
+        var local = job.state
+        let localProbe = MathPickupProbe(depth: 0, conditions: 0)
+        local.definitions.pickupProbe = localProbe
+        local.branchMeanings = child
+        localProbe.approve(target, global: false, depth: 1)
+        local.defineSymbol(.init(target), as: .alias(.control("fi")), conditionalCode: job.conditionalCode)
+        XCTAssertFalse(localProbe.rejected)
+        XCTAssertEqual(localProbe.ordinaryReads, [target])
+        XCTAssertTrue(local.branchMeanings === child)
+
+        job.assign(target, .alias(.control("iffalse")), global: true)
+        XCTAssertTrue(probe.rejected)
+        XCTAssertTrue(probe.ordinaryReads.isEmpty)
+        XCTAssertNil(job.state.branchMeanings)
+        XCTAssertTrue(job.state.definitions.checkedPickupInputs === unrelated)
+        let restored = try XCTUnwrap(job.saved.popLast())
+        XCTAssertTrue(restored.branchMeanings === parent)
+        XCTAssertNil(restored.definitions.checkedPickupInputs)
+        guard case .alias(.control("iffalse"))? = restored.definitions.lookup(token, skipped: false),
+              case .alias(.control("iffalse"))? = job.state.definitions.lookup(token, skipped: false),
+              case .alias(.control("fi"))? = saved.definitions.lookup(token, skipped: false) else {
+            return XCTFail("Global assignment updated the wrong snapshot")
+        }
+    }
+
     func testChangingTheTokenRecomputesItsIndexWithoutChangingItsSpelling() {
         let point = SourcePoint(file: "case.tex", line: 2, column: 7)
         var table = TeXDefinitions()

@@ -1353,12 +1353,13 @@ final class EngineJob {
                 groups[groups.count - 1].localEnvironmentName = true
             }
         }
-        state.defineSymbol(target, as: value, conditionalCode: conditionalCode)
+        let destination = TeXDefinitions.Destination(target)
+        state.defineSymbol(destination, as: value, conditionalCode: conditionalCode)
         if state.implicitlyCreatedControls.contains(target) { state.implicitlyCreatedControls.remove(target) }
         if state.nativeNFSSFontCaches.contains(target) { state.nativeNFSSFontCaches.remove(target) }
         if global {
             for i in saved.indices {
-                saved[i].defineSymbol(target, as: value, conditionalCode: conditionalCode)
+                saved[i].defineSymbol(destination, as: value, conditionalCode: conditionalCode)
                 if saved[i].implicitlyCreatedControls.contains(target) { saved[i].implicitlyCreatedControls.remove(target) }
                 if saved[i].nativeNFSSFontCaches.contains(target) { saved[i].nativeNFSSFontCaches.remove(target) }
             }
