@@ -319,6 +319,15 @@
       bytes.endsWith("\x00\x00\x00\x00IEND\xae\x42\x60\x82");
   }
   function projectFiles(data) {
+    // Studio handles editable projects. Import must never silently drop
+    // an operation it cannot perform or downgrade a future format.
+    if (data?.protocolVersion !== undefined && data.protocolVersion !== 1) {
+      throw Error("Unsupported Baren request protocol version. Expected 1.");
+    }
+    if (data?.operation != null && data.operation !== "compileProject") {
+      throw Error("This operation is not an editable Baren project.");
+    }
+    if (data && Object.hasOwn(data, "replayStop")) throw Error("Diagnostic replay is not an editable Baren project.");
     if (!data || !validName(data.entry) || !data.entry.endsWith(".tex") || !data.files || typeof data.files !== "object" || Array.isArray(data.files)) throw Error("Provide project JSON with a .tex entry file.");
     const entries = Object.entries(data.files);
     const byteFiles = data.byteFiles ?? {};

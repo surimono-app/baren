@@ -6118,8 +6118,8 @@
     },
     {
       "path": "Sources/BarenWasm/main.swift",
-      "bytes": 5803,
-      "sha256": "869e11414d1d978f769bc619e27b04f7321fef99748a7d2f41748f83c75ea65e",
+      "bytes": 6926,
+      "sha256": "7079c2b401eab4a9e5f9f8610b93f75bb752c2c969b31c498142af342f6eb2bb",
       "mode": "100644"
     },
     {
@@ -41218,14 +41218,14 @@
     },
     {
       "path": "Web/README.md",
-      "bytes": 4263,
-      "sha256": "6b2a244b0a5d57e60c176b098c82af5f76d7dee791ed6cda5acf9109cb89e2ca",
+      "bytes": 5969,
+      "sha256": "f9ca1bc368727cd9e9b65479d08aa578d4db61c46553d9ee33bc58bca7f3f78f",
       "mode": "100644"
     },
     {
       "path": "Web/app.js",
-      "bytes": 32596,
-      "sha256": "caf51cf8ba118da6cd4f673d6bc671fa4fa61c362b87fcdb4ee37d8013a18f65",
+      "bytes": 33168,
+      "sha256": "37c02cf34e6d49e312681957e141ee0c947808ee97c55dc367c3f783f8ad645b",
       "mode": "100644"
     },
     {
@@ -41236,14 +41236,14 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 23515,
-      "sha256": "d1ed70f524f2367855457002a5c57c75924f8cb5928d93d02ea6329478117b9c",
+      "bytes": 30315,
+      "sha256": "31e94c1f7480eec2109fda9448b1a88182912196dd5095161fa703b29be9f732",
       "mode": "100644"
     },
     {
       "path": "Web/wasi-host.js",
-      "bytes": 8883,
-      "sha256": "928cf3162c6906e9b6b7721bf6d420c2dee40024565edbba168157aece41eb8d",
+      "bytes": 10383,
+      "sha256": "b3d0a8b0cc1b50b67f42220b1f28b7ac5421cd161132ae9deb3725fd6ce9335d",
       "mode": "100644"
     },
     {
