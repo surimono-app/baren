@@ -54,7 +54,14 @@ extension EngineJob {
             let skip = glue(.parameter("parskip"))
             verticalBoxLevels[level].nodes.append(.glue(skip))
         }
-        for line in try packedParagraph(first, level: level) {
+        let lines = try packedParagraph(first, level: level)
+        let insertions = pageProbe?.measuredParagraphInsertions ?? [:]
+        for index in 0...lines.count {
+            for node in insertions[index] ?? [] {
+                verticalBoxLevels[level].contribute(node, interline: interlineGlue)
+            }
+            guard index < lines.count else { break }
+            let line = lines[index]
             if line.precedingPenalty != 0 {
                 verticalBoxLevels[level].nodes.append(.penalty(line.precedingPenalty))
             }
@@ -107,8 +114,9 @@ extension EngineJob {
         let firstID = nextStoredBoxID
         emit(.storePackedParagraph(firstID: firstID))
         try advanceLayoutProbe()
-        guard let lines = pageProbe?.measuredParagraphLines else { throw fail("Missing packed paragraph") }
-        verticalBoxLevels[level].previousParagraphLines = lines.count
+        guard let layout = pageProbe else { throw fail("Missing packed paragraph") }
+        let lines = layout.measuredParagraphLines
+        verticalBoxLevels[level].previousParagraphLines = layout.measuredParagraphLineCount
         nextStoredBoxID += lines.count
         try resetParagraphShape()
         guard innerMathList != nil else { return lines }
