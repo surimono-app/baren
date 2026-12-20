@@ -439,7 +439,16 @@ final class EngineJob {
         guard let slot = pageProbeSlot else { return false }
         return slot.layout != nil
     }
-    var probedColumnShipouts: Int { attachedProbe.layout!.columnShipouts }
+    // Project these values from the optional in place. Reading layout!
+    // by value can copy the entire page even when a probe has no events.
+    // Each access ends before a write, shipout or callback can re-enter.
+    private func observeProbe<T>(_ read: (inout ParagraphLayout) -> T) -> T {
+        read(&attachedProbe.layout!)
+    }
+
+    var probedColumnShipouts: Int { observeProbe { $0.columnShipouts } }
+    var probedFloatQueues: FloatQueueOccupancy { observeProbe { $0.floatQueueOccupancy } }
+    var probedFirstMedia: (width: Int64, height: Int64)? { observeProbe { $0.firstShippedMedia } }
 
     // The output routine can re-enter the job while consume has exclusive
     // access to this layout. Detach the slot, not every field of the layout.

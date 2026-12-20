@@ -427,14 +427,14 @@ extension EngineJob {
     @inline(never)
     private func synchronizeProbedPage() throws {
         if state.customOutputAt == nil { restoreExplicitOutputTailToStandardLayout() }
-        if observesFloatQueues { updateFloatQueueMacros(pageProbe!.floatQueueOccupancy) }
+        if observesFloatQueues { updateFloatQueueMacros(probedFloatQueues) }
         let shipouts = probedColumnShipouts
         if lastColumnShipout != shipouts {
             lastColumnShipout = shipouts
             updateOutputColumnDimensions()
             assign(.control("if@firstcolumn"), .alias(.control(pageProbe!.isFirstColumn ? "iftrue" : "iffalse")), global: true)
         }
-        if dviOutput.hasPendingMaterial, let media = pageProbe!.firstShippedMedia {
+        if dviOutput.hasPendingMaterial, let media = probedFirstMedia {
             try validateFirstPageDVI(width: media.width, height: media.height)
         }
     }
