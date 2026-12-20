@@ -502,10 +502,10 @@ extension EngineJob {
             guard !first || reset else {
                 throw fail("Changed helper in a first-page class style")
             }
-            // Some Japanese classes use the name "empty" for a title
-            // or abstract page with its own corner marks. Keep the selected
-            // control (including an alias) live until both columns are ready.
-            if style == .empty, !reset, engineProfile.isJapanese, (state.classHeadID ?? 0) < 0,
+            // A class may use "empty" for a title page with corner
+            // marks or a running hook. Keep the selected control (even
+            // an alias) live until both columns are ready.
+            if style == .empty, !reset, engineProfile.isJapanese || inTwoColumns, (state.classHeadID ?? 0) < 0,
                try !hasKernelMeaning(setup, named: "ps@empty"),
                let id = try liveHeadingOverrideID(command) {
                 emit(.classRunningHead(id, once: true))
@@ -740,6 +740,9 @@ extension EngineJob {
         }
         // Only shipped pages which use these heads need them.
         state.unsupportedHead = compactHeadingsError(duplex: duplex)
+        // Compact headings have no way to execute class hooks. When a pair of
+        // columns shares the header, run its actual fields at physical output.
+        if inTwoColumns, state.unsupportedHead != nil, selectLiveRunningPage(once: false) { return }
         emit(.runningHeadError(state.unsupportedHead))
     }
 
