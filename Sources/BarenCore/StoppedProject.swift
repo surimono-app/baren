@@ -35,8 +35,10 @@ package struct StoppedProject: Codable {
     private static func queries(_ reads: InputDependencies) -> (found: [String], missing: [String]) {
         var found: [String] = [], missing: [String] = []
         for name in reads.files.keys.sorted() {
-            if case .found? = reads.files[name] { found.append(name) }
-            else { missing.append(name) }
+            switch reads.files[name] {
+            case .found?, .shared?: found.append(name)
+            case .missing?, nil: missing.append(name)
+            }
         }
         return (found, missing)
     }
@@ -51,7 +53,12 @@ package struct StoppedProject: Codable {
     private static func portableInputs(_ reads: InputDependencies) throws -> PortableInputCapture {
         var capture = PortableInputCapture()
         for (name, observation) in reads.files {
-            guard case let .found(path, file, origin, isDistribution) = observation else { continue }
+            // Only a completed editor job may have a shared payload.
+            // Diagnostic replay always needs an independent physical file.
+            if case .missing = observation { continue }
+            guard case let .found(path, file, origin, isDistribution) = observation else {
+                throw BarenError("Diagnostic replay requires the original input: " + name)
+            }
             guard try ProjectInputs.relativePath(name).utf8.elementsEqual(path.utf8) else {
                 throw BarenError("Cannot replay a project file alias: " + name)
             }

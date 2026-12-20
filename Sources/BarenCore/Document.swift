@@ -461,6 +461,9 @@ public enum Baren {
             try finishNavigation(&document)
             try document.resolveHyperrefDestinations()
             try document.bindImages(job.pdfImages)
+            if case let .recording(_, reads) = project {
+                try reads.shareRasters(job.pdfImages, in: document)
+            }
             if frame != nil { try document.checkReaderPaper() }
             let auxiliary = AuxiliaryOutput(passes: pass, status: completion.status, files: try history.retaining(job.io.files),
                                             unresolved: job.refs.unresolved.sorted(), logOnly: job.io.logOnly.isEmpty ? nil : job.io.logOnly,

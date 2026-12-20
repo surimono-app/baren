@@ -13,6 +13,97 @@ final class RGBPNGTests: XCTestCase {
         Array(try XCTUnwrap(Data(base64Encoded: s)))
     }
 
+    func testEditorSharesOnlyEmittedBytesAndRechecksTheWholePNG() throws {
+        // Two tiny generated RGB profiles differ only in their PNG keyword and CRC.
+        let a = try bytes("AAAAW2lDQ1BEZW1vQQAAeJxjYGD4wQAETECcm1dSFOTupBARGaXAgAQSk4sLGGgH2MtLCkqA9A0gFikCWg5jpyOxk5DYRSFBzkD6DRDzpCOxk5DY6H4AgeTSojIYGwAceBo0lFDKSQ==")
+        let b = try bytes("AAAAW2lDQ1BEZW1vQgAAeJxjYGD4wQAETECcm1dSFOTupBARGaXAgAQSk4sLGGgH2MtLCkqA9A0gFikCWg5jpyOxk5DYRSFBzkD6DRDzpCOxk5DY6H4AgeTSojIYGwAceBo0uSaIlA==")
+        let text: [UInt8] = [0, 0, 16, 2, 116, 69, 88, 116, 116, 0]
+            + Array(repeating: 88, count: 4096) + [38, 150, 12, 138]
+        let rgb = try bytes(pixel)
+        func png(_ profile: [UInt8]) -> Data {
+            var bytes = Array(rgb.prefix(33))
+            bytes += profile
+            bytes += text
+            bytes += rgb.dropFirst(33)
+            return Data(bytes)
+        }
+        let probes = (0..<8).map { #"\IfFileExists{f\#($0).tex}{}{}"# }.joined()
+        let draw = #"\noindent\pdfximage{plot.png}\pdfrefximage\pdflastximage"#
+        var files = Dictionary(uniqueKeysWithValues: (0..<8).map {
+            ("f\($0).tex", String(repeating: "x", count: ProjectInputs.fileLimit - 256))
+        })
+        files["main.tex"] = probes + draw
+        var cache = BarenCompilationCache()
+        func check(_ data: Data, _ reuse: Bool, origin: String? = "A") throws {
+            let output = try cache.compileProject(entry: "main.tex", files: files,
+                                                  byteFiles: ["plot.png": data],
+                                                  origins: origin.map { ["plot.png": $0] } ?? [:],
+                                                  engineProfile: .pdfTeX)
+            XCTAssertEqual(cache.reusedLastCompilation, reuse)
+            XCTAssertEqual(output.document.rasterImages?.values.first?.png, png([]))
+        }
+        try check(png(a), false)
+        try check(png(a), true)
+        try check(png(b), false)
+        try check(png(b), true)
+        try check(png(b), false, origin: "B")
+        // Without metadata the project uses its plain memory representation.
+        try check(png(b), false, origin: nil)
+        try check(png(b), true, origin: nil)
+        try check(png([]), false)
+        try check(png([]), true)
+        var bad = png([])
+        bad[100] ^= 1
+        XCTAssertThrowsError(try check(bad, false))
+        XCTAssertThrowsError(try cache.compileProject(entry: "main.tex", files: files,
+                                                      byteFiles: [:], engineProfile: .pdfTeX))
+
+        // Both a project-only and a normal lookup must keep their own
+        // spelling and resolution. Both can share one placement payload.
+        files["main.tex"] = probes + #"\IfFileExists{./plot.png}{}{}"# + draw
+        try check(png(a), false)
+        try check(png(a), true)
+        try check(png(b), false)
+
+        // A scanned image without a placement is absent from the published
+        // document. Its bytes would put this trace over the cache limit.
+        files["main.tex"] = probes + #"\pdfximage{plot.png}X"#
+        for _ in 0..<2 {
+            let output = try cache.compileProject(entry: "main.tex", files: files,
+                                                  byteFiles: ["plot.png": png(a)], engineProfile: .pdfTeX)
+            XCTAssertNil(output.document.rasterImages)
+            XCTAssertFalse(cache.reusedLastCompilation)
+        }
+
+        // A placement in a previous pass cannot pay for an input in
+        // the editor trace after the placement disappears.
+        files["main.tex"] = #"\documentclass{baren}\begin{document}\makeatletter"# + probes
+            + #"\ifcsname r@here\endcsname\else "# + draw + #"\fi X\pageref{here}\label{here}\end{document}"#
+        for _ in 0..<2 {
+            let output = try cache.compileProject(entry: "main.tex", files: files,
+                                                  byteFiles: ["plot.png": png(a)], engineProfile: .pdfTeX)
+            XCTAssertGreaterThan(output.auxiliary.passes, 1)
+            XCTAssertNil(output.document.rasterImages)
+            XCTAssertFalse(cache.reusedLastCompilation)
+        }
+    }
+
+    func testSharedRasterComparesBothSidesOfOmittedBytesFromASlice() throws {
+        let original = Data([0, 1, 2, 3, 4, 5]).dropFirst()
+        let display = Data([6, 1, 4, 5]).dropFirst()
+        let shared = try XCTUnwrap(SharedRasterInput(source: original, display: display, profile: 1..<3))
+        XCTAssertTrue(shared.matches(.bytes(original)))
+        XCTAssertFalse(shared.matches(.text("12345")))
+        XCTAssertFalse(shared.matches(.bytes(original.dropLast())))
+        for i in original.indices {
+            var changed = original
+            changed[i] ^= 1
+            XCTAssertFalse(shared.matches(.bytes(changed)))
+        }
+        XCTAssertNil(SharedRasterInput(source: original, display: display, profile: 2..<4))
+        XCTAssertNil(SharedRasterInput(source: original, display: display, profile: nil))
+    }
+
     func testProjectRevalidatesNewImagesAndRenumbersObjectsAfterAuxiliaryInput() throws {
         try compareImagePasses(adding: true)
         try compareImagePasses(adding: false)
