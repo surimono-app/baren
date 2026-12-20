@@ -84,7 +84,9 @@ extension EngineJob {
     }
 
     func driverColorSpecial(_ payload: String, at source: SourcePoint) throws -> DVIColorSpecial? {
-        guard let instruction = DVIColorSpecial.parse(payload) else { return nil }
+        guard let instruction = DVIColorSpecial.parse(payload) else {
+            return try prologueColor(payload, at: source)
+        }
         let ignored: DVIColorSpecial
         let description: String
         switch instruction {

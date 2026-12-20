@@ -182,6 +182,7 @@ extension EngineJob {
     private func readDVIPaper(_ material: [TeXToken], expected: (width: Int64, height: Int64)?,
                               allowLandscape: Bool = false) throws -> PDFMediaRegisters? {
         var selected: PDFMediaRegisters?
+        var expectsPalette = false
         try scanArgument(material) {
             let outerGroups = saved.count, outerConditions = conditions.count
             while let token = try nextExpanded(ordinaryExecution: true) {
@@ -203,6 +204,18 @@ extension EngineJob {
                     throw EngineDiagnostic(point: token.point, reason: "Unsupported first-page DVI material")
                 }
                 let declaration = try textArg()
+                if expectsPalette {
+                    guard declaration == "header=" + colorProloguePath else {
+                        throw fail("Missing xcolor prologue dictionary header", at: token.point)
+                    }
+                    try dviOutput.colorPrologue.registerHeaders()
+                    expectsPalette = false
+                    continue
+                }
+                if engineProfile == .dvi, declaration == "header=xcolor.pro" {
+                    expectsPalette = true
+                    continue
+                }
                 if allowLandscape && declaration == "! /landplus90 true store" {
                     // geometry's dvips landscape switch rotates PostScript coordinates.
                     // In PDF/SVG coordinates the paper dimensions already include this rotation.
@@ -224,6 +237,7 @@ extension EngineJob {
                 throw fail("Unbalanced first-page DVI material")
             }
         }
+        guard !expectsPalette else { throw fail("Missing xcolor prologue dictionary header") }
         return selected
     }
 }
