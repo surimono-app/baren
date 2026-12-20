@@ -2,6 +2,46 @@ import XCTest
 @testable import BarenCore
 
 final class InputReaderTests: XCTestCase {
+    func testAllListBackingsReturnToTheCallerAndForgetReplacedTokens() throws {
+        let job = EngineJob(project: .memory([:]))
+        let values = ["start", "body", "end"].map { job.controlToken($0) }
+        let first = values[0..<1], middle = values[1..<2], last = values[2..<3]
+        let splice = TeXTokenSplice(prefix: first, argument: middle, suffix: last)
+        for frame in [TeXFrame(values), TeXFrame(splice), TeXFrame(TeXTokenSegments([first, middle, last]))] {
+            let caller = TeXFrame([job.controlToken("return")])
+            job.frames = [caller, frame]
+            for (i, token) in values.enumerated() {
+                XCTAssertTrue(frame.hasReadyToken)
+                XCTAssertFalse(frame.canFinishBeforeExpansion)
+                XCTAssertEqual(try job.raw()?.symbol, token.symbol)
+                XCTAssertEqual(frame.cursor, i + 1)
+            }
+            XCTAssertTrue(frame.canFinishBeforeExpansion)
+            XCTAssertFalse(frame.hasReadyToken)
+            XCTAssertEqual(try job.raw()?.symbol, .control("return"))
+            XCTAssertTrue(job.frames.last === caller)
+            frame.cursor = 0
+            frame.tokens = [job.controlToken("replacement")]
+            frame.endsOptionBody = true
+            job.frames = [frame]
+            XCTAssertEqual(try job.raw()?.symbol, .control("replacement"))
+            XCTAssertFalse(frame.canFinishBeforeExpansion)
+            XCTAssertEqual(try job.raw()?.symbol, .loaderBoundary)
+            XCTAssertNil(try job.raw())
+        }
+    }
+
+    func testReturnIntoRestrictedScanStillRejectsAnAlignmentEnd() throws {
+        let job = EngineJob(project: .memory([:]))
+        var end = job.controlToken("endtemplate")
+        end.alignmentEnd = true
+        job.frames = [TeXFrame([end]), TeXFrame([])]
+        job.restrictedScanDepth = 1
+        XCTAssertThrowsError(try job.raw()) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "Forbidden alignment template end while scanning")
+        }
+    }
+
     func testBoundedReadersReturnDirectlyToNonliteralTokens() throws {
         for distance in [1, 2, 3, 1024] {
             for scan in ["group", "name", "replacement"] {

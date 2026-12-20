@@ -78,7 +78,11 @@ extension EngineJob {
                 }
             }
             let next: TeXToken?
-            if let reader = top.reader {
+            if top.hasReadyToken {
+                let index = top.cursor
+                next = top.token(at: index)
+                top.cursor = index + 1
+            } else if let reader = top.reader {
                 next = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter)
                 if next == nil {
                     switch try endOfFile(reader, frame: top, stopAtLoaderEnd: stopAtLoaderEnd) {
@@ -91,9 +95,6 @@ extension EngineJob {
             } else if let options = top.optionExecution {
                 if try advanceOption(options) { continue }
                 next = nil
-            } else if top.cursor < top.tokenCount {
-                next = top.token(at: top.cursor)
-                top.cursor += 1
             } else {
                 next = nil
             }
@@ -167,7 +168,14 @@ extension EngineJob {
     }
 
     // Keep operandPair's fast-path exclusions in sync with these checks.
-    func checkOuter(_ token: TeXToken, ordinaryExecution: Bool = false) throws -> TeXToken {
+    @inline(__always) func checkOuter(_ token: TeXToken, ordinaryExecution: Bool = false) throws -> TeXToken {
+        // Ordinary execution has no restricted scan. A private NFSS
+        // continuation must still be checked in either context.
+        if restrictedScanDepth == 0 && nfssBodyAcquisition == nil { return token }
+        return try checkRestrictedToken(token, ordinaryExecution: ordinaryExecution)
+    }
+
+    private func checkRestrictedToken(_ token: TeXToken, ordinaryExecution: Bool) throws -> TeXToken {
         // Native acquisition has no TeX-level extraction tail. A callback may
         // execute up to this boundary, but observing its private token would
         // expose different input from define@newfont. Reject before any
