@@ -28,6 +28,7 @@ struct TeXMacro {
         didSet {
             isDocumentCommandWrapper = false
             readsReferenceRecord = false
+            kernelDisplayOpener = nil
             mathVersionProgram = nil
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
@@ -48,6 +49,9 @@ struct TeXMacro {
     var isDocumentCommandWrapper = false
     // Follows copies of the format's expandable label readers, not their names.
     var readsReferenceRecord = false
+    // A let copies the format meaning. Replacing the body clears its role.
+    enum KernelDisplayOpener { case command, implementation }
+    var kernelDisplayOpener: KernelDisplayOpener?
     // Like the other body indexes, this follows value copies and is
     // invalidated when the tokens change. It does not affect meaning.
     var mathVersionProgram: NFSSMathVersion?
@@ -1971,14 +1975,15 @@ final class EngineJob {
                    try hasKernelMeaning(t, named: "@gnewline") {
                     frames.last?.kernelTextBreak = true
                 }
-                if t.symbol == .control("["), !m.body.isEmpty {
-                    // Keep the call site even for a replacement. Only the
-                    // unmodified kernel front end and its protected body
-                    // imply the invisible .6\linewidth prefix.
-                    let kernel = try hasKernelMeaning(t, named: "[") &&
-                        hasKernelMeaning(controlToken("[ "), named: "[ ")
+                if let opener = m.kernelDisplayOpener {
+                    // The robust command and its body can be saved or replaced
+                    // independently. Only executing the kernel body supplies
+                    // the vertical-mode prefix. Keep a wrapper's calling site.
+                    let site = frames.last { $0.displayDelimiterSite != nil }?.displayDelimiterSite
+                    frames.last?.displayDelimiterSite = site ?? t.point
+                    frames.last?.kernelDisplayPrefix = opener == .implementation
+                } else if t.symbol == .control("["), !m.body.isEmpty {
                     frames.last?.displayDelimiterSite = t.point
-                    frames.last?.kernelDisplayPrefix = kernel
                 }
                 return true
             case .undefined:
