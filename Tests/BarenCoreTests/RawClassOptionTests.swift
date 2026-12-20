@@ -36,6 +36,53 @@ final class RawClassOptionTests: XCTestCase {
 
     func testOmittedOptionsPublishAnEmptyMacroAfterInitialRelax() throws { try compare("omitted") }
     func testExplicitEmptyOptionsPublishAnEmptyMacro() throws { try compare("empty") }
+    func testCompactClassDoesNotRunTheFileClassHook() throws {
+        let output = try Baren.compile(entry: "main.tex", files: ["main.tex": #"""
+            \makeatletter\def\@documentclasshook{\typeout{SIZE:unexpected}}\makeatother
+            \documentclass{baren}
+            \typeout{SIZE:loaded}
+            \begin{document}X\end{document}
+            """#])
+        XCTAssertEqual(output.messages.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { $0.hasPrefix("SIZE:") }, ["SIZE:loaded"])
+    }
+
+    func testDocumentClassHookSavesTheOuterClassSizeAfterItsHooks() throws {
+        let output = try Baren.compile(entry: "main.tex", files: [
+            "main.tex": #"""
+            \documentclass{outer}\makeatletter
+            \let\savedsize\@normalsize
+            \def\normalsize{changed}
+            \typeout{SIZE:\savedsize/\@normalsize/\normalsize}
+            \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize\begin{document}X\end{document}
+            """#,
+            "outer.cls": #"""
+            \LoadClass{base}
+            \def\normalsize{outer}
+            \AtEndOfClass{\def\normalsize{end}}
+            """#,
+            "base.cls": #"\def\normalsize{base}"#
+        ])
+        XCTAssertTrue(output.messages.contains("SIZE:end/end/changed"))
+    }
+
+    func testClassCanSetTheSavedSizeOrReplaceTheHookItself() throws {
+        for (definition, expected) in [
+            (#"\def\@normalsize{provided}"#, "provided"),
+            (#"\def\@documentclasshook{\def\@normalsize{custom}}"#, "custom")
+        ] {
+            let output = try Baren.compile(entry: "main.tex", files: [
+                "main.tex": #"""
+                \documentclass{outer}\makeatletter
+                \typeout{SIZE:\@normalsize}
+                \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize\begin{document}X\end{document}
+                """#,
+                "outer.cls": #"\def\normalsize{outer}"# + definition
+            ])
+            XCTAssertTrue(output.messages.contains("SIZE:\(expected)"))
+        }
+    }
+
     func testRawSpacesBracesAndNestedCommasSurviveDispatchNormalization() throws { try compare("spaces-braces") }
     func testRawMacroTokensRemainUnexpandedUntilRead() throws { try compare("unexpanded") }
     func testLoadingABaseClassDoesNotReplaceTheDocumentClassOptions() throws { try compare("base-class") }

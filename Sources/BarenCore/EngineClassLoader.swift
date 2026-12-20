@@ -413,6 +413,9 @@ extension EngineJob {
         }
         let file = LaTeXFileOptions(name: actual, ext: ext, options: options, minimum: minimum)
         file.requestedIdentity = alias
+        // Only the outer class request schedules this live token. The
+        // class, its base, and their after hooks all run above it.
+        if command == "documentclass" { try push([controlToken("@documentclasshook")]) }
         try enterFileContext(file, reload: false)
     }
 
