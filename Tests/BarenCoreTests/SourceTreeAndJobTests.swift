@@ -160,6 +160,49 @@ final class SourceTreeAndJobTests: XCTestCase {
         for (index, text) in results { XCTAssertEqual(text, String(index) + "\n") }
     }
 
+    func testObservationsFollowTheActiveColumnAndRestoredPage() throws {
+        let job = EngineJob(project: .memory([:]))
+        let point = SourcePoint(file: "main.tex", line: 1, column: 1)
+        var page = try ParagraphLayout.bundled()
+        try page.consume(.columnWidth(120 * 65536))
+        job.pageProbe = page
+        XCTAssertEqual(job.probedColumnShipouts, 0)
+        XCTAssertNil(job.probedFirstMedia)
+        try job.pageProbe!.consume(.text("A", point))
+        try job.pageProbe!.consume(.pageBreak)
+        XCTAssertEqual(job.probedColumnShipouts, 1)
+        XCTAssertNil(job.probedFirstMedia)
+        let left = job.pageProbe
+        try job.pageProbe!.consume(.text("B", point))
+        try job.pageProbe!.consume(.pageBreak)
+        XCTAssertEqual(job.probedColumnShipouts, 2)
+        let media = try XCTUnwrap(job.probedFirstMedia)
+        XCTAssertGreaterThan(media.width, 0)
+        XCTAssertGreaterThan(media.height, 0)
+        XCTAssertEqual(job.probedFloatQueues, FloatQueueOccupancy())
+        job.pageProbe = left
+        XCTAssertEqual(job.probedColumnShipouts, 1)
+        XCTAssertNil(job.probedFirstMedia)
+        XCTAssertEqual(page.columnShipouts, 0)
+
+        let limits = FloatColumnLimits(topCount: 2, bottomCount: 1, totalCount: 3,
+            topLimit: 150 * 65536, bottomLimit: 0, floatPageMinimum: 0, topRatio: 65536)
+        let float = FloatPlacement(type: 1, spanning: false, options: "t", boxWidth: nil, register: nil,
+            pageSkips: .init(), floatSep: .init(), textSep: .init(), inTextSep: .init(),
+            nextColumn: limits, minimumText: 0, minimumTextRatio: 0)
+        try job.pageProbe!.consume(.floatColumnLimits(limits))
+        try job.pageProbe!.consume(.beginFloat(float, point))
+        XCTAssertEqual(job.probedColumnShipouts, 1)
+        try job.pageProbe!.consume(.text("F", point))
+        try job.pageProbe!.consume(.endFloat(noBreak: false))
+        XCTAssertEqual(job.probedFloatQueues, FloatQueueOccupancy(top: true))
+        try job.pageProbe!.consume(.beginColumnHeading(point))
+        XCTAssertEqual(job.probedColumnShipouts, 1)
+        XCTAssertEqual(job.probedFloatQueues, FloatQueueOccupancy(top: true))
+        job.pageProbe = left
+        XCTAssertEqual(job.probedFloatQueues, FloatQueueOccupancy())
+    }
+
     func testPageProbeIsDetachedOnlyDuringConsumptionAndRestoredOnError() throws {
         let job = EngineJob(project: .memory([:]))
         try job.advanceLayoutProbe()
