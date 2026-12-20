@@ -185,6 +185,7 @@ extension EngineJob {
             if let dimensions = transition.pageDimensions { standardOutputDimensions = dimensions }
             defer { standardOutputDimensions = oldDimensions }
             if let penalty = transition.penalty {
+                if usesStripOutput { try validateStripOutput() }
                 if let location = state.lineNumberOutputAt {
                     try validateLineNumberOutput(at: location)
                 }
