@@ -27,7 +27,14 @@ python3 -m unittest discover -s Tools
 node --test Tools/test_prerender.mjs Web/test_wasi.cjs
 ```
 
-`Web/test_wasi.cjs` includes a real-module test that is skipped when the WebAssembly module is absent. The other host tests cover byte-oriented input/output, bounds, and clock behavior without compiling a module.
+The real-module tests in `Web/test_wasi.cjs` require `BAREN_WASM` and are skipped when it is unset.
+Run them against the release WASI build to check startup memory and compilation:
+
+```sh
+sh Tools/build_wasm.sh && BAREN_WASM=.build/browser/baren.wasm node --test Web/test_wasi.cjs
+```
+
+The other host tests cover byte-oriented input/output, bounds, and clock behavior without compiling a module.
 
 ## Resource generators
 

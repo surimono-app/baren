@@ -2692,8 +2692,8 @@
     },
     {
       "path": "Sources/BarenCore/FlushColumnOutput.swift",
-      "bytes": 8460,
-      "sha256": "dfae94d31cdc979fe1a1a09e2b380cb35339c9461c4425081b2019436b37a6b0",
+      "bytes": 8514,
+      "sha256": "1ac98dec3ac6a861dcefb666f598f65e925cb5c7b55c97dbdb04eb369fab05e8",
       "mode": "100644"
     },
     {
@@ -39748,8 +39748,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 10608,
-      "sha256": "bab8f358649b787c20b369dc3254e9ab982ae3e62f8b59e06226a40751def58b",
+      "bytes": 10791,
+      "sha256": "dbc90a7735a943efb69eaf6fd26bac8c904bcf9ce9007ffa615c6a77852927ae",
       "mode": "100644"
     },
     {
@@ -41158,8 +41158,8 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 22943,
-      "sha256": "fe80a5023496c28311e44a9c841067361903da2584ff216c836752c1049f63ae",
+      "bytes": 23515,
+      "sha256": "d1ed70f524f2367855457002a5c57c75924f8cb5928d93d02ea6329478117b9c",
       "mode": "100644"
     },
     {
