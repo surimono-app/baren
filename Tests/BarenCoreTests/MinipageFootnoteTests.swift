@@ -32,6 +32,16 @@ final class MinipageFootnoteTests: XCTestCase {
             .appendingPathComponent("Fixtures/minipage-footnotes")
     }
 
+    func testOversizedFootnoteMarkReportsTheCounterFailureDuringProtectedExpansion() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertThrowsError(try Baren.compileProject(entry: "negative/badmark.tex",
+                root: fixtures, texmf: dist, fontProfile: .computerModern, engineProfile: profile)) { error in
+                XCTAssertTrue(String(describing: error).contains("LaTeX error: Counter too large"), "\(profile): \(error)")
+            }
+        }
+    }
+
     func testLocalFootnoteMarksTextAndSeparatorsMatchOriginalDVI() throws {
         let dist = try ReferenceTeX.current.distribution()
         let expected = try JSONDecoder().decode(Reference.self,

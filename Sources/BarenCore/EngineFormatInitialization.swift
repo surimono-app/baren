@@ -34,8 +34,8 @@ extension EngineJob {
        see p.192 of the manual}\@eha}
     \gdef\restorecr{\catcode`\^^M5 }
     \let\normalsfcodes\@empty
-    % Baren lifecycle adapters expose ordinary, replaceable public macros.
-    % Their bodies are not the upstream kernel's internal implementation.
+    \gdef\@ehb{You've lost some text. \space \@ehc}
+    % Baren-specific lifecycle adapters with replaceable public macros.
     \def\document{\baren@documententry\ignorespaces}
     \@onlypreamble\document
     \def\enddocument{\baren@enddocument}
