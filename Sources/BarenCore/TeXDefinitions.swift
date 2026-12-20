@@ -11,6 +11,37 @@ struct TeXDefinitions {
     // invalidates only the copy being changed, even for a global assignment.
     var checkedPickupInputs: MathPickupInputs?
     private typealias Bucket = [TeXSymbol: TeXMeaning]
+    // A small shared vocabulary. The spelling remains on the token. Zero
+    // always takes the general table path. All slots are writable meanings.
+    private static let commandNames = [
+        "def", "gdef", "edef", "xdef", "let", "futurelet", "chardef", "long", "global", "protected",
+        "expandafter", "noexpand", "relax", "csname", "endcsname", "the", "number", "string", "meaning",
+        "unexpanded", "detokenize", "begingroup", "endgroup", "if", "ifcat", "ifx", "ifnum", "ifdim",
+        "ifcase", "ifcsname", "ifdefined", "iftrue", "iffalse", "ifhmode", "ifvmode", "else", "or", "fi",
+        "numexpr", "dimexpr", "catcode", "escapechar", "advance", "multiply", "divide", "afterassignment",
+        "count", "dimen", "toks", "skip", "font", "fontdimen", "hyphenchar", "skewchar", "kern",
+        "ht", "wd", "dp", "hbox", "vbox", "setbox", "box", "copy", "par", "space",
+        "z@", "p@", "@ne", "m@ne", "@empty", "count@", "dimen@", "toks@", "@tempcnta", "@tempcntb"
+    ]
+    private static let commandIDs = Dictionary(uniqueKeysWithValues:
+        commandNames.enumerated().map { ($0.element, UInt16($0.offset + 1)) })
+
+    static func commandID(_ key: TeXSymbol) -> UInt16 {
+        guard case .control(let name) = key else { return 0 }
+        return commandIDs[name] ?? 0
+    }
+
+    // Keep the symbol table authoritative for enumeration and non-token
+    // accesses. Each table owns its projections, including absent and
+    // explicitly undefined bindings. They follow the same group snapshots.
+    private var direct = [TeXMeaning?](repeating: nil, count: commandNames.count + 1)
+
+    func lookup(_ token: TeXToken, skipped: Bool) -> TeXMeaning? {
+        if token.commandID == 0 { return lookup(token.symbol, skipped: skipped) }
+        pickupProbe?.read(token.symbol, skipped: skipped)
+        return direct[Int(token.commandID)]
+    }
+
     private static let bits = 5
     private static let side = 1 << bits
     private var rows = Array(repeating: Array(repeating: Bucket(), count: side), count: side)
@@ -33,6 +64,8 @@ struct TeXDefinitions {
             if checkedPickupInputs?.symbols.contains(key) == true { checkedPickupInputs = nil }
             let (row, column) = Self.address(key)
             rows[row][column][key] = newValue
+            let slot = Self.commandID(key)
+            if slot != 0 { direct[Int(slot)] = newValue }
         }
     }
 
@@ -41,12 +74,15 @@ struct TeXDefinitions {
         pickupProbe?.reject()
         checkedPickupInputs = nil
         let (row, column) = Self.address(key)
+        let slot = Self.commandID(key)
+        if slot != 0 { direct[Int(slot)] = nil }
         return rows[row][column].removeValue(forKey: key)
     }
 
     mutating func fillMissing(from defaults: TeXDefinitions) {
         pickupProbe?.reject()
         checkedPickupInputs = nil
+        for i in direct.indices where direct[i] == nil { direct[i] = defaults.direct[i] }
         for i in rows.indices {
             for j in rows[i].indices where !defaults.rows[i][j].isEmpty {
                 if rows[i][j].isEmpty {

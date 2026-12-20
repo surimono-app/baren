@@ -1975,7 +1975,7 @@ final class EngineJob {
         if t.symbol.observesLastPage {
             refs.observedLastPage = true
         }
-        if let definition = state.definitions.lookup(t.symbol, skipped: skipped) { return definition }
+        if let definition = state.definitions.lookup(t, skipped: skipped) { return definition }
         return hidesImplicitLink(t.symbol) ? .undefined : nil
     }
 
