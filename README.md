@@ -69,7 +69,9 @@ The [reader session example](Examples/reader-session-sdk/README.md) demonstrates
 
 ## Use the Swift library
 
-Add Baren as a local Swift package dependency and use the `BarenCore` product:
+Follow the [SwiftPM example](Examples/sdk-client/README.md#try-a-pinned-revision) to start a new app at a pinned revision. The [compatibility and migration guide](Tools/COMPATIBILITY.md) covers saved pages, reference checks, CLI status, Wasm requests and versioning.
+
+For a local checkout, add Baren as a package dependency and use the `BarenCore` product.
 
 ```swift
 import BarenCore
