@@ -87,6 +87,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public static func == (lhs: DVIHyperrefSpecial, rhs: DVIHyperrefSpecial) -> Bool {
         lhs.kind == rhs.kind && lhs.operand == rhs.operand && lhs.nameHex == rhs.nameHex && lhs.source == rhs.source
             && lhs.pageOffset == rhs.pageOffset && lhs.documentInfo == rhs.documentInfo
+            && lhs.omitsDocumentInfo == rhs.omitsDocumentInfo
             && lhs.leadingHeaderCount == rhs.leadingHeaderCount
             && lhs.outline == rhs.outline && lhs.pageLabels == rhs.pageLabels && lhs.annotation == rhs.annotation
     }
@@ -103,6 +104,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
 
     let pageOffset: HDvipsPageOffset?
     let documentInfo: HDvipsDocumentInfo?
+    // Absent in older documents, whose prolog includes the default DOCINFO.
+    let omitsDocumentInfo: Bool?
     // How many of the standard backend headers preceded the complete
     // hdvips setup. Absent for the usual setup-first order.
     let leadingHeaderCount: Int?
@@ -123,6 +126,12 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
             ? try fields.decode(HDvipsPageOffset.self, forKey: .pageOffset) : nil
         documentInfo = fields.contains(.documentInfo)
             ? try fields.decode(HDvipsDocumentInfo.self, forKey: .documentInfo) : nil
+        if fields.contains(.omitsDocumentInfo) {
+            guard kind == .packageProlog, documentInfo == nil, try fields.decode(Bool.self, forKey: .omitsDocumentInfo) else {
+                throw BarenError("Invalid omitted hdvips document information")
+            }
+            omitsDocumentInfo = true
+        } else { omitsDocumentInfo = nil }
         leadingHeaderCount = fields.contains(.leadingHeaderCount)
             ? try fields.decode(Int.self, forKey: .leadingHeaderCount) : nil
         if let count = leadingHeaderCount, kind != .packageProlog || !(1...1024).contains(count) {
@@ -137,7 +146,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // information and the position procedures, in that exact order. Only
     // the checked shipout path can construct it from TeX input.
     init(pagePrefix first: Bool, offset: HDvipsPageOffset? = nil,
-         info: HDvipsDocumentInfo? = nil, leadingHeaders: Int = 0, at source: SourcePoint) {
+         info: HDvipsDocumentInfo? = nil, omitsInfo: Bool = false, leadingHeaders: Int = 0, at source: SourcePoint) {
+        omitsDocumentInfo = omitsInfo ? true : nil
         leadingHeaderCount = leadingHeaders == 0 ? nil : leadingHeaders
         outline = nil
         pageLabels = nil
@@ -160,6 +170,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     init(_ command: HyperrefPositionCommand?, at source: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        omitsDocumentInfo = nil
         leadingHeaderCount = nil
         outline = nil
         pageLabels = nil
@@ -179,6 +190,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     private init(navigation: HDvipsNavigation, at point: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        omitsDocumentInfo = nil
         leadingHeaderCount = nil
         operand = nil
         nameHex = nil
@@ -193,6 +205,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     private init(annotation: HDvipsAnnotation, at point: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        omitsDocumentInfo = nil
         leadingHeaderCount = nil
         operand = nil
         nameHex = nil
@@ -223,6 +236,9 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // below can reach the driver, including on a JSON round trip.
     func command() throws -> HyperrefPositionCommand? {
         if outline != nil || pageLabels != nil || annotation != nil { throw BarenError("Unexpected hdvips navigation data") }
+        if omitsDocumentInfo != nil && (kind != .packageProlog || documentInfo != nil) {
+            throw BarenError("Conflicting hdvips document information")
+        }
         if kind != .packageProlog && documentInfo != nil {
             throw BarenError("Unexpected hdvips document information")
         }

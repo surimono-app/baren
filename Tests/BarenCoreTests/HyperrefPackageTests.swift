@@ -200,6 +200,33 @@ final class HyperrefPackageTests: XCTestCase {
         }
     }
 
+    func testAdjacentDriverSpecialsDoNotSynthesizeDocumentInfo() throws {
+        let hook = #"\def\Hy@FirstPageHook{\special{\#(DVIHyperrefSpecial.setup)}\special{\#(DVIHyperrefSpecial.prolog)}}"#
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let doc = try compile(hook, scale: scale)
+            let data = try Baren.json(doc)
+            let json = String(decoding: data, as: UTF8.self)
+            XCTAssertTrue(json.contains(#""omitsDocumentInfo":true"#))
+            let decoded = try JSONDecoder().decode(PageDocument.self, from: data)
+            let dvi = try decoded.classicDVI()
+            XCTAssertNotNil(dvi.range(of: Data(DVIHyperrefSpecial.setup.utf8)))
+            XCTAssertNotNil(dvi.range(of: Data(DVIHyperrefSpecial.prolog.utf8)))
+            XCTAssertNil(dvi.range(of: Data("/DOCINFO".utf8)))
+            for value in ["false", "null", "1", #""true""#] {
+                let bad = json.replacingOccurrences(of: #""omitsDocumentInfo":true"#, with: "\"omitsDocumentInfo\":" + value)
+                XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(bad.utf8)))
+            }
+        }
+        let truncated = #"\def\Hy@FirstPageHook{\special{\#(DVIHyperrefSpecial.setup)}}"#
+        XCTAssertThrowsError(try compile(truncated))
+        let changed = #"\def\Hy@FirstPageHook{\special{\#(DVIHyperrefSpecial.setup)}\special{\#(DVIHyperrefSpecial.prolog) extra}}"#
+        XCTAssertThrowsError(try compile(changed))
+        let oldData = try Baren.json(compile())
+        XCTAssertNil(oldData.range(of: Data("omitsDocumentInfo".utf8)))
+        let oldDoc = try JSONDecoder().decode(PageDocument.self, from: oldData)
+        XCTAssertNotNil(try oldDoc.classicDVI().range(of: Data(DVIHyperrefSpecial.defaultInfo.utf8)))
+    }
+
     func testDriverRunsAtPhysicalShipoutWithOneFirstPageAndTwoPatches() throws {
         for scale in [nil, 80, 137, 200] as [Int?] {
             let result = try compile(scale: scale)
@@ -460,6 +487,8 @@ final class HyperrefPackageTests: XCTestCase {
         XCTAssertFalse(text.contains(#""pageOffset":"#))
         for (kind, extra) in [
             ("distiller", fields), ("start", fields), ("packageProlog", #""documentInfo":null,"#),
+            ("distiller", #""omitsDocumentInfo":true,"#),
+            ("packageProlog", fields + #""omitsDocumentInfo":true,"#),
             ("distiller", #""pageOffset":null,"#),
             ("rectangle", #""pageOffset":{"xSP":1,"ySP":0,"percent":100},"#)
         ] {

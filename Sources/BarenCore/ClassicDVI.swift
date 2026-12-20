@@ -460,7 +460,9 @@ private struct ClassicDVIWriter {
                     }
                     for header in headers.prefix(leadingHeaders) { try special("header=" + header) }
                     try special(DVIHyperrefSpecial.setup)
-                    try special(marker.dviHyperref?.documentInfo?.payload() ?? DVIHyperrefSpecial.defaultInfo)
+                    if marker.dviHyperref?.omitsDocumentInfo != true {
+                        try special(marker.dviHyperref?.documentInfo?.payload() ?? DVIHyperrefSpecial.defaultInfo)
+                    }
                 } else {
                     try special(stock)
                     for header in headers.dropFirst(leadingHeaders) { try special("header=" + header) }

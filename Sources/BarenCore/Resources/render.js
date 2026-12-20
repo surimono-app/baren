@@ -251,7 +251,11 @@
             if (count !== undefined && (!Number.isInteger(count) || count < 1 || !Array.isArray(headers) ||
                 headers.length > 1024 || count > headers.length || headers.some(name => name !== "l3backend-dvips.pro")))
               throw new Error("Invalid hdvips leading header count");
-            documentInfo = driverInfo(r.dviHyperref.documentInfo);
+            if (r.dviHyperref.omitsDocumentInfo === undefined) {
+              documentInfo = driverInfo(r.dviHyperref.documentInfo);
+            } else if (r.dviHyperref.omitsDocumentInfo !== true || r.dviHyperref.documentInfo !== undefined) {
+              throw new Error("Invalid omitted hdvips document information");
+            }
           }
           prefix.add(r);
         });
@@ -334,7 +338,7 @@
     function consume(r, page) {
       const item = r.dviHyperref;
       if (!item || (item.pageOffset !== undefined && !prefix.has(r)) ||
-          (item.documentInfo !== undefined && item.kind !== "packageProlog") ||
+          ((item.documentInfo !== undefined || item.omitsDocumentInfo !== undefined) && item.kind !== "packageProlog") ||
           (item.leadingHeaderCount !== undefined && item.kind !== "packageProlog") ||
           (item.annotation !== undefined && item.kind !== "annotation") ||
           (item.outline !== undefined && item.kind !== "outline") ||
