@@ -9,7 +9,7 @@ from verify_expl_quarks import verify
 
 BOUNDARIES = {
     '09-current-selectfont.tex': 'A redefined selectfont during standard page output is unsupported',
-    '11-font-hyphen-state.tex': 'Unsupported control sequence \\hyphenchar',
+    '11-font-hyphen-state.tex': 'Hyphenchar assignment outside bounded body font extraction is unsupported',
     '13-family-hook-before-selector.tex': 'A redefined selectfont during standard page output is unsupported',
     '15-selector-assignment-callback.tex': 'A redefined selectfont during standard page output is unsupported',
     '16-selector-positive-globaldefs.tex': 'Nonzero globaldefs is unsupported for the modeled format command',

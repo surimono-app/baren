@@ -40396,8 +40396,8 @@
     },
     {
       "path": "Tools/verify_box_packing_badness.py",
-      "bytes": 13483,
-      "sha256": "5c18acec69dca1cb3b3e1d0d1b73bcfd855f4017be629779e4fe7a8a374ddf04",
+      "bytes": 13511,
+      "sha256": "7e8d7753e09a21414ea1d3b62bd803a6a2b719821bdc17f0fd6ded905614c55f",
       "mode": "100644"
     },
     {
@@ -40768,8 +40768,8 @@
     },
     {
       "path": "Tools/verify_kernel_link_target.py",
-      "bytes": 3181,
-      "sha256": "dae27d0c1195b1cf60fdf3a311d0a48aac4fcced4501e179cb3ac4cfb5ff9a76",
+      "bytes": 3206,
+      "sha256": "6439419cab81061ac9d694c4e1553ca49d7997983e98dce584c532bad49e2e5e",
       "mode": "100644"
     },
     {
@@ -40888,8 +40888,8 @@
     },
     {
       "path": "Tools/verify_native_custom_output.py",
-      "bytes": 8553,
-      "sha256": "34636d1711a29bd8c7b419a6e422f3715edf50894f9600fc07e0699fb651fd3d",
+      "bytes": 8577,
+      "sha256": "a950354b34c0b91565938b5aff5158953f2a51f01d0d1ba3c24675716114d4a4",
       "mode": "100644"
     },
     {
@@ -41074,8 +41074,8 @@
     },
     {
       "path": "Tools/verify_psnfss_palatino.py",
-      "bytes": 3235,
-      "sha256": "5bd135f11a33e79a8e3a16e530dd55eb13b46f85857950cf7aaec3f2339ead6f",
+      "bytes": 3267,
+      "sha256": "6aeb2d264d6716bd09e8252937e988fd972da108c35f9397a2b4175aca222fd8",
       "mode": "100644"
     },
     {

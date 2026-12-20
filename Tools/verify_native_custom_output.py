@@ -16,7 +16,7 @@ BOUNDARIES = {
     'negative/unconsumed-box.tex': 'Output routine did not use all of box 255',
     'negative/deadcycles.tex': '2 consecutive dead cycles',
     'negative/footnote.tex': 'Floating material requires a separate ownership handoff',
-    'negative/float.tex': 'Floating material requires a separate ownership handoff',
+    'negative/float.tex': 'A custom output routine that can observe special float penalties is unsupported',
     'negative/persistent-geometry.tex': 'Persistent layout changes in a custom native output routine are unsupported',
     'negative/shipout-hook.tex': 'Direct shipout with nonempty shipout/before hook is unsupported',
     'negative/shipout-box-callback.tex': 'Direct shipout with nonempty box callbacks is unsupported',
