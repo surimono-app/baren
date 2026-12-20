@@ -46,8 +46,11 @@ class PDFTeXLinkTests(unittest.TestCase):
         first['links'] = []
         first['pdfOutlines'] = [dict(title=title, target='part*:test', count=count)
                                 for title, count in [('A', 2), ('B', -1), ('深い', 0), ('C', 0), ('D', 0)]]
+        first['pdfOutlines'][0]['titleUTF16BE'] = True
         doc = self.write()
         root = doc.trailer['/Root']['/Outlines']
+        self.assertEqual(root['/First']['/Title'].original_bytes, b'\xfe\xff\x00A')
+        self.assertEqual(root['/First']['/First']['/Title'].original_bytes, b'B')
         self.assertEqual((root['/Count'], root['/First']['/Count'], root['/First']['/First']['/Count']), (4, 2, -1))
         leaf = root['/First']['/First']['/First']
         self.assertEqual(leaf['/Title'], '深い')
@@ -68,10 +71,22 @@ class PDFTeXLinkTests(unittest.TestCase):
         self.assertEqual((branch['/First']['/Title'], branch['/Last']['/Title']), ('C', 'D'))
         self.assertEqual(root['/Last']['/Title'], 'A')
 
+    def test_utf16_size_includes_the_byte_order_mark_and_surrogate_pairs(self):
+        first = self.report['pages'][0]
+        item = dict(target='part*:test', title='A' * 509 + '😀', titleUTF16BE=True, count=0)
+        first['pdfOutlines'] = [item]
+        title = self.write().trailer['/Root']['/Outlines']['/First']['/Title']
+        self.assertEqual(title.original_bytes, b'\xfe\xff' + item['title'].encode('utf-16-be'))
+        item['title'] += 'A'
+        with self.assertRaisesRegex(ValueError, 'Invalid PDF outline'):
+            self.write()
+
     def test_invalid_bookmarks_cannot_disappear(self):
         first, second = self.report['pages']
         item = dict(target='part*:test', title='T', count=0)
         for bad in [[], [dict(item, count=1)], [dict(item, target='missing')], [dict(item, title='\x00')],
+                    [dict(item, titleUTF16BE=False)], [dict(item, titleUTF16BE=1)],
+                    [dict(item, titleUTF16BE=True, title='a' * 512)], [dict(item, titleUTF16BE=None)],
                     [dict(item, action='/Launch')], [dict(item, count=True)], [dict(item, count=-1)] * 65 + [item]]:
             first['pdfOutlines'] = bad
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'Invalid PDF outline'):

@@ -125,11 +125,32 @@ final class PDFLinkTests: XCTestCase {
             let items = try XCTUnwrap(result.pdfOutlines)
             XCTAssertEqual(items.map(\.target), ["Hfootnote.1", "later", "later", "later"])
             XCTAssertEqual(items.map(\.title), ["A (B) C", "Ω", "Leaf", "end"])
+            XCTAssertEqual(items.map(\.titleUTF16BE), [nil, true, nil, nil])
             XCTAssertEqual(items.map(\.count), [-2, 1, 0, 0])
             XCTAssertEqual(result.pages.count, 2)
             XCTAssertEqual(result.pdfXYZDestinations, true)
             XCTAssertEqual(try JSONDecoder().decode(PageDocument.self, from: Baren.json(result)).pdfOutlines, items)
         }
+    }
+
+    func testASCIITitleRetainsItsOriginalEncodingThroughCountCorrection() throws {
+        let doc = try compile(target + #"""
+        \pdfoutline goto name{Hfootnote.1}count-3{<FEFF0041>}
+        \pdfoutline goto name{Hfootnote.1}{A}
+        \pdfoutline goto name{Hfootnote.1}{\string\376\string\377\string\000A}
+        Text
+        """#)
+        let entries = try XCTUnwrap(doc.pdfOutlines)
+        XCTAssertEqual(entries.map(\.title), ["A", "A", "A"])
+        XCTAssertEqual(entries.map(\.count), [-2, 0, 0])
+        XCTAssertEqual(entries.map(\.titleUTF16BE), [true, nil, true])
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Baren.json(doc)) as? [String: Any])
+        let rows = try XCTUnwrap(object["pdfOutlines"] as? [[String: Any]])
+        XCTAssertEqual(rows.first?["titleUTF16BE"] as? Bool, true)
+        XCTAssertNil(rows[1]["titleUTF16BE"])
+        let legacy = try JSONDecoder().decode(PDFOutline.self,
+            from: Data(#"{"target":"Hfootnote.1","title":"A","count":0}"#.utf8))
+        XCTAssertEqual(legacy, entries[1])
     }
 
     func testFinalOutlineCountsFollowTheChildrenActuallyWritten() throws {
