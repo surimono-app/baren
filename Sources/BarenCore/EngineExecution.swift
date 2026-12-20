@@ -1508,7 +1508,7 @@ extension EngineJob {
                isDefined(.control("default@color")) {
                 let name = try textValue([controlToken("default@color")])
                 let ink = engineProfile == .pdfTeX ? Self.pdfColorOperands(name)
-                    : DVIColorSpecial.parse("color " + name)?.assignedInk
+                    : try driverColorSpecial("color " + name, at: controlToken("default@color").point)?.assignedInk
                 guard let rgb = ink else {
                     throw fail("Unsupported default page-style ink: " + name)
                 }

@@ -4,6 +4,7 @@ struct DVIOutputState {
     private var firstPageMaterial: [TeXToken] = []
     // nil means the hook has not run. A hook producing no headers has run.
     private var firstPageHeaders: [String]?
+    var colorPrologue = DVIColorPrologue()
     var firstPagePaper: PDFMediaRegisters?
     var hdvipsPaper: PDFMediaRegisters?
     var hdvipsFirstPage: DVIHyperrefSpecial?

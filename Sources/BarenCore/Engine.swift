@@ -1107,6 +1107,10 @@ final class EngineJob {
         }
         if !didFinishContents { try finishContents() }
         try writePhysicalPageRecordIfNeeded()
+        if engineProfile == .dvi {
+            let path = colorProloguePath
+            try dviOutput.colorPrologue.finish(io.files[path], closed: !io.writers.values.contains(path))
+        }
         result.firstLaTeXCaseConversionForT1 = firstLaTeXCaseConversionForT1
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         if !pdfResources.information.isEmpty { result.pdfInfo = pdfResources.information }

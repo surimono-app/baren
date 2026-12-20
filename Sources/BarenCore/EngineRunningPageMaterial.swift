@@ -126,7 +126,12 @@ extension EngineJob {
                   (try Self.standardOutputFontSymbols(#"\special{color push \current@color}\aftergroup\reset@color"#)),
               standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
                   (try Self.standardOutputFontSymbols(#"\special{color pop}"#)) else { return false }
-        return DVIColorSpecial.parse("color push " + literal) != nil
+        let payload = "color push " + literal
+        if DVIColorSpecial.parse(payload) != nil { return true }
+        guard engineProfile == .dvi else { return false }
+        // Looking at a page style is not a use of its ink.
+        var probe = dviOutput.colorPrologue
+        return (try? probe.parseSpecial(payload, contents: io.files[colorProloguePath])) != nil
     }
 
     // Resolve the one-page control inside the output group. A class can
