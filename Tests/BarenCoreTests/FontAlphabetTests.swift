@@ -59,6 +59,44 @@ final class FontAlphabetTests: XCTestCase {
         XCTAssertEqual(doc.messages, ["cmr/m"])
     }
 
+    func testAlphabeticCountersExposeTheFormatMeaningAndUseLiveHelpers() throws {
+        // hyperref tests the formatter with ifx before generating a
+        // target. The zero branch is empty in the kernel's ifcase.
+        let doc = try compile(#"""
+        \def\check#1{\ifcase#1\or A\or B\or C\or D\or E\or F\or G\or H\or I\or J\or
+          K\or L\or M\or N\or O\or P\or Q\or R\or S\or T\or U\or V\or W\or X\or
+          Y\or Z\else\@ctrerr\fi}
+        \ifx\@Alph\check\else\def\@Alph{Alph\number}\fi
+        \typeout{zero=[\alph{partnum}\Alph{partnum}]}
+        \setcounter{partnum}{2}\let\saved\@Alph
+        \typeout{dest=\@Alph\c@partnum2/\Alph{partnum}2}
+        {\def\@Alph#1{U\number#1}\def\@alph#1{l\number#1}
+         \typeout{local=\Alph{partnum}/\alph{partnum}/\saved\c@partnum}}
+        \setcounter{partnum}{26}\typeout{last=\Alph{partnum}/\alph{partnum}}X
+        """#, engine: .standard, preamble: #"\newcounter{partnum}"#)
+        XCTAssertEqual(doc.messages, ["zero=[]", "dest=B2/B2", "local=U2/l2/B", "last=Z/z"])
+    }
+
+    func testOutOfRangeAlphabeticCountersDoNotDisappear() {
+        for value in [-1, 27] {
+            for command in ["alph", "Alph"] {
+                let input = "\\setcounter{partnum}{\(value)}\\\(command){partnum}X"
+                XCTAssertThrowsError(try compile(input, engine: .standard, preamble: #"\newcounter{partnum}"#)) {
+                    XCTAssertTrue(String(describing: $0).contains("Counter too large"), "\($0)")
+                }
+            }
+        }
+        XCTAssertThrowsError(try compile(#"\Alph{unknowncounter}X"#, engine: .standard))
+    }
+
+    func testAlphabeticPageStyleAndDirectCounterAgree() throws {
+        let doc = try compile(#"""
+        \pagenumbering{Alph}\setcounter{page}{26}\typeout{page=\thepage/\Alph{page}}
+        \pagenumbering{alph}\setcounter{page}{2}\typeout{page=\thepage/\alph{page}}X
+        """#, engine: .standard)
+        XCTAssertEqual(doc.messages, ["page=Z/Z", "page=b/b"])
+    }
+
     func testAuthorLabelsAcceptBracedRegistersAndConsumeOneArgument() throws {
         let doc = try compile(#"""
         \@tempcntb=2 \typeout{test=\@alph{\@tempcntb}/\@Alph{26}/\@alph12}

@@ -111,7 +111,7 @@ extension EngineJob {
         "ifydir","iftdir","ifmdir","baren@badvariable","baren@keyvalerror","baren@keyexists","baren@clistsanitize","baren@clistwrap",
         "string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifdefined","ifnum","ifx",
         "fontname","jobname","ifeof","ifdim","ifcase","ifodd","or","else","fi","number","the","arabic","roman","Roman",
-        "alph","Alph","@arabic","@roman","@Roman","@alph","@Alph","value",
+        "@arabic","@roman","@Roman","value",
         "IfBlankTF","MakeUppercase","MakeLowercase","baren@unexposedfloatlist",
         "topmark","firstmark","botmark","splitfirstmark","splitbotmark",
         "topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks",
