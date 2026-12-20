@@ -1506,8 +1506,7 @@ struct ParagraphLayout {
             if horizontalBoxes.isEmpty, !["textwidth", "parskip", "parindent", "maxdepth", "lineskiplimit", "lineskip", "baselineskip"].contains(name) { try flush() }
             try setDimension(name, value)
         case let .fontFace(family):
-            let physical = textFaces.profile == .computerModern && !family.hasDeclaredSize ? StockTextFace.canonicalSize(size) : size
-            try textFaces.selectSize(physical, font: family)
+            try textFaces.selectFamily(family, at: size)
         case let .fontSelection(sizeSP, baselineSP):
             try textFaces.selectSize(sizeSP)
             interline.leading = baselineSP
@@ -1870,7 +1869,7 @@ struct ParagraphLayout {
         case let .heading(label, source):
             try flush()
             let saved = size
-            try textFaces.selectSize(saved * 13 / 10)
+            try textFaces.selectFamily(textFaces.active.font, at: saved * 13 / 10)
             try startParagraph()
             horizontalMode = true
             try add(label, source: source, link: nil)
