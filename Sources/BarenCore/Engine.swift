@@ -1457,7 +1457,9 @@ final class EngineJob {
         return result
     }
     func scanText(_ tokens: [TeXToken], filename: Bool = false, consume: (String, Bool) -> Void) throws {
-        let parsed = try expandList(tokens)
+        try scanExpandedText(expandList(tokens), filename: filename, consume: consume)
+    }
+    func scanExpandedText(_ parsed: [TeXToken], filename: Bool = false, consume: (String, Bool) -> Void) throws {
         for t in parsed {
             if let x = t.symbol.literal, let cat = t.symbol.category, ([10,11,12].contains(cat) || cat >= 16 || (filename && x == "_" && cat == 8)) { consume(x, false) }
             else if case .control(let name) = t.symbol, ["%", "#", "$", "_", "&", "{", "}", " "].contains(name) { consume(name, name == " ") }
