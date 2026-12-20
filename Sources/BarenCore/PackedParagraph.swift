@@ -23,6 +23,18 @@ struct PackedParagraph {
 
     let source: SourcePoint
     private(set) var lines: [Line] = []
+    // Display glue and penalties occupy their own positions between
+    // lines. The final skip must survive even without a resumed line.
+    private(set) var insertions: [Int: [PackedVerticalNode]] = [:]
+
+    mutating func insert(_ node: PackedVerticalNode) {
+        insertions[lines.count, default: []].append(node)
+    }
+
+    mutating func displaySpacing(_ penalty: Int64, _ glue: TeXGlue?) {
+        insert(.penalty(penalty))
+        if let glue { insert(.glue(glue)) }
+    }
 
     init(source: SourcePoint) { self.source = source }
 

@@ -470,6 +470,8 @@ struct ParagraphLayout {
                 || outputHistory.replaysBalancedPages)))
     }
     private(set) var measuredParagraphLines: [StoredHorizontalBox] = []
+    private(set) var measuredParagraphInsertions: [Int: [PackedVerticalNode]] = [:]
+    private(set) var measuredParagraphLineCount = 0
     private var leaderPacking = HorizontalLeaderPacking()
     private var holdHeadingBreak = false
     private var tabular: TextTabular?
@@ -2062,6 +2064,7 @@ struct ParagraphLayout {
             let spacing = paragraph.spacing(for: row, skips: skips, displayIndent: displayIndent,
                                             paragraphIndent: paragraphIndent,
                                             bracketWidth: parameters.verticalBracketWidthSP)
+            packedParagraph?.displaySpacing(penalties.beforeDisplay, spacing.above)
             if hasBody, let above = spacing.above {
                 try bodyPosition.spacing.addFlex(of: above)
                 if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(above)) }
@@ -2070,6 +2073,7 @@ struct ParagraphLayout {
                                         position: bodyPosition, interline: interline)
             below = spacing.below
         } else {
+            packedParagraph?.displaySpacing(penalties.beforeDisplay, nil)
             baseline = bodyPosition.y + firstHeight
             below = nil
         }
@@ -2079,6 +2083,7 @@ struct ParagraphLayout {
             try appendDisplayMathBox(tag, x: displayLeft, baseline: baseline,
                                      precedingPenalty: penalties.beforeDisplay, at: point)
             try insertVerticalPenalty(10_000)
+            packedParagraph?.insert(.penalty(10_000))
             baseline += interline.distance(previousDepth: tag.descentSP, height: math.ascentSP)
         }
         if row.residualOverfull || math.widthSP > measure || baseline + math.descentSP > lowerLimit {
@@ -2089,6 +2094,7 @@ struct ParagraphLayout {
         var lastDepth = math.descentSP
         if let tag = row.trailingNumber {
             try insertVerticalPenalty(10_000)
+            packedParagraph?.insert(.penalty(10_000))
             baseline += interline.distance(previousDepth: math.descentSP, height: tag.ascentSP)
             try appendDisplayMathBox(tag, x: displayLeft + displayMeasure - tag.widthSP, baseline: baseline,
                                      precedingPenalty: 10_000, at: point)
@@ -2099,6 +2105,7 @@ struct ParagraphLayout {
         if resumesAfterDisplay { previousParagraphLines += 3 }
         bodyPosition.previousLine = resumesAfterDisplay ? (baseline, lastDepth, 0) : nil
         bodyPosition.y = baseline + lastDepth + max(0, interline.leading) + (resumesAfterDisplay ? 0 : paragraphSkip)
+        packedParagraph?.displaySpacing(penalties.afterDisplay, below)
         try finishDisplaySpacing(below)
     }
 
@@ -2119,8 +2126,7 @@ struct ParagraphLayout {
         let flex = try nextFlex(height: math.ascentSP, paragraph: false)
         bodyPosition.spacing.consumeGeometry()
         verticalTail.clearGlue()
-        if recordsNativeColumnNodes {
-            appendNativeInterlineGlue(height: math.ascentSP, previousDepth: boxes.last?.depth)
+        if recordsNativeColumnNodes || packedParagraph != nil {
             // Keep the original math and its deferred operations together.
             // No reconstruction from the painted page is involved.
             var line = ParagraphWord()
@@ -2128,9 +2134,17 @@ struct ParagraphLayout {
             line.fragments.append(Fragment(formula: formula, text: "", source: point,
                                          link: nil, size: size, width: math.widthSP))
             line.width = math.widthSP
-            try deliverNativeLine(line, originX: x, measure: LineMeasure(indentSP: x - left, widthSP: math.widthSP),
-                                  height: math.ascentSP, depth: math.descentSP, penalty: precedingPenalty,
-                                  source: point, displayBaseline: baseline)
+            let shape = LineMeasure(indentSP: x - left, widthSP: math.widthSP)
+            if packedParagraph != nil {
+                let lineSize = size
+                packedParagraph?.append(line, raw: nil, precedingPenalty: 0,
+                                        measure: shape, height: math.ascentSP, depth: math.descentSP, size: lineSize)
+            } else {
+                appendNativeInterlineGlue(height: math.ascentSP, previousDepth: boxes.last?.depth)
+                try deliverNativeLine(line, originX: x, measure: shape,
+                                      height: math.ascentSP, depth: math.descentSP, penalty: precedingPenalty,
+                                      source: point, displayBaseline: baseline)
+            }
         }
         drawMath(math, x: x, baseline: baseline, at: point)
         boxes.append(PageBox(start: boxStart, baseline: baseline, height: math.ascentSP,
@@ -6463,6 +6477,9 @@ extension ParagraphLayout {
         enclosing.textFaces.adoptSelection(from: textFaces)
         enclosing.interline.leading = interline.leading
         enclosing.measuredParagraphLines = []
+        enclosing.measuredParagraphInsertions = capture.insertions
+        // A display advances prevgraf by three irrespective of its tags.
+        enclosing.measuredParagraphLineCount = capture.insertions.isEmpty ? capture.lines.count : previousParagraphLines
         for (index, line) in capture.lines.enumerated() {
             let id = firstID + index
             enclosing.storedFragmentCount += line.fragmentCount
