@@ -99,7 +99,9 @@
     for (const item of items) {
       const {target, title, count} = item || {};
       if (!validPDFTarget(target) || !names.has(target) || !validPDFText(title) || !title ||
-          !Number.isInteger(count) || Math.abs(count) > 65535 || Object.keys(item).length !== 3 ||
+          !Number.isInteger(count) || Math.abs(count) > 65535 ||
+          (item.titleUTF16BE !== undefined && (item.titleUTF16BE !== true || title.length > 511)) ||
+          Object.keys(item).length !== (item.titleUTF16BE === true ? 4 : 3) ||
           (size += target.length + title.length + 32) > 4194304) throw new Error("Invalid PDF outline");
       if (remaining.length) --remaining[remaining.length - 1];
       if (count) remaining.push(Math.abs(count));

@@ -778,10 +778,14 @@ def write_outline_tree(writer, entries, error, *, direct):
     stack = []
     parents = []
     nodes = []
-    for count, title, key in entries:
+    for count, title, key, encoded in entries:
         parent = stack[-1][0] if stack else None
         entry = writer.add_outline_item(title=title, page_number=None,
                                         parent=None if parent is None else nodes[parent], is_open=count >= 0)
+        if encoded is not None:
+            # pypdf would otherwise silently recode an ASCII-only UTF-16
+            # title into PDFDocEncoding. Keep actions and names separate.
+            entry.get_object()[NameObject('/Title')] = ByteStringObject(encoded)
         if direct:
             entry.get_object()[NameObject('/A')] = DictionaryObject({
                 NameObject('/S'): NameObject('/GoTo'), NameObject('/D'): TextStringObject(key),
@@ -831,7 +835,7 @@ def install_pdftex_outlines(writer, pages, targets, report):
     entries = []
     size = 0
     for item in items:
-        if not isinstance(item, dict) or set(item) != {'target', 'title', 'count'}:
+        if not isinstance(item, dict) or set(item) - {'titleUTF16BE'} != {'target', 'title', 'count'}:
             raise ValueError(error)
         key, title, count = item['target'], item['title'], item['count']
         if (not valid_pdftex_target(key, targets) or not valid_pdftex_text(title) or not title
@@ -840,7 +844,12 @@ def install_pdftex_outlines(writer, pages, targets, report):
         size += len(key) + len(title.encode('utf-8')) + 32
         if size > 4194304:
             raise ValueError(error)
-        entries.append((count, title, key))
+        encoded = None
+        if 'titleUTF16BE' in item:
+            if item['titleUTF16BE'] is not True or len(title.encode('utf-16-be')) > 1022:
+                raise ValueError(error)
+            encoded = b'\xfe\xff' + title.encode('utf-16-be')
+        entries.append((count, title, key, encoded))
     report['pdf_pdftex_outlines'] = write_outline_tree(writer, entries, error, direct=True)
 
 
@@ -871,7 +880,7 @@ def install_driver_navigation(writer, pages, report):
         title = driver_text(item['titleHex'], error)
         if not title:
             raise ValueError(error)
-        entries.append((count, title, key))
+        entries.append((count, title, key, bytes.fromhex(item['titleHex'])))
     if entries:
         report['pdf_hdvips_outlines'] = write_outline_tree(writer, entries, error, direct=False)
     if 'labels' in data:

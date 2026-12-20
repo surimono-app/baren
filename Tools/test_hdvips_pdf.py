@@ -188,6 +188,7 @@ class HDvipsBridgeTests(unittest.TestCase):
             self.assertEqual(root['/Count'], 4)
             self.assertEqual(first['/Count'], 2)
             self.assertEqual(child['/Count'], -1)
+            self.assertEqual(first['/Title'].original_bytes, bytes.fromhex(outline[0]['titleHex']))
             self.assertEqual(child['/Title'], 'あ')
             self.assertEqual(child['/Dest'], 'b')
             self.assertNotIn('/A', child)
