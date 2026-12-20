@@ -13,6 +13,49 @@ final class ExpandedGlyphOutputTests: XCTestCase {
         return PageDocument(version: 1, units: "sp", producer: "baren", pages: [page], inputs: [], messages: [])
     }
 
+    // pdfTeX, cmr10 AV at +/-4300 sp from its natural width. The box
+    // is packed once. Its glyphs keep the original scale inside math.
+    func testPackedTextRetainsExpansionWhenNestedInMath() throws {
+        for (width, scale, advance) in [(914_523, 1005, 493_979), (905_923, 995, 489_063)] {
+            let input = #"""
+            \font\body=cmr10\body
+            \pdffontexpand\body 20 20 1 autoexpand\relax
+            \pdfadjustspacing=2 \parindent=0pt
+            \setbox0=\vbox{\hsize=\#(width)sp \parfillskip=0pt \noindent AV\par}
+            \pdfadjustspacing=0\noindent
+            \copy0 $\copy0$ $\vcenter{\copy0}$ $\hbox{\copy0}$ $ {\box0\over X}$\par\bye
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                        fontProfile: .computerModern, engineProfile: .pdfTeX)
+            let runs = doc.pages.flatMap(\.runs).filter { $0.text == "A" || $0.text == "V" }
+            XCTAssertEqual(runs.map(\.text).joined(), "AVAVAVAVAV")
+            XCTAssertEqual(runs.compactMap(\.horizontalPermille), Array(repeating: Int64(scale), count: 10))
+            XCTAssertEqual(runs.map(\.advanceSP), Array(repeating: Int64(advance), count: 10))
+            XCTAssertTrue(doc.pages.flatMap(\.runs).contains { $0.text == "X" && $0.horizontalPermille == nil })
+        }
+    }
+
+    func testOuterLineAndInnerMathBoxUseIndependentExpansion() throws {
+        // Both lines use cmr10. The outer AV shrinks while the nested one stretches.
+        let source = #"""
+        \font\body=cmr10\body
+        \pdffontexpand\body 20 20 1 autoexpand\relax
+        \pdfadjustspacing=2 \parindent=0pt
+        \setbox0=\vbox{\hsize=914523sp \parfillskip=0pt \noindent AV\par}
+        \hsize=\dimexpr\wd0+905923sp\relax \parfillskip=0pt\noindent AV\hbox{$\copy0$}\par\bye
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                    fontProfile: .computerModern, engineProfile: .pdfTeX)
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(runs.map(\.text).joined(), "AVAV")
+        XCTAssertEqual(runs.compactMap(\.horizontalPermille), [995, 995, 1005, 1005])
+        XCTAssertEqual(runs.map(\.advanceSP), [489_063, 489_063, 493_979, 493_979])
+        let dvi = try doc.classicDVI()
+        for name in ["cmr10-5", "cmr10+5"] {
+            XCTAssertNotNil(dvi.range(of: Data(name.utf8)))
+        }
+    }
+
     func testDVIPhysicalFontsAndCursor() throws {
         // Original cmr10 A is 491521sp. The autoexpanded fonts in a
         // pdfTeX DVI have zero checksum, even at the same design size.

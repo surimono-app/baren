@@ -12,6 +12,9 @@ public struct MathRun: Sendable, Equatable {
     public let advanceSP: Int64
     public var texFont: String? = nil
     public var texSlot: UInt8? = nil
+    // The inner paragraph already chose this glyph's expansion. Preserve
+    // it while translating the box, without expanding the formula again.
+    var horizontalPermille: Int64? = nil
     // A packed text box keeps the JFM origin and its VF outline placement
     // while the enclosing formula translates the glyph, e.g. in a vcenter.
     var japaneseFont: String? = nil
