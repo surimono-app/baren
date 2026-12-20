@@ -46,6 +46,14 @@ final class PDFImageTests: XCTestCase {
         // Synthetic v2 display profile with a shared tone curve.
         let profile = try XCTUnwrap(Data(base64Encoded: "AAAAv2lDQ1BSR0IAAHicY2BgPMAABExAnJtXUhTk7qQQERmlwIAEEpOLCxjwgm/XGBhB9GVd/OqwAs7ykoISIP0BiEWKgJYzMDCygNjpELYEiJ0EYeuA1YQEOQPZDkA2XzoSOwmJnVxQBDSTMQDI5k1JLU4GshOA7HiE3xBuRojlL2ZgsPjOwMA8ESGWNIWBYXs7A4PEHYSYynwGBv4mBoZtB5JLi8qg/mBkMmZgKEmtAPmFISS1GExD7AYDVpgYNQEAgvMzFnq/1Gk="))
         data.insert(contentsOf: profile, at: 33)
+        var first = PDFImageStore()
+        _ = try first.raster(data, id: 1)
+        var next = first.nextPass()
+        let sliced = (Data([0, 0]) + data).dropFirst(2)
+        _ = try next.raster(sliced, id: 2)
+        XCTAssertEqual(next.reusedRasters, 1)
+        XCTAssertEqual(next.assets[2]?.png, original)
+        XCTAssertEqual(first.assets[1]?.png, next.assets[2]?.png)
         let source = #"\pdfximage{tile.png}\noindent\pdfrefximage\pdflastximage"#
         let expected = try compile(source, data: original)
         let document = try compile(source + #"\typeout{SIZE=\pdffilesize{tile.png}}"#, data: data)

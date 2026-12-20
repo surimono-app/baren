@@ -315,6 +315,8 @@ package struct CompilationWork: Equatable {
     package var pushedTokens = 0
     package var sourceBytesRead = 0
     package var budgetedTextBytes = 0
+    var reusedRasters = 0
+    var reusedFigures = 0
 }
 
 public enum Baren {
@@ -360,7 +362,7 @@ public enum Baren {
         let portable: PortableProject?
     }
 
-    static func compileProject(entry: String, project: ProjectInputs, maxPasses: Int, captureInputs: Bool = false, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
+    static func compileProject(entry: String, project: ProjectInputs, maxPasses: Int, captureInputs: Bool = false, reuseImageValidation: Bool = true, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
                                        onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> MeasuredOutput {
         let style = try (generateIndex || indexStyle != nil) ? MakeIndexStyle(indexStyle) : nil
         guard (1...8).contains(maxPasses) else { throw BarenError("Pass limit must be between 1 and 8") }
@@ -371,11 +373,14 @@ public enum Baren {
         var engineNS: UInt64 = 0, layoutNS: UInt64 = 0, events = 0
         var work = CompilationWork()
         let pdfTime = PDFCreationTime.start()
+        var nextImages = PDFImageStore()
         for pass in 1...maxPasses {
             try JobDeadline.check()
             let job = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile,
                                 outputProduct: .document)
             job.jobPDFTime = pdfTime
+            job.pdfImages = nextImages
+            nextImages = PDFImageStore()
             job.readerPageFrame = frame
             job.io.inherited = history.inherited
             if captureInputs { job.io.capture = PortableInputCapture() }
@@ -403,6 +408,8 @@ public enum Baren {
             work.pushedTokens += job.expansion.allocated
             work.sourceBytesRead += job.inputBudget.bytesRead
             work.budgetedTextBytes += job.outputBytes
+            work.reusedRasters += job.pdfImages.reusedRasters
+            work.reusedFigures += job.pdfImages.figures.reusedFigures
             // Empty is the initial content for an opened TeX stream without
             // records. Tools add their own presence markers below.
             var initial = job.refs.initialLists
@@ -413,7 +420,10 @@ public enum Baren {
                                                         bibtex: generateBibliography, initial: &initial, written: &written)
             if let inputs = job.io.capture { try captured.merge(inputs) }
             guard let completion = try history.finish(pass: pass, initial: initial, written: written,
-                                                       references: job.refs, tools: tools, files: job.io.files) else { continue }
+                                                       references: job.refs, tools: tools, files: job.io.files) else {
+                if reuseImageValidation { nextImages = job.pdfImages.nextPass() }
+                continue
+            }
             guard !job.refs.missedLastPage else {
                 throw BarenError("The final shipout layer requires another auxiliary pass")
             }
