@@ -237,6 +237,9 @@ enum TypesettingRequirement: Sendable, Equatable {
     // A real, supported physical selector or declared NFSS encoding
     // requires stock metrics. Do not infer this from the diagnostic text.
     case stockTextFont
+    // No explicit byte category applies. A host that knows the root's
+    // encoding may restart with its verified Unicode representation.
+    case unassignedInputByte
 }
 
 public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {
@@ -462,6 +465,8 @@ struct TeXCategories {
         }
     }
 
+    var hasAssignedHighBytes: Bool { !assignedHighBytes.isEmpty }
+
     func acceptsPhysicalOctet(_ scalar: Unicode.Scalar) -> Bool {
         !profile.isJapanese && assignedHighBytes.contains(scalar)
     }
@@ -524,6 +529,7 @@ final class TeXReader {
     private let literalLineFeeds: Set<Int>
     private let octetPositions: Set<Int>
     private let physicalOctets: Bool
+    private var consumedPhysicalOctet = false
     let terminalLine: Bool
     private var index = 0
     private var line: Int
@@ -594,6 +600,7 @@ final class TeXReader {
         literalLineFeeds = source.literalLineFeeds
         octetPositions = source.octetPositions
         physicalOctets = source.physicalOctets
+        consumedPhysicalOctet = source.consumedPhysicalOctet
         terminalLine = source.terminalLine
         line = source.line
         copyPosition(from: source)
@@ -713,11 +720,20 @@ final class TeXReader {
     // Only check an octet when a token actually consumes it. A control-word
     // lookahead or discarded comment may encounter a byte before it has a meaning.
     private func checkPhysicalOctet(_ categories: TeXCategories) throws {
-        if physicalOctets, octetPositions.contains(index), !categories.acceptsPhysicalOctet(input[index]) {
-            let byte = String(input[index].value, radix: 16, uppercase: true)
-            throw EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
-                                   reason: "Input byte 0x" + byte + " is not valid UTF-8 and has no assigned TeX category")
+        guard physicalOctets, octetPositions.contains(index) else { return }
+        if categories.acceptsPhysicalOctet(input[index]) {
+            consumedPhysicalOctet = true
+            return
         }
+        let byte = String(input[index].value, radix: 16, uppercase: true)
+        var diagnostic = EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
+                                          reason: "Input byte 0x" + byte + " is not valid UTF-8 and has no assigned TeX category")
+        // A Western single-byte decoder cannot identify Japanese input
+        // by round trip alone. Leave those profiles' diagnostics intact.
+        if !categories.profile.isJapanese, !consumedPhysicalOctet, !categories.hasAssignedHighBytes {
+            diagnostic.requirement = .unassignedInputByte
+        }
+        throw diagnostic
     }
 
     private func advance() {

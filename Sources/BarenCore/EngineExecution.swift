@@ -1131,6 +1131,7 @@ extension EngineJob {
             try scanOptionalEquals()
             let cat = try integer()
             guard (0...15).contains(cat) else { throw fail("Category code out of range") }
+            if (128...255).contains(scalar.value) { project.retainPhysicalEncoding() }
             state.categories[scalar] = cat
             if global { for i in saved.indices { saved[i].categories[scalar] = cat } }
         case "escapechar":

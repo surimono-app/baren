@@ -1339,6 +1339,9 @@ final class EngineJob {
     func assign(_ target: TeXSymbol, _ value: TeXMeaning, global requestedGlobal: Bool,
                 applyingGlobalDefinitions: Bool = true) {
         let global = applyingGlobalDefinitions ? assignmentIsGlobal(requestedGlobal) : requestedGlobal
+        if case .active(let scalar) = target, (128...255).contains(scalar.value) {
+            project.retainPhysicalEncoding()
+        }
         state.definitions.pickupProbe?.approve(target, global: global, depth: saved.count)
         runningPagePacking?.recordMeaning(target, global: global)
         if tracksColumnShipouts, target == .control("dbltopfraction") || target == .control("dblfloatpagefraction") {
@@ -2362,7 +2365,7 @@ final class EngineJob {
             return true
         case "pdffilesize" where engineProfile.usesPDFTeXPrimitives:
             if let file = try pdfFileInput(deferBranchAt: depth) {
-                try push(symbolList(String(file.file.byteCount), p))
+                try push(symbolList(String(file.file.physicalByteCount), p))
             }
             return true
         case "pdfcreationdate":
