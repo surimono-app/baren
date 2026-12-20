@@ -2015,7 +2015,8 @@ struct ParagraphLayout {
                 sizeSP: part.sizeSP, advanceSP: part.advanceSP, role: "math", link: nil, source: point,
                 texFont: part.texFont, texSlot: part.texSlot,
                 japaneseFont: part.japaneseFont, inkOffsetSP: part.inkOffsetSP,
-                japaneseDVICharacter: part.japaneseDVICharacter, outlineSizeSP: part.outlineSizeSP
+                japaneseDVICharacter: part.japaneseDVICharacter, outlineSizeSP: part.outlineSizeSP,
+                horizontalPermille: part.horizontalPermille
             ))
         }
         if pages[page].paintOrder != nil {
@@ -4710,7 +4711,7 @@ struct ParagraphLayout {
         box.runs = page.runs.map {
             MathRun(text: $0.text, xSP: $0.xSP, ySP: $0.ySP, sizeSP: $0.sizeSP,
                     advanceSP: $0.advanceSP, texFont: $0.texFont, texSlot: $0.texSlot,
-                    japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
+                    horizontalPermille: $0.horizontalPermille, japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
         box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, centeredScaleMarker: $0.centeredScaleMarker, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID, pdfLink: $0.pdfLink) }
