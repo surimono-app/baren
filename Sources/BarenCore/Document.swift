@@ -365,6 +365,7 @@ public enum Baren {
     }
 
     static func compileProject(entry: String, project: ProjectInputs, maxPasses: Int, captureInputs: Bool = false, reuseImageValidation: Bool = true, reusePreamble: Bool = true, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
+                                       editorPreamble: EditorPreamble? = nil,
                                        onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> MeasuredOutput {
         let style = try (generateIndex || indexStyle != nil) ? MakeIndexStyle(indexStyle) : nil
         guard (1...8).contains(maxPasses) else { throw BarenError("Pass limit must be between 1 and 8") }
@@ -376,7 +377,7 @@ public enum Baren {
         var work = CompilationWork()
         let pdfTime = PDFCreationTime.start()
         var nextImages = PDFImageStore()
-        let checkpoint = maxPasses > 1 && reusePreamble ? PassPreamble(project) : nil
+        let checkpoint = maxPasses > 1 && reusePreamble ? PassPreamble(project, editor: editorPreamble) : nil
         for pass in 1...maxPasses {
             try JobDeadline.check()
             let firstPass = pass == 1 ? checkpoint : nil
@@ -396,7 +397,8 @@ public enum Baren {
             #endif
             // A pass notification may have changed the physical inputs.
             // Validate after it and before executing any of the saved lists.
-            let resumed = try pass > 1 && checkpoint?.restore(job) == true
+            let resumed = try pass > 1 ? checkpoint?.restore(job) == true
+                : firstPass?.resumeEditor(job, entry: entry) == true
             if resumed { work.reusedPreambles += 1 }
             let result = try job.run(entry, resumingPreamble: resumed)
             if frame != nil && !job.appliedReaderPageFrame {

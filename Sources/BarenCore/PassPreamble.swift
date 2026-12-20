@@ -1,5 +1,19 @@
-// One checkpoint for the lifetime of a multi-pass compilation. It cannot
-// be installed in a different document, invocation, engine or Reader layout.
+// A detached editor prefix owns just the saved interpreter and the
+// validated part of its trace, never the caller's entire project.
+final class EditorPreamble {
+    var prior: EditorPreamble?
+    var evictOnMiss = false
+    fileprivate var saved: EngineJob?
+    fileprivate var inputs: RecordedInputs?
+    fileprivate var clock: EngineClock?
+    fileprivate var readClock = false
+    fileprivate var readPDFTime = false
+    fileprivate var pdfTime: PDFCreationTime?
+    fileprivate(set) var resumed = false
+}
+
+// One checkpoint for the current multi-pass compilation. Only a validated
+// editor prefix can seed the first pass of a new invocation.
 // Only the first pass can save one. Later passes keep their own auxiliary
 // input, image validation cache, progress sink, job deadline and pass number.
 final class PassPreamble {
@@ -10,7 +24,10 @@ final class PassPreamble {
     private var snapshot: EngineJob?
     private var recorded: RecordedInputs?
 
-    init(_ project: ProjectInputs) {
+    private let editor: EditorPreamble?
+
+    init(_ project: ProjectInputs, editor: EditorPreamble? = nil) {
+        self.editor = editor
         // An editor's recorder already spans all passes. Copy its trace
         // at the boundary, so later reads cannot change the prefix.
         if case let .recording(_, observed) = project {
@@ -34,6 +51,70 @@ final class PassPreamble {
         saved.copyPreamble(from: job)
         recorded = RecordedInputs(reads)
         snapshot = saved
+        if let editor, job.io.capture == nil, job.engineProfile != .pTeX, let entry = reads.rootQuery,
+           job.io.entry.utf8.elementsEqual(entry.utf8),
+           recorded?.fileTimes[entry] == nil, reads.files[entry] != nil {
+            saved.readerPageFrame = job.readerPageFrame
+            editor.saved = saved
+            editor.inputs = recorded
+            editor.clock = clock
+            editor.readClock = reads.readClock
+            editor.readPDFTime = reads.readPDFTime
+            editor.pdfTime = job.jobPDFTime
+        }
+    }
+
+    func resumeEditor(_ job: EngineJob, entry: String) throws -> Bool {
+        guard let editor, let prior = editor.prior else { return false }
+        let reused = try restoreEditor(job, entry: entry, from: prior)
+        if !reused && editor.evictOnMiss {
+            // A changed prefix can be large. Release an incompatible
+            // checkpoint before building a replacement, but preserve the
+            // last successful output for undo and never mutate a copy.
+            prior.saved = nil
+            prior.inputs = nil
+        }
+        editor.resumed = reused
+        return reused
+    }
+
+    private func restoreEditor(_ job: EngineJob, entry: String, from prior: EditorPreamble) throws -> Bool {
+        guard let saved = prior.saved, let inputs = prior.inputs, let originalClock = prior.clock,
+              originalClock == EngineClock.start(),
+              !prior.readPDFTime || prior.pdfTime == job.jobPDFTime,
+              job.io.capture == nil, job.engineProfile != .pTeX,
+              saved.engineProfile == job.engineProfile, saved.fontProfile == job.fontProfile,
+              saved.readerPageFrame == job.readerPageFrame,
+              case let .recording(raw, _) = job.project, raw.isEditorInput,
+              saved.io.entry.utf8.elementsEqual(entry.utf8),
+              case let .found(path, .text(old), origin, distributed)? = inputs.inputs[entry],
+              let oldReader = saved.frames.first?.reader,
+              let current = try? raw.readIfPresent(entry), case let .text(text) = current.file,
+              path.utf8.elementsEqual(current.path.utf8), origin.utf8.elementsEqual(current.origin.utf8),
+              distributed == current.isDistribution,
+              let budget = saved.inputBudget.replacingRootBytes(old.utf8.count, with: text.utf8.count),
+              try inputs.match(raw, excludingRoot: entry) else { return false }
+        try JobDeadline.check()
+        let reader = current.makeReader()
+        // TeX may have assigned time registers even if it never read them.
+        // Never replace an earlier clock with a guessed value.
+        guard reader.resumePrefix(from: oldReader), originalClock == EngineClock.start() else { return false }
+
+        // Re-record the validated prefix in this invocation. Later passes
+        // and unchanged-result hits must still observe every dependency.
+        _ = try job.virtualSource(entry)
+        guard try inputs.match(job.project, excludingRoot: entry) else { return false }
+        try JobDeadline.check()
+        reads.fileTimes = inputs.fileTimes
+        reads.readClock = prior.readClock
+        reads.readPDFTime = prior.readPDFTime
+        job.copyPreamble(from: saved, budget: budget)
+        if !prior.readPDFTime { job.state.pdfCreationTime = job.jobPDFTime }
+        job.frames[0] = TeXFrame(reader, restoreAt: nil)
+        job.passCheckpoint = nil
+        clock = originalClock
+        capture(job)
+        return true
     }
 
     func restore(_ job: EngineJob) throws -> Bool {
@@ -90,7 +171,7 @@ private extension EngineJob {
     }
 
     @inline(never)
-    func copyPreamble(from source: EngineJob) {
+    func copyPreamble(from source: EngineJob, budget: TeXInputBudget? = nil) {
         // The root reader and frames are mutable, including their cursors.
         // They must be copied both on capture and on every restoration.
         frames = source.frames.map { $0.copyPreambleFrame() }
@@ -118,7 +199,7 @@ private extension EngineJob {
         branchJumps = source.branchJumps
         outputBytes = source.outputBytes
         pendingPoint = source.pendingPoint
-        restorePreambleCounters(from: source)
+        restorePreambleCounters(from: source, budget: budget)
         messages = source.messages
         events = source.events
 

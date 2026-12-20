@@ -592,6 +592,25 @@ final class TeXReader {
         octetPositions = source.octetPositions
         physicalOctets = source.physicalOctets
         terminalLine = source.terminalLine
+        line = source.line
+        copyPosition(from: source)
+    }
+
+    // Compare scalars through the complete line containing the cursor
+    // and any pending ^^ lookahead. Never reuse an observed EOF.
+    func resumePrefix(from source: TeXReader) -> Bool {
+        guard !source.terminalLine, !source.physicalOctets, source.literalLineFeeds.isEmpty,
+              source.octetPositions.isEmpty, !source.forceEOF, !terminalLine, !physicalOctets,
+              literalLineFeeds.isEmpty, octetPositions.isEmpty else { return false }
+        let peek = source.reduced?.end ?? source.index
+        guard peek < source.input.count,
+              let end = source.input[peek...].firstIndex(of: "\n"), end < input.count,
+              source.input[...end].elementsEqual(input[...end]) else { return false }
+        copyPosition(from: source)
+        return true
+    }
+
+    private func copyPosition(from source: TeXReader) {
         index = source.index
         line = source.line
         column = source.column

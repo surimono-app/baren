@@ -107,4 +107,12 @@ struct ResolvedInput {
     var isDistribution = false
     var modificationTime: BarenFileTime? = nil
     var text: String { get throws { try file.utf8Text(path: path) } }
+
+    func makeReader() -> TeXReader {
+        // Opening an empty real file installs one empty line. An empty
+        // scantokens input reaches everyeof immediately without this line.
+        let source = file.forTeX()
+        return TeXReader(file: path, text: source.text.isEmpty ? "\n" : source.text,
+                         octets: source.rawOctets, physicalOctets: !source.rawOctets.isEmpty)
+    }
 }

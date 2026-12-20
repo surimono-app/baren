@@ -33,12 +33,7 @@ extension EngineJob {
         io.recordInput(path)
         let previous = makeAtLetter ? state.categories["@"] : nil
         if makeAtLetter { state.categories["@"] = 11 }
-        // Opening an empty real file installs one empty line. An empty
-        // scantokens input reaches everyeof immediately without this line.
-        let source = input.file.forTeX()
-        let reader = TeXReader(file: path, text: source.text.isEmpty ? "\n" : source.text,
-                               octets: source.rawOctets, physicalOctets: !source.rawOctets.isEmpty)
-        frames.append(TeXFrame(reader, restoreAt: previous))
+        frames.append(TeXFrame(input.makeReader(), restoreAt: previous))
     }
 
     enum NextFrameScan { case any, literal, group }

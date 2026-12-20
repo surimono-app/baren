@@ -24,6 +24,7 @@ struct TeXInputBudget {
         }
     }
 
+    private static let stepThreshold = 262_144
     static let baseStepLimit = 4_000_000
     static let maximumStepLimit = 8_000_000
     private(set) var bytesRead = 0
@@ -35,6 +36,22 @@ struct TeXInputBudget {
     // file's metadata or reading it as data must not activate a driver.
     private(set) var loadedTeXSources: Set<String> = []
     private var uniqueSourceBytes = 0
+
+    // Re-account exactly one root read. Distinct sources only increase
+    // the step allowance. If either prefix ever earned extra steps, a
+    // different byte count may have changed an earlier scanner decision.
+    func replacingRootBytes(_ old: Int, with new: Int) -> Self? {
+        guard old >= 0, old <= uniqueSourceBytes, new >= 0,
+              new <= ProjectInputs.jobLimit - (bytesRead - old) else { return nil }
+        if old == new { return self }
+        guard stepLimit == Self.baseStepLimit, uniqueSourceBytes - old + new <= Self.stepThreshold else {
+            return nil
+        }
+        var result = self
+        result.bytesRead += new - old
+        result.uniqueSourceBytes += new - old
+        return result
+    }
 
     mutating func charge(_ count: Int, for use: Use) -> Bool {
         // EPS decoding and recovery insertion preflight capacity. Ordinary
@@ -66,7 +83,7 @@ struct TeXInputBudget {
         if case .source(let path) = use, loadedTeXSources.insert(path).inserted {
             uniqueSourceBytes += count
             stepLimit = Self.baseStepLimit + min(Self.maximumStepLimit - Self.baseStepLimit,
-                                                 max(0, uniqueSourceBytes - 262_144) * 4)
+                                                 max(0, uniqueSourceBytes - Self.stepThreshold) * 4)
         }
         return true
     }
