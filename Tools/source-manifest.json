@@ -3232,8 +3232,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 35586,
-      "sha256": "0e5a21f33be1ca63c6cd3cfd1bcf608b0911e6e145fc4fd807e72e06ec463296",
+      "bytes": 36489,
+      "sha256": "c41c786a4daa4d4c1383a4c31133093c9344a71ebef1918fa26459e9cc7b73d0",
       "mode": "100644"
     },
     {
@@ -7942,8 +7942,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFDrawingTests.swift",
-      "bytes": 14208,
-      "sha256": "1e51a32853a99e43912f34b1ee69ffddb05977d69eb3051cd3ec12e991d89545",
+      "bytes": 15481,
+      "sha256": "1c4eb81242d7792bbbcabe965ae1fd9573c7b5cf9ea28a4a2ba5e59cff5d1820",
       "mode": "100644"
     },
     {

@@ -375,7 +375,8 @@ struct PGFDriver {
             throw error("PDF content inside a PostScript picture is unsupported")
         }
         try charge(commands.count)
-        for command in commands {
+        for (index, command) in commands.enumerated() {
+            if index & 1023 == 1023 { try JobDeadline.check() }
             if pdfStack.isEmpty {
                 guard command == .save else { throw error("PDF drawing requires an initial q") }
                 origin = (marker.xSP, marker.ySP)
@@ -398,7 +399,14 @@ struct PGFDriver {
             }
             switch command {
             case .geometry(.move), .geometry(.line), .geometry(.curve), .geometry(.closePath),
-                 .geometry(.rectangle), .geometry(.newPath), .paint, .clip: break
+                 .geometry(.rectangle), .geometry(.newPath):
+                guard textBoxStage == nil else {
+                    throw error("PGF text-box protocol requires section end, section begin and pgfr")
+                }
+                if case .geometry(let op) = command { try appendGeometry(op) }
+                pdfClipPending = false
+                continue
+            case .paint, .clip: break
             default:
                 guard state.path.isEmpty else { throw error("Unexpected operator inside a PDF path") }
             }
@@ -428,8 +436,9 @@ struct PGFDriver {
                 state.fillColor = ink
                 state.pdfHatch = id
             case .geometry(let op):
+                // Line style and matrix commands still run the PGF state
+                // machine. Only path construction was dispatched above.
                 try execute([op], paths: &paths)
-                pdfClipPending = false
             case let .paint(style, thenStroke):
                 // PGF can emit a final S after the marks have already been
                 // filled and stroked with B. There is no geometry left to
@@ -533,15 +542,8 @@ struct PGFDriver {
                 let stroke = state.strokeColor, fill = state.fillColor, hatch = state.fillHatch
                 state = prior.state
                 if gsave { state.strokeColor = stroke; state.fillColor = fill; state.fillHatch = hatch }
-            case .move(let v): try add(.move, v)
-            case .line(let v): try add(.line, v)
-            case .curve(let v): try add(.curve, v)
-            case .closePath: try add(.close, [])
-            case .rectangle(let v):
-                let h=v[0], w=v[1], x=v[2], y=v[3]
-                try add(.move, [x,y]); try add(.line, [x+w,y]); try add(.line, [x+w,y+h])
-                try add(.line, [x,y+h]); try add(.close, [])
-            case .newPath: state.path.removeAll(keepingCapacity: false)
+            case .move, .line, .curve, .closePath, .rectangle, .newPath:
+                try appendGeometry(op)
             case .paint(let style):
                 if !state.path.isEmpty {
                     paths.append(try paintedPath(style))
@@ -630,6 +632,24 @@ struct PGFDriver {
         guard sp.isFinite, abs(sp) <= 1_073_741_823 else { throw error("PGF dimension outside TeX range") }
         return Int64(sp)
     }
+    // Both interpreters charge their command stream before dispatch.
+    // Construction of the current path does not start a nested program.
+    private mutating func appendGeometry(_ op: PGFCommand) throws {
+        switch op {
+        case .move(let v): try add(.move, v)
+        case .line(let v): try add(.line, v)
+        case .curve(let v): try add(.curve, v)
+        case .closePath: try add(.close, [])
+        case .rectangle(let v):
+            let h=v[0], w=v[1], x=v[2], y=v[3]
+            try add(.move, [x,y]); try add(.line, [x+w,y]); try add(.line, [x+w,y+h])
+            try add(.line, [x,y+h]); try add(.close, [])
+        case .newPath: state.path.removeAll(keepingCapacity: false)
+
+        default: throw error("Expected path geometry")
+        }
+    }
+
     private mutating func add(_ kind: PagePath.Segment.Kind, _ v: [Double]) throws {
         guard let origin, state.path.count < 8192 else { throw error("Missing PGF origin or path limit exceeded") }
         guard kind == .move || !state.path.isEmpty else { throw error("PGF path has no current point") }
