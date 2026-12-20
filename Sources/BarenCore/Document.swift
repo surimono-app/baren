@@ -701,7 +701,25 @@ public enum Baren {
     public static func html(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
                             newTX: NewTXDisplayCatalog? = nil, psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
                             bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
-        try document.validateExportFormat()
+        try buildHTML(document, psnfssMath: psnfssMath, newTX: newTX, psnfssTimes: psnfssTimes,
+                      bitmapOrigin: bitmapOrigin, writePages: nil)
+    }
+
+    // The CLI stages pages.json before auxiliary data and HTML. Use exactly
+    // those bytes in the template. Never accept bytes supplied by a caller.
+    // Standalone HTML keeps its original validation and encoding order.
+    package static func buildHTML(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
+                                  newTX: NewTXDisplayCatalog?, psnfssTimes: PSNFSSTimesPrintCatalog?,
+                                  bitmapOrigin: BarenBitmapOrigin, writePages: ((Data) throws -> Void)?) throws -> String {
+        let encoded: String?
+        if let writePages {
+            let data = try json(document)
+            try writePages(data)
+            encoded = String(decoding: data, as: UTF8.self)
+        } else {
+            try document.validateExportFormat()
+            encoded = nil
+        }
         // A caller may have decoded and edited the link table. Recompute
         // its device rectangles from the actual paint order before handing
         // a hit area to the DOM, even for repeated links to the same name.
@@ -841,7 +859,7 @@ public enum Baren {
             cm = ("{" + members.joined(separator: ",") + "}").replacingOccurrences(of: "<", with: "\\u003c")
         }
         let script = String(decoding: try resource("render", "js"), as: UTF8.self)
-        let json = String(decoding: try self.json(document), as: UTF8.self)
+        let json = try encoded ?? String(decoding: self.json(document), as: UTF8.self)
         // Insert inert JSON last. TeX never becomes JavaScript or HTML markup.
         return template
             .replacingOccurrences(of: "__BAREN_FONT_DATA__", with: try resource("cmunrm", "otf").base64EncodedString())

@@ -45,6 +45,21 @@ final class PageResponseJSONTests: XCTestCase {
         }
     }
 
+    #if !os(WASI)
+    func testUnresolvedPatternStopsBeforeStagingPages() throws {
+        for reference in [HatchReference.pdf(1), .dvips(2)] {
+            var page = BarenPage(widthSP: 65536, heightSP: 65536)
+            page.pendingHatches[0] = reference
+            let document = PageDocument(version: 1, units: "sp", producer: "baren-swift", pages: [page],
+                                        inputs: [], messages: [])
+            XCTAssertThrowsError(try Baren.buildHTML(document, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                                      bitmapOrigin: .metafont) { _ in XCTFail("Unexpected write") }) {
+                XCTAssertEqual(($0 as? BarenError)?.description, "Unresolved hatch fill in output document")
+            }
+        }
+    }
+    #endif
+
     func testEmptyDocumentAndNonPageCommandsMatchFoundation() throws {
         let empty = PageDocument(version: 1, units: "sp", producer: "baren-swift",
                                  pages: [], inputs: [], messages: [], rasterImages: [:])
