@@ -1076,7 +1076,11 @@ extension EngineJob {
         case "font" where engineProfile.usesPDFTeXPrimitives:
             try definePhysicalFont(global: global)
         case "font", "jfont", "tfont":
-            guard engineProfile.isJapanese else { throw fail("Unsupported font definition") }
+            guard engineProfile.isJapanese else {
+                var diagnostic = fail("Unsupported font definition")
+                if name == "jfont" || name == "tfont" { diagnostic.requirement = .japaneseFontDefinition }
+                throw diagnostic
+            }
             try defineJapaneseFont(name, global: global)
         case "xspcode", "inhibitxspcode":
             guard engineProfile.isJapanese else { throw fail("Undefined control sequence " + symbol.notation) }
@@ -1778,7 +1782,11 @@ extension EngineJob {
         case "%","#","$","&","_","{","}": try write(name,at:t.point)
         default:
             if state.dimensions[name] != nil { try setDimension(name,scanDimension(),global:global) }
-            else { throw fail("Unsupported control sequence " + symbol.notation) }
+            else {
+                var diagnostic = fail("Unsupported control sequence " + symbol.notation)
+                if name == "pdfximage" { diagnostic.requirement = .directPDFImage }
+                throw diagnostic
+            }
         }
         return .checkAssignment
     }

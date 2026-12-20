@@ -221,7 +221,11 @@ private struct ClassicDVIWriter {
         if let name = glyph.japaneseFont { return try japaneseRun(glyph, name: name) }
         guard glyph.japaneseDVICharacter == nil, glyph.outlineSizeSP == nil,
               let font = glyph.texFont, let slot = glyph.texSlot else {
-            throw error("expected an encoded Computer Modern glyph")
+            var diagnostic = error("expected an encoded Computer Modern glyph")
+            if glyph.japaneseDVICharacter == nil, glyph.outlineSizeSP == nil, glyph.texFont == nil {
+                diagnostic.requirement = .encodedDVIGlyph
+            }
+            throw diagnostic
         }
         if FontAwesomeFree.names.contains(font), slot != FontAwesomeFree.circle {
             throw error("Unavailable Font Awesome display slot")

@@ -226,7 +226,18 @@ public struct EngineResult: Sendable {
     var dviPGFPrologs: [Int] = []
 }
 
+// An embedding host may offer another profile after a failed attempt.
+// This is local to the actual operation that failed. Neither source text
+// nor the wording of a diagnostic establishes a requirement.
+enum TypesettingRequirement: Sendable, Equatable {
+    case japaneseFontDefinition, directPDFImage, encodedDVIGlyph
+}
+
 public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {
+    var requirement: TypesettingRequirement?
+    // Hints are for in-process clients of this build. Keep the wire form unchanged.
+    private enum CodingKeys: String, CodingKey { case point, reason, inputStack }
+
     public let point: SourcePoint
     public let reason: String
     /// File token being read when expansion failed. The primary point still
