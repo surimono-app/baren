@@ -17,7 +17,37 @@ public struct DirectShipoutBox: Sendable {
 }
 
 extension EngineJob {
-    private func checkDirectShipoutContext(at source: SourcePoint) throws {
+    // The graphics driver installs a nonempty LaTeX background layer.
+    // Its false branch paints nothing, but the layer still repacks the box.
+    // Check the live skip meanings as well as the delimiters: an alias
+    // of \else or \fi in the body could make later tokens executable.
+    private func directPDFBackground(at source: SourcePoint) throws -> Bool {
+        let name = "@kernel@before@shipout@background"
+        let token = controlToken(name)
+        if try hasKernelMeaning(token, named: name) { return false }
+        guard engineProfile == .pdfTeX, inputBudget.loadedTeXSources.contains("pdftex.def"),
+              let symbols = standardOutputMacroSymbols(getMeaning(token)), symbols.count >= 2,
+              symbols.first == .control("ifGPT@pagecolor"), symbols.last == .control("fi"),
+              isOriginalPrimitive(controlToken("fi")) else {
+            throw fail("A changed kernel shipout hook during direct shipout is unsupported", at: source)
+        }
+        guard primitiveName(controlToken("ifGPT@pagecolor")) == "iffalse" else {
+            throw fail("Direct shipout with an active or unknown page color is unsupported", at: source)
+        }
+        for symbol in symbols.dropFirst().dropLast() {
+            let item = TeXToken(symbol: symbol, point: source)
+            if case .macro(let macro)? = getMeaning(item), macro.isOuter {
+                throw fail("An outer command in the direct shipout background is unsupported", at: source)
+            }
+            if let op = primitiveName(item, skipped: true),
+               conditionalCode(op) != nil || ["fi", "or", "else"].contains(op) {
+                throw fail("A changed kernel shipout hook during direct shipout is unsupported", at: source)
+            }
+        }
+        return true
+    }
+
+    private func checkDirectShipoutContext(at source: SourcePoint) throws -> Bool {
         guard !explicitOutput.packingDirectShipoutBox else {
             throw fail("Nested direct shipout while constructing its operand is unsupported", at: source)
         }
@@ -48,7 +78,7 @@ extension EngineJob {
                 throw fail("Direct shipout with nonempty " + name + " hook is unsupported", at: source)
             }
         }
-        for name in ["@kernel@before@shipout@background", "@kernel@after@shipout@background", "@kernel@after@shipout@lastpage"] {
+        for name in ["@kernel@after@shipout@background", "@kernel@after@shipout@lastpage"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A changed kernel shipout hook during direct shipout is unsupported", at: source)
             }
@@ -56,6 +86,7 @@ extension EngineJob {
         guard !["pdfhorigin", "pdfvorigin", "pdfvariable"].contains(where: { isDefined(.control($0)) }) else {
             throw fail("A nonstandard backend origin during direct shipout is unsupported", at: source)
         }
+        return try directPDFBackground(at: source)
     }
 
     private func constructDirectShipoutBox(_ operand: TeXToken) throws -> StoredHorizontalBox {
@@ -68,7 +99,7 @@ extension EngineJob {
     }
 
     func shipExplicitStoredBox(at source: SourcePoint) throws {
-        try checkDirectShipoutContext(at: source)
+        var pdfBackground = try checkDirectShipoutContext(at: source)
         let operand = try expandedNonRelaxOperand("box after shipout")
         var box: StoredHorizontalBox
         let consumedRegister: Int?
@@ -86,7 +117,7 @@ extension EngineJob {
             consumedRegister = nil
             // A constructor can make global changes. The backend wrappers
             // must still observe their current callbacks and page contract.
-            try checkDirectShipoutContext(at: source)
+            pdfBackground = try checkDirectShipoutContext(at: source)
         default:
             throw fail("Direct shipout supports a stored box, copy, hbox, or vbox", at: operand.point)
         }
@@ -105,14 +136,6 @@ extension EngineJob {
         // compact loader did not need to initialize the backend explicitly.
         let implicitDvips = firstPage && pageProfileActive && !usesBuiltinDocumentClass &&
             (engineProfile == .standard || engineProfile == .dvi)
-        // The graphics driver installs a background hook on every page.
-        // Even its inactive page-color branch forces the kernel wrapper.
-        let pdfBackground = engineProfile == .pdfTeX && inputBudget.loadedTeXSources.contains("pdftex.def")
-        if pdfBackground {
-            guard primitiveName(controlToken("ifGPT@pagecolor")) == "iffalse" else {
-                throw fail("Direct shipout with an active or unknown page color is unsupported", at: source)
-            }
-        }
         if declaredFirstPage || implicitDvips || pdfBackground {
             if let list = box.verticalList {
                 // The zero-sized background precedes the unpacked list. A

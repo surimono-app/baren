@@ -325,6 +325,43 @@ final class NativeReturnedOutputTests: XCTestCase {
         }
     }
 
+    func testDirectPDFBackgroundSkipsOnlyAnEntireInactiveConditional() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func run(_ change: String) throws -> PageDocument {
+            let source = #"""
+            \documentclass{article}
+            \usepackage{color}
+            \pagestyle{empty}\makeatletter
+            \newtoks\SavedOutput\SavedOutput=\output
+            \output{\shipout\box255}
+            \begin{document}
+            \#(change)
+            \hbox{X}\newpage\output\SavedOutput\end{document}
+            """#
+            try source.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                fontProfile: .computerModern, engineProfile: .pdfTeX).document
+        }
+        let inactive = #"\def\@kernel@before@shipout@background{\ifGPT@pagecolor\errmessage{never}\fi}"#
+        XCTAssertEqual(try run(inactive).pages.count, 1)
+        for change in [
+            #"\g@addto@macro\@kernel@before@shipout@background{\typeout{visible}}"#,
+            #"\let\put\else"#,
+            #"\let\put\fi"#,
+            #"\let\put\iftrue"#,
+            #"\def\@kernel@before@shipout@background#1{\ifGPT@pagecolor#1\fi}"#,
+            #"\def\@kernel@after@shipout@background{\typeout{after}}"#,
+            #"\def\@kernel@before@shipout@background{\ifGPT@pagecolor\else\typeout{active}\fi}"#
+        ] {
+            XCTAssertThrowsError(try run(change), change) { error in
+                XCTAssertTrue(String(describing: error).contains("changed kernel shipout hook"), String(describing: error))
+            }
+        }
+    }
+
     func testRepackedCopyKeepsItsColorAndExecutesEachDeferredWriteOnce() throws {
         let dist = try ReferenceTeX.current.distribution()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
