@@ -1258,8 +1258,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 31029,
-      "sha256": "eaec9a542985800b033c65bea2aa4218edc4146b53e1f15cbf898a2d2c33fa65",
+      "bytes": 31163,
+      "sha256": "42129fc447a42ca73e57b642668360669bc37ce1684e4af9c44f8c4eca413bcc",
       "mode": "100644"
     },
     {
@@ -1372,8 +1372,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIPaper.swift",
-      "bytes": 4482,
-      "sha256": "a81ba9a968778226d4a2bc01cfca978756321d316737c1461957fb0e2ee44ea2",
+      "bytes": 4552,
+      "sha256": "18d1c00f77f03bd6d400d5c4330ebd8a514433dcd6bd088dc7fbdbcc9f400828",
       "mode": "100644"
     },
     {
@@ -1408,14 +1408,14 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 49021,
-      "sha256": "edf10734ff5dc32e87e79e5cb8db2ab3ba2d603d77069c3305b91021deb617d0",
+      "bytes": 49245,
+      "sha256": "a17b0ccd3fd3ebc3e347594cd7a7fe149259d11849238b2cc4b78312c0238c13",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/DocumentView.swift",
-      "bytes": 15932,
-      "sha256": "3953b622c8bce29bca5a8163be503bba3cfb020acddb0e4edf11c42bcb65d249",
+      "bytes": 16773,
+      "sha256": "b5d5eaabbf991de78b5dca29167870245c4e271b8b6a25c8b8afc7f85d577da3",
       "mode": "100644"
     },
     {
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "Sources/BarenCore/EmptyCatalogPut.swift",
-      "bytes": 2889,
-      "sha256": "6f25cf33d8979b766b394fb08389371f59354fdfca70aba8453dbb68ee937e9d",
+      "bytes": 6827,
+      "sha256": "aec1014d066d7a5f063db5388ef4fd4218afdf82eb5d62b51fc60137128b5a84",
       "mode": "100644"
     },
     {
@@ -2446,8 +2446,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSpecials.swift",
-      "bytes": 6893,
-      "sha256": "7974274c12c5c143d950d2258f68a1924d1e54d552f427bbd300f477fff5aa6b",
+      "bytes": 6888,
+      "sha256": "aa613a9e6b4a07b837eba3257e6862ade5af2265e521ba5698ef6e30252d8cf5",
       "mode": "100644"
     },
     {
@@ -3274,8 +3274,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFPageMedia.swift",
-      "bytes": 5552,
-      "sha256": "dc5d47cd562dc3604d247f2497c3b36482fc991685e1463b2a760d4e4b653d70",
+      "bytes": 5621,
+      "sha256": "008d6a8b623c69fd1d75bb6adcfd785c00a3ba582be246873e4b32059a23e7e7",
       "mode": "100644"
     },
     {
@@ -3610,8 +3610,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 13306,
-      "sha256": "8bc208b2f6a6703f753b311e540b04a12ef867226b23bffbb1118bb7e910a9a2",
+      "bytes": 13375,
+      "sha256": "6cb547881de63197288dbae51c2f5a351b4314f06f23e3aafb2531d1db2bb898",
       "mode": "100644"
     },
     {
@@ -6580,8 +6580,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/EmptyCatalogPutTests.swift",
-      "bytes": 7982,
-      "sha256": "a96af941322238085dde38dcca13e0e9eb8bac76b9d58509c9fd7c6c9a8ec950",
+      "bytes": 11473,
+      "sha256": "fb9295c0756a98356b9131dee73583582e9a58d770e2c706db8a399bd6332db7",
       "mode": "100644"
     },
     {
@@ -13996,8 +13996,8 @@
     },
     {
       "path": "Tests/Fixtures/empty-catalog-put/README.md",
-      "bytes": 2903,
-      "sha256": "9de05d3b4ee447de2379d63fea8647172f53f83edce5e7b2347c32f86c466444",
+      "bytes": 3845,
+      "sha256": "d9b0c6f73bebff05c11eb2432da3018b90524c782fa5e117746cfcb345af9585",
       "mode": "100644"
     },
     {
@@ -14080,14 +14080,20 @@
     },
     {
       "path": "Tests/Fixtures/empty-catalog-put/expected.json",
-      "bytes": 20629,
-      "sha256": "84cfd7527453ca8a8b8d4d4013403ed2a3e2503ae7ef1c1b54fc38b1fb9ddd0a",
+      "bytes": 23314,
+      "sha256": "ac39b2bd265b032691488f2a1724d48f71625b45c471acafee795e079e1616d1",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/empty-catalog-put/extra-code.tex",
       "bytes": 191,
       "sha256": "2bb75803fc3e46318754735089f49ac4ebeb29761f3829ae0cfa58a2cc802c37",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-catalog-put/language-override.tex",
+      "bytes": 384,
+      "sha256": "f6d340c5a2598c9cbad29d7c71afaf1a8d9b38628e757f0fcac5115b15934f5d",
       "mode": "100644"
     },
     {
@@ -14178,6 +14184,12 @@
       "path": "Tests/Fixtures/empty-catalog-put/stored-unused.tex",
       "bytes": 203,
       "sha256": "bd5858900fd39b80402eca773c7d7a9ef0a93045878cc6b0802a5ca05eec6abb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-catalog-put/title-false-and-empty.tex",
+      "bytes": 315,
+      "sha256": "0dfde45dcf399225c82cebe49ac880be7019cce4afc268ec6d2209f6c53fbe0d",
       "mode": "100644"
     },
     {
@@ -39760,8 +39772,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 10791,
-      "sha256": "dbc90a7735a943efb69eaf6fd26bac8c904bcf9ce9007ffa615c6a77852927ae",
+      "bytes": 10869,
+      "sha256": "322b5e41733b262a371d788fce62a6f21170c5416789b802473caf23f1d00d3b",
       "mode": "100644"
     },
     {
@@ -39910,8 +39922,8 @@
     },
     {
       "path": "Tools/catalog_put_special.py",
-      "bytes": 1037,
-      "sha256": "c8bcf48703c4f699f1e515714f68d9c3c2650a2e6fd2f5fcc1a8a08a8c8e5d58",
+      "bytes": 2051,
+      "sha256": "07bac8ad710292fd03312054f12285668774427397ba9190ea3dc3c7f580670b",
       "mode": "100644"
     },
     {
@@ -39928,8 +39940,8 @@
     },
     {
       "path": "Tools/compare_tex_document.py",
-      "bytes": 30920,
-      "sha256": "a79a5d9a28ed25047286b96b08f2ff545391df74558678dbb00ee5138c8ad1b7",
+      "bytes": 31596,
+      "sha256": "7001a911d2980071d986a643c6d538f3be75121d08b4cf3674125d61b9fc893b",
       "mode": "100755"
     },
     {
@@ -40024,8 +40036,8 @@
     },
     {
       "path": "Tools/original_dvi_reference.py",
-      "bytes": 6063,
-      "sha256": "2b58f67d35d520467b05609fb046a2a6d34ffa350b4d583f460ae6d9df98209a",
+      "bytes": 6160,
+      "sha256": "55c30e1f8fbfc5012e36afe1f9361fe203501dc4ae03c38e5078a7fbb249c4c3",
       "mode": "100644"
     },
     {
@@ -40168,8 +40180,8 @@
     },
     {
       "path": "Tools/test_empty_catalog_put.py",
-      "bytes": 3118,
-      "sha256": "e2343d37295405de7a455a9b463761ab612686e4cee216650854b6714298db41",
+      "bytes": 3725,
+      "sha256": "07ca2221cff5cbbe076cd760aba2a0758a3cab3823f2d698931397922d8d4a80",
       "mode": "100644"
     },
     {
@@ -40426,8 +40438,8 @@
     },
     {
       "path": "Tools/verify_empty_catalog_put.py",
-      "bytes": 12870,
-      "sha256": "2acb3a7a7bca97beddbd15edd1ded1c0298d126199a8deace0ef51ebbd99bcfa",
+      "bytes": 13638,
+      "sha256": "bf37102441c6f710ed768842159c3e4dd0163a9a61c8564b70f2eb36c4c8cd29",
       "mode": "100644"
     },
     {

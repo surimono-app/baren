@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Compare finite empty Catalog PUT with frozen original DVI/PDF and Native/Wasm.
+"""Compare finite literal Catalog PUT with frozen original DVI/PDF and Native/Wasm.
 
-Only the original driver executes PostScript. Baren's output reconstructs one
-fixed declaration from typed, shipped metadata. Actual DVI-derived PDFs are
+Only the original driver executes PostScript. Baren's output reconstructs
+literal declarations from typed, shipped metadata. Actual DVI-derived PDFs are
 compared separately from HTML metadata and do not imply fresh WebKit printing.
 """
 import argparse
@@ -13,7 +13,7 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-from catalog_put_special import PAYLOAD, parse_empty_catalog_put
+from catalog_put_special import canonical_payload, parse_catalog_put
 from compare_tex_document import ROOT, PhysicalDVI, check, sha
 from serve_playground import reference_runtime
 from verify_document_view import command, print_dvi
@@ -52,10 +52,11 @@ def pdf_catalog(path):
 
 
 def emitted_put_pages(path, dist, document):
-    """Read emitted DVI instructions and require the one trusted PS spelling."""
+    """Read emitted DVI instructions and require canonical PS spellings."""
     class EmittedDVI(PhysicalDVI):
         def special(self, payload):
-            if parse_empty_catalog_put(payload) and payload != PAYLOAD.encode('ascii'):
+            fields = parse_catalog_put(payload)
+            if fields is not None and payload != canonical_payload(fields).encode('ascii'):
                 self.reject('Emitted Catalog PUT was not reconstructed canonically')
             super().special(payload)
 
@@ -72,7 +73,7 @@ def emitted_put_pages(path, dist, document):
     papers = [(page.get('mediaWidthSP', page['widthSP']), page.get('mediaHeightSP', page['heightSP'])) for page in document['pages']]
     importer = EmittedDVI(path.read_bytes(), papers[0], resolve, page_media=papers)
     importer.run()
-    return importer.empty_catalog_put_pages
+    return importer.empty_catalog_put_pages, importer.catalog_puts
 
 
 def verify(cli, dist, driver_dist, wasm=None, keep=None):
@@ -129,19 +130,27 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
                     raise ValueError('Native Catalog PUT input failed: ' + name + ': ' + native.stderr[-1600:])
                 output = directory / 'native'
                 document = json.loads((output / 'pages.json').read_bytes())
-                row['nativeMatchesFrozen'] = (document.get('dviEmptyCatalogPuts', []) == expected['referencePUTPages']
+                puts = expected.get('referenceCatalogPuts', [])
+                empty = expected.get('referenceEmptyPUTPages', expected['referencePUTPages'])
+                if sorted(empty + [event['page'] for event in puts]) != expected['referencePUTPages']:
+                    raise ValueError('Inconsistent frozen preference declarations')
+                row['nativeMatchesFrozen'] = (document.get('dviEmptyCatalogPuts', []) == empty
+                    and document.get('dviCatalogPuts', []) == puts
                     and document.get('documentView') == expected['referenceDocumentView'])
                 row['physical'] = check(source, cli, dist, runtime, directory / 'physical',
                                         'computer-modern', latex_engine='latex')
                 row['physicalDVIEqual'] = row['physical']['status'] == 'exact'
-                row['emittedPUTPages'] = emitted_put_pages(output / 'current/document.dvi', dist, document)
-                row['emittedPUTPagesEqual'] = row['emittedPUTPages'] == expected['referencePUTPages']
+                row['emittedPUTPages'], row['emittedCatalogPuts'] = emitted_put_pages(output / 'current/document.dvi', dist, document)
+                row['emittedPUTPagesEqual'] = row['emittedPUTPages'] == empty and row['emittedCatalogPuts'] == puts
                 actual_pdf = print_dvi(output / 'current/document.dvi', directory / 'native-pdf', driver_env)
                 row['nativeDVIPDF'] = pdf_catalog(actual_pdf)
                 row['nativeDVIPDFEqual'] = row['nativeDVIPDF'] == row['referencePDF']
                 html = (output / 'index.html').read_text()
                 embedded = re.search(r'<script type="application/json" id="baren-document"[^>]*>(.*?)</script>', html, re.DOTALL)
-                row['HTMLPreservesMetadata'] = embedded is not None and json.loads(embedded[1]).get('dviEmptyCatalogPuts', []) == expected['referencePUTPages']
+                page_data = json.loads(embedded[1]) if embedded else None
+                row['HTMLPreservesMetadata'] = (page_data is not None and page_data.get('dviEmptyCatalogPuts', []) == empty
+                    and page_data.get('dviCatalogPuts', []) == puts
+                    and page_data.get('documentView') == expected['referenceDocumentView'])
                 direct_native = subprocess.run(base + ['--latex-engine', 'pdflatex', '--emit', 'json', '-o', str(directory / 'native-direct-pdf')],
                                                capture_output=True, text=True, timeout=90)
                 (directory / 'native-direct.stdout').write_text(direct_native.stdout)
@@ -149,7 +158,8 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
                 direct_document = (json.loads((directory / 'native-direct-pdf/pages.json').read_bytes())
                                    if direct_native.returncode == 0 else {})
                 row['directPDFProfileIgnoresSpecials'] = (direct_native.returncode == 0
-                    and 'documentView' not in direct_document and 'dviEmptyCatalogPuts' not in direct_document)
+                    and 'documentView' not in direct_document and 'dviEmptyCatalogPuts' not in direct_document
+                    and 'dviCatalogPuts' not in direct_document)
                 request = command([cli, 'project', source, '--texmf', dist, '--font-profile', 'computer-modern', '--latex-engine', 'latex'],
                                   directory, 'project')
                 seed = json.loads(request.stdout)
@@ -185,7 +195,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
                             ['explicitBoundaryMatches'] + (['wasmBoundaryMatches'] if wasm else []))
             row['allChecksPass'] = row['referenceMatchesFrozen'] and row['referenceDirectPDFMatches'] and all(row[key] for key in required)
             rows.append(row)
-    return {'scope': 'Finite empty Catalog PUT through shipped boxes, physical DVI, actual DVI-derived PDF Catalog and optional Native/Wasm; no fresh WebKit print.',
+    return {'scope': 'Finite literal Catalog PUT through shipped boxes, physical DVI, actual DVI-derived PDF Catalog and optional Native/Wasm; no fresh WebKit print.',
             'freshWebKitPrint': False, 'referenceFormatSHA256': format_sha,
             'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
             'referenceCases': len(rows), 'supportedCases': sum(r['supported'] for r in rows),

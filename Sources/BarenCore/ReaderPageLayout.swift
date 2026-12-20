@@ -149,7 +149,8 @@ struct ReaderPageFrame {
                             pdfGenerateUnicode: original.pdfGenerateUnicode, pdfInfo: original.pdfInfo,
                             pdfMetadataXML: original.pdfMetadataXML,
                             documentView: original.documentView,
-                            dviEmptyCatalogPuts: original.dviEmptyCatalogPuts)
+                            dviEmptyCatalogPuts: original.dviEmptyCatalogPuts,
+                            dviCatalogPuts: original.dviCatalogPuts)
     }
 }
 
