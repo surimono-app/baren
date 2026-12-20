@@ -310,6 +310,68 @@ final class HostInputsTests: XCTestCase {
         }
     }
 
+    func testHostTextCanSurviveAutomaticUpTeXSelection() throws {
+        // The host positively identified the coding of this root before
+        // compilation. A Japanese engine alone is not that evidence.
+        for (setup, mayDecode) in [("", true), (#"{\openin1=main.tex \closein1}"#, false),
+                                   (#"{\catcode233=12 }"#, false)] {
+            let text = #"""
+            \documentclass{baren}\begin{document}
+            \jfont\kana=upjisr-h at 10pt \#(setup)\typeout{Café}Lake
+            \end{document}
+            """#
+            let raw = Data(text.unicodeScalars.map { UInt8($0.value) })
+            let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: raw), decodedEntry: text,
+                                      dependencyLimit: 2, probeLimit: 32) { _, _ in nil }
+            func compile(_ input: HostInputs, _ profile: BarenEngineProfile) throws -> CompilationOutput {
+                try Baren.compileProject(entry: "main.tex", project: .host(input), maxPasses: 5,
+                                         engineProfile: profile).output
+            }
+            do {
+                _ = try compile(host, .standard)
+                return XCTFail("Expected the Japanese font definition to require another engine")
+            } catch let d as EngineDiagnostic {
+                XCTAssertEqual(d.requirement, .japaneseFontDefinition)
+            }
+            host.discardFailedProfile(verifiedTextForUpTeX: true)
+            do {
+                _ = try compile(host, .upTeX)
+                return XCTFail("upTeX cannot read the original octet")
+            } catch let d as EngineDiagnostic {
+                XCTAssertTrue(d.reason.contains("0xE9"), d.reason)
+                let next = try host.decodingEntry(after: d)
+                XCTAssertEqual(next != nil, mayDecode, setup)
+                if let next {
+                    let actual = try compile(next, .upTeX)
+                    let expected = try Baren.compileProject(entry: "main.tex", files: ["main.tex": text],
+                                                            engineProfile: .upTeX)
+                    XCTAssertEqual(try Baren.json(actual.document), try Baren.json(expected.document))
+                    XCTAssertEqual(actual.document.messages, expected.document.messages)
+                    XCTAssertNil(try next.decodingEntry(after: d))
+                }
+            }
+        }
+    }
+
+    func testHostRetryNeedsBothOptInAndUpTeXInJapaneseModes() throws {
+        let text = #"\documentclass{baren}\begin{document}X\typeout{Café}\end{document}"#
+        let raw = Data(text.unicodeScalars.map { UInt8($0.value) })
+        for (profile, verified) in [(BarenEngineProfile.upTeX, false), (.pTeX, true)] {
+            let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: raw), decodedEntry: text,
+                                      dependencyLimit: 1, probeLimit: 16) { _, _ in nil }
+            XCTAssertNotNil(try ProjectInputs.host(host).readIfPresent("main.tex"))
+            host.discardFailedProfile(verifiedTextForUpTeX: verified)
+            do {
+                _ = try Baren.compileProject(entry: "main.tex", project: .host(host), maxPasses: 5, engineProfile: profile)
+                XCTFail("The current profile has no host-approved text candidate")
+            } catch let d as EngineDiagnostic {
+                XCTAssertTrue(d.reason.contains("0xE9"))
+                XCTAssertNil(d.requirement)
+                XCTAssertNil(try host.decodingEntry(after: d))
+            }
+        }
+    }
+
     func testWesternRetryIsUnavailableInJapaneseProfiles() throws {
         let raw = Data(#"\documentclass{baren}\begin{document}X\iffalse "#.utf8) +
             Data([0x82, 0xA0]) + Data(#"\fi\end{document}"#.utf8)

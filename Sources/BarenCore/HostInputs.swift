@@ -59,8 +59,13 @@ final class HostInputs {
     // profile, its initial read is not a second stream in the new job.
     // A real reopen or byte assignment has already cleared decodedEntry.
     // Never restore it, clear a failure, or reset dependencies and limits.
-    func discardFailedProfile() {
-        if failure == nil, decodedEntry != nil { entryWasRead = false }
+    func discardFailedProfile(verifiedTextForUpTeX: Bool = false) {
+        guard failure == nil, decodedEntry != nil else { return }
+        entryWasRead = false
+        // A host that identified the encoding before the first job can
+        // keep its text candidate when a font selects upTeX. This applies
+        // only to the root, never to a package or a stream opened by TeX.
+        if verifiedTextForUpTeX { files[entryPath]?.verifiedTextForUpTeX = true }
     }
 
     fileprivate func retainPhysicalEncoding() {
