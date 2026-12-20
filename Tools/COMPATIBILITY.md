@@ -1,0 +1,163 @@
+# Compatibility and migration
+
+Baren is still a development build. This document sets the policy for the
+1.x series. Check the version of the running executable and record its commit
+when reporting results from an unreleased build.
+
+## Which version should I check?
+
+| Boundary | Version to use | Action when upgrading |
+| --- | --- | --- |
+| Swift package and native CLI | Release version or pinned commit | Build both libraries with the application and rerun its fixtures. |
+| WASI command | Request `protocolVersion`, currently 1 | Prefer an explicit numeric 1. Keep old requests that omit the field. |
+| Saved pages and HTML data | `version` and `units`, currently 1 and `sp` | Validate both before interpreting a coordinate. |
+| Studio | Distribution containing the host, renderer, assets and Wasm | Upgrade the complete set together. |
+| Project and auxiliary files | Producer, input revision, settings and dependencies | Keep the original project. Regenerate outputs if their meaning is uncertain. |
+
+The three version numbers are independent. A release that changes the package
+version can continue to write page format 1 and accept request protocol 1.
+
+## Swift clients
+
+Start with the [SwiftPM example](../Examples/sdk-client/README.md).
+Use `Baren.compileProject` when references or generated files matter. Keep
+its document and auxiliary result together. Use `Baren.compile` for a page
+document alone. Use `BarenParagraph` independently for line breaking and
+hyphenation. Existing imports of `TeXFontMetrics`, `TeXGlue` and `TeXGluePart`
+through `BarenCore` remain valid.
+
+The compatibility surface includes the public declarations in the two
+library products, their protocol conformances, parameter labels, defaults,
+and supported behavior. The package is distributed as source. Rebuild all
+consumers when changing versions. See Swift's
+[library evolution guidance](https://www.swift.org/blog/library-evolution/).
+Package access, testable imports and host-specific SPI are for coordinated
+builds. Pin the exact revision if your adapter needs them.
+
+`TeXEngine.evaluate` exposes a sequence of `EngineEvent` values for clients
+that inspect execution. For printing, searching or sharing laid-out pages,
+use the page document. Event boundaries can change when adjacent material
+is combined. Preserve the public cases and their associated values for 1.x.
+Internal representations can evolve separately. A new enum case can break
+an exhaustive Swift switch, even if older inputs never reach that case.
+
+## Saving and reopening pages
+
+Keep the source files and any required fonts, images, class files and package
+versions. Saved pages describe the result at a particular layout. Recompile
+the project to change the Reader paper, margins or text scale.
+
+```swift
+import Foundation
+import BarenCore
+
+func readPages(_ bytes: Data) throws -> PageDocument {
+    let pages = try JSONDecoder().decode(PageDocument.self, from: bytes)
+    guard pages.version == 1, pages.units == "sp" else {
+        throw BarenError("Unsupported saved page format")
+    }
+    return pages
+}
+```
+
+Only use this example with a trusted, size-limited file. The header check
+identifies the format. A successful decode alone can discard unknown keys.
+Use the exported operations for their additional checks. `Baren.json`,
+`Baren.html` and `classicDVI()` reject unknown versions and units. Preserve
+the original bytes if another consumer might need fields your version
+cannot read. JSON object order and whitespace carry no meaning. Keep integer
+coordinates in scaled points, with 65,536 sp per TeX point. Preserve paint
+order, source locations, link destinations, page metadata and raster resources.
+
+An optional field can be added to an existing format when an old reader
+can safely ignore it and a new reader can interpret older files without it.
+For example, Reader settings that omit `textScalePercent` use 100 and those
+that omit `compactHandout` use false. A new unit, a different interpretation
+of existing geometry or a drawing instruction required for correct output
+needs a new format or an explicitly negotiated capability. Reject an
+unsupported format. Never relabel it as version 1. To migrate a saved
+document, use the following steps.
+
+1. Open the old file with its original reader and keep an untouched copy.
+2. Compile the same source, dependencies and settings with the new package.
+   Write the result to a new location.
+3. Compare page breaks, glyphs, rules, links, warnings and auxiliary files.
+   Keep using the known reader if any difference remains unexplained.
+
+## When is a result ready?
+
+- `CompilationEvent` notifications describe work in progress. A virtual write
+  can be replaced by a later pass or followed by an error.
+- Check `auxiliary.status` and `auxiliary.unresolved`. A job with status
+  `singlePass` required no further tracked replay. A `stable` pass wrote
+  the same tracked contents. Either result can still need a missing reference
+  or other user action. Check `document.dviHyperrefLinks` for entries with
+  `unresolved == true` as well. That check covers the DVI driver path.
+  For direct PDF links, compilation already rejects a missing named destination.
+  A link can fail independently of a label.
+- With `passLimit` or `cycle`, inspect the messages, `unstableFiles` and
+  any `cycleLength`. Label the preview as provisional until resolved.
+- Check `document.messages` and `readerPaperWarnings` before printing. Reader
+  uses a whole percentage from 80 through 200 and separate fractional
+  millimetre margins. A warning about a glyph origin outside the paper
+  requires a check of the affected page.
+- After cancellation, an error, a newer edit or a permission change, discard
+  superseded work. Print or export only a verified result for the current job.
+
+Keep one `BarenCompilationCache` per open document. Scope it to the user's
+current permissions and replace it when access is revoked. It can reuse a
+completed output after rechecking observed inputs. An edit can require full
+recompilation. File bytes, resolution, the absence of optional files,
+font metrics, layout settings and observed time values can all matter. Keep
+file access in the host's allowed scope. For a portable input preserve
+`files`, `byteFiles`, origins and distribution membership. Pass exact bytes
+for non-UTF-8 input. Keep the byte and text dictionaries disjoint.
+The compiler cache is an in-memory value. Never use it to authorize file
+access, and rebuild it after a permission change.
+
+Cancellation and deadlines are cooperative. `Baren.withTimeLimit` takes a
+positive millisecond count or nil. A nested limit cannot extend an enclosing
+deadline. Continue to enforce the application's own memory, time and file
+access policies. A timeout is a failed operation.
+
+## Commands and browser integration
+
+The [CLI guide](../README.md#command-line-features) lists the commands. For
+`build` and `check`, zero indicates that the requested command completed.
+A compiler or argument error exits with 1 and reports the problem on stderr.
+Treat any nonzero exit as failure. A completed build can still have unresolved
+references. Inspect the matching `current/auxiliary.json` before publishing.
+Resolve `current` once when reading multiple outputs from the same build.
+The previous successful build can remain on disk after a failed command.
+
+`diagnose` returns 1 for an incomplete inspection or reported diagnostics.
+`project --replay-stop` can write a diagnostic request to stdout while
+returning failure. Optional external helpers can return their own error
+codes. Use structured results where available. Diagnostic wording, benchmark
+times and progress messages are intended for people.
+
+For Wasm, check the response's `ok` and the payload for the chosen operation.
+See [WASI request compatibility](../Web/README.md#wasi-request-compatibility).
+Older modules could treat an unknown operation as ordinary typesetting.
+An updated host should check its request before invoking a module and reject
+a reply of the wrong kind. Call the corresponding helper for DVI and
+expansion inspection. The editable Studio import accepts typesetting projects.
+
+## Versioning and release checks
+
+Baren follows [Semantic Versioning 2.0.0](https://semver.org/) from 1.0.0.
+
+| Change | Release policy |
+| --- | --- |
+| Compatible correction to supported behavior | Patch. Document visible changes to layout or diagnostics. |
+| Compatible feature or deprecation | Minor. Keep the old call and give a migration example. |
+| Removal, incompatible defaults, changed parameter types, a new case that breaks existing exhaustive switches, or dropping a supported format | Major. Document a migration and how to retain the last compatible tool. |
+
+Before release, compare both Swift symbol graphs and build external clients
+against the old and new packages. Check function references as well as calls.
+Reopen old page data, test unknown headers, and exercise the native CLI,
+the actual Wasm module and its JavaScript host. Compare output on the same
+inputs with cold and warm caches. Keep the source revision, settings,
+toolchain and observed results. Test the application adapter and its resource
+bundle with that same candidate. Never replace the contents of a published
+version.

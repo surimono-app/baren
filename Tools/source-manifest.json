@@ -460,8 +460,8 @@
     },
     {
       "path": "Examples/sdk-client/README.md",
-      "bytes": 942,
-      "sha256": "0f6440cfc09a999f287765cc7ff12728aa19fb3498fb2475dbd719e126b81de5",
+      "bytes": 3568,
+      "sha256": "2b8679864377e4b2ac23669f06c8449d2e486da617c6dc800539428ab78a83df",
       "mode": "100644"
     },
     {
@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 23318,
-      "sha256": "f75c5074a929942753855499e030934171b355e65f5e0d1412f564f4a1884b9e",
+      "bytes": 23596,
+      "sha256": "64fbe73cb0a13824d5bcb57a4c2d3eb1e1202bdeac6879428f6e40a35dcfc36a",
       "mode": "100644"
     },
     {
@@ -39810,6 +39810,12 @@
       "path": "Tools/CHANGELOG.md",
       "bytes": 37488,
       "sha256": "3e829d4a5e08c714caa1653d30c19c4930c2e76c18ae116d20e26cb83e82016a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/COMPATIBILITY.md",
+      "bytes": 9248,
+      "sha256": "84044729365c36d674f17ba92945ce07f268490e68bfb9d9a0ad93b202121e4b",
       "mode": "100644"
     },
     {
