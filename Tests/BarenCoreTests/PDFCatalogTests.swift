@@ -45,6 +45,21 @@ final class PDFCatalogTests: XCTestCase {
             destination: .init(page: 1, kind: .xyz, parameters: [nil, nil, nil])))
     }
 
+    func testEarlierReservationCanBeFilledByTheAfterAuxHook() throws {
+        let reserved = #"\pdfobj reserveobjnum \xdef\numreserved{\the\pdflastobj}\pdfpageresources{/Pattern 1 0 R}"#
+        let after = #"""
+        \AddToHook{enddocument/afteraux}{%
+          \immediate\pdfobj useobjnum\numreserved{<<>>}%
+          \typeout{LAST=\the\pdflastobj}}
+        """#
+        let body = #"A\label{entry}"#
+        let doc = try compile(reserved + after, body)
+        XCTAssertTrue(doc.messages.contains("LAST=1"))
+        XCTAssertThrowsError(try compile(reserved, body)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved PDF page resource object"), "\($0)")
+        }
+    }
+
     func testResourceNumberingBeforeAndAfterOpenAction() throws {
         let resource = #"\pdfobj reserveobjnum \pdfpageresources{/Pattern 1 0 R}"#
         let action = #"\pdfcatalog{/PageMode/UseNone}openaction goto page1{/FitV null}"#

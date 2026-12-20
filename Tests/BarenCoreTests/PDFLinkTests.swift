@@ -21,6 +21,93 @@ final class PDFLinkTests: XCTestCase {
                                         fontProfile: .computerModern, engineProfile: profile, readerLayout: reader).document
     }
 
+    func testFinalAuxiliaryOutlinesFollowTheBodyWithoutAnOpenContentsList() throws {
+        let source = #"""
+        \documentclass{probe}
+        \makeatletter
+        \newcommand\AuxEmit[2]{\pdfoutline goto name{#1}count0{#2}}
+        \begin{document}
+        \pdfoutline goto name{a}{Earlier}
+        \noindent\pdfdest name{a}xyz\relax A
+        \immediate\write\@auxout{\string\AuxEmit{a}{<FEFF03A9>}}
+        \AddToHook{enddocument/afteraux}{\pdfoutline goto name{a}{After}}
+        \end{document}
+        """#
+        let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+            maxPasses: 1, fontProfile: .computerModern, engineProfile: .pdfTeX)
+        let items = try XCTUnwrap(result.document.pdfOutlines)
+        XCTAssertEqual(items.map(\.title), ["Earlier", "Ω", "After"])
+        XCTAssertEqual(items.map(\.target), ["a", "a", "a"])
+    }
+
+    func testBookmarkUsesTheFinalAuxiliaryEntryTreeExactlyOnce() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = #"""
+        \documentclass{article}
+        \usepackage{hyperref}
+        \usepackage{bookmark}
+        \begin{document}
+        \section{Example} ABC
+        \subsection{Two} DEF
+        \newpage\section{Second} GHI
+        \end{document}
+        """#
+        try source.write(to: root.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+        let result = try Baren.compileProject(entry: "main.tex", root: root,
+            texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .pdfTeX)
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        let items = try XCTUnwrap(result.document.pdfOutlines)
+        XCTAssertEqual(items.map(\.title), ["Example", "Two", "Second"])
+        XCTAssertEqual(items.map(\.target), ["section.1", "subsection.1.1", "section.2"])
+        XCTAssertEqual(items.map(\.count), [-1, 0, 0])
+    }
+
+    func testFinalPDFReplayComparesLabelsInsteadOfInstallingThem() throws {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]),
+                            fontProfile: .computerModern, engineProfile: .pdfTeX)
+        job.io.entry = "main.tex"
+        try job.installKernelConditionals()
+        job.refs.openedDocumentAuxiliary = true
+        job.io.files["main.aux"] = #"""
+        \def\b@entry{One}
+        \@newl@bel{b}{entry}{One}
+        \if@tempswa\bad\fi
+        \@setckpt{chapter}{\bad}
+        \@newl@bel{b}{entry}{Two}
+        \if@tempswa\pdfoutline goto name{a}{\b@entry}\fi
+        """#
+        try job.finishContents(finalAuxiliary: true)
+        XCTAssertEqual(job.pdfResources.outlines.map(\.title), ["One"])
+    }
+
+    func testFailedFinalAuxiliaryInputDoesNotPublishPartialPDFOutlines() throws {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]),
+                            fontProfile: .computerModern, engineProfile: .pdfTeX)
+        try job.installKernelConditionals()
+        job.refs.openedDocumentAuxiliary = true
+        job.io.entry = "main.tex"
+        job.io.files["main.aux"] = #"\pdfoutline goto name{a}{First}\pdfoutline goto page 1{Invalid}"#
+        XCTAssertThrowsError(try job.finishContents(finalAuxiliary: true))
+        XCTAssertTrue(job.pdfResources.outlines.isEmpty)
+        XCTAssertTrue(job.pdfResources.namedDestinations.isEmpty)
+        XCTAssertNil(job.pdfResources.header)
+        job.io.files["main.aux"] = #"\pdfoutline goto name{b}{Second}"#
+        try job.finishContents()
+        XCTAssertTrue(job.pdfResources.outlines.isEmpty)
+        let start = job.execution.count
+        try job.finishContents(finalAuxiliary: true)
+        XCTAssertEqual(job.pdfResources.outlines.map(\.target), ["b"])
+        XCTAssertGreaterThan(job.execution.count, start)
+
+        try job.spend(job.inputBudget.stepLimit - job.execution.count - 1)
+        XCTAssertThrowsError(try job.finishContents(finalAuxiliary: true)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"), "\($0)")
+        }
+        XCTAssertEqual(job.pdfResources.outlines.map(\.target), ["b"])
+    }
+
     func testOutlineTracksImmediateChildrenAcrossDiscardedBoxesAndForwardPages() throws {
         let entries = #"""
         \let\bookmark\pdfoutline\def\dest{Hfootnote.1}

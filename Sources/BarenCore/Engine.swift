@@ -506,6 +506,13 @@ final class EngineJob {
     static let maximumStepLimit = TeXInputBudget.maximumStepLimit
     private static let outputLimit = 4_194_304
 
+    // The final PDF aux input runs in a child TeX group, but shares the
+    // job limits. Copy the counters in both directions on successful replay.
+    func copyExecutionBudget(from job: EngineJob) {
+        execution = job.execution
+        inputBudget = job.inputBudget
+    }
+
     // Copy the semantic scan cache together with the definitions it describes.
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
