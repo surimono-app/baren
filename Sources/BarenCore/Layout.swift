@@ -25,8 +25,8 @@ private struct OpenHorizontalBox {
 // layout. A global strut retains packed descendants as well as the raw
 // nodes for unboxing. Retain only reachable material created on this page.
 struct RunningBoxContents: Sendable {
-    fileprivate var packed: [Int: ParagraphWord] = [:]
-    fileprivate var raw: [Int: ParagraphWord] = [:]
+    fileprivate var packed: LayoutBoxStore = [:]
+    fileprivate var raw: LayoutBoxStore = [:]
 }
 
 // The active layout is detached during the callback. Let layers borrow
@@ -432,10 +432,10 @@ struct ParagraphLayout {
     private var paragraphIndent: Int64 = 0
     private var centered = false
     private var listSpacing: [TeXGlue] = []
-    private var storedBoxes: [Int: ParagraphWord] = [
+    private var storedBoxes: LayoutBoxStore = [
         -1: ParagraphWord(), StoredHorizontalBox.emptyVerticalMaterial: ParagraphWord()
     ]
-    private var rawStoredBoxes: [Int: ParagraphWord] = [:]
+    private var rawStoredBoxes: LayoutBoxStore = [:]
     private var storedFragmentCount = 0
     private(set) var measuredWrites: [Int] = []
     private(set) var measuredRawWrites: [Int] = []
@@ -3775,7 +3775,7 @@ struct ParagraphLayout {
     }
 
     private mutating func installRunningBoxes(_ contents: RunningBoxContents) throws {
-        for (id, box) in contents.packed {
+        for (id, box) in contents.packed.entries {
             guard storedBoxes[id] == nil, rawStoredBoxes[id] == nil else {
                 throw BarenError("Running box material identity already in use")
             }
@@ -4388,6 +4388,7 @@ struct ParagraphLayout {
                 guard storedFragmentCount <= 1_000_000 else { throw EngineDiagnostic(point: open.source, reason: "Stored box material limit exceeded") }
                 rawStoredBoxes[id] = raw
             }
+            word.trimMeasuredFragments()
             storedBoxes[id] = word
             measuredWrites = word.fragments.flatMap(\.deferredOperationIDs)
             measuredRawWrites = open.rawBox?.fragments.flatMap(\.storedOperationIDs) ?? []
