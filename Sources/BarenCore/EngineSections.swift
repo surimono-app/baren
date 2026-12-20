@@ -191,7 +191,10 @@ extension EngineJob {
         let level = try scanArgument(levelTokens) { try integer() }
         let depth = try scanArgument([try counterToken("secnumdepth")]) { try integer() }
         let numbered = !starred && level <= depth
-        let counter = counterArgument(name)
+        // As in \@sect, forward #1 unchanged. Only control-sequence
+        // lookup needs the expanded spelling. A package may use \ifx to
+        // compare the argument with an entry in a counter's reset list.
+        let counter = [open] + nameTokens + [close]
         var actions = numbered ? [controlToken("refstepcounter")] + counter : []
         if numbered {
             // Freeze the displayed counter before the title, mark or contents
