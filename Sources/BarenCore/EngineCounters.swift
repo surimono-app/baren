@@ -4,6 +4,23 @@
 // alias that register, substitute a formatter or iterate a parent's reset
 // list with their own meaning for \@elt.
 extension EngineJob {
+    // Packages compare these helpers by their complete TeX meaning.
+    // Keep the conditional, argument and replacement tokens observable
+    // so saved aliases and locally substituted formatters work as well.
+    static let alphabeticCounterDefinitions = #"""
+    \def\alph#1{\expandafter\@alph\csname c@#1\endcsname}
+    \def\Alph#1{\expandafter\@Alph\csname c@#1\endcsname}
+    \def\@alph#1{%
+      \ifcase#1\or a\or b\or c\or d\or e\or f\or g\or h\or i\or j\or
+       k\or l\or m\or n\or o\or p\or q\or r\or s\or t\or u\or v\or w\or x\or
+        y\or z\else\@ctrerr\fi}
+    \def\@Alph#1{%
+      \ifcase#1\or A\or B\or C\or D\or E\or F\or G\or H\or I\or J\or
+       K\or L\or M\or N\or O\or P\or Q\or R\or S\or T\or U\or V\or W\or X\or
+        Y\or Z\else\@ctrerr\fi}
+    \def\@ctrerr{\@latex@error{Counter too large}\@ehb}
+    """#
+
     func counterToken(_ name: String) throws -> TeXToken {
         let token = controlToken("c@" + name)
         guard case .countRegister? = getMeaning(token) else { throw fail("Undefined LaTeX counter: " + name) }
@@ -149,16 +166,8 @@ extension EngineJob {
         let number: Int64
         if name.hasPrefix("@") {
             format = String(name.dropFirst())
-            // These LaTeX formatters have one undelimited macro argument.
-            // In the alphabetic forms the next token in the replacement is
-            // an \or, which terminates the integer before the caller's input.
-            let operand = try argument()
-            if format == "alph" || format == "Alph" {
-                number = Int64(try scanArgument(operand) { try integer(deferBranchAt: depth) })
-            } else {
-                try push(operand)
-                number = Int64(try integer(deferBranchAt: depth))
-            }
+            try push(argument())
+            number = Int64(try integer(deferBranchAt: depth))
         } else {
             format = name
             let counter = try counterToken(textArg())
@@ -166,7 +175,7 @@ extension EngineJob {
             number = try value(of:.count(index))
         }
         let text = try PageNumberFormat(rawValue: format)!.label(number)
-        if format == "alph" || format == "Alph" || format == "Roman" {
+        if format == "Roman" {
             try push(text.unicodeScalars.map { TeXToken(symbol: .character($0,11), point: point) })
         } else { try push(symbolList(text,point)) }
     }

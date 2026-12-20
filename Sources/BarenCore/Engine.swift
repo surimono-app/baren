@@ -2322,7 +2322,7 @@ final class EngineJob {
         case "fi":
             guard conditions.popLast() != nil else { throw fail("Unexpected fi") }
             return true
-        case "arabic", "roman", "Roman", "alph", "Alph", "@arabic", "@roman", "@Roman", "@alph", "@Alph":
+        case "arabic", "roman", "Roman", "@arabic", "@roman", "@Roman":
             try expandCounterRepresentation(name,at:p,depth:depth); return true
         case "value":
             let target = TeXSymbol.control("c@" + (try textArg()))
