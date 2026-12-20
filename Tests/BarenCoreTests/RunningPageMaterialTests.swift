@@ -179,6 +179,43 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testFloatOnlyPagesKeepPairedRunningFieldsAndWriteOrder() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        func render(_ second: String, engine: BarenEngineProfile) throws -> PageDocument {
+            let source = #"""
+            \documentclass[twocolumn,twoside]{article}
+            \makeatletter
+            \def\ps@headings{\let\@oddfoot\@empty\let\@evenfoot\@empty
+            \def\@oddhead{\typeout{O=\thepage}H\rightmark\unskip\hfil\thepage}
+            \def\@evenhead{\typeout{E=\thepage}Q\leftmark\unskip\hfil\thepage}
+            \let\@mkboth\@gobbletwo\let\sectionmark\@gobble\let\subsectionmark\@gobble}
+            \pagestyle{headings}
+            \begin{document}
+            \markboth{L}{R}\noindent A.
+            \begin{figure*}[p]\noindent X\write16{X=\thepage}\rule{10pt}{320pt}\par\end{figure*}
+            \#(second)
+            \newpage\noindent B.\newpage\noindent C.\newpage\noindent D.\par
+            \end{document}
+            """#
+            try source.write(to: root.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1, texmf: dist,
+                fontProfile: .computerModern, engineProfile: engine).document
+        }
+        let more = #"\begin{figure*}[p]\noindent Y\write16{Y=\thepage}\rule{10pt}{320pt}\par\end{figure*}"#
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            let one = try render("", engine: engine)
+            XCTAssertEqual(fieldText(one, "header"), ["HR1", "QL2", "HR3"])
+            XCTAssertEqual(one.messages.filter { $0.contains("=") }, ["O=1", "E=2", "X=2", "O=3"])
+            let two = try render(more, engine: engine)
+            XCTAssertEqual(fieldText(two, "header"), ["HR1", "QL2", "HR3", "QL4"])
+            XCTAssertEqual(two.messages.filter { $0.contains("=") }, ["O=1", "E=2", "X=2", "O=3", "Y=3", "E=4"])
+        }
+    }
+
     func testPairedHeadingWithNoFooterUsesTheLiveClassHookAndTitleOverride() throws {
         let source = #"""
         \documentclass{probe}\makeatletter\@twosidetrue

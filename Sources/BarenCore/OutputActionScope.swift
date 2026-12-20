@@ -43,9 +43,14 @@ extension EngineJob {
     }
 
     func activateStandardOutputEntry(_ entry: StandardOutputEntry) -> StandardOutputEntryScope {
-        let action = enterOutputAction(page: entry.number, marks: entry.marks)
+        activateStandardOutputEntry(page: entry.number, marks: entry.marks, dimensions: entry.dimensions)
+    }
+
+    func activateStandardOutputEntry(page: Int64, marks: TeXMarkSnapshot,
+                                     dimensions: StandardOutputDimensions) -> StandardOutputEntryScope {
+        let action = enterOutputAction(page: page, marks: marks)
         let scope = StandardOutputEntryScope(action: action, dimensions: standardOutputDimensions)
-        standardOutputDimensions = entry.dimensions
+        standardOutputDimensions = dimensions
         return scope
     }
 

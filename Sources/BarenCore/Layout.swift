@@ -169,6 +169,7 @@ struct ParagraphLayout {
     // build a later page from the same paragraph or float flush.
     var applyPhysicalOutput: (([StandardOutputTransition], ShipoutBoxTransfer) throws -> TeXGlue?)?
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
+    var resumeFloatOutput: ((Int64, TeXMarkSnapshot, StandardOutputDimensions) throws -> Bool)?
     var endStandardOutput: ((Int?) throws -> FootnoteRegisters?)?
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
@@ -3952,8 +3953,15 @@ struct ParagraphLayout {
         if let customOutputAt {
             throw EngineDiagnostic(point: customOutputAt, reason: "Custom TeX output routine is not supported at page output")
         }
+        // A deferred float page may be built just after the text output
+        // action has returned. Its running fields and writes still share
+        // an output group, without a fresh page break or dead cycle.
+        var ownsEntry = !floatOnly
+        if floatOnly, columnWidth != nil, runningStyle.hasLiveFieldsInTwoColumns {
+            ownsEntry = try resumeFloatOutput?(pageNumber, texMarks, observed) == true
+        }
         var outputCompleted = false
-        defer { if !outputCompleted && !floatOnly { abortStandardOutput?() } }
+        defer { if !outputCompleted && ownsEntry { abortStandardOutput?() } }
         if !fullWidthFloatPage {
             // The standard output routine globally resets vsize to colroom.
             verticalPageSize = nil
@@ -4002,7 +4010,7 @@ struct ParagraphLayout {
                                    observed: material.balancedDimensions ?? observed,
                                    fullWidthFloatPage: fullWidthFloatPage)
         }
-        let registers = try finishStandardOutput(closeEntry: !floatOnly,
+        let registers = try finishStandardOutput(closeEntry: ownsEntry,
                                                   carriedInsertionRegister: carriedInsertionRegister)
         outputCompleted = true
         return registers
