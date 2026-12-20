@@ -24,6 +24,34 @@ final class MathControlSpaceTests: XCTestCase {
         }
     }
 
+    func testUnskipRemovesTheLastGlueWithoutCrossingGroupsOrEquationTags() throws {
+        for (actual, expected) in [
+            (#"$A\mskip3mu\unskip B$"#, "$AB$"),
+            (#"$x\hskip1pt\unskip^2$"#, "$x^2$"),
+            (#"$x\hskip1pt\write16{saved}\unskip y$"#, #"$x\hskip1pt\write16{saved}y$"#),
+            (#"$A\hskip2pt\mskip4mu\unskip\ignorespaces\unskip B$"#, "$AB$"),
+            (#"$A\hskip2pt{\unskip}\unskip B$"#, #"$A\hskip2pt{}B$"#),
+            (#"$A\hskip2pt\penalty7\unskip B$"#, #"$A\hskip2pt\penalty7B$"#),
+            (#"$A\hfil\let\pop\unskip\pop B$"#, "$AB$"),
+            (#"$$A\hskip2pt\eqno\unskip(1)\hskip8pt\unskip$$"#, #"$$A\hskip2pt\eqno(1)$$"#),
+            (#"\begin{equation}x=1\hskip7pt\\,\end{equation}"#,
+             #"\begin{equation}x=1\nobreak\hfil\break,\end{equation}"#)
+        ] {
+            let doc = try compile(#"\noindent Start "# + actual + " End.")
+            let reference = try compile(#"\noindent Start "# + expected + " End.")
+            XCTAssertEqual(try doc.classicDVI(), try reference.classicDVI(), actual)
+        }
+        XCTAssertThrowsError(try compile(#"$x^\unskip y$"#))
+    }
+
+    func testUnskipMakesThePreviousKernAndSkipObservable() throws {
+        let doc = try compile(#"""
+        \def\record{\edef\seen{\number\lastkern/\number\lastskip}\typeout{\seen}}
+        \noindent $i\kern3pt\hskip2pt\hskip1pt\record\unskip\record\unskip\record\unskip\record j$
+        """#)
+        XCTAssertEqual(doc.messages, ["0/65536", "0/131072", "196608/0", "196608/0"])
+    }
+
     func testIgnoreSpacesPreservesTheLastKernAndSkip() throws {
         let doc = try compile(#"""
         \def\record{\ignorespaces\edef\seen{\number\lastkern/\number\lastskip}\typeout{\seen}}
