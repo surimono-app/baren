@@ -13,6 +13,7 @@ struct PDFVectorProgram {
     private var commands: [PDFDrawing] = []
     private var pathLength = 0
     private var clipPending = false
+    private var labelSlots = 0
     private let limit: Int
     static let commandLimit = 150_000
 
@@ -33,6 +34,7 @@ struct PDFVectorProgram {
         // As with a PDF Form XObject, uncolored paint inherits the
         // caller's current ink at placement time, not at scan time.
         var values: [Double] = []
+        var inLabel = false
         while true {
             input.skipSpace()
             guard !input.bytes.isEmpty else { break }
@@ -42,9 +44,21 @@ struct PDFVectorProgram {
                 values.append(number)
                 continue
             }
-            if word.first == "/" {
+            if word == "BT" {
+                guard !inLabel, values.isEmpty, pathLength == 0 else { throw BarenError("Unexpected PDF figure text") }
+                try JobDeadline.check()
+                inLabel = true
+            } else if word.first == "/" {
                 guard values.isEmpty else { throw BarenError("Unexpected PDF resource operands") }
-                try resource(word)
+                if inLabel, let font = page.fonts[word] {
+                    let text = try PDFVectorText(font: font, input: &input)
+                    try paint(text)
+                    inLabel = false
+                } else {
+                    try resource(word)
+                }
+            } else if inLabel && !["scn", "SCN", "g", "G", "rg", "RG"].contains(word) {
+                throw BarenError("Unsupported PDF figure text operation")
             } else if word == "[" {
                 guard values.isEmpty else { throw BarenError("Unexpected PDF dash operands") }
                 try dash()
@@ -53,11 +67,28 @@ struct PDFVectorProgram {
             }
             values.removeAll(keepingCapacity: false)
         }
-        guard values.isEmpty, stack.isEmpty, pathLength == 0, !clipPending else {
+        guard values.isEmpty, stack.isEmpty, pathLength == 0, !clipPending, !inLabel else {
             throw BarenError("Incomplete PDF figure content")
         }
         try emit(.restore)
         return commands
+    }
+
+    private mutating func paint(_ text: PDFVectorText) throws {
+        labelSlots += text.placements.count
+        guard labelSlots <= 4096 else { throw BarenError("PDF figure label work limit exceeded") }
+        for placement in text.placements where !placement.glyph.segments.isEmpty {
+            for segment in placement.glyph.segments {
+                let points = try text.transform(segment.points, at: placement.offset)
+                switch segment.kind {
+                case .move: try emit(.geometry(.move(points)))
+                case .line: try emit(.geometry(.line(points)))
+                case .curve: try emit(.geometry(.curve(points)))
+                case .close: try emit(.geometry(.closePath))
+                }
+            }
+            try emit(.paint(.fill, thenStroke: false))
+        }
     }
 
     private mutating func resource(_ name: String) throws {
