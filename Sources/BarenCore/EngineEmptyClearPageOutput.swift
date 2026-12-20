@@ -316,7 +316,7 @@ extension EngineJob {
             // The initial empty vbox runs before output. Its hook can install
             // the first live helper, even when the helpers still have their
             // kernel meanings at selection time.
-            let hasVBoxHook = state.tokenLists[Self.everyVBoxRegister]?.isEmpty == false
+            let hasVBoxHook = !hasEmptyBoxHook(Self.everyVBoxRegister)
             if document, usesBuiltinDocumentClass, hasVBoxHook {
                 // An unused box hook does not itself put material on a page.
                 // The compact class has no LaTeX column-box initialization;

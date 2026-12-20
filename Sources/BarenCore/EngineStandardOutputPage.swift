@@ -11,6 +11,8 @@ final class StandardOutputPageContext {
     var holdsLegacyPage = false
     var usesIndexedSize = false
     var localParagraphUpdate: String?
+    var sizeUpdateCallback: TeXSymbol?
+    var executingSizeUpdate: TeXSymbol?
     var executingFontPickup = false
     var executingLastPageLayer = false
 
@@ -189,7 +191,7 @@ extension EngineJob {
         let finalSelector = try executeStandardOutputParagraphReset(selector: selector)
         let pickup = pageProfileActive && !usesBuiltinDocumentClass && context.transition.runningFontPickup == nil
             ? try scopedFontPickup() : nil
-        if context.localParagraphUpdate != nil || pickup != nil {
+        if context.localParagraphUpdate != nil || context.sizeUpdateCallback != nil || pickup != nil {
             let target = context.localParagraphUpdate
             context.localParagraphUpdate = nil
             try executeLocalParagraphFontUpdate(target, pickup: pickup, context: context)
@@ -347,6 +349,9 @@ extension EngineJob {
         let previousFace = state.font.face
         let previousSize = state.dimensions["fontsize"]
         let previousBaseline = state.dimensions["baselineskip"]
+        let spacing = context.sizeUpdateCallback.map { _ in
+            (glue(.parameter("kanjiskip")), glue(.parameter("xkanjiskip")))
+        }
         try executeStandardOutputActions([controlToken("begingroup")])
         try resetStandardTypesetProtection()
         if pickup != nil, let request = context.transition.styleOverride {
@@ -356,6 +361,8 @@ extension EngineJob {
             }
             try executeStandardOutputActions([controlToken(request.command)])
         }
+        context.executingSizeUpdate = context.sizeUpdateCallback
+        defer { context.executingSizeUpdate = nil }
         try scanArgument([controlToken("reset@font"), controlToken("normalsize")]) {
             try scanStandardOutputActions(allowParagraphReset: true, localFontReset: true) { try execute($0) }
         }
@@ -377,6 +384,11 @@ extension EngineJob {
               state.dimensions["fontsize"] == previousSize, state.dimensions["baselineskip"] == previousBaseline,
               try unchangedHook() else {
             throw fail("A local paragraph update escaped the output font reset")
+        }
+        if let spacing {
+            guard glue(.parameter("kanjiskip")) == spacing.0, glue(.parameter("xkanjiskip")) == spacing.1 else {
+                throw fail("A spacing update escaped the output font reset")
+            }
         }
         if let previousLayout {
             guard previousLayout == StandardOutputPersistentLayout(state, zeroSkipIndex: 11),
@@ -534,6 +546,8 @@ extension EngineJob {
                 if allowParagraphReset {
                     switch event {
                     case .dimension, .verticalGlue, .paragraphParameters: continue
+                    case .japaneseSpacingParameters:
+                        if localFontReset && standardOutputPageContext?.executingSizeUpdate != nil { continue }
                     case .spaceFactorCodes:
                         // normalsfcodes belongs to the live frame. Its events
                         // flow into both boxes and the group restores the body.

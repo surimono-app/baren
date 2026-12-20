@@ -1642,8 +1642,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineEmptyClearPageOutput.swift",
-      "bytes": 23229,
-      "sha256": "ddd49cf95370c638ca50e8983e9d144a184bf636e56f5119b5aaabb0081a3282",
+      "bytes": 23211,
+      "sha256": "1c4d55b63e012a86b0b0bfa242eb4165768393544fc2c7b1ad83753b0678779a",
       "mode": "100644"
     },
     {
@@ -2230,8 +2230,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSUpdate.swift",
-      "bytes": 5581,
-      "sha256": "5d158f6707eb275329fab67ebc28986b0f9f6c0160226cdd47f6925970164160",
+      "bytes": 6014,
+      "sha256": "58ea96cdb41b4af8bef623a851e718e8c5f70c3002cdd3b9c75f911164f5c4c4",
       "mode": "100644"
     },
     {
@@ -2458,14 +2458,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardClasses.swift",
-      "bytes": 33046,
-      "sha256": "83e8e9848d3945100a102c205a0e27811d824b7e57e94599d315590483196c66",
+      "bytes": 33027,
+      "sha256": "ddeb8b64e1e66a44dddd56493a47130a2a4a8961a3fdd022dcd758e0c5db4aa3",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 62356,
-      "sha256": "aadf58ee16a3835f17c44c7b3c3885fc4ac109771376c20f9e8bd56ea6f6f581",
+      "bytes": 70777,
+      "sha256": "fabfdd0092f5f2963395ee482f7ee99d0044badbdd302b19e28a038d3b469412",
       "mode": "100644"
     },
     {
@@ -2476,20 +2476,20 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputLocalHooks.swift",
-      "bytes": 8033,
-      "sha256": "315f3068c4077430186dbc4b085e8291a1af11895cd633d48b8fc424f8bc24e6",
+      "bytes": 7993,
+      "sha256": "de2f71fd3639551e9996386f384326299001c28676372bbb1916f1180dc7ef2e",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 30504,
-      "sha256": "0f7ab5b67fff7bfb9fa32be84af964d0b1ff9b7110466c1178e2bee5b23559f3",
+      "bytes": 31287,
+      "sha256": "1d6d8d4911b668c3835457a05f2cae96ed08dfa417d506ae2d9d068de33f3846",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputRestore.swift",
-      "bytes": 16126,
-      "sha256": "5c351f7bf413f8d65f0e902e66168b5d53338c1184fb63874176109d743f560f",
+      "bytes": 16086,
+      "sha256": "6010f2b3887fa2474355c3120dc993631f299e32488d7a299561c9cbad344113",
       "mode": "100644"
     },
     {
@@ -2596,8 +2596,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokenRegisters.swift",
-      "bytes": 13254,
-      "sha256": "a7fe6935ecf1f142954136a162511d65102ab11f10b2e36e089b69a748a3a775",
+      "bytes": 14511,
+      "sha256": "6cd79a4f91516529837f69881dcea327bad9b988e827994e511afcf60aa7fb31",
       "mode": "100644"
     },
     {
@@ -8676,6 +8676,12 @@
       "path": "Tests/BarenCoreTests/RegisterTests.swift",
       "bytes": 5179,
       "sha256": "175600a0298ffd55f959d3752c9de45fabd33dd4ffc5f6970e0fb0a0507949a6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/RelativeOutputFontTests.swift",
+      "bytes": 8518,
+      "sha256": "92d2d66b7fddf9e31952222fa84c7dbd69c8cbdbf57b08da0172bcb40712a9bc",
       "mode": "100644"
     },
     {
@@ -22614,6 +22620,12 @@
       "path": "Tests/Fixtures/jlreq-headings/wrapped.tex",
       "bytes": 387,
       "sha256": "bb0d84b3fcc9fcef370f2e07385b5b9cf302a0cb1d4526012028071718253cbb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/jlreq-reference.json",
+      "bytes": 11816,
+      "sha256": "90543c06c9445c2e52c97b5eab0bb25d2bfd3096d4ec87e0eb7200f06f5d9b16",
       "mode": "100644"
     },
     {
@@ -40227,6 +40239,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_jlreq.py",
+      "bytes": 3457,
+      "sha256": "4f05299461cdc6e8047cea68ca8bb12e1e31a859c331a045a1b25d7c783faf77",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_math_font_reference.py",
       "bytes": 8669,
       "sha256": "b7e8ce5d743815c02d7faa524bc8a587bf6447bb2e6f71252c1960486b0343eb",
@@ -40758,6 +40776,12 @@
       "path": "Tools/verify_hyphenation_font_boundary.py",
       "bytes": 1561,
       "sha256": "b5adb821667d1d75a04ce28d756162641c666759e90e6a9169825641a36ab0c4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_jlreq.py",
+      "bytes": 7240,
+      "sha256": "52829ccb5b56fad7827dab0f20ec0da355b8cd801aa6ebb044daadf03c862207",
       "mode": "100644"
     },
     {

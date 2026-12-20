@@ -29,6 +29,26 @@ extension EngineJob {
     static let outputRegister = -5
     static let pdfPageResourcesRegister = -6
 
+    // Some packages move an every-box token list to an ordinary register,
+    // flanked by two expandable hooks. Check the live meanings without
+    // expanding user code. Reject even a single nonempty token, an argument,
+    // or a changed primitive: it could alter a box or affect a later page.
+    func hasEmptyBoxHook(_ register: Int) -> Bool {
+        guard let list = state.tokenLists[register], !list.isEmpty else { return true }
+        guard list.count == 4, list.allSatisfy({ !$0.protected && !$0.frozenRelax && !$0.alignmentEnd }),
+              case .control = list[2].symbol, list[1].symbol == .control("the"), isOriginalPrimitive(list[1]),
+              case .tokenRegister(let id)? = getMeaning(list[2]), id >= 0,
+              state.tokenLists[id]?.isEmpty != false else { return false }
+        for i in [0, 3] {
+            guard case .control = list[i].symbol, case .macro(let macro)? = getMeaning(list[i]),
+                  !macro.isOuter, !macro.isProtected, macro.parameterMarkers.isEmpty,
+                  macro.prefix.isEmpty, macro.delimiters.isEmpty,
+                  macro.optionalFirst == nil, macro.documentArguments == nil,
+                  macro.body.isEmpty else { return false }
+        }
+        return true
+    }
+
     func namedTokenRegister(_ name: String?) -> Int? {
         switch name {
         case "everyeof": return Self.everyEOFRegister

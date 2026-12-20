@@ -247,8 +247,8 @@ extension EngineJob {
                     throw fail("The paragraph reset changed while preparing the standard page")
                 }
             }
-            guard (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
-                  (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
+            guard hasEmptyBoxHook(Self.everyHBoxRegister),
+                  hasEmptyBoxHook(Self.everyVBoxRegister) else {
                 throw fail("Box callbacks in the standard output paragraph reset are unsupported")
             }
             if pageProfileActive, !usesBuiltinDocumentClass { finalSelector = try validateStandardOutputFonts(.pageReset) }
