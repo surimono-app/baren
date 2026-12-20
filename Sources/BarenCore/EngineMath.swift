@@ -326,6 +326,11 @@ extension EngineJob {
         defer { primitiveAlignmentEntry = surroundingAlignment }
         var numberedBody: (source: String, left: Bool, glues: [ScannedMathGlue])?
         var scannedGlues: [ScannedMathGlue] = []
+        // The parser reads glue operands from a side table. Track the
+        // contiguous tail of this list, independently of earlier groups
+        // and the separate list opened for an equation number.
+        var trailingGlues = 0
+        var kernBeforeGlues: Int64 = 0
         var capturedBoxes: [MathBox] = []
         var verticalBoxSource: String?
         var onlyDigitBoxes = true
@@ -436,6 +441,7 @@ extension EngineJob {
                 guard !delimiter.inline, saved.count == depth + 1, numberedBody == nil else { throw fail("Misplaced equation number") }
                 numberedBody = (source, name == "leqno", scannedGlues)
                 scannedGlues = []
+                trailingGlues = 0
                 source = ""
                 mathLastKernSP = 0
                 mathLastSkip = nil
@@ -666,6 +672,21 @@ extension EngineJob {
                     box.descentSP = max(0, box.descentSP + shift)
                 }
                 capturedBoxes.append(box)
+            } else if name == "unskip" {
+                if trailingGlues > 0 {
+                    // An ignored-space marker does not represent a node.
+                    if source.hasSuffix(MathParser.ignoreSpaces) { source.removeLast(MathParser.ignoreSpaces.count) }
+                    guard source.hasSuffix(ScannedMathGlue.marker), scannedGlues.popLast() != nil else {
+                        throw fail("Inconsistent trailing math glue", at: token.point)
+                    }
+                    source.removeLast(ScannedMathGlue.marker.count)
+                    trailingGlues -= 1
+                    mathLastSkip = trailingGlues == 0 ? nil : scannedGlues.last
+                    mathLastKernSP = trailingGlues == 0 ? kernBeforeGlues : 0
+                }
+                // Even an empty removal is a non-field token, e.g. x^\unskip.
+                if source.isEmpty || source.hasSuffix(MathParser.ignoreSpaces) { continue }
+                fragment = MathParser.ignoreSpaces
             } else if let name, Self.mathTokenOperations.contains(name) {
                 try execute(token)
                 // Like \ignorespaces, a protected operation is not an atom.
@@ -737,8 +758,15 @@ extension EngineJob {
             guard length <= 4096 else { throw fail("Formula exceeds 4096 bytes") }
             source += fragment
             if fragment == MathParser.ignoreSpaces { continue }
+            let tailKern = mathLastKernSP
             if !fragment.isEmpty, name != "kern", name != "mkern" { mathLastKernSP = 0 }
-            if !fragment.isEmpty, fragment != ScannedMathGlue.marker { mathLastSkip = nil }
+            if fragment == ScannedMathGlue.marker {
+                if trailingGlues == 0 { kernBeforeGlues = tailKern }
+                trailingGlues += 1
+            } else if !fragment.isEmpty {
+                trailingGlues = 0
+                mathLastSkip = nil
+            }
         }
         throw EngineDiagnostic(point: start, reason: delimiter.inline ? "Unclosed inline math" : "Unclosed display math")
     }
