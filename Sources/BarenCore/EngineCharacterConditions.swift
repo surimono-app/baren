@@ -34,6 +34,8 @@ extension EngineJob {
     static let pdfAbsoluteConditionCodes = ["ifpdfabsnum": 23, "ifpdfabsdim": 24]
 
     func conditionalCode(_ name: String) -> Int? {
+        // Every conditional name, including engine extensions, starts with "if".
+        guard name.utf8.first == 0x69 else { return nil }
         if engineProfile.usesPDFTeXPrimitives, let code = Self.pdfAbsoluteConditionCodes[name] { return code }
         if engineProfile.isJapanese {
             switch name {

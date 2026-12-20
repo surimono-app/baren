@@ -2077,6 +2077,81 @@ final class EngineJob {
             try evaluateCondition(name, type: type, depth: depth)
             return true
         }
+        // Keep frequently expanded TeX controls out of the much larger
+        // dispatch for format helpers and engine-specific extensions.
+        switch name {
+        case "relax", "let", "def", "edef", "global", "endgroup", "begingroup", "hbox", "advance":
+            // Frequent unexpandable controls still reach the interpreter.
+            // This is after resolving the current meaning and its aliases.
+            return false
+        case "noexpand":
+            let oldDepth = restrictedScanDepth
+            restrictedScanDepth = 0
+            defer { restrictedScanDepth = oldDepth }
+            // Keep the one-read marker on its own frame. It cannot enter
+            // a verified replacement or a bulk-copied argument segment.
+            var t = try take("noexpand operand")
+            switch t.symbol {
+            case .control, .active: t.protected = true
+            default: break
+            }
+            try push([t]); return true
+        case "expandafter":
+            let (first, next) = try scanOperandPair() ??
+                (take("expandafter first operand"), take("expandafter second operand"))
+            guard canNestExpansion() else { throw fail("expandafter nesting limit exceeded") }
+            expansionDepth += 1
+            defer { expansionDepth -= 1 }
+            if try !expandOne(next, deferBranchAt: depth) {
+                if !next.protected, !next.frozenRelax, !isDefined(next.symbol) {
+                    try recover(fail("Undefined control sequence " + next.symbol.notation, at: next.point))
+                } else { try putBackExpanded(next) }
+            }
+            try putBackExpanded(first); return true
+        case "csname":
+            let key = try scanControlName(deferBranchAt: depth)
+            if !isDefined(key.symbol) {
+                // An explicit let-to-undefined leaves an entry and must not
+                // regain implicit origin when csname subsequently creates relax.
+                let wasAbsent = state.definitions[key.symbol] == nil
+                assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
+                if wasAbsent { state.implicitlyCreatedControls.insert(key.symbol) }
+            }
+            try push([key]); return true
+        case "or":
+            guard conditions.last?.branch == .caseBranch else { throw fail("Unexpected or") }
+            try skipBranch(stopAtElse: false); return true
+        case "else":
+            guard let active = conditions.last?.branch, active != .elseBranch else { throw fail("Unexpected else") }
+            try skipBranch(stopAtElse: false); return true
+        case "fi":
+            guard conditions.popLast() != nil else { throw fail("Unexpected fi") }
+            return true
+        case "number":
+            try push(symbolList(String(try integer(deferBranchAt: depth)),p))
+            return true
+        case "the":
+            let tokens = try theTokens(at: p, deferBranchAt: depth)
+            guard !tokens.isEmpty else { return true }
+            let frame = TeXFrame(tokens)
+            try installTokenFrame(frame, newlyAllocated: tokens.count)
+            if (3...64).contains(tokens.count) {
+                try JobDeadline.check()
+                // Charge this bounded inspection, which consumes no input.
+                // Keep the next text-batch boundary at the same raw token.
+                guard try execution.chargeInspection(limit: inputBudget.stepLimit) else {
+                    throw fail("TeX execution limit exceeded")
+                }
+                frame.indexShortRegisterText()
+            }
+            return true
+        default:
+            return try expandExtendedPrimitive(name, at: p, deferBranchAt: depth, listUse: listUse)
+        }
+    }
+
+    private func expandExtendedPrimitive(_ name: String, at p: SourcePoint, deferBranchAt depth: Int?,
+                                         listUse: ExpandedListUse?) throws -> Bool {
         switch name {
         case "baren@nofloatregister":
             // Numeric scans must fail before consuming a register number.
@@ -2320,30 +2395,6 @@ final class EngineJob {
         case "jobname":
             try push(symbolList(String(io.auxPath.dropLast(4)), p,
                                 rawUTF8: engineProfile.usesPDFTeXPrimitives)); return true
-        case "noexpand":
-            let oldDepth = restrictedScanDepth
-            restrictedScanDepth = 0
-            defer { restrictedScanDepth = oldDepth }
-            // Keep the one-read marker on its own frame. It cannot enter
-            // a verified replacement or a bulk-copied argument segment.
-            var t = try take("noexpand operand")
-            switch t.symbol {
-            case .control, .active: t.protected = true
-            default: break
-            }
-            try push([t]); return true
-        case "expandafter":
-            let (first, next) = try scanOperandPair() ??
-                (take("expandafter first operand"), take("expandafter second operand"))
-            guard canNestExpansion() else { throw fail("expandafter nesting limit exceeded") }
-            expansionDepth += 1
-            defer { expansionDepth -= 1 }
-            if try !expandOne(next, deferBranchAt: depth) {
-                if !next.protected, !next.frozenRelax, !isDefined(next.symbol) {
-                    try recover(fail("Undefined control sequence " + next.symbol.notation, at: next.point))
-                } else { try putBackExpanded(next) }
-            }
-            try putBackExpanded(first); return true
         case "meaning":
             let oldDepth = restrictedScanDepth
             restrictedScanDepth = 0
@@ -2366,16 +2417,6 @@ final class EngineJob {
                 spelling = name.isEmpty ? prefix + "csname" + prefix + "endcsname" : prefix + name
             }
             try push(spelledCharacters(spelling, of: token, at: p)); return true
-        case "csname":
-            let key = try scanControlName(deferBranchAt: depth)
-            if !isDefined(key.symbol) {
-                // An explicit let-to-undefined leaves an entry and must not
-                // regain implicit origin when csname subsequently creates relax.
-                let wasAbsent = state.definitions[key.symbol] == nil
-                assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
-                if wasAbsent { state.implicitlyCreatedControls.insert(key.symbol) }
-            }
-            try push([key]); return true
         case "MakeUppercase", "MakeLowercase":
             let tokens = try expandList(argument(), use: .caseConversion)
             try observeLaTeXCaseConversionForT1(tokens, at: p)
@@ -2399,15 +2440,6 @@ final class EngineJob {
             }
             try evaluateCondition(test, type: -type, depth: depth)
             return true
-        case "or":
-            guard conditions.last?.branch == .caseBranch else { throw fail("Unexpected or") }
-            try skipBranch(stopAtElse: false); return true
-        case "else":
-            guard let active = conditions.last?.branch, active != .elseBranch else { throw fail("Unexpected else") }
-            try skipBranch(stopAtElse: false); return true
-        case "fi":
-            guard conditions.popLast() != nil else { throw fail("Unexpected fi") }
-            return true
         case "arabic", "roman", "Roman", "@arabic", "@roman", "@Roman":
             try expandCounterRepresentation(name,at:p,depth:depth); return true
         case "value":
@@ -2419,24 +2451,6 @@ final class EngineJob {
         case "topmark", "firstmark", "botmark", "splitfirstmark", "splitbotmark",
              "topmarks", "firstmarks", "botmarks", "splitfirstmarks", "splitbotmarks":
             try pushExpansion(readMarkValue(name, deferBranchAt: depth))
-            return true
-        case "number":
-            try push(symbolList(String(try integer(deferBranchAt: depth)),p))
-            return true
-        case "the":
-            let tokens = try theTokens(at: p, deferBranchAt: depth)
-            guard !tokens.isEmpty else { return true }
-            let frame = TeXFrame(tokens)
-            try installTokenFrame(frame, newlyAllocated: tokens.count)
-            if (3...64).contains(tokens.count) {
-                try JobDeadline.check()
-                // Charge this bounded inspection, which consumes no input.
-                // Keep the next text-batch boundary at the same raw token.
-                guard try execution.chargeInspection(limit: inputBudget.stepLimit) else {
-                    throw fail("TeX execution limit exceeded")
-                }
-                frame.indexShortRegisterText()
-            }
             return true
         default:
             guard engineProfile.usesPDFTeXPrimitives, let escape = PDFTeXEscape(rawValue: name) else { return false }
