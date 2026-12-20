@@ -4,6 +4,24 @@ The title and source download identify the Baren source tree used to build this 
 
 The editor runs Baren's WebAssembly command in a browser worker and renders its page data with the same bundled renderer and fonts used by the native HTML output. It supports editable multi-file projects, cancellation, JSON import/export, paper size, four margins, integer text scaling from 80% through 200%, auxiliary outputs, and browser printing.
 
+## Preview and output
+
+Editing a source or the Reader settings cancels an active job. The previous
+pages can remain on screen while you work. Replacing the Wasm module also
+cancels the active Swift job and invalidates the previous output, even
+if the selected file exceeds 128 MiB or fails to load. Choose a valid
+module and compile again.
+
+In Swift mode, wait for a current build with stable or single-pass reference
+status. Missing references, unresolved link destinations, a reference cycle,
+the pass limit or a module without recognized status leave a preview only.
+Compile again after resolving the problem. Printing, page JSON and auxiliary
+output require a current, resolved result. The browser print stylesheet hides
+stale or provisional pages. You can still save your editable project with
+valid Reader settings. The local reference server returns a DVI document
+without a reference status. Studio keeps that mode available and honors
+any unresolved links or reference problems reported by the server.
+
 ## Build and open
 
 Use Python 3.10 or later and a Wasm module compiled from this source revision:

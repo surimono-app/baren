@@ -54,8 +54,8 @@ test('Swift WASM starts with at most 16 MiB of linear memory',
   assert.ok(initial <= 16 * 1024 * 1024, 'WASM starts at ' + initial + ' bytes');
 });
 
-// Exercise the editor's JSON import handler without starting a worker or a renderer.
-function projectImporter() {
+// Exercise the editor's event handlers with an optional worker stand-in.
+function studioUI(overrides = {}) {
   const vm = require('node:vm');
   const element = id => ({id, dataset:{}, children:[], addEventListener(){}, setAttribute(){},
     append(){}, add(){}, replaceChildren(){}, querySelectorAll(){return [];}});
@@ -70,9 +70,167 @@ function projectImporter() {
   const window = {BarenRenderer:{draw(){}}, addEventListener(){}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'app.js'),'utf8'), {
     document, window, location:{hash:'',protocol:'file:'}, URL:{createObjectURL:()=>''},
-    Option:class {}, Blob, TextEncoder, atob, btoa
+    Option:class {}, Blob, TextEncoder, atob, btoa, ...overrides
   });
   ui['mode-swift'].onclick();
+  return ui;
+}
+
+test('Studio only exports a current, resolved build and ignores cancelled replies', async () => {
+  let worker;
+  class Worker {
+    constructor() { worker = this; }
+    postMessage() {}
+    terminate() { this.terminated = true; }
+  }
+  const ui = studioUI({
+    Worker, setTimeout, clearTimeout, performance,
+    WebAssembly:{compile:async () => ({}), Module:{exports:()=>[{name:'_start',kind:'function'}]}}
+  });
+  async function load() {
+    ui.module.files = [new Blob(['test'])];
+    await ui.module.onchange();
+    assert.equal(ui.compile.disabled,false);
+  }
+  const result = (auxiliary,links) => ({data:{ok:true,auxiliary,
+    document:{producer:'baren-swift',pages:[{runs:[]}],dviHyperrefLinks:links}}});
+  const ready = {files:{'main.aux':'data'},status:'stable',passes:2,unresolved:[]};
+  function check(enabled) {
+    assert.equal(ui.save.disabled,!enabled);
+    assert.equal(ui.print.disabled,!enabled);
+    assert.equal(ui.aux.disabled,!enabled);
+    assert.equal(ui.pages.dataset.printable,String(enabled));
+    assert.equal(ui.export.disabled,false);
+  }
+  await load();
+  await ui.compile.onclick();
+  await worker.onmessage(result(ready));
+  check(true);
+  let complete;
+  ui.module.files = [{name:'slow.wasm',size:1,arrayBuffer:()=>new Promise(resolve=>{ complete=resolve; })}];
+  const slow = ui.module.onchange();
+  assert.equal(ui.compile.disabled,true);
+  check(false);
+  ui.module.files = [{name:'chosen.wasm',size:1,arrayBuffer:async()=>new ArrayBuffer(1)}];
+  await ui.module.onchange();
+  complete(new ArrayBuffer(1));
+  await slow;
+  assert.match(ui.engine.textContent,/chosen[.]wasm/);
+  assert.equal(ui.compile.disabled,false);
+  check(false);
+  await ui.compile.onclick();
+  await worker.onmessage(result(ready));
+  check(true);
+  ui.module.files = [{name:'unreadable.wasm',size:1,arrayBuffer:async()=>{throw Error('Cannot read file');}}];
+  await ui.module.onchange();
+  assert.match(ui.status.textContent,/Cannot read file/);
+  assert.equal(ui.compile.disabled,true);
+  check(false);
+  await load();
+  await ui.compile.onclick();
+  const pending = worker;
+  ui.module.files = [{size:128*1048576+1,arrayBuffer:()=>assert.fail('read oversized module')}];
+  await ui.module.onchange();
+  assert.equal(pending.terminated,true);
+  assert.match(ui.status.textContent,/128 MiB/);
+  assert.equal(ui.compile.disabled,true);
+  check(false);
+  await load();
+  for (const aux of [undefined, {...ready,status:'future'}, {...ready,status:'cycle'},
+                     {...ready,status:'passLimit'}, {...ready,unresolved:['a']}]) {
+    await ui.compile.onclick();
+    await worker.onmessage(result(aux));
+    check(false);
+    assert.match(ui.status.textContent,/Preview only/);
+  }
+  await ui.compile.onclick();
+  await worker.onmessage(result(ready,[{unresolved:true}]));
+  check(false);
+  await ui.compile.onclick();
+  await worker.onmessage(result({...ready,status:'singlePass',passes:1}));
+  check(true);
+  await ui.compile.onclick();
+  check(false);
+  const late = worker;
+  ui.source.value = 'a newer edit';
+  ui.source.oninput();
+  assert.equal(late.terminated,true);
+  await late.onmessage(result(ready));
+  check(false);
+  await ui.compile.onclick();
+  await worker.onmessage(result(ready));
+  check(true);
+  await ui.compile.onclick();
+  ui.cancel.onclick();
+  await worker.onmessage(result(ready));
+  check(false);
+  await ui.compile.onclick();
+  const editing = worker;
+  ui.readerEnabled.checked = true;
+  for (const id of ['Width','Height','Top','Right','Bottom','Left','Scale']) {
+    const field = ui['reader'+id];
+    field.valueAsNumber = Number(field.value);
+  }
+  ui.readerLeft.valueAsNumber = 12.5;
+  ui.readerPanel.oninput();
+  assert.equal(editing.terminated,true);
+  await editing.onmessage(result(ready));
+  check(false);
+  await ui.compile.onclick();
+  const old = worker;
+  await load();
+  assert.equal(old.terminated,true);
+  await old.onmessage(result(ready));
+  check(false);
+  await ui.compile.onclick();
+  const wrong = result(ready);
+  wrong.data.document.producer = 'reference-dvi';
+  await worker.onmessage(wrong);
+  assert.match(ui.status.textContent,/unexpected producer/);
+  check(false);
+  ui['mode-proof'].onclick();
+  assert.equal(ui.print.disabled,false);
+  ui['mode-swift'].onclick();
+  check(false);
+});
+
+test('Studio accepts a local DVI alone and reports any supplied reference problems', async () => {
+  let reply;
+  const ui = studioUI({
+    location:{protocol:'http:',hostname:'localhost',hash:''},
+    fetch:async url=>({ok:true,json:async()=>url==='/api/capabilities' ? {reference:true} : reply}),
+    AbortController, performance, setTimeout, clearTimeout
+  });
+  await new Promise(setImmediate);
+  ui['mode-local'].onclick();
+  assert.equal(ui.compile.disabled,false);
+  const document = {producer:'reference-dvi',pages:[{runs:[]}]};
+  async function render(extra) {
+    reply = {ok:true,document,...extra};
+    await ui.compile.onclick();
+    await new Promise(setImmediate);
+  }
+  await render({});
+  assert.equal(ui.print.disabled,false);
+  await render({auxiliary:{status:'stable',passes:2,unresolved:['missing']}});
+  assert.match(ui.status.textContent,/Unresolved references: missing/);
+  assert.equal(ui.save.disabled,true);
+  await render({auxiliary:{status:'unknown',passes:1,unresolved:[]}});
+  assert.equal(ui.print.disabled,true);
+  await render({document:{...document,dviHyperrefLinks:[{unresolved:true}]}});
+  assert.equal(ui.print.disabled,true);
+  await render({});
+  assert.equal(ui.print.disabled,false);
+  const pending = ui.compile.onclick();
+  ui.source.value = 'Changed while waiting';
+  ui.source.oninput();
+  await pending;
+  await new Promise(setImmediate);
+  assert.equal(ui.print.disabled,true);
+});
+
+function projectImporter() {
+  const ui = studioUI();
   return async project => {
     ui.statusbox.dataset.error = 'pending';
     ui.import.files = [new Blob([JSON.stringify(project)])];
