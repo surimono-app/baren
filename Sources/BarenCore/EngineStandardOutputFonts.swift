@@ -113,6 +113,33 @@ private struct StandardOutputFontTokens {
         return true
     }
 
+    private mutating func keyword(_ word: String) -> Bool {
+        spaces()
+        var cursor = index
+        for scalar in word.unicodeScalars {
+            guard cursor < symbols.count, symbols[cursor] == .character(scalar, 11) else { return false }
+            cursor += 1
+        }
+        index = cursor
+        return true
+    }
+
+    private mutating func literalMeasure() -> Bool {
+        guard let amount = decimal() else { return false }
+        if keyword("pt") { return texDimension(amount + "pt") != nil }
+        return keyword("mm") && texDimension(amount + "mm") != nil
+    }
+
+    mutating func literalGlue(_ name: String) -> Bool {
+        guard take(.control(name)) else { return false }
+        _ = take(.character("=", 12))
+        guard literalMeasure() else { return false }
+        for part in ["plus", "minus"] where keyword(part) {
+            guard literalMeasure() else { return false }
+        }
+        return true
+    }
+
     mutating func finished() -> Bool {
         spaces()
         return index == symbols.count
@@ -525,12 +552,46 @@ extension EngineJob {
             && input.glue("xkanjiskip", unit: .em, assignment: true) && input.finished()
     }
 
+    // A class can choose its normal font and baseline from the live
+    // column mode. Validate *both* arms, including nested switches in
+    // skipped text. TeX still inspects conditional meanings in those arms.
+    private func columnOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
+        guard symbols.first == .control("if@twocolumn"),
+              isOriginalPrimitive(controlToken("else")), isOriginalPrimitive(controlToken("fi")),
+              isOriginalPrimitive(controlToken("let")) else { return nil }
+        var input = StandardOutputFontTokens(symbols: symbols)
+        func branch(_ depth: Int) throws -> StandardOutputSize? {
+            if input.take(.control("@setfontsize")) {
+                guard input.argument() == [.control("normalsize")],
+                      let request = input.argument(), let leading = input.argument(),
+                      let size = try standardOutputSizeArgument(request),
+                      let baseline = try standardOutputSizeArgument(leading),
+                      size > 0, size < 2048 * 65536, baseline > 0 else { return nil }
+                return StandardOutputSize(requestSP: size, baselineSP: baseline, stock: true)
+            }
+            guard depth < 2, input.index < symbols.count,
+                  case .control(let name) = symbols[input.index],
+                  let selected = standardOutputBoolean(name) else { return nil }
+            input.index += 1
+            guard let yes = try branch(depth + 1), input.take(.control("else")),
+                  let no = try branch(depth + 1), input.take(.control("fi")) else { return nil }
+            return selected ? yes : no
+        }
+        guard let size = try branch(0),
+              input.literalGlue("abovedisplayskip"), input.literalGlue("belowdisplayskip"),
+              input.literalGlue("abovedisplayshortskip"), input.literalGlue("belowdisplayshortskip"),
+              input.take(.control("let")), input.take(.control("@listi")),
+              input.take(.control("@listI")), input.finished() else { return nil }
+        return size
+    }
+
     private func recognizedStandardOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
         var tokens = StandardOutputFontTokens(symbols: symbols)
         if tokens.finished() { return StandardOutputSize(requestSP: nil, baselineSP: nil, stock: false) }
         for pattern in try Self.standardOutputSizePatterns.get() where symbols == pattern.symbols {
             return StandardOutputSize(requestSP: pattern.size, baselineSP: pattern.baseline, stock: true)
         }
+        if symbols.first == .control("if@twocolumn") { return try columnOutputSize(symbols) }
         if symbols.first == .control("@xsetfontsize") {
             guard let size = try indexedOutputSize(symbols) else { return nil }
             standardOutputPageContext?.usesIndexedSize = true
