@@ -36,6 +36,14 @@ struct TeXDefinitions {
     // explicitly undefined bindings. They follow the same group snapshots.
     private var direct = [TeXMeaning?](repeating: nil, count: commandNames.count + 1)
 
+    // An absent binding is distinct from an explicit undefined meaning.
+    // During pickup observation every ordinary read must reach the probe.
+    func allUnbound(_ ids: [UInt16]) -> Bool {
+        guard pickupProbe == nil else { return false }
+        for id in ids where id == 0 || direct[Int(id)] != nil { return false }
+        return true
+    }
+
     func lookup(_ token: TeXToken, skipped: Bool) -> TeXMeaning? {
         if token.commandID == 0 { return lookup(token.symbol, skipped: skipped) }
         pickupProbe?.read(token.symbol, skipped: skipped)
