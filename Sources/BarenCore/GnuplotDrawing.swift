@@ -6,6 +6,7 @@ struct GnuplotDrawing {
     let corner: (x: Double, y: Double)
     private var pattern = false
     var cursor: GnuplotCursor
+    static let commandLimit = 65_536
     var commands: [PDFDrawing] = [.geometry(.miter(3.8))]
     var path: [PDFDrawing] = []
     var current: (x: Double, y: Double)?
@@ -36,7 +37,7 @@ struct GnuplotDrawing {
             try execute(op, numbers)
             numbers.removeAll(keepingCapacity: true)
             count += 1
-            guard count <= 65_536, commands.count <= 65_536, path.count <= 4096 else {
+            guard count <= Self.commandLimit, commands.count <= Self.commandLimit, path.count <= 4096 else {
                 throw cursor.error("Gnuplot drawing limit exceeded")
             }
         }
@@ -90,6 +91,9 @@ struct GnuplotDrawing {
             try flush()
             stroke?.dash = []
             let x = values[0], y = values[1], r = radius
+            guard abs(x) + r <= 65_536, abs(y) + r <= 65_536 else {
+                throw cursor.error("Gnuplot point symbol out of range")
+            }
             for (dx, dy) in [(0.0, r), (r, 0.0), (r, -r), (r, r)] {
                 path.append(.geometry(.move([x - dx, y - dy])))
                 path.append(.geometry(.line([x + dx, y + dy])))
@@ -167,6 +171,8 @@ extension GnuplotEPS.Profile {
         case "LTb":
             return Stroke(width: version == .v46 ? 2 * width : width, dash: [], ink: black)
         case "LTa":
+            // In both verified prologs UL uses 10*max(1,UL) for udl.
+            // Dashlength is used by dl1/dl2, never by this axis type.
             let unit = 10 * max(1, scale)
             return Stroke(width: width / 2, dash: [unit, 2 * unit], ink: black)
         default: break

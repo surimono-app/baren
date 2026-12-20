@@ -3,9 +3,17 @@
 struct EPSArtwork {
     let boundingBox: [Double]
     private let drawing: [PDFDrawing]
+    private(set) var plot: GnuplotEPS?
 
     init(_ text: String, at source: SourcePoint) throws {
         func error(_ reason: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: reason) }
+        if text.hasPrefix(GnuplotEPS.signature) {
+            let verified = try GnuplotEPS(text, at: source)
+            boundingBox = verified.boundingBox
+            plot = verified
+            drawing = []
+            return
+        }
         guard text.utf8.count <= 65_536,
               text.utf8.allSatisfy({ $0 == 9 || $0 == 10 || $0 == 13 || (32...126).contains($0) }) else {
             throw error("Expected bounded ASCII EPS data")
@@ -90,6 +98,14 @@ struct EPSArtwork {
     // may intentionally use a viewport different from the file's BoundingBox.
     func placed(_ viewport: [Double], width: Double?, height: Double?, clip: Bool,
                 at source: SourcePoint) throws -> [PDFDrawing] {
+        guard plot == nil else {
+            throw EngineDiagnostic(point: source, reason: "Gnuplot EPS requires direct dvips placement")
+        }
+        return try frame(viewport, width: width, height: height, clip: clip, at: source) + drawing + [.restore]
+    }
+
+    fileprivate func frame(_ viewport: [Double], width: Double?, height: Double?, clip: Bool,
+                           at source: SourcePoint) throws -> [PDFDrawing] {
         guard viewport.count == 4 else { throw EngineDiagnostic(point: source, reason: "Missing EPS viewport") }
         let x = viewport[0], y = viewport[1], w = viewport[2] - x, h = viewport[3] - y
         guard w > 0, h > 0 else { throw EngineDiagnostic(point: source, reason: "Invalid EPS viewport") }
@@ -106,7 +122,7 @@ struct EPSArtwork {
         if clip {
             result += [.geometry(.rectangle([h, w, x, y])), .clip(evenOdd: false), .geometry(.newPath)]
         }
-        return result + drawing + [.restore]
+        return result
     }
 }
 
@@ -142,8 +158,12 @@ extension EngineJob {
         guard viewport.count == 4 else { throw fail("Missing EPS viewport", at: point) }
         let (eps, _) = try readProjectEPS(name, at: point)
         // dvips measures rwi and rhi in tenths of a big point.
-        let commands = try eps.placed(viewport, width: options["rwi"].map { $0 / 10 },
-                                      height: options["rhi"].map { $0 / 10 }, clip: clip, at: point)
+        let width = options["rwi"].map { $0 / 10 }, height = options["rhi"].map { $0 / 10 }
+        if let plot = eps.plot {
+            let frame = try eps.frame(viewport, width: width, height: height, clip: clip, at: point)
+            return PGFSpecial(body: .gnuplot(plot, frame), source: point)
+        }
+        let commands = try eps.placed(viewport, width: width, height: height, clip: clip, at: point)
         return PGFSpecial(body: .eps(commands), source: point)
     }
 
@@ -154,8 +174,16 @@ extension EngineJob {
             throw fail("Expected an EPS file in the input project: " + name, at: point)
         }
         let size = input.file.byteCount
-        try chargeInput(size, for: .eps, at: point)
-        try spend(size)
+        let plot: Bool
+        switch input.file {
+        case .text(let text), .decodedUTF8(let text, _):
+            plot = text.utf8.starts(with: GnuplotEPS.signature.utf8)
+        case .bytes: plot = false
+        }
+        try chargeInput(size, for: plot ? .gnuplot : .eps, at: point)
+        // The plot driver, not TeX, expands the geometry. Keep both the
+        // parser's read budget and the driver's repeated placement budget.
+        if !plot { try spend(size) }
         io.recordInput(input.path)
         let eps = try EPSArtwork(input.text, at: point)
         io.epsPaths.insert(path)

@@ -75,7 +75,7 @@ extension GnuplotDrawing {
             if span.mode != 2 { x += span.width }
             for glyph in span.glyphs {
                 if !glyph.segments.isEmpty {
-                    guard commands.count + glyph.segments.count < 65_536 else { throw cursor.error("Excessive plot text") }
+                    guard commands.count + glyph.segments.count < Self.commandLimit else { throw cursor.error("Excessive plot text") }
                     for segment in glyph.segments {
                         let points = segment.points.enumerated().map { i, v in
                             (i.isMultiple(of: 2) ? offset : y) + v * span.scale

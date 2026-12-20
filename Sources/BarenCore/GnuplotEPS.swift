@@ -11,6 +11,23 @@ struct GnuplotEPS: Sendable, Equatable {
     static let signature = "%!PS-Adobe-2.0 EPSF-2.0"
     static let byteLimit = 262_144
 
+    struct PlacementBudget {
+        private var dataBytes = 0
+        private var work = 0
+
+        mutating func place(_ count: Int) -> Bool {
+            guard count > 0, count <= ProjectInputs.jobLimit - dataBytes else { return false }
+            dataBytes += count
+            return true
+        }
+
+        mutating func charge(_ count: Int) -> Bool {
+            guard count >= 0, count <= 1_500_000 - work else { return false }
+            work += count
+            return true
+        }
+    }
+
     enum Version: Sendable {
         case v46, v52
 

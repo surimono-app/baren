@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 21966,
-      "sha256": "3390cefe69a21e5fe4aa9ecaa125df70a48f67e77f9b60be46018977bb999936",
+      "bytes": 22888,
+      "sha256": "2ac7673a791d78c913672c6508a0556e252bad5cff0b8f480205b3acd2d3c9c8",
       "mode": "100644"
     },
     {
@@ -1432,8 +1432,8 @@
     },
     {
       "path": "Sources/BarenCore/EPSArtwork.swift",
-      "bytes": 8917,
-      "sha256": "6ceb5ad1cf65ec06b15f55969078f19bfcbeceb38650523026949efa039448a5",
+      "bytes": 10233,
+      "sha256": "129c53ae2231324081cd31d7cdb60e42859f388731425bab9fb913adee09f84a",
       "mode": "100644"
     },
     {
@@ -2722,20 +2722,20 @@
     },
     {
       "path": "Sources/BarenCore/GnuplotDrawing.swift",
-      "bytes": 8442,
-      "sha256": "bd59fa3028b6435c5079ca089cf1bc2e7ba99507525d0b60038424133e498bb6",
+      "bytes": 8796,
+      "sha256": "40a22cb3cd864cff2c23f20200a059041be850f6a04c6f00b0b2fa5ae71f9b10",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/GnuplotEPS.swift",
-      "bytes": 6268,
-      "sha256": "d93ec2c090a3a1f11c09fbb911ae88e70dc5d04b78043c577407379af04db1cd",
+      "bytes": 6772,
+      "sha256": "225e58928f181e4d50b69a7d49540c33664d71a31d433391981be77feef80c95",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/GnuplotLabels.swift",
-      "bytes": 4714,
-      "sha256": "9e3495899d6621560ed99a170bc1d6d392e511ab169a212b5f69f3c249647ea1",
+      "bytes": 4725,
+      "sha256": "c4d9dd6615b5c74101bf22166717844f0a4e762ab4ed28449e440cd510847962",
       "mode": "100644"
     },
     {
@@ -3286,14 +3286,14 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 36489,
-      "sha256": "c41c786a4daa4d4c1383a4c31133093c9344a71ebef1918fa26459e9cc7b73d0",
+      "bytes": 37974,
+      "sha256": "d0074a50d43a06e6ba3bcdc2acac014cf10ceaaf212101e9285921b774eca277",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/PGFSpecial.swift",
-      "bytes": 13395,
-      "sha256": "49ba92438d0ef6e7c9a88b919c55b86ce12937bcdaec446f948cd27f61354a0d",
+      "bytes": 13451,
+      "sha256": "daa88fdd72ac146c7745969d73309c3d4b3f7dc059ae60c3b4c33cad31365c58",
       "mode": "100644"
     },
     {
@@ -5914,8 +5914,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXInputBudget.swift",
-      "bytes": 2842,
-      "sha256": "bd1ea7e3e41a9c4d3f175b43615046ca56401ee0f2d011a06f8cc0e9e7c0f031",
+      "bytes": 3172,
+      "sha256": "4c059829823036e685f4f8878543410ce667b032dd066260ec7f50ca731448ef",
       "mode": "100644"
     },
     {
@@ -7192,8 +7192,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/GnuplotEPSTests.swift",
-      "bytes": 8759,
-      "sha256": "44e3f3f90166ebd4c22be5cd895c7692aac2835c2271e0eae17ba6644eee4405",
+      "bytes": 13458,
+      "sha256": "e36406a390d5fd34f9d18f8efeea170ad47e3daf12a1a210e206cfa47de71de9",
       "mode": "100644"
     },
     {

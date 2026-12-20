@@ -11,6 +11,7 @@ public struct PGFSpecial: Sendable, Equatable {
         case draw([PGFCommand])
         case pdfLiteral([PDFDrawing])
         case eps([PDFDrawing])
+        indirect case gnuplot(GnuplotEPS, [PDFDrawing])
         case pageTransform(GraphicsTransformSpecial)
         case pdfImage(PDFImageBox)
     }

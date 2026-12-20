@@ -103,6 +103,67 @@ final class GnuplotEPSTests: XCTestCase {
         }
     }
 
+    func testPlotInputCannotRenewTeXCreditOrExemptOrdinaryEPS() {
+        var ledger = TeXInputBudget()
+        let cap = GnuplotEPS.byteLimit
+        XCTAssertFalse(ledger.charge(65_537, for: .eps))
+        XCTAssertFalse(ledger.charge(cap + 1, for: .gnuplot))
+        XCTAssertTrue(ledger.charge(ProjectInputs.jobLimit, for: .data))
+        for _ in 0..<(ProjectInputs.jobLimit / cap) { XCTAssertTrue(ledger.charge(cap, for: .gnuplot)) }
+        XCTAssertFalse(ledger.charge(1, for: .gnuplot))
+        XCTAssertEqual(ledger.bytesRead, ProjectInputs.jobLimit)
+        XCTAssertFalse(ledger.charge(1, for: .data))
+        XCTAssertEqual(ledger.bytesRead, ProjectInputs.jobLimit + 1)
+        XCTAssertEqual(ledger.stepLimit, TeXInputBudget.baseStepLimit)
+        XCTAssertTrue(ledger.loadedTeXSources.isEmpty)
+    }
+
+    func testRepeatedPlacementAndClipWorkHaveIndependentCeilings() {
+        var budget = GnuplotEPS.PlacementBudget()
+        XCTAssertTrue(budget.place(ProjectInputs.jobLimit - 1))
+        XCTAssertFalse(budget.place(2))
+        XCTAssertTrue(budget.place(1))
+        XCTAssertFalse(budget.place(1))
+        XCTAssertTrue(budget.charge(1_499_999))
+        XCTAssertFalse(budget.charge(2))
+        XCTAssertTrue(budget.charge(1))
+        XCTAssertFalse(budget.charge(1))
+    }
+
+    func testPatternOriginPrecedesTheBoundingBoxTranslation() throws {
+        let profile = GnuplotEPS.Profile(version: .v46, lineWidth: 10, dashLength: 1)
+        let polygon = "LT0 gsave 0 0 N 80 0 V 0 80 V -80 0 V Pattern2 fill grestore"
+        func commands(_ x: Double) throws -> [PDFDrawing] {
+            var program = GnuplotDrawing(profile: profile, data: Array(polygon.utf8), corner: (x, 50), at: source)
+            return try program.decode()
+        }
+        // The opposite diagonal can start at the same point. Compare
+        // whole segments to track the positive-slope family only.
+        func rising(_ x: Double, _ start: Double) throws -> Bool {
+            let stream = try commands(x)
+            return zip(stream, stream.dropFirst()).contains {
+                $0 == .geometry(.move([-10, start])) && $1 == .geometry(.line([90, start + 100]))
+            }
+        }
+        XCTAssertTrue(try rising(50, -10))
+        XCTAssertFalse(try rising(51, -10))
+        XCTAssertTrue(try rising(51, 10))
+    }
+
+    func testRecognizedStylesAndRotations() throws {
+        let upper = try draw("2 UL LTB LC2 setrgbcolor 1 2 M 1 2 V stroke", version: .v52)
+        XCTAssertTrue(upper.contains(.geometry(.width(20))))
+        XCTAssertTrue(upper.contains(.color(RGBComponents(packed: 0x0000ff), stroke: true)))
+        for angle in [30, 40] {
+            let input = "LTa LCa setrgbcolor 12 34 M currentpoint gsave translate \(angle) rotate 0 0 moveto "
+            let result = try draw(input + "[ [(Helvetica) 90 0 true true 0 (M)] ] 0 MLshow grestore")
+            guard case .geometry(.transform(let m)) = result[2] else { return XCTFail("No label rotation") }
+            XCTAssertEqual(m[0], cos(Double(angle) * .pi / 180), accuracy: 1e-12)
+            XCTAssertEqual(m[1], sin(Double(angle) * .pi / 180), accuracy: 1e-12)
+        }
+        XCTAssertThrowsError(try draw("LT0 65536 0 Star"))
+    }
+
     func testHeaderCannotAuthorizeUnverifiedDefinitions() {
         let prefix = """
         %!PS-Adobe-2.0 EPSF-2.0
@@ -137,7 +198,7 @@ final class GnuplotEPSTests: XCTestCase {
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "eps" }
         XCTAssertFalse(files.isEmpty)
-        for file in files {
+        for (index, file) in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }).enumerated() {
             let text = try String(contentsOf: file, encoding: .utf8)
             let plot = try GnuplotEPS(text, at: source)
             XCTAssertEqual(plot.boundingBox.count, 4)
@@ -147,6 +208,27 @@ final class GnuplotEPSTests: XCTestCase {
             XCTAssertTrue(commands.contains(.paint(.stroke, thenStroke: false)))
             XCTAssertTrue(commands.contains(.paint(.fill, thenStroke: false)))
             XCTAssertFalse(plot.data.contains(0))
+            if index == 0 {
+                let art = try EPSArtwork(text, at: source)
+                XCTAssertThrowsError(try ConvertedEPS(art, at: source))
+                let box = plot.boundingBox.map { String(Int($0)) }
+                let token = #"\special{PSfile="plot.eps" llx=\#(box[0]) lly=\#(box[1]) urx=\#(box[2]) ury=\#(box[3]) rwi=1200 clip }"#
+                func include(_ eps: String) throws -> PageDocument {
+                    try Baren.compile(entry: "main.tex", files: [
+                        "main.tex": #"\documentclass{baren}\pagestyle{empty}\begin{document}\noindent "# +
+                            token + #"\end{document}"#, "plot.eps": eps
+                    ], fontProfile: .computerModern, engineProfile: .dvi)
+                }
+                let doc = try include(text)
+                let paths = try XCTUnwrap(doc.pages.first?.paths)
+                XCTAssertFalse(paths.isEmpty)
+                XCTAssertTrue(paths.allSatisfy { !$0.clips.isEmpty })
+                let bytes = try doc.classicDVI()
+                XCTAssertNil(Data(bytes).range(of: Data("plot.eps".utf8)))
+                XCTAssertNil(Data(bytes).range(of: Data("gnudict".utf8)))
+                let changed = text.replacingOccurrences(of: "\ngrestore\nend\nshowpage", with: "\nshowpage\ngrestore\nend\nshowpage")
+                XCTAssertThrowsError(try include(changed))
+            }
             XCTAssertTrue(text.contains("/Color true def"))
             let changed = text.replacingOccurrences(of: "/Color true def", with: "/Color false def")
             XCTAssertThrowsError(try GnuplotEPS(changed, at: source))
