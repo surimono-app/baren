@@ -9,11 +9,13 @@ struct TeXInputBudget {
         case pngImage
         case rescan
         case eps
+        case gnuplot
         case recovery
 
         var failure: String {
             switch self {
             case .eps: return "EPS input limit exceeded"
+            case .gnuplot: return "Gnuplot EPS input limit exceeded"
             case .pngMetadata: return "PNG metadata input limit exceeded"
             case .pngImage: return "PNG image input limit exceeded"
             case .rescan: return "Job input limit exceeded in token-list rescan"
@@ -25,6 +27,7 @@ struct TeXInputBudget {
     static let baseStepLimit = 4_000_000
     static let maximumStepLimit = 8_000_000
     private(set) var bytesRead = 0
+    private(set) var plotBytes = 0
     private(set) var pngMetadataBytes = 0
     private(set) var pngImageBytes = 0
     private(set) var stepLimit = baseStepLimit
@@ -47,6 +50,10 @@ struct TeXInputBudget {
         case .pngImage:
             guard count <= ProjectInputs.rasterLimit - pngImageBytes else { return false }
             pngImageBytes += count
+            return true
+        case .gnuplot:
+            guard count >= 0, count <= GnuplotEPS.byteLimit, count <= ProjectInputs.jobLimit - plotBytes else { return false }
+            plotBytes += count
             return true
         case .eps:
             guard count <= 65_536, count <= ProjectInputs.jobLimit - bytesRead else { return false }

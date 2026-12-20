@@ -109,6 +109,10 @@ struct PGFDriver {
     private var entryInk: RGBComponents?
     private var source = SourcePoint(file: "", line: 0, column: 0)
     private var work = 0
+    // A plot is compact until placement. Repeated copies of a TeX box
+    // still pay both the decode and geometry costs on every page.
+    private var plotBudget = GnuplotEPS.PlacementBudget()
+    private var paintingPlot = false
     private var pendingHatches: [Int: HatchReference] = [:]
 
     // dvips scans all shipped prologs before rendering the first page. In
@@ -139,6 +143,10 @@ struct PGFDriver {
 
     private func error(_ text: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: text) }
     private mutating func charge(_ amount: Int) throws {
+        if paintingPlot {
+            guard plotBudget.charge(amount) else { throw error("Gnuplot drawing work limit exceeded") }
+            return
+        }
         work += amount
         guard work <= 500_000 else { throw error("PGF drawing work limit exceeded") }
         try JobDeadline.check()
@@ -331,6 +339,10 @@ struct PGFDriver {
                         picture = true
                     }
                 }
+            case .gnuplot(let plot, let frame):
+                let count = paths.count
+                try drawPlot(plot, frame: frame, at: marker, paths: &paths)
+                for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             case .pdfLiteral(let commands), .eps(let commands):
                 let count = paths.count
                 try drawPDF(commands, at: marker, paths: &paths)
@@ -369,6 +381,21 @@ struct PGFDriver {
     // In the supported set-origin form of pdfliteral, the outer q and Q
     // use the same TeX point. PDF q/Q do not save a path. Keep them outside
     // path construction, with separate stroke and nonstroking color.
+    private mutating func drawPlot(_ plot: GnuplotEPS, frame: [PDFDrawing], at marker: PageRule,
+                                   paths: inout [PagePath]) throws {
+        guard pdfStack.isEmpty, plotBudget.place(plot.data.count) else {
+            throw error("Nested or excessive Gnuplot placement")
+        }
+        let x = plot.boundingBox[0], y = plot.boundingBox[1]
+        var drawing = GnuplotDrawing(profile: plot.profile, data: plot.data, corner: (x, y), at: source)
+        paintingPlot = true
+        defer { paintingPlot = false }
+        try drawPDF(frame, at: marker, paths: &paths)
+        try drawPDF([.geometry(.transform([0.05, 0, 0, 0.05, x, y]))], at: marker, paths: &paths)
+        try drawPDF(drawing.decode(), at: marker, paths: &paths)
+        try drawPDF([.restore], at: marker, paths: &paths)
+    }
+
     private mutating func drawPDF(_ commands: [PDFDrawing], at marker: PageRule,
                                   paths: inout [PagePath]) throws {
         guard !picture, !section, suspendedPictures.isEmpty else {
