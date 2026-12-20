@@ -8,6 +8,41 @@ final class ParagraphUnskipTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": text], fontProfile: .computerModern)
     }
 
+    // TeX's resume_after_display starts a new horizontal list even when
+    // the paragraph continues. Read the tail before adding any more nodes.
+    func testDisplayResumesWithAnEmptyHorizontalTail() throws {
+        let displays = [
+            #"$$a=b$$"#, #"\abovedisplayskip=4pt $$a=b$$"#,
+            #"$$\halign{#\hfil\cr a\cr}$$"#, #"\begin{equation}a=b\end{equation}"#
+        ]
+        let prefixes = [#"Hello\hskip3pt"#, #"Hello\spacefactor=1500\relax"#, #"Hello\penalty42"#, #"Hello\kern3pt"#]
+        for display in displays {
+            for before in prefixes {
+                let doc = try paragraph(before + display
+                    + #"\edef\check{\number\lastskip/\number\spacefactor/\number\lastpenalty/\number\lastkern}\typeout{PFX:\check}X"#)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:0/1000/0/0"], before + display)
+            }
+        }
+    }
+
+    func testLabelAfterDisplayDoesNotSwallowItsFollowingSpace() throws {
+        func firstX(_ separator: String) throws -> Int64 {
+            let source = #"""
+            \documentclass{baren}\pagestyle{empty}\makeatletter
+            \def\record#1{\@bsphack\label{#1}\@esphack}
+            \begin{document}\noindent Hello \begin{equation}a=b\end{equation}\#(separator)where.
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+            let page = try XCTUnwrap(doc.pages.first)
+            return try XCTUnwrap(page.runs.first { $0.text == "w" }).xSP
+        }
+        let noSpace = try firstX(#"\record{post}"#)
+        // Original LaTeX with article, 10 pt: 9017972 - 8799519 sp.
+        XCTAssertEqual(try firstX(#"\record{post} "#) - noSpace, 218_453)
+        XCTAssertEqual(try firstX(" "), noSpace)
+    }
+
     func testPackedKernAndPenaltyStayHiddenUntilUnpacking() throws {
         let doc = try paragraph(#"""
         \def\peek{\edef\seen{\number\lastskip/\number\lastkern/\number\lastpenalty}\typeout{PFX:node=\seen}}
