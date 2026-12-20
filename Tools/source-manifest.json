@@ -41218,26 +41218,26 @@
     },
     {
       "path": "Web/README.md",
-      "bytes": 5969,
-      "sha256": "f9ca1bc368727cd9e9b65479d08aa578d4db61c46553d9ee33bc58bca7f3f78f",
+      "bytes": 6981,
+      "sha256": "e35a854dec174a08139c82ca0e89f9b90df8e9ae7be026cf600276c86f31356d",
       "mode": "100644"
     },
     {
       "path": "Web/app.js",
-      "bytes": 33168,
-      "sha256": "37c02cf34e6d49e312681957e141ee0c947808ee97c55dc367c3f783f8ad645b",
+      "bytes": 34360,
+      "sha256": "f320f8b530a587db94e6d5f8f4aaae1f413263d408afdc9dfc5d7693113f4730",
       "mode": "100644"
     },
     {
       "path": "Web/editor.html",
-      "bytes": 12286,
-      "sha256": "e238aa176a62ada4dd938fa5c6a68f847eae75ecc935600b1cea55ea77ca2df7",
+      "bytes": 12507,
+      "sha256": "9f05f3a919be29d4ddf45b78a13170a3c49b5e0ecd4c77d14f0925209f599e55",
       "mode": "100644"
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 30315,
-      "sha256": "31e94c1f7480eec2109fda9448b1a88182912196dd5095161fa703b29be9f732",
+      "bytes": 36094,
+      "sha256": "546ab2825472c210f2044c93fca107bc93db54263808a582f5e105388c98bffe",
       "mode": "100644"
     },
     {

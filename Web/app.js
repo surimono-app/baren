@@ -51,13 +51,18 @@
     for (const id of ["openLabel","importLabel","export"]) ui[id].hidden = proof;
     ui.source.readOnly = proof || Object.hasOwn(s.byteFiles || {}, s.selected);
     ui.sourceTitle.textContent = proof ? "Reference source" : ui.source.readOnly ? "Original bytes (read-only)" : "Source";
-    ui.print.disabled = ui.save.disabled = !s.doc || s.revision !== s.shown;
-    ui.aux.hidden = !s.auxiliary || Object.keys(s.auxiliary.files).length === 0;
+    const current = s.doc && s.shown === s.revision;
+    const printable = Boolean(current && !s.provisional && !active);
+    ui.print.disabled = ui.save.disabled = !printable;
+    // The browser's own Print command can bypass a disabled toolbar button.
+    ui.pages.dataset.printable = String(printable);
+    ui.aux.hidden = !s.auxiliary || Object.keys(s.auxiliary.files || {}).length === 0;
     ui.aux.disabled = ui.save.disabled;
     ui.engine.textContent = mode === "swift" ? (loading ? "Loading Wasm…" : module ? moduleName : "Open a compiled baren.wasm module to start.") :
       mode === "local" ? (local ? "Connected to local TeX Live" : "Open this page through the included local server to enable reference compilation.") : "Two-page documents previously compiled with reference LaTeX";
     if (s.latexEngine && mode === "swift") ui.engine.textContent += " · Declared engine " + s.latexEngine;
-    ui["proof-note"].textContent = s.doc ? (proof ? "Reference " + variant : s.shown !== s.revision ? "Previous revision" : s.name) + " · " + s.doc.pages.length + " pages" : "";
+    const label = proof ? "Reference " + variant : !current ? "Previous revision" : s.provisional ? "Preview only" : s.name;
+    ui["proof-note"].textContent = s.doc ? label + " · " + s.doc.pages.length + " pages" : "";
   }
   function tabs() {
     const s = state();
@@ -153,6 +158,7 @@
     if (mode === "proof") choose("proof");
   }
   function changed() {
+    stop(false);
     const s = state(); s.revision++;
     report("The source has changed. Compile to update the preview.");
     controls();
@@ -228,6 +234,8 @@
     if (!canRun() || state().readerInvalid || active || (mode === "swift" && loading)) return;
     const s = state(), currentMode = mode, rev = s.revision;
     const project = {entry:s.entry,files:copy(s.files),byteFiles:s.byteFiles,origins:s.origins,fileTimes:s.fileTimes && copy(s.fileTimes),distributionFiles:s.distributionFiles,stockTimesMetric:s.stockTimesMetric,stockT1Metrics:s.stockT1Metrics,fontProfile:s.fontProfile,engineProfile:s.engineProfile,latexEngine:s.latexEngine,readerLayout:s.readerLayout,generateBibliography:s.generateBibliography,generateIndex:s.generateIndex,indexStyle:s.indexStyle,maxPasses:s.maxPasses};
+    // Only a successful result for this attempt can restore export.
+    s.shown = -1;
     const job = {}; active = job;
     const started = performance.now();
     const finish = async result => {
@@ -238,19 +246,31 @@
         if (result.document?.producer !== expected) throw Error("The page data has an unexpected producer.");
         await loadFaces(result.document);
         if (active !== job || currentMode !== mode) return;
-        show(result.document); s.doc = result.document; s.shown = rev;
-        const ms = Math.round(performance.now()-started);
-        s.auxiliary = result.auxiliary;
         const aux = result.auxiliary;
-        let refs = "";
-        if (aux && (aux.status === "cycle" || aux.status === "passLimit" || aux.passes > 1 || aux.unresolved.length)) {
-          refs = " Cross-references: "+aux.passes+" passes. ";
-          if (aux.status === "cycle" || aux.status === "passLimit") refs += "Reference values have not converged. ";
-          if (aux.unresolved.length) refs += "Unresolved references: "+aux.unresolved.join(", ")+". ";
+        const missing = result.document.dviHyperrefLinks?.filter(link => link.unresolved).length;
+        let refs = "", provisional = Boolean(missing);
+        // The local reference server returns only the DVI document.
+        // If a host supplies reference details, honor them in either mode.
+        if (currentMode === "swift" || aux != null) {
+          const known = aux && ["singlePass","stable","cycle","passLimit"].includes(aux.status) &&
+            Number.isInteger(aux.passes) && aux.passes > 0 && Array.isArray(aux.unresolved);
+          if (!known) {
+            provisional = true;
+            refs = " The compiler did not report a known reference status.";
+          } else {
+            const unstable = aux.status === "cycle" || aux.status === "passLimit";
+            if (unstable || aux.unresolved.length || aux.passes > 1) refs = " Cross-references: "+aux.passes+" passes.";
+            if (unstable) refs += " Reference values have not converged.";
+            if (aux.unresolved.length) refs += " Unresolved references: "+aux.unresolved.join(", ")+".";
+            if (unstable || aux.unresolved.length) provisional = true;
+          }
         }
-        const missing = s.doc.dviHyperrefLinks?.filter(link => link.unresolved).length;
         if (missing) refs += " " + missing + " link(s) have no named destination.";
-        report(s.name+" compiled "+s.doc.pages.length+" pages in "+ms+" ms."+refs+(rev===s.revision?"":" The source changed during compilation."));
+        if (provisional) refs += " Preview only. Resolve references and compile again before printing or saving output.";
+        show(result.document);
+        s.doc = result.document; s.shown = rev; s.provisional = provisional; s.auxiliary = aux;
+        const ms = Math.round(performance.now()-started);
+        report(s.name+" compiled "+s.doc.pages.length+" pages in "+ms+" ms."+refs);
       } catch (error) {
         if (active !== job || currentMode !== mode) return;
         report(error.message,true);
@@ -279,9 +299,15 @@
       }
     } catch (err) { finish({ok:false,error:err.message}); }
   }
-  async function loadModule(raw, label, autoRun) {
+  async function loadModule(read, label, autoRun) {
+    // Reserve this selection before reading bytes. A slower previous
+    // selection (including the bundled module) must never replace it.
+    if (mode === "swift") stop(false);
+    modes.swift.shown = -1;
     const token = ++loadId; loading = true; module = null; moduleBytes = null; controls();
     try {
+      const raw = await read();
+      if (token !== loadId) return;
       const compiled = await WebAssembly.compile(raw);
       if (!WebAssembly.Module.exports(compiled).some(e => e.name === "_start" && e.kind === "function")) throw Error("The module does not export the WASI command entry point _start.");
       if (token !== loadId) return;
@@ -444,11 +470,13 @@
     const files = projectFiles(JSON.parse(await file.text()));
     if (valid()) { state().files = files.files; state().byteFiles = files.byteFiles; state().fileTimes = files.fileTimes; state().origins = files.origins; state().distributionFiles = files.distributionFiles; state().stockTimesMetric = files.stockTimesMetric; state().stockT1Metrics = files.stockT1Metrics; state().fontProfile = files.fontProfile; state().engineProfile = files.engineProfile; state().latexEngine = files.latexEngine; state().readerLayout = files.readerLayout; state().generateBibliography = files.generateBibliography; state().generateIndex = files.generateIndex; state().indexStyle = files.indexStyle; state().maxPasses = files.maxPasses; state().entry = files.entry; state().selected = files.entry; syncReaderSettings(); tabs(); changed(); }
   });
-  ui.module.onchange = () => fileAction(ui.module, async ([file], valid) => {
-    if (file.size > 128*1048576) throw Error("Wasm modules must not exceed 128 MiB.");
-    const buffer = await file.arrayBuffer();
-    if (valid()) { stop(false); await loadModule(buffer,file.name,false); }
-  });
+  ui.module.onchange = () => {
+    const file = ui.module.files[0]; ui.module.value = "";
+    if (file) return loadModule(() => {
+      if (file.size > 128*1048576) throw Error("Wasm modules must not exceed 128 MiB.");
+      return file.arrayBuffer();
+    },file.name,false);
+  };
   ui.export.onclick = () => save("baren-project.json",{entry:state().entry,files:state().files,byteFiles:state().byteFiles,fileTimes:state().fileTimes,origins:state().origins,distributionFiles:state().distributionFiles,stockTimesMetric:state().stockTimesMetric,stockT1Metrics:state().stockT1Metrics,fontProfile:state().fontProfile,engineProfile:state().engineProfile,latexEngine:state().latexEngine,readerLayout:state().readerLayout,generateBibliography:state().generateBibliography,generateIndex:state().generateIndex,indexStyle:state().indexStyle,maxPasses:state().maxPasses});
   ui.aux.onclick = () => { if (!ui.aux.disabled && state().auxiliary) save("auxiliary.json",state().auxiliary); };
   ui.save.onclick = () => { if (!ui.save.disabled) save("pages.json",state().doc); };
@@ -466,15 +494,14 @@
     const raw = atob(assets.wasm);
     const bytes = new Uint8Array(raw.length);
     for (let i=0; i<raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    loading = true; controls();
-    Promise.resolve().then(async () => {
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      const wasm = await new Response(stream).arrayBuffer();
-      await loadModule(wasm,"Bundled Swift module · "+assets.wasmSHA256.slice(0,12),true);
-    }).catch(err => {
-      loading = false; modes.swift.report = "Could not decompress the bundled module. You can also open baren.wasm directly. "+err.message;
-      modes.swift.error = true; if (mode === "swift") report(modes.swift.report,true); controls();
-    });
+    loadModule(async () => {
+      try {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        return await new Response(stream).arrayBuffer();
+      } catch (err) {
+        throw Error("Could not decompress the bundled module. You can also open baren.wasm directly. "+err.message);
+      }
+    },"Bundled Swift module · "+assets.wasmSHA256.slice(0,12),true);
   }
   // Avoid even probing the local service when opened as a file or from a public host.
   if (/^https?:$/.test(location.protocol) && ["127.0.0.1","localhost","[::1]"].includes(location.hostname)) {
