@@ -133,14 +133,28 @@ extension EngineJob {
         try appendOutput(spellTokens(body) + suffix, to: name)
     }
 
-    func finishContents() throws {
-        guard refs.writeEnabled, !refs.initialLists.isEmpty else { return }
+    func finishContents(finalAuxiliary: Bool = false) throws {
+        // A direct PDF can acquire immediate outlines during the final
+        // read of the new aux, even when no contents list was opened.
+        // A fallback list flush after early termination does not run
+        // LaTeX's final auxiliary input or create new PDF objects.
+        let direct = finalAuxiliary && engineProfile == .pdfTeX && refs.openedDocumentAuxiliary
+        guard refs.writeEnabled, direct || !refs.initialLists.isEmpty else { return }
         for name in refs.initialLists.keys { try appendOutput("", to: name) }
         guard let aux = io.files[io.auxPath], !aux.isEmpty else { return }
         // The real end-of-document list pass executes the aux source, including
         // records written through a user-supplied output stream or macro.
         let replay = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
         replay.inheritTeXState(from: self)
+        if direct {
+            // This is the end-of-document input, not a fresh TeX pass.
+            // Charge its reads to the same step budget. Retain the earlier
+            // outline tree, header and object reservations until it succeeds.
+            replay.copyExecutionBudget(from: self)
+            replay.pdfResources = pdfResources
+            replay.pdfCatalogView = pdfCatalogView
+            replay.pdfImages = pdfImages
+        }
         // pdfTeX's glyph table is global to the job, including the final aux
         // input. Start with the current table so an invalid registration keeps
         // its previous value. Commit the child only after a successful replay.
@@ -152,6 +166,13 @@ extension EngineJob {
         replay.refs.initialLists = refs.initialLists
         replay.refs.replayingAuxiliary = true
         replay.frames = [TeXFrame(TeXReader(file: io.auxPath, text: aux), restoreAt: nil)]
+        if direct {
+            // ltmiscen.dtx: compare late label records rather than calling
+            // the preamble-only installer saved by a bibliography wrapper.
+            // See Notices/LaTeX-command-format.md.
+            try replay.push(["let", "@setckpt", "@gobbletwo", "let", "@newl@bel", "@testdef",
+                             "@tempswafalse"].map(replay.controlToken))
+        }
         while let token = try replay.raw() {
             if token.symbol.category == 10 { continue }
             if try replay.expandOne(token) { continue }
@@ -163,9 +184,19 @@ extension EngineJob {
             }
         }
         guard replay.saved.isEmpty, replay.conditions.isEmpty else { throw replay.fail("Unbalanced auxiliary replay") }
+        // The remaining end hooks can still fill earlier reservations.
+        // The main job checks pdfResources.resolved after those hooks.
+        if direct && replay.pdfImages.count != pdfImages.count {
+            throw replay.fail("Unsupported PDF image during auxiliary replay")
+        }
         try adoptFontStateAndMatches(from: replay)
         for name in refs.initialLists.keys {
             if let text = replay.io.files[name] { try appendOutput(text, to: name) }
+        }
+        if direct {
+            copyExecutionBudget(from: replay)
+            pdfResources = replay.pdfResources
+            pdfCatalogView = replay.pdfCatalogView
         }
         pdfGlyphToUnicodeMappings = replay.pdfGlyphToUnicodeMappings
         state.pdfIntegerParameters.generateUnicode = replay.state.pdfIntegerParameters.generateUnicode

@@ -1494,7 +1494,7 @@ extension EngineJob {
         case "baren@afteraux":
             try finishPhysicalPageRecord()
             if refs.writeEnabled { io.writers.removeValue(forKey: 1) }
-            try finishContents()
+            try finishContents(finalAuxiliary: true)
             didFinishContents = true
             try useNamedHookOnce("enddocument/afteraux")
         case "baren@endinfo": try useNamedHookOnce("enddocument/info")

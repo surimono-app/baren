@@ -67,6 +67,14 @@ extension EngineJob {
     \let\@multiplelabels\relax
     """#
 
+    // End-of-document comparison in ltmiscen.dtx, kept separate from
+    // record installation to preserve source locations in the format.
+    static let finalReferenceComparison = #"""
+    \def\@testdef#1#2#3{%
+      \def\reserved@a{#3}\expandafter\ifx\csname #1@#2\endcsname
+        \reserved@a\else\@tempswatrue\fi}
+    """#
+
     static let savedSetRefDefinitions = #"""
     % Packages save this dispatcher before replacing it. Its two-field
     % compatibility padding also belongs to the saved (unlinked) path.
