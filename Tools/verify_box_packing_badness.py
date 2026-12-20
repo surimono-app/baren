@@ -24,7 +24,7 @@ PROFILE_PROBE = r'''\documentclass{article}\pagestyle{empty}
 '''
 BOUNDARIES = {
     'custom-output.tex': 'Box packing badness after uninitialized backend first-page packing is unsupported',
-    'standard-head.tex': 'Box packing badness after standard',
+    'standard-head.tex': 'Changed running material on an empty page style is unsupported',
 }
 
 

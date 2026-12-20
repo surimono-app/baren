@@ -17,7 +17,6 @@ BOUNDARIES = {
     '12-special-explicit-shipout.tex': 'Direct shipout requires a single-column explicit output routine',
     '16-positive-globaldefs-and-alias.tex': 'MakeLinkTarget with positive globaldefs is unsupported',
     '16b-positive-globaldefs-reset.tex': 'MakeLinkTarget with positive globaldefs is unsupported',
-    'negative/direct-math.tex': 'Unsupported math command: \\special',
     'negative/nested-leader.tex': 'A mark or anchor inside horizontal leaders is unsupported',
     'negative/nested-running-head.tex': 'An empty special in a running head is unsupported',
     'negative/rotated-special.tex': 'An empty special inside graphics rotation is unsupported',
@@ -48,7 +47,8 @@ def main():
                     expectations_file='expected-original.json', latex_engine='latex',
                     scope='The latex/DVI profile: finite kernel MakeLinkTarget name/counter/group/socket semantics and '
                           'empty-special node ownership, physical positions and output order. '
-                          'Arbitrary direct shipout boxes, positive globaldefs, math/leader/running-head/'
+                          'The direct inline-math marker runs through the original DVI comparison. '
+                          'Arbitrary direct shipout boxes, positive globaldefs, leader/running-head/'
                           'rotation placements, and hdvips destinations are not accepted.')
     enforce_boundary_diagnostic_parity(report)
     print(json.dumps(report, indent=2))
