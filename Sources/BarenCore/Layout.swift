@@ -6456,8 +6456,9 @@ extension ParagraphLayout {
         }
         guard shippedPages == 0 else { throw BarenError("Paragraph inside vertical box exceeds the permitted height") }
         resumeOuterLayout(&enclosing)
-        // Paragraph capture is not a TeX group. A font switch (or the end
-        // of one) inside it also selects the face for the next paragraph.
+        // Paragraph capture is not a TeX group. Changes to indentation
+        // and the selected font also apply to the following paragraph.
+        enclosing.paragraphIndent = paragraphIndent
         enclosing.textFaces.adoptSelection(from: textFaces)
         enclosing.interline.leading = interline.leading
         enclosing.measuredParagraphLines = []

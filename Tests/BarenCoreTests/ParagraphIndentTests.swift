@@ -47,6 +47,102 @@ final class ParagraphIndentTests: XCTestCase {
         }
     }
 
+    func testParagraphBeginPrecedesTheSavedIndentAndLiveEverypar() throws {
+        // Original latex and pdflatex, article with 17pt indent. A
+        // measurement using RawNoindent cannot consume a next-use hook.
+        let cases: [(String, String)] = [
+            (#"\AddToHookNext{para/begin}{\ifhmode J\else N\fi}A\par B\par"#, "JHAHB"),
+            (#"\AddToHook{para/begin}{K}\AddToHookNext{para/begin}{J}\noindent A\par B\par"#, "KJHAKHB"),
+            (#"\AddToHookNext{para/begin}{\everypar{X}J}\indent A\par B\par"#, "JXAXB"),
+            (#"\AddToHookNext{para/begin}{J}\RawNoindent R\par A\par"#, "HRJHA"),
+            (#"\AddToHookNext{para/begin}{J}\setbox0=\vbox{\everypar{}\RawNoindent R\par}A\par"#, "JHA"),
+            (#"\AddToHookNext{para/begin}{J}\ClearHookNext{para/begin}A\par"#, "HA"),
+            (#"\AddToHook{para/begin}{K}\AddToHookNext{para/begin}{J}\RemoveFromHook{para/begin}[*]A\par"#, "HA"),
+            (#"\AddToHookNext{para/begin}{\AddToHookNext{para/begin}{G}F}A\par B\par"#, "FHAGHB")
+        ]
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            for (body, expected) in cases {
+                let source = #"""
+                \documentclass{baren}\pagestyle{empty}\begin{document}
+                \parindent=17pt \everypar{H}\#(body)\everypar{}
+                \end{document}
+                """#
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), expected, body)
+            }
+        }
+    }
+
+    func testParagraphBeginKeepsTheOldIndentBoxInsideAVerticalBox() throws {
+        // The change to 8pt applies to B. The containing group restores
+        // the original 17pt for C. K and H each have their own advance.
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\begin{document}
+        \parindent=17pt \everypar{H}
+        \AddToHookNext{para/begin}{\parindent=8pt K}
+        \setbox0=\vbox{A\par B\par}\box0\par C\par
+        \everypar{}\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "KHAHBHC")
+        let first = try XCTUnwrap(runs.first)
+        XCTAssertEqual(runs.filter { $0.text == "H" }.map { $0.xSP - first.xSP },
+                       [first.advanceSP + 17 * sp, 8 * sp, 17 * sp])
+    }
+
+    func testParagraphBeginEndsTextRunAndConsumesNextUseBeforeAnAccent() throws {
+        // A void indent box still separates P from A and f from i.
+        // The last paragraph would stop if the hook were still active.
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\begin{document}
+        \AddToHookNext{para/begin}{P}\noindent A\par
+        \AddToHookNext{para/begin}{f}\noindent i\par
+        \c{c}\par\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.prefix(4).map(\.text), ["P", "A", "f", "i"])
+        let first = try XCTUnwrap(runs.first)
+        XCTAssertEqual(try XCTUnwrap(runs.first { $0.text == "A" }).xSP, first.xSP + first.advanceSP)
+    }
+
+    func testParagraphBeginChangesFutureOuterIndentation() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\begin{document}
+        \parindent=17pt \AddToHookNext{para/begin}{\parindent=8pt K}
+        A\par B\par\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        let runs = doc.pages.flatMap(\.runs)
+        let first = try XCTUnwrap(runs.first)
+        XCTAssertEqual(runs.map { $0.xSP - first.xSP }, [0, first.advanceSP + 17 * sp, 8 * sp])
+    }
+
+    func testParagraphBeginDoesNotSilentlySkipUnsupportedEntryOperations() {
+        for (code, expected) in [
+            (#"\AddToHookNext{para/begin}{P}\c{c}"#, "active para/begin hook"),
+            (#"\AddToHook{para/begin}{\OmitIndent}A"#, "OmitIndent")
+        ] {
+            let source = #"\documentclass{baren}\begin{document}"# + code + #"\par\end{document}"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                                   fontProfile: .computerModern)) { error in
+                XCTAssertTrue(String(describing: error).contains(expected), "\(error)")
+            }
+        }
+    }
+
+    func testParagraphBeginRejectsVerticalReturn() {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \AddToHookNext{para/begin}{\par}A\end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source])) { error in
+            XCTAssertTrue(String(describing: error).contains("horizontal mode"), "\(error)")
+        }
+    }
+
     func testRawNoindentHasTheFormatWriteExpansion() throws {
         let source = #"""
         \documentclass{baren}\begin{document}

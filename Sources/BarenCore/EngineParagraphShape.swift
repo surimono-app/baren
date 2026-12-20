@@ -69,6 +69,19 @@ extension EngineJob {
         // for the first character would move its special/write to the line
         // baseline after an explicit noindent or an everypar entry.
         try prepareExplicitOutputText(at: token.point, startingParagraph: true)
+        if hookRegistry.startsParagraph, token.symbol.name != "baren@raw@noindent" {
+            // The kernel enters horizontal mode without the original
+            // indent box. Hook code can change both parindent and everypar.
+            let indent = name == "noindent" ? nil : state.dimensions["parindent"]
+            paragraphEntries.append(ParagraphEntry(point: token.point, indent: indent,
+                                                    group: saved.count, level: verticalBoxLevels.count))
+            emit(.indent(false, token.point))
+            var tail = [controlToken("baren@afterparabegin")]
+            if !explicit { tail.append(token) }
+            try push(tail)
+            try useNamedHook("para/begin")
+            return true
+        }
         if name == "indent" || name == "noindent" { emit(.indent(name == "indent", token.point)) }
         else if state.dimensions["parindent"] == 0 {
             // A zero-width indent box is still present when everypar starts.
@@ -77,6 +90,35 @@ extension EngineJob {
         } else { emit(.leaveVerticalMode(token.point)) }
         try push(explicit ? hook : hook + [token])
         return true
+    }
+
+    struct ParagraphEntry {
+        let point: SourcePoint
+        let indent: Int64?
+        let group: Int
+        let level: Int
+    }
+
+    func finishParagraphBeginHook() throws {
+        guard let entry = paragraphEntries.popLast(), entry.group == saved.count,
+              entry.level == verticalBoxLevels.count, !inRestrictedHorizontalBox, !inMathMode else {
+            throw fail("Unbalanced paragraph begin hook")
+        }
+        try advanceLayoutProbe()
+        guard pageProbe?.currentSpaceFactor != nil else {
+            throw fail("The para/begin hook must finish in horizontal mode")
+        }
+        // Even a void indent box ends the hook's ligature/kern run.
+        textGroupBoundary()
+        if let width = entry.indent {
+            // The saved box keeps its original width, even when the
+            // hook changed the width to use for subsequent paragraphs.
+            let next = state.dimensions["parindent"] ?? 0
+            if width != next { emit(.dimension("parindent", width)) }
+            emit(.indent(true, entry.point))
+            if width != next { emit(.dimension("parindent", next)) }
+        }
+        try push(state.tokenLists[12] ?? [])
     }
 
     func assignParagraphShape(global: Bool) throws {

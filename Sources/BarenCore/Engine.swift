@@ -299,6 +299,7 @@ final class EngineJob {
     private(set) var hasDefinedOuterMacro = false
     var afterGroupTokens: [Int: [TeXToken]] = [:]
     var afterAssignmentToken: TeXToken?
+    var paragraphEntries: [ParagraphEntry] = []
     // Glyph registrations are global to this job, independent of TeX groups
     // and globaldefs. They do not consume the afterassignment token.
     var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
@@ -1012,7 +1013,7 @@ final class EngineJob {
         try JobDeadline.check()
         try readFile(entry)
         while !done, let token = try raw(ordinaryExecution: true) {
-            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false || explicitOutput.tracksListTail,
+            if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false || explicitOutput.tracksListTail,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
             // These three catcodes cannot expand or denote an assignment.
             // Frozen relax and prefixed tokens retain their normal semantics.
@@ -1036,7 +1037,9 @@ final class EngineJob {
                 // The ordinary path still diagnoses step and output limits.
                 // A skipped space in vertical mode must not consume the
                 // character which starts a paragraph and triggers everypar.
-                if !preamble, !state.font.isNull, category != 10 || (state.tokenLists[12]?.isEmpty ?? true), let frame = frames.last {
+                if !preamble, !state.font.isNull,
+                   category != 10 || (!hookRegistry.startsParagraph && (state.tokenLists[12]?.isEmpty ?? true)),
+                   let frame = frames.last {
                     while true {
                         let untilPoll = execution.untilPoll
                         let limit = min(untilPoll, execution.available(before: inputBudget.stepLimit),
@@ -1065,6 +1068,7 @@ final class EngineJob {
         guard saved.isEmpty else { throw fail("Unclosed group") }
         guard conditions.isEmpty else { throw fail("Unclosed conditional") }
         guard assignmentPrefixes.isEmpty else { throw fail("Incomplete assignment prefix") }
+        guard paragraphEntries.isEmpty else { throw fail("Incomplete paragraph begin hook") }
         try checkClassFloats()
         guard !floatConstruction.awaitingSpanClose else { throw fail("Unclosed spanning float") }
         guard !floatConstruction.hasBox else { throw fail("Missing float submission after \\@endfloatbox") }

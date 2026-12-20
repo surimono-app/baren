@@ -35,9 +35,8 @@ extension InternalVerticalMode {
 }
 
 extension EngineJob {
-    // The format's hidden everypar restores itself before the user hook.
-    // Baren keeps only that user hook, and startEveryPar already inserts
-    // it at explicit paragraph entry. Preserve the primitive across redefinitions.
+    // The raw form bypasses para/begin but still uses the public
+    // everypar. Keep the saved primitive distinct at paragraph entry.
     static let rawParagraphDefinitions = #"""
     \ExplSyntaxOn
     \let\tex_noindent:D\noindent
@@ -101,7 +100,7 @@ extension EngineJob {
                     break
                 }
             }
-            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
+            if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
             try execute(token)
         }

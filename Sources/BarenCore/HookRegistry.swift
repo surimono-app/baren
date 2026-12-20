@@ -57,6 +57,8 @@ struct DocumentHook {
         return true
     }
 
+    fileprivate var hasCode: Bool { hasContributions || !nextContributions.isEmpty }
+
     func contributions(labels: [String], reversed: Bool) -> [Contribution] {
         let ordered = labels.flatMap { fromFile[$0] ?? [] }
         return reversed ? fromDocument + ordered : ordered + fromDocument
@@ -82,6 +84,7 @@ struct HookRegistry {
             "mdseries", "mdseries/defaults", "rmfamily", "sffamily", "ttfamily", "normalfont",
             "shipout", "shipout/before", "shipout/foreground", "shipout/background",
             "shipout/after", "shipout/firstpage", "shipout/lastpage",
+            "para/begin",
             "begindocument", "begindocument/before", "begindocument/end", "enddocument",
             "enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end",
             "class/before", "package/before", "file/before", "include/before", "include/excluded"
@@ -94,6 +97,13 @@ struct HookRegistry {
         return hooks
     }()
     private var named = HookRegistry.kernelHooks
+
+    // This guard is read before every token in the paragraph entry path.
+    private(set) var startsParagraph = false
+
+    private mutating func updateParagraphFlag(_ name: String) {
+        if name == "para/begin" { startsParagraph = named[name]?.hasCode == true }
+    }
 
     // Permanent document code and ordinary next-use code have separate
     // lifetimes, even when the hook names are the same.
@@ -140,6 +150,7 @@ struct HookRegistry {
 
     mutating func register(_ name: String, tokens: [TeXToken], label: String?,
                            usesArguments: Bool = false) -> Registration {
+        defer { updateParagraphFlag(name) }
         let kind = DocumentHookKind(rawValue: name)
         if usesArguments && (kind != nil || named[name]?.phase == .completed) { return .cannotSupplyArguments }
         ordering.invalidate(name)
@@ -154,6 +165,7 @@ struct HookRegistry {
     }
 
     mutating func remove(_ name: String, label: String) -> Bool {
+        defer { updateParagraphFlag(name) }
         let removed: Bool
         if let kind = DocumentHookKind(rawValue: name) {
             removed = document[kind, default: DocumentHook()].remove(label: label)
@@ -177,10 +189,12 @@ struct HookRegistry {
 
     mutating func addNext(_ name: String, tokens: [TeXToken], usesArguments: Bool) {
         named[name, default: DocumentHook()].nextContributions.append(.init(tokens: tokens, usesArguments: usesArguments))
+        updateParagraphFlag(name)
     }
 
     mutating func clearNext(_ name: String) {
         named[name]?.nextContributions.removeAll()
+        updateParagraphFlag(name)
     }
 
     mutating func completeOnce(_ name: String) {
@@ -196,6 +210,7 @@ struct HookRegistry {
         finished.phase = .completed
         finished.nextContributions = current?.nextContributions ?? []
         named[name] = finished
+        updateParagraphFlag(name)
     }
 
     mutating func start(_ kind: DocumentHookKind) {
