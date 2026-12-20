@@ -43,6 +43,17 @@ test('captures stdout and stderr separately, including UTF-8 split across writes
 
 const wasmPath = process.env.BAREN_WASM;
 
+test('Swift WASM starts with at most 16 MiB of linear memory',
+     {skip: !wasmPath}, async () => {
+  // Budget for the linked data and stack in Tools/build_wasm.sh (Swift 6.4.3).
+  // Importing full Foundation in a layout file also links the ICU data on WASI.
+  const host = BarenWASI.createHost('');
+  const {instance} = await WebAssembly.instantiate(fs.readFileSync(wasmPath),
+    {wasi_snapshot_preview1: host.calls});
+  const initial = instance.exports.memory.buffer.byteLength;
+  assert.ok(initial <= 16 * 1024 * 1024, 'WASM starts at ' + initial + ' bytes');
+});
+
 // Exercise the editor's JSON import handler without starting a worker or a renderer.
 function projectImporter() {
   const vm = require('node:vm');

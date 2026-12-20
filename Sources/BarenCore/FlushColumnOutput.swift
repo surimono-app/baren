@@ -1,4 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 extension EngineJob {
     // Exact, bounded token check for the long output helpers in sttools.
