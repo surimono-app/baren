@@ -211,6 +211,61 @@ final class PDFLinkTests: XCTestCase {
         }
     }
 
+    private func crossing(_ hook: String = "") throws -> PageDocument {
+        let setup = #"""
+        \makeatletter\def\ps@crossing{\def\@oddhead{\vrule width1pt height9pt depth2pt\hfil}
+        \def\@oddfoot{\vrule width2pt height7pt depth3pt\hfil}
+        \let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}\pagestyle{crossing}
+        \vsize=26pt\@colht=26pt\@colroom=26pt\textheight=26pt\hsize=90pt
+        \clubpenalty=0\widowpenalty=0\pdflinkmargin=1pt
+        """#
+        return try compile(setup + hook + #"\noindent "# + target + "X" + start
+            + #"A\hfil\break B\hfil\break C\hfil\break D"# + end + #"Y\par"#)
+    }
+
+    func testPageBreakContinuesTheParagraphLinkThroughBothLiveFields() throws {
+        let doc = try crossing()
+        XCTAssertEqual(doc.pages.count, 2)
+        let first = try XCTUnwrap(doc.pages.first)
+        let last = try XCTUnwrap(doc.pages.last)
+        XCTAssertEqual(first.pdfLinks?.count, 3)
+        XCTAssertEqual(last.pdfLinks?.count, 3)
+        let foot = try XCTUnwrap(first.pdfLinks?.last)
+        let head = try XCTUnwrap(last.pdfLinks?.first)
+        let unit: Int64 = 65_536
+        for (link, rule, height) in [(foot, first.rules.last, 10), (head, last.rules.first, 11)] {
+            let box = try XCTUnwrap(rule)
+            XCTAssertEqual(link.target, "Hfootnote.1")
+            XCTAssertEqual(link.leftSP, box.xSP - unit)
+            XCTAssertEqual(link.topSP, box.ySP - unit)
+            XCTAssertEqual(link.bottomSP - link.topSP, Int64(height + 2) * unit)
+            XCTAssertEqual(link.rightSP - link.leftSP, 347 * unit)
+        }
+    }
+
+    func testCrossPageLinkUsesTheActualBaselineOfAnOverfullHeader() throws {
+        let document = try crossing(#"\headheight=3pt"#)
+        let page = try XCTUnwrap(document.pages.last)
+        let rule = try XCTUnwrap(page.rules.first)
+        let link = try XCTUnwrap(page.pdfLinks?.first)
+        XCTAssertEqual(link.topSP, rule.ySP - 65_536)
+    }
+
+    func testChangedBoxNestingCannotReuseStandardContinuationGeometry() throws {
+        XCTAssertThrowsError(try crossing(#"\def\color@hbox{}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("PDF link continuation"), String(describing: $0))
+        }
+    }
+
+    func testUnmeasuredShipoutLayersCannotDisappearBetweenLinkedLines() throws {
+        for layer in ["background", "foreground"] {
+            let hook = "\\AddToHook{shipout/\(layer)}{\\hbox{T}}"
+            XCTAssertThrowsError(try crossing(hook)) {
+                XCTAssertTrue(String(describing: $0).contains("\(layer) in a PDF link continuation"), String(describing: $0))
+            }
+        }
+    }
+
     func testRunningLinksCannotSilentlySkipInterveningPageMaterial() throws {
         let small = #"\vsize=26pt\@colht=26pt\@colroom=26pt\textheight=26pt\hsize=90pt "#
         let content = #"\noindent AA"# + start + #"bb\hfil\break cc\hfil\break dd\hfil\break ee"# +

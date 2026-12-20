@@ -28,6 +28,7 @@ struct RunningPageMaterial: Sendable {
     let header: BarenPage
     var footer: BarenPage? = nil
     var footerHeight: Int64 = 0
+    var pdfFields: PDFRunningFields? = nil
     var headerWrites: [Int] = []
     var footerWrites: [Int] = []
     var globalBoxes: RunningBoxContents? = nil
@@ -573,8 +574,32 @@ extension EngineJob {
         }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
+        func linkFields() throws -> PDFRunningFields? {
+            // Without hyperref's extra vbox a graphics driver can
+            // introduce a picture at the same depth as the text lines.
+            guard engineProfile == .pdfTeX, nativeCustomStandardOutput == nil,
+                  usesHPDFTeXPackage || !inputBudget.loadedTeXSources.contains("pdftex.def"),
+                  head.width == width, footer.width == width,
+                  try hasKernelMeaning(controlToken("hb@xt@"), named: "hb@xt@") else { return nil }
+            // The kernel and color.sty both nest the measured hbox in
+            // color@hbox. A different wrapper can change the link depth.
+            for (name, body) in [("color@hbox", #"\hbox\bgroup\color@begingroup"#),
+                                 ("color@endbox", #"\color@endgroup\egroup"#)] {
+                let token = controlToken(name)
+                // In the compact format the stock pair is implicit.
+                if let meaning = getMeaning(token),
+                   standardOutputMacroSymbols(meaning) != (try Self.standardOutputFontSymbols(body)) {
+                    return nil
+                }
+            }
+            // vfil stretches but cannot shrink. An overfull head keeps
+            // its natural baseline below the nominal bottom of the vbox.
+            return PDFRunningFields(width: width, headHeight: head.height, headDepth: head.depth,
+                headOffset: max(0, head.height - header.height), footHeight: footer.height, footDepth: footer.depth)
+        }
         return RunningPageMaterial(fontPickup: pickup, fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
+            pdfFields: try linkFields(),
             headerWrites: headerWrites, footerWrites: footerWrites, globalBoxes: globalBoxes,
             spacingUpdates: spacingUpdates, fontUpdates: packing.fontUpdates)
     }

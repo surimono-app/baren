@@ -109,9 +109,10 @@ extension PDFLinkAnnotation.Appearance {
 // Paragraph lines bind their own continuation rectangles. Reject
 // endpoints in separate nested boxes to keep their hit areas distinct.
 final class PDFLinkBox: Sendable, Equatable {
-    let isLineNumber: Bool
+    enum Role { case ordinary, lineNumber, header, footer }
+    let role: Role
 
-    init(isLineNumber: Bool = false) { self.isLineNumber = isLineNumber }
+    init(_ role: Role = .ordinary) { self.role = role }
 
     static func == (lhs: PDFLinkBox, rhs: PDFLinkBox) -> Bool { lhs === rhs }
 }
@@ -213,10 +214,60 @@ final class PackedPDFLink: Sendable, Equatable {
     init(_ boundary: PDFLinkBoundary) { self.boundary = boundary }
 }
 
+// Only the live, single-column LaTeX page program packs these two
+// actual horizontal lists at the same hlist depth as the body lines.
+struct PDFRunningFields: Sendable {
+    let width: Int64
+    let headHeight: Int64
+    let headDepth: Int64
+    let headOffset: Int64
+    let footHeight: Int64
+    let footDepth: Int64
+}
+
+extension BarenPage {
+    // Never search past a float, write carrier, rule, or other page ink.
+    // A page edge must be the exact start/end of a continued line.
+    func edgeLink(incoming: Bool, role: PDFLinkBox.Role) -> PDFLinkContinuation? {
+        guard let step = incoming ? paintOrder?.first : paintOrder?.last,
+              step.kind == "rule", rules.indices.contains(step.index),
+              let node = rules[step.index].pdfLink?.boundary,
+              (node.start != nil) == incoming, node.box?.role == role else { return nil }
+        return node.continuation
+    }
+
+    mutating func appendRunningField(_ field: BarenPage, x: Int64, y: Int64, ink: RGBComponents?,
+                                     fields: PDFRunningFields?, header: Bool, link: PDFLinkContinuation?) {
+        let owner = PDFLinkBox(header ? .header : .footer)
+        func edge(_ opening: Bool, on page: inout BarenPage) {
+            guard let fields, let link else { return }
+            let height = header ? fields.headHeight : fields.footHeight
+            let depth = header ? fields.headDepth : fields.footDepth
+            guard fields.width > 0, height + depth > 0 else { return }
+            let node = PDFLinkBoundary(start: opening ? link.action : nil, source: link.source,
+                box: owner, height: height, depth: depth, continuation: link)
+            page.trackPaintOrder(forAnchorsOnly: true)
+            page.paintOrder?.append(PaintStep(kind: "rule", index: page.rules.count))
+            let baseline = y + (header ? fields.headOffset : 0)
+            page.rules.append(PageRule(xSP: x + (opening ? 0 : fields.width), ySP: baseline,
+                widthSP: 0, heightSP: 0, pdfLink: PackedPDFLink(node)))
+        }
+        edge(true, on: &self)
+        if let ink { appendColor(.pushRGB(ink)) }
+        appendContents(of: field, x: x, y: y)
+        if ink != nil { appendColor(.pop) }
+        edge(false, on: &self)
+    }
+}
+
 struct PDFLinkShipout {
     private var pending: (start: PDFLinkBoundary.Start, x: Int64, y: Int64, height: Int64, depth: Int64, box: PDFLinkBox?, point: SourcePoint)?
     private(set) var continuation: PDFLinkContinuation?
     private var result: [PDFLinkAnnotation] = []
+
+    init(continuation: PDFLinkContinuation? = nil) {
+        self.continuation = continuation
+    }
 
     mutating func consume(_ node: PDFLinkBoundary, atX x: Int64, y: Int64, margin: Int64) throws {
         guard let height = node.height, let depth = node.depth else {
@@ -240,7 +291,7 @@ struct PDFLinkShipout {
         let left = open.x - margin, right = x + margin, top = y - height - margin, bottom = y + depth + margin
         let degenerate = left == right || top == bottom
         guard left <= right, top <= bottom, result.count < 65_535,
-              !degenerate || (node.box?.isLineNumber == true && node.continuation != nil && margin == 0) else {
+              !degenerate || (node.box?.role == .lineNumber && node.continuation != nil && margin == 0) else {
             throw EngineDiagnostic(point: node.source, reason: "Invalid PDF link rectangle or too many links")
         }
         result.append(PDFLinkAnnotation(target: open.start.target, uri: open.start.uri, leftSP: left, topSP: top, rightSP: right,
@@ -250,10 +301,8 @@ struct PDFLinkShipout {
         continuation = node.continuation
     }
 
-    func finish() throws -> [PDFLinkAnnotation]? {
-        // A running link can also cover the next page's header boxes.
-        // The intervening shipout structure is not available here.
-        if let open = continuation {
+    func finish(continuing outgoing: PDFLinkContinuation? = nil) throws -> [PDFLinkAnnotation]? {
+        if let open = continuation ?? outgoing, continuation !== outgoing {
             throw EngineDiagnostic(point: open.source, reason: "PDF link across physical pages is unsupported")
         }
         if let open = pending {

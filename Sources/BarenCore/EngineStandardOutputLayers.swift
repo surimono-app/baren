@@ -7,7 +7,20 @@ struct StandardShipoutLayers {
     var lastPage: BarenPage?
     var legacyPrefix: BarenPage?
 
-    func compose(on page: inout BarenPage) {
+    // Even an unpainted picture layer may contain an hbox at the
+    // surrounding body's link depth.
+    var hasBackgroundPicture = false
+    var hasForegroundPicture = false
+
+    func compose(on page: inout BarenPage) throws {
+        if let link = page.edgeLink(incoming: true, role: .header),
+           hasBackgroundPicture || legacyPrefix != nil || background != nil {
+            throw EngineDiagnostic(point: link.source, reason: "Unsupported background in a PDF link continuation")
+        }
+        if let link = page.edgeLink(incoming: false, role: .footer),
+           hasForegroundPicture || foreground != nil || lastPage != nil {
+            throw EngineDiagnostic(point: link.source, reason: "Unsupported foreground in a PDF link continuation")
+        }
         // The original box already contains the legacy prefix by the time
         // the kernel wraps it in its own background and foreground.
         for case let background? in [legacyPrefix, background] {
@@ -117,6 +130,10 @@ extension EngineJob {
                 while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
             }
             return captured
+        }
+        if let pageIndex, engineProfile == .pdfTeX {
+            if background { shipoutLayers[pageIndex, default: StandardShipoutLayers()].hasBackgroundPicture = true }
+            else { shipoutLayers[pageIndex, default: StandardShipoutLayers()].hasForegroundPicture = true }
         }
         if name == "shipout/lastpage" {
             return try registerShipoutLayer(page, at: \.lastPage, pageIndex: pageIndex)
