@@ -652,8 +652,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 55435,
-      "sha256": "2f130e18a8dbb60c9731a1f5875f3ae9dd0d4e598b18aef9f92a96c9024647a7",
+      "bytes": 55677,
+      "sha256": "6e985bfa5376aab5978191d8ba58b4d97c00dbb3071b4bcb00ab125c667dbb05",
       "mode": "100644"
     },
     {
@@ -1594,8 +1594,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentHooks.swift",
-      "bytes": 14399,
-      "sha256": "1849ba542081ba6fc576e3650e37df7346c84206395cadf67bf8eaa7e37edb22",
+      "bytes": 16293,
+      "sha256": "c1b2dd31cb2322296760d0a605047e851e653ebffd97dd35d7ee947aac756d5a",
       "mode": "100644"
     },
     {
@@ -1624,8 +1624,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 115640,
-      "sha256": "1dd6be841a9f2a8712fd4e9db2bf875a43b5c8699833c4e26b378d23d4f8c30f",
+      "bytes": 115680,
+      "sha256": "b2d27e4486c7ddf1675e01ffa8a8f5b713ac7ef860cd647136221d739d744ed9",
       "mode": "100644"
     },
     {
@@ -7804,8 +7804,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NextHookTests.swift",
-      "bytes": 2690,
-      "sha256": "7104a82c85cbf2d100985a93c2435000e242f562a73d320e2c48a0be8748ec45",
+      "bytes": 5019,
+      "sha256": "7c6194be928ab51985916f75f6049c6c9dbd1bab9122195fbe833bfd073b3a75",
       "mode": "100644"
     },
     {

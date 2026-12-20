@@ -72,7 +72,10 @@ extension EngineJob {
 
     private func registerHookCode(_ hook: String, label: String?, tokens: [TeXToken], usesArguments: Bool) throws {
         switch hookRegistry.register(hook, tokens: tokens, label: label, usesArguments: usesArguments) {
-        case .stored: break
+        case .stored:
+            if document && !beginningDocument && hook == "cmd/item/before" {
+                try installItemBeforeHook()
+            }
         case .runNow: try push(tokens)
         case .cannotSupplyArguments: throw fail("LaTeX Error: Hook '" + hook + "' cannot supply arguments")
         }
@@ -99,6 +102,34 @@ extension EngineJob {
             try validateBody(code, parameters: count)
         }
         hookRegistry.addNext(hook, tokens: code, usesArguments: usesArguments)
+        if document && !beginningDocument && hook == "cmd/item/before" {
+            try installItemBeforeHook()
+        }
+    }
+
+    // LaTeX defers preamble command patches until the packages have
+    // finished replacing commands. Patch the current meaning exactly
+    // once; an earlier saved copy (e.g. hyperref's H@item) stays intact.
+    func installItemBeforeHook() throws {
+        let hook = "cmd/item/before"
+        guard let pending = hookRegistry[hook], pending.declaredReversed == nil,
+              pending.phase != .completed, pending.hasContributions || !pending.nextContributions.isEmpty else { return }
+        let item = controlToken("item")
+        guard state.globalDefinitions == 0, case .macro(var definition)? = getMeaning(item),
+              definition.prefix.isEmpty, definition.delimiters.isEmpty, definition.optionalFirst == nil,
+              definition.documentArguments == nil, !definition.isOuter else {
+            throw fail("The cmd/item/before hook requires an ordinary parameterless item command")
+        }
+        let contributions = pending.contributions(labels: pending.names, reversed: false) + pending.nextContributions
+        guard !contributions.contains(where: { $0.usesArguments }) else {
+            throw fail("LaTeX Error: Hook 'cmd/item/before' has no arguments")
+        }
+        let invocation = [controlToken("UseHookWithArguments")] + braceKeyArgument(symbolList(hook, point))
+            + braceKeyArgument(symbolList("0", point))
+        try definition.editBody(in: self) { $0.insert(contentsOf: invocation, at: 0) }
+        try definition.validateDefinition(in: self)
+        assign(item.symbol, .macro(definition), global: true)
+        hookRegistry.declare(hook, reversed: false, argumentCount: 0)
     }
 
     func clearNextNamedHook() throws {

@@ -1512,6 +1512,7 @@ extension EngineJob {
                 assign(.control("@filelist"), .alias(.control("relax")), global: true)
                 assign(.control("@addtofilelist"), getMeaning(controlToken("@gobble")) ?? .undefined, global: true)
             }
+            try installItemBeforeHook()
             beginningDocument = false
             try useNamedHookOnce("begindocument/end")
         case "baren@normalfontsize":
