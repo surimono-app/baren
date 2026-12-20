@@ -259,6 +259,57 @@ final class HostInputsTests: XCTestCase {
         XCTAssertNil(try shared.decodingEntry(after: hint))
     }
 
+    func testDiscardedProfileDoesNotLookLikeASecondStream() throws {
+        // The first attempt stops at the font before reaching the octet.
+        // A real input stream or assignment in that attempt must still win.
+        for (setup, mayDecode) in [("", true), (#"{\openin1=main.tex \closein1}"#, false),
+                                   (#"{\catcode233=12 }"#, false)] {
+            let text = "%é\n" + #"""
+            \documentclass{baren}\begin{document}
+            \#(setup)\font\x=cmr10 \x X\typeout{Café}Lake
+            \end{document}
+            """#
+            let raw = Data(text.unicodeScalars.map { UInt8($0.value) })
+            var visits: [String] = []
+            let host = try HostInputs(entry: "main.tex", source: TeXInputFile(data: raw), decodedEntry: text,
+                                      dependencyLimit: 1, probeLimit: 32) { name, _ in
+                visits.append(name)
+                return name == "part" ? (Data([65]), false) : nil
+            }
+            func compile(_ input: HostInputs, fonts: BarenFontProfile) throws -> CompilationOutput {
+                try Baren.compileProject(entry: "main.tex", project: .host(input), maxPasses: 5, fontProfile: fonts).output
+            }
+            XCTAssertNotNil(try ProjectInputs.host(host).readIfPresent("part"))
+            XCTAssertNil(try ProjectInputs.host(host).readIfPresent("absent"))
+            do {
+                _ = try compile(host, fonts: .bundled)
+                return XCTFail("The first profile cannot load the requested font")
+            } catch let d as EngineDiagnostic {
+                XCTAssertEqual(d.requirement, .stockTextFont)
+                host.discardFailedProfile()
+            }
+            let project = ProjectInputs.host(host)
+            XCTAssertNotNil(try project.readIfPresent("part"))
+            XCTAssertNil(try project.readIfPresent("absent"))
+            XCTAssertEqual(visits.filter { $0 == "part" || $0 == "absent" }, ["part", "absent"])
+            do {
+                _ = try compile(host, fonts: .computerModern)
+                XCTFail("The font switch must still read the original octets first")
+            } catch let d as EngineDiagnostic {
+                XCTAssertTrue(d.reason.contains("0xE9"))
+                let decoded = try host.decodingEntry(after: d)
+                XCTAssertEqual(decoded != nil, mayDecode, setup)
+                if let decoded {
+                    let actual = try compile(decoded, fonts: .computerModern)
+                    let reference = try Baren.compileProject(entry: "main.tex", files: ["main.tex": text],
+                                                             fontProfile: .computerModern)
+                    XCTAssertEqual(try Baren.json(actual.document), try Baren.json(reference.document))
+                    XCTAssertEqual(actual.document.messages, ["Café"])
+                }
+            }
+        }
+    }
+
     func testWesternRetryIsUnavailableInJapaneseProfiles() throws {
         let raw = Data(#"\documentclass{baren}\begin{document}X\iffalse "#.utf8) +
             Data([0x82, 0xA0]) + Data(#"\fi\end{document}"#.utf8)
