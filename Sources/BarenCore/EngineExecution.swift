@@ -1641,7 +1641,11 @@ extension EngineJob {
             state[keyPath: key] = value
             if global { for i in saved.indices { saved[i][keyPath: key] = value } }
         case "pdfstartlink", "pdfendlink":
-            guard engineProfile == .pdfTeX else { throw fail("PDF links require direct PDF output", at: t.point) }
+            guard engineProfile == .pdfTeX else {
+                var diagnostic = fail("PDF links require direct PDF output", at: t.point)
+                diagnostic.requirement = .directPDFNavigation
+                throw diagnostic
+            }
             emit(.pdfLink(try scanPDFLink(start: name == "pdfstartlink", at: t.point)))
         case "pdfdest" where engineProfile == .pdfTeX:
             let id = try scanPDFDestination(at: t.point)
@@ -1784,7 +1788,11 @@ extension EngineJob {
             if state.dimensions[name] != nil { try setDimension(name,scanDimension(),global:global) }
             else {
                 var diagnostic = fail("Unsupported control sequence " + symbol.notation)
-                if name == "pdfximage" { diagnostic.requirement = .directPDFImage }
+                switch name {
+                case "pdfximage": diagnostic.requirement = .directPDFImage
+                case "pdfdest", "pdfoutline": diagnostic.requirement = .directPDFNavigation
+                default: break
+                }
                 throw diagnostic
             }
         }

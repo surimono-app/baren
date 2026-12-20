@@ -1059,7 +1059,9 @@ final class EngineJob {
     func run(_ entry: String, resumingPreamble: Bool = false) throws -> EngineResult {
         do { return try runDocument(entry, resumingPreamble: resumingPreamble) }
         catch let error as EngineDiagnostic where error.inputStack.isEmpty {
-            throw fail(error.reason, at: error.point)
+            var diagnostic = fail(error.reason, at: error.point)
+            diagnostic.requirement = error.requirement
+            throw diagnostic
         }
     }
 
