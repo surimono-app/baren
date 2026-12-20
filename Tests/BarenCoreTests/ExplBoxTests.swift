@@ -22,6 +22,31 @@ final class ExplBoxTests: XCTestCase {
         XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
     }
 
+    func testRaisingABoxEvaluatesTheDimensionAndPreservesItsContents() throws {
+        for (amount, expected) in [
+            ("1pt+2pt*3", "SIZE=1021272/589824/0"),
+            ("-2pt", "SIZE=1021272/447828/327680"),
+            (#"\dim_eval:n{1pt+5sp}"#, "SIZE=1021272/447828/131067")
+        ] {
+            let page = try compile(#"""
+            \setbox0=\hbox{A\box_move_up:nn{\#(amount)}{\hbox:n{\vrule width1pt height2pt depth3pt}}B}
+            """#)
+            XCTAssertTrue(page.messages.contains(expected), String(describing: page.messages))
+            XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "AB")
+            XCTAssertEqual(page.pages.flatMap(\.rules).count, 1)
+        }
+    }
+
+    func testRaisedCopyKeepsTheSourceRegisterAndChangesOnlyOneBaseline() throws {
+        let page = try compile(#"""
+        \hbox_set:Nn\l_tmpa_box{X}
+        \setbox0=\hbox{\box_move_up:nn{2pt}{\box_use:N\l_tmpa_box}\box_use:N\l_tmpa_box}
+        """#)
+        let runs = page.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "XX")
+        XCTAssertEqual(try XCTUnwrap(runs.first).ySP + 2 * 65_536, try XCTUnwrap(runs.last).ySP)
+    }
+
     func testUnpackingAVoidBoxStartsAParagraph() throws {
         let page = try compile(#"""
         \parindent=17pt

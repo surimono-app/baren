@@ -652,8 +652,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 55117,
-      "sha256": "69fcfdaf6a89321ea88cb43257e0b2224bcb4e82de64110c7d5c2f17ace93348",
+      "bytes": 55156,
+      "sha256": "8f39f8830d6b05fb4c5565b76e4f07af1988febb311bb60d41d4c0234618e3c4",
       "mode": "100644"
     },
     {
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 40024,
-      "sha256": "fcb4fb93c8ecefd4b4d5d2af8bdf9b0bf3ea951a34a04a392a002ecd66bc6aba",
+      "bytes": 40074,
+      "sha256": "d51db147c56e8e0914bcd9115e16444e1003309a33d1bea38b2875e5a4862289",
       "mode": "100644"
     },
     {
@@ -1648,8 +1648,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplBoxes.swift",
-      "bytes": 4761,
-      "sha256": "f5a63356402d5b143a98b2e70a9e1b4ca9c42da791112d303144e185f76c44cb",
+      "bytes": 5036,
+      "sha256": "07d798b49b76d49c49224a7ae3cfa556d1e6f9ae9cac15eba79f71427f038b23",
       "mode": "100644"
     },
     {
@@ -6550,8 +6550,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplBoxTests.swift",
-      "bytes": 8555,
-      "sha256": "b51ab012d91fc64190b0ce93bc6158a567daa1215766d5127484cfd1c729534f",
+      "bytes": 9738,
+      "sha256": "064d523d23ee64f4cd1b2c4a9e55c910457d7ff2cdb81798e21393041a41f8e1",
       "mode": "100644"
     },
     {
