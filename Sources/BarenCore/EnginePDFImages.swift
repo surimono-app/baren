@@ -203,6 +203,11 @@ extension EngineJob {
                 }
                 pdfImages.written.fonts.insert(font)
             }
+            if let incoming = page.edgeLink(incoming: true, role: .header),
+               let coverage = shipoutLayers[pdfImages.written.pages]?.backgroundCoverage,
+               case .point = coverage {
+                pdfResources.includeLink(coverage.pointStart(for: incoming, box: PDFLinkBox(.picture)))
+            }
             for rule in page.rules {
                 if let link = rule.pdfLink { pdfResources.includeLink(link.boundary) }
                 guard let marker = rule.pgf else { continue }

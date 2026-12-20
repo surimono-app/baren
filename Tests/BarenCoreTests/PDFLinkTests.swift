@@ -257,6 +257,63 @@ final class PDFLinkTests: XCTestCase {
         }
     }
 
+    func testNonpaintingPictureLayerContributesItsOwnContinuationRectangle() throws {
+        let doc = try crossing(#"\AddToHook{shipout/background}{\relax}"#)
+        let last = try XCTUnwrap(doc.pages.last)
+        let links = try XCTUnwrap(last.pdfLinks)
+        XCTAssertEqual(links.count, 4)
+        let point = try XCTUnwrap(links.first)
+        let origin = PageCoordinateOrigin.physicalOneInchSP - PageCoordinateOrigin.texOneInchSP
+        XCTAssertEqual(point.target, "Hfootnote.1")
+        XCTAssertEqual(point.leftSP, origin - 65_536)
+        XCTAssertEqual(point.topSP, origin - 65_536)
+        XCTAssertEqual(point.rightSP, origin + 65_536)
+        XCTAssertEqual(point.bottomSP, origin + 65_536)
+    }
+
+    func testZeroMarginPictureContinuationIsRetainedButCannotBeClicked() throws {
+        let doc = try crossing(#"\pdflinkmargin=0pt\AddToHook{shipout/background}{\relax}"#)
+        let point = try XCTUnwrap(doc.pages.last?.pdfLinks?.first)
+        XCTAssertEqual(point.zeroAreaContinuation, true)
+        XCTAssertEqual(point.leftSP, point.rightSP)
+        XCTAssertEqual(point.topSP, point.bottomSP)
+    }
+
+    func testHyperrefWrapperMovesContinuationToTheShiftedChildOfAPicture() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let driver = dist.appendingPathComponent("tex/latex/hyperref/hpdftex.def")
+        guard FileManager.default.fileExists(atPath: driver.path) else {
+            throw XCTSkip("The hyperref PDF driver is unavailable")
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func links(_ layer: String) throws -> [PDFLinkAnnotation] {
+            let source = #"""
+            \documentclass{article}\usepackage{hyperref}
+            \AddToHook{shipout/background}{\#(layer)}
+            \begin{document}
+            \makeatletter\def\ps@crossing{\def\@oddhead{H\hfil}\def\@oddfoot{F\hfil}}\pagestyle{crossing}
+            \vsize=26pt\@colht=26pt\@colroom=26pt\textheight=26pt\hsize=90pt
+            \clubpenalty=0\widowpenalty=0\pdflinkmargin=2pt\hoffset=3pt\voffset=6pt
+            \noindent\hypertarget{spot}{}X\hyperlink{spot}{A\hfil\break B\hfil\break C\hfil\break D}Y\par
+            \end{document}
+            """#
+            try source.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            let doc = try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                                              fontProfile: .computerModern, engineProfile: .pdfTeX).document
+            return try XCTUnwrap(doc.pages.last?.pdfLinks)
+        }
+        XCTAssertEqual(try links(#"\relax"#).count, 3)
+        let shifted = try links(#"\put(\hoffset-1in,\voffset-1in){}"#)
+        XCTAssertEqual(shifted.count, 4)
+        let first = try XCTUnwrap(shifted.first)
+        XCTAssertEqual(first.target, "spot")
+        let inch = PageCoordinateOrigin.physicalOneInchSP
+        XCTAssertEqual(first.leftSP, inch - PageCoordinateOrigin.texOneInchSP + 65_536)
+        XCTAssertEqual(first.topSP, inch - 2 * 65_536)
+    }
+
     func testUnmeasuredShipoutLayersCannotDisappearBetweenLinkedLines() throws {
         for layer in ["background", "foreground"] {
             let hook = "\\AddToHook{shipout/\(layer)}{\\hbox{T}}"

@@ -137,6 +137,7 @@ enum PageRotation {
         var carry: PDFLinkContinuation?
         for index in pages.indices {
             let incoming = pages[index].edgeLink(incoming: true, role: .header)
+                ?? pages[index].edgeLink(incoming: true, role: .picture)
             if let link = carry ?? incoming, carry !== incoming {
                 throw EngineDiagnostic(point: link.source, reason: "Separated PDF link continuation across physical pages")
             }

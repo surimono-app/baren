@@ -14,7 +14,7 @@ public struct PDFLinkAnnotation: Codable, Equatable, Sendable {
     public internal(set) var uri: String? = nil
     public let leftSP, topSP, rightSP, bottomSP: Int64
     public let appearance: Appearance
-    /// pdfTeX can emit a degenerate /Rect for an intervening number box.
+    /// pdfTeX can emit a degenerate /Rect for an intervening zero-sized box.
     /// Preserve it for PDF export without creating a browser hit target.
     public internal(set) var zeroAreaContinuation: Bool? = nil
 
@@ -109,7 +109,7 @@ extension PDFLinkAnnotation.Appearance {
 // Paragraph lines bind their own continuation rectangles. Reject
 // endpoints in separate nested boxes to keep their hit areas distinct.
 final class PDFLinkBox: Sendable, Equatable {
-    enum Role { case ordinary, lineNumber, header, footer }
+    enum Role { case ordinary, lineNumber, header, footer, picture }
     let role: Role
 
     init(_ role: Role = .ordinary) { self.role = role }
@@ -291,7 +291,8 @@ struct PDFLinkShipout {
         let left = open.x - margin, right = x + margin, top = y - height - margin, bottom = y + depth + margin
         let degenerate = left == right || top == bottom
         guard left <= right, top <= bottom, result.count < 65_535,
-              !degenerate || (node.box?.role == .lineNumber && node.continuation != nil && margin == 0) else {
+              !degenerate || ((node.box?.role == .lineNumber || node.box?.role == .picture)
+                              && node.continuation != nil && margin == 0) else {
             throw EngineDiagnostic(point: node.source, reason: "Invalid PDF link rectangle or too many links")
         }
         result.append(PDFLinkAnnotation(target: open.start.target, uri: open.start.uri, leftSP: left, topSP: top, rightSP: right,
