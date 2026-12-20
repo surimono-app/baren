@@ -8,6 +8,42 @@ final class CounterResetMetadataTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex":source])
     }
 
+    func testResetAndAnchorPreserveExpandedCounterNameCategories() throws {
+        // With article (no hyperref), latex and pdflatex both report four
+        // yeses on the 2024-11-01 kernel. A consumer such as
+        // cleveref compares the names in the reset list by TeX meaning.
+        let doc = try compile("X", preamble: #"""
+        \newcounter{rootz}
+        \def\childname{leaf}\newcounter{\childname}[rootz]
+        \def\expected{\@elt{leaf}}
+        \ifx\cl@rootz\expected\typeout{RESET=yes}\else\typeout{RESET=no}\fi
+        \def\expected{\theHrootz.\the\value{leaf}}
+        \ifx\theHleaf\expected\typeout{ANCHOR=yes}\else\typeout{ANCHOR=no}\fi
+        \newcounter{twig}
+        \@addtoreset{twig}{rootz}
+        \edef\other{\detokenize{bud}}\@addtoreset{\other}{rootz}
+        \def\expected{\@elt{leaf}\@elt{twig}\@elt{bud}}
+        \ifx\cl@rootz\expected\typeout{OTHER=no}\else\typeout{OTHER=yes}\fi
+        \def\@elt#1{#1,}
+        \edef\listnames{\cl@rootz}\edef\expected{leaf,twig,\other,}
+        \ifx\listnames\expected\typeout{NAMES=yes}\else\typeout{NAMES=no}\fi
+        """#)
+        XCTAssertEqual(doc.messages, ["RESET=yes", "ANCHOR=yes", "OTHER=yes", "NAMES=yes"])
+    }
+
+    func testExpandedResetAndCheckpointListsKeepLetterTokens() throws {
+        // A control sequence in either list forces the full @cons path.
+        let doc = try compile("X", preamble: #"""
+        \newcounter{rootz}\def\emptylist{}\def\cl@rootz{\emptylist}
+        \def\cl@@ckpt{\emptylist}
+        \def\childname{leaf}\newcounter{\childname}[rootz]
+        \def\expected{\@elt{leaf}}
+        \ifx\cl@rootz\expected\typeout{PARENT=yes}\else\typeout{PARENT=no}\fi
+        \ifx\cl@@ckpt\expected\typeout{CHECKPOINT=yes}\else\typeout{CHECKPOINT=no}\fi
+        """#)
+        XCTAssertEqual(doc.messages, ["PARENT=yes", "CHECKPOINT=yes"])
+    }
+
     func testInternalResetMayNameAnUnallocatedParentAndIsGlobal() throws {
         let doc = try compile(#"\setcounter{x}{3}\stepcounter{x}X"#, preamble: #"""
         \newcounter{x}{\@addtoreset{x}{z}}

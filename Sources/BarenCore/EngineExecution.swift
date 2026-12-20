@@ -1727,7 +1727,7 @@ extension EngineJob {
         case "pagenumbering": try selectPageNumberFormat()
         case "setcounter", "addtocounter": try changeCounter(add: name == "addtocounter")
         case "newcounter", "@definecounter": try newCounter(publicCommand: name == "newcounter")
-        case "@addtoreset": try linkCounter(textArg(),parent:textArg())
+        case "@addtoreset": try addToReset()
         case "[": try scanMath(at: t.point, delimiter: .bracket)
         case "(": try scanMath(at: t.point, delimiter: .parenthesis)
         case ")": throw fail("Unexpected end of inline math")

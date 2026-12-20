@@ -32,10 +32,27 @@ extension EngineJob {
             + [TeXToken(symbol: .character("}",2), point: point)]
     }
 
-    func appendReset(_ child: String, to parent: String) throws {
+    // Register lookup needs text, but the argument in \cl@ and \theH
+    // participates in \ifx. Converting it back from text would turn letters
+    // into category-12 characters. Expand the argument only once.
+    private struct CounterName {
+        let text: String
+        let argument: [TeXToken]
+    }
+
+    private func readCounterName() throws -> CounterName {
+        let tokens = try expandList(argument())
+        var text = ""
+        try scanExpandedText(tokens) { character, _ in text += character }
+        let open = TeXToken(symbol: .character("{", 1), point: point)
+        let close = TeXToken(symbol: .character("}", 2), point: point)
+        return CounterName(text: text, argument: [open] + tokens + [close])
+    }
+
+    private func appendReset(_ child: CounterName, to parent: String) throws {
         let name = "cl@" + parent
         let list = controlToken(name)
-        let item = [controlToken("@elt")] + counterArgument(child)
+        let item = [controlToken("@elt")] + child.argument
         if afterAssignmentToken == nil, assignmentPrefixes.isEmpty, saved.count < 512,
            // Only the original zero-valued parameter permits this shortcut.
            state.globalDefinitions == 0, isOriginalPrimitive(controlToken("globaldefs")),
@@ -43,7 +60,8 @@ extension EngineJob {
            case .macro(let macro)? = getMeaning(list),
            !macro.isProtected, !macro.isOuter, macro.prefix.isEmpty, macro.delimiters.isEmpty,
            macro.optionalFirst == nil, macro.documentArguments == nil,
-           macro.body.count + item.count <= 250_000, isLiteralResetList(macro.body) {
+           macro.body.count + item.count <= 250_000,
+           isLiteralResetList(TeXMacroBody(item)), isLiteralResetList(macro.body) {
             // The common checkpoint list contains only literal @elt{name}
             // entries. Local let/xdef cannot have expansion side effects, so
             // avoid rescanning every old entry as TeX input on each newcount.
@@ -62,7 +80,7 @@ extension EngineJob {
         // the caller continues with the counter's anchor definition.
         let program = [controlToken("begingroup"), controlToken("let"), controlToken("@elt"),
                        controlToken("relax"), controlToken("xdef"), list, opening,
-                       list, controlToken("@elt")] + counterArgument(child)
+                       list, controlToken("@elt")] + child.argument
             + [closing, controlToken("endgroup")]
         try scanArgument(program) {
             while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
@@ -89,7 +107,12 @@ extension EngineJob {
         return true
     }
 
-    func linkCounter(_ child: String, parent: String) throws {
+    func addToReset() throws {
+        try linkCounter(readCounterName(), parent: textArg())
+    }
+
+    private func linkCounter(_ counter: CounterName, parent: String) throws {
+        let child = counter.text
         guard child != parent, !descendants(of:child).contains(parent) else {
             throw fail("Cycle in counter reset lists")
         }
@@ -97,10 +120,10 @@ extension EngineJob {
         // been allocated. Only \newcounter's optional parent must exist.
         let affectsPage = parent == "page" || descendants(of: "page").contains(parent)
         if affectsPage { try synchronizePageChildren() }
-        try appendReset(child, to:parent)
+        try appendReset(counter, to:parent)
         counterChildren[parent, default: []].insert(child)
         if affectsPage { refreshPageCounterChildren() }
-        let argument = counterArgument(child)
+        let argument = counter.argument
         let parentAnchor = controlToken("theH" + parent)
         // The \csname inside the original xdef creates a local \relax
         // meaning even though \noexpand preserves its name in the child.
@@ -134,7 +157,8 @@ extension EngineJob {
     }
 
     func newCounter(publicCommand: Bool) throws {
-        let name = try textArg()
+        let counter = try readCounterName()
+        let name = counter.text
         let target = TeXSymbol.control("c@" + name)
         guard !publicCommand || availableForDefinition(target) else { throw fail("LaTeX counter already defined: " + name) }
         let affectsPage = name == "page" || descendants(of: "page").contains(name)
@@ -148,8 +172,8 @@ extension EngineJob {
         counterChildren[name] = []
         if affectsPage { refreshPageCounterChildren() }
         setTokenMacro("p@" + name, [], global:true)
-        try appendReset(name, to:"@ckpt")
-        let argument = counterArgument(name)
+        try appendReset(counter, to:"@ckpt")
+        let argument = counter.argument
         setTokenMacro("theH" + name,[controlToken("the"),controlToken("value")] + argument,global:true)
         if availableForDefinition(.control("the" + name)) {
             setTokenMacro("the" + name, [controlToken("@arabic"),controlToken("c@" + name)], global:true)
@@ -157,7 +181,7 @@ extension EngineJob {
         if publicCommand, let parent = try option() {
             let parentName = try textValue(parent)
             _ = try counterToken(parentName)
-            try linkCounter(name,parent:parentName)
+            try linkCounter(counter, parent: parentName)
         }
     }
 
