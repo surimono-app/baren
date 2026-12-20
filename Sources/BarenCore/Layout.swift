@@ -853,6 +853,9 @@ struct ParagraphLayout {
             }
         }
         guard try shouldDispatch(event) else { return }
+        if packedParagraph?.recordingAlignment == true {
+            packedParagraph?.recordAlignmentSpacing(event)
+        }
         defer {
             switch event {
             case .inlineMath, .endTabular, .endDisplayAlignment:
@@ -1582,10 +1585,14 @@ struct ParagraphLayout {
             guard displayAlignmentIndent != nil else { throw EngineDiagnostic(point: point, reason: "Missing prepared display alignment") }
             displayAlignmentIndent = indent
             try insertVerticalPenalty(penalties.beforeDisplay)
+            packedParagraph?.displaySpacing(penalties.beforeDisplay, skips.above)
+            packedParagraph?.recordingAlignment = true
             if let above = skips.above { try insertVerticalGlue(above) }
         case let .endDisplayAlignment(skips, point):
             guard displayAlignmentIndent != nil else { throw EngineDiagnostic(point: point, reason: "Missing display alignment") }
             displayAlignmentIndent = nil
+            packedParagraph?.recordingAlignment = false
+            packedParagraph?.displaySpacing(penalties.afterDisplay, skips.below)
             try finishDisplaySpacing(skips.below)
             horizontalMode = true
             resumesAfterDisplay = true
