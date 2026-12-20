@@ -134,24 +134,51 @@ final class PDFLinkTests: XCTestCase {
         XCTAssertThrowsError(try document.classicDVI())
     }
 
-    func testALinkStartingAfterGlueAllowsTheFirstWordToHyphenate() throws {
+    private func checkHyphenatedLink(_ text: String, width: Int, spelling: String, rectangles: [[Int64]],
+                                      file: StaticString = #filePath, line: UInt = #line) throws {
         let setup = #"""
-        \hyphenation{re-mark-able}
-        \hsize=41pt\lefthyphenmin=2\righthyphenmin=3
+        \hyphenation{re-mark-able ef-fi-cient flow-er}
+        \hsize=\#(width)pt\lefthyphenmin=2\righthyphenmin=3
         \pretolerance=-1\tolerance=10000\rightskip=0pt plus 45pt
         """#
-        let doc = try compile(setup + target + #"\noindent X "# + start + "remarkable essay" + end + #"Y\par"#)
+        let doc = try compile(setup + target + #"\noindent "# + text + #"\par"#)
         let page = try XCTUnwrap(doc.pages.first)
-        XCTAssertEqual(page.runs.map(\.text).joined(), "Xre-markableessayY")
+        XCTAssertEqual(page.runs.map(\.text).joined(), spelling, file: file, line: line)
         let links = try XCTUnwrap(page.pdfLinks)
-        XCTAssertEqual(links.map(\.target), Array(repeating: "Hfootnote.1", count: 3))
+        XCTAssertEqual(links.map(\.target), Array(repeating: "Hfootnote.1", count: rectangles.count),
+                       file: file, line: line)
         // pdfLaTeX /Rect with 10 pt Computer Modern, in thousandths of a bp.
         let sheet = page.mediaHeightSP ?? page.heightSP
         XCTAssertEqual(links.map { link in
             [PageCoordinateOrigin.texPosition(link.leftSP), sheet - PageCoordinateOrigin.texPosition(link.bottomSP),
              PageCoordinateOrigin.texPosition(link.rightSP), sheet - PageCoordinateOrigin.texPosition(link.topSP)]
                 .map { ($0 * 100_000 + 3_289_088) / 6_578_176 }
-        }, [[145218, 707125, 174615, 713933], [133768, 695170, 174615, 702088], [133768, 681278, 156018, 690023]])
+        }, rectangles, file: file, line: line)
+    }
+
+    func testALinkStartingAfterGlueAllowsTheFirstWordToHyphenate() throws {
+        try checkHyphenatedLink("X " + start + "remarkable essay" + end + "Y", width: 41,
+                                spelling: "Xre-markableessayY", rectangles: [
+            [145218, 707125, 174615, 713933], [133768, 695170, 174615, 702088], [133768, 681278, 156018, 690023]
+        ])
+    }
+
+    func testALinkCoveringJustTheHyphenatedWordEndsBeforeFollowingGlue() throws {
+        try checkHyphenatedLink("X " + start + "remarkable" + end + "{} essay Y", width: 52,
+                                spelling: "Xremark-ableessayY", rectangles: [
+            [144808, 707125, 185574, 714044], [133768, 693233, 151480, 702088]
+        ])
+    }
+
+    func testALinkEndsAfterTheLigatureOrDifferentFontSuffix() throws {
+        try checkHyphenatedLink("A " + start + "efficient" + end + "{} flower next sample.", width: 27,
+                                spelling: "Aeffi-cientflowernextsam-ple.", rectangles: [
+            [144563, 707125, 160667, 714044], [133768, 695170, 154524, 701824]
+        ])
+        try checkHyphenatedLink("X " + start + #"remarkable{\bfseries.}"# + end + "{} essay Y", width: 41,
+                                spelling: "Xremark-able.essayY", rectangles: [
+            [133768, 695170, 174615, 702088], [133768, 683215, 154662, 690133]
+        ])
     }
 
     func testLinkBoundariesPreserveExpansionAndLineEdgeProtrusion() throws {

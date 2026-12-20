@@ -41,6 +41,23 @@ final class ParagraphHyphenatorTests: XCTestCase {
         XCTAssertEqual(split.first?.fragments.prefix(2).compactMap(\.mark).count, 2)
     }
 
+    func testTrailingLinkBoundariesStayOutsideALigatureAndItsDiscretionary() throws {
+        let faces = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
+        var hyphenator = ParagraphHyphenator()
+        hyphenator.merge(["efficient": [2, 4]], language: 0)
+        let boundary = PDFLinkBoundary(start: nil, source: point)
+        let marker = Fragment(mark: .pdfLink(boundary), text: "", source: point, link: nil, size: size, width: 0)
+        var linked = word("eff")
+        linked.fragments += [fragment("icient"), marker, marker]
+        var only = word("")
+        only.fragments = [marker]
+        let split = try hyphenator.splitting([linked, only], pass: .exceptionsOnly,
+                                              parameters: ParagraphParameters(), textFaces: faces)
+        XCTAssertEqual(spellings(split), ["ef", "fi", "cient", ""])
+        XCTAssertEqual(split.map { $0.fragments.compactMap(\.mark).count }, [0, 0, 2, 1])
+        XCTAssertEqual(split.dropLast().last?.fragments.suffix(2).compactMap(\.mark).count, 2)
+    }
+
     func testExceptionsOverridePatternsEvenWhenTheReplacementListIsEmpty() throws {
         let faces = try LayoutTextMetrics(regular: EngineJob.fixedFontMetrics.get())
         let name = "internationalization"
