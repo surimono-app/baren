@@ -303,8 +303,9 @@ enum TeXSymbol: Equatable, Hashable, Sendable {
 }
 
 struct TeXToken: Sendable {
-    var symbol: TeXSymbol
-    var point: SourcePoint
+    var symbol: TeXSymbol {
+        didSet { commandID = TeXDefinitions.commandID(symbol) }
+    }
     var protected = false
     var frozenRelax = false
     // Storage removes the expansion effect. It does not certify an operand
@@ -335,9 +336,25 @@ struct TeXToken: Sendable {
     // The template's private end marker closes the alignment entry itself,
     // never an extra group left open by the entry's text.
     var alignmentEnd = false
+    // Keep this index beside the flags. The source spelling and symbol
+    // remain authoritative when the token is inspected or transformed.
+    private(set) var commandID: UInt16
     // Nonzero only after a primitive alignment reads this token. Unreading
     // that token must undo its explicit-brace contribution in the same entry.
     var alignmentRead: UInt32 = 0
+    var point: SourcePoint
+
+    init(symbol: TeXSymbol, point: SourcePoint, protected: Bool = false, frozenRelax: Bool = false,
+         spelling: Spelling = .single, alignmentEnd: Bool = false, alignmentRead: UInt32 = 0) {
+        self.symbol = symbol
+        self.point = point
+        self.protected = protected
+        self.frozenRelax = frozenRelax
+        self.spelling = spelling
+        self.alignmentEnd = alignmentEnd
+        self.alignmentRead = alignmentRead
+        self.commandID = TeXDefinitions.commandID(symbol)
+    }
 
     // Expanded lists copy character tokens verbatim. Unlike a control name
     // this also permits non-ASCII spelling and e.g. a subscript token whose

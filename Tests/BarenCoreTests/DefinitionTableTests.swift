@@ -154,6 +154,67 @@ final class DefinitionTableTests: XCTestCase {
         XCTAssertNil(saved[.active("!")])
     }
 
+    func testIndexedCommandsFollowTheMeaningInEachScope() throws {
+        let point = SourcePoint(file: "use.tex", line: 15, column: 42)
+        let token = TeXToken(symbol: .control("def"), point: point)
+        XCTAssertNotEqual(token.commandID, 0)
+        var live = TeXDefinitions()
+        XCTAssertNil(live.lookup(token, skipped: false))
+        live[token.symbol] = .alias(.control("relax"))
+        let outer = live
+        live[token.symbol] = .undefined
+        guard case .undefined? = live.lookup(token, skipped: false),
+              case .alias(.control("relax"))? = outer.lookup(token, skipped: false) else {
+            return XCTFail("Rebinding changed the wrong table")
+        }
+        live.fillMissing(from: outer)
+        guard case .undefined? = live.lookup(token, skipped: false) else {
+            return XCTFail("Merged over an explicit undefined binding")
+        }
+        live.removeValue(forKey: token.symbol)
+        XCTAssertNil(live.lookup(token, skipped: true))
+        live.fillMissing(from: outer)
+        guard case .alias(.control("relax"))? = live.lookup(token, skipped: false) else {
+            return XCTFail("Lost a default binding")
+        }
+        live[token.symbol] = nil
+        XCTAssertNil(live.lookup(token, skipped: false))
+        XCTAssertTrue(Array(live.entries).isEmpty)
+        let probe = MathPickupProbe(depth: 0, conditions: 0)
+        live.pickupProbe = probe
+        _ = live.lookup(token, skipped: true)
+        XCTAssertEqual(probe.controls, [token.symbol])
+        XCTAssertTrue(probe.ordinaryReads.isEmpty)
+        _ = live.lookup(token, skipped: false)
+        XCTAssertEqual(probe.ordinaryReads, [token.symbol])
+        XCTAssertFalse(probe.rejected)
+    }
+
+    func testChangingTheTokenRecomputesItsIndexWithoutChangingItsSpelling() {
+        let point = SourcePoint(file: "case.tex", line: 2, column: 7)
+        var table = TeXDefinitions()
+        let initial = TeXToken(symbol: .control("ifx"), point: point, spelling: .utf8ControlName)
+        var token = initial
+        for (i, key) in [initial.symbol, .control("let"), .active("!"), .control("!"),
+                         .control("café"), .character("!", 12), .control("the")].enumerated() {
+            table[key] = .characterConstant(i)
+            token.symbol = key
+            guard case .characterConstant(let found)? = table.lookup(token, skipped: false), found == i else {
+                return XCTFail("Token retained another command's meaning")
+            }
+            XCTAssertEqual(token.point, point)
+            XCTAssertEqual(token.spelling, .utf8ControlName)
+            if i == 1 { XCTAssertNotEqual(initial.commandID, token.commandID) }
+            if (2...5).contains(i) { XCTAssertEqual(token.commandID, 0) }
+        }
+        XCTAssertNotEqual(token.commandID, 0)
+        token.symbol = .control("cafe\u{301}")
+        guard case .characterConstant(4)? = table.lookup(token, skipped: true),
+              case .characterConstant(0)? = table.lookup(initial, skipped: false) else {
+            return XCTFail("Lost Unicode equality or an original command")
+        }
+    }
+
     func testDirectChangesInvalidateOnlyTheEditedState() {
         let original = BranchMeanings()
         var base = TeXState()
