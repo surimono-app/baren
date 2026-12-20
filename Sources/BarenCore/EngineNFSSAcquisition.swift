@@ -176,14 +176,25 @@ struct NFSSDeferredBodySeries {
 }
 
 extension EngineJob {
+    private static let bodyPrimitives = [
+        "begingroup", "endgroup", "let", "def", "edef", "xdef", "font", "hyphenchar", "skewchar",
+        "global", "expandafter", "ifx", "csname", "endcsname", "relax", "string",
+        "if", "ifdim", "else", "fi", "the", "escapechar"
+    ]
+    private static let bodyPrimitiveIDs = bodyPrimitives.map { TeXDefinitions.commandID(.control($0)) }
+
     func checkBodyAcquisitionPrimitives() throws {
-        for name in ["begingroup", "endgroup", "let", "def", "edef", "xdef", "font", "hyphenchar", "skewchar",
-                     "global", "expandafter", "ifx", "csname", "endcsname", "relax", "string",
-                     "if", "ifdim", "else", "fi", "the", "escapechar"] {
+        // These core primitives have fixed implicit meanings in this job.
+        // Check the current group's slots every time. Any binding (even an
+        // alias to the primitive itself) needs the full meaning comparison.
+        let unbound = state.definitions.allUnbound(Self.bodyPrimitiveIDs)
+        if unbound && verifiedUnboundBodyPrimitives { return }
+        for name in Self.bodyPrimitives {
             guard isOriginalPrimitive(controlToken(name)) else {
                 throw fail("A redefined primitive during NFSS body acquisition is unsupported: " + name)
             }
         }
+        if unbound { verifiedUnboundBodyPrimitives = true }
     }
 
     func bodyFontHelperIsUnchanged(_ name: String) throws -> Bool {

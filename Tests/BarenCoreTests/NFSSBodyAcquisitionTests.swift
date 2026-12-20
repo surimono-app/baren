@@ -3,6 +3,42 @@ import XCTest
 @testable import BarenCore
 
 final class NFSSBodyAcquisitionTests: XCTestCase {
+    func testUnboundPrimitiveChecksFollowTheCurrentTableAndPickupProbe() throws {
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": ""]))
+        let controls = [
+            "begingroup", "endgroup", "let", "def", "edef", "xdef", "font", "hyphenchar", "skewchar",
+            "global", "expandafter", "ifx", "csname", "endcsname", "relax", "string",
+            "if", "ifdim", "else", "fi", "the", "escapechar"
+        ]
+        try job.checkBodyAcquisitionPrimitives()
+        XCTAssertTrue(job.verifiedUnboundBodyPrimitives)
+        try job.checkBodyAcquisitionPrimitives()
+        for name in controls {
+            job.beginGroup(.simple, semi: false)
+            let symbol = TeXSymbol.control(name)
+            job.assign(symbol, .undefined, global: false)
+            XCTAssertThrowsError(try job.checkBodyAcquisitionPrimitives()) { error in
+                XCTAssertTrue(String(describing: error).contains("unsupported: " + name), "\(error)")
+            }
+            job.assign(symbol, .alias(symbol), global: false)
+            try job.checkBodyAcquisitionPrimitives()
+            job.assign(symbol, .characterConstant(0), global: false)
+            XCTAssertThrowsError(try job.checkBodyAcquisitionPrimitives())
+            try job.endGroup(semi: false)
+            try job.checkBodyAcquisitionPrimitives()
+        }
+        let probe = MathPickupProbe(depth: 0, conditions: 0)
+        job.state.definitions.pickupProbe = probe
+        try job.checkBodyAcquisitionPrimitives()
+        XCTAssertFalse(probe.rejected)
+        XCTAssertEqual(probe.ordinaryReads, Set(controls.map(TeXSymbol.control)))
+        job.state.definitions.pickupProbe = nil
+        job.beginGroup(.simple, semi: false)
+        job.assign(.control("global"), .alias(.control("the")), global: true)
+        try job.endGroup(semi: false)
+        XCTAssertThrowsError(try job.checkBodyAcquisitionPrimitives())
+    }
+
     private struct Observations: Decodable {
         struct Case: Decodable { let exit: Int; let trace: [String] }
         let cases: [String: Case]

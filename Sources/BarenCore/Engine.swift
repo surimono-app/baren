@@ -216,6 +216,7 @@ final class EngineJob {
     var fontIdentifiers = FontIdentifiers()
     var pdfLastMatch: [ArraySlice<UInt8>?] = []
     var nfssBodyAcquisition: NFSSBodyAcquisition?
+    var verifiedUnboundBodyPrimitives = false
     var fontHyphenCharacters: [FontInstance: Int] = [:]
     var emittedFontHyphenation: [BarenFontFace: Bool] = [:]
     var declaredMathSizes: [Int64: NFSSMathSizes] = [:]
