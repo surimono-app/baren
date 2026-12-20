@@ -5,6 +5,8 @@ struct TeXInputBudget {
     enum Use {
         case source(String)
         case data
+        case pngMetadata
+        case pngImage
         case rescan
         case eps
         case recovery
@@ -12,6 +14,8 @@ struct TeXInputBudget {
         var failure: String {
             switch self {
             case .eps: return "EPS input limit exceeded"
+            case .pngMetadata: return "PNG metadata input limit exceeded"
+            case .pngImage: return "PNG image input limit exceeded"
             case .rescan: return "Job input limit exceeded in token-list rescan"
             default: return "Job input limit exceeded"
             }
@@ -21,6 +25,8 @@ struct TeXInputBudget {
     static let baseStepLimit = 4_000_000
     static let maximumStepLimit = 8_000_000
     private(set) var bytesRead = 0
+    private(set) var pngMetadataBytes = 0
+    private(set) var pngImageBytes = 0
     private(set) var stepLimit = baseStepLimit
     // Driver detection uses these successful source opens. Inspecting a
     // file's metadata or reading it as data must not activate a driver.
@@ -31,6 +37,17 @@ struct TeXInputBudget {
         // EPS decoding and recovery insertion preflight capacity. Ordinary
         // reads count bytes already consumed, including a failed attempt.
         switch use {
+        // A driver can query a PNG's size before placing it. Count each
+        // operation, including repeats, against its own bounded allowance.
+        // Neither operation loads TeX source or earns execution steps.
+        case .pngMetadata:
+            guard count <= ProjectInputs.rasterLimit - pngMetadataBytes else { return false }
+            pngMetadataBytes += count
+            return true
+        case .pngImage:
+            guard count <= ProjectInputs.rasterLimit - pngImageBytes else { return false }
+            pngImageBytes += count
+            return true
         case .eps:
             guard count <= 65_536, count <= ProjectInputs.jobLimit - bytesRead else { return false }
         case .recovery:

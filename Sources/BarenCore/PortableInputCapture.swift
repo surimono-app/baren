@@ -30,8 +30,9 @@ struct PortableInputCapture {
         files.merge(pass.files) { _, new in new }
         stockMetrics.merge(pass.stockMetrics) { _, new in new }
         let metricBytes = stockMetrics.values.reduce(0) { $0 + $1.count }
-        guard files.count <= ProjectInputs.fileCountLimit,
-              files.values.reduce(metricBytes, { $0 + $1.file.byteCount }) <= ProjectInputs.jobLimit else {
+        var budget = ProjectInputs.ByteBudget()
+        guard files.count <= ProjectInputs.fileCountLimit, budget.add(metricBytes),
+              files.allSatisfy({ budget.add($0.value.file.byteCount, png: $0.value.file.hasPNGEnvelope(path: $0.key)) }) else {
             throw BarenError("Portable project exceeds the virtual project limit")
         }
     }

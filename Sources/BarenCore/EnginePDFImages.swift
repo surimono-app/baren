@@ -230,7 +230,7 @@ extension EngineJob {
         for keyword in ["mediabox", "cropbox", "bleedbox", "trimbox", "artbox"] {
             if try glueKeyword(keyword) { break }
         }
-        guard let input = try pdfFileInput(deferBranchAt: nil) else {
+        guard let input = try pdfFileInput(deferBranchAt: nil, image: true) else {
             throw fail("Missing PDF image input", at: point)
         }
         if let asset = io.convertedEPS[input.path]?.image {

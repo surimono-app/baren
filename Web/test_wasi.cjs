@@ -113,6 +113,42 @@ test('project import counts text and original bytes once toward 8 MiB', async ()
   await assert.rejects(read(mixedProject(1)),/8 MiB/);
 });
 
+function withRasters(extra = false) {
+  const project = mixedProject(0);
+  const png = Buffer.alloc(1048576);
+  Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(png);
+  Buffer.from('0000000049454e44ae426082','hex').copy(png,png.length-12);
+  const encoded = png.toString('base64');
+  for (let i=0; i<(extra ? 9 : 8); ++i) project.byteFiles['figure'+i+'.png'] = encoded;
+  return project;
+}
+
+test('binary PNG storage stays separate from TeX, font metrics and ordinary byte files', async () => {
+  const read = projectImporter();
+  const full = withRasters();
+  await read(full);
+  await assert.rejects(read(withRasters(true)), /PNG.*8 MiB/);
+  const raw = full.byteFiles['figure0.png'];
+  for (const [name,bytes] of [['bad.png','AA=='],['bad.tex',raw],['bad.pdf',raw],['bad.tfm',raw]]) {
+    const packet = mixedProject(0);
+    packet.byteFiles[name] = bytes;
+    await assert.rejects(read(packet), /8 MiB/);
+  }
+  await read({...projectWithText(''),byteFiles:{'plot.pdf':'AA==','font.tfm':'AA=='}});
+  await assert.rejects(read({...projectWithText(''),byteFiles:{'../plot.png':raw}}), /Invalid byte source/);
+});
+
+test('Swift WASM applies the PNG allowance after decoding a project larger than 12 MiB',
+     {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const full = withRasters();
+  assert.ok(Buffer.byteLength(JSON.stringify(full)) > 12*1048576);
+  assert.equal((await BarenWASI.compileProject(module,full)).document.pages.length,1);
+  await assert.rejects(BarenWASI.compileProject(module,withRasters(true)), /Job input limit/);
+  full.files['main.tex'] += 'x';
+  await assert.rejects(BarenWASI.compileProject(module,full), /Job input limit/);
+});
+
 function measuredProject(extra) {
   return {...mixedProject(extra-3), stockTimesMetric:'AA==', stockT1Metrics:{ecrm1095:'AQ==',pplr8t:'Ag=='}};
 }
