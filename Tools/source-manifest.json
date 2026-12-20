@@ -5836,8 +5836,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXDefinitions.swift",
-      "bytes": 2137,
-      "sha256": "f0cd20c964b1b71bd6aad76f3b48ad032e10db87885573ab42947c3ea5c974a1",
+      "bytes": 2580,
+      "sha256": "91f6842f789d9448dd636787f18c50a7b5a65d4d27bc3096e65a9ed9832d0cc1",
       "mode": "100644"
     },
     {
@@ -6388,8 +6388,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DefinitionTableTests.swift",
-      "bytes": 5175,
-      "sha256": "25e66a0121d4c9424289a3c974d2d3aa9244c9c958122541310750dcef60d90b",
+      "bytes": 6240,
+      "sha256": "35eababea25b7dfdf04c00a2139a1f2efcfcb1a1a682e9e1c13eadec9f6f6a7d",
       "mode": "100644"
     },
     {
