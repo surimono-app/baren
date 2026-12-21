@@ -247,6 +247,29 @@ the manifest digest. A digest alone cannot establish trust in the catalog.
 }]}
 ```
 
+Swift hosts can supply a trusted inventory to `TeXPackageResolver`. Create
+one instance per job and share it across all passes and profile retries.
+The project reader and the distribution reader must throw on access denial,
+I/O failures and resource limits. Return `nil` only for absence.
+
+```swift
+let resolver = try TeXPackageResolver(
+    catalog: catalog, preferred: chosenReleases,
+    project: readAuthorizedProjectFile,
+    distribution: readAuthorizedPackageFile)
+let input = try resolver.read("article.cls")
+```
+
+A project member claims its package. The resolver will not silently complete
+it with files from another source. A host can pass an explicit per-file
+`projectOverrides` set after a user chooses a local substitution. Otherwise
+a selected release must provide the entire requested set. Absent a user
+selection, the first available tier is used (user location, bundle, then
+installed). Conflicting owners, unresolved version ties, missing or modified
+members and incompatible dependencies stop resolution. Only files requested
+by the engine are opened. The compiler separately accounts for the entry
+point and all inputs against its shared job limits.
+
 ### Reproduce a compiler stop
 
 Use `baren project main.tex --replay-stop > stop.json` with the same engine, font,
