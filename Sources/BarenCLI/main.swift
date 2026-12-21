@@ -12,7 +12,7 @@ let help = """
 Baren \(version) · experimental Swift typesetter
   baren build FILE.tex [-o DIRECTORY] [--max-passes 1...8] [--emit html,json,pdf,dvi] [--texmf DIRECTORY]
   \(diagnoseUsage)
-  baren check FILE.tex [--max-passes 1...8] [--texmf DIRECTORY]
+  baren check FILE.tex [--max-passes 1...8] [--texmf DIRECTORY] [--diagnostic-json]
   baren bibtex FILE.aux [--texmf DIR]    Write the generated .bbl to standard output
   baren index FILE.idx [--index-style STYLE.ist]  Write the generated .ind to standard output
   baren bench FILE.tex [--iterations N] [--texmf DIRECTORY] [--font-profile bundled|computer-modern]
@@ -227,7 +227,7 @@ private func indexText(at path: String, limit: Int) throws -> String {
     return text
 }
 
-func run(_ args: [String]) throws {
+func run(_ args: [String], diagnosticJSON: inout Bool) throws {
     if args.first == "diagnose" {
         let status = try diagnose(Array(args.dropFirst()))
         if status != 0 { exit(status) }
@@ -313,6 +313,9 @@ func run(_ args: [String]) throws {
     var replayStop = false
     var i = 2
     while i < args.count {
+        if cmd == "check", args[i] == "--diagnostic-json", !diagnosticJSON {
+            diagnosticJSON = true; i += 1; continue
+        }
         if cmd == "project", args[i] == "--replay-stop", !replayStop {
             replayStop = true; i += 1; continue
         }
@@ -419,9 +422,25 @@ func run(_ args: [String]) throws {
     print("\(doc.pages.count) page(s), \(doc.inputs.count) input(s)")
 }
 
+private struct CommandDiagnostic: Encodable {
+    let ok = false
+    let error: String
+    let missingInput: MissingTeXInput?
+}
+
+var diagnosticJSON = false
 do {
-    try run(Array(CommandLine.arguments.dropFirst()))
+    try run(Array(CommandLine.arguments.dropFirst()), diagnosticJSON: &diagnosticJSON)
 } catch {
+    if diagnosticJSON {
+        let report = CommandDiagnostic(error: String(describing: error),
+                                       missingInput: (error as? EngineDiagnostic)?.missingInput)
+        if var data = try? JSONEncoder().encode(report) {
+            data.append(10)
+            FileHandle.standardError.write(data)
+            exit(1)
+        }
+    }
     FileHandle.standardError.write(Data(("baren: " + String(describing: error) + "\n").utf8))
     exit(1)
 }

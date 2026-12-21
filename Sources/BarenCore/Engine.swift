@@ -1113,6 +1113,7 @@ final class EngineJob {
         catch let error as EngineDiagnostic where error.inputStack.isEmpty {
             var diagnostic = fail(error.reason, at: error.point)
             diagnostic.requirement = error.requirement
+            diagnostic.missingInput = error.missingInput
             throw diagnostic
         }
     }
@@ -1130,7 +1131,7 @@ final class EngineJob {
             try installKernelConditionals()
             passCheckpoint?.clock = state.clock
             try JobDeadline.check()
-            try readFile(entry)
+            try readFile(entry, isEntry: true)
         }
         while !done, let token = try raw(ordinaryExecution: true) {
             if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false || explicitOutput.tracksListTail,

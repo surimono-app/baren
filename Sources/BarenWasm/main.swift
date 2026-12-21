@@ -43,6 +43,7 @@ struct CompileRequest: Decodable {
     var engineProfile: BarenEngineProfile?
     var latexEngine: LaTeXEngine?
     var readerLayout: ReaderPageLayout?
+    var includeMissingInput: Bool?
     var generateBibliography: Bool?
     var generateIndex: Bool?
     var indexStyle: String?
@@ -54,6 +55,7 @@ struct CompileResponse: Encodable {
     var auxiliary: AuxiliaryOutput? = nil
     var dvi: Data? = nil
     var error: String? = nil
+    var missingInput: MissingTeXInput? = nil
     var inspection: ExpansionInspection? = nil
 }
 
@@ -103,6 +105,7 @@ func readRequest() throws -> Request {
 }
 
 func compile() -> CompileResponse {
+    var includeMissingInput = false
     do {
         let request: CompileRequest
         switch try readRequest() {
@@ -110,6 +113,7 @@ func compile() -> CompileResponse {
             return CompileResponse(ok: false, error: try stop.replay())
         case .compile(let job):
             request = job
+            includeMissingInput = job.includeMissingInput == true
         }
         let profile = try BarenEngineProfile.resolve(latexEngine: request.latexEngine, engineProfile: request.engineProfile)
         let emitDVI: Bool
@@ -145,7 +149,8 @@ func compile() -> CompileResponse {
             return CompileResponse(ok: true, document: compiled.document, auxiliary: compiled.auxiliary)
         }
     } catch {
-        return CompileResponse(ok: false, error: String(describing: error))
+        return CompileResponse(ok: false, error: String(describing: error),
+                               missingInput: includeMissingInput ? (error as? EngineDiagnostic)?.missingInput : nil)
     }
 }
 

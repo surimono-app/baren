@@ -196,6 +196,24 @@ For a project exported with a supported DVI engine and the Computer Modern font 
 
 The build script checks the Swift version and SDK identifier. `BAREN_SWIFT_SDKS_PATH` can select the SDK installation directory. A WebAssembly binary is not required for native builds and is not included in the source tree. Keep the [runtime license notices](Notices/Wasm/Sources.md) with any distributed WebAssembly executable.
 
+### Identify a missing TeX input
+
+When a required TeX source, package or class is absent, Swift clients can
+inspect `EngineDiagnostic.missingInput`. The optional value has a normalized
+project-relative `path` and a `projectOnly` flag. A leading `./` forbids
+distribution lookup. The name is derived from the executed file open and
+is untrusted. Never treat it as permission to read or download anything.
+
+Use `baren check main.tex --diagnostic-json` to write compilation failures
+to stderr as JSON (exit 1). In a WASI compilation request set
+`"includeMissingInput": true` to receive the same optional field in the
+error response. The browser helper exposes it on the thrown Error.
+For example, a missing class can produce
+`"missingInput": {"path":"article.cls","projectOnly":false}`.
+A missing entry point, a negative existence probe, an access error, or an
+input limit does not request a dependency. Existing diagnostics, diagnostic
+replay and ordinary successful responses retain their formats.
+
 ### Reproduce a compiler stop
 
 Use `baren project main.tex --replay-stop > stop.json` with the same engine, font,

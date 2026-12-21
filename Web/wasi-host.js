@@ -155,7 +155,15 @@
     const stdout = host.readOutput(1), stderr = host.readOutput(2).slice(-800);
     try { result = JSON.parse(stdout); }
     catch { throw new Error("Could not read the WASM typesetting result (exit " + status + ")." + (stderr ? "\n"+stderr : "")); }
-    if (result?.ok === false) throw new Error(String(result.error || "Typesetting failed."));
+    if (result?.ok === false) {
+      const error = new Error(String(result.error || "Typesetting failed."));
+      const missing = result.missingInput;
+      if (project?.includeMissingInput === true && typeof missing?.path === "string" &&
+          typeof missing.projectOnly === "boolean") {
+        error.missingInput = {path:missing.path, projectOnly:missing.projectOnly};
+      }
+      throw error;
+    }
     if (status !== 0 || result?.ok !== true) throw new Error("The WASM response format is invalid.");
     return result;
   }
