@@ -624,6 +624,65 @@ final class HostInputsTests: XCTestCase {
         }
     }
 
+    func testHostSnapshotsKeepSeparateProjectAndPNGBudgetsAcrossRetries() throws {
+        // Only the envelope determines storage. These are not for rendering.
+        func envelope(_ count: Int) -> Data {
+            var data = Data([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
+            data.append(Data(repeating: 0, count: count - 28))
+            data.append(contentsOf: [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])
+            return data
+        }
+        let limit = ProjectInputs.fileLimit
+        let png = envelope(limit)
+        let text = Data(repeating: 32, count: limit)
+        let raw = TeXInputFile(data: Data([0xED]))
+        var diagnostic = EngineDiagnostic(point: .init(file: "main.tex", line: 1, column: 1), reason: "raw")
+        diagnostic.requirement = .unassignedInputByte
+        for extra in ["extra.png", "extra.tex", "fake.png", "upper.PNG", "large.png"] {
+            var calls: [String] = []
+            let host = try HostInputs(entry: "main.tex", source: raw, decodedEntry: "í",
+                                      dependencyLimit: 17, probeLimit: 17) { path, _ in
+                calls.append(path)
+                switch path {
+                case "extra.tex": return (Data([32]), false)
+                case "fake.png": return (Data(png.dropLast()), false)
+                case "large.png": return (envelope(limit + 1), false)
+                case "last.tex": return (Data(text.dropLast(2)), false)
+                default: return path.hasSuffix(".tex") ? (text, true) : (png, false)
+                }
+            }
+            let project = ProjectInputs.host(host)
+            for i in 0..<7 {
+                XCTAssertNotNil(try project.readIfPresent("text\(i).tex"))
+                XCTAssertNotNil(try project.readIfPresent("image\(i).png"))
+            }
+            host.discardFailedProfile()
+            XCTAssertNotNil(try project.readIfPresent("main.tex"))
+            XCTAssertNotNil(try project.readIfPresent("./image0.png"))
+            XCTAssertNotNil(try project.readIfPresent("image7.png"))
+            XCTAssertNotNil(try project.readIfPresent("last.tex"))
+            let next = try XCTUnwrap(host.decodingEntry(after: diagnostic))
+            let retry = ProjectInputs.host(next)
+            XCTAssertNotNil(try retry.readIfPresent("./image7.png"))
+            XCTAssertNotNil(try retry.readIfPresent("text0.tex"))
+            XCTAssertEqual(calls.count, 16)
+            let message: String
+            switch extra {
+            case "large.png": message = "Input exceeds 1 MiB: "
+            case "extra.png": message = "Baren PNG inputs exceed 8 MiB: "
+            default: message = "Baren project inputs exceed 8 MiB including the main file: "
+            }
+            for query in [extra, "image0.png"] {
+                XCTAssertThrowsError(try retry.readIfPresent(query, conditional: true)) { error in
+                    XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+                    XCTAssertEqual((error as? BarenError)?.description, message + extra)
+                }
+            }
+            XCTAssertEqual(calls.count, 17)
+            XCTAssertThrowsError(try next.decodingEntry(after: diagnostic))
+        }
+    }
+
     func testHostDecodingChargesTheLargerRepresentationFromTheFirstAttempt() throws {
         let original = Data([0xED])
         let full = Data(repeating: 32, count: ProjectInputs.fileLimit)

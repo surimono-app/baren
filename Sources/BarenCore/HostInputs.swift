@@ -23,7 +23,7 @@ final class HostInputs {
     private let lookup: Lookup
     private let dependencyLimit: Int
     private let probeLimit: Int
-    private var bytes: Int
+    private var budget = ProjectInputs.ByteBudget()
     private var files: [String: ResolvedInput]
     private var probed = Set<String>()
     private(set) var failure: Error?
@@ -42,9 +42,10 @@ final class HostInputs {
         // file is smaller and succeeds without a second attempt.
         self.decodedEntry = decodedEntry
         let size = max(source.byteCount, decodedEntry?.utf8.count ?? 0)
-        guard size <= ProjectInputs.fileLimit else { throw Self.limitError("Input exceeds 1 MiB: " + path) }
+        guard size <= ProjectInputs.fileLimit, budget.add(size) else {
+            throw Self.limitError("Input exceeds 1 MiB: " + path)
+        }
         files = [path: ResolvedInput(path: path, file: source, origin: path)]
-        bytes = size
         self.dependencyLimit = min(dependencyLimit, ProjectInputs.fileCountLimit - 1)
         self.probeLimit = min(probeLimit, 1024)
         self.lookup = lookup
@@ -62,7 +63,7 @@ final class HostInputs {
         let next = try HostInputs(entry: entryPath, source: .decodedUTF8(decodedEntry, original),
                                   dependencyLimit: dependencyLimit, probeLimit: probeLimit, lookup: lookup)
         self.decodedEntry = nil
-        next.bytes = bytes
+        next.budget = budget
         next.probed = probed
         next.usedInputStream = usedInputStream
         for (name, input) in files where name != entryPath { next.files[name] = input }
@@ -146,21 +147,23 @@ final class HostInputs {
                 throw BarenError("Project input changed during compilation: " + path)
             }
             let size = item.data.count
-            // Hosts charge every file, including images, to one byte budget
-            // across all passes and profile retries. The root is already held.
             guard files.count - 1 < dependencyLimit else {
                 throw Self.limitError("Baren dependency file limit exceeded (\(dependencyLimit)): " + query)
             }
             guard size <= ProjectInputs.fileLimit else {
                 throw Self.limitError("Input exceeds 1 MiB: " + query)
             }
-            guard size <= ProjectInputs.jobLimit - bytes else {
+            // Classify the owned snapshot once, after the per-file check.
+            // A PNG envelope selects storage only. Decoding and repeated
+            // interpreter reads still have their own limits.
+            let file = TeXInputFile(data: item.data)
+            let png = file.hasPNGEnvelope(path: path)
+            guard budget.add(size, png: png) else {
+                if png { throw Self.limitError("Baren PNG inputs exceed 8 MiB: " + query) }
                 throw Self.limitError("Baren project inputs exceed 8 MiB including the main file: " + query)
             }
-            let input = ResolvedInput(path: path, file: TeXInputFile(data: item.data),
-                                      origin: path, isDistribution: item.distribution)
+            let input = ResolvedInput(path: path, file: file, origin: path, isDistribution: item.distribution)
             files[path] = input
-            bytes += size
             return input
         } catch {
             // A probe may catch an error. The host checks the first failure
