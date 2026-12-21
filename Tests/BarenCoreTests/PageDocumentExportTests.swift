@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import BarenCore
+@testable import BarenCore
 
 final class PageDocumentExportTests: XCTestCase {
     private func sample() throws -> PageDocument {
@@ -42,6 +42,48 @@ final class PageDocumentExportTests: XCTestCase {
         let restored = try JSONDecoder().decode(PageDocument.self, from: Data(payload.utf8))
         XCTAssertEqual(restored.pdfMetadataXML, marker)
         XCTAssertEqual(try Baren.json(restored), expected)
+    }
+
+    func testChunkedHTMLKeepsScalarsAndEscapedScriptText() throws {
+        let slot = "__BAREN_PAGE_JSON__"
+        let prefix = "前__ASSET__"
+        let field = #"🌿</script>__ASSET__\u003c"# + "<\u{0301}" + String(repeating: "<", count: 65_539)
+        for offset in 0...3 {
+            let head = String(repeating: "a", count: 65_535 - offset)
+            let json = "\"" + head + field + "\""
+            let value = try PreparedPageHTML(template: prefix + slot + "後", values: ["__ASSET__": slot],
+                                             pages: Data(json.utf8))
+            let reference = "前" + slot + json.replacingOccurrences(of: "<", with: "\\u003c", options: .literal) + "後"
+            var file = Data()
+            var calls = 0
+            try value.write { part in
+                calls += 1
+                XCTAssertLessThanOrEqual(part.count, 6 * 65_536)
+                XCTAssertNotNil(String(data: part, encoding: .utf8))
+                file.append(part)
+            }
+            XCTAssertGreaterThanOrEqual(calls, 5)
+            XCTAssertEqual(file, Data(reference.utf8))
+            XCTAssertEqual(Data(try value.string().utf8), file)
+        }
+    }
+
+    func testChunkedHTMLPropagatesWriteFailureAndValidatesTemplate() throws {
+        let slot = "__BAREN_PAGE_JSON__"
+        let data = Data(("\"" + String(repeating: "a", count: 200_000) + "\"").utf8)
+        let value = try PreparedPageHTML(template: "head" + slot + "tail", values: [:], pages: data)
+        enum Failure: Error { case stopped }
+        var calls = 0
+        XCTAssertThrowsError(try value.write { _ in
+            calls += 1
+            if calls == 3 { throw Failure.stopped }
+        }) { XCTAssertEqual($0 as? Failure, .stopped) }
+        XCTAssertEqual(calls, 3)
+        for invalid in ["missing", slot + slot] {
+            XCTAssertThrowsError(try PreparedPageHTML(template: invalid, values: [:], pages: data))
+        }
+        XCTAssertThrowsError(try PreparedPageHTML(template: slot, values: [slot: "reserved"], pages: data))
+        XCTAssertThrowsError(try PreparedPageHTML(template: slot, values: ["PAGE_JSON": ""], pages: data))
     }
 
     func testStagingFailureStopsBeforeHTML() throws {

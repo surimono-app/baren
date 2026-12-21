@@ -730,11 +730,18 @@ public enum Baren {
     package static func buildHTML(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
                                   newTX: NewTXDisplayCatalog?, psnfssTimes: PSNFSSTimesPrintCatalog?,
                                   bitmapOrigin: BarenBitmapOrigin, writePages: ((Data) throws -> Void)?) throws -> String {
-        let encoded: String?
+        try prepareHTML(document, psnfssMath: psnfssMath, newTX: newTX, psnfssTimes: psnfssTimes,
+                        bitmapOrigin: bitmapOrigin, writePages: writePages).string()
+    }
+
+    package static func prepareHTML(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
+                                    newTX: NewTXDisplayCatalog?, psnfssTimes: PSNFSSTimesPrintCatalog?,
+                                    bitmapOrigin: BarenBitmapOrigin, writePages: ((Data) throws -> Void)?) throws -> PreparedPageHTML {
+        let encoded: Data?
         if let writePages {
             let data = try json(document)
             try writePages(data)
-            encoded = String(decoding: data, as: UTF8.self)
+            encoded = data
         } else {
             try document.validateExportFormat()
             encoded = nil
@@ -879,59 +886,12 @@ public enum Baren {
             cm = ("{" + members.joined(separator: ",") + "}").replacingOccurrences(of: "<", with: "\\u003c")
         }
         let script = String(decoding: try resource("render", "js"), as: UTF8.self)
-        let json = try encoded ?? String(decoding: self.json(document), as: UTF8.self)
+        let json = try encoded ?? self.json(document)
         values["__BAREN_FONT_DATA__"] = try resource("cmunrm", "otf").base64EncodedString()
         values["__BAREN_FONT_LICENSE__"] = notice.replacingOccurrences(of: "--", with: "- -")
         values["__BAREN_CM_DISPLAY__"] = cm
         values["__BAREN_RENDERER__"] = script
-        values["__BAREN_PAGE_JSON__"] = escapedScriptJSON(json)
-        return try fillTemplate(template, with: values)
-    }
-
-    // Scan the small, trusted template only. Never search previously
-    // inserted fonts, script, or document text for another placeholder.
-    private static func fillTemplate(_ template: String, with values: [String: String]) throws -> String {
-        var slots: [(Range<String.Index>, String)] = []
-        var count = template.utf8.count
-        for (key, text) in values {
-            guard let range = template.range(of: key, options: .literal),
-                  template[range.upperBound...].range(of: key, options: .literal) == nil else {
-                throw BarenError("Invalid HTML template marker: " + key)
-            }
-            slots.append((range, text))
-            count += text.utf8.count - key.utf8.count
-        }
-        var result = String()
-        result.reserveCapacity(count)
-        var cursor = template.startIndex
-        for (range, text) in slots.sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) {
-            try JobDeadline.check()
-            guard cursor <= range.lowerBound else { throw BarenError("Overlapping HTML template markers") }
-            result.append(contentsOf: template[cursor..<range.lowerBound])
-            result.append(text)
-            cursor = range.upperBound
-        }
-        result.append(contentsOf: template[cursor...])
-        return result
-    }
-
-    // U+003C has one byte in UTF-8 and cannot occur inside another scalar.
-    // The browser must only ever see inert JSON in the document element.
-    private static func escapedScriptJSON(_ json: String) -> String {
-        let bytes = json.utf8
-        guard var next = bytes.firstIndex(of: 0x3c) else { return json }
-        var result: [UInt8] = []
-        result.reserveCapacity(bytes.count)
-        var start = bytes.startIndex
-        while true {
-            result.append(contentsOf: bytes[start..<next])
-            result.append(contentsOf: "\\u003c".utf8)
-            start = bytes.index(after: next)
-            guard let index = bytes[start...].firstIndex(of: 0x3c) else { break }
-            next = index
-        }
-        result.append(contentsOf: bytes[start...])
-        return String(decoding: result, as: UTF8.self)
+        return try PreparedPageHTML(template: template, values: values, pages: json)
     }
     #endif
 }

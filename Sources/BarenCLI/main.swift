@@ -74,14 +74,22 @@ func writeBuild(_ compiled: CompilationOutput, to output: URL, pdf: Bool, dvi: B
     let stage = genRoot.appendingPathComponent(generation)
     try fm.createDirectory(at: stage, withIntermediateDirectories: true)
     let html = stage.appendingPathComponent("index.html")
-    let markup = try Baren.buildHTML(doc, psnfssMath: psnfssMath, newTX: newTX, psnfssTimes: psnfssTimes,
+    let markup = try Baren.prepareHTML(doc, psnfssMath: psnfssMath, newTX: newTX, psnfssTimes: psnfssTimes,
                                      bitmapOrigin: bitmapOrigin) { pages in
         try pages.write(to: stage.appendingPathComponent("pages.json"))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(compiled.auxiliary).write(to: stage.appendingPathComponent("auxiliary.json"))
     }
-    try Data(markup.utf8).write(to: html)
+    try Data().write(to: html, options: .withoutOverwriting)
+    let sink = try FileHandle(forWritingTo: html)
+    do {
+        try markup.write { try sink.write(contentsOf: $0) }
+    } catch {
+        try? sink.close()
+        throw error
+    }
+    try sink.close()
     if dvi { try doc.classicDVI().write(to: stage.appendingPathComponent("document.dvi")) }
     if pdf { try printPDF(html: html, to: stage.appendingPathComponent("document.pdf")) }
 
