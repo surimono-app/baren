@@ -161,7 +161,7 @@ public struct TeXPackageCatalog: Sendable, Decodable {
             for file in release.files {
                 if names.count.isMultiple(of: 128) { try JobDeadline.check() }
                 guard Self.validKey(file.path), names.insert(file.path).inserted,
-                      file.sha256.utf8.count == 64, file.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+                      Self.validDigest(file.sha256)
                 else { throw BarenError("Invalid file record in TeX package " + id.package) }
             }
 
@@ -183,6 +183,10 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         }
         providers = index
         editions = inventory
+    }
+
+    static func validDigest(_ digest: String) -> Bool {
+        digest.utf8.count == 64 && digest.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
     // Only canonical, single-component distribution keys are indexed.

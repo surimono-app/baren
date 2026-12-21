@@ -15,9 +15,24 @@ public enum TeXPackageResolutionError: Error, Equatable, CustomStringConvertible
     case missingOverride(String)
     case missingFile(TeXPackageCatalog.ID, String)
     case modifiedFile(TeXPackageCatalog.ID, String)
+    case unverifiedProjectVersion(String, String)
+    case modifiedRelease(TeXPackageCatalog.ID)
+    case projectConflict(String)
+    case modifiedProjectFile(String)
+    case missingProjectFile(String)
+    case presenceChanged(String)
+    case unrecorded(String)
 
     public var description: String {
         switch self {
+        case let .unverifiedProjectVersion(package, version):
+            return "Cannot verify project files for \(package) \(version). Select this release and mark any intentional project overrides."
+        case let .modifiedRelease(id): return "Changed inventory for \(id.package) \(id.version) at \(id.location). Restore or update the document lock."
+        case let .projectConflict(path): return "A project file conflicts with the locked source: \(path). Choose the project file or restore the locked source."
+        case let .modifiedProjectFile(path): return "Changed project dependency: \(path). Restore it or update the document lock."
+        case let .missingProjectFile(path): return "Missing project dependency: \(path). Restore it or update the document lock."
+        case let .presenceChanged(path): return "Previously absent input is now available: \(path). Review and update the document lock."
+        case let .unrecorded(path): return "New dependency query: \(path). Review and update the document lock."
         case let .ambiguousPackage(path): return "Select a TeX package for " + path
         case let .ambiguousVersion(package): return "Select a single release of TeX package " + package
         case let .sourceConflict(path, package):
@@ -38,6 +53,7 @@ public enum TeXPackageResolutionError: Error, Equatable, CustomStringConvertible
 public final class TeXPackageResolver {
     public struct Input: Sendable {
         public let data: Data
+        fileprivate let verifiedDigest: String?
         /// A nil provider denotes the project.
         public let provider: TeXPackageCatalog.ID?
         public var distribution: Bool { provider != nil }
@@ -57,6 +73,9 @@ public final class TeXPackageResolver {
     private var claimedElsewhere = [String: String]()
     private var selected = [String: Catalog.Edition]()
     private var inputs = [String: Input]()
+    private var locked: [String: TeXPackageLock.File]?
+    private var pin: TeXPackageLock?
+    private var order = [String]()
     private var probes = Set<String>()
     private var budget = ProjectInputs.ByteBudget()
     private var failure: Error?
@@ -93,6 +112,84 @@ public final class TeXPackageResolver {
         self.distribution = distribution
     }
 
+    /// Restore a document selection using a freshly authorized catalog. No file
+    /// is read by this initializer. New requests require an explicit update.
+    public convenience init(catalog: TeXPackageCatalog, locked lock: TeXPackageLock,
+                            project: @escaping (String) throws -> Data?,
+                            distribution: @escaping (TeXPackageCatalog.ID, String) throws -> Data?) throws {
+        // If an overridden member disappeared, report the changed inventory
+        // before checking whether that name can still be overridden.
+        var versions = [String: String]()
+        for edition in lock.releases { versions[edition.id.package] = edition.id.version }
+        for edition in lock.releases {
+            try JobDeadline.check()
+            guard let release = catalog.editions[edition.id.package]?.first(where: { $0.id == edition.id }) else {
+                throw Failure.unavailable(edition.id)
+            }
+            guard release.manifestSHA256 == edition.manifestSHA256 else { throw Failure.modifiedRelease(edition.id) }
+            for dependency in release.dependencies where versions[dependency.package] != dependency.version {
+                throw Failure.requiredVersion(dependency.package, dependency.version)
+            }
+        }
+        try self.init(catalog: catalog, preferred: lock.releases.map(\.id),
+                      projectOverrides: Set(lock.files.filter(\.isOverride).map(\.path)),
+                      project: project, distribution: distribution)
+        var observations = [String: TeXPackageLock.File]()
+        for file in lock.files {
+            try JobDeadline.check()
+            if file.isOverride {
+                let members = try catalog.lookup(file.path).candidates.filter { preferred[$0.id.package] == $0.id }
+                guard members.count == 1 else { throw Failure.unrecorded(file.path) }
+            } else if let id = file.provider {
+                guard preferred[id.package] == id,
+                      let member = try catalog.lookup(file.path).candidates.first(where: { $0.id == id }) else {
+                    throw Failure.missingFile(id, file.path)
+                }
+                guard member.fileSHA256 == file.sha256 else { throw Failure.modifiedFile(id, file.path) }
+            }
+            guard observations.updateValue(file, forKey: file.query) == nil else { throw BarenError("Invalid TeX package lock") }
+        }
+        locked = observations
+        pin = lock
+    }
+
+    /// Capture the observations of a successful job. This does not retain any
+    /// file data. The host should commit the result only after compilation and
+    /// cancellation checks have succeeded.
+    public func snapshot() throws -> TeXPackageLock {
+        if let failure { throw failure }
+        try JobDeadline.check()
+        guard !reading else { throw BarenError("A TeX package read is in progress") }
+        let editions = selected.values.sorted { $0.id.package < $1.id.package }.map {
+            TeXPackageLock.Release(id: $0.id, manifestSHA256: $0.manifestSHA256)
+        }
+        var files = [TeXPackageLock.File]()
+        for query in order {
+            try JobDeadline.check()
+            let local = query.hasPrefix("./")
+            let path = local ? String(query.dropFirst(2)) : query
+            let input = inputs[path].flatMap { local && $0.distribution ? nil : $0 }
+            let digest = input.map { $0.verifiedDigest ?? DisplayCatalogDigest.sha256($0.data) }
+            files.append(.init(path: path, projectOnly: local, provider: input?.provider, sha256: digest,
+                               isOverride: Catalog.validKey(path) && overrides.contains(path)))
+        }
+        try JobDeadline.check()
+        return TeXPackageLock(releases: editions, files: files)
+    }
+
+    /// Recheck a previous trusted observation on a fresh resolver before
+    /// reusing a result. Pass the current permissions, catalog and preferences.
+    /// On a miss discard this resolver and compile normally. Errors propagate.
+    /// The host must independently match the document, settings and clock.
+    public func revalidate(_ previous: TeXPackageLock) throws -> Bool {
+        guard probes.isEmpty, !reading else { throw BarenError("Revalidation requires a fresh TeX package resolver") }
+        if let pin, pin != previous { return false }
+        for file in previous.files {
+            _ = try read(file.path, projectOnly: file.projectOnly)
+        }
+        return try snapshot() == previous
+    }
+
     /// Use this same instance for both ordinary and project-only probes.
     /// The compiler host separately charges the root against the job budget.
     public func read(_ name: String, projectOnly: Bool = false) throws -> Input? {
@@ -116,9 +213,17 @@ public final class TeXPackageResolver {
             guard probes.count < 1024 else {
                 throw HostInputs.limitError("Baren file lookup limit exceeded (1024): " + query)
             }
+            let expected = locked?[query]
+            if locked != nil {
+                guard let expected, expected.path.utf8.elementsEqual(path.utf8) else { throw Failure.unrecorded(query) }
+            }
+            order.append(query)
             probes.insert(query)
-            if inputs[path] != nil { return nil }
-            let file = try resolve(path, local: local)
+            if inputs[path] != nil {
+                if let expected, !expected.missing { throw Failure.presenceChanged(path) }
+                return nil
+            }
+            let file = try resolve(path, local: local, expected: expected)
             if let failure { throw failure }
             try JobDeadline.check()
             guard let file else { return nil }
@@ -138,7 +243,7 @@ public final class TeXPackageResolver {
         }
     }
 
-    private func resolve(_ path: String, local: Bool) throws -> Input? {
+    private func resolve(_ path: String, local: Bool, expected: TeXPackageLock.File?) throws -> Input? {
         let data = try project(path)
         try JobDeadline.check()
         if let data {
@@ -146,6 +251,11 @@ public final class TeXPackageResolver {
                 throw BarenError("Project input changed during compilation: " + path)
             }
             guard data.count <= ProjectInputs.fileLimit else { throw HostInputs.limitError("Input exceeds 1 MiB: " + path) }
+            if let expected {
+                if expected.missing { throw Failure.presenceChanged(path) }
+                guard expected.provider == nil else { throw Failure.projectConflict(path) }
+                guard expected.sha256 == DisplayCatalogDigest.sha256(data) else { throw Failure.modifiedProjectFile(path) }
+            }
             if Catalog.validKey(path), overrides.contains(path) {
                 // A substitution replaces just this file. Bind the rest of the
                 // chosen release, including its dependencies, without reading it.
@@ -154,42 +264,66 @@ public final class TeXPackageResolver {
                 // An explicitly named subdirectory cannot supply a fallback
                 // query, but a local member still identifies its package.
                 let leaf = path.split(separator: "/").last.map(String.init) ?? path
-                for candidate in try catalog.lookup(leaf).candidates {
+                for candidate in try candidates(for: leaf) {
                     let owner = candidate.id.package
                     if let member = claimedElsewhere[owner] { throw Failure.sourceConflict(member, owner) }
                     guard selected[owner] == nil else { throw Failure.sourceConflict(path, owner) }
                     localOwners.insert(owner)
                 }
             }
-            return Input(data: data, provider: nil)
+            return Input(data: data, verifiedDigest: expected?.sha256, provider: nil)
         }
+        if let expected, !expected.missing, expected.provider == nil { throw Failure.missingProjectFile(path) }
         if Catalog.validKey(path), overrides.contains(path) { throw Failure.missingOverride(path) }
         guard !local else { return nil }
-        guard let candidate = try provider(for: path) else { return nil }
+        if let expected, expected.missing {
+            guard try catalog.lookup(path).candidates.isEmpty else { throw Failure.presenceChanged(path) }
+            return nil
+        }
+        guard let candidate = try provider(for: path) else {
+            if let id = expected?.provider { throw Failure.missingFile(id, path) }
+            return nil
+        }
         let id = candidate.id
+        if let expected {
+            guard expected.provider == id else { throw Failure.sourceConflict(path, id.package) }
+            guard expected.sha256 == candidate.fileSHA256 else { throw Failure.modifiedFile(id, path) }
+        }
         guard let bytes = try distribution(id, path) else { throw Failure.missingFile(id, path) }
         try JobDeadline.check()
         guard bytes.count <= ProjectInputs.fileLimit else { throw HostInputs.limitError("Input exceeds 1 MiB: " + path) }
         guard DisplayCatalogDigest.sha256(bytes) == candidate.fileSHA256 else { throw Failure.modifiedFile(id, path) }
-        return Input(data: bytes, provider: id)
+        return Input(data: bytes, verifiedDigest: candidate.fileSHA256, provider: id)
+    }
+
+    // An unselected update may add a name already owned by a locked
+    // release or the project. Only the locked inventories determine who
+    // owns an observed hit. Former misses still check the entire catalog.
+    private func candidates(for path: String) throws -> [Catalog.Candidate] {
+        let all = try catalog.lookup(path).candidates
+        guard pin != nil else { return all }
+        return all.filter { preferred[$0.id.package] == $0.id }
     }
 
     private func provider(for path: String) throws -> Catalog.Candidate? {
-        let lookup = try catalog.lookup(path)
-        guard let first = lookup.candidates.first else { return nil }
+        let candidates = try candidates(for: path)
+        guard let first = candidates.first else { return nil }
         var owner = first.id.package
-        if lookup.ambiguous {
-            let explicit = Set(lookup.candidates.map(\.id.package)).filter { preferred[$0] != nil }
+        if candidates.contains(where: { $0.id.package != owner }) {
+            let explicit = candidates.filter { preferred[$0.id.package] == $0.id }
             guard explicit.count == 1, let only = explicit.first else { throw Failure.ambiguousPackage(path) }
-            owner = only
-            for other in lookup.candidates where other.id.package != owner {
+            owner = only.id.package
+            // When refreshing explicit choices, a file present only in an
+            // unchosen edition of a different selected package is not an
+            // overlap. Keep protecting the companions of unbound packages.
+            for other in candidates where other.id.package != owner && preferred[other.id.package] == nil {
                 let name = other.id.package
                 guard selected[name] == nil, !localOwners.contains(name) else { throw Failure.sourceConflict(path, name) }
                 claimedElsewhere[name] = path
             }
         }
         let id = try bind(owner, for: path)
-        guard let candidate = lookup.candidates.first(where: { $0.id == id }) else {
+        guard let candidate = candidates.first(where: { $0.id == id }) else {
             throw Failure.sourceConflict(path, owner)
         }
         return candidate
@@ -203,11 +337,15 @@ public final class TeXPackageResolver {
         func select(_ name: String, version: String?) throws -> Catalog.ID {
             try JobDeadline.check()
             if let member = claimedElsewhere[name] { throw Failure.sourceConflict(member, name) }
-            guard !localOwners.contains(name) else { throw Failure.sourceConflict(path, name) }
+            if localOwners.contains(name) {
+                if let version { throw Failure.unverifiedProjectVersion(name, version) }
+                throw Failure.sourceConflict(path, name)
+            }
             if let edition = selected[name] {
                 if let version, edition.id.version != version { throw Failure.requiredVersion(name, version) }
                 return edition.id
             }
+            if pin != nil, preferred[name] == nil { throw Failure.unrecorded(path) }
             let available = catalog.editions[name] ?? []
             let edition: Catalog.Edition
             if let id = preferred[name] {
