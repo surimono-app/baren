@@ -12,6 +12,7 @@ These tools support the native library, the WebAssembly host, independent refere
 | `prerender.mjs` | Convert Baren-generated HTML to static HTML/SVG. Requires Node.js. |
 | `render_pages.py` | Render page JSON using the bundled HTML template and font resources. Requires Python 3. |
 | `dvi_import.py` | Independently read the supported classic DVI profile with TeX font metrics. |
+| `build_tex_package_bundle.py` | [Build or verify a local LaTeX and AMS input tree and versioned catalog](tex-package-bundle.md). |
 | `classic_dvi.py` | Run a local `dvips` and `ps2pdf` print path for Baren's bounded DVI output. |
 | `serve_playground.py` | Provide a loopback server for caller-supplied HTML and optional trusted TeX reference compilation. Its `reference_runtime` helper also serves the reference tests. |
 
@@ -26,6 +27,14 @@ Run the tool tests from the repository root. Some Python tests use `pypdf`, `fon
 ```sh
 python3 -m unittest discover -s Tools
 node --test Tools/test_prerender.mjs Web/test_wasi.cjs
+```
+
+To validate a change to the package inventory, regenerate all 19 inputs
+from the original release with pdfTeX. The following command fails if the
+tool is missing. The other checks also run on systems without TeX.
+
+```sh
+BAREN_REQUIRE_PDFTEX=1 python3 -B -m unittest discover -s Tools -p test_tex_package_bundle.py
 ```
 
 The real-module tests in `Web/test_wasi.cjs` require `BAREN_WASM` and are skipped when it is unset.

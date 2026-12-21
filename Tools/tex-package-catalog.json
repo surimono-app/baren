@@ -1,0 +1,103 @@
+{
+  "formatVersion": 1,
+  "releases": [
+    {
+      "id": {
+        "package": "amsmath",
+        "version": "2024-11-01-pl2",
+        "origin": "bundled",
+        "location": "latex2e-2024-11-01-pl2-standard"
+      },
+      "files": [
+        {
+          "path": "amsbsy.sty",
+          "sha256": "ba6ab1d66a795b46adb26b1b5e329b608a6f459ce23c8194e78125254469e31e"
+        },
+        {
+          "path": "amscd.sty",
+          "sha256": "a845219263d400c25c447e67cc6c74c824730f06117f159f1d35ed54d79e0f4a"
+        },
+        {
+          "path": "amsgen.sty",
+          "sha256": "07ba0cd2c6aeea861c19fa03ca676a1db6e6d573d49286fc1e76bba83a6ea86e"
+        },
+        {
+          "path": "amsmath.sty",
+          "sha256": "bcb034eb1b9ba90d62b9c33bb3d20ce3c906d00ae74a9f9baef81ddf14168458"
+        },
+        {
+          "path": "amsopn.sty",
+          "sha256": "fd329928672a106e9263159548380aa46c463c6bb33841ff1fdbe13a504976e9"
+        },
+        {
+          "path": "amstext.sty",
+          "sha256": "75fb45a2bc94a2f383abd95220465053f0693b9331854680079a6eb015f328dc"
+        },
+        {
+          "path": "amsxtra.sty",
+          "sha256": "29784f0149227c4a0afa3e6031735598098d36f533990c1eaa4c2bffacf3fce5"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "latex-classes",
+        "version": "2024-11-01-pl2",
+        "origin": "bundled",
+        "location": "latex2e-2024-11-01-pl2-standard"
+      },
+      "files": [
+        {
+          "path": "article.cls",
+          "sha256": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833"
+        },
+        {
+          "path": "bk10.clo",
+          "sha256": "06835bf7589e050c5e21100ca39a118f2027fbe2c4d2ae79a3b52fbd2981fdd6"
+        },
+        {
+          "path": "bk11.clo",
+          "sha256": "a62fc9ab771e9b842f42e40696e867b9d5c171667bdd238651aab9bad95d84c7"
+        },
+        {
+          "path": "bk12.clo",
+          "sha256": "7cd398336b312764c1b4d25bc9be001197902f702dbe0487857153b1410154d3"
+        },
+        {
+          "path": "book.cls",
+          "sha256": "53d9f87705424867adcb8d6e65c2b278df26a052b72adedb444b59acc9c9402d"
+        },
+        {
+          "path": "fleqn.clo",
+          "sha256": "41aa2b841ac3539341699cfd4898d26422538eabc8697ec268fb0416a8b31d6c"
+        },
+        {
+          "path": "leqno.clo",
+          "sha256": "c73c8da79a2fc4f7cedea50baf23ab8e4ef4a0502ed711492a9a345a8ad83a53"
+        },
+        {
+          "path": "letter.cls",
+          "sha256": "3986cac0a5b5264c8fe12e826cebce4d93fdd425dd2ac5faed6e077d7cf1bf49"
+        },
+        {
+          "path": "report.cls",
+          "sha256": "91b6beec64fa747dd2494eae31148334956e1e1feb7afbaa43fc7e79b5782008"
+        },
+        {
+          "path": "size10.clo",
+          "sha256": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+        },
+        {
+          "path": "size11.clo",
+          "sha256": "950a10f20ed0acf40eb01fd83c8f59c9b79f6022f4daae156248779217d1b492"
+        },
+        {
+          "path": "size12.clo",
+          "sha256": "690c1b1684b0959d086201804e62c4758ad040f2c5e0401fe5e313707f7ec1da"
+        }
+      ],
+      "dependencies": []
+    }
+  ]
+}

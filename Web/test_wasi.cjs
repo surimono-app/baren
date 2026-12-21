@@ -282,6 +282,20 @@ test('versioned host helpers accept their own selectors with an omitted replay',
   await assert.rejects(BarenWASI.classicDVI(module,{...p,replayStop:null}),/Diagnostic replay/);
 });
 
+test('the extended offline catalog keeps the built-in article identity separate', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const catalog = JSON.parse(fs.readFileSync(path.resolve(__dirname,'../Tools/tex-package-catalog.json'),'utf8'));
+  assert.deepEqual(await BarenWASI.listPackages(module,{catalog}),catalog);
+  const lookup = async name => (await BarenWASI.lookupPackage(module,{path:name,catalog})).candidates;
+  const [original] = (await BarenWASI.lookupPackage(module,{path:'article.cls'})).candidates;
+  const [article] = await lookup('article.cls');
+  assert.equal(article.fileSHA256,original.fileSHA256);
+  assert.notDeepEqual(article.id,original.id);
+  assert.deepEqual((await lookup('report.cls')).map(x => x.id),[article.id]);
+  assert.deepEqual((await lookup('amsmath.sty')).map(x => x.id.package),['amsmath']);
+  assert.deepEqual(await lookup('./size10.clo'),[]);
+});
+
 test('raw WASI request dispatch refuses unsupported operations before compiling', {skip: !wasmPath}, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const p = projectWithText('A');

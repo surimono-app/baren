@@ -26,6 +26,40 @@ final class TeXPackageResolverTests: XCTestCase {
         }
     }
 
+    func testExpandedBundlePreservesOldIdentityAndKeepsClassFilesTogether() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Tools/tex-package-catalog.json")
+        let catalog = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: file))
+        let old = try Catalog.standard()
+        let original = try XCTUnwrap(old.lookup("article.cls").candidates.first)
+        let expanded = try XCTUnwrap(catalog.lookup("article.cls").candidates.first)
+        XCTAssertEqual(expanded.id.package, original.id.package)
+        XCTAssertNotEqual(expanded.id, original.id)
+        XCTAssertNotEqual(expanded.manifestSHA256, original.manifestSHA256)
+        for path in ["article.cls", "size10.clo", "size11.clo", "size12.clo"] {
+            let item = try XCTUnwrap(catalog.lookup(path).candidates.first)
+            XCTAssertEqual(item.id, expanded.id)
+            XCTAssertEqual(item.fileSHA256, try old.lookup(path).candidates.first?.fileSHA256)
+        }
+        for path in ["book.cls", "bk12.clo", "report.cls", "letter.cls", "fleqn.clo"] {
+            XCTAssertEqual(try catalog.lookup(path).candidates.map(\.id), [expanded.id])
+        }
+        let math = try XCTUnwrap(catalog.lookup("amsmath.sty").candidates.first)
+        XCTAssertEqual(math.id.package, "amsmath")
+        XCTAssertEqual(try catalog.lookup("amsgen.sty").candidates.map(\.id), [math.id])
+
+        let both = try Catalog(releases: old.inventory().releases + catalog.inventory().releases)
+        let ambiguous = try Resolver(catalog: both, project: { _ in nil }, distribution: bytes)
+        checkFailure(.ambiguousVersion("latex-classes"), try ambiguous.read("article.cls"))
+        let prior = try Resolver(catalog: both, preferred: [original.id], project: { _ in nil }, distribution: bytes)
+        checkFailure(.sourceConflict("report.cls", "latex-classes"), try prior.read("report.cls"))
+        let project = try Resolver(catalog: catalog, project: { $0 == "report.cls" ? Data() : nil },
+                                   distribution: bytes)
+        XCTAssertNotNil(try project.read("report.cls"))
+        checkFailure(.sourceConflict("size10.clo", "latex-classes"), try project.read("size10.clo"))
+    }
+
     func testRegularPreferenceAndExplicitLocalScope() throws {
         let bundle = release(), user = release("2", .user), extra = release("3", .installed)
         for (releases, expected) in [([bundle, user, extra], user), ([extra, bundle], bundle), ([extra], extra)] {
