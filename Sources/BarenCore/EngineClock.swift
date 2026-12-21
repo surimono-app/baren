@@ -12,8 +12,28 @@ struct EngineClock: Equatable, Sendable {
     var month: Int64 = 1
     var year: Int64 = 1970
 
-    static let keys: [String: WritableKeyPath<EngineClock,Int64>] = [
-        "time": \.minutes, "day": \.day, "month": \.month, "year": \.year
+    // Only completed jobs can ignore an unread register. A saved interpreter
+    // still needs the entire original clock: a later edit may read any part.
+    struct Fields: OptionSet, Sendable {
+        let rawValue: UInt8
+        static let minutes = Self(rawValue: 1)
+        static let day = Self(rawValue: 2)
+        static let month = Self(rawValue: 4)
+        static let year = Self(rawValue: 8)
+
+        func matches(_ initial: EngineClock, _ current: @autoclosure () -> EngineClock) -> Bool {
+            guard !isEmpty else { return true }
+            let now = current()
+            return (!contains(.minutes) || initial.minutes == now.minutes)
+                && (!contains(.day) || initial.day == now.day)
+                && (!contains(.month) || initial.month == now.month)
+                && (!contains(.year) || initial.year == now.year)
+        }
+    }
+
+    static let keys: [String: (path: WritableKeyPath<EngineClock, Int64>, field: Fields)] = [
+        "time": (\.minutes, .minutes), "day": (\.day, .day),
+        "month": (\.month, .month), "year": (\.year, .year)
     ]
 
     // Use the Gregorian calendar of the reference C runtime, including dates

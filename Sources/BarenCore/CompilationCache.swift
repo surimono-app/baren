@@ -26,7 +26,8 @@ public struct BarenCompilationCache: Sendable {
 
     private struct Entry: Sendable {
         let key: Key
-        let clock: EngineClock?
+        let clock: EngineClock
+        let clockFields: EngineClock.Fields
         let pdfTime: PDFCreationTime?
         let inputs: RecordedInputs
         let output: CompilationOutput
@@ -87,9 +88,9 @@ public struct BarenCompilationCache: Sendable {
         var sameContext = false
         if let previous, previous.key == key, previous.key.entry.utf8.elementsEqual(key.entry.utf8),
            (previous.key.indexStyle ?? "").utf8.elementsEqual((key.indexStyle ?? "").utf8),
-           previous.clock == nil || previous.clock == clock,
+           previous.clockFields.matches(previous.clock, clock),
            previous.pdfTime == nil || previous.pdfTime == pdfTime {
-            if try previous.inputs.match(project), previous.clock == nil || previous.clock == EngineClock.start(),
+            if try previous.inputs.match(project), previous.clockFields.matches(previous.clock, EngineClock.start()),
                previous.pdfTime == nil || previous.pdfTime == PDFCreationTime.start() {
                 try JobDeadline.check()
                 reusedLastCompilation = true
@@ -136,10 +137,11 @@ public struct BarenCompilationCache: Sendable {
             if (try? shouldDiscard(key, project: project)) == true { previous = nil }
             throw error
         }
-        // Date-independent documents remain reusable across minute boundaries.
-        if observed.cacheable, !observed.readClock || clock == EngineClock.start(),
+        // A change even during input validation must invalidate a result
+        // when it affects a register observed in any compilation pass.
+        if observed.cacheable, observed.clockFields.matches(clock, EngineClock.start()),
            !observed.readPDFTime || pdfTime == PDFCreationTime.start() {
-            previous = Entry(key: key, clock: observed.readClock ? clock : nil,
+            previous = Entry(key: key, clock: clock, clockFields: observed.clockFields,
                              pdfTime: observed.readPDFTime ? pdfTime : nil,
                              inputs: RecordedInputs(observed),
                              output: output, preamble: next)
@@ -335,7 +337,8 @@ final class InputDependencies {
     private(set) var spellingOnly = Set<String>()
     private var borrowedBytes = 0
     var cacheable: Bool { valid && bytes + borrowedBytes <= ProjectInputs.jobLimit }
-    var readClock = false
+    var clockFields: EngineClock.Fields = []
+    var readClock: Bool { !clockFields.isEmpty }
     var readPDFTime = false
     var fileTimes: [String: BarenFileTime] = [:]
     private var bytes = 0

@@ -6,7 +6,7 @@ final class EditorPreamble {
     fileprivate var saved: EngineJob?
     fileprivate var inputs: RecordedInputs?
     fileprivate var clock: EngineClock?
-    fileprivate var readClock = false
+    fileprivate var clockFields: EngineClock.Fields = []
     fileprivate var readPDFTime = false
     fileprivate var pdfTime: PDFCreationTime?
     fileprivate(set) var resumed = false
@@ -58,7 +58,7 @@ final class PassPreamble {
             editor.saved = saved
             editor.inputs = recorded
             editor.clock = clock
-            editor.readClock = reads.readClock
+            editor.clockFields = reads.clockFields
             editor.readPDFTime = reads.readPDFTime
             editor.pdfTime = job.jobPDFTime
         }
@@ -106,7 +106,7 @@ final class PassPreamble {
         guard try inputs.match(job.project, excludingRoot: entry) else { return false }
         try JobDeadline.check()
         reads.fileTimes = inputs.fileTimes
-        reads.readClock = prior.readClock
+        reads.clockFields.formUnion(prior.clockFields)
         reads.readPDFTime = prior.readPDFTime
         job.copyPreamble(from: saved, budget: budget)
         if !prior.readPDFTime { job.state.pdfCreationTime = job.jobPDFTime }

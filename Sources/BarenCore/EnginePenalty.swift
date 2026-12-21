@@ -68,8 +68,8 @@ extension EngineJob {
             state.globalDefinitions = value
             if global { for i in saved.indices { saved[i].globalDefinitions = value } }
         } else if let key = EngineClock.keys[name] {
-            state.clock[keyPath: key] = value
-            if global { for i in saved.indices { saved[i].clock[keyPath: key] = value } }
+            state.clock[keyPath: key.path] = value
+            if global { for i in saved.indices { saved[i].clock[keyPath: key.path] = value } }
         } else if name == "insertpenalties" {
             throw fail("Changing insertpenalties is unsupported")
         } else if name == "deadcycles" {
