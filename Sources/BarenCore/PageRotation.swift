@@ -174,10 +174,17 @@ enum PageRotation {
             page.anchorOnlyPaintOrder = false
             return
         }
-        var transform = PageGraphicsTransform()
+        // The segment function depends on both transforms. Reset its
+        // one-entry projection even on restore, not only on concatenate.
+        var projection = PagePath.ClipProjection()
+        var transform = PageGraphicsTransform() {
+            didSet { projection = PagePath.ClipProjection() }
+        }
         var images: [PageImage] = []
         var imagePaintCount = 0
-        var imageMatrix: PDFRasterMatrix?
+        var imageMatrix: PDFRasterMatrix? = nil {
+            didSet { projection = PagePath.ClipProjection() }
+        }
         var saved: [Saved] = []
         var rules: [PageRule] = [], painted: [PaintStep] = []
         var ruleIndices: [Int] = []
@@ -228,7 +235,7 @@ enum PageRotation {
                     throw BarenError("Missing graphics path during page placement")
                 }
                 path.segments = try path.segments.map(segment)
-                path.clips = try path.clips.map { PagePath.Clip(evenOdd: $0.evenOdd, segments: try $0.segments.map(segment)) }
+                path.clips = try projection.map(path.clips, segment)
                 if let matrix = imageMatrix {
                     try validateImageRectangle(path.segments)
                     for clip in path.clips { try validateImageRectangle(clip.segments) }

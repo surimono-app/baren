@@ -2,6 +2,80 @@ import XCTest
 @testable import BarenCore
 
 final class GraphicsScaleTests: XCTestCase {
+    private func clippedPath(left: Int64 = 20, evenOdd: Bool = false) -> PagePath {
+        func rectangle(_ x: Int64) -> [PagePath.Segment] {
+            [.init(kind: .move, pointsSP: [x, 10]), .init(kind: .line, pointsSP: [x + 50, 10]),
+             .init(kind: .line, pointsSP: [x + 50, 30]), .init(kind: .line, pointsSP: [x, 30]),
+             .init(kind: .close, pointsSP: [])]
+        }
+        return PagePath(style: .fill, segments: rectangle(5), rgb: 0, widthSP: 0, lineCap: 0,
+                        lineJoin: 0, miterLimit: 10, dashSP: [], dashPhaseSP: 0,
+                        clips: [.init(evenOdd: evenOdd, segments: rectangle(left))])
+    }
+
+    private func clippedPage(_ operations: [GraphicsTransformSpecial.Body?],
+                             clip: PagePath) throws -> [PagePath] {
+        let at = SourcePoint(file: "art.tex", line: 1, column: 1)
+        var page = BarenPage(widthSP: 1000, heightSP: 1000, paintOrder: [], paths: [])
+        var paths = [PagePath]()
+        for operation in operations {
+            if let operation {
+                let special = PGFSpecial(body: .pageTransform(.init(body: operation, source: at)), source: at)
+                page.paintOrder?.append(.init(kind: "rule", index: page.rules.count))
+                page.rules.append(PageRule(xSP: 0, ySP: 0, widthSP: 0, heightSP: 0, pgf: special))
+            } else {
+                page.paintOrder?.append(.init(kind: "path", index: paths.count))
+                paths.append(clip)
+            }
+        }
+        page.paths = paths
+        var pages = [page]
+        try PageRotation.resolve(&pages, imagePaths: [0: Set(paths.indices)])
+        return try XCTUnwrap(pages[0].paths)
+    }
+
+    func testClipPlacementTracksBothTransformsAndRestores() throws {
+        let scale = try XCTUnwrap(GraphicsScale("2"))
+        let image = try XCTUnwrap(PDFRasterMatrix("3 0 0 4"))
+        var paths = try clippedPage([nil, .beginScale(scale), nil, nil, .endScale(scale), nil,
+                                     .pdfSave, .imageMatrix(image), nil, nil, .end, nil], clip: clippedPath())
+        XCTAssertEqual(paths.map { $0.clips[0].segments[0].pointsSP },
+                       [[20, 10], [40, 20], [40, 20], [20, 10], [60, 40], [60, 40], [20, 10]])
+        paths[1].clips[0].segments[0].pointsSP[0] = 99
+        XCTAssertEqual(paths[2].clips[0].segments[0].pointsSP, [40, 20])
+        XCTAssertThrowsError(try clippedPage([nil, .beginScale(scale), nil, .endScale(scale)],
+                                            clip: clippedPath(left: 1 << 30))) { error in
+            XCTAssertTrue(String(describing: error).contains("physical coordinate range"))
+        }
+    }
+
+    func testReaderProjectsEntireClipsIncludingRulesAndCoordinates() throws {
+        let frame = try ReaderPageFrame(.init(paperWidthMM: 210, paperHeightMM: 297,
+            marginsMM: .init(top: 10.5, right: 12.75, bottom: 11.25, left: 9.5), textScalePercent: 137))
+        var empty = clippedPath()
+        empty.clips = []
+        var nested = clippedPath()
+        nested.clips.append(contentsOf: clippedPath(left: 21, evenOdd: true).clips)
+        var changed = nested
+        changed.clips[1].segments[2].pointsSP[1] = 42
+        let inputs = [clippedPath(), clippedPath(), empty, clippedPath(evenOdd: true),
+                      clippedPath(left: 21, evenOdd: true), nested, nested, changed]
+        let page = BarenPage(widthSP: frame.logicalWidth, heightSP: frame.logicalHeight, paths: inputs)
+        let doc = PageDocument(version: 1, units: "sp", producer: "baren-swift",
+                               pages: [page], inputs: [], messages: [])
+        let paths = try XCTUnwrap(frame.physicalDocument(doc).pages.first?.paths)
+        let expected = inputs.map { path in
+            path.clips.map { clip in
+                PagePath.Clip(evenOdd: clip.evenOdd, segments: clip.segments.map {
+                    PagePath.Segment(kind: $0.kind, pointsSP: $0.pointsSP.map(frame.physical))
+                })
+            }
+        }
+        XCTAssertEqual(paths.map { $0.clips }, expected)
+        XCTAssertEqual(paths.prefix(5).map { $0.clips.first?.segments.first?.pointsSP },
+                       [[27, 14], [27, 14], nil, [27, 14], [29, 14]])
+    }
+
     private func start(_ x: String, _ y: String? = nil) -> String {
         #"\special{ps: currentpoint currentpoint translate "# + x + " " + (y ?? x)
             + " scale neg exch neg exch translate}"

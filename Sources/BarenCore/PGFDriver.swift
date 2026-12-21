@@ -35,13 +35,35 @@ public struct PagePath: Codable, Sendable, Equatable {
     }
     public var knockoutFill: KnockoutFill? = nil
 
+    // Paths in a figure often share the same clipping stack. Retain just
+    // the last nonempty stack and its full projection for one coordinate
+    // system. The arrays have value semantics, including the point lists.
+    struct ClipProjection {
+        private var source: [Clip] = []
+        private var projected: [Clip] = []
+
+        mutating func map(_ clips: [Clip], _ segment: (Segment) throws -> Segment) rethrows -> [Clip] {
+            if clips.isEmpty { return [] }
+            if clips == source { return projected }
+            let result = try clips.map { Clip(evenOdd: $0.evenOdd, segments: try $0.segments.map(segment)) }
+            source = clips
+            projected = result
+            return result
+        }
+    }
+
     func mapDimensions(_ f: (Int64) -> Int64) -> Self {
+        var projection = ClipProjection()
+        return mapDimensions(f, projection: &projection)
+    }
+
+    func mapDimensions(_ f: (Int64) -> Int64, projection: inout ClipProjection) -> Self {
         var result = self
         result.segments = segments.map { $0.mapDimensions(f) }
         result.widthSP = f(widthSP)
         result.dashSP = dashSP.map(f)
         result.dashPhaseSP = f(dashPhaseSP)
-        result.clips = clips.map { Clip(evenOdd: $0.evenOdd, segments: $0.segments.map { $0.mapDimensions(f) }) }
+        result.clips = projection.map(clips) { $0.mapDimensions(f) }
         return result
     }
 }
