@@ -137,7 +137,7 @@ Run `.build/release/baren --help` for the complete syntax.
 | `diagnose` | Inspect expansion and report the first unsupported or invalid operation. |
 | `project` | Export the resolved virtual project as JSON for another Baren host. |
 | `bibtex` / `index` | Generate supported bibliography or index output. |
-| `bench` | Measure repeated native compilation. |
+| `bench` | Measure repeated typesetting. See the [performance guide](Tools/PERFORMANCE.md). |
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
 | `shape-text` | Shape an OpenType run using the optional HarfBuzz bridge. |

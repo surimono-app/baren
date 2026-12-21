@@ -6,6 +6,7 @@ These tools support the native library, the WebAssembly host, independent refere
 
 | Tool | Purpose and requirements |
 | --- | --- |
+| [`measure_build.py`](PERFORMANCE.md) | Compare fresh native builds, CPU time, peak memory and saved bytes on macOS or Linux. Requires Python 3.10 or later. |
 | `build_wasm.sh` | Build the WASI command with Swift 6.4.3 and its matching WebAssembly SDK. |
 | `run_wasm.cjs` | Run a portable project through `Web/wasi-host.js` in Node.js. Pass the compiled module path explicitly. |
 | `prerender.mjs` | Convert Baren-generated HTML to static HTML/SVG. Requires Node.js. |
@@ -20,7 +21,7 @@ These tools support the native library, the WebAssembly host, independent refere
 
 `paragraph_indent_reference.py`, `font_layout_reference.py`, and `display_glue_reference.py` compile the corresponding bundled inputs with local `pdftex` and decode its DVI independently. Swift tests use these helpers when their prerequisites are available. The reference engine's integer scaled-point positions are not computed by Baren's layout implementation.
 
-Run the self-contained tool tests from the repository root:
+Run the tool tests from the repository root. Some Python tests use `pypdf`, `fonttools`, `pymupdf` and `pillow`. Missing Python packages can cause import errors. They are required only for development. If you use `uv`, you can run the Python suite in a temporary environment with `uv run --with pypdf --with fonttools --with pymupdf --with pillow python3 -B -m unittest discover -s Tools`. Tests that require external fixtures or reference engines may skip when those inputs are unavailable.
 
 ```sh
 python3 -m unittest discover -s Tools

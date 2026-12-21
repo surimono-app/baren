@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 23596,
-      "sha256": "64fbe73cb0a13824d5bcb57a4c2d3eb1e1202bdeac6879428f6e40a35dcfc36a",
+      "bytes": 23640,
+      "sha256": "aba3a490e6d03da7db9bb7e05a8d19b8e864f4b5c866e1bfb317b86c13f0d430",
       "mode": "100644"
     },
     {
@@ -39843,9 +39843,15 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/PERFORMANCE.md",
+      "bytes": 6242,
+      "sha256": "2816ef4eb97d663cf3404e6915799db72a949f439c012e9f2a481efda7ba7a00",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/README.md",
-      "bytes": 10869,
-      "sha256": "322b5e41733b262a371d788fce62a6f21170c5416789b802473caf23f1d00d3b",
+      "bytes": 11461,
+      "sha256": "3a63c3b3d1c860bce871481e653c7349be39861aa81bd0b35f3b7a9b39439d2e",
       "mode": "100644"
     },
     {
@@ -40083,6 +40089,12 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/measure_build.py",
+      "bytes": 7601,
+      "sha256": "449a15759c70b74dc7463e6fe0788e9ee3a9f9b5e6cbe97962bcf79e024b2a37",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/measure_fontawesome.py",
       "bytes": 3229,
       "sha256": "7c5905da4e1b09341fc029d9c874d7bb3d0559eeb58dfe18fd325de4dcac8700",
@@ -40296,6 +40308,12 @@
       "path": "Tools/test_math_font_reference.py",
       "bytes": 8669,
       "sha256": "b7e8ce5d743815c02d7faa524bc8a587bf6447bb2e6f71252c1960486b0343eb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_measure_build.py",
+      "bytes": 6155,
+      "sha256": "84bcb05e5fa36434b102220a92e1072349e54c9528f212733e5564f68cc555d7",
       "mode": "100644"
     },
     {
