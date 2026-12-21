@@ -753,11 +753,12 @@ public enum Baren {
                 of: "<script type=\"application/json\" id=\"baren-document\">",
                 with: "<script type=\"application/json\" id=\"baren-document\" data-bitmap-origin=\"" + bitmapOrigin.rawValue + "\">")
         }
+        var values = [String: String]()
         let usedFaces = Set(document.pages.lazy.flatMap { $0.runs.compactMap(\.fontFace) })
         for (face, file, marker) in [(BarenFontFace.bold, "cmunbx", "__BAREN_BOLD_FONT_DATA__"),
                                       (.slanted, "cmunsl", "__BAREN_SLANTED_FONT_DATA__")] {
             if usedFaces.contains(face) {
-                template = template.replacingOccurrences(of: marker, with: try resource(file, "ttf").base64EncodedString())
+                values[marker] = try resource(file, "ttf").base64EncodedString()
             } else {
                 template = template.components(separatedBy: "\n").filter { !$0.contains(marker) }.joined(separator: "\n")
             }
@@ -766,7 +767,7 @@ public enum Baren {
         for (metrics, file, marker) in [(["jis", "min5", "min6", "min7", "min8", "min9", "min10", "upjisr-h", "ujlreq", "ujlreq-jidori"], "BarenJPMincho", "__BAREN_JP_FONT__"),
                                        (["jisg", "goth5", "goth6", "goth7", "goth8", "goth9", "goth10", "upjisg-h", "ujlreqg", "ujlreqg-jidori"], "BarenJPGothic", "__BAREN_JP_GOTHIC__")] {
             if !japaneseFonts.isDisjoint(with: metrics) {
-                template = template.replacingOccurrences(of: marker, with: try resource(file, "woff2").base64EncodedString())
+                values[marker] = try resource(file, "woff2").base64EncodedString()
             } else {
                 template = template.components(separatedBy: "\n").filter { !$0.contains(marker) }.joined(separator: "\n")
             }
@@ -780,7 +781,7 @@ public enum Baren {
             let archive = try resource("EC-Original", "zip").base64EncodedString()
             fontArchives = "<details class=\"screen-only\"><summary>Font sources</summary><p><a download=\"EC-Original.zip\" href=\"data:application/zip;base64," + archive + "\">Original EC font distribution and license (ZIP)</a></p></details>"
         } else { fontArchives = "" }
-        template = template.replacingOccurrences(of: "__BAREN_FONT_ARCHIVES__", with: fontArchives)
+        values["__BAREN_FONT_ARCHIVES__"] = fontArchives
         var cm = "{}"
         var notice = String(decoding: try resource("CMU-Fonts-OFL", "txt"), as: UTF8.self)
         if document.pages.contains(where: { $0.runs.contains { $0.japaneseFont != nil } }) {
@@ -879,13 +880,58 @@ public enum Baren {
         }
         let script = String(decoding: try resource("render", "js"), as: UTF8.self)
         let json = try encoded ?? String(decoding: self.json(document), as: UTF8.self)
-        // Insert inert JSON last. TeX never becomes JavaScript or HTML markup.
-        return template
-            .replacingOccurrences(of: "__BAREN_FONT_DATA__", with: try resource("cmunrm", "otf").base64EncodedString())
-            .replacingOccurrences(of: "__BAREN_FONT_LICENSE__", with: notice.replacingOccurrences(of: "--", with: "- -"))
-            .replacingOccurrences(of: "__BAREN_CM_DISPLAY__", with: cm)
-            .replacingOccurrences(of: "__BAREN_RENDERER__", with: script)
-            .replacingOccurrences(of: "__BAREN_PAGE_JSON__", with: json.replacingOccurrences(of: "<", with: "\\u003c"))
+        values["__BAREN_FONT_DATA__"] = try resource("cmunrm", "otf").base64EncodedString()
+        values["__BAREN_FONT_LICENSE__"] = notice.replacingOccurrences(of: "--", with: "- -")
+        values["__BAREN_CM_DISPLAY__"] = cm
+        values["__BAREN_RENDERER__"] = script
+        values["__BAREN_PAGE_JSON__"] = escapedScriptJSON(json)
+        return try fillTemplate(template, with: values)
+    }
+
+    // Scan the small, trusted template only. Never search previously
+    // inserted fonts, script, or document text for another placeholder.
+    private static func fillTemplate(_ template: String, with values: [String: String]) throws -> String {
+        var slots: [(Range<String.Index>, String)] = []
+        var count = template.utf8.count
+        for (key, text) in values {
+            guard let range = template.range(of: key, options: .literal),
+                  template[range.upperBound...].range(of: key, options: .literal) == nil else {
+                throw BarenError("Invalid HTML template marker: " + key)
+            }
+            slots.append((range, text))
+            count += text.utf8.count - key.utf8.count
+        }
+        var result = String()
+        result.reserveCapacity(count)
+        var cursor = template.startIndex
+        for (range, text) in slots.sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) {
+            try JobDeadline.check()
+            guard cursor <= range.lowerBound else { throw BarenError("Overlapping HTML template markers") }
+            result.append(contentsOf: template[cursor..<range.lowerBound])
+            result.append(text)
+            cursor = range.upperBound
+        }
+        result.append(contentsOf: template[cursor...])
+        return result
+    }
+
+    // U+003C has one byte in UTF-8 and cannot occur inside another scalar.
+    // The browser must only ever see inert JSON in the document element.
+    private static func escapedScriptJSON(_ json: String) -> String {
+        let bytes = json.utf8
+        guard var next = bytes.firstIndex(of: 0x3c) else { return json }
+        var result: [UInt8] = []
+        result.reserveCapacity(bytes.count)
+        var start = bytes.startIndex
+        while true {
+            result.append(contentsOf: bytes[start..<next])
+            result.append(contentsOf: "\\u003c".utf8)
+            start = bytes.index(after: next)
+            guard let index = bytes[start...].firstIndex(of: 0x3c) else { break }
+            next = index
+        }
+        result.append(contentsOf: bytes[start...])
+        return String(decoding: result, as: UTF8.self)
     }
     #endif
 }
