@@ -234,6 +234,7 @@ extension EngineJob {
 
     private func verticalContents(remove: Bool, at point: SourcePoint) throws -> [PackedVerticalNode] {
         let index = try boxIndex(inspecting: true)
+        guard index != observedOutputBox?.register else { throw fail("Cannot unbox a pending output box") }
         if index == packedFloatRegister {
             if !remove, !verticalBoxLevels.isEmpty {
                 return try copyPendingFloatContents(register: index, at: point)

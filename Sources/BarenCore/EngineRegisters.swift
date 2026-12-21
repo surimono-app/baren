@@ -39,6 +39,9 @@ extension EngineJob {
             throw fail("Box access during a paired insertion placement test is unsupported")
         }
         let index = try countIndex(deferBranchAt: depth)
+        if !inspecting, index == observedOutputBox?.register {
+            throw fail("Copying, moving or replacing a pending output box is unsupported")
+        }
         if !inspecting, index == packedFloatRegister {
             throw fail("Copying, moving or replacing a pending float box is unsupported")
         }
@@ -114,6 +117,7 @@ extension EngineJob {
             if pageChildRegisters.contains(index) { try synchronizePageChildren() }
             return state.counts[index] ?? 0
         case .dimension(.box(let index, let part)):
+            if let page = observedOutputBox, page.register == index { return page.box[part] }
             if index == packedFloatRegister {
                 try advanceLayoutProbe()
                 guard let pageProbe else { throw fail("Float dimensions require a live layout") }

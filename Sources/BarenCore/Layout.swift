@@ -176,7 +176,8 @@ struct ParagraphLayout {
     // build a later page from the same paragraph or float flush.
     var applyPhysicalOutput: (([StandardOutputTransition], ShipoutBoxTransfer) throws -> TeXGlue?)?
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
-    var resumeFloatOutput: ((Int64, TeXMarkSnapshot, StandardOutputDimensions) throws -> Bool)?
+    var withFloatOutput: ((Int64, TeXMarkSnapshot, StandardOutputDimensions, RunningOutputBox?,
+                           () throws -> Void) throws -> Void)?
     var endStandardOutput: ((Int?) throws -> FootnoteRegisters?)?
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
@@ -4013,13 +4014,8 @@ struct ParagraphLayout {
         if let customOutputAt {
             throw EngineDiagnostic(point: customOutputAt, reason: "Custom TeX output routine is not supported at page output")
         }
-        // A deferred float page may be built just after the text output
-        // action has returned. Its running fields and writes still share
-        // an output group, without a fresh page break or dead cycle.
-        var ownsEntry = !floatOnly
-        if floatOnly, columnWidth != nil, runningStyle.hasLiveFieldsInTwoColumns {
-            ownsEntry = try resumeFloatOutput?(pageNumber, texMarks, observed) == true
-        }
+        // A float-only page stays inside the caller's output action.
+        let ownsEntry = !floatOnly
         var outputCompleted = false
         defer { if !outputCompleted && ownsEntry { abortStandardOutput?() } }
         if !fullWidthFloatPage {
@@ -7277,7 +7273,23 @@ extension ParagraphLayout {
                        writes: &pendingIO[page, default: []])
         try releaseStockFloatRegisters?(plan.registers, [])
         plan.removeSelected(from: &deferredFloats)
-        try shipPage(at: page, fullWidthFloatPage: plan.spanning, floatOnly: true, resolvedMarks: resolvedMarks)
+        // A deferred float can follow the end of the text output group.
+        // Select this page's fields before opening a new scope. A live
+        // wrapper must surround both composition and the delayed writes.
+        let single = columnWidth == nil
+        let live = single ? (runningStyle.program(twoColumns: false) ?? 0) < 0 || hasChangedPlainFields
+                          : runningStyle.hasLiveFieldsInTwoColumns
+        if live, let withFloatOutput {
+            if let resolvedMarks { texMarks = resolvedMarks }
+            else { advanceTeXMarks(runningMarks[page] ?? []) }
+            let observed = outputDimensions()
+            try withFloatOutput(pageNumber, texMarks, observed, single ? plan.outputBox : nil) {
+                try shipPage(at: page, fullWidthFloatPage: plan.spanning, dimensions: observed,
+                             floatOnly: true, resolvedMarks: texMarks)
+            }
+        } else {
+            try shipPage(at: page, fullWidthFloatPage: plan.spanning, floatOnly: true, resolvedMarks: resolvedMarks)
+        }
         clearPageHistory()
         needPage = true
         bodyPosition.previousLine = nil

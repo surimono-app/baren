@@ -65,6 +65,12 @@ struct FloatPagePlan {
         return nil
     }
 
+    // @vtryfc packs the selected vboxes to the column height. The
+    // final bottom skip absorbs their depth, even when it is zero.
+    var outputBox: RunningOutputBox {
+        RunningOutputBox(width: group.reduce(0) { max($0, $1.naturalWidth) }, height: height)
+    }
+
     var registers: [NativeFloatRegister] { group.compactMap(\.placement.register) }
 
     func removeSelected(from queue: inout [TypesetFloat]) {

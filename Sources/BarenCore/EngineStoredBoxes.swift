@@ -87,6 +87,35 @@ struct StoredHorizontalBox: Sendable {
     }
 }
 
+// The builder can own a physical box before the TeX header has run.
+// Keep its observable dimensions and type without retaining a node list.
+struct RunningOutputBox {
+    let width, height, depth: Int64
+    let vertical: Bool
+
+    init(width: Int64, height: Int64) {
+        self.width = width
+        self.height = height
+        depth = 0
+        vertical = true
+    }
+
+    init(_ box: StoredHorizontalBox) {
+        width = box.width
+        height = box.height
+        depth = box.depth
+        vertical = box.verticalList != nil
+    }
+
+    subscript(_ part: BoxDimension) -> Int64 {
+        switch part {
+        case .width: return width
+        case .height: return height
+        case .depth: return depth
+        }
+    }
+}
+
 // Events retain the box at its contribution point. Looking it up later by
 // material or register would incorrectly observe subsequent dimension edits.
 public struct StoredBoxSnapshot: Sendable {
