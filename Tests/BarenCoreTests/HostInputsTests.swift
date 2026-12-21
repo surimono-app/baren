@@ -3,6 +3,199 @@ import XCTest
 @testable import BarenCore
 
 final class HostInputsTests: XCTestCase {
+    func testExplicitRetryReopensKnownInputsButKeepsDistinctNamesAndLookupLimits() throws {
+        var calls: [String] = []
+        var installed = false
+        func open(_ previous: HostInputs.RetryBudget? = nil) throws -> HostInputs {
+            try HostInputs(entry: "main.tex", source: .text("First"), dependencyLimit: previous == nil ? 2 : 255,
+                           probeLimit: previous == nil ? 4 : 1024, resuming: previous) { path, local in
+                calls.append((local ? "./" : "") + path)
+                if path == "chapter.tex" { return (Data("Chapter".utf8), false) }
+                if path == "extra.sty" { return installed && !local ? (Data("Package".utf8), true) : nil }
+                return (Data(), false)
+            }
+        }
+        let first = try open()
+        _ = try first.read("chapter.tex", projectOnly: false)
+        XCTAssertNil(try first.read("extra.sty", projectOnly: false))
+        let request = try first.budgetForRetry()
+        installed = true
+        let second = try open(request)
+        XCTAssertEqual(try second.read("chapter.tex", projectOnly: false)?.text, "Chapter")
+        _ = try second.read("chapter.tex", projectOnly: true)
+        XCTAssertEqual(try second.read("extra.sty", projectOnly: false)?.text, "Package")
+        // An explicit local query still spends a slot even if the host
+        // already returned a distribution file on a previous open.
+        XCTAssertNil(try second.read("extra.sty", projectOnly: true))
+        XCTAssertEqual(calls, ["chapter.tex", "extra.sty", "chapter.tex", "extra.sty"])
+        let budget = try second.budgetForRetry()
+        let third = try open(budget)
+        XCTAssertThrowsError(try third.read("next.tex", projectOnly: false)) {
+            XCTAssertTrue(String(describing: $0).contains("dependency file limit exceeded (2): next.tex"))
+        }
+        XCTAssertThrowsError(try third.budgetForRetry())
+        let misses = try HostInputs(entry: "main.tex", source: .text("First"), dependencyLimit: 255,
+                                     probeLimit: 1024, resuming: budget) { _, _ in nil }
+        XCTAssertNil(try misses.read("absent", projectOnly: false))
+        XCTAssertThrowsError(try misses.read("more", projectOnly: false)) {
+            XCTAssertTrue(String(describing: $0).contains("lookup limit exceeded (4): more"))
+        }
+    }
+
+    func testRetryCannotReuseEarlierAccessOrAcceptAChangedDependency() throws {
+        let first = try HostInputs(entry: "paper", source: .text("Body"), dependencyLimit: 2, probeLimit: 4) { _, _ in
+            (Data("Original".utf8), false)
+        }
+        _ = try first.read("file.tex", projectOnly: false)
+        let budget = try first.budgetForRetry()
+        XCTAssertThrowsError(try HostInputs(entry: "paper", source: .text("Edit"), dependencyLimit: 2,
+                                            probeLimit: 4, resuming: budget) { _, _ in nil })
+        XCTAssertThrowsError(try HostInputs(entry: "paper", source: .text("Body"), dependencyLimit: 0,
+                                            probeLimit: 4, resuming: budget) { _, _ in nil })
+        enum Permission: Error { case revoked }
+        let revoked = try HostInputs(entry: "paper", source: .text("Body"), dependencyLimit: 2,
+                                     probeLimit: 4, resuming: budget) { _, _ in throw Permission.revoked }
+        XCTAssertThrowsError(try revoked.read("file.tex", projectOnly: false)) { XCTAssertTrue($0 is Permission) }
+        for changed in [nil, (Data("Modified".utf8), false), (Data("Original".utf8), true)] {
+            let next = try HostInputs(entry: "paper", source: .text("Body"), dependencyLimit: 2,
+                                      probeLimit: 4, resuming: budget) { _, _ in changed }
+            XCTAssertThrowsError(try next.read("file.tex", projectOnly: false)) {
+                XCTAssertTrue(String(describing: $0).contains("changed during retry"))
+            }
+        }
+    }
+
+    func testRetryChecksRootPathAndDistinguishesChangedPackageFiles() throws {
+        let first = try HostInputs(entry: "paper.tex", source: .text("Same"), dependencyLimit: 1, probeLimit: 2) {
+            _, _ in (Data("Original".utf8), true)
+        }
+        _ = try first.read("style.sty", projectOnly: false)
+        let budget = try first.budgetForRetry()
+        XCTAssertThrowsError(try HostInputs(entry: "other.tex", source: .text("Same"), dependencyLimit: 1,
+                                            probeLimit: 2, resuming: budget) { _, _ in nil }) {
+            XCTAssertTrue(String(describing: $0).contains("Main input changed during retry: other.tex"))
+        }
+        for newer in [nil, (Data("New".utf8), true), (Data("Original".utf8), false)] {
+            let next = try HostInputs(entry: "paper.tex", source: .text("Same"), dependencyLimit: 1,
+                                      probeLimit: 2, resuming: budget) { _, _ in newer }
+            XCTAssertThrowsError(try next.read("style.sty", projectOnly: false)) {
+                XCTAssertTrue(String(describing: $0).contains("Distribution input changed during retry: style.sty"))
+            }
+        }
+    }
+
+    func testRetryRefusesExpiredAndCancelledInputSnapshots() async throws {
+        // Exercise the inner checks even though the time-limit wrapper
+        // also checks the clock when the operation finishes.
+        let interrupted = Task.detached { () throws -> [[String]] in
+            func open(_ prior: HostInputs.RetryBudget? = nil) throws -> HostInputs {
+                try HostInputs(entry: "a", source: .text("A"), dependencyLimit: 1, probeLimit: 1,
+                               resuming: prior) { _, _ in (Data("B".utf8), false) }
+            }
+            let original = try open()
+            _ = try original.read("b", projectOnly: false)
+            let prior = try original.budgetForRetry()
+            func exercise(_ next: HostInputs) -> [String] {
+                func inspect(_ op: () throws -> Void) -> String {
+                    do { try op(); return "accepted" }
+                    catch is CancellationError { return "cancelled" }
+                    catch { return String(describing: error) }
+                }
+                return [
+                    inspect { _ = try original.budgetForRetry() },
+                    inspect { _ = try open(prior) },
+                    inspect { _ = try next.read("b", projectOnly: false) },
+                    inspect { _ = try next.budgetForRetry() },
+                ]
+            }
+            let expiring = try open(prior)
+            var deadline: [String] = []
+            do {
+                try Baren.withTimeLimit(milliseconds: 10) {
+                    Thread.sleep(forTimeInterval: 0.025)
+                    deadline = exercise(expiring)
+                }
+            } catch { deadline.append(String(describing: error)) }
+            let cancelled = try open(prior)
+            withUnsafeCurrentTask { $0?.cancel() }
+            return [deadline, exercise(cancelled)]
+        }
+        let observed = try await interrupted.value
+        XCTAssertEqual(observed, [Array(repeating: "Compilation time limit exceeded", count: 5),
+                                  Array(repeating: "cancelled", count: 4)])
+    }
+
+    func testRetryCarriesOrdinaryAndRasterBytesEvenWhenLaterBranchesSkipOldFiles() throws {
+        let limit = ProjectInputs.fileLimit
+        let text = Data(repeating: 32, count: limit)
+        var png = Data([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
+        png.append(Data(repeating: 0, count: limit - 28))
+        png.append(contentsOf: [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])
+        func open(_ prior: HostInputs.RetryBudget? = nil) throws -> HostInputs {
+            try HostInputs(entry: "main.tex", source: .bytes(text), dependencyLimit: 255,
+                           probeLimit: 1024, resuming: prior) { path, _ in
+                if path == "over.tex" { return (Data([32]), false) }
+                return (path.hasSuffix(".png") ? png : text, true)
+            }
+        }
+        let first = try open()
+        for n in 0..<6 { _ = try first.read("text\(n)", projectOnly: false) }
+        for n in 0..<7 { _ = try first.read("figure\(n).png", projectOnly: false) }
+        let second = try open(first.budgetForRetry())
+        for name in ["text3", "figure2.png", "last.tex", "last.png"] {
+            XCTAssertNotNil(try second.read(name, projectOnly: false))
+        }
+        let full = try second.budgetForRetry()
+        for path in ["over.tex", "over.png"] {
+            let third = try open(full)
+            XCTAssertThrowsError(try third.read(path, projectOnly: false)) {
+                XCTAssertTrue(String(describing: $0).contains("8 MiB"))
+                XCTAssertTrue(String(describing: $0).contains(path))
+                XCTAssertEqual(String(describing: $0).contains("PNG"), path.hasSuffix(".png"))
+            }
+        }
+    }
+
+    func testRetryKeepsMissSpellingAcrossLocalAndOrdinaryProbes() throws {
+        let first = try HostInputs(entry: "paper", source: .text("Body"), dependencyLimit: 2,
+                                   probeLimit: 2) { _, _ in nil }
+        XCTAssertNil(try first.read("caf\u{e9}.tex", projectOnly: false))
+        let second = try HostInputs(entry: "paper", source: .text("Body"), dependencyLimit: 2,
+                                    probeLimit: 2, resuming: first.budgetForRetry()) { _, _ in
+            XCTFail("The host must not open a different spelling")
+            return nil
+        }
+        XCTAssertThrowsError(try second.read("cafe\u{301}.tex", projectOnly: true)) {
+            XCTAssertTrue(String(describing: $0).contains("equivalent Unicode"))
+        }
+    }
+
+    func testRetryCountersSurviveDecodingTheWesternEntry() throws {
+        let raw = TeXInputFile(data: Data([0xED]))
+        func open(_ previous: HostInputs.RetryBudget? = nil) throws -> HostInputs {
+            try HostInputs(entry: "main.tex", source: raw, decodedEntry: "í", dependencyLimit: 3,
+                           probeLimit: 3, resuming: previous) { path, _ in
+                (Data(path.utf8), false)
+            }
+        }
+        let first = try open()
+        _ = try first.read("first", projectOnly: false)
+        let next = try open(first.budgetForRetry())
+        _ = try next.read("main.tex", projectOnly: false)
+        _ = try next.read("second", projectOnly: false)
+        var diagnostic = EngineDiagnostic(point: .init(file: "main.tex", line: 1, column: 1), reason: "raw")
+        diagnostic.requirement = .unassignedInputByte
+        let decoded = try XCTUnwrap(next.decodingEntry(after: diagnostic))
+        _ = try decoded.read("second", projectOnly: false)
+        _ = try decoded.read("third", projectOnly: false)
+        let lastAttempt = try open(decoded.budgetForRetry())
+        XCTAssertEqual(try lastAttempt.read("third", projectOnly: false)?.text, "third")
+        XCTAssertThrowsError(try lastAttempt.read("fourth", projectOnly: false)) {
+            XCTAssertTrue(String(describing: $0).contains("lookup limit exceeded (3): fourth"))
+        }
+        XCTAssertThrowsError(try decoded.read("fourth", projectOnly: false))
+    }
+
     func testProjectAndDistributionLookupsRespectTheExactQueryAndReadOnce() throws {
         var calls: [String] = []
         let host = try HostInputs(entry: "main.tex", source: .text("Main"), dependencyLimit: 2, probeLimit: 4) { path, local in
