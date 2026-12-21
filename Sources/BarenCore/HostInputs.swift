@@ -70,10 +70,16 @@ final class HostInputs {
     func discardFailedProfile(verifiedTextForUpTeX: Bool = false) {
         guard failure == nil, decodedEntry != nil else { return }
         entryWasRead = false
-        // A host that identified the encoding before the first job can
-        // keep its text candidate when a font selects upTeX. This applies
-        // only to the root, never to a package or a stream opened by TeX.
-        if verifiedTextForUpTeX { files[entryPath]?.verifiedTextForUpTeX = true }
+        if verifiedTextForUpTeX { allowVerifiedEntryForUpTeX() }
+    }
+
+    // A host can identify the encoding before selecting upTeX, whether
+    // selected explicitly or after a failed profile. Never enable a retry
+    // for an already consumed root, a dependency, or an opened stream.
+    func allowVerifiedEntryForUpTeX() {
+        guard failure == nil, !entryWasRead, decodedEntry != nil,
+              case .bytes = files[entryPath]?.file else { return }
+        files[entryPath]?.verifiedTextForUpTeX = true
     }
 
     fileprivate func retainPhysicalEncoding() {
