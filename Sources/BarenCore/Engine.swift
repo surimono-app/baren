@@ -1015,9 +1015,47 @@ final class EngineJob {
         return (value, literal.markerFree)
     }
 
+    // Recognize empty and single-token arguments in one bounded read.
+    // No frame changes, callbacks or observable restricted reads. Reserve
+    // every original step so the ordinary scanner owns a hard stop.
+    private func smallArgument(allowParagraph: Bool, literal: inout ArgumentSpelling) throws -> [TeXToken]? {
+        guard let input = frames.last, input.hasReadyToken,
+              primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil, !hasDefinedOuterMacro else { return nil }
+        let start = input.cursor
+        let room = min(input.tokenCount - start, execution.available(before: inputBudget.stepLimit))
+        guard room >= 2 else { return nil }
+        let open = input.token(at: start)
+        guard open.symbol.category == 1, !open.alignmentEnd else { return nil }
+        let body = input.token(at: start + 1)
+        guard !body.alignmentEnd, body.symbol != .loaderBoundary else { return nil }
+        let empty = body.symbol.category == 2
+        guard empty || (room >= 3 && body.symbol.category != 1 &&
+                        (allowParagraph || body.symbol != .control("par"))) else { return nil }
+        let close = empty ? body : input.token(at: start + 2)
+        guard close.symbol.category == 2, !close.alignmentEnd else { return nil }
+        let count = empty ? 2 : 3
+        try spend()
+        // Poll before the exact token the ordinary reader would take.
+        // A successful read must cost the same for every polling offset.
+        if execution.untilPoll < count {
+            let read = execution.untilPoll
+            input.cursor = start + read
+            point = read == 1 ? open.point : body.point
+            try execution.checkInteriorPoll(afterReading: read)
+        }
+        input.cursor = start + count
+        point = close.point
+        execution.preservePollDistance(afterReading: count)
+        if empty { return [] }
+        literal.delimiters?.observe(body, at: 0)
+        literal.append(body)
+        return [body.storedToken]
+    }
+
     private func argument(allowParagraph: Bool, literal: inout ArgumentSpelling) throws -> [TeXToken] {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
+        if let value = try smallArgument(allowParagraph: allowParagraph, literal: &literal) { return value }
         var first = try nonspace("argument")
         if let entry = primitiveAlignmentEntry, entry.replaysTerminator,
            try switchAlignmentTemplate(&first, entry: entry, startingArgument: true) {

@@ -16,6 +16,117 @@ final class OperandPairTests: XCTestCase {
         return job
     }
 
+    func testSmallBracedArgumentPreservesTokensAndDelimiterPositions() throws {
+        let open = token(.character("[", 1), 1)
+        let close = token(.character("]", 2), 3)
+        var suppressed = token(.active("!"), 2)
+        suppressed.protected = true
+        var frozen = suppressed
+        frozen.frozenRelax = true
+        for body in [[], [a], [suppressed], [frozen], [token(.character("#", 6), 2)],
+                     [token(.control("par"), 2)], [token(.character(" ", 10), 2)]] {
+            let engine = job([open] + body + [close, tail])
+            engine.cancellationCheckAt = 4
+            let value = try engine.unexpandedPayload(allowParagraph: true)
+            XCTAssertEqual(value.tokens.map(\.symbol), body.map(\.symbol))
+            XCTAssertEqual(value.tokens.first?.point, body.first?.point)
+            XCTAssertEqual(value.tokens.first?.protected, body.first?.storedToken.protected)
+            XCTAssertEqual(value.tokens.first?.frozenRelax, body.first?.frozenRelax)
+            XCTAssertEqual(value.markerFree, body.first?.symbol.category != 6)
+            XCTAssertEqual(engine.point, close.point)
+            XCTAssertEqual(engine.steps, 1)
+            XCTAssertEqual(engine.execution.untilPoll, 2 - body.count)
+            XCTAssertEqual(try engine.raw()?.point, tail.point)
+        }
+    }
+
+    func testSmallArgumentKeepsRestrictedReadsAndFrameBoundaries() throws {
+        let open = token(.character("{", 1), 1)
+        let close = token(.character("}", 2), 3)
+        var end = a
+        end.alignmentEnd = true
+        for (body, reason) in [(token(.control("par"), 2), "Paragraph ended"),
+                               (token(.loaderBoundary, 2), "loader boundary"),
+                               (end, "Forbidden alignment template end")] {
+            let engine = job([open, body, close, tail])
+            XCTAssertThrowsError(try engine.argument(allowParagraph: false)) { error in
+                XCTAssertTrue(String(describing: error).contains(reason))
+            }
+            XCTAssertEqual(engine.point, body.point)
+            XCTAssertEqual(engine.frames.last?.cursor, 2)
+            XCTAssertEqual(engine.restrictedScanDepth, 0)
+        }
+        let outer = token(.control("outside"), 2)
+        let engine = job([open, outer, close])
+        engine.assign(outer.symbol, .macro(TeXMacro(prefix: [], delimiters: [], body: [],
+                                                    optionalFirst: nil, isOuter: true)), global: false)
+        XCTAssertThrowsError(try engine.argument()) { error in
+            XCTAssertTrue(String(describing: error).contains("Forbidden outer control sequence"))
+        }
+        let split = job([close, tail])
+        split.frames.append(TeXFrame([open, a]))
+        XCTAssertEqual(try split.argument().map(\.symbol), [a.symbol])
+        XCTAssertEqual(try split.raw()?.point, tail.point)
+        let nested = job([open, open, close, close, tail])
+        XCTAssertEqual(try nested.argument().map(\.symbol), [open.symbol, close.symbol])
+        XCTAssertEqual(try nested.raw()?.point, tail.point)
+    }
+
+    func testSmallArgumentCostsOneReadEvenWhenItContainsAPoll() throws {
+        let open = token(.character("{", 1), 1)
+        let close = token(.character("}", 2), 3)
+        for tokens in [[open, close], [open, a, close]] {
+            for distance in 1...tokens.count + 1 {
+                let engine = job(tokens + [tail])
+                engine.steps = EngineJob.baseStepLimit - tokens.count - 1
+                engine.cancellationCheckAt = engine.steps + distance
+                let before = engine.steps
+                let value = try engine.argument()
+                XCTAssertEqual(value.count, tokens.count - 2)
+                XCTAssertEqual(engine.steps - before, 1)
+                XCTAssertEqual(engine.frames.last?.cursor, tokens.count)
+                XCTAssertEqual(engine.point, close.point)
+                let remaining = distance - tokens.count
+                XCTAssertEqual(engine.execution.untilPoll,
+                               remaining > 0 ? remaining : ExecutionSteps.pollInterval + remaining)
+            }
+        }
+    }
+
+    func testSmallArgumentStopsBeforeEachPollOrHardLimit() async throws {
+        let open = token(.character("{", 1), 1)
+        let close = token(.character("}", 2), 3)
+        for distance in 1...3 {
+            let engine = job([open, a, close])
+            engine.steps = EngineJob.baseStepLimit - distance
+            engine.cancellationCheckAt = Int.max
+            XCTAssertThrowsError(try engine.argument()) { error in
+                XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(engine.frames.last?.cursor, distance - 1)
+        }
+        for distance in 1...4 {
+            let interrupted = Task.detached { () throws -> [Int] in
+                let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+                let middle = TeXToken(symbol: .control("relax"),
+                                      point: SourcePoint(file: "arg.tex", line: 1, column: 2))
+                let frame = TeXFrame([open, middle, close, middle])
+                engine.frames = [frame]
+                engine.cancellationCheckAt = distance
+                withUnsafeCurrentTask { $0?.cancel() }
+                do {
+                    _ = try engine.argument()
+                    _ = try engine.raw()
+                } catch is CancellationError {
+                    return [frame.cursor, engine.steps, frame.cursor == 0 ? 0 : engine.point.column]
+                }
+                return []
+            }
+            let state = try await interrupted.value
+            XCTAssertEqual(state, [distance - 1, distance == 4 ? 2 : distance, distance - 1])
+        }
+    }
+
     func testPlainFrameReturnReadsOneTokenAndKeepsBothPollSites() throws {
         var first = a
         first.protected = true
