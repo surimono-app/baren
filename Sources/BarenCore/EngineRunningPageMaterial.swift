@@ -582,6 +582,9 @@ extension EngineJob {
         }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
+        if colored, let output = nativeCustomStandardOutput, output.activeFieldGroup != nil {
+            output.packedDriverFields = true
+        }
         func linkFields() throws -> PDFRunningFields? {
             guard engineProfile == .pdfTeX, nativeCustomStandardOutput == nil,
                   head.width == width, footer.width == width,
