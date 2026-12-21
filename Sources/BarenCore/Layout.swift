@@ -181,7 +181,8 @@ struct ParagraphLayout {
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
     var needsLiveColumnStart: (() throws -> Bool)?
-    var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> Void) throws -> Void)?
+    var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> ColumnContinuation.AfterOutput)
+        throws -> ColumnContinuation.AfterOutput)?
     var applyNativeCustomOutput: ((NativeColumnMaterial) throws -> NativeCustomOutput)?
     private var returnedOutput = ReturnedOutputContributions()
     private var nativeSource = NativeSourceContributions()
@@ -3396,8 +3397,9 @@ struct ParagraphLayout {
         }
         let packed = try outputHistory.replayColumn(columnSelection(point, dimensions))
         try startStandardOutput(at: point, dimensions: dimensions)
-        return try completeSelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes,
+        let shipped = try completeSelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes,
             nativeOutput: NativeColumnOutput(replaying: packed))
+        return try resumeColumn(shipped)
     }
 
     private mutating func shipOne(at selected: PageBreakPoint, dimensions: StandardOutputDimensions)
@@ -3440,8 +3442,9 @@ struct ParagraphLayout {
                     throw BarenError("A custom native output handoff requires a single unframed column")
                 }
                 let output = try applyNativeCustomOutput(column)
-                return try completeSelectedColumn(at: point, dimensions: dimensions,
+                let shipped = try completeSelectedColumn(at: point, dimensions: dimensions,
                     carriedNotes: carriedNotes, customOutput: output)
+                return try resumeColumn(shipped)
             }
             if route == .helper, let applyNativeColumnOutput {
                 if let customOutputAt {
@@ -3450,22 +3453,25 @@ struct ParagraphLayout {
                 guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
                     throw BarenError("A native column helper requires a single unframed column")
                 }
-                var next: OutputBreak?
-                try applyNativeColumnOutput(column) { output in
+                let shipped = try applyNativeColumnOutput(column) { output in
                     try outputHistory.record(output.packed, for: columnSelection(point, dimensions),
                                              retain: retainNativeColumns)
-                    next = try completeSelectedColumn(at: point, dimensions: dimensions,
+                    return try completeSelectedColumn(at: point, dimensions: dimensions,
                         carriedNotes: carriedNotes, nativeOutput: output)
                 }
-                return next
+                // A carried line can immediately start a float page. The
+                // helper borrows the waiting boxes through physical shipout
+                // and must validate and return them before that page runs.
+                return try resumeColumn(shipped)
             }
         }
         try startStandardOutput(at: point, dimensions: dimensions)
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
         let notes = try packPage(at: point)
-        let next = try completeSelectedColumn(at: point, dimensions: dimensions,
-                                              carriedNotes: carriedNotes, packedNotes: notes)
+        let shipped = try completeSelectedColumn(at: point, dimensions: dimensions,
+                                                 carriedNotes: carriedNotes, packedNotes: notes)
+        let next = try resumeColumn(shipped)
         outputCompleted = true
         return next
     }
@@ -3543,7 +3549,7 @@ struct ParagraphLayout {
     private mutating func completeSelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
         carriedNotes: [ColumnFootnote], nativeOutput: NativeColumnOutput? = nil,
         customOutput: NativeCustomOutput? = nil, packedNotes: PackedColumnFootnotes? = nil)
-        throws -> OutputBreak? {
+        throws -> ColumnContinuation.AfterOutput {
         var packedNotes = packedNotes
         let cut = point.cut
         let index = pages.count - 1
@@ -3601,16 +3607,16 @@ struct ParagraphLayout {
         }
         let carry = StockFootnoteCarry(origin: carryOrigin, shippedPages: shippedPages, skipAtReadmission: live?.skip)
         let registers = moved == nil ? nil : try outputHistory.readmissionRegisters(for: carriedNotes, live: live)
-        return try resumeColumn(continuation, carry: carry, registers: registers,
-                                returned: customOutput?.returned ?? .prefix([]))
+        return .init(continuation: continuation, carry: carry, registers: registers,
+                     returned: customOutput?.returned ?? .prefix([]))
     }
 
     // Keep the work of rebuilding a carried list off the stack until
     // the output routine has finished with the selected prefix.
     @inline(never)
-    private mutating func resumeColumn(_ continuation: ColumnContinuation, carry: StockFootnoteCarry?,
-                                       registers: FootnoteRegisters?,
-                                       returned: NativeOutputReturn) throws -> OutputBreak? {
+    private mutating func resumeColumn(_ shipped: ColumnContinuation.AfterOutput) throws -> OutputBreak? {
+        let continuation = shipped.continuation
+        let carry = shipped.carry, registers = shipped.registers, returned = shipped.returned
         let remainder = continuation.remainder
         let carriedNotes = continuation.notes
         // An empty contribution list discards the page-local baseline below.

@@ -595,6 +595,24 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testWaitingFloatPagePrecedesTheCarriedLinesAfterLiveOutput() throws {
+        // In LaTeX the overflowing Cg line starts a new page after the
+        // deferred figure. The first makecol can still inspect that box.
+        let result = try inTextProject(#"""
+        \noindent Ag\par
+        \begin{figure}[p]\noindent F\rule{1pt}{300pt}\label{later}\write16{FLOAT:\thepage}\end{figure}
+        \noindent Bg\rule{1pt}{534pt}\par\noindent Cg\par\noindent Dg\par\noindent Eg
+        """#, action: #"""
+        \def\@elt##1{\typeout{WAIT:\number\c@page/\the\count##1/\ifvbox##1V\else X\fi}}\@deferlist
+        """#)
+        let doc = result.document
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AgBg", "F", "CgDgEg"])
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [[], ["later"], []])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WAIT:") }, ["WAIT:1/56/V"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FLOAT:") }, ["FLOAT:2"])
+        XCTAssertTrue(try XCTUnwrap(result.auxiliary.files["main.aux"]).contains(#"\newlabel{later}{{}{2}"#))
+    }
+
     func testWaitingPageFloatAndItsRegisterSurviveTwoBodyColumns() throws {
         let body = #"""
         \noindent Ag\par

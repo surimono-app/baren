@@ -321,7 +321,7 @@ extension EngineJob {
             }
             pageProbe?.applyNativeColumnOutput = { [weak self] column, consume in
                 guard let self else { throw BarenError("Page output outside its document") }
-                try self.applyNativeColumnOutput(column, consume: consume)
+                return try self.applyNativeColumnOutput(column, consume: consume)
             }
             pageProbe?.balanceSettings = { [weak self] in
                 guard let self else { throw BarenError("Column balance outside its document") }

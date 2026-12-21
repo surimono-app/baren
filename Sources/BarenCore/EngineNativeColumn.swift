@@ -344,8 +344,8 @@ extension EngineJob {
         }
     }
 
-    func applyNativeColumnOutput(_ column: NativeColumnMaterial,
-        consume: (NativeColumnOutput) throws -> Void) throws {
+    func applyNativeColumnOutput<Result>(_ column: NativeColumnMaterial,
+        consume: (NativeColumnOutput) throws -> Result) throws -> Result {
         try withNativeColumnOutput(column, at: point) { box, material in
             // TeX suppresses interline glue at its ignore-depth sentinel. The
             // finite physical frame uses ordinary baseline glue, so accepting
@@ -380,8 +380,8 @@ extension EngineJob {
             let packed = PackedNativeColumn(page: page, height: box.height, depth: box.depth,
                 maximumDepth: restoredMaximumDepth,
                 pageDimensions: self.standardOutputDimensions ?? column.entry.dimensions)
-            try consume(NativeColumnOutput(packed: packed, writes: box.writes.map { replacements[$0]! },
-                                           material: material))
+            return try consume(NativeColumnOutput(packed: packed, writes: box.writes.map { replacements[$0]! },
+                                                  material: material))
         }
     }
 
