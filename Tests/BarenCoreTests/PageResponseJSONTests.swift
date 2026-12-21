@@ -60,6 +60,114 @@ final class PageResponseJSONTests: XCTestCase {
     }
     #endif
 
+    private func document(pages count: Int, invalid: Bool = false) -> PageDocument {
+        let pages = (0..<count).map { index -> BarenPage in
+            var page = BarenPage(widthSP: 700, heightSP: 900)
+            var run = GlyphRun(text: "段 \(index) </script> / \"\\", xSP: Int64(index), ySP: 50, sizeSP: 10,
+                               advanceSP: 20, role: "text", link: nil, source: nil)
+            if invalid && index == 5 { run.glyphMatrix = GlyphMatrix(x: .infinity, y: 0.25) }
+            page.runs = [run]
+            if index.isMultiple(of: 3) { page.mediaWidthSP = Int64(index + 800) }
+            return page
+        }
+        var value = PageDocument(version: 1, units: "sp", producer: "baren-swift", pages: pages,
+                                 inputs: ["本文.tex"], messages: ["\n", #"{"pages":[1,2]}"#])
+        value.pdfInfo = ["Z": "X", "a": "z", "鳥": "二", "x10": "a", "x2": "b"]
+        value.pdfXYZDestinations = true
+        let image = PageRaster(pixelWidth: 1, pixelHeight: 1, png: Data([0, 1, 255]))
+        value.rasterImages = ["p10": image, "p2": image]
+        return value
+    }
+
+    func testDocumentOrderAndDictionaryKeysMatchFoundation() throws {
+        let reference = JSONEncoder()
+        reference.outputFormatting = [.sortedKeys]
+        for count in [0, 1, 3, 4, 5, 8, 9, 100] {
+            let value = document(pages: count)
+            XCTAssertEqual(try Baren.json(value), try reference.encode(value), "\(count) pages")
+            #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+            if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *) {
+                XCTAssertEqual(try PageResponseJSON.encodeDocument(value), try reference.encode(value))
+            }
+            #endif
+            try check(Response(ok: true, document: value))
+        }
+    }
+
+    func testConcurrentDocumentExportsHaveIndependentResults() async throws {
+        let reference = JSONEncoder()
+        reference.outputFormatting = [.sortedKeys]
+        let values = [document(pages: 9), document(pages: 15)]
+        let expected = try values.map { try reference.encode($0) }
+        try await withThrowingTaskGroup(of: (Int, Data).self) { group in
+            for n in 0..<12 {
+                let index = n % values.count
+                group.addTask { (index, try Baren.json(values[index])) }
+            }
+            for try await (index, bytes) in group { XCTAssertEqual(bytes, expected[index]) }
+        }
+    }
+
+    func testInvalidGlyphPreservesFullFoundationCodingPath() throws {
+        let value = document(pages: 9, invalid: true)
+        func path(_ attempt: () throws -> Data) throws -> [String] {
+            do {
+                _ = try attempt()
+                XCTFail("Nonfinite glyph matrix was encoded")
+                return []
+            } catch EncodingError.invalidValue(_, let context) {
+                return context.codingPath.map { $0.stringValue }
+            }
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let expected = try path { try encoder.encode(value) }
+        XCTAssertEqual(expected.first, "pages")
+        #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+        if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *) {
+            let local = try path { try PageResponseJSON.encodeDocument(value) }
+            XCTAssertEqual(local.last, expected.last)
+        }
+        #endif
+        XCTAssertEqual(try path { try Baren.json(value) }, expected)
+    }
+
+    #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+    @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
+    func testBatchEncoderObservesCallerDeadline() throws {
+        let value = document(pages: 9)
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 5) {
+            Thread.sleep(forTimeInterval: 0.015)
+            let bytes = try PageResponseJSON.encodeDocument(value)
+            XCTFail("Expired encoding returned bytes before leaving the time limit scope")
+            return bytes
+        }) { XCTAssertEqual(String(describing: $0), "Compilation time limit exceeded") }
+        XCTAssertFalse(try PageResponseJSON.encodeDocument(value).isEmpty)
+    }
+    #endif
+
+    func testCancelledDocumentDoesNotReachOutput() async throws {
+        for count in [0, 3, 4, 8] {
+            let value = document(pages: count)
+            let task = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                do {
+                    _ = try Baren.json(value)
+                    XCTFail("Cancelled document was encoded")
+                } catch is CancellationError {}
+                #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+                if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *) {
+                    do {
+                        _ = try PageResponseJSON.encodeDocument(value)
+                        XCTFail("Cancelled batch returned bytes")
+                    } catch is CancellationError {}
+                }
+                #endif
+            }
+            try await task.value
+        }
+    }
+
     func testEmptyDocumentAndNonPageCommandsMatchFoundation() throws {
         let empty = PageDocument(version: 1, units: "sp", producer: "baren-swift",
                                  pages: [], inputs: [], messages: [], rasterImages: [:])
