@@ -6,7 +6,8 @@ final class InputReaderTests: XCTestCase {
         let job = EngineJob(project: .memory([:]))
         let values = ["start", "body", "end"].map { job.controlToken($0) }
         let first = values[0..<1], middle = values[1..<2], last = values[2..<3]
-        let splice = TeXTokenSplice(prefix: first, argument: middle, suffix: last)
+        let replacement = [values[0], job.controlToken("slot"), job.controlToken("number"), values[2]]
+        let splice = TeXTokenSplice(body: replacement, marker: 1, argument: [values[1]])
         for frame in [TeXFrame(values), TeXFrame(splice), TeXFrame(TeXTokenSegments([first, middle, last]))] {
             let caller = TeXFrame([job.controlToken("return")])
             job.frames = [caller, frame]

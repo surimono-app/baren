@@ -942,20 +942,29 @@ final class TeXReader {
     }
 }
 
-// A replacement with one parameter occurrence can retain the original body
-// around the already scanned argument. Three slices keep one execution frame
-// and never flatten implicitly while a scanner suspends or peeks at its input.
+// The only parameter occurrence occupies two tokens in the original
+// replacement list. Retain that buffer once, together with the scanned
+// argument. A group scanner asks for slices only when copying a run.
 struct TeXTokenSplice {
-    var prefix: ArraySlice<TeXToken>
-    var argument: ArraySlice<TeXToken>
-    var suffix: ArraySlice<TeXToken>
+    let body: [TeXToken]
+    let marker: Int
+    var argument: [TeXToken]
 
-    @inline(__always) var count: Int { prefix.count + argument.count + suffix.count }
+    init(body: [TeXToken], marker: Int, argument: [TeXToken]) {
+        assert(marker >= 0 && marker <= body.count - 2)
+        self.body = body
+        self.marker = marker
+        self.argument = argument
+    }
+
+    var prefix: ArraySlice<TeXToken> { body[..<marker] }
+    var suffix: ArraySlice<TeXToken> { body[(marker + 2)...] }
+    @inline(__always) var count: Int { body.count - 2 + argument.count }
     @inline(__always) subscript(index: Int) -> TeXToken {
-        if index < prefix.count { return prefix[prefix.startIndex + index] }
-        let remainder = index - prefix.count
-        if remainder < argument.count { return argument[argument.startIndex + remainder] }
-        return suffix[suffix.startIndex + remainder - argument.count]
+        if index < marker { return body[index] }
+        let offset = index - marker
+        if offset < argument.count { return argument[offset] }
+        return body[index - argument.count + 2]
     }
 }
 
@@ -1268,9 +1277,9 @@ final class TeXFrame {
             return slice[stop - 1].point
         }
         if let splice = borrowedTokens {
-            if cursor < splice.prefix.count { return append(splice.prefix, at: 0) }
-            let suffix = splice.prefix.count + splice.argument.count
-            if cursor < suffix { return append(splice.argument, at: splice.prefix.count) }
+            if cursor < splice.marker { return append(splice.prefix, at: 0) }
+            let suffix = splice.marker + splice.argument.count
+            if cursor < suffix { return append(splice.argument[...], at: splice.marker) }
             return append(splice.suffix, at: suffix)
         }
         if let table = segmentedTokens {

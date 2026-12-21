@@ -74,6 +74,30 @@ final class MacroSpliceBorrowTests: XCTestCase {
         sameToken(frame.token(at: 1), unusual)
         XCTAssertEqual(arguments[0][0].symbol, .control("par"))
     }
+    func testSeekingAcrossAnEmptyOrLongerArgumentKeepsEverySourcePoint() throws {
+        let prefix = [character("A"), character("B", column: 2)]
+        let suffix = [character("Z", column: 5), character("Y", column: 6)]
+        for (head, tail) in [(prefix, suffix), ([], suffix), (prefix, []), ([], [])] {
+            let body = head + parameter + tail
+            for length in [0, 1, 2, 3, 67] {
+                let argument = (0..<length).map { character("X", file: "call.tex", column: $0 + 1) }
+                let expected = try job().replacingParameters(in: body, arguments: [argument])
+                let frame = TeXFrame(TeXTokenSplice(body: body, marker: head.count, argument: argument))
+                XCTAssertNotNil(frame.borrowedTokens)
+                XCTAssertTrue(frame.tokens.isEmpty)
+                XCTAssertEqual(frame.tokenCount, expected.count)
+                for index in expected.indices.reversed() {
+                    sameToken(frame.token(at: index), expected[index])
+                    frame.cursor = index
+                    var run: [TeXToken] = []
+                    let last = frame.appendGroupSlice(until: expected.count, to: &run)
+                    XCTAssertEqual(last, expected[frame.cursor - 1].point)
+                    XCTAssertEqual(run.count, frame.cursor - index)
+                    for (offset, token) in run.enumerated() { sameToken(token, expected[index + offset]) }
+                }
+            }
+        }
+    }
     func testRawReadsKeepOneFrameExactTokensAndStepCount() throws {
         for prefix in [[], [character("P")]] {
             for suffix in [[], [character("S", column: 5)]] {
@@ -108,7 +132,7 @@ final class MacroSpliceBorrowTests: XCTestCase {
         XCTAssertEqual(result?.last, body.last?.point)
         XCTAssertTrue(frame.canFinishBeforeExpansion)
         XCTAssertTrue(frame.tokens.isEmpty)
-        let second = TeXFrame(TeXTokenSplice(prefix: body[..<1], argument: [character("X", file: "other.tex")][...], suffix: body[3...]))
+        let second = TeXFrame(TeXTokenSplice(body: body, marker: 1, argument: [character("X", file: "other.tex")]))
         var stopped = ""
         XCTAssertEqual(second.appendLiteralRun(to: &stopped, after: body[0].point, categories: TeXCategories(), limit: 100)?.count, 1)
         XCTAssertEqual(stopped, "A")
