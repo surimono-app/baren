@@ -245,7 +245,20 @@ enum TypesettingRequirement: Sendable, Equatable {
     case hostInputLimit
 }
 
+/// The effective path of a required TeX input that was absent from the
+/// supplied project. This is a lookup result, not permission to fetch a file.
+public struct MissingTeXInput: Encodable, Sendable {
+    /// Normalized project-relative key, including the extension TeX selected.
+    public let path: String
+    /// A leading ./ restricted this lookup to the project.
+    public let projectOnly: Bool
+}
+
 public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {
+    /// A failed required open, never an existence probe, an unreadable file
+    /// or a diagnostic inferred from TeX's message text. Not part of the
+    /// existing encoded EngineDiagnostic (including inspection transcripts).
+    public internal(set) var missingInput: MissingTeXInput?
     var requirement: TypesettingRequirement?
     // Hints are for in-process clients of this build. Keep the wire form unchanged.
     private enum CodingKeys: String, CodingKey { case point, reason, inputStack }

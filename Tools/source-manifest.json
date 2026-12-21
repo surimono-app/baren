@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 24092,
-      "sha256": "e3d80e0e6e1df4e1a7ae5b95b36b3a25c43f8b5a970922ecff81abf84ff10b9b",
+      "bytes": 25090,
+      "sha256": "911407d8321baa77b3e8d219c8d821b22a58dd4f59bbfd57fb2e862a44204093",
       "mode": "100644"
     },
     {
@@ -1150,8 +1150,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 23650,
-      "sha256": "3b0665e75e686a3e69278ae6bf7cb31884a5a5ab5337f6f70e08b067bf4edff7",
+      "bytes": 24391,
+      "sha256": "4cbfb6b185453aa51490a9c425655f700ce252e8be9d7197282fcde39e132adb",
       "mode": "100644"
     },
     {
@@ -1474,8 +1474,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 148587,
-      "sha256": "acfd961728988139e62bce926737a64559bfb4d4ad2fe68964e1bb2ce8e8ae24",
+      "bytes": 148659,
+      "sha256": "c8775b94bdc1866ada625f399e50acf2c686850e1645f20924e2b97b5e828099",
       "mode": "100644"
     },
     {
@@ -2044,8 +2044,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineInputReader.swift",
-      "bytes": 12935,
-      "sha256": "2e1df57956aa8c100f37dea3e277eb131ccd1623008f81cafd8f7f1d3bfc0523",
+      "bytes": 13397,
+      "sha256": "6133cad553c8a4cc14b222b0273130911eb2cc5610bb69d3c39a52efc98cd3f8",
       "mode": "100644"
     },
     {
@@ -2602,8 +2602,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 71240,
-      "sha256": "c0c1365ea624c4c11c9e3d33d4500e8d582e33dcbcf8a065a9dee29231461c9a",
+      "bytes": 71936,
+      "sha256": "e229053c169c8aba732f899ed531d74430d6e61dd85c6fc9d114ff49d4b9c097",
       "mode": "100644"
     },
     {
@@ -6130,8 +6130,8 @@
     },
     {
       "path": "Sources/BarenWasm/main.swift",
-      "bytes": 6926,
-      "sha256": "7079c2b401eab4a9e5f9f8610b93f75bb752c2c969b31c498142af342f6eb2bb",
+      "bytes": 7225,
+      "sha256": "ca755392e134cc1eb787f3cbc6ab17b9ec566b0129de566c3263ac5069b0152f",
       "mode": "100644"
     },
     {
@@ -7806,6 +7806,12 @@
       "path": "Tests/BarenCoreTests/MinipageFootnoteTests.swift",
       "bytes": 4686,
       "sha256": "7d79d3c62b69ec5d6f974df8d9db69474e1468eb72727c25c09bd7df19faa355",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MissingTeXInputTests.swift",
+      "bytes": 3411,
+      "sha256": "d768e93047129452b88b54b4751e69d446babb99bf39eb642797ff7bd99147ab",
       "mode": "100644"
     },
     {
@@ -41290,14 +41296,14 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 36094,
-      "sha256": "546ab2825472c210f2044c93fca107bc93db54263808a582f5e105388c98bffe",
+      "bytes": 38166,
+      "sha256": "6e5ae74b9a121c3053c294dafbbe9e2b3c95f136e55846edeb56bdf9a191064b",
       "mode": "100644"
     },
     {
       "path": "Web/wasi-host.js",
-      "bytes": 10383,
-      "sha256": "b3d0a8b0cc1b50b67f42220b1f28b7ac5421cd161132ae9deb3725fd6ce9335d",
+      "bytes": 10700,
+      "sha256": "18426682f86b5f3736087789797415b9f1ebd8d50125649dc2c9ff0886390dd7",
       "mode": "100644"
     },
     {

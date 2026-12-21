@@ -301,6 +301,48 @@ test('raw WASI request dispatch refuses unsupported operations before compiling'
     }
     return result;
   }
+  const request = source => ({entry:'main.tex', files:{'main.tex':source}, includeMissingInput:true});
+  for (const [source,missing] of [
+    ['\\documentclass{article}', {path:'article.cls',projectOnly:false}],
+    ['\\input{./chapter}', {path:'chapter.tex',projectOnly:true}],
+    ['\\input{../private}', undefined],
+    ['\\IfFileExists{other.sty}{A}{\\badmacro}', undefined],
+    ['\\errmessage{Cannot read input: article.cls}', undefined]
+  ]) {
+    const input = request(source);
+    const response = await raw(input);
+    assert.equal(response.ok,false);
+    assert.deepEqual(response.missingInput,missing);
+    const legacy = await raw({...input,includeMissingInput:false});
+    assert.deepEqual(legacy,{ok:false,error:response.error});
+    await assert.rejects(BarenWASI.compileProject(module,input), error => {
+      assert.equal(error.message,response.error);
+      assert.deepEqual(error.missingInput,missing);
+      return true;
+    });
+  }
+  const root = await raw({entry:'root.tex',files:{},includeMissingInput:true});
+  assert.equal(root.ok,false);
+  assert.equal(root.missingInput,undefined);
+  if (process.env.BAREN_NATIVE_CLI) {
+    const {spawnSync} = require('node:child_process');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'baren-input-'));
+    try {
+      const file = path.join(dir,'main.tex');
+      const run = (...args) => spawnSync(process.env.BAREN_NATIVE_CLI, ['check',file,...args], {encoding:'utf8'});
+      for (const source of ['\\documentclass{article}','\\input{./chapter}','\\errmessage{Cannot read input: article.cls}']) {
+        fs.writeFileSync(file,source);
+        const report = run('--diagnostic-json');
+        assert.equal(report.status,1);
+        assert.equal(report.stdout,'');
+        const info = JSON.parse(report.stderr);
+        assert.deepEqual(info,await raw(request(source)));
+        const legacy = run();
+        assert.equal(legacy.status,1);
+        assert.equal(legacy.stderr,'baren: ' + info.error + '\n');
+      }
+    } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+  }
   const first = await raw(p);
   assert.equal(first.ok,true);
   assert.equal(first.document.version,1);

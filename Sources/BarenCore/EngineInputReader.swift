@@ -15,13 +15,20 @@ extension EngineJob {
         expansionDepth < Self.expansionDepthLimit - extra
     }
 
-    func readFile(_ name: String, makeAtLetter: Bool = false, conditional: Bool = false) throws {
+    func readFile(_ name: String, makeAtLetter: Bool = false, conditional: Bool = false, isEntry: Bool = false) throws {
         let input: ResolvedInput
         do {
             let preferred = conditional ? preferredConditionalInputPath(name) : nil
             guard let file = try preferred.flatMap({ try virtualSource($0, conditional: true) })
                 ?? virtualSource(name, conditional: conditional) else {
-                throw BarenError("Cannot read input: " + name)
+                // Only a nil lookup proves absence. Access errors, invalid
+                // paths and exhausted budgets have already thrown above.
+                var diagnostic = fail("Cannot read input: " + name)
+                if !isEntry {
+                    diagnostic.missingInput = MissingTeXInput(path: try ProjectInputs.relativePath(name),
+                                                              projectOnly: name.hasPrefix("./"))
+                }
+                throw diagnostic
             }
             input = file
         }
