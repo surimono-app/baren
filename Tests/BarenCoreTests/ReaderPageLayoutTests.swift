@@ -148,6 +148,207 @@ final class ReaderPageLayoutTests: XCTestCase {
         XCTAssertEqual(page.heightSP, scaledPoints(mm: 210))
     }
 
+    func testReaderRestoresTheFrameAfterAnEmptyBeginHookOnEveryPass() throws {
+        let changes = #"""
+        \headheight=14pt\topmargin=21pt\oddsidemargin=13pt\evensidemargin=15pt
+        \textwidth=102pt\textheight=39pt\hsize=\textwidth\linewidth=\textwidth
+        \columnwidth=\textwidth\vsize=\textheight\@colht=\textheight\@colroom=\textheight
+        \ifdim\textwidth=\before
+        """#
+        let words = Array(repeating: "WORDS", count: 74).joined(separator: " ")
+        func source(_ setup: String) -> String {
+            #"""
+            \documentclass{baren}\paperwidth=8.5in\paperheight=11in\newcounter{example}
+            \makeatletter
+            \newdimen\before
+            \AtBeginDocument{\clearpage\before=\textwidth
+            \#(setup)
+            \gdef\witness{Verified}\else\gdef\witness{Wrong}\fi}
+            \makeatother
+            \begin{document}
+            \noindent\witness\space\pageref{end}\par
+            \#(words)\par\refstepcounter{example}\label{end}Last
+            \end{document}
+            """#
+        }
+        // Both inputs set hsize, which selects TeX line breaking even in
+        // the compact built-in class, and explicitly install a page goal.
+        let baseline = source(#"""
+        \relax
+        \hsize=\textwidth\linewidth=\textwidth
+        \columnwidth=\textwidth\vsize=\textheight\@colht=\textheight\@colroom=\textheight
+        \ifdim\textwidth=\before
+        """#)
+        let changed = source(changes)
+        for (profile, scale, compact) in [(BarenEngineProfile.standard, 80, false),
+                                           (.pdfTeX, 137, false), (.pdfTeX, 200, true)] {
+            var layout = ReaderPageLayout(paperWidthMM: 92.7, paperHeightMM: 61.2,
+                marginsMM: .init(top: 7.15, right: 8.35, bottom: 6.7, left: 9.65), textScalePercent: scale)
+            layout.compactHandout = compact
+            func run(_ text: String) throws -> CompilationOutput {
+                try Baren.compileProject(entry: "main.tex", files: ["main.tex": text],
+                                         engineProfile: profile, readerLayout: layout)
+            }
+            let reference = try run(baseline)
+            let result = try run(changed)
+            XCTAssertGreaterThan(reference.document.pages.count, 1)
+            XCTAssertTrue(result.document.pages[0].runs.contains { $0.text.contains("Verified") })
+            XCTAssertEqual(result.auxiliary.status, .stable)
+            XCTAssertEqual(result.auxiliary.passes, reference.auxiliary.passes)
+            XCTAssertEqual(result.auxiliary.files, reference.auxiliary.files)
+            XCTAssertEqual(try Baren.json(result.document), try Baren.json(reference.document))
+        }
+    }
+
+    private let probeClass = #"""
+    \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+    \paperwidth=8.5in\paperheight=11in
+    \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+    \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+    \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+    \raggedbottom\pagestyle{empty}
+    """#
+
+    func testReaderUsesTheRequestedColumnOriginsAfterClassSetup() throws {
+        let changes = #"\oddsidemargin=11pt\evensidemargin=13pt\topmargin=-23pt\textwidth=312pt\textheight=305pt"#
+        let request = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+            marginsMM: .init(top: 11.25, right: 14.25, bottom: 12.75, left: 16.35), textScalePercent: 137)
+        for columns in [#"\onecolumn"#, #"\twocolumn"#] {
+            func run(_ hook: String) throws -> PageDocument {
+                let input = #"""
+                \documentclass{probe}\AtBeginDocument{\#(hook)}
+                \begin{document}\noindent Alpha\newpage\noindent Beta\newpage\noindent Gamma\end{document}
+                """#
+                return try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": probeClass + columns],
+                                         fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: request)
+            }
+            let plain = try run("")
+            let restored = try run(changes)
+            XCTAssertEqual(try Baren.json(restored), try Baren.json(plain))
+            let lines = restored.pages.flatMap(\.runs).filter { $0.role == "body" }
+            let first = try XCTUnwrap(lines.first)
+            XCTAssertEqual(first.xSP, scaledPoints(mm: 16.35), accuracy: 2)
+            XCTAssertEqual(restored.pages.count, columns == #"\onecolumn"# ? 3 : 2)
+            if columns == #"\twocolumn"# {
+                XCTAssertEqual(lines.map(\.text).joined(), "AlphaBetaGamma")
+                let second = try XCTUnwrap(lines.first { $0.text.hasPrefix("B") })
+                XCTAssertGreaterThan(second.xSP, first.xSP + scaledPoints(mm: 50))
+            }
+        }
+    }
+
+    func testReaderLengthsMacrosAndBoxesUseTheHostMeasureInBeginHooks() throws {
+        let setup = probeClass + #"\onecolumn"#
+        func compile(_ changes: String, _ body: String) throws -> PageDocument {
+            let source = #"""
+            \documentclass{probe}\newlength\w
+            \AtBeginDocument{\#(changes)
+            \setlength\w{\textwidth}\edef\savedwidth{\the\textwidth}
+            \setbox0=\hbox{\rule{\textwidth}{1pt}}}
+            \begin{document}\noindent\#(body)\end{document}
+            """#
+            return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": setup],
+                                     fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: proof)
+        }
+        for content in [#"\parbox{\w}{ABC}"#, #"\rule{\w}{1pt}"#, #"\rule{\savedwidth}{1pt}"#, #"\copy0"#] {
+            let original = try compile("", content)
+            let changed = try compile(#"\textwidth=300pt"#, content)
+            XCTAssertEqual(try Baren.json(changed), try Baren.json(original))
+            XCTAssertFalse(changed.messages.contains { $0.contains("Overfull line") })
+            if !content.contains("parbox") {
+                let rule = try XCTUnwrap(changed.pages.first?.rules.first)
+                XCTAssertEqual(rule.widthSP, scaledPoints(mm: 70), accuracy: 2)
+            }
+        }
+    }
+
+    func testReaderRejectsADeferredFigureInMarginSetup() throws {
+        let setup = probeClass + #"""
+        \onecolumn
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#
+        let source = #"""
+        \documentclass{probe}
+        \AtBeginDocument{\textwidth=300pt\begin{figure}[p]\rule{\linewidth}{1pt}\end{figure}}
+        \begin{document}Text\end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": setup],
+                                               fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: proof)) {
+            XCTAssertTrue(String(describing: $0).contains("page margins"), String(describing: $0))
+        }
+    }
+
+    func testReaderRejectsConflictingWidthsCapturedDuringMarginSetup() {
+        let entry = "main.tex"
+        for key in ["columnwidth", "linewidth", "hsize"] {
+            let set = "\\\(key)=300pt"
+            let capture = #"\setlength\w{\\#(key)}"#
+            for hook in [#"\textwidth=300pt"# + set + capture, set + #"\textwidth=300pt"# + capture,
+                         set + capture + #"\\#(key)=\textwidth\textwidth=300pt"#] {
+                let input = #"""
+                \documentclass{probe}\newlength\w
+                \AtBeginDocument{\#(hook)}
+                \begin{document}\noindent\rule{\w}{1pt}\end{document}
+                """#
+                XCTAssertThrowsError(try Baren.compile(entry: entry, files: [entry: input, "probe.cls": probeClass + #"\onecolumn"#],
+                                                       fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: proof)) {
+                    XCTAssertTrue(String(describing: $0).contains("page margins"), "\(hook): \($0)")
+                }
+            }
+        }
+    }
+
+    func testReaderKeepsTheAssignmentCallbackAndAnchorsOffsets() throws {
+        let input = #"""
+        \documentclass{probe}\newcount\calls
+        \def\called{\global\advance\calls 1\relax}
+        \AtBeginDocument{\hoffset=20pt\voffset=15pt\afterassignment\called\textwidth=300pt}
+        \begin{document}\typeout{calls=\the\calls}\noindent A\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": probeClass + #"\onecolumn"#],
+                                    fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: proof)
+        XCTAssertTrue(doc.messages.contains("calls=1"), "\(doc.messages)")
+        let first = try XCTUnwrap(doc.pages.first?.runs.first { $0.text == "A" })
+        XCTAssertEqual(first.xSP, scaledPoints(mm: 10), accuracy: 2)
+        XCTAssertEqual(first.ySP, scaledPoints(mm: 10) + 10 * 65_536, accuracy: 2)
+    }
+
+    func testReaderRejectsAColumnGapChangeThatWouldInvalidateCapturedWidths() throws {
+        let source = #"""
+        \documentclass{probe}\newlength\w
+        \AtBeginDocument{\textwidth=300pt\columnsep=30pt\setlength\w{\columnwidth}}
+        \begin{document}\noindent\rule{\w}{1pt}\end{document}
+        """#
+        func run(_ columns: String) throws -> PageDocument {
+            try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": probeClass + columns],
+                              fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: proof)
+        }
+        XCTAssertThrowsError(try run(#"\twocolumn"#)) {
+            XCTAssertTrue(String(describing: $0).contains("page margins"), String(describing: $0))
+        }
+        let single = try XCTUnwrap(run(#"\onecolumn"#).pages.first?.rules.first)
+        XCTAssertEqual(single.widthSP, scaledPoints(mm: 90) - 2 * scaledPoints(mm: 10))
+    }
+
+    func testReaderRejectsLateOrNonemptySetupAndPaperChanges() throws {
+        for (hook, body, reason) in [
+            (#"\textwidth=123pt X"#, "", "page margins"),
+            (#"X\par\textwidth=123pt"#, "", "page margins"),
+            (#"X\newpage\textwidth=123pt"#, "", "page margins"),
+            (#"{\global\textheight=39pt}"#, "", "page margins"),
+            (#"\paperheight=188pt"#, "", "paper size"),
+            (#"\textwidth=-1pt"#, "", "Layout dimension out of range"),
+            (#"\textheight=4001pt"#, "", "Layout dimension out of range"),
+            (#"\textwidth=133pt"#, #"\textwidth=121pt"#, "page margins"),
+        ] {
+            let source = #"\documentclass{baren}\AtBeginDocument{\#(hook)}\begin{document}\#(body)Y\end{document}"#
+            XCTAssertThrowsError(try Baren.compile(entry: "p.tex", files: ["p.tex": source], readerLayout: proof)) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\(hook): \($0)")
+            }
+        }
+    }
+
     func testUnsupportedGeometryIsReportedAndCannotAffectTheNextCompilation() throws {
         let source = #"\documentclass{baren}\begin{document}Text\end{document}"#
         var invalid = proof
