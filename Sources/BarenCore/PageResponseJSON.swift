@@ -81,11 +81,12 @@ package struct PageResponseJSON {
         for start in stride(from: 0, to: pages.count, by: width) {
             try JobDeadline.check()
             let count = min(width, pages.count - start)
-            let results = Mutex(Array<Result<Data, Error>?>(repeating: nil, count: count))
+            let results = Mutex(Array<Result<[Data], Error>?>(repeating: nil, count: count))
             DispatchQueue.concurrentPerform(iterations: count) { offset in
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.sortedKeys]
-                let encoded = Result { try encoder.encode(pages[start + offset]) }
+                // Use the same bounded arrays as the command writer.
+                // Large pages need not materialize the whole object graph
+                // in each of the concurrent Foundation encoders.
+                let encoded = Result { try Self().object(pages[start + offset]) }
                 results.withLock { $0[offset] = encoded }
             }
             try JobDeadline.check()
@@ -93,7 +94,7 @@ package struct PageResponseJSON {
                 for item in batch {
                     guard let item else { throw BarenError("Page encoding did not finish") }
                     if parts.count != 1 { parts.append(Data(",".utf8)) }
-                    parts.append(try item.get())
+                    parts.append(contentsOf: try item.get())
                 }
             }
         }

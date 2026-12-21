@@ -42,6 +42,18 @@ final class PageResponseJSONTests: XCTestCase {
             doc.pdfGenerateUnicode = 0
             doc.pdfXYZDestinations = true
             try check(Response(ok: true, document: doc, auxiliary: result.auxiliary))
+            // Exercise the native path across two worker batches too.
+            let multi = PageDocument(version: 1, units: "sp", producer: "baren-swift",
+                                     pages: [blank, page, first, blank, page], inputs: ["a.tex"], messages: [])
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let expected = try encoder.encode(multi)
+            XCTAssertEqual(try Baren.json(multi), expected, "\(count) elements")
+            #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+            if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *) {
+                XCTAssertEqual(try PageResponseJSON.encodeDocument(multi), expected, "\(count) elements")
+            }
+            #endif
         }
     }
 
@@ -106,6 +118,57 @@ final class PageResponseJSONTests: XCTestCase {
             }
             for try await (index, bytes) in group { XCTAssertEqual(bytes, expected[index]) }
         }
+    }
+
+    func testLaterPageChunksKeepSourceOrderAndGlobalErrorIndex() throws {
+        func make(_ invalid: Bool) -> PageDocument {
+            let pages = (0..<6).map { pageIndex -> BarenPage in
+                var page = BarenPage(widthSP: 700, heightSP: 900)
+                if pageIndex == 5 {
+                    page.runs = (0..<513).map { index in
+                        var glyph = GlyphRun(text: "文\(index)🌿", xSP: Int64(index), ySP: 5,
+                                             sizeSP: 10, advanceSP: 10, role: "text", link: nil, source: nil)
+                        if invalid && index == 512 { glyph.glyphMatrix = GlyphMatrix(x: .nan, y: 0.5) }
+                        return glyph
+                    }
+                }
+                return page
+            }
+            return PageDocument(version: 1, units: "sp", producer: "baren-swift", pages: pages,
+                                inputs: ["paper.tex"], messages: [])
+        }
+        let reference = JSONEncoder()
+        reference.outputFormatting = [.sortedKeys]
+        let valid = make(false)
+        XCTAssertEqual(try Baren.json(valid), try reference.encode(valid))
+        let invalid = make(true)
+        // Bypass the public API's error fallback to check the batched encoder itself.
+        #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+        if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *) {
+            XCTAssertEqual(try PageResponseJSON.encodeDocument(valid), try reference.encode(valid))
+            XCTAssertThrowsError(try PageResponseJSON.encodeDocument(invalid)) { error in
+                guard case EncodingError.invalidValue = error else {
+                    return XCTFail("Unexpected encoding error: \(error)")
+                }
+            }
+        }
+        #endif
+        func indices(_ work: () throws -> Data) throws -> [Int] {
+            do {
+                _ = try work()
+                XCTFail("A nonfinite value reached the output")
+                return []
+            } catch EncodingError.invalidValue(_, let context) {
+                return context.codingPath.compactMap(\.intValue)
+            }
+        }
+        let expected = try indices { try reference.encode(invalid) }
+        XCTAssertEqual(expected, [5, 512])
+        XCTAssertEqual(try indices { try Baren.json(invalid) }, expected)
+        #if !os(WASI)
+        XCTAssertThrowsError(try Baren.prepareHTML(invalid, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                                    bitmapOrigin: .metafont) { _ in XCTFail("Unexpected write") })
+        #endif
     }
 
     func testInvalidGlyphPreservesFullFoundationCodingPath() throws {
