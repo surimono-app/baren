@@ -2,6 +2,15 @@
 /// column may have a different top, left margin and topskip. Its geometry
 /// is only available after the page builder has admitted carried notes.
 struct ColumnContinuation {
+    /// Shipout may update insertion registers. Resume with those values
+    /// only after the output routine has restored its local bindings.
+    struct AfterOutput {
+        let continuation: ColumnContinuation
+        let carry: StockFootnoteCarry?
+        let registers: FootnoteRegisters?
+        let returned: NativeOutputReturn
+    }
+
     let remainder: ColumnRemainder
     let notes: [ColumnFootnote]
     let enlargements: [ColumnEnlargement.Request]
