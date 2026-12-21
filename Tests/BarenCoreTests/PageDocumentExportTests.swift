@@ -22,7 +22,8 @@ final class PageDocumentExportTests: XCTestCase {
 
     func testStagedJSONMatchesStandaloneExportsAndEscapesScriptEnd() throws {
         var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Baren.json(sample())) as? [String: Any])
-        let marker = "</script><script>__BAREN_RENDERER__</script>"
+        let marker = "組版🌿</script><script>__BAREN_RENDERER__</script>"
+            + "__BAREN_FONT_DATA____BAREN_PAGE_JSON__\\u003c<<\u{0301}末尾<"
         fields["pdfMetadataXML"] = marker
         let document = try JSONDecoder().decode(PageDocument.self, from: JSONSerialization.data(withJSONObject: fields))
         let expected = try Baren.json(document)
@@ -35,7 +36,9 @@ final class PageDocumentExportTests: XCTestCase {
         let open = try XCTUnwrap(html.range(of: #"data-bitmap-origin="dvipdfmx">"#))
         let close = try XCTUnwrap(html.range(of: "</script>", range: open.upperBound..<html.endIndex))
         let payload = String(html[open.upperBound..<close.lowerBound])
-        XCTAssertFalse(payload.contains("<"))
+        XCTAssertFalse(payload.utf8.contains(0x3c))
+        XCTAssertEqual(payload, String(decoding: expected, as: UTF8.self)
+            .replacingOccurrences(of: "<", with: "\\u003c", options: .literal))
         let restored = try JSONDecoder().decode(PageDocument.self, from: Data(payload.utf8))
         XCTAssertEqual(restored.pdfMetadataXML, marker)
         XCTAssertEqual(try Baren.json(restored), expected)

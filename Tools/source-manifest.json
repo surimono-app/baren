@@ -1414,8 +1414,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 52506,
-      "sha256": "d0c34079cbc25d4ac8b03cd3ffce4f05dde1e74eafe022c12bb16e7abc98a7a8",
+      "bytes": 54369,
+      "sha256": "be54242495b3316f02c144037483afb7bc179e39e00f3e006aaebace00acb45b",
       "mode": "100644"
     },
     {
@@ -8392,8 +8392,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PageDocumentExportTests.swift",
-      "bytes": 4034,
-      "sha256": "988f86cd714649bd560e488392d72c25e5936018ff174f6cebf5d51968815b1f",
+      "bytes": 4283,
+      "sha256": "e27e035aacd395ea3f54c61a0532e2768aca3d1bb689e8d456d7f37a2474408b",
       "mode": "100644"
     },
     {
