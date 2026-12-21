@@ -1179,7 +1179,7 @@ final class TeXFrame {
             verifiedGroups = nil
             fixedList = nil
             kernelTextBreak = false
-            tokenCount = tokens.count
+            endIndex = tokens.count
         }
     }
     private(set) var borrowedTokens: TeXTokenSplice?
@@ -1456,9 +1456,15 @@ final class TeXFrame {
         balancedArguments[offset] = BalancedMacroArgument(tokens: tokens, parameter: UInt8(index),
             paragraphFree: paragraphFree & (UInt16(1) << (index - 1)) != 0)
     }
-    var cursor = 0
-
-    private(set) var tokenCount: Int
+    // Other scanners can move the cursor, but never borrow the stored
+    // fields. Keep repeated list reads local to this frame.
+    private var position = 0
+    private var endIndex: Int
+    var cursor: Int {
+        get { position }
+        set { position = newValue }
+    }
+    var tokenCount: Int { endIndex }
     // A table can back several simultaneously active frames and saved
     // meanings. Only this reader owns its sequential lookup hint.
     private var currentSlice = 0
@@ -1490,7 +1496,21 @@ final class TeXFrame {
         }
         return cursor == start ? nil : (cursor - start, token(at: cursor - 1).point)
     }
-    @inline(__always) var hasReadyToken: Bool { cursor < tokenCount && reader == nil && optionExecution == nil }
+    @inline(__always) private var readyIndex: Int? {
+        let index = cursor
+        return index < tokenCount && reader == nil && optionExecution == nil ? index : nil
+    }
+
+    @inline(__always) var hasReadyToken: Bool { readyIndex != nil }
+
+    // Keep the cursor test and advance in one place. Nothing on the
+    // stack can be consumed until raw() has charged the corresponding read.
+    @inline(__always) func takeReadyToken() -> TeXToken? {
+        guard let index = readyIndex else { return nil }
+        let next = token(at: index)
+        cursor = index + 1
+        return next
+    }
 
     /// Only a plain, exhausted token list has no return action. Loaders, hooks
     /// and display boundaries must still unwind through raw().
@@ -1498,7 +1518,11 @@ final class TeXFrame {
         cursor == tokenCount && reader == nil && optionExecution == nil &&
             !startsAlignmentEntry && displayDelimiterSite == nil && completesDocumentHook == nil && !endsOptionBody && !endsLoader
     }
-    var optionExecution: LaTeXOptionExecution?
+    private var options: LaTeXOptionExecution?
+    var optionExecution: LaTeXOptionExecution? {
+        get { options }
+        set { options = newValue }
+    }
     var startsAlignmentEntry = false
     var displayDelimiterSite: SourcePoint?
     var kernelDisplayPrefix = false
@@ -1530,18 +1554,18 @@ final class TeXFrame {
         return TeXFrame(tokens)
     }
 
-    init(_ tokens: [TeXToken]) { reader = nil; self.tokens = tokens; tokenCount = tokens.count }
+    init(_ tokens: [TeXToken]) { reader = nil; self.tokens = tokens; endIndex = tokens.count }
     init(fixedBodyOf macro: TeXMacro) {
         reader = nil
         tokens = macro.body.plain ?? []
         segmentedTokens = macro.body.segments
-        tokenCount = macro.body.count
+        endIndex = macro.body.count
         branchLiteralLengths = macro.branchLiterals
         hasLongLiteralBody = macro.hasLongLiteralBody
     }
-    init(_ splice: TeXTokenSplice) { reader = nil; tokens = []; borrowedTokens = splice; tokenCount = splice.count }
-    init(_ segments: TeXTokenSegments) { reader = nil; tokens = []; segmentedTokens = segments; tokenCount = segments.count }
+    init(_ splice: TeXTokenSplice) { reader = nil; tokens = []; borrowedTokens = splice; endIndex = splice.count }
+    init(_ segments: TeXTokenSegments) { reader = nil; tokens = []; segmentedTokens = segments; endIndex = segments.count }
     init(_ reader: TeXReader, restoreAt: Int?) {
-        self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; tokenCount = 0
+        self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; endIndex = 0
     }
 }

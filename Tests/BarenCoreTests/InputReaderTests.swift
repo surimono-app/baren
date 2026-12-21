@@ -83,6 +83,83 @@ final class InputReaderTests: XCTestCase {
         XCTAssertEqual(plain.cursor, 0)
     }
 
+    func testReadyListAndReturnChargeBeforeAdvancingTheNextCursor() throws {
+        for remaining in 1...4 {
+            let job = EngineJob(project: .memory([:]))
+            let caller = TeXFrame([job.controlToken("caller")])
+            let body = TeXFrame(["first", "second"].map { job.controlToken($0) })
+            job.frames = [caller, body]
+            job.steps = EngineJob.baseStepLimit - remaining
+            job.cancellationCheckAt = Int.max
+            for name in ["first", "second"].prefix(remaining - 1) {
+                XCTAssertEqual(try job.raw()?.symbol, .control(name))
+            }
+            XCTAssertThrowsError(try job.raw()) {
+                XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(body.cursor, min(remaining - 1, 2))
+            XCTAssertEqual(caller.cursor, 0)
+            XCTAssertEqual(job.frames.count, remaining == 4 ? 1 : 2)
+            XCTAssertEqual(job.steps, EngineJob.baseStepLimit)
+        }
+    }
+
+    func testLastFusibleReturnPreservesTheRemainingStep() throws {
+        let job = EngineJob(project: .memory([:]))
+        let caller = TeXFrame(["first", "second", "unread"].map { job.controlToken($0) })
+        job.frames = [caller, TeXFrame([])]
+        job.steps = EngineJob.baseStepLimit - 3
+        job.cancellationCheckAt = Int.max
+        // One spare step after the pop permits the combined read. It
+        // remains available for the next token on successful return.
+        XCTAssertEqual(try job.raw()?.symbol, .control("first"))
+        XCTAssertEqual(job.steps, EngineJob.baseStepLimit - 2)
+        XCTAssertEqual(try job.raw()?.symbol, .control("second"))
+        XCTAssertThrowsError(try job.raw()) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertEqual(caller.cursor, 2)
+        XCTAssertEqual(job.steps, EngineJob.baseStepLimit)
+    }
+
+    func testCancellationAtReturnLeavesCallerTokenUnread() async throws {
+        for poll in 2...4 {
+            let interrupted = Task.detached { () throws -> [Int] in
+                let job = EngineJob(project: .memory([:]))
+                let caller = TeXFrame([job.controlToken("caller"), job.controlToken("next")])
+                let body = TeXFrame([job.controlToken("body")])
+                job.frames = [caller, body]
+                job.cancellationCheckAt = poll
+                _ = try job.raw()
+                withUnsafeCurrentTask { $0?.cancel() }
+                do {
+                    _ = try job.raw()
+                    _ = try job.raw()
+                } catch is CancellationError {
+                    return [job.frames.count, body.cursor, caller.cursor, job.steps]
+                }
+                return []
+            }
+            let result = try await interrupted.value
+            // Poll on the pop, the caller's first token, or the following token.
+            XCTAssertEqual(result, poll == 2 ? [2, 1, 0, 2] : poll == 3 ? [1, 1, 0, 3] : [1, 1, 1, 3])
+        }
+    }
+
+    func testReturnPollsBeforeReadingAnotherReadyToken() throws {
+        let job = EngineJob(project: .memory([:]))
+        let caller = TeXFrame([job.controlToken("caller"), job.controlToken("next")])
+        job.frames = [caller, TeXFrame([job.controlToken("body")])]
+        job.cancellationCheckAt = 3
+        XCTAssertEqual(try job.raw()?.symbol, .control("body"))
+        XCTAssertEqual(job.execution.untilPoll, 2)
+        XCTAssertEqual(try job.raw()?.symbol, .control("caller"))
+        XCTAssertEqual(job.steps, 2)
+        XCTAssertEqual(job.execution.untilPoll, ExecutionSteps.pollInterval)
+        XCTAssertEqual(try job.raw()?.symbol, .control("next"))
+        XCTAssertEqual(job.execution.untilPoll, ExecutionSteps.pollInterval - 1)
+    }
+
     func testMultipleReturnsStillCheckTheLimitBeforeTheCallerToken() throws {
         for remaining in 1...4 {
             let job = EngineJob(project: .memory(["a.tex": .text("")]))
