@@ -726,15 +726,21 @@ extension EngineJob {
         !inMathMode && ordinaryBodyPickupSite
     }
 
+    // The pdftex Reader path resolves physical faces, optical sizes and
+    // selectors in logical TeX units. Scale only the final page geometry.
+    private var permitsDeclaredPickupLayout: Bool {
+        readerPageFrame == nil || engineProfile == .pdfTeX
+    }
+
     private var ordinaryBodyPickupSite: Bool {
-        readerPageFrame == nil && !isPackingRunningHead && !isPackingRunningPageMaterial &&
+        permitsDeclaredPickupLayout && !isPackingRunningHead && !isPackingRunningPageMaterial &&
             !isPackingStandardOutputLayer && !isRunningNativeCustomOutput && !isMeasuringNativeColumn &&
             io.shippingPage == nil
     }
 
     private var liveRunningField: Bool {
         runningPagePacking?.field != nil && io.shippingPage != nil && !isPackingRunningHead &&
-            !inMathMode && readerPageFrame == nil && !isPackingStandardOutputLayer && !isRunningNativeCustomOutput
+            !inMathMode && permitsDeclaredPickupLayout && !isPackingStandardOutputLayer && !isRunningNativeCustomOutput
     }
 
     private func hasSmallCapsShapeProgram() throws -> Bool {
@@ -951,7 +957,7 @@ extension EngineJob {
     func slantedHeadingPreview(_ descriptor: String, at size: Int64) -> FontInstance? {
         let key = NFSSSelectionKey(descriptor: descriptor, size: size)
         guard descriptor == "T1/cmr/m/sl", fontProfile == .computerModern,
-              engineProfile.usesPDFTeXPrimitives, readerPageFrame == nil,
+              engineProfile.usesPDFTeXPrimitives, permitsDeclaredPickupLayout,
               pageProbe?.physicalShipoutCount == 0, selectedLatinFonts[key] == nil,
               selectedLatinFonts.headingPreview == nil || selectedLatinFonts.headingPreview == key,
               !hasFontShapeAdjustment(descriptor),
@@ -1128,7 +1134,7 @@ extension EngineJob {
         default: return false
         }
         guard io.shippingPage != nil, !isPackingRunningHead,
-              !inMathMode, readerPageFrame == nil, !isPackingStandardOutputLayer, !isRunningNativeCustomOutput,
+              !inMathMode, permitsDeclaredPickupLayout, !isPackingStandardOutputLayer, !isRunningNativeCustomOutput,
               font.size == request.sizeSP,
               state.nativeNFSSFontCaches.contains(key), nfssFonts.body[request.key] == font,
               case .textFont(let current)? = getMeaning(controlToken(request.key)), current == font,
