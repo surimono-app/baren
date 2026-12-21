@@ -343,6 +343,47 @@ test('raw WASI request dispatch refuses unsupported operations before compiling'
       }
     } finally { fs.rmSync(dir,{recursive:true,force:true}); }
   }
+  const lookup = {operation:'lookupPackage',path:'article.cls'};
+  const standard = await raw(lookup);
+  assert.equal(standard.ok,true);
+  const info = standard.packageLookup;
+  assert.equal(info.candidates.length,1);
+  assert.equal(info.candidates[0].id.version,'2024-06-29-v1.4n');
+  assert.equal(info.candidates[0].fileSHA256,'44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833');
+  assert.deepEqual(await BarenWASI.lookupPackage(module,{path:lookup.path}),info);
+  for (const name of ['./article.cls','folder/article.cls','unknown.sty']) {
+    const reply = await raw({...lookup,path:name});
+    assert.deepEqual(reply.packageLookup,{path:name.replace(/^\.\//,''),projectOnly:name.startsWith('./'),
+      ambiguous:false,candidates:[]});
+  }
+  const edition = (pkg,version) => ({id:{package:pkg,version,origin:'installed',location:'test'},
+    files:[{path:'paper.cls',sha256:'a'.repeat(64)}],dependencies:[]});
+  const catalog = {formatVersion:1,releases:[edition('classes','2'),edition('classes','1'),edition('other','1')]};
+  const other = {...lookup,path:'paper.cls',catalog};
+  const alternatives = (await raw(other)).packageLookup;
+  assert.equal(alternatives.ambiguous,true);
+  assert.deepEqual(alternatives.candidates.map(x => x.id.version),['1','2','1']);
+  assert.deepEqual(await BarenWASI.lookupPackage(module,other),alternatives);
+  for (const bad of [{path:'../article.cls'},{catalog:null},{catalog:{...catalog,formatVersion:2}},
+                     {entry:'main.tex'},{files:{}},{byteFiles:{}},{protocolVersion:2}]) {
+    const reply = await raw({...lookup,...bad});
+    assert.equal(reply.ok,false);
+    assert.equal(reply.packageLookup,undefined);
+  }
+  await assert.rejects(BarenWASI.lookupPackage(module,{...lookup,files:{}}),/cannot include project files/);
+  if (process.env.BAREN_NATIVE_CLI) {
+    const {spawnSync} = require('node:child_process');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'baren-catalog-'));
+    try {
+      const file = path.join(dir,'catalog.json');
+      const run = (...args) => spawnSync(process.env.BAREN_NATIVE_CLI,['lookup-package',...args],{encoding:'utf8'});
+      fs.writeFileSync(file,JSON.stringify(catalog));
+      assert.deepEqual(JSON.parse(run(lookup.path).stdout),info);
+      assert.deepEqual(JSON.parse(run('paper.cls','--catalog',file).stdout),alternatives);
+      fs.writeFileSync(file,JSON.stringify({...catalog,formatVersion:2}));
+      assert.equal(run('paper.cls','--catalog',file).status,1);
+    } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+  }
   const first = await raw(p);
   assert.equal(first.ok,true);
   assert.equal(first.document.version,1);

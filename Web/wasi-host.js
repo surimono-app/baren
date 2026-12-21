@@ -200,8 +200,18 @@
     if (!result.inspection) throw new Error("The WASM response does not contain inspection results.");
     return result.inspection;
   }
+  async function lookupPackage(module, query, options) {
+    checkRequest(query, "lookupPackage");
+    const result = await executeRequest(module, {...query, operation: "lookupPackage"}, options);
+    const lookup = result.packageLookup;
+    if (typeof lookup?.path !== "string" || typeof lookup.projectOnly !== "boolean" ||
+        typeof lookup.ambiguous !== "boolean" || !Array.isArray(lookup.candidates)) {
+      throw new Error("The WASM response does not contain a package lookup.");
+    }
+    return lookup;
+  }
   async function run(module, project, options) {
     return (await compileProject(module, project, options)).document;
   }
-  globalThis.BarenWASI = {run,compileProject,classicDVI,inspectExpansion,createHost};
+  globalThis.BarenWASI = {run,compileProject,classicDVI,inspectExpansion,lookupPackage,createHost};
 })();

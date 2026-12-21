@@ -12,6 +12,7 @@ let help = """
 Baren \(version) · experimental Swift typesetter
   baren build FILE.tex [-o DIRECTORY] [--max-passes 1...8] [--emit html,json,pdf,dvi] [--texmf DIRECTORY]
   \(diagnoseUsage)
+  baren lookup-package FILENAME [--catalog FILE.json]
   baren check FILE.tex [--max-passes 1...8] [--texmf DIRECTORY] [--diagnostic-json]
   baren bibtex FILE.aux [--texmf DIR]    Write the generated .bbl to standard output
   baren index FILE.idx [--index-style STYLE.ist]  Write the generated .ind to standard output
@@ -236,6 +237,23 @@ func run(_ args: [String], diagnosticJSON: inout Bool) throws {
     guard let cmd = args.first else { print(help); return }
     if ["--help","-h","help"].contains(cmd) { print(help); return }
     if cmd == "--version" { print("Baren \(version)"); return }
+    if cmd == "lookup-package" {
+        guard args.count == 2 || (args.count == 4 && args[2] == "--catalog") else {
+            throw failure("Usage: baren lookup-package FILENAME [--catalog FILE.json]")
+        }
+        let catalog: TeXPackageCatalog
+        if args.count == 4 {
+            let data = try inputData(at: args[3], limit: 12 * 1_048_576)
+            catalog = try JSONDecoder().decode(TeXPackageCatalog.self, from: data)
+        } else {
+            catalog = try TeXPackageCatalog.standard()
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let data = try encoder.encode(catalog.lookup(args[1]))
+        FileHandle.standardOutput.write(data)
+        return
+    }
     if cmd == "inspect-xdv" {
         guard args.count == 2 else { throw failure("Usage: baren inspect-xdv FILE.xdv") }
         let data = try inputData(at: args[1], limit: XDVInspection.maximumBytes)
