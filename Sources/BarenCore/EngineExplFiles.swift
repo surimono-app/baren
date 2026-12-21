@@ -23,7 +23,7 @@ extension EngineJob {
         for candidate in candidates {
             do {
                 if let input = try virtualSource(candidate, conditional: conditional) { return (candidate, input) }
-            } catch let error as BarenError { throw fail(error.description) }
+            } catch let error as BarenError { throw fail(error) }
         }
         return nil
     }

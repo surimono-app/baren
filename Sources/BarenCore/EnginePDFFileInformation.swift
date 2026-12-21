@@ -24,7 +24,7 @@ extension EngineJob {
         guard let name = String(validating: bytes, as: UTF8.self) else { return nil }
         // Check the supplied spelling before trying an implicit extension.
         do { _ = try ProjectInputs.relativePath(name) }
-        catch let error as BarenError { throw fail(error.description) }
+        catch let error as BarenError { throw fail(error) }
         guard let input = try primitiveInputCandidate(name)?.input else {
             // Metadata probes expand to nothing. A required image has a
             // different contract, but an empty or invalid name above is

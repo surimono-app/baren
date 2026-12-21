@@ -28,6 +28,12 @@ final class HostInputs {
     private var probed = Set<String>()
     private(set) var failure: Error?
 
+    static func limitError(_ message: String) -> BarenError {
+        var error = BarenError(message)
+        error.requirement = .hostInputLimit
+        return error
+    }
+
     init(entry: String, source: TeXInputFile, decodedEntry: String? = nil, dependencyLimit: Int, probeLimit: Int,
          lookup: @escaping Lookup) throws {
         let path = try ProjectInputs.relativePath(entry)
@@ -36,7 +42,7 @@ final class HostInputs {
         // file is smaller and succeeds without a second attempt.
         self.decodedEntry = decodedEntry
         let size = max(source.byteCount, decodedEntry?.utf8.count ?? 0)
-        guard size <= ProjectInputs.fileLimit else { throw BarenError("Input exceeds 1 MiB: " + path) }
+        guard size <= ProjectInputs.fileLimit else { throw Self.limitError("Input exceeds 1 MiB: " + path) }
         files = [path: ResolvedInput(path: path, file: source, origin: path)]
         bytes = size
         self.dependencyLimit = min(dependencyLimit, ProjectInputs.fileCountLimit - 1)
@@ -122,7 +128,9 @@ final class HostInputs {
             }
             let query = projectOnly ? "./" + path : path
             if probed.contains(query) { return nil }
-            guard probed.count < probeLimit else { throw BarenError("Baren exceeded its file lookup limit.") }
+            guard probed.count < probeLimit else {
+                throw Self.limitError("Baren file lookup limit exceeded (\(probeLimit)): " + query)
+            }
             probed.insert(query)
             if files[path]?.isDistribution == true { return nil }
             let item = try lookup(path, projectOnly)
@@ -140,9 +148,14 @@ final class HostInputs {
             let size = item.data.count
             // Hosts charge every file, including images, to one byte budget
             // across all passes and profile retries. The root is already held.
-            guard files.count - 1 < dependencyLimit, size <= ProjectInputs.fileLimit,
-                  size <= ProjectInputs.jobLimit - bytes else {
-                throw BarenError("Baren project inputs exceed the allowed size.")
+            guard files.count - 1 < dependencyLimit else {
+                throw Self.limitError("Baren dependency file limit exceeded (\(dependencyLimit)): " + query)
+            }
+            guard size <= ProjectInputs.fileLimit else {
+                throw Self.limitError("Input exceeds 1 MiB: " + query)
+            }
+            guard size <= ProjectInputs.jobLimit - bytes else {
+                throw Self.limitError("Baren project inputs exceed 8 MiB including the main file: " + query)
             }
             let input = ResolvedInput(path: path, file: TeXInputFile(data: item.data),
                                       origin: path, isDistribution: item.distribution)

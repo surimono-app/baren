@@ -555,6 +555,13 @@ final class EngineJob {
     func fail(_ message: String, at origin: SourcePoint? = nil) -> EngineDiagnostic {
         EngineDiagnostic(point: origin ?? point, reason: message, inputStack: inputContext.locations(in: frames))
     }
+    // Keep the operation's typed requirement alongside the original
+    // diagnostic text when attaching an input location and stack.
+    func fail(_ error: BarenError, at origin: SourcePoint? = nil) -> EngineDiagnostic {
+        var diagnostic = fail(error.description, at: origin)
+        diagnostic.requirement = error.requirement
+        return diagnostic
+    }
     static let baseStepLimit = TeXInputBudget.baseStepLimit
     static let maximumStepLimit = TeXInputBudget.maximumStepLimit
     private static let outputLimit = 4_194_304
@@ -2353,7 +2360,7 @@ final class EngineJob {
                 }
                 let path = io.sourcePath(input.path)
                 do { try io.capture?.observe(time, for: path) }
-                catch let error as BarenError { throw fail(error.description) }
+                catch let error as BarenError { throw fail(error) }
                 if case let .recording(_, dependencies) = project {
                     if let previous = dependencies.fileTimes[path], previous != time {
                         dependencies.invalidate()

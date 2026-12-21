@@ -103,7 +103,7 @@ extension TeXEngine {
             // Layout can be consulted while macros measure boxes. Such a
             // structural failure has no safe token-stream continuation, but
             // inspection must still preserve its inputs and source context.
-            interaction.diagnostics.append(job.fail(error.description))
+            interaction.diagnostics.append(job.fail(error))
             status = .failed
         }
         return ExpansionInspection(status: status, inputs: job.inputs, messages: job.messages, diagnostics: interaction.diagnostics)

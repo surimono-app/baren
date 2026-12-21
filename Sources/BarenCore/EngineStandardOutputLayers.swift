@@ -233,7 +233,7 @@ extension EngineJob {
                     throw fail("PGF hatch declarations require a DVI background layer", at: marker.source)
                 }
                 do { try dviOutput.registerHatch(id, cell: cell, page: pageIndex) }
-                catch let error as BarenError { throw fail(error.description, at: marker.source) }
+                catch let error as BarenError { throw fail(error, at: marker.source) }
             default: throw fail("Unsupported special in a standard shipout layer")
             }
         }
