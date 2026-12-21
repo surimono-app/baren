@@ -305,7 +305,8 @@ enum TeXSymbol: Equatable, Hashable, Sendable {
     }
 
     var observesLastPage: Bool {
-        self == .control("PreviousTotalPages") || self == .control("@abspage@last")
+        guard case .control(let name) = self else { return false }
+        return TeXDefinitions.lastPageNames.contains(name)
     }
 
     // The format's implicit braces have character meanings even though an
@@ -376,6 +377,9 @@ struct TeXToken: Sendable {
     // remain authoritative when the token is inspected or transformed.
     private(set) var lookupCode: UInt16
     var commandID: UInt16 { TeXDefinitions.directID(lookupCode) }
+    var observesLastPage: Bool {
+        lookupCode != 0 && Int(lookupCode) <= TeXDefinitions.lastPageNames.count
+    }
     // Nonzero only after a primitive alignment reads this token. Unreading
     // that token must undo its explicit-brace contribution in the same entry.
     var alignmentRead: UInt32 = 0

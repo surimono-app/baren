@@ -14,6 +14,39 @@ final class DefinitionTableTests: XCTestCase {
         return result
     }
 
+    func testLastPageReadTracksTheControlNameThroughTokenAndMeaningChanges() {
+        let job = EngineJob(project: .memory([:]))
+        var t = job.controlToken("def")
+        let controls = ["PreviousTotalPages", "@abspage@last"]
+        let others: [TeXSymbol] = [.control("def"), .control("PreviousTotalPages "),
+                                   .control("@abspage@Last"), .control(""), .control("toks@"),
+                                   .active("@"), .character("P", 12), .fontIdentifier("PreviousTotalPages", nil)]
+        for (index, name) in controls.enumerated() {
+            let key = TeXSymbol.control(name)
+            t.symbol = key
+            job.refs.observedLastPage = false
+            XCTAssertNil(job.getMeaning(t))
+            XCTAssertTrue(job.refs.observedLastPage)
+            job.state.definitions[key] = .characterConstant(index)
+            let saved = job.state.definitions
+            job.state.definitions[key] = .undefined
+            job.refs.observedLastPage = false
+            guard case .undefined? = job.getMeaning(t, skipped: true) else { return XCTFail(name) }
+            XCTAssertTrue(job.refs.observedLastPage)
+            job.state.definitions = saved
+            job.refs.observedLastPage = false
+            guard case .characterConstant(let value)? = job.getMeaning(t) else { return XCTFail(name) }
+            XCTAssertEqual(value, index)
+            XCTAssertTrue(job.refs.observedLastPage)
+            for symbol in others {
+                t.symbol = symbol
+                job.refs.observedLastPage = false
+                _ = job.getMeaning(t)
+                XCTAssertFalse(job.refs.observedLastPage, symbol.notation)
+            }
+        }
+    }
+
     func testLayoutRegistersUseTheRequestedGroupSnapshotAndKeepExistingKeys() {
         var table = TeXDefinitions()
         let dim = TeXSymbol.control("dimen@"), glue = TeXSymbol.control("leftskip")

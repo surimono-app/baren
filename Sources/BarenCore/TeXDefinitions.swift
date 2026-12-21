@@ -13,7 +13,11 @@ struct TeXDefinitions {
     private typealias Bucket = [TeXSymbol: TeXMeaning]
     // A small shared vocabulary. The spelling remains on the token. Zero
     // always takes the general table path. All slots are writable meanings.
-    private static let commandNames = [
+    // Reserve the first nonzero slots for reads which may require a
+    // page-count record in the aux file. This is a property of the name,
+    // independent of its current meaning (including an absent definition).
+    static let lastPageNames = ["PreviousTotalPages", "@abspage@last"]
+    private static let commandNames = lastPageNames + [
         "def", "gdef", "edef", "xdef", "let", "futurelet", "chardef", "long", "global", "protected",
         "expandafter", "noexpand", "relax", "csname", "endcsname", "the", "number", "string", "meaning",
         "unexpanded", "detokenize", "begingroup", "endgroup", "if", "ifcat", "ifx", "ifnum", "ifdim",
