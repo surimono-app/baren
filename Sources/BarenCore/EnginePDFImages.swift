@@ -323,7 +323,7 @@ extension EngineJob {
             }
             let figure: PDFFigureStore.Figure
             do { figure = try pdfImages.figures.resolve(bytes, at: point) }
-            catch let error as BarenError { throw fail(error.description, at: point) }
+            catch let error as BarenError { throw fail(error, at: point) }
             let box = PDFImageBox(asset: id, width: figure.width, height: figure.height,
                                   pixelBoxWidth: figure.width, pixelBoxHeight: figure.height, vector: figure.commands)
             pdfImages.images[id] = box
@@ -338,7 +338,7 @@ extension EngineJob {
             (asset, metrics) = try pdfImages.raster(bytes, id: id)
             (width, height) = try metrics.dimensions(fallbackDPI: density)
         } catch let error as BarenError {
-            throw fail(error.description, at: point)
+            throw fail(error, at: point)
         }
         if metrics.hasAlpha {
             guard let header = pdfResources.header, header.major > 1 || header.minor >= 4 else {

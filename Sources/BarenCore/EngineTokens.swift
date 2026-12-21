@@ -240,6 +240,9 @@ enum TypesettingRequirement: Sendable, Equatable {
     // No explicit byte category applies. A host that knows the root's
     // encoding may restart with its verified Unicode representation.
     case unassignedInputByte
+    // A confined host exhausted an input budget. Retrying with another
+    // profile or treating the requested file as absent cannot fix this.
+    case hostInputLimit
 }
 
 public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {

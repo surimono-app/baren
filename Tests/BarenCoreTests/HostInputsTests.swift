@@ -23,7 +23,10 @@ final class HostInputsTests: XCTestCase {
         XCTAssertEqual(calls, ["./article.cls", "article.cls", "./part.tex", "missing"])
         XCTAssertNil(host.failure)
         XCTAssertNil(try project.distributionStockMetric("ptmr8t"))
-        XCTAssertThrowsError(try project.readIfPresent("fifth"))
+        XCTAssertThrowsError(try project.readIfPresent("fifth")) { error in
+            XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+            XCTAssertEqual((error as? BarenError)?.description, "Baren file lookup limit exceeded (4): fifth")
+        }
         XCTAssertNotNil(host.failure)
         XCTAssertEqual(calls.count, 4)
     }
@@ -51,6 +54,72 @@ final class HostInputsTests: XCTestCase {
         XCTAssertNotNil(distribution.failure)
     }
 
+    func testHostBudgetStopsAtFirstExcessAndCannotBecomeAnOptionalMiss() throws {
+        var calls: [String] = []
+        let host = try HostInputs(entry: "main.tex", source: .text("Main"),
+                                  dependencyLimit: 64, probeLimit: 256) { path, local in
+            calls.append(path)
+            if path == "missing" { return nil }
+            return (Data(), !local)
+        }
+        let inputs = ProjectInputs.host(host)
+        for index in 1...64 {
+            XCTAssertNotNil(try inputs.readIfPresent("part\(index)"))
+        }
+        // An absent file after the last admitted dependency is still a valid probe.
+        XCTAssertNil(try inputs.readIfPresent("missing", conditional: true))
+        XCTAssertNotNil(try inputs.readIfPresent("part64"))
+        XCTAssertNil(host.failure)
+        for path in ["./extra", "part64", "missing", "new"] {
+            XCTAssertThrowsError(try inputs.readIfPresent(path, conditional: true)) { error in
+                XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+                XCTAssertEqual((error as? BarenError)?.description, "Baren dependency file limit exceeded (64): ./extra")
+            }
+        }
+        XCTAssertEqual((host.failure as? BarenError)?.requirement, .hostInputLimit)
+        XCTAssertEqual(calls.count, 66)
+        XCTAssertEqual(calls.last, "extra")
+    }
+
+    func testEngineRetainsTheHostLimitThroughInputAndAProfileRetry() throws {
+        let source = #"\documentclass{baren}\begin{document}\input{a}\input{b}\end{document}"#
+        var calls: [String] = []
+        let host = try HostInputs(entry: "main.tex", source: .text(source), dependencyLimit: 1, probeLimit: 16) { name, _ in
+            guard name == "a.tex" || name == "b.tex" else { return nil }
+            calls.append(name)
+            return (Data("Body".utf8), false)
+        }
+        let project = ProjectInputs.recording(.host(host), InputDependencies())
+        let message = "Baren dependency file limit exceeded (1): b.tex"
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5)) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, message)
+            XCTAssertEqual((error as? EngineDiagnostic)?.requirement, .hostInputLimit)
+        }
+        XCTAssertEqual((host.failure as? BarenError)?.description, message)
+        XCTAssertEqual(calls, ["a.tex", "b.tex"])
+        host.discardFailedProfile()
+        XCTAssertThrowsError(try project.read("main.tex")) { error in
+            XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+            XCTAssertEqual((error as? BarenError)?.description, message)
+        }
+        XCTAssertEqual(calls, ["a.tex", "b.tex"])
+    }
+
+    func testHostLimitKindIsIndependentOfTheMessage() throws {
+        let full = String(repeating: "x", count: ProjectInputs.fileLimit)
+        XCTAssertThrowsError(try HostInputs(entry: "main.tex", source: .text(full + "x"),
+                                           dependencyLimit: 1, probeLimit: 1) { _, _ in nil }) { error in
+            XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+        }
+        let host = try HostInputs(entry: "main.tex", source: .text(full),
+                                  dependencyLimit: 1, probeLimit: 1) { _, _ in
+            throw BarenError("Baren dependency file limit exceeded (1): other")
+        }
+        XCTAssertThrowsError(try ProjectInputs.host(host).readIfPresent("other")) { error in
+            XCTAssertNil((error as? BarenError)?.requirement)
+        }
+    }
+
     func testCountsAndBytesCannotGrowAcrossPasses() throws {
         let full = Data(repeating: 32, count: ProjectInputs.fileLimit)
         func input(_ maximum: Int) throws -> ProjectInputs {
@@ -64,12 +133,22 @@ final class HostInputsTests: XCTestCase {
         let limited = try input(1)
         XCTAssertNotNil(try limited.readIfPresent("a"))
         XCTAssertNotNil(try limited.readIfPresent("./a"))
-        XCTAssertThrowsError(try limited.readIfPresent("one"))
-        XCTAssertThrowsError(try input(1).readIfPresent("huge"))
+        XCTAssertThrowsError(try limited.readIfPresent("one")) { error in
+            XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+            XCTAssertEqual((error as? BarenError)?.description, "Baren dependency file limit exceeded (1): one")
+        }
+        XCTAssertThrowsError(try input(1).readIfPresent("huge")) { error in
+            XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+            XCTAssertEqual((error as? BarenError)?.description, "Input exceeds 1 MiB: huge")
+        }
         let all = try input(16)
         for i in 0..<7 { XCTAssertNotNil(try all.readIfPresent("part\(i)")) }
         XCTAssertNotNil(try all.readIfPresent("last"))
-        XCTAssertThrowsError(try all.readIfPresent("one"))
+        XCTAssertThrowsError(try all.readIfPresent("one")) { error in
+            XCTAssertEqual((error as? BarenError)?.requirement, .hostInputLimit)
+            XCTAssertEqual((error as? BarenError)?.description,
+                           "Baren project inputs exceed 8 MiB including the main file: one")
+        }
     }
 
     func testMacroSelectedDependenciesAndAuxiliaryReplayAgreeWithAnOwnedProject() throws {

@@ -25,7 +25,7 @@ extension EngineJob {
             }
             input = file
         }
-        catch let error as BarenError { throw fail(error.description) }
+        catch let error as BarenError { throw fail(error) }
         let path = input.path
         guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
         guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }

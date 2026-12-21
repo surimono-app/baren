@@ -130,7 +130,7 @@ extension EngineJob {
             try ProjectInputs.checkPathSpelling(path, in: io.inherited)
             if let capture = io.capture { try ProjectInputs.checkPathSpelling(path, in: capture.files) }
             try project.checkPathSpelling(path)
-        } catch let error as BarenError { throw fail(error.description) }
+        } catch let error as BarenError { throw fail(error) }
     }
 
     func virtualSource(_ name: String, conditional: Bool = false) throws -> ResolvedInput? {
@@ -357,7 +357,7 @@ extension EngineJob {
             let relative = try ProjectInputs.relativePath(full)
             return preserveCurrentDirectory && full.hasPrefix("./") ? "./" + relative : relative
         }
-        catch let error as BarenError { throw fail(error.description) }
+        catch let error as BarenError { throw fail(error) }
     }
 
     @discardableResult
