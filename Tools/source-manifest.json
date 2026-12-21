@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 30967,
-      "sha256": "ec72488420869de9d39e92352c8db799a52fdf23d0cdd2950049d417856e1f91",
+      "bytes": 31505,
+      "sha256": "474c07e6979892a7d4637f08b729480fcd6ea168c99609016c948e24a593b2d9",
       "mode": "100644"
     },
     {
@@ -1150,8 +1150,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 25206,
-      "sha256": "e33105b83e6af890fc3c3d6eb73fff15e6459954e616a2b716e2681b902ba52f",
+      "bytes": 25506,
+      "sha256": "34b3da673f1acf45cec71be40fb8f3fd50ca0c802515abb9ecd33551d042751d",
       "mode": "100644"
     },
     {
@@ -5992,8 +5992,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXPackageCatalog.swift",
-      "bytes": 11027,
-      "sha256": "90dd622c436625356e2f4e7dd27c57a328aaf3753f2a41d7dad9a40e029b9a4f",
+      "bytes": 12606,
+      "sha256": "2016671e05b0b58f6c6afde2d3f320b13e50bae3368793beb153c5330cb97282",
       "mode": "100644"
     },
     {
@@ -6148,8 +6148,8 @@
     },
     {
       "path": "Sources/BarenWasm/main.swift",
-      "bytes": 8227,
-      "sha256": "bed41e84263290b12de432e72658d4ada66c87fa777189d9d49a57936817fdb2",
+      "bytes": 8898,
+      "sha256": "8a0183dd2e484f019efe700fc4590e8408b54e8021eb279695e69c4c539bbf91",
       "mode": "100644"
     },
     {
@@ -8962,8 +8962,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TeXPackageCatalogTests.swift",
-      "bytes": 12181,
-      "sha256": "b17bf489dca82845f0a2ebde4078de5cf216c03816d01b2f27a851face61084c",
+      "bytes": 14441,
+      "sha256": "8d1127d0486079c1b3e433765d2e2e093fae57b0aafcde1fe4f9aad7f5f2aa13",
       "mode": "100644"
     },
     {
@@ -41332,14 +41332,14 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 40737,
-      "sha256": "f9e558025b7c499f1da377191e393fcac3fec66da1b6dc3e00782d7f78a70b97",
+      "bytes": 42699,
+      "sha256": "0ab7079ac23987269fdeae52c6fb2f9588f10ba6ddef3e72651b1e0ecc11d0a1",
       "mode": "100644"
     },
     {
       "path": "Web/wasi-host.js",
-      "bytes": 11233,
-      "sha256": "3beed8e027862270693fa8c62a1712e53007e30a7a9464d319aeefeb90cbc52d",
+      "bytes": 11688,
+      "sha256": "2c60cc4f57ab805c3a5318e5e273300a025ec572632bb60c12a16263db544f77",
       "mode": "100644"
     },
     {

@@ -108,6 +108,42 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         public let candidates: [Candidate]
     }
 
+    /// A complete version 1 catalog that can be decoded as a TeXPackageCatalog.
+    /// This lists metadata only. No file has been selected, read or authorized.
+    public struct Inventory: Encodable, Sendable {
+        public let formatVersion = 1
+        public let releases: [Release]
+    }
+
+    /// Rebuild file lists on demand, so compiling a document does not retain
+    /// another copy of the distribution's file index. List every origin, even
+    /// if another version would take priority in a lookup.
+    public func inventory() throws -> Inventory {
+        try JobDeadline.check()
+        var files = [ID: [File]]()
+        var count = 0
+        for path in providers.keys.sorted() {
+            for match in providers[path] ?? [] {
+                if count.isMultiple(of: 128) { try JobDeadline.check() }
+                files[match.id, default: []].append(File(path: path, sha256: match.fileSHA256))
+                count += 1
+            }
+        }
+        var releases = [Release]()
+        for versions in editions.values {
+            for edition in versions {
+                try JobDeadline.check()
+                guard let entries = files.removeValue(forKey: edition.id) else {
+                    throw BarenError("Incomplete file index for TeX package " + edition.id.package)
+                }
+                releases.append(Release(id: edition.id, files: entries, dependencies: edition.dependencies))
+            }
+        }
+        releases.sort(by: Self.precedes)
+        try JobDeadline.check()
+        return Inventory(releases: releases)
+    }
+
     struct Edition: Equatable, Sendable {
         let id: ID
         let manifestSHA256: String

@@ -230,8 +230,16 @@ files and verifies their hashes against a trusted inventory. A lookup never
 reads project files, selects a version, installs anything or grants access.
 Do not infer permission to fetch files from an existence check.
 
+Use `baren list-packages`, `try TeXPackageCatalog.standard().inventory()`
+or `await BarenWASI.listPackages(module)` to inspect all releases without
+opening a document. The result contains `formatVersion` and `releases`
+in the catalog format below. It includes every origin, file hash and direct
+dependency, even for packages with overlapping file names. Files are sorted
+by path. Release order is deterministic and does not select a version.
+A host can use the list to show its bundled files separately from downloads.
+
 Use `--catalog FILE.json` (CLI, up to 12 MiB) or the optional `catalog`
-object in a Wasm `lookupPackage` request to replace the index. Version 1
+object in a Wasm `lookupPackage` or `listPackages` request to replace the index. Version 1
 accepts at most 512 releases, 8,192 files total and 64 dependencies per
 release. Each release lists an identity, files with lowercase SHA-256 digests
 and exact dependencies. Identifiers and flat file names use ASCII letters,

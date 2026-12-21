@@ -58,12 +58,14 @@ struct CompileResponse: Encodable {
     var missingInput: MissingTeXInput? = nil
     var inspection: ExpansionInspection? = nil
     var packageLookup: TeXPackageCatalog.Lookup? = nil
+    var packageInventory: TeXPackageCatalog.Inventory? = nil
 }
 
 enum Request: Decodable {
     case compile(CompileRequest)
     case replayStop(StoppedProject)
     case lookupPackage(String, TeXPackageCatalog)
+    case listPackages(TeXPackageCatalog)
 
     private enum Key: String, CodingKey { case protocolVersion, operation, replayStop, path, catalog, entry, files, byteFiles }
 
@@ -80,15 +82,25 @@ enum Request: Decodable {
                 throw BarenError("Diagnostic replay cannot specify a compilation operation.")
             }
             self = .replayStop(try container.decode(StoppedProject.self, forKey: .replayStop))
-        } else if (try? container.decode(String.self, forKey: .operation)) == "lookupPackage" {
+        } else if let operation = try? container.decode(String.self, forKey: .operation),
+                  operation == "lookupPackage" || operation == "listPackages" {
             // Keep metadata queries separate from jobs, including entry resolution.
             guard !container.contains(.entry), !container.contains(.files), !container.contains(.byteFiles) else {
                 throw BarenError("A package lookup cannot include project files.")
             }
-            let path = try container.decode(String.self, forKey: .path)
+            let path: String?
+            if operation == "listPackages" {
+                guard !container.contains(.path) else {
+                    throw BarenError("A package inventory cannot include a file path.")
+                }
+                path = nil
+            } else {
+                path = try container.decode(String.self, forKey: .path)
+            }
             let catalog = try container.contains(.catalog) ? container.decode(TeXPackageCatalog.self, forKey: .catalog)
                                                           : TeXPackageCatalog.standard()
-            self = .lookupPackage(path, catalog)
+            if let path { self = .lookupPackage(path, catalog) }
+            else { self = .listPackages(catalog) }
         } else {
             self = .compile(try CompileRequest(from: decoder))
         }
@@ -124,6 +136,8 @@ func compile() -> CompileResponse {
             return CompileResponse(ok: false, error: try stop.replay())
         case let .lookupPackage(path, catalog):
             return CompileResponse(ok: true, packageLookup: try catalog.lookup(path))
+        case .listPackages(let catalog):
+            return CompileResponse(ok: true, packageInventory: try catalog.inventory())
         case .compile(let job):
             request = job
             includeMissingInput = job.includeMissingInput == true

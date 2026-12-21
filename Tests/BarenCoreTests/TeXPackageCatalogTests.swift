@@ -15,6 +15,44 @@ final class TeXPackageCatalogTests: XCTestCase {
               dependencies: dependencies)
     }
 
+    func testInventoryRoundTripsAllOriginsWithoutResolvingOverlaps() throws {
+        let old = release("1", origin: .installed)
+        let downloaded = release("2", origin: .installed)
+        let user = release("2", origin: .user)
+        let bundle = release(package: "shared", files: [
+            .init(path: "z.sty", sha256: a), .init(path: "paper.cls", sha256: b)
+        ], dependencies: [.init(package: "z", version: "2"), .init(package: "a", version: "3")])
+        let all = [downloaded, bundle, old, user]
+        let catalog = try Catalog(releases: all)
+        let snapshot = try catalog.inventory()
+        XCTAssertEqual(snapshot.formatVersion, 1)
+        XCTAssertEqual(snapshot.releases.map(\.id), [user.id, bundle.id, old.id, downloaded.id])
+        XCTAssertEqual(snapshot.releases[1].files.map(\.path), ["paper.cls", "z.sty"])
+        XCTAssertEqual(snapshot.releases[1].dependencies.map(\.package), ["a", "z"])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let json = try encoder.encode(snapshot)
+        XCTAssertEqual(json, try encoder.encode(Catalog(releases: all.reversed()).inventory()))
+        let copy = try JSONDecoder().decode(Catalog.self, from: json)
+        for name in ["paper.cls", "size.clo", "z.sty", "./paper.cls", "missing.tex"] {
+            XCTAssertEqual(try copy.lookup(name).candidates, try catalog.lookup(name).candidates)
+        }
+        XCTAssertTrue(try copy.lookup("paper.cls").ambiguous)
+        XCTAssertTrue(try Catalog(releases: []).inventory().releases.isEmpty)
+    }
+
+    func testInventoryDescribesTheWholeBundleBeforeOpeningAFile() throws {
+        let catalog = try Catalog.standard()
+        let classes = try XCTUnwrap(catalog.inventory().releases.first { $0.id.package == "latex-classes" })
+        XCTAssertEqual(classes.id.origin, .bundled)
+        XCTAssertEqual(classes.files.map(\.path), ["article.cls", "size10.clo", "size11.clo", "size12.clo"])
+        for file in classes.files {
+            let provider = try XCTUnwrap(catalog.lookup(file.path).candidates.first { $0.id == classes.id })
+            XCTAssertEqual(file.sha256, provider.fileSHA256)
+            XCTAssertEqual(classes.dependencies, provider.dependencies)
+        }
+    }
+
     func testArticleAndSizeBelongToOneCheckedRelease() throws {
         let catalog = try Catalog.standard()
         let article = try catalog.lookup("article.cls")
