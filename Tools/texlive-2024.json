@@ -1,0 +1,36 @@
+{
+  "distribution": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/",
+  "databaseSHA256": "60b9f8f8893d591d220d2f4f8dda3f686caa165efe78aa0ccc8dec80d48799aa",
+  "archives": {
+    "latex.tar.xz": {
+      "revision": 73643,
+      "bytes": 249844,
+      "sha256": "e6787cd8bdc29bf9c5874d7074b864a871ef39e58f1d26255c1c0c48c7b13504",
+      "containerSHA512": "1caeb1fcf994ec2e01c361e92370fd78575ee05f0fc764b6f81da77656dbb8d7d15953ffee5831a4423b51588441f887aae73b122cfc4d1d2438774973f77834"
+    },
+    "latex.source.tar.xz": {
+      "revision": 73643,
+      "bytes": 788304,
+      "sha256": "408142eee52894683f042d185096a809baa1a402e8374e051e3545870d1f8691",
+      "containerSHA512": "cedd02656a51f8aceeb6aa05ca8bb617dc6759fc0d2955edd3014af1de617bd38eff8373098f9bdce8ae120286331fd3bff4008eb6a6de6cee85d3ae74a732e6"
+    },
+    "amsmath.tar.xz": {
+      "revision": 72779,
+      "bytes": 31328,
+      "sha256": "96ae994a1ad8b0f683a7502322280ec756c77d08a1afcea64d22c2e77936f285",
+      "containerSHA512": "00bff1825685fc641f6c0943261d2e52ee432cee9b6ed9199aaa77d492d25abee3a1e0618475c90d487ecfdefc2d419e45428f9214561faac3549d7c36641fca"
+    },
+    "amsmath.source.tar.xz": {
+      "revision": 72779,
+      "bytes": 66404,
+      "sha256": "fb59f27f1d2fe818e8464cfa610f122eb1dda3b13f7c8a9192ca5934284b6a09",
+      "containerSHA512": "0559218082ba571848813fdb560b025ff57376a1f16eba9f2cd051bb8ef7487a8f6471cd009ead6978ccd39a9efce3841bc2f048c55000fa69d29dc05a5f8199"
+    },
+    "amsmath.doc.tar.xz": {
+      "revision": 72779,
+      "bytes": 2421300,
+      "sha256": "2457d93f1d1d93b772d32f1123c92eabb26d6b1f34be983f2d67a81ab9c48204",
+      "containerSHA512": "8411c432c36e904b6c334b53798fb197081e82e853348ebc9ba9af7dfaaa38428372a08c941ba32b92fe0101215d57895ab8c72dced46f3ff53a5e2baa3207f0"
+    }
+  }
+}
