@@ -760,7 +760,7 @@ final class EngineJob {
         for i in frame.cursor..<(frame.cursor + count) {
             let token = frame.token(at: i)
             if token.alignmentEnd || token.symbol == .loaderBoundary ||
-                token.symbol.observesLastPage || isBodyContinuation(token) { return false }
+                token.observesLastPage || isBodyContinuation(token) { return false }
         }
         return true
     }
@@ -2042,7 +2042,7 @@ final class EngineJob {
         if case .fontIdentifier(_, let font) = t.symbol {
             return font.map(TeXMeaning.textFont) ?? .alias(.control("nullfont"))
         }
-        if t.symbol.observesLastPage {
+        if t.observesLastPage {
             refs.observedLastPage = true
         }
         if let definition = state.definitions.lookup(t, skipped: skipped) { return definition }
