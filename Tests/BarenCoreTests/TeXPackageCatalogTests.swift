@@ -31,6 +31,105 @@ final class TeXPackageCatalogTests: XCTestCase {
         XCTAssertTrue(try catalog.lookup("unknown.sty").candidates.isEmpty)
     }
 
+    func testSupplementKeepsStandardMembershipWithoutReplacingItsSource() throws {
+        let standard = try Catalog.standard()
+        let builtIn = try XCTUnwrap(standard.lookup("article.cls").candidates.first)
+        let old = Catalog.Release(
+            id: .init(package: builtIn.id.package, version: "older", origin: .installed, location: "cache"),
+            files: [.init(path: "article.cls", sha256: a)])
+        let user = Catalog.Release(
+            id: .init(package: builtIn.id.package, version: "user", origin: .user, location: "manual"),
+            files: [.init(path: "article.cls", sha256: b)])
+        let combined = try Catalog.standard(adding: [old, user])
+        let entries = try combined.lookup("article.cls").candidates
+        XCTAssertEqual(entries.map(\.id), [user.id, builtIn.id, old.id])
+        XCTAssertEqual(entries[1], builtIn)
+        XCTAssertEqual(try combined.lookup("size10.clo").candidates, try standard.lookup("size10.clo").candidates)
+        XCTAssertTrue(try combined.lookup("./article.cls").candidates.isEmpty)
+        XCTAssertThrowsError(try Catalog.standard(adding: [release("other")]))
+        XCTAssertThrowsError(try Catalog.standard(adding: [old, old]))
+        let editions = (1...513).map { release(String($0), origin: .installed) }
+        let full = try Catalog.standard(adding: Array(editions.prefix(511)))
+        XCTAssertEqual(try full.lookup("paper.cls").candidates.count, 511)
+        XCTAssertThrowsError(try Catalog.standard(adding: Array(editions.prefix(512))))
+        XCTAssertThrowsError(try Catalog.standard(adding: editions))
+        let many = (1...8189).map { Catalog.File(path: "file\($0).sty", sha256: a) }
+        let allowed = release("max", origin: .installed, files: Array(many.prefix(8188)))
+        XCTAssertEqual(try Catalog.standard(adding: [allowed]).lookup("file8188.sty").candidates.first?.id, allowed.id)
+        XCTAssertThrowsError(try Catalog.standard(adding: [release("many", origin: .installed, files: many)]))
+    }
+
+    func testPlanMatchesBoundReleasesWithoutOpeningDeclaredDependencies() throws {
+        let empty = Data()
+        let root = release("1", package: "main", origin: .installed,
+                           files: [.init(path: "start.sty", sha256: DisplayCatalogDigest.sha256(empty))],
+                           dependencies: [.init(package: "helper", version: "2"),
+                                          .init(package: "shared", version: "3")])
+        let helper = release("2", package: "helper", origin: .installed,
+                             dependencies: [.init(package: "shared", version: "3")])
+        let old = release("1", package: "helper", origin: .user)
+        let shared = release("3", package: "shared", origin: .installed,
+                             dependencies: [.init(package: "main", version: "1")])
+        let unused = release("1", package: "unused", origin: .installed)
+        let catalog = try Catalog.standard(adding: [old, helper, root, shared, unused])
+        let plan = try catalog.requiredReleases(for: [root.id])
+        XCTAssertEqual(plan.map(\.id), [helper.id, root.id, shared.id])
+        XCTAssertEqual(try catalog.requiredReleases(for: [shared.id, root.id, shared.id]), plan)
+        XCTAssertEqual(try catalog.requiredReleases(for: [root.id, helper.id]), plan)
+        XCTAssertEqual(try catalog.requiredReleases(for: []), [])
+        let job = try TeXPackageResolver(catalog: catalog, preferred: [root.id], project: { _ in nil }) { id, name in
+            XCTAssertEqual(id, root.id)
+            XCTAssertEqual(name, "start.sty")
+            return empty
+        }
+        _ = try job.read("start.sty")
+        XCTAssertEqual(try job.snapshot().releases, plan)
+
+        let missing = try Catalog(releases: [root, old, shared])
+        XCTAssertThrowsError(try missing.requiredReleases(for: [root.id])) {
+            XCTAssertEqual($0 as? TeXPackageResolutionError, .requiredVersion("helper", "2"))
+        }
+        XCTAssertThrowsError(try missing.requiredReleases(for: [helper.id])) {
+            XCTAssertEqual($0 as? TeXPackageResolutionError, .unavailable(helper.id))
+        }
+        XCTAssertThrowsError(try catalog.requiredReleases(for: [root.id, old.id])) {
+            XCTAssertEqual($0 as? TeXPackageResolutionError, .requiredVersion("helper", "2"))
+        }
+        for ids in [[helper.id, old.id], [old.id, helper.id]] {
+            XCTAssertThrowsError(try catalog.requiredReleases(for: ids)) {
+                XCTAssertEqual($0 as? TeXPackageResolutionError, .ambiguousVersion("helper"))
+            }
+        }
+        XCTAssertThrowsError(try catalog.requiredReleases(for: Array(repeating: root.id, count: 513)))
+    }
+
+    func testPlanningVersionsDoesNotSelectTheOwnerOfASharedFilename() throws {
+        let one = release(package: "one")
+        let two = release(package: "two")
+        let selected = [one.id, two.id]
+        let catalog = try Catalog(releases: [two, one])
+        XCTAssertEqual(try catalog.requiredReleases(for: selected).map(\.id), selected)
+        let job = try TeXPackageResolver(catalog: catalog, preferred: selected,
+                                         project: { _ in nil }, distribution: { _, _ in XCTFail(); return nil })
+        XCTAssertThrowsError(try job.read("paper.cls")) {
+            XCTAssertEqual($0 as? TeXPackageResolutionError, .ambiguousPackage("paper.cls"))
+        }
+    }
+
+    func testPlanRequiresExplicitLocationForEqualPriorityEditions() throws {
+        let main = release("1", package: "main", origin: .installed,
+                           dependencies: [.init(package: "shared", version: "1")])
+        let a = release("1", package: "shared", origin: .installed)
+        let b = Catalog.Release(
+            id: .init(package: "shared", version: "1", origin: .installed, location: "second"),
+            files: a.files)
+        let pool = try Catalog(releases: [b, main, a])
+        XCTAssertThrowsError(try pool.requiredReleases(for: [main.id])) {
+            XCTAssertEqual($0 as? TeXPackageResolutionError, .ambiguousVersion("shared"))
+        }
+        XCTAssertEqual(try pool.requiredReleases(for: [main.id, b.id]).map(\.id), [main.id, b.id])
+    }
+
     func testExplicitLocalScopeAndSubdirectoriesNeverFallBackToBasename() throws {
         let catalog = try Catalog.standard()
         let local = try catalog.lookup("././article.cls")

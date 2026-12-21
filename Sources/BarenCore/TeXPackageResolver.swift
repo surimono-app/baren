@@ -94,12 +94,12 @@ public final class TeXPackageResolver {
         guard entryByteCount <= ProjectInputs.fileLimit, initialBudget.add(entryByteCount) else {
             throw HostInputs.fileLimitError("main file")
         }
-        guard preferred.count <= 512, projectOverrides.count < ProjectInputs.fileCountLimit else {
+        guard preferred.count <= Catalog.releaseLimit, projectOverrides.count < ProjectInputs.fileCountLimit else {
             throw BarenError("Too many TeX package choices")
         }
         var choices = [String: Catalog.ID]()
         for id in preferred {
-            guard Catalog.validKey(id.package), Catalog.validKey(id.version), Catalog.validKey(id.location),
+            guard id.isValid,
                   choices.updateValue(id, forKey: id.package) == nil else {
                 throw BarenError("Invalid or duplicate TeX package choice")
             }
@@ -160,6 +160,29 @@ public final class TeXPackageResolver {
         }
         locked = observations
         pin = lock
+    }
+
+    /// Resolve all explicitly selected IDs together before fetching anything.
+    /// The planner binds the same metadata as a real job. It cannot access
+    /// project files, authorize their replacement or perform a download.
+    fileprivate static func plan(_ ids: [TeXPackageCatalog.ID], in catalog: TeXPackageCatalog) throws
+        -> [TeXPackageLock.Release] {
+        try JobDeadline.check()
+        guard ids.count <= Catalog.releaseLimit else { throw BarenError("Too many TeX package choices") }
+        var choices = [String: Catalog.ID]()
+        for id in ids {
+            guard id.isValid else { throw BarenError("Invalid TeX package choice") }
+            if let previous = choices.updateValue(id, forKey: id.package), previous != id {
+                throw Failure.ambiguousVersion(id.package)
+            }
+        }
+        let roots = choices.values.sorted { $0.package < $1.package }
+        let resolver = try TeXPackageResolver(catalog: catalog, preferred: roots,
+                                              project: { _ in nil }, distribution: { _, _ in nil })
+        for id in roots {
+            _ = try resolver.bind(id.package, for: id.package)
+        }
+        return try resolver.snapshot().releases
     }
 
     /// Capture the observations of a successful job. This does not retain any
@@ -373,5 +396,16 @@ public final class TeXPackageResolver {
         let id = try select(package, version: nil)
         while let next = pending.popLast() { _ = try select(next.package, version: next.version) }
         return id
+    }
+}
+
+extension TeXPackageCatalog {
+    /// Metadata only. Pass up to 512 explicit choices, including the preferred
+    /// location for any ambiguous requirement. Repeated identical IDs are
+    /// coalesced. Results include the requested releases and their transitive
+    /// dependencies, sorted by package. Real reads still need a fresh resolver
+    /// with the currently authorized inputs.
+    public func requiredReleases(for choices: [ID]) throws -> [TeXPackageLock.Release] {
+        try TeXPackageResolver.plan(choices, in: self)
     }
 }

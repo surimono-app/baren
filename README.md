@@ -247,6 +247,26 @@ the manifest digest. A digest alone cannot establish trust in the catalog.
 }]}
 ```
 
+For a host with its own approved package sources, compose the standard
+inventory with user and installed releases. Select an exact ID only after
+checking the requested path, project precedence and the user's choices.
+
+```swift
+let catalog = try TeXPackageCatalog.standard(adding: authorizedReleases)
+let plan = try catalog.requiredReleases(for: chosenReleases)
+```
+
+The plan lists the requested releases and their transitive requirements in
+package order. Repeated IDs are folded together. Each entry includes an ID
+and a manifest digest. An ambiguous dependency requires an explicit choice
+of location. All choices must agree on one release per package, including
+across cycles. Choosing two releases of one package raises
+`ambiguousVersion`. The plan checks versions only. Two packages may contain
+the same file name. The resolver rejects an ambiguous owner when the file
+is requested. A plan does not prove file availability or authorize a fetch.
+Create a fresh resolver for actual reads using only the sources still
+accessible to that document.
+
 Swift hosts can supply a trusted inventory to `TeXPackageResolver`. Create
 one instance per job and share it across all passes and profile retries.
 The project reader and the distribution reader must throw on access denial,
@@ -264,7 +284,8 @@ Pass the larger of the main file's original and decoded byte counts as
 `entryByteCount` on both fresh and locked jobs. This reserves space once
 against the 8 MiB ordinary input budget. PNG data has a separate 8 MiB
 budget. A host that already accounts for the main file independently can
-omit this argument. The file limit remains 1 MiB.
+omit this argument. Supply the main file once through the host. Do not read
+it again as a package dependency. The file limit remains 1 MiB.
 
 A project member claims its package. The resolver will not silently complete
 it with files from another source. A host can pass an explicit per-file
