@@ -925,6 +925,13 @@ final class NFSSPickupTests: XCTestCase {
             XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") },
                            Array(repeating: "TP:pickup=1/ecrm1000/ecsl1000", count: 2))
             XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["ecsl1000", "ecsl1000", "ecrm1000"])
+            if profile == .pdfTeX {
+                let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                    marginsMM: .init(top: 15.1, right: 14.25, bottom: 18.8, left: 16.5), textScalePercent: 137)
+                let scaled = try compile(source, engineProfile: profile, readerLayout: reader)
+                XCTAssertEqual(scaled.messages, doc.messages)
+                XCTAssertEqual(scaled.pages.flatMap(\.runs).map(\.texFont), ["ecsl1000", "ecsl1000", "ecrm1000"])
+            }
         }
     }
 
@@ -1294,6 +1301,59 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testPDFTeXReaderUsesLogicalFontsForBodyHeadAndFolio() throws {
+        // Match projectFiles' stock setup in logical sp, including its
+        // one-inch origin. Only the final physical projection should differ.
+        let cases = [(declaredTimes, "ptmr8t", "ptmr8t"),
+                     (declaredPalatino, "pplr8t", "pplr8t"),
+                     (ecRoman, "ecrm1000", "ecrm0900")]
+        for (declarations, body, head) in cases {
+            let source = #"""
+            \documentclass{article}\pagestyle{plain}\makeatletter
+            \#(declarations)
+            \newcount\serial
+            \def\@oddhead{\fontsize{9}{11}\selectfont H\hfil}
+            \def\@oddfoot{\hfil\thepage}
+            \begin{document}
+            {\fontsize{9}{11}\selectfont}%
+            \g@addto@macro\pickup@font{\begingroup\global\advance\serial by1\relax
+              \typeout{P:\the\serial/\fontname\font/\f@size}\endgroup}
+            \noindent A\newpage\noindent B\par\end{document}
+            """#
+            let reference = try compile(source, engineProfile: .pdfTeX)
+            let logical = reference.pages.flatMap(\.runs)
+            XCTAssertEqual(reference.pages.count, 2)
+            XCTAssertEqual(logical.filter { $0.text == "H" }.map(\.texFont), [head, head])
+            XCTAssertEqual(logical.filter { $0.text == "A" || $0.text == "B" }.map(\.texFont), [body, body])
+            XCTAssertEqual(logical.filter { $0.text == "1" || $0.text == "2" }.map(\.text), ["1", "2"])
+            let first = try XCTUnwrap(reference.pages.first)
+            let left: Int64 = 4_736_287 + 62 * 65_536
+            let top: Int64 = 4_736_287 + (16 + 12 + 25) * 65_536
+            for scale in [80, 137, 200] {
+                func mm(_ sp: Int64) -> Double { Double(sp) / 65_536 * 25.4 / 72.27 * Double(scale) / 100 }
+                func projected(_ sp: Int64) -> Int64 { Int64((Double(sp) * Double(scale) / 100).rounded()) }
+                let margins = ReaderPageLayout.Margins(top: mm(top), right: mm(first.widthSP - left - 345 * 65_536),
+                    bottom: mm(first.heightSP - top - 550 * 65_536), left: mm(left))
+                let reader = ReaderPageLayout(paperWidthMM: mm(first.widthSP), paperHeightMM: mm(first.heightSP),
+                                              marginsMM: margins, textScalePercent: scale)
+                let actual = try compile(source, engineProfile: .pdfTeX, readerLayout: reader)
+                XCTAssertEqual(actual.messages, reference.messages)
+                XCTAssertEqual(actual.pages.map { $0.runs.count }, reference.pages.map { $0.runs.count })
+                for (a, b) in zip(actual.pages.flatMap(\.runs), logical) {
+                    XCTAssertEqual(a.text, b.text)
+                    XCTAssertEqual(a.texFont, b.texFont)
+                    XCTAssertEqual(a.texSlot, b.texSlot)
+                    XCTAssertEqual(a.role, b.role)
+                    XCTAssertEqual(a.source, b.source)
+                    XCTAssertEqual(a.xSP, projected(b.xSP))
+                    XCTAssertEqual(a.ySP, projected(b.ySP))
+                    XCTAssertEqual(a.advanceSP, projected(b.advanceSP))
+                    XCTAssertEqual(a.sizeSP, projected(b.sizeSP))
+                }
+            }
+        }
+    }
+
     func testDeclaredT1TimesPickupPreservesReaderAndAlteredDeclarationBoundaries() throws {
         let source = #"""
         \documentclass{article}\makeatletter
@@ -1315,8 +1375,10 @@ final class NFSSPickupTests: XCTestCase {
             #"\expandafter\def\csname T1+ptm\endcsname{\relax}"#
         ] {
             let altered = source.replacingOccurrences(of: #"\begin{document}"#, with: #"\begin{document}"# + declaration)
-            XCTAssertThrowsError(try compile(altered), declaration) {
-                XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1 Times pickup context or declaration"), "\($0)")
+            for (profile, layout) in [(BarenEngineProfile.standard, nil), (.pdfTeX, Optional(reader))] {
+                XCTAssertThrowsError(try compile(altered, engineProfile: profile, readerLayout: layout), declaration) {
+                    XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1 Times pickup context or declaration"), "\($0)")
+                }
             }
         }
     }
