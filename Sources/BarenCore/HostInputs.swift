@@ -10,6 +10,10 @@ import Foundation
 final class HostInputs {
     typealias Lookup = (_ relative: String, _ projectOnly: Bool) throws -> (data: Data, distribution: Bool)?
 
+    private let prior: RetryBudget?
+    private var dependencyCount: Int
+    private var probeCount: Int
+    private let entrySize: Int
     private let entryPath: String
     private var decodedEntry: String?
     private var entryWasRead = false
@@ -28,6 +32,49 @@ final class HostInputs {
     private var probed = Set<String>()
     private(set) var failure: Error?
 
+    /// An explicit retry can see newly installed packages. Retain only
+    /// charges and identities, never a readable file or a grant. Each new
+    /// attempt must open every input it needs under current permissions.
+    struct RetryBudget: Sendable {
+        fileprivate struct Identity: Sendable, Equatable {
+            let distribution: Bool
+            let digest: String
+            init(_ input: ResolvedInput) {
+                distribution = input.isDistribution
+                digest = DisplayCatalogDigest.sha256(input.file.originalBytes)
+            }
+        }
+
+        fileprivate static func changed(_ earlier: Identity, _ query: String) -> BarenError {
+            let source = earlier.distribution ? "Distribution" : "Project"
+            return BarenError(source + " input changed during retry: " + query)
+        }
+
+        fileprivate let entry: String
+        fileprivate let entrySize: Int
+        fileprivate let dependencyLimit: Int
+        fileprivate let probeLimit: Int
+        fileprivate let bytes: ProjectInputs.ByteBudget
+        fileprivate let files: [String: Identity]
+        fileprivate let probes: Set<String>
+    }
+
+    /// Capture only when a retry is needed. A successful single attempt
+    /// pays no digest cost. Misses count as queries but do not promise that
+    /// a file will still be absent after the host resolves a dependency.
+    func budgetForRetry() throws -> RetryBudget {
+        if let failure { throw failure }
+        try JobDeadline.check()
+        var previous = prior?.files ?? [:]
+        for (name, input) in files where previous[name] == nil {
+            previous[name] = RetryBudget.Identity(input)
+            try JobDeadline.check()
+        }
+        return RetryBudget(entry: entryPath, entrySize: entrySize,
+                           dependencyLimit: dependencyLimit, probeLimit: probeLimit,
+                           bytes: budget, files: previous, probes: probed.union(prior?.probes ?? []))
+    }
+
     static func fileLimitError(_ query: String) -> BarenError {
         limitError("Input exceeds 1 MiB: " + query)
     }
@@ -44,19 +91,37 @@ final class HostInputs {
     }
 
     init(entry: String, source: TeXInputFile, decodedEntry: String? = nil, dependencyLimit: Int, probeLimit: Int,
-         lookup: @escaping Lookup) throws {
+         resuming prior: RetryBudget? = nil, lookup: @escaping Lookup) throws {
         let path = try ProjectInputs.relativePath(entry)
         entryPath = path
         // Keep the host's pre-existing UTF-8 limit even when a single-byte
         // file is smaller and succeeds without a second attempt.
         self.decodedEntry = decodedEntry
         let size = max(source.byteCount, decodedEntry?.utf8.count ?? 0)
-        guard size <= ProjectInputs.fileLimit, budget.add(size) else {
-            throw Self.fileLimitError(path)
+        guard size <= ProjectInputs.fileLimit else { throw Self.fileLimitError(path) }
+        entrySize = size
+        self.prior = prior
+        let root = ResolvedInput(path: path, file: source, origin: path)
+        self.dependencyLimit = min(dependencyLimit, ProjectInputs.fileCountLimit - 1, prior?.dependencyLimit ?? .max)
+        self.probeLimit = min(probeLimit, 1024, prior?.probeLimit ?? .max)
+        if let prior {
+            try JobDeadline.check()
+            guard prior.entry.utf8.elementsEqual(path.utf8), prior.entrySize == size,
+                  prior.files[path] == RetryBudget.Identity(root) else {
+                throw BarenError("Main input changed during retry: " + path)
+            }
+            dependencyCount = prior.files.count - 1
+            probeCount = prior.probes.count
+            guard dependencyCount <= self.dependencyLimit, probeCount <= self.probeLimit else {
+                throw Self.limitError("Existing input exceeds retry limits: " + path)
+            }
+            budget = prior.bytes
+        } else {
+            guard budget.add(size) else { throw Self.fileLimitError(path) }
+            dependencyCount = 0
+            probeCount = 0
         }
-        files = [path: ResolvedInput(path: path, file: source, origin: path)]
-        self.dependencyLimit = min(dependencyLimit, ProjectInputs.fileCountLimit - 1)
-        self.probeLimit = min(probeLimit, 1024)
+        files = [path: root]
         self.lookup = lookup
     }
 
@@ -70,9 +135,11 @@ final class HostInputs {
               let decodedEntry, let entry = files[entryPath], case .bytes(let original) = entry.file else { return nil }
         try JobDeadline.check()
         let next = try HostInputs(entry: entryPath, source: .decodedUTF8(decodedEntry, original),
-                                  dependencyLimit: dependencyLimit, probeLimit: probeLimit, lookup: lookup)
+                                  dependencyLimit: dependencyLimit, probeLimit: probeLimit, resuming: prior, lookup: lookup)
         self.decodedEntry = nil
         next.budget = budget
+        next.dependencyCount = dependencyCount
+        next.probeCount = probeCount
         next.probed = probed
         next.usedInputStream = usedInputStream
         for (name, input) in files where name != entryPath { next.files[name] = input }
@@ -138,14 +205,30 @@ final class HostInputs {
             }
             let query = projectOnly ? "./" + path : path
             if probed.contains(query) { return nil }
-            guard probed.count < probeLimit else {
-                throw Self.limitError("Baren file lookup limit exceeded (\(probeLimit)): " + query)
+            if let previous = prior?.probes {
+                for name in [path, "./" + path] {
+                    if let i = previous.firstIndex(of: name), !previous[i].utf8.elementsEqual(name.utf8) {
+                        throw BarenError("Canonically equivalent Unicode filenames are unsupported: " + path)
+                    }
+                }
+            }
+            if prior?.probes.contains(query) != true {
+                guard probeCount < probeLimit else {
+                    throw Self.limitError("Baren file lookup limit exceeded (\(probeLimit)): " + query)
+                }
+                probeCount += 1
             }
             probed.insert(query)
             if files[path]?.isDistribution == true { return nil }
             let item = try lookup(path, projectOnly)
             try JobDeadline.check()
-            guard let item else { return nil }
+            let earlier = prior?.files[path]
+            guard let item else {
+                if let earlier, !projectOnly || !earlier.distribution {
+                    throw RetryBudget.changed(earlier, query)
+                }
+                return nil
+            }
             guard !projectOnly || !item.distribution else {
                 throw BarenError("Expected a project file: " + path)
             }
@@ -156,7 +239,7 @@ final class HostInputs {
                 throw BarenError("Project input changed during compilation: " + path)
             }
             let size = item.data.count
-            guard files.count - 1 < dependencyLimit else {
+            guard earlier != nil || dependencyCount < dependencyLimit else {
                 throw Self.limitError("Baren dependency file limit exceeded (\(dependencyLimit)): " + query)
             }
             guard size <= ProjectInputs.fileLimit else {
@@ -167,10 +250,16 @@ final class HostInputs {
             // interpreter reads still have their own limits.
             let file = TeXInputFile(data: item.data)
             let png = file.hasPNGEnvelope(path: path)
-            guard budget.add(size, png: png) else {
-                throw Self.byteLimitError(query, png: png)
-            }
             let input = ResolvedInput(path: path, file: file, origin: path, isDistribution: item.distribution)
+            if let earlier {
+                guard earlier == RetryBudget.Identity(input) else {
+                    throw RetryBudget.changed(earlier, query)
+                }
+                try JobDeadline.check()
+            } else {
+                guard budget.add(size, png: png) else { throw Self.byteLimitError(query, png: png) }
+                dependencyCount += 1
+            }
             files[path] = input
             return input
         } catch {
