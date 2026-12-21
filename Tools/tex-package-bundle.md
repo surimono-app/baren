@@ -26,6 +26,51 @@ and review the documents using the previous version before switching them.
 If a write is interrupted, discard the unfinished copy or choose a fresh
 directory. The verifier checks the entire directory, including the notices.
 
+## Build without a local TeX installation
+
+The [TeX Live 2024 final archive](https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/archive/)
+contains byte-identical copies of all 19 generated files. To prepare an
+offline build, put the following five unmodified archives from that
+directory in `./archives`. [The pinned list](texlive-2024.json) records
+the exact byte counts, revisions and SHA-256 values. At pin time we verified the SHA-512 of each archive against the corresponding
+container checksum in the
+[TeX Live database](https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/tlpkg/texlive.tlpdb.xz).
+The inventory records those values as `containerSHA512`. To audit a pin,
+verify the compressed database against `databaseSHA256`, look up `latex`
+and `amsmath`, and compare `containerchecksum`, `srccontainerchecksum` and
+`doccontainerchecksum` for the corresponding archive types. The offline
+builder uses the pinned SHA-256 values. It does not need the database.
+
+- `latex.tar.xz` and `latex.source.tar.xz` (revision 73643)
+- `amsmath.tar.xz`, `amsmath.source.tar.xz` and `amsmath.doc.tar.xz` (revision 72779)
+
+```sh
+python3 -B Tools/build_tex_package_bundle.py --from-texlive ./archives ./latex-inputs
+python3 -B Tools/build_tex_package_bundle.py --check-texlive ./latex-inputs
+```
+
+This path needs Python with LZMA support. It runs no external tools and
+performs no downloads. After checking all five archives it scans both runtime
+archives, extracts only catalogued entries, checks each against
+the same catalog as the DocStrip build and copies the five original
+archives and pinned list into `Notices/texlive-2024/`. The source tag and
+its extracted notices are present in both builds. Use `--check-texlive`
+for this layout even on machines with pdfTeX installed. It requires the
+six supplementary files. The default `--check` rejects extra files.
+
+The supplemental archives include the generated `ltxdoc.cfg` and the
+AMS documentation PDFs listed in the upstream manifests. The base
+manifest names `lttemplate.dtx` where the original source tree contains
+`lttemplates.dtx`. The AMS manifest lists `README.txt` while the
+distribution supplies `README.md`. Both manifests are retained as shipped.
+This check establishes the identity of the files. Review the distribution
+terms and the actual contents of any application package before release.
+
+To exercise the archive path in the unit tests, set
+`BAREN_TEXLIVE_ARCHIVES` to the directory with the five archives.
+When set, a missing file, a changed digest or an unexpected layout fails
+the test. The tests never fetch files.
+
 ## Use it offline
 
 With the verified directory and a Baren CLI, try a self-contained document
