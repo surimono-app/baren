@@ -64,12 +64,15 @@ extension EngineJob {
     func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
         while var top = frames.last {
             try spend()
-            // Return from one exhausted list directly into its caller.
-            // Never fuse a hook, an empty caller, a file or option read.
-            // Reserve both original steps near the limit, and still
-            // check cancellation before consuming the caller's token.
-            if top.canFinishBeforeExpansion, frames.count > 1,
-               frames[frames.count - 2].hasReadyToken, execution.available(before: inputBudget.stepLimit) > 0 {
+            let next: TeXToken?
+            if let token = top.takeReadyToken() {
+                next = token
+            } else if top.canFinishBeforeExpansion, frames.count > 1,
+                      frames[frames.count - 2].hasReadyToken, execution.available(before: inputBudget.stepLimit) > 0 {
+                // Return from one exhausted list directly into its caller.
+                // Never fuse a hook, an empty caller, a file or option read.
+                // Reserve both original steps near the limit, and still
+                // check cancellation before consuming the caller's token.
                 frames.removeLast()
                 top = frames[frames.count - 1]
                 if execution.untilPoll > 1 {
@@ -78,12 +81,10 @@ extension EngineJob {
                     try spend()
                     execution.combineOperandReads()
                 }
-            }
-            let next: TeXToken?
-            if top.hasReadyToken {
-                let index = top.cursor
-                next = top.token(at: index)
-                top.cursor = index + 1
+                guard let token = top.takeReadyToken() else {
+                    throw fail("Expected a token in the calling input frame")
+                }
+                next = token
             } else if let reader = top.reader {
                 next = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter)
                 if next == nil {
