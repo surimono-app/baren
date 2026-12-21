@@ -136,8 +136,9 @@ struct ReaderPageFrame: Equatable {
                          widthSP: physical($0.widthSP), heightSP: physical($0.heightSP), fillRGB: $0.fillRGB, fillRGBComponents: $0.fillRGBComponents, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, dviBox: $0.dviBox)
             }
             let anchors = page.anchors.map { PageAnchor(id: $0.id, xSP: physical($0.xSP), ySP: physical($0.ySP)) }
+            var projection = PagePath.ClipProjection()
             return BarenPage(widthSP: width, heightSP: height, runs: runs, rules: rules, anchors: anchors,
-                             paintOrder: page.paintOrder, paths: page.paths?.map { $0.mapDimensions(physical) },
+                             paintOrder: page.paintOrder, paths: page.paths?.map { $0.mapDimensions(physical, projection: &projection) },
                              images: page.images?.map { $0.mapDimensions(physical) }, dviBoxRanges: page.dviBoxRanges,
                              pdfLinks: page.pdfLinks?.map { $0.mapEdges(physical) })
         }
