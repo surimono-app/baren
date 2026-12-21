@@ -234,6 +234,70 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testLiveCustomPageRunsTheColorDriverAroundEachField() throws {
+        func run(_ engine: BarenEngineProfile, _ change: String = "",
+                 column: String = #"\@makecol"#, once: Bool = false) throws -> PageDocument {
+            let pdf = engine == .pdfTeX
+            let driver = pdf ? #"""
+            \chardef\main@pdfcolorstack=0\def\@pdfcolorstack{\main@pdfcolorstack}
+            \def\set@color{\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color}
+            \def\reset@color{\pdfcolorstack\@pdfcolorstack pop\relax}
+            \def\default@color{0 g 0 G}
+            """# : #"""
+            \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+            \def\reset@color{\special{color pop}}
+            \def\default@color{gray 0}
+            """#
+            let red = pdf ? "1 0 0 rg 1 0 0 RG" : "rgb 1 0 0"
+            let green = pdf ? "0 1 0 rg 0 1 0 RG" : "rgb 0 1 0"
+            let blue = pdf ? "0 0 1 rg 0 0 1 RG" : "rgb 0 0 1"
+            let fields = #"""
+            \def\@oddhead{{\def\current@color{\#(red)}\set@color H}\hfil\XC@current@color\thepage}%
+            \def\@oddfoot{{\def\current@color{\#(green)}\set@color F}\hfil\XC@current@color\thepage}
+            """#
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \#(driver)
+            \let\current@color\default@color
+            \def\XC@default@color{D}\def\XC@current@color{C}
+            \let\XC@bcolor\relax\let\XC@mcolor\relax\let\XC@ecolor\relax
+            \def\XC@display{\XC@bcolor\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+            \protected\def\normalcolor{\let\current@color\default@color
+              \let\XC@current@color\XC@default@color\XC@display}
+            \#(change)
+            \def\ps@fields{\#(fields)}\pagestyle{empty}
+            \newtoks\SavedOutput\SavedOutput=\output
+            \output{\#(column)\@outputpage}
+            \begin{document}
+            \#(once ? "\\thispagestyle{fields}" : fields)
+            \noindent{\def\current@color{\#(blue)}\set@color A}\write16{SW:A/\thepage}\par\newpage
+            \typeout{SW:end/\thepage/\XC@current@color}
+            \output\SavedOutput\end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: engine).document
+        }
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            for once in [false, true] {
+                let doc = try run(engine, once: once)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["HD1AFD1"])
+                XCTAssertEqual(doc.pages.first?.runs.map(\.fillRGB), [0xff0000, 0, 0, 255, 0x00ff00, 0, 0])
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SW:") }, ["SW:A/1", "SW:end/2/C"])
+            }
+            for change in [#"\def\reset@color{}"#, #"\def\default@color{unknown}"#, #"\def\normalcolor{}"#] {
+                XCTAssertThrowsError(try run(engine, change)) {
+                    XCTAssertTrue(String(describing: $0).contains("Nonstandard drawing commands"), "\($0)")
+                }
+            }
+            // A second physical action in this group no longer has live
+            // fields. The first page cannot authorize the second reset.
+            XCTAssertThrowsError(try run(engine, column: #"\@makecol\setbox0=\copy\@outputbox\@outputpage\setbox\@outputbox=\box0"#,
+                                         once: true)) {
+                XCTAssertTrue(String(describing: $0).contains("Nonstandard drawing commands"), "\($0)")
+            }
+        }
+    }
+
     func testLateRegularFieldsOnEmptyStyleRespectPhysicalPageBoundaries() throws {
         func run(_ first: String, _ later: String, column: String = #"\@makecol"#, duplex: Bool = false) throws -> PageDocument {
             let setup = duplex ? #"\@twosidetrue"# : ""

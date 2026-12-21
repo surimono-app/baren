@@ -8,6 +8,7 @@ final class NativeCustomStandardOutputContext {
     var acceptsFloatPages = false
     var enteredColumn = false
     var activeFieldGroup: Int?
+    var packedDriverFields = false
 
     init(frame: ParagraphLayout, state: TeXState) {
         self.frame = frame
@@ -89,8 +90,16 @@ extension EngineJob {
             throw fail("Nonstandard drawing commands in custom standard output are unsupported")
         }
         for name in ["hb@xt@", "@tempboxa", "@outputbox", "color@begingroup", "color@endgroup",
-                     "@typeset@protect", "z@skip", "z@", "normalcolor"] {
+                     "@typeset@protect", "z@skip", "z@"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
+                throw fail("Nonstandard drawing commands in custom standard output are unsupported")
+            }
+        }
+        // A non-kernel color reset must run inside both live fields.
+        // An unchanged entry snapshot alone cannot prove a valid driver.
+        let needsDriver = try !hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor")
+        if needsDriver {
+            guard liveFields, try hasRunningDriverColor() else {
                 throw fail("Nonstandard drawing commands in custom standard output are unsupported")
             }
         }
@@ -135,6 +144,7 @@ extension EngineJob {
             // The output routine's vertical scanner belongs to the suspended
             // program. Package a live class head in the detached frame, then
             // resume the scanner before running the physical page actions.
+            output.packedDriverFields = false
             if liveFields {
                 verticalBoxLevels.removeLast()
                 output.activeFieldGroup = level.group
@@ -155,6 +165,9 @@ extension EngineJob {
                 destinationsAtWrites: recovered, number: number, marks: marks,
                 dimensions: dimensions, physicalCount: material.physicalShipoutCount,
                 changedEmptyFieldID: changedEmptyFieldID)
+            guard !needsDriver || output.packedDriverFields else {
+                throw fail("A custom color reset requires live header and footer material")
+            }
             if usePageStyle {
                 guard afterGroupTokens[saved.count, default: []].isEmpty else {
                     throw fail("After-group tokens in a live custom page style are unsupported")
