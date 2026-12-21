@@ -270,6 +270,33 @@ members and incompatible dependencies stop resolution. Only files requested
 by the engine are opened. The compiler separately accounts for the entry
 point and all inputs against its shared job limits.
 
+After a successful job, `try resolver.snapshot()` returns a versioned,
+Codable `TeXPackageLock` for the host to display and optionally save with
+that document. It records file hashes, sources, explicit local substitutions,
+negative probes and selected releases including transitive requirements.
+It contains no file data. A host must check the size and provenance of
+serialized data before decoding it. Schema version 1 rejects unknown
+versions and uses the same file, probe and release count limits as the
+resolver.
+
+```swift
+let locked = try TeXPackageResolver(
+    catalog: currentCatalog, locked: savedLock,
+    project: readAuthorizedProjectFile,
+    distribution: readAuthorizedPackageFile)
+let inputsStillMatch = try locked.revalidate(savedLock)
+```
+
+Always make a fresh resolver with current grants. Restoring a lock never
+grants access. Missing or changed releases, modified inputs, new project
+conflicts and new effective queries need an explicit decision. Revalidate
+the entire trusted record before reusing output. If any check fails, discard
+the cached result. Also check source bytes, clock, settings, compiler and
+authorization independently. Use a fresh unpinned resolver with the user's
+current choices to preview an update. Replace the document's lock only on
+confirmation after success. Removing a lock changes the host selection policy
+without deleting files or releases.
+
 ### Reproduce a compiler stop
 
 Use `baren project main.tex --replay-stop > stop.json` with the same engine, font,
