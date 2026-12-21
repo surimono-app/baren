@@ -44,6 +44,76 @@ final class PageDocumentExportTests: XCTestCase {
         XCTAssertEqual(try Baren.json(restored), expected)
     }
 
+    func testPageFragmentsMatchJSONAndHTMLAcrossTheParallelThreshold() throws {
+        for (count, runs) in [(3, 513), (4, 1024), (7, 1025)] {
+            var pages = (0..<count).map { BarenPage(widthSP: 700 + Int64($0), heightSP: 900) }
+            pages[count - 1].runs = (0..<runs).map { index in
+                GlyphRun(text: "組\(index)🌿<", xSP: Int64(index), ySP: 5,
+                         sizeSP: 10, advanceSP: 10, role: "text", link: nil, source: nil)
+            }
+            var document = PageDocument(version: 1, units: "sp", producer: "baren-swift", pages: pages,
+                                        inputs: ["紙.tex"], messages: [])
+            document.pdfMetadataXML = String(repeating: "字", count: 21845) + "🌿</script>"
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let bytes = try encoder.encode(document)
+            var calls = 0
+            let markup = try Baren.prepareHTML(document, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                                bitmapOrigin: .dvipdfmx) { parts in
+                calls += 1
+                #if compiler(>=6.0) && canImport(Synchronization)
+                if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *), count >= 4 {
+                    let lastPage = try encoder.encode(pages[count - 1])
+                    XCTAssertEqual(parts.contains(lastPage), runs <= 1024)
+                }
+                #endif
+                XCTAssertTrue(parts.allSatisfy { String(data: $0, encoding: .utf8) != nil })
+                XCTAssertEqual(parts.reduce(into: Data()) { $0.append($1) }, bytes)
+            }
+            XCTAssertEqual(calls, 1)
+            XCTAssertEqual(try Baren.json(document), bytes)
+            var staged = Data()
+            try markup.write { staged.append($0) }
+            let expected = try Baren.html(document, bitmapOrigin: .dvipdfmx)
+            XCTAssertEqual(staged, Data(expected.utf8))
+            let open = try XCTUnwrap(expected.range(of: #"data-bitmap-origin="dvipdfmx">"#))
+            let close = try XCTUnwrap(expected.range(of: "</script>", range: open.upperBound..<expected.endIndex))
+            let embedded = expected[open.upperBound..<close.lowerBound]
+            let escaped = String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c", options: .literal)
+            XCTAssertTrue(embedded.utf8.elementsEqual(escaped.utf8))
+        }
+    }
+
+    func testCancelledHTMLStopsBetweenJSONFragmentsAndBeforeTheFooter() async throws {
+        let pages = (1...4).map { BarenPage(widthSP: Int64($0), heightSP: 900) }
+        let document = PageDocument(version: 1, units: "sp", producer: "baren-swift", pages: pages,
+                                    inputs: ["paper.tex"], messages: [])
+        let markup = try Baren.prepareHTML(document, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                           bitmapOrigin: .metafont, writePages: nil)
+        var emissions = 0
+        try markup.write { _ in emissions += 1 }
+        // The prefix and footer surround one or more complete JSON fragments.
+        #if compiler(>=6.0) && canImport(Synchronization)
+        if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *) {
+            XCTAssertGreaterThan(emissions, 3)
+        }
+        #endif
+        for stop in [1, 2, emissions - 1] {
+            let task = Task {
+                var count = 0
+                do {
+                    try markup.write { _ in
+                        count += 1
+                        if count == stop { withUnsafeCurrentTask { $0?.cancel() } }
+                    }
+                    XCTFail("Published output after cancellation")
+                } catch is CancellationError {}
+                XCTAssertEqual(count, stop)
+            }
+            try await task.value
+        }
+    }
+
     func testChunkedHTMLKeepsScalarsAndEscapedScriptText() throws {
         let slot = "__BAREN_PAGE_JSON__"
         let prefix = "前__ASSET__"

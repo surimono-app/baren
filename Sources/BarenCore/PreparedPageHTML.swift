@@ -6,10 +6,16 @@ import Foundation
 /// document-sized string or an encoded copy of that string.
 package struct PreparedPageHTML {
     private let before: String
-    private let pages: Data
+    // Each encoder fragment contains complete UTF-8 scalars, even
+    // when a JSON array is split across multiple fragments.
+    private let chunks: [Data]
     private let after: String
 
     init(template: String, values: [String: String], pages: Data) throws {
+        try self.init(template: template, values: values, chunks: [pages])
+    }
+
+    init(template: String, values: [String: String], chunks: [Data]) throws {
         // Inspect the trusted template only. Inserted data is never markup
         // to scan for another marker.
         var slots: [(Range<String.Index>, String?)] = []
@@ -39,17 +45,21 @@ package struct PreparedPageHTML {
         }
         text.append(contentsOf: template[cursor...])
         self.before = prefix
-        self.pages = pages
+        self.chunks = chunks
         self.after = text
     }
 
     func string() throws -> String {
         try JobDeadline.check()
         var html = ""
-        let extra = pages.withUnsafeBytes { bytes in
-            bytes.reduce(0) { $0 + ($1 == 0x3c ? 5 : 0) }
+        var size = before.utf8.count + after.utf8.count
+        for pages in chunks {
+            try JobDeadline.check()
+            size += pages.withUnsafeBytes { bytes in
+                bytes.reduce(bytes.count) { $0 + ($1 == 0x3c ? 5 : 0) }
+            }
         }
-        html.reserveCapacity(before.utf8.count + pages.count + extra + after.utf8.count)
+        html.reserveCapacity(size)
         html.append(before)
         try writeJSON { html.append(String(decoding: $0, as: UTF8.self)) }
         html.append(after)
@@ -61,6 +71,7 @@ package struct PreparedPageHTML {
         try JobDeadline.check()
         try emit(Data(before.utf8))
         try writeJSON(emit)
+        try JobDeadline.check()
         try emit(Data(after.utf8))
         try JobDeadline.check()
     }
@@ -68,6 +79,10 @@ package struct PreparedPageHTML {
     // Each slice ends at a UTF-8 scalar boundary. U+003C cannot appear as
     // a byte in any other scalar. Do not split or interpret JSON escapes.
     private func writeJSON(_ emit: (Data) throws -> Void) throws {
+        for pages in chunks { try writeJSON(pages, emit) }
+    }
+
+    private func writeJSON(_ pages: Data, _ emit: (Data) throws -> Void) throws {
         var start = pages.startIndex
         while start < pages.endIndex {
             try JobDeadline.check()

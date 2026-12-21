@@ -57,6 +57,33 @@ func printPDF(html: URL, to pdf: URL) throws {
     guard process.terminationStatus == 0 else { throw failure("WebKit print failed; the previous build is still available") }
 }
 
+// Both files are built inside a private generation. Group small JSON
+// separators and keys, keeping large blocks in their original buffers.
+private func writeStagedFile(_ url: URL, _ produce: ((Data) throws -> Void) throws -> Void) throws {
+    try Data().write(to: url, options: .withoutOverwriting)
+    let sink = try FileHandle(forWritingTo: url)
+    do {
+        var pending = Data()
+        let limit = 16 * 1024
+        func flush() throws {
+            if !pending.isEmpty {
+                try sink.write(contentsOf: pending)
+                pending.removeAll(keepingCapacity: true)
+            }
+        }
+        try produce { part in
+            if part.count > limit - pending.count { try flush() }
+            if part.count >= limit { try sink.write(contentsOf: part) }
+            else { pending.append(part) }
+        }
+        try flush()
+    } catch {
+        try? sink.close()
+        throw error
+    }
+    try sink.close()
+}
+
 func writeBuild(_ compiled: CompilationOutput, to output: URL, pdf: Bool, dvi: Bool, psnfssTimes: PSNFSSTimesPrintCatalog?, newTX: NewTXDisplayCatalog?, psnfssMath: PSNFSSMathDisplayCatalog?, bitmapOrigin: BarenBitmapOrigin) throws {
     let doc = compiled.document
     let fm = FileManager.default
@@ -76,20 +103,14 @@ func writeBuild(_ compiled: CompilationOutput, to output: URL, pdf: Bool, dvi: B
     let html = stage.appendingPathComponent("index.html")
     let markup = try Baren.prepareHTML(doc, psnfssMath: psnfssMath, newTX: newTX, psnfssTimes: psnfssTimes,
                                      bitmapOrigin: bitmapOrigin) { pages in
-        try pages.write(to: stage.appendingPathComponent("pages.json"))
+        try writeStagedFile(stage.appendingPathComponent("pages.json")) { emit in
+            for part in pages { try emit(part) }
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(compiled.auxiliary).write(to: stage.appendingPathComponent("auxiliary.json"))
     }
-    try Data().write(to: html, options: .withoutOverwriting)
-    let sink = try FileHandle(forWritingTo: html)
-    do {
-        try markup.write { try sink.write(contentsOf: $0) }
-    } catch {
-        try? sink.close()
-        throw error
-    }
-    try sink.close()
+    try writeStagedFile(html) { try markup.write(to: $0) }
     if dvi { try doc.classicDVI().write(to: stage.appendingPathComponent("document.dvi")) }
     if pdf { try printPDF(html: html, to: stage.appendingPathComponent("document.pdf")) }
 
