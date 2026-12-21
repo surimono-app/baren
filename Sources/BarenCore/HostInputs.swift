@@ -28,6 +28,15 @@ final class HostInputs {
     private var probed = Set<String>()
     private(set) var failure: Error?
 
+    static func fileLimitError(_ query: String) -> BarenError {
+        limitError("Input exceeds 1 MiB: " + query)
+    }
+
+    static func byteLimitError(_ query: String, png: Bool) -> BarenError {
+        if png { return limitError("Baren PNG inputs exceed 8 MiB: " + query) }
+        return limitError("Baren project inputs exceed 8 MiB including the main file: " + query)
+    }
+
     static func limitError(_ message: String) -> BarenError {
         var error = BarenError(message)
         error.requirement = .hostInputLimit
@@ -43,7 +52,7 @@ final class HostInputs {
         self.decodedEntry = decodedEntry
         let size = max(source.byteCount, decodedEntry?.utf8.count ?? 0)
         guard size <= ProjectInputs.fileLimit, budget.add(size) else {
-            throw Self.limitError("Input exceeds 1 MiB: " + path)
+            throw Self.fileLimitError(path)
         }
         files = [path: ResolvedInput(path: path, file: source, origin: path)]
         self.dependencyLimit = min(dependencyLimit, ProjectInputs.fileCountLimit - 1)
@@ -151,7 +160,7 @@ final class HostInputs {
                 throw Self.limitError("Baren dependency file limit exceeded (\(dependencyLimit)): " + query)
             }
             guard size <= ProjectInputs.fileLimit else {
-                throw Self.limitError("Input exceeds 1 MiB: " + query)
+                throw Self.fileLimitError(query)
             }
             // Classify the owned snapshot once, after the per-file check.
             // A PNG envelope selects storage only. Decoding and repeated
@@ -159,8 +168,7 @@ final class HostInputs {
             let file = TeXInputFile(data: item.data)
             let png = file.hasPNGEnvelope(path: path)
             guard budget.add(size, png: png) else {
-                if png { throw Self.limitError("Baren PNG inputs exceed 8 MiB: " + query) }
-                throw Self.limitError("Baren project inputs exceed 8 MiB including the main file: " + query)
+                throw Self.byteLimitError(query, png: png)
             }
             let input = ResolvedInput(path: path, file: file, origin: path, isDistribution: item.distribution)
             files[path] = input

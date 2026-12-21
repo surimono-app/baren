@@ -77,16 +77,23 @@ public final class TeXPackageResolver {
     private var pin: TeXPackageLock?
     private var order = [String]()
     private var probes = Set<String>()
-    private var budget = ProjectInputs.ByteBudget()
+    private var budget: ProjectInputs.ByteBudget
     private var failure: Error?
     private var reading = false
 
     /// The project has precedence. An override explicitly authorizes a single
     /// named project file to coexist with the rest of a distribution release.
+    /// Reserve the main input's byte count, including any larger decoded
+    /// representation. Hosts enforcing the root separately may omit it.
     public init(catalog: TeXPackageCatalog, preferred: [TeXPackageCatalog.ID] = [],
-                projectOverrides: Set<String> = [],
+                projectOverrides: Set<String> = [], entryByteCount: Int = 0,
                 project: @escaping (String) throws -> Data?,
                 distribution: @escaping (TeXPackageCatalog.ID, String) throws -> Data?) throws {
+        var initialBudget = ProjectInputs.ByteBudget()
+        guard entryByteCount >= 0 else { throw BarenError("Invalid TeX main input size") }
+        guard entryByteCount <= ProjectInputs.fileLimit, initialBudget.add(entryByteCount) else {
+            throw HostInputs.fileLimitError("main file")
+        }
         guard preferred.count <= 512, projectOverrides.count < ProjectInputs.fileCountLimit else {
             throw BarenError("Too many TeX package choices")
         }
@@ -105,6 +112,7 @@ public final class TeXPackageResolver {
                 throw BarenError("Invalid TeX package override: " + path)
             }
         }
+        budget = initialBudget
         self.catalog = catalog
         self.preferred = choices
         overrides = projectOverrides
@@ -115,6 +123,7 @@ public final class TeXPackageResolver {
     /// Restore a document selection using a freshly authorized catalog. No file
     /// is read by this initializer. New requests require an explicit update.
     public convenience init(catalog: TeXPackageCatalog, locked lock: TeXPackageLock,
+                            entryByteCount: Int = 0,
                             project: @escaping (String) throws -> Data?,
                             distribution: @escaping (TeXPackageCatalog.ID, String) throws -> Data?) throws {
         // If an overridden member disappeared, report the changed inventory
@@ -133,7 +142,7 @@ public final class TeXPackageResolver {
         }
         try self.init(catalog: catalog, preferred: lock.releases.map(\.id),
                       projectOverrides: Set(lock.files.filter(\.isOverride).map(\.path)),
-                      project: project, distribution: distribution)
+                      entryByteCount: entryByteCount, project: project, distribution: distribution)
         var observations = [String: TeXPackageLock.File]()
         for file in lock.files {
             try JobDeadline.check()
@@ -191,7 +200,6 @@ public final class TeXPackageResolver {
     }
 
     /// Use this same instance for both ordinary and project-only probes.
-    /// The compiler host separately charges the root against the job budget.
     public func read(_ name: String, projectOnly: Bool = false) throws -> Input? {
         if let failure { throw failure }
         do {
@@ -232,7 +240,7 @@ public final class TeXPackageResolver {
             }
             let png = TeXInputFile.hasPNGEnvelope(file.data, path: path)
             guard budget.add(file.data.count, png: png) else {
-                throw HostInputs.limitError("Baren \(png ? "PNG" : "project") inputs exceed 8 MiB: " + query)
+                throw HostInputs.byteLimitError(query, png: png)
             }
             inputs[path] = file
             return file
@@ -250,7 +258,7 @@ public final class TeXPackageResolver {
             guard !probes.contains(local ? path : "./" + path) else {
                 throw BarenError("Project input changed during compilation: " + path)
             }
-            guard data.count <= ProjectInputs.fileLimit else { throw HostInputs.limitError("Input exceeds 1 MiB: " + path) }
+            guard data.count <= ProjectInputs.fileLimit else { throw HostInputs.fileLimitError(path) }
             if let expected {
                 if expected.missing { throw Failure.presenceChanged(path) }
                 guard expected.provider == nil else { throw Failure.projectConflict(path) }
@@ -291,7 +299,7 @@ public final class TeXPackageResolver {
         }
         guard let bytes = try distribution(id, path) else { throw Failure.missingFile(id, path) }
         try JobDeadline.check()
-        guard bytes.count <= ProjectInputs.fileLimit else { throw HostInputs.limitError("Input exceeds 1 MiB: " + path) }
+        guard bytes.count <= ProjectInputs.fileLimit else { throw HostInputs.fileLimitError(path) }
         guard DisplayCatalogDigest.sha256(bytes) == candidate.fileSHA256 else { throw Failure.modifiedFile(id, path) }
         return Input(data: bytes, verifiedDigest: candidate.fileSHA256, provider: id)
     }

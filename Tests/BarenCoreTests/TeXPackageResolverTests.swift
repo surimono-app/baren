@@ -282,6 +282,89 @@ final class TeXPackageResolverTests: XCTestCase {
         XCTAssertThrowsError(try resolver?.read("article.cls"))
     }
 
+    func testReserveMainFileBeforeLoadingOrRestoringPackages() throws {
+        let mib = 1 << 20
+        let regular = Data(repeating: 0x20, count: mib)
+        let catalog = try Catalog(releases: [])
+        let project: (String) -> Data? = { name in name == "one.tex" ? Data([32]) : regular }
+        for invalid in [Int.min, -1, mib + 1, Int.max] {
+            XCTAssertThrowsError(try Resolver(catalog: catalog, entryByteCount: invalid,
+                                              project: { _ in XCTFail(); return nil }, distribution: bytes)) {
+                let error = $0 as? BarenError
+                XCTAssertEqual(error?.description, invalid < 0 ? "Invalid TeX main input size" : "Input exceeds 1 MiB: main file")
+                XCTAssertEqual(error?.requirement, invalid < 0 ? nil : .hostInputLimit)
+            }
+        }
+        let r = try Resolver(catalog: catalog, entryByteCount: mib - 1, project: project, distribution: bytes)
+        for i in 0..<7 { XCTAssertNotNil(try r.read("file\(i).tex")) }
+        XCTAssertNotNil(try r.read("one.tex"))
+        XCTAssertNotNil(try r.read("one.tex"))
+        let lock = try r.snapshot()
+        let locked = try Resolver(catalog: catalog, locked: lock, entryByteCount: mib,
+                                  project: project, distribution: bytes)
+        XCTAssertThrowsError(try locked.revalidate(lock)) {
+            XCTAssertEqual(($0 as? BarenError)?.description,
+                           "Baren project inputs exceed 8 MiB including the main file: one.tex")
+        }
+        XCTAssertThrowsError(try locked.snapshot())
+        XCTAssertThrowsError(try r.read("too-much.tex")) {
+            XCTAssertEqual(($0 as? BarenError)?.description, "Baren project inputs exceed 8 MiB including the main file: too-much.tex")
+            XCTAssertEqual(($0 as? BarenError)?.requirement, .hostInputLimit)
+        }
+
+        let png = Data([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
+            + Data(repeating: 0, count: 17) + Data([0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])
+        let image = try Resolver(catalog: catalog, entryByteCount: mib,
+                                 project: { $0.hasSuffix(".tex") ? regular : png }, distribution: bytes)
+        for i in 0..<7 { _ = try image.read("file\(i).tex") }
+        XCTAssertNotNil(try image.read("plot.png"))
+        XCTAssertThrowsError(try image.read("same.PNG")) {
+            XCTAssertEqual(($0 as? BarenError)?.description, "Baren project inputs exceed 8 MiB including the main file: same.PNG")
+            XCTAssertEqual(($0 as? BarenError)?.requirement, .hostInputLimit)
+        }
+    }
+
+    func testPNGAllowanceIsSeparateEvenWithReservedMainInput() throws {
+        let mib = 1 << 20
+        let header: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]
+        let end: [UInt8] = [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
+        func envelope(_ count: Int) -> Data {
+            Data(header) + Data(repeating: 0, count: count - header.count - end.count) + Data(end)
+        }
+        for extra in 0...1 {
+            let block = envelope(mib)
+            let resolver = try Resolver(catalog: Catalog(releases: []), entryByteCount: mib, project: { name in
+                if name == "partial.png" { return envelope(mib - 45 + extra) }
+                if name == "last.png" { return envelope(45) }
+                return block
+            }, distribution: bytes)
+            for i in 0..<7 { XCTAssertNotNil(try resolver.read("plot\(i).png")) }
+            XCTAssertNotNil(try resolver.read("partial.png"))
+            if extra == 0 {
+                XCTAssertNotNil(try resolver.read("last.png"))
+                XCTAssertNotNil(try resolver.read("last.png"))
+            } else {
+                XCTAssertThrowsError(try resolver.read("last.png")) {
+                    XCTAssertEqual(($0 as? BarenError)?.description, "Baren PNG inputs exceed 8 MiB: last.png")
+                    XCTAssertEqual(($0 as? BarenError)?.requirement, .hostInputLimit)
+                }
+                XCTAssertThrowsError(try resolver.snapshot())
+            }
+        }
+    }
+
+    func testDependencyLimitDiagnosticMatchesCompilerForUnrecognizedPNG() throws {
+        let mib = 1 << 20
+        let regular = Data(repeating: 0, count: mib)
+        let r = try Resolver(catalog: Catalog(releases: []), project: { _ in regular }, distribution: bytes)
+        for i in 0..<8 { XCTAssertNotNil(try r.read("file\(i).tex")) }
+        XCTAssertThrowsError(try r.read("ninth.png")) {
+            let expected = "Baren project inputs exceed 8 MiB including the main file: ninth.png"
+            XCTAssertEqual(($0 as? BarenError)?.description, expected)
+            XCTAssertEqual(($0 as? BarenError)?.requirement, .hostInputLimit)
+        }
+    }
+
     func testLimitsApplyToUniqueReadsAndIncludeNegativeProbes() throws {
         let catalog = try Catalog(releases: [])
         let absent = try Resolver(catalog: catalog, project: { _ in nil }, distribution: bytes)

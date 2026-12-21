@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 29434,
-      "sha256": "b126a5699758579622de418441ecb94d6ce67dd68b8ce96415fd458caa7be2d4",
+      "bytes": 29827,
+      "sha256": "c3121bbda435c5e6beca11597e87e878111566f06ad25704e268fe697a2bcbe9",
       "mode": "100644"
     },
     {
@@ -2836,8 +2836,8 @@
     },
     {
       "path": "Sources/BarenCore/HostInputs.swift",
-      "bytes": 9009,
-      "sha256": "0d9908dd13e90c84d8e22e4155cbd58597ef0c50a81ca59dcfab812bce514ec0",
+      "bytes": 9205,
+      "sha256": "b25bf2dff55e0e93c38661d3fbfea2a29dc76fb54165437403b8c677649490f0",
       "mode": "100644"
     },
     {
@@ -6004,8 +6004,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXPackageResolver.swift",
-      "bytes": 20447,
-      "sha256": "7771c9179218ec2856175431c64521dfcc71518bbd9ea89109d8ab664707cc9f",
+      "bytes": 20876,
+      "sha256": "aa935cf041cb1262cb7a9c1badba2fb0b56fb01ad032f3909868c35966d5acd9",
       "mode": "100644"
     },
     {
@@ -8974,8 +8974,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TeXPackageResolverTests.swift",
-      "bytes": 19169,
-      "sha256": "97878f0daf7014c8b429fe60ed6cd6dd49c6a95f3868b7e84cae6f170154ecc8",
+      "bytes": 23975,
+      "sha256": "818e20b2fcbd47fbfe2a9686b7259790af44507f258843cc7d362d4497b8347c",
       "mode": "100644"
     },
     {

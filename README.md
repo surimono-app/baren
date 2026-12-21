@@ -254,11 +254,17 @@ I/O failures and resource limits. Return `nil` only for absence.
 
 ```swift
 let resolver = try TeXPackageResolver(
-    catalog: catalog, preferred: chosenReleases,
+    catalog: catalog, preferred: chosenReleases, entryByteCount: mainBytes,
     project: readAuthorizedProjectFile,
     distribution: readAuthorizedPackageFile)
 let input = try resolver.read("article.cls")
 ```
+
+Pass the larger of the main file's original and decoded byte counts as
+`entryByteCount` on both fresh and locked jobs. This reserves space once
+against the 8 MiB ordinary input budget. PNG data has a separate 8 MiB
+budget. A host that already accounts for the main file independently can
+omit this argument. The file limit remains 1 MiB.
 
 A project member claims its package. The resolver will not silently complete
 it with files from another source. A host can pass an explicit per-file
@@ -281,7 +287,7 @@ resolver.
 
 ```swift
 let locked = try TeXPackageResolver(
-    catalog: currentCatalog, locked: savedLock,
+    catalog: currentCatalog, locked: savedLock, entryByteCount: mainBytes,
     project: readAuthorizedProjectFile,
     distribution: readAuthorizedPackageFile)
 let inputsStillMatch = try locked.revalidate(savedLock)
