@@ -214,6 +214,39 @@ A missing entry point, a negative existence probe, an access error, or an
 input limit does not request a dependency. Existing diagnostics, diagnostic
 replay and ordinary successful responses retain their formats.
 
+### Look up a missing TeX file
+
+`baren lookup-package article.cls` prints the same inventory information as
+`try TeXPackageCatalog.standard().lookup("article.cls")` in Swift or
+`await BarenWASI.lookupPackage(module, {path:"article.cls"})` in the browser.
+Swift also accepts `lookup(missingInput)` directly. Keep the leading `./` for
+a project-only request. Subdirectory names never fall back to a basename.
+An unknown file returns an empty candidate list. Different package owners
+set `ambiguous`. Multiple versions may belong to a single owner.
+
+The built-in index identifies the LaTeX2e 2024-11-01 PL2 article class and
+its three size files. It contains metadata only. A host supplies the actual
+files and verifies their hashes against a trusted inventory. A lookup never
+reads project files, selects a version, installs anything or grants access.
+Do not infer permission to fetch files from an existence check.
+
+Use `--catalog FILE.json` (CLI, up to 12 MiB) or the optional `catalog`
+object in a Wasm `lookupPackage` request to replace the index. Version 1
+accepts at most 512 releases, 8,192 files total and 64 dependencies per
+release. Each release lists an identity, files with lowercase SHA-256 digests
+and exact dependencies. Identifiers and flat file names use ASCII letters,
+digits and `+-._@` up to 255 bytes. Locations are host-defined logical IDs.
+Origins are `user`, `bundled` and `installed`. Input order does not affect
+the manifest digest. A digest alone cannot establish trust in the catalog.
+
+```json
+{"formatVersion":1,"releases":[{
+  "id":{"package":"example","version":"1","origin":"user","location":"example-folder"},
+  "files":[{"path":"empty.tex","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+  "dependencies":[]
+}]}
+```
+
 ### Reproduce a compiler stop
 
 Use `baren project main.tex --replay-stop > stop.json` with the same engine, font,

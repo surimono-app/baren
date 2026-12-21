@@ -57,13 +57,15 @@ struct CompileResponse: Encodable {
     var error: String? = nil
     var missingInput: MissingTeXInput? = nil
     var inspection: ExpansionInspection? = nil
+    var packageLookup: TeXPackageCatalog.Lookup? = nil
 }
 
 enum Request: Decodable {
     case compile(CompileRequest)
     case replayStop(StoppedProject)
+    case lookupPackage(String, TeXPackageCatalog)
 
-    private enum Key: String, CodingKey { case protocolVersion, operation, replayStop }
+    private enum Key: String, CodingKey { case protocolVersion, operation, replayStop, path, catalog, entry, files, byteFiles }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
@@ -78,6 +80,15 @@ enum Request: Decodable {
                 throw BarenError("Diagnostic replay cannot specify a compilation operation.")
             }
             self = .replayStop(try container.decode(StoppedProject.self, forKey: .replayStop))
+        } else if (try? container.decode(String.self, forKey: .operation)) == "lookupPackage" {
+            // Keep metadata queries separate from jobs, including entry resolution.
+            guard !container.contains(.entry), !container.contains(.files), !container.contains(.byteFiles) else {
+                throw BarenError("A package lookup cannot include project files.")
+            }
+            let path = try container.decode(String.self, forKey: .path)
+            let catalog = try container.contains(.catalog) ? container.decode(TeXPackageCatalog.self, forKey: .catalog)
+                                                          : TeXPackageCatalog.standard()
+            self = .lookupPackage(path, catalog)
         } else {
             self = .compile(try CompileRequest(from: decoder))
         }
@@ -111,6 +122,8 @@ func compile() -> CompileResponse {
         switch try readRequest() {
         case .replayStop(let stop):
             return CompileResponse(ok: false, error: try stop.replay())
+        case let .lookupPackage(path, catalog):
+            return CompileResponse(ok: true, packageLookup: try catalog.lookup(path))
         case .compile(let job):
             request = job
             includeMissingInput = job.includeMissingInput == true
