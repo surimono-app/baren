@@ -39,6 +39,50 @@ final class SourceTreeAndJobTests: XCTestCase {
     }
     #endif
 
+    func testDistributionKeepsSiblingsAcrossChangesInDepthAndArea() throws {
+        try withTree { _, root in
+            let files = [
+                "tex/latex/deep/a/b/c/shared.sty",
+                "tex/latex/deep/unrelated/leaf.cls",
+                "tex/latex/main.tex",
+                "tex/latex/日本語 #1/章/別紙.tex",
+                "tex/generic/a/shared.sty",
+                "tex/plain/simple/empty.dat",
+                "tex/latex-dev/replacement/ignored.tex",
+                "tex/luatex/a/deeper/ignored.sty",
+                "tex/platex/local/preset.fd",
+                "tex/uplatex/short.clo",
+                "bibtex/bst/first/editorial/plain.bst",
+                "bibtex/bst/first/sister.bst",
+                "bibtex/bst/direct.bst",
+                "bibtex/bst/deep/unused.tex",
+            ]
+            for path in files {
+                let file = root.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(path.utf8).write(to: file)
+            }
+            for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+                let distribution = try TeXSourceTree(root: root, engineProfile: profile)
+                var expected = ["preset.sty": ["tex/generic/toolkit/preset.sty", "tex/latex/toolkit/preset.sty"]]
+                for path in files {
+                    let components = path.split(separator: "/")
+                    switch components[1] {
+                    case "latex-dev", "luatex": continue
+                    case "platex" where profile == .standard: continue
+                    case "uplatex" where profile != .upTeX: continue
+                    default: break
+                    }
+                    if path.hasSuffix(".dat") || path.hasSuffix("unused.tex") { continue }
+                    expected[String(try XCTUnwrap(components.last)), default: []].append(path)
+                }
+                XCTAssertEqual(distribution.paths.mapValues { $0.sorted() }, expected.mapValues { $0.sorted() })
+                XCTAssertEqual(try distribution.read("shared.sty")?.origin, "texmf-dist/tex/latex/deep/a/b/c/shared.sty")
+                XCTAssertEqual(try distribution.read("sister.bst")?.origin, "texmf-dist/bibtex/bst/first/sister.bst")
+            }
+        }
+    }
+
     func testExplicitSourceTreePrecedenceAndPortableProject() throws {
         try withTree { project, tree in
             let build = try Baren.compileProject(entry:"paper.tex", root:project, texmf:tree)

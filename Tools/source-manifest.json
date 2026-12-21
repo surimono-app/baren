@@ -5998,8 +5998,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXSourceTree.swift",
-      "bytes": 8749,
-      "sha256": "39d64ce7039e942fee038d2cd80118a1c111db0b01f0f825e6bddc175399049c",
+      "bytes": 8781,
+      "sha256": "cdc61c7e26fe960e0bb77c72fa396788a3a0d3ee15f2f284b556f178ab1ff0aa",
       "mode": "100644"
     },
     {
@@ -8818,8 +8818,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/SourceTreeAndJobTests.swift",
-      "bytes": 17851,
-      "sha256": "9b7de5719bc130ed6c93114e222db0d5b32238b0c846f21dfdcec39bf7a9ea49",
+      "bytes": 20226,
+      "sha256": "cd41397c31ce4df31d5d34577f239db680199109763be7ac48eaca3983e17414",
       "mode": "100644"
     },
     {

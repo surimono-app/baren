@@ -97,25 +97,27 @@ struct TeXSourceTree {
             throw BarenError("Cannot enumerate TeX distribution")
         }
         var paths: [String: [String]] = [:], visited = 0
+        var components: [String] = []
         for case let url as URL in entries {
             visited += 1
             if visited.isMultiple(of: 1024) { try JobDeadline.check() }
             guard visited <= 300_000 else { throw BarenError("TeX distribution index exceeds 300000 entries") }
-            // Foundation can enumerate /tmp under /private/tmp on Darwin.
-            // The enumerator's depth is relative to the requested directory
-            // even when the two URL paths spell their parent differently.
+            // Keep the relative name supplied by each level of the walk.
+            // A parent can have an alias such as /tmp and /private/tmp.
+            // Its spelling and the length of its absolute path are immaterial.
             let depth = entries.level
-            let components = url.pathComponents
-            guard depth > 0, depth < components.count else {
+            guard depth > 0, depth <= components.count + 1 else {
                 throw BarenError("Invalid TeX distribution entry depth")
             }
-            let relative = components.suffix(depth).joined(separator: "/")
-            if let areas, let top = relative.split(separator: "/").first, !areas.contains(String(top)) {
+            components.removeLast(components.count - (depth - 1))
+            let name = url.lastPathComponent
+            if depth == 1, let areas, !areas.contains(name) {
                 entries.skipDescendants()
                 continue
             }
+            components.append(name)
             guard extensions.contains(url.pathExtension) else { continue }
-            paths[url.lastPathComponent, default: []].append(prefix + relative)
+            paths[name, default: []].append(prefix + components.joined(separator: "/"))
         }
         if traversalIssue != nil { throw BarenError("Could not enumerate all TeX sources") }
         return paths
