@@ -2,6 +2,10 @@
 import FoundationEssentials
 #else
 import Foundation
+#if compiler(>=6.0) && canImport(Synchronization)
+import Dispatch
+import Synchronization
+#endif
 #endif
 
 /// Encode the command response before writing any bytes to stdout. A large
@@ -45,7 +49,69 @@ package struct PageResponseJSON {
         return parts
     }
 
+    #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+    // Only the native PageDocument entry point enables this. Keep the
+    // command envelope's bounded chunks and Wasm memory policy unchanged.
+    private var nativePages: (([BarenPage]) throws -> [Data])?
+
+    @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
+    static func encodeDocument(_ document: PageDocument) throws -> Data {
+        try JobDeadline.check()
+        var writer = Self()
+        writer.nativePages = pageArray
+        var parts = try writer.object(document)
+        var result = Data()
+        result.reserveCapacity(parts.reduce(0) { $0 + $1.count })
+        for index in parts.indices {
+            try JobDeadline.check()
+            result.append(parts[index])
+            parts[index] = Data()
+        }
+        try JobDeadline.check()
+        return result
+    }
+
+    @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
+    private static func pageArray(_ pages: [BarenPage]) throws -> [Data] {
+        // Worker queues do not inherit the caller's task-local deadline.
+        // Check it on the calling task between bounded batches. Each
+        // encoder sees one immutable page and holds no lock while working.
+        let width = min(4, max(1, ProcessInfo.processInfo.activeProcessorCount))
+        var parts = [Data("[".utf8)]
+        for start in stride(from: 0, to: pages.count, by: width) {
+            try JobDeadline.check()
+            let count = min(width, pages.count - start)
+            let results = Mutex(Array<Result<Data, Error>?>(repeating: nil, count: count))
+            DispatchQueue.concurrentPerform(iterations: count) { offset in
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                let encoded = Result { try encoder.encode(pages[start + offset]) }
+                results.withLock { $0[offset] = encoded }
+            }
+            try JobDeadline.check()
+            try results.withLock { batch in
+                for item in batch {
+                    guard let item else { throw BarenError("Page encoding did not finish") }
+                    if parts.count != 1 { parts.append(Data(",".utf8)) }
+                    parts.append(try item.get())
+                }
+            }
+        }
+        parts.append(Data("]".utf8))
+        return parts
+    }
+    #endif
+
     private func field<T: Encodable>(_ value: T) throws -> [Data] {
+        #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+        if let nativePages {
+            if T.self == [BarenPage].self, let pages = value as? [BarenPage] {
+                return try nativePages(pages)
+            }
+            // Preserve Foundation's sort order for dynamic dictionary keys.
+            return [try json.encode(value)]
+        }
+        #endif
         if T.self == PageDocument.self { return try object(value) }
         if T.self == [BarenPage].self, let pages = value as? [BarenPage] {
             var parts = [Data("[".utf8)]

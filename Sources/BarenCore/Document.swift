@@ -608,12 +608,28 @@ public enum Baren {
         }
     }
 
+    /// Export a complete document, observing cancellation and the caller's
+    /// time limit before encoding and before returning any bytes.
     public static func json(_ document: PageDocument) throws -> Data {
         try document.validateExportFormat()
         try verifyResolvedPaint(document)
+        try JobDeadline.check()
+        #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+        if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *), document.pages.count >= 4 {
+            do {
+                return try PageResponseJSON.encodeDocument(document)
+            } catch is EncodingError {
+                // Reproduce the full Foundation coding path, including page
+                // and array indices, for a malformed caller-supplied value.
+                try JobDeadline.check()
+            }
+        }
+        #endif
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(document)
+        let bytes = try encoder.encode(document)
+        try JobDeadline.check()
+        return bytes
     }
 
     #if !os(WASI)
