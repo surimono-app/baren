@@ -125,6 +125,12 @@ extension EngineJob {
             standardOutputDimensions = oldDimensions
             isRunningNativeCustomOutput = true
         }
+        // Transfer the original box once. The body writes have already
+        // been copied. The header can still inspect the box before the footer.
+        guard detachedOutputBox == nil else { throw fail("Nested custom physical output box") }
+        if liveFields, let box { detachedOutputBox = (register, RunningOutputBox(box), false) }
+        defer { detachedOutputBox = nil }
+        takeBox(register)
         let (page, transition) = try {
             // The output routine's vertical scanner belongs to the suspended
             // program. Package a live class head in the detached frame, then
@@ -162,9 +168,6 @@ extension EngineJob {
         }()
         try recordClassTopOutput(box)
         releaseColumnDestinations(on: page)
-        // The original box is consumed before shipout hooks. A void box owns
-        // no body writes, although the standard page still has its frame.
-        takeBox(register)
         try runStandardOutputPage(transition, expandedAction: true,
                                   existingOutputGroupDepth: level.group)
         try material.appendNativeCustomStandardPage(page, number: number + 1)

@@ -538,6 +538,12 @@ extension EngineJob {
                 }
             }
             takeBox(outputRegister)
+            // The wrapper has seen the actual box. Only a live header
+            // needs its dimensions after the transfer to the page builder.
+            guard !inTwoColumns else { return try consume(result, layout) }
+            guard detachedOutputBox == nil else { throw fail("Nested physical output box") }
+            detachedOutputBox = (outputRegister, RunningOutputBox(result), false)
+            defer { detachedOutputBox = nil }
             return try consume(result, layout)
         }
         try validateMarginFloats(margins, depth: scope.depth)

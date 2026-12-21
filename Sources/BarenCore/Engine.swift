@@ -481,6 +481,11 @@ final class EngineJob {
     var isApplyingPageCounterActions = false
     var standardOutputPageContext: StandardOutputPageContext?
     var livePageActionPending = false
+    var detachedOutputBox: (register: Int, box: RunningOutputBox, includesWrapper: Bool)?
+    var observedOutputBox: (register: Int, box: RunningOutputBox)? {
+        guard let value = detachedOutputBox, value.includesWrapper || isPackingRunningPageMaterial else { return nil }
+        return (value.register, value.box)
+    }
     // A nonpainting shipout layer has its own box-measurement layout. It
     // must never advance the suspended document page builder.
     var shipoutLayers: [Int: StandardShipoutLayers] = [:]

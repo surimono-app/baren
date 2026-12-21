@@ -474,7 +474,18 @@ extension EngineJob {
     // used by a live header. Execute the prefix with the actual output box
     // still present, then synchronously let the builder pack the physical
     // frame at the saved action. Do not replay the wrapper at shipout.
-    func runLivePageWrapper<Result>(liveOverride: Bool, deliver: () throws -> Result) throws -> Result {
+    func runLivePageWrapper<Result>(liveOverride: Bool, floatBox: RunningOutputBox? = nil,
+                                    deliver: () throws -> Result) throws -> Result {
+        if let floatBox {
+            guard detachedOutputBox == nil,
+                  try hasKernelMeaning(controlToken("@outputbox"), named: "@outputbox"),
+                  case .characterConstant(let index)? = getMeaning(controlToken("@outputbox")),
+                  state.boxes[index] == nil else {
+                throw fail("Expected a free output register for the pending float box")
+            }
+            detachedOutputBox = (index, floatBox, true)
+        }
+        defer { if floatBox != nil { detachedOutputBox = nil } }
         guard liveOverride || (state.classHeadID ?? 0) < 0 else { return try deliver() }
         let column = try !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
         guard try column || !hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage") else {
@@ -501,6 +512,11 @@ extension EngineJob {
                     guard result == nil, saved.count == depth, groups.last?.kind == .output,
                           afterAssignmentToken == nil, state.globalDefinitions == 0 else {
                         throw fail("A live page wrapper must ship exactly once in its output group")
+                    }
+                    if floatBox != nil {
+                        guard try hasKernelMeaning(controlToken("@outputbox"), named: "@outputbox") else {
+                            throw fail("Changing the pending float box register is unsupported")
+                        }
                     }
                     livePageActionPending = true
                     isApplyingPageCounterActions = false

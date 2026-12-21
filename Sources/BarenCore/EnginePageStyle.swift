@@ -348,18 +348,34 @@ extension EngineJob {
                 self.balancedColumnActive = false
                 entryScope = try self.beginStandardOutputEntry(entry)
             }
-            pageProbe?.resumeFloatOutput = { [weak self] page, marks, dimensions in
+            pageProbe?.withFloatOutput = { [weak self] page, marks, dimensions, singleBox, deliver in
                 guard let self else { throw BarenError("Float output outside its document") }
-                guard entryScope == nil, self.groups.last?.kind != .output else { return false }
+                func output() throws {
+                    guard let singleBox else { return try deliver() }
+                    try self.runLivePageWrapper(liveOverride: true, floatBox: singleBox, deliver: deliver)
+                }
+                guard entryScope == nil, self.groups.last?.kind != .output else { return try output() }
                 guard self.state.globalDefinitions == 0, self.afterAssignmentToken == nil,
                       !self.isApplyingPageCounterActions, self.saved.count < 512,
                       self.state.customOutputAt == nil, self.nativeCustomStandardOutput == nil else {
                     throw self.fail("Unsupported state while resuming a float output group")
                 }
-                entryScope = self.activateStandardOutputEntry(page: page, marks: marks, dimensions: dimensions)
+                // Resume without another break penalty or dead cycle. Only
+                // the scope opened here is ours to close, even on failure.
+                let scope = self.activateStandardOutputEntry(page: page, marks: marks, dimensions: dimensions)
+                entryScope = scope
+                defer {
+                    entryScope = nil
+                    self.balancedColumnActive = false
+                }
                 self.beginGroup(.output, semi: false)
                 self.assign(.control("par"), self.meaningForLet(self.controlToken("@@par")), global: false)
-                return true
+                do { try output() }
+                catch {
+                    self.discardStandardOutputEntry(scope)
+                    throw error
+                }
+                try self.finishStandardOutputEntry(scope)
             }
             pageProbe?.endStandardOutput = { [weak self] inheritedInsertion in
                 defer { self?.balancedColumnActive = false }

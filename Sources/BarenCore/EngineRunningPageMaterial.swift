@@ -470,6 +470,9 @@ extension EngineJob {
         ], to: .to(state.dimensions["headheight", default: 0]),
             maxDepth: 1_073_741_823, at: point)
         header.depth = 0
+        // The stock page consumes @outputbox between the two fields.
+        // The builder already owns its material, so only the view expires.
+        detachedOutputBox = nil
         let footer = try capture([controlToken(even ? "@evenfoot" : "@oddfoot")], footer: true)
         try requireUnchangedFields()
         if pickup != nil {

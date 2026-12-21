@@ -632,6 +632,90 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(result.auxiliary.files["main.aux"]).contains(#"\newlabel{later}{{}{3}"#))
     }
 
+    func testFloatPageBetweenBodyPagesRunsItsOwnHeaderAndFooter() throws {
+        let fields = #"""
+        \def\@oddhead{\typeout{HEAD:\thepage}H\thepage\hfil}
+        \def\@oddfoot{\hfil Z\thepage}
+        """#
+        let named = #"\def\ps@probe{\#(fields)}\pagestyle{probe}"#
+        for (style, first) in [(named, true), (#"\pagestyle{plain}"# + fields, true),
+                               (named + #"\thispagestyle{empty}"#, false)] {
+            let doc = try inTextColumn(#"""
+            \noindent Ag\par
+            \begin{figure}[p]\noindent F\rule{1pt}{300pt}\write16{FLOAT:\thepage}\end{figure}
+            \noindent Bg\rule{1pt}{534pt}\par\noindent Cg\par\noindent Dg\par\noindent Eg
+            """#, before: style)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() },
+                           [first ? "H1AgBgZ1" : "AgBg", "H2FZ2", "H3CgDgEgZ3"], style)
+            let trace = doc.messages.filter { $0.hasPrefix("HEAD:") || $0.hasPrefix("FLOAT:") }
+            XCTAssertEqual(trace, (first ? ["HEAD:1"] : []) + ["HEAD:2", "FLOAT:2", "HEAD:3"], style)
+        }
+    }
+
+    func testFloatPageRunsWrapperBeforeEvenHeaderAndRestoresAssignments() throws {
+        for action in ["@outputpage", "@opcol"] {
+            let doc = try inTextColumn(#"""
+            \noindent Ag\par
+            \begin{figure}[p]\noindent F\rule{1pt}{300pt}\write16{FL:figure/\thepage}\end{figure}
+            \noindent Bg\rule{1pt}{534pt}\par\noindent Cg\par\noindent Dg\par\noindent Eg
+            \par\clearpage\typeout{FL:end/\number\track}
+            """#, before: #"""
+            \@twosidetrue\newcount\track\track=9
+            \def\ps@fields{\def\@oddhead{O\thepage\hfil}\def\@evenhead{STALE\hfil}%
+              \let\@oddfoot\@empty\let\@evenfoot\@empty}
+            \let\stock\\#(action)\def\\#(action){\typeout{FL:pre/\thepage}%
+              \ifnum\c@page=2 \typeout{FL:box/\ifvbox\@outputbox V\else X\fi/%
+                \the\wd\@outputbox/\the\ht\@outputbox/\the\dp\@outputbox}\fi
+              \def\@evenhead{\advance\track1\relax\typeout{FL:head/\thepage/\number\track}E\thepage\hfil}%
+              \stock\typeout{FL:post/\thepage/\ifvoid\@outputbox E\else F\fi}}
+            \pagestyle{fields}
+            """#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["O1AgBg", "E2F", "O3CgDgEg"], action)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL:") },
+                           ["FL:pre/1", "FL:post/2/E", "FL:pre/2", "FL:box/V/345.0pt/550.0pt/0.0pt",
+                            "FL:head/2/10", "FL:figure/2", "FL:post/3/E", "FL:pre/3", "FL:post/4/E", "FL:end/9"], action)
+        }
+    }
+
+    func testOutputBoxIsVisibleToTheHeaderAndConsumedBeforeTheFooter() throws {
+        let style = #"""
+        \def\ps@fields{%
+          \def\@oddhead{\ifvoid\@outputbox V\else B\fi\hfil
+            \typeout{BOX:\thepage/\the\wd\@outputbox/\the\ht\@outputbox/\the\dp\@outputbox}}%
+          \def\@oddfoot{\hfil\ifvoid\@outputbox V\else B\fi\thepage}}
+        \pagestyle{fields}
+        """#
+        for flush in [false, true] {
+            let finish = flush ? #"\clearpage"# : #"\rule{1pt}{534pt}"#
+            let doc = try inTextColumn(#"""
+            \noindent Ag\par
+            \begin{figure}[p]\noindent F\rule{1pt}{300pt}\end{figure}
+            \begin{figure}[p]\noindent W\rule{1pt}{300pt}\end{figure}
+            \noindent Bg\#(finish)\par\noindent Cg\par\noindent Dg\par\noindent Eg
+            """#, before: style)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() },
+                           ["BAgBgV1", "BFV2", "BWV3", "BCgDgEgV4"], "clearpage \(flush)")
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BOX:") },
+                           (1...4).map { "BOX:\($0)/345.0pt/550.0pt/0.0pt" })
+        }
+    }
+
+    func testFloatPageWrapperCannotReplaceTheSelectedMaterial() throws {
+        for change in [#"\ht\@outputbox=0pt"#, #"\setbox\@outputbox=\box\voidb@x"#] {
+            XCTAssertThrowsError(try inTextColumn(#"""
+            \noindent Ag\par
+            \begin{figure}[p]\noindent F\rule{1pt}{300pt}\end{figure}
+            \noindent Bg\rule{1pt}{534pt}\par\noindent Cg\par\noindent Dg\par\noindent Eg
+            """#, before: #"""
+            \def\ps@fields{\def\@oddhead{H\thepage\hfil}\let\@oddfoot\@empty}
+            \pagestyle{fields}
+            \let\stock\@outputpage\def\@outputpage{\ifnum\c@page=2 \#(change)\fi\stock}
+            """#)) { error in
+                XCTAssertTrue(String(describing: error).contains("pending output box"), "\(change) \(error)")
+            }
+        }
+    }
+
     func testCopyOfWaitingRegisterGetsItsOwnPhysicalWrite() throws {
         let body = #"\noindent A\par\begin{figure}[p]\noindent F\write16{PAGE:\thepage}\end{figure}\noindent B"#
         let doc = try inTextColumn(body, action: #"\setbox255\vbox{\copy\bx@A\unvbox255}"#)

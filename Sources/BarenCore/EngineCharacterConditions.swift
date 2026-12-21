@@ -125,10 +125,11 @@ extension EngineJob {
         case "ifvoid", "ifhbox", "ifvbox":
             let index = try boxIndex(deferBranchAt: conditions.count, inspecting: true, testingType: true)
             let box = state.boxes[index]
-            if index == packedFloatRegister || (index == 255 && standardOutputPageContext?.holdsLegacyPage == true) {
+            if let output = observedOutputBox, index == output.register {
+                truth = name == (output.box.vertical ? "ifvbox" : "ifhbox")
+            } else if index == packedFloatRegister || (index == 255 && standardOutputPageContext?.holdsLegacyPage == true) {
                 truth = name == "ifvbox"
-            }
-            else if name == "ifvoid" { truth = box == nil }
+            } else if name == "ifvoid" { truth = box == nil }
             else { truth = box.map { ($0.verticalList != nil) == (name == "ifvbox") } ?? false }
         case "ifinner":
             truth = !inWriteExpansion && (inMathMode ? innerMathList == true : inRestrictedHorizontalBox || scanningInternalVerticalList || isApplyingPageCounterActions)
@@ -136,7 +137,8 @@ extension EngineJob {
         case "ifybox", "iftbox", "ifdbox", "ifmbox":
             let index = try boxIndex(deferBranchAt: conditions.count, inspecting: true)
             let box = state.boxes[index]
-            truth = (name == "ifybox" && (index == packedFloatRegister || box != nil)) || (name == "ifmbox" && box?.mathDirection == true)
+            let occupied = index == packedFloatRegister || index == observedOutputBox?.register || box != nil
+            truth = (name == "ifybox" && occupied) || (name == "ifmbox" && box?.mathDirection == true)
         case "iffontchar", "ifjfont", "iftfont":
             let font = try conditionalFont()
             if name == "iffontchar" {
