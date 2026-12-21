@@ -387,6 +387,8 @@ final class EngineJob {
     var horizontalBoxGroups: [Int: HorizontalBoxContext] = [:]
     var readerPageFrame: ReaderPageFrame?
     var appliedReaderPageFrame = false
+    var pendingReaderMarginChange: EngineDiagnostic?
+    var readerColumnWidthOverridden = false
     var readerDirectShipoutOrigin: (x: Int64, y: Int64)?
     var manuscriptPaperBeforeReaderFrame: (width: Int64, height: Int64)?
     var usesColumnGeometry = false
@@ -1139,6 +1141,7 @@ final class EngineJob {
                 checkpoint.capture(self)
             }
         }
+        if let pendingReaderMarginChange { throw pendingReaderMarginChange }
         guard pdfResources.resolved else {
             throw fail("Unresolved PDF page resource object")
         }

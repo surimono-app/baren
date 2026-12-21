@@ -594,6 +594,14 @@ struct ParagraphLayout {
     private var nativeCustomPhysicalPageOffset = 0
     var physicalShipoutCount: Int { nativeCustomPhysicalPageOffset + shippedPages }
 
+    // A class can finish computing its margins in the begin hook. Keep
+    // deferred writes and leading destinations in place. The hook must
+    // not have started a paragraph, a column, a float or a physical page.
+    var canFinishReaderMarginSetup: Bool {
+        canResumePreamble && needPage && !placedFloats.hasMargins && enlargement.isEmpty
+            && canCaptureEmptyCustomClearPage
+    }
+
     var canResumePreamble: Bool {
         enclosingLayouts.isEmpty && physicalShipoutCount == 0 && columnShipouts == 0 &&
             isFirstColumn && captureNativeParagraphLine == nil &&
@@ -2196,12 +2204,16 @@ struct ParagraphLayout {
         return (["http", "https"].contains(scheme) && url.host != nil) || scheme == "mailto"
     }
 
-    private mutating func setDimension(_ name: String, _ value: Int64) throws {
+    static func validateDimension(_ name: String, _ value: Int64) throws {
         // NFSS assigns the requested baseline before applying linespread.
         // This observable intermediate value can exceed the final page size.
         let limit: Int64 = (name == "lineskiplimit" || name == "baselineskip") ? 1_073_741_823 : 4_000 * sp
         guard (value >= 0 || ["parindent","parskip","topskip","baselineskip","lineskip","lineskiplimit"].contains(name)),
               value >= -limit, value <= limit else { throw BarenError("Layout dimension out of range: \(name)") }
+    }
+
+    private mutating func setDimension(_ name: String, _ value: Int64) throws {
+        try Self.validateDimension(name, value)
         switch name {
         case "paperwidth", "paperheight":
             if !pages.isEmpty && !needPage { throw BarenError("Change paper size before a new page") }

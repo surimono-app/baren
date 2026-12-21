@@ -157,10 +157,46 @@ struct ReaderPageFrame: Equatable {
 }
 
 extension EngineJob {
+    private var settingUpReaderMargins: Bool {
+        beginningDocument && document && saved.isEmpty && io.shippingPage == nil &&
+            !isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer &&
+            !isRunningNativeCustomOutput && !isMeasuringNativeColumn &&
+            standardOutputDimensions == nil && !isApplyingPageCounterActions
+    }
+
+    /// A class may independently select a measure. Do not silently replace
+    /// it on a margin reset: a later assignment can hide the conflict after
+    /// a hook already captured the measure in a macro, length or box.
+    func noteReaderColumnWidth(_ width: Int64) throws {
+        let host = columnMeasure(textWidth: state.dimensions["textwidth", default: 0], two: inTwoColumns)
+        if width != host {
+            if let change = pendingReaderMarginChange { throw change }
+            readerColumnWidthOverridden = true
+        }
+    }
+
+    /// Save the first source location in case material makes the change unsafe.
+    func noteReaderMarginChange() throws {
+        let change = pendingReaderMarginChange ?? fail("Changing the page margins inside a document with a fixed reader layout is unsupported")
+        guard settingUpReaderMargins, !readerColumnWidthOverridden else { throw change }
+        pendingReaderMarginChange = change
+    }
+
+    func finishReaderMarginSetup() throws {
+        guard let change = pendingReaderMarginChange else { return }
+        guard let frame = readerPageFrame, settingUpReaderMargins else { throw change }
+        try advanceLayoutProbe()
+        guard !explicitOutput.hasPending, pageProbeIndex == events.count,
+              pageProbe?.canFinishReaderMarginSetup == true else { throw change }
+        try applyReaderPageFrame(frame)
+        pendingReaderMarginChange = nil
+    }
+
     /// At begin-document the class has resolved its stock, list registers and header.
     /// Apply the host frame before body hooks, column measurements and deferred writes.
     func applyReaderPageFrame(_ frame: ReaderPageFrame) throws {
-        if let paperWidth = state.dimensions["paperwidth"], let paperHeight = state.dimensions["paperheight"] {
+        if !appliedReaderPageFrame, let paperWidth = state.dimensions["paperwidth"],
+           let paperHeight = state.dimensions["paperheight"] {
             manuscriptPaperBeforeReaderFrame = (paperWidth, paperHeight)
         }
         // Keep the selected margins when they already accommodate the folio.
@@ -187,7 +223,7 @@ extension EngineJob {
             // A class can supply its own section compositor. Insert the break
             // after any chapter labels and deferred writes, before that compositor runs.
             let section = controlToken("@startsection")
-            if case .macro(var definition)? = getMeaning(section) {
+            if !appliedReaderPageFrame, case .macro(var definition)? = getMeaning(section) {
                 let boundary = [controlToken("if@nobreak"), controlToken("penalty")]
                     + symbolList("0 ", section.point) + [controlToken("fi")]
                 try definition.editBody(in: self) { $0.insert(contentsOf: boundary, at: 0) }
@@ -196,6 +232,15 @@ extension EngineJob {
         }
         let width = columnMeasure(textWidth: textWidth, two: inTwoColumns)
         guard width > 0 else { throw fail("Reader margins and column separation must leave room for both columns") }
+        // Folio changes in compact mode and column separation in two-column
+        // mode can change a measure without writing to its register. Never
+        // replace a measure the hook could already have saved.
+        if let change = pendingReaderMarginChange,
+           textWidth != state.dimensions["textwidth"] || bodyHeight != state.dimensions["textheight"] ||
+           width != state.dimensions["columnwidth"] || width != state.dimensions["linewidth"] ||
+           width != state.dimensions["hsize"] {
+            throw change
+        }
         // The host's physical margins also anchor a native custom output box.
         // Keep the TeX registers unchanged: only offset changes after this
         // override are additional movement relative to the requested frame.
@@ -208,6 +253,13 @@ extension EngineJob {
         }
         for key in ["columnwidth", "linewidth", "hsize"] { state.dimensions[key] = width }
         emit(.columnWidth(inTwoColumns ? width : nil))
+        if appliedReaderPageFrame {
+            // The page builder observes these independently of textheight.
+            // Restore any goals set by the hook in both the live and replayed list.
+            if state.dimensions["@colht"] != bodyHeight { emit(.outputParameter(.columnHeight(bodyHeight), global: false)) }
+            if state.dimensions["@colroom"] != bodyHeight { emit(.outputParameter(.columnRoom(bodyHeight), global: false)) }
+            if state.dimensions["vsize"] != bodyHeight { emit(.outputParameter(.verticalPageSize(bodyHeight), global: false)) }
+        }
         for key in ["vsize", "@colht", "@colroom"] { state.dimensions[key] = bodyHeight }
         if state.paragraph.paragraphMeasureSP != nil {
             state.paragraph.paragraphMeasureSP = width

@@ -74,24 +74,35 @@ extension EngineJob {
         try scanOptionalEquals()
         return try readDimension()
     }
-    func setDimension(_ name: String, _ d: Int64, global: Bool) throws {
+    func setDimension(_ name: String, _ requested: Int64, global: Bool) throws {
         // Finish earlier page-builder events before an explicit assignment
         // replaces the value restored by the standard output routine.
         if document, name == "vsize" || name == "@colht" || name == "@colroom" {
             try synchronizeOutputParameters()
         }
         if document, name == "maxdepth" { try synchronizeFloatQuotas() }
-        guard state.dimensions[name] != nil else { throw fail("Undefined length register " + name) }
+        guard let current = state.dimensions[name] else { throw fail("Undefined length register " + name) }
+        var d = requested
         guard (-1_073_741_823...1_073_741_823).contains(d) else { throw fail("Dimension overflow") }
         runningPagePacking?.recordValue(name, global: global)
         if appliedReaderPageFrame, let frame = readerPageFrame {
             if name == "paperwidth" && d != frame.logicalWidth || name == "paperheight" && d != frame.logicalHeight {
                 throw fail("Changing the paper size inside a document with a fixed reader layout is unsupported")
             }
-            if (global || saved.isEmpty), d != state.dimensions[name],
+            if beginningDocument, (global || saved.isEmpty), d != current,
+               name == "columnwidth" || name == "linewidth" || name == "hsize" {
+                try noteReaderColumnWidth(d)
+            }
+            if (global || saved.isEmpty), d != current,
                name == "textwidth" || name == "textheight" || Self.columnOriginRegisters.contains(name)
                    || (!usesColumnGeometry && name == "leftmargin") {
-                throw fail("Changing the page margins inside a document with a fixed reader layout is unsupported")
+                try noteReaderMarginChange()
+                if name == "textwidth" || name == "textheight" {
+                    // A hook may copy a length, expand it into a macro or pack
+                    // a box. All three must see the effective Reader measure.
+                    try ParagraphLayout.validateDimension(name, d)
+                    d = current
+                }
             }
         }
         // In direct TeX input there is no begin-document transition.
@@ -1509,6 +1520,7 @@ extension EngineJob {
         case "baren@endinfo": try useNamedHookOnce("enddocument/info")
         case "baren@afterend": try useNamedHookOnce("enddocument/end")
         case "baren@begindocumentend":
+            try finishReaderMarginSetup()
             initializeOutputRegisters()
             // A derived class may replace individual header/footer macros after
             // its base class ran pagestyle (for example proc.cls after article).
