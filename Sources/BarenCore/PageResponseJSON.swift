@@ -49,17 +49,12 @@ package struct PageResponseJSON {
         return parts
     }
 
-    #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
-    // Only the native PageDocument entry point enables this. Keep the
-    // command envelope's bounded chunks and Wasm memory policy unchanged.
-    private var nativePages: (([BarenPage]) throws -> [Data])?
-
-    @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
-    static func encodeDocument(_ document: PageDocument) throws -> Data {
+    // Only callers that require contiguous bytes pay for concatenation.
+    // A sole owner (standalone JSON) can release each part as it goes.
+    static func joined(_ chunks: consuming [Data]) throws -> Data {
         try JobDeadline.check()
-        var writer = Self()
-        writer.nativePages = pageArray
-        var parts = try writer.object(document)
+        if chunks.count == 1 { return chunks[0] }
+        var parts = consume chunks
         var result = Data()
         result.reserveCapacity(parts.reduce(0) { $0 + $1.count })
         for index in parts.indices {
@@ -69,6 +64,27 @@ package struct PageResponseJSON {
         }
         try JobDeadline.check()
         return result
+    }
+
+    #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+    // Only the native PageDocument entry point enables this. Keep the
+    // command envelope's bounded chunks and Wasm memory policy unchanged.
+    private var nativePages: (([BarenPage]) throws -> [Data])?
+
+    @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
+    static func encodeDocument(_ document: PageDocument) throws -> Data {
+        try JobDeadline.check()
+        return try joined(documentParts(document))
+    }
+
+    @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
+    static func documentParts(_ document: PageDocument) throws -> [Data] {
+        try JobDeadline.check()
+        var writer = Self()
+        writer.nativePages = pageArray
+        let parts = try writer.object(document)
+        try JobDeadline.check()
+        return parts
     }
 
     @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
@@ -86,7 +102,18 @@ package struct PageResponseJSON {
                 // Use the same bounded arrays as the command writer.
                 // Large pages need not materialize the whole object graph
                 // in each of the concurrent Foundation encoders.
-                let encoded = Result { try Self().object(pages[start + offset]) }
+                let page = pages[start + offset]
+                let encoded = Result { () throws -> [Data] in
+                    let writer = Self()
+                    // Compact text pages are cheaper as a single fragment.
+                    // Even one path or image can carry large nested data.
+                    if page.runs.count <= 1024, (page.paintOrder?.count ?? 0) <= 1024,
+                       page.rules.count <= 256, page.paths?.isEmpty != false,
+                       page.images?.isEmpty != false {
+                        return [try writer.json.encode(page)]
+                    }
+                    return try writer.object(page)
+                }
                 results.withLock { $0[offset] = encoded }
             }
             try JobDeadline.check()

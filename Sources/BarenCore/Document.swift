@@ -611,13 +611,17 @@ public enum Baren {
     /// Export a complete document, observing cancellation and the caller's
     /// time limit before encoding and before returning any bytes.
     public static func json(_ document: PageDocument) throws -> Data {
+        try PageResponseJSON.joined(jsonParts(document))
+    }
+
+    private static func jsonParts(_ document: PageDocument) throws -> [Data] {
         try document.validateExportFormat()
         try verifyResolvedPaint(document)
         try JobDeadline.check()
         #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
         if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *), document.pages.count >= 4 {
             do {
-                return try PageResponseJSON.encodeDocument(document)
+                return try PageResponseJSON.documentParts(document)
             } catch is EncodingError {
                 // Reproduce the full Foundation coding path, including page
                 // and array indices, for a malformed caller-supplied value.
@@ -629,7 +633,7 @@ public enum Baren {
         encoder.outputFormatting = [.sortedKeys]
         let bytes = try encoder.encode(document)
         try JobDeadline.check()
-        return bytes
+        return [bytes]
     }
 
     #if !os(WASI)
@@ -731,15 +735,17 @@ public enum Baren {
                                   newTX: NewTXDisplayCatalog?, psnfssTimes: PSNFSSTimesPrintCatalog?,
                                   bitmapOrigin: BarenBitmapOrigin, writePages: ((Data) throws -> Void)?) throws -> String {
         try prepareHTML(document, psnfssMath: psnfssMath, newTX: newTX, psnfssTimes: psnfssTimes,
-                        bitmapOrigin: bitmapOrigin, writePages: writePages).string()
+                        bitmapOrigin: bitmapOrigin, writePages: writePages.map { write in
+                            { parts in try write(PageResponseJSON.joined(parts)) }
+                        }).string()
     }
 
     package static func prepareHTML(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
                                     newTX: NewTXDisplayCatalog?, psnfssTimes: PSNFSSTimesPrintCatalog?,
-                                    bitmapOrigin: BarenBitmapOrigin, writePages: ((Data) throws -> Void)?) throws -> PreparedPageHTML {
-        let encoded: Data?
+                                    bitmapOrigin: BarenBitmapOrigin, writePages: (([Data]) throws -> Void)?) throws -> PreparedPageHTML {
+        let encoded: [Data]?
         if let writePages {
-            let data = try json(document)
+            let data = try jsonParts(document)
             try writePages(data)
             encoded = data
         } else {
@@ -886,12 +892,12 @@ public enum Baren {
             cm = ("{" + members.joined(separator: ",") + "}").replacingOccurrences(of: "<", with: "\\u003c")
         }
         let script = String(decoding: try resource("render", "js"), as: UTF8.self)
-        let json = try encoded ?? self.json(document)
+        let json = try encoded ?? jsonParts(document)
         values["__BAREN_FONT_DATA__"] = try resource("cmunrm", "otf").base64EncodedString()
         values["__BAREN_FONT_LICENSE__"] = notice.replacingOccurrences(of: "--", with: "- -")
         values["__BAREN_CM_DISPLAY__"] = cm
         values["__BAREN_RENDERER__"] = script
-        return try PreparedPageHTML(template: template, values: values, pages: json)
+        return try PreparedPageHTML(template: template, values: values, chunks: json)
     }
     #endif
 }
