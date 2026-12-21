@@ -52,11 +52,10 @@ public struct TeXPackageLock: Codable, Equatable, Sendable {
         var ids = Set<TeXPackageCatalog.ID>()
         while !editions.isAtEnd {
             try JobDeadline.check()
-            guard releases.count < 512 else { throw invalid }
+            guard releases.count < TeXPackageCatalog.releaseLimit else { throw invalid }
             let release = try editions.decode(Release.self)
             let id = release.id
-            guard TeXPackageCatalog.validKey(id.package), TeXPackageCatalog.validKey(id.version),
-                  TeXPackageCatalog.validKey(id.location), TeXPackageCatalog.validDigest(release.manifestSHA256),
+            guard id.isValid, TeXPackageCatalog.validDigest(release.manifestSHA256),
                   releases.last.map({ $0.id.package < id.package }) ?? true else { throw invalid }
             ids.insert(id)
             releases.append(release)

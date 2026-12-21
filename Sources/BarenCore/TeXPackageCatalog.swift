@@ -7,6 +7,8 @@ import Foundation
 /// A versioned, read-only index of TeX distribution files. Describing a
 /// provider neither installs its files nor grants access to them.
 public struct TeXPackageCatalog: Sendable, Decodable {
+    static let releaseLimit = 512
+
     public enum Origin: String, Codable, Sendable {
         case user, bundled, installed
 
@@ -25,6 +27,11 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         public let version: String
         public let origin: Origin
         public let location: String
+
+        var isValid: Bool {
+            TeXPackageCatalog.validKey(package) && TeXPackageCatalog.validKey(version)
+                && TeXPackageCatalog.validKey(location)
+        }
 
         public init(package: String, version: String, origin: Origin, location: String) {
             self.package = package
@@ -123,7 +130,7 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         var fileCount = 0
         while !list.isAtEnd {
             try JobDeadline.check()
-            guard releases.count < 512 else { throw BarenError("Too many TeX package releases") }
+            guard releases.count < Self.releaseLimit else { throw BarenError("Too many TeX package releases") }
             let release = try list.decode(Release.self)
             fileCount += release.files.count
             guard fileCount <= 8192 else { throw BarenError("Invalid TeX package inventory size") }
@@ -133,7 +140,7 @@ public struct TeXPackageCatalog: Sendable, Decodable {
     }
 
     public init(releases: [Release]) throws {
-        guard releases.count <= 512 else { throw BarenError("Too many TeX package releases") }
+        guard releases.count <= Self.releaseLimit else { throw BarenError("Too many TeX package releases") }
         var ids = Set<ID>()
         var count = 0
         var index = [String: [Candidate]]()
@@ -141,8 +148,7 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         for release in releases {
             try JobDeadline.check()
             let id = release.id
-            guard Self.validKey(id.package), Self.validKey(id.version), Self.validKey(id.location),
-                  ids.insert(id).inserted else { throw BarenError("Invalid or duplicate TeX package identity") }
+            guard id.isValid, ids.insert(id).inserted else { throw BarenError("Invalid or duplicate TeX package identity") }
             guard !release.files.isEmpty, release.files.count <= 8192 - count,
                   release.dependencies.count <= 64 else { throw BarenError("Invalid TeX package inventory size") }
             count += release.files.count
@@ -224,7 +230,19 @@ public struct TeXPackageCatalog: Sendable, Decodable {
     /// Metadata for the unmodified article class and its size files,
     /// generated from LaTeX2e 2024-11-01 PL2. The host supplies the bytes.
     public static func standard() throws -> TeXPackageCatalog {
-        try TeXPackageCatalog(releases: [
+        try standard(adding: [])
+    }
+
+    /// Supplement the built-in inventory with releases allowed by the host.
+    /// Only the built-in inventory can contribute bundled IDs here. Use the
+    /// full initializer for a host with a different bundle.
+    public static func standard(adding releases: [Release]) throws -> TeXPackageCatalog {
+        try JobDeadline.check()
+        guard releases.count <= releaseLimit else { throw BarenError("Too many TeX package releases") }
+        guard !releases.contains(where: { $0.id.origin == .bundled }) else {
+            throw BarenError("Additional TeX packages must come from user or installed locations")
+        }
+        return try TeXPackageCatalog(releases: [
             Release(id: ID(package: "latex-classes", version: "2024-06-29-v1.4n",
                            origin: .bundled, location: "latex2e-2024-11-01-pl2"),
                     files: [
@@ -233,6 +251,6 @@ public struct TeXPackageCatalog: Sendable, Decodable {
                         File(path: "size11.clo", sha256: "950a10f20ed0acf40eb01fd83c8f59c9b79f6022f4daae156248779217d1b492"),
                         File(path: "size12.clo", sha256: "690c1b1684b0959d086201804e62c4758ad040f2c5e0401fe5e313707f7ec1da")
                     ])
-        ])
+        ] + releases)
     }
 }
