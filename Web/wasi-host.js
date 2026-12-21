@@ -210,8 +210,17 @@
     }
     return lookup;
   }
+  async function listPackages(module, query = {}, options) {
+    checkRequest(query, "listPackages");
+    const result = await executeRequest(module, {...query, operation: "listPackages"}, options);
+    const catalog = result.packageInventory;
+    if (catalog?.formatVersion !== 1 || !Array.isArray(catalog.releases)) {
+      throw new Error("The WASM response does not contain a version 1 package inventory.");
+    }
+    return catalog;
+  }
   async function run(module, project, options) {
     return (await compileProject(module, project, options)).document;
   }
-  globalThis.BarenWASI = {run,compileProject,classicDVI,inspectExpansion,lookupPackage,createHost};
+  globalThis.BarenWASI = {run,compileProject,classicDVI,inspectExpansion,lookupPackage,listPackages,createHost};
 })();

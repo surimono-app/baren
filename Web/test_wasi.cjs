@@ -364,6 +364,28 @@ test('raw WASI request dispatch refuses unsupported operations before compiling'
   assert.equal(alternatives.ambiguous,true);
   assert.deepEqual(alternatives.candidates.map(x => x.id.version),['1','2','1']);
   assert.deepEqual(await BarenWASI.lookupPackage(module,other),alternatives);
+  const list = {operation:'listPackages'};
+  const bundled = (await raw(list)).packageInventory;
+  assert.equal(bundled.formatVersion,1);
+  const classes = bundled.releases.find(r => r.id.package === 'latex-classes');
+  assert.deepEqual(classes.id,info.candidates[0].id);
+  assert.deepEqual(classes.files.map(f => f.path),['article.cls','size10.clo','size11.clo','size12.clo']);
+  assert.equal(classes.files[0].sha256,info.candidates[0].fileSHA256);
+  assert.deepEqual(await BarenWASI.listPackages(module),bundled);
+  const inventory = await BarenWASI.listPackages(module,{catalog});
+  assert.deepEqual(inventory,{formatVersion:1,releases:[catalog.releases[1],catalog.releases[0],catalog.releases[2]]});
+  assert.deepEqual(await BarenWASI.lookupPackage(module,{...other,catalog:inventory}),alternatives);
+  assert.deepEqual(await BarenWASI.listPackages(module,{catalog:{formatVersion:1,releases:[]}}),
+                   {formatVersion:1,releases:[]});
+  for (const bad of [{path:'article.cls'},{path:null},{catalog:null},{catalog:{...catalog,formatVersion:2}},
+                     {entry:'main.tex'},{files:{}},{byteFiles:{}},{protocolVersion:2},{replayStop:null}]) {
+    const reply = await raw({...list,...bad});
+    assert.equal(reply.ok,false);
+    assert.equal(reply.packageInventory,undefined);
+    assert.equal(reply.document,undefined);
+  }
+  await assert.rejects(BarenWASI.listPackages(module,lookup),/Unsupported Baren operation/);
+  await assert.rejects(BarenWASI.listPackages(module,{files:{}}),/cannot include project files/);
   for (const bad of [{path:'../article.cls'},{catalog:null},{catalog:{...catalog,formatVersion:2}},
                      {entry:'main.tex'},{files:{}},{byteFiles:{}},{protocolVersion:2}]) {
     const reply = await raw({...lookup,...bad});
@@ -378,10 +400,16 @@ test('raw WASI request dispatch refuses unsupported operations before compiling'
       const file = path.join(dir,'catalog.json');
       const run = (...args) => spawnSync(process.env.BAREN_NATIVE_CLI,['lookup-package',...args],{encoding:'utf8'});
       fs.writeFileSync(file,JSON.stringify(catalog));
+      const listCLI = (...args) => spawnSync(process.env.BAREN_NATIVE_CLI,['list-packages',...args],{encoding:'utf8'});
+      assert.deepEqual(JSON.parse(listCLI().stdout),bundled);
+      assert.deepEqual(JSON.parse(listCLI('--catalog',file).stdout),inventory);
+      assert.equal(listCLI('paper.cls').status,1);
+      assert.equal(listCLI('--catalog').status,1);
       assert.deepEqual(JSON.parse(run(lookup.path).stdout),info);
       assert.deepEqual(JSON.parse(run('paper.cls','--catalog',file).stdout),alternatives);
       fs.writeFileSync(file,JSON.stringify({...catalog,formatVersion:2}));
       assert.equal(run('paper.cls','--catalog',file).status,1);
+      assert.equal(listCLI('--catalog',file).status,1);
     } finally { fs.rmSync(dir,{recursive:true,force:true}); }
   }
   const first = await raw(p);
