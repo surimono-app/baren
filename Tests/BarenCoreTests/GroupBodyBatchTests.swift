@@ -115,7 +115,7 @@ final class GroupBodyBatchTests: XCTestCase {
         let fast = job([closing, token("Z")], ordinaryReads: false)
         let slow = job([closing, token("Z")], ordinaryReads: true)
         for engine in [fast, slow] {
-            engine.frames.append(TeXFrame(TeXTokenSplice(prefix: body[..<2], argument: body[2..<4], suffix: body[4...])))
+            engine.frames.append(TeXFrame(TeXTokenSplice(body: body, marker: 2, argument: [closing, unusual])))
         }
         let actual = try fast.groupBody(), expected = try slow.groupBody()
         XCTAssertEqual(actual.count, expected.count)

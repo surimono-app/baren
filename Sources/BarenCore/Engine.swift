@@ -1788,8 +1788,7 @@ final class EngineJob {
             // Match replacingParameters at its parameter insertion point.
             // Literal tokens after that point keep the existing body bound.
             guard marker + argument.count <= 250_000 else { throw fail("Macro invocation is too large") }
-            let splice = TeXTokenSplice(prefix: body[..<marker], argument: argument[...],
-                                       suffix: body[(marker + 2)...])
+            let splice = TeXTokenSplice(body: body, marker: marker, argument: argument)
             let frame = TeXFrame(splice)
             frame.retainBalancedArgument(argument, index: index, offset: marker,
                 balanced: balancedArguments, paragraphFree: paragraphFreeArguments)

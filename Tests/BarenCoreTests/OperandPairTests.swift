@@ -218,7 +218,7 @@ final class OperandPairTests: XCTestCase {
         second.frozenRelax = true
         let body = [first, second, tail]
         let segments = TeXTokenSegments([body[..<1], body[1..<2], body[2...]])
-        let splice = TeXTokenSplice(prefix: body[..<1], argument: body[1..<2], suffix: body[2...])
+        let splice = TeXTokenSplice(body: [first, a, b, tail], marker: 1, argument: [second])
         for frame in [TeXFrame(body), TeXFrame(segments), TeXFrame(splice)] {
             let fast = job([]), slow = job(body)
             fast.frames = [frame]
