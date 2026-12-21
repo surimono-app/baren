@@ -230,6 +230,12 @@ files and verifies their hashes against a trusted inventory. A lookup never
 reads project files, selects a version, installs anything or grants access.
 Do not infer permission to fetch files from an existence check.
 
+For a larger local inventory, [build the LaTeX classes and AMS bundle](Tools/tex-package-bundle.md).
+Its 19 generated inputs come from the pinned upstream source archive.
+Generation requires pdfTeX once. Verification and Baren compilation work
+offline without a TeX installation. Keep the original catalog available
+for documents that already use a four-file article lock.
+
 Use `baren list-packages`, `try TeXPackageCatalog.standard().inventory()`
 or `await BarenWASI.listPackages(module)` to inspect all releases without
 opening a document. The result contains `formatVersion` and `releases`
