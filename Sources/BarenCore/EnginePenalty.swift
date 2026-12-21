@@ -39,7 +39,11 @@ extension EngineJob {
             return
         }
         if name == "pdfprotrudechars" {
-            guard value <= 0 || readerPageFrame == nil else { throw fail("Margin protrusion with Reader layout is unsupported") }
+            // Score and pack edges in logical sp. Only direct PDF Reader
+            // output has been checked for the final projection of these edges.
+            guard value <= 0 || readerPageFrame == nil || engineProfile == .pdfTeX else {
+                throw fail("Margin protrusion with Reader layout is unsupported")
+            }
             guard value <= 0 || (!isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer &&
                                 !isRunningNativeCustomOutput && !isMeasuringNativeColumn && io.shippingPage == nil) else {
                 throw fail("Margin protrusion in running page material is unsupported")

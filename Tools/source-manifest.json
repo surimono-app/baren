@@ -658,8 +658,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 56601,
-      "sha256": "42af89184ae508b4c02149fec1fbb8682c18afbc8a8cb76ef7d8215edf569d15",
+      "bytes": 56792,
+      "sha256": "d0e25589a65040438e99d6421b7a3a35182b1df101ff4f41b5e5ad193a2a3c4a",
       "mode": "100644"
     },
     {
@@ -2350,8 +2350,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePenalty.swift",
-      "bytes": 6442,
-      "sha256": "a54cde5a43df50be6b4e668e01325308b4b4acfc4533388acf9fedc6a97cf923",
+      "bytes": 6652,
+      "sha256": "3374052612784e0660b5c20c02f730ebcf8ac25fa8e0baee9622491e775471ae",
       "mode": "100644"
     },
     {
@@ -7666,8 +7666,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 136300,
-      "sha256": "ff0f77a339b2659a1a19668bb1807609415a6b455ff2429206f417bd21f37f94",
+      "bytes": 139569,
+      "sha256": "05c63f5c64062f09c3dfc6cbd773e0e9a50db60107819da26c5c59c9bd129e8a",
       "mode": "100644"
     },
     {

@@ -101,15 +101,18 @@ final class MarginProtrusionTests: XCTestCase {
         ])
     }
 
+    // latex, 02-edges.tex. Positions in sp from the left paper edge.
+    private let signedEdgeRows: [[Int64]] = [
+        [8799519, 9726123, 10190338],
+        [8733983, 9857195, 10321410],
+        [8799519, 9726123, 10190338],
+        [8865710, 9593741, 10057956],
+        [8733328, 9858506, 10322721]
+    ]
+
     func testPackingRecomputesSpacingAndRoundsSignedQuads() throws {
         let doc = try compile("02-edges")
-        XCTAssertEqual(rows(doc), [
-            [8799519, 9726123, 10190338],
-            [8733983, 9857195, 10321410],
-            [8799519, 9726123, 10190338],
-            [8865710, 9593741, 10057956],
-            [8733328, 9858506, 10322721]
-        ])
+        XCTAssertEqual(rows(doc), signedEdgeRows)
         XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.advanceSP),
                        Array(repeating: [491521, 464215, 182045], count: 5).flatMap { $0 })
     }
@@ -1401,7 +1404,53 @@ final class MarginProtrusionTests: XCTestCase {
         XCTAssertTrue(doc.messages.contains("Overfull line on page 1, 220277 sp"))
     }
 
-    func testReaderAndNonPdfTeXProfilesRejectTheActiveSubset() throws {
+    func testPDFTeXReaderScoresLogicalEdgesAndRoundsEachAbsoluteOriginOnce() throws {
+        // Physical positions in latex's DVI relative to the neutral X, in
+        // cmr10 units. Only level two fits the first three glyphs on a line.
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for (level, offsets): (Int, [[Int64]]) in [
+            (1, [[-131072], [-131072, 360449], [0, 400498], [0]]),
+            (2, [[-131072, 557057, 1048578], [0, 400498], [0]])
+        ] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \pdfprotrudechars=\#(level)
+            \begin{document}\lpcode\font65=200
+            \hsize=19pt \rightskip=0pt plus100pt \spaceskip=3pt \parindent=0pt
+            \noindent\penalty10000 A A. ZZ\par
+            \pdfprotrudechars=0 \noindent X\par\end{document}
+            """#
+            for scale in [80, 100, 137, 200] {
+                let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+                    marginsMM: .init(top: 9.15, right: 8.4, bottom: 9.75, left: 10.35), textScalePercent: scale)
+                let doc = try Baren.compile(entry: "main.tex", files: ["probe.cls": cl, "main.tex": source],
+                                            fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: reader)
+                let left = Int64((10.35 * (72.27 / 25.4) * 65_536 * 100 / Double(scale)).rounded())
+                let expected = offsets.map { row in row.map { ((left + $0) * Int64(scale) + 50) / 100 } }
+                XCTAssertEqual(rows(doc), expected, "level \(level) at \(scale)%")
+                let runs = try XCTUnwrap(doc.pages.first?.runs)
+                XCTAssertEqual(runs.map(\.text).joined(), "AA.ZZX")
+                XCTAssertTrue(runs.allSatisfy { $0.texFont == "cmr10" })
+                XCTAssertNil(doc.readerPaperWarnings)
+            }
+        }
+    }
+
+    func testPDFTeXReaderKeepsSignedEdgesAndReportsOffSheetGlyphs() throws {
+        let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 9, right: 8, bottom: 10, left: 0), textScalePercent: 137)
+        let doc = try Baren.compileProject(entry: "02-edges.tex", root: fixtures, maxPasses: 1,
+            texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern,
+            engineProfile: .pdfTeX, readerLayout: reader).document
+        // Same reference as testPackingRecomputesSpacingAndRoundsSignedQuads.
+        let expected = signedEdgeRows.map { row in row.map { Int64((Double($0 - 8799519) * 137 / 100).rounded()) } }
+        XCTAssertEqual(rows(doc), expected)
+        let warnings = try XCTUnwrap(doc.readerPaperWarnings)
+        XCTAssertEqual(warnings.map(\.edge), [.left])
+        XCTAssertEqual(warnings.map(\.count), [2])
+    }
+
+    func testOtherReaderAndNonPdfTeXProfilesRejectTheActiveSubset() throws {
         let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
                                       marginsMM: .init(top: 10, right: 10, bottom: 10, left: 10), textScalePercent: 100)
         let source = #"""
@@ -1414,6 +1463,10 @@ final class MarginProtrusionTests: XCTestCase {
                      "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#]
         XCTAssertThrowsError(try Baren.compile(entry: "test.tex", files: files, fontProfile: .computerModern,
                                               engineProfile: .dvi, readerLayout: reader)) {
+            XCTAssertTrue(String(describing: $0).contains("with Reader layout"), "\($0)")
+        }
+        XCTAssertThrowsError(try Baren.compile(entry: "test.tex", files: files, fontProfile: .computerModern,
+                                              engineProfile: .standard, readerLayout: reader)) {
             XCTAssertTrue(String(describing: $0).contains("with Reader layout"), "\($0)")
         }
         let preamble = source.replacingOccurrences(
