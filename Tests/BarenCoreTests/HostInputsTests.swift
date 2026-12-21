@@ -378,6 +378,14 @@ final class HostInputsTests: XCTestCase {
     }
 
     func testHostTextCanSurviveAutomaticUpTeXSelection() throws {
+        try checkUpTeXEntry(explicit: false)
+    }
+
+    func testVerifiedHostTextCanStartWithUpTeX() throws {
+        try checkUpTeXEntry(explicit: true)
+    }
+
+    private func checkUpTeXEntry(explicit: Bool) throws {
         // The host positively identified the coding of this root before
         // compilation. A Japanese engine alone is not that evidence.
         for (setup, mayDecode) in [("", true), (#"{\openin1=main.tex \closein1}"#, false),
@@ -394,13 +402,17 @@ final class HostInputsTests: XCTestCase {
                 try Baren.compileProject(entry: "main.tex", project: .host(input), maxPasses: 5,
                                          engineProfile: profile).output
             }
-            do {
-                _ = try compile(host, .standard)
-                return XCTFail("Expected the Japanese font definition to require another engine")
-            } catch let d as EngineDiagnostic {
-                XCTAssertEqual(d.requirement, .japaneseFontDefinition)
+            if explicit {
+                host.allowVerifiedEntryForUpTeX()
+            } else {
+                do {
+                    _ = try compile(host, .standard)
+                    return XCTFail("Expected the Japanese font definition to require another engine")
+                } catch let d as EngineDiagnostic {
+                    XCTAssertEqual(d.requirement, .japaneseFontDefinition)
+                }
+                host.discardFailedProfile(verifiedTextForUpTeX: true)
             }
-            host.discardFailedProfile(verifiedTextForUpTeX: true)
             do {
                 _ = try compile(host, .upTeX)
                 return XCTFail("upTeX cannot read the original octet")
@@ -417,6 +429,42 @@ final class HostInputsTests: XCTestCase {
                     XCTAssertNil(try next.decodingEntry(after: d))
                 }
             }
+        }
+    }
+
+    func testUpTeXOptInIsLimitedToAnUnreadVerifiedRoot() throws {
+        let bytes = Data([0xe9])
+        let cases: [(TeXInputFile, String?, Bool, Bool)] = [
+            (.bytes(bytes), "é", false, true),
+            (.bytes(bytes), "é", true, false),
+            (.bytes(bytes), nil, false, false),
+            (.text("é"), "é", false, false),
+            (.decodedUTF8("é", bytes), "é", false, false)
+        ]
+        for (source, candidate, readBefore, allowed) in cases {
+            let host = try HostInputs(entry: "main.tex", source: source, decodedEntry: candidate,
+                                      dependencyLimit: 1, probeLimit: 8) { _, _ in (bytes, false) }
+            let project = ProjectInputs.host(host)
+            if readBefore {
+                XCTAssertFalse(try XCTUnwrap(project.readIfPresent("main.tex")).verifiedTextForUpTeX)
+            }
+            host.allowVerifiedEntryForUpTeX()
+            host.allowVerifiedEntryForUpTeX()
+            XCTAssertFalse(try XCTUnwrap(project.readIfPresent("part.tex")).verifiedTextForUpTeX)
+            XCTAssertEqual(try XCTUnwrap(project.readIfPresent("main.tex")).verifiedTextForUpTeX, allowed)
+        }
+    }
+
+    func testUpTeXOptInCannotClearAnEarlierHostFailure() throws {
+        enum ReadError: Error { case denied }
+        let host = try HostInputs(entry: "main.tex", source: .bytes(Data([0xe9])), decodedEntry: "é",
+                                  dependencyLimit: 1, probeLimit: 8) { _, _ in throw ReadError.denied }
+        let project = ProjectInputs.host(host)
+        XCTAssertThrowsError(try project.readIfPresent("part.tex"))
+        host.allowVerifiedEntryForUpTeX()
+        host.discardFailedProfile(verifiedTextForUpTeX: true)
+        XCTAssertThrowsError(try project.readIfPresent("main.tex")) { error in
+            XCTAssertTrue(error is ReadError)
         }
     }
 
