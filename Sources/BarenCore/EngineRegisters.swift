@@ -92,8 +92,8 @@ extension EngineJob {
             if let key = PDFTeXIntegerParameters.parameters[name] { return state.pdfIntegerParameters[keyPath: key] }
             if name == "globaldefs" { return state.globalDefinitions }
             if let key = EngineClock.keys[name] {
-                if case let .recording(_, dependencies) = project { dependencies.readClock = true }
-                return state.clock[keyPath: key]
+                if case let .recording(_, dependencies) = project { dependencies.clockFields.insert(key.field) }
+                return state.clock[keyPath: key.path]
             }
             if name == "holdinginserts" { return state.holdingInserts }
             if name == "savingvdiscards" { return state.savingVDiscards }

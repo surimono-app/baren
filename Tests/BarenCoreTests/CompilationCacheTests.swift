@@ -3,6 +3,93 @@ import XCTest
 @testable import BarenCore
 
 final class CompilationCacheTests: XCTestCase {
+    func testClockTraceRecordsOnlyReadRegistersAcrossPasses() throws {
+        let cases: [(String, EngineClock.Fields)] = [
+            ("Text", []), (#"\the\year"#, .year), (#"\number\month"#, .month),
+            (#"\ifnum\day>0 Yes\else No\fi"#, .day),
+            (#"\the\time"#, .minutes), (#"\the\year-\the\month-\the\day"#, [.year, .month, .day]),
+            (#"\iffalse\the\time\fi\the\year"#, .year),
+            (#"\global\time=32 \the\time"#, .minutes)
+        ]
+        for (body, expected) in cases {
+            let reads = InputDependencies()
+            let project = try ProjectInputs(files: ["main.tex": body])
+            _ = try Baren.compileProject(entry: "main.tex", project: .recording(project, reads), maxPasses: 1)
+            XCTAssertEqual(reads.clockFields, expected, body)
+            XCTAssertEqual(reads.readClock, !expected.isEmpty)
+        }
+        let source = #"""
+        \documentclass{baren}
+        \edef\edition{\the\year}
+        \begin{document}
+        \edition \the\day. See \pageref{end}.
+        \newpage End\label{end}
+        \end{document}
+        """#
+        let reads = InputDependencies()
+        let project = try ProjectInputs(files: ["main.tex": source])
+        let result = try Baren.compileProject(entry: "main.tex", project: .recording(project, reads), maxPasses: 5)
+        XCTAssertGreaterThan(result.output.auxiliary.passes, 1)
+        XCTAssertEqual(reads.clockFields, [.year, .day])
+    }
+
+    func testClockTraceSurvivesFirstPassOnlyReadAndEditedPreambleRestore() throws {
+        let originalClock = EngineClock.start()
+        func run(_ text: String, prior: EditorPreamble? = nil) throws -> EditorPreamble {
+            let source = #"""
+            \documentclass{baren}
+            \edef\edition{\the\year}
+            \begin{document}
+            \makeatletter
+            \ifcsname r@target\endcsname
+              \edef\knownDay{\the\day}
+            \else
+              \edef\initialMonth{\the\month}
+            \fi
+            \makeatother
+            \edition. \#(text). See page \pageref{target}.
+            \newpage End\label{target}
+            \end{document}
+            """#
+            let project = try ProjectInputs(files: ["main.tex": source])
+            let reads = InputDependencies(editor: project, rootQuery: "main.tex")
+            let slot = EditorPreamble()
+            slot.prior = prior
+            let result = try Baren.compileProject(entry: "main.tex", project: .recording(project, reads),
+                                                  maxPasses: 5, editorPreamble: slot)
+            XCTAssertGreaterThan(result.output.auxiliary.passes, 1)
+            // Month is read only without the label, day only after it is known.
+            // Year survives a body edit even though the saved definition is not rerun.
+            XCTAssertEqual(reads.clockFields, [.year, .month, .day])
+            return slot
+        }
+        let first = try run("Start")
+        let next = try run("Edited", prior: first)
+        if originalClock == EngineClock.start() { XCTAssertTrue(next.resumed) }
+    }
+
+    func testClockTraceRequiresEachObservedValueAndSkipsTheRest() {
+        let start = EngineClock(minutes: 75, day: 1, month: 2, year: 2025)
+        let later = EngineClock(minutes: 76, day: 1, month: 2, year: 2025)
+        let tomorrow = EngineClock(minutes: 75, day: 2, month: 2, year: 2025)
+        let nextMonth = EngineClock(minutes: 75, day: 1, month: 3, year: 2025)
+        let nextYear = EngineClock(minutes: 75, day: 1, month: 2, year: 2026)
+        let changes: [(EngineClock.Fields, EngineClock)] = [
+            (.minutes, later), (.day, tomorrow), (.month, nextMonth), (.year, nextYear)
+        ]
+        for mask in 0..<16 {
+            let fields = EngineClock.Fields(rawValue: UInt8(mask))
+            XCTAssertTrue(fields.matches(start, start))
+            for (field, clock) in changes {
+                XCTAssertEqual(fields.matches(start, clock), !fields.contains(field))
+            }
+        }
+        var consulted = false
+        func now() -> EngineClock { consulted = true; return later }
+        XCTAssertTrue(EngineClock.Fields().matches(start, now()))
+        XCTAssertFalse(consulted)
+    }
+
     func testMissingExtensionlessCandidatesAndReplacements() throws {
         var cache = BarenCompilationCache()
         let source = #"\InputIfFileExists{optional}{}{\typeout{none}}X"#
