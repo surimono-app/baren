@@ -101,6 +101,14 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         public let candidates: [Candidate]
     }
 
+    struct Edition: Equatable, Sendable {
+        let id: ID
+        let manifestSHA256: String
+        let dependencies: [Dependency]
+    }
+
+    // Keep edition order independent of which file a document requests first.
+    let editions: [String: [Edition]]
     private let providers: [String: [Candidate]]
 
     private enum Key: String, CodingKey { case formatVersion, releases }
@@ -129,6 +137,7 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         var ids = Set<ID>()
         var count = 0
         var index = [String: [Candidate]]()
+        var inventory = [String: [Edition]]()
         for release in releases {
             try JobDeadline.check()
             let id = release.id
@@ -165,6 +174,7 @@ public struct TeXPackageCatalog: Sendable, Decodable {
                 fields += ["file", file.path, file.sha256]
             }
             let digest = DisplayCatalogDigest.sha256(Data(fields.joined(separator: "\0").utf8))
+            inventory[id.package, default: []].append(Edition(id: id, manifestSHA256: digest, dependencies: deps))
             try JobDeadline.check()
             for file in release.files {
                 index[file.path, default: []].append(Candidate(id: id, manifestSHA256: digest,
@@ -172,11 +182,12 @@ public struct TeXPackageCatalog: Sendable, Decodable {
             }
         }
         providers = index
+        editions = inventory
     }
 
     // Only canonical, single-component distribution keys are indexed.
     // Project files retain the ordinary TeX virtual path contract.
-    private static func validKey(_ key: String) -> Bool {
+    static func validKey(_ key: String) -> Bool {
         guard (1...255).contains(key.utf8.count), key != ".", key != ".." else { return false }
         return key.utf8.allSatisfy { byte in
             switch byte {
