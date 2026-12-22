@@ -1089,7 +1089,10 @@ extension EngineJob {
         case "font", "jfont", "tfont":
             guard engineProfile.isJapanese else {
                 var diagnostic = fail("Unsupported font definition")
-                if name == "jfont" || name == "tfont" { diagnostic.requirement = .japaneseFontDefinition }
+                if name == "jfont" || name == "tfont" {
+                    diagnostic.operation = .japaneseFontDefinition
+                    diagnostic.requirement = japaneseRequirement(ifUnspecified: .japaneseFontDefinition)
+                }
                 throw diagnostic
             }
             try defineJapaneseFont(name, global: global)
@@ -1629,7 +1632,9 @@ extension EngineJob {
         switch name {
         case "errmessage":
             let reason = try diagnosticText(typeout: false, expandWhileScanning: true)
-            try recover(fail(transcriptLine(reason), at: t.point))
+            var diagnostic = fail(transcriptLine(reason), at: t.point)
+            diagnostic.operation = .errorMessage
+            try recover(diagnostic)
         case "message":
             try recordTranscript(transcriptLine(diagnosticText(typeout: false, expandWhileScanning: true)))
         case "typeout":

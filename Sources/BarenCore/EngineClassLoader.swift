@@ -346,6 +346,8 @@ extension EngineJob {
         let actual = substitutedName(names[0], ext: ext)
         let substitute = actual != names[0]
         let key = LaTeXFileOptions.identity(name: actual, ext: ext)
+        let inferred = isClass && engineProfile.isJapanese && project.validatesInferredJapaneseEngine
+        if inferred { try checkInferredEngine(requested) }
         if let existing = loader.loaded[key] {
             if let module = loader.optionModules[key] {
                 let file = LaTeXFileOptions(name: actual, ext: ext, options: requested, minimum: minimum)
@@ -382,7 +384,10 @@ extension EngineJob {
             loader.passed[key, default: []] += passed
             if !passed.isEmpty { try exposeOptions(passed, as: "opt@" + key, appending: true) }
         }
-        let options = (loader.passed.removeValue(forKey: key) ?? []) + requested
+        // Only a new file consumes the pending options, including aliases.
+        let passed = loader.passed.removeValue(forKey: key) ?? []
+        if inferred { try checkInferredEngine(passed) }
+        let options = passed + requested
         // Earlier PassOptions/WithOptions calls already populated the public
         // option record. Append only this call's explicit list, as the format
         // does, preserving empty fields and full-path aliases captured earlier.
@@ -648,6 +653,9 @@ extension EngineJob {
             assign(.control("opt@" + requestedKey), getMeaning(record) ?? .alias(record.symbol), global: false)
         }
         if loader.loaded[key] != nil {
+            if ext == "cls", engineProfile.isJapanese, project.validatesInferredJapaneseEngine {
+                try checkInferredEngine(options)
+            }
             loader.loaded[key]?.formUnion(options.map(\.key))
             if let active = loader.stack.last(where: { $0.identity == key }) {
                 active.options += options
@@ -921,22 +929,48 @@ extension EngineJob {
         return number
     }
 
+    // A wrapper can select its base class after a Japanese font has
+    // already caused a profile retry. Validate at the point of use, not
+    // when options are passed to a class which may never be loaded.
+    private func checkInferredEngine(_ options: [LaTeXOption]) throws {
+        for option in options {
+            if let engine = LaTeXEngine(rawValue: option.key), engine.engineProfile != engineProfile {
+                var diagnostic = fail("Class option \(option.key) conflicts with the inferred \(engineProfile.rawValue) engine")
+                diagnostic.operation = .classEngineConflict
+                throw diagnostic
+            }
+        }
+    }
+
+    // A class can define a Japanese font before requesting its format.
+    // Both commands must use the same expanded class options. A standalone
+    // font definition may still request the host's default Japanese engine.
+    func japaneseRequirement(ifUnspecified fallback: TypesettingRequirement?) -> TypesettingRequirement? {
+        guard engineProfile == .standard else { return fallback }
+        var choices = Set<LaTeXEngine>()
+        for option in loader.globalOptions {
+            if let engine = LaTeXEngine(rawValue: option.key) { choices.insert(engine) }
+        }
+        // A wrapper may forward or add options to its base class. Include
+        // only classes already requested, never options pending for another
+        // class or a package's private options.
+        for (name, options) in loader.loaded where name.hasSuffix(".cls") {
+            for option in options {
+                if let engine = LaTeXEngine(rawValue: option) { choices.insert(engine) }
+            }
+        }
+        guard let selected = choices.first else { return fallback }
+        guard choices.count == 1, selected == .pLaTeX || selected == .upLaTeX else { return nil }
+        return .japaneseClass(selected)
+    }
+
     func needsFormat() throws {
         let format = try textArg()
         guard format == "LaTeX2e" || (format == "pLaTeX2e" && engineProfile.isJapanese) else {
             var diagnostic = fail("Unsupported format name")
-            // The format alone is shared by pLaTeX and upLaTeX. Only an
-            // unambiguous, expanded document class option can select one.
-            if format == "pLaTeX2e", engineProfile == .standard {
-                var selected: LaTeXEngine?
-                for option in loader.globalOptions {
-                    guard let engine = LaTeXEngine(rawValue: option.key) else { continue }
-                    guard selected == nil || selected == engine else { throw diagnostic }
-                    selected = engine
-                }
-                if let selected, selected == .pLaTeX || selected == .upLaTeX {
-                    diagnostic.requirement = .japaneseClass(selected)
-                }
+            diagnostic.operation = .formatRequest
+            if format == "pLaTeX2e" {
+                diagnostic.requirement = japaneseRequirement(ifUnspecified: nil)
             }
             throw diagnostic
         }
