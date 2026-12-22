@@ -59,9 +59,17 @@ final class HostInputs {
               failure == nil, path != entryPath, let input = files[path], !input.isDistribution else { return nil }
         return input.file.originalBytes
     }
+    private var distributionGraphics: Bool {
+        files["dvips.def"]?.isDistribution == true && files["graphics.sty"]?.isDistribution == true &&
+            files["graphics.cfg"]?.isDistribution != false && files["graphicx.sty"]?.isDistribution != false
+    }
+
+    fileprivate var permitsGraphicsSearch: Bool {
+        isNonEPSImage != nil && !requiresPhysicalEncoding && !usedInputStream && failure == nil && distributionGraphics
+    }
+
     fileprivate func rejectsEPSScan(of path: String) -> Bool {
-        guard let isNonEPSImage, !requiresPhysicalEncoding, files["dvips.def"]?.isDistribution == true,
-              files["graphics.cfg"]?.isDistribution != false, files["graphicx.sty"]?.isDistribution != false,
+        guard let isNonEPSImage, !requiresPhysicalEncoding, distributionGraphics,
               let data = firstProbeData(from: "graphics.sty", path: path) else { return false }
         return isNonEPSImage(path, data)
     }
@@ -325,6 +333,8 @@ extension ProjectInputs {
     func recordInputStream(_ operation: HostInputs.StreamOperation, from file: String) {
         hostInputs?.recordStream(operation, from: file)
     }
+
+    var permitsGraphicsSearch: Bool { hostInputs?.permitsGraphicsSearch == true }
 
     func rejectsEPSScan(of path: String) -> Bool {
         hostInputs?.rejectsEPSScan(of: path) == true

@@ -238,7 +238,10 @@ enum TypesettingRequirement: Sendable, Equatable {
     case pngInEPSReader
     // The host identified a non-EPS image during the implicit driver's
     // initial size probe. No text from that stream reached the document.
-    case hostImageInEPSReader
+    case hostImageInEPSReader(generated: Set<String>)
+    // The implicit distribution driver exhausted its extension list.
+    // These are the actual stem spellings in search order, not file grants.
+    case implicitGraphicSearch([String], generated: Set<String>)
     // A real, supported physical selector or declared NFSS encoding
     // requires stock metrics. Do not infer this from the diagnostic text.
     case stockTextFont

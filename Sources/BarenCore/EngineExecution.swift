@@ -1451,7 +1451,9 @@ extension EngineJob {
             let detail = try diagnosticText(typeout: true)
             if name.hasSuffix("Error") || name == "@latex@error" {
                 _ = try argument()
-                throw fail(origin + " error: " + detail)
+                var diagnostic = fail(origin + " error: " + detail)
+                if name == "@latex@error" { diagnostic.requirement = graphicSearchMiss(at: t.point) }
+                throw diagnostic
             }
             try recordTranscript(origin + " warning: " + detail)
         default: return nil
@@ -1643,7 +1645,7 @@ extension EngineJob {
             let logical = try textArg()
             try readFile(logical, conditional: engineProfile.usesExplicitFileDriver)
         case "baren@endfound": try endFileContext()
-        case "IfFileExists","InputIfFileExists": try conditionalInput(load: name == "InputIfFileExists")
+        case "IfFileExists","InputIfFileExists": try conditionalInput(load: name == "InputIfFileExists", at: t.point)
         case "openin":
             project.recordInputStream(.open, from: t.point.file)
             try openInputStream()
