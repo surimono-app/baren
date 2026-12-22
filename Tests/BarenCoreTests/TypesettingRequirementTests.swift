@@ -38,6 +38,81 @@ final class TypesettingRequirementTests: XCTestCase {
         }
     }
 
+    func testFormatOriginRequiresAnOptionlessTopLevelClass() throws {
+        let required = #"\NeedsTeXFormat{pLaTeX2e}"#
+        let root = #"\documentclass{port}"#
+        let expected: [(String, String, String, BarenEngineProfile, Bool)] = [
+            (root, required, "", .standard, true),
+            (#"\documentclass[platex]{port}"#, required, "", .standard, false),
+            (#"\documentclass[platex,uplatex]{port}"#, required, "", .standard, false),
+            (#"\PassOptionsToClass{a4paper}{port}"# + root, required, "", .standard, false),
+            (#"\AddToHook{class/before}{\PassOptionsToClass{a4paper}{port}}"# + root, required, "", .standard, false),
+            (#"\makeatletter\let\pushfile\@pushfilename"# +
+             #"\def\@pushfilename{\PassOptionsToClass{platex,uplatex}{port}\pushfile}\makeatother"# + root,
+             required, "", .standard, false),
+            (root + "[2020/01/01]", required, "", .standard, false),
+            (root, required, "", .pdfTeX, false),
+            (root, required, "", .dvi, false),
+            (root, #"\NeedsTeXFormat{Other}"#, "", .standard, false),
+            (root, #"\errmessage{Unsupported format name}"#, "", .standard, false),
+            (root, #"\RequirePackage{harbor}"#, required, .standard, false),
+            (root, #"\LoadClass{harbor}"#, required, .standard, false),
+            (#"\PassOptionsToClass{platex,uplatex}{harbor}"# + root,
+             #"\LoadClass{harbor}\relax"# + required, "", .standard, false),
+            (root, #"\input{harbor.tex}"#, required, .standard, false),
+            (#"\input{harbor.tex}"#, required, root, .standard, false),
+            (#"\def\issue{"# + root + #"}\issue"#, required, "", .standard, false),
+            (#"\documentclass{port}"#, #"\input{harbor.tex}"#, required + " Z", .standard, false),
+            (#"\AddToHook{class/port/before}{"# + required + "}" + root, "", "", .standard, false),
+            (root, #"\def\probe{"# + required + #"}\probe"#, "", .standard, false),
+            (required + root, "", "", .standard, false)
+        ]
+        for (start, body, inner, profile, unqualified) in expected {
+            let files = ["main.tex": start + #"\begin{document}A\end{document}"#,
+                         "port.cls": body, "harbor.sty": inner, "harbor.cls": inner, "harbor.tex": inner]
+            do {
+                let project = try ProjectInputs(files: files, distributionFiles: ["port.cls"])
+                let job = EngineJob(project: project, engineProfile: profile, outputProduct: .events)
+                _ = try job.run("main.tex")
+                XCTFail("Expected a format failure for " + start + body)
+            } catch let d as EngineDiagnostic {
+                XCTAssertEqual(d.unqualifiedClassFormat, unqualified ? "pLaTeX2e" : nil, start + body)
+                XCTAssertTrue(d.reason.contains("Unsupported format name"), start + body + ": " + d.reason)
+                if unqualified {
+                    XCTAssertEqual(d.point.file, "port.cls")
+                    XCTAssertEqual(d.operation, .formatRequest)
+                    XCTAssertNil(d.requirement)
+                    let data = try JSONEncoder().encode(d)
+                    let wire = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                    XCTAssertEqual(Set(wire.keys), ["point", "reason", "inputStack"])
+                }
+            }
+        }
+    }
+
+    func testClassFormatRequiresTheDistributionReaderActuallyOpened() throws {
+        let cls = #"\NeedsTeXFormat{pLaTeX2e}"#
+        let start = #"\documentclass{port}\begin{document}A\end{document}"#
+        let generate = #"""
+        \IfFileExists{port.cls}{}{\errmessage{Missing class}}
+        \immediate\openout15=port.cls\relax
+        \immediate\write15{\string\NeedsTeXFormat{pLaTeX2e}}
+        \immediate\closeout15\relax
+        """#
+        for (prefix, distribution) in [("", [String]()), (generate, ["port.cls"])] {
+            let original = prefix.isEmpty ? cls : #"\errmessage{Read the original class}"#
+            let project = try ProjectInputs(files: ["main.tex": prefix + start, "port.cls": original],
+                                            distributionFiles: distribution)
+            let job = EngineJob(project: project, engineProfile: .standard, outputProduct: .events)
+            XCTAssertThrowsError(try job.run("main.tex")) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(d.point.file, "port.cls")
+                XCTAssertEqual(d.operation, .formatRequest)
+                XCTAssertNil(d.unqualifiedClassFormat, prefix.isEmpty ? "project" : "generated")
+            }
+        }
+    }
+
     func testJapaneseFormatReportsOnlyAnExecutedClassChoice() throws {
         let required = #"\NeedsTeXFormat{pLaTeX2e}"#
         func run(_ option: String, _ body: String, _ profile: BarenEngineProfile = .standard) throws -> EngineResult {
