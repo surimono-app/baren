@@ -125,6 +125,73 @@ class PackageMetadataTests(unittest.TestCase):
                     self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
             self.assertEqual(len(list((root / "texmf").rglob("*.*"))), 49)
 
+    def test_document_essentials_preserve_existing_releases(self):
+        key = Path("catalog.json")
+        previous, previous_pins = bundle.plan(texlive=True, graphics=True)
+        files, pins = bundle.plan(texlive=True, graphics=True, essentials=True)
+        self.assertEqual(len(pins), 26)
+        self.assertLess(previous_pins.items(), pins.items())
+        old = json.loads(previous[key])["releases"]
+        releases = json.loads(files[key])["releases"]
+        self.assertEqual([r for r in releases if r["id"]["package"] not in bundle.ESSENTIALS], old)
+        inputs = bundle.inputs(files[key])
+        self.assertEqual(len(inputs), 67)
+        self.assertEqual(len(bundle.members(files)), 79)
+        self.assertIn(Path("texmf/tex/generic/iftex/ifvtex.sty"), inputs)
+        self.assertNotIn("multicol.sty", {path.name for path in inputs})
+        self.assertTrue({"amsthm.sty", "geometry.sty", "longtable.sty", "array.sty", "tabularx.sty",
+                         "booktabs.sty", "keyval.sty", "iftex.sty"} <= {path.name for path in inputs})
+        versions = {r["id"]["package"]: r["id"]["version"] for r in releases}
+        for release in releases:
+            for dep in release["dependencies"]:
+                self.assertEqual(versions[dep["package"]], dep["version"])
+        with self.assertRaisesRegex(ValueError, "with-graphics"):
+            bundle.plan(texlive=True, graphics=False, essentials=True)
+        with self.assertRaisesRegex(ValueError, "TeX Live"):
+            bundle.plan(texlive=False, graphics=True, essentials=True)
+
+    def test_essentials_validate_package_identity_dependencies_and_notices(self):
+        changes = {
+            "archive list": lambda s: s["archives"].pop("tools.source.tar.xz"),
+            "archive revisions": lambda s: s["archives"]["geometry.doc.tar.xz"].update(revision=1),
+            "notices": lambda s: s["notices"].pop("doc/latex/amscls/00LICENSE.txt"),
+            "releases": lambda s: s["releases"].append(s["releases"][0]),
+            "release or dependency": lambda s: s["releases"][2]["dependencies"].pop(),
+            "release or dependency for iftex": lambda s: s["releases"][3]["id"].update(version="1.0f"),
+            "files": lambda s: s["releases"][4]["files"][0].update(path="multicol.sty"),
+        }
+        for reason, change in changes.items():
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as temp:
+                extra = json.loads(bundle.ESSENTIALS_PINS.read_bytes())
+                change(extra)
+                index = Path(temp) / "essentials.json"
+                index.write_text(json.dumps(extra))
+                with patch.object(bundle, "ESSENTIALS_PINS", index), self.assertRaisesRegex(ValueError, reason):
+                    bundle.plan(texlive=True, graphics=True, essentials=True)
+
+    def test_real_document_essentials_when_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_ESSENTIALS_ARCHIVES")
+        if directory is None:
+            self.skipTest("Set BAREN_TEXLIVE_ESSENTIALS_ARCHIVES to check the 26 real archives")
+        with tempfile.TemporaryDirectory() as temp, patch.object(bundle.subprocess, "run") as run:
+            root = Path(temp) / "document bundle"
+            catalog = bundle.build(root, archives=Path(directory), graphics=True, essentials=True)
+            self.assertEqual(catalog, bundle.verify(root, texlive=True, graphics=True, essentials=True))
+            self.assertEqual(len(list((root / "texmf").rglob("*.*"))), 67)
+            with self.assertRaisesRegex(ValueError, "Unexpected"):
+                bundle.verify(root, texlive=True, graphics=True)
+            assets = root / bundle.ARCHIVE_FOLDER
+            for name, entry in json.loads(bundle.ESSENTIALS_PINS.read_bytes())["archives"].items():
+                self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            for path in (root / "catalog.json", root / "texmf/tex/generic/iftex/iftex.sty",
+                         assets / "doc/latex/tools/manifest.txt", assets / "geometry.source.tar.xz"):
+                original = path.read_bytes()
+                path.write_bytes(original[:-1])
+                with self.subTest(path=path.name), self.assertRaisesRegex(ValueError, "SHA-256"):
+                    bundle.verify(root, texlive=True, graphics=True, essentials=True)
+                path.write_bytes(original)
+            run.assert_not_called()
+
     def test_generate_from_the_original_release(self):
         if not shutil.which("pdftex") and os.environ.get("BAREN_REQUIRE_PDFTEX") != "1":
             self.skipTest("Regenerating LaTeX inputs requires pdftex")

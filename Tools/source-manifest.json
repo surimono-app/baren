@@ -39892,8 +39892,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 11933,
-      "sha256": "4637295a4db81b0b92f4ad05cf692bbb03e314d164ba60fad8056f7e398dba75",
+      "bytes": 11954,
+      "sha256": "7201fcda0ddff9ba47dd058868791ec7f1c129077a2635ee4f3dee66b89c4d2a",
       "mode": "100644"
     },
     {
@@ -40024,8 +40024,8 @@
     },
     {
       "path": "Tools/build_tex_package_bundle.py",
-      "bytes": 14462,
-      "sha256": "b955b901e563dad7cc73780144b36b8e95dcdd78eece7cc55b436d69349f0d82",
+      "bytes": 19247,
+      "sha256": "a15f4e8ffde7479c3a12709cdc5bce09f48dd5d58760e9f374af490ab6080681",
       "mode": "100644"
     },
     {
@@ -40486,8 +40486,8 @@
     },
     {
       "path": "Tools/test_tex_package_bundle.py",
-      "bytes": 22005,
-      "sha256": "9444f6b6fae5188dc76b572384b2a51d1d6a8de9c64c1bed269acc7ef6262b8a",
+      "bytes": 26458,
+      "sha256": "9f735d1fb46a0eac242fc914e4dce392e4b496c4871c3da22f17f2fd5b1fdd04",
       "mode": "100644"
     },
     {
@@ -40504,8 +40504,8 @@
     },
     {
       "path": "Tools/tex-package-bundle.md",
-      "bytes": 11363,
-      "sha256": "3126f776bd655760cce6a5daa5e43f341bf690d603fc6f0ae084571a524cdd6f",
+      "bytes": 13900,
+      "sha256": "bf7e3b6f03f75f5b9abfdd396785aca653803d95d624a4b3b3329497908edf04",
       "mode": "100644"
     },
     {
@@ -40518,6 +40518,12 @@
       "path": "Tools/texlive-2024.json",
       "bytes": 1817,
       "sha256": "9c79503920ee49ddfa41a824a655cb4913384e2b5658b4d836a2c82e86afbcb3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/texlive-essentials-2024.json",
+      "bytes": 9481,
+      "sha256": "5649cdef89d3a0795228804b0dbe9b0c1664ab3a0eacd05ce97eb344950d1929",
       "mode": "100644"
     },
     {

@@ -1,4 +1,4 @@
-# LaTeX classes, AMS and graphics inputs for Baren
+# LaTeX classes and offline document packages for Baren
 
 This local bundle uses the [LaTeX2e 2024-11-01 PL2 tag](https://github.com/latex3/latex2e/tree/release-2024-11-01-PL2).
 The default bundle contains 19 generated TeX inputs in a texmf tree and a version 1 package
@@ -123,6 +123,51 @@ The coloured table in `Tests/Fixtures/graphics-scale/column-span.tex` also needs
 inputs are outside this inventory. Supply compatible versions in the project
 to run that fixture.
 
+## Add page layout, theorem and table packages
+
+Start with the twelve archives for graphics and add the fourteen in
+[the document package inventory](texlive-essentials-2024.json). Use the
+same [TeX Live 2024 snapshot](https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/)
+for all 26. The catalog now exposes 67 inputs. Both flags are required
+because `geometry` uses `keyval.sty` from the graphics bundle.
+
+```sh
+python3 Tools/build_tex_package_bundle.py --from-texlive ./archives \
+  --with-graphics --with-essentials ./document-inputs
+python3 Tools/build_tex_package_bundle.py --check-texlive \
+  --with-graphics --with-essentials ./document-inputs
+baren lookup-package geometry.sty --catalog ./document-inputs/catalog.json
+```
+
+| Archive owner | Revision | Files exposed to TeX |
+| --- | ---: | --- |
+| [amscls](https://ctan.org/pkg/amscls) | 55378 | `amsthm.sty` |
+| [booktabs](https://ctan.org/pkg/booktabs) | 53402 | `booktabs.sty` |
+| [geometry](https://ctan.org/pkg/geometry) | 61719 | `geometry.sty` |
+| [iftex](https://ctan.org/pkg/iftex) | 73115 | `iftex` and the `ifetex`, `ifluatex`, `ifpdf`, `ifvtex` and `ifxetex` wrappers |
+| [tools](https://ctan.org/pkg/latex-tools) | 72739 | `array`, `calc`, `dcolumn`, `delarray`, `indentfirst`, `longtable`, `tabularx`, `verbatim` and `xspace` |
+
+Each additional group has a runtime and a documentation archive. Four
+also have a source archive. The `iftex` sources are the runtime files.
+Use `texmf/tex/generic/iftex/` for that package and `texmf/tex/latex/<owner>/`
+for the other additions. The versions of `booktabs` and `iftex` match
+the corresponding standalone packages. Keep the origin as part of the
+identity when a document has pinned an installed copy.
+
+The resolver keeps the tools files together, including `tabularx` and
+`array`. The catalog also binds `geometry` to the exact graphics and
+`iftex` releases. Additional options may require more files. For example,
+`geometry` can request `atbegshi` for crop or frame marks.
+The selected files do not include `xcolor` or `colortbl`.
+
+The nine additional notices are copied under `Notices/texlive-2024/doc`.
+Keep the complete original archives, including the AMS license notice,
+the Tools manifest and the statement in the original `multicol` files.
+`multicol.sty` is not exposed to TeX. Review the upstream notices and
+the completeness of each work before distribution. Set
+`BAREN_TEXLIVE_ESSENTIALS_ARCHIVES` to the local archive directory to
+include this inventory in the integration tests.
+
 ## Use it offline
 
 With the verified directory and a Baren CLI, try a self-contained document
@@ -142,7 +187,7 @@ document lock or verify a catalog at compile time. Avoid conflicting local
 files in that example. For a host that tracks exact sources and detects
 mixed editions, decode `catalog.json` as a `TeXPackageCatalog` and use
 `TeXPackageResolver`. Supply the corresponding file from
-`texmf/tex/latex/base/` or `texmf/tex/latex/amsmath/` when the resolver
+its pinned directory in the verified `texmf/tex` tree when the resolver
 requests it. Preserve the user's approved project scope. For Wasm, pass
 the decoded catalog to `BarenWASI.listPackages` or
 `BarenWASI.lookupPackage` and supply approved input bytes separately.

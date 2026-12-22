@@ -12,7 +12,7 @@ These tools support the native library, the WebAssembly host, independent refere
 | `prerender.mjs` | Convert Baren-generated HTML to static HTML/SVG. Requires Node.js. |
 | `render_pages.py` | Render page JSON using the bundled HTML template and font resources. Requires Python 3. |
 | `dvi_import.py` | Independently read the supported classic DVI profile with TeX font metrics. |
-| `build_tex_package_bundle.py` | [Build and verify LaTeX classes, AMS and optional graphics files from pinned local archives](tex-package-bundle.md). |
+| `build_tex_package_bundle.py` | [Build and verify LaTeX classes, AMS, graphics and optional layout and table packages from pinned local archives](tex-package-bundle.md). |
 | `classic_dvi.py` | Run a local `dvips` and `ps2pdf` print path for Baren's bounded DVI output. |
 | `serve_playground.py` | Provide a loopback server for caller-supplied HTML and optional trusted TeX reference compilation. Its `reference_runtime` helper also serves the reference tests. |
 

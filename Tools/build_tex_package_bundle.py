@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate LaTeX classes, AMS and optional graphics inputs, or verify a local bundle."""
+"""Generate pinned LaTeX bundles with optional graphics and document packages, or verify a local bundle."""
 
 from __future__ import annotations
 
@@ -40,6 +40,26 @@ GRAPHICS = ("graphics", "graphics-cfg", "graphics-def")
 GRAPHICS_PACKAGES = (*GRAPHICS, "ifthen")
 GRAPHICS_RUNTIME = tuple(name + ".tar.xz" for name in GRAPHICS)
 GRAPHICS_DOCS = tuple(name + ".doc.tar.xz" for name in GRAPHICS)
+
+
+ESSENTIALS_PINS = TOOLS / "texlive-essentials-2024.json"
+# Keep the allowlist smaller than the original archives. An original may
+# include unrelated executables, documentation or files with other terms.
+ESSENTIALS = {
+    "amscls": ("amsthm",),
+    "booktabs": ("booktabs",),
+    "geometry": ("geometry",),
+    "iftex": ("ifetex", "ifluatex", "ifpdf", "iftex", "ifvtex", "ifxetex"),
+    "tools": ("array", "calc", "dcolumn", "delarray", "indentfirst", "longtable", "tabularx", "verbatim", "xspace"),
+}
+ESSENTIALS_RUNTIME = tuple(name + ".tar.xz" for name in ESSENTIALS)
+ESSENTIALS_DOCS = tuple(name + ".doc.tar.xz" for name in ESSENTIALS)
+ESSENTIALS_SOURCES = tuple(name + ".source.tar.xz" for name in ESSENTIALS if name != "iftex")
+ESSENTIALS_NOTICES = (
+    "doc/latex/amscls/00LICENSE.txt", "doc/latex/amscls/README", "doc/latex/amscls/manifest.txt",
+    "doc/latex/booktabs/README", "doc/latex/geometry/README.md", "doc/latex/geometry/changes.txt",
+    "doc/generic/iftex/README.md", "doc/latex/tools/README.md", "doc/latex/tools/manifest.txt",
+)
 
 
 def texlive_pins() -> tuple[bytes, dict[str, tuple[str, int]]]:
@@ -89,8 +109,40 @@ def validate_graphics(extra: dict, latex_revision: int) -> None:
             raise ValueError(f"Unexpected graphics release or dependency for {name}")
 
 
-def plan(*, texlive: bool, graphics: bool) -> tuple[dict[Path, bytes], dict[str, tuple[str, int]]]:
+def validate_essentials(extra: dict, graphics: dict) -> None:
+    """Check the extension against the graphics release and the original archives."""
+    archives = extra["archives"]
+    if set(archives) != set(ESSENTIALS_RUNTIME + ESSENTIALS_DOCS + ESSENTIALS_SOURCES):
+        raise ValueError("Unexpected essentials archive list")
+    if set(extra["notices"]) != set(ESSENTIALS_NOTICES):
+        raise ValueError("Unexpected essentials notices")
+    revisions = {owner: archives[owner + ".tar.xz"]["revision"] for owner in ESSENTIALS}
+    for filename, entry in archives.items():
+        if entry["revision"] != revisions[filename.split(".")[0]]:
+            raise ValueError(f"Mixed essentials archive revisions for {filename}")
+
+    releases = {r["id"]["package"]: r for r in extra["releases"]}
+    if len(extra["releases"]) != len(ESSENTIALS) or releases.keys() != ESSENTIALS.keys():
+        raise ValueError("Unexpected essentials releases")
+    # Preserve the exact version strings of the corresponding installable releases.
+    versions = {name: f"2024-r{rev}" for name, rev in revisions.items()}
+    versions.update(booktabs="1.61803398", iftex="1.0g")
+    graphics_version = f"2024-r{graphics['archives']['graphics.tar.xz']['revision']}"
+    for name, release in releases.items():
+        expected = {"package": name, "version": versions[name], "origin": "bundled",
+                    "location": f"texlive-2024-r{revisions[name]}"}
+        dependencies = [{"package": "graphics", "version": graphics_version},
+                        {"package": "iftex", "version": versions["iftex"]}] if name == "geometry" else []
+        if release["id"] != expected or release["dependencies"] != dependencies:
+            raise ValueError(f"Unexpected essentials release or dependency for {name}")
+        if [item["path"] for item in release["files"]] != [stem + ".sty" for stem in ESSENTIALS[name]]:
+            raise ValueError(f"Unexpected essentials files for {name}")
+
+
+def plan(*, texlive: bool, graphics: bool, essentials: bool = False) -> tuple[dict[Path, bytes], dict[str, tuple[str, int]]]:
     """Select a complete local inventory. The existing two releases keep their identities."""
+    if essentials and not graphics:
+        raise ValueError("Document essentials require --with-graphics for keyval")
     if graphics and not texlive:
         raise ValueError("Graphics inputs require the local TeX Live archive set")
     files = metadata()
@@ -100,16 +152,24 @@ def plan(*, texlive: bool, graphics: bool) -> tuple[dict[Path, bytes], dict[str,
     files[ARCHIVE_FOLDER / PINS.name] = index
     if graphics:
         original = json.loads(index)
-        supplement = GRAPHICS_PINS.read_bytes()
-        extra = json.loads(supplement)
-        if any(original[key] != extra[key] for key in ("distribution", "databaseSHA256")):
-            raise ValueError("Mixed TeX Live distributions")
-        validate_graphics(extra, original["archives"]["latex.tar.xz"]["revision"])
-        for name, entry in extra["archives"].items():
-            pins[name] = entry["sha256"], entry["bytes"]
-        files[ARCHIVE_FOLDER / GRAPHICS_PINS.name] = supplement
         catalog = json.loads(files[Path("catalog.json")])
-        catalog["releases"].extend(extra["releases"])
+        sources = (GRAPHICS_PINS, ESSENTIALS_PINS) if essentials else (GRAPHICS_PINS,)
+        for source in sources:
+            supplement = source.read_bytes()
+            extra = json.loads(supplement)
+            if any(original[key] != extra[key] for key in ("distribution", "databaseSHA256")):
+                raise ValueError("Mixed TeX Live distributions")
+            if source == GRAPHICS_PINS:
+                validate_graphics(extra, original["archives"]["latex.tar.xz"]["revision"])
+                graphics_info = extra
+            else:
+                validate_essentials(extra, graphics_info)
+            for name, entry in extra["archives"].items():
+                if name in pins:
+                    raise ValueError(f"Duplicate TeX Live archive {name}")
+                pins[name] = entry["sha256"], entry["bytes"]
+            files[ARCHIVE_FOLDER / source.name] = supplement
+            catalog["releases"].extend(extra["releases"])
         catalog["releases"].sort(key=lambda release: release["id"]["package"])
         files[Path("catalog.json")] = (json.dumps(catalog, indent=2) + "\n").encode()
     return files, pins
@@ -124,14 +184,15 @@ def inputs(catalog: bytes) -> dict[Path, tuple[Path, str]]:
         if owner == "ifthen":
             source = "base"
         else:
-            source = owner if owner in GRAPHICS else PACKAGES[owner][0]
+            source = owner if owner in GRAPHICS or owner in ESSENTIALS else PACKAGES[owner][0]
         pattern = r"[a-z0-9][a-z0-9-]*\.(sty|def|ltx|cfg)" if owner in GRAPHICS else r"[a-z0-9]+\.(cls|clo|sty)"
         for item in release["files"]:
             name = item["path"]
             if not re.fullmatch(pattern, name) or name in names:
                 raise ValueError(f"Invalid or duplicate TeX input {name}")
             names.add(name)
-            path = Path("texmf/tex/latex") / Path(source).name / name
+            tree = "generic" if owner == "iftex" else "latex"
+            path = Path("texmf/tex") / tree / Path(source).name / name
             result[path] = (Path(source) / name, item["sha256"])
     return result
 
@@ -143,6 +204,11 @@ def members(files: dict[Path, bytes]) -> dict[Path, str]:
         digests = json.loads(graphics)["readmeSHA256"]
         for name in GRAPHICS:
             expected[ARCHIVE_FOLDER / "doc/latex" / name / "README.md"] = digests[name]
+    essentials = files.get(ARCHIVE_FOLDER / ESSENTIALS_PINS.name)
+    if essentials is not None:
+        notices = json.loads(essentials)["notices"]
+        for path in ESSENTIALS_NOTICES:
+            expected[ARCHIVE_FOLDER / path] = notices[path]
     return expected
 
 
@@ -155,9 +221,10 @@ def checked_file(path: Path, digest: str, limit: int) -> bytes:
     return data
 
 
-def verify(directory: Path, *, texlive: bool = False, graphics: bool = False) -> bytes:
+def verify(directory: Path, *, texlive: bool = False, graphics: bool = False,
+           essentials: bool = False) -> bytes:
     # Never trust a catalog supplied by the bundle being checked.
-    meta, pins = plan(texlive=texlive, graphics=graphics)
+    meta, pins = plan(texlive=texlive, graphics=graphics, essentials=essentials)
     expected = {name: (sha256(data).hexdigest(), len(data)) for name, data in meta.items()}
     expected.update({path: (digest, 1 << 20) for path, digest in members(meta).items()})
     expected.update({ARCHIVE_FOLDER / name: spec for name, spec in pins.items()})
@@ -204,18 +271,24 @@ def from_texlive(directory: Path, files: dict[Path, bytes], pins: dict[str, tupl
         files[ARCHIVE_FOLDER / name] = checked_file(directory / name, digest, limit)
 
     # Check every archive before opening one. Read only the files named by
-    # the pinned catalog, plus the upstream notices for the graphics set.
+    # the pinned catalog, plus the upstream notices for the selected releases.
     expected = members(files)
     selected = RUNTIME
     if ARCHIVE_FOLDER / GRAPHICS_PINS.name in files:
         selected += GRAPHICS_RUNTIME + GRAPHICS_DOCS
+    if ARCHIVE_FOLDER / ESSENTIALS_PINS.name in files:
+        selected += ESSENTIALS_RUNTIME + ESSENTIALS_DOCS
     for name in selected:
-        prefix = ARCHIVE_FOLDER if name in GRAPHICS_DOCS else Path("texmf")
+        prefix = ARCHIVE_FOLDER if name.endswith(".doc.tar.xz") else Path("texmf")
         with tarfile.open(fileobj=BytesIO(files[ARCHIVE_FOLDER / name]), mode="r:xz") as archive:
             for member in archive:
                 path = prefix / member.name
                 if path not in expected:
                     continue
+                # LaTeX's base classes and ifthen share the latex archive.
+                owner = "latex" if path.parent.name == "base" else path.parent.name
+                if owner != name.split(".")[0]:
+                    raise ValueError(f"Wrong archive for {member.name}")
                 if path in files or not member.isfile() or member.size > 1 << 20:
                     raise ValueError(f"Unexpected TeX Live member {member.name}")
                 stream = archive.extractfile(member)
@@ -231,12 +304,13 @@ def from_texlive(directory: Path, files: dict[Path, bytes], pins: dict[str, tupl
         raise ValueError(f"Missing TeX Live member {min(missing)}")
 
 
-def build(directory: Path, *, archives: Path | None = None, graphics: bool = False) -> bytes:
+def build(directory: Path, *, archives: Path | None = None, graphics: bool = False,
+           essentials: bool = False) -> bytes:
     if directory.exists() or directory.is_symlink():
         raise FileExistsError(f"Choose a new directory for the bundle. Already present at {directory}")
     if not directory.parent.is_dir():
         raise NotADirectoryError(f"Choose an existing parent folder for {directory}")
-    files, pins = plan(texlive=archives is not None, graphics=graphics)
+    files, pins = plan(texlive=archives is not None, graphics=graphics, essentials=essentials)
     if archives is not None:
         from_texlive(archives, files, pins)
     else:
@@ -262,7 +336,7 @@ def build(directory: Path, *, archives: Path | None = None, graphics: bool = Fal
             output.write(data)
     with (directory / "catalog.json").open("xb") as output:
         output.write(catalog)
-    return verify(directory, texlive=archives is not None, graphics=graphics)
+    return verify(directory, texlive=archives is not None, graphics=graphics, essentials=essentials)
 
 
 def main() -> None:
@@ -275,13 +349,17 @@ def main() -> None:
                       help="Check a bundle including its TeX Live 2024 archives without running TeX")
     parser.add_argument("--with-graphics", action="store_true",
                         help="Include graphics, graphics-cfg, graphics-def and ifthen in TeX Live mode")
+    parser.add_argument("--with-essentials", action="store_true",
+                        help="Add amsthm, booktabs, geometry, iftex and selected tools (requires --with-graphics)")
     parser.add_argument("directory", type=Path, help="Bundle directory in an existing parent folder")
     args = parser.parse_args()
     try:
         if args.check or args.check_texlive:
-            catalog = verify(args.directory, texlive=args.check_texlive, graphics=args.with_graphics)
+            catalog = verify(args.directory, texlive=args.check_texlive, graphics=args.with_graphics,
+                             essentials=args.with_essentials)
         else:
-            catalog = build(args.directory, archives=args.from_texlive, graphics=args.with_graphics)
+            catalog = build(args.directory, archives=args.from_texlive, graphics=args.with_graphics,
+                             essentials=args.with_essentials)
     except KeyError as exc:
         parser.error(f"Unknown package or missing catalog or archive metadata for {exc}")
     except (OSError, ValueError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
