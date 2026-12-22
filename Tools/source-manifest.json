@@ -40024,8 +40024,8 @@
     },
     {
       "path": "Tools/build_tex_package_bundle.py",
-      "bytes": 40206,
-      "sha256": "6af5720915d9624c5236fb29951cd3be91c34255e445c474ecfbf751613bdb75",
+      "bytes": 43507,
+      "sha256": "8b68a0753c3386e1e56ea28b66a539cf3d4d96849366bbabbd740c1b23c45878",
       "mode": "100644"
     },
     {
@@ -40486,8 +40486,8 @@
     },
     {
       "path": "Tools/test_tex_package_bundle.py",
-      "bytes": 74609,
-      "sha256": "7d5ed86413dee2d70ee35835477b7871bc56ae1f189d57dfd2b94f165a532609",
+      "bytes": 83638,
+      "sha256": "21c367058f4cbe42036c42cd6376a5c30a78134f667fe4b7aab938ee9dd64ddd",
       "mode": "100644"
     },
     {
@@ -40504,8 +40504,8 @@
     },
     {
       "path": "Tools/tex-package-bundle.md",
-      "bytes": 28187,
-      "sha256": "d852202d96111a1bc749350cc8973691bf8ddd2cb276480dbd64cfaae517e94b",
+      "bytes": 30947,
+      "sha256": "eba586077286c3cd5552d9d448183a1d3d4ce4d8cec86257d02576088134f372",
       "mode": "100644"
     },
     {
@@ -40554,6 +40554,12 @@
       "path": "Tools/texlive-graphics-2024.json",
       "bytes": 8181,
       "sha256": "0f7c2c849a903a83d8733e8c76859479941ae0853c0860b4f9cabf957dc1b6c7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/texlive-psnfss-2024.json",
+      "bytes": 5241,
+      "sha256": "02e3ced4a96643e35689e39414f9561a164f1319bb49554f3fbe0acb9e0b78b1",
       "mode": "100644"
     },
     {

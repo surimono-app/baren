@@ -1,0 +1,180 @@
+{
+  "distribution": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/",
+  "databaseSHA256": "60b9f8f8893d591d220d2f4f8dda3f686caa165efe78aa0ccc8dec80d48799aa",
+  "archives": {
+    "psnfss.doc.tar.xz": {
+      "revision": 54694,
+      "bytes": 260860,
+      "sha256": "4326c5a33f2ddca64ebf62014b4307c29692060a4828926df98248e0ff0845ac",
+      "containerSHA512": "d1c14edccdf43ed2c786394bc04e9fd683b683532a9dc18d592f918ee8899234d23feb738128aa1418f441288cdbf0c6de832f8c4d98023926baeace36365a1d"
+    },
+    "psnfss.source.tar.xz": {
+      "revision": 54694,
+      "bytes": 8176,
+      "sha256": "9bdcc393610c3ec95ce715b76e42f8ed8487cca1418b1334fabe10c8e46c2067",
+      "containerSHA512": "6862a7e74be6a575996e6f45a2236db810f1c030d3a0c53b2b97c2e803fc7e29010108e4597d637b8abedd63b1f956da268f62ca2c609accaa4d035be7bfd8ed"
+    },
+    "psnfss.tar.xz": {
+      "revision": 54694,
+      "bytes": 11936,
+      "sha256": "e761c12a76a6dc40ef80346b4418e5f80192c0f887c17c8db9e34fd24d77d9d1",
+      "containerSHA512": "f7d1acebcd1d32a691221f396220358f3bb15dff2e2cebec4b537b1b790b68d8ce1164711983a52b4f04d6e470df2e3e5fec63bb1d3bf39fe205d5f0351299de"
+    }
+  },
+  "notices": {
+    "doc/latex/psnfss/README": "0867a7d6010057e13a36c1952e8cf0ffc33e7126f9c2bea2f683aa70774cd9ae",
+    "doc/latex/psnfss/manifest.txt": "e682dec71fca0e094febee3d847f2bfa3f06ff1caadab51f68bf643cb6bbd712"
+  },
+  "releases": [
+    {
+      "id": {
+        "package": "psnfss",
+        "version": "2024-r54694",
+        "origin": "bundled",
+        "location": "texlive-2024-r54694"
+      },
+      "files": [
+        {
+          "path": "courier.sty",
+          "sha256": "c7976508d58262bb74b705d8cc8b592a65e75ce304dff912c62f1a437e99e4d4"
+        },
+        {
+          "path": "helvet.sty",
+          "sha256": "a2d2cc3cf802bc0c8e6b025f911e0fb43a6ebff148abb7c4ee65bbd5c772f705"
+        },
+        {
+          "path": "ot1pcr.fd",
+          "sha256": "58fe4bfa8fe5ed99bc3e28230d07e7ce32e89b338dc247d2934f0bb32bf516b8"
+        },
+        {
+          "path": "ot1phv.fd",
+          "sha256": "05e05d3256351be5cbc3f1d19d9fe198a726fcf623a103e7d5626f552a17cf4b"
+        },
+        {
+          "path": "ot1ptm.fd",
+          "sha256": "9c5beb0652c0f26a78269825fea061968682671d11e2a16513d1a602bf248400"
+        },
+        {
+          "path": "t1pcr.fd",
+          "sha256": "f1b7f17c2588cb1204331a3e4854c81c2a60a59c0a61cc1d33119a34051cb3c4"
+        },
+        {
+          "path": "t1phv.fd",
+          "sha256": "1864db9346c84463ebb2437d859dd044a05b9c2cba714a820818854787a5b0e1"
+        },
+        {
+          "path": "t1ptm.fd",
+          "sha256": "c37ac43702abcda55166300b67631a3bc4b3e3d5aa74129509f3c3a9f92ed968"
+        },
+        {
+          "path": "times.sty",
+          "sha256": "66c2602acee391948a87460295758391a12c9e0bdac0a9f7c3c0ab00849d23c5"
+        },
+        {
+          "path": "ts1pcr.fd",
+          "sha256": "c5616c536e51dd8a0e9e826f713519cb85e3fc4c6bd4165183cffe970c10ab46"
+        },
+        {
+          "path": "ts1phv.fd",
+          "sha256": "23fc133daf56e4f26e1d7545cdb923b4f485924357b3fefcd7ed1c99d94b9224"
+        },
+        {
+          "path": "ts1ptm.fd",
+          "sha256": "4b8d9c7c23b797b9da9bab1dbd4d3c886c0e7763eb9fe59ea12f4c903f33bea3"
+        }
+      ],
+      "dependencies": [],
+      "projectMembers": [
+        "8rbch.fd",
+        "8rpag.fd",
+        "8rpbk.fd",
+        "8rpcr.fd",
+        "8rphv.fd",
+        "8rpnc.fd",
+        "8rppl.fd",
+        "8rptm.fd",
+        "8rput.fd",
+        "8rpzc.fd",
+        "avant.sty",
+        "bookman.sty",
+        "chancery.sty",
+        "charter.sty",
+        "mathpazo.sty",
+        "mathpple.sty",
+        "mathptm.sty",
+        "mathptmx.sty",
+        "newcent.sty",
+        "omlbch.fd",
+        "omlpag.fd",
+        "omlpbk.fd",
+        "omlpcr.fd",
+        "omlphv.fd",
+        "omlpnc.fd",
+        "omlppl.fd",
+        "omlptm.fd",
+        "omlptmcm.fd",
+        "omlput.fd",
+        "omlpzc.fd",
+        "omlzplm.fd",
+        "omlzpple.fd",
+        "omlztmcm.fd",
+        "omsbch.fd",
+        "omspag.fd",
+        "omspbk.fd",
+        "omspcr.fd",
+        "omsphv.fd",
+        "omspnc.fd",
+        "omsppl.fd",
+        "omsptm.fd",
+        "omsput.fd",
+        "omspzc.fd",
+        "omspzccm.fd",
+        "omszplm.fd",
+        "omszpple.fd",
+        "omsztmcm.fd",
+        "omxpsycm.fd",
+        "omxzplm.fd",
+        "omxzpple.fd",
+        "omxztmcm.fd",
+        "ot1bch.fd",
+        "ot1pag.fd",
+        "ot1pbk.fd",
+        "ot1pnc.fd",
+        "ot1ppl.fd",
+        "ot1pplj.fd",
+        "ot1pplx.fd",
+        "ot1ptmcm.fd",
+        "ot1put.fd",
+        "ot1pzc.fd",
+        "ot1zplm.fd",
+        "ot1zpple.fd",
+        "ot1ztmcm.fd",
+        "palatino.sty",
+        "pifont.sty",
+        "t1bch.fd",
+        "t1pag.fd",
+        "t1pbk.fd",
+        "t1pnc.fd",
+        "t1ppl.fd",
+        "t1pplj.fd",
+        "t1pplx.fd",
+        "t1put.fd",
+        "t1pzc.fd",
+        "ts1bch.fd",
+        "ts1pag.fd",
+        "ts1pbk.fd",
+        "ts1pnc.fd",
+        "ts1ppl.fd",
+        "ts1pplj.fd",
+        "ts1pplx.fd",
+        "ts1put.fd",
+        "ts1pzc.fd",
+        "ufplm.fd",
+        "ufplmbb.fd",
+        "upsy.fd",
+        "upzd.fd",
+        "utopia.sty"
+      ]
+    }
+  ]
+}
