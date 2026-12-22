@@ -1,0 +1,125 @@
+{
+  "distribution": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/",
+  "databaseSHA256": "60b9f8f8893d591d220d2f4f8dda3f686caa165efe78aa0ccc8dec80d48799aa",
+  "archives": {
+    "exam.tar.xz": {
+      "revision": 67600,
+      "bytes": 50760,
+      "sha256": "c460df177038e8b8397ca323a3e54b0505104174710f78a5148485fcf735ca68",
+      "containerSHA512": "99621f442f2a36e661f98e2722776e2e9dc394abc39cd20d45bb6bcff3ed362a942dc79d386ebf45efe053fc6abe2524d95fc85c4c766d241385970fa00e5f65"
+    },
+    "exam.doc.tar.xz": {
+      "revision": 67600,
+      "bytes": 527728,
+      "sha256": "6dfa27b9b243d5bb294c473c1ff5fb43bb15b150ab0f823e542a24b18df65414",
+      "containerSHA512": "abcc7ead3c7d4847537476969bb708f61430940e7572e078e26baaeb6f2493309dcb996bac0796870825d4badb7bcabc81fc49aa7f4e71c0c816fd7e1ec875a3"
+    },
+    "koma-script.tar.xz": {
+      "revision": 72643,
+      "bytes": 7256416,
+      "sha256": "4f7928c7e85ecf02370746d81ee9093195b4cd9de0b6bcc64295bd79badec8f1",
+      "containerSHA512": "e5f7c2ce7de70e647f29a9213485fdd22e9ae16928f451ba999218b968bcfd56b4196a407794dfd489e70902dbf5ee313f85567de82035c9aa6b4bea86528873"
+    }
+  },
+  "notices": {
+    "doc/latex/exam/README": "9263a082832845e92d0b8e7505a4a0256048ad1539f9b3f662af2151c8314905",
+    "doc/latex/koma-script/MANIFEST.md": "f349632a170a2566134882b785c5e6057e5503c4a13d4fb7fef678332bd3622a",
+    "doc/latex/koma-script/README.md": "8d25802e5a411ade0de5fc79950cf070beb4cf70f3c7558d78d1a57b652790f7",
+    "doc/latex/koma-script/lppl-de.txt": "8e42702818c97994147e35db7e5cf9133bbdf7ab75fc11ea02d814d6fb941afa",
+    "doc/latex/koma-script/lppl.txt": "565545b9d56394e8b78fa57330d97992c6f4e7238a81e9268348c1553b05b328"
+  },
+  "releases": [
+    {
+      "id": {
+        "package": "exam",
+        "version": "2024-r67600",
+        "origin": "bundled",
+        "location": "texlive-2024-r67600"
+      },
+      "files": [
+        {
+          "path": "exam.cls",
+          "sha256": "69a71dddd6a5d27568ff6f8358e6ed24fc5cc06bee958ab0ae632feddbc53b80"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "ifthen",
+          "version": "2024-r73643"
+        },
+        {
+          "package": "latex-classes",
+          "version": "2024-11-01-pl2"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "koma-script",
+        "version": "2024-r72643",
+        "origin": "bundled",
+        "location": "texlive-2024-r72643"
+      },
+      "files": [
+        {
+          "path": "scrartcl.cls",
+          "sha256": "cbb81868d95aea49cef8c682520adec56b0869fe4977c8ca7ebd7dc57bb29ead"
+        },
+        {
+          "path": "scrbase.sty",
+          "sha256": "da5947fab7c8e02be71ef420cb87ab02126a7cbec26fb2a144c82b7362f50849"
+        },
+        {
+          "path": "scrbook.cls",
+          "sha256": "f539e9d8d6409c084d2e560cd1bc2f737171ca09dfdd4b49ac00598278cec2f2"
+        },
+        {
+          "path": "scrkbase.sty",
+          "sha256": "05b96568452db7c3ed6a2b7be2617c7e2f0e526960013bbabc2c9bf32c000190"
+        },
+        {
+          "path": "scrlfile-hook.sty",
+          "sha256": "4e75d66e9567c7e2bf7bb29234c29ca7dee377a3c0696d313abedbaed0d286dc"
+        },
+        {
+          "path": "scrlfile.sty",
+          "sha256": "fc027074fc6453b425fc9b43b60029fb899f8949fbd464187933bfd358f2d609"
+        },
+        {
+          "path": "scrlogo.sty",
+          "sha256": "09a32ce5ef442a20b7b40c139de472836796366113dbc98e3302c909b983a099"
+        },
+        {
+          "path": "scrreprt.cls",
+          "sha256": "7cf8d5d6a6a1bfcd05680cbf1abe5d8d6f20b6fbb1ce7a1148114629921d73d2"
+        },
+        {
+          "path": "scrsize10pt.clo",
+          "sha256": "33cf4f4d81d10d1634229fc599bbb0c3762f8c5944c73697ee967988129f0336"
+        },
+        {
+          "path": "scrsize11pt.clo",
+          "sha256": "084bc9dfa29078e42f6af2cd1b999be096fa42a53b6fbc2819a33968bfa6796c"
+        },
+        {
+          "path": "scrsize12pt.clo",
+          "sha256": "c67d3a02d150f68dc03d61b8163e83c72820887cc00a9c8448fe489567d7d47f"
+        },
+        {
+          "path": "tocbasic.sty",
+          "sha256": "2d54f7561048a3f03554648bebc0581bcf3c8ed9d99d43ecd5a84b17aabd620e"
+        },
+        {
+          "path": "typearea.sty",
+          "sha256": "db6370bebb6d2cbf288da785ea33989261c8f4b727ad504a84af661bb25f2c95"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "graphics",
+          "version": "2024-r72739"
+        }
+      ]
+    }
+  ]
+}

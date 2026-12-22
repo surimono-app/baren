@@ -293,11 +293,10 @@ terms and the exact artifacts before distributing a product.
 
 Availability in the search tree does not imply support for every layout.
 The current engine reports unsupported cases including default running heads
-in `jsbook`, the 10pt `nomag*` output path in `jsarticle` and `jsreport`,
-a top-skip reset with some floating AMS captions and a list entry in
-an AMS caption inside a minipage. Inline and here-placed AMS captions,
-Japanese classes with automatic engine detection and the 11pt `nomag*`
-sample are tested separately. Other class-specific caption adapters,
+in `jsbook`, a top-skip reset with some floating AMS captions and a list entry
+in an AMS caption inside a minipage. Inline and here-placed AMS captions,
+`jsarticle` and `jsreport` at 10pt and 11pt with `nomag*`, and `jsbook` with
+an explicit `\pagestyle{plain}` are tested separately. Other class-specific caption adapters,
 listings profiles and optional fonts may require further local files.
 Select the appropriate TeX engine for each document.
 Set `BAREN_TEXLIVE_DOCUMENT_ARCHIVES` to the archive directory to run the
@@ -305,6 +304,49 @@ inventory, original-source, notice and tampering checks. Also set
 `BAREN_BUNDLE_CLI` to an executable Baren CLI to typeset the Japanese
 samples with `uplatex` and the caption, listing and column samples with
 `pdflatex`. The tests check both the loaded inputs and the rendered text.
+
+## Additional document classes
+
+For local verification, add `--with-extra-classes` after `--with-documents`.
+The [additional inventory](texlive-classes-2024.json) extends the search tree
+by 14 files. It preserves all 30 earlier package records. The complete set
+uses 83 archives and exposes 131 inputs from 32 packages.
+
+```sh
+python3 Tools/build_tex_package_bundle.py --from-texlive ./archives \
+  --with-graphics --with-essentials --with-publications --with-bibliography \
+  --with-documents --with-extra-classes ./classes
+python3 Tools/build_tex_package_bundle.py --check-texlive \
+  --with-graphics --with-essentials --with-publications --with-bibliography \
+  --with-documents --with-extra-classes ./classes
+```
+
+- [exam](https://ctan.org/pkg/exam) 2.704, r67600, loads `ifthen` and
+  `article`. Keep `exam.tar.xz` and `exam.doc.tar.xz` together. The latter
+  contains the user guide source `examdoc.tex`, part of the work identified
+  in `exam.cls` under LPPL 1.3 or later.
+- [KOMA-Script](https://ctan.org/pkg/koma-script) 3.43, r72643, uses
+  `keyval` from graphics. The selection includes `scrartcl`, `scrreprt`,
+  `scrbook`, their common support files and the 10, 11 and 12 point sizes.
+  Other options can request additional inputs. Retain the complete
+  `koma-script.tar.xz` with the sources, manuals, manifest and license
+  texts (LPPL 1.3c). Keep the original archive unchanged.
+
+Before shipping, review the exact distribution against the upstream
+manifest. In 3.43 the installer names `scrkernel-pseudolengths.dtx` while
+the manifest uses the singular. The manifest also lists two
+`scrjura-example-*.tex` files that [TeX Live removed](https://tug.org/pipermail/tex-live-commits/2024-October/031165.html)
+when [scrjura changed](https://sourceforge.net/p/koma-script/wiki-en/Release%203.43/).
+This tool keeps the entire pinned distribution and never fills those entries
+with material from a different release.
+
+Set `BAREN_TEXLIVE_CLASS_ARCHIVES` to the archive directory and
+`BAREN_BUNDLE_CLI` to a Baren executable to exercise all four classes.
+The tests check the original containers, the selected files, package versions,
+and the text and inputs of the resulting pages. The `scrreprt` and `scrbook`
+examples check both the contents entries and the headings. A section in
+`scrartcl` works by itself. Adding `\tableofcontents` immediately before it
+can stop at an unsupported removal of vertical glue in `tocbasic.sty`.
 
 ## Use it offline
 

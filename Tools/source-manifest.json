@@ -40024,8 +40024,8 @@
     },
     {
       "path": "Tools/build_tex_package_bundle.py",
-      "bytes": 31652,
-      "sha256": "df9a76f6def469e6313ac40e593a0f7e0bfec74717ae83b29b06c6cfbb50fbec",
+      "bytes": 34171,
+      "sha256": "04d3c7923db6f2d7fb2e1346e89754d79de371782b0c84f926ec9df173e27a7b",
       "mode": "100644"
     },
     {
@@ -40486,8 +40486,8 @@
     },
     {
       "path": "Tools/test_tex_package_bundle.py",
-      "bytes": 54302,
-      "sha256": "a87fbab2dae560287bf40bd96e3c227f68c4c06402e51892c41dc157936a57a2",
+      "bytes": 64219,
+      "sha256": "784622f7b54d5f019192e21aca0cd36184bca8bcd28df3e1f1600ccca13790a9",
       "mode": "100644"
     },
     {
@@ -40504,8 +40504,8 @@
     },
     {
       "path": "Tools/tex-package-bundle.md",
-      "bytes": 22595,
-      "sha256": "d25f1963af43d5dd68beb0ea45da3b9033b58f957e990acdbcf11fbbd30ece2a",
+      "bytes": 25000,
+      "sha256": "a4ece4328c311f137b690d6311c8a553037f3a683a41a3644c3f606592f6dc81",
       "mode": "100644"
     },
     {
@@ -40524,6 +40524,12 @@
       "path": "Tools/texlive-bibliography-2024.json",
       "bytes": 3718,
       "sha256": "e687b8b4a246fca5a70bb2959b3be399c401f5a8f93559aeeb55d82fb90cb81a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/texlive-classes-2024.json",
+      "bytes": 4458,
+      "sha256": "cc0c1c70ca0047b8c249034a8ef07138355d9d6c5d3779f1b729b3fd2aa98205",
       "mode": "100644"
     },
     {

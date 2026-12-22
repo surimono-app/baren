@@ -497,6 +497,142 @@ class PackageMetadataTests(unittest.TestCase):
                     bundle.plan(texlive=True, graphics=True, essentials=True, publications=True,
                                 bibliography=True, documents=True)
 
+    def test_additional_classes_keep_the_earlier_releases(self):
+        flags = dict(texlive=True, graphics=True, essentials=True, publications=True, bibliography=True)
+        with self.assertRaisesRegex(ValueError, "documents"):
+            bundle.plan(**flags, extra_classes=True)
+        original, old = bundle.plan(**flags, documents=True)
+        extended, pins = bundle.plan(**flags, documents=True, extra_classes=True)
+        self.assertEqual((original, old), bundle.plan(**flags, documents=True))
+        self.assertEqual((len(old), len(pins)), (80, 83))
+        self.assertEqual({k: pins[k] for k in old}, old)
+        catalog = extended[Path("catalog.json")]
+        self.assertEqual(len(bundle.inputs(catalog)), 131)
+        now = {r["id"]["package"]: r for r in json.loads(catalog)["releases"]}
+        self.assertEqual(len(now), 32)
+        for release in json.loads(original[Path("catalog.json")])["releases"]:
+            self.assertEqual(now[release["id"]["package"]], release)
+        for name, deps in (("exam", ["ifthen", "latex-classes"]), ("koma-script", ["graphics"])):
+            self.assertEqual(now[name]["dependencies"],
+                             [{"package": p, "version": now[p]["id"]["version"]} for p in deps])
+        changes = (
+            ("archive list", lambda s: s["archives"].pop("exam.doc.tar.xz")),
+            ("revisions", lambda s: s["archives"]["exam.doc.tar.xz"].update(revision=0)),
+            ("notices", lambda s: s["notices"].pop("doc/latex/koma-script/MANIFEST.md")),
+            ("release or dependency", lambda s: s["releases"][0]["dependencies"].clear()),
+            ("files", lambda s: s["releases"][1]["files"][0].update(path="scrletter.sty")),
+        )
+        for reason, edit in changes:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as temp:
+                data = json.loads(bundle.EXTRA_CLASS_PINS.read_bytes())
+                edit(data)
+                index = Path(temp) / bundle.EXTRA_CLASS_PINS.name
+                index.write_text(json.dumps(data))
+                with patch.object(bundle, "EXTRA_CLASS_PINS", index), self.assertRaisesRegex(ValueError, reason):
+                    bundle.plan(**flags, documents=True, extra_classes=True)
+
+    def test_combined_archive_keeps_only_selected_members(self):
+        source = "source/latex/koma-script/scrmain.ins"
+        cls = "tex/latex/koma-script/scrartcl.cls"
+        info = "doc/latex/koma-script/MANIFEST.md"
+        names = (source, cls, info)
+        expected = {Path("texmf") / cls: sha256(cls.encode()).hexdigest(),
+                    bundle.ARCHIVE_FOLDER / info: sha256(info.encode()).hexdigest()}
+        name = "koma-script.tar.xz"
+        with tempfile.TemporaryDirectory() as temp:
+            archive = Path(temp) / name
+            with tarfile.open(archive, mode="w:xz") as tar:
+                for path in names:
+                    member = tarfile.TarInfo(path)
+                    member.size = len(path.encode())
+                    tar.addfile(member, BytesIO(path.encode()))
+            data = archive.read_bytes()
+            pins = {name: (sha256(data).hexdigest(), len(data))}
+            files = {}
+            with patch.object(bundle, "members", return_value=expected), patch.object(bundle, "RUNTIME", (name,)):
+                bundle.from_texlive(Path(temp), files, pins)
+            self.assertEqual(files, {bundle.ARCHIVE_FOLDER / name: data, Path("texmf") / cls: cls.encode(),
+                                     bundle.ARCHIVE_FOLDER / info: info.encode()})
+
+    def test_real_extra_class_archives_when_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_CLASS_ARCHIVES")
+        if not directory:
+            self.skipTest("Set BAREN_TEXLIVE_CLASS_ARCHIVES to check the complete 83 archives")
+        flags = dict(graphics=True, essentials=True, publications=True, bibliography=True,
+                     documents=True, extra_classes=True)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "classes"
+            with patch.object(bundle.subprocess, "run") as run:
+                catalog = bundle.build(root, archives=Path(directory), **flags)
+                self.assertEqual(catalog, bundle.verify(root, texlive=True, **flags))
+                run.assert_not_called()
+            assets = root / bundle.ARCHIVE_FOLDER
+            for name, entry in json.loads(bundle.EXTRA_CLASS_PINS.read_bytes())["archives"].items():
+                self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            with tarfile.open(assets / "exam.doc.tar.xz") as archive:
+                self.assertIn("doc/latex/exam/examdoc.tex", archive.getnames())
+            with tarfile.open(assets / "koma-script.tar.xz") as archive:
+                for name in ("source/latex/koma-script/scrmain.ins", "source/latex/koma-script/scrkernel-pseudolengths.dtx",
+                             "doc/latex/koma-script/MANIFEST.md", "doc/latex/koma-script/lppl.txt"):
+                    self.assertIn(name, archive.getnames())
+            self.assertFalse((root / "texmf/doc").exists())
+            self.assertFalse((root / "texmf/tex/latex/koma-script/scrlttr2.cls").exists())
+            for path in (root / "texmf/tex/latex/koma-script/scrlfile-hook.sty",
+                         root / "texmf/tex/latex/exam/exam.cls", assets / "doc/latex/koma-script/MANIFEST.md",
+                         assets / "exam.doc.tar.xz"):
+                data = path.read_bytes()
+                path.write_bytes(data[:-1])
+                with self.subTest(name=path.name), self.assertRaises(ValueError):
+                    bundle.verify(root, texlive=True, **flags)
+                path.write_bytes(data)
+
+    def test_extra_class_inputs_when_cli_and_archives_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_CLASS_ARCHIVES")
+        cli = os.environ.get("BAREN_BUNDLE_CLI")
+        if not directory or not cli:
+            self.skipTest("Set BAREN_TEXLIVE_CLASS_ARCHIVES and BAREN_BUNDLE_CLI to typeset the four classes")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "classes"
+            bundle.build(root, archives=Path(directory), graphics=True, essentials=True, publications=True,
+                         bibliography=True, documents=True, extra_classes=True)
+            for cls in ("scrartcl", "scrreprt", "scrbook", "exam"):
+                with self.subTest(document=cls):
+                    deps = {"scrbase.sty", "keyval.sty", "scrsize11pt.clo", "tocbasic.sty", "typearea.sty"}
+                    body, text = r"\section{Alpha}Paper", "AlphaPaper"
+                    if cls in ("scrreprt", "scrbook"):
+                        body = r"\tableofcontents\chapter{Seed}" + body
+                    elif cls == "exam":
+                        body = r"\begin{questions}\question[5] What is $x$?\end{questions}"
+                        text, deps = "(5points)Whatisx?", {"article.cls", "ifthen.sty", "size10.clo"}
+                    source = rf"\documentclass{{{cls}}}\begin{{document}}{body}\end{{document}}" + "\n"
+                    (Path(temp) / "main.tex").write_text(source, encoding="utf-8")
+                    output = Path(temp) / ("out-" + cls)
+                    result = subprocess.run(
+                        [Path(cli).resolve(strict=True), "build", "main.tex", "--latex-engine", "pdflatex",
+                         "--texmf", str(root / "texmf"), "--font-profile", "computer-modern",
+                         "--emit", "json", "-o", str(output)], cwd=temp, capture_output=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    doc = json.loads((output / "pages.json").read_bytes())
+                    self.assertTrue((deps | {cls + ".cls"}).issubset(doc["inputs"]), doc["inputs"])
+                    rendered = "".join(r["text"] for p in doc["pages"] for r in p["runs"])
+                    self.assertIn(text, rendered)
+                    if cls in ("scrreprt", "scrbook"):
+                        self.assertIn("main.toc", doc["inputs"])
+                        self.assertIn("Contents", rendered)
+                        self.assertEqual(rendered.count("Seed"), 2)
+                        self.assertEqual(rendered.count("Alpha"), 2)
+
+            # A heading alone works in this class. Its contents path must
+            # diagnose the unsupported material instead of dropping entries.
+            source = r"\documentclass{scrartcl}\begin{document}\tableofcontents\section{A}B\end{document}"
+            (Path(temp) / "main.tex").write_text(source + "\n", encoding="utf-8")
+            result = subprocess.run(
+                [Path(cli).resolve(strict=True), "build", "main.tex", "--latex-engine", "pdflatex",
+                 "--texmf", str(root / "texmf"), "--font-profile", "computer-modern",
+                 "--emit", "json", "-o", str(Path(temp) / "article-toc")], cwd=temp, capture_output=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Removing vertical glue with unskip is unsupported", result.stderr)
+
     def test_real_document_archives_when_supplied(self):
         directory = os.environ.get("BAREN_TEXLIVE_DOCUMENT_ARCHIVES")
         if directory is None:
@@ -545,6 +681,13 @@ class PackageMetadataTests(unittest.TestCase):
             ("uplatex", "{jsarticle}", r"", "日本語の本文", "日本語の本文", ["jsarticle.cls", "jslogo.sty"]),
             ("uplatex", "[uplatex,nomag*,11pt]{jsarticle}", r"", "日本語", "日本語",
              ["jsarticle.cls", "jslogo.sty", "type1cm.sty"]),
+            ("uplatex", "[uplatex,nomag*,10pt]{jsarticle}", r"", "日本語", "日本語",
+             ["jsarticle.cls", "jslogo.sty", "type1cm.sty"]),
+            ("uplatex", "[uplatex,nomag*,10pt]{jsreport}", r"", "日本語", "日本語",
+             ["jsreport.cls", "jslogo.sty", "type1cm.sty"]),
+            ("uplatex", "[uplatex,nomag*,11pt]{jsreport}", r"", "日本語", "日本語",
+             ["jsreport.cls", "jslogo.sty", "type1cm.sty"]),
+            ("uplatex", "[uplatex]{jsbook}", r"", r"\pagestyle{plain}日本語", "日本語", ["jsbook.cls", "jslogo.sty"]),
             ("uplatex", "{jsreport}", r"", "和文の本文", "和文の本文", ["jsreport.cls", "jslogo.sty"]),
             ("pdflatex", "{amsart}", r"\usepackage{caption}",
              r"\begin{figure}[h]A\caption{Fruit}\end{figure}", "AFigure1.Fruit",
@@ -585,7 +728,9 @@ class PackageMetadataTests(unittest.TestCase):
                     self.assertIn(expected, text)
                     self.assertTrue(set(inputs).issubset(doc["inputs"]), doc["inputs"])
                     if engine == "uplatex":
-                        self.assertEqual(runs[0]["japaneseFont"], "upjisr-h")
+                        # The jsbook page number precedes the first Japanese glyph in paint order.
+                        first = runs[1] if "jsbook.cls" in inputs else runs[0]
+                        self.assertEqual(first["japaneseFont"], "upjisr-h")
                     if "multicol.sty" in inputs:
                         first, second = (next(run for run in runs if run["text"] == letter) for letter in "AB")
                         self.assertEqual(first["ySP"], second["ySP"])
