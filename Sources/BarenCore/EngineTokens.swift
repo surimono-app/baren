@@ -231,6 +231,7 @@ public struct EngineResult: Sendable {
 // nor the wording of a diagnostic establishes a requirement.
 enum TypesettingRequirement: Sendable, Equatable {
     case japaneseFontDefinition, directPDFImage, directPDFNavigation, encodedDVIGlyph
+    case japaneseClass(LaTeXEngine)
     // A valid name was looked up and no candidate was present. Only the host
     // knows whether its project is available to search.
     case missingImageInput

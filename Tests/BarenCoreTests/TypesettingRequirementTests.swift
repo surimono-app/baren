@@ -38,6 +38,71 @@ final class TypesettingRequirementTests: XCTestCase {
         }
     }
 
+    func testJapaneseFormatReportsOnlyAnExecutedClassChoice() throws {
+        let required = #"\NeedsTeXFormat{pLaTeX2e}"#
+        func run(_ option: String, _ body: String, _ profile: BarenEngineProfile = .standard) throws -> EngineResult {
+            let source = #"\def\engine{uplatex}\documentclass["# + option + #"]{sample}\begin{document}A\end{document}"#
+            return try TeXEngine.evaluate(
+                entry: "main.tex", files: ["main.tex": source, "sample.cls": body], engineProfile: profile)
+        }
+        for (options, engine) in [("a4paper,platex", LaTeXEngine.pLaTeX), (#"\engine,11pt"#, .upLaTeX),
+                                 (" uplatex , uplatex ", .upLaTeX)] {
+            XCTAssertThrowsError(try run(options, required)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(d.requirement, .japaneseClass(engine))
+                XCTAssertEqual(d.reason, "Unsupported format name")
+                XCTAssertEqual(d.point.file, "sample.cls")
+                do {
+                    let encoded = try JSONEncoder().encode(d)
+                    let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+                    XCTAssertEqual(Set(fields.keys), ["point", "reason", "inputStack"])
+                    XCTAssertEqual(fields["reason"] as? String, d.reason)
+                } catch { XCTFail(String(describing: error)) }
+            }
+            _ = try run(options, required, try XCTUnwrap(engine.engineProfile))
+        }
+        for option in ["", "paper=uplatex", "platex,uplatex", "uplatex,lualatex", "xplatex", "autodetect-engine"] {
+            XCTAssertThrowsError(try run(option, required)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(d.reason, "Unsupported format name")
+                XCTAssertNil(d.requirement)
+            }
+        }
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertThrowsError(try run("uplatex", required, profile)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertNil(d.requirement)
+            }
+        }
+        for body in [#"\NeedsTeXFormat{Other}"#, #"\errmessage{Unsupported format name}"#] {
+            XCTAssertThrowsError(try run("uplatex", body)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertNil(d.requirement)
+            }
+        }
+        _ = try run("uplatex", #"\iffalse\NeedsTeXFormat{pLaTeX2e}\fi\NeedsTeXFormat{LaTeX2e}"#)
+    }
+
+    func testJapaneseFormatUsesOnlyTheDocumentOptionsAlreadyInEffect() throws {
+        let declaration = #"\documentclass[uplatex]{host}"#
+        let requirement = #"\NeedsTeXFormat{pLaTeX2e}"#
+        let document = #"\begin{document}A\end{document}"#
+        let package = #"\usepackage{feature}"#
+        for (source, file, expected) in [
+            (requirement + declaration + document, "main.tex", nil as TypesettingRequirement?),
+            (declaration + package + document, "feature.sty", .japaneseClass(.upLaTeX)),
+            (#"\documentclass{host}\usepackage[uplatex]{feature}"# + document, "feature.sty", nil)
+        ] {
+            let files = ["main.tex": source, "host.cls": #"\NeedsTeXFormat{LaTeX2e}"#, "feature.sty": requirement]
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: files)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(d.point.file, file)
+                XCTAssertEqual(d.reason, "Unsupported format name")
+                XCTAssertEqual(d.requirement, expected)
+            }
+        }
+    }
+
     func testStockMetricsAreRequestedOnlyByAnExecutedSupportedSelector() throws {
         let physical = #"\font\demo=cmr10 \demo A"#
         let nfss = #"\fontfamily{ptm}\selectfont A"#
