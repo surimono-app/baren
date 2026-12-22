@@ -209,6 +209,53 @@ final class TeXPackageCatalogTests: XCTestCase {
         XCTAssertEqual(first.fileSHA256, try candidate(modified).fileSHA256)
     }
 
+    func testProjectMembersRoundTripWithoutBecomingProviders() throws {
+        let base = release()
+        func edition(_ names: [String]) -> Catalog.Release {
+            .init(id: base.id, files: base.files, projectMembers: names)
+        }
+        let names = ["cover.cls", "front.sty"]
+        let catalog = try Catalog(releases: [edition(Array(names.reversed()))])
+        let packed = try catalog.inventory()
+        XCTAssertEqual(packed.formatVersion, 2)
+        XCTAssertEqual(packed.releases.first?.projectMembers, names)
+        let bytes = try JSONEncoder().encode(packed)
+        let copy = try JSONDecoder().decode(Catalog.self, from: bytes)
+        XCTAssertEqual(try copy.projectOwners(for: "front.sty"), [base.id])
+        XCTAssertEqual(try copy.projectOwners(for: "paper.cls"), [base.id])
+        for name in ["./front.sty", "part/front.sty", "Front.sty", "unknown.sty"] {
+            XCTAssertEqual(try copy.projectOwners(for: name), [])
+        }
+        XCTAssertTrue(try copy.lookup("front.sty").candidates.isEmpty)
+        let digest = try XCTUnwrap(copy.lookup("paper.cls").candidates.first?.manifestSHA256)
+        for members in [names, Array(names.reversed())] {
+            let same = try Catalog(releases: [edition(members)])
+            XCTAssertEqual(try same.lookup("paper.cls").candidates.first?.manifestSHA256, digest)
+        }
+        for members in [[], ["cover.cls"], ["cover.cls", "other.sty"]] {
+            let other = try Catalog(releases: [edition(members)])
+            XCTAssertNotEqual(try other.lookup("paper.cls").candidates.first?.manifestSHA256, digest)
+        }
+        var raw = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        for version in [0, 1, 3] {
+            raw["formatVersion"] = version
+            XCTAssertThrowsError(try JSONDecoder().decode(Catalog.self, from: JSONSerialization.data(withJSONObject: raw)))
+        }
+        let releases = try XCTUnwrap(raw["releases"] as? [[String: Any]])
+        for invalid: Any in [NSNull(), [String](), ["path/to"], ["other", "other"], ["paper.cls"]] {
+            var modified = releases
+            modified[0]["projectMembers"] = invalid
+            let data = try JSONSerialization.data(withJSONObject: ["formatVersion": 2, "releases": modified])
+            XCTAssertThrowsError(try JSONDecoder().decode(Catalog.self, from: data))
+        }
+        let limit = (0..<8190).map { "member\($0)" }
+        XCTAssertNoThrow(try Catalog(releases: [edition(limit)]))
+        XCTAssertThrowsError(try Catalog(releases: [edition(limit), release("2")]))
+        XCTAssertThrowsError(try Catalog(releases: [edition(limit + ["extra"])]))
+        let old = try JSONEncoder().encode(Catalog(releases: [base]).inventory())
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("projectMembers"))
+    }
+
     func testCatalogFormatAndSizeLimits() throws {
         func decode(_ version: Int, _ releases: [Catalog.Release]) throws -> Catalog {
             let data = try JSONEncoder().encode(releases)

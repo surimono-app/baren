@@ -108,7 +108,7 @@ public final class TeXPackageResolver {
             }
         }
         for path in projectOverrides {
-            guard Catalog.validKey(path), try !catalog.lookup(path).candidates.isEmpty else {
+            guard Catalog.validKey(path), try !catalog.projectOwners(for: path).isEmpty else {
                 throw BarenError("Invalid TeX package override: " + path)
             }
         }
@@ -147,7 +147,7 @@ public final class TeXPackageResolver {
         for file in lock.files {
             try JobDeadline.check()
             if file.isOverride {
-                let members = try catalog.lookup(file.path).candidates.filter { preferred[$0.id.package] == $0.id }
+                let members = try catalog.projectOwners(for: file.path).filter { preferred[$0.package] == $0 }
                 guard members.count == 1 else { throw Failure.unrecorded(file.path) }
             } else if let id = file.provider {
                 guard preferred[id.package] == id,
@@ -290,13 +290,13 @@ public final class TeXPackageResolver {
             if Catalog.validKey(path), overrides.contains(path) {
                 // A substitution replaces just this file. Bind the rest of the
                 // chosen release, including its dependencies, without reading it.
-                guard try provider(for: path) != nil else { throw Failure.missingOverride(path) }
+                _ = try bindMember(path, among: projectOwners(for: path))
             } else {
                 // An explicitly named subdirectory cannot supply a fallback
                 // query, but a local member still identifies its package.
                 let leaf = path.split(separator: "/").last.map(String.init) ?? path
-                for candidate in try candidates(for: leaf) {
-                    let owner = candidate.id.package
+                for memberID in try projectOwners(for: leaf) {
+                    let owner = memberID.package
                     if let member = claimedElsewhere[owner] { throw Failure.sourceConflict(member, owner) }
                     guard selected[owner] == nil else { throw Failure.sourceConflict(path, owner) }
                     localOwners.insert(owner)
@@ -330,34 +330,42 @@ public final class TeXPackageResolver {
     // An unselected update may add a name already owned by a locked
     // release or the project. Only the locked inventories determine who
     // owns an observed hit. Former misses still check the entire catalog.
-    private func candidates(for path: String) throws -> [Catalog.Candidate] {
-        let all = try catalog.lookup(path).candidates
+    private func projectOwners(for path: String) throws -> [Catalog.ID] {
+        let all = try catalog.projectOwners(for: path)
         guard pin != nil else { return all }
-        return all.filter { preferred[$0.id.package] == $0.id }
+        return all.filter { preferred[$0.package] == $0 }
     }
 
     private func provider(for path: String) throws -> Catalog.Candidate? {
-        let candidates = try candidates(for: path)
-        guard let first = candidates.first else { return nil }
-        var owner = first.id.package
-        if candidates.contains(where: { $0.id.package != owner }) {
-            let explicit = candidates.filter { preferred[$0.id.package] == $0.id }
+        let all = try catalog.lookup(path).candidates
+        let matches = pin == nil ? all : all.filter { preferred[$0.id.package] == $0.id }
+        guard !matches.isEmpty else { return nil }
+        let id = try bindMember(path, among: projectOwners(for: path))
+        guard let candidate = matches.first(where: { $0.id == id }) else {
+            throw Failure.sourceConflict(path, id.package)
+        }
+        return candidate
+    }
+
+    private func bindMember(_ path: String, among candidates: [Catalog.ID]) throws -> Catalog.ID {
+        guard let first = candidates.first else { throw Failure.missingOverride(path) }
+        var owner = first.package
+        if candidates.contains(where: { $0.package != owner }) {
+            let explicit = candidates.filter { preferred[$0.package] == $0 }
             guard explicit.count == 1, let only = explicit.first else { throw Failure.ambiguousPackage(path) }
-            owner = only.id.package
+            owner = only.package
             // When refreshing explicit choices, a file present only in an
             // unchosen edition of a different selected package is not an
             // overlap. Keep protecting the companions of unbound packages.
-            for other in candidates where other.id.package != owner && preferred[other.id.package] == nil {
-                let name = other.id.package
+            for other in candidates where other.package != owner && preferred[other.package] == nil {
+                let name = other.package
                 guard selected[name] == nil, !localOwners.contains(name) else { throw Failure.sourceConflict(path, name) }
                 claimedElsewhere[name] = path
             }
         }
         let id = try bind(owner, for: path)
-        guard let candidate = candidates.first(where: { $0.id == id }) else {
-            throw Failure.sourceConflict(path, owner)
-        }
-        return candidate
+        guard candidates.contains(id) else { throw Failure.sourceConflict(path, owner) }
+        return id
     }
 
     // Bind metadata only. An exact dependency can constrain a later read, but

@@ -172,6 +172,13 @@ ACADEMIC = {
                "mem48.clo mem60.clo mem9.clo memhfixc.sty memoir.cls",
                "booktabs iftex latex-base textcase tools xpatch"),
 }
+# Names from the same archive that must never be offered as bundled inputs.
+HYPERREF_PROJECT_MEMBERS = (
+    "backref.sty hdvipdfm.def hdvips.def hdvipson.def hdviwind.def hluatex.def hpdftex.def htex4ht.cfg "
+    "htex4ht.def htexture.def hvtex.def hvtexhtm.def hvtexmrk.def hxetex.def hyperref-patches.sty "
+    "hyperref.sty hypertex.def minitoc-hyper.sty nohyperref.sty ntheorem-hyper.sty pd1enc.def "
+    "pdfmark.def psdextra.def puarenc.def puenc-extra.def puenc.def puvnenc.def xr-hyper.sty"
+).split()
 ACADEMIC_PACKAGES = tuple(name for name in ACADEMIC if name != "latex-base")
 ACADEMIC_RUNTIME = tuple(name + ".tar.xz" for name in ACADEMIC_PACKAGES)
 ACADEMIC_DOCS = tuple(name + ".doc.tar.xz" for name in ACADEMIC_PACKAGES)
@@ -417,6 +424,13 @@ def plan(*, texlive: bool, graphics: bool, essentials: bool = False,
                                 notices=ACADEMIC_NOTICES,
                                 inherited={"latex-base": original["archives"]["latex.tar.xz"]["revision"]},
                                 versions_by_name={"etoolbox": "2.5l"})
+                for release in extra["releases"]:
+                    if release["id"]["package"] == "hyperref":
+                        if release.get("projectMembers") != HYPERREF_PROJECT_MEMBERS:
+                            raise ValueError("Unexpected hyperref project members")
+                    elif "projectMembers" in release:
+                        raise ValueError("Unexpected academic project members")
+                catalog["formatVersion"] = 2
             for name, entry in extra["archives"].items():
                 if name in pins:
                     raise ValueError(f"Duplicate TeX Live archive {name}")

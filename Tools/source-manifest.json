@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 31879,
-      "sha256": "25575864d93805a49dad1ac94bf203dcb4d94506c9c5fd8c30a017223e9eeafc",
+      "bytes": 32585,
+      "sha256": "0b51d9ece169963f6d1f84776c1fb8504c656651e6441727cf333acad03f021a",
       "mode": "100644"
     },
     {
@@ -5992,8 +5992,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXPackageCatalog.swift",
-      "bytes": 12606,
-      "sha256": "2016671e05b0b58f6c6afde2d3f320b13e50bae3368793beb153c5330cb97282",
+      "bytes": 15804,
+      "sha256": "ac49272089da847c690965199ba353e4092f955c3c17b9aa54f11acb703753c6",
       "mode": "100644"
     },
     {
@@ -6004,8 +6004,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXPackageResolver.swift",
-      "bytes": 22599,
-      "sha256": "ed5a78b2960a2b1bace9b779920bf0d2c41cf0fd50dbecd84fa6333e0a5dbd89",
+      "bytes": 22991,
+      "sha256": "f66c4b883392cd07bb968a9a13ac8e3c0dad03e480be10ba418053bda10b07e3",
       "mode": "100644"
     },
     {
@@ -8962,8 +8962,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TeXPackageCatalogTests.swift",
-      "bytes": 14441,
-      "sha256": "8d1127d0486079c1b3e433765d2e2e093fae57b0aafcde1fe4f9aad7f5f2aa13",
+      "bytes": 17293,
+      "sha256": "c35bc221b29f3cd214b5691dbb689c3e096c76a41b47a61933f8cf73e7a751a8",
       "mode": "100644"
     },
     {
@@ -8974,8 +8974,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TeXPackageResolverTests.swift",
-      "bytes": 29471,
-      "sha256": "1aaba6a20bc261aec108d402e1f2bc12d41ef613cce662c9de1b22ca3fb9a4c2",
+      "bytes": 34666,
+      "sha256": "abffa4f9c0bee97daf84eac2e1c39975aa13d9d4da2ede0cf56b7d7cd8e1da1f",
       "mode": "100644"
     },
     {
@@ -40024,8 +40024,8 @@
     },
     {
       "path": "Tools/build_tex_package_bundle.py",
-      "bytes": 39234,
-      "sha256": "579039a619f69b792cdd0a5fd0f063f7fcd1550f0877c81238250844181bd77b",
+      "bytes": 40206,
+      "sha256": "6af5720915d9624c5236fb29951cd3be91c34255e445c474ecfbf751613bdb75",
       "mode": "100644"
     },
     {
@@ -40486,8 +40486,8 @@
     },
     {
       "path": "Tools/test_tex_package_bundle.py",
-      "bytes": 73534,
-      "sha256": "0b15cd6eb9a1406898ab638103983cbaca5f05fe672725b8d594df4f33ee60d9",
+      "bytes": 74609,
+      "sha256": "7d5ed86413dee2d70ee35835477b7871bc56ae1f189d57dfd2b94f165a532609",
       "mode": "100644"
     },
     {
@@ -40504,8 +40504,8 @@
     },
     {
       "path": "Tools/tex-package-bundle.md",
-      "bytes": 27667,
-      "sha256": "c8b22c6881bc260304ef232a84c591a1c092cf2ab75521006a6d2847dd772fff",
+      "bytes": 28187,
+      "sha256": "d852202d96111a1bc749350cc8973691bf8ddd2cb276480dbd64cfaae517e94b",
       "mode": "100644"
     },
     {
@@ -40522,8 +40522,8 @@
     },
     {
       "path": "Tools/texlive-academic-2024.json",
-      "bytes": 26835,
-      "sha256": "e1a99f57f8f30cfa5cb822d9cacdacf70a8dde10e9531efad2fe3d7d8a29b3f2",
+      "bytes": 27545,
+      "sha256": "ebd4fe2b0c3e2b02cf3c6aa22a86fdf2b45b4101abb9c35ffbd7c6dc2f40eea1",
       "mode": "100644"
     },
     {
@@ -41404,14 +41404,14 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 43647,
-      "sha256": "0bd32749fb9e2648ed1f8d04745c62ae94b67b7b02b0b918257f43645f9acaa6",
+      "bytes": 44940,
+      "sha256": "a98102ca1c82e0d78d98eaad922cfb3f5c6e64238cd295c35dc8741a67963482",
       "mode": "100644"
     },
     {
       "path": "Web/wasi-host.js",
-      "bytes": 11688,
-      "sha256": "2c60cc4f57ab805c3a5318e5e273300a025ec572632bb60c12a16263db544f77",
+      "bytes": 11700,
+      "sha256": "c516903bf3d07b5eb74289b045a1933ee1db1f6d8c44749f2ca0ab0b81f79403",
       "mode": "100644"
     },
     {

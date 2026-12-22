@@ -388,6 +388,36 @@
           "sha256": "1bd958ef4ce46f3d15f7c77f6c2d084289e0e6d6017d5a3a341d83f0998b99a7"
         }
       ],
+      "projectMembers": [
+        "backref.sty",
+        "hdvipdfm.def",
+        "hdvips.def",
+        "hdvipson.def",
+        "hdviwind.def",
+        "hluatex.def",
+        "hpdftex.def",
+        "htex4ht.cfg",
+        "htex4ht.def",
+        "htexture.def",
+        "hvtex.def",
+        "hvtexhtm.def",
+        "hvtexmrk.def",
+        "hxetex.def",
+        "hyperref-patches.sty",
+        "hyperref.sty",
+        "hypertex.def",
+        "minitoc-hyper.sty",
+        "nohyperref.sty",
+        "ntheorem-hyper.sty",
+        "pd1enc.def",
+        "pdfmark.def",
+        "psdextra.def",
+        "puarenc.def",
+        "puenc-extra.def",
+        "puenc.def",
+        "puvnenc.def",
+        "xr-hyper.sty"
+      ],
       "dependencies": [
         {
           "package": "gettitlestring",

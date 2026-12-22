@@ -73,8 +73,17 @@ final class TeXPackageResolverTests: XCTestCase {
             let data = try Data(contentsOf: tools.appendingPathComponent(name))
             for r in try JSONDecoder().decode(Index.self, from: data).releases {
                 let files = r.files.map { Catalog.File(path: $0.path, sha256: DisplayCatalogDigest.sha256(bytes(r.id, $0.path))) }
-                packages[r.id.package] = Catalog.Release(id: r.id, files: files, dependencies: r.dependencies)
+                packages[r.id.package] = Catalog.Release(id: r.id, files: files, dependencies: r.dependencies,
+                                                          projectMembers: r.projectMembers)
             }
+        }
+        let subset = try Catalog(releases: Array(packages.values))
+        XCTAssertTrue(try subset.lookup("hyperref.sty").candidates.isEmpty)
+        for (first, second) in [("hyperref.sty", "nameref.sty"), ("nameref.sty", "hyperref.sty")] {
+            let mixed = try Resolver(catalog: subset, project: { $0 == "hyperref.sty" ? Data() : nil },
+                                     distribution: bytes)
+            XCTAssertNotNil(try mixed.read(first))
+            checkFailure(.sourceConflict(second, "hyperref"), try mixed.read(second))
         }
         let partial = try XCTUnwrap(packages["hyperref"])
         let full = release("7.01l", .installed, package: "hyperref", files: ["nameref.sty", "hyperref.sty"],
@@ -104,6 +113,76 @@ final class TeXPackageResolverTests: XCTestCase {
                 XCTAssertEqual(try job.read("etoolbox.sty")?.provider, toolbox.id)
             }
         }
+    }
+
+    func testPartialOwnerAndSeparateSupplierRequireAnExplicitChoice() throws {
+        let base = release(files: ["size10.clo"])
+        let partial = Catalog.Release(id: base.id, files: base.files, projectMembers: ["article.cls"])
+        let other = release(package: "other", files: ["article.cls"])
+        let catalog = try Catalog(releases: [other, partial])
+        let match = try catalog.lookup("article.cls")
+        XCTAssertEqual(match.candidates.map(\.id), [other.id])
+        XCTAssertTrue(match.ambiguous)
+        XCTAssertFalse(try catalog.lookup("./article.cls").ambiguous)
+        let query = try Resolver(catalog: catalog, project: { _ in nil }, distribution: bytes)
+        checkFailure(.ambiguousPackage("article.cls"), try query.read("article.cls"))
+        let selected = try Resolver(catalog: catalog, preferred: [other.id], project: { _ in nil },
+                                    distribution: bytes)
+        XCTAssertEqual(try selected.read("article.cls")?.provider, other.id)
+        checkFailure(.sourceConflict("article.cls", "classes"), try selected.read("size10.clo"))
+    }
+
+    func testProjectOnlyCompanionsRespectOverridesAndLocks() throws {
+        let supplied = release(files: ["size10.clo"])
+        let partial = Catalog.Release(id: supplied.id, files: supplied.files, projectMembers: ["article.cls"])
+        let catalog = try Catalog(releases: [partial])
+        var opened = [String]()
+        func load(_ id: Catalog.ID, _ path: String) -> Data? {
+            opened.append(path)
+            return bytes(id, path)
+        }
+        let absent = try Resolver(catalog: catalog, project: { _ in nil }, distribution: load)
+        XCTAssertNil(try absent.read("article.cls"))
+        XCTAssertNil(try absent.read("./article.cls"))
+        let miss = try absent.snapshot()
+        XCTAssertTrue(miss.releases.isEmpty)
+        XCTAssertTrue(miss.files.allSatisfy(\.missing))
+        XCTAssertTrue(opened.isEmpty)
+        let full = release("2", .installed)
+        let both = try Catalog(releases: [partial, full])
+        let changed = try Resolver(catalog: both, locked: miss, project: { _ in nil }, distribution: load)
+        checkFailure(.presenceChanged("article.cls"), try changed.read("article.cls"))
+        let local: (String) -> Data? = { $0.hasSuffix("article.cls") ? Data("local".utf8) : nil }
+        for name in ["article.cls", "./article.cls", "chapter/article.cls"] {
+            let job = try Resolver(catalog: catalog, project: local, distribution: load)
+            XCTAssertNotNil(try job.read(name))
+            checkFailure(.sourceConflict("size10.clo", "classes"), try job.read("size10.clo"))
+            XCTAssertThrowsError(try job.snapshot())
+        }
+        XCTAssertTrue(opened.isEmpty)
+        let authorized = try Resolver(catalog: catalog, projectOverrides: ["article.cls"],
+                                      project: local, distribution: load)
+        XCTAssertEqual(try authorized.read("article.cls")?.data, local("article.cls"))
+        XCTAssertEqual(try authorized.read("size10.clo")?.provider, partial.id)
+        let lock = try authorized.snapshot()
+        XCTAssertEqual(lock.files.filter(\.isOverride).map(\.path), ["article.cls"])
+        let restored = try Resolver(catalog: both, locked: lock, project: local, distribution: load)
+        XCTAssertTrue(try restored.revalidate(lock))
+        XCTAssertEqual(opened, ["size10.clo", "size10.clo"])
+        let missing = try Resolver(catalog: both, locked: lock, project: { _ in nil }, distribution: load)
+        checkFailure(.missingProjectFile("article.cls"), try missing.read("article.cls"))
+        let old = try Catalog(releases: [supplied])
+        checkFailure(.modifiedRelease(partial.id), try Resolver(catalog: old, locked: lock,
+                                                                project: local, distribution: load))
+        // A new unselected inventory cannot take ownership away from a pinned project.
+        let original = try Resolver(catalog: old, project: local, distribution: load)
+        XCTAssertNotNil(try original.read("article.cls"))
+        XCTAssertNotNil(try original.read("size10.clo"))
+        let earlier = try original.snapshot()
+        let updated = Catalog.Release(id: full.id, files: supplied.files, projectMembers: ["article.cls"])
+        let expanded = try Catalog(releases: [supplied, updated])
+        let fixed = try Resolver(catalog: expanded, locked: earlier, project: local, distribution: load)
+        XCTAssertTrue(try fixed.revalidate(earlier))
     }
 
     func testRegularPreferenceAndExplicitLocalScope() throws {
