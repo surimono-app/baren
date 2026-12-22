@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -189,6 +190,102 @@ class PackageMetadataTests(unittest.TestCase):
                 path.write_bytes(original[:-1])
                 with self.subTest(path=path.name), self.assertRaisesRegex(ValueError, "SHA-256"):
                     bundle.verify(root, texlive=True, graphics=True, essentials=True)
+                path.write_bytes(original)
+            run.assert_not_called()
+
+    def test_publications_preserve_the_old_inventory_and_require_essentials(self):
+        flags = dict(texlive=True, graphics=True, essentials=True)
+        original, pins = bundle.plan(**flags)
+        extended, more = bundle.plan(**flags, publications=True)
+        self.assertEqual((original, pins), bundle.plan(**flags))
+        self.assertEqual((len(pins), len(more)), (26, 60))
+        self.assertEqual({name: more[name] for name in pins}, pins)
+        self.assertEqual(len(bundle.inputs(extended[Path("catalog.json")])), 90)
+        old = {r["id"]["package"]: r for r in json.loads(original[Path("catalog.json")])["releases"]}
+        new = {r["id"]["package"]: r for r in json.loads(extended[Path("catalog.json")])["releases"]}
+        self.assertEqual(len(new), 23)
+        self.assertIn("ueuf.fd", {f["path"] for f in new["amsfonts"]["files"]})
+        for name, release in old.items():
+            if name == "amscls":
+                self.assertNotEqual(new[name]["id"], release["id"])
+                self.assertIn(release["files"][0], new[name]["files"])
+            else:
+                self.assertEqual(new[name], release)
+        for release in new.values():
+            for dep in release["dependencies"]:
+                self.assertEqual(dep["version"], new[dep["package"]]["id"]["version"])
+        with self.assertRaisesRegex(ValueError, "essentials"):
+            bundle.plan(texlive=True, graphics=True, publications=True)
+
+    def test_publication_inventory_rejects_incomplete_and_mixed_sets(self):
+        def package(index, name):
+            return next(r for r in index["releases"] if r["id"]["package"] == name)
+
+        changes = (
+            ("distributions", lambda s: s.update(databaseSHA256="0" * 64)),
+            ("archive list", lambda s: s["archives"].pop("xcolor.source.tar.xz")),
+            ("revisions", lambda s: s["archives"]["amsfonts.doc.tar.xz"].update(revision=0)),
+            ("notices", lambda s: s["notices"].pop("doc/fonts/amsfonts/OFL.txt")),
+            ("releases", lambda s: s["releases"].append(package(s, "colortbl"))),
+            ("release or dependency", lambda s: package(s, "amscls")["id"].update(location="texlive-2024-r55378")),
+            ("replace", lambda s: package(s, "amscls")["files"][-1].update(sha256="0" * 64)),
+            ("dependency", lambda s: package(s, "epstopdf-pkg")["dependencies"].pop()),
+            ("files", lambda s: package(s, "pdftexcmds")["files"][0].update(path="pdftexcmds.lua")),
+        )
+        for reason, change in changes:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as temp:
+                inventory = json.loads(bundle.PUBLICATION_PINS.read_bytes())
+                change(inventory)
+                index = Path(temp) / bundle.PUBLICATION_PINS.name
+                index.write_text(json.dumps(inventory))
+                with patch.object(bundle, "PUBLICATION_PINS", index), self.assertRaisesRegex(ValueError, reason):
+                    bundle.plan(texlive=True, graphics=True, essentials=True, publications=True)
+
+    def test_ams_class_fraktur_when_cli_and_archives_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_PUBLICATION_ARCHIVES")
+        cli = os.environ.get("BAREN_BUNDLE_CLI")
+        if not directory or not cli:
+            self.skipTest("Set BAREN_BUNDLE_CLI and BAREN_TEXLIVE_PUBLICATION_ARCHIVES for layout")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle.build(root / "bundle", archives=Path(directory), graphics=True, essentials=True, publications=True)
+            (root / "main.tex").write_text(
+                r"\documentclass{amsart}\begin{document}$\mathfrak{g}$\end{document}" + "\n", encoding="ascii"
+            )
+            subprocess.run(
+                [Path(cli).resolve(strict=True), "build", "main.tex", "--latex-engine", "latex",
+                 "--texmf", "bundle/texmf", "--font-profile", "computer-modern", "--emit", "json", "-o", "out"],
+                cwd=root, check=True, capture_output=True, timeout=30,
+            )
+            doc = json.loads((root / "out/pages.json").read_bytes())
+            self.assertIn("amsfonts.sty", doc["inputs"])
+            runs = [run for page in doc["pages"] for run in page["runs"] if run["role"] == "math"]
+            self.assertEqual([(run["texFont"], run["texSlot"]) for run in runs], [("eufm10", 103)])
+
+    def test_real_publication_archives_when_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_PUBLICATION_ARCHIVES")
+        if directory is None:
+            self.skipTest("Set BAREN_TEXLIVE_PUBLICATION_ARCHIVES to check the 60 real archives")
+        with tempfile.TemporaryDirectory() as temp, patch.object(bundle.subprocess, "run") as run:
+            root = Path(temp) / "publications"
+            flags = dict(graphics=True, essentials=True, publications=True)
+            catalog = bundle.build(root, archives=Path(directory), **flags)
+            self.assertEqual(catalog, bundle.verify(root, texlive=True, **flags))
+            self.assertEqual(len([p for p in (root / "texmf").rglob("*") if p.is_file()]), 90)
+            with self.assertRaisesRegex(ValueError, "Unexpected"):
+                bundle.verify(root, texlive=True, graphics=True, essentials=True)
+            assets = root / bundle.ARCHIVE_FOLDER
+            for name, entry in json.loads(bundle.PUBLICATION_PINS.read_bytes())["archives"].items():
+                self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            with tarfile.open(assets / "xcolor.source.tar.xz") as archive:
+                self.assertIn("source/latex/xcolor/xcolor.dtx", archive.getnames())
+            for path in (root / "texmf/tex/generic/pdftexcmds/pdftexcmds.sty",
+                         root / "texmf/tex/latex/amscls/amsart.cls", root / "texmf/tex/latex/amsfonts/umsa.fd",
+                         assets / "doc/fonts/amsfonts/OFL.txt", assets / "xcolor.source.tar.xz"):
+                original = path.read_bytes()
+                path.write_bytes(original[:-1])
+                with self.subTest(path=path.name), self.assertRaisesRegex(ValueError, "SHA-256"):
+                    bundle.verify(root, texlive=True, **flags)
                 path.write_bytes(original)
             run.assert_not_called()
 
