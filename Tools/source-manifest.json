@@ -8974,8 +8974,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TeXPackageResolverTests.swift",
-      "bytes": 26312,
-      "sha256": "3981f6d7dcf224fc0a2fcd04b73d79702289fded38453164e0a869a34e556246",
+      "bytes": 29471,
+      "sha256": "1aaba6a20bc261aec108d402e1f2bc12d41ef613cce662c9de1b22ca3fb9a4c2",
       "mode": "100644"
     },
     {
@@ -40024,8 +40024,8 @@
     },
     {
       "path": "Tools/build_tex_package_bundle.py",
-      "bytes": 34171,
-      "sha256": "04d3c7923db6f2d7fb2e1346e89754d79de371782b0c84f926ec9df173e27a7b",
+      "bytes": 39234,
+      "sha256": "579039a619f69b792cdd0a5fd0f063f7fcd1550f0877c81238250844181bd77b",
       "mode": "100644"
     },
     {
@@ -40486,8 +40486,8 @@
     },
     {
       "path": "Tools/test_tex_package_bundle.py",
-      "bytes": 64219,
-      "sha256": "784622f7b54d5f019192e21aca0cd36184bca8bcd28df3e1f1600ccca13790a9",
+      "bytes": 73534,
+      "sha256": "0b15cd6eb9a1406898ab638103983cbaca5f05fe672725b8d594df4f33ee60d9",
       "mode": "100644"
     },
     {
@@ -40504,8 +40504,8 @@
     },
     {
       "path": "Tools/tex-package-bundle.md",
-      "bytes": 25000,
-      "sha256": "a4ece4328c311f137b690d6311c8a553037f3a683a41a3644c3f606592f6dc81",
+      "bytes": 27667,
+      "sha256": "c8b22c6881bc260304ef232a84c591a1c092cf2ab75521006a6d2847dd772fff",
       "mode": "100644"
     },
     {
@@ -40518,6 +40518,12 @@
       "path": "Tools/texlive-2024.json",
       "bytes": 1817,
       "sha256": "9c79503920ee49ddfa41a824a655cb4913384e2b5658b4d836a2c82e86afbcb3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/texlive-academic-2024.json",
+      "bytes": 26835,
+      "sha256": "e1a99f57f8f30cfa5cb822d9cacdacf70a8dde10e9531efad2fe3d7d8a29b3f2",
       "mode": "100644"
     },
     {

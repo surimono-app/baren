@@ -427,7 +427,7 @@ class PackageMetadataTests(unittest.TestCase):
             self.assertEqual([(run["texFont"], run["texSlot"]) for run in runs], [("eufm10", 103)])
 
     def test_previous_catalog_digests(self):
-        # Captured before the documents tier, at bc39b058. A saved package
+        # Captured at bc39b058, 1b89d261 and 622f4a4b. A saved package
         # selection must see the same releases, dependency versions and file hashes.
         previous = (
             ("texlive", 5, "cf20b2369abf39c9966a816de78f9da23c20d5152c7113523d7378f49c38b48f"),
@@ -435,6 +435,8 @@ class PackageMetadataTests(unittest.TestCase):
             ("essentials", 26, "311e1866759bd65def354566f5416cfa9a4ed4d7aecbf7a1d4b143f634fa87b7"),
             ("publications", 60, "e652b3d6b9023d9398580211dd03ba0ccf833f8fdc0f74f8e28096a89ef8221b"),
             ("bibliography", 65, "857bba220b22bf1a454e84aa8debc724ccc2da78b66d68a25d1a90c96f0fb496"),
+            ("documents", 80, "54388a59be34edd42b93f1e8f32e04dcc104e2c1546827d55d51adc3898604ed"),
+            ("extra_classes", 83, "4e82475bf3e89361938e9dddf3e657c8eb99ddbc908c9cf2f9da9307cbef4247"),
         )
         flags = dict(texlive=False, graphics=False)
         files, pins = bundle.plan(**flags)
@@ -496,6 +498,144 @@ class PackageMetadataTests(unittest.TestCase):
                 with patch.object(bundle, "DOCUMENT_PINS", index), self.assertRaisesRegex(ValueError, reason):
                     bundle.plan(texlive=True, graphics=True, essentials=True, publications=True,
                                 bibliography=True, documents=True)
+
+    def test_academic_inventory_preserves_all_existing_releases(self):
+        flags = dict(texlive=True, graphics=True, essentials=True, publications=True, bibliography=True, documents=True)
+        with self.assertRaisesRegex(ValueError, "extra-classes"):
+            bundle.plan(**flags, academic=True)
+        flags["extra_classes"] = True
+        original, old = bundle.plan(**flags)
+        extended, pins = bundle.plan(**flags, academic=True)
+        self.assertEqual((original, old), bundle.plan(**flags))
+        self.assertEqual((len(old), len(pins)), (83, 123))
+        self.assertEqual({k: pins[k] for k in old}, old)
+        catalog = extended[Path("catalog.json")]
+        paths = bundle.inputs(catalog)
+        self.assertEqual(len(paths), 176)
+        self.assertIn(Path("texmf/tex/latex/l3packages/xparse/xparse.sty"), paths)
+        self.assertIn(Path("texmf/tex/latex/base/shortvrb.sty"), paths)
+        self.assertIn(Path("texmf/tex/generic/gettitlestring/gettitlestring.sty"), paths)
+        self.assertNotIn(Path("texmf/tex/latex/hyperref/hyperref.sty"), paths)
+        now = {r["id"]["package"]: r for r in json.loads(catalog)["releases"]}
+        self.assertEqual(len(now), 47)
+        for release in json.loads(original[Path("catalog.json")])["releases"]:
+            self.assertEqual(now[release["id"]["package"]], release)
+        self.assertEqual(now["etoolbox"]["id"]["version"], "2.5l")
+        self.assertEqual(now["etoolbox"]["id"]["location"], "texlive-2024-r73895")
+        self.assertEqual(now["latex-base"]["id"]["version"], "2024-r73643")
+        self.assertNotIn("hyperref", {d["package"] for d in now["memoir"]["dependencies"]})
+        for name, deps in (("llncs", ["latex-classes", "oberdiek", "tools"]),
+                           ("xpatch", ["etoolbox", "l3packages"]),
+                           ("hyperref", ["gettitlestring", "refcount"])):
+            self.assertEqual(now[name]["dependencies"],
+                             [{"package": p, "version": now[p]["id"]["version"]} for p in deps])
+
+    def test_academic_inventory_rejects_drift(self):
+        def release(s, name):
+            return next(r for r in s["releases"] if r["id"]["package"] == name)
+
+        flags = dict(texlive=True, graphics=True, essentials=True, publications=True, bibliography=True,
+                     documents=True, extra_classes=True, academic=True)
+        changes = (
+            ("archive list", lambda s: s["archives"].pop("l3kernel.source.tar.xz")),
+            ("revisions", lambda s: s["archives"]["llncs.doc.tar.xz"].update(revision=0)),
+            ("notices", lambda s: s["notices"].pop("doc/latex/llncs/README.md")),
+            ("release or dependency", lambda s: release(s, "xpatch")["dependencies"].clear()),
+            ("release or dependency", lambda s: release(s, "etoolbox")["id"].update(version="2.5")),
+            ("release or dependency", lambda s: release(s, "latex-base")["id"].update(version="2024-r1")),
+            ("files", lambda s: release(s, "hyperref")["files"][0].update(path="hyperref.sty")),
+        )
+        for reason, edit in changes:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as temp:
+                data = json.loads(bundle.ACADEMIC_PINS.read_bytes())
+                edit(data)
+                index = Path(temp) / bundle.ACADEMIC_PINS.name
+                index.write_text(json.dumps(data))
+                with patch.object(bundle, "ACADEMIC_PINS", index), self.assertRaisesRegex(ValueError, reason):
+                    bundle.plan(**flags)
+
+    def test_academic_sources_and_integrity(self):
+        directory = os.environ.get("BAREN_TEXLIVE_ACADEMIC_ARCHIVES")
+        if not directory:
+            self.skipTest("Set BAREN_TEXLIVE_ACADEMIC_ARCHIVES to check all 123 archives")
+        flags = dict(graphics=True, essentials=True, publications=True, bibliography=True,
+                     documents=True, extra_classes=True, academic=True)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "academic"
+            with patch.object(bundle.subprocess, "run") as run:
+                catalog = bundle.build(root, archives=Path(directory), **flags)
+                self.assertEqual(catalog, bundle.verify(root, texlive=True, **flags))
+                run.assert_not_called()
+            assets = root / bundle.ARCHIVE_FOLDER
+            for name, entry in json.loads(bundle.ACADEMIC_PINS.read_bytes())["archives"].items():
+                self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            self.assertIn(b"CC BY", (assets / "doc/latex/llncs/README.md").read_bytes())
+            for path in (root / "texmf/tex/latex/l3packages/xparse/xparse.sty",
+                         root / "texmf/tex/latex/elsarticle/elsarticle.cls",
+                         root / "texmf/tex/latex/base/t1cmr.fd", assets / "doc/latex/llncs/README.md",
+                         assets / "oberdiek.source.tar.xz"):
+                data = path.read_bytes()
+                path.write_bytes(data[:-1])
+                with self.subTest(name=path.name), self.assertRaises(ValueError):
+                    bundle.verify(root, texlive=True, **flags)
+                path.write_bytes(data)
+
+    def test_academic_documents_when_cli_and_archives_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_ACADEMIC_ARCHIVES")
+        cli = os.environ.get("BAREN_BUNDLE_CLI")
+        if not directory or not cli:
+            self.skipTest("Set BAREN_TEXLIVE_ACADEMIC_ARCHIVES and BAREN_BUNDLE_CLI to typeset academic documents")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "academic"
+            catalog = bundle.build(root, archives=Path(directory), graphics=True, essentials=True,
+                                   publications=True, bibliography=True, documents=True,
+                                   extra_classes=True, academic=True)
+            releases = {r["id"]["package"]: r for r in json.loads(catalog)["releases"]}
+
+            def planned_inputs(*roots):
+                pending, seen, paths = list(roots), set(), set()
+                while pending:
+                    name = pending.pop()
+                    if name not in seen:
+                        seen.add(name)
+                        paths.update(f["path"] for f in releases[name]["files"])
+                        pending.extend(d["package"] for d in releases[name].get("dependencies", []))
+                return paths
+
+            title = r"\title{Blue Ocean}\author{Ada Moon}"
+            abstract = r"\begin{abstract}Calm Water\end{abstract}"
+            documents = (
+                ("llncs", "", {"aliascnt.sty", "remreset.sty", "multicol.sty"},
+                 title + r"\institute{Wave Lab}\maketitle" + abstract,
+                 "BlueOceanAdaMoonWaveLabAbstract.CalmWater1ProofPaper"),
+                ("memoir", "", {"mem10.clo", "shortvrb.sty", "nameref.sty"},
+                 abstract, "AbstractCalmWater0.1ProofPaper"),
+                ("elsarticle", "", {"article.cls", "natbib.sty", "etoolbox.sty"},
+                 r"\begin{frontmatter}" + title + abstract + r"\end{frontmatter}",
+                 "BlueOceanAdaMoonAbstractCalmWater1.ProofPaper"),
+                ("elsarticle", "[3p]", {"geometry.sty", "iftex.sty", "natbib.sty"},
+                 r"\begin{frontmatter}" + title + abstract + r"\end{frontmatter}",
+                 "BlueOceanAdaMoonAbstractCalmWater1.ProofPaper"),
+            )
+            for cls, option, deps, front, expected in documents:
+                with self.subTest(document=cls, option=option):
+                    source = (rf"\documentclass{option}{{{cls}}}\begin{{document}}" + front
+                              + r"\section{Proof}Paper\end{document}" + "\n")
+                    (Path(temp) / "main.tex").write_text(source, encoding="utf-8")
+                    output = Path(temp) / ("out-" + cls + option)
+                    result = subprocess.run(
+                        [Path(cli).resolve(strict=True), "build", "main.tex", "--latex-engine", "pdflatex",
+                         "--texmf", str(root / "texmf"), "--font-profile", "computer-modern",
+                         "--emit", "json", "-o", str(output)], cwd=temp, capture_output=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    doc = json.loads((output / "pages.json").read_bytes())
+                    self.assertTrue((deps | {cls + ".cls"}).issubset(doc["inputs"]), doc["inputs"])
+                    # memoir resolves nameref from the selected hyperref release on demand.
+                    # Geometry is an option of elsarticle, not required by the default layout.
+                    extra = ["hyperref"] if cls == "memoir" else ["geometry"] if option == "[3p]" else []
+                    observed = set(doc["inputs"]) - {"main.tex", "main.aux"}
+                    self.assertEqual(observed - planned_inputs(cls, *extra), set())
+                    self.assertIn(expected, "".join(r["text"] for p in doc["pages"] for r in p["runs"]))
 
     def test_additional_classes_keep_the_earlier_releases(self):
         flags = dict(texlive=True, graphics=True, essentials=True, publications=True, bibliography=True)
