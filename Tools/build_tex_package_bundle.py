@@ -211,6 +211,34 @@ ACADEMIC_TDS = {
 }
 
 
+# The full original stays in Notices. Only text packages and the OT1,
+# T1 and TS1 definitions for these three families enter the search path.
+PSNFSS_PINS = TOOLS / "texlive-psnfss-2024.json"
+PSNFSS_ORIGINAL = Path("Notices/PSNFSS-Times/psnfss-original.zip")
+PSNFSS_SHA256 = "c289f1e38254201e4d16a2782814cb4d41c5ce8beed5cd193164493c72adbe71"
+PSNFSS_RUNTIME = ("psnfss.tar.xz", "psnfss.doc.tar.xz")
+PSNFSS_NOTICES = ("doc/latex/psnfss/README", "doc/latex/psnfss/manifest.txt")
+PSNFSS = {
+    "psnfss": (
+        "courier.sty helvet.sty ot1pcr.fd ot1phv.fd ot1ptm.fd t1pcr.fd t1phv.fd t1ptm.fd times.sty "
+        "ts1pcr.fd ts1phv.fd ts1ptm.fd", ""),
+}
+# Other members still belong to this release when a project supplies them.
+PSNFSS_PROJECT_MEMBERS = (
+    "8rbch.fd 8rpag.fd 8rpbk.fd 8rpcr.fd 8rphv.fd 8rpnc.fd 8rppl.fd 8rptm.fd 8rput.fd 8rpzc.fd "
+    "avant.sty bookman.sty chancery.sty charter.sty mathpazo.sty mathpple.sty mathptm.sty "
+    "mathptmx.sty newcent.sty omlbch.fd omlpag.fd omlpbk.fd omlpcr.fd omlphv.fd omlpnc.fd omlppl.fd "
+    "omlptm.fd omlptmcm.fd omlput.fd omlpzc.fd omlzplm.fd omlzpple.fd omlztmcm.fd omsbch.fd "
+    "omspag.fd omspbk.fd omspcr.fd omsphv.fd omspnc.fd omsppl.fd omsptm.fd omsput.fd omspzc.fd "
+    "omspzccm.fd omszplm.fd omszpple.fd omsztmcm.fd omxpsycm.fd omxzplm.fd omxzpple.fd omxztmcm.fd "
+    "ot1bch.fd ot1pag.fd ot1pbk.fd ot1pnc.fd ot1ppl.fd ot1pplj.fd ot1pplx.fd ot1ptmcm.fd ot1put.fd "
+    "ot1pzc.fd ot1zplm.fd ot1zpple.fd ot1ztmcm.fd palatino.sty pifont.sty t1bch.fd t1pag.fd "
+    "t1pbk.fd t1pnc.fd t1ppl.fd t1pplj.fd t1pplx.fd t1put.fd t1pzc.fd ts1bch.fd ts1pag.fd ts1pbk.fd "
+    "ts1pnc.fd ts1ppl.fd ts1pplj.fd ts1pplx.fd ts1put.fd ts1pzc.fd ufplm.fd ufplmbb.fd upsy.fd "
+    "upzd.fd utopia.sty"
+).split()
+
+
 def texlive_pins() -> tuple[bytes, dict[str, tuple[str, int]]]:
     """Only the inventory shipped with this checkout can authorize inputs."""
     inventory = PINS.read_bytes()
@@ -360,8 +388,10 @@ def validate_bibliography(extra: dict, catalog: dict) -> None:
 def plan(*, texlive: bool, graphics: bool, essentials: bool = False,
          publications: bool = False, bibliography: bool = False,
          documents: bool = False, extra_classes: bool = False,
-         academic: bool = False) -> tuple[dict[Path, bytes], dict[str, tuple[str, int]]]:
+         academic: bool = False, psnfss: bool = False) -> tuple[dict[Path, bytes], dict[str, tuple[str, int]]]:
     """Select a complete local inventory. The existing two releases keep their identities."""
+    if psnfss and not graphics:
+        raise ValueError("PSNFSS inputs require --with-graphics for keyval")
     if academic and not extra_classes:
         raise ValueError("Academic inputs require --with-extra-classes")
     if extra_classes and not documents:
@@ -395,6 +425,9 @@ def plan(*, texlive: bool, graphics: bool, essentials: bool = False,
             sources += (EXTRA_CLASS_PINS,)
         if academic:
             sources += (ACADEMIC_PINS,)
+        if psnfss:
+            sources += (PSNFSS_PINS,)
+            files[PSNFSS_ORIGINAL] = checked_file(TOOLS.parent / PSNFSS_ORIGINAL, PSNFSS_SHA256, 2 << 20)
         for source in sources:
             supplement = source.read_bytes()
             extra = json.loads(supplement)
@@ -431,6 +464,12 @@ def plan(*, texlive: bool, graphics: bool, essentials: bool = False,
                     elif "projectMembers" in release:
                         raise ValueError("Unexpected academic project members")
                 catalog["formatVersion"] = 2
+            elif source == PSNFSS_PINS:
+                extend_releases(extra, catalog, label="PSNFSS", packages=PSNFSS,
+                                required=PSNFSS_RUNTIME + ("psnfss.source.tar.xz",), notices=PSNFSS_NOTICES)
+                if extra["releases"][0].get("projectMembers") != PSNFSS_PROJECT_MEMBERS:
+                    raise ValueError("Unexpected PSNFSS project members")
+                catalog["formatVersion"] = 2
             for name, entry in extra["archives"].items():
                 if name in pins:
                     raise ValueError(f"Duplicate TeX Live archive {name}")
@@ -452,7 +491,7 @@ def inputs(catalog: bytes) -> dict[Path, tuple[Path, str]]:
             source = "base" if owner == "bibtex" else owner
         elif owner in ACADEMIC:
             source = ACADEMIC_TDS.get(owner, "latex/" + owner)
-        elif owner in DOCUMENT_PACKAGES or owner in EXTRA_CLASSES:
+        elif owner in DOCUMENT_PACKAGES or owner in EXTRA_CLASSES or owner in PSNFSS:
             source = owner
         elif owner == "ifthen":
             source = "base"
@@ -471,6 +510,8 @@ def inputs(catalog: bytes) -> dict[Path, tuple[Path, str]]:
                 allowed = name in EXTRA_CLASSES[owner][0].split()
             elif owner in ACADEMIC:
                 allowed = name in ACADEMIC[owner][0].split()
+            elif owner in PSNFSS:
+                allowed = name in PSNFSS[owner][0].split()
             else:
                 allowed = re.fullmatch(pattern, name)
             if not allowed or name in names:
@@ -526,6 +567,11 @@ def members(files: dict[Path, bytes]) -> dict[Path, str]:
         notices = json.loads(academic)["notices"]
         for path in ACADEMIC_NOTICES:
             expected[ARCHIVE_FOLDER / path] = notices[path]
+    psnfss = files.get(ARCHIVE_FOLDER / PSNFSS_PINS.name)
+    if psnfss:
+        notices = json.loads(psnfss)["notices"]
+        for path in PSNFSS_NOTICES:
+            expected[ARCHIVE_FOLDER / path] = notices[path]
     return expected
 
 
@@ -540,11 +586,12 @@ def checked_file(path: Path, digest: str, limit: int) -> bytes:
 
 def verify(directory: Path, *, texlive: bool = False, graphics: bool = False,
            essentials: bool = False, publications: bool = False, bibliography: bool = False,
-           documents: bool = False, extra_classes: bool = False, academic: bool = False) -> bytes:
+           documents: bool = False, extra_classes: bool = False, academic: bool = False,
+           psnfss: bool = False) -> bytes:
     # Never trust a catalog supplied by the bundle being checked.
     meta, pins = plan(texlive=texlive, graphics=graphics,
                        essentials=essentials, publications=publications, bibliography=bibliography,
-                       documents=documents, extra_classes=extra_classes, academic=academic)
+                       documents=documents, extra_classes=extra_classes, academic=academic, psnfss=psnfss)
     expected = {name: (sha256(data).hexdigest(), len(data)) for name, data in meta.items()}
     expected.update({path: (digest, 1 << 20) for path, digest in members(meta).items()})
     expected.update({ARCHIVE_FOLDER / name: spec for name, spec in pins.items()})
@@ -608,6 +655,8 @@ def from_texlive(directory: Path, files: dict[Path, bytes], pins: dict[str, tupl
         selected += EXTRA_CLASS_ARCHIVES
     if ARCHIVE_FOLDER / ACADEMIC_PINS.name in files:
         selected += ACADEMIC_RUNTIME + ACADEMIC_DOCS
+    if ARCHIVE_FOLDER / PSNFSS_PINS.name in files:
+        selected += PSNFSS_RUNTIME
     for name in selected:
         prefix = ARCHIVE_FOLDER if name.endswith(".doc.tar.xz") else Path("texmf")
         with tarfile.open(fileobj=BytesIO(files[ARCHIVE_FOLDER / name]), mode="r:xz") as archive:
@@ -647,14 +696,15 @@ def from_texlive(directory: Path, files: dict[Path, bytes], pins: dict[str, tupl
 
 def build(directory: Path, *, archives: Path | None = None, graphics: bool = False,
            essentials: bool = False, publications: bool = False, bibliography: bool = False,
-           documents: bool = False, extra_classes: bool = False, academic: bool = False) -> bytes:
+           documents: bool = False, extra_classes: bool = False, academic: bool = False,
+           psnfss: bool = False) -> bytes:
     if directory.exists() or directory.is_symlink():
         raise FileExistsError(f"Choose a new directory for the bundle. Already present at {directory}")
     if not directory.parent.is_dir():
         raise NotADirectoryError(f"Choose an existing parent folder for {directory}")
     files, pins = plan(texlive=archives is not None, graphics=graphics,
                        essentials=essentials, publications=publications, bibliography=bibliography,
-                       documents=documents, extra_classes=extra_classes, academic=academic)
+                       documents=documents, extra_classes=extra_classes, academic=academic, psnfss=psnfss)
     if archives is not None:
         from_texlive(archives, files, pins)
     else:
@@ -682,7 +732,7 @@ def build(directory: Path, *, archives: Path | None = None, graphics: bool = Fal
         output.write(catalog)
     return verify(directory, texlive=archives is not None, graphics=graphics,
                        essentials=essentials, publications=publications, bibliography=bibliography,
-                       documents=documents, extra_classes=extra_classes, academic=academic)
+                       documents=documents, extra_classes=extra_classes, academic=academic, psnfss=psnfss)
 
 
 def main() -> None:
@@ -707,6 +757,8 @@ def main() -> None:
                         help="Add the exam and KOMA-Script classes (requires --with-documents)")
     parser.add_argument("--with-academic", action="store_true",
                         help="Add memoir, llncs, elsarticle and related files (requires --with-extra-classes)")
+    parser.add_argument("--with-psnfss", action="store_true",
+                        help="Add Times, Helvetica and Courier text support (requires --with-graphics)")
     parser.add_argument("directory", type=Path, help="Bundle directory in an existing parent folder")
     args = parser.parse_args()
     try:
@@ -714,12 +766,14 @@ def main() -> None:
             catalog = verify(args.directory, texlive=args.check_texlive, graphics=args.with_graphics,
                              essentials=args.with_essentials, publications=args.with_publications,
                              bibliography=args.with_bibliography, documents=args.with_documents,
-                             extra_classes=args.with_extra_classes, academic=args.with_academic)
+                             extra_classes=args.with_extra_classes, academic=args.with_academic,
+                             psnfss=args.with_psnfss)
         else:
             catalog = build(args.directory, archives=args.from_texlive, graphics=args.with_graphics,
                              essentials=args.with_essentials, publications=args.with_publications,
                              bibliography=args.with_bibliography, documents=args.with_documents,
-                             extra_classes=args.with_extra_classes, academic=args.with_academic)
+                             extra_classes=args.with_extra_classes, academic=args.with_academic,
+                             psnfss=args.with_psnfss)
     except KeyError as exc:
         parser.error(f"Unknown package or missing catalog or archive metadata for {exc}")
     except (OSError, ValueError, tarfile.TarError, subprocess.TimeoutExpired) as exc:

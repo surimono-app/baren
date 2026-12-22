@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import build_tex_package_bundle as bundle
 
@@ -648,6 +649,141 @@ class PackageMetadataTests(unittest.TestCase):
                     observed = set(doc["inputs"]) - {"main.tex", "main.aux"}
                     self.assertEqual(observed - planned_inputs(cls, *extra), set())
                     self.assertIn(expected, "".join(r["text"] for p in doc["pages"] for r in p["runs"]))
+
+    def test_psnfss_is_optional_and_preserves_existing_releases(self):
+        with self.assertRaisesRegex(ValueError, "graphics"):
+            bundle.plan(texlive=True, graphics=False, psnfss=True)
+        for options in ({}, dict(essentials=True, publications=True, bibliography=True, documents=True,
+                                 extra_classes=True, academic=True)):
+            flags = dict(texlive=True, graphics=True, **options)
+            before, pins = bundle.plan(**flags)
+            after, enlarged = bundle.plan(**flags, psnfss=True)
+            self.assertEqual((before, pins), bundle.plan(**flags))
+            self.assertEqual({k: enlarged[k] for k in pins}, pins)
+            self.assertEqual(len(enlarged), len(pins) + 3)
+            self.assertEqual(json.loads(after[Path("catalog.json")])["formatVersion"], 2)
+            previous = json.loads(before[Path("catalog.json")])["releases"]
+            current = json.loads(after[Path("catalog.json")])["releases"]
+            self.assertEqual([r for r in current if r["id"]["package"] != "psnfss"], previous)
+            paths = bundle.inputs(after[Path("catalog.json")])
+            self.assertEqual(len(paths), len(bundle.inputs(before[Path("catalog.json")])) + 12)
+            self.assertIn(Path("texmf/tex/latex/psnfss/ot1ptm.fd"), paths)
+            self.assertNotIn(Path("texmf/tex/latex/psnfss/mathptmx.sty"), paths)
+            self.assertNotIn(Path("texmf/tex/latex/psnfss/ot1ppl.fd"), paths)
+
+    def test_psnfss_inventory_rejects_drift(self):
+        def change_owner(data):
+            data["releases"][0]["projectMembers"][0] = "unknown.sty"
+
+        def add_input(data):
+            data["releases"][0]["files"].append({"path": "dummy.sty", "sha256": "1" * 64})
+
+        def mix_sources(data):
+            data["archives"]["psnfss.source.tar.xz"]["revision"] += 1
+
+        for change, error in ((change_owner, "project members"), (add_input, "files"), (mix_sources, "revision")):
+            with self.subTest(change=change.__name__), tempfile.TemporaryDirectory() as temp:
+                data = json.loads(bundle.PSNFSS_PINS.read_bytes())
+                change(data)
+                index = Path(temp) / bundle.PSNFSS_PINS.name
+                index.write_text(json.dumps(data))
+                with patch.object(bundle, "PSNFSS_PINS", index), self.assertRaisesRegex(ValueError, error):
+                    bundle.plan(texlive=True, graphics=True, psnfss=True)
+
+    def test_psnfss_keeps_the_original_and_only_exposes_selected_inputs(self):
+        directory = os.environ.get("BAREN_TEXLIVE_PSNFSS_ARCHIVES")
+        if not directory:
+            self.skipTest("Set BAREN_TEXLIVE_PSNFSS_ARCHIVES to check PSNFSS originals")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "bundle"
+            flags = dict(graphics=True, psnfss=True)
+            with patch.object(bundle.subprocess, "run") as run:
+                catalog = bundle.build(root, archives=Path(directory), **flags)
+                self.assertEqual(catalog, bundle.verify(root, texlive=True, **flags))
+                run.assert_not_called()
+            assets = root / bundle.ARCHIVE_FOLDER
+            for name, entry in json.loads(bundle.PSNFSS_PINS.read_bytes())["archives"].items():
+                self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            release = next(r for r in json.loads(catalog)["releases"] if r["id"]["package"] == "psnfss")
+            with tarfile.open(assets / "psnfss.tar.xz", "r:xz") as archive:
+                members = sorted(Path(m.name).name for m in archive
+                                 if m.isfile() and Path(m.name).parent == Path("tex/latex/psnfss"))
+            active = [item["path"] for item in release["files"]]
+            self.assertEqual(sorted(active + release["projectMembers"]), members)
+            path = root / "texmf/tex/latex/psnfss"
+            self.assertEqual(sorted(p.name for p in path.iterdir()), active)
+            original = root / "Notices/PSNFSS-Times/psnfss-original.zip"
+            with ZipFile(original) as archive:
+                manifest = archive.read("psnfss/manifest.txt").decode("ascii").split("\n\n")[1]
+                for line in manifest.strip().splitlines():
+                    self.assertIn("psnfss/" + line.split()[0], archive.namelist())
+                with ZipFile(BytesIO(archive.read("psnfss/lw35nfss.zip"))) as fonts:
+                    for fd in path.glob("*.fd"):
+                        source = fonts.read("lw35nfss/tex/latex/psnfss/" + fd.name)
+                        self.assertEqual(fd.read_bytes(), source.replace(b"\r\n", b"\n"))
+            for target in (original, path / "ot1ptm.fd", assets / "doc/latex/psnfss/manifest.txt"):
+                saved = target.read_bytes()
+                target.write_bytes(saved[:-1])
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    bundle.verify(root, texlive=True, **flags)
+                target.write_bytes(saved)
+            with self.assertRaisesRegex(ValueError, "Unexpected"):
+                bundle.verify(root, texlive=True, graphics=True)
+
+    def test_psnfss_text_faces(self):
+        directory = os.environ.get("BAREN_TEXLIVE_PSNFSS_ARCHIVES")
+        cli = os.environ.get("BAREN_BUNDLE_CLI")
+        if not directory or not cli:
+            self.skipTest("Set BAREN_TEXLIVE_PSNFSS_ARCHIVES and BAREN_BUNDLE_CLI to test text faces")
+        with tempfile.TemporaryDirectory() as temp:
+            def typeset(root, name, preamble, body):
+                source = (r"\documentclass{article}" + preamble
+                          + r"\usepackage{times,helvet,courier}\begin{document}"
+                          + body + r"\end{document}" + "\n")
+                (Path(temp) / "main.tex").write_text(source, encoding="utf-8")
+                output = Path(temp) / name
+                run = subprocess.run(
+                    [Path(cli).resolve(strict=True), "build", "main.tex", "--latex-engine", "pdflatex",
+                     "--texmf", str(root / "texmf"), "--font-profile", "computer-modern",
+                     "--emit", "json", "-o", str(output)], cwd=temp, capture_output=True, timeout=30)
+                return run, output / "pages.json"
+
+            basic = Path(temp) / "basic"
+            complete = Path(temp) / "complete"
+            bundle.build(basic, archives=Path(directory), graphics=True, psnfss=True)
+            bundle.build(complete, archives=Path(directory), graphics=True, essentials=True, publications=True,
+                         bibliography=True, documents=True, extra_classes=True, academic=True, psnfss=True)
+            sample = r"Orchid \textsf{Tulip} \texttt{Pine} \emph{Elm} \textbf{Fir}."
+            for root, encoding, option, suffix in ((basic, "ot1", "", "7t"), (complete, "ot1", "", "7t"),
+                                                   (complete, "t1", r"\usepackage[T1]{fontenc}", "8t")):
+                result, pages = typeset(root, root.name + "-" + encoding, option, sample)
+                self.assertEqual(result.returncode, 0, result.stderr[-512:])
+                doc = json.loads(pages.read_bytes())
+                self.assertIn("keyval.sty", doc["inputs"])
+                for family in ("ptm", "pcr", "phv"):
+                    self.assertIn(encoding + family + ".fd", doc["inputs"])
+                runs = [r for page in doc["pages"] for r in page["runs"]]
+                expected = (("Orchid", "ptmr"), ("Tulip", "phvr"), ("Pine", "pcrr"),
+                            ("Elm", "ptmri"), ("Fir", "ptmb"), (".", "ptmr"))
+                self.assertEqual([(r["role"], r["text"], r["texFont"]) for r in runs],
+                                 [("body", c, font + suffix) for word, font in expected for c in word]
+                                 + [("footer", "1", "ptmr" + suffix)])
+
+            result, pages = typeset(basic, "symbols", "", r"\texteuro{}\texttt{\textdegree{}}")
+            self.assertEqual(result.returncode, 0, result.stderr[-512:])
+            doc = json.loads(pages.read_bytes())
+            self.assertTrue({"ts1ptm.fd", "ts1pcr.fd"}.issubset(doc["inputs"]))
+            self.assertEqual([(r["text"], r["texFont"], r["texSlot"]) for page in doc["pages"]
+                              for r in page["runs"] if r["role"] == "body"],
+                             [("€", "ptmr8c", 191), ("°", "pcrr8c", 176)])
+            result, pages = typeset(basic, "missing-symbols", "", r"Before \textsf{\texteuro{}} after")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Unavailable PSNFSS TS1 companion: phvr8c", result.stderr)
+            self.assertFalse(pages.exists())
+            result, pages = typeset(basic, "scaled", r"\usepackage[scaled=0.5]{helvet}", r"A\textsf{A}")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Fixed-size NFSS text is unsupported", result.stderr)
+            self.assertFalse(pages.exists())
 
     def test_additional_classes_keep_the_earlier_releases(self):
         flags = dict(texlive=True, graphics=True, essentials=True, publications=True, bibliography=True)

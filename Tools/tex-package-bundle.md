@@ -405,6 +405,56 @@ README. The local builder copies the class unchanged and preserves that
 notice, the upstream archive and the accompanying documentation. Review
 the full notices and contents of any product that will ship these files.
 
+## Times, Helvetica and Courier text definitions
+
+Add `--with-psnfss` to a TeX Live build with `--with-graphics`. The
+[PSNFSS inventory](texlive-psnfss-2024.json) requires the runtime, source
+and documentation archives for revision 54694. The option works with the
+graphics selection alone and with the larger selections above.
+
+```sh
+python3 -B Tools/build_tex_package_bundle.py --from-texlive ./archives \
+  --with-graphics --with-psnfss ./text-faces
+python3 -B Tools/build_tex_package_bundle.py --check-texlive \
+  --with-graphics --with-psnfss ./text-faces
+```
+
+The search path gains `times.sty`, `helvet.sty`, `courier.sty` and the
+OT1, T1 and TS1 definitions of the `ptm`, `phv` and `pcr` families.
+With all the options above this makes 188 inputs from 48 catalog
+entries and 126 TeX Live archives. The bundle preserves the existing
+release identities. The 89 other TeX filenames from the same directory
+appear only as `projectMembers` in catalog version 2. The resolver checks
+them when a project supplies files. For example, a project copy of
+`mathptmx.sty` must not silently pick up a different release's
+`ot1ptm.fd`. These 89 names do not supply files or request downloads.
+
+`helvet.sty` loads `keyval.sty` from graphics on demand. A document using
+just the Times definitions can use its own graphics files. For T1 via
+`fontenc`, include the academic selection or supply the matching LaTeX
+base files. The definitions describe TeX font choices. Baren still needs
+the appropriate metrics and glyphs to render a requested shape. This
+option does not install fonts or enable all PostScript or math fonts.
+Times and Courier support selected TS1 symbols. A Helvetica TS1
+request such as `\textsf{\texteuro{}}` reports an unavailable companion
+font because Baren lacks the `phvr8c` metrics. The `scaled` option of
+`helvet` can also stop with a fixed-size NFSS diagnostic.
+
+Keep the [original PSNFSS 9.3 distribution](../Notices/PSNFSS-Times/Original-PSNFSS.md)
+with these files. The builder checks the complete, unmodified archive in
+`Notices/PSNFSS-Times/psnfss-original.zip` and carries it into the bundle.
+It contains both original font definition archives, the source, manifest
+and notices. The three styles retain the upstream definitions from
+`psfonts.dtx`. The nine font definition files retain the TeX Live bytes
+and match the upstream text after CRLF normalization. The
+[PSNFSS terms](https://ctan.org/pkg/psnfss) apply to the original
+distribution. Check the final product's contents before distributing it.
+
+Set `BAREN_TEXLIVE_PSNFSS_ARCHIVES` to the archive directory for the
+local integrity checks. For the OT1 and T1 document checks, supply the
+archives through the academic selection and set `BAREN_BUNDLE_CLI` to
+a built Baren executable.
+
 ## Use it offline
 
 With the verified directory and a Baren CLI, try a self-contained document
