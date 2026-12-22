@@ -138,7 +138,8 @@ extension EngineJob {
     // change its definition between selection and physical page output.
     func liveHeadingOverrideID(_ command: String) throws -> Int? {
         // Other drivers retain the compact adapter's shipout-time check.
-        guard supportsLiveRunningProfile, standardOutputRelax("@typeset@protect"),
+        guard supportsLivePageMaterial(override: command),
+              standardOutputRelax("@typeset@protect"),
               liveRunningPageStyleCount < 256 || livePageOverrides.values.contains(command),
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
               state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true,
@@ -218,12 +219,14 @@ extension EngineJob {
         guard -id > 0, -id <= liveRunningPageStyleCount, let measurement,
               groups.indices.contains(outputDepth - 1), groups[outputDepth - 1].kind == .output,
               groups.dropFirst(outputDepth).allSatisfy({ $0.kind == .simple || $0.kind == .semiSimple }),
-              supportsLiveRunningProfile,
               !isPackingRunningPageMaterial, !isPackingRunningHead, !isMeasuringNativeColumn,
               !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
               !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty,
               state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Live running material requires a supported column output scope")
+        }
+        guard supportsLivePageMaterial(override: livePageOverrides[id]) else {
+            throw fail("The one-page footer or its layout changed before page output")
         }
         let pairedAction = inTwoColumns ? getMeaning(controlToken("@outputpage")) : nil
         if inTwoColumns {

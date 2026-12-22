@@ -471,7 +471,7 @@ extension EngineJob {
     private func hasLiveFooterOverride(_ setup: TeXToken) -> Bool {
         guard !inTwoColumns, !engineProfile.isJapanese, state.classHeadID == nil,
               state.pageStyle == .plain || state.pageStyle == .empty,
-              supportsLiveRunningProfile, isOriginalPrimitive(controlToken("let")),
+              !usesBuiltinDocumentClass, isOriginalPrimitive(controlToken("let")),
               isOriginalPrimitive(controlToken("def")), isOriginalPrimitive(controlToken("hbox")),
               let program = standardOutputMacroSymbols(getMeaning(setup)) else { return false }
         var rest = program[...]
@@ -483,6 +483,9 @@ extension EngineJob {
         }
         guard rest.starts(with: [.control("def"), .control("@oddfoot"), .character("{", 1)]) else { return false }
         rest = rest.dropFirst(3)
+        // Keep the bundled profile's ordinary folio renderer. A one-off
+        // raisebox needs the live dimensions and the contents of the box.
+        if fontProfile == .bundled && rest.first != .control("raisebox") { return false }
         // A raised box can also supply the entire field. Only select the
         // live path here. Its shift, optional dimensions and contents must
         // be evaluated at shipout, after any further style changes.
@@ -504,6 +507,14 @@ extension EngineJob {
             }
         }
         return false
+    }
+
+    // A class can redefine the pending style, or change the column
+    // arrangement, between selection and shipout. Check both times.
+    func supportsLivePageMaterial(override command: String?) -> Bool {
+        if supportsLiveRunningProfile { return true }
+        guard let command, state.customOutputAt == nil else { return false }
+        return hasLiveFooterOverride(controlToken(command))
     }
 
     func selectPageStyle(once: Bool) throws {

@@ -1330,6 +1330,51 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0 == "AFTER-PAGE" }.count, 4)
     }
 
+    func testBundledRaisedFooterRunsOnlyOnThePageThatUsesIt() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \def\ps@leaf{\def\@oddfoot{\raisebox{-2pt}[0pt]{Stamp\thepage}\hss}}
+        \begin{document}\thispagestyle{leaf}A\end{document}
+        """#
+        func bundled(_ text: String) throws -> PageDocument {
+            try Baren.compile(entry: "main.tex", files: ["main.tex": text, "probe.cls": initial])
+        }
+        let twoPages = source.replacingOccurrences(of: #"A\end{document}"#, with: #"A\newpage B\end{document}"#)
+            .replacingOccurrences(of: "Stamp", with: #"\typeout{STAMP:\thepage}Stamp"#)
+        let lowered = try bundled(twoPages)
+        let control = try bundled(twoPages.replacingOccurrences(of: "-2pt", with: "0pt"))
+        XCTAssertEqual(fieldText(lowered, "footer"), ["Stamp1", "2"])
+        XCTAssertEqual(lowered.messages.filter { $0.hasPrefix("STAMP:") }, ["STAMP:1"])
+        let first = try XCTUnwrap(lowered.pages.first?.runs.first { $0.role == "footer" })
+        let baseline = try XCTUnwrap(control.pages.first?.runs.first { $0.role == "footer" })
+        XCTAssertEqual(first.xSP, baseline.xSP)
+        XCTAssertEqual(first.ySP - baseline.ySP, 2 * 65_536)
+        let late = source.replacingOccurrences(of: #"A\end{document}"#,
+            with: #"\def\ps@leaf{\def\@oddfoot{\raisebox{4pt}{Next\thepage}}}A\end{document}"#)
+        let raised = try bundled(late)
+        XCTAssertEqual(fieldText(raised, "footer"), ["Next1"])
+        let updated = try XCTUnwrap(raised.pages.first?.runs.first { $0.role == "footer" })
+        XCTAssertEqual(updated.ySP - baseline.ySP, -4 * 65_536)
+        let replaced = late.replacingOccurrences(of: #"\raisebox{4pt}{Next\thepage}"#, with: "Other")
+        XCTAssertThrowsError(try bundled(replaced)) { error in
+            XCTAssertTrue(String(describing: error).contains("one-page footer or its layout changed"), "\(error)")
+        }
+        let missing = source.replacingOccurrences(of: "Stamp", with: #"\missingfield"#)
+        XCTAssertThrowsError(try bundled(missing)) { error in
+            XCTAssertTrue(String(describing: error).contains(#"\missingfield"#), "\(error)")
+        }
+        XCTAssertEqual(fieldText(try compile(source), "footer"), ["Stamp1"])
+        let changed = source.replacingOccurrences(of: #"\thispagestyle{leaf}"#,
+                                                 with: #"\thispagestyle{leaf}\thispagestyle{empty}"#)
+        XCTAssertEqual(fieldText(try bundled(changed.replacingOccurrences(of: "Stamp", with: #"\missingfield"#)),
+                                 "footer"), [""])
+        let unknown = source.replacingOccurrences(of: #"\raisebox{-2pt}[0pt]{Stamp\thepage}\hss"#, with: "Other")
+        XCTAssertThrowsError(try bundled(unknown)) { error in
+            XCTAssertTrue(String(describing: error).contains("Unsupported page style head or footer template"))
+            XCTAssertNil((error as? BarenError)?.requirement)
+        }
+    }
+
     func testRaisedFooterInTheStandardLetterClass() throws {
         let base = try ReferenceTeX.current.distribution().appendingPathComponent("tex/latex/base")
         let letter = try String(contentsOf: base.appendingPathComponent("letter.cls"), encoding: .utf8)
@@ -1341,9 +1386,10 @@ final class RunningPageMaterialTests: XCTestCase {
         \opening{Dear Bob,}Test.\closing{Regards,}
         \end{letter}\end{document}
         """#
-        let doc = try Baren.compileProject(entry: "main.tex", files: [
-            "main.tex": source, "letter.cls": letter, "size11.clo": size
-        ], fontProfile: .computerModern).document
+        let files = ["main.tex": source, "letter.cls": letter, "size11.clo": size]
+        let bundled = try Baren.compile(entry: "main.tex", files: files)
+        XCTAssertEqual(fieldText(bundled, "footer").map { $0.filter { !$0.isWhitespace } }, ["EastgateOffice16"])
+        let doc = try Baren.compileProject(entry: "main.tex", files: files, fontProfile: .computerModern).document
         XCTAssertEqual(fieldText(doc, "footer").map { $0.filter { !$0.isWhitespace } }, ["EastgateOffice16"])
     }
 

@@ -115,6 +115,9 @@ bytes are identical. Never silently change a lock.
 The catalog describes available files. Feature coverage still depends on
 the compiler. A one-page style can now use a raised or lowered footer box,
 including the standard `letter` class with `\location` and `\telephone`.
+Both the bundled and Computer Modern profiles evaluate this field at
+page output. Each retains its own font metrics. Use `computer-modern`
+for coordinate comparisons with the stock TeX fonts.
 In the outer inline formula of a horizontal box, box leaders
 (`\leaders`, `\cleaders`, `\xleaders`) share the box's glue adjustment.
 This covers the repeated shafts in `amscd` arrows. Leaders directly in
