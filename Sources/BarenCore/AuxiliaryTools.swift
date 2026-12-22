@@ -53,7 +53,9 @@ extension EngineJob {
         func publish(_ contents: String, tool: AuxiliaryToolStep.Tool, inputs: [String], ext: String, reused: Bool) throws {
             let name = listFilename(ext)
             guard io.files[name] == nil else { throw BarenError("Generated output conflicts with a TeX output: " + name) }
-            let old = try virtualInput(name)?.text
+            // For an automatic bibliography the load already established
+            // absence. Re-probing the bare name here would widen a ./ read.
+            let old = try tool == .bibtex && !bibtex ? io.inherited[name] : virtualInput(name)?.text
             try appendOutput(contents, to: name)
             state.outputs[name] = contents
             state.published.insert(name)
@@ -64,27 +66,40 @@ extension EngineJob {
         // A child aux can change a reference without changing the text of the
         // generated bibliography. Include any job-written tool input in the
         // convergence state, preserving absent versus present-but-empty files.
-        func trackInput(_ name: String) throws {
+        func trackInput(_ name: String, query: String) throws {
             guard initial[name] == nil, written[name] == nil,
                   io.files[name] != nil || io.inherited[name] != nil else { return }
-            let prior = try io.inherited[name] ?? project.readIfPresent(name)?.text
+            let prior = try io.inherited[name] ?? project.readIfPresent(query)?.text
             initial[name] = prior
             written[name] = io.files[name] ?? prior
         }
         if refs.writeEnabled {
             let idx = listFilename("idx")
             if let indexStyle, let entries = io.files[idx] {
-                try trackInput(idx)
+                try trackInput(idx, query: idx)
                 let unchanged = state.indexInput?.utf8.elementsEqual(entries.utf8) == true
                 let reuse = unchanged ? state.outputs[listFilename("ind")] : nil
                 let index = try reuse ?? BackOfBookIndex.generate(entries, with: indexStyle)
                 try publish(index, tool: .makeindex, inputs: [idx], ext: "ind", reused: reuse != nil)
                 state.indexInput = entries
             }
-            if bibtex, let aux = io.files[io.auxPath],
+            // A generated file becomes an inherited input on the next pass.
+            // Keep checking its inputs until convergence, even once TeX can
+            // read it. Never start from a supplied or TeX-written .bbl.
+            let bbl = listFilename("bbl")
+            let requested = project.generatesMissingBibliography &&
+                (state.outputs[bbl] != nil || io.needsBibliography(bbl))
+            if bibtex || requested, let aux = io.files[io.auxPath],
                let (bibliography, reused) = try state.bibliography.evaluate(aux, input: { try virtualInput($0)?.text }) {
-                for name in state.bibliography.sources.keys { try trackInput(name) }
-                try publish(bibliography.bibliography, tool: .bibtex, inputs: [io.auxPath] + state.bibliography.sources.keys.sorted(),
+                // Cache keys retain lookup instructions such as ./, whereas
+                // the public step lists the resolved relative filenames.
+                var inputs = Set<String>()
+                for query in state.bibliography.sources.keys {
+                    let name = try ProjectInputs.relativePath(query)
+                    try trackInput(name, query: query)
+                    inputs.insert(name)
+                }
+                try publish(bibliography.bibliography, tool: .bibtex, inputs: [io.auxPath] + inputs.sorted(),
                             ext: "bbl", reused: reused)
                 warnings = (bibliography.messages + bibliography.warnings).map { "BibTeX: " + $0 }
             }

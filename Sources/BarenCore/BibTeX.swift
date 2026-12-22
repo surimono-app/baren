@@ -18,6 +18,11 @@ public enum BarenBibTeX {
     static func generate(auxiliary: String, input: (String) throws -> String?) throws -> Output? {
         var citations: [String] = [], data: [String] = [], style: String?
         var visited: Set<String> = [], total = 0
+        // Retain the project-only instruction both for the initial lookup
+        // and for validation of cached inputs on subsequent passes.
+        func read(_ name: String, path: String) throws -> String? {
+            try input(name.hasPrefix("./") ? "./" + path : path)
+        }
         func readAux(_ source: String, depth: Int) throws {
             total += source.utf8.count
             guard total <= ProjectInputs.jobLimit, depth <= 16 else { throw BarenError("BibTeX auxiliary input exceeds the job limit") }
@@ -42,7 +47,7 @@ public enum BarenBibTeX {
                     style = names[0]
                 default:
                     let path = try ProjectInputs.relativePath(String(body))
-                    guard visited.insert(path).inserted, let nested = try input(path) else { throw BarenError("Repeated or missing BibTeX auxiliary input: " + path) }
+                    guard visited.insert(path).inserted, let nested = try read(String(body), path: path) else { throw BarenError("Repeated or missing BibTeX auxiliary input: " + path) }
                     try readAux(nested, depth: depth + 1)
                 }
             }
@@ -51,7 +56,7 @@ public enum BarenBibTeX {
         if data.isEmpty { return nil }
         guard let style, !style.isEmpty else { throw BarenError("Missing BibTeX style") }
         let file = try ProjectInputs.relativePath(style + ".bst")
-        guard let source = try input(file) else { throw BarenError("Cannot read bibliography style: " + file) }
+        guard let source = try read(style, path: file) else { throw BarenError("Cannot read bibliography style: " + file) }
         var parser = try BibStyleParser(source: source, filename: file)
         guard citations.count <= 32_768, data.count <= 256 else { throw BarenError("BibTeX citation or file count limit exceeded") }
         let commands = try parser.parse()
@@ -64,7 +69,7 @@ public enum BarenBibTeX {
                 var database = BibDatabase(macros: machine.macros)
                 for name in data {
                     let path = try ProjectInputs.relativePath(name + ".bib")
-                    guard let contents = try input(path) else { throw BarenError("Cannot read bibliography database: " + path) }
+                    guard let contents = try read(name, path: path) else { throw BarenError("Cannot read bibliography database: " + path) }
                     total += contents.utf8.count
                     guard total <= ProjectInputs.jobLimit else { throw BarenError("BibTeX inputs exceed the job limit") }
                     try database.read(contents, filename: path)
