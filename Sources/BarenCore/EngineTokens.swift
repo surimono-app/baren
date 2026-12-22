@@ -234,6 +234,8 @@ enum TypesettingRequirement: Sendable, Equatable {
     // A valid name was looked up and no candidate was present. Only the host
     // knows whether its project is available to search.
     case missingImageInput
+    // The EPS reader stopped on the first byte of a PNG container.
+    case pngInEPSReader
     // A real, supported physical selector or declared NFSS encoding
     // requires stock metrics. Do not infer this from the diagnostic text.
     case stockTextFont

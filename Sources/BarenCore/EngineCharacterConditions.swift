@@ -106,7 +106,7 @@ extension EngineJob {
         return pageProbe?.currentSpaceFactor != nil
     }
 
-    func evaluateCondition(_ name: String, type: Int, depth: Int?) throws {
+    func evaluateCondition(_ name: String, type: Int, depth: Int?, from file: String? = nil) throws {
         let level = try beginCondition(type: type)
         if name == "ifcase" {
             let index = try integer(deferBranchAt: level + 1)
@@ -168,7 +168,7 @@ extension EngineJob {
             let token = try singleInputToken(take("primitive identity"))
             truth = isOriginalPrimitive(token)
         case "ifeof":
-            project.recordInputStream()
+            project.recordInputStream(type < 0 ? .other : .eof, from: file ?? "")
             let stream = try integer(deferBranchAt: conditions.count)
             if stream == 18 { truth = true } // Baren has no shell escape stream.
             else {

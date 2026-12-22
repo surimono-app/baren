@@ -497,6 +497,52 @@ final class HostInputsTests: XCTestCase {
         }
     }
 
+    func testFirstReadBelongsToOneDistributionProbeOnly() throws {
+        let png = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))
+        let graphics = #"""
+        \ProvidesPackage{graphics}
+        \def\Gread@eps@aux#1{\ifeof1\else\read1 to\@tempa\fi}
+        \def\openfigure{\openin1=figure.png }
+        \def\probe{\openfigure\Gread@eps@aux{figure.png}}
+        \def\negated{\openfigure\unless\ifeof1\read1 to\@tempa\fi}
+        \def\check{\openfigure\ifeof1\fi}
+        """#
+        for (command, distribution, isolated) in [
+            (#"\probe"#, true, true),
+            (#"\probe"#, false, false),
+            (#"\openin2=figure.png \closein2 \probe"#, true, false),
+            (#"\ifeof1 Empty\fi \probe"#, true, false),
+            (#"\unless\ifeof1 Open\fi \probe"#, true, false),
+            (#"\iffalse\ifeof1 Empty\fi\fi \probe"#, true, true),
+            (#"\negated"#, true, false),
+            (#"\openfigure\ifeof1\else\read1 to\x\fi"#, true, false),
+            (#"\check\read1 to\x"#, true, false)
+        ] {
+            let main = #"""
+            \documentclass{baren}\usepackage{graphics}\begin{document}
+            \#(command)\end{document}
+            """#
+            let host = try HostInputs(entry: "main.tex", source: .text(main),
+                                      dependencyLimit: 2, probeLimit: 16) { path, _ in
+                switch path {
+                case "graphics.sty": return (Data(graphics.utf8), distribution)
+                case "figure.png": return (png, false)
+                default: return nil
+                }
+            }
+            let project = ProjectInputs.recording(.host(host), InputDependencies())
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5)) { error in
+                XCTAssertEqual((error as? EngineDiagnostic)?.point.file, "figure.png", "\(command) \(error)")
+            }
+            XCTAssertTrue(host.usedInputStream)
+            XCTAssertEqual(host.firstProbeData(from: "graphics.sty", path: "figure.png"), isolated ? png : nil, command)
+            XCTAssertNil(host.firstProbeData(from: "other.sty", path: "figure.png"))
+            XCTAssertNil(host.firstProbeData(from: "graphics.sty", path: "main.tex"))
+            XCTAssertNil(host.firstProbeData(from: "graphics.sty", path: "missing.png"))
+        }
+    }
+
     func testHostDistinguishesExecutedInputStreamsFromSkippedTokensAndOrdinaryInputs() throws {
         for (setup, streams) in [
             (#"\openin1=part.tex \read1 to \valueX \closein1 \valueX"#, true),

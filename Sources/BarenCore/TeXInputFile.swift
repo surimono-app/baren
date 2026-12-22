@@ -26,7 +26,18 @@ enum TeXInputFile: Sendable {
     }
 
     static func hasPNGEnvelope(_ data: Data, path: String) -> Bool {
-        path.hasSuffix(".png") && data.count >= 45 &&
+        path.hasSuffix(".png") && hasPNGHeaderAndTrailer(data)
+    }
+
+    // Identify the container at an EPS read regardless of filename casing.
+    // Input accounting still requires the original lowercase .png suffix.
+    var hasPNGHeaderAndTrailer: Bool {
+        if case .bytes(let data) = self { return Self.hasPNGHeaderAndTrailer(data) }
+        return false
+    }
+
+    private static func hasPNGHeaderAndTrailer(_ data: Data) -> Bool {
+        data.count >= 45 &&
             data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]) &&
             data.suffix(12).elementsEqual([0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])
     }

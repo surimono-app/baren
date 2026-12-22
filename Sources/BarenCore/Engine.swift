@@ -2133,7 +2133,7 @@ final class EngineJob {
             return true
         }
         if let type = conditionalCode(name) {
-            try evaluateCondition(name, type: type, depth: depth)
+            try evaluateCondition(name, type: type, depth: depth, from: p.file)
             return true
         }
         // Keep frequently expanded TeX controls out of the much larger
@@ -2497,7 +2497,7 @@ final class EngineJob {
             guard let test = primitiveName(token), test != "ifcase", let type = conditionalCode(test) else {
                 throw fail("Expected a conditional other than ifcase after unless")
             }
-            try evaluateCondition(test, type: -type, depth: depth)
+            try evaluateCondition(test, type: -type, depth: depth, from: p.file)
             return true
         case "arabic", "roman", "Roman", "@arabic", "@roman", "@Roman":
             try expandCounterRepresentation(name,at:p,depth:depth); return true

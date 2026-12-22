@@ -98,6 +98,7 @@ struct LaTeXLoader {
     var loaded: [String: Set<String>] = [:]
     var versions: [String: String] = [:]
     var graphicsBindings: GraphicsDriverBindings?
+    var graphicsReaders: [String: TeXMeaning] = [:]
 }
 
 extension EngineJob {
@@ -626,7 +627,7 @@ extension EngineJob {
                 if let value = getMeaning(current) { assign(.control(field + alias), value, global: true) }
             }
         }
-        if file.identity == "graphics.sty" { captureGraphicsTransforms() }
+        if file.identity == "graphics.sty" { captureGraphicsDriver() }
     }
 
     func passOptions(_ command: String) throws {

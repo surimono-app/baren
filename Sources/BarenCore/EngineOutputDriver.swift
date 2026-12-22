@@ -82,6 +82,22 @@ extension EngineJob {
         return macro
     }
 
+    // A driver can route unknown image extensions to the EPS reader.
+    // Identify the actual read token, not an arbitrary stream in a document
+    // that happens to use graphics or an input with a .png suffix.
+    func isEPSBoundingBoxRead(at source: SourcePoint) -> Bool {
+        guard source.file == "graphics.sty", let scan = graphicsMacro("Gread@eps@aux"),
+              loader.graphicsReaders["Gread@eps@aux"] != nil,
+              scan.body.contains(where: { $0.point == source && $0.symbol == .control("read") })
+        else { return false }
+        // Expanding a definition into its replacement text can keep the
+        // exact original read token while adding document-specific actions.
+        return loader.graphicsReaders.allSatisfy { name, original in
+            let key = TeXSymbol.control(name)
+            return sameMeaning(getMeaning(controlToken(name)), original, leftSymbol: key, rightSymbol: key)
+        }
+    }
+
     // Recheck the current selection when a captured token executes. Neither
     // a redefined driver nor an explicit dvips request opts in to this path.
     private var usesImplicitDVIPSTransforms: Bool {
@@ -97,7 +113,13 @@ extension EngineJob {
         }
     }
 
-    func captureGraphicsTransforms() {
+    func captureGraphicsDriver() {
+        loader.graphicsReaders.removeAll()
+        for name in ["Gread@eps", "Gread@generic", "Gread@generic@aux", "Gread@eps@aux"] {
+            if let definition = getMeaning(controlToken(name)) {
+                loader.graphicsReaders[name] = definition
+            }
+        }
         loader.graphicsBindings = usesImplicitDVIPSTransforms ? GraphicsDriverBindings(macro: graphicsMacro) : nil
     }
 
