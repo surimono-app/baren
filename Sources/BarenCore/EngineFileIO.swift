@@ -450,7 +450,8 @@ extension EngineJob {
                     if png || rejected {
                         let image = png ? "PNG image" : "image"
                         var diagnostic = fail("Unsupported \(image) in an EPS bounding box scan", at: position)
-                        diagnostic.requirement = rejected ? .hostImageInEPSReader : .pngInEPSReader
+                        diagnostic.requirement = rejected ?
+                            .hostImageInEPSReader(generated: generatedGraphicNames) : .pngInEPSReader
                         throw diagnostic
                     }
                 }

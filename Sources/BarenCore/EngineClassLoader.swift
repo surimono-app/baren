@@ -98,6 +98,7 @@ struct LaTeXLoader {
     var loaded: [String: Set<String>] = [:]
     var versions: [String: String] = [:]
     var graphicsBindings: GraphicsDriverBindings?
+    var graphicsSearch: GraphicsFileSearch?
     var graphicsReaders: [String: TeXMeaning] = [:]
 }
 

@@ -58,6 +58,92 @@ struct GraphicsDriverBindings {
     }
 }
 
+// A host may have another reader for an extensionless name. The driver
+// still gets its full search first. Report only names it actually tried,
+// never names recovered by parsing the text of an error.
+struct GraphicsFileSearch {
+    let base, include: TeXMeaning
+    let extensions: String
+    let probe, failure: SourcePoint
+    var missed: [String] = []
+
+    // Confine this trace to one conditional lookup. Preserve the spelling
+    // (including ./) and order. If it exceeds the host ceiling, opt out.
+    final class Trace {
+        private(set) var names: [String] = []
+        private var full = false
+
+        func miss(_ name: String) {
+            if full { return }
+            if names.count < 1024 { names.append(name) }
+            else { names = []; full = true }
+        }
+    }
+}
+
+extension EngineJob {
+    private func literalGraphicsName(_ name: String) -> String? {
+        guard let macro = graphicsMacro(name), macro.prefix.isEmpty, macro.delimiters.isEmpty,
+              macro.optionalFirst == nil, macro.documentArguments == nil,
+              !macro.isProtected, !macro.isOuter, macro.body.count <= 1024 else { return nil }
+        var value = ""
+        for token in macro.body {
+            guard !token.protected, !token.frozenRelax, case .character(let c, let category) = token.symbol,
+                  category == 11 || category == 12 || (category == 10 && c == " ") else { return nil }
+            value.unicodeScalars.append(c)
+        }
+        return value
+    }
+
+    private func graphicsFileSearch() -> GraphicsFileSearch? {
+        guard project.permitsGraphicsSearch, loader.graphicsBindings != nil,
+              let base = graphicsMacro("Gin@getbase"), let include = graphicsMacro("Ginclude@graphics"),
+              let probe = base.body.first(where: { $0.symbol == .control("IfFileExists") }),
+              let failure = include.body.first(where: { $0.symbol == .control("@latex@error") }),
+              probe.point.file == "graphics.sty", failure.point.file == "graphics.sty",
+              let list = graphicsMacro("Gin@extensions"), list.body.allSatisfy({ $0.point.file == "dvips.def" }),
+              let extensions = literalGraphicsName("Gin@extensions"), !extensions.isEmpty else { return nil }
+        return GraphicsFileSearch(base: .macro(base), include: .macro(include), extensions: extensions,
+                                  probe: probe.point, failure: failure.point)
+    }
+
+    /// A different renderer must also protect the names of later figures.
+    /// Only collect these keys on a rejected image or a failed lookup.
+    var generatedGraphicNames: Set<String> {
+        Set(io.files.keys).union(io.inherited.keys).union(io.convertedEPS.keys)
+    }
+
+    func graphicSearchMiss(at source: SourcePoint) -> TypesettingRequirement? {
+        guard let search = loader.graphicsSearch, source == search.failure, !search.missed.isEmpty,
+              project.permitsGraphicsSearch, usesImplicitDVIPSDriver,
+              sameMeaning(controlToken("Gin@ext"), controlToken("relax")),
+              sameMeaning(controlToken("filename@ext"), controlToken("relax")),
+              sameMeaning(getMeaning(controlToken("Gin@getbase")), search.base,
+                          leftSymbol: .control("Gin@getbase"), rightSymbol: .control("Gin@getbase")),
+              sameMeaning(getMeaning(controlToken("Ginclude@graphics")), search.include,
+                          leftSymbol: .control("Ginclude@graphics"), rightSymbol: .control("Ginclude@graphics")),
+              let current = literalGraphicsName("Gin@extensions"),
+              current.utf8.elementsEqual(search.extensions.utf8),
+              let last = current.split(separator: ",").last, last.first == ".", last.count > 1,
+              let request = literalGraphicsName("@curr@file"), !request.isEmpty,
+              search.missed[0].utf8.elementsEqual((request + last).utf8) else { return nil }
+
+        // Only the host knows how its filesystem compares spellings.
+        // It needs the complete set of currently shadowed names (bounded
+        // by the virtual output limits), never their contents.
+        let generated = generatedGraphicNames
+        guard generated.isDisjoint(with: ["graphics.sty", "graphicx.sty", "graphics.cfg", "dvips.def"]) else {
+            return nil
+        }
+        var stems: [String] = []
+        for name in search.missed {
+            guard name.hasSuffix(last) else { return nil }
+            stems.append(String(name.dropLast(last.count)))
+        }
+        return .implicitGraphicSearch(stems, generated: generated)
+    }
+}
+
 private extension LaTeXLoader {
     var requestsDVIStockDriver: Bool {
         let options: Set<String> = ["dvips", "xdvi", "oztex"]
@@ -130,6 +216,7 @@ extension EngineJob {
             }
         }
         loader.graphicsBindings = usesImplicitDVIPSDriver ? GraphicsDriverBindings(macro: graphicsMacro) : nil
+        loader.graphicsSearch = graphicsFileSearch()
     }
 
     func allowsGraphicsTransform(_ operation: GraphicsTransformSpecial) -> Bool {

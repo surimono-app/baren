@@ -497,6 +497,88 @@ final class HostInputsTests: XCTestCase {
         }
     }
 
+    func testOnlyAnImplicitDistributionSearchReportsTheObservedStems() throws {
+        let graphics = #"""
+        \ProvidesPackage{graphics}
+        \DeclareOption{dvips}{}\ProcessOptions\relax
+        \def\Gin@driver{dvips.def}\input{dvips.def}
+        \def\Gin@getbase#1{\IfFileExists{\@curr@file#1}{\def\Gin@ext{#1}}{}}
+        \def\Ginclude@graphics#1{%
+          \def\@curr@file{#1}\let\Gin@ext\relax\let\filename@ext\relax
+          \Gin@getbase{.eps}\ifx\Gin@ext\relax\Gin@getbase{.mps}\fi
+          \ifx\Gin@ext\relax
+            \ifdefined\explicitext\let\filename@ext\explicitext\fi
+            \@latex@error{Missing image}{Search exhausted}%
+          \fi}
+        \let\pictureprobe\Ginclude@graphics
+        """#
+        func check(_ prefix: String = "", name: String = "plate", option: String = "",
+                   local: String? = nil, optIn: Bool = true, found: Bool = false,
+                   expected: [String]? = nil, generated: Set<String> = [],
+                   file: StaticString = #filePath, line: UInt = #line) throws {
+            let main = #"""
+            \documentclass{baren}\usepackage\#(option){graphics}\begin{document}
+            \makeatletter\def\input@path{{../outside/}{figures/}{./plots/}}%
+            \#(prefix)\pictureprobe{\#(name)}X\end{document}
+            """#
+            var queries: [String] = []
+            let probe: HostInputs.ImageProbe = { _, _ in XCTFail("No image opened"); return false }
+            let job = try HostInputs(entry: "main.tex", source: .text(main), dependencyLimit: 4, probeLimit: 24,
+                                     isNonEPSImage: optIn ? probe : nil) { path, projectOnly in
+                queries.append((projectOnly ? "./" : "") + path)
+                switch path {
+                case "graphics.sty": return (Data(graphics.utf8), local != path)
+                case "dvips.def": return (Data(#"\def\Gin@extensions{.eps,.mps}"#.utf8), local != path)
+                case "figures/plate.eps" where found: return (Data("Picture".utf8), false)
+                default: return nil
+                }
+            }
+            let project = ProjectInputs.recording(.host(job), InputDependencies())
+            let result = Result { try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 1) }
+            if found {
+                _ = try result.get()
+                XCTAssertFalse(queries.contains("plate.mps"))
+                return
+            }
+            XCTAssertThrowsError(try result.get(), file: file, line: line) { error in
+                let issue = error as? EngineDiagnostic
+                XCTAssertEqual(issue?.reason, "LaTeX error: Missing image", file: file, line: line)
+                XCTAssertEqual(issue?.requirement, expected.map { .implicitGraphicSearch($0, generated: generated) },
+                               file: file, line: line)
+                XCTAssertNil(issue?.missingInput)
+            }
+            if let expected {
+                XCTAssertEqual(queries.filter { $0.hasSuffix(".mps") }, expected.map { $0 + ".mps" })
+            }
+            XCTAssertFalse(queries.contains { $0.hasSuffix(".png") || $0.contains("outside") })
+        }
+
+        try check(expected: ["plate", "figures/plate", "./plots/plate"])
+        try check(name: "./plate", expected: ["./plate"])
+        try check(#"\edef\Gin@extensions{\detokenize\expandafter{\Gin@extensions}}"#,
+                  expected: ["plate", "figures/plate", "./plots/plate"])
+        try check(#"\def\explicitext{png}"#, name: "plate.png")
+        let stems = ["plate", "figures/plate", "./plots/plate"]
+        try check(#"\immediate\openout2=plate.png "#, expected: stems, generated: ["plate.png"])
+        try check(#"\immediate\openout2=plate.aux "#, expected: stems, generated: ["plate.aux"])
+        try check(#"\immediate\openout2=./plots/plate.jpg "#, expected: stems, generated: ["plots/plate.jpg"])
+        try check(#"\immediate\openout2=other.png "#, expected: stems, generated: ["other.png"])
+        try check(#"\immediate\openout2=Plate.PNG "#, expected: stems, generated: ["Plate.PNG"])
+        try check(found: true)
+        try check(optIn: false)
+        try check(option: "[dvips]")
+        try check(local: "graphics.sty")
+        try check(local: "dvips.def")
+        try check(#"\def\Gin@extensions{.ps,.mps}"#)
+        try check(#"\let\saved\Gin@getbase\def\Gin@getbase#1{\saved{#1}}"#)
+        try check(#"\def\Ginclude@graphics#1{}"#)
+        try check(#"\ifeof2 Closed\fi "#)
+        try check(#"{\catcode239=12 }"#)
+        try check(#"\immediate\openout2=plate.png \immediate\write2{Local}\immediate\closeout2 "#,
+                  expected: stems, generated: ["plate.png"])
+        try check(#"\IfFileExists{plate.mps}{}{}\@latex@error{Missing image}{Search exhausted}"#)
+    }
+
     func testHostCanRejectAnIncompatibleImageBeforeTheEPSReaderConsumesText() throws {
         let graphics = #"""
         \ProvidesPackage{graphics}
@@ -512,7 +594,7 @@ final class HostInputsTests: XCTestCase {
         // JPEG octet, reading that first line need not raise a lexer error.
         func check(_ prefix: String = "", option: String = "", local: String? = nil,
                    data: Data = Data("%PDF-1.5\n%%EOF\n".utf8), recognize: Bool = true, called: Bool = false,
-                   pngDiagnostic: Bool = false) throws {
+                   pngDiagnostic: Bool = false, generated: Set<String> = []) throws {
             let main = #"""
             \documentclass{baren}\usepackage\#(option){graphics}\begin{document}
             \#(prefix)\probe X\end{document}
@@ -539,7 +621,8 @@ final class HostInputsTests: XCTestCase {
                 XCTAssertThrowsError(try run.get()) { error in
                     let diagnostic = error as? EngineDiagnostic
                     XCTAssertEqual(diagnostic?.point, SourcePoint(file: "plate.pdf", line: 1, column: 1))
-                    XCTAssertEqual(diagnostic?.requirement, pngDiagnostic ? .pngInEPSReader : .hostImageInEPSReader)
+                    XCTAssertEqual(diagnostic?.requirement, pngDiagnostic ? .pngInEPSReader :
+                                   .hostImageInEPSReader(generated: generated))
                     XCTAssertNil(diagnostic?.missingInput)
                 }
             } else {
@@ -549,6 +632,8 @@ final class HostInputsTests: XCTestCase {
             XCTAssertEqual(observations, called ? ["plate.pdf"] : [])
         }
         try check(called: true)
+        try check(#"\immediate\openout2=second.pdf "#, called: true, generated: ["second.pdf"])
+        try check(#"\immediate\openout2=fig.aux \immediate\closeout2 "#, called: true, generated: ["fig.aux"])
         try check(data: Data([0xff, 0xd8, 0xff, 0xd9]), called: true)
         let png = try XCTUnwrap(Data(base64Encoded:
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))

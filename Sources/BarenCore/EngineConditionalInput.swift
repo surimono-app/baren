@@ -8,6 +8,7 @@ extension BarenEngineProfile {
 // reopen, never the contents (or even the final physical candidate) of a file.
 private struct ConditionalInputSearch {
     let job: EngineJob
+    let graphics: GraphicsFileSearch.Trace?
 
     struct Selection {
         let readName: String
@@ -60,6 +61,7 @@ private struct ConditionalInputSearch {
             if try job.virtualSource(candidate, conditional: job.engineProfile.usesExplicitFileDriver) != nil {
                 return dotted ? source : candidate
             }
+            graphics?.miss(candidate)
         }
         return nil
     }
@@ -161,8 +163,9 @@ extension EngineJob {
 
     /// The success branch executes before InputIfFileExists reads the file.
     /// Absence is a branch result. Invalid paths and unreadable data are errors.
-    func conditionalInput(load: Bool) throws {
-        let search = ConditionalInputSearch(job: self)
+    func conditionalInput(load: Bool, at source: SourcePoint) throws {
+        let trace = !load && loader.graphicsSearch?.probe == source ? GraphicsFileSearch.Trace() : nil
+        let search = ConditionalInputSearch(job: self, graphics: trace)
         let request = try conditionalFilename(search)
         let yes = try argument(), no = try argument()
         let probe: ConditionalInputSearch.FileProbe
@@ -172,7 +175,11 @@ extension EngineJob {
         }
         // Only the final existence check of a grouped name uses the
         // restored caller bindings. Branch tokens have now been scanned.
-        guard let found = try search.finish(probe, load: load) else {
+        let result = try search.finish(probe, load: load)
+        if loader.graphicsSearch != nil {
+            loader.graphicsSearch?.missed = result == nil ? trace?.names ?? [] : []
+        }
+        guard let found = result else {
             setTokenMacro("@filef@und", [])
             try executeFileConditionalBranch(no)
             return
