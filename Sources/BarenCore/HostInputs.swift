@@ -9,6 +9,10 @@ import Foundation
 /// "absent", never "access denied". Generated streams live above this layer.
 final class HostInputs {
     typealias Lookup = (_ relative: String, _ projectOnly: Bool) throws -> (data: Data, distribution: Bool)?
+    /// A host with file metadata supplies it from the same read as the bytes.
+    /// Virtual files need not have a date. Never query a path a second time.
+    typealias SnapshotLookup = (_ relative: String, _ projectOnly: Bool) throws
+        -> (data: Data, distribution: Bool, modificationTime: BarenFileTime?)?
 
     // A confined host may identify formats it can handle outside the
     // EPS scanner. Classification never provides tokens or a replacement
@@ -81,7 +85,7 @@ final class HostInputs {
         return isNonEPSImage(path, data)
     }
 
-    private let lookup: Lookup
+    private let lookup: SnapshotLookup
     private let dependencyLimit: Int
     private let probeLimit: Int
     private var budget = ProjectInputs.ByteBudget()
@@ -96,7 +100,9 @@ final class HostInputs {
         fileprivate struct Identity: Sendable, Equatable {
             let distribution: Bool
             let digest: String
+            let modificationTime: BarenFileTime?
             init(_ input: ResolvedInput) {
+                modificationTime = input.modificationTime
                 distribution = input.isDistribution
                 digest = DisplayCatalogDigest.sha256(input.file.originalBytes)
             }
@@ -147,8 +153,20 @@ final class HostInputs {
         return error
     }
 
-    init(entry: String, source: TeXInputFile, decodedEntry: String? = nil, dependencyLimit: Int, probeLimit: Int,
-         resuming prior: RetryBudget? = nil, isNonEPSImage: ImageProbe? = nil, lookup: @escaping Lookup) throws {
+    convenience init(entry: String, source: TeXInputFile, decodedEntry: String? = nil,
+                     dependencyLimit: Int, probeLimit: Int, resuming prior: RetryBudget? = nil,
+                     isNonEPSImage: ImageProbe? = nil, lookup: @escaping Lookup) throws {
+        try self.init(snapshotLookup: { path, local in
+            try lookup(path, local).map { ($0.data, $0.distribution, nil) }
+        }, entry: entry, source: source, decodedEntry: decodedEntry, dependencyLimit: dependencyLimit,
+           probeLimit: probeLimit, resuming: prior, isNonEPSImage: isNonEPSImage)
+    }
+
+    // The entry can be an unsaved buffer. Supply a time only for a known
+    // snapshot of the bytes being compiled, never for a backing path alone.
+    init(snapshotLookup lookup: @escaping SnapshotLookup, entry: String, source: TeXInputFile,
+         entryModificationTime: BarenFileTime? = nil, decodedEntry: String? = nil, dependencyLimit: Int, probeLimit: Int,
+         resuming prior: RetryBudget? = nil, isNonEPSImage: ImageProbe? = nil) throws {
         let path = try ProjectInputs.relativePath(entry)
         entryPath = path
         // Keep the host's pre-existing UTF-8 limit even when a single-byte
@@ -158,7 +176,7 @@ final class HostInputs {
         guard size <= ProjectInputs.fileLimit else { throw Self.fileLimitError(path) }
         entrySize = size
         self.prior = prior
-        let root = ResolvedInput(path: path, file: source, origin: path)
+        let root = ResolvedInput(path: path, file: source, origin: path, modificationTime: entryModificationTime)
         self.dependencyLimit = min(dependencyLimit, ProjectInputs.fileCountLimit - 1, prior?.dependencyLimit ?? .max)
         self.probeLimit = min(probeLimit, 1024, prior?.probeLimit ?? .max)
         if let prior {
@@ -192,9 +210,10 @@ final class HostInputs {
               diagnostic.point.file.utf8.elementsEqual(entryPath.utf8),
               let decodedEntry, let entry = files[entryPath], case .bytes(let original) = entry.file else { return nil }
         try JobDeadline.check()
-        let next = try HostInputs(entry: entryPath, source: .decodedUTF8(decodedEntry, original),
+        let next = try HostInputs(snapshotLookup: lookup, entry: entryPath,
+                                  source: .decodedUTF8(decodedEntry, original), entryModificationTime: entry.modificationTime,
                                   dependencyLimit: dependencyLimit, probeLimit: probeLimit, resuming: prior,
-                                  isNonEPSImage: isNonEPSImage, lookup: lookup)
+                                  isNonEPSImage: isNonEPSImage)
         self.decodedEntry = nil
         next.budget = budget
         next.dependencyCount = dependencyCount
@@ -309,7 +328,8 @@ final class HostInputs {
             // interpreter reads still have their own limits.
             let file = TeXInputFile(data: item.data)
             let png = file.hasPNGEnvelope(path: path)
-            let input = ResolvedInput(path: path, file: file, origin: path, isDistribution: item.distribution)
+            let input = ResolvedInput(path: path, file: file, origin: path, isDistribution: item.distribution,
+                                      modificationTime: item.modificationTime)
             if let earlier {
                 guard earlier == RetryBudget.Identity(input) else {
                     throw RetryBudget.changed(earlier, query)

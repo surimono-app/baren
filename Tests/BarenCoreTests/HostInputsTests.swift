@@ -3,6 +3,98 @@ import XCTest
 @testable import BarenCore
 
 final class HostInputsTests: XCTestCase {
+    func testHostTimestampTravelsWithTheBytesAndIsNotInvented() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \typeout{PROBE=[\pdffilemoddate{plot.eps}][\pdffilemoddate{./plot.eps}][\pdffilesize{plot.eps}]}
+        A\end{document}
+        """#
+        let time = BarenFileTime(seconds: 1_767_225_600, utcOffset: 9 * 3600)
+        var opens = 0
+        let inputs = try HostInputs(snapshotLookup: { path, _ in
+            guard path == "plot.eps" else { return nil }
+            opens += 1
+            return (Data("ABC".utf8), false, time)
+        }, entry: "main.tex", source: .text(source), dependencyLimit: 1, probeLimit: 64)
+        let output = try Baren.compileProject(entry: "main.tex", project: .host(inputs), maxPasses: 5,
+                                              engineProfile: .pdfTeX).output
+        XCTAssertTrue(output.document.messages.contains("PROBE=[D:20260101090000+09'00'][D:20260101090000+09'00'][3]"))
+        XCTAssertEqual(opens, 1)
+        let undated = try HostInputs(entry: "main.tex", source: .text(source), dependencyLimit: 1, probeLimit: 64) { path, _ in
+            path == "plot.eps" ? (Data("ABC".utf8), false) : nil
+        }
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", project: .host(undated), maxPasses: 5,
+                                                     engineProfile: .pdfTeX)) {
+            XCTAssertTrue(String(describing: $0).contains("No modification time for virtual input: plot.eps"))
+        }
+    }
+
+    func testRootAndDistributionDatesAreIndependentAndRequireExplicitEvidence() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \typeout{ROOT=\pdffilemoddate{main.tex}}
+        \typeout{DIST=\pdffilemoddate{data.bin}}
+        A\end{document}
+        """#
+        func probe(_ entry: BarenFileTime?, _ dist: BarenFileTime?) throws -> [String] {
+            let inputs = try HostInputs(snapshotLookup: { path, local in
+                guard !local, path == "data.bin" else { return nil }
+                return (Data([0]), true, dist)
+            }, entry: "main.tex", source: .text(source), entryModificationTime: entry,
+               dependencyLimit: 1, probeLimit: 64)
+            return try Baren.compileProject(entry: "main.tex", project: .host(inputs), maxPasses: 5,
+                                            engineProfile: .pdfTeX).output.document.messages
+        }
+        let root = BarenFileTime(seconds: 0), package = BarenFileTime(seconds: 1_609_459_200)
+        let messages = try probe(root, package)
+        XCTAssertTrue(messages.contains("ROOT=D:19700101000000Z"))
+        XCTAssertTrue(messages.contains("DIST=D:20210101000000Z"))
+        XCTAssertThrowsError(try probe(nil, package)) {
+            XCTAssertTrue(String(describing: $0).contains("No modification time for virtual input: main.tex"))
+        }
+        XCTAssertThrowsError(try probe(root, nil)) {
+            XCTAssertTrue(String(describing: $0).contains("No modification time for virtual input: data.bin"))
+        }
+    }
+
+    func testDecodingPreservesFileTimesAndExplicitRetryRechecksThem() throws {
+        let time = BarenFileTime(seconds: 40)
+        var calls: [String] = []
+        func open(_ stamp: BarenFileTime?, entry: BarenFileTime? = .init(seconds: 25),
+                  after budget: HostInputs.RetryBudget? = nil) throws -> HostInputs {
+            try HostInputs(snapshotLookup: { path, _ in
+                calls.append(path)
+                return (Data([1]), false, stamp)
+            }, entry: "main.tex", source: .bytes(Data([0xED])), entryModificationTime: entry,
+               decodedEntry: "í", dependencyLimit: 2, probeLimit: 2, resuming: budget)
+        }
+        let original = try open(time)
+        _ = try original.read("main.tex", projectOnly: false)
+        XCTAssertEqual(try original.read("first", projectOnly: true)?.modificationTime, time)
+        var error = EngineDiagnostic(point: .init(file: "main.tex", line: 1, column: 1), reason: "raw")
+        error.requirement = .unassignedInputByte
+        let decoded = try XCTUnwrap(original.decodingEntry(after: error))
+        XCTAssertEqual(try decoded.read("main.tex", projectOnly: true)?.modificationTime, .init(seconds: 25))
+        XCTAssertEqual(try decoded.read("first", projectOnly: false)?.modificationTime, time)
+        XCTAssertEqual(try decoded.read("next", projectOnly: false)?.modificationTime, time)
+        XCTAssertEqual(calls, ["first", "next"])
+        let prior = try decoded.budgetForRetry()
+        XCTAssertThrowsError(try open(time, entry: nil, after: prior)) {
+            XCTAssertTrue(String(describing: $0).contains("Main input changed during retry: main.tex"))
+        }
+        let stable = try open(time, after: prior)
+        XCTAssertEqual(try stable.read("first", projectOnly: true)?.modificationTime, time)
+        XCTAssertEqual(calls, ["first", "next", "first"])
+        XCTAssertThrowsError(try stable.read("third", projectOnly: true))
+        for changed in [nil, BarenFileTime(seconds: 41), BarenFileTime(seconds: 40, utcOffset: 3600)] {
+            let retry = try open(changed, after: prior)
+            XCTAssertThrowsError(try retry.read("first", projectOnly: true)) {
+                XCTAssertTrue(String(describing: $0).contains("Project input changed during retry: ./first"))
+            }
+            XCTAssertThrowsError(try retry.budgetForRetry())
+        }
+    }
+
     func testExplicitRetryReopensKnownInputsButKeepsDistinctNamesAndLookupLimits() throws {
         var calls: [String] = []
         var installed = false
