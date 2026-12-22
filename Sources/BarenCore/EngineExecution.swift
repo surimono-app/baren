@@ -1645,14 +1645,14 @@ extension EngineJob {
         case "baren@endfound": try endFileContext()
         case "IfFileExists","InputIfFileExists": try conditionalInput(load: name == "InputIfFileExists")
         case "openin":
-            project.recordInputStream()
+            project.recordInputStream(.open, from: t.point.file)
             try openInputStream()
         case "closein":
-            project.recordInputStream()
+            project.recordInputStream(.other, from: t.point.file)
             io.readers.removeValue(forKey: try streamNumber())
         case "read","readline":
-            project.recordInputStream()
-            try readStream(lineMode: name == "readline", global: global)
+            project.recordInputStream(name == "read" ? .read : .other, from: t.point.file)
+            try readStream(lineMode: name == "readline", global: global, at: t.point)
         case "endlinechar","newlinechar":
             try scanOptionalEquals()
             let key = name == "endlinechar" ? \TeXState.endLineCharacter : \TeXState.newLineCharacter

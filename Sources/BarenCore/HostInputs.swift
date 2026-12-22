@@ -21,9 +21,37 @@ final class HostInputs {
     // even a failed compilation must not be retried by a text-only host.
     // Consuming a valid decoding candidate alone is not such a restriction.
     private(set) var requiresPhysicalEncoding = false
-    // A text-only host cannot reproduce a stream's contents or EOF state.
-    // Opening a separate file need not prevent decoding the root in TeX.
-    fileprivate(set) var usedInputStream = false
+    // A single distribution probe is distinct from streams that have
+    // supplied text or governed an arbitrary document conditional. Always
+    // record the use, including failed opens and attempted reads.
+    enum StreamOperation { case open, eof, read, other }
+    private enum StreamHistory {
+        case unused, opened(String), checked(String), firstRead(String), other
+    }
+    private var streams = StreamHistory.unused
+
+    var usedInputStream: Bool {
+        if case .unused = streams { return false }
+        return true
+    }
+
+    fileprivate func recordStream(_ operation: StreamOperation, from file: String) {
+        switch (streams, operation) {
+        case (.unused, .open) where files[file]?.isDistribution == true: streams = .opened(file)
+        case (.opened(let owner), .eof) where owner == file: streams = .checked(file)
+        case (.checked(let owner), .read) where owner == file: streams = .firstRead(file)
+        default: streams = .other
+        }
+    }
+
+    // The host must also verify that the very first read failed at the
+    // signature, before returning any text. Never open a fresh path here.
+    func firstProbeData(from distribution: String, path: String) -> Data? {
+        guard case .firstRead(let file) = streams, file == distribution,
+              failure == nil, path != entryPath, let input = files[path], !input.isDistribution,
+              case .bytes(let data) = input.file else { return nil }
+        return data
+    }
     private let lookup: Lookup
     private let dependencyLimit: Int
     private let probeLimit: Int
@@ -141,7 +169,7 @@ final class HostInputs {
         next.dependencyCount = dependencyCount
         next.probeCount = probeCount
         next.probed = probed
-        next.usedInputStream = usedInputStream
+        next.streams = streams
         for (name, input) in files where name != entryPath { next.files[name] = input }
         return next
     }
@@ -278,8 +306,8 @@ extension ProjectInputs {
         hostInputs?.retainPhysicalEncoding()
     }
 
-    func recordInputStream() {
-        hostInputs?.usedInputStream = true
+    func recordInputStream(_ operation: HostInputs.StreamOperation, from file: String) {
+        hostInputs?.recordStream(operation, from: file)
     }
 
     private var hostInputs: HostInputs? {

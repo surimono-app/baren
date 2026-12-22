@@ -66,6 +66,61 @@ final class PhysicalInputByteTests: XCTestCase {
         XCTAssertEqual(decoded.rawOctets, [3])
     }
 
+    func testPNGAtEPSBoundingBoxReadIsNotATextDecodingFailure() throws {
+        let png = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))
+        let package = #"""
+        \ProvidesPackage{graphics}
+        \newif\ifGread@
+        \def\Gread@eps@aux#1{%
+          \Gread@true
+          \loop
+            \read1 to\@tempa
+            \Gread@false
+          \ifGread@
+          \repeat}
+        \def\probe{\Gread@eps@aux{figure.png}}
+        \def\other{\read1 to\@tempa}
+        """#
+        func read(_ command: String, path: String = "figure.png", bytes: Data = png) throws -> CompilationOutput {
+            let main = #"""
+            \documentclass{baren}\usepackage{graphics}\begin{document}
+            \openin1=\#(path) \#(command)\closein1 X\end{document}
+            """#
+            return try Baren.compileProject(entry: "main.tex", files: ["main.tex": main, "graphics.sty": package],
+                                            byteFiles: [path: bytes])
+        }
+        for path in ["figure.png", "figure.PNG"] {
+            XCTAssertThrowsError(try read(#"\probe"#, path: path)) { error in
+                let diagnostic = error as? EngineDiagnostic
+                XCTAssertEqual(diagnostic?.point, SourcePoint(file: path, line: 1, column: 1))
+                XCTAssertEqual(diagnostic?.reason, "Unsupported PNG image in an EPS bounding box scan")
+                XCTAssertNil(diagnostic?.missingInput)
+                XCTAssertEqual(diagnostic?.requirement, .pngInEPSReader)
+            }
+        }
+        // Keep the original read token and its source location, but append
+        // a command to the scanner after the package has finished loading.
+        let changed = #"""
+        \makeatletter
+        \expandafter\def\expandafter\Gread@eps@aux\expandafter#\expandafter1\expandafter
+          {\Gread@eps@aux{#1}\typeout{changed}}
+        \makeatother\probe
+        """#
+        for (command, bytes) in [(changed, png), (#"\read1 to\value"#, png), (#"\other"#, png), (#"\input{figure.png}"#, png),
+                                 (#"\probe"#, Data(png.prefix(16)))] {
+            XCTAssertThrowsError(try read(command, bytes: bytes)) { error in
+                let diagnostic = error as? EngineDiagnostic
+                XCTAssertEqual(diagnostic?.point, SourcePoint(file: "figure.png", line: 1, column: 1))
+                XCTAssertTrue(diagnostic?.reason.contains("Input byte 0x89") == true, "\(error)")
+            }
+        }
+        XCTAssertTrue(text(try read(#"\probe"#, bytes: Data("%!PS-Adobe-3.0 EPSF-3.0\n".utf8))).contains("X"))
+        for command in ["", #"\readline1 to\value"#, #"\catcode137=12 \probe"#] {
+            XCTAssertTrue(text(try read(command)).contains("X"))
+        }
+    }
+
     func testReadAndReadlineRetainRawByteSpelling() throws {
         let entry = #"""
         \documentclass{baren}\begin{document}

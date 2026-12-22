@@ -11,6 +11,7 @@ final class TeXFileState {
         let path: String
         let lines: [Substring]
         let lineOctets: [Int: Set<Int>]
+        let pngEnvelope: Bool
         var index = 0
     }
     enum Operation {
@@ -413,10 +414,11 @@ extension EngineJob {
                 afterCR = scalar == "\r"
             }
         }
-        io.readers[number] = .init(path: input.path, lines: lines, lineOctets: lineOctets)
+        io.readers[number] = .init(path: input.path, lines: lines, lineOctets: lineOctets,
+                                   pngEnvelope: input.file.hasPNGHeaderAndTrailer)
     }
 
-    func readStream(lineMode: Bool, global: Bool) throws {
+    func readStream(lineMode: Bool, global: Bool, at source: SourcePoint) throws {
         let number = try integer()
         guard try glueKeyword("to") else { throw fail("Expected to after input stream number") }
         let target = try definitionTarget(nonspace("read target"))
@@ -438,6 +440,14 @@ extension EngineJob {
                     body.append(TeXToken(symbol: .character(end, end == " " ? 10 : 12), point: position))
                 }
             } else {
+                // Only a consumed, unassigned signature byte is an error. Probes,
+                // raw line reads and category-controlled byte reads stay valid.
+                if line == 1, reader.pngEnvelope, octets.contains(0),
+                   !state.categories.acceptsPhysicalOctet("\u{89}"), isEPSBoundingBoxRead(at: source) {
+                    var diagnostic = fail("Unsupported PNG image in an EPS bounding box scan", at: position)
+                    diagnostic.requirement = .pngInEPSReader
+                    throw diagnostic
+                }
                 let lexer = TeXReader(file: reader.path, text: String(raw) + "\n", firstLine: line,
                                       octets: octets, physicalOctets: !octets.isEmpty)
                 while let token = try lexer.next(categories: state.categories, endLineCharacter: state.endLineCharacter) {
