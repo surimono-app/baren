@@ -2338,8 +2338,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 47160,
-      "sha256": "42d023fada2632df5d9764a44bc3401d474795229fbc0da23b0b0cc42b2107ad",
+      "bytes": 47803,
+      "sha256": "5bccf67ce4e84a236d55a356553eb84ef216b62973a4140878969dd220ad67bf",
       "mode": "100644"
     },
     {
@@ -2422,8 +2422,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineRunningPageMaterial.swift",
-      "bytes": 36186,
-      "sha256": "c28acb1d1e1b3a04e4fe986f2d5851cc827f3dbf21bf5f45b1dab0db83590b0f",
+      "bytes": 36351,
+      "sha256": "5265563b8287593847f48e75bbdaface9753281c50896f5a0d3af9c7a8217598",
       "mode": "100644"
     },
     {
@@ -8788,8 +8788,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RunningPageMaterialTests.swift",
-      "bytes": 112205,
-      "sha256": "93b1d16bee629e9b01881513a908e875027b2e4a809334b72384eed1760434da",
+      "bytes": 115402,
+      "sha256": "4447ae46c3ba17bddc890c5da1a7cb169d55c3b51b87b1bdb0fbfae4bc925a76",
       "mode": "100644"
     },
     {
@@ -40504,8 +40504,8 @@
     },
     {
       "path": "Tools/tex-package-bundle.md",
-      "bytes": 7971,
-      "sha256": "b2a71f6f3660758f00a00c0a8a04fb5a328c577c5821e5dbc5750ee148bf08f7",
+      "bytes": 8163,
+      "sha256": "5895c66b77445b4a0368f2910af6d87c971dbe023011cf4b03ca0eab7d25fd02",
       "mode": "100644"
     },
     {
