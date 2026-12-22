@@ -213,17 +213,44 @@ extension EngineJob {
         }
     }
 
-    func checkBodyFontExtractionHelpers() throws {
-        try checkOmittedBodyFontHelpers([
-            "extract@font", "get@external@font", "curr@fontshape", "wrong@fontshape",
-            "try@size@range", "extract@rangefontinfo", "is@range", "check@single", "check@range",
-            "set@simple@size@args", "extract@sizefn", "set@size@funct@args", "set@size@funct@args@",
-            "execute@size@function", "s@fct@", "empty@sfcnt", "remove@angles", "remove@star", "remove@to@nnil", "ifnot@nil",
-            "gen@sfcnt", "s@fct@gen", "try@simple@size", "try@size@substitution", "try@simples",
-            "@ifnextchar", "@ifnch", "@xifnch", "@empty", "space", "@tempdimb", "lower@bound", "upper@bound"
-        ])
+    private static let bodyFontExtractionHelpers = [
+        "extract@font", "get@external@font", "curr@fontshape", "wrong@fontshape",
+        "try@size@range", "extract@rangefontinfo", "is@range", "check@single", "check@range",
+        "set@simple@size@args", "extract@sizefn", "set@size@funct@args", "set@size@funct@args@",
+        "execute@size@function", "s@fct@", "empty@sfcnt", "remove@angles", "remove@star", "remove@to@nnil", "ifnot@nil",
+        "gen@sfcnt", "s@fct@gen", "try@simple@size", "try@size@substitution", "try@simples",
+        "@ifnextchar", "@ifnch", "@xifnch", "@empty", "space", "@tempdimb", "lower@bound", "upper@bound"
+    ]
+
+    private var hasBodyFontDimensionConstants: Bool {
         guard case .dimensionRegister(11)? = getMeaning(controlToken("p@")), state.dimensions["p@"] == 65536,
-              case .dimensionRegister(12)? = getMeaning(controlToken("z@")), state.dimensions["z@"] == 0 else {
+              case .dimensionRegister(12)? = getMeaning(controlToken("z@")), state.dimensions["z@"] == 0 else { return false }
+        return true
+    }
+
+    // The Japanese sizing wrapper supplies these three definitions.
+    // Its caller checks the entire wrapper against its own template.
+    // In addition to those helpers, m@ne controls the escape character
+    // and maxdimen closes open-ended size ranges. Their bindings alone
+    // say nothing about the register values at the moment of selection.
+    func hasJapaneseClassExtractionHelpers() throws -> Bool {
+        guard hasBodyFontDimensionConstants, state.counts[22] == -1,
+              state.numberedDimensions[10] == 1_073_741_823,
+              Self.bodyPrimitives.allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+              isOriginalPrimitive(controlToken("futurelet")),
+              try ["define@newfont", "split@name", "@iwhiledim", "@gobble", "rem@pt",
+                   "@firstofone", "@nnil", "@sptoken", "maxdimen"].allSatisfy(bodyFontHelperIsUnchanged)
+        else { return false }
+        for name in Self.bodyFontExtractionHelpers {
+            if ["get@external@font", "execute@size@function", "gen@sfcnt"].contains(name) { continue }
+            if try !bodyFontHelperIsUnchanged(name) { return false }
+        }
+        return true
+    }
+
+    func checkBodyFontExtractionHelpers() throws {
+        try checkOmittedBodyFontHelpers(Self.bodyFontExtractionHelpers)
+        guard hasBodyFontDimensionConstants else {
             throw fail("Changed dimension constants during NFSS body acquisition are unsupported")
         }
     }

@@ -121,18 +121,128 @@ final class CompactReaderTests: XCTestCase {
     }
 
     private func japaneseOutputFontProbe(setup: String = "",
-                                        profile: BarenEngineProfile = .pTeX) throws -> PageDocument {
+                                        profile: BarenEngineProfile = .pTeX,
+                                        noMagnification: Bool = false, afterClass: String = "",
+                                        reader: Bool = true, initialization: String? = nil,
+                                        hyphen: Int = 45) throws -> PageDocument {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples/japanese-chapters")
         var files = try Dictionary(uniqueKeysWithValues: ["jsreport.cls", "jslogo.sty"].map {
             ($0, try String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8))
         })
+        if let initialization {
+            let original = try XCTUnwrap(files["jsreport.cls"])
+            let start = "%% initialize\n\\normalsize\n"
+            XCTAssertTrue(original.contains(start))
+            files["jsreport.cls"] = original.replacingOccurrences(of: start, with: initialization + "\n")
+        }
         let profileOption = profile == .pTeX ? "platex" : "uplatex"
-        files["probe.tex"] = "\\documentclass[" + profileOption + ",10pt,oneside]{jsreport}\n"
-            + "\\begin{document}\\makeatletter\n" + setup
+        if noMagnification {
+            // Reduced continuous OT1 family. The optional '=' in the
+            // hyphen assignment differs from the preloaded declaration.
+            files["type1cm.sty"] = #"""
+            \DeclareFontFamily{OT1}{cmr}{\hyphenchar\font=\#(hyphen)}
+            \DeclareFontShape{OT1}{cmr}{m}{n}{<-9>cmr8<9-10>cmr9<10-12>cmr10<12->cmr12}{}
+            """#
+        }
+        let scaling = noMagnification ? ",nomag*" : ""
+        files["probe.tex"] = "\\documentclass[" + profileOption + scaling + ",10pt,oneside]{jsreport}\n"
+            + afterClass + "\n" + "\\begin{document}\\makeatletter\n" + setup
             + "\n\\noindent 日本語 A\\newpage\\noindent 日本語 B\\end{document}"
         return try Baren.compile(entry: "probe.tex", files: files,
-                                 fontProfile: .computerModern, engineProfile: profile, readerLayout: layout)
+                                 fontProfile: .computerModern, engineProfile: profile, readerLayout: reader ? layout : nil)
+    }
+
+    func testJapaneseOutputReusesTheNormalFontAfterScaling() throws {
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let check = #"""
+            \expandafter\ifx\csname OT1/cmr/m/n/10\endcsname\relax\errmessage{Missing selector}\fi
+            {\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax}
+            """#
+            for reader in [false, true] {
+                let document = try japaneseOutputFontProbe(setup: check, profile: profile,
+                                                            noMagnification: true, reader: reader)
+                XCTAssertEqual(document.pages.count, 2)
+                for (page, letter) in zip(document.pages, ["A", "B"]) {
+                    let run = try XCTUnwrap(page.runs.first { $0.text == letter })
+                    XCTAssertEqual(run.texFont, "cmr10")
+                    // 10 pt in the original, scaled once by Reader at 137%.
+                    XCTAssertEqual(run.sizeSP, reader ? 897_843 : 655_360)
+                }
+            }
+        }
+    }
+
+    func testJapaneseClassChecksASecondSizeEvenInsideAGroup() throws {
+        let plain = #"\normalsize{\fontsize{9}{11}\selectfont}\normalsize"#
+        XCTAssertEqual(try japaneseOutputFontProbe(noMagnification: true, initialization: plain).pages.count, 2)
+        let changed = #"""
+        \normalsize
+        {\let\savedhelper\extract@font
+         \def\extract@font{\global\def\marker{true}\savedhelper}
+         \fontsize{9}{11}\selectfont}
+        \normalsize
+        """#
+        XCTAssertThrowsError(try japaneseOutputFontProbe(noMagnification: true, initialization: changed)) { error in
+            XCTAssertTrue(String(describing: error).contains("A changed NFSS helper"), String(describing: error))
+        }
+    }
+
+    func testJapaneseClassRejectsTemporaryChangesOfTheNFSSConstants() throws {
+        for (name, value, saved) in [
+            ("z@", "10pt", "0pt"), ("p@", "2pt", "1pt"),
+            ("m@ne", "0", "-1"), ("maxdimen", "5pt", "16383.99999pt")
+        ] {
+            let initialization = "\\\(name)=\(value) \\normalsize \\\(name)=\(saved)"
+            XCTAssertThrowsError(try japaneseOutputFontProbe(noMagnification: true, initialization: initialization), name) { error in
+                XCTAssertTrue(String(describing: error).contains("A changed NFSS helper"), "\(name): \(error)")
+            }
+        }
+    }
+
+    func testJapaneseSelectorCannotStandInForAChangedHyphenPolicy() throws {
+        XCTAssertThrowsError(try japaneseOutputFontProbe(noMagnification: true, hyphen: -1)) { error in
+            XCTAssertTrue(String(describing: error).contains("A new Japanese font lookup"), String(describing: error))
+        }
+    }
+
+    func testJapaneseClassCannotHideChangesDuringFontSelection() throws {
+        for helper in ["extract@font", "define@newfont", "curr@fontshape", "jsc@fstrunc",
+                       "@iwhiledim", "@gobble", "rem@pt", "@firstofone"] {
+            let initialization = #"""
+            \let\savedhelper\\#(helper)
+            \def\\#(helper){\typeout{CALLBACK}\savedhelper}
+            \normalsize
+            \let\\#(helper)\savedhelper
+
+            """#
+            XCTAssertThrowsError(try japaneseOutputFontProbe(noMagnification: true, initialization: initialization), helper) { error in
+                let expected = helper == "define@newfont"
+                    ? "A changed NFSS pickup" : "A changed NFSS helper"
+                XCTAssertTrue(String(describing: error).contains(expected), "\(helper): \(error)")
+            }
+        }
+    }
+
+    func testJapaneseOutputRejectsAResetBetweenClassAndDocument() throws {
+        let reset = #"\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax"#
+        XCTAssertThrowsError(try japaneseOutputFontProbe(noMagnification: true, afterClass: reset)) { error in
+            XCTAssertTrue(String(describing: error).contains("A new Japanese font lookup"), String(describing: error))
+        }
+    }
+
+    func testJapaneseOutputRejectsAResetAfterTheClassSelectedItsFont() throws {
+        for reset in [
+            #"\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax"#,
+            #"\expandafter\let\csname OT1/cmr/m/n/10\endcsname\undefined"#,
+            #"{\expandafter\global\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax}"#,
+            #"\expandafter\def\csname OT1/cmr/m/n/10\endcsname{\typeout{CALLBACK}}"#,
+            #"\expandafter\let\expandafter\saved\csname OT1/cmr/m/n/10\endcsname\expandafter\let\csname OT1/cmr/m/n/10\endcsname\saved"#
+        ] {
+            XCTAssertThrowsError(try japaneseOutputFontProbe(setup: reset, noMagnification: true)) { error in
+                XCTAssertTrue(String(describing: error).contains("A new Japanese font lookup"), String(describing: error))
+            }
+        }
     }
 
     func testJapaneseOutputKeepsTheKernelGetterAfterLocalRestoration() throws {

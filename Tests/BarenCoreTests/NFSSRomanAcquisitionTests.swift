@@ -86,6 +86,21 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
         }
     }
 
+    func testLiteralOptionalEqualsKeepsTheRomanHyphenAssignment() throws {
+        let source = #"""
+        \documentclass{baren}
+        \DeclareFontFamily{OT1}{cmr}{\hyphenchar\font=45}
+        \begin{document}\fontsize{9}{11}\selectfont
+        \ifnum\hyphenchar\font=45\else\errmessage{Changed hyphenation}\fi
+        \noindent X\end{document}
+        """#
+        let result = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                       fontProfile: .computerModern, engineProfile: .pdfTeX)
+        let run = try XCTUnwrap(result.pages.first?.runs.first { $0.text == "X" })
+        XCTAssertEqual(run.texFont, "cmr9")
+        XCTAssertEqual(run.sizeSP, 9 * 65536)
+    }
+
     func testExactRomanSizesNeedNoWarningCallback() throws {
         let source = #"""
         \documentclass{baren}\makeatletter
