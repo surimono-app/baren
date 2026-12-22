@@ -508,8 +508,18 @@ final class HostInputsTests: XCTestCase {
           \Gin@getbase{.eps}\ifx\Gin@ext\relax\Gin@getbase{.mps}\fi
           \ifx\Gin@ext\relax
             \ifdefined\explicitext\let\filename@ext\explicitext\fi
-            \@latex@error{Missing image}{Search exhausted}%
+            \ifdefined\dotted
+              \let\Gin@extsaved\relax\def\Gin@savedext{v2}\def\Gin@ext{.v2}%
+              \Gread@generic@aux{\opened}%
+            \else
+              \@latex@error{Missing image}{Search exhausted}%
+            \fi
           \fi}
+        \def\Gread@generic@aux#1{\openin3=#1 \Gread@eps@aux}
+        \def\Gread@eps@aux{\ifeof\readerstream\relax
+          \@latex@error{Missing image}{No size}%
+          \else\@latex@error{Missing image}{Unexpected file}\fi}
+        \def\readerstream{3}
         \let\pictureprobe\Ginclude@graphics
         """#
         func check(_ prefix: String = "", name: String = "plate", option: String = "",
@@ -558,6 +568,18 @@ final class HostInputsTests: XCTestCase {
         try check(#"\edef\Gin@extensions{\detokenize\expandafter{\Gin@extensions}}"#,
                   expected: ["plate", "figures/plate", "./plots/plate"])
         try check(#"\def\explicitext{png}"#, name: "plate.png")
+        // An unknown suffix can be part of the stem. The real driver
+        // checks the unsuffixed file again in its EPS reader.
+        let dotted = #"\let\dotted\relax\def\opened{plate.v2}\def\explicitext{v2}"#
+        try check(dotted, name: "plate.v2", expected: ["plate.v2", "figures/plate.v2", "./plots/plate.v2"])
+        try check(dotted + #"\def\readerstream{4}"#, name: "plate.v2")
+        try check(dotted + #"\def\opened{other.v2}"#, name: "plate.v2")
+        try check(dotted + #"\ifeof1 X\fi "#, name: "plate.v2")
+        try check(dotted + #"\immediate\openout2=plate.v2 "#, name: "plate.v2")
+        try check(dotted + #"\let\saved\Gread@eps@aux\def\Gread@eps@aux{\saved}"#, name: "plate.v2")
+        try check(dotted, name: "plate.v2", local: "graphics.sty")
+        try check(dotted, name: "plate.v2", option: "[dvips]")
+        try check(dotted, name: "plate.v2", optIn: false)
         let stems = ["plate", "figures/plate", "./plots/plate"]
         try check(#"\immediate\openout2=plate.png "#, expected: stems, generated: ["plate.png"])
         try check(#"\immediate\openout2=plate.aux "#, expected: stems, generated: ["plate.aux"])
