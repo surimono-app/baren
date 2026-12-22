@@ -348,6 +348,54 @@ examples check both the contents entries and the headings. A section in
 `scrartcl` works by itself. Adding `\tableofcontents` immediately before it
 can stop at an unsupported removal of vertical glue in `tocbasic.sty`.
 
+## Academic classes and name references
+
+Add `--with-academic` to the previous command to build a local test bundle
+with `memoir`, `llncs`, `elsarticle` and selected dependencies. The
+[academic inventory](texlive-academic-2024.json) adds 40 original archives
+from the same TeX Live 2024 collection. The complete selection uses 123
+archives and exposes 176 input files in 47 catalog entries. The smaller
+selections keep their previous locations, hashes and dependencies.
+
+```sh
+python3 -B Tools/build_tex_package_bundle.py --from-texlive ./archives \
+  --with-graphics --with-essentials --with-publications --with-bibliography \
+  --with-documents --with-extra-classes --with-academic ./academic
+python3 -B Tools/build_tex_package_bundle.py --check-texlive \
+  --with-graphics --with-essentials --with-publications --with-bibliography \
+  --with-documents --with-extra-classes --with-academic ./academic
+```
+
+The base utilities come from the same `latex.tar.xz` as the document
+classes. The `xparse` inputs retain their directory inside `l3packages`.
+For `etoolbox` the catalog uses the upstream version `2.5l` and identifies
+the bundled release by its origin and TeX Live revision 73895. A document
+pinned to a separately installed release keeps that choice.
+
+This selection covers the `nameref.sty` part of `hyperref`. Documents that
+load `hyperref.sty` still need an appropriate full package and its
+dependencies. Select that complete release explicitly before resolving any
+inputs. The resolver binds `nameref.sty` when the class reads it, so an
+explicit selection supplies both files. Mixing releases is rejected.
+
+The checks cover titles, authors and abstracts in LLNCS and elsarticle,
+and a memoir abstract. The `3p` option of elsarticle also exercises
+`geometry` on demand. Selecting the class alone does not pin optional
+layouts. The `5p` example and the memoir title page and some front matter
+options still stop with diagnostics. Classes may also require optional fonts and
+bibliography styles outside this selection.
+
+For a local check, set `BAREN_TEXLIVE_ACADEMIC_ARCHIVES` to the archive
+directory. Set `BAREN_BUNDLE_CLI` to a built executable to include document
+tests. These tests use the local archives and make no network requests.
+
+The [LLNCS class](https://ctan.org/pkg/llncs) is by Springer,
+copyright 1996–2025. The pinned 2.26 distribution identifies
+[CC BY 4.0 or later](https://creativecommons.org/licenses/by/4.0/) in its
+README. The local builder copies the class unchanged and preserves that
+notice, the upstream archive and the accompanying documentation. Review
+the full notices and contents of any product that will ship these files.
+
 ## Use it offline
 
 With the verified directory and a Baren CLI, try a self-contained document

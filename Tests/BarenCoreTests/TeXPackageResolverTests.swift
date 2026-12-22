@@ -60,6 +60,52 @@ final class TeXPackageResolverTests: XCTestCase {
         checkFailure(.sourceConflict("size10.clo", "latex-classes"), try project.read("size10.clo"))
     }
 
+    func testAcademicDependenciesRespectAnExplicitFullPackage() throws {
+        // Use the shipped metadata graph, replacing only content hashes with those of the
+        // test provider. The archive-backed CLI tests cover the actual class contents.
+        struct Index: Decodable { let releases: [Catalog.Release] }
+        let tools = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Tools")
+        let tiers = ["graphics", "essentials", "publications", "bibliography", "documents", "classes", "academic"]
+        var packages = [String: Catalog.Release]()
+        for name in ["tex-package-catalog.json"] + tiers.map({ "texlive-\($0)-2024.json" }) {
+            let data = try Data(contentsOf: tools.appendingPathComponent(name))
+            for r in try JSONDecoder().decode(Index.self, from: data).releases {
+                let files = r.files.map { Catalog.File(path: $0.path, sha256: DisplayCatalogDigest.sha256(bytes(r.id, $0.path))) }
+                packages[r.id.package] = Catalog.Release(id: r.id, files: files, dependencies: r.dependencies)
+            }
+        }
+        let partial = try XCTUnwrap(packages["hyperref"])
+        let full = release("7.01l", .installed, package: "hyperref", files: ["nameref.sty", "hyperref.sty"],
+                           dependencies: partial.dependencies)
+        let installed = release("2.5l", .installed, package: "etoolbox", files: ["etoolbox.sty", "etoolbox.def"])
+        let bundled = try XCTUnwrap(packages["etoolbox"])
+        let memoir = try XCTUnwrap(packages["memoir"])
+        let catalog = try Catalog(releases: Array(packages.values) + [full, installed])
+        let defaults = try Resolver(catalog: catalog, project: { _ in nil }, distribution: bytes)
+        XCTAssertEqual(try defaults.read("memoir.cls")?.provider, memoir.id)
+        XCTAssertEqual(try defaults.read("nameref.sty")?.provider, partial.id)
+        checkFailure(.sourceConflict("hyperref.sty", "hyperref"), try defaults.read("hyperref.sty"))
+
+        for toolbox in [bundled, installed] {
+            for name in ["memoir", "elsarticle", "llncs"] {
+                let document = try XCTUnwrap(packages[name])
+                let choices = [full.id, toolbox.id]
+                let plan = try catalog.requiredReleases(for: [document.id] + choices)
+                XCTAssertTrue(plan.contains { $0.id == packages["refcount"]?.id })
+                XCTAssertEqual(plan.filter { $0.id.package == "hyperref" }.map(\.id), [full.id])
+                XCTAssertEqual(plan.filter { $0.id.package == "etoolbox" }.map(\.id), [toolbox.id])
+                let job = try Resolver(catalog: catalog, preferred: choices, project: { _ in nil }, distribution: bytes)
+                XCTAssertEqual(try job.read(name + ".cls")?.provider, document.id)
+                for path in ["nameref.sty", "hyperref.sty"] {
+                    XCTAssertEqual(try job.read(path)?.provider, full.id)
+                }
+                XCTAssertEqual(try job.read("etoolbox.sty")?.provider, toolbox.id)
+            }
+        }
+    }
+
     func testRegularPreferenceAndExplicitLocalScope() throws {
         let bundle = release(), user = release("2", .user), extra = release("3", .installed)
         for (releases, expected) in [([bundle, user, extra], user), ([extra, bundle], bundle), ([extra], extra)] {
