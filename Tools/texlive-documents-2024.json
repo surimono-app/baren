@@ -1,0 +1,299 @@
+{
+  "distribution": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/",
+  "databaseSHA256": "60b9f8f8893d591d220d2f4f8dda3f686caa165efe78aa0ccc8dec80d48799aa",
+  "archives": {
+    "caption.tar.xz": {
+      "revision": 68425,
+      "bytes": 61596,
+      "sha256": "541ef8c11c1eda6ce3383097dc848edcae2ac2d6b2d45f2e38895a9707e893f8",
+      "containerSHA512": "21a36ab8ece42716032a15f3c105ba32c5697c4c88fc8b383c66bc6fe7ddd4969e12721e94d79df0817b02b43e498ba5211ef844e320bd91ccd9ae24e6f28fec"
+    },
+    "caption.source.tar.xz": {
+      "revision": 68425,
+      "bytes": 217904,
+      "sha256": "6becd07152d3e55abaf41e3b5508f35c72b0e1d6f2bd193f9a80602ed9b13b09",
+      "containerSHA512": "160a286e1145f2669dcd1abd651cf2fd725ceb95c87506d0844e95393be85624fe53b2f549b7006d8470449ee9305aeed2e81d1a7f2c69cd2f38a26aaf4fecb5"
+    },
+    "caption.doc.tar.xz": {
+      "revision": 68425,
+      "bytes": 746648,
+      "sha256": "42adfb0e9ed5a4f375fb2c5d09ab1199f3d31f00e354ca948c3ab1d27ce9309f",
+      "containerSHA512": "3a13af008ba73516f8d4be8ccdeda4b18fda2bf9462fed32aca7917efca3e5185f77810900945ed518fef5d81e2629f89cacad5564462f40bc0defe79451a415"
+    },
+    "fancyhdr.tar.xz": {
+      "revision": 73790,
+      "bytes": 8388,
+      "sha256": "fb273ce3abe652fdaa2bd5ad61d675c848c7e40f9f68fd2415dbf88dc026c762",
+      "containerSHA512": "f1a8e7da8938b10d3d9f04a7330e7cd9d9563d1440d364a5ebd04450be40fb47a3a2f8caae15293680d1302942456076a80226d99f33717ae4ea952e10fb9e97"
+    },
+    "fancyhdr.source.tar.xz": {
+      "revision": 73790,
+      "bytes": 82764,
+      "sha256": "725134fe81625d5d4bd26636ecd068a42d97ec208b7898be83fd494e268c782f",
+      "containerSHA512": "18c2dfc2cd45da8269712426315d13a7ca377fd886ff06213c1c1a80c6b33d1b1c33af77c51a12bbf1358a4941bc05f548ae811bacaa28bf01ff7d4bc0f363f6"
+    },
+    "fancyhdr.doc.tar.xz": {
+      "revision": 73790,
+      "bytes": 1298500,
+      "sha256": "304f6f6774ddac28000f4c6ca4d46110026ed415cd275117b049f206e586389d",
+      "containerSHA512": "5a19ce5f2c0dcfa5b564586044585fed8c303f151fdc460742e7533875fbd6336433c1e73426755d273d267d2d9f1af74dbe755a091beb5c2e9aebbeaa5f75d7"
+    },
+    "jsclasses.tar.xz": {
+      "revision": 66093,
+      "bytes": 21800,
+      "sha256": "f7c33458e7ac2fb86e29c92bb831724b39841b5a53ec28281ee5cbe1c3778383",
+      "containerSHA512": "aeba8c75d3af2077763da1846e09b6d51ce0f5935cc4e8a09fb6c747d9321161996423ce620d04c15cfe3a4f9af3ea36f90ccbded6fa03dcc088c5e71be74295"
+    },
+    "jsclasses.source.tar.xz": {
+      "revision": 66093,
+      "bytes": 57016,
+      "sha256": "73689f450f9c7c1e93c45a4dd1d9543dff61dbac6d99bfe9809009e241edee4e",
+      "containerSHA512": "4b8e605a8f9d3de33b9deef3dd58ae2984881f9716b0a9647fd794a3c97549e50ffe3f2556bb4b4ebc5938ce3516abda9445d4ddff21882b53ccfd9276b37e02"
+    },
+    "jsclasses.doc.tar.xz": {
+      "revision": 66093,
+      "bytes": 797208,
+      "sha256": "410c58d62fd143bba59798449d3cfc170aec6525d9a54dff7d57fc9ba12e3019",
+      "containerSHA512": "0ce0175fc4a3ea36154c329961d7604bb06431b586dc1bc928afd5b2ada528bb79349a833504ccc93525addde80818210cfa2a1803ecb319032bc8eda034f18c"
+    },
+    "listings.tar.xz": {
+      "revision": 72368,
+      "bytes": 147552,
+      "sha256": "3bf6e525e3bcacf5d76018923316955a08e8b2c4bdcc1a0ff26359b97aed6082",
+      "containerSHA512": "ac57119714920008dd5775b5ba113121f08dd4d689d215877f197e8c3313dbd97e120d7aa27ba358c0e404f79015d25aedf3df1537df8f265f3b0efcb1c931df"
+    },
+    "listings.source.tar.xz": {
+      "revision": 72368,
+      "bytes": 272992,
+      "sha256": "4ec2baea3a799f0c16cfc7ea4f3e22502a9ba147059de79c378d77051b79f66d",
+      "containerSHA512": "6c49af9bd3a284da197f0512237436c6f001b51a526dc232a8c00419bf32ec5669bb2eb7670ea740242a2e02870755f51a53496b6b58b50225a650eb6079b241"
+    },
+    "listings.doc.tar.xz": {
+      "revision": 72368,
+      "bytes": 2797684,
+      "sha256": "807bcd5b830d41b5ce060a5a0ca871602b7b38b0a010e4cbc3e0ca2649d7aa8f",
+      "containerSHA512": "2baece2fb1cd944c87fc8ce95296b9407fe611f25a6198b94aadcc039ea168c1d854b7b2e74bf8a559a35c918684c9b0bd3504028eb1b1a33b6a0a7b8c62456a"
+    },
+    "type1cm.tar.xz": {
+      "revision": 21820,
+      "bytes": 2064,
+      "sha256": "e010eec5d573cc3432b17c216cc81bb9bdc0a77a180dfed5db34897a6c33b6cd",
+      "containerSHA512": "85a72c942e61dc0c0fd3fd7646d264ee692ecaf4e2badab4f68dbcc380a1c88a78d4ce066e23a08d1cfb29ed3af0115b08ea05a0e078283513eb14f9c6031863"
+    },
+    "type1cm.source.tar.xz": {
+      "revision": 21820,
+      "bytes": 2460,
+      "sha256": "636dae30b0c00bbe2a10429e1d70cd831884a9765bc20d04d5fefa616065f18b",
+      "containerSHA512": "6a66a866c6edbe8c914bd3b0a7568c0e23914253fcb70fd849326e42b2c32860c97756fb94f5879dead5bc3f057cba64f639038b5a125f607c3f21abe4807bf7"
+    },
+    "type1cm.doc.tar.xz": {
+      "revision": 21820,
+      "bytes": 324940,
+      "sha256": "3278563229fb8ebf6db278f455a225a1da9e54e24e7920530717b63941ac25e6",
+      "containerSHA512": "6cd4061eced23057d860143dd7121b1e0ca1a17de1c2f08334c678c9623c0066ee77c1ab5036953ce390be7356d3fc0d155a5de1f0aa977e1e95296fe71d5199"
+    }
+  },
+  "notices": {
+    "doc/latex/caption/README": "6a3c8787c63f16d26a0aa639d487f4098c36169bce50794b8e2502911fa462ee",
+    "doc/latex/fancyhdr/README": "65219045436a97c60fe66e2cf646a408d30b4fda1960f02ff7ab8fed9588c645",
+    "doc/platex/jsclasses/LICENSE": "b5562523be46ad42d2f8425e142c53cf3be578daa32bafbf4a14f9505729f95b",
+    "doc/platex/jsclasses/README.md": "448d5c3310753704408b72808e6d4f5dbfc59909411610abae0bcec865581557",
+    "doc/latex/listings/README": "8aafde47ca89135966934ecb6bd2f290d89c0101affc458ba126ba58aa654a1a",
+    "doc/latex/type1cm/type1cm.txt": "853c25ef5927be88a9a5b2ce13b2d780a9f9424f260d63ef7b4ff2a7229869fa"
+  },
+  "releases": [
+    {
+      "id": {
+        "package": "caption",
+        "version": "2024-r68425",
+        "origin": "bundled",
+        "location": "texlive-2024-r68425"
+      },
+      "files": [
+        {
+          "path": "caption-ams-smf.sto",
+          "sha256": "f0851f21412799b46080856f26a9e3148bc42e2bd2c446da9e7f34fb35753489"
+        },
+        {
+          "path": "caption.sty",
+          "sha256": "94b3a07d83bfdc9171d3fcb5ea510e6a9ce01ff9bebac37a1dc066e55f6ad48f"
+        },
+        {
+          "path": "caption3.sty",
+          "sha256": "73f00aabd0be454c9e552841856c573e096ef42d032fe9fd1801763b1b37bea5"
+        },
+        {
+          "path": "ltcaption.sty",
+          "sha256": "314e0af4d7edcc038eb4dab681b2ccb472d4282f282f4188c8154c2403eb842e"
+        },
+        {
+          "path": "subcaption.sty",
+          "sha256": "5b6b3644307e6db3b04f0f3e2bd0709b8a84add87094da9e5395285e0b705d7e"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "graphics",
+          "version": "2024-r72739"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "fancyhdr",
+        "version": "2024-r73790",
+        "origin": "bundled",
+        "location": "texlive-2024-r73790"
+      },
+      "files": [
+        {
+          "path": "fancyhdr.sty",
+          "sha256": "9130c52f91087abc6d223164ffa587e207e3257fcbcd069ef09ecb5391043f14"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "jsclasses",
+        "version": "2024-r66093",
+        "origin": "bundled",
+        "location": "texlive-2024-r66093"
+      },
+      "files": [
+        {
+          "path": "jsarticle.cls",
+          "sha256": "cd3924fcab7abd9e547aacea3dbe8987c68c971c8372a189a2fb17209d943106"
+        },
+        {
+          "path": "jsbook.cls",
+          "sha256": "2ad2b9f7196f9d7a9a3f6a62069c414e382e7f85203c849a8b0ece682e07e245"
+        },
+        {
+          "path": "jslogo.sty",
+          "sha256": "a8932c78e82600a480bd0d34d8f5129b1c522340e6d01d4a2b843b6df4d61635"
+        },
+        {
+          "path": "jsreport.cls",
+          "sha256": "82e1b72dcd7ae9c26077bea2ce693e65ce379a6b2a40e919a0b93939794c9356"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "type1cm",
+          "version": "2024-r21820"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "listings",
+        "version": "2024-r72368",
+        "origin": "bundled",
+        "location": "texlive-2024-r72368"
+      },
+      "files": [
+        {
+          "path": "listings.cfg",
+          "sha256": "d2d8a636a5729c2a3cc5542bae20be0f68dfea5c5c4c8dc93fe3ae8e71d6266b"
+        },
+        {
+          "path": "listings.sty",
+          "sha256": "7dae6fb2d197f6d6ecc1f35bd12b6829e1f9468dd995dfaa0aa811ccde354348"
+        },
+        {
+          "path": "lstlang1.sty",
+          "sha256": "77117caf003c094ca24b97eb5205236cfc7b8d9916a5f2095fc27d98ecd9d7e0"
+        },
+        {
+          "path": "lstlang2.sty",
+          "sha256": "1c4bfbd70e6520c972e2070d6e3b9aed98e2d16198d71b6c8352af16c6873613"
+        },
+        {
+          "path": "lstlang3.sty",
+          "sha256": "cd7ce8e3484359e583bdd6a976355c679212f4a454969780b8a17cebe0106992"
+        },
+        {
+          "path": "lstmisc.sty",
+          "sha256": "216f3bfa556957d6a63738201fc585fd8fe0436c2c793a239afb9558034cceee"
+        },
+        {
+          "path": "lstpatch.sty",
+          "sha256": "0a9bb48acb234c19a096611de95f23429de2d1c4e14f4b6e27410c0a795a5754"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "graphics",
+          "version": "2024-r72739"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "tools",
+        "version": "2024-r72739",
+        "origin": "bundled",
+        "location": "texlive-2024-r72739-columns"
+      },
+      "files": [
+        {
+          "path": "array.sty",
+          "sha256": "1d146b31e2e9db49dd1c70c0dafb26b044b8ff885622a9a735f198cca55b90ae"
+        },
+        {
+          "path": "calc.sty",
+          "sha256": "5af5f4960d4390f41a43dcc46bb32a3694de7c24dc8da850c6d30852de3418b8"
+        },
+        {
+          "path": "dcolumn.sty",
+          "sha256": "3d60228f5b2cc4e5222dbfdd85ca7f4757a41c7363029e4ed4059b1075d83f3c"
+        },
+        {
+          "path": "delarray.sty",
+          "sha256": "d503a412da1340932e2ca9676a355e3b56ed9081a9b2b30e2954b8c5c3ac5dd7"
+        },
+        {
+          "path": "indentfirst.sty",
+          "sha256": "7e9d71dc674e1385c3414e1bf2b402b5bcc298c26c98be21a59eba16a4e9dc8e"
+        },
+        {
+          "path": "longtable.sty",
+          "sha256": "2edba19b65e00fff3698477080eb1582379f6561fd4760d8864278ffb003cac7"
+        },
+        {
+          "path": "multicol.sty",
+          "sha256": "5bbcee89d229b66123c05affa0534cb7cb378db03fdb64500455f67890410bff"
+        },
+        {
+          "path": "tabularx.sty",
+          "sha256": "7a6071ca52d181766fbfaa002602f12d69eb7ace6304f32e3837d34bdd441669"
+        },
+        {
+          "path": "verbatim.sty",
+          "sha256": "6fbf096763ffd4cc2ab6c6e5da9cf5908578ecbb341431ed4cabb13a4c6bdec9"
+        },
+        {
+          "path": "xspace.sty",
+          "sha256": "7986773a7798d48bcb32c192cc37cf25e386f6cec489d3b911a58d46bda76d25"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "type1cm",
+        "version": "2024-r21820",
+        "origin": "bundled",
+        "location": "texlive-2024-r21820"
+      },
+      "files": [
+        {
+          "path": "type1cm.sty",
+          "sha256": "cd0df5d5a703e71bc1e5e161cd8a8db591e425dd43472b7d2424885f49fcc200"
+        }
+      ],
+      "dependencies": []
+    }
+  ]
+}

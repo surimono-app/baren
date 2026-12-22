@@ -255,6 +255,57 @@ To test the real archives, set `BAREN_TEXLIVE_BIBLIOGRAPHY_ARCHIVES` to the
 archive directory. Set `BAREN_BUNDLE_CLI` to the Baren executable to test the
 seven styles with a small bibliography.
 
+## Add Japanese classes, captions, listings, headers and multicol
+
+For offline evaluation, the optional document set extends the reference
+bundle with 19 inputs. It checks 80 original archives and makes 117 files
+available from 30 packages. Existing options keep their inventories.
+
+```sh
+python3 Tools/build_tex_package_bundle.py --from-texlive ./archives \
+  --with-graphics --with-essentials --with-publications --with-bibliography \
+  --with-documents ./documents
+python3 Tools/build_tex_package_bundle.py --check-texlive \
+  --with-graphics --with-essentials --with-publications --with-bibliography \
+  --with-documents ./documents
+```
+
+The [document inventory](texlive-documents-2024.json) pins the TeX Live
+2024 revisions below. Retain each original runtime, source and documentation
+archive, including the files outside the runtime selection. The generator
+copies only the selected inputs into the search tree.
+
+| Package | Additional inputs and requirements |
+| --- | --- |
+| [jsclasses](https://ctan.org/pkg/jsclasses) r66093 | `jsarticle.cls`, `jsbook.cls`, `jsreport.cls` and `jslogo.sty` under `tex/platex/jsclasses`. Keep the BSD notice, conditions and disclaimer in `doc/platex/jsclasses/LICENSE`. |
+| [type1cm](https://ctan.org/pkg/type1cm) r21820 | `type1cm.sty` for font selection in Japanese classes. Keep `type1cm.fdd` and the license in `type1cm.txt`. |
+| [caption](https://ctan.org/pkg/caption) r68425 | `caption.sty`, `caption3.sty`, `subcaption.sty`, `ltcaption.sty` and `caption-ams-smf.sto`. Uses `keyval.sty` from graphics. |
+| [listings](https://ctan.org/pkg/listings) r72368 | `listings.sty`, `listings.cfg`, `lstlang1.sty` through `lstlang3.sty`, `lstmisc.sty` and `lstpatch.sty`. Uses the same graphics release. |
+| [fancyhdr](https://ctan.org/pkg/fancyhdr) r73790 | `fancyhdr.sty` for headers and footers. |
+| [tools](https://ctan.org/pkg/tools) r72739 | `multicol.sty` from the existing archives. The expanded release uses the separate location `texlive-2024-r72739-columns`. |
+
+A document pinned to the nine-file tools release must keep that selection
+or explicitly update its lock. The two sets have the same upstream revision
+and distinct identities. Keep the complete [Tools Bundle](https://github.com/latex3/latex2e/blob/release-2024-11-01-PL2/required/tools/manifest.txt)
+and preserve the additional statement in [multicol](https://github.com/latex3/latex2e/blob/release-2024-11-01-PL2/required/tools/multicol.dtx).
+Review its commercial-use request, the applicable [LPPL](https://www.latex-project.org/lppl/lppl-1-3c/)
+terms and the exact artifacts before distributing a product.
+
+Availability in the search tree does not imply support for every layout.
+The current engine reports unsupported cases including default running heads
+in `jsbook`, the 10pt `nomag*` output path in `jsarticle` and `jsreport`,
+a top-skip reset with some floating AMS captions and a list entry in
+an AMS caption inside a minipage. Inline and here-placed AMS captions,
+Japanese classes with automatic engine detection and the 11pt `nomag*`
+sample are tested separately. Other class-specific caption adapters,
+listings profiles and optional fonts may require further local files.
+Select the appropriate TeX engine for each document.
+Set `BAREN_TEXLIVE_DOCUMENT_ARCHIVES` to the archive directory to run the
+inventory, original-source, notice and tampering checks. Also set
+`BAREN_BUNDLE_CLI` to an executable Baren CLI to typeset the Japanese
+samples with `uplatex` and the caption, listing and column samples with
+`pdflatex`. The tests check both the loaded inputs and the rendered text.
+
 ## Use it offline
 
 With the verified directory and a Baren CLI, try a self-contained document

@@ -426,6 +426,171 @@ class PackageMetadataTests(unittest.TestCase):
             runs = [run for page in doc["pages"] for run in page["runs"] if run["role"] == "math"]
             self.assertEqual([(run["texFont"], run["texSlot"]) for run in runs], [("eufm10", 103)])
 
+    def test_previous_catalog_digests(self):
+        # Captured before the documents tier, at bc39b058. A saved package
+        # selection must see the same releases, dependency versions and file hashes.
+        previous = (
+            ("texlive", 5, "cf20b2369abf39c9966a816de78f9da23c20d5152c7113523d7378f49c38b48f"),
+            ("graphics", 12, "ba82b8f8c29dc6ce1f33bf2ca11f4856d54dc219871d1e22a681c286934e0e95"),
+            ("essentials", 26, "311e1866759bd65def354566f5416cfa9a4ed4d7aecbf7a1d4b143f634fa87b7"),
+            ("publications", 60, "e652b3d6b9023d9398580211dd03ba0ccf833f8fdc0f74f8e28096a89ef8221b"),
+            ("bibliography", 65, "857bba220b22bf1a454e84aa8debc724ccc2da78b66d68a25d1a90c96f0fb496"),
+        )
+        flags = dict(texlive=False, graphics=False)
+        files, pins = bundle.plan(**flags)
+        self.assertFalse(pins)
+        self.assertEqual(sha256(files[Path("catalog.json")]).hexdigest(), previous[0][2])
+        for option, count, digest in previous:
+            with self.subTest(option=option):
+                flags[option] = True
+                files, pins = bundle.plan(**flags)
+                self.assertEqual(len(pins), count)
+                self.assertEqual(sha256(files[Path("catalog.json")]).hexdigest(), digest)
+
+    def test_documents_extend_tools_without_changing_smaller_inventories(self):
+        flags = dict(texlive=True, graphics=True, essentials=True, publications=True, bibliography=True)
+        original, pins = bundle.plan(**flags)
+        extended, more = bundle.plan(**flags, documents=True)
+        self.assertEqual((original, pins), bundle.plan(**flags))
+        self.assertEqual((len(pins), len(more)), (65, 80))
+        self.assertEqual({name: more[name] for name in pins}, pins)
+        self.assertEqual(len(bundle.inputs(extended[Path("catalog.json")])), 117)
+        old = {r["id"]["package"]: r for r in json.loads(original[Path("catalog.json")])["releases"]}
+        new = {r["id"]["package"]: r for r in json.loads(extended[Path("catalog.json")])["releases"]}
+        self.assertEqual(set(new) - set(old), {"jsclasses", "type1cm", "listings", "caption", "fancyhdr"})
+        for name, release in old.items():
+            if name != "tools":
+                self.assertEqual(new[name], release)
+                continue
+            self.assertNotEqual(new[name]["id"], release["id"])
+            self.assertEqual(new[name]["id"]["version"], release["id"]["version"])
+            self.assertEqual(len(new[name]["files"]), 10)
+            self.assertEqual([f for f in new[name]["files"] if f["path"] != "multicol.sty"], release["files"])
+        for release in new.values():
+            for dep in release["dependencies"]:
+                self.assertEqual(dep["version"], new[dep["package"]]["id"]["version"])
+        with self.assertRaisesRegex(ValueError, "bibliography"):
+            bundle.plan(texlive=True, graphics=True, essentials=True, publications=True, documents=True)
+
+    def test_documents_reject_missing_sources_wrong_versions_and_mixed_tools(self):
+        def package(index, name):
+            return next(r for r in index["releases"] if r["id"]["package"] == name)
+
+        changes = (
+            ("distributions", lambda s: s.update(databaseSHA256="0" * 64)),
+            ("archive list", lambda s: s["archives"].pop("listings.source.tar.xz")),
+            ("revisions", lambda s: s["archives"]["jsclasses.doc.tar.xz"].update(revision=0)),
+            ("notices", lambda s: s["notices"].pop("doc/platex/jsclasses/LICENSE")),
+            ("releases", lambda s: s["releases"].append(package(s, "jsclasses"))),
+            ("release or dependency", lambda s: package(s, "tools")["id"].update(location="texlive-2024-r72739")),
+            ("replace", lambda s: package(s, "tools")["files"][0].update(sha256="0" * 64)),
+            ("dependency", lambda s: package(s, "jsclasses")["dependencies"].pop()),
+            ("files", lambda s: package(s, "caption")["files"][0].update(path="caption2.sty")),
+        )
+        for reason, change in changes:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as temp:
+                inventory = json.loads(bundle.DOCUMENT_PINS.read_bytes())
+                change(inventory)
+                index = Path(temp) / bundle.DOCUMENT_PINS.name
+                index.write_text(json.dumps(inventory))
+                with patch.object(bundle, "DOCUMENT_PINS", index), self.assertRaisesRegex(ValueError, reason):
+                    bundle.plan(texlive=True, graphics=True, essentials=True, publications=True,
+                                bibliography=True, documents=True)
+
+    def test_real_document_archives_when_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_DOCUMENT_ARCHIVES")
+        if directory is None:
+            self.skipTest("Set BAREN_TEXLIVE_DOCUMENT_ARCHIVES to check the 80 real archives")
+        with tempfile.TemporaryDirectory() as temp, patch.object(bundle.subprocess, "run") as run:
+            root = Path(temp) / "documents"
+            flags = dict(graphics=True, essentials=True, publications=True, bibliography=True, documents=True)
+            catalog = bundle.build(root, archives=Path(directory), **flags)
+            self.assertEqual(catalog, bundle.verify(root, texlive=True, **flags))
+            self.assertEqual(len([p for p in (root / "texmf").rglob("*") if p.is_file()]), 117)
+            self.assertFalse((root / "texmf/tex/latex/jsclasses").exists())
+            self.assertFalse((root / "texmf/tex/platex/jsclasses/jspf.cls").exists())
+            assets = root / bundle.ARCHIVE_FOLDER
+            for name, entry in json.loads(bundle.DOCUMENT_PINS.read_bytes())["archives"].items():
+                self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            with tarfile.open(assets / "jsclasses.source.tar.xz") as archive:
+                self.assertIn("source/platex/jsclasses/jsclasses.dtx", archive.getnames())
+            # The complete Tools Bundle and the additional statement travel with multicol.
+            manifest = (assets / "doc/latex/tools/manifest.txt").read_text().splitlines()
+            required = {line for line in manifest if line and line[0].isalnum() and "." in line}
+            self.assertIn("multicol.dtx", required)
+            available = set()
+            for name in ("tools.tar.xz", "tools.doc.tar.xz", "tools.source.tar.xz"):
+                with tarfile.open(assets / name) as archive:
+                    available.update(Path(m.name).name for m in archive if m.isfile())
+            self.assertFalse(required - available)
+            columns = root / "texmf/tex/latex/tools/multicol.sty"
+            self.assertIn(b"Moral obligation for using multicol", columns.read_bytes())
+            for path in (root / "texmf/tex/platex/jsclasses/jsarticle.cls", root / "texmf/tex/latex/listings/listings.cfg",
+                         root / "texmf/tex/latex/caption/subcaption.sty", root / "texmf/tex/latex/caption/caption-ams-smf.sto",
+                         assets / "doc/platex/jsclasses/LICENSE",
+                         assets / "type1cm.source.tar.xz", columns):
+                original = path.read_bytes()
+                path.write_bytes(original[:-1])
+                with self.subTest(path=path.name), self.assertRaises(ValueError):
+                    bundle.verify(root, texlive=True, **flags)
+                path.write_bytes(original)
+            run.assert_not_called()
+
+    def test_document_inputs_when_cli_and_archives_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_DOCUMENT_ARCHIVES")
+        cli = os.environ.get("BAREN_BUNDLE_CLI")
+        if not directory or not cli:
+            self.skipTest("Set BAREN_BUNDLE_CLI and BAREN_TEXLIVE_DOCUMENT_ARCHIVES for document builds")
+        cases = (
+            ("uplatex", "{jsarticle}", r"", "日本語の本文", "日本語の本文", ["jsarticle.cls", "jslogo.sty"]),
+            ("uplatex", "[uplatex,nomag*,11pt]{jsarticle}", r"", "日本語", "日本語",
+             ["jsarticle.cls", "jslogo.sty", "type1cm.sty"]),
+            ("uplatex", "{jsreport}", r"", "和文の本文", "和文の本文", ["jsreport.cls", "jslogo.sty"]),
+            ("pdflatex", "{amsart}", r"\usepackage{caption}",
+             r"\begin{figure}[h]A\caption{Fruit}\end{figure}", "AFigure1.Fruit",
+             ["amsart.cls", "caption.sty", "caption3.sty", "caption-ams-smf.sto"]),
+            ("pdflatex", "{amsbook}", r"\usepackage{caption}",
+             r"{\captionof{figure}{Fruit}\par}", "Figure1.Fruit",
+             ["amsbook.cls", "caption.sty", "caption3.sty", "caption-ams-smf.sto"]),
+            ("pdflatex", "{article}", r"\usepackage{subcaption}",
+             r"\begin{figure}\centering A\caption{Fruit}\end{figure}", "Figure1:Fruit",
+             ["subcaption.sty", "caption.sty", "caption3.sty"]),
+            ("pdflatex", "{article}", r"\usepackage{listings}",
+             "\\begin{lstlisting}[language=Python]\nprint(42)\n\\end{lstlisting}\n", "print(42)",
+             ["listings.sty", "listings.cfg", "lstpatch.sty", "lstmisc.sty", "lstlang1.sty"]),
+            ("pdflatex", "{article}", r"\usepackage{fancyhdr,multicol}\pagestyle{fancy}\fancyhead[L]{Paper}",
+             r"\begin{multicols}{2}Alpha\par Beta\end{multicols}", "PaperAlphaBeta",
+             ["fancyhdr.sty", "multicol.sty"]),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pack = root / "bundle"
+            bundle.build(pack, archives=Path(directory), graphics=True, essentials=True,
+                         publications=True, bibliography=True, documents=True)
+            for i, (engine, cls, setup, body, expected, inputs) in enumerate(cases):
+                with self.subTest(engine=engine, inputs=inputs):
+                    output = root / f"out{i}"
+                    source = rf"\documentclass{cls}" + setup + "\\begin{document}\n" + body + "\n\\end{document}\n"
+                    (root / "main.tex").write_text(source, encoding="utf-8")
+                    result = subprocess.run(
+                        [Path(cli).resolve(strict=True), "build", "main.tex", "--latex-engine", engine,
+                         "--texmf", str(pack / "texmf"), "--font-profile", "computer-modern",
+                         "--emit", "json", "-o", str(output)],
+                        cwd=root, capture_output=True, timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    doc = json.loads((output / "pages.json").read_bytes())
+                    runs = [run for page in doc["pages"] for run in page["runs"]]
+                    text = "".join(run["text"] for run in runs)
+                    self.assertIn(expected, text)
+                    self.assertTrue(set(inputs).issubset(doc["inputs"]), doc["inputs"])
+                    if engine == "uplatex":
+                        self.assertEqual(runs[0]["japaneseFont"], "upjisr-h")
+                    if "multicol.sty" in inputs:
+                        first, second = (next(run for run in runs if run["text"] == letter) for letter in "AB")
+                        self.assertEqual(first["ySP"], second["ySP"])
+                        self.assertGreater(second["xSP"] - first["xSP"], 100 * 65536)
+
     def test_real_publication_archives_when_supplied(self):
         directory = os.environ.get("BAREN_TEXLIVE_PUBLICATION_ARCHIVES")
         if directory is None:
