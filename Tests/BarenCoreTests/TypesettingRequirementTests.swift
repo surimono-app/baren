@@ -61,7 +61,7 @@ final class TypesettingRequirementTests: XCTestCase {
             }
             _ = try run(options, required, try XCTUnwrap(engine.engineProfile))
         }
-        for option in ["", "paper=uplatex", "platex,uplatex", "uplatex,lualatex", "xplatex", "autodetect-engine"] {
+        for option in ["", "paper=uplatex", "uplatex=false", "platex,uplatex", "uplatex,lualatex", "xplatex", "autodetect-engine"] {
             XCTAssertThrowsError(try run(option, required)) { error in
                 guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
                 XCTAssertEqual(d.reason, "Unsupported format name")
@@ -81,6 +81,103 @@ final class TypesettingRequirementTests: XCTestCase {
             }
         }
         _ = try run("uplatex", #"\iffalse\NeedsTeXFormat{pLaTeX2e}\fi\NeedsTeXFormat{LaTeX2e}"#)
+    }
+
+    func testEarlyJapaneseFontsRespectTheEntireClassOption() throws {
+        for (option, requirement) in [
+            ("platex", TypesettingRequirement.japaneseClass(.pLaTeX) as TypesettingRequirement?),
+            (#"\chosen"#, .japaneseClass(.upLaTeX)),
+            ("platex,uplatex", nil), ("uplatex,pdflatex", nil), ("pdflatex", nil),
+            ("uplatex=false", .japaneseFontDefinition), ("a4paper", .japaneseFontDefinition)
+        ] {
+            for command in [#"\jfont"#, #"\tfont"#] {
+                let main = #"\def\chosen{uplatex}\documentclass["# + option + #"]{port}\begin{document}A\end{document}"#
+                let cls = command + #"\kana=upjisr-h at 10pt \NeedsTeXFormat{pLaTeX2e}"#
+                XCTAssertThrowsError(try TeXEngine.evaluate(
+                    entry: "main.tex", files: ["main.tex": main, "port.cls": cls])) { error in
+                    guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                    XCTAssertEqual(d.reason, "Unsupported font definition")
+                    XCTAssertEqual(d.operation, .japaneseFontDefinition)
+                    XCTAssertEqual(d.requirement, requirement)
+                }
+            }
+        }
+    }
+
+    func testJapaneseEngineSelectionFollowsClassOptionsOnlyWhenLoaded() throws {
+        for (declaration, wrapper, choice) in [
+            (#"\PassOptionsToClass{platex}{port}\documentclass{port}"#, "", LaTeXEngine.pLaTeX as LaTeXEngine?),
+            (#"\documentclass{cover}"#, #"\LoadClass[uplatex]{port}"#, .upLaTeX),
+            (#"\documentclass{cover}"#, #"\LoadClass[platex]{port}"#, .pLaTeX),
+            (#"\documentclass[platex]{cover}"#, #"\LoadClass[uplatex]{port}"#, nil),
+            (#"\PassOptionsToClass{platex}{other}\documentclass[uplatex]{port}"#, "", .upLaTeX)
+        ] {
+            for first in [#"\NeedsTeXFormat{pLaTeX2e}"#, #"\jfont\kana=upjisr-h at 10pt"#] {
+                let files = ["main.tex": declaration + #"\begin{document}A\end{document}"#,
+                             "cover.cls": wrapper, "port.cls": first]
+                XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: files)) { error in
+                    guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                    XCTAssertEqual(d.point.file, "port.cls")
+                    XCTAssertEqual(d.requirement, choice.map(TypesettingRequirement.japaneseClass))
+                }
+            }
+        }
+    }
+
+    func testLateClassOptionChecksOnlyAnInferredProfile() throws {
+        for (before, load, conflicts) in [
+            (#"\PassOptionsToClass{platex}{port}"#, #"\LoadClass{port}"#, true),
+            ("", #"\LoadClass[platex]{port}"#, true),
+            ("", #"\LoadClass{port}\PassOptionsToClass{platex}{port}"#, true),
+            ("", #"\LoadClass[uplatex]{port}"#, false),
+            ("", #"\makeatletter\@namedef{ver@port.cls}{2024/01/01}\PassOptionsToClass{platex}{port}\LoadClass{port}"#, false),
+            (#"\PassOptionsToClass{platex}{other}"#, #"\LoadClass{port}"#, false)
+        ] {
+            let main = before + #"\documentclass{cover}\begin{document}A\end{document}"#
+            let files = ["cover.cls": #"\jfont\kana=upjisr-h at 10pt "# + load,
+                         "port.cls": #"\NeedsTeXFormat{pLaTeX2e}"#]
+            func render(inferred: Bool) throws {
+                let inputs = try HostInputs(entry: "main.tex", source: .text(main),
+                                            dependencyLimit: 4, probeLimit: 32) { name, _ in
+                    files[name].map { (Data($0.utf8), false) }
+                }
+                inputs.validatesInferredJapaneseEngine = inferred
+                let project = ProjectInputs.recording(.host(inputs), InputDependencies())
+                _ = try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5,
+                                             fontProfile: .computerModern, engineProfile: .upTeX)
+            }
+            if conflicts {
+                XCTAssertThrowsError(try render(inferred: true)) { error in
+                    let d = error as? EngineDiagnostic
+                    XCTAssertEqual(d?.operation, .classEngineConflict)
+                    XCTAssertTrue(d?.reason.contains("platex") == true)
+                    XCTAssertNil(d?.requirement)
+                }
+            } else {
+                try render(inferred: true)
+            }
+            try render(inferred: false)
+        }
+    }
+
+    func testMessagesDoNotIdentifyAFormatFailure() throws {
+        for (source, origin) in [
+            (#"\errmessage{Unsupported format name}"#, EngineDiagnostic.Operation.errorMessage),
+            (#"\NeedsTeXFormat{pLaTeX2e}"#, .formatRequest),
+            (#"\NeedsTeXFormat{Other}"#, .formatRequest)
+        ] {
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source])) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertNil(d.requirement)
+                XCTAssertEqual(d.operation, origin)
+                XCTAssertEqual(d.reason, "Unsupported format name")
+                do {
+                    let encoded = try JSONEncoder().encode(d)
+                    let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+                    XCTAssertEqual(Set(fields.keys), ["point", "reason", "inputStack"])
+                } catch { XCTFail(String(describing: error)) }
+            }
+        }
     }
 
     func testJapaneseFormatUsesOnlyTheDocumentOptionsAlreadyInEffect() throws {

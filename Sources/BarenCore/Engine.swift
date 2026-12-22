@@ -1113,6 +1113,7 @@ final class EngineJob {
         catch let error as EngineDiagnostic where error.inputStack.isEmpty {
             var diagnostic = fail(error.reason, at: error.point)
             diagnostic.requirement = error.requirement
+            diagnostic.operation = error.operation
             diagnostic.missingInput = error.missingInput
             throw diagnostic
         }

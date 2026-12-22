@@ -269,6 +269,10 @@ public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Senda
     /// existing encoded EngineDiagnostic (including inspection transcripts).
     public internal(set) var missingInput: MissingTeXInput?
     var requirement: TypesettingRequirement?
+    // A failed format check and an explicit TeX error can have identical
+    // messages. Preserve the operation even when no retry is appropriate.
+    enum Operation: Sendable { case formatRequest, japaneseFontDefinition, errorMessage, classEngineConflict }
+    var operation: Operation?
     // Hints are for in-process clients of this build. Keep the wire form unchanged.
     private enum CodingKeys: String, CodingKey { case point, reason, inputStack }
 
