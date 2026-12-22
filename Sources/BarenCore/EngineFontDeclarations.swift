@@ -239,6 +239,9 @@ extension EngineJob {
                 if fontProfile == .bundled, encodingSupported { diagnostic.requirement = .stockTextFont }
                 throw diagnostic
             }
+            // A later cache hit cannot prove which program ran on acquisition.
+            let japaneseAcquisition = engineProfile.isJapanese &&
+                selectedLatinFonts[NFSSSelectionKey(descriptor: descriptor, size: state.font.sizeSP)] == nil
             let physical = try latinPhysicalFont(descriptor, at: state.font.sizeSP)
             if !Self.isStockTextFamily(family), !NewTXFonts.text.contains(physical.name),
                physical.sizeSP != state.font.sizeSP { throw fail("Fixed-size NFSS text is unsupported") }
@@ -255,6 +258,7 @@ extension EngineJob {
             }
             chooseFontFace(face)
             state.font.explicitFields = false
+            if japaneseAcquisition { try checkJapaneseFontSelection(instance) }
             return
         }
         if state.font.face.hasDeclaredSize { state.font.pending = true }

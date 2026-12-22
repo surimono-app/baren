@@ -845,11 +845,15 @@ extension EngineJob {
         return hook
     }
 
-    private func requireStandardOutputFontControl(_ name: String) throws {
+    private func standardOutputFontControlMatches(_ name: String) throws -> Bool {
         let token = controlToken(name)
         let expected = try Self.kernelControlMeaning(name)
-        guard isDefined(token.symbol),
-              sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+        return isDefined(token.symbol)
+            && sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol)
+    }
+
+    private func requireStandardOutputFontControl(_ name: String) throws {
+        guard try standardOutputFontControlMatches(name) else {
             throw fail("A redefined " + name + " during standard page output is unsupported")
         }
     }
@@ -929,15 +933,58 @@ extension EngineJob {
         }
     }
 
-    private func validateJapaneseOutputFontLookup(_ snapshot: StandardOutputFontSnapshot,
-                                                 liveSizeText: String) throws {
+    // A class can reset a preloaded OT1 selector to relax before scaling
+    // text. Publish it at the real preamble selection, never at shipout.
+    // Restrict this path to a literal, unscaled size and a direct shape
+    // whose live program agrees with the physical font just selected.
+    func checkJapaneseFontSelection(_ font: FontInstance) throws {
+        guard standardOutputBoolean("ifjsc@mag@xreal") == true,
+              isDefined(.control("jsc@get@external@font")) else { return }
+        // A class can acquire other sizes, even locally, then restore the
+        // helper before shipout. Check every cold selection before testing
+        // whether this particular selector needs to be published.
+        guard try hasUnchangedBodyFontLoader(), try hasJapaneseClassExtractionHelpers(),
+              try hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
+              try japaneseScalingIssue() == nil else {
+            throw fail("A changed NFSS helper during Japanese scaled font selection is unsupported")
+        }
+        guard preamble, !beginningDocument, loader.stack.last?.ext == "cls", saved.isEmpty,
+              state.globalDefinitions == 0, assignmentPrefixes.isEmpty, afterAssignmentToken == nil,
+              case .computerModern(let face) = state.font.face, face == font.name,
+              fontHyphenCharacters[font, default: 45] == 45,
+              standardOutputFontLiteral("jsc@magscale", numeric: true) == "1",
+              let size = standardOutputFontLiteral("f@size", numeric: true),
+              size == nfssSizeString(font.size) else { return }
+        let fields = ["OT1", "cmr", "m", "n"]
+        let name = fields.joined(separator: "/") + "/" + size
+        let symbol = TeXSymbol.control(name)
+        guard case .alias(.control("relax"))? = state.definitions[symbol],
+              !state.implicitlyCreatedControls.contains(symbol), nfssFonts.body[name] == nil,
+              standardOutputRelax(name),
+              zip(["f@encoding", "f@family", "f@series", "f@shape"], fields)
+                .allSatisfy({ standardOutputFontLiteral($0) == $1 })
+        else { return }
+        // A failed proof leaves the selector alone. The page path will
+        // check it if needed. Do not run the family program a second time.
+        let descriptor = fields.joined(separator: "/")
+        guard try hasFiniteBodyFontSetup(family: fields[1]),
+              let setup = fontDeclarations.familySetup["OT1+cmr"],
+              matchesFontMacro("OT1+cmr", body: setup),
+              let spec = textShapeSpecification(descriptor), matchesPlainFontShape(descriptor, specification: spec)
+        else { return }
+        let (nameInShape, sizeInShape) = try nfssSizeRule(spec, at: font.size, descriptor: descriptor)
+        guard nameInShape == font.name, sizeInShape == font.size else { return }
+        try rememberNativeBodyFontCache(name, font: font)
+    }
+
+    private func japaneseScalingIssue() throws -> String? {
         let patterns = try Self.japaneseOutputFontPatterns.get()
         for name in ["get@external@font", "jsc@preadjust@extract@font", "jsc@fstrunc",
                      "jsc@fstrunc@a", "jsc@invscale", "execute@size@function", "gen@sfcnt", "genb@sfcnt"] {
             let token = controlToken(name)
             guard let expected = patterns[token.symbol],
                   sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
-                throw fail("A redefined " + name + " during standard page output is unsupported")
+                return "A redefined " + name + " during standard page output is unsupported"
             }
         }
         // jsclasses saves the getter installed by the format before wrapping
@@ -949,16 +996,24 @@ extension EngineJob {
               case .dimensionRegister(let unitIndex)? = getMeaning(controlToken("jsc@mpt")),
               let scaleText = standardOutputFontLiteral("jsc@magscale", numeric: true),
               texDimension(scaleText + "pt") == state.numberedDimensions[unitIndex] else {
-            throw fail("Changed Japanese font-scaling helpers during standard page output are unsupported")
+            return "Changed Japanese font-scaling helpers during standard page output are unsupported"
         }
         for name in ["dimen@", "p@", "@tempdima", "@tempdimb", "@tempdimc", "@tempcnta", "@tempcntb",
                      "@cclvi", "tw@", "@ne", "m@ne", "@whiledim", "strip@pt"] {
-            try requireStandardOutputFontControl(name)
+            guard try standardOutputFontControlMatches(name) else {
+                return "A redefined " + name + " during standard page output is unsupported"
+            }
         }
         guard ["begingroup", "endgroup", "xdef", "if", "ifnum", "ifdim", "advance", "multiply", "divide", "the"]
                 .allSatisfy({ isOriginalPrimitive(controlToken($0)) }) else {
-            throw fail("Redefined Japanese font-scaling primitives during standard page output are unsupported")
+            return "Redefined Japanese font-scaling primitives during standard page output are unsupported"
         }
+        return nil
+    }
+
+    private func validateJapaneseOutputFontLookup(_ snapshot: StandardOutputFontSnapshot,
+                                                 liveSizeText: String) throws {
+        if let issue = try japaneseScalingIssue() { throw fail(issue) }
         // nomag* adjusts the requested size only while acquiring a new font.
         // Both output resets may reuse the document-entry instance here. Do
         // not admit a new size, a differently spelled cache key, or an explicit
@@ -970,8 +1025,15 @@ extension EngineJob {
         let texKey = TeXSymbol.control(texKeyName)
         let implicitLookup = state.implicitlyCreatedControls.contains(texKey)
             && standardOutputRelax(texKeyName)
-        guard liveSizeText == sizeText,
-              state.definitions[texKey] == nil || implicitLookup,
+        let selectorMatches: Bool
+        if state.nativeNFSSFontCaches.contains(texKey),
+           case .textFont(let font)? = getMeaning(controlToken(texKeyName)) {
+            selectorMatches = nfssFonts.body[texKeyName] == font && font.size == normalRunningSize &&
+                snapshot.face == .computerModern(font.name)
+        } else {
+            selectorMatches = nfssFonts.body[texKeyName] == nil && (state.definitions[texKey] == nil || implicitLookup)
+        }
+        guard liveSizeText == sizeText, selectorMatches,
               let cached = selectedLatinFonts[key],
               case .computerModern(let faceName) = snapshot.face,
               cached.name == faceName, cached.sizeSP == normalRunningSize else {

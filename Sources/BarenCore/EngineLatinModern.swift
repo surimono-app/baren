@@ -636,7 +636,15 @@ extension EngineJob {
 
     func hasFiniteBodyFontSetup(family: String = "cmtt") throws -> Bool {
         let name = "OT1+" + family
-        let tokens = try finiteBodyFamilySetupTokens(name)
+        var tokens = try finiteBodyFamilySetupTokens(name)
+        // TeX's integer assignment accepts an optional equals sign. Only
+        // normalize it for this comparison, after the two literal primitives.
+        // The stored declaration and the program we run stay unchanged.
+        if family == "cmr", tokens.count > 2, tokens[0].symbol == .control("hyphenchar"),
+           tokens[1].symbol == .control("font"), tokens[2].symbol == .character("=", 12),
+           isOriginalPrimitive(tokens[0]), isOriginalPrimitive(tokens[1]) {
+            tokens.remove(at: 2)
+        }
         let meaning = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: tokens, optionalFirst: nil))
         return sameMeaning(meaning, try Self.kernelControlMeaning(name),
                 leftSymbol: .control(name), rightSymbol: .control(name))
