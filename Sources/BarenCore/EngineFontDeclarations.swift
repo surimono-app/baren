@@ -224,8 +224,9 @@ extension EngineJob {
         let series = try textValue([controlToken("f@series")])
         let shape = try textValue([controlToken("f@shape")])
         let descriptor = [encoding, family, series, shape].joined(separator: "/")
+        let stockT1 = encoding == "T1" && Self.isStockTextFamily(family)
         if Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern &&
-            ((encoding == "T1" && Self.isStockTextFamily(family)) || textShapeSpecification(descriptor) != nil)) {
+            (stockT1 || textShapeSpecification(descriptor) != nil)) {
             let encodingSupported = descriptor == "OMS/txsy/m/n" ||
                 encoding == "OT1" && !["msa", "eur", "ppl", TXTextRing.font, FontAwesomeFree.family].contains(family) ||
                 encoding == "T1" && (["ptm", "ppl", "pcr", "phv"].contains(family) || Self.isStockTextFamily(family) ||
@@ -257,7 +258,8 @@ extension EngineJob {
             return
         }
         if state.font.face.hasDeclaredSize { state.font.pending = true }
-        if fontProfile == .computerModern, encoding == "OT1", family == "cmss", series == "m", shape == "n" {
+        let stockSans = encoding == "OT1" && family == "cmss" && series == "m" && shape == "n"
+        if fontProfile == .computerModern, stockSans {
             chooseFontFace(.sans)
             state.font.explicitFields = false
             return
@@ -265,7 +267,14 @@ extension EngineJob {
         guard encoding == "OT1", family == "cmr", ["m","b","bx"].contains(series),
               !(fontProfile == .computerModern && series == "b"),
               shape == "n" || (series == "m" && ["sl","sc","it"].contains(shape)) else {
-            throw fail("Rendering this NFSS face requires an unavailable font: " + [encoding, family, series, shape].joined(separator: "/"))
+            var diagnostic = fail("Rendering this NFSS face requires an unavailable font: " + descriptor)
+            // A host may try the stock selector. It must still run the normal
+            // NFSS loader and validate the font file, shape and size.
+            if fontProfile == .bundled, stockSans ||
+                (stockT1 && NFSSBodyFontRequest.DeclaredFace([encoding, family, series, shape]) != nil) {
+                diagnostic.requirement = .stockTextFont
+            }
+            throw diagnostic
         }
         switch shape {
         case "it": chooseFontFace(.italic)

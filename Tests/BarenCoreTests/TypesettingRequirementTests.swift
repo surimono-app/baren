@@ -61,6 +61,46 @@ final class TypesettingRequirementTests: XCTestCase {
         _ = try compile(#"\iffalse\font\demo=cmr10 \fi\font\local=barenroman \local A"#)
     }
 
+    func testExecutedCMSelectorsRequestTheProfileWithoutReplacingMissingFaces() throws {
+        let definition = #"""
+        \DeclareFontFamily{T1}{cmr}{}
+        \DeclareFontShape{T1}{cmr}{m}{n}{<->ecrm1000}{}
+        \endinput
+        """#
+        for (encoding, family, physical) in [("OT1", "cmss", "cmss10"), ("T1", "cmr", "ecrm1000")] {
+            let select = #"\usefont{"# + encoding + "}{" + family + "}{m}{n}A"
+            let source = #"\documentclass{baren}\begin{document}"# + select + #"\end{document}"#
+            let files = ["main.tex": source, "t1cmr.fd": definition]
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: files)) { error in
+                guard let diagnostic = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(diagnostic.requirement, .stockTextFont)
+                XCTAssertEqual(diagnostic.reason, "Rendering this NFSS face requires an unavailable font: "
+                               + encoding + "/" + family + "/m/n")
+            }
+            let result = try Baren.compileProject(entry: "main.tex", files: files, fontProfile: .computerModern)
+            XCTAssertTrue(result.document.pages.flatMap(\.runs).contains { $0.texFont == physical })
+            _ = try compile(#"\iffalse "# + select + #"\fi A"#)
+            if encoding == "T1" {
+                for shapeFile in ["", definition.replacingOccurrences(of: "ecrm1000", with: "not-a-cm-font")] {
+                    var incomplete = files
+                    incomplete["t1cmr.fd"] = shapeFile
+                    XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: incomplete,
+                                                                 fontProfile: .computerModern)) { error in
+                        XCTAssertNil((error as? EngineDiagnostic)?.requirement)
+                    }
+                }
+            }
+        }
+        for input in [#"\usefont{OT1}{cmss}{m}{it}A"#, #"\usefont{OT1}{cmss}{q}{n}A"#,
+                      #"\usefont{T1}{unknown}{m}{n}A"#, #"\usefont{T1}{cmr}{missing}{n}A"#,
+                      #"\errmessage{Rendering this NFSS face requires an unavailable font: OT1/cmss/m/n}"#] {
+            XCTAssertThrowsError(try compile(input), input) { error in
+                guard let diagnostic = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertNil(diagnostic.requirement, input)
+            }
+        }
+    }
+
     func testTheStockProfileLoadsTheDeclaredFamilyAndStillRequiresTheShape() throws {
         let source = #"\documentclass{baren}\begin{document}\fontfamily{ptm}\selectfont A\end{document}"#
         let definition = #"""
