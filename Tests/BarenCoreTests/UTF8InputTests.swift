@@ -71,6 +71,64 @@ final class UTF8InputTests: XCTestCase {
         _ = try check("composites")
     }
 
+    func testUnicodeErrorOriginSurvivesOnlyTheFormatExpansion() throws {
+        let literal = #"Unicode character X not set up for use with LaTeX"#
+        let report = #"\@latex@error{"# + literal + "}{}"
+        for body in [
+            report,
+            #"\let\saved\@latex@error\saved{"# + literal + "}{}",
+            #"\def\UTFviii@undefined@err#1{"# + report + #"}湖"#,
+            #"\def\issue{"# + report + #"}\issue"#,
+            #"\def\issue#1#2#3{#1{"# + literal + #"}{}}\expandafter\issue\UTFviii@undefined@err X"#
+        ] {
+            let source = #"\documentclass{article}\begin{document}\makeatletter"# + body + #"\end{document}"#
+            XCTAssertThrowsError(try compile(source)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(d.reason, "LaTeX error: " + literal)
+                XCTAssertEqual(d.operation, .errorMessage)
+                XCTAssertNil(d.requirement)
+            }
+        }
+        for body in ["湖", "🙂", #"\def\unknown{湖}\unknown"#,
+                     #"\edef\x{湖}\x"#, #"\hskip1pt湖"#, #"\begin{tabular}{c}湖\end{tabular}"#,
+                     #"\UTFviii@undefined@err{:X}"#, #"\catcode1=13 ^^A"#,
+                     #"\let\saved\UTFviii@undefined@err\let\UTFviii@undefined@err\saved 湖"#] {
+            let source = #"\documentclass{article}\begin{document}\makeatletter "# + body + #"\end{document}"#
+            XCTAssertThrowsError(try compile(source)) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertTrue(d.reason.hasPrefix("LaTeX error: Unicode character "), d.reason)
+                XCTAssertTrue(d.reason.hasSuffix(" not set up for use with LaTeX"), d.reason)
+                XCTAssertNil(d.operation, body)
+            }
+        }
+    }
+
+    func testReloadedUTF8HandlerAndReplacedMessage() throws {
+        // A change of input encoding can reinstall the format definition
+        // from utf8.def with different source points.
+        let definitions = EngineJob.utf8InputDefinitions
+        let start = try XCTUnwrap(definitions.range(of: #"\def\UTFviii@undefined@err"#))
+        let end = try XCTUnwrap(definitions.range(of: #"\def\UTFviii@checkseq"#))
+        let source = #"\documentclass{article}\begin{document}\makeatletter"# +
+            "\n" + definitions[start.lowerBound..<end.lowerBound] + "\n" + #"湖\end{document}"#
+        XCTAssertThrowsError(try compile(source)) { error in
+            guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+            XCTAssertTrue(d.reason.contains("U+6E56"), d.reason)
+            XCTAssertNil(d.operation)
+        }
+        let replaced = #"""
+            \documentclass{article}\begin{document}\makeatletter
+            \def\issue#1#2#3{\take#1#2\stop}
+            \def\take#1#2#3\stop{#1{#2nicode character X not set up for use with LaTeX}{}}
+            \expandafter\issue\UTFviii@undefined@err X\end{document}
+            """#
+        XCTAssertThrowsError(try compile(replaced)) { error in
+            guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+            XCTAssertEqual(d.reason, "LaTeX error: Unicode character X not set up for use with LaTeX")
+            XCTAssertEqual(d.operation, .errorMessage)
+        }
+    }
+
     func testUndeclaredUnicodeAndInvalidDeclarationsAreDiagnosed() throws {
         for source in [
             #"\documentclass{article}\begin{document}🙂\end{document}"#,

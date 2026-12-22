@@ -1451,15 +1451,18 @@ extension EngineJob {
             let origin: String
             if name.hasPrefix("@latex@") { origin = "LaTeX" }
             else { origin = (name.hasPrefix("Class") ? "Class " : "Package ") + (try textArg()) }
-            let detail = try diagnosticText(typeout: true)
+            let message = try argument()
+            let detail = try diagnosticText(tokens: message, typeout: true)
             if name.hasSuffix("Error") || name == "@latex@error" {
                 _ = try argument()
                 var diagnostic = fail(origin + " error: " + detail)
                 if name == "@latex@error" {
                     diagnostic.requirement = graphicSearchMiss(at: t.point)
-                } else {
-                    // Both the reported name and the detail are chosen by
-                    // the document. Neither can authorize a renderer retry.
+                }
+                let unicodeError = try name == "@latex@error" && isUndefinedUnicodeReport(t, message: message)
+                if !unicodeError && diagnostic.requirement == nil {
+                    // Document-supplied messages cannot authorize a retry,
+                    // even if they match a kernel diagnostic verbatim.
                     diagnostic.operation = .errorMessage
                 }
                 throw diagnostic
