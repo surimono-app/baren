@@ -10,6 +10,14 @@ import Foundation
 final class HostInputs {
     typealias Lookup = (_ relative: String, _ projectOnly: Bool) throws -> (data: Data, distribution: Bool)?
 
+    // A confined host may identify formats it can handle outside the
+    // EPS scanner. Classification never provides tokens or a replacement
+    // graphic. Recognize the signature even for damaged or oversized
+    // inputs. Validate before offering another renderer, after the typed
+    // failure. A negative answer continues normal TeX stream processing.
+    typealias ImageProbe = (_ path: String, _ bytes: Data) -> Bool
+    private let isNonEPSImage: ImageProbe?
+
     private let prior: RetryBudget?
     private var dependencyCount: Int
     private var probeCount: Int
@@ -44,14 +52,20 @@ final class HostInputs {
         }
     }
 
-    // The host must also verify that the very first read failed at the
-    // signature, before returning any text. Never open a fresh path here.
+    // Use only after identifying the first read, before returning any
+    // tokens. Even a binary image format may begin with valid UTF-8.
     func firstProbeData(from distribution: String, path: String) -> Data? {
         guard case .firstRead(let file) = streams, file == distribution,
-              failure == nil, path != entryPath, let input = files[path], !input.isDistribution,
-              case .bytes(let data) = input.file else { return nil }
-        return data
+              failure == nil, path != entryPath, let input = files[path], !input.isDistribution else { return nil }
+        return input.file.originalBytes
     }
+    fileprivate func rejectsEPSScan(of path: String) -> Bool {
+        guard let isNonEPSImage, !requiresPhysicalEncoding, files["dvips.def"]?.isDistribution == true,
+              files["graphics.cfg"]?.isDistribution != false, files["graphicx.sty"]?.isDistribution != false,
+              let data = firstProbeData(from: "graphics.sty", path: path) else { return false }
+        return isNonEPSImage(path, data)
+    }
+
     private let lookup: Lookup
     private let dependencyLimit: Int
     private let probeLimit: Int
@@ -119,7 +133,7 @@ final class HostInputs {
     }
 
     init(entry: String, source: TeXInputFile, decodedEntry: String? = nil, dependencyLimit: Int, probeLimit: Int,
-         resuming prior: RetryBudget? = nil, lookup: @escaping Lookup) throws {
+         resuming prior: RetryBudget? = nil, isNonEPSImage: ImageProbe? = nil, lookup: @escaping Lookup) throws {
         let path = try ProjectInputs.relativePath(entry)
         entryPath = path
         // Keep the host's pre-existing UTF-8 limit even when a single-byte
@@ -150,6 +164,7 @@ final class HostInputs {
             probeCount = 0
         }
         files = [path: root]
+        self.isNonEPSImage = isNonEPSImage
         self.lookup = lookup
     }
 
@@ -163,7 +178,8 @@ final class HostInputs {
               let decodedEntry, let entry = files[entryPath], case .bytes(let original) = entry.file else { return nil }
         try JobDeadline.check()
         let next = try HostInputs(entry: entryPath, source: .decodedUTF8(decodedEntry, original),
-                                  dependencyLimit: dependencyLimit, probeLimit: probeLimit, resuming: prior, lookup: lookup)
+                                  dependencyLimit: dependencyLimit, probeLimit: probeLimit, resuming: prior,
+                                  isNonEPSImage: isNonEPSImage, lookup: lookup)
         self.decodedEntry = nil
         next.budget = budget
         next.dependencyCount = dependencyCount
@@ -308,6 +324,10 @@ extension ProjectInputs {
 
     func recordInputStream(_ operation: HostInputs.StreamOperation, from file: String) {
         hostInputs?.recordStream(operation, from: file)
+    }
+
+    func rejectsEPSScan(of path: String) -> Bool {
+        hostInputs?.rejectsEPSScan(of: path) == true
     }
 
     private var hostInputs: HostInputs? {

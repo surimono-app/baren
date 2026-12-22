@@ -236,6 +236,9 @@ enum TypesettingRequirement: Sendable, Equatable {
     case missingImageInput
     // The EPS reader stopped on the first byte of a PNG container.
     case pngInEPSReader
+    // The host identified a non-EPS image during the implicit driver's
+    // initial size probe. No text from that stream reached the document.
+    case hostImageInEPSReader
     // A real, supported physical selector or declared NFSS encoding
     // requires stock metrics. Do not infer this from the diagnostic text.
     case stockTextFont

@@ -497,6 +497,79 @@ final class HostInputsTests: XCTestCase {
         }
     }
 
+    func testHostCanRejectAnIncompatibleImageBeforeTheEPSReaderConsumesText() throws {
+        let graphics = #"""
+        \ProvidesPackage{graphics}
+        \DeclareOption{dvips}{}\ProcessOptions\relax
+        \def\Gin@driver{dvips.def}\input{dvips.def}
+        \def\Gread@eps#1{\Gread@generic{#1}}
+        \def\Gread@generic#1{\Gread@generic@aux{#1}}
+        \def\Gread@generic@aux#1{\openin1=#1 \Gread@eps@aux{#1}}
+        \def\Gread@eps@aux#1{\ifeof1\else\read1 to\@tempa\fi}
+        \def\probe{\Gread@eps{plate.pdf}\closein1}
+        """#
+        // A PDF starts with ordinary TeX comment lines. Unlike a raw
+        // JPEG octet, reading that first line need not raise a lexer error.
+        func check(_ prefix: String = "", option: String = "", local: String? = nil,
+                   data: Data = Data("%PDF-1.5\n%%EOF\n".utf8), recognize: Bool = true, called: Bool = false,
+                   pngDiagnostic: Bool = false) throws {
+            let main = #"""
+            \documentclass{baren}\usepackage\#(option){graphics}\begin{document}
+            \#(prefix)\probe X\end{document}
+            """#
+            var observations: [String] = []
+            let job = try HostInputs(
+                entry: "main.tex", source: .text(main), dependencyLimit: 3, probeLimit: 24,
+                isNonEPSImage: { name, bytes in
+                    observations.append(name)
+                    XCTAssertEqual(bytes, data)
+                    return recognize
+                }
+            ) { path, _ in
+                switch path {
+                case "graphics.sty": return (Data(graphics.utf8), local != path)
+                case "dvips.def": return (Data("% driver\n".utf8), local != path)
+                case "plate.pdf": return (data, false)
+                default: return nil
+                }
+            }
+            let project = ProjectInputs.recording(.host(job), InputDependencies())
+            let run = Result { try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 1) }
+            if called && recognize || pngDiagnostic {
+                XCTAssertThrowsError(try run.get()) { error in
+                    let diagnostic = error as? EngineDiagnostic
+                    XCTAssertEqual(diagnostic?.point, SourcePoint(file: "plate.pdf", line: 1, column: 1))
+                    XCTAssertEqual(diagnostic?.requirement, pngDiagnostic ? .pngInEPSReader : .hostImageInEPSReader)
+                    XCTAssertNil(diagnostic?.missingInput)
+                }
+            } else {
+                _ = try run.get()
+            }
+            XCTAssertTrue(job.usedInputStream)
+            XCTAssertEqual(observations, called ? ["plate.pdf"] : [])
+        }
+        try check(called: true)
+        try check(data: Data([0xff, 0xd8, 0xff, 0xd9]), called: true)
+        let png = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))
+        try check(data: png, called: true)
+        try check(data: png, recognize: false, called: true, pngDiagnostic: true)
+        try check(#"\catcode"89=12 "#, data: png)
+        try check(recognize: false, called: true)
+        try check(#"\iffalse\ifeof1 Unused\fi\fi "#, called: true)
+        try check(#"\ifeof1 Closed\fi "#)
+        try check(#"\openin1=plate.pdf \closein1 "#)
+        try check(#"\makeatletter\def\Gread@eps#1{\relax\Gread@generic{#1}}\makeatother "#)
+        try check(#"\makeatletter\def\Gin@driver{other.def}\makeatother "#)
+        try check(#"""
+        \IfFileExists{plate.pdf}{Found}{Missing}
+        \immediate\openout2=plate.pdf \immediate\write2{Replacement}\immediate\closeout2
+        """#)
+        try check(option: "[dvips]")
+        try check(local: "graphics.sty")
+        try check(local: "dvips.def")
+    }
+
     func testFirstReadBelongsToOneDistributionProbeOnly() throws {
         let png = try XCTUnwrap(Data(base64Encoded:
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))
