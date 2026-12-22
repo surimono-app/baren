@@ -483,7 +483,10 @@ extension EngineJob {
         }
         guard rest.starts(with: [.control("def"), .control("@oddfoot"), .character("{", 1)]) else { return false }
         rest = rest.dropFirst(3)
-        if rest.first != .control("hbox") {
+        // A raised box can also supply the entire field. Only select the
+        // live path here. Its shift, optional dimensions and contents must
+        // be evaluated at shipout, after any further style changes.
+        if rest.first != .control("hbox") && rest.first != .control("raisebox") {
             if rest.first == .control("reset@font") { rest = rest.dropFirst() }
             if rest.first == .control("small") || rest.first == .control("footnotesize") {
                 rest = rest.dropFirst()

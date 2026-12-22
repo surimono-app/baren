@@ -1330,6 +1330,85 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0 == "AFTER-PAGE" }.count, 4)
     }
 
+    func testRaisedFooterInTheStandardLetterClass() throws {
+        let base = try ReferenceTeX.current.distribution().appendingPathComponent("tex/latex/base")
+        let letter = try String(contentsOf: base.appendingPathComponent("letter.cls"), encoding: .utf8)
+        let size = try String(contentsOf: base.appendingPathComponent("size11.clo"), encoding: .utf8)
+        let source = #"""
+        \documentclass[11pt]{letter}
+        \date{June 1}\location{East gate}\telephone{Office 16}
+        \begin{document}\begin{letter}{Bob}
+        \opening{Dear Bob,}Test.\closing{Regards,}
+        \end{letter}\end{document}
+        """#
+        let doc = try Baren.compileProject(entry: "main.tex", files: [
+            "main.tex": source, "letter.cls": letter, "size11.clo": size
+        ], fontProfile: .computerModern).document
+        XCTAssertEqual(fieldText(doc, "footer").map { $0.filter { !$0.isWhitespace } }, ["EastgateOffice16"])
+    }
+
+    func testOnePageRaisedFooterRetainsShiftAndLateAssignments() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \def\labeltext{Before}
+        \def\ps@leaf{\let\@oddhead\@empty
+          \def\@oddfoot{\raisebox{-7pt}[0pt]{\hb@xt@\textwidth{%
+            \hspace*{12pt}\labeltext\hfill\thepage}}\hss}}
+        \begin{document}
+        \thispagestyle{leaf}\def\labeltext{(Late)}A\newpage B\end{document}
+        """#
+        for percent in [nil, 80, 113, 200] as [Int?] {
+            let reader = percent.map { ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                marginsMM: .init(top: 12.125, right: 13.375, bottom: 19.5, left: 14.875), textScalePercent: $0) }
+            let shifted = try compile(source, reader: reader)
+            // The Reader scales absolute positions, including the footer.
+            // Compare two independently constructed boxes after that mapping
+            // instead of rounding a scaled difference between their baselines.
+            let reference = source.replacingOccurrences(
+                of: #"\raisebox{-7pt}[0pt]{"#, with: #"\hbox{\setbox0=\hbox{\lower7pt"#)
+                .replacingOccurrences(of: #"}}\hss"#, with: #"}}\ht0=0pt\box0}\hss"#)
+            let lowered = try compile(reference, reader: reader)
+            let normal = try compile(source.replacingOccurrences(of: "-7pt", with: "0pt"), reader: reader)
+            XCTAssertEqual(fieldText(shifted, "footer"), ["(Late)1", "2"])
+            XCTAssertEqual(shifted.pages.count, lowered.pages.count)
+            XCTAssertEqual(shifted.pages.count, normal.pages.count)
+            for (index, page) in shifted.pages.enumerated() {
+                guard index < lowered.pages.count, index < normal.pages.count else { continue }
+                let reference = lowered.pages[index].runs
+                let control = normal.pages[index].runs
+                XCTAssertEqual(page.runs.count, reference.count)
+                XCTAssertEqual(page.runs.count, control.count)
+                for ((run, expected), baseline) in zip(zip(page.runs, reference), control) {
+                    XCTAssertEqual(run.text, expected.text)
+                    XCTAssertEqual(run.xSP, expected.xSP)
+                    XCTAssertEqual(run.ySP, expected.ySP)
+                    XCTAssertEqual(run.texFont, expected.texFont)
+                    if index == 0 && run.role == "footer" {
+                        XCTAssertGreaterThan(run.ySP, baseline.ySP)
+                        if reader == nil { XCTAssertEqual(run.ySP - baseline.ySP, 7 * 65536) }
+                    } else {
+                        XCTAssertEqual(run.ySP, baseline.ySP)
+                    }
+                }
+            }
+        }
+    }
+
+    func testRaisedFooterExecutesOnlyWhenShipped() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \def\ps@leaf{\def\@oddfoot{\raisebox{2pt}[0pt][0pt]{\unknownfield}\hss}}
+        \begin{document}\thispagestyle{leaf}\thispagestyle{empty}A\end{document}
+        """#
+        XCTAssertEqual(fieldText(try compile(source), "footer"), [""])
+        let active = source.replacingOccurrences(of: #"\thispagestyle{empty}"#, with: "")
+        let late = active.replacingOccurrences(of: #"\unknownfield"#, with: #"X\thepage"#)
+        XCTAssertEqual(fieldText(try compile(late), "footer"), ["X1"])
+        XCTAssertThrowsError(try compile(active)) { error in
+            XCTAssertTrue(String(describing: error).contains(#"\unknownfield"#), "\(error)")
+        }
+    }
+
     func testOnePageFooterBoxOnACompactStyleUsesTheLiveDefinitionAtShipout() throws {
         let source = #"""
         \documentclass{article}\makeatletter
