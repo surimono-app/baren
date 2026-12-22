@@ -1,0 +1,559 @@
+{
+  "distribution": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/",
+  "databaseSHA256": "60b9f8f8893d591d220d2f4f8dda3f686caa165efe78aa0ccc8dec80d48799aa",
+  "archives": {
+    "amsfonts.tar.xz": {
+      "revision": 61937,
+      "bytes": 3626268,
+      "sha256": "d146fb2489202f1dd394625c733621b8664a660c87a7d55b2a5b9b4283eaa3ad",
+      "containerSHA512": "6a9f80bc8b6b2afc3ff6ad151a290743d37e10ddeaf7efa969f3fec40cab0492860496c7bf0abeb410124aeaaa15a53640017c8d12b630e68c59dfe186519e52"
+    },
+    "amsfonts.source.tar.xz": {
+      "revision": 61937,
+      "bytes": 49156,
+      "sha256": "28e1eb644c16bab2037256b380f24e0423dde1ce1516b8780fce10f79c41e077",
+      "containerSHA512": "4145ce58620f84133e8d7a7639fe376631c92398161283c69c9d1119c14e4d404ed067f2aff2fab7cc0c2249d1fcdea81591b45a1cc72bc08835b99ac8a5a6f7"
+    },
+    "amsfonts.doc.tar.xz": {
+      "revision": 61937,
+      "bytes": 1162540,
+      "sha256": "d29fadd238b3493dea6d9604f5db3240feb2e7758ce7292d706ab5aa31faf93c",
+      "containerSHA512": "fe0917bf9d65d15155f287626edb17d692db7ef2e888fce30b867bb0c873b0166949b3b5f3965f70b6b237d7b874a7fd3411e53b87368acc7447dc0e8bda55f1"
+    },
+    "colortbl.tar.xz": {
+      "revision": 71883,
+      "bytes": 3740,
+      "sha256": "4166860c13f897666b5e8c6469e766a5303b914939a226272f7d5dea343de207",
+      "containerSHA512": "ad26ae19b376533a73cf162e74a38530a4655338897329756c295832eb0dd8d3f778cbc79f482926b8a134f80bf18e50a6850517f72b83b8b08ee07b7a8ec721"
+    },
+    "colortbl.source.tar.xz": {
+      "revision": 71883,
+      "bytes": 13060,
+      "sha256": "75ecb15dd26f2c7f6b219752c84c282caf920f99b98d3da08644782af9f03870",
+      "containerSHA512": "35226f0532ff8df37ab9f9abab5c332c7c86895d11fd701f4f6dcdc4aa24291406da92c6722281f6d3d42928e1ee22193553581773388defd4220a98905e7064"
+    },
+    "colortbl.doc.tar.xz": {
+      "revision": 71883,
+      "bytes": 645592,
+      "sha256": "aaccb15807a1283af958e14c734596be39b4c5faed50ba2bb8dcb86688dbe734",
+      "containerSHA512": "377dec782bfe978ed745c4302c970ca41cead29714a47907804f356bc7246c0393b9a6f72b65f7534a3455f4684c9261729d3309de985e72fb88aca57eb09c6f"
+    },
+    "epstopdf-pkg.tar.xz": {
+      "revision": 71084,
+      "bytes": 4192,
+      "sha256": "e3138e1062191c1da3ac4d215e20eadb43ec26f3bea976c90110aa4d61efb267",
+      "containerSHA512": "2d22c7a5a869d3b9590dfe5e776e0ec65bcaeba339704b0fdf4ed4cda9032e307e7a5ad01fd0e7da4ead7aa014b29d12c41dd3c99932f11e665a6ed47da25523"
+    },
+    "epstopdf-pkg.source.tar.xz": {
+      "revision": 71084,
+      "bytes": 11996,
+      "sha256": "0409076cbc2beae3d8460ce31033a398efb716a26d387624082978669e5966d7",
+      "containerSHA512": "a2e6cf4ecd3691e3db77e6f8a79cf36b3959a27f0d3be7a322d897975ad01864c04c1aba56427f32a78d8bf07c7218cf027342a239fa9a7fc2205f8c4c815448"
+    },
+    "epstopdf-pkg.doc.tar.xz": {
+      "revision": 71084,
+      "bytes": 354368,
+      "sha256": "abc23524a11e62518f54fa6eb48e1968a9a92fb13b47d57bf8ff90944b4103b3",
+      "containerSHA512": "36688e2f193d128183def792ccd67b5493d79d80656efbf6603538228358dde2bdfd495c7c45a56b260ac3afe2e66f8f9dec3e5d6692bb7ab04a55e714f5ee8c"
+    },
+    "grfext.tar.xz": {
+      "revision": 53024,
+      "bytes": 2340,
+      "sha256": "ede4e29c42ab74abef247d9ed1df9a8bb7b596d17ac75a573c6115d320701a54",
+      "containerSHA512": "a5f68f2bb2ea26d4b8f963a1b8fb8adfb3bd32e3a139dca57e6b45d80fcdd94c5e846549b1292224b9d845fd6a4d0ee56d4c2d2fbfc12c24806eca8551b9dc96"
+    },
+    "grfext.source.tar.xz": {
+      "revision": 53024,
+      "bytes": 6144,
+      "sha256": "47b0b883b2c98fd97571944315e747799c0e3fc52199509c4c6f34503e9e59fe",
+      "containerSHA512": "cb7dcf9b3860b90bc8618c6d964fb7e9f5e056882bd5e6739a57564224f970ab9cf0ba136ebd88072541b8d169245ccaae90f714392a30f83c73e82281a07359"
+    },
+    "grfext.doc.tar.xz": {
+      "revision": 53024,
+      "bytes": 308376,
+      "sha256": "e531f5fd7304b1d4d9fa262a7b32cdbaa924b532e6b88c54e88942384da01812",
+      "containerSHA512": "4337ae578d9e524e2da8564a1b736eac1dd50c1e4495d027c44f3841eb65c6c494527109e32f00844c17a5973a94572569a429ceb95beec98d2b19e84735eaaa"
+    },
+    "infwarerr.tar.xz": {
+      "revision": 53023,
+      "bytes": 2668,
+      "sha256": "107adb14139d734d6dd4977429fe125469fa2a6241338942c4f3244052e54197",
+      "containerSHA512": "a41fd6f2ee199e460950fdd31484be7e949a5e36ca740daaf3a1ffa01103d865f573c8ffe0859a8629456786cabf2f1751dbd828cb5d26356b1973960c854261"
+    },
+    "infwarerr.source.tar.xz": {
+      "revision": 53023,
+      "bytes": 5712,
+      "sha256": "a5b8c5da397cb4d23b9fac8f39add657d58d332aec1a719a4ed7a5ee8f03f0f2",
+      "containerSHA512": "ccc6e1f7a63c10fed449c390b2283ac44b94c33a453f1146658082c888723ad8223bea01b71545d7f57f89fb8c8373f1a8329aab7255b7d17fd36853456cfbe9"
+    },
+    "infwarerr.doc.tar.xz": {
+      "revision": 53023,
+      "bytes": 284912,
+      "sha256": "a831d8486b7a654ea11cd3b6f03c060e5c4f37852250adc3a086e9c3da954624",
+      "containerSHA512": "2830f622e2ea8e5b3427a9d924dd5f45f0c63a8a6de82e261102ca2c3f3afd7b781a7e0d50903dc8d8c1bee0674503f3ab935fe81dd9490d4310650097c4ffa6"
+    },
+    "kvdefinekeys.tar.xz": {
+      "revision": 53193,
+      "bytes": 2092,
+      "sha256": "a90858af573082c7036978a150bf92dfc44a6310499a8a7109d400a87486b8c5",
+      "containerSHA512": "2a03840307805bd6fe30be9c108982bc472912c11c8cec25737ebc4042e48af8fe4f1a76124536874bea8c554f003a9c52b8a72d2f6900bc6872ffef8649c40e"
+    },
+    "kvdefinekeys.source.tar.xz": {
+      "revision": 53193,
+      "bytes": 5112,
+      "sha256": "f8a758ba8c494024a7536196d9b115ac2209f899051cd9a72596e7ae42d8c2dc",
+      "containerSHA512": "0944a3f6f8e8cd8c189767944a74d5dbf09fcccd94cfdd2e67018f4a3542ce2ca4b8b7e3cb440345eb299584707962ed903f2fd8c832fad6cb850b29c7a99af6"
+    },
+    "kvdefinekeys.doc.tar.xz": {
+      "revision": 53193,
+      "bytes": 296808,
+      "sha256": "a3ef6db7eb2fa08d9128802bc721630616107348ad673b26c865633f2749f05a",
+      "containerSHA512": "c540045ec1c8bd7fea3000dd0ebc8adac64da7ccc24b0becb9b9c32c9dda6e5e11a77b57bee667bd2ddbddf347bd8af069907e087d543898a92ebaedf3fa4b7c"
+    },
+    "kvoptions.tar.xz": {
+      "revision": 63622,
+      "bytes": 7180,
+      "sha256": "fd4b3595d5f75710a9f615dce26906f415f4916838b2c17d7e16596b529caf9e",
+      "containerSHA512": "8e4189334b66ed38279ec0deebb12769453db802b1538e8ef47598de08123006a5f65b4b86c144aba5c7ef21abb95c65196e314e4b80e9b513103354e4b29619"
+    },
+    "kvoptions.source.tar.xz": {
+      "revision": 63622,
+      "bytes": 21144,
+      "sha256": "b54d61b9d0039148e4e496ecef9ed0acde10ef7f3ab8ac55e09355c3357295cc",
+      "containerSHA512": "38168cf3c486866ae79eac1708ed93f117187cd7404d852020cd9b70b3a518ca50d641db564d5d1d36b7e2a2c9beaab27e45abce93d01db4c37de7d9ad36bdf9"
+    },
+    "kvoptions.doc.tar.xz": {
+      "revision": 63622,
+      "bytes": 485344,
+      "sha256": "a8ebfdc1f9b108ba61459b6e2d780ea52388193e52c2586daaaba59ef7c2cc0e",
+      "containerSHA512": "864fd685912d7bdac610c16508efdfadf82c9c2efb8ae3c9b5a0d16c1dffd91822a1389109b3de1ce63dd74bb1aff5efa534c134ee06f1e61df9c867aeea608d"
+    },
+    "kvsetkeys.tar.xz": {
+      "revision": 64632,
+      "bytes": 3568,
+      "sha256": "5bb2fe037996e921b3bb09b3a03c098356a34367c0ca91aaa7a2adda78853200",
+      "containerSHA512": "8acc4b9069c3baadf9a9802546d636fe8268afb97416b47d79b0a0306d90104fbb86b8ec1b4492f3134357564bb81eba1ae0e84a38f5b94a556de45525777431"
+    },
+    "kvsetkeys.source.tar.xz": {
+      "revision": 64632,
+      "bytes": 10604,
+      "sha256": "f03d075a9c3d9bb8a492eed09de459fab07a076a5b63aa994b44453282a8683d",
+      "containerSHA512": "696e78c295f0ac2a4d4c69e0d855925d46fee487da25ff238546033cae5e3b9042f66b924d1535ee41afc6142234fbef63ecf4df5b0c6c191b395109244e19e4"
+    },
+    "kvsetkeys.doc.tar.xz": {
+      "revision": 64632,
+      "bytes": 390776,
+      "sha256": "c1cf11f5b265207128153a4f4c53b7c81eac341a5fc0805acb3b39b7908b6efa",
+      "containerSHA512": "127d4a03b26c9adb92254b08f0aac6039e39ff961539e253bccfdc1ee3598dd5e10608b8c8909708c041f5134c549f9af550bd1371a1e7b90003f77ef53bbf33"
+    },
+    "latexconfig.tar.xz": {
+      "revision": 68923,
+      "bytes": 2240,
+      "sha256": "731e9bbf4829b62b0331de8bec8efd22278e478ec246a5a42125db5196e9bdfc",
+      "containerSHA512": "22e233cad5742691da573249b3f9cd4ea0c6ccf4e31a757837d710ca863e0cccd089106e523e40fb541255f3795d963273ccdf70211f19ff3caecb30d7fefcbe"
+    },
+    "ltxcmds.tar.xz": {
+      "revision": 69032,
+      "bytes": 4120,
+      "sha256": "9bce71d5198d0762861bda7dcc5f0d28cf998b5eb08a3bbbbf87a86d10461ef7",
+      "containerSHA512": "9d9a9835f4547200b160b42c07e918fb8b2cdf9eba91c30647c6fb1c74cb6f9ba60ab40bed63514ecbf334d527148b31fb1ec90af60075d19e28d10d675ded68"
+    },
+    "ltxcmds.source.tar.xz": {
+      "revision": 69032,
+      "bytes": 12948,
+      "sha256": "47e9141ea902a68d635e34ef3d9f78174a769f63ce15eb9de760266bb59fc19e",
+      "containerSHA512": "becad978f8b2303a44057f165cdc6d22ddec03e58a26a0d6350bfbaf6d681ba43b105b65492c5be2382ee1e4f814129f86abc2ce376d2d42ddb0fdbdd2671d01"
+    },
+    "ltxcmds.doc.tar.xz": {
+      "revision": 69032,
+      "bytes": 405944,
+      "sha256": "bbc96f9ca95aa1229dfa192c63e9792f96168e914d7588374dbeb5b97384b3b6",
+      "containerSHA512": "21be07f4f98531621f90b7ed23c06fa4b39fafa12a83c45784b83b5f9728817657b5c2ac2c09e4988ce0c6df0918a7c93d29d7ab89159cca5ce5fc9e0eb017dd"
+    },
+    "pdftexcmds.tar.xz": {
+      "revision": 55777,
+      "bytes": 6316,
+      "sha256": "7854d61c149e644e0f7df32ed735646de1ec4440518eeefc90307bf7113fd46f",
+      "containerSHA512": "91054b61b76382813d80e873d908cc07f8571b7651f49a3dc3e87063507af43bf31107c34187b703b0c4462eafe0cd605159803c72cbf2821cf6ab3afb78fc6d"
+    },
+    "pdftexcmds.source.tar.xz": {
+      "revision": 55777,
+      "bytes": 14052,
+      "sha256": "b31b43c7118ae6b432365576a28de683446f3df3e2993c06fc0e1bb821e4b6cb",
+      "containerSHA512": "f3e62a5f9029f71c652105b137048cef4f5562dd0848bb7a94d251e2af579c394322a70f40aadbed3ac56312005d59124ef3fd5a2436127a72c430d344ecede1"
+    },
+    "pdftexcmds.doc.tar.xz": {
+      "revision": 55777,
+      "bytes": 379844,
+      "sha256": "239e198e4c07d7e061eb971555e2e916c5a61ab509a415b22d24caabed461992",
+      "containerSHA512": "a16db56366e80b1694b78919a245336c37690ea9a1305a606a3bfa85a73c854e92d1cd8b9ddb0bdfdea82f1ef684d06d8b4649e4111c39f24f321dbcb01aa036"
+    },
+    "xcolor.tar.xz": {
+      "revision": 72484,
+      "bytes": 18284,
+      "sha256": "b2a52d976217a6d30f1a3a0aa8d8d03b4975dc56013d6fc7c0f4bbae94327bcb",
+      "containerSHA512": "255a76dd0879aa6f5a8be38f84ba307cfa7595c7e2b4b9d92cc85867139a17951f230c10dc130dc1c10c612436adaa47a9222556e8dad126e91ef5b8b12d558a"
+    },
+    "xcolor.source.tar.xz": {
+      "revision": 72484,
+      "bytes": 77232,
+      "sha256": "a08fa621d2f65e6d5b0798bdc6d80640e83650a2a76ba311c91d073274ef7412",
+      "containerSHA512": "e61e4dba30fdcaf8df7759e4f8a718f6c256419b05729b2009007de0dee4af2ff023277997b2693f2edf0d7a4872849a00897325385afbfc364c69966d993ca0"
+    },
+    "xcolor.doc.tar.xz": {
+      "revision": 72484,
+      "bytes": 935032,
+      "sha256": "9b56149e97999f74edbbccf2c5ef43deb8bbb6d54151535567246f21cc1d8e41",
+      "containerSHA512": "010f65991bbb53c03a7539735e7d7b58d978cfd84cbbf2be9e4f07e13c9b52c158560e5936f18fd940395262c2d886a427c272435de5302cdb306cca21feb1f3"
+    }
+  },
+  "notices": {
+    "doc/fonts/amsfonts/OFL-FAQ.txt": "f1c022008dc7e763b1625c121ac50f4bf635179c809ca987af65e984659ce492",
+    "doc/fonts/amsfonts/OFL.txt": "aa783fdd47e92743bafe79277ac4067d20339344dc5b64a09c2d0f869b2999dc",
+    "doc/fonts/amsfonts/README": "2e2ced3494d3e5f04345804b85c1acb67c23bdd742f3e71f8772f768a59ed451",
+    "doc/latex/colortbl/README.txt": "5e069505448bbbe653238d36bc8454372579d3c1cc931a721a68594365474dfe",
+    "doc/latex/epstopdf-pkg/README.md": "c6cd3643112e08f67c579191c0335e54708dd982f019982f0bbe709fa5b95802",
+    "doc/latex/grfext/README.md": "8f51d31ccb7f83a850f52c4390d6a8961546c94c534c27d0ba2069b831ce9bfc",
+    "doc/latex/infwarerr/README.md": "8ef182cf61c1d79364926e517a11af4aa25c749c2d2cc056ed8a6540282a27ec",
+    "doc/latex/kvdefinekeys/README.md": "6ac2b79e168baa8d134ca01d2de6c5096e7f62a91ac0c7101e791a0313c5159b",
+    "doc/latex/kvoptions/README.md": "a8cd0a34d4ac1ac4b8a7dad3f7150863cc25eb0cf5e773bccf74932640bd13b1",
+    "doc/latex/kvsetkeys/README.md": "a9291407b91eb9a7ec153470d77c559c0e025b9090e6964e0d3f77d49c5f25fb",
+    "doc/generic/ltxcmds/README.md": "3335930220c7e23ff255df6fb2221ad7b64d48980dbbfe2c89d83e86cb499185",
+    "doc/generic/pdftexcmds/README.md": "c1c9a982e924e6cd781f0c78493f1a574a54ce7641de08423246aa990acf2f97",
+    "doc/latex/xcolor/README.md": "fbd14e85b05b32f2ec4cba54dd0c5939c43fbe61c52626f40f3a8661906b1e0c"
+  },
+  "releases": [
+    {
+      "id": {
+        "package": "amscls",
+        "version": "2024-r55378",
+        "origin": "bundled",
+        "location": "texlive-2024-r55378-classes"
+      },
+      "files": [
+        {
+          "path": "amsart.cls",
+          "sha256": "c8bf939ae935d62d4ced49e4e8f9f4f5ff3dd4a4bc8e0abd4991f5737caee4f7"
+        },
+        {
+          "path": "amsbook.cls",
+          "sha256": "fcde288ea3a8a6a6bd55616c9aa59f3b4d5f6d3948ea53e1d79090d766156c49"
+        },
+        {
+          "path": "amsproc.cls",
+          "sha256": "51968c41030a0e9bdb4708463e5147cdfad68ca17c6984d22e0e9d7013b9c1e3"
+        },
+        {
+          "path": "amsthm.sty",
+          "sha256": "8d5e2bdb117297385971927b14fe4804314133dc0027b3171249a08280894626"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "amsfonts",
+          "version": "2024-r61937"
+        },
+        {
+          "package": "amsmath",
+          "version": "2024-11-01-pl2"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "amsfonts",
+        "version": "2024-r61937",
+        "origin": "bundled",
+        "location": "texlive-2024-r61937"
+      },
+      "files": [
+        {
+          "path": "amsfonts.sty",
+          "sha256": "dab8b0e621267acfd89736cf97bdcc02647c545c0719c4997be8a7d1bf98f9c3"
+        },
+        {
+          "path": "amssymb.sty",
+          "sha256": "70838b061b56569dd3ed9f339b1bdd1c78ba185de49f27ceae331c97f48b5986"
+        },
+        {
+          "path": "ueuf.fd",
+          "sha256": "97ae9b28e952c5f06675b3d55c1b08be62ccabe070b9bab99163a85628686091"
+        },
+        {
+          "path": "umsa.fd",
+          "sha256": "48355e960333be747dd7b4500e76fde7c3ef0b1fa9c74ec0f1438af0d3a661a4"
+        },
+        {
+          "path": "umsb.fd",
+          "sha256": "e20f21f6ed631cbe3a627d5da5fef82367732a7d51207f8df5ee7e9c77ee342e"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "colortbl",
+        "version": "2024-r71883",
+        "origin": "bundled",
+        "location": "texlive-2024-r71883"
+      },
+      "files": [
+        {
+          "path": "colortbl.sty",
+          "sha256": "1e502f2d93a384a9978729d9332c3f416494fc4329d86894be3014de66ca5848"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "graphics",
+          "version": "2024-r72739"
+        },
+        {
+          "package": "tools",
+          "version": "2024-r72739"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "epstopdf-pkg",
+        "version": "2024-r71084",
+        "origin": "bundled",
+        "location": "texlive-2024-r71084"
+      },
+      "files": [
+        {
+          "path": "epstopdf-base.sty",
+          "sha256": "3d2226e3d68b4255061baa496cc9cbc107816a7d364720c1bd8c83dccb047b64"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "graphics",
+          "version": "2024-r72739"
+        },
+        {
+          "package": "grfext",
+          "version": "2024-r53024"
+        },
+        {
+          "package": "infwarerr",
+          "version": "2024-r53023"
+        },
+        {
+          "package": "kvoptions",
+          "version": "2024-r63622"
+        },
+        {
+          "package": "latexconfig",
+          "version": "2024-r68923"
+        },
+        {
+          "package": "pdftexcmds",
+          "version": "2024-r55777"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "grfext",
+        "version": "2024-r53024",
+        "origin": "bundled",
+        "location": "texlive-2024-r53024"
+      },
+      "files": [
+        {
+          "path": "grfext.sty",
+          "sha256": "6e17c14b47713579d5af357dbcdf4fc742863e319f94da74cb5c1d57a745f96b"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "infwarerr",
+          "version": "2024-r53023"
+        },
+        {
+          "package": "kvdefinekeys",
+          "version": "2024-r53193"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "infwarerr",
+        "version": "2024-r53023",
+        "origin": "bundled",
+        "location": "texlive-2024-r53023"
+      },
+      "files": [
+        {
+          "path": "infwarerr.sty",
+          "sha256": "8c3e23b8bb7d940ff26cb0cf96e0151f540acf55020dc3c1aa8bcdb2eb66305c"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "kvdefinekeys",
+        "version": "2024-r53193",
+        "origin": "bundled",
+        "location": "texlive-2024-r53193"
+      },
+      "files": [
+        {
+          "path": "kvdefinekeys.sty",
+          "sha256": "c42f0c2628dc5fbd95b535cf8cd3cc964347653c099d38c0d416f896d84e8240"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "ltxcmds",
+          "version": "2024-r69032"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "kvoptions",
+        "version": "2024-r63622",
+        "origin": "bundled",
+        "location": "texlive-2024-r63622"
+      },
+      "files": [
+        {
+          "path": "kvoptions-patch.sty",
+          "sha256": "4d898108904b91443dc6d8fc078e6ccc9a97b762fe4b577f98d05206efc26586"
+        },
+        {
+          "path": "kvoptions.sty",
+          "sha256": "70595629ec990ba8c0b6e6a54afcff2603464e6fce380a54a98549a78d2fc74a"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "graphics",
+          "version": "2024-r72739"
+        },
+        {
+          "package": "kvsetkeys",
+          "version": "2024-r64632"
+        },
+        {
+          "package": "ltxcmds",
+          "version": "2024-r69032"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "kvsetkeys",
+        "version": "2024-r64632",
+        "origin": "bundled",
+        "location": "texlive-2024-r64632"
+      },
+      "files": [
+        {
+          "path": "kvsetkeys.sty",
+          "sha256": "e3fcf7f3372a27bb478eb9488eca1e25ed382480d02a6898f190bd955388e055"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "infwarerr",
+          "version": "2024-r53023"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "latexconfig",
+        "version": "2024-r68923",
+        "origin": "bundled",
+        "location": "texlive-2024-r68923"
+      },
+      "files": [
+        {
+          "path": "epstopdf-sys.cfg",
+          "sha256": "10db2171b6e267720299c10b9e84f92c5cf069941dbfe3760e198304e49d5324"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "ltxcmds",
+        "version": "2024-r69032",
+        "origin": "bundled",
+        "location": "texlive-2024-r69032"
+      },
+      "files": [
+        {
+          "path": "ltxcmds.sty",
+          "sha256": "8fea89995d37ba4c69137186faafc589c470edcc5026d8a31aadbe5cef47dcb4"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "pdftexcmds",
+        "version": "2024-r55777",
+        "origin": "bundled",
+        "location": "texlive-2024-r55777"
+      },
+      "files": [
+        {
+          "path": "pdftexcmds.sty",
+          "sha256": "2df7e0bd148c99d8097352b8ac9948dccf91d61ba360dcf43f82206933b6045b"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "iftex",
+          "version": "1.0g"
+        },
+        {
+          "package": "infwarerr",
+          "version": "2024-r53023"
+        },
+        {
+          "package": "ltxcmds",
+          "version": "2024-r69032"
+        }
+      ]
+    },
+    {
+      "id": {
+        "package": "xcolor",
+        "version": "2024-r72484",
+        "origin": "bundled",
+        "location": "texlive-2024-r72484"
+      },
+      "files": [
+        {
+          "path": "svgnam.def",
+          "sha256": "6aae21b5521f9b8f832fcf6e7e6fe011080d1edb06302963756358d2930fc8a7"
+        },
+        {
+          "path": "x11nam.def",
+          "sha256": "9cba59e1f79d23a129bec6940a72b3a268ac2c0aeabf1bc77d5969dd7bef4b01"
+        },
+        {
+          "path": "xcolor-2022-06-12.sty",
+          "sha256": "89b6bcbcf13e370b1b37b532fddbde8047fd327c0e326a1a55a765191a745333"
+        },
+        {
+          "path": "xcolor.sty",
+          "sha256": "478888f8e8f00345fd645b6cdd6fa7db1e9efdd6f585b25c89bb3665d9029295"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "graphics",
+          "version": "2024-r72739"
+        }
+      ]
+    }
+  ]
+}

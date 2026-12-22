@@ -158,7 +158,7 @@ The resolver keeps the tools files together, including `tabularx` and
 `array`. The catalog also binds `geometry` to the exact graphics and
 `iftex` releases. Additional options may require more files. For example,
 `geometry` can request `atbegshi` for crop or frame marks.
-The selected files do not include `xcolor` or `colortbl`.
+Add the publication option below for `xcolor` and `colortbl`.
 
 The nine additional notices are copied under `Notices/texlive-2024/doc`.
 Keep the complete original archives, including the AMS license notice,
@@ -167,6 +167,53 @@ the Tools manifest and the statement in the original `multicol` files.
 the completeness of each work before distribution. Set
 `BAREN_TEXLIVE_ESSENTIALS_ARCHIVES` to the local archive directory to
 include this inventory in the integration tests.
+
+## Add AMS classes, color and graphics support
+
+The publication option adds 23 files to the 67 above. It uses the
+[publication inventory](texlive-publications-2024.json) and 34 additional
+archives from the same TeX Live 2024 snapshot, for 60 archives in total.
+Put them in the same local directory. No package manager, network access
+or TeX executable is needed to generate or check this bundle.
+
+```sh
+python3 Tools/build_tex_package_bundle.py --from-texlive ./archives \
+  --with-graphics --with-essentials --with-publications ./paper-inputs
+python3 Tools/build_tex_package_bundle.py --check-texlive \
+  --with-graphics --with-essentials --with-publications ./paper-inputs
+baren lookup-package amsart.cls --catalog ./paper-inputs/catalog.json
+```
+
+| Package | Files exposed to TeX |
+| --- | --- |
+| [amscls](https://ctan.org/pkg/amscls) | `amsart.cls`, `amsbook.cls`, `amsproc.cls` and the same `amsthm.sty` |
+| [amsfonts](https://ctan.org/pkg/amsfonts) | `amsfonts.sty`, `amssymb.sty`, `ueuf.fd`, `umsa.fd`, `umsb.fd` |
+| [xcolor](https://ctan.org/pkg/xcolor), [colortbl](https://ctan.org/pkg/colortbl) | `xcolor.sty`, its 2022 compatibility file, `svgnam.def`, `x11nam.def` and `colortbl.sty` |
+| [epstopdf-pkg](https://ctan.org/pkg/epstopdf-pkg), latexconfig | `epstopdf-base.sty` and `epstopdf-sys.cfg` |
+| Supporting macros | `grfext`, `infwarerr`, `kvdefinekeys`, `kvoptions` and its patch, `kvsetkeys`, `ltxcmds`, `pdftexcmds` |
+
+The three AMS classes and the theorem package share one release. Its
+location is `texlive-2024-r55378-classes`, distinct from the smaller
+theorem-only manifest. A host must keep the previous bundle available
+for an existing lock or ask the user to review the changed file set.
+The other ten earlier releases retain their identifiers and contents.
+The catalog records dependencies for the selected paths. Extra options,
+fonts and drivers can require additional files. A lookup alone does not
+verify that a command, font or converter can run.
+
+Only the selected TeX files enter the search path. The two epstopdf files
+supply driver definitions. They grant no permission to start a shell or
+an EPS converter. No Lua program or font binary is added to the search path.
+Keep the complete original archives with the notices, including
+`xcolor.source.tar.xz` with `xcolor.dtx`, the AMS class license and
+manifest, and the AMS font documentation, OFL and FAQ. In this snapshot
+`latexconfig` has a runtime archive only. There is no separate source
+or documentation archive for it. Use the original
+terms for each file when assessing distribution or embedding. A local
+build does not settle those decisions. To run the real archive tests,
+set `BAREN_TEXLIVE_PUBLICATION_ARCHIVES` to the archive directory.
+Set `BAREN_BUNDLE_CLI` to the path of a built Baren executable to also
+check the Euler Fraktur glyph in an `amsart` formula.
 
 ## Use it offline
 
