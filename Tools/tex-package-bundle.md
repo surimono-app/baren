@@ -215,6 +215,46 @@ set `BAREN_TEXLIVE_PUBLICATION_ARCHIVES` to the archive directory.
 Set `BAREN_BUNDLE_CLI` to the path of a built Baren executable to also
 check the Euler Fraktur glyph in an `amsart` formula.
 
+## Add standard bibliography styles and natbib
+
+Use the [bibliography inventory](texlive-bibliography-2024.json) to add
+five more archives from the same pinned TeX Live 2024 installation media.
+With this option the generator checks 65 archives and exposes 98 files in
+`texmf`. The smaller bundles and their package identities stay unchanged.
+
+```sh
+python3 Tools/build_tex_package_bundle.py --from-texlive ./archives \
+  --with-graphics --with-essentials --with-publications --with-bibliography ./references
+python3 Tools/build_tex_package_bundle.py --check-texlive \
+  --with-graphics --with-essentials --with-publications --with-bibliography ./references
+baren lookup-package plainnat.bst --catalog ./references/catalog.json
+baren build paper/main.tex --texmf ./references/texmf --latex-engine pdflatex \
+  --font-profile computer-modern --bibtex --emit json -o ./paper-output
+```
+
+Supply your own `paper/main.tex` and the `.bib` files it references.
+The CLI uses Baren's built-in BibTeX implementation. The `bibtex` release
+contains data files. It installs no executable. `--bibtex` requests generation
+between passes. Leave it off when building from an existing `.bbl`.
+
+| Release | Search path | Files |
+| --- | --- | --- |
+| [BibTeX](https://ctan.org/pkg/bibtex) 2024-r70015 | `bibtex/bst/base` | `abbrv.bst`, `alpha.bst`, `plain.bst`, `unsrt.bst` |
+| [natbib](https://ctan.org/pkg/natbib) 2024-r20668 | `bibtex/bst/natbib` | `abbrvnat.bst`, `plainnat.bst`, `unsrtnat.bst` |
+| natbib 2024-r20668 | `tex/latex/natbib` | `natbib.sty` |
+
+Keep the four standard styles unchanged with their copyright notices.
+The natbib files are covered by the LaTeX Project Public License version 1
+or later. Keep the matching `natbib.source.tar.xz` containing `natbib.dtx`
+with the generated files, runtime archive, documentation and notices.
+Only the listed files enter the search tree. Sample databases and other
+styles in the original archives stay outside it. Journal-specific styles
+such as `apsrev4-2.bst` must be supplied separately.
+
+To test the real archives, set `BAREN_TEXLIVE_BIBLIOGRAPHY_ARCHIVES` to the
+archive directory. Set `BAREN_BUNDLE_CLI` to the Baren executable to test the
+seven styles with a small bibliography.
+
 ## Use it offline
 
 With the verified directory and a Baren CLI, try a self-contained document
