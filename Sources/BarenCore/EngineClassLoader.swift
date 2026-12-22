@@ -923,7 +923,23 @@ extension EngineJob {
 
     func needsFormat() throws {
         let format = try textArg()
-        guard format == "LaTeX2e" || (format == "pLaTeX2e" && engineProfile.isJapanese) else { throw fail("Unsupported format name") }
+        guard format == "LaTeX2e" || (format == "pLaTeX2e" && engineProfile.isJapanese) else {
+            var diagnostic = fail("Unsupported format name")
+            // The format alone is shared by pLaTeX and upLaTeX. Only an
+            // unambiguous, expanded document class option can select one.
+            if format == "pLaTeX2e", engineProfile == .standard {
+                var selected: LaTeXEngine?
+                for option in loader.globalOptions {
+                    guard let engine = LaTeXEngine(rawValue: option.key) else { continue }
+                    guard selected == nil || selected == engine else { throw diagnostic }
+                    selected = engine
+                }
+                if let selected, selected == .pLaTeX || selected == .upLaTeX {
+                    diagnostic.requirement = .japaneseClass(selected)
+                }
+            }
+            throw diagnostic
+        }
         let reference = format == "pLaTeX2e" ? japaneseFormatRelease : LaTeXLoader.referenceRelease
         if let raw = try option(), !raw.isEmpty {
             let required = try textValue(raw)
