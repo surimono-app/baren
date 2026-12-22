@@ -440,13 +440,19 @@ extension EngineJob {
                     body.append(TeXToken(symbol: .character(end, end == " " ? 10 : 12), point: position))
                 }
             } else {
-                // Only a consumed, unassigned signature byte is an error. Probes,
-                // raw line reads and category-controlled byte reads stay valid.
-                if line == 1, reader.pngEnvelope, octets.contains(0),
-                   !state.categories.acceptsPhysicalOctet("\u{89}"), isEPSBoundingBoxRead(at: source) {
-                    var diagnostic = fail("Unsupported PNG image in an EPS bounding box scan", at: position)
-                    diagnostic.requirement = .pngInEPSReader
-                    throw diagnostic
+                // A host can reject a format before this scanner consumes
+                // text. A PNG signature with an assigned category still
+                // belongs to TeX, as do raw line reads and ordinary streams.
+                if line == 1, !eof, source.file == "graphics.sty", isEPSBoundingBoxRead(at: source) {
+                    let png = reader.pngEnvelope && octets.contains(0) &&
+                        !state.categories.acceptsPhysicalOctet("\u{89}")
+                    let rejected = (!reader.pngEnvelope || png) && hostRejectsEPSScan(of: reader.path)
+                    if png || rejected {
+                        let image = png ? "PNG image" : "image"
+                        var diagnostic = fail("Unsupported \(image) in an EPS bounding box scan", at: position)
+                        diagnostic.requirement = rejected ? .hostImageInEPSReader : .pngInEPSReader
+                        throw diagnostic
+                    }
                 }
                 let lexer = TeXReader(file: reader.path, text: String(raw) + "\n", firstLine: line,
                                       octets: octets, physicalOctets: !octets.isEmpty)

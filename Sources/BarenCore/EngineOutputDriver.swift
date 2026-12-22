@@ -98,9 +98,18 @@ extension EngineJob {
         }
     }
 
+    func hostRejectsEPSScan(of path: String) -> Bool {
+        // Generated files shadow the host's snapshot under the same name.
+        guard loader.graphicsBindings != nil, usesImplicitDVIPSDriver else { return false }
+        for name in [path, "graphics.sty", "graphicx.sty", "graphics.cfg", "dvips.def"] {
+            if io.files[name] != nil || io.inherited[name] != nil || io.convertedEPS[name] != nil { return false }
+        }
+        return project.rejectsEPSScan(of: path)
+    }
+
     // Recheck the current selection when a captured token executes. Neither
     // a redefined driver nor an explicit dvips request opts in to this path.
-    private var usesImplicitDVIPSTransforms: Bool {
+    private var usesImplicitDVIPSDriver: Bool {
         let name = "dvips.def"
         guard engineProfile == .standard, !loader.requestsDVIStockDriver,
               let driver = graphicsMacro("Gin@driver"),
@@ -120,12 +129,12 @@ extension EngineJob {
                 loader.graphicsReaders[name] = definition
             }
         }
-        loader.graphicsBindings = usesImplicitDVIPSTransforms ? GraphicsDriverBindings(macro: graphicsMacro) : nil
+        loader.graphicsBindings = usesImplicitDVIPSDriver ? GraphicsDriverBindings(macro: graphicsMacro) : nil
     }
 
     func allowsGraphicsTransform(_ operation: GraphicsTransformSpecial) -> Bool {
         if engineProfile == .dvi { return true }
-        return usesImplicitDVIPSTransforms && loader.graphicsBindings?.accepts(operation) == true
+        return usesImplicitDVIPSDriver && loader.graphicsBindings?.accepts(operation) == true
     }
 
     func executePDFGraphicsState(_ change: DirectPDFPrimitives.GraphicsState, at source: SourcePoint) throws {
