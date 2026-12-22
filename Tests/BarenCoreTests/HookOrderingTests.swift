@@ -144,6 +144,46 @@ final class HookOrderingTests: XCTestCase {
                        ["end restart", "restored", "end restart", "restored", "end restart", "restored"])
     }
 
+    func testCollectorCanSupplyTheClosingGroupFromItsEndMacro() throws {
+        let preamble = #"""
+        \makeatletter
+        \def\stage{outside}
+        \def\release{\typeout{released-\stage}}
+        \newenvironment{transfer}
+          {\endgroup\def\@currenvir{transfer}\def\stage{body}}
+          {\typeout{in-\stage}\begingroup\aftergroup\release\def\stage{closing}}
+        \AddToHook{env/transfer/after}{\typeout{after-\stage}}
+        \makeatother
+        """#
+        let outer = #"\begingroup\begin{transfer}Body\end{transfer}\typeout{enclosing-\stage}\endgroup"#
+        let expected = ["in-body", "released-body", "after-body", "enclosing-body"]
+        XCTAssertEqual(try run(preamble, outer + #"\typeout{restored-\stage}"#), expected + ["restored-outside"])
+        let nested = #"\begingroup\begin{transfer}"# + outer + #"\end{transfer}\typeout{enclosing-\stage}\endgroup"#
+        XCTAssertEqual(try run(preamble, nested + outer), expected + expected + expected)
+    }
+
+    func testClosingGroupRequiresALocallyRebuiltEnvironmentAndOneSemiSimpleLevel() {
+        let body = #"\begingroup\begin{transfer}A\end{transfer}\endgroup"#
+        let inherited = #"\makeatletter\begingroup\def\@currenvir{transfer}"# + body + #"\endgroup"#
+        let rebuild = #"\endgroup\def\@currenvir{transfer}"#
+        let unclosed = "Unclosed group at end of environment"
+        for (start, finish, input, reason) in [
+            ("", #"\begingroup"#, body, unclosed),
+            (#"\endgroup"#, #"\begingroup"#, body, "Mismatched end environment: expected document, got transfer"),
+            (#"\endgroup"#, #"\begingroup"#, inherited, unclosed),
+            (#"\endgroup\def\@currenvir{other}"#, #"\begingroup"#, body, "Mismatched end environment: expected other, got transfer"),
+            (rebuild, #"\begingroup\begingroup"#, body, unclosed),
+            (rebuild, #"\bgroup"#, body, unclosed),
+            (rebuild, #"\begingroup\def\@currenvir{transfer}"#, body, unclosed),
+            (rebuild, #"\gdef\@currenvir{transfer}\begingroup"#, body, unclosed)
+        ] {
+            let preamble = #"\makeatletter\newenvironment{transfer}{"# + start + "}{" + finish + #"}\makeatother"#
+            XCTAssertThrowsError(try run(preamble, input), preamble) { error in
+                XCTAssertTrue(String(describing: error).contains(reason), "\(error)")
+            }
+        }
+    }
+
     func testRebuiltGroupRequiresTheLocalMatchingName() {
         for replacement in [#"\def\@currenvir{wrong}"#, "", #"\let\@currenvir\relax"#,
                             #"\def\@currenvir{restart}\gdef\@currenvir{restart}"#] {

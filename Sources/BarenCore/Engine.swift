@@ -297,7 +297,7 @@ final class EngineJob {
     private var missingFontWarnings = 0
     private var nullFontEvents = 0
     var inputs: [String] { io.inputs }
-    var environmentStack: [(name: String, depth: Int)] = []
+    var environmentStack: [(name: String, depth: Int, rebuilt: Bool)] = []
     var loader = LaTeXLoader()
     var keyContexts: [FormatKeyContext] = []
     var restrictedScanDepth = 0

@@ -34,7 +34,7 @@ extension EngineJob {
         guard isDefined(token.symbol) else { throw fail("Unknown environment: " + name) }
         guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
         beginGroup(.semiSimple, semi: true)
-        environmentStack.append((name, saved.count))
+        environmentStack.append((name, saved.count, rebuilt: false))
         setTokenMacro("@currenvir", nameTokens)
         try push([token])
         try useNamedHook("env/" + name + "/begin")
@@ -60,7 +60,7 @@ extension EngineJob {
             throw fail("Expected a local environment group inside the stored box")
         }
         let name = try textValue(current.body.tokens(in: self))
-        environmentStack.append((name, saved.count))
+        environmentStack.append((name, saved.count, rebuilt: false))
     }
 
     func endEnvironment(_ name: String, nameTokens: [TeXToken]) throws {
@@ -68,7 +68,7 @@ extension EngineJob {
             let key = TeXSymbol.control("@currenvir")
             let requested = TeXMacro(prefix: [], delimiters: [], body: nameTokens, optionalFirst: nil)
             if sameMeaning(state.definitions[key], .macro(requested), leftSymbol: key, rightSymbol: key) {
-                environmentStack.append((name, saved.count))
+                environmentStack.append((name, saved.count, rebuilt: true))
             }
         }
         // The closing macro may itself end an inner environment, as in a
@@ -84,8 +84,17 @@ extension EngineJob {
     }
 
     func restoreEnvironment() throws {
-        guard let active = environmentStack.last, saved.count == active.depth else {
-            throw fail("Unclosed group at end of environment")
+        guard let active = environmentStack.last else { throw fail("Unclosed group at end of environment") }
+        if saved.count != active.depth {
+            // A collector can return the opening group immediately, install
+            // @currenvir in the caller and supply the matching begingroup
+            // only in its end macro. Close that one group, never the caller.
+            guard active.rebuilt, saved.count == active.depth + 1,
+                  let tail = groups.last, tail.kind == .semiSimple, !tail.localEnvironmentName,
+                  groups.dropLast().last?.localEnvironmentName == true else {
+                throw fail("Unclosed group at end of environment")
+            }
+            environmentStack[environmentStack.count - 1].depth = saved.count
         }
         let after = "env/" + active.name + "/after"
         // The tokens released by \endgroup precede \UseHook. In lrbox
