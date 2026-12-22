@@ -343,11 +343,80 @@ struct TeXToken: Sendable {
     var symbol: TeXSymbol {
         didSet { lookupCode = TeXDefinitions.lookupCode(symbol) }
     }
-    var protected = false
-    var frozenRelax = false
+    // Keep the four independent flags beside the symbol tag. Preserve
+    // the exact symbol and source location across copies and mutations.
+    private var flags: UInt8
+    private static let protection: UInt8 = 1
+    private static let frozen: UInt8 = 2
+    private static let stored: UInt8 = 4
+    private static let endOfAlignment: UInt8 = 8
+    private(set) var lookupCode: UInt16
+    // Nonzero only after a primitive alignment reads this token. Unreading
+    // that token must undo its explicit-brace contribution in the same entry.
+    var alignmentRead: UInt32 = 0
+    #if arch(arm64) || arch(x86_64)
+    // Keep the filename outside the coordinate enum. A copy of an ordinary
+    // token can share the string without decoding the source position.
+    private var sourceFile: String
+    private enum Coordinates: Sendable {
+        // Store the usual 24-bit line and column alongside the source spelling.
+        // Synthesized locations outside this range round-trip at full precision.
+        case inline(UInt32, UInt16, Spelling)
+        indirect case wide(Int, Int, Spelling)
+
+        init(_ point: SourcePoint, _ spelling: Spelling) {
+            if let line = UInt32(exactly: point.line), let column = UInt32(exactly: point.column),
+               (line | column) <= 0x00ff_ffff {
+                self = .inline((line << 8) | (column >> 16), UInt16(truncatingIfNeeded: column), spelling)
+            } else {
+                self = .wide(point.line, point.column, spelling)
+            }
+        }
+
+        var spelling: Spelling {
+            switch self {
+            case .inline(_, _, let value), .wide(_, _, let value): return value
+            }
+        }
+    }
+    private var coordinates: Coordinates
+    var point: SourcePoint {
+        get {
+            switch coordinates {
+            case .inline(let upper, let lower, _):
+                let column = (Int(upper & 0xff) << 16) | Int(lower)
+                return SourcePoint(file: sourceFile, line: Int(upper >> 8), column: column)
+            case .wide(let line, let column, _):
+                return SourcePoint(file: sourceFile, line: line, column: column)
+            }
+        }
+        set {
+            sourceFile = newValue.file
+            coordinates = Coordinates(newValue, coordinates.spelling)
+        }
+    }
+    var spelling: Spelling {
+        get { coordinates.spelling }
+        set { coordinates = Coordinates(point, newValue) }
+    }
+    #else
+    var point: SourcePoint
+    var spelling: Spelling
+    #endif
+    var protected: Bool {
+        @inline(__always) get { flags & Self.protection != 0 }
+        set { flags = newValue ? flags | Self.protection : flags & ~Self.protection }
+    }
+    var frozenRelax: Bool {
+        @inline(__always) get { flags & Self.frozen != 0 }
+        set { flags = newValue ? flags | Self.frozen : flags & ~Self.frozen }
+    }
     // Storage removes the expansion effect. It does not certify an operand
     // as an untouched terminator for the literal control-name reader.
-    private(set) var storedAfterNoexpand = false
+    private(set) var storedAfterNoexpand: Bool {
+        @inline(__always) get { flags & Self.stored != 0 }
+        set { flags = newValue ? flags | Self.stored : flags & ~Self.stored }
+    }
 
     // A noexpand marker changes the command for one read. TeX stores only
     // the token identity in an argument, a replacement or backed-up input.
@@ -369,30 +438,29 @@ struct TeXToken: Sendable {
     // input bytes. A ^^ reduction or a byte already separated by the lexer
     // is a single byte, even when it has the same Unicode.Scalar value.
     enum Spelling: Sendable { case single, utf8Scalar, utf8ControlName }
-    var spelling: Spelling = .single
     // The template's private end marker closes the alignment entry itself,
     // never an extra group left open by the entry's text.
-    var alignmentEnd = false
-    // Keep this index beside the flags. The source spelling and symbol
-    // remain authoritative when the token is inspected or transformed.
-    private(set) var lookupCode: UInt16
+    var alignmentEnd: Bool {
+        @inline(__always) get { flags & Self.endOfAlignment != 0 }
+        set { flags = newValue ? flags | Self.endOfAlignment : flags & ~Self.endOfAlignment }
+    }
     var commandID: UInt16 { TeXDefinitions.directID(lookupCode) }
     var observesLastPage: Bool {
         lookupCode != 0 && Int(lookupCode) <= TeXDefinitions.lastPageNames.count
     }
-    // Nonzero only after a primitive alignment reads this token. Unreading
-    // that token must undo its explicit-brace contribution in the same entry.
-    var alignmentRead: UInt32 = 0
-    var point: SourcePoint
 
     init(symbol: TeXSymbol, point: SourcePoint, protected: Bool = false, frozenRelax: Bool = false,
          spelling: Spelling = .single, alignmentEnd: Bool = false, alignmentRead: UInt32 = 0) {
         self.symbol = symbol
+        #if arch(arm64) || arch(x86_64)
+        self.sourceFile = point.file
+        self.coordinates = Coordinates(point, spelling)
+        #else
         self.point = point
-        self.protected = protected
-        self.frozenRelax = frozenRelax
         self.spelling = spelling
-        self.alignmentEnd = alignmentEnd
+        #endif
+        self.flags = (protected ? Self.protection : 0) | (frozenRelax ? Self.frozen : 0) |
+            (alignmentEnd ? Self.endOfAlignment : 0)
         self.alignmentRead = alignmentRead
         self.lookupCode = TeXDefinitions.lookupCode(symbol)
     }
