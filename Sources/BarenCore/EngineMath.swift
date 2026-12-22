@@ -366,7 +366,7 @@ extension EngineJob {
                 switch name {
                 case "label", "baren@recordlabel", "immediate", "typeout",
                      "aftergroup", "afterassignment", "begin", "begingroup", "setbox",
-                     "box", "copy", "vsplit", "raise", "lower":
+                     "box", "copy", "vsplit", "raise", "lower", "leaders", "cleaders", "xleaders":
                     throw fail("Material after display alignment is unsupported", at: token.point)
                 default: break
                 }
@@ -637,11 +637,19 @@ extension EngineJob {
                 try endGroup(semi: name == "endgroup")
                 if name != "endgroup" { nestedLists -= 1 }
                 fragment = name == "endgroup" ? "" : "}"
-            } else if let name, ["hbox", "vbox", "vtop", "vcenter", "box", "copy", "vsplit", "raise", "lower"].contains(name) {
+            } else if let name, ["hbox", "vbox", "vtop", "vcenter", "box", "copy", "vsplit", "raise", "lower",
+                                 "leaders", "cleaders", "xleaders"].contains(name) {
                 let captured: StoredHorizontalBox?
+                let isLeader = name == "leaders" || name == "cleaders" || name == "xleaders"
                 let shifted = name == "raise" || name == "lower"
                 let shift = shifted ? try readDimension() * (name == "lower" ? 1 : -1) : 0
-                let operand = shifted ? try expandedNonRelaxOperand("shifted math box") : token
+                let operand: TeXToken
+                if isLeader {
+                    operand = try expandedNonRelaxOperand("math leader box")
+                    guard let kind = primitiveName(operand), ["hbox", "vbox", "vtop", "box", "copy"].contains(kind) else {
+                        throw fail("Expected a box for a math leader", at: operand.point)
+                    }
+                } else { operand = shifted ? try expandedNonRelaxOperand("shifted math box") : token }
                 captured = try observeMathBox {
                     try name == "vcenter" ? packVerticalBox(.vcenter) : boxOperand(operand)
                 }
@@ -656,11 +664,6 @@ extension EngineJob {
                 }
                 guard let layout = pageProbe else { throw fail("Missing layout for boxed math material") }
                 guard capturedBoxes.count < 4096 else { throw fail("Too many boxes in a formula") }
-                let kind = name == "vcenter" ? "\\barenvcenter " : "\\barenbox "
-                fragment = kind + String(capturedBoxes.count) + " "
-                if !shifted, capturedBoxes.isEmpty, captured.verticalList != nil {
-                    verticalBoxSource = fragment
-                }
                 var box = try layout.mathBox(captured)
                 onlyDigitBoxes = onlyDigitBoxes && name == "hbox" && layout.isSingleDigitBox(captured, math: box)
                 let replacements = try copyStoredOperations(captured.writes, stored: storesBoxWrites)
@@ -671,7 +674,21 @@ extension EngineJob {
                     box.ascentSP = max(0, box.ascentSP - shift)
                     box.descentSP = max(0, box.descentSP + shift)
                 }
-                capturedBoxes.append(box)
+                if isLeader {
+                    let glue = try scanLeaderGlue(.horizontal)
+                    let tile = MathLeader(alignment: LeaderAlignment(name), tile: box, glue: glue)
+                    let node = ScannedMathGlue(value: glue, mu: false, leader: tile)
+                    scannedGlues.append(node)
+                    mathLastSkip = node
+                    fragment = ScannedMathGlue.marker
+                } else {
+                    let kind = name == "vcenter" ? "\\barenvcenter " : "\\barenbox "
+                    fragment = kind + String(capturedBoxes.count) + " "
+                    if !shifted, capturedBoxes.isEmpty, captured.verticalList != nil {
+                        verticalBoxSource = fragment
+                    }
+                    capturedBoxes.append(box)
+                }
             } else if name == "unskip" {
                 if trailingGlues > 0 {
                     // An ignored-space marker does not represent a node.

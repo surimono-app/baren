@@ -115,10 +115,13 @@ bytes are identical. Never silently change a lock.
 The catalog describes available files. Feature coverage still depends on
 the compiler. A one-page style can now use a raised or lowered footer box,
 including the standard `letter` class with `\location` and `\telephone`.
-Commutative diagrams using math leaders can still stop with an
-unsupported operation. Historical
-LaTeX rollback versions, fonts, additional packages and a complete LaTeX
-format are outside this bundle.
+In the outer inline formula of a horizontal box, box leaders
+(`\leaders`, `\cleaders`, `\xleaders`) share the box's glue adjustment.
+This covers the repeated shafts in `amscd` arrows. Leaders directly in
+paragraph math, display math or nested math lists, and rule leaders in
+math, still report an unsupported operation. Historical LaTeX rollback
+versions, fonts, additional packages and a complete LaTeX format are
+outside this bundle.
 
 ## Original work and notices
 
