@@ -113,8 +113,10 @@ document. The resolver rejects an ambiguous choice, even for a file whose
 bytes are identical. Never silently change a lock.
 
 The catalog describes available files. Feature coverage still depends on
-the compiler. Examples with a commutative diagram using leaders or the
-letter first-page footer can stop with an unsupported operation. Historical
+the compiler. A one-page style can now use a raised or lowered footer box,
+including the standard `letter` class with `\location` and `\telephone`.
+Commutative diagrams using math leaders can still stop with an
+unsupported operation. Historical
 LaTeX rollback versions, fonts, additional packages and a complete LaTeX
 format are outside this bundle.
 
