@@ -160,6 +160,21 @@ final class TypesettingRequirementTests: XCTestCase {
         }
     }
 
+    func testReportedClassAndPackageNamesCannotSelectACompatibilityRetry() throws {
+        for (source, reason) in [
+            (#"\ClassError{unsupported-layout}{Stop}{}"#, "Class unsupported-layout error: Stop"),
+            (#"\PackageError{not supported}{Stop}{}"#, "Package not supported error: Stop"),
+            (#"\def\report{\ClassError{harbor}{Unsupported layout}{}}\report"#, "Class harbor error: Unsupported layout")
+        ] {
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source])) { error in
+                guard let d = error as? EngineDiagnostic else { return XCTFail(String(describing: error)) }
+                XCTAssertEqual(d.operation, .errorMessage)
+                XCTAssertNil(d.requirement)
+                XCTAssertEqual(d.reason, reason)
+            }
+        }
+    }
+
     func testMessagesDoNotIdentifyAFormatFailure() throws {
         for (source, origin) in [
             (#"\errmessage{Unsupported format name}"#, EngineDiagnostic.Operation.errorMessage),
