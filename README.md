@@ -261,6 +261,17 @@ the manifest digest. A digest alone cannot establish trust in the catalog.
 }]}
 ```
 
+A partial release can reserve other file names from its package in
+`projectMembers`. Use catalog version 2 exactly when at least one release
+has a nonempty list. Names must be unique within a release, disjoint from
+`files`, and count toward the same 8,192 total. A known name adds no bytes,
+permission or download candidate. A project file matching that name
+prevents implicit use of bundled siblings in either load order. Use
+`try catalog.projectOwners(for: "hyperref.sty")` to check an exact local
+replacement before offering the user an explicit override. The member
+list contributes to that release's manifest digest. Version 1 catalogs
+and the digests of releases without this list remain unchanged.
+
 For a host with its own approved package sources, compose the standard
 inventory with user and installed releases. Select an exact ID only after
 checking the requested path, project precedence and the user's choices.

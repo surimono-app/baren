@@ -518,6 +518,10 @@ class PackageMetadataTests(unittest.TestCase):
         self.assertNotIn(Path("texmf/tex/latex/hyperref/hyperref.sty"), paths)
         now = {r["id"]["package"]: r for r in json.loads(catalog)["releases"]}
         self.assertEqual(len(now), 47)
+        self.assertEqual(json.loads(original[Path("catalog.json")])["formatVersion"], 1)
+        self.assertEqual(json.loads(catalog)["formatVersion"], 2)
+        self.assertIn("hyperref.sty", now["hyperref"]["projectMembers"])
+        self.assertNotIn("nameref.sty", now["hyperref"]["projectMembers"])
         for release in json.loads(original[Path("catalog.json")])["releases"]:
             self.assertEqual(now[release["id"]["package"]], release)
         self.assertEqual(now["etoolbox"]["id"]["version"], "2.5l")
@@ -544,6 +548,8 @@ class PackageMetadataTests(unittest.TestCase):
             ("release or dependency", lambda s: release(s, "etoolbox")["id"].update(version="2.5")),
             ("release or dependency", lambda s: release(s, "latex-base")["id"].update(version="2024-r1")),
             ("files", lambda s: release(s, "hyperref")["files"][0].update(path="hyperref.sty")),
+            ("project members", lambda s: release(s, "hyperref")["projectMembers"].pop()),
+            ("project members", lambda s: release(s, "memoir").update(projectMembers=["other.sty"])),
         )
         for reason, edit in changes:
             with self.subTest(reason=reason), tempfile.TemporaryDirectory() as temp:
@@ -570,6 +576,12 @@ class PackageMetadataTests(unittest.TestCase):
             for name, entry in json.loads(bundle.ACADEMIC_PINS.read_bytes())["archives"].items():
                 self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
             self.assertIn(b"CC BY", (assets / "doc/latex/llncs/README.md").read_bytes())
+            with tarfile.open(assets / "hyperref.tar.xz", "r:xz") as archive:
+                members = sorted(Path(f.name).name for f in archive
+                                 if f.isfile() and Path(f.name).parent == Path("tex/latex/hyperref"))
+            release = next(r for r in json.loads(catalog)["releases"] if r["id"]["package"] == "hyperref")
+            self.assertEqual(sorted([f["path"] for f in release["files"]] + release["projectMembers"]), members)
+            self.assertEqual([p.name for p in (root / "texmf/tex/latex/hyperref").iterdir()], ["nameref.sty"])
             for path in (root / "texmf/tex/latex/l3packages/xparse/xparse.sty",
                          root / "texmf/tex/latex/elsarticle/elsarticle.cls",
                          root / "texmf/tex/latex/base/t1cmr.fd", assets / "doc/latex/llncs/README.md",

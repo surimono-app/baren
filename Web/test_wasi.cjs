@@ -296,6 +296,26 @@ test('the extended offline catalog keeps the built-in article identity separate'
   assert.deepEqual(await lookup('./size10.clo'),[]);
 });
 
+test('partial releases retain project members without advertising them as available', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const index = JSON.parse(fs.readFileSync(path.resolve(__dirname,'../Tools/texlive-academic-2024.json'),'utf8'));
+  const hyperref = index.releases.find(r => r.id.package === 'hyperref');
+  const catalog = {formatVersion:2,releases:[hyperref]};
+  assert.deepEqual(await BarenWASI.listPackages(module,{catalog}),catalog);
+  const lookup = async path => (await BarenWASI.lookupPackage(module,{catalog,path})).candidates;
+  assert.deepEqual(await lookup('hyperref.sty'),[]);
+  assert.deepEqual((await lookup('nameref.sty')).map(c => c.id),[hyperref.id]);
+  const other = {id:{...hyperref.id,package:'other'},dependencies:[],
+                 files:[{path:'hyperref.sty',sha256:'a'.repeat(64)}]};
+  const collision = await BarenWASI.lookupPackage(module,{path:'hyperref.sty',
+    catalog:{formatVersion:2,releases:[hyperref,other]}});
+  assert.equal(collision.ambiguous,true);
+  assert.deepEqual(collision.candidates.map(c => c.id),[other.id]);
+  for (const formatVersion of [1,3]) {
+    await assert.rejects(BarenWASI.listPackages(module,{catalog:{...catalog,formatVersion}}),/catalog version/);
+  }
+});
+
 test('raw WASI request dispatch refuses unsupported operations before compiling', {skip: !wasmPath}, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const p = projectWithText('A');

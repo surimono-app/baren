@@ -66,7 +66,11 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         public let files: [File]
         public let dependencies: [Dependency]
 
-        private enum Key: String, CodingKey { case id, files, dependencies }
+        /// Other members of this package that the release does not supply.
+        /// A local hit can establish ownership, never availability or permission.
+        public let projectMembers: [String]
+
+        private enum Key: String, CodingKey { case id, files, dependencies, projectMembers }
 
         public init(from decoder: Decoder) throws {
             let object = try decoder.container(keyedBy: Key.self)
@@ -83,18 +87,37 @@ public struct TeXPackageCatalog: Sendable, Decodable {
             }
             files = try records(.files, limit: 8192)
             dependencies = try records(.dependencies, limit: 64)
+            if object.contains(.projectMembers) {
+                projectMembers = try records(.projectMembers, limit: 8192 - files.count)
+                guard !projectMembers.isEmpty else { throw BarenError("Empty TeX project member list") }
+            } else {
+                projectMembers = []
+            }
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var object = encoder.container(keyedBy: Key.self)
+            try object.encode(id, forKey: .id)
+            try object.encode(files, forKey: .files)
+            try object.encode(dependencies, forKey: .dependencies)
+            if !projectMembers.isEmpty { try object.encode(projectMembers, forKey: .projectMembers) }
         }
 
         public init(id: ID, files: [File], dependencies: [Dependency] = []) {
+            self.init(id: id, files: files, dependencies: dependencies, projectMembers: [])
+        }
+
+        public init(id: ID, files: [File], dependencies: [Dependency] = [], projectMembers: [String]) {
             self.id = id
             self.files = files
             self.dependencies = dependencies
+            self.projectMembers = projectMembers
         }
     }
 
     public struct Candidate: Equatable, Encodable, Sendable {
         public let id: ID
-        /// Covers the package name, version, all files and declared dependencies.
+        /// Covers name, version, supplied files, project members and dependencies.
         public let manifestSHA256: String
         public let fileSHA256: String
         public let dependencies: [Dependency]
@@ -108,10 +131,10 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         public let candidates: [Candidate]
     }
 
-    /// A complete version 1 catalog that can be decoded as a TeXPackageCatalog.
+    /// A complete catalog that can be decoded as a TeXPackageCatalog.
     /// This lists metadata only. No file has been selected, read or authorized.
     public struct Inventory: Encodable, Sendable {
-        public let formatVersion = 1
+        public let formatVersion: Int
         public let releases: [Release]
     }
 
@@ -136,29 +159,33 @@ public struct TeXPackageCatalog: Sendable, Decodable {
                 guard let entries = files.removeValue(forKey: edition.id) else {
                     throw BarenError("Incomplete file index for TeX package " + edition.id.package)
                 }
-                releases.append(Release(id: edition.id, files: entries, dependencies: edition.dependencies))
+                releases.append(Release(id: edition.id, files: entries, dependencies: edition.dependencies,
+                                        projectMembers: edition.projectMembers))
             }
         }
         releases.sort(by: Self.precedes)
         try JobDeadline.check()
-        return Inventory(releases: releases)
+        return Inventory(formatVersion: projectIndex.isEmpty ? 1 : 2, releases: releases)
     }
 
     struct Edition: Equatable, Sendable {
         let id: ID
         let manifestSHA256: String
         let dependencies: [Dependency]
+        let projectMembers: [String]
     }
 
     // Keep edition order independent of which file a document requests first.
     let editions: [String: [Edition]]
     private let providers: [String: [Candidate]]
+    private let projectIndex: [String: [ID]]
 
     private enum Key: String, CodingKey { case formatVersion, releases }
 
     public init(from decoder: Decoder) throws {
         let object = try decoder.container(keyedBy: Key.self)
-        guard try object.decode(Int.self, forKey: .formatVersion) == 1 else {
+        let version = try object.decode(Int.self, forKey: .formatVersion)
+        guard version == 1 || version == 2 else {
             throw BarenError("Unsupported TeX package catalog version")
         }
         var list = try object.nestedUnkeyedContainer(forKey: .releases)
@@ -168,9 +195,12 @@ public struct TeXPackageCatalog: Sendable, Decodable {
             try JobDeadline.check()
             guard releases.count < Self.releaseLimit else { throw BarenError("Too many TeX package releases") }
             let release = try list.decode(Release.self)
-            fileCount += release.files.count
+            fileCount += release.files.count + release.projectMembers.count
             guard fileCount <= 8192 else { throw BarenError("Invalid TeX package inventory size") }
             releases.append(release)
+        }
+        guard (version == 2) == releases.contains(where: { !$0.projectMembers.isEmpty }) else {
+            throw BarenError("TeX package catalog version does not match its project members")
         }
         try self.init(releases: releases)
     }
@@ -180,14 +210,16 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         var ids = Set<ID>()
         var count = 0
         var index = [String: [Candidate]]()
+        var local = [String: [ID]]()
         var inventory = [String: [Edition]]()
         for release in releases {
             try JobDeadline.check()
             let id = release.id
             guard id.isValid, ids.insert(id).inserted else { throw BarenError("Invalid or duplicate TeX package identity") }
             guard !release.files.isEmpty, release.files.count <= 8192 - count,
+                  release.projectMembers.count <= 8192 - count - release.files.count,
                   release.dependencies.count <= 64 else { throw BarenError("Invalid TeX package inventory size") }
-            count += release.files.count
+            count += release.files.count + release.projectMembers.count
         }
         for release in releases.sorted(by: Self.precedes) {
             try JobDeadline.check()
@@ -207,6 +239,15 @@ public struct TeXPackageCatalog: Sendable, Decodable {
                 else { throw BarenError("Invalid file record in TeX package " + id.package) }
             }
 
+            for name in release.projectMembers {
+                if names.count.isMultiple(of: 128) { try JobDeadline.check() }
+                guard Self.validKey(name), names.insert(name).inserted else {
+                    throw BarenError("Invalid project member in TeX package " + id.package)
+                }
+                local[name, default: []].append(id)
+            }
+
+            let members = release.projectMembers.sorted()
             let deps = release.dependencies.sorted { $0.package < $1.package }
             // NUL cannot occur in keys. Distinct record tags and sorted keys
             // make the identity independent of JSON encoding and input order.
@@ -215,14 +256,17 @@ public struct TeXPackageCatalog: Sendable, Decodable {
             for file in release.files.sorted(by: { $0.path < $1.path }) {
                 fields += ["file", file.path, file.sha256]
             }
+            for name in members { fields += ["project", name] }
             let digest = DisplayCatalogDigest.sha256(Data(fields.joined(separator: "\0").utf8))
-            inventory[id.package, default: []].append(Edition(id: id, manifestSHA256: digest, dependencies: deps))
+            inventory[id.package, default: []].append(Edition(id: id, manifestSHA256: digest,
+                                                              dependencies: deps, projectMembers: members))
             try JobDeadline.check()
             for file in release.files {
                 index[file.path, default: []].append(Candidate(id: id, manifestSHA256: digest,
                                                               fileSHA256: file.sha256, dependencies: deps))
             }
         }
+        projectIndex = local
         providers = index
         editions = inventory
     }
@@ -249,14 +293,29 @@ public struct TeXPackageCatalog: Sendable, Decodable {
              < (b.origin.priority, b.package, b.location, b.version)
     }
 
+    /// Editions to consider when the project itself supplies this exact file.
+    /// Use lookup(_:) for distribution reads and missing-file suggestions.
+    public func projectOwners(for name: String) throws -> [ID] {
+        guard Self.validKey(name) else {
+            _ = try ProjectInputs.relativePath(name)
+            return []
+        }
+        return (providers[name]?.map(\.id) ?? []) + (projectIndex[name] ?? [])
+    }
+
     /// Use the effective name of a failed open. This never strips directory
     /// prefixes, synthesizes extensions or reinterprets a negative probe.
     public func lookup(_ name: String) throws -> Lookup {
         let path = try ProjectInputs.relativePath(name)
         let local = name.hasPrefix("./")
         let matches = !local && Self.validKey(path) ? providers[path] ?? [] : []
-        return Lookup(path: path, projectOnly: local, ambiguous: Set(matches.map(\.id.package)).count > 1,
-                      candidates: matches)
+        // A supplier may also be claiming a name from a partial package.
+        // With no bytes on offer this stays an ordinary negative probe.
+        let ambiguous = matches.first.map { first in
+            matches.contains { $0.id.package != first.id.package } ||
+                projectIndex[path]?.contains { $0.package != first.id.package } == true
+        } ?? false
+        return Lookup(path: path, projectOnly: local, ambiguous: ambiguous, candidates: matches)
     }
 
     public func lookup(_ missing: MissingTeXInput) throws -> Lookup {

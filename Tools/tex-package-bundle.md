@@ -378,6 +378,15 @@ dependencies. Select that complete release explicitly before resolving any
 inputs. The resolver binds `nameref.sty` when the class reads it, so an
 explicit selection supplies both files. Mixing releases is rejected.
 
+The academic bundle uses catalog version 2. It records 28 unsupplied
+members of the pinned hyperref runtime directory in `projectMembers`.
+For instance, a project with its own `hyperref.sty` must also supply its
+own `nameref.sty`, choose a complete release or explicitly designate a
+project replacement. A probe for an absent `hyperref.sty` still fails.
+This change updates the partial hyperref manifest digest. Review locks
+that used the previous subset before updating them. Earlier bundle tiers
+still use version 1.
+
 The checks cover titles, authors and abstracts in LLNCS and elsarticle,
 and a memoir abstract. The `3p` option of elsarticle also exercises
 `geometry` on demand. Selecting the class alone does not pin optional

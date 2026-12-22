@@ -214,8 +214,8 @@
     checkRequest(query, "listPackages");
     const result = await executeRequest(module, {...query, operation: "listPackages"}, options);
     const catalog = result.packageInventory;
-    if (catalog?.formatVersion !== 1 || !Array.isArray(catalog.releases)) {
-      throw new Error("The WASM response does not contain a version 1 package inventory.");
+    if (![1, 2].includes(catalog?.formatVersion) || !Array.isArray(catalog.releases)) {
+      throw new Error("The WASM response does not contain a supported package inventory.");
     }
     return catalog;
   }
