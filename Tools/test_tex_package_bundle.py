@@ -241,6 +241,170 @@ class PackageMetadataTests(unittest.TestCase):
                 with patch.object(bundle, "PUBLICATION_PINS", index), self.assertRaisesRegex(ValueError, reason):
                     bundle.plan(texlive=True, graphics=True, essentials=True, publications=True)
 
+    def test_bibtex_and_latex_base_archives_are_distinct(self):
+        def unpack(folder, *, duplicate=False, wrong_owner=False):
+            # The BibTeX archive includes texmf-dist/ whereas the LaTeX archive does not.
+            paths = {
+                "latex.tar.xz": ["tex/latex/base/article.cls"],
+                "amsmath.tar.xz": [],
+                "bibtex.tar.xz": ["texmf-dist/bibtex/bst/base/plain.bst"],
+                "natbib.tar.xz": ["bibtex/bst/natbib/plainnat.bst"],
+                "bibtex.doc.tar.xz": ["texmf-dist/doc/bibtex/base/README"],
+                "natbib.doc.tar.xz": ["doc/latex/natbib/README.1st", "doc/latex/natbib/README.v831b"],
+            }
+            digest = sha256(b"data").hexdigest()
+            catalog = {"releases": [
+                {"id": {"package": owner}, "files": [{"path": name, "sha256": digest}]}
+                for owner, name in (("latex-classes", "article.cls"), ("bibtex", "plain.bst"), ("natbib", "plainnat.bst"))
+            ]}
+            notices = {"notices": dict.fromkeys(bundle.BIBLIOGRAPHY_NOTICES, digest)}
+            files = {
+                Path("catalog.json"): json.dumps(catalog).encode(),
+                bundle.ARCHIVE_FOLDER / bundle.BIBLIOGRAPHY_PINS.name: json.dumps(notices).encode(),
+            }
+            if duplicate:
+                paths["bibtex.tar.xz"].append("bibtex/bst/base/plain.bst")
+            if wrong_owner:
+                paths["latex.tar.xz"].append("bibtex/bst/base/plain.bst")
+            pins = {}
+            for name, members in paths.items():
+                with tarfile.open(folder / name, "w:xz", preset=0) as archive:
+                    for path in members:
+                        member = tarfile.TarInfo(path)
+                        member.size = 4
+                        archive.addfile(member, BytesIO(b"data"))
+                raw = (folder / name).read_bytes()
+                pins[name] = sha256(raw).hexdigest(), len(raw)
+            bundle.from_texlive(folder, files, pins)
+            return files
+
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            files = unpack(folder)
+            for path in ("tex/latex/base/article.cls", "bibtex/bst/base/plain.bst", "bibtex/bst/natbib/plainnat.bst"):
+                self.assertEqual(files[Path("texmf") / path], b"data")
+            with self.assertRaisesRegex(ValueError, "Unexpected TeX Live member"):
+                unpack(folder, duplicate=True)
+            with self.assertRaisesRegex(ValueError, "Wrong archive"):
+                unpack(folder, wrong_owner=True)
+
+    def test_bibliography_adds_independent_releases_and_keeps_publications(self):
+        flags = dict(texlive=True, graphics=True, essentials=True, publications=True)
+        old, fewer = bundle.plan(**flags)
+        extended, more = bundle.plan(**flags, bibliography=True)
+        catalog = Path("catalog.json")
+        previous = json.loads(old[catalog])["releases"]
+        current = json.loads(extended[catalog])["releases"]
+        self.assertEqual([r for r in current if r in previous], previous)
+        self.assertEqual([r["id"]["package"] for r in current if r not in previous], ["bibtex", "natbib"])
+        self.assertEqual(len(more), 65)
+        self.assertEqual({k: more[k] for k in fewer}, fewer)
+        self.assertEqual(len(bundle.inputs(extended[catalog])), 98)
+        with self.assertRaisesRegex(ValueError, "publications"):
+            bundle.plan(texlive=True, graphics=True, essentials=True, bibliography=True)
+
+    def test_bibliography_requires_one_release_per_package_and_its_originals(self):
+        changes = (
+            ("distributions", lambda s: s.update(databaseSHA256="0" * 64)),
+            ("archive list", lambda s: s["archives"].pop("natbib.source.tar.xz")),
+            ("revisions", lambda s: s["archives"]["bibtex.doc.tar.xz"].update(revision=0)),
+            ("notices", lambda s: s["notices"].pop("doc/bibtex/base/README")),
+            ("releases", lambda s: s["releases"].append(s["releases"][0])),
+            ("release or dependency", lambda s: s["releases"][0]["id"].update(origin="downloaded")),
+            ("dependency", lambda s: s["releases"][0]["dependencies"].append({"package": "natbib"})),
+            ("files", lambda s: s["releases"][1]["files"][0].update(path="plain.bst")),
+            ("files", lambda s: s["releases"][0]["files"].pop()),
+        )
+        for reason, change in changes:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as temp:
+                inventory = json.loads(bundle.BIBLIOGRAPHY_PINS.read_bytes())
+                change(inventory)
+                index = Path(temp) / bundle.BIBLIOGRAPHY_PINS.name
+                index.write_text(json.dumps(inventory))
+                with patch.object(bundle, "BIBLIOGRAPHY_PINS", index), self.assertRaisesRegex(ValueError, reason):
+                    bundle.plan(texlive=True, graphics=True, essentials=True, publications=True, bibliography=True)
+
+    def test_real_bibliography_archives_when_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_BIBLIOGRAPHY_ARCHIVES")
+        if not directory:
+            self.skipTest("Set BAREN_TEXLIVE_BIBLIOGRAPHY_ARCHIVES to check all 65 archives")
+        with tempfile.TemporaryDirectory() as temp, patch.object(bundle.subprocess, "run") as run:
+            root = Path(temp) / "references"
+            flags = dict(graphics=True, essentials=True, publications=True, bibliography=True)
+            catalog = bundle.build(root, archives=Path(directory), **flags)
+            self.assertEqual(catalog, bundle.verify(root, texlive=True, **flags))
+            self.assertEqual(len([p for p in (root / "texmf").rglob("*") if p.is_file()]), 98)
+            self.assertFalse((root / "texmf/bibtex/bib").exists())
+            self.assertFalse((root / "texmf/tex/latex/natbib/bibentry.sty").exists())
+            assets = root / bundle.ARCHIVE_FOLDER
+            for name, entry in json.loads(bundle.BIBLIOGRAPHY_PINS.read_bytes())["archives"].items():
+                self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            with tarfile.open(assets / "natbib.source.tar.xz") as archive:
+                self.assertIn("source/latex/natbib/natbib.dtx", archive.getnames())
+            for path in (root / "texmf/bibtex/bst/base/alpha.bst", root / "texmf/bibtex/bst/natbib/plainnat.bst",
+                         root / "texmf/tex/latex/natbib/natbib.sty", assets / "doc/bibtex/base/README",
+                         assets / "natbib.source.tar.xz"):
+                original = path.read_bytes()
+                path.write_bytes(original[:-1])
+                with self.assertRaises(ValueError):
+                    bundle.verify(root, texlive=True, **flags)
+                path.write_bytes(original)
+            run.assert_not_called()
+
+    def test_bibtex_styles_when_cli_and_archives_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_BIBLIOGRAPHY_ARCHIVES")
+        cli = os.environ.get("BAREN_BUNDLE_CLI")
+        if not directory or not cli:
+            self.skipTest("Set BAREN_BUNDLE_CLI and BAREN_TEXLIVE_BIBLIOGRAPHY_ARCHIVES for BibTeX")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle.build(root / "bundle", archives=Path(directory), graphics=True, essentials=True,
+                         publications=True, bibliography=True)
+            for name, package in (("alpha.bst", "bibtex"), ("plainnat.bst", "natbib"), ("natbib.sty", "natbib")):
+                query = subprocess.run(
+                    [Path(cli).resolve(strict=True), "lookup-package", name, "--catalog", "bundle/catalog.json"],
+                    cwd=root, capture_output=True, timeout=30, check=True,
+                )
+                answer = json.loads(query.stdout)
+                self.assertFalse(answer["ambiguous"])
+                self.assertEqual([item["id"]["package"] for item in answer["candidates"]], [package])
+            (root / "refs.bib").write_text(
+                "@book{entry, author={Jane Doe}, title={A Sample}, publisher={Press}, year={2025}}\n",
+                encoding="ascii",
+            )
+            for style in ("abbrv", "alpha", "plain", "unsrt", "abbrvnat", "plainnat", "unsrtnat"):
+                with self.subTest(style=style):
+                    (root / "main.aux").write_text(
+                        "\\citation{entry}\n\\bibstyle{" + style + "}\n\\bibdata{refs}\n", encoding="ascii"
+                    )
+                    result = subprocess.run(
+                        [Path(cli).resolve(strict=True), "bibtex", "main.aux", "--texmf", "bundle/texmf"],
+                        cwd=root, capture_output=True, timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(b"\\bibitem", result.stdout)
+                    self.assertIn(b"{entry}", result.stdout)
+                    self.assertIn(b"Doe", result.stdout)
+                    self.assertIn(b"2025", result.stdout)
+            (root / "main.aux").unlink()
+            (root / "main.tex").write_text(
+                r"\documentclass{article}\usepackage{natbib}\begin{document}"
+                r"\citet{entry}.\bibliographystyle{plainnat}\bibliography{refs}\end{document}" + "\n",
+                encoding="ascii",
+            )
+            result = subprocess.run(
+                [Path(cli).resolve(strict=True), "build", "main.tex", "--latex-engine", "pdflatex",
+                 "--bibtex", "--texmf", "bundle/texmf", "--font-profile", "computer-modern",
+                 "--emit", "json", "-o", "out"],
+                cwd=root, capture_output=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            doc = json.loads((root / "out/pages.json").read_bytes())
+            self.assertIn("natbib.sty", doc["inputs"])
+            text = "".join(run["text"] for page in doc["pages"] for run in page["runs"])
+            self.assertGreaterEqual(text.count("Doe"), 2)
+            self.assertGreaterEqual(text.count("2025"), 2)
+
     def test_ams_class_fraktur_when_cli_and_archives_supplied(self):
         directory = os.environ.get("BAREN_TEXLIVE_PUBLICATION_ARCHIVES")
         cli = os.environ.get("BAREN_BUNDLE_CLI")

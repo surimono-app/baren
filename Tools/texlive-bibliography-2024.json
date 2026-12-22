@@ -1,0 +1,97 @@
+{
+  "distribution": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/",
+  "databaseSHA256": "60b9f8f8893d591d220d2f4f8dda3f686caa165efe78aa0ccc8dec80d48799aa",
+  "archives": {
+    "bibtex.tar.xz": {
+      "revision": 70015,
+      "bytes": 14880,
+      "sha256": "29977015af601130da3704ff704673bebca232cc77ad23d42439bd6fae86cb18",
+      "containerSHA512": "7f80818c043085e2f15654017a8df99f28efd79f92c9138bdaf97fa60057d45f10ad248c68c05d5f2706e6aefbcc25ec0c273f0133577f5801fd65c502e03647"
+    },
+    "bibtex.doc.tar.xz": {
+      "revision": 70015,
+      "bytes": 398288,
+      "sha256": "bbe5853fee0040419cc7639d4153983cbdff3fbdbad6ee899c4d2f0c0b6612b7",
+      "containerSHA512": "76a828f85818e0e1349e40bf0fd8ada07cc928d24328c170a7a7d59d0481094ffe1a142b7c5463e23e2fb188877b4275bd2424117b099139fbd795dffcac3107"
+    },
+    "natbib.tar.xz": {
+      "revision": 20668,
+      "bytes": 16616,
+      "sha256": "f976f803d88ed8531e73b16562fc1ffae15d4fde727ad39f07baa9ced51c87be",
+      "containerSHA512": "7e78ab76bd86a864eeccef86a64fb28b6b063d5a12210da80f0c5a5608df429fc2939580b88263dc50fd68d841580a12358617e20a0048ccbc9e148ba04d5f26"
+    },
+    "natbib.source.tar.xz": {
+      "revision": 20668,
+      "bytes": 64136,
+      "sha256": "c3685ebb764ba4cf599744e475661cc10f0aa222a2ca643c84760efc30ffc84c",
+      "containerSHA512": "ac850d6b92e7cf538f564d052593319ec1b1366d74dbf86e55f0c59ab3a01ad79b780378e816289aedf9b645774cbde56b7d186abafa8d1ddaa6c32d676141eb"
+    },
+    "natbib.doc.tar.xz": {
+      "revision": 20668,
+      "bytes": 423668,
+      "sha256": "51e07afde366723177f971e11c605ac056b853dc3d7070a7bcafd2ed67bdb88e",
+      "containerSHA512": "afe78103a6ba2d58c6f6ba6927101cb481abb1b028c4cc09dca59296d30978c636e837c248eb4f8fa44aa8fa7f6db1e1b6855afac9d99b0cfa030dbad6e59edc"
+    }
+  },
+  "notices": {
+    "doc/bibtex/base/README": "9e32d3cea99aa820e48f6e23f2095c88554e490b7bd1b0337734185446199310",
+    "doc/latex/natbib/README.1st": "9306ace24312d008cab47593ca3ac0e63e1e4095fe801f916f6b01f9ea76a204",
+    "doc/latex/natbib/README.v831b": "d83db13a395023a4e4fbff6c3083135707527b83b51f770c76c6421975f2b677"
+  },
+  "releases": [
+    {
+      "id": {
+        "package": "bibtex",
+        "version": "2024-r70015",
+        "origin": "bundled",
+        "location": "texlive-2024-r70015"
+      },
+      "files": [
+        {
+          "path": "abbrv.bst",
+          "sha256": "953eb24c7474246b3154cf3b1585d6afde6aa4d3a4bc86e9481f74cc34e147f8"
+        },
+        {
+          "path": "alpha.bst",
+          "sha256": "95e0b35ce728b91a136480717dc52cbafa046268f607e22a701633a8d923ea2e"
+        },
+        {
+          "path": "plain.bst",
+          "sha256": "19f2cf88686b86aaa8e65d5f0313a92499815761e04b42e84ea2c3dc3685ada9"
+        },
+        {
+          "path": "unsrt.bst",
+          "sha256": "45fc82fb4c7916334714dfa2dd393841ef18a7267f023688d18bc502d3138443"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": {
+        "package": "natbib",
+        "version": "2024-r20668",
+        "origin": "bundled",
+        "location": "texlive-2024-r20668"
+      },
+      "files": [
+        {
+          "path": "abbrvnat.bst",
+          "sha256": "9ab1f8c5dfdb7e247e96ec877ed1ee3abea2a40feecec649eb8214aefa869dc3"
+        },
+        {
+          "path": "natbib.sty",
+          "sha256": "d9b0f6ed58f5c260d2df9435b97da23ca326e3596db8ef0681bbff7a14343603"
+        },
+        {
+          "path": "plainnat.bst",
+          "sha256": "21eefa76f1c967f5074776fcef096c0f8f2b9e42347e84b62e1dbb121dcae486"
+        },
+        {
+          "path": "unsrtnat.bst",
+          "sha256": "2b257bc5d35c5716691f67615b3b29cc718d05b6b998f87473c924dec0a652e9"
+        }
+      ],
+      "dependencies": []
+    }
+  ]
+}
