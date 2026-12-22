@@ -73,6 +73,19 @@ extension EngineJob {
             initial[name] = prior
             written[name] = io.files[name] ?? prior
         }
+        // A host cannot reconstruct generated virtual files after a failed
+        // pass. Report a real tool step (including failed input resolution)
+        // before publishing it or reading its output in the next pass.
+        func evaluateBibliography(_ aux: String) throws -> (BarenBibTeX.Output, Bool)? {
+            do {
+                let result = try state.bibliography.evaluate(aux) { try virtualInput($0)?.text }
+                if result != nil { project.recordBibliographyTool() }
+                return result
+            } catch {
+                project.recordBibliographyTool()
+                throw error
+            }
+        }
         if refs.writeEnabled {
             let idx = listFilename("idx")
             if let indexStyle, let entries = io.files[idx] {
@@ -90,7 +103,7 @@ extension EngineJob {
             let requested = project.generatesMissingBibliography &&
                 (state.outputs[bbl] != nil || io.needsBibliography(bbl))
             if bibtex || requested, let aux = io.files[io.auxPath],
-               let (bibliography, reused) = try state.bibliography.evaluate(aux, input: { try virtualInput($0)?.text }) {
+               let (bibliography, reused) = try evaluateBibliography(aux) {
                 // Cache keys retain lookup instructions such as ./, whereas
                 // the public step lists the resolved relative filenames.
                 var inputs = Set<String>()
