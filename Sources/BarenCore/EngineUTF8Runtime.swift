@@ -9,6 +9,39 @@ extension EngineJob {
         state.categories.enableLaTeXUTF8Input()
     }
 
+    /// The error can be read ahead (for example after a skip) or saved in
+    /// a macro. Match its source and unexpanded message against the format,
+    /// not the current input frame or the text of the expanded diagnostic.
+    func isUndefinedUnicodeReport(_ command: TeXToken, message: [TeXToken]) throws -> Bool {
+        let handler = "UTFviii@undefined@err"
+        guard command.symbol == .control("@latex@error"),
+              case .macro(let original)? = try Self.kernelControlMeaning(handler) else { return false }
+        let body = original.body
+        if command.point != body.first?.point {
+            // inputenc may load the same handler again from utf8.def.
+            let token = controlToken(handler)
+            guard case .macro(let current)? = getMeaning(token),
+                  command.point == current.body.first?.point,
+                  try hasKernelMeaning(token, named: handler) else { return false }
+        }
+        // Match the fixed text on both sides of #1. In utf8.def a
+        // multibyte character passes a u8: name, but an active control
+        // character passes a colon followed by its string representation.
+        guard body.count > 2, body[0].symbol == command.symbol, body[1].symbol.category == 1 else { return false }
+        let template = body.dropFirst(2).prefix { $0.symbol.category != 2 }
+        guard let slot = template.firstIndex(where: { $0.symbol.category == 6 }),
+              slot + 1 < template.endIndex, template[slot + 1].symbol == .character("1", 12) else { return false }
+        let prefix = template[..<slot], suffix = template[(slot + 2)...]
+        guard message.count > prefix.count + suffix.count,
+              message.prefix(prefix.count).elementsEqual(prefix, by: { $0.symbol == $1.symbol }),
+              message.suffix(suffix.count).elementsEqual(suffix, by: { $0.symbol == $1.symbol }) else { return false }
+        let argument = message.dropFirst(prefix.count).dropLast(suffix.count)
+        if argument.count == 1, case .control(let name) = argument.first?.symbol { return name.hasPrefix("u8:") }
+        if argument.count == 2, case .character(":", _) = argument.first?.symbol,
+           case .character = argument.last?.symbol { return true }
+        return false
+    }
+
     /// In pdfTeX profiles, one-byte tokens carry octets even before an external
     /// class enables active UTF-8 input: filecontents can set their catcodes
     /// itself. Decode these octets once at the text-output boundary, not as
