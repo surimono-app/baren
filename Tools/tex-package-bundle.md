@@ -1,7 +1,7 @@
-# LaTeX classes and AMS inputs for Baren
+# LaTeX classes, AMS and graphics inputs for Baren
 
 This local bundle uses the [LaTeX2e 2024-11-01 PL2 tag](https://github.com/latex3/latex2e/tree/release-2024-11-01-PL2).
-It contains 19 generated TeX inputs in a texmf tree and a version 1 package
+The default bundle contains 19 generated TeX inputs in a texmf tree and a version 1 package
 catalog. The catalog records the SHA-256 of each unmodified file. Versions
 identify the source release. Individual class and package dates in the files
 can differ from the date of that release.
@@ -70,6 +70,58 @@ To exercise the archive path in the unit tests, set
 `BAREN_TEXLIVE_ARCHIVES` to the directory with the five archives.
 When set, a missing file, a changed digest or an unexpected layout fails
 the test. The tests never fetch files.
+
+## Add the TeX Live graphics files
+
+To add graphics, keep the five archives above and supply the seven additional files
+in [the graphics inventory](texlive-graphics-2024.json). They come from the same
+[TeX Live 2024 distribution](https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/).
+The builder uses only the supplied local files.
+
+| Package | TeX Live revision | Required archives | Input files |
+| --- | ---: | --- | ---: |
+| graphics | 72739 | `graphics.tar.xz`, `graphics.source.tar.xz`, `graphics.doc.tar.xz` | 21 |
+| graphics-cfg | 41448 | `graphics-cfg.tar.xz`, `graphics-cfg.doc.tar.xz` | 2 |
+| graphics-def | 70970 | `graphics-def.tar.xz`, `graphics-def.doc.tar.xz` | 6 |
+
+```sh
+python3 -B Tools/build_tex_package_bundle.py --from-texlive ./archives --with-graphics ./latex-graphics
+python3 -B Tools/build_tex_package_bundle.py --check-texlive --with-graphics ./latex-graphics
+```
+
+The new bundle contains 49 TeX inputs. In addition to the files above, the
+builder reads `ifthen.sty` from the same `latex.tar.xz` (revision 73643)
+used for the classes. This supplies the conditional commands needed by
+`rotating.sty`. The unmodified input has a separate `ifthen` package ID.
+Its source is in `latex.source.tar.xz` and the LaTeX2e source ZIP.
+
+The two original releases retain their
+identities and file digests. Each additional version records the TeX Live year
+and package revision. The graphics release names exact revisions of the
+configuration, driver and ifthen packages. A document locked to a different revision
+still needs that revision. Use a fresh bundle directory for any update.
+
+The builder keeps all seven original archives under `Notices/texlive-2024`.
+It also copies the three upstream READMEs into `doc/latex` there. See the
+[graphics bundle](https://github.com/latex3/latex2e/tree/release-2024-11-01-PL2/required/graphics)
+and [driver terms](https://github.com/latex3/graphics-def/blob/1aa87abfcca05cc5c4255c84a9721dd7dcb221df/README.md)
+under the [LaTeX Project Public License](https://www.latex-project.org/lppl/lppl-1-3c/)
+and the [configuration files under CC0](https://github.com/latex3/graphics-cfg/blob/19d1238af17df376cd46333b229579b0f7f3a41f/README.md).
+Preserve the archives, notices and license text alongside these files.
+
+Use `BAREN_TEXLIVE_GRAPHICS_ARCHIVES` to run the integration test on all twelve archives.
+The default build, the original five-archive build and their verification commands
+keep their previous behavior. Both graphics commands require the flag. Checking
+a graphics bundle as a five-archive bundle fails on the unexpected files.
+
+The inventory includes all upstream drivers for these packages. Baren still
+checks the engine and rendering operations it supports. A driver file alone
+does not add another engine. For example, the fixtures check quarter turns
+and positive uniform scaling. A 45-degree turn still produces a diagnostic.
+The coloured table in `Tests/Fixtures/graphics-scale/column-span.tex` also needs
+`xcolor.sty`, `colortbl.sty` and the Tools bundle's `array.sty`. These three
+inputs are outside this inventory. Supply compatible versions in the project
+to run that fixture.
 
 ## Use it offline
 
