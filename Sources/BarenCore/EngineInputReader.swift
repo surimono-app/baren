@@ -15,7 +15,10 @@ extension EngineJob {
         expansionDepth < Self.expansionDepthLimit - extra
     }
 
-    func readFile(_ name: String, makeAtLetter: Bool = false, conditional: Bool = false, isEntry: Bool = false) throws {
+    // Report the source actually opened. A previous existence probe can
+    // have seen a distribution file since shadowed by a virtual write.
+    @discardableResult
+    func readFile(_ name: String, makeAtLetter: Bool = false, conditional: Bool = false, isEntry: Bool = false) throws -> Bool {
         let input: ResolvedInput
         do {
             let preferred = conditional ? preferredConditionalInputPath(name) : nil
@@ -41,6 +44,7 @@ extension EngineJob {
         let previous = makeAtLetter ? state.categories["@"] : nil
         if makeAtLetter { state.categories["@"] = 11 }
         frames.append(TeXFrame(input.makeReader(), restoreAt: previous))
+        return input.isDistribution
     }
 
     enum NextFrameScan { case any, literal, group }

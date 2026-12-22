@@ -13,6 +13,7 @@ final class LaTeXFileOptions {
     var processing = false
     var baseClassLoaded = false
     var requestedIdentity: String?
+    var unqualifiedDocumentClass = false
     var rollbackCandidate: String?
     var rollbackSelected = false
     var startedEndHook = false
@@ -299,6 +300,10 @@ extension EngineJob {
             guard !preamble, !document else { throw fail("Duplicate documentclass") }
             preamble = true
         }
+        // Scanning the release date may exhaust an included file and
+        // return to the entry reader. Capture the caller before any scan.
+        let fromEntry = command == "documentclass" && outer == nil && inputContext.streamDepth == 0 &&
+            frames.count == 1 && frames.last?.reader?.lastInputPoint == point
         let rawOptions = inherited ? [] : try option() ?? []
         let requested = try optionList(rawOptions)
         let input = try filenameArgument()
@@ -420,6 +425,8 @@ extension EngineJob {
         }
         let file = LaTeXFileOptions(name: actual, ext: ext, options: options, minimum: minimum)
         file.requestedIdentity = alias
+        file.unqualifiedDocumentClass = fromEntry && !substitute && minimum == nil &&
+            rawOptions.isEmpty && options.isEmpty
         // Only the outer class request schedules this live token. The
         // class, its base, and their after hooks all run above it.
         if command == "documentclass" { try push([controlToken("@documentclasshook")]) }
@@ -575,7 +582,8 @@ extension EngineJob {
         loader.returningFiles.append(depth)
         setTokenMacro("@currext", literalTokens(file.ext), global: true)
         setTokenMacro("@currpath", literalTokens(file.path), global: true)
-        try readFile(file.filename, makeAtLetter: true)
+        let distribution = try readFile(file.filename, makeAtLetter: true)
+        if !distribution { file.unqualifiedDocumentClass = false }
         setTokenMacro("CurrentOption", [])
         setTokenMacro("@declaredoptions", [], global: true)
         setTokenMacro("ds@", [], global: true)
@@ -965,12 +973,24 @@ extension EngineJob {
     }
 
     func needsFormat() throws {
+        // A macro or a hook can borrow a class location. Check the actual
+        // command frame before consuming (and possibly expanding) the argument.
+        let classReader = frames.last?.endsLoader == true && frames.last?.reader?.lastInputPoint == point
         let format = try textArg()
         guard format == "LaTeX2e" || (format == "pLaTeX2e" && engineProfile.isJapanese) else {
             var diagnostic = fail("Unsupported format name")
             diagnostic.operation = .formatRequest
             if format == "pLaTeX2e" {
                 diagnostic.requirement = japaneseRequirement(ifUnspecified: nil)
+                // A filename wrapper can add options after the file object
+                // is built but before it joins the stack. Check both records.
+                if classReader, engineProfile == .standard, diagnostic.requirement == nil,
+                   diagnostic.inputStack.count == 2, diagnostic.inputPoint?.file == diagnostic.point.file,
+                   loader.stack.count == 1, let file = loader.stack.first, file.unqualifiedDocumentClass,
+                   !file.baseClassLoaded, diagnostic.point.file == file.filename,
+                   file.options.isEmpty, loader.globalOptions.isEmpty, loader.loaded[file.identity]?.isEmpty == true {
+                    diagnostic.unqualifiedClassFormat = format
+                }
             }
             throw diagnostic
         }

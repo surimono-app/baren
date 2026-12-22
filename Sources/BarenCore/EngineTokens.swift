@@ -273,6 +273,10 @@ public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Senda
     // messages. Preserve the operation even when no retry is appropriate.
     enum Operation: Sendable { case formatRequest, japaneseFontDefinition, errorMessage, classEngineConflict }
     var operation: Operation?
+    // Record a format request made directly by the outer distribution
+    // class without options or a requested release. The host must verify
+    // the provider. This observation never selects a different engine.
+    var unqualifiedClassFormat: String?
     // Hints are for in-process clients of this build. Keep the wire form unchanged.
     private enum CodingKeys: String, CodingKey { case point, reason, inputStack }
 
