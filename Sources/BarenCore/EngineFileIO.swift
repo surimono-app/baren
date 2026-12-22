@@ -391,10 +391,17 @@ extension EngineJob {
         return try fileOperation(operation, immediate: immediate, at: source, emitNode: emitNode)
     }
 
-    func openInputStream() throws {
+    func openInputStream(at source: SourcePoint) throws {
         let number = try streamNumber()
         let path = try streamPath(defaultExtension: "tex", preserveCurrentDirectory: true)
-        guard let input = try virtualSource(path) else { io.readers.removeValue(forKey: number); return }
+        guard let input = try virtualSource(path) else {
+            io.readers.removeValue(forKey: number)
+            if let search = loader.graphicsSearch, !search.missed.isEmpty,
+               isGraphicsReaderOperation("openin", in: "Gread@generic@aux", at: source) {
+                loader.graphicsSearch?.missingStream = (number, path)
+            }
+            return
+        }
         try chargeInput(input.file.byteCount, for: .data)
         io.recordInput(input.path)
         func endOfLine(_ c: Character) -> Bool { c == "\n" || c == "\r" || c == "\r\n" }

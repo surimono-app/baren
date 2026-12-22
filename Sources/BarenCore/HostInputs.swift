@@ -64,8 +64,15 @@ final class HostInputs {
             files["graphics.cfg"]?.isDistribution != false && files["graphicx.sty"]?.isDistribution != false
     }
 
-    fileprivate var permitsGraphicsSearch: Bool {
-        isNonEPSImage != nil && !requiresPhysicalEncoding && !usedInputStream && failure == nil && distributionGraphics
+    private var canReportGraphics: Bool {
+        isNonEPSImage != nil && !requiresPhysicalEncoding && failure == nil && distributionGraphics
+    }
+
+    fileprivate var permitsGraphicsSearch: Bool { !usedInputStream && canReportGraphics }
+
+    fileprivate var checkedMissingGraphic: Bool {
+        guard case .checked("graphics.sty") = streams else { return false }
+        return canReportGraphics
     }
 
     fileprivate func rejectsEPSScan(of path: String) -> Bool {
@@ -335,6 +342,7 @@ extension ProjectInputs {
     }
 
     var permitsGraphicsSearch: Bool { hostInputs?.permitsGraphicsSearch == true }
+    var checkedMissingGraphic: Bool { hostInputs?.checkedMissingGraphic == true }
 
     func rejectsEPSScan(of path: String) -> Bool {
         hostInputs?.rejectsEPSScan(of: path) == true

@@ -1648,7 +1648,7 @@ extension EngineJob {
         case "IfFileExists","InputIfFileExists": try conditionalInput(load: name == "InputIfFileExists", at: t.point)
         case "openin":
             project.recordInputStream(.open, from: t.point.file)
-            try openInputStream()
+            try openInputStream(at: t.point)
         case "closein":
             project.recordInputStream(.other, from: t.point.file)
             io.readers.removeValue(forKey: try streamNumber())

@@ -170,6 +170,9 @@ extension EngineJob {
         case "ifeof":
             project.recordInputStream(type < 0 ? .other : .eof, from: file ?? "")
             let stream = try integer(deferBranchAt: conditions.count)
+            if let probe = loader.graphicsSearch?.missingStream, probe.number != stream {
+                loader.graphicsSearch?.missingStream = nil
+            }
             if stream == 18 { truth = true } // Baren has no shell escape stream.
             else {
                 guard (0...15).contains(stream) else { throw fail("File stream number outside 0...15") }

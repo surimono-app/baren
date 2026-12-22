@@ -66,6 +66,7 @@ struct GraphicsFileSearch {
     let extensions: String
     let probe, failure: SourcePoint
     var missed: [String] = []
+    var missingStream: (number: Int, path: String)?
 
     // Confine this trace to one conditional lookup. Preserve the spelling
     // (including ./) and order. If it exceeds the host ceiling, opt out.
@@ -114,10 +115,7 @@ extension EngineJob {
     }
 
     func graphicSearchMiss(at source: SourcePoint) -> TypesettingRequirement? {
-        guard let search = loader.graphicsSearch, source == search.failure, !search.missed.isEmpty,
-              project.permitsGraphicsSearch, usesImplicitDVIPSDriver,
-              sameMeaning(controlToken("Gin@ext"), controlToken("relax")),
-              sameMeaning(controlToken("filename@ext"), controlToken("relax")),
+        guard let search = loader.graphicsSearch, !search.missed.isEmpty, usesImplicitDVIPSDriver,
               sameMeaning(getMeaning(controlToken("Gin@getbase")), search.base,
                           leftSymbol: .control("Gin@getbase"), rightSymbol: .control("Gin@getbase")),
               sameMeaning(getMeaning(controlToken("Ginclude@graphics")), search.include,
@@ -127,6 +125,23 @@ extension EngineJob {
               let last = current.split(separator: ",").last, last.first == ".", last.count > 1,
               let request = literalGraphicsName("@curr@file"), !request.isEmpty,
               search.missed[0].utf8.elementsEqual((request + last).utf8) else { return nil }
+
+        if source == search.failure {
+            guard project.permitsGraphicsSearch,
+                  sameMeaning(controlToken("Gin@ext"), controlToken("relax")),
+                  sameMeaning(controlToken("filename@ext"), controlToken("relax")) else { return nil }
+        } else {
+            // For a dotted stem, graphics restores the original suffix and
+            // attempts a bounding-box read after exhausting the driver list.
+            // Only the driver's first failed open and matching EOF qualify.
+            guard project.checkedMissingGraphic, let probe = search.missingStream,
+                  probe.path.utf8.elementsEqual(request.utf8),
+                  isGraphicsReaderOperation("@latex@error", in: "Gread@eps@aux", at: source),
+                  sameMeaning(controlToken("Gin@extsaved"), controlToken("relax")),
+                  let suffix = literalGraphicsName("Gin@savedext"), !suffix.isEmpty,
+                  let ext = literalGraphicsName("Gin@ext"), ext.utf8.elementsEqual(("." + suffix).utf8),
+                  request.hasSuffix(ext), !current.split(separator: ",").contains(Substring(ext)) else { return nil }
+        }
 
         // Only the host knows how its filesystem compares spellings.
         // It needs the complete set of currently shadowed names (bounded
@@ -172,9 +187,13 @@ extension EngineJob {
     // Identify the actual read token, not an arbitrary stream in a document
     // that happens to use graphics or an input with a .png suffix.
     func isEPSBoundingBoxRead(at source: SourcePoint) -> Bool {
-        guard source.file == "graphics.sty", let scan = graphicsMacro("Gread@eps@aux"),
-              loader.graphicsReaders["Gread@eps@aux"] != nil,
-              scan.body.contains(where: { $0.point == source && $0.symbol == .control("read") })
+        isGraphicsReaderOperation("read", in: "Gread@eps@aux", at: source)
+    }
+
+    func isGraphicsReaderOperation(_ operation: String, in name: String, at source: SourcePoint) -> Bool {
+        guard source.file == "graphics.sty", let scan = graphicsMacro(name),
+              loader.graphicsReaders[name] != nil,
+              scan.body.contains(where: { $0.point == source && $0.symbol == .control(operation) })
         else { return false }
         // Expanding a definition into its replacement text can keep the
         // exact original read token while adding document-specific actions.
