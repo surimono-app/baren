@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from hashlib import sha256, sha512
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -88,6 +88,43 @@ class PackageMetadataTests(unittest.TestCase):
                     path = root / bundle.ARCHIVE_FOLDER / name
                     self.assertEqual(sha512(path.read_bytes()).hexdigest(), entry["containerSHA512"])
 
+    def test_optional_graphics_inventory(self):
+        original, _ = bundle.plan(texlive=True, graphics=False)
+        files, pins = bundle.plan(texlive=True, graphics=True)
+        self.assertEqual(len(pins), 12)
+        key = Path("catalog.json")
+        releases = json.loads(files[key])["releases"]
+        unchanged = [r for r in releases if r["id"]["package"] not in bundle.GRAPHICS_PACKAGES]
+        self.assertEqual(unchanged, json.loads(original[key])["releases"])
+        additions = [r for r in releases if r["id"]["package"] in bundle.GRAPHICS_PACKAGES]
+        graphics, cfg, drivers, ifthen = additions
+        self.assertEqual([r["id"]["package"] for r in additions], list(bundle.GRAPHICS_PACKAGES))
+        self.assertEqual([len(r["files"]) for r in additions], [21, 2, 6, 1])
+        self.assertEqual(graphics["dependencies"],
+                         [dict(package=r["id"]["package"], version=r["id"]["version"]) for r in (cfg, drivers, ifthen)])
+        self.assertFalse(cfg["dependencies"] or drivers["dependencies"] or ifthen["dependencies"])
+        self.assertEqual(ifthen["files"][0]["path"], "ifthen.sty")
+        self.assertEqual(len(bundle.inputs(files[key])), 49)
+        self.assertEqual(len(bundle.members(files)), 52)  # 49 inputs and three notices
+        with self.assertRaisesRegex(ValueError, "TeX Live"):
+            bundle.plan(texlive=False, graphics=True)
+
+    def test_real_graphics_archives_when_supplied(self):
+        directory = os.environ.get("BAREN_TEXLIVE_GRAPHICS_ARCHIVES")
+        if directory is None:
+            self.skipTest("Set BAREN_TEXLIVE_GRAPHICS_ARCHIVES to check the twelve real archives")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "graphics bundle"
+            bundle.build(root, archives=Path(directory), graphics=True)
+            bundle.verify(root, texlive=True, graphics=True)
+            with self.assertRaisesRegex(ValueError, "Unexpected"):
+                bundle.verify(root, texlive=True)
+            assets = root / bundle.ARCHIVE_FOLDER
+            for index in (bundle.PINS, bundle.GRAPHICS_PINS):
+                for name, entry in json.loads(index.read_bytes())["archives"].items():
+                    self.assertEqual(sha512((assets / name).read_bytes()).hexdigest(), entry["containerSHA512"])
+            self.assertEqual(len(list((root / "texmf").rglob("*.*"))), 49)
+
     def test_generate_from_the_original_release(self):
         if not shutil.which("pdftex") and os.environ.get("BAREN_REQUIRE_PDFTEX") != "1":
             self.skipTest("Regenerating LaTeX inputs requires pdftex")
@@ -135,6 +172,10 @@ class TeXLiveTests(unittest.TestCase):
                         member.size = len(data)
                         for _ in range(2 if path.name == duplicate else 1):
                             output.addfile(member, BytesIO(data))
+                if directory == "base" and omit != "ifthen.sty":
+                    member = tarfile.TarInfo("tex/latex/base/ifthen.sty")
+                    member.size = len(b"ifthen.sty")
+                    output.addfile(member, BytesIO(b"ifthen.sty"))
                 output.addfile(tarfile.TarInfo("tex/latex/base/unused.sty"))
         pins = {}
         for name in bundle.RUNTIME + bundle.ORIGINALS:
@@ -169,6 +210,123 @@ class TeXLiveTests(unittest.TestCase):
         with patch.object(bundle.tarfile, "open", side_effect=AssertionError("unexpected unpack")):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 bundle.build(self.output, archives=self.root)
+        self.assertFalse(self.output.exists())
+
+    def graphics_archives(self, *, omit_notice=False, omit=""):
+        self.archives(omit=omit)
+        extra = json.loads(bundle.GRAPHICS_PINS.read_bytes())
+        ordinary = json.loads(bundle.PINS.read_bytes())
+        ordinary["archives"]["latex.tar.xz"]["revision"] = 73643
+        ordinary.update({key: extra[key] for key in ("distribution", "databaseSHA256")})
+        bundle.PINS.write_text(json.dumps(ordinary))
+        notice = b"upstream README"
+        for release in extra["releases"]:
+            name = release["id"]["package"]
+            if name == "ifthen":
+                release["files"][0]["sha256"] = sha256(b"ifthen.sty").hexdigest()
+                continue
+            with tarfile.open(self.root / (name + ".tar.xz"), "w:xz", preset=0) as runtime:
+                for item in release["files"]:
+                    data = item["path"].encode()
+                    item["sha256"] = sha256(data).hexdigest()
+                    member = tarfile.TarInfo(f"tex/latex/{name}/{item['path']}")
+                    member.size = len(data)
+                    runtime.addfile(member, BytesIO(data))
+            extra["readmeSHA256"][name] = sha256(notice).hexdigest()
+            with tarfile.open(self.root / (name + ".doc.tar.xz"), "w:xz", preset=0) as docs:
+                if not omit_notice or name != "graphics-cfg":
+                    member = tarfile.TarInfo(f"doc/latex/{name}/README.md")
+                    member.size = len(notice)
+                    docs.addfile(member, BytesIO(notice))
+        (self.root / "graphics.source.tar.xz").write_bytes(b"source archive")
+        for name, entry in extra["archives"].items():
+            data = (self.root / name).read_bytes()
+            entry.update(bytes=len(data), sha256=sha256(data).hexdigest())
+        index = self.root / "graphics.json"
+        index.write_text(json.dumps(extra))
+        return index
+
+    def test_alternate_layout_requires_all_files_and_notices(self):
+        index = self.graphics_archives(omit="ifthen.sty")
+        with patch.object(bundle, "GRAPHICS_PINS", index):
+            with self.assertRaisesRegex(ValueError, "Missing TeX Live member.*ifthen"):
+                bundle.build(self.output, archives=self.root, graphics=True)
+        self.assertFalse(self.output.exists())
+        index = self.graphics_archives(omit_notice=True)
+        with patch.object(bundle, "GRAPHICS_PINS", index):
+            with self.assertRaisesRegex(ValueError, "Missing TeX Live member"):
+                bundle.build(self.output, archives=self.root, graphics=True)
+        self.assertFalse(self.output.exists())
+        index = self.graphics_archives()
+        with patch.object(bundle, "GRAPHICS_PINS", index):
+            bundle.build(self.output, archives=self.root, graphics=True)
+            bundle.verify(self.output, texlive=True, graphics=True)
+            with self.assertRaisesRegex(ValueError, "Unexpected"):
+                bundle.verify(self.output, texlive=True)
+            for path in ["texmf/tex/latex/graphics-def/pdftex.def", "texmf/tex/latex/graphics/graphicx.sty",
+                         "texmf/tex/latex/graphics-cfg/color.cfg",
+                         "Notices/texlive-2024/doc/latex/graphics-def/README.md",
+                         "Notices/texlive-2024/graphics.source.tar.xz"]:
+                with self.subTest(file=path):
+                    p = self.output / path
+                    original = p.read_bytes()
+                    p.write_bytes(b"!" + original[1:])
+                    with self.assertRaisesRegex(ValueError, "SHA-256"):
+                        bundle.verify(self.output, texlive=True, graphics=True)
+                    p.write_bytes(original)
+
+    def test_graphics_command_checks_the_selected_inventory_and_reports_versions(self):
+        index = self.graphics_archives()
+        plain = self.root / "plain"
+        expected = ["amsmath 2024-11-01-pl2", "graphics 2024-r72739", "graphics-cfg 2024-r41448",
+                    "graphics-def 2024-r70970", "ifthen 2024-r73643", "latex-classes 2024-11-01-pl2"]
+        with patch.object(bundle, "GRAPHICS_PINS", index):
+            bundle.build(plain, archives=self.root)
+            command = ["builder", "--check-texlive", "--with-graphics"]
+            with patch("sys.argv", [*command, str(plain)]), patch("sys.stderr", new_callable=StringIO), \
+                    self.assertRaises(SystemExit) as error:
+                bundle.main()
+            self.assertEqual(error.exception.code, 2)
+            commands = [["builder", "--from-texlive", str(self.root), "--with-graphics"], command]
+            for flags in commands:
+                with patch("sys.argv", [*flags, str(self.output)]), patch("sys.stdout", new_callable=StringIO) as report:
+                    bundle.main()
+                self.assertEqual([row.strip() for row in report.getvalue().splitlines()[1:]], expected)
+
+    def test_graphics_versions_have_to_match_the_archives_and_dependencies(self):
+        index = self.graphics_archives()
+        original = index.read_bytes()
+        for part in ("driver", "source", "identity", "dependency", "ifthen", "duplicate"):
+            with self.subTest(part=part):
+                data = json.loads(original)
+                if part == "driver":
+                    data["archives"]["graphics-def.doc.tar.xz"]["revision"] += 1
+                elif part == "source":
+                    data["archives"]["graphics.source.tar.xz"]["revision"] += 1
+                elif part == "identity":
+                    data["releases"][1]["id"]["version"] = "2024-r1"
+                elif part == "dependency":
+                    data["releases"][0]["dependencies"][0]["version"] = "2024-r1"
+                elif part == "ifthen":
+                    data["releases"][-1]["id"]["version"] = "2024-r1"
+                else:
+                    data["releases"].append(data["releases"][0])
+                index.write_text(json.dumps(data))
+                with patch.object(bundle, "GRAPHICS_PINS", index), self.assertRaisesRegex(ValueError, "graphics"):
+                    bundle.plan(texlive=True, graphics=True)
+
+    def test_graphics_revision_and_delivery_are_checked_before_use(self):
+        index = self.graphics_archives()
+        with patch.object(bundle, "GRAPHICS_PINS", index), \
+                patch.object(bundle.tarfile, "open", side_effect=AssertionError("unexpected extraction")):
+            (self.root / "graphics-def.doc.tar.xz").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                bundle.build(self.output, archives=self.root, graphics=True)
+            extra = json.loads(index.read_bytes())
+            extra["databaseSHA256"] = "c" * 64
+            index.write_text(json.dumps(extra))
+            with self.assertRaisesRegex(ValueError, "Mixed TeX Live"):
+                bundle.build(self.output, archives=self.root, graphics=True)
         self.assertFalse(self.output.exists())
 
     def test_wrong_archive_members_are_rejected_before_output(self):
