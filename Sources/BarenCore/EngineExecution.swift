@@ -1455,7 +1455,13 @@ extension EngineJob {
             if name.hasSuffix("Error") || name == "@latex@error" {
                 _ = try argument()
                 var diagnostic = fail(origin + " error: " + detail)
-                if name == "@latex@error" { diagnostic.requirement = graphicSearchMiss(at: t.point) }
+                if name == "@latex@error" {
+                    diagnostic.requirement = graphicSearchMiss(at: t.point)
+                } else {
+                    // Both the reported name and the detail are chosen by
+                    // the document. Neither can authorize a renderer retry.
+                    diagnostic.operation = .errorMessage
+                }
                 throw diagnostic
             }
             try recordTranscript(origin + " warning: " + detail)
