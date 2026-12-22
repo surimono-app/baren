@@ -118,6 +118,125 @@ final class HorizontalBoxTests: XCTestCase {
         XCTAssertEqual(nested.map(\.1), [55,65].map { $0*sp })
     }
 
+    func testBoxedMathLeadersShareTheOuterGlueRatioAndOrigin() throws {
+        for command in ["leaders", "cleaders", "xleaders"] {
+            let start = #"\noindent\let\tile=\"# + command + #"\hbox to65pt{\kern3pt"#
+            let fill = #"\hfil\kern1pt\tile\relax\hbox to8pt{.\hfil}\relax\hfil\kern2pt"#
+            let end = #"\hfil}X\par"#
+            let plain = glyphs(try compile(start + fill + end))
+            let math = glyphs(try compile(start + "$" + fill + "$" + end))
+            XCTAssertEqual(plain.map(\.0), Array("..X"))
+            XCTAssertEqual(math.map(\.0), plain.map(\.0), command)
+            XCTAssertEqual(math.map(\.1), plain.map(\.1), command)
+            XCTAssertEqual(math.map(\.2), plain.map(\.2), command)
+        }
+    }
+
+    func testBoxedMathLeadersKeepTheFieldsAroundEachGlue() throws {
+        let doc = try compile(#"""
+        \noindent\setbox0=\hbox to6pt{.\hss}%
+        \hbox to49pt{$\hbox to5pt{A\hss}\cleaders\copy0\hfill
+          \hbox to5pt{B\hss}\xleaders\box0\hskip12pt\hbox to5pt{C\hss}$}D\par
+        """#)
+        let ink = glyphs(doc)
+        XCTAssertEqual(ink.map(\.0), Array("A...B..CD"))
+        let origin = try XCTUnwrap(ink.first).1
+        XCTAssertEqual(ink.filter { $0.0 != "." }.map { $0.1 - origin }, [0, 27, 44, 49].map { $0 * sp })
+        XCTAssertEqual(ink[1].1 - origin, 7 * sp + 5)
+    }
+
+    func testBoxedMathLeadersRespectUnskipVoidBoxesAndChoice() throws {
+        let doc = try compile(#"""
+        \noindent\hbox{$\cleaders\hbox{X}\hskip30pt
+          \edef\width{\number\lastskip}\typeout{LAST:\width}\unskip
+          \cleaders\box12\hskip2pt
+          \mathchoice{\cleaders\hbox{Y}\hskip15pt}
+                     {\cleaders\hbox to5pt{T\hss}\hskip10pt}{}{}$}Z\par
+        """#)
+        XCTAssertTrue(doc.messages.contains("LAST:1966080"))
+        let ink = glyphs(doc)
+        XCTAssertEqual(ink.map(\.0), Array("TTZ"))
+        XCTAssertEqual(ink.map { $0.1 - 25 * sp }, [2 * sp + 5, 7 * sp + 5, 12 * sp])
+    }
+
+    func testBoxedMathLeadersInAMSCDArrays() throws {
+        let base = try ReferenceTeX.current.distribution().appendingPathComponent("tex/latex")
+        let source = #"""
+        \documentclass{article}\usepackage{amscd}
+        \begin{document}
+        \[\begin{CD}A @>f>> B\\@VVgV @VVhV \\C @>i>> D\end{CD}\]
+        \end{document}
+        """#
+        var files = ["main.tex": source]
+        for file in ["base/article.cls", "base/size10.clo", "amsmath/amscd.sty", "amsmath/amsgen.sty"] {
+            let url = base.appendingPathComponent(file)
+            files[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
+        }
+        let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        let page = try XCTUnwrap(doc.pages.first)
+        // DVI positions from the standard 10pt article and amscd.
+        // Each 30pt arrow starts with the copied minus, then three tiles.
+        let arrows = page.runs.filter { $0.texFont == "cmsy10" }
+        let x: [Int64] = [19_098_683, 19_389_953, 19_754_047, 20_118_141, 20_409_402]
+        XCTAssertEqual(arrows.map(\.xSP), x + x)
+        XCTAssertEqual(arrows.map(\.texSlot), [0, 0, 0, 0, 33, 0, 0, 0, 0, 33])
+        XCTAssertEqual(arrows.map(\.ySP), Array(repeating: 10_372_518, count: 5)
+            + Array(repeating: 13_046_436, count: 5))
+        XCTAssertEqual(page.runs.filter { $0.texFont == "cmmi7" }.map(\.text), ["f", "g", "h", "i"])
+    }
+
+    func testBoxedMathLeaderColorsAndSurround() throws {
+        let doc = try compile(#"""
+        \noindent\mathsurround=3pt
+        \hbox{$\special{color push rgb 1 0 0}\cleaders
+           \hbox to5pt{.\special{color push rgb 0 0 1},\special{color pop}\hss}\hskip10pt
+           \hbox to6pt{B\hss}\special{color pop}$}Z\par
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text), [".", ",", ".", ",", "B", "Z"])
+        XCTAssertEqual(runs.map(\.fillRGB), [0xff0000, 0x0000ff, 0xff0000, 0x0000ff, 0xff0000, nil])
+        XCTAssertEqual(runs.first?.xSP, 28 * sp + 5)
+        XCTAssertEqual(runs.last?.xSP, 47 * sp)
+    }
+
+    func testBoxedMathLeadersSuppressWritesAndRepackOnUnboxing() throws {
+        let doc = try compile(#"""
+        \setbox0=\hbox to4pt{.\write16{LEADER:tile}\hss}%
+        \setbox2=\hbox to8pt{$\cleaders\copy0\hfill$}%
+        \noindent\copy2\hbox to16pt{\unhbox2}\box0\write16{LEADER:tail}\par
+        """#)
+        XCTAssertEqual(glyphs(doc).map(\.0), Array("......."))
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("LEADER:") }, ["LEADER:tile", "LEADER:tail"])
+    }
+
+    func testBoxedMathLeaderHeightCountsEvenWhenNoTileFits() throws {
+        let doc = try compile(#"""
+        \setbox2=\hbox{$\cleaders\hbox{\vrule width20pt height14pt depth3pt}\hskip4pt$}%
+        \typeout{EXTENT:\number\wd2/\number\ht2/\number\dp2}%
+        \noindent\box2 X\par
+        """#)
+        XCTAssertTrue(doc.messages.contains("EXTENT:262144/917504/196608"))
+        XCTAssertEqual(doc.pages.flatMap(\.rules).count, 0)
+    }
+
+    func testBoxedMathLeadersCheckTheAxisAndReplicationLimit() throws {
+        for (input, diagnostic) in [
+            (#"\noindent\hbox{$\leaders\hrule\hskip10pt$}"#, "Expected a box for a math leader"),
+            (#"\noindent$X\leaders\hbox{.}\hfill Y$"#, "math leader"),
+            (#"\setbox0=\vbox{\hsize40pt\noindent$a\leaders\hbox{.}\hfill b$}\box0"#, "math leader"),
+            (#"\[\cleaders\hbox{.}\hskip10pt\]"#, "math leader"),
+            (#"\noindent\hbox{$\cleaders\hbox{X}\vfil$}"#, "Expected horizontal glue"),
+            (#"\noindent\hbox to2pt{$\cleaders\hbox to1sp{X}\hfill$}"#, "Horizontal leader replication limit"),
+            (#"\noindent\hbox to20000sp{$\cleaders\hbox to1sp{\special{color push Red}X\special{color pop}}\hfill$}"#,
+             "Horizontal leader replication limit"),
+            (#"\noindent\hbox{$\frac{\cleaders\hbox{X}\hskip20pt}{1}$}"#, "math leader"),
+        ] {
+            XCTAssertThrowsError(try compile(input)) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), "\(error)")
+            }
+        }
+    }
+
     func testLeadersAlignToTheirParentBoxAndKeepTheDeclaredAdvance() throws {
         let stamps = glyphs(try compile(#"\noindent\hbox to35pt{\kern3pt\leaders\hbox to8pt{.\hfil}\hfill}X\par"#))
         XCTAssertEqual(stamps.map(\.0), Array("...X"))

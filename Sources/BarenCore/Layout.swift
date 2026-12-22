@@ -1948,7 +1948,8 @@ struct ParagraphLayout {
         let segments: [InlineMathSegment]
         do {
             segments = try DisplayMath.inlineSegments(source, sizeSP: size, metrics: textFaces.regular,
-                                                       parameters: parameters, inParagraph: inParagraph)
+                                                       parameters: parameters, inParagraph: inParagraph,
+                                                       inHorizontalBox: !horizontalBoxes.isEmpty)
         } catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
         for (index, segment) in segments.enumerated() {
             var opening = index == 0 ? parameters.surroundSP : 0
@@ -1981,6 +1982,7 @@ struct ParagraphLayout {
                              verticalBox: parameters.isSoleVerticalBox && segments.count == 1,
                              loneScript: segment.loneScript,
                              edges: inParagraph ? segment.marginEdges : nil)
+            if let leader = segment.followingLeader { appendMathLeader(leader, at: point) }
             if segment.penalty != nil || segment.discretionary != nil {
                 word.breakPenalty = segment.penalty ?? 0
                 word.discretionary = segment.discretionary
@@ -1988,6 +1990,24 @@ struct ParagraphLayout {
                 try finishWord()
             }
         }
+    }
+
+    private mutating func appendMathLeader(_ item: MathLeader, at point: SourcePoint) {
+        let tile = item.tile
+        let formula = InlineFormula(tile, surround: 0, closingSurround: 0, discardableTail: false)
+        let fragment = Fragment(formula: formula, text: "", source: point, link: nil, size: size, width: tile.widthSP)
+        let leader = HorizontalLeader(alignment: item.alignment, width: tile.widthSP,
+                                      height: tile.ascentSP, depth: tile.descentSP, fragments: [fragment])
+        appendHorizontalLeader(leader, glue: item.glue, at: point)
+    }
+
+    private mutating func appendHorizontalLeader(_ leader: HorizontalLeader, glue: TeXGlue, at point: SourcePoint) {
+        word.leaderPrefixExtents[word.fragments.count] = (word.height, word.depth)
+        word.fragments.append(Fragment(leader: leader, flexGlue: glue, text: "", source: point, link: nil,
+                                       size: size, width: glue.widthSP))
+        word.width += glue.widthSP
+        word.height = max(word.height, leader.height)
+        word.depth = max(word.depth, leader.depth)
     }
 
     private mutating func appendFormulaBox(_ box: MathBox, opening: Int64, closing: Int64, at point: SourcePoint,
@@ -4769,11 +4789,7 @@ struct ParagraphLayout {
                 throw EngineDiagnostic(point: open.source, reason: "Nested leaders are unsupported")
             }
             let leader = HorizontalLeader(alignment: alignment, width: target, height: content.height, depth: content.depth, fragments: content.fragments)
-            word.leaderPrefixExtents[word.fragments.count] = (word.height, word.depth)
-            word.fragments.append(Fragment(leader: leader, flexGlue: glue, text: "", source: open.source, link: nil, size: size, width: glue.widthSP))
-            word.width += glue.widthSP
-            word.height = max(word.height, content.height)
-            word.depth = max(word.depth, content.depth)
+            appendHorizontalLeader(leader, glue: glue, at: open.source)
             return
         }
         if content.fragments.contains(where: { $0.leader != nil }) {

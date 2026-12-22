@@ -284,7 +284,9 @@ struct HorizontalLeaderPacking {
         var weight = 1
         for fragment in leader.fragments {
             if let formula = fragment.formula {
-                weight += max(1, formula.box.runs.count + formula.box.rules.count)
+                // Color changes are separate paint steps, even in a tile
+                // containing just one glyph. Charge them on each repetition.
+                weight += max(1, formula.box.runs.count + formula.box.rules.count, formula.box.paintOrder.count)
             } else { weight += max(1, fragment.text.utf8.count) }
         }
         guard count <= 32_768, count <= remaining / weight else {

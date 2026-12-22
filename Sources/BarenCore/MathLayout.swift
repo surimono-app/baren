@@ -46,7 +46,8 @@ struct MathLayout {
             ? StockTextFace.canonicalSize(requested) : requested
     }
 
-    func row(_ items: [MathItem], style initial: MathStyle, cramped initiallyCramped: Bool = false, collectInlineGlue: Bool = false, breaks: InlineMathBreaks? = nil) throws -> MathBox {
+    func row(_ items: [MathItem], style initial: MathStyle, cramped initiallyCramped: Bool = false, collectInlineGlue: Bool = false,
+             breaks: InlineMathBreaks? = nil, boxed: BoxedMathParts? = nil) throws -> MathBox {
         var style = initial, cramped = initiallyCramped, result = MathBox()
         var atoms: [(item: MathItem, kind: MathAtomClass, style: MathStyle, cramped: Bool, breaksPair: Bool)] = []
         var pending = Array(items.reversed())
@@ -166,6 +167,13 @@ struct MathLayout {
                 }
                 continue
             }
+            // A leader is glue, not a noad. Keep the previous atom class
+            // and stretch only when the surrounding horizontal box is packed.
+            if case .space(.leader(let leader)) = atom.item, let boxed {
+                boxed.append(result, before: leader)
+                result = MathBox()
+                continue
+            }
             if case .space(let space) = atom.item {
                 appendSpace(try physicalSpace(space, style: atom.style))
                 continue
@@ -262,6 +270,7 @@ struct MathLayout {
             return face.controlSpace(at: baseSize)
         case .fixed(let amount): return TeXGlue(widthSP: amount)
         case .mu(let amount): return physicalMuGlue(TeXGlue(widthSP: amount), style: style)
+        case .leader: throw BarenError("A math leader requires the outer formula of a horizontal box")
         case .glue(let value, let mu): return mu ? physicalMuGlue(value, style: style) : value
         case .named(let name):
             let glue: TeXGlue

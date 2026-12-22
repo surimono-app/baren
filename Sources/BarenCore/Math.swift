@@ -148,10 +148,29 @@ public struct MathBox: Sendable, Equatable {
     }
 }
 
+/// Immutable contents of one glue node. Keep the tile out of ordinary
+/// math glue and out of the formula string, including unselected choices.
+final class MathLeader: Equatable, Sendable {
+    let alignment: LeaderAlignment
+    let tile: MathBox
+    let glue: TeXGlue
+
+    init(alignment: LeaderAlignment, tile: MathBox, glue: TeXGlue) {
+        self.alignment = alignment
+        self.tile = tile
+        self.glue = glue
+    }
+
+    static func == (lhs: MathLeader, rhs: MathLeader) -> Bool {
+        lhs === rhs || (lhs.alignment == rhs.alignment && lhs.tile == rhs.tile && lhs.glue == rhs.glue)
+    }
+}
+
 /// TeX dimensions captured when the math list is converted. All values are sp.
 struct ScannedMathGlue: Equatable, Sendable {
     let value: TeXGlue
     let mu: Bool
+    var leader: MathLeader? = nil
     // This internal control symbol occupies two bytes regardless of the
     // spelling of the dimensions. The scanner has already expanded macros.
     static let controlSymbol = "0"
@@ -391,6 +410,18 @@ struct InlineMathSegment {
     var marginEdges: InlineMathEdges?
     let penalty: Int64?
     var discretionary: DiscretionaryLists? = nil
+    var followingLeader: MathLeader? = nil
+}
+
+/// Split a restricted horizontal formula only at a leader. The enclosing
+/// hbox will pack each intervening formula and leader in list order.
+final class BoxedMathParts {
+    private(set) var segments: [InlineMathSegment] = []
+
+    func append(_ box: MathBox, before leader: MathLeader? = nil) {
+        segments.append(InlineMathSegment(box: box, leading: [], hasNucleus: true, singleCharacter: false,
+                                          penalty: nil, followingLeader: leader))
+    }
 }
 
 final class InlineMathBreaks {
@@ -510,10 +541,15 @@ public enum DisplayMath {
     /// breakpoints. An explicit horizontal box still shares its glue ratio
     /// with the formula but remains a single item in the enclosing paragraph.
     static func inlineSegments(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
-                               parameters: MathParameters, inParagraph: Bool) throws -> [InlineMathSegment] {
+                               parameters: MathParameters, inParagraph: Bool, inHorizontalBox: Bool) throws -> [InlineMathSegment] {
         let breaks = inParagraph ? InlineMathBreaks(parameters: parameters) : nil
+        let parts = inHorizontalBox && parameters.scannedGlues.contains(where: { $0.leader != nil }) ? BoxedMathParts() : nil
         let last = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
-                               parameters: parameters, collectInlineGlue: true, breaks: breaks)
+                               parameters: parameters, collectInlineGlue: true, breaks: breaks, boxed: parts)
+        if let parts, !parts.segments.isEmpty {
+            parts.append(last.box)
+            return parts.segments
+        }
         guard let breaks else {
             return [InlineMathSegment(box: last.box, leading: [], hasNucleus: true, singleCharacter: false,
                                       loneScript: last.loneScript, penalty: nil)]
@@ -523,7 +559,8 @@ public enum DisplayMath {
     }
 
     private static func convert(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics, presentation: MathPresentation,
-                                parameters: MathParameters, collectInlineGlue: Bool, breaks: InlineMathBreaks?) throws -> (box: MathBox, loneScript: Bool) {
+                                parameters: MathParameters, collectInlineGlue: Bool, breaks: InlineMathBreaks?,
+                                boxed: BoxedMathParts? = nil) throws -> (box: MathBox, loneScript: Bool) {
         guard source.utf8.count <= 4096 else { throw BarenError("Display formula exceeds 4096 bytes") }
         guard sizeSP > 0 && sizeSP < (1 << 27) else { throw BarenError("Invalid math font size") }
         guard [parameters.nullDelimiterSpaceSP, parameters.scriptSpaceSP, parameters.surroundSP, parameters.delimiterShortfallSP,
@@ -560,7 +597,7 @@ public enum DisplayMath {
             }
         }
         let box = try layout.row(list, style: presentation == .display ? .display : .text,
-                                 collectInlineGlue: collectInlineGlue, breaks: breaks)
+                                 collectInlineGlue: collectInlineGlue, breaks: breaks, boxed: boxed)
         let digitChoice = parameters.hasDigitChoices && MathItem.isScriptDigitChoice(list)
         return (box, digitChoice || (list.count == 1 && list[0].isLoneScriptGlyph))
     }

@@ -53,6 +53,7 @@ enum NamedMathSpace {
 enum MathSpace {
     case fixed(Int64), mu(Int64), quad(Int64), glue(TeXGlue, mu: Bool), named(NamedMathSpace)
     case control
+    case leader(MathLeader)
 }
 
 // A whatsit occupies a place in the math list but is not a noad. Keep
@@ -433,6 +434,7 @@ struct MathParser {
             if name == ScannedMathGlue.controlSymbol && glueIndex < scannedGlues.count {
                 let space = scannedGlues[glueIndex]
                 glueIndex += 1
+                if let leader = space.leader { return .space(.leader(leader)) }
                 return .space(.glue(space.value, mu: space.mu))
             }
             if name == "|" { return MathDelimiterCode.fixed(0x26B30D, kind: .ordinary) }
