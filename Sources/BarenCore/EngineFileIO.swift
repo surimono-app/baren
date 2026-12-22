@@ -40,6 +40,14 @@ final class TeXFileState {
     private var seenInputs: Set<String> = []
     var readers: [Int: Reader] = [:]
     var writers: [Int: String] = [:]
+    var requestedMissingBibliography = false
+    var bibliographyCandidates: Set<String> = []
+
+    func needsBibliography(_ name: String) -> Bool {
+        requestedMissingBibliography && files[name] == nil &&
+            !seenInputs.contains(name) && seenInputs.isDisjoint(with: bibliographyCandidates)
+    }
+
     var files: [String: String] = [:]
     var inherited: [String: String] = [:]
     var pathSpellings: [String: String] = [:]
@@ -98,7 +106,8 @@ final class TeXFileState {
     // write is an immutable instruction. Copy its queue and counter, never
     // the stream objects or an already published result.
     var canResumeBeforeOutput: Bool {
-        readers.isEmpty && writers.isEmpty && files.isEmpty && inherited.isEmpty &&
+        !requestedMissingBibliography && bibliographyCandidates.isEmpty &&
+            readers.isEmpty && writers.isEmpty && files.isEmpty && inherited.isEmpty &&
             epsPaths.isEmpty && convertedEPS.isEmpty && byteCount == 0 &&
             storedWrites.isEmpty && pending.count <= 256 && recoveredDestinations.isEmpty && shippingPage == nil
     }

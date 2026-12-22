@@ -32,6 +32,9 @@ final class HostInputs {
     // Opt in only when the host picked a Japanese profile after an
     // earlier operation failed. An explicit profile is authoritative.
     var validatesInferredJapaneseEngine = false
+    // The host may request a missing .bbl without replacing a supplied one.
+    // This is separate from an explicit request to regenerate a bibliography.
+    var generatesMissingBibliography = false
     // After a byte assignment or an independent read of the raw entry,
     // even a failed compilation must not be retried by a text-only host.
     // Consuming a valid decoding candidate alone is not such a restriction.
@@ -224,6 +227,7 @@ final class HostInputs {
         next.probed = probed
         next.streams = streams
         next.validatesInferredJapaneseEngine = validatesInferredJapaneseEngine
+        next.generatesMissingBibliography = generatesMissingBibliography
         for (name, input) in files where name != entryPath { next.files[name] = input }
         return next
     }
@@ -365,6 +369,7 @@ extension ProjectInputs {
         hostInputs?.recordStream(operation, from: file)
     }
 
+    var generatesMissingBibliography: Bool { hostInputs?.generatesMissingBibliography == true }
     var validatesInferredJapaneseEngine: Bool { hostInputs?.validatesInferredJapaneseEngine == true }
     var permitsGraphicsSearch: Bool { hostInputs?.permitsGraphicsSearch == true }
     var checkedMissingGraphic: Bool { hostInputs?.checkedMissingGraphic == true }

@@ -26,13 +26,21 @@ private struct ConditionalInputSearch {
     }
 
     enum FileProbe {
-        case resolved(String?)
+        case resolved(String?, requested: String? = nil)
         case final(String)
+
+        // Preserve the requested name separately from a hit on an input path.
+        var requestedPath: String? {
+            switch self {
+            case .resolved(_, let path): return path
+            case .final(let path): return path
+            }
+        }
     }
 
     func finish(_ probe: FileProbe, load: Bool) throws -> Selection? {
         switch probe {
-        case .resolved(let hit): return hit.map(Selection.init)
+        case .resolved(let hit, _): return hit.map(Selection.init)
         case .final(let path): return try resolve(path, check: .final(load: load))
         }
     }
@@ -113,7 +121,7 @@ private struct ConditionalInputSearch {
         let first = try resolve(sourceName)?.readName
         guard job.engineProfile.usesExplicitFileDriver, (retryMiss && first == nil) ||
             sourceName.unicodeScalars.last == " " || first?.unicodeScalars.first == " " else {
-            return .resolved(first)
+            return .resolved(first, requested: sourceName)
         }
         func trimEnd(_ value: String) -> String {
             String(String.UnicodeScalarView(value.unicodeScalars.reversed().drop(while: { $0 == " " }).reversed()))
@@ -136,7 +144,7 @@ private struct ConditionalInputSearch {
         let stem = path.hasSuffix(".tex") ? String(path.dropLast(4)) : path
         let final = try job.sanitizedLaTeXFilename(stem, context: "conditional")
         guard !final.isEmpty, !final.hasSuffix("/") else { return .resolved(nil) }
-        if second == final || second == final + ".tex" { return .resolved(second) }
+        if second == final || second == final + ".tex" { return .resolved(second, requested: final) }
         return .final(final)
     }
 }
@@ -178,6 +186,21 @@ extension EngineJob {
         let result = try search.finish(probe, load: load)
         if loader.graphicsSearch != nil {
             loader.graphicsSearch?.missed = result == nil ? trace?.names ?? [] : []
+        }
+        // A positive existence test can be followed by a separate read
+        // of the resolved name. Match it against actual inputs at pass end:
+        // a probe in a temporary search path can also go unused.
+        if load || result != nil, project.generatesMissingBibliography,
+           let path = probe.requestedPath, path.hasSuffix(".bbl"),
+           try ProjectInputs.relativePath(path).utf8.elementsEqual(listFilename("bbl").utf8) {
+            if let hit = result {
+                io.bibliographyCandidates.insert(try ProjectInputs.relativePath(hit.readName))
+                if let preferred = preferredConditionalInputPath(hit.readName) {
+                    io.bibliographyCandidates.insert(try ProjectInputs.relativePath(preferred))
+                }
+            } else {
+                io.requestedMissingBibliography = true
+            }
         }
         guard let found = result else {
             setTokenMacro("@filef@und", [])

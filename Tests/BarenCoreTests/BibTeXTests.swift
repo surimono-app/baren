@@ -79,6 +79,229 @@ final class BibTeXTests: XCTestCase {
     READ ITERATE {emit}
     """#
 
+    private func hosted(_ source: String, generate: Bool = true, limit: Int = 16,
+                        profile: BarenEngineProfile = .standard, input: @escaping HostInputs.Lookup) throws -> CompilationOutput {
+        let inputs = try HostInputs(entry: "main.tex", source: .text(source),
+                                    dependencyLimit: limit, probeLimit: 64, lookup: input)
+        inputs.generatesMissingBibliography = generate
+        return try Baren.compileProject(entry: "main.tex", project: .host(inputs), maxPasses: 5, engineProfile: profile).output
+    }
+
+    func testHostGeneratesOnlyTheMissingJobBibliography() throws {
+        var files = ["db.bib":database, "custom.bst":labelStyle]
+        var reads: [String] = []
+        func lookup(_ name: String, _ local: Bool) -> (data: Data, distribution: Bool)? {
+            reads.append(name)
+            return files[name].map { (Data($0.utf8), false) }
+        }
+        let original = try hosted(manuscript, generate: false, input: lookup)
+        XCTAssertNil(original.auxiliary.files["main.bbl"])
+        XCTAssertFalse(reads.contains("custom.bst"))
+        let generated = try hosted(manuscript, input: lookup)
+        let explicit = try Baren.compileProject(entry: "main.tex",
+            files: files.merging(["main.tex":manuscript]) { _, new in new },
+            readerLayout: nil, generateBibliography: true)
+        XCTAssertEqual(generated.auxiliary.status, .stable)
+        XCTAssertEqual(generated.auxiliary.files["main.bbl"], explicit.auxiliary.files["main.bbl"])
+        XCTAssertEqual(generated.auxiliary.toolSteps?.first?.action, .generated)
+        XCTAssertEqual(generated.auxiliary.toolSteps?.last?.action, .reused)
+        XCTAssertEqual(reads.filter { $0 == "custom.bst" }.count, 1)
+        XCTAssertEqual(reads.filter { $0 == "db.bib" }.count, 1)
+
+        // A supplied file can be hand edited and need not have a style or database.
+        reads.removeAll()
+        files = ["main.bbl":#"\bibcite{one}{Local}Local"#]
+        let supplied = try hosted(manuscript, input: lookup)
+        XCTAssertEqual(supplied.auxiliary.status, .stable)
+        XCTAssertTrue(supplied.auxiliary.toolSteps?.isEmpty ?? true)
+        XCTAssertFalse(reads.contains("custom.bst"))
+        XCTAssertFalse(reads.contains("db.bib"))
+    }
+
+    func testHostPreservesTheScopeOfAnExplicitBibliographyRequest() throws {
+        let source = manuscript.replacingOccurrences(of: #"\bibliography{db}"#, with:
+            #"\makeatletter\immediate\write\@auxout{\string\bibdata{db}}\makeatother\InputIfFileExists{./main.bbl}{}{}"#)
+        let files = ["custom.bst":labelStyle, "db.bib":database]
+        for profile: BarenEngineProfile in [.standard, .pdfTeX] {
+            let result = try hosted(source, profile: profile) { name, local in
+                if name == "main.bbl" { XCTAssertTrue(local, name) }
+                return files[name].map { (Data($0.utf8), false) }
+            }
+            XCTAssertEqual(result.auxiliary.status, .stable)
+            XCTAssertEqual(result.auxiliary.toolSteps?.last?.action, .reused)
+            XCTAssertTrue(result.auxiliary.files["main.bbl"]?.contains("First") == true)
+        }
+    }
+
+    func testHostPrefersBibliographyFoundOnLaTeXInputPath() throws {
+        for earlier in ["", #"\InputIfFileExists{./main.bbl}{}{}"#] {
+            let source = manuscript.replacingOccurrences(of: #"\bibliography{db}"#, with:
+                #"\makeatletter\def\input@path{{sub/}}\makeatother"# + earlier + #"\bibliography{db}"#)
+            let result = try hosted(source, profile: .pdfTeX) { name, _ in
+                XCTAssertFalse(name.hasSuffix(".bst") || name.hasSuffix(".bib"), name)
+                return name == "sub/main.bbl" ? (Data(#"\bibcite{one}{Local}Local"#.utf8), false) : nil
+            }
+            XCTAssertTrue(result.auxiliary.toolSteps?.isEmpty ?? true)
+            XCTAssertNil(result.auxiliary.files["main.bbl"])
+            let text = result.document.pages.flatMap(\.runs).map(\.text).joined()
+            XCTAssertTrue(text.contains("Local"), text)
+        }
+    }
+
+    func testASeparateExistenceCheckCanLoadAnExistingBibliography() throws {
+        let source = #"""
+        \documentclass{baren}\bibliographystyle{custom}
+        \begin{document}\makeatletter
+        \immediate\write\@auxout{\string\bibdata{db}}
+        \def\input@path{{sub/}}
+        \InputIfFileExists{./main.bbl}{}{}
+        \IfFileExists{main.bbl}{\input{sub/main.bbl}}{}
+        \makeatother\end{document}
+        """#
+        let result = try hosted(source, profile: .pdfTeX) { name, _ in
+            XCTAssertFalse(name.hasSuffix(".bst") || name.hasSuffix(".bib"), name)
+            return name == "sub/main.bbl" ? (Data("Supplied".utf8), false) : nil
+        }
+        XCTAssertNil(result.auxiliary.files["main.bbl"])
+        let text = result.document.pages.flatMap(\.runs).map(\.text).joined()
+        XCTAssertTrue(text.contains("Supplied"), text)
+    }
+
+    func testAnUnusedProbeDoesNotHideALaterBibliographyRequest() throws {
+        let source = manuscript.replacingOccurrences(of: #"\bibliography{db}"#, with:
+            #"\makeatletter{\def\input@path{{sub/}}\IfFileExists{main.bbl}{}{}}\makeatother\bibliography{db}"#)
+        let files = ["sub/main.bbl":"Unused", "custom.bst":labelStyle, "db.bib":database]
+        let result = try hosted(source) { name, _ in files[name].map { (Data($0.utf8), false) } }
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        XCTAssertEqual(result.auxiliary.toolSteps?.last?.action, .reused)
+        XCTAssertTrue(result.auxiliary.files["main.bbl"]?.contains("First") == true)
+    }
+
+    func testHostLeavesLaterTeXOutputAlone() throws {
+        let source = #"""
+        \documentclass{baren}\bibliographystyle{custom}
+        \begin{document}\nocite{one}\bibliography{db}
+        \immediate\openout2=main.bbl \immediate\write2{FromTeX}\immediate\closeout2 X
+        \end{document}
+        """#
+        let result = try hosted(source) { name, _ in
+            XCTAssertFalse(name.hasSuffix(".bst") || name.hasSuffix(".bib"), name)
+            return nil
+        }
+        XCTAssertEqual(result.auxiliary.files["main.bbl"], "FromTeX\n")
+        XCTAssertTrue(result.auxiliary.toolSteps?.isEmpty ?? true)
+    }
+
+    func testExplicitBibTeXUsesTheDistributionOnlyForBareNames() throws {
+        func run(_ source: String) throws -> CompilationOutput {
+            let project = ProjectInputs.portable(
+                files: ["main.tex":.text(source), "custom.bst":.text(labelStyle), "db.bib":.text(database)],
+                origins: [:], distributionFiles: ["custom.bst", "db.bib"])
+            return try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5, generateBibliography: true).output
+        }
+        XCTAssertEqual(try run(manuscript).auxiliary.status, .stable)
+        for (name, file) in [("custom","custom.bst"), ("db","db.bib")] {
+            let source = manuscript.replacingOccurrences(of: "{\(name)}", with: "{./\(name)}")
+            XCTAssertThrowsError(try run(source)) { XCTAssertTrue(String(describing: $0).contains(file), "\($0)") }
+        }
+    }
+
+    func testHostRetainsBibliographyPolicyDuringTextDecoding() throws {
+        let inputs = try HostInputs(entry: "main.tex", source: .bytes(Data([0xED])), decodedEntry: "í",
+                                    dependencyLimit: 2, probeLimit: 2) { _, _ in nil }
+        inputs.generatesMissingBibliography = true
+        _ = try inputs.read("main.tex", projectOnly: false)
+        var error = EngineDiagnostic(point: .init(file: "main.tex", line: 1, column: 1), reason: "raw")
+        error.requirement = .unassignedInputByte
+        let decoded = try XCTUnwrap(inputs.decodingEntry(after: error))
+        XCTAssertTrue(decoded.generatesMissingBibliography)
+    }
+
+    func testHostRechecksAPreambleReadWhenTheGeneratedFileAppears() throws {
+        let source = #"""
+        \documentclass{baren}
+        \InputIfFileExists{main.bbl}{}{\def\answer{Waiting}}
+        \bibliographystyle{custom}
+        \begin{document}\answer\nocite{one}
+        \makeatletter\immediate\write\@auxout{\string\bibdata{db}}\makeatother
+        \end{document}
+        """#
+        let files = ["db.bib": database, "custom.bst": #"""
+        ENTRY {title} {} {}
+        FUNCTION {emit} {"\def\answer{" title * "}" * write$ newline$}
+        READ ITERATE {emit}
+        """#]
+        let result = try hosted(source) { name, _ in files[name].map { (Data($0.utf8), false) } }
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        XCTAssertEqual(result.auxiliary.toolSteps?.last?.action, .reused)
+        let text = result.document.pages.flatMap(\.runs).map(\.text).joined()
+        XCTAssertTrue(text.contains("First"), text)
+        XCTAssertFalse(text.contains("Waiting"), text)
+    }
+
+    func testHostIgnoresBibliographyMessagesAndExistenceChecks() throws {
+        for check in [#"\IfFileExists{main.bbl}{}{\typeout{No file main.bbl.}}"#,
+                      #"\InputIfFileExists{other.bbl}{}{\typeout{No file main.bbl.}}"#] {
+            let replacement = #"\makeatletter\immediate\write\@auxout{\string\bibdata{db}}\makeatother"# + check
+            let source = manuscript.replacingOccurrences(of: #"\bibliography{db}"#, with: replacement)
+            let result = try hosted(source) { name, _ in
+                XCTAssertFalse(name.hasSuffix(".bst") || name.hasSuffix(".bib"))
+                return nil
+            }
+            XCTAssertTrue(result.auxiliary.files["main.aux"]?.contains(#"\bibdata{db}"#) == true)
+            XCTAssertNil(result.auxiliary.files["main.bbl"])
+        }
+        let noFiles = manuscript.replacingOccurrences(of: #"\begin{document}"#, with: #"\nofiles\begin{document}"#)
+        XCTAssertNil(try hosted(noFiles) { _, _ in nil }.auxiliary.files["main.bbl"])
+    }
+
+    func testHostMissingBibliographyHonorsDenialsAndBudgets() throws {
+        let files = ["db.bib":database, "custom.bst":labelStyle]
+        for missing in ["custom.bst", "db.bib"] {
+            XCTAssertThrowsError(try hosted(manuscript) { name, _ in
+                guard name != missing else { return nil }
+                return files[name].map { (Data($0.utf8), false) }
+            }) { XCTAssertTrue(String(describing: $0).contains(missing), "\($0)") }
+        }
+        for denied in ["main.bbl", "custom.bst", "db.bib"] {
+            XCTAssertThrowsError(try hosted(manuscript) { name, _ in
+                if name == denied { throw BarenError("Denied " + denied) }
+                return files[name].map { (Data($0.utf8), false) }
+            }) { XCTAssertTrue(String(describing: $0).contains("Denied " + denied), "\($0)") }
+        }
+        XCTAssertThrowsError(try hosted(manuscript, limit: 1) { name, _ in
+            files[name].map { (Data($0.utf8), false) }
+        }) { XCTAssertTrue(String(describing: $0).contains("limit"), "\($0)") }
+    }
+
+    func testHostBibliographyKeepsProjectOnlyRequestsOnEveryPass() throws {
+        let source = manuscript.replacingOccurrences(of: "{custom}", with: "{./custom}")
+            .replacingOccurrences(of: "{db}", with: "{./db}")
+        let files = ["custom.bst":labelStyle, "db.bib":database]
+        var localReads: [String] = []
+        let result = try hosted(source) { name, local in
+            guard let contents = files[name] else { return nil }
+            XCTAssertTrue(local, name)
+            localReads.append(name)
+            return (Data(contents.utf8), false)
+        }
+        XCTAssertEqual(localReads, ["custom.bst","db.bib"])
+        XCTAssertEqual(result.auxiliary.status, .stable)
+        XCTAssertEqual(result.auxiliary.toolSteps?.last?.action, .reused)
+        for step in try XCTUnwrap(result.auxiliary.toolSteps) {
+            XCTAssertEqual(step.inputs, ["main.aux", "custom.bst", "db.bib"])
+        }
+        var cache = BibliographyPassCache()
+        let child = #"\@input{./part.aux}"#
+        let inputs = ["./part.aux":aux, "db.bib":database, "custom.bst":style]
+        for expectedReuse in [false, true] {
+            var queried: [String] = []
+            let report = try cache.evaluate(child) { name in queried.append(name); return inputs[name] }
+            XCTAssertTrue(queried.contains("./part.aux"))
+            XCTAssertEqual(report?.1, expectedReuse)
+        }
+    }
+
     func testCacheUsesRealStyleAndDatabaseInputs() throws {
         var files = ["main.tex":manuscript, "db.bib":database, "custom.bst":labelStyle]
         var cache = BarenCompilationCache()
@@ -129,6 +352,10 @@ final class BibTeXTests: XCTestCase {
         let result = try Baren.compileProject(entry:"main.tex", files:files, readerLayout:nil, generateBibliography:true)
         XCTAssertEqual(result.auxiliary.status, .cycle)
         XCTAssertEqual(result.auxiliary.cycleLength, 2)
+        let automatic = try hosted(tex) { name, _ in files[name].map { (Data($0.utf8), false) } }
+        XCTAssertEqual(automatic.auxiliary.status, .cycle)
+        XCTAssertEqual(automatic.auxiliary.cycleLength, result.auxiliary.cycleLength)
+        XCTAssertEqual(automatic.auxiliary.unstableFiles, result.auxiliary.unstableFiles)
         XCTAssertEqual(result.auxiliary.unstableFiles, ["main.aux","main.bbl"])
         let limited = try Baren.compileProject(entry:"main.tex", files:files, maxPasses:1, readerLayout:nil, generateBibliography:true)
         XCTAssertEqual(limited.auxiliary.status, .passLimit)
