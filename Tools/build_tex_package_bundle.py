@@ -112,6 +112,27 @@ BIBLIOGRAPHY_DOCS = ("bibtex.doc.tar.xz", "natbib.doc.tar.xz")
 BIBLIOGRAPHY_NOTICES = ("doc/bibtex/base/README", "doc/latex/natbib/README.1st", "doc/latex/natbib/README.v831b")
 
 
+DOCUMENT_PINS = TOOLS / "texlive-documents-2024.json"
+DOCUMENTS = {
+    "caption": ("caption-ams-smf.sto caption.sty caption3.sty ltcaption.sty subcaption.sty", "graphics"),
+    "fancyhdr": ("fancyhdr.sty", ""),
+    "jsclasses": ("jsarticle.cls jsbook.cls jslogo.sty jsreport.cls", "type1cm"),
+    "listings": ("listings.cfg listings.sty lstlang1.sty lstlang2.sty lstlang3.sty lstmisc.sty lstpatch.sty", "graphics"),
+    "tools": ("array.sty calc.sty dcolumn.sty delarray.sty indentfirst.sty longtable.sty multicol.sty "
+              "tabularx.sty verbatim.sty xspace.sty", ""),
+    "type1cm": ("type1cm.sty", ""),
+}
+# The full tools archives (including multicol) already belong to the essentials tier.
+DOCUMENT_PACKAGES = tuple(name for name in DOCUMENTS if name != "tools")
+DOCUMENT_RUNTIME = tuple(name + ".tar.xz" for name in DOCUMENT_PACKAGES)
+DOCUMENT_DOCS = tuple(name + ".doc.tar.xz" for name in DOCUMENT_PACKAGES)
+DOCUMENT_SOURCES = tuple(name + ".source.tar.xz" for name in DOCUMENT_PACKAGES)
+DOCUMENT_NOTICES = (
+    "doc/latex/caption/README", "doc/latex/fancyhdr/README", "doc/latex/listings/README",
+    "doc/latex/type1cm/type1cm.txt", "doc/platex/jsclasses/LICENSE", "doc/platex/jsclasses/README.md",
+)
+
+
 def texlive_pins() -> tuple[bytes, dict[str, tuple[str, int]]]:
     """Only the inventory shipped with this checkout can authorize inputs."""
     inventory = PINS.read_bytes()
@@ -189,38 +210,38 @@ def validate_essentials(extra: dict, graphics: dict) -> None:
             raise ValueError(f"Unexpected essentials files for {name}")
 
 
-def validate_publications(extra: dict, catalog: dict, ams_revision: int) -> None:
-    """Allow a larger amscls release, keeping every previous file and digest."""
+def extend_releases(extra: dict, catalog: dict, *, label: str, packages: dict, required: tuple,
+                    notices: tuple, existing: str, suffix: str) -> None:
+    """Validate one supplement, then replace a smaller release without changing any existing file."""
     archives = extra["archives"]
-    if set(archives) != set(PUBLICATION_RUNTIME + PUBLICATION_DOCS + PUBLICATION_SOURCES):
-        raise ValueError("Unexpected publication archive list")
-    if set(extra["notices"]) != set(PUBLICATION_NOTICES):
-        raise ValueError("Unexpected publication notices")
-    revisions = {p: archives[p + ".tar.xz"]["revision"] for p in PUBLICATIONS if p != "amscls"}
+    if set(archives) != set(required):
+        raise ValueError(f"Unexpected {label} archive list")
+    if set(extra["notices"]) != set(notices):
+        raise ValueError(f"Unexpected {label} notices")
+    revisions = {p: archives[p + ".tar.xz"]["revision"] for p in packages if p != existing}
     for filename, entry in archives.items():
         if entry["revision"] != revisions[filename.split(".")[0]]:
-            raise ValueError(f"Mixed publication archive revisions for {filename}")
-    revisions["amscls"] = ams_revision
+            raise ValueError(f"Mixed {label} archive revisions for {filename}")
     current = {r["id"]["package"]: r for r in catalog["releases"]}
     added = {r["id"]["package"]: r for r in extra["releases"]}
-    if (len(added) != len(extra["releases"]) or set(added) != set(PUBLICATIONS)
-            or current.keys() & added.keys() != {"amscls"}):
-        raise ValueError("Unexpected publication releases")
+    if (len(added) != len(extra["releases"]) or set(added) != set(packages)
+            or current.keys() & added.keys() != {existing}):
+        raise ValueError(f"Unexpected {label} releases")
     versions = {name: r["id"]["version"] for name, r in current.items()}
     versions.update({name: f"2024-r{revision}" for name, revision in revisions.items()})
-    for name, (paths, dependencies) in PUBLICATIONS.items():
+    for name, (paths, dependencies) in packages.items():
         release = added[name]
-        # The manifest now includes class files. A lock on the smaller
-        # amsthm-only release must never silently accept this different set.
-        location = "texlive-" + versions[name] + ("-classes" if name == "amscls" else "")
+        # A lock on the previous subset must not silently accept a larger file set.
+        location = "texlive-" + versions[name] + (suffix if name == existing else "")
         expected = {"package": name, "version": versions[name], "origin": "bundled", "location": location}
-        required = [{"package": dep, "version": versions[dep]} for dep in dependencies.split()]
-        if release["id"] != expected or release["dependencies"] != required:
-            raise ValueError(f"Unexpected publication release or dependency for {name}")
+        deps = [{"package": dep, "version": versions[dep]} for dep in dependencies.split()]
+        if release["id"] != expected or release["dependencies"] != deps:
+            raise ValueError(f"Unexpected {label} release or dependency for {name}")
         if [item["path"] for item in release["files"]] != paths.split():
-            raise ValueError(f"Unexpected publication files for {name}")
-    if any(item not in added["amscls"]["files"] for item in current["amscls"]["files"]):
-        raise ValueError("The amscls extension would replace an existing input")
+            raise ValueError(f"Unexpected {label} files for {name}")
+    if any(item not in added[existing]["files"] for item in current[existing]["files"]):
+        raise ValueError(f"The {existing} extension would replace an existing input")
+    catalog["releases"].remove(current[existing])
 
 
 def validate_bibliography(extra: dict, catalog: dict) -> None:
@@ -248,8 +269,11 @@ def validate_bibliography(extra: dict, catalog: dict) -> None:
 
 
 def plan(*, texlive: bool, graphics: bool, essentials: bool = False,
-         publications: bool = False, bibliography: bool = False) -> tuple[dict[Path, bytes], dict[str, tuple[str, int]]]:
+         publications: bool = False, bibliography: bool = False,
+         documents: bool = False) -> tuple[dict[Path, bytes], dict[str, tuple[str, int]]]:
     """Select a complete local inventory. The existing two releases keep their identities."""
+    if documents and not bibliography:
+        raise ValueError("Document inputs require --with-bibliography")
     if bibliography and not publications:
         raise ValueError("Bibliography inputs require --with-publications")
     if publications and not essentials:
@@ -271,6 +295,8 @@ def plan(*, texlive: bool, graphics: bool, essentials: bool = False,
             sources += (PUBLICATION_PINS,)
         if bibliography:
             sources += (BIBLIOGRAPHY_PINS,)
+        if documents:
+            sources += (DOCUMENT_PINS,)
         for source in sources:
             supplement = source.read_bytes()
             extra = json.loads(supplement)
@@ -281,12 +307,16 @@ def plan(*, texlive: bool, graphics: bool, essentials: bool = False,
                 graphics_info = extra
             elif source == ESSENTIALS_PINS:
                 validate_essentials(extra, graphics_info)
-                essentials_info = extra
+            elif source == PUBLICATION_PINS:
+                extend_releases(extra, catalog, label="publication", packages=PUBLICATIONS,
+                                required=PUBLICATION_RUNTIME + PUBLICATION_DOCS + PUBLICATION_SOURCES,
+                                notices=PUBLICATION_NOTICES, existing="amscls", suffix="-classes")
             elif source == BIBLIOGRAPHY_PINS:
                 validate_bibliography(extra, catalog)
-            else:
-                validate_publications(extra, catalog, essentials_info["archives"]["amscls.tar.xz"]["revision"])
-                catalog["releases"] = [r for r in catalog["releases"] if r["id"]["package"] != "amscls"]
+            elif source == DOCUMENT_PINS:
+                extend_releases(extra, catalog, label="document", packages=DOCUMENTS,
+                                required=DOCUMENT_RUNTIME + DOCUMENT_DOCS + DOCUMENT_SOURCES,
+                                notices=DOCUMENT_NOTICES, existing="tools", suffix="-columns")
             for name, entry in extra["archives"].items():
                 if name in pins:
                     raise ValueError(f"Duplicate TeX Live archive {name}")
@@ -306,6 +336,8 @@ def inputs(catalog: bytes) -> dict[Path, tuple[Path, str]]:
         owner = release["id"]["package"]
         if owner in BIBLIOGRAPHY:
             source = "base" if owner == "bibtex" else owner
+        elif owner in DOCUMENT_PACKAGES:
+            source = owner
         elif owner == "ifthen":
             source = "base"
         else:
@@ -315,11 +347,18 @@ def inputs(catalog: bytes) -> dict[Path, tuple[Path, str]]:
             pattern = r"[a-z0-9][a-z0-9-]*\.(cls|sty|cfg|def|fd)"
         for item in release["files"]:
             name = item["path"]
-            allowed = name in BIBLIOGRAPHY[owner] if owner in BIBLIOGRAPHY else re.fullmatch(pattern, name)
+            if owner in BIBLIOGRAPHY:
+                allowed = name in BIBLIOGRAPHY[owner]
+            elif owner in DOCUMENT_PACKAGES:
+                allowed = name in DOCUMENTS[owner][0].split()
+            else:
+                allowed = re.fullmatch(pattern, name)
             if not allowed or name in names:
                 raise ValueError(f"Invalid or duplicate TeX input {name}")
             names.add(name)
             tree = "generic" if owner == "iftex" or owner in PUBLICATION_GENERIC else "latex"
+            if owner == "jsclasses":
+                tree = "platex"
             if name.endswith(".bst"):
                 path = Path("texmf/bibtex/bst") / source / name
             else:
@@ -350,6 +389,11 @@ def members(files: dict[Path, bytes]) -> dict[Path, str]:
         notices = json.loads(bibliography)["notices"]
         for path in BIBLIOGRAPHY_NOTICES:
             expected[ARCHIVE_FOLDER / path] = notices[path]
+    documents = files.get(ARCHIVE_FOLDER / DOCUMENT_PINS.name)
+    if documents is not None:
+        notices = json.loads(documents)["notices"]
+        for path in DOCUMENT_NOTICES:
+            expected[ARCHIVE_FOLDER / path] = notices[path]
     return expected
 
 
@@ -363,10 +407,11 @@ def checked_file(path: Path, digest: str, limit: int) -> bytes:
 
 
 def verify(directory: Path, *, texlive: bool = False, graphics: bool = False,
-           essentials: bool = False, publications: bool = False, bibliography: bool = False) -> bytes:
+           essentials: bool = False, publications: bool = False, bibliography: bool = False,
+           documents: bool = False) -> bytes:
     # Never trust a catalog supplied by the bundle being checked.
     meta, pins = plan(texlive=texlive, graphics=graphics,
-                       essentials=essentials, publications=publications, bibliography=bibliography)
+                       essentials=essentials, publications=publications, bibliography=bibliography, documents=documents)
     expected = {name: (sha256(data).hexdigest(), len(data)) for name, data in meta.items()}
     expected.update({path: (digest, 1 << 20) for path, digest in members(meta).items()})
     expected.update({ARCHIVE_FOLDER / name: spec for name, spec in pins.items()})
@@ -424,6 +469,8 @@ def from_texlive(directory: Path, files: dict[Path, bytes], pins: dict[str, tupl
         selected += PUBLICATION_RUNTIME + PUBLICATION_DOCS
     if ARCHIVE_FOLDER / BIBLIOGRAPHY_PINS.name in files:
         selected += BIBLIOGRAPHY_RUNTIME + BIBLIOGRAPHY_DOCS
+    if ARCHIVE_FOLDER / DOCUMENT_PINS.name in files:
+        selected += DOCUMENT_RUNTIME + DOCUMENT_DOCS
     for name in selected:
         prefix = ARCHIVE_FOLDER if name.endswith(".doc.tar.xz") else Path("texmf")
         with tarfile.open(fileobj=BytesIO(files[ARCHIVE_FOLDER / name]), mode="r:xz") as archive:
@@ -456,13 +503,14 @@ def from_texlive(directory: Path, files: dict[Path, bytes], pins: dict[str, tupl
 
 
 def build(directory: Path, *, archives: Path | None = None, graphics: bool = False,
-           essentials: bool = False, publications: bool = False, bibliography: bool = False) -> bytes:
+           essentials: bool = False, publications: bool = False, bibliography: bool = False,
+           documents: bool = False) -> bytes:
     if directory.exists() or directory.is_symlink():
         raise FileExistsError(f"Choose a new directory for the bundle. Already present at {directory}")
     if not directory.parent.is_dir():
         raise NotADirectoryError(f"Choose an existing parent folder for {directory}")
     files, pins = plan(texlive=archives is not None, graphics=graphics,
-                       essentials=essentials, publications=publications, bibliography=bibliography)
+                       essentials=essentials, publications=publications, bibliography=bibliography, documents=documents)
     if archives is not None:
         from_texlive(archives, files, pins)
     else:
@@ -489,7 +537,7 @@ def build(directory: Path, *, archives: Path | None = None, graphics: bool = Fal
     with (directory / "catalog.json").open("xb") as output:
         output.write(catalog)
     return verify(directory, texlive=archives is not None, graphics=graphics,
-                       essentials=essentials, publications=publications, bibliography=bibliography)
+                       essentials=essentials, publications=publications, bibliography=bibliography, documents=documents)
 
 
 def main() -> None:
@@ -508,17 +556,19 @@ def main() -> None:
                         help="Add AMS classes and color and graphics support (requires --with-essentials)")
     parser.add_argument("--with-bibliography", action="store_true",
                         help="Add standard BibTeX styles and natbib (requires --with-publications)")
+    parser.add_argument("--with-documents", action="store_true",
+                        help="Add Japanese classes, captions, listings, headers and multicol (requires --with-bibliography)")
     parser.add_argument("directory", type=Path, help="Bundle directory in an existing parent folder")
     args = parser.parse_args()
     try:
         if args.check or args.check_texlive:
             catalog = verify(args.directory, texlive=args.check_texlive, graphics=args.with_graphics,
                              essentials=args.with_essentials, publications=args.with_publications,
-                             bibliography=args.with_bibliography)
+                             bibliography=args.with_bibliography, documents=args.with_documents)
         else:
             catalog = build(args.directory, archives=args.from_texlive, graphics=args.with_graphics,
                              essentials=args.with_essentials, publications=args.with_publications,
-                             bibliography=args.with_bibliography)
+                             bibliography=args.with_bibliography, documents=args.with_documents)
     except KeyError as exc:
         parser.error(f"Unknown package or missing catalog or archive metadata for {exc}")
     except (OSError, ValueError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
