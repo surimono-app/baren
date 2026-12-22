@@ -2,6 +2,85 @@ import XCTest
 @testable import BarenCore
 
 final class DefinitionTableTests: XCTestCase {
+    func testTokensPreserveEverySourceCoordinateAndIndependentFlags() {
+        let coordinates = [Int.min, -1, 0, 1, 255, 256, 65_535, 65_536, 0x00ab_cdef,
+                           0x00ff_ffff, 0x0100_0000, Int.max]
+        for row in coordinates {
+            for col in coordinates {
+                let point = SourcePoint(file: "長い名前のフォルダ/αβ/本文.tex", line: row, column: col)
+                let original = TeXToken(symbol: .control("def"), point: point, protected: true,
+                                        spelling: .utf8ControlName, alignmentEnd: true, alignmentRead: .max)
+                XCTAssertEqual(original.point, point)
+                var copy = original.storedToken
+                XCTAssertEqual(copy.point, point)
+                XCTAssertTrue(copy.storedAfterNoexpand)
+                XCTAssertFalse(copy.protected)
+                XCTAssertTrue(copy.alignmentEnd)
+                XCTAssertEqual(copy.alignmentRead, .max)
+                copy.point.column = row
+                copy.point.line = col
+                copy.point.file = "a"
+                XCTAssertEqual(copy.point, SourcePoint(file: "a", line: col, column: row))
+                copy.point = SourcePoint(file: "", line: 1, column: 2)
+                XCTAssertEqual(copy.point, SourcePoint(file: "", line: 1, column: 2))
+                copy.point = point
+                for bits in 0..<8 {
+                    copy.protected = bits & 1 != 0
+                    copy.alignmentEnd = bits & 2 != 0
+                    copy.frozenRelax = bits & 4 != 0
+                    copy.symbol = bits & 1 != 0 ? .active("@") : .control("PreviousTotalPages")
+                    XCTAssertEqual(copy.protected, bits & 1 != 0)
+                    XCTAssertEqual(copy.alignmentEnd, bits & 2 != 0)
+                    XCTAssertEqual(copy.frozenRelax, bits & 4 != 0)
+                    XCTAssertTrue(copy.storedAfterNoexpand)
+                    XCTAssertEqual(copy.point, point)
+                    XCTAssertEqual(copy.alignmentRead, .max)
+                    XCTAssertEqual(copy.spelling, .utf8ControlName)
+                    for spelling in [TeXToken.Spelling.single, .utf8Scalar, .utf8ControlName] {
+                        copy.spelling = spelling
+                        XCTAssertEqual(copy.point, point)
+                        copy.point = point
+                        XCTAssertEqual(copy.spelling, spelling)
+                        XCTAssertEqual(copy.alignmentRead, .max)
+                        XCTAssertTrue(copy.storedAfterNoexpand)
+                    }
+                    XCTAssertEqual(copy.observesLastPage, bits & 1 == 0)
+                }
+                XCTAssertEqual(original.point, point)
+                XCTAssertTrue(original.protected)
+                XCTAssertFalse(original.storedAfterNoexpand)
+                XCTAssertFalse(original.frozenRelax)
+                XCTAssertTrue(original.alignmentEnd)
+            }
+        }
+    }
+
+    func testFrozenTokenDoesNotAcquireStoredNoexpandWhenFlagsChange() {
+        let source = SourcePoint(file: "main.tex", line: 4, column: 2)
+        let frozen = TeXToken(symbol: .control("relax"), point: source,
+                              protected: true, frozenRelax: true)
+        var copy = frozen.storedToken
+        XCTAssertTrue(copy.frozenRelax)
+        XCTAssertTrue(copy.protected)
+        XCTAssertFalse(copy.storedAfterNoexpand)
+        copy.alignmentEnd = true
+        copy.protected = false
+        copy.frozenRelax = false
+        XCTAssertFalse(copy.storedAfterNoexpand)
+        XCTAssertTrue(copy.alignmentEnd)
+        XCTAssertEqual(copy.point, source)
+        XCTAssertFalse(frozen.alignmentEnd)
+        XCTAssertTrue(frozen.frozenRelax)
+        XCTAssertTrue(frozen.protected)
+
+        copy.protected = true
+        let stored = copy.storedToken
+        XCTAssertFalse(stored.protected)
+        XCTAssertTrue(stored.storedAfterNoexpand)
+        XCTAssertTrue(stored.alignmentEnd)
+        XCTAssertFalse(copy.storedAfterNoexpand)
+    }
+
     private func numbers(_ definitions: TeXDefinitions) throws -> [TeXSymbol: Int] {
         var result = [TeXSymbol: Int]()
         for (key, value) in definitions.entries {
