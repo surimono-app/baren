@@ -87,6 +87,49 @@ final class BibTeXTests: XCTestCase {
         return try Baren.compileProject(entry: "main.tex", project: .host(inputs), maxPasses: 5, engineProfile: profile).output
     }
 
+    func testHostKnowsWhenBibTeXWasNeededEvenAfterAFailedPass() throws {
+        let unsupported = #"""
+        ENTRY {title} {} {}
+        FUNCTION {emit} {"\unsupportedFromBibliography" write$ newline$}
+        READ ITERATE {emit}
+        """#
+        func start(_ text: String, files: [String:String]) throws -> HostInputs {
+            let inputs = try HostInputs(entry: "main.tex", source: .bytes(Data(text.utf8)), decodedEntry: text,
+                                        dependencyLimit: 8, probeLimit: 64) { name, _ in
+                files[name].map { (Data($0.utf8), false) }
+            }
+            inputs.generatesMissingBibliography = true
+            return inputs
+        }
+        func compile(_ inputs: HostInputs) throws -> CompilationOutput {
+            let project = ProjectInputs.recording(.host(inputs), InputDependencies())
+            return try Baren.compileProject(entry: "main.tex", project: project, maxPasses: 5).output
+        }
+        let input = try start(manuscript, files: ["db.bib":database, "custom.bst":unsupported])
+        XCTAssertFalse(input.usedBibliographyTool)
+        XCTAssertThrowsError(try compile(input)) { XCTAssertTrue(String(describing: $0).contains("unsupportedFromBibliography"), "\($0)") }
+        XCTAssertTrue(input.usedBibliographyTool)
+        input.discardFailedProfile()
+        XCTAssertTrue(input.usedBibliographyTool)
+        let retry = try HostInputs(entry: "main.tex", source: .bytes(Data(manuscript.utf8)), decodedEntry: manuscript,
+                                   dependencyLimit: 8, probeLimit: 64, resuming: input.budgetForRetry()) { _, _ in nil }
+        XCTAssertTrue(retry.usedBibliographyTool)
+        XCTAssertFalse(retry.generatesMissingBibliography)
+
+        let missing = try start(manuscript, files: [:])
+        XCTAssertThrowsError(try compile(missing)) { XCTAssertTrue(String(describing: $0).contains("custom.bst"), "\($0)") }
+        XCTAssertTrue(missing.usedBibliographyTool)
+        let ready = try start(manuscript, files: ["main.bbl":#"\bibcite{one}{1}Provided"#])
+        XCTAssertEqual(try compile(ready).auxiliary.status, .stable)
+        XCTAssertFalse(ready.usedBibliographyTool)
+        let withoutDatabase = try start(#"\documentclass{baren}\begin{document}\InputIfFileExists{main.bbl}{}{}Body\end{document}"#, files: [:])
+        _ = try compile(withoutDatabase)
+        XCTAssertFalse(withoutDatabase.usedBibliographyTool)
+        let generated = try start(manuscript, files: ["db.bib":database, "custom.bst":labelStyle])
+        XCTAssertEqual(try compile(generated).auxiliary.status, .stable)
+        XCTAssertTrue(generated.usedBibliographyTool)
+    }
+
     func testHostGeneratesOnlyTheMissingJobBibliography() throws {
         var files = ["db.bib":database, "custom.bst":labelStyle]
         var reads: [String] = []
@@ -210,11 +253,13 @@ final class BibTeXTests: XCTestCase {
         let inputs = try HostInputs(entry: "main.tex", source: .bytes(Data([0xED])), decodedEntry: "í",
                                     dependencyLimit: 2, probeLimit: 2) { _, _ in nil }
         inputs.generatesMissingBibliography = true
+        ProjectInputs.host(inputs).recordBibliographyTool()
         _ = try inputs.read("main.tex", projectOnly: false)
         var error = EngineDiagnostic(point: .init(file: "main.tex", line: 1, column: 1), reason: "raw")
         error.requirement = .unassignedInputByte
         let decoded = try XCTUnwrap(inputs.decodingEntry(after: error))
         XCTAssertTrue(decoded.generatesMissingBibliography)
+        XCTAssertTrue(decoded.usedBibliographyTool)
     }
 
     func testHostRechecksAPreambleReadWhenTheGeneratedFileAppears() throws {

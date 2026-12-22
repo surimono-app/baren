@@ -35,6 +35,9 @@ final class HostInputs {
     // The host may request a missing .bbl without replacing a supplied one.
     // This is separate from an explicit request to regenerate a bibliography.
     var generatesMissingBibliography = false
+    // This observation belongs to the invocation, including failed profiles.
+    // False means no step has run yet, not that the document needs none.
+    fileprivate(set) var usedBibliographyTool = false
     // After a byte assignment or an independent read of the raw entry,
     // even a failed compilation must not be retried by a text-only host.
     // Consuming a valid decoding candidate alone is not such a restriction.
@@ -126,6 +129,7 @@ final class HostInputs {
         fileprivate let bytes: ProjectInputs.ByteBudget
         fileprivate let files: [String: Identity]
         fileprivate let probes: Set<String>
+        fileprivate let usedBibliographyTool: Bool
     }
 
     /// Capture only when a retry is needed. A successful single attempt
@@ -141,7 +145,8 @@ final class HostInputs {
         }
         return RetryBudget(entry: entryPath, entrySize: entrySize,
                            dependencyLimit: dependencyLimit, probeLimit: probeLimit,
-                           bytes: budget, files: previous, probes: probed.union(prior?.probes ?? []))
+                           bytes: budget, files: previous, probes: probed.union(prior?.probes ?? []),
+                           usedBibliographyTool: usedBibliographyTool)
     }
 
     static func fileLimitError(_ query: String) -> BarenError {
@@ -191,6 +196,7 @@ final class HostInputs {
                   prior.files[path] == RetryBudget.Identity(root) else {
                 throw BarenError("Main input changed during retry: " + path)
             }
+            usedBibliographyTool = prior.usedBibliographyTool
             dependencyCount = prior.files.count - 1
             probeCount = prior.probes.count
             guard dependencyCount <= self.dependencyLimit, probeCount <= self.probeLimit else {
@@ -228,6 +234,7 @@ final class HostInputs {
         next.streams = streams
         next.validatesInferredJapaneseEngine = validatesInferredJapaneseEngine
         next.generatesMissingBibliography = generatesMissingBibliography
+        next.usedBibliographyTool = usedBibliographyTool
         for (name, input) in files where name != entryPath { next.files[name] = input }
         return next
     }
@@ -367,6 +374,10 @@ extension ProjectInputs {
 
     func recordInputStream(_ operation: HostInputs.StreamOperation, from file: String) {
         hostInputs?.recordStream(operation, from: file)
+    }
+
+    func recordBibliographyTool() {
+        hostInputs?.usedBibliographyTool = true
     }
 
     var generatesMissingBibliography: Bool { hostInputs?.generatesMissingBibliography == true }
