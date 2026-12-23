@@ -319,6 +319,32 @@ final class BibTeXTests: XCTestCase {
         }) { XCTAssertTrue(String(describing: $0).contains("limit"), "\($0)") }
     }
 
+    // Both spellings reach the message as the same path. An earlier existence
+    // check for the other spelling must not change the reported request.
+    func testMissingBibliographyFilesReportTheirOwnLookupScope() throws {
+        for (name, file) in [("custom", "custom.bst"), ("db", "db.bib")] {
+            for (required, probed) in [(name, "./" + file), ("./" + name, file)] {
+                let source = manuscript.replacingOccurrences(of: "{\(name)}", with: "{\(required)}")
+                    .replacingOccurrences(of: #"\begin{document}"#, with: #"\IfFileExists{\#(probed)}{}{}\begin{document}"#)
+                let files = ["custom.bst":labelStyle, "db.bib":database].filter { $0.key != file }
+                var probes: Set<String> = []
+                XCTAssertThrowsError(try hosted(source) { name, local in
+                    probes.insert(local ? "./" + name : name)
+                    return files[name].map { (Data($0.utf8), false) }
+                }) {
+                    let missing = ($0 as? BarenError)?.missingInput
+                    XCTAssertEqual(missing?.path, file, String(describing:$0))
+                    XCTAssertEqual(missing?.projectOnly, required.hasPrefix("./"), required)
+                }
+                XCTAssertTrue(probes.isSuperset(of: [file, "./" + file]), "\(probes)")
+            }
+        }
+        XCTAssertThrowsError(try hosted(manuscript) { name, _ in
+            if name == "custom.bst" { throw BarenError("Denied") }
+            return nil
+        }) { XCTAssertNil(($0 as? BarenError)?.missingInput) }
+    }
+
     func testHostBibliographyKeepsProjectOnlyRequestsOnEveryPass() throws {
         let source = manuscript.replacingOccurrences(of: "{custom}", with: "{./custom}")
             .replacingOccurrences(of: "{db}", with: "{./db}")

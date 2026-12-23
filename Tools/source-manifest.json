@@ -1222,8 +1222,8 @@
     },
     {
       "path": "Sources/BarenCore/BibTeX.swift",
-      "bytes": 20940,
-      "sha256": "8ce253b3fb37cc43a7bca46f936bcdc94f30d13235aba65175d2ae15f420f7c6",
+      "bytes": 21350,
+      "sha256": "20a003d921693efc933061a19e58becb277ac231433adccbf6bbc0843d148e82",
       "mode": "100644"
     },
     {
@@ -1414,8 +1414,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 53460,
-      "sha256": "584ad36920f4afb11fd94e0d0f803fb03401b12da4a1f462c6ab7bfe3b3bf026",
+      "bytes": 53573,
+      "sha256": "db64526bc5dac89dd9005c86843b32c8f508deb37da3764955b014926d1d39c6",
       "mode": "100644"
     },
     {
@@ -6238,8 +6238,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BibTeXTests.swift",
-      "bytes": 26031,
-      "sha256": "29b1bbd0947c8adf9d27569cde1d3ea7f90d917f75a264758a25dff4bc7a4d13",
+      "bytes": 27606,
+      "sha256": "23fb3102ae38790612ccccd094bb6f6d9aaf69d7aaca47ad3407b24e221450e3",
       "mode": "100644"
     },
     {

@@ -23,6 +23,14 @@ public enum BarenBibTeX {
         func read(_ name: String, path: String) throws -> String? {
             try input(name.hasPrefix("./") ? "./" + path : path)
         }
+        // Keep the failed lookup itself. The message has a normalized path,
+        // which cannot tell a project-only request from an ordinary one.
+        func required(_ name: String, path: String, as role: String) throws -> String {
+            if let contents = try read(name, path: path) { return contents }
+            var error = BarenError("Cannot read bibliography \(role): " + path)
+            error.missingInput = MissingTeXInput(path: path, projectOnly: name.hasPrefix("./"))
+            throw error
+        }
         func readAux(_ source: String, depth: Int) throws {
             total += source.utf8.count
             guard total <= ProjectInputs.jobLimit, depth <= 16 else { throw BarenError("BibTeX auxiliary input exceeds the job limit") }
@@ -56,7 +64,7 @@ public enum BarenBibTeX {
         if data.isEmpty { return nil }
         guard let style, !style.isEmpty else { throw BarenError("Missing BibTeX style") }
         let file = try ProjectInputs.relativePath(style + ".bst")
-        guard let source = try read(style, path: file) else { throw BarenError("Cannot read bibliography style: " + file) }
+        let source = try required(style, path: file, as: "style")
         var parser = try BibStyleParser(source: source, filename: file)
         guard citations.count <= 32_768, data.count <= 256 else { throw BarenError("BibTeX citation or file count limit exceeded") }
         let commands = try parser.parse()
@@ -69,7 +77,7 @@ public enum BarenBibTeX {
                 var database = BibDatabase(macros: machine.macros)
                 for name in data {
                     let path = try ProjectInputs.relativePath(name + ".bib")
-                    guard let contents = try read(name, path: path) else { throw BarenError("Cannot read bibliography database: " + path) }
+                    let contents = try required(name, path: path, as: "database")
                     total += contents.utf8.count
                     guard total <= ProjectInputs.jobLimit else { throw BarenError("BibTeX inputs exceed the job limit") }
                     try database.read(contents, filename: path)
