@@ -74,6 +74,8 @@ public final class TeXPackageResolver {
     // treat as the same file. They cannot claim a package, but a package with
     // project members must not be completed around an edited one.
     private var variantEditions = [String: Set<Catalog.ID>]()
+    // The editions each claiming project file is an unmodified copy of.
+    private var claims = [String: [String: Set<Catalog.ID>]]()
     private lazy var namesByLowercase = catalog.namesByLowercase()
     // If a name belongs to two packages, resolving it from one prevents
     // an unrelated preference from silently filling a gap in the other.
@@ -363,6 +365,7 @@ public final class TeXPackageResolver {
                     try catalog.lookup($0).candidates.contains { $0.id == id && $0.fileSHA256 == hash }
                 }
             })
+            claims[owner, default: [:]][path] = matching
             if editions.contains(where: { members[$0]?.contains(name) == true }) {
                 if let member = claimedElsewhere[owner] { throw Failure.sourceConflict(member, owner) }
                 localEditions[owner] = localEditions[owner]?.intersection(matching) ?? matching
@@ -373,6 +376,16 @@ public final class TeXPackageResolver {
                 throw Failure.sourceConflict(path, owner)
             }
         }
+    }
+
+    /// Project files that keep a package from being completed, for a host
+    /// explaining a source conflict. The error itself names only the file that
+    /// stopped the job. Unmodified copies of the chosen edition are left out.
+    func conflictingProjectFiles(of package: String) -> [String] {
+        guard localEditions[package] != nil else { return [] }
+        let edition = selected[package]?.id ?? preferred[package]
+        return (claims[package] ?? [:]).filter { _, copies in edition.map { !copies.contains($0) } ?? true }
+            .keys.sorted()
     }
 
     /// The editions that can complete a package with project members. Nil when

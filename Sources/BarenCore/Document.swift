@@ -252,6 +252,8 @@ public struct PageDocument: Codable, Sendable {
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
     var requirement: TypesettingRequirement?
+    /// The exact lookup that failed when BibTeX required an absent file.
+    var missingInput: MissingTeXInput?
     public let description: String
     public init(_ message: String) { self.description = message }
 }

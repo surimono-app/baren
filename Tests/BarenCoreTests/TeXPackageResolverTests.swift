@@ -313,6 +313,33 @@ final class TeXPackageResolverTests: XCTestCase {
         }
     }
 
+    // The stopping file can be a distribution file or an unmodified copy.
+    // The host needs the edited files, at the paths the document used.
+    func testConflictNamesTheEditedProjectFiles() throws {
+        let one = release(files: ["article.cls", "size10.clo", "size11.clo", "size12.clo"])
+        let catalog = try Catalog(releases: [one])
+        for preferred in [[], [one.id]] {
+            let resolver = try Resolver(catalog: catalog, preferred: preferred, project: {
+                switch $0 {
+                case "article.cls": self.bytes(one.id, "article.cls")
+                case "custom/SIZE10.CLO", "size12.clo": Data("edited".utf8)
+                default: nil
+                }
+            }, distribution: bytes)
+            XCTAssertEqual(resolver.conflictingProjectFiles(of: "classes"), [])
+            _ = try resolver.read("custom/SIZE10.CLO")
+            // A name that differs only in case does not claim the package alone.
+            XCTAssertEqual(resolver.conflictingProjectFiles(of: "classes"), [])
+            _ = try resolver.read("article.cls")
+            _ = try resolver.read("size12.clo")
+            checkFailure(.sourceConflict("size11.clo", "classes"), try resolver.read("size11.clo"))
+            let edited = ["custom/SIZE10.CLO", "size12.clo"]
+            XCTAssertEqual(resolver.conflictingProjectFiles(of: "classes"),
+                           preferred.isEmpty ? ["article.cls"] + edited : edited)
+            XCTAssertEqual(resolver.conflictingProjectFiles(of: "other"), [])
+        }
+    }
+
     // A host on a case-insensitive disk returns the same file for either name.
     func testEditedFileOpenedUnderAnotherLetterCaseIsNotCompleted() throws {
         let one = release(files: ["article.cls", "size10.clo", "size11.clo"])
