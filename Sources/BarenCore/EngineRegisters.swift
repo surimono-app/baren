@@ -39,6 +39,7 @@ extension EngineJob {
             throw fail("Box access during a paired insertion placement test is unsupported")
         }
         let index = try countIndex(deferBranchAt: depth)
+        try noteHeldColumnAccess(index)
         if !inspecting, index == observedOutputBox?.register {
             throw fail("Copying, moving or replacing a pending output box is unsupported")
         }

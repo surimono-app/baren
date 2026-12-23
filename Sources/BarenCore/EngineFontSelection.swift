@@ -384,7 +384,22 @@ extension EngineJob {
 
     func requestFont(spread: [TeXToken], size: [TeXToken], baseline: [TeXToken]) throws {
         let sizeSP = try sizeDimension(size)
+        // \set@fontsize scans the size into this scratch register and sets
+        // \f@size before it reads the other arguments. The column balancing
+        // of cuted reads the value left in the register.
+        switch getMeaning(controlToken("@tempdimb")) {
+        case .dimensionRegister(let index)?: try setDimension(.numbered(index), sizeSP, global: false)
+        case .alias(let original)?:
+            if let name = original.name, state.dimensions[name] != nil {
+                try setDimension(.named(name), sizeSP, global: false)
+            }
+        default: break
+        }
+        var sizeText = String(printScaled(sizeSP).dropLast(2))
+        if sizeText.hasSuffix(".0") { sizeText.removeLast(2) }
+        setTokenMacro("f@size", symbolList(sizeText,point))
         let baselineSP = try sizeDimension(baseline)
+        setTokenMacro("f@baselineskip", symbolList(printScaled(baselineSP),point))
         let spreadTokens = try expandList(spread)
         let spreadText = try textValue(spreadTokens)
         // An empty \baselinestretch is the unscaled NFSS convention.
@@ -393,10 +408,6 @@ extension EngineJob {
             let location = sizeSP <= 0 ? size.first?.point : spread.first?.point
             throw EngineDiagnostic(point: location ?? point, reason: "Unsupported NFSS font size, baseline or line spread")
         }
-        var sizeText = String(printScaled(sizeSP).dropLast(2))
-        if sizeText.hasSuffix(".0") { sizeText.removeLast(2) }
-        setTokenMacro("f@size", symbolList(sizeText,point))
-        setTokenMacro("f@baselineskip", symbolList(printScaled(baselineSP),point))
         setTokenMacro("f@linespread", spreadTokens)
         setTokenMacro("baselinestretch", spreadTokens)
         state.font.sizeSP = sizeSP

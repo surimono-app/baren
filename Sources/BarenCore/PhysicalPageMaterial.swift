@@ -32,6 +32,27 @@ struct PageOutputMaterial {
     var marks: [ColumnMark]
     var outputMarks: TeXMarkSnapshot
     var balancedDimensions: StandardOutputDimensions?
+
+    // LaTeX's @outputdblcol temporarily restores the first column's top
+    // and first class-zero marks for @outputpage. An empty splitfirstmark
+    // suppresses this, even if a later mark in that column has text.
+    var headMarks: PageHeadMarks? {
+        for item in marks {
+            guard case .tex(let mark) = item, mark.number == 0 else { continue }
+            return mark.tokens.isEmpty ? nil : PageHeadMarks(top: outputMarks.top[0], first: mark.tokens)
+        }
+        return nil
+    }
+}
+
+struct PageHeadMarks {
+    let top: [TeXToken]?
+    let first: [TeXToken]
+
+    func restore(in snapshot: inout TeXMarkSnapshot) {
+        snapshot.top[0] = top
+        snapshot.first[0] = first
+    }
 }
 
 /// The left column and the mark snapshot from its own output group must
@@ -42,25 +63,11 @@ struct HeldPageColumn {
     let hasFloatingMaterial: Bool
     var flushSource: FlushColumnSource?
 
-    // LaTeX's @outputdblcol temporarily restores the first column's top
-    // and first class-zero marks for @outputpage. An empty splitfirstmark
-    // suppresses this, even if a later mark in that column has text.
-    private func restoreHeadMarks(in snapshot: inout TeXMarkSnapshot) {
-        for item in material.marks {
-            guard case .tex(let mark) = item, mark.number == 0 else { continue }
-            if !mark.tokens.isEmpty {
-                snapshot.top[0] = material.outputMarks.top[0]
-                snapshot.first[0] = mark.tokens
-            }
-            return
-        }
-    }
-
     /// Use the second column's snapshot as the base. Only the copy used
     /// for shipout changes, never the live marks in the page builder.
     mutating func complete(with second: inout BarenPage, output: inout PageOutputMaterial,
                            frame: TwoColumnPageFrame, top: FullWidthPageTop?, includeRule: Bool = true) {
-        restoreHeadMarks(in: &output.outputMarks)
+        material.headMarks?.restore(in: &output.outputMarks)
         if includeRule {
             frame.insertRule(in: &page, x: frame.ruleX, height: frame.columnHeight)
         }

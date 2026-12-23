@@ -45,6 +45,10 @@ enum StripColumnOutput {
     static let stripEnd = Result { try EngineJob.standardOutputFontSymbols(finish) }
     static let stripOutput = Result { try EngineJob.standardOutputFontSymbols(output) }
     static let actions = Result { try EngineJob.standardOutputFontSymbols(special) }
+    // \@outputdblcol starts the next page with the rest of a split strip.
+    static let remainder = Result { try EngineJob.standardOutputFontSymbols(
+        #"\begingroup\global\setbox\@viper\vbox{\vskip-\stripsep\unvbox\@viper}\@viperoutput\endgroup"#
+            + #"\global\@colroom\@colht\global\vsize\@colroom"#) }
     static let clearFlag = Result { try EngineJob.standardOutputFontSymbols(reset) }
 
     static func matches(_ tokens: [TeXToken]) -> Bool {
@@ -75,7 +79,8 @@ extension EngineJob {
               try hasStripPair() || (!transferring && runsFlushPair && savedFlushPairMatches()),
               try standardOutputMacroSymbols(getMeaning(controlToken("@specialoutput"))) == StripColumnOutput.actions.get(),
               try standardOutputMacroSymbols(getMeaning(controlToken("@lastviperfalse"))) == StripColumnOutput.clearFlag.get(),
-              case .alias(.control("iffalse"))? = getMeaning(controlToken("if@lastviper")),
+              case .alias(.control(let last))? = getMeaning(controlToken("if@lastviper")),
+              last == (stripKeepsEmptyColumn ? "iftrue" : "iffalse"),
               case .mathCharacterConstant(10_005)? = getMeaning(controlToken("@Mv")),
               case .characterConstant(let held)? = getMeaning(controlToken("hold@viper")),
               case .characterConstant(let next)? = getMeaning(controlToken("@viper")),

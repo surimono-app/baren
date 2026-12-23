@@ -27,6 +27,21 @@ final class FontSelectionTests: XCTestCase {
         XCTAssertEqual(body.map(\.sizeSP), [12*65536,9*65536,11*65536])
     }
 
+    // \set@fontsize assigns its size to \@tempdimb before it scans the
+    // baseline. The expected lines come from LaTeX 2024-11-01 PL2.
+    func testSizeReachesTheScratchRegisterBeforeTheBaseline() throws {
+        let result = try evaluate(#"""
+        \makeatletter\@tempdimb=77pt \fontsize{10}{\@tempdimb}\typeout{B=\f@baselineskip,D=\the\@tempdimb}
+        {\fontsize{13}{15}\selectfont\typeout{F=\the\@tempdimb}}\typeout{R=\the\@tempdimb}
+        \@tempdimb=77pt \let\savedB\@tempdimb\let\@tempdimb\@tempdima
+        \fontsize{10}{12}\typeout{OLD=\the\savedB,A=\the\@tempdima}
+        \fontsize{12}{\ifdim\@tempdimb=\f@size pt 14pt\else 20pt\fi}\typeout{B=\f@baselineskip}
+        \let\@tempdimb\parindent\fontsize{9}{11}\typeout{P=\the\parindent}
+        """#)
+        XCTAssertEqual(result.messages, ["B=10.0pt,D=10.0pt", "F=13.0pt", "R=10.0pt", "OLD=77.0pt,A=10.0pt",
+                                         "B=14.0pt", "P=9.0pt"])
+    }
+
     func testBeginDocumentSelectsTheActiveClassNormalFont() throws {
         let files = ["main.tex": #"\documentclass{custom}\begin{document}A\end{document}"#,
                      "custom.cls": #"\def\normalsize{\fontsize{16}{21}\selectfont}\AtBeginDocument{\typeout{BASE=\the\baselineskip}}"#]

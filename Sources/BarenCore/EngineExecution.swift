@@ -853,8 +853,9 @@ extension EngineJob {
         case "mag": try scanOptionalEquals(); try setMagnification(Int64(integer()), global: global)
         case "penalty":
             let penalty = Int64(try integer())
-            if (penalty == -10_004 || penalty == -10_005), environmentStack.last?.name == "strip", usesStripOutput {
-                try transferStripColumn(placeholder: penalty == -10_005, at: t.point)
+            if (penalty == -10_004 || penalty == -10_005), environmentStack.last?.name == "strip", usesStripOutput,
+               try !stripPenaltyRunsNoOutput(penalty) {
+                try transferStripColumn(at: penalty, point: t.point)
             } else if try !buildExplicitOutput(at: t.point, adding: .penalty(penalty)) {
                 emit(.penalty(penalty, t.point))
             }

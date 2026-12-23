@@ -7,6 +7,8 @@ struct FlushColumnSettings: Sendable {
     let splitMaxDepth, strutDepth: Int64
 }
 
+/// The natural nodes of a held column. The final balancing of flushend and
+/// a strip that begins in the second column both take the pair apart again.
 struct FlushColumnSource {
     var boxes: [PageBox]
     let nodes: [NativeColumnNode]
@@ -14,10 +16,10 @@ struct FlushColumnSource {
     var discarded: Int64
     let awaitsFirstBox: Bool
     let ragged, full: Bool
-    let height: Int64
+    let height, maximumDepth: Int64
 
     init?(boxes: [PageBox], nodes: [NativeColumnNode], point: PageBreakPoint,
-          ragged: Bool, height: Int64, packing: ColumnPacking) {
+          ragged: Bool, height: Int64, maximumDepth: Int64, packing: ColumnPacking) {
         let cut = point.cut
         guard cut.boxes > 0, cut.boxes <= boxes.count, cut.nativeNodes <= nodes.count else { return nil }
         self.boxes = Array(boxes.prefix(cut.boxes))
@@ -32,6 +34,7 @@ struct FlushColumnSource {
         self.point = point
         self.ragged = ragged
         self.height = height
+        self.maximumDepth = maximumDepth
         // Marks and writes survive in the next column but do not end
         // page-top pruning. Only the width of discarded spacing is used.
         var width: Int64 = 0
