@@ -393,6 +393,31 @@ final class FootnoteTests: XCTestCase {
         }
     }
 
+    func testRulelessFootnoteResetKeepsImplicitPaintOrder() throws {
+        let driver = #"""
+        \makeatletter
+        \def\default@color{gray 0}
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \makeatother
+        \def\footnoterule{}
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi] {
+            let body = #"B\note{X}"#
+            let plain = try compileInsertions(driver + body, engineProfile: profile).document.pages
+            XCTAssertEqual(plain.flatMap(\.runs).map(\.text), ["B", "X"])
+            XCTAssertNil(try XCTUnwrap(plain.first).paintOrder)
+            let carried = #"\special{color push rgb 0 0 1}A\newpage "# + body + #"\newpage C\special{color pop}"#
+            let pages = try compileInsertions(driver + carried, engineProfile: profile).document.pages
+            XCTAssertEqual(pages.count, 3)
+            XCTAssertEqual(pages.flatMap(\.runs).map(\.fillRGB), [255, 255, 0, 255])
+            XCTAssertNil(try XCTUnwrap(pages.dropFirst().first).paintOrder)
+            XCTAssertNotNil(pages.first?.paintOrder)
+            XCTAssertNotNil(pages.last?.paintOrder)
+        }
+    }
+
     func testModifiedFootnoteColorCannotLookLikeAnAbsentDriver() throws {
         let driver = #"""
         \makeatletter

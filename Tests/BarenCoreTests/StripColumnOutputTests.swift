@@ -190,6 +190,27 @@ final class StripColumnOutputTests: XCTestCase {
         XCTAssertTrue(doc.messages.contains("HERE=1"))
     }
 
+    func testInvisibleDividerDoesNotPublishTheOrderOfDeferredWrites() throws {
+        let driver = #"""
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \def\default@color{gray 0}\let\current@color\default@color
+        """#
+        let body = #"\noindent A\write16{LEFT=\thepage}\newpage\noindent B"#
+        for profile in [BarenEngineProfile.standard, .dvi] {
+            let doc = try compile(driver + body, engine: profile)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.runs.map(\.text), ["A", "B"])
+            XCTAssertTrue(page.rules.isEmpty)
+            XCTAssertNil(page.paintOrder)
+            XCTAssertEqual(doc.messages.filter { $0 == "LEFT=1" }.count, 1)
+            let explicit = try compile(driver + body + #"\special{color push gray 0}C\special{color pop}"#, engine: profile)
+            XCTAssertNotNil(explicit.pages.first?.paintOrder)
+            XCTAssertEqual(explicit.pages.first?.runs.last?.fillRGB, 0)
+        }
+    }
+
     func testStandardProfileValidatesScopedDVIInkAtColumnBreaks() throws {
         let driver = #"""
         \protected\def\normalcolor{\let\current@color\default@color\set@color}

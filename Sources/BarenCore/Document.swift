@@ -157,7 +157,8 @@ public struct BarenPage: Codable, Sendable {
     var pdfLinkMargin: Int64 = 0
     // Anchors need a chronological order while page cuts and enclosing boxes
     // can still move them. This records why tracking began, not page contents.
-    // An order needed only for anchors is omitted from the final public IR.
+    // Orders needed only for anchors or implicit black resets are omitted
+    // from the public IR after both positions and inherited ink resolve.
     var anchorOnlyPaintOrder = false
     // Resolved after shipout and media selection, before publishing Page IR.
     var pendingHatches: [Int: HatchReference] = [:]
