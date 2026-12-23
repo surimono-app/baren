@@ -974,7 +974,10 @@
     // Validate the whole drawing before starting asynchronous decodes.
     if (imageLoads.length) Promise.all(imageLoads.map(async href => {
       const bitmap = new Image();
-      bitmap.src = href;
+      // Decode the same bytes under a URL of their own. WebKit keeps the fragment of a data URL in
+      // its cache key. Printing with the bitmap decoded here can add a soft mask to the PDF even
+      // when every pixel of an RGBA PNG is opaque.
+      bitmap.src = href + "#check";
       await bitmap.decode();
     })).then(() => {
       if (drawing === activePaper) document.documentElement.dataset.barenStatus = "ready";

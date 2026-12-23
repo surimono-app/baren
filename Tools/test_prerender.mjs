@@ -174,7 +174,7 @@ test('fit-to-width hosts get a printable sheet without an extra fragment', async
 test('host printing follows only the current PNG decode and retries clear the error', async () => {
   const pending = [];
   class Image {
-    decode() { return new Promise((resolve,reject) => pending.push({resolve,reject})); }
+    decode() { return new Promise((resolve,reject) => pending.push({resolve,reject,src:this.src})); }
   }
   const element = () => ({
     children:[], dataset:{}, style:{}, setAttribute(){},
@@ -201,6 +201,8 @@ test('host printing follows only the current PNG decode and retries clear the er
   draw();
   assert.equal(status(), 'loading');
   assert.throws(prepare, /not ready/);
+  // The same bytes under another URL: WebKit must not print the bitmap decoded for this check.
+  assert.equal(pending[0].src, 'data:image/png;base64,' + png + '#check');
   draw();
   pending[0].reject(new Error('stale'));
   await flush();
@@ -232,7 +234,8 @@ test('PNG definitions are shared across placements and sheets with distinct clip
   assert.equal((painted.match(/<image /g) || []).length,1);
   assert.equal((painted.match(/<use /g) || []).length,4);
   assert.equal((painted.match(/clip-path="url\(#baren-png-/g) || []).length,2);
-  assert.match(painted, /href="data:image\/png;base64,iVBOR/);
+  // The drawn URL has no fragment, so it stays apart from the one decoded as a check.
+  assert.ok(painted.includes('href="data:image/png;base64,' + rasterImages.png1.png + '"'));
   assert.match(painted, /<use href="#baren-png-2"/);
   assert.match(painted, /transform="matrix\(10 -1 1 10 11 10\)"/);
   assert.match(painted, /<rect x="0.125" y="0.25" width="0.75" height="0.5"/);
