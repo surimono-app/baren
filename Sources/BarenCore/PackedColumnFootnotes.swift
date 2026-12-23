@@ -49,7 +49,10 @@ struct PackedColumnFootnotes {
         // LaTeX ends the color group only after unboxing the insertion.
         // A rule-free separator still resets the ink for every note.
         if let color = separator.ruleColor {
-            page.trackPaintOrder()
+            // The scope must survive until shipout, including on a page
+            // that inherits its ink. As with anchor carriers, it need not
+            // publish an order on an otherwise implicit page.
+            page.trackPaintOrder(forAnchorsOnly: color == .push(0))
             page.paintOrder?.append(color.columnPaintStep)
         }
         page.appendContents(of: separator.page, x: x, y: top)
@@ -60,6 +63,6 @@ struct PackedColumnFootnotes {
             page.appendContents(of: note.page, x: x, y: y)
             y += note.depth
         }
-        if separator.ruleColor != nil { page.appendColor(.pop) }
+        if separator.ruleColor != nil { page.paintOrder?.append(DVIColorSpecial.pop.paintStep) }
     }
 }

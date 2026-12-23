@@ -94,16 +94,24 @@ extension BarenPage {
             guard step.kind == "rule" else { return step }
             return ruleIndices[step.index].map { PaintStep(kind: "rule", index: $0) }
         }
-        // Anchor carriers must not inhibit the existing removal of an order
-        // needed only by deferred I/O. Other rules and color operations still
-        // keep their explicit order.
-        if rules.allSatisfy({ $0.rotationAnchorID != nil }), paths == nil,
-           paintOrder?.filter({ $0.kind != "rule" }) == runs.indices.map({ PaintStep(kind: "run", index: $0) }) {
-            // A vertical destination may have a different glue prefix from
-            // the preceding line. Keep its carrier until PageRotation syncs
-            // the coordinates, then drop the temporary order as usual.
-            if rules.isEmpty { paintOrder = nil }
-            anchorOnlyPaintOrder = !rules.isEmpty
+        // A zero-width divider or a ruleless note can leave a kernel
+        // black reset beside the write. Preserve the actual steps until
+        // shipout resolves inherited ink, just as anchors need placement.
+        guard paths == nil, rules.allSatisfy({ $0.rotationAnchorID != nil }),
+              let order = paintOrder else { return positions }
+        var nextRun = 0, resetDepth = 0
+        for step in order {
+            switch step.kind {
+            case "rule": continue
+            case "run" where step.index == nextRun: nextRun += 1
+            case "columnBlackPush": resetDepth += 1
+            case "colorPop" where resetDepth > 0: resetDepth -= 1
+            default: return positions // Explicit colors or reordered runs.
+            }
+        }
+        if nextRun == runs.count, resetDepth == 0 {
+            if rules.isEmpty && order.count == runs.count { paintOrder = nil }
+            anchorOnlyPaintOrder = paintOrder != nil
         }
         return positions
     }
