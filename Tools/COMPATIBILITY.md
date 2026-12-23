@@ -17,6 +17,53 @@ when reporting results from an unreleased build.
 The three version numbers are independent. A release that changes the package
 version can continue to write page format 1 and accept request protocol 1.
 
+## What 1.x is intended to keep
+
+This scope takes effect with the 1.0.0 release. Until then a development
+build can still change it.
+
+| Boundary | Kept within 1.x |
+| --- | --- |
+| Swift | Public declarations of `BarenCore` and `BarenParagraph`, including function references, parameter labels and stored raw values. |
+| Defaults | `maxPasses` 5, `BarenFontProfile.bundled`, `BarenEngineProfile.standard`, `BarenBitmapOrigin.metafont`, no Reader layout, no generated bibliography or index, no time limit. |
+| CLI | Command and option names, result on stdout, problems on stderr, exit status 0 or 1. An optional helper can return its own error status. |
+| Build directory | `index.html`, `pages.json`, `current/auxiliary.json`, and `document.pdf` or `current/document.dvi` when requested. `current` selects one complete build. |
+| Page JSON | Version 1 in `sp`. Existing fields keep their names, types and meaning. New optional fields can appear. |
+| Project JSON | A file with only `entry`, `files` and `origins` stays readable. With every setting omitted, the defaults above apply. `latexEngine` selects its own profile when `engineProfile` is omitted, and `indexStyle` turns on index generation. |
+| Diagnostics | `EngineDiagnostic` with `point`, `reason` and `inputStack`, and the separate `missingInput` value. `--diagnostic-json` writes `ok`, `error` and an optional `missingInput`. |
+| WASI | Request protocol 1, its [operations and payloads](../Web/README.md#wasi-request-compatibility), and rejection of an unknown operation or version. |
+| Host printing | `dataset.barenStatus`, `BarenRenderer.prepareForHostPrint`, `BarenRenderer.restoreDocumentPaper` and the `baren-host-print` event. |
+
+The following are outside this scope.
+
+- Declarations with `package` access, testable imports and the source layout.
+  Baren declares no SPI. An SPI added by a host to its own copy belongs to
+  that host.
+- Diagnostic wording, `bench` figures, progress messages, and the markup
+  and styles inside the generated HTML.
+- Files whose names start with a dot in a build directory.
+- Identical line breaks for a document affected by a correction. The change
+  is recorded in the [changelog](CHANGELOG.md).
+- XeLaTeX and LuaLaTeX documents, vertical Japanese text and other features
+  listed as unsupported.
+
+[PublicInterfaceTests.swift](../Tests/BarenCoreTests/PublicInterfaceTests.swift)
+checks the main Swift entry points, defaults and JSON fields without internal
+access. It does not list every public declaration, and it belongs to the same
+package, so it cannot notice a declaration reduced to `package` access.
+Compare the symbol graphs before a release for that.
+[test_command_interface.py](test_command_interface.py) checks the CLI and a
+native build of the WASI command. [test_wasi.cjs](../Web/test_wasi.cjs) checks
+an actual module when one is supplied, and [test_prerender.mjs](test_prerender.mjs)
+covers host printing. To run the command checks, use
+
+```sh
+swift build --build-system native -c release --product baren
+swift build --build-system native -c release --product baren-wasm
+BAREN_NATIVE_CLI=.build/release/baren BAREN_NATIVE_WASM=.build/release/baren-wasm \
+  python3 -m unittest discover -s Tools -p test_command_interface.py
+```
+
 ## Swift clients
 
 Start with the [SwiftPM example](../Examples/sdk-client/README.md).
@@ -83,6 +130,24 @@ document, use the following steps.
    Write the result to a new location.
 3. Compare page breaks, glyphs, rules, links, warnings and auxiliary files.
    Keep using the known reader if any difference remains unexplained.
+
+## Changing versions
+
+Pin one version or commit, as in the [SwiftPM example](../Examples/sdk-client/README.md#try-a-pinned-revision).
+Keep the previous checkout or `Package.resolved` until you accept the new one.
+
+1. Export the project with the current build and its usual options, using
+   `baren project main.tex > project.json`. Keep the original sources too.
+2. Build the new version in a separate checkout. Write its results to a new
+   directory and compare them as described above.
+3. To go back, restore the earlier revision and `Package.resolved`, then
+   rebuild. Compile the original sources again with the earlier options.
+
+Discard in-memory caches in both directions. An older build ignores a page or
+project field it does not know, together with its value. For a field it knows,
+it rejects an unknown engine or profile name. Other values, such as
+`maxPasses`, are checked when compilation starts. Recompile from the sources
+instead of converting newer output.
 
 ## When is a result ready?
 

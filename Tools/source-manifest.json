@@ -461,7 +461,7 @@
     {
       "path": "Examples/sdk-client/README.md",
       "bytes": 3568,
-      "sha256": "2b8679864377e4b2ac23669f06c8449d2e486da617c6dc800539428ab78a83df",
+      "sha256": "3f7ecd09c2e82710eccfb32b2be66f8bcaa2886b38a788a6afce16ffe316bc3b",
       "mode": "100644"
     },
     {
@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 32585,
-      "sha256": "0b51d9ece169963f6d1f84776c1fb8504c656651e6441727cf333acad03f021a",
+      "bytes": 34174,
+      "sha256": "720071fe4c6655a40d206c7009b90a0b43f29925e910c387ae554f3eb87b0784",
       "mode": "100644"
     },
     {
@@ -6154,8 +6154,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 5238,
-      "sha256": "b67445c699d89135fd16dc41962e34b8c5eb2d717c07a7e4b9ce1b336d3fafdd",
+      "bytes": 6700,
+      "sha256": "08cc75ef65abb1160d23c619002468c9889840e5476e46ae0726b774e9f035dc",
       "mode": "100644"
     },
     {
@@ -8682,6 +8682,12 @@
       "path": "Tests/BarenCoreTests/ProtectionAndBranchTests.swift",
       "bytes": 3262,
       "sha256": "fadd09c89d66eb402f6fb6c2b5889102cf153a8c29937d9d11fe8613a75c2ab0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PublicInterfaceTests.swift",
+      "bytes": 12583,
+      "sha256": "9c8685271b6b5fa0151dacc1c7cff0523e501517d29283d4c5803b34de38abd9",
       "mode": "100644"
     },
     {
@@ -39880,8 +39886,8 @@
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 9248,
-      "sha256": "84044729365c36d674f17ba92945ce07f268490e68bfb9d9a0ad93b202121e4b",
+      "bytes": 13471,
+      "sha256": "ade0ba2ddde4ba8e90a23669d3e955be06383c24dcd4f5e3f8e0b759d17bb5c1",
       "mode": "100644"
     },
     {
@@ -39892,8 +39898,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 11952,
-      "sha256": "f95370f1c74fa9ebc881f648827e6d01830915d474ac453c877581b22ea8e9d8",
+      "bytes": 12569,
+      "sha256": "32d40bedf3d92a9d04ea7993b2695165cffadc923f1e08ccd39447ff047b755a",
       "mode": "100644"
     },
     {
@@ -40257,6 +40263,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_command_interface.py",
+      "bytes": 10568,
+      "sha256": "3e92b77b956b57d7f9d2fb53b80da9d111e62ea5ab30c589a7bf71b6e16d9815",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_compiler_source.py",
       "bytes": 2922,
       "sha256": "58ceba9156d4e2650613a03072701d93cf8a799031f13a4032c441936b6e3688",
@@ -40476,6 +40488,12 @@
       "path": "Tools/test_psnfss_vpl.py",
       "bytes": 4431,
       "sha256": "be1b5219bd30b6bfb9afe7c0fdc982e2315f473f25bf70666e0399d860a1b8be",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_public_documents.py",
+      "bytes": 3800,
+      "sha256": "83dac3103e3744689db89e7b02c77e5bb6b1498f3af2cfec9017cd8f5b3a4754",
       "mode": "100644"
     },
     {
@@ -41392,8 +41410,8 @@
     },
     {
       "path": "Web/README.md",
-      "bytes": 6981,
-      "sha256": "e35a854dec174a08139c82ca0e89f9b90df8e9ae7be026cf600276c86f31356d",
+      "bytes": 7243,
+      "sha256": "8d3fde0d8b0c18e4b1dd4e4eb1b9ab43c6ebc09eb42116b90f29cf129ee758bc",
       "mode": "100644"
     },
     {

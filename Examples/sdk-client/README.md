@@ -30,7 +30,7 @@ let package = Package(
     platforms: [.macOS("15.0")],
     dependencies: [
         .package(url: "https://github.com/surimono-app/baren.git",
-                 revision: "0a50679c164f7a62e46324a2be0c917e99cd11f0")
+                 revision: "5168bc376c3e897351a5de146f11eea1d90c35be")
     ],
     targets: [
         .executableTarget(name: "FirstPages", dependencies: [

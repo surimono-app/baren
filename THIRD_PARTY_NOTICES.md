@@ -8,6 +8,8 @@ The files below preserve upstream copyright statements, license texts, source id
 | --- | --- |
 | Ported LaTeX2e and LaTeX3 definitions | LPPL 1.3c or later. See [command and format definitions](Notices/LaTeX-command-format.md), [math](Notices/LaTeX-kernel-math.md), [floats and footnotes](Notices/LaTeX-float-format.md), [UTF-8 input](Notices/LaTeX-UTF8-input.md), [format initialization](Notices/LaTeX-format-initialization.md), and [color initialization](Notices/LaTeX-color-initialization.md). |
 | Two-column strip and final column output | LPPL 1.3c or later. See [source and changes](Notices/Column-strips.md). |
+| Output patterns adapted from balance, manyfoot and lineno | LPPL 1.3c or later for the adaptations. See the original terms and changes for [balanced columns](Notices/Balanced-columns.md), [footnote series](Notices/Footnote-series.md) and [line numbers](Notices/Line-number-output.md). |
+| PGF dvips setup declarations | LPPL 1.3c, selected from the original dual license. See [PGF sources and transformation](Notices/PGF-standard-prologs.md). |
 | Hyperref driver declarations | LPPL 1.3c or later. See [source, credits and changes](Notices/Hyperref-driver.md). |
 | Original LaTeX3 backend test fixture | LPPL 1.3c or later. The [backend source notice](Notices/LaTeX3/README.md) identifies the unchanged fixture and complete original source snapshot. |
 | Original LaTeX base font definition example | LPPL 1.3c or later, with the original LaTeX base distribution condition. See [LaTeX base sources](Notices/LaTeX-base/README.md). |
@@ -19,6 +21,11 @@ The files below preserve upstream copyright statements, license texts, source id
 | EC and Text Companion fonts and derived display assets | Original EC terms, with renamed Baren derivatives and the complete original distribution. See [EC/README.md](Notices/EC/README.md). |
 | Derived NewTX and TeX Gyre numeric font tables | LPPL 1.3 and GUST Font License. See [metric sources and changes](Notices/NewTX.md). |
 | T1 Palatino metrics and TeX Gyre Pagella display derivatives | Original PSNFSS and GUST Font License terms. See [Palatino sources and changes](Notices/PSNFSS-Palatino/README.md). |
+| PSNFSS Courier and Helvetica metrics, and TeX Gyre Cursor and Heros display derivatives | Original PSNFSS, GUST Font License and LPPL terms. See [Courier sources and changes](Notices/PSNFSS-Courier/README.md) and [Helvetica sources and changes](Notices/PSNFSS-Helvetica/README.md). |
+| PSNFSS Times and Courier text symbols | Original PSNFSS terms and GUST Font License. See [TS1 sources and changes](Notices/PSNFSS-Companion.md). |
+| Display faces for the `phvb` and `ptmb` selectors | GUST Font License and LPPL 1.3c. See [DvipsEncoding sources and terms](Notices/Dvips.md). |
+| BBM metrics and display derivatives | The original permission to use, modify and distribute. See the [BBM terms](Sources/BarenCore/Resources/BarenBBM-License.txt) and [source hashes](Notices/BBM-sources.sha256). |
+| Font Awesome 5 and TX text circles | Measurements and independent drawings only. No original font or package file is included. See [Font Awesome 5](Notices/FontAwesome5.md) and [TX fonts](Notices/TX-text-ring.md). |
 | Baren Figure Outlines derived from TeX Gyre Heros and Termes | GUST Font License. See [figure sources, changes and regeneration](Notices/PDFVector.md). |
 | Latin Modern fonts and example definitions, and TeX Gyre Termes display derivatives | GUST Font License. See [Latin Modern changes](Notices/Latin-Modern/Baren-changes.txt), [Latin Modern license](Notices/Latin-Modern/GUST-FONT-LICENSE.TXT), and [PSNFSS Times license](Notices/PSNFSS-Times/GUST-FONT-LICENSE.txt). |
 | Harano Aji display subsets | SIL Open Font License 1.1, distributed under the BarenJPMincho and BarenJPGothic names. See [Japanese-class-fonts.md](Notices/Japanese-class-fonts.md). |
