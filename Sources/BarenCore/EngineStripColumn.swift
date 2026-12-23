@@ -128,6 +128,9 @@ extension EngineJob {
             }
         }
         let input = try probe.stripInput(step)
+        guard input.left == nil || heldColumnAccess != probe.heldColumnSheet else {
+            throw fail("Access to the first column before a full-width strip beside it is unsupported", at: point)
+        }
         let room = probe.outputColumnDimensions.height
         // \pagediscards holds the spacing dropped since the last output. The
         // package restores its height where the two columns are joined.
@@ -243,14 +246,15 @@ extension EngineJob {
         throw fail("Full-width strip page limit exceeded", at: point)
     }
 
-    // The first column stays with the page layout until the strip ends. TeX
-    // code inside the strip would see an empty register instead of its box.
-    func hidesLeftColumn(_ index: Int) throws -> Bool {
-        guard state.boxes[index] == nil, environmentStack.contains(where: { $0.name == "strip" }), usesStripOutput,
-              case .characterConstant(index)? = getMeaning(controlToken("@leftcolumn")),
-              !groups.contains(where: { $0.kind == .output }) else { return false }
+    // The layout holds the first column, so TeX code that looks at its box
+    // register finds it empty, or finds an older box. Only a strip would print
+    // that result as if it came from the original output. Whether one follows
+    // is known later, and the output routine can differ for a moment in between.
+    func noteHeldColumnAccess(_ index: Int) throws {
+        guard case .characterConstant(index)? = try Self.kernelControlMeaning("@leftcolumn"),
+              !groups.contains(where: { $0.kind == .output }) else { return }
         try advanceLayoutProbe()
-        return pageProbe?.isFirstColumn == false
+        if let sheet = pageProbe?.heldColumnSheet { heldColumnAccess = sheet }
     }
 
     private func stripDiscards(_ input: StripInput, step: StripStep, at point: SourcePoint) throws -> TeXGlue {

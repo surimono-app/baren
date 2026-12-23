@@ -35,8 +35,11 @@ final class FontSelectionTests: XCTestCase {
         {\fontsize{13}{15}\selectfont\typeout{F=\the\@tempdimb}}\typeout{R=\the\@tempdimb}
         \@tempdimb=77pt \let\savedB\@tempdimb\let\@tempdimb\@tempdima
         \fontsize{10}{12}\typeout{OLD=\the\savedB,A=\the\@tempdima}
+        \fontsize{12}{\ifdim\@tempdimb=\f@size pt 14pt\else 20pt\fi}\typeout{B=\f@baselineskip}
+        \let\@tempdimb\parindent\fontsize{9}{11}\typeout{P=\the\parindent}
         """#)
-        XCTAssertEqual(result.messages, ["B=10.0pt,D=10.0pt", "F=13.0pt", "R=10.0pt", "OLD=77.0pt,A=10.0pt"])
+        XCTAssertEqual(result.messages, ["B=10.0pt,D=10.0pt", "F=13.0pt", "R=10.0pt", "OLD=77.0pt,A=10.0pt",
+                                         "B=14.0pt", "P=9.0pt"])
     }
 
     func testBeginDocumentSelectsTheActiveClassNormalFont() throws {

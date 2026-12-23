@@ -482,6 +482,7 @@ final class EngineJob {
     var stripHandoff: StripHandoff?
     var stripKeepsEmptyColumn = false
     var changedDiscardSaving = false
+    var heldColumnAccess: Int?
     var pageProbeIndex = 0
     var localPageUpdates: Set<Int> = []
     var localFloatQuotaWrites: [Int: Set<FloatQuota>] = [:]

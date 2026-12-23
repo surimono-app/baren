@@ -26,8 +26,8 @@ size update of the LaTeX kernel's `\@startcolumn`. See
 Baren reports a diagnostic for a second strip on a page and for footnotes,
 floats or a full-width title beside a strip. It also reports a second
 column that would lose its last line, a first column that would print
-again below a split strip, and code in the strip that reads the box of
-the first column.
+again below a split strip, and code that reads the box of the first
+column before a strip beside it.
 
 The tests use the command patterns with a minimal class and can also
 run the reference installation. Baren does not ship the generated

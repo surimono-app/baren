@@ -358,6 +358,7 @@ final class StripColumnOutputTests: XCTestCase {
         let strip = #"\begin{strip}\noindent X\par\end{strip} \noindent Y\par"#
         let tall = #"\begin{strip}"# + lines("abcdefghijkl") + #"\end{strip} \noindent Y\par"#
         let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDE"
+        _ = try compileStrip(lines("AB") + strip)
         for (setup, body) in [
             // The line after the second column would disappear.
             ("", lines(letters) + strip),
@@ -373,16 +374,27 @@ final class StripColumnOutputTests: XCTestCase {
 
     // The layout still holds the first column here, so its box register is
     // empty. The original output would take the other branch.
-    func testFirstColumnIsNotReadAsEmptyInsideAStrip() throws {
-        let columns = #"\noindent A\par\noindent B\par\newpage\noindent C\par\noindent D\par"#
-        for use in [#"\ifvoid\@leftcolumn X\else Y\fi"#, #"\the\ht\@leftcolumn"#, #"\copy\@leftcolumn"#] {
-            XCTAssertThrowsError(try compileStrip(columns + #"\begin{strip}\noindent "# + use + #"\par\end{strip} E"#)) {
-                XCTAssertTrue(String(describing: $0).contains("first column inside a full-width strip"), "\($0)")
+    func testHeldFirstColumnIsNotReadAsEmptyBesideAStrip() throws {
+        // It is really empty while the first column is being built.
+        let strip = #"\begin{strip}\noindent\content\par\end{strip} \noindent E\par"#
+        let test = #"\ifvoid\@leftcolumn\def\content{X}\else\def\content{Y}\fi "#
+        let first = try compileStrip(#"\noindent A\par"# + test + strip)
+        XCTAssertEqual(first.pages.flatMap(\.runs).map(\.text).joined(), "AXE")
+        let columns = #"\def\content{X}\noindent A\par\noindent B\par\newpage\noindent C\par\noindent D\par "#
+        let alias = #"{\let\saved\@leftcolumn\let\@leftcolumn\relax\ifvoid\saved X\else Y\fi}"#
+        let changed = #"\begingroup\output={}\ifvoid\@leftcolumn\gdef\content{X}\else\gdef\content{Y}\fi\endgroup "#
+        let older = #"\begingroup\setbox\@leftcolumn\hbox{Z}"# + columns
+            + #"\ifhbox\@leftcolumn\gdef\content{X}\else\gdef\content{Y}\fi\endgroup "#
+        for body in [columns + test + strip, columns + changed + strip, older + strip, columns + #"\def\content{"# + alias + "}" + strip,
+                     columns + #"\def\content{\the\ht\@leftcolumn}"# + strip,
+                     columns + #"\def\content{\copy\@leftcolumn}"# + strip] {
+            XCTAssertThrowsError(try compileStrip(body)) {
+                XCTAssertTrue(String(describing: $0).contains("Access to the first column"), "\($0)")
             }
         }
-        // It is really empty while the first column is being built.
-        let doc = try compileStrip(#"\noindent A\par\begin{strip}\noindent\ifvoid\@leftcolumn X\else Y\fi\par\end{strip} E"#)
-        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AXE")
+        // An earlier page does not matter to a later strip.
+        let later = try compileStrip(columns + test + #"\clearpage "# + columns + strip)
+        XCTAssertEqual(later.pages.map { $0.runs.map(\.text).joined() }, ["ABCD", "ABCDXE"])
     }
 
     func testSplitStripContinuesInTheOutputThatShippedItsPage() throws {
@@ -392,12 +404,14 @@ final class StripColumnOutputTests: XCTestCase {
         \def\@addviper{\typeout{D=\the\deadcycles}\originaladdviper}
         """#)
         XCTAssertEqual(doc.pages.count, 2)
-        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("D=") }.last, "D=0")
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("D=") }, ["D=3", "D=0"])
     }
 
     func testDisabledDiscardsBesideASecondColumnStripAreReported() throws {
         let columns = #"\noindent A\par\noindent B\par\newpage\noindent C\par\noindent D\par"#
         let strip = #"\begin{strip}\noindent X\par\end{strip} \noindent E\par"#
+        // Nothing was discarded before a strip in the first column.
+        _ = try compileStrip(#"\noindent A\par"# + strip, setup: #"\savingvdiscards=0"#)
         for (setup, body) in [
             (#"\savingvdiscards=0"#, columns + strip),
             ("", #"\savingvdiscards=0 "# + columns + #"\savingvdiscards=1 "# + strip),
@@ -407,8 +421,6 @@ final class StripColumnOutputTests: XCTestCase {
                 XCTAssertTrue(String(describing: $0).contains("vertical discards"), "\($0)")
             }
         }
-        // Nothing was discarded before a strip in the first column.
-        XCTAssertNoThrow(try compileStrip(#"\noindent A\par"# + strip, setup: #"\savingvdiscards=0"#))
     }
 
     func testSecondColumnStripAtTheEndOfTheDocumentKeepsEveryLine() throws {

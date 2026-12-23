@@ -7484,5 +7484,10 @@ extension ParagraphLayout {
 
     var hasColumnBoxes: Bool { !boxes.isEmpty }
 
+    var heldColumnSheet: Int? {
+        if let outer = enclosingLayouts.last { return outer.heldColumnSheet }
+        return firstColumn == nil ? nil : shippedPages
+    }
+
     var hasPlacedStrip: Bool { stripPhase == .placed && columnHeading != nil }
 }
