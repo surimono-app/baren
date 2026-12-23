@@ -67,7 +67,14 @@ public final class TeXPackageResolver {
     private let overrides: Set<String>
     private let project: (String) throws -> Data?
     private let distribution: (Catalog.ID, String) throws -> Data?
-    private var localOwners = Set<String>()
+    // Editions whose recorded digests match every project member read so far.
+    // An empty set marks a package with at least one unidentified local file.
+    private var localEditions = [String: Set<Catalog.ID>]()
+    // The same for files opened under another letter case, which a host may
+    // treat as the same file. They cannot claim a package, but a package with
+    // project members must not be completed around an edited one.
+    private var variantEditions = [String: Set<Catalog.ID>]()
+    private lazy var namesByLowercase = catalog.namesByLowercase()
     // If a name belongs to two packages, resolving it from one prevents
     // an unrelated preference from silently filling a gap in the other.
     private var claimedElsewhere = [String: String]()
@@ -282,6 +289,7 @@ public final class TeXPackageResolver {
                 throw BarenError("Project input changed during compilation: " + path)
             }
             guard data.count <= ProjectInputs.fileLimit else { throw HostInputs.fileLimitError(path) }
+            var digest = expected?.sha256
             if let expected {
                 if expected.missing { throw Failure.presenceChanged(path) }
                 guard expected.provider == nil else { throw Failure.projectConflict(path) }
@@ -295,14 +303,13 @@ public final class TeXPackageResolver {
                 // An explicitly named subdirectory cannot supply a fallback
                 // query, but a local member still identifies its package.
                 let leaf = path.split(separator: "/").last.map(String.init) ?? path
-                for memberID in try projectOwners(for: leaf) {
-                    let owner = memberID.package
-                    if let member = claimedElsewhere[owner] { throw Failure.sourceConflict(member, owner) }
-                    guard selected[owner] == nil else { throw Failure.sourceConflict(path, owner) }
-                    localOwners.insert(owner)
+                try claim(leaf, for: path) {
+                    let hash = digest ?? DisplayCatalogDigest.sha256(data)
+                    digest = hash
+                    return hash
                 }
             }
-            return Input(data: data, verifiedDigest: expected?.sha256, provider: nil)
+            return Input(data: data, verifiedDigest: digest, provider: nil)
         }
         if let expected, !expected.missing, expected.provider == nil { throw Failure.missingProjectFile(path) }
         if Catalog.validKey(path), overrides.contains(path) { throw Failure.missingOverride(path) }
@@ -336,6 +343,45 @@ public final class TeXPackageResolver {
         return all.filter { preferred[$0.package] == $0 }
     }
 
+    /// Record which editions a project file was copied from. Only a digest
+    /// identifies an edition. A name, a version string in the file or a known
+    /// project member without a recorded digest does not.
+    private func claim(_ name: String, for path: String, digest: () -> String) throws {
+        // Which spellings each edition uses for this name.
+        var members = [Catalog.ID: [String]]()
+        for spelling in namesByLowercase[name.lowercased()] ?? [] {
+            for id in try projectOwners(for: spelling) { members[id, default: []].append(spelling) }
+        }
+        guard !members.isEmpty else { return }
+        let hash = digest()
+        for (owner, editions) in Dictionary(grouping: members.keys, by: \.package).sorted(by: { $0.key < $1.key }) {
+            let matching = Set(try editions.filter { id in
+                let names = members[id] ?? []
+                // The exact name decides if this edition has it. Otherwise the
+                // host may have opened any of the other spellings.
+                return try (names.contains(name) ? [name] : names).allSatisfy {
+                    try catalog.lookup($0).candidates.contains { $0.id == id && $0.fileSHA256 == hash }
+                }
+            })
+            if editions.contains(where: { members[$0]?.contains(name) == true }) {
+                if let member = claimedElsewhere[owner] { throw Failure.sourceConflict(member, owner) }
+                localEditions[owner] = localEditions[owner]?.intersection(matching) ?? matching
+            } else {
+                variantEditions[owner] = variantEditions[owner]?.intersection(matching) ?? matching
+            }
+            if let edition = selected[owner], projectEditions(of: owner)?.contains(edition.id) == false {
+                throw Failure.sourceConflict(path, owner)
+            }
+        }
+    }
+
+    /// The editions that can complete a package with project members. Nil when
+    /// the project has none.
+    private func projectEditions(of package: String) -> Set<Catalog.ID>? {
+        guard let editions = localEditions[package] else { return nil }
+        return variantEditions[package].map(editions.intersection) ?? editions
+    }
+
     private func provider(for path: String) throws -> Catalog.Candidate? {
         let all = try catalog.lookup(path).candidates
         let matches = pin == nil ? all : all.filter { preferred[$0.id.package] == $0.id }
@@ -359,7 +405,7 @@ public final class TeXPackageResolver {
             // overlap. Keep protecting the companions of unbound packages.
             for other in candidates where other.package != owner && preferred[other.package] == nil {
                 let name = other.package
-                guard selected[name] == nil, !localOwners.contains(name) else { throw Failure.sourceConflict(path, name) }
+                guard selected[name] == nil, localEditions[name] == nil else { throw Failure.sourceConflict(path, name) }
                 claimedElsewhere[name] = path
             }
         }
@@ -376,13 +422,16 @@ public final class TeXPackageResolver {
         func select(_ name: String, version: String?) throws -> Catalog.ID {
             try JobDeadline.check()
             if let member = claimedElsewhere[name] { throw Failure.sourceConflict(member, name) }
-            if localOwners.contains(name) {
-                if let version { throw Failure.unverifiedProjectVersion(name, version) }
-                throw Failure.sourceConflict(path, name)
-            }
             if let edition = selected[name] {
                 if let version, edition.id.version != version { throw Failure.requiredVersion(name, version) }
                 return edition.id
+            }
+            // The project already supplies part of this package. Complete it
+            // only from an edition those files are unmodified copies of.
+            let copies = projectEditions(of: name)
+            if let copies, !copies.contains(where: { version == nil || $0.version == version }) {
+                if let version { throw Failure.unverifiedProjectVersion(name, version) }
+                throw Failure.sourceConflict(path, name)
             }
             if pin != nil, preferred[name] == nil { throw Failure.unrecorded(path) }
             let available = catalog.editions[name] ?? []
@@ -390,9 +439,12 @@ public final class TeXPackageResolver {
             if let id = preferred[name] {
                 if let version, id.version != version { throw Failure.requiredVersion(name, version) }
                 guard let exact = available.first(where: { $0.id == id }) else { throw Failure.unavailable(id) }
+                guard copies?.contains(id) ?? true else { throw Failure.sourceConflict(path, name) }
                 edition = exact
             } else {
-                let eligible = available.filter { version == nil || $0.id.version == version }
+                let eligible = available.filter {
+                    (version == nil || $0.id.version == version) && copies?.contains($0.id) ?? true
+                }
                 guard let first = eligible.first else { throw Failure.requiredVersion(name, version ?? "") }
                 guard eligible.dropFirst().first?.id.origin != first.id.origin else { throw Failure.ambiguousVersion(name) }
                 edition = first

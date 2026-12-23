@@ -339,7 +339,16 @@ omit this argument. Supply the main file once through the host. Do not read
 it again as a package dependency. The file limit remains 1 MiB.
 
 A project member claims its package. The resolver will not silently complete
-it with files from another source. A host can pass an explicit per-file
+it with files from another source. The one exception is an unmodified copy.
+If every project file read from a package has the SHA-256 recorded for one
+release, that release can supply the remaining members. The files may be read
+in either order, but a release that has already supplied a file is never
+replaced: a later project copy must match it. This also satisfies an exact
+dependency on that release. One edited file, a file from another release or a
+`projectMembers` name without a digest stops the job as soon as the package
+needs another source. The lock lists the project copies and the release
+separately.
+A host can pass an explicit per-file
 `projectOverrides` set after a user chooses a local substitution. Otherwise
 a selected release must provide the entire requested set. Absent a user
 selection, the first available tier is used (user location, bundle, then

@@ -232,6 +232,244 @@ final class TeXPackageResolverTests: XCTestCase {
         }
     }
 
+    // A folder can hold unmodified copies of part of a release. Its recorded
+    // digests show which edition those files belong to, so completing the set
+    // from that same edition mixes nothing.
+    func testUnmodifiedProjectCopyIsCompletedFromItsOwnEditionInEitherOrder() throws {
+        let one = release(dependencies: [.init(package: "config", version: "1")])
+        let config = release(package: "config", files: ["classes.cfg"])
+        let catalog = try Catalog(releases: [one, config])
+        for local in ["article.cls", "./article.cls", "custom/article.cls"] {
+            for names in [[local, "size10.clo"], ["size10.clo", local]] {
+                var opened = [String]()
+                let project: (String) -> Data? = {
+                    $0.hasSuffix("article.cls") ? self.bytes(one.id, "article.cls") : nil
+                }
+                let job = try Resolver(catalog: catalog, project: project) { id, path in
+                    opened.append(path)
+                    return self.bytes(id, path)
+                }
+                for name in names {
+                    let input = try XCTUnwrap(job.read(name))
+                    XCTAssertEqual(input.provider, name == "size10.clo" ? one.id : nil)
+                }
+                XCTAssertEqual(opened, ["size10.clo"])
+                let lock = try job.snapshot()
+                XCTAssertEqual(lock.releases.map(\.id), [one.id, config.id])
+                XCTAssertFalse(lock.files.contains(where: \.isOverride))
+
+                // The record names both sources and restores without a new choice,
+                // even after another edition with the same project file appears.
+                let same = Catalog.File(path: "article.cls", sha256: DisplayCatalogDigest.sha256(bytes(one.id, "article.cls")))
+                let id = Catalog.ID(package: "classes", version: "2", origin: .user, location: "new")
+                let next = Catalog.Release(id: id, files: [same, .init(path: "size10.clo", sha256: DisplayCatalogDigest.sha256(Data()))])
+                let updated = try Catalog(releases: [one, config, next])
+                XCTAssertTrue(try Resolver(catalog: updated, locked: lock, project: project, distribution: bytes).revalidate(lock))
+                let edited = try Resolver(catalog: catalog, locked: lock, project: {
+                    $0.hasSuffix("article.cls") ? Data("edited".utf8) : nil
+                }, distribution: bytes)
+                XCTAssertThrowsError(try edited.revalidate(lock)) {
+                    guard case .modifiedProjectFile? = $0 as? Failure else { return XCTFail(String(describing: $0)) }
+                }
+            }
+        }
+    }
+
+    func testProjectCopiesSelectOnlyAnEditionMatchingEveryObservedFile() throws {
+        let files = ["article.cls", "size10.clo", "size11.clo"]
+        let bundled = release(files: files), installed = release("2", .installed, files: files)
+        let catalog = try Catalog(releases: [bundled, installed])
+        func job(_ local: [String: Data], preferred: [Catalog.ID] = []) throws -> Resolver {
+            try Resolver(catalog: catalog, preferred: preferred, project: { local[$0] }, distribution: bytes)
+        }
+        for edition in [bundled, installed] {
+            let copy = ["article.cls": bytes(edition.id, "article.cls")]
+            let resolver = try job(copy)
+            XCTAssertNil(try resolver.read("article.cls")?.provider)
+            XCTAssertEqual(try resolver.read("size10.clo")?.provider, edition.id)
+            // An explicit choice of another edition still conflicts.
+            for choice in [bundled, installed] {
+                let chosen = try job(copy, preferred: [choice.id])
+                _ = try chosen.read("article.cls")
+                if choice.id == edition.id {
+                    XCTAssertEqual(try chosen.read("size10.clo")?.provider, edition.id)
+                } else {
+                    checkFailure(.sourceConflict("size10.clo", "classes"), try chosen.read("size10.clo"))
+                }
+            }
+        }
+        // Copies from two editions, or one edited file, never identify a set.
+        for second in [bytes(installed.id, "size10.clo"), Data("edited".utf8)] {
+            let local = ["article.cls": bytes(bundled.id, "article.cls"), "size10.clo": second]
+            for order in [["article.cls", "size10.clo"], ["size10.clo", "article.cls"]] {
+                let resolver = try job(local)
+                for name in order { XCTAssertNil(try resolver.read(name)?.provider) }
+                checkFailure(.sourceConflict("size11.clo", "classes"), try resolver.read("size11.clo"))
+            }
+            let late = try job(local)
+            XCTAssertNil(try late.read("article.cls")?.provider)
+            XCTAssertEqual(try late.read("size11.clo")?.provider, bundled.id)
+            checkFailure(.sourceConflict("size10.clo", "classes"), try late.read("size10.clo"))
+        }
+    }
+
+    // A host on a case-insensitive disk returns the same file for either name.
+    func testEditedFileOpenedUnderAnotherLetterCaseIsNotCompleted() throws {
+        let one = release(files: ["article.cls", "size10.clo", "size11.clo"])
+        let catalog = try Catalog(releases: [one])
+        for edited in [true, false] {
+            let local = ["article.cls": bytes(one.id, "article.cls"),
+                         "size10.clo": edited ? Data("edited".utf8) : bytes(one.id, "size10.clo")]
+            func job() throws -> Resolver {
+                try Resolver(catalog: catalog, project: { local[$0.lowercased()] }, distribution: bytes)
+            }
+            for order in [["article.cls", "SIZE10.CLO"], ["SIZE10.CLO", "article.cls"]] {
+                let resolver = try job()
+                for name in order { XCTAssertNil(try resolver.read(name)?.provider) }
+                if edited {
+                    checkFailure(.sourceConflict("size11.clo", "classes"), try resolver.read("size11.clo"))
+                } else {
+                    XCTAssertEqual(try resolver.read("size11.clo")?.provider, one.id)
+                }
+            }
+            let late = try job()
+            _ = try late.read("article.cls")
+            XCTAssertEqual(try late.read("size11.clo")?.provider, one.id)
+            if edited {
+                checkFailure(.sourceConflict("custom/Size10.clo", "classes"), try {
+                    let nested = try Resolver(catalog: catalog, project: {
+                        local[$0.lowercased().split(separator: "/").last.map(String.init) ?? $0]
+                    }, distribution: bytes)
+                    _ = try nested.read("article.cls")
+                    _ = try nested.read("size11.clo")
+                    return try nested.read("custom/Size10.clo")
+                }())
+                checkFailure(.sourceConflict("SIZE10.CLO", "classes"), try late.read("SIZE10.CLO"))
+            } else {
+                XCTAssertNil(try late.read("SIZE10.CLO")?.provider)
+            }
+        }
+        // A project's own file that differs only in case does not claim a package.
+        let own = try Resolver(catalog: catalog, project: { $0 == "Article.cls" ? Data("own".utf8) : nil },
+                               distribution: bytes)
+        XCTAssertNil(try own.read("Article.cls")?.provider)
+        XCTAssertEqual(try own.read("article.cls")?.provider, one.id)
+    }
+
+    func testSeveralSpellingsOfOneNameAreComparedWithinEachEdition() throws {
+        let files = ["article.cls", "size10.clo", "size11.clo"]
+        let one = release(files: files)
+        func job(_ releases: [Catalog.Release], _ second: Data, lock: TeXPackageLock? = nil) throws -> Resolver {
+            let local = ["article.cls": bytes(one.id, "article.cls"), "size10.clo": second]
+            let catalog = try Catalog(releases: releases)
+            let project: (String) -> Data? = { local[$0.lowercased()] }
+            guard let lock else { return try Resolver(catalog: catalog, project: project, distribution: bytes) }
+            return try Resolver(catalog: catalog, locked: lock, project: project, distribution: bytes)
+        }
+        // Another package that owns the spelling does not hide an edited file.
+        let other = release("2", .installed, package: "other", files: ["SIZE10.CLO"])
+        for order in [["article.cls", "SIZE10.CLO"], ["SIZE10.CLO", "article.cls"]] {
+            let edited = try job([one, other], Data("edited".utf8))
+            for name in order { _ = try edited.read(name) }
+            checkFailure(.sourceConflict("size11.clo", "classes"), try edited.read("size11.clo"))
+        }
+        // Another edition of the package that spells the name differently does
+        // not reject an unmodified copy. The lock restores the same choice.
+        let two = release("2", .installed, files: ["article.cls", "SIZE10.CLO", "size11.clo"])
+        for spelling in ["size10.clo", "Size10.clo", "SIZE10.CLO"] {
+            let copy = try job([one, two], bytes(one.id, "size10.clo"))
+            for name in ["article.cls", spelling] { XCTAssertNil(try copy.read(name)?.provider) }
+            XCTAssertEqual(try copy.read("size11.clo")?.provider, one.id)
+            let lock = try copy.snapshot()
+            XCTAssertTrue(try job([one, two], bytes(one.id, "size10.clo"), lock: lock).revalidate(lock))
+            let edited = try job([one, two], Data("edited".utf8))
+            for name in ["article.cls", spelling] { _ = try edited.read(name) }
+            checkFailure(.sourceConflict("size11.clo", "classes"), try edited.read("size11.clo"))
+        }
+        // One edition with both spellings: the exact name decides, and any
+        // other spelling could be either file.
+        let both = release(files: files + ["SIZE10.CLO"])
+        for (spelling, completes) in [("size10.clo", true), ("SIZE10.CLO", false), ("Size10.clo", false)] {
+            let resolver = try job([both], bytes(both.id, "size10.clo"))
+            for name in ["article.cls", spelling] { _ = try resolver.read(name) }
+            if completes {
+                XCTAssertEqual(try resolver.read("size11.clo")?.provider, both.id)
+            } else {
+                checkFailure(.sourceConflict("size11.clo", "classes"), try resolver.read("size11.clo"))
+            }
+        }
+    }
+
+    func testProjectCopyMatchingSeveralEditionsKeepsTheUsualPriority() throws {
+        func edition(_ version: String, _ origin: Catalog.Origin, _ shared: [String]) -> Catalog.Release {
+            let id = Catalog.ID(package: "classes", version: version, origin: origin, location: version)
+            return .init(id: id, files: ["article.cls", "size10.clo", "size11.clo"].map {
+                .init(path: $0, sha256: DisplayCatalogDigest.sha256(shared.contains($0) ? Data($0.utf8) : bytes(id, $0)))
+            })
+        }
+        func job(_ releases: [Catalog.Release]) throws -> Resolver {
+            try Resolver(catalog: Catalog(releases: releases), project: {
+                $0 == "size11.clo" ? nil : Data($0.utf8)
+            }, distribution: bytes)
+        }
+        let one = edition("1", .bundled, ["article.cls"]), two = edition("2", .bundled, ["article.cls"])
+        let user = edition("3", .user, ["article.cls"])
+        let both = edition("4", .installed, ["article.cls", "size10.clo"])
+
+        let ambiguous = try job([one, two])
+        _ = try ambiguous.read("article.cls")
+        checkFailure(.ambiguousVersion("classes"), try ambiguous.read("size11.clo"))
+
+        let preferred = try job([one, user])
+        _ = try preferred.read("article.cls")
+        XCTAssertEqual(try preferred.read("size11.clo")?.provider, user.id)
+
+        // The second copy leaves one common edition, whatever its priority.
+        let common = try job([one, user, both])
+        _ = try common.read("article.cls")
+        _ = try common.read("size10.clo")
+        XCTAssertEqual(try common.read("size11.clo")?.provider, both.id)
+
+        // An edition that has supplied a file is not replaced afterwards.
+        let late = try job([edition("1", .bundled, []), both])
+        XCTAssertEqual(try late.read("size11.clo")?.provider?.version, "1")
+        checkFailure(.sourceConflict("article.cls", "classes"), try late.read("article.cls"))
+    }
+
+    func testUnmodifiedProjectCopySatisfiesOnlyItsExactDependencyVersion() throws {
+        let one = release(), two = release("2", .installed)
+        for version in ["1", "2"] {
+            let outer = release(package: "outer", files: ["outer.sty"],
+                                dependencies: [.init(package: "classes", version: version)])
+            let catalog = try Catalog(releases: [one, two, outer])
+            let job = try Resolver(catalog: catalog, project: {
+                $0 == "article.cls" ? self.bytes(one.id, $0) : nil
+            }, distribution: bytes)
+            _ = try job.read("article.cls")
+            if version == "1" {
+                XCTAssertEqual(try job.read("outer.sty")?.provider, outer.id)
+                XCTAssertEqual(try job.read("size10.clo")?.provider, one.id)
+            } else {
+                checkFailure(.unverifiedProjectVersion("classes", "2"), try job.read("outer.sty"))
+            }
+        }
+    }
+
+    func testUnmodifiedCopyDoesNotIdentifyAnotherOwnerOfTheSameName() throws {
+        let classes = release()
+        let other = release("2", .installed, package: "other", files: ["article.cls", "other.sty"])
+        let catalog = try Catalog(releases: [classes, other])
+        func job() throws -> Resolver {
+            let resolver = try Resolver(catalog: catalog, project: {
+                $0 == "article.cls" ? self.bytes(classes.id, $0) : nil
+            }, distribution: bytes)
+            XCTAssertNil(try resolver.read("article.cls")?.provider)
+            return resolver
+        }
+        XCTAssertEqual(try job().read("size10.clo")?.provider, classes.id)
+        checkFailure(.sourceConflict("other.sty", "other"), try job().read("other.sty"))
+    }
+
     func testCompleteProjectWinsAndExplicitOverrideIsScopedToTheNamedFile() throws {
         let catalog = try Catalog(releases: [release()])
         let local = try Resolver(catalog: catalog, project: { Data($0.utf8) }) { _, _ in XCTFail(); return nil }

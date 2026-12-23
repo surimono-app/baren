@@ -303,6 +303,12 @@ public struct TeXPackageCatalog: Sendable, Decodable {
         return (providers[name]?.map(\.id) ?? []) + (projectIndex[name] ?? [])
     }
 
+    /// Every known member, grouped by its lowercase name. Lookups stay exact.
+    /// This only recognizes a project file opened under another letter case.
+    func namesByLowercase() -> [String: [String]] {
+        Dictionary(grouping: Set(providers.keys).union(projectIndex.keys)) { $0.lowercased() }
+    }
+
     /// Use the effective name of a failed open. This never strips directory
     /// prefixes, synthesizes extensions or reinterprets a negative probe.
     public func lookup(_ name: String) throws -> Lookup {
