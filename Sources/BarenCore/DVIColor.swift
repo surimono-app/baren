@@ -92,6 +92,13 @@ public enum DVIColorSpecial: Equatable, Sendable {
         }
     }
 
+    // A kernel reset to the default black can keep an uncolored page's
+    // original ink representation. Resolve this only in final paint order,
+    // since a preceding column or page may still have an open color stack.
+    var columnPaintStep: PaintStep {
+        self == .push(0) ? PaintStep(kind: "columnBlackPush", index: 0) : paintStep
+    }
+
     var paintStep: PaintStep {
         switch self {
         case .push(let rgb): return PaintStep(kind: "colorPush", index: rgb)
@@ -111,7 +118,7 @@ public enum DVIColorSpecial: Equatable, Sendable {
 
 extension PaintStep {
     var isColor: Bool {
-        kind == "colorPush" || kind == "colorPop" || kind == "colorSet"
+        kind == "colorPush" || kind == "columnBlackPush" || kind == "colorPop" || kind == "colorSet"
             || kind == "postScriptBlack" || kind == "ignoredPostScriptBlack"
             || kind == "postScriptRGB" || kind == "ignoredPostScriptRGB"
     }
@@ -157,10 +164,12 @@ struct DVIColorStack {
         var pgfInks: [PaintStep] = hasPGF ? [PaintStep(kind: "pgfPageInk", index: current?.packed ?? -1, ink: current)] : []
         for step in order {
             switch step.kind {
-            case "colorPush":
+            case "colorPush", "columnBlackPush":
                 guard saved.count < Self.maximumDepth else { throw BarenError("DVI color stack limit exceeded") }
                 saved.append(current)
-                current = step.ink ?? RGBComponents(packed: step.index)
+                if step.kind == "colorPush" || current != nil || physicalInk != nil || hasPGF {
+                    current = step.ink ?? RGBComponents(packed: step.index)
+                }
                 physicalInk = current
                 hasSpecials = true
             case "colorPop":

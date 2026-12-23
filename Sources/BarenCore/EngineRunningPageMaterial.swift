@@ -104,12 +104,14 @@ extension EngineJob {
 
     // A running field owns a balanced push and aftergroup pop. Check the
     // actual driver definitions without executing them to select a style.
-    func hasRunningDriverColor() throws -> Bool {
+    func hasRunningDriverColor() throws -> Bool { try runningDriverPush() != nil }
+
+    private func runningDriverPush(usingColor: Bool = false, selected: [TeXSymbol]? = nil) throws -> DVIColorSpecial? {
         guard isOriginalPrimitive(controlToken("aftergroup")), isOriginalPrimitive(controlToken("let")),
               case .macro(let normal)? = getMeaning(controlToken("normalcolor")), normal.isProtected,
               runningColorReset(normal),
-              let ink = standardOutputMacroSymbols(getMeaning(controlToken("default@color"))),
-              ink.allSatisfy({ [10, 11, 12].contains($0.category) }) else { return false }
+              let ink = selected ?? standardOutputMacroSymbols(getMeaning(controlToken("default@color"))),
+              ink.allSatisfy({ [10, 11, 12].contains($0.category) }) else { return nil }
         let literal = ink.map(\.notation).joined()
         if engineProfile == .pdfTeX {
             guard isOriginalPrimitive(controlToken("pdfcolorstack")), isOriginalPrimitive(controlToken("relax")),
@@ -118,20 +120,104 @@ extension EngineJob {
                   standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
                     (try Self.standardOutputFontSymbols(#"\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color"#)),
                   standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
-                    (try Self.standardOutputFontSymbols(#"\pdfcolorstack\@pdfcolorstack pop\relax"#)) else { return false }
-            return Self.pdfColorOperands(literal) != nil
+                    (try Self.standardOutputFontSymbols(#"\pdfcolorstack\@pdfcolorstack pop\relax"#)) else { return nil }
+            guard let ink = Self.pdfColorOperands(literal) else { return nil }
+            return ink.unquantized == nil ? .push(ink.packed) : .pushRGB(ink)
         }
-        guard engineProfile.isJapanese || engineProfile == .dvi, isOriginalPrimitive(controlToken("special")),
+        // The standard profile also selects DVI-mode packages. Ordinary
+        // scoped colors have the same grammar there as in explicit DVI.
+        // Only the DVI engine may resolve names from a color prologue.
+        guard isOriginalPrimitive(controlToken("special")),
               standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
                   (try Self.standardOutputFontSymbols(#"\special{color push \current@color}\aftergroup\reset@color"#)),
               standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
-                  (try Self.standardOutputFontSymbols(#"\special{color pop}"#)) else { return false }
+                  (try Self.standardOutputFontSymbols(#"\special{color pop}"#)) else { return nil }
         let payload = "color push " + literal
-        if DVIColorSpecial.parse(payload) != nil { return true }
-        guard engineProfile == .dvi else { return false }
+        if let push = DVIColorSpecial.parse(payload) { return push }
+        guard engineProfile == .dvi else { return nil }
+        if usingColor { return try prologueColor(payload, at: point) }
         // Looking at a page style is not a use of its ink.
         var probe = dviOutput.colorPrologue
-        return (try? probe.parseSpecial(payload, contents: io.files[colorProloguePath])) != nil
+        return try? probe.parseSpecial(payload, contents: io.files[colorProloguePath])
+    }
+
+    // A driver reset leaves a whatsit. Unlike a live running field, a
+    // column rule cannot discard extra assignments, ink or diagnostics.
+    @discardableResult
+    func validateColumnColorReset(separator: EngineJob? = nil, painting: Bool = false) throws -> DVIColorSpecial? {
+        if try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor") { return nil }
+        let normal = standardOutputMacroSymbols(getMeaning(controlToken("normalcolor")))
+        // An intercolumn mask can select a literal ink locally. There is no
+        // intervening material before the driver consumes it. A footnote rule
+        // can observe the definition itself, so don't fold a mask there.
+        var selected: [TeXSymbol]?
+        if separator == nil, normal?.last == .control("XC@display"),
+           let mask = standardOutputMacroSymbols(getMeaning(controlToken("XC@mcolor"))),
+           mask.count > 4, mask[0] == .control("def"), isOriginalPrimitive(controlToken("def")),
+           mask[1] == .control("current@color"), mask[2].category == 1, mask.last?.category == 2 {
+            selected = Array(mask.dropFirst(3).dropLast())
+        }
+        guard let push = try runningDriverPush(usingColor: painting || separator != nil, selected: selected),
+              state.globalDefinitions <= 0 else {
+            throw fail(separator == nil ? "Changed color driver in column or strip output is unsupported"
+                : "Changed color driver in a footnote separator is unsupported")
+        }
+        guard normal?.last == .control("XC@display") else {
+            separator?.restoreColumnColor()
+            return push
+        }
+        guard let display = standardOutputMacroBody(getMeaning(controlToken("XC@display"))),
+              isOriginalPrimitive(controlToken("ignorespaces")),
+              ["XC@bcolor", "XC@mcolor", "XC@ecolor"].allSatisfy({ name in
+                  (name == "XC@mcolor" && selected != nil) || standardOutputRelax(name)
+                      || standardOutputMacroSymbols(getMeaning(controlToken(name)))?.isEmpty == true
+              }) else {
+            throw fail("An active xcolor hook in an implicit column color reset is unsupported")
+        }
+        // No tests between the hooks. Only a footnote rule can observe
+        // either restored color inside the group.
+        if display.count == 5 {
+            separator?.restoreColumnColor(extended: true)
+            return push
+        }
+        guard display[1].symbol == .control("XC@let@cN") else {
+            throw fail("An extended display in an implicit column color reset is unsupported")
+        }
+        // Expand the driver's own tests. Preserve the local selection for
+        // the separator, or use a temporary group for a column rule.
+        let child = separator ?? EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
+        if separator == nil {
+            child.inheritTeXState(from: self)
+            // The intercolumn rule is in a local group within the pair's
+            // horizontal box. Mode tests must see restricted hmode here.
+            child.beginGroup(.hbox, semi: false)
+            child.horizontalBoxGroups[child.saved.count] = HorizontalBoxContext(leader: nil)
+            child.beginGroup(.simple, semi: false)
+        }
+        child.restoreColumnColor(extended: true)
+        child.columnColorContext = separator == nil ? .intercolumn : .footnote
+        defer { child.columnColorContext = nil }
+        try child.scanArgument(Array(display.dropFirst().dropLast(4))) {
+            guard let command = try child.nextExpanded(), command.symbol == .control("let"),
+                  child.isOriginalPrimitive(command),
+                  try child.raw()?.symbol == .control("\\color@."),
+                  let color = try child.raw(), color.symbol == .control("XC@current@color") else {
+                throw fail("Changed xcolor selection in an implicit column color reset")
+            }
+            child.assign(.control("\\color@."), child.meaningForLet(color), global: false)
+            guard try child.nextExpanded() == nil, child.conditions.isEmpty, child.messages.isEmpty else {
+                throw fail("An active xcolor display in an implicit column color reset is unsupported")
+            }
+        }
+        if separator == nil { try spend(child.execution.count) }
+        return push
+    }
+
+    private func restoreColumnColor(extended: Bool = false) {
+        assign(.control("current@color"), meaningForLet(controlToken("default@color")), global: false)
+        if extended {
+            assign(.control("XC@current@color"), meaningForLet(controlToken("XC@default@color")), global: false)
+        }
     }
 
     // Resolve the one-page control inside the output group. A class can

@@ -412,6 +412,10 @@ extension EngineJob {
                 guard let self else { throw BarenError("Page output outside its document") }
                 return try self.restoreStandardOutputMaximumDepth(queues, hasFootnotes: hasFootnotes)
             }
+            pageProbe?.makeColumnRuleColor = { [weak self] in
+                guard let self else { throw BarenError("Column rule outside its document") }
+                return try self.validateColumnColorReset(painting: true)
+            }
             pageProbe?.makeFootnoteSeparator = { [weak self] width, marks, notes in
                 guard let self else { throw BarenError("Footnote outside its document") }
                 let joins = try self.joinPairedInsertions(notes)

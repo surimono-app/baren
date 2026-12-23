@@ -86,11 +86,6 @@ struct ColumnPaintPlan {
                 page.anchors[k] = anchor.offset(byX: p.x, y: p.y - anchor.ySP)
             }
         }
-        if frame.ruleWidth > 0 && ruleHeight > 0 {
-            page.trackPaintOrder()
-            let index = rightPaint ?? page.paintCount
-            page.paintOrder?.insert(PaintStep(kind: "rule", index: page.rules.count), at: index)
-            page.rules.append(PageRule(xSP: frame.ruleX + ruleOffset, ySP: frame.originY, widthSP: frame.ruleWidth, heightSP: ruleHeight))
-        }
+        frame.insertRule(in: &page, x: frame.ruleX + ruleOffset, height: ruleHeight, at: rightPaint)
     }
 }

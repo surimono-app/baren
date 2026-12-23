@@ -201,7 +201,9 @@ public struct EngineResult: Sendable {
         didSet {
             // An edited stream can have the same dimensions and a different
             // text or box. Its previous painted columns are no longer valid.
-            if !pageOutput.nativeColumns.isEmpty || !pageOutput.balances.isEmpty {
+            if !pageOutput.nativeColumns.isEmpty || !pageOutput.balances.isEmpty
+                || !pageOutput.columnRuleColors.isEmpty
+                || pageOutput.footnoteSeparators.contains(where: { $0.ruleColor != nil }) {
                 pageOutput.nativeColumnSourceChanged = true
             }
         }

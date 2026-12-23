@@ -76,6 +76,7 @@ extension EngineJob {
             return -1
         }
         if inRestrictedHorizontalBox {
+            if initialHorizontalGlue != nil { return 11 }
             if let type = try isolatedBoxTextTail() { return type }
             throw fail("Lastnodetype in horizontal mode is unsupported")
         }

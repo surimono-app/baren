@@ -356,8 +356,127 @@ final class FootnoteTests: XCTestCase {
         \makeatother
         """#
         for (prefix, first) in [("", Int64(11)), (driver, Int64(8))] {
-            let result = try compileInsertions(prefix + "\n" + body, engineProfile: .dvi)
-            XCTAssertEqual(result.document.pages.flatMap(\.rules).map(\.widthSP), [first * 65_536, 9 * 65_536])
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let result = try compileInsertions(prefix + "\n" + body, engineProfile: profile)
+                XCTAssertEqual(result.document.pages.flatMap(\.rules).map(\.widthSP), [first * 65_536, 9 * 65_536])
+                XCTAssertTrue(result.document.pages.flatMap(\.rules).allSatisfy { $0.fillRGB == nil })
+                XCTAssertTrue(result.document.pages.flatMap(\.runs).allSatisfy { $0.fillRGB == nil })
+            }
+        }
+        for profile in [BarenEngineProfile.standard, .dvi] {
+            let red = #"\makeatletter\def\default@color{rgb 1 0 0}\makeatother "#
+            let output = try compileInsertions(driver + red + body, engineProfile: profile)
+            XCTAssertEqual(output.document.pages.flatMap(\.rules).map(\.fillRGB), [0xff0000, 0xff0000])
+            for rule in ["", #"\def\footnoterule{}"#] {
+                let source = driver + red + rule + #"\special{color push rgb 0 0 1}A\note{X}\newpage B\special{color pop}"#
+                let notes = try compileInsertions(source, engineProfile: profile).document.pages
+                let runs = notes.flatMap(\.runs)
+                XCTAssertEqual(runs.map(\.text), ["A", "X", "B"])
+                XCTAssertEqual(runs.map(\.fillRGB), [255, 0xff0000, 255])
+                let reset = source.replacingOccurrences(of: red, with: "")
+                let black = try compileInsertions(reset, engineProfile: profile).document.pages
+                XCTAssertEqual(black.flatMap(\.runs).map(\.fillRGB), [255, 0, 255])
+                XCTAssertEqual(black.flatMap(\.rules).map(\.fillRGB), rule.isEmpty ? [0] : [])
+            }
+        }
+        let hooked = #"""
+        \makeatletter
+        \def\XC@default@color{D}\let\XC@bcolor\relax\let\XC@ecolor\relax
+        \def\XC@mcolor{\typeout{HOOK}}
+        \def\XC@display{\XC@bcolor\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+        \protected\def\normalcolor{\let\current@color\default@color
+          \let\XC@current@color\XC@default@color\XC@display}
+        \makeatother
+        """#
+        XCTAssertThrowsError(try compileInsertions(driver + "\n" + hooked + "\n" + body, engineProfile: .standard)) {
+            XCTAssertTrue(String(describing: $0).contains("implicit column color"), "\($0)")
+        }
+    }
+
+    func testModifiedFootnoteColorCannotLookLikeAnAbsentDriver() throws {
+        let driver = #"""
+        \makeatletter
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \chardef\main@pdfcolorstack=0\def\@pdfcolorstack{\main@pdfcolorstack}
+        \def\set@color{\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color}
+        \def\reset@color{\pdfcolorstack\@pdfcolorstack pop\relax}
+        \def\default@color{0 g 0 G}
+        """#
+        let body = #"""
+        \def\footnoterule{\ifnum\lastnodetype=9 \hrule width8pt height1pt\relax\else\hrule width1pt\relax\fi}
+        \makeatother A\note{X}
+        """#
+        let output = try compileInsertions(driver + body, engineProfile: .pdfTeX)
+        XCTAssertEqual(output.document.pages.flatMap(\.rules).map(\.widthSP), [8 * 65_536])
+        let source = #"\documentclass{probe}\begin{document}"# + driver + #"""
+        \def\default@color{1 0 0 rg 1 0 0 RG}
+        \makeatother\pdfcolorstack0 push{0 0 1 rg 0 0 1 RG}A\note{X}
+        \newpage B\pdfcolorstack0 pop\end{document}
+        """#
+        let files = ["main.tex": source, "probe.cls": #"\def\note#1{\insert\footins{\hbox{#1}}}\def\footnoterule{\hrule width8pt}"#]
+        let job = EngineJob(project: try ProjectInputs(files: files), fontProfile: .computerModern,
+                            engineProfile: .pdfTeX, outputProduct: .events)
+        var result = try job.run("main.tex")
+        let pages = try XCTUnwrap(job.renderedDocument?.pages)
+        XCTAssertEqual(pages.flatMap(\.runs).map(\.fillRGB), [255, 0xff0000, 255])
+        XCTAssertEqual(pages.flatMap(\.rules).map(\.fillRGB), [0xff0000])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        XCTAssertEqual(try encoder.encode(pages), try encoder.encode(layout.build(result).pages))
+        result.events.removeLast()
+        var edited = try ParagraphLayout.start(profile: .computerModern)
+        XCTAssertThrowsError(try edited.build(result)) {
+            XCTAssertTrue(String(describing: $0).contains("editing"), "\($0)")
+        }
+        for change in [#"\def\set@color{\typeout{HOOK}\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color}"#,
+                       #"\def\reset@color{}"#, #"\def\default@color{unknown}"#, #"\def\normalcolor{EDIT}"#] {
+            XCTAssertThrowsError(try compileInsertions(driver + change + body, engineProfile: .pdfTeX)) {
+                XCTAssertTrue(String(describing: $0).contains("footnote"), "\(change) \($0)")
+            }
+        }
+    }
+
+    func testColumnResetExpandsOnlyTheLocalColorSelectionBeforeReadingTheRule() throws {
+        let driver = #"""
+        \makeatletter
+        \def\current@color{gray 1}\def\default@color{gray 0}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \protected\def\normalcolor{\let\current@color\default@color
+          \let\XC@current@color\XC@default@color\XC@display}
+        \def\XC@default@color{D}\let\XC@bcolor\relax\def\XC@mcolor{}\let\XC@ecolor\relax
+        \def\XC@let@cN#1{\expandafter\let\csname#1\endcsname}
+        \def\XC@display{\XC@bcolor\XC@let@cN{\string\color@.}\XC@current@color
+          \ifnum\checkcolor>2 \typeout{CHANGED}\fi\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+        \def\checkcolor{0}
+        \def\footnoterule{\ifx\current@color\default@color
+          \expandafter\ifx\csname\string\color@.\endcsname\XC@default@color
+          \hrule width8pt height1pt\relax\else BAD\fi\else BAD\fi}
+        """#
+        let pdf = #"""
+        \chardef\main@pdfcolorstack=0\def\@pdfcolorstack{\main@pdfcolorstack}
+        \def\set@color{\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color}
+        \def\reset@color{\pdfcolorstack\@pdfcolorstack pop\relax}
+        \def\default@color{0 g 0 G}
+        """#
+        let body = #"\makeatother A\note{X}"#
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+            let setup = profile == .pdfTeX ? driver + pdf : driver
+            let result = try compileInsertions(setup + body, engineProfile: profile)
+            XCTAssertEqual(result.document.pages.flatMap(\.rules).map(\.widthSP), [8 * 65_536])
+            for change in [#"\def\checkcolor{3}"#, #"\def\XC@let@cN#1{\let\other}"#, #"\def\XC@let@cN#1{EDIT}"#,
+                           #"\def\checkcolor{\ifnum\lastnodetype=11 3\else0\fi}"#,
+                           #"\skip\footins=3pt \def\checkcolor{\ifdim\lastskip=3pt 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\currentgrouptype>0 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\currentiflevel>2 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\currentiftype=0 3\else0\fi}"#,
+                           #"\let\branch\currentifbranch\def\checkcolor{\ifnum\branch=1 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\inputlineno>1 3\else0\fi}"#] {
+                XCTAssertThrowsError(try compileInsertions(setup + change + body, engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("implicit column color"), "\(change) \($0)")
+                }
+            }
         }
     }
 
