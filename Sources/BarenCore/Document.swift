@@ -743,7 +743,8 @@ public enum Baren {
 
     package static func prepareHTML(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
                                     newTX: NewTXDisplayCatalog?, psnfssTimes: PSNFSSTimesPrintCatalog?,
-                                    bitmapOrigin: BarenBitmapOrigin, writePages: (([Data]) throws -> Void)?) throws -> PreparedPageHTML {
+                                    bitmapOrigin: BarenBitmapOrigin, glyphMetadata: Bool = true,
+                                    writePages: (([Data]) throws -> Void)?) throws -> PreparedPageHTML {
         let encoded: [Data]?
         if let writePages {
             let data = try jsonParts(document)
@@ -762,6 +763,12 @@ public enum Baren {
             _ = try document.classicDVI()
         }
         var template = String(decoding: try resource("page", "html"), as: UTF8.self)
+        if !glyphMetadata {
+            // Keep the complete embedded PageDocument, including origins and source positions.
+            // The host only needs to avoid duplicating those fields on every SVG glyph.
+            template = template.replacingOccurrences(of: #"<main id="pages">"#,
+                                                     with: #"<main id="pages" data-baren-glyph-metadata="off">"#)
+        }
         if bitmapOrigin != .metafont {
             template = template.replacingOccurrences(
                 of: "<script type=\"application/json\" id=\"baren-document\">",

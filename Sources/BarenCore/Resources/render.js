@@ -422,6 +422,9 @@
 
   function draw(doc, container, options = {}) {
     const bitmapOrigin = options.bitmapOrigin ?? "metafont";
+    // Embedded paper views can retain the full run data in their document instead
+    // of duplicating inspection fields in the DOM. Standalone pages keep them.
+    const inspectGlyphs = options.glyphMetadata !== false;
     if (!["metafont", "dvipdfmx"].includes(bitmapOrigin)) throw new Error("Unsupported bitmap origin");
     if (!doc || doc.version !== 1 || doc.units !== "sp" || !Array.isArray(doc.pages) ||
         doc.pages.length > 4096) throw new Error("Unsupported Baren page document");
@@ -679,6 +682,7 @@
         a.append(node); svg.append(a);
       }
       function annotate(t, r) {
+        if (!inspectGlyphs) return;
         t.dataset.xSp = String(r.xSP); t.dataset.ySp = String(r.ySP);
         t.dataset.advanceSp = String(r.advanceSP); t.dataset.role = r.role || "body";
         if (r.source) t.dataset.source = r.source.file + ":" + r.source.line + ":" + r.source.column;
@@ -729,7 +733,7 @@
         const glyph = make("tspan", glyphAttrs);
         glyph.textContent = glyphText; annotate(glyph, r);
         if (glyphText !== r.text) glyph.setAttribute("aria-label", r.text);
-        if (r.texFont) { glyph.dataset.texFont = r.texFont; glyph.dataset.texSlot = String(r.texSlot); }
+        if (inspectGlyphs && r.texFont) { glyph.dataset.texFont = r.texFont; glyph.dataset.texSlot = String(r.texSlot); }
         if (printText !== null) {
           // The screen retains the logical character. On print the packaged
           // font paints its same zero-width glyph through a non-ignorable
@@ -873,8 +877,10 @@
             element.setAttribute("role", "img");
             element.setAttribute("aria-label", r.text);
           } else { element.setAttribute("aria-hidden", "true"); }
-          element.dataset.texFont = r.texFont;
-          element.dataset.texSlot = String(r.texSlot);
+          if (inspectGlyphs) {
+            element.dataset.texFont = r.texFont;
+            element.dataset.texSlot = String(r.texSlot);
+          }
           annotate(element, r); appendDrawable(element, r);
           return;
         }
@@ -987,7 +993,8 @@
     try {
       const pages = document.getElementById("pages");
       draw(JSON.parse(embedded.textContent), pages,
-           {bitmapOrigin: embedded.dataset.bitmapOrigin ?? "metafont"});
+           {bitmapOrigin: embedded.dataset.bitmapOrigin ?? "metafont",
+            glyphMetadata: pages.dataset.barenGlyphMetadata !== "off"});
       // WKWebView preparation scripts can run in an isolated content world.
       // Only exchange data through the shared DOM. The host must check the
       // synchronous reply before using this layout for a print job.

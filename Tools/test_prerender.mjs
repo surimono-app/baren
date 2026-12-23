@@ -31,28 +31,77 @@ test('NewTX fonts require a verified local catalog even for previously exported 
   await assert.rejects(prerenderHTML(wrap(doc), options), /Unexpected NewTX/);
 });
 
-test('embedded pages exchange host print settings through the DOM and restore the original CSS', async () => {
-  const element = () => ({
-    children:[], dataset:{}, style:{}, setAttribute(){},
+async function embeddedDrawing(packet, glyphMetadata, faces = {}) {
+  const element = name => ({
+    name, children:[], dataset:{}, style:{}, attributes:{},
+    setAttribute(key, value) { this.attributes[key] = value; },
+    setAttributeNS(namespace, key, value) { this.setAttribute(key, value); },
     append(child) { this.children.push(child); },
     replaceChildren(fragment) { this.children = fragment.children; }
   });
-  const pages = Object.assign(new EventTarget(), element(), {id:'pages'});
-  const embedded = {dataset:{}, textContent:JSON.stringify({...doc, pages:[
-    {widthSP:19579138, heightSP:27597261, runs:[]}
-  ]})};
+  const pages = Object.assign(new EventTarget(), element('main'), {id:'pages'});
+  if (glyphMetadata !== undefined) pages.dataset.barenGlyphMetadata = glyphMetadata;
+  const embedded = {dataset:{}, textContent:JSON.stringify(packet)};
   const document = {
-    documentElement:element(), head:element(), createElement:element, createElementNS:element,
-    createDocumentFragment:element,
+    documentElement:element('html'), head:element('head'), body:element('body'),
+    createElement:element, createElementNS:(_, name) => element(name),
+    createDocumentFragment:() => element('fragment'),
     getElementById(id) {
       if (id === 'baren-document') return embedded;
       if (id === 'pages') return pages;
       return this.head.children.find(node => node.id === id);
     }
   };
-  const window = {};
+  const window = {BarenCM:faces};
   const file = new URL('../Sources/BarenCore/Resources/render.js', import.meta.url);
   runInNewContext(await readFile(file, 'utf8'), {window, document});
+  assert.equal(embedded.textContent, JSON.stringify(packet));
+  return {document, window, pages, embedded, element};
+}
+
+test('embedded paper can keep inspection fields in the page document without duplicating them on glyphs', async () => {
+  const {cmr10} = JSON.parse(await readFile(new URL('../Sources/BarenCore/Resources/cm-display.json', import.meta.url)));
+  const {ecrm1000} = JSON.parse(await readFile(new URL('../Sources/BarenCore/Resources/BarenECDisplay.json', import.meta.url)));
+  const tex = {texFont:'cmr10', xSP:20*pt, ySP:5*pt, sizeSP:10*pt, advanceSP:5*pt};
+  const packet = {...doc, pages:[...doc.pages, {widthSP:200*pt, heightSP:100*pt, runs:[
+    {...tex, text:'A', texSlot:65, quarterTurns:1}, {...tex, xSP:40*pt, text:'', texSlot:0},
+    {text:'字', xSP:50*pt, ySP:12*pt, sizeSP:10*pt, advanceSP:10*pt, japaneseFont:'ujlreqg', inkOffsetSP:0},
+    {...tex, xSP:70*pt, text:'\u200b', texFont:'ecrm1000', texSlot:23, advanceSP:0}
+  ]}]};
+  const render = async marker => {
+    const {pages, document} = await embeddedDrawing(packet, marker, {cmr10, ecrm1000});
+    assert.equal(document.documentElement.dataset.barenStatus, 'ready', document.body.children[0]?.textContent);
+    return JSON.parse(JSON.stringify(pages.children));
+  };
+  const normal = await render();
+  assert.deepEqual(await render('unknown'), normal);
+  const all = nodes => nodes.flatMap(node => [node, ...all(node.children)]);
+  const glyphs = all(normal).filter(n => n.dataset.xSp !== undefined);
+  assert.equal(glyphs.length, 5);
+  assert.ok(all(normal).some(n => n.attributes['xlink:href'] === '#dest'));
+  assert.ok(all(normal).some(n => n.attributes.transform?.includes('rotate(')));
+  assert.equal(glyphs[0].dataset.source, 'a"<.tex:1:2');
+  assert.equal(glyphs[0].dataset.advanceSp, String(pt));
+  assert.equal(glyphs[1].dataset.texFont, 'cmr10');
+  assert.equal(glyphs[1].dataset.texSlot, '65');
+  assert.equal(glyphs[2].name, 'path');
+  assert.equal(glyphs[3].dataset.jfm, 'ujlreqg');
+  assert.equal(glyphs[4].attributes.class, 'baren-screen-glyph');
+  assert.equal(all(normal).find(n => n.attributes.class === 'baren-print-glyph').textContent, '\ue017');
+  for (const glyph of glyphs) {
+    for (const key of ['xSp', 'ySp', 'advanceSp', 'role', 'source', 'texFont', 'texSlot']) delete glyph.dataset[key];
+  }
+  assert.deepEqual(await render('off'), normal);
+  const invalid = {...doc, pages:[{...doc.pages[1], runs:[{...tex, xSP:0.5, text:'A', texSlot:65}]}]};
+  const {document} = await embeddedDrawing(invalid, 'off', {cmr10});
+  assert.equal(document.documentElement.dataset.barenStatus, 'error');
+  assert.match(document.body.children[0].textContent, /Invalid sp/);
+});
+
+test('embedded pages exchange host print settings through the DOM and restore the original CSS', async () => {
+  const {document, pages, window, embedded, element} = await embeddedDrawing({...doc, pages:[
+    {widthSP:19579138, heightSP:27597261, runs:[]}
+  ]});
   assert.equal(document.documentElement.dataset.barenStatus, 'ready');
   const style = document.getElementById('baren-paper-style');
   const paper = style.textContent;

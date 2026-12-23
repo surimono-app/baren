@@ -9,6 +9,32 @@ final class PageDocumentExportTests: XCTestCase {
         ], fontProfile: .computerModern, engineProfile: .dvi)
     }
 
+    func testEmbeddedPaperCanAvoidDuplicateGlyphMetadataWithoutChangingTheDocument() throws {
+        let document = try sample()
+        let original = try Baren.json(document)
+        let flag = #" data-baren-glyph-metadata="off""#
+        for origin in [BarenBitmapOrigin.metafont, .dvipdfmx] {
+            let ordinary = try Baren.html(document, bitmapOrigin: origin)
+            XCTAssertFalse(ordinary.contains(flag))
+            var staged = Data()
+            let embedded = try Baren.prepareHTML(document, psnfssMath: nil, newTX: nil,
+                                                psnfssTimes: nil, bitmapOrigin: origin, glyphMetadata: false) {
+                for part in $0 { staged.append(part) }
+            }.string()
+            XCTAssertEqual(staged, original)
+            let display = try Baren.prepareHTML(document, psnfssMath: nil, newTX: nil, psnfssTimes: nil,
+                                               bitmapOrigin: origin, glyphMetadata: false, writePages: nil).string()
+            XCTAssertEqual(display, embedded)
+            XCTAssertEqual(embedded.components(separatedBy: flag).count, 2)
+            XCTAssertEqual(embedded.replacingOccurrences(of: flag, with: ""), ordinary)
+            XCTAssertTrue(embedded.contains(#"id="baren-document""#))
+            XCTAssertTrue(embedded.contains(#"<main id="pages" data-baren-glyph-metadata="off">"#))
+            let decoded = try JSONDecoder().decode(PageDocument.self, from: staged)
+            XCTAssertEqual(decoded.pages.first?.runs.first?.source?.file, "main.tex")
+        }
+    }
+
+
     func testCurrentDocumentRoundTripsThroughThePublicExporters() throws {
         let source = try sample()
         let json = try Baren.json(source)
