@@ -59,6 +59,8 @@ and the version of the Swift package.
 | Typeset | omit `operation`, use `null`, or use `"compileProject"` | `document` and `auxiliary` |
 | Write classic DVI | `"classicDVI"` | `dvi` (base64) |
 | Inspect expansion | `"inspectExpansion"` | `inspection` |
+| Look up a TeX file | `"lookupPackage"` with `path` and an optional `catalog` | `packageLookup` |
+| List known packages | `"listPackages"` with an optional `catalog` | `packageInventory` |
 | Replay a stop | provide `replayStop` and omit `operation` | diagnostic only |
 
 For example, `{"protocolVersion":1,"entry":"a.tex","files":{"a.tex":"A\\end"}}`
@@ -68,6 +70,7 @@ WASI process exit alone does not imply a successful compilation.
 
 Older builds could treat an unknown operation as ordinary typesetting.
 Version 1 readers reject unknown operations and unsupported protocol versions.
+The two package requests reject project files and never fetch anything.
 Use one selector or omit it and call the corresponding JavaScript helper.
 The helpers reject mismatched selectors before launching the module.
 Studio imports editable typesetting projects only. Keep other operations in

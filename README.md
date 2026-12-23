@@ -140,11 +140,37 @@ Run `.build/release/baren --help` for the complete syntax.
 | `project` | Export the resolved virtual project as JSON for another Baren host. |
 | `bibtex` / `index` | Generate supported bibliography or index output. |
 | `bench` | Measure repeated typesetting. See the [performance guide](Tools/PERFORMANCE.md). |
+| `lookup-package` / `list-packages` | Identify the package that provides a TeX file, or list the known releases. See [missing files](#look-up-a-missing-tex-file). |
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
 | `shape-text` | Shape an OpenType run using the optional HarfBuzz bridge. |
 
-The `standard`, `pdftex`, `dvi`, `ptex`, and `uptex` profiles cover different input and output rules. Use `baren engines` to inspect the default profile of each LaTeX engine. XDV inspection and writing are separate from full XeLaTeX document compilation.
+### Choose an engine
+
+Pass `--latex-engine` to `build`, `check`, `project`, `diagnose` or `bench`. Each name selects Baren's tested subset of that engine, not the original program.
+
+| Your document uses | `--latex-engine` | Baren profile | Classic DVI |
+| --- | --- | --- | --- |
+| The bundled `baren` class, or no particular engine | omit | `standard` | no |
+| LaTeX with a DVI driver | `latex` | `dvi` | yes |
+| pdfLaTeX | `pdflatex` | `standard` (`pdfoutput=0`) | no |
+| pdfLaTeX with direct PDF graphics or links | `pdflatex --engine-profile pdftex` | `pdftex` (`pdfoutput=1`) | no |
+| pLaTeX, horizontal text | `platex` | `ptex` | yes |
+| upLaTeX, horizontal text | `uplatex` | `uptex` | yes |
+| XeLaTeX or LuaLaTeX | not supported | none | no |
+
+`baren engines` prints the default profiles as JSON, with `null` for an unsupported engine. Selecting `xelatex` or `lualatex` is an error. Baren never substitutes another engine. XDV inspection and writing are separate from full XeLaTeX document compilation.
+
+The choice applies to one command and is not remembered. To compare two choices, write each to its own directory. To go back, run the earlier command again, without the options you added.
+
+```sh
+baren build main.tex -o output-default
+baren build main.tex --latex-engine pdflatex --engine-profile pdftex -o output-pdftex
+```
+
+An exported project keeps its engine and font profile, and omits the two default profiles from the JSON. Export it again after changing either. A failed build leaves the last successful output in place. To return to an older version of Baren, see [changing versions](Tools/COMPATIBILITY.md#changing-versions).
+
+### Output and driver details
 
 For classic DVI, use `--font-profile computer-modern --emit dvi` with `--latex-engine latex`, `platex`, or `uplatex`. The native CLI writes `current/document.dvi` alongside the page JSON and HTML.
 

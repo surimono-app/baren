@@ -59,6 +59,12 @@ Resource files are checked in so that ordinary builds do not need a font toolcha
 | `build_latin_modern.py` | Latin Modern metrics and renamed display fonts. |
 | `build_psnfss_palatino.py` | T1 Palatino metrics and explicitly named Pagella display derivatives. |
 | `build_psnfss_times.py` | PSNFSS Times display assets and optional locally prepared outlines. |
+| `build_psnfss_courier.py`, `build_psnfss_helvetica.py`, `build_psnfss_companion.py` | OT1, T1 and TS1 PSNFSS metrics with renamed TeX Gyre display derivatives. |
+| `build_psnfss_math_display.py` | A local mathptmx catalog for `--psnfss-math-catalog`. |
+| `build_newtx_metrics.py`, `build_newtx_display.py` | Derived NewTX metrics and a local catalog for `--newtx-catalog`. |
+| `build_dvips_display.py` | Display faces for the explicit `phvb` and `ptmb` selectors. |
+| `build_bbm.py` | BBM metrics and traced display outlines. |
+| `build_pdf_vector_fonts.py` | Figure label outlines derived from TeX Gyre designs. |
 | `build_japanese_display.py` | Renamed Harano Aji subsets for horizontal Japanese text. |
 | `build_ptex_metrics.py`, `build_jlreq_metrics.py`, `build_uptex_tables.py` | Japanese font measurements and character tables. |
 | `build_utf8_input_format.py` | LaTeX UTF-8 input definitions with pinned source hashes. |
