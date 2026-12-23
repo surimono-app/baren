@@ -81,10 +81,10 @@ extension EngineJob {
               case .characterConstant(let next)? = getMeaning(controlToken("@viper")),
               held != next, min(held, next) > 51, Int64(max(held, next)) <= state.counts[14, default: 0],
               [held, next].allSatisfy({ $0 >= 256 || Int64($0) < state.counts[20, default: 0] }),
-              stripRegistersMatch(held: held, next: next, transferring: transferring),
-              try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor") || hasRunningDriverColor() else {
+              stripRegistersMatch(held: held, next: next, transferring: transferring) else {
             throw fail("Changed column output or pending full-width strip is unsupported")
         }
+        try validateColumnColorReset()
         for name in ["@opcol", "@firstcolumntrue", "@firstcolumnfalse", "@outputpage", "@outputbox",
                      "@leftcolumn", "@M", "@Mii", "@Miii", "@Miv", "@MM", "z@", "maxdimen",
                      "hb@xt@", "@width", "@combinedblfloats", "@dblfloatplacement", "@startdblcolumn",

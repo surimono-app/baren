@@ -61,11 +61,8 @@ struct HeldPageColumn {
     mutating func complete(with second: inout BarenPage, output: inout PageOutputMaterial,
                            frame: TwoColumnPageFrame, top: FullWidthPageTop?, includeRule: Bool = true) {
         restoreHeadMarks(in: &output.outputMarks)
-        if includeRule, frame.ruleWidth > 0, frame.columnHeight > 0 {
-            page.trackPaintOrder()
-            page.paintOrder?.append(PaintStep(kind: "rule", index: page.rules.count))
-            page.rules.append(PageRule(xSP: frame.ruleX, ySP: frame.originY,
-                                       widthSP: frame.ruleWidth, heightSP: frame.columnHeight))
+        if includeRule {
+            frame.insertRule(in: &page, x: frame.ruleX, height: frame.columnHeight)
         }
         page.appendContents(of: second, x: frame.columnOffset, y: 0)
         output.writes = material.writes + output.writes
@@ -79,6 +76,29 @@ struct TwoColumnPageFrame {
     let paperWidth, paperHeight: Int64
     let left, originY: Int64
     let textWidth, columnWidth, columnHeight, ruleWidth: Int64
+    var ruleColor: DVIColorSpecial?
+
+    // The surrounding columns may share an open color stack. Scope the
+    // driver's reset to the rule and restore the ink before painting right.
+    func insertRule(in page: inout BarenPage, x: Int64, height: Int64, at index: Int? = nil) {
+        let position = index ?? page.paintCount
+        guard ruleWidth > 0, height > 0 else {
+            // A raw PostScript color can change physical ink without changing
+            // the logical stack. Even a zero-width divider restores that stack.
+            if let ruleColor {
+                page.paintOrder?.insert(contentsOf: [ruleColor.columnPaintStep, DVIColorSpecial.pop.paintStep], at: position)
+            }
+            return
+        }
+        page.trackPaintOrder()
+        let step = PaintStep(kind: "rule", index: page.rules.count)
+        if let ruleColor {
+            page.paintOrder?.insert(contentsOf: [ruleColor.columnPaintStep, step, DVIColorSpecial.pop.paintStep], at: position)
+        } else {
+            page.paintOrder?.insert(step, at: position)
+        }
+        page.rules.append(PageRule(xSP: x, ySP: originY, widthSP: ruleWidth, heightSP: height))
+    }
 
     private var gap: Int64 { textWidth - 2 * columnWidth }
     var ruleX: Int64 { left + columnWidth + max(0, gap - ruleWidth + 1) / 2 }

@@ -60,6 +60,7 @@ final class FlushColumnTests: XCTestCase {
             XCTAssertEqual(pages.map { $0.runs.map(\.xSP) }, doc.pages.map { $0.runs.map(\.xSP) })
             XCTAssertEqual(pages.map { $0.runs.map(\.ySP) }, doc.pages.map { $0.runs.map(\.ySP) })
             XCTAssertEqual(pages.map { $0.rules.map(\.heightSP) }, doc.pages.map { $0.rules.map(\.heightSP) })
+            XCTAssertEqual(pages.map { $0.rules.map(\.fillRGB) }, doc.pages.map { $0.rules.map(\.fillRGB) })
         }
         return doc
     }
@@ -80,7 +81,18 @@ final class FlushColumnTests: XCTestCase {
     }
 
     func testReplayingAPairRetainsTheOriginalColumnRuleHeight() throws {
+        let colored = #"""
+        \columnseprule=.4pt
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \def\default@color{rgb 1 0 0}
+        """#
         for n in [4, 12] {
+            let blue = rows(n).replacingOccurrences(of: "Row 1 ", with: #"\special{color push rgb 0 0 1}Row 1 "#)
+                .replacingOccurrences(of: "Row \(n) xyz", with: "Row \(n) xyz" + #"\special{color pop}"#)
+            let tinted = try compile(blue, setup: colored, replay: true)
+            XCTAssertEqual(tinted.pages.flatMap(\.rules).map(\.fillRGB), [255])
             let doc = try compile(rows(n), setup: #"\columnseprule=.4pt"#, replay: true)
             let rule = try XCTUnwrap(doc.pages.first?.rules.first)
             XCTAssertEqual([rule.xSP, rule.ySP, rule.widthSP, rule.heightSP],

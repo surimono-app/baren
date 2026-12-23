@@ -117,8 +117,34 @@ final class ColumnBalanceTests: XCTestCase {
     }
 
     func testHereFloatMovesWithWriteAndColumnRuleIsBetweenTheHalves() throws {
+        let colored = #"""
+        \columnseprule=.5pt
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \def\default@color{rgb 1 0 0}
+        """#
+        try checkColumnRule(setup: #"\columnseprule=.5pt"#, ink: nil)
+        // balance uses a bare rule, so it inherits the left column's ink.
+        try checkColumnRule(setup: colored, ink: nil)
+        for width in ["0pt", ".5pt"] {
+            let body = #"""
+            \noindent\special{color push rgb 0 0 1}Ap\par\noindent Bp\par
+            \noindent\special{ps: 1 0 0 setrgbcolor}Gp\par\noindent Hp\special{color pop}\par
+            """#
+            let files = input(body, setup: colored + #"\columnseprule=\#(width) "#)
+            let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern, engineProfile: .dvi)
+            let page = try XCTUnwrap(doc.pages.first)
+            let right = try XCTUnwrap(page.runs.first { $0.text.first == "G" })
+            XCTAssertEqual(right.xSP, 20_432_159)
+            XCTAssertEqual(right.fillRGB, 0xff0000)
+            XCTAssertEqual(page.rules.map(\.fillRGB), width == "0pt" ? [] : [255])
+        }
+    }
+
+    private func checkColumnRule(setup: String, ink: Int?) throws {
         let figure = #"\begin{figure}[h]\rule{8pt}{30pt}\write16{FIG=\thepage}\end{figure}"#
-        let files = input(lines("ABCDEF") + figure + lines("G") + #"\clearpage"#, setup: #"\columnseprule=.5pt"#)
+        let files = input(lines("ABCDEF") + figure + lines("G") + #"\clearpage"#, setup: setup)
         let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern, engineProfile: .dvi)
         let page = try XCTUnwrap(doc.pages.first)
         let divider = try XCTUnwrap(page.rules.firstIndex { $0.widthSP == 32_768 })
@@ -128,10 +154,13 @@ final class ColumnBalanceTests: XCTestCase {
         let i = try XCTUnwrap(order.firstIndex { $0.kind == "rule" && $0.index == divider })
         let j = try XCTUnwrap(order.firstIndex { $0.kind == "rule" && $0.index == graphic })
         XCTAssertLessThan(i, j)
+        XCTAssertEqual(page.rules[divider].fillRGB, ink)
+        XCTAssertNil(page.rules[graphic].fillRGB)
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FIG=") }, ["FIG=1"])
         let result = try TeXEngine.evaluate(entry: "main.tex", files: files, engineProfile: .dvi)
         var replay = try ParagraphLayout.start(profile: .computerModern)
         let copy = try XCTUnwrap(replay.build(result).pages.first)
+        XCTAssertEqual(copy.rules.map(\.fillRGB), page.rules.map(\.fillRGB))
         XCTAssertEqual(copy.runs.map { [$0.xSP, $0.ySP] }, page.runs.map { [$0.xSP, $0.ySP] })
         XCTAssertEqual(copy.rules.map { [$0.xSP, $0.ySP] }, page.rules.map { [$0.xSP, $0.ySP] })
         XCTAssertEqual(copy.paintOrder, page.paintOrder)

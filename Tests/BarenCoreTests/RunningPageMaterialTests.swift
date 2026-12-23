@@ -787,7 +787,8 @@ final class RunningPageMaterialTests: XCTestCase {
     """#
 
     func testLatinDVIProtectsTheBodyColorFromHeaderAndFooterChanges() throws {
-        func render(_ change: String = "", _ reader: ReaderPageLayout? = nil) throws -> PageDocument {
+        func render(_ change: String = "", _ reader: ReaderPageLayout? = nil,
+                    engine: BarenEngineProfile = .dvi) throws -> PageDocument {
             let source = #"""
             \documentclass{probe}\makeatletter\@twosidetrue
             \#(driver)
@@ -810,12 +811,17 @@ final class RunningPageMaterialTests: XCTestCase {
             \end{document}
             """#
             return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
-                maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi, readerLayout: reader).document
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: engine, readerLayout: reader).document
         }
         for percent in [nil, 80, 113, 200] as [Int?] {
             let reader = percent.map { ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
                 marginsMM: .init(top: 12.125, right: 13.375, bottom: 19.5, left: 14.875), textScalePercent: $0) }
             let doc = try render("", reader)
+            let standard = try render("", reader, engine: .standard)
+            XCTAssertEqual(standard.pages.map { $0.runs.map(\.text) }, doc.pages.map { $0.runs.map(\.text) })
+            XCTAssertEqual(standard.pages.map { $0.runs.map(\.fillRGB) }, doc.pages.map { $0.runs.map(\.fillRGB) })
+            XCTAssertEqual(standard.pages.map { $0.runs.map(\.xSP) }, doc.pages.map { $0.runs.map(\.xSP) })
+            XCTAssertEqual(standard.pages.map { $0.runs.map(\.ySP) }, doc.pages.map { $0.runs.map(\.ySP) })
             XCTAssertEqual(fieldText(doc, "header"), ["HD1", "AD2"])
             XCTAssertEqual(fieldText(doc, "footer"), ["FD1", "BD2"])
             for page in doc.pages {
@@ -831,8 +837,10 @@ final class RunningPageMaterialTests: XCTestCase {
         }
         for change in [#"\def\set@color{\special{color push gray 0}}"#, #"\def\reset@color{}"#,
                        #"\def\default@color{unknown}"#, #"\def\XC@display{\set@color}"#] {
-            XCTAssertThrowsError(try render(change)) {
-                XCTAssertTrue(String(describing: $0).contains("changed paragraph or color helper"), "\($0)")
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                XCTAssertThrowsError(try render(change, engine: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("changed paragraph or color helper"), "\($0)")
+                }
             }
         }
     }
@@ -932,7 +940,11 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(fieldText(doc, "footer"), ["FD"])
         XCTAssertTrue(doc.messages.contains("AFTER:C"))
         XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.fillRGB), [255, 255])
-        let masked = try japaneseColumns(body, preamble: extended + #"\def\XC@mcolor{\def\current@color{rgb 1 0 0}}"#)
+        let select = #"\def\XC@mcolor{\def\current@color{rgb 1 0 0}}"#
+        let masked = try japaneseColumns(body, preamble: extended + select)
+        let ruled = try japaneseColumns(body, preamble: extended + select + #"\columnseprule=1pt "#)
+        XCTAssertEqual(ruled.pages.flatMap(\.rules).map(\.fillRGB), [0xff0000])
+        XCTAssertEqual(ruled.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.fillRGB), [255, 255])
         for role in ["header", "footer"] {
             XCTAssertEqual(masked.pages.flatMap(\.runs).filter { $0.role == role }.map(\.fillRGB), [0xff0000, 0xff0000])
         }

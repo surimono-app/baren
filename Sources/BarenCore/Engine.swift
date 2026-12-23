@@ -384,6 +384,15 @@ final class EngineJob {
     var tabularCellDepth: Int?
     var tabularCellHasMaterial = false
     struct HorizontalBoxContext { let leader: LeaderAlignment? }
+
+    // Only set during the driver's tests in a column rule. The surrounding
+    // output groups are synthetic and must never supply a nesting depth.
+    enum ColumnColorContext { case footnote, intercolumn }
+    var columnColorContext: ColumnColorContext?
+    var initialHorizontalGlue: TeXGlue? {
+        guard columnColorContext == .intercolumn, events.isEmpty, inRestrictedHorizontalBox else { return nil }
+        return FixedGlue.hfil.value
+    }
     var horizontalBoxGroups: [Int: HorizontalBoxContext] = [:]
     var readerPageFrame: ReaderPageFrame?
     var appliedReaderPageFrame = false

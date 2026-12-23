@@ -27,8 +27,38 @@ final class StripColumnOutputTests: XCTestCase {
         \#(body)
         \end{document}
         """#
-        return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
-                                 fontProfile: .computerModern, engineProfile: engine)
+        let files = ["main.tex": source, "probe.cls": initial]
+        return try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern, engineProfile: engine)
+    }
+
+    private func checkRuleReplay(_ body: String, engine: BarenEngineProfile) throws {
+        // The custom strip routine is available only to the document pass.
+        // Exercise the same separator on a replayable kernel pair too.
+        let kernel = #"\documentclass{probe}\makeatletter\begin{document}"# + body + #"\end{document}"#
+        let project = try ProjectInputs(files: ["main.tex": kernel, "probe.cls": initial])
+        let job = EngineJob(project: project, fontProfile: .computerModern,
+                            engineProfile: engine, outputProduct: .events)
+        var result = try job.run("main.tex")
+        let live = try XCTUnwrap(job.renderedDocument)
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        XCTAssertEqual(try encoder.encode(live.pages), try encoder.encode(layout.build(result).pages))
+        result.events.removeLast()
+        var edited = try ParagraphLayout.start(profile: .computerModern)
+        XCTAssertThrowsError(try edited.build(result)) {
+            XCTAssertTrue(String(describing: $0).contains("editing"), "\($0)")
+        }
+        XCTAssertEqual(live.pages[0].rules.map(\.fillRGB), [0xff0000])
+        let changed = kernel.replacingOccurrences(of: #"\def\set@color{"#, with: #"\def\set@color{\typeout{HOOK}"#)
+        XCTAssertNotEqual(changed, kernel)
+        for width in ["1pt", "0pt"] {
+            let input = changed.replacingOccurrences(of: #"\columnseprule=1pt"#, with: #"\columnseprule="# + width)
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
+                                                   fontProfile: .computerModern, engineProfile: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("color driver"), "\(width) \($0)")
+            }
+        }
     }
 
     private func compileStrip(_ body: String, setup: String = "",
@@ -158,6 +188,156 @@ final class StripColumnOutputTests: XCTestCase {
         """#)
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AFB", "C"])
         XCTAssertTrue(doc.messages.contains("HERE=1"))
+    }
+
+    func testStandardProfileValidatesScopedDVIInkAtColumnBreaks() throws {
+        let driver = #"""
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \def\default@color{gray 0}\let\current@color\default@color
+        """#
+        let body = #"""
+        \noindent\special{color push rgb 0 0 1}A\newpage
+        \noindent B\special{color pop}\clearpage
+        \noindent C
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi] {
+            let red = #"\def\default@color{rgb 1 0 0}\columnseprule=1pt "#
+            try checkRuleReplay(driver + red + body, engine: profile)
+            let colored = try compile(driver + red + body, engine: profile)
+            XCTAssertEqual(colored.pages[0].rules.map(\.fillRGB), [0xff0000])
+            let black = try compile(driver + #"\columnseprule=1pt "# + body, engine: profile)
+            XCTAssertEqual(black.pages[0].rules.map(\.fillRGB), [0])
+            XCTAssertEqual(black.pages.flatMap(\.runs).map(\.fillRGB), [255, 255, nil])
+            XCTAssertEqual(colored.pages.flatMap { $0.runs.map(\.fillRGB) }, [255, 255, nil])
+            let gray = #"\def\default@color{gray 0.5}\columnseprule=1pt "#
+            let exact = try compile(driver + gray + body, engine: profile)
+            XCTAssertEqual(exact.pages[0].rules.first?.fillRGBComponents?.red, 0.5)
+        }
+        let pdf = #"""
+        \chardef\main@pdfcolorstack=0\def\@pdfcolorstack{\main@pdfcolorstack}
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color}
+        \def\reset@color{\pdfcolorstack\@pdfcolorstack pop\relax}
+        \def\default@color{1 0 0 rg 1 0 0 RG}\columnseprule=1pt
+        \noindent\pdfcolorstack0 push{0 0 1 rg 0 0 1 RG}A\newpage
+        \noindent B\pdfcolorstack0 pop\clearpage\noindent C
+        """#
+        try checkRuleReplay(pdf, engine: .pdfTeX)
+        let painted = try compile(pdf, engine: .pdfTeX)
+        XCTAssertEqual(painted.pages[0].rules.map(\.fillRGB), [0xff0000])
+        XCTAssertEqual(painted.pages.flatMap(\.runs).map(\.fillRGB), [255, 255, nil])
+        let unruled = try compile(driver + #"""
+        \columnseprule=0pt
+        \noindent\special{ps: 1 0 0 setrgbcolor}A\newpage
+        \noindent B\clearpage
+        """#)
+        XCTAssertTrue(unruled.pages[0].rules.isEmpty)
+        XCTAssertEqual(unruled.pages.flatMap(\.runs).map(\.fillRGB), [0xff0000, nil])
+        let reference = try compile(driver + body)
+        let result = try compile(driver + body, engine: .standard)
+        XCTAssertEqual(result.pages.map { $0.runs.map(\.text).joined() }, ["AB", "C"])
+        let colors = result.pages.flatMap { $0.runs.map(\.fillRGB) }
+        XCTAssertEqual(colors, [255, 255, nil])
+        XCTAssertEqual(colors, reference.pages.flatMap { $0.runs.map(\.fillRGB) })
+        XCTAssertEqual(result.pages.flatMap { $0.runs.map(\.xSP) }, reference.pages.flatMap { $0.runs.map(\.xSP) })
+        XCTAssertEqual(result.pages.flatMap { $0.runs.map(\.ySP) }, reference.pages.flatMap { $0.runs.map(\.ySP) })
+        for change in [#"\def\reset@color{}"#, #"\def\set@color{\special{color push gray 0}}"#,
+                       #"\def\default@color{unknown}"#, #"\let\special\relax"#] {
+            XCTAssertThrowsError(try compile(driver + change + #"\noindent A\clearpage B"#, engine: .standard)) {
+                XCTAssertTrue(String(describing: $0).contains("strip"), "\(change) \($0)")
+            }
+        }
+        XCTAssertThrowsError(try compile(driver + #"\noindent A\clearpage B"#, engine: .pdfTeX)) {
+            XCTAssertTrue(String(describing: $0).contains("strip"), "\($0)")
+        }
+        let extended = #"""
+        \def\XC@default@color{D}\let\XC@bcolor\relax\let\XC@ecolor\relax
+        \let\XC@mcolor\relax
+        \def\XC@display{\XC@bcolor\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+        \protected\def\normalcolor{\let\current@color\default@color
+          \let\XC@current@color\XC@default@color\XC@display}
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi] {
+            let plain = try compile(driver + extended + body, engine: profile)
+            XCTAssertEqual(plain.pages.flatMap { $0.runs.map(\.fillRGB) }, colors)
+            for hook in [#"\def\XC@mcolor{\typeout{HOOK}}"#, #"\def\XC@bcolor{\global\let\foo\relax}"#,
+                         #"\def\XC@ecolor{EDIT}"#, #"\def\ignorespaces{EDIT}"#,
+                         #"\def\XC@display{\XC@bcolor EDIT\XC@mcolor\set@color\XC@ecolor\ignorespaces}"#] {
+                XCTAssertThrowsError(try compile(driver + extended + hook + body, engine: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("implicit column color"), "\(hook) \($0)")
+                }
+            }
+        }
+    }
+
+    func testStandardStripChecksTheSelectedBranchOfAnExtendedColorReset() throws {
+        let dvi = #"""
+        \def\default@color{gray 0}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        """#
+        let pdf = #"""
+        \chardef\main@pdfcolorstack=0\def\@pdfcolorstack{\main@pdfcolorstack}
+        \def\set@color{\pdfcolorstack\@pdfcolorstack push{\current@color}\aftergroup\reset@color}
+        \def\reset@color{\pdfcolorstack\@pdfcolorstack pop\relax}
+        \def\default@color{0 g 0 G}
+        """#
+        let extended = #"""
+        \protected\def\normalcolor{\let\current@color\default@color
+          \let\XC@current@color\XC@default@color\XC@display}
+        \def\XC@default@color{D}\let\XC@bcolor\relax\let\XC@mcolor\relax\let\XC@ecolor\relax
+        \def\XC@let@cN#1{\expandafter\let\csname#1\endcsname}
+        \def\XC@display{\XC@bcolor\XC@let@cN{\string\color@.}\XC@current@color
+          \ifnum\checkcolor>2 \typeout{CHANGED}\fi\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+        """#
+        let body = #"\noindent A\newpage\noindent B\clearpage\noindent C"#
+        for profile in [BarenEngineProfile.dvi, .standard, .pdfTeX] {
+            let setup = (profile == .pdfTeX ? pdf : dvi) + extended
+            let result = try compile(setup + #"\def\checkcolor{0}"# + body, engine: profile)
+            XCTAssertEqual(result.pages.map { $0.runs.map(\.text).joined() }, ["AB", "C"])
+            for active in [#"\def\checkcolor{3}"#, #"\def\checkcolor{\ifhmode\ifinner3\else0\fi\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\lastnodetype=11 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\gluestretchorder\lastskip=1 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifdim\gluestretch\lastskip=1pt 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\currentgrouplevel>2 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\currentiflevel>2 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\currentiftype=0 3\else0\fi}"#,
+                           #"\let\branch\currentifbranch\def\checkcolor{\ifnum\branch=1 3\else0\fi}"#,
+                           #"\def\checkcolor{\ifnum\inputlineno>1 3\else0\fi}"#] {
+                XCTAssertThrowsError(try compile(setup + active + body, engine: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("implicit column color"), "\(active) \($0)")
+                }
+            }
+        }
+    }
+
+    func testStandardStripCannotBorrowADVIPrologueColor() throws {
+        let text = #"""
+        \begingroup\catcode37=12 \gdef\percent{%}\endgroup
+        \immediate\openout8=main.xcp
+        \immediate\write8{\percent!}
+        \immediate\write8{TeXDict begin}
+        \immediate\write8{/XC@blueMatte{0 0 1}XCrgb}
+        \immediate\write8{end}
+        \immediate\closeout8
+        \protected\def\normalcolor{\let\current@color\default@color\set@color}
+        \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+        \def\reset@color{\special{color pop}}
+        \def\default@color{XC@blueMatte}
+        \noindent A\clearpage B
+        """#
+        let headers = #"\AtBeginDvi{\special{header=xcolor.pro}\special{header=\jobname.xcp}}"#
+        let doc = try compile(headers + #"\columnseprule=1pt "# + text)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+        XCTAssertEqual(doc.pages[0].rules.map(\.fillRGB), [255])
+        XCTAssertThrowsError(try compile(text)) {
+            XCTAssertTrue(String(describing: $0).contains("Incomplete xcolor prologue"), "\($0)")
+        }
+        XCTAssertThrowsError(try compile(text, engine: .standard)) {
+            XCTAssertTrue(String(describing: $0).contains("strip"), "\($0)")
+        }
     }
 
     func testChangedDispatchStaysCustomAndLateChangesCannotDisappear() {

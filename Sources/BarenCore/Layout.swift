@@ -87,6 +87,7 @@ struct ParagraphLayout {
     private var textHeight = 155 * sp
     private var maxDepth = 4 * sp
     private var activeMaxDepth = 4 * sp
+    var makeColumnRuleColor: (() throws -> DVIColorSpecial?)?
     var makeFootnoteSeparator: ((Int64, TeXMarkSnapshot, [ColumnFootnote]) throws -> FootnoteSeparator)?
     private var columnFootnotes: [ColumnFootnote] = []
     private var lineMigrations = PaintedLineMigrations()
@@ -4102,7 +4103,7 @@ struct ParagraphLayout {
         if !floatOnly, let source = lineNumberOutput?(), let id = try numberedColumn?(firstColumn == nil, source) {
             output.writes.insert(id, at: 0)
         }
-        let frame = TwoColumnPageFrame(paperWidth: paperWidth, paperHeight: paperHeight,
+        var frame = TwoColumnPageFrame(paperWidth: paperWidth, paperHeight: paperHeight,
             left: left, originY: top - firstBaselineOffset, textWidth: textWidth,
             columnWidth: columnWidth, columnHeight: bodyColumnHeight, ruleWidth: columnRule)
         if let settings = outputHistory.takeBalance(sheet: index) {
@@ -4145,6 +4146,11 @@ struct ParagraphLayout {
                                                frame: frame, settings: flush)
             }
             try finishFlush?()
+        } else {
+            // The kernel and cuted call \normalcolor even for a zero-width
+            // divider. Both balance and flushend use a bare rule instead.
+            let live = try makeColumnRuleColor?()
+            frame.ruleColor = outputHistory.columnRuleColor(sheet: index, live: live)
         }
         // The frame retains bodyColumnHeight before consuming the heading or spanning reserve.
         let topMaterial: FullWidthPageTop?

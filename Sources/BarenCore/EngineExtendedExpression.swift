@@ -40,6 +40,7 @@ extension EngineJob {
                 try requireAccessibleVerticalTail()
                 return inner.lastSkip
             }
+            if let glue = initialHorizontalGlue { return glue }
             if isApplyingPageCounterActions, !inRestrictedHorizontalBox { return TeXGlue() }
             try advanceLayoutProbe()
             if let tail = explicitOutputListTail { return tail.glue ?? TeXGlue() }

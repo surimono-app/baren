@@ -218,6 +218,7 @@ struct FootnoteSeparator: Sendable {
     var stockCarryPacking: StockFootnoteCarryPacking?
     var fixedWidth: Int64 = 0
     var runningRules: [Int] = []
+    var ruleColor: DVIColorSpecial?
 
     mutating func resolveWidth(_ width: Int64) {
         for index in runningRules.reversed() {
@@ -308,12 +309,12 @@ extension EngineJob {
             child.verticalBoxLevels[0].nodes = [node]
             child.verticalBoxLevels[0].refreshLastSkip()
         }
-        if try hasRunningDriverColor() {
-            // The color reset contributes a whatsit after the insertion
-            // skip. Only its node type is observable here, never its ink.
-            recordTail(.color(.push(0), child.controlToken("normalcolor").point))
-        } else if let skip = result.skip {
-            recordTail(.glue(skip))
+        // The driver sees the insertion skip. Its push then replaces the
+        // visible tail before the separator reads any operands.
+        if let skip = result.skip { recordTail(.glue(skip)) }
+        if let push = try validateColumnColorReset(separator: child) {
+            result.ruleColor = push
+            recordTail(.color(push, child.controlToken("normalcolor").point))
         }
         while let token = try child.nextExpanded(ordinaryExecution: true) {
             switch child.primitiveName(token) {

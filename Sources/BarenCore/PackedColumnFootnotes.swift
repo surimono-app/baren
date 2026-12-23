@@ -46,6 +46,12 @@ struct PackedColumnFootnotes {
     }
 
     func place(_ notes: [ColumnFootnote], in page: inout BarenPage, x: Int64, writes: inout [Int]) {
+        // LaTeX ends the color group only after unboxing the insertion.
+        // A rule-free separator still resets the ink for every note.
+        if let color = separator.ruleColor {
+            page.trackPaintOrder()
+            page.paintOrder?.append(color.columnPaintStep)
+        }
         page.appendContents(of: separator.page, x: x, y: top)
         var y = top + separator.height
         for note in notes {
@@ -54,5 +60,6 @@ struct PackedColumnFootnotes {
             page.appendContents(of: note.page, x: x, y: y)
             y += note.depth
         }
+        if separator.ruleColor != nil { page.appendColor(.pop) }
     }
 }

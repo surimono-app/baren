@@ -9,6 +9,7 @@ struct PageOutputRecords: Sendable {
     var nativeColumns: [Int: RecordedNativeColumn] = [:]
     var balances: [Int: ColumnBalanceSettings] = [:]
     var flushes: [Int: FlushColumnSettings] = [:]
+    var columnRuleColors: [Int: DVIColorSpecial] = [:]
     // A document-only job records that a helper ran without retaining
     // a second copy of its paint. That partial stream cannot be replayed.
     var nativeColumnCount = 0
@@ -58,6 +59,11 @@ struct PageOutputHistory {
 
     func replaysFlush(sheet: Int) -> Bool { replayedColumns != nil && records.flushes[sheet] != nil }
 
+    mutating func columnRuleColor(sheet: Int, live: DVIColorSpecial?) -> DVIColorSpecial? {
+        if let live { records.columnRuleColors[sheet] = live }
+        return records.columnRuleColors[sheet]
+    }
+
     mutating func takeFlush(sheet: Int, live: FlushColumnSettings?) -> FlushColumnSettings? {
         if let live { records.flushes[sheet] = live }
         guard let settings = records.flushes[sheet] else { return nil }
@@ -100,6 +106,7 @@ struct PageOutputHistory {
         records.nativeColumns = source.nativeColumns
         records.balances = source.balances
         records.flushes = source.flushes
+        records.columnRuleColors = source.columnRuleColors
         if replayedColumns == nil { replayedColumns = 0 }
     }
 

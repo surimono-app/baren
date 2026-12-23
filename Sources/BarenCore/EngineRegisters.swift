@@ -144,6 +144,14 @@ extension EngineJob {
     }
 
     func internalInteger(_ token: TeXToken, deferBranchAt depth: Int?) throws -> Int? {
+        if columnColorContext != nil, let name = primitiveName(token),
+           ["currentgrouplevel", "currentgrouptype", "currentiflevel", "currentiftype",
+            "currentifbranch", "inputlineno", "prevgraf", "badness", "pdflastlink", "pdflastobj",
+            "pdflastximage", "pdflastximagepages", "pdflastxform"].contains(name) {
+            // The selector is expanded locally, outside the real output
+            // stack, input frames, page builder and PDF object allocator.
+            throw fail("Observing " + name + " in an implicit column color reset is unsupported")
+        }
         if nfssBodyAcquisition != nil, let name = primitiveName(token),
            ["currentiflevel", "currentiftype", "currentifbranch"].contains(name) {
             // pickup@font's internal conditional is not interpreted by this
