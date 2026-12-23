@@ -974,9 +974,9 @@
     // Validate the whole drawing before starting asynchronous decodes.
     if (imageLoads.length) Promise.all(imageLoads.map(async href => {
       const bitmap = new Image();
-      // Decode the same bytes under a URL of their own. WebKit caches by the whole data URL, and
-      // when the bitmap decoded here is still cached for a drawn PNG that has an alpha channel, the
-      // printed PDF gets a soft mask even if every pixel is opaque.
+      // Decode the same bytes under a URL of their own. WebKit keeps the fragment of a data URL in
+      // its cache key. Printing with the bitmap decoded here can add a soft mask to the PDF even
+      // when every pixel of an RGBA PNG is opaque.
       bitmap.src = href + "#check";
       await bitmap.decode();
     })).then(() => {

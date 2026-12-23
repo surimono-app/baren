@@ -234,7 +234,8 @@ test('PNG definitions are shared across placements and sheets with distinct clip
   assert.equal((painted.match(/<image /g) || []).length,1);
   assert.equal((painted.match(/<use /g) || []).length,4);
   assert.equal((painted.match(/clip-path="url\(#baren-png-/g) || []).length,2);
-  assert.match(painted, /href="data:image\/png;base64,iVBOR/);
+  // The drawn URL has no fragment, so it stays apart from the one decoded as a check.
+  assert.ok(painted.includes('href="data:image/png;base64,' + rasterImages.png1.png + '"'));
   assert.match(painted, /<use href="#baren-png-2"/);
   assert.match(painted, /transform="matrix\(10 -1 1 10 11 10\)"/);
   assert.match(painted, /<rect x="0.125" y="0.25" width="0.75" height="0.5"/);
