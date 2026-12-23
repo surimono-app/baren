@@ -174,7 +174,7 @@ test('fit-to-width hosts get a printable sheet without an extra fragment', async
 test('host printing follows only the current PNG decode and retries clear the error', async () => {
   const pending = [];
   class Image {
-    decode() { return new Promise((resolve,reject) => pending.push({resolve,reject})); }
+    decode() { return new Promise((resolve,reject) => pending.push({resolve,reject,src:this.src})); }
   }
   const element = () => ({
     children:[], dataset:{}, style:{}, setAttribute(){},
@@ -201,6 +201,8 @@ test('host printing follows only the current PNG decode and retries clear the er
   draw();
   assert.equal(status(), 'loading');
   assert.throws(prepare, /not ready/);
+  // The same bytes under another URL: WebKit must not print the bitmap decoded for this check.
+  assert.equal(pending[0].src, 'data:image/png;base64,' + png + '#check');
   draw();
   pending[0].reject(new Error('stale'));
   await flush();

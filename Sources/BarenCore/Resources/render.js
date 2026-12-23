@@ -974,7 +974,10 @@
     // Validate the whole drawing before starting asynchronous decodes.
     if (imageLoads.length) Promise.all(imageLoads.map(async href => {
       const bitmap = new Image();
-      bitmap.src = href;
+      // Decode the same bytes under a URL of their own. WebKit caches by the whole data URL, and
+      // when the bitmap decoded here is still cached for a drawn PNG that has an alpha channel, the
+      // printed PDF gets a soft mask even if every pixel is opaque.
+      bitmap.src = href + "#check";
       await bitmap.decode();
     })).then(() => {
       if (drawing === activePaper) document.documentElement.dataset.barenStatus = "ready";
