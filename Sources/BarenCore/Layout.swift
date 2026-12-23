@@ -466,6 +466,13 @@ struct ParagraphLayout {
     private var nativeColumnLines: [NativeParagraphLineMaterial] = []
     private var nativeColumnNodes: [NativeColumnNode] = []
     private var stripPhase = StripColumnPhase.inactive
+    // The switch that the package sets beside a crowded strip. It changes
+    // the next column that contains only floats.
+    private var stripKeepsFloatColumn = false
+    // The empty pair below a split strip takes the room given to its upper
+    // part. No first column was output, so the earlier heading marks stay.
+    private var splitStripHeight: Int64?
+    private var headMarks: PageHeadMarks?
     private var flushingOuterVerticalBox = false
     @PendingMaterial private var nativeOuterBoxRaw: ParagraphWord?
     @PendingMaterial private var nativeOuterStoredBox: NativeStoredBoxMaterial?
@@ -3216,12 +3223,14 @@ struct ParagraphLayout {
         let packing = try measureColumn(at: point, separator: separator).packing
         let notes = try PackedColumnFootnotes(separator: separator, packing: packing, origin: top - firstBaselineOffset)
         // A package can switch at enddocument after the ordinary left
-        // column has been held. Only keep natural nodes for that protocol.
-        if columnWidth != nil, mayFlushColumns?() == true || outputHistory.replaysFlush(sheet: pages.count - 1),
+        // column has been held. A strip can also begin beside it. Only
+        // keep natural nodes for those protocols.
+        if columnWidth != nil, mayFlushColumns?() == true || outputHistory.replaysFlush(sheet: pages.count - 1)
+            || (stripPhase == .collecting && firstColumn == nil),
            !hasFloatingMaterial, columnHeading == nil, columnTopGlue == TeXGlue(), columnFootnotes.isEmpty,
            cut.footnotes == 0, enlargement.isEmpty, lineNumberOutput?() == nil {
             pendingFlushSource = FlushColumnSource(boxes: boxes, nodes: nativeColumnNodes, point: point,
-                ragged: raggedBottom, height: bodyColumnHeight, packing: packing)
+                ragged: raggedBottom, height: bodyColumnHeight, maximumDepth: activeMaxDepth, packing: packing)
         }
         if let adjustment = packing.bodyAdjustment {
             adjustment.apply(to: &pages[pages.count - 1], after: nativeFramePrefix ?? PageCut(),
@@ -3816,6 +3825,10 @@ struct ParagraphLayout {
         case .detachedPendingMarks: detachPendingMarks()
         case .trackStripColumns:
             if stripPhase == .inactive { stripPhase = .collecting }
+        case .splitStrip(let height):
+            if enclosingLayouts.isEmpty { splitStripHeight = height }
+        case .settleStripColumn:
+            if enclosingLayouts.isEmpty { try settleStripColumn() }
         case let .detachStripColumn(lines, placeholder):
             try detachStripColumn(lines: lines, placeholder: placeholder)
         }
@@ -4105,7 +4118,7 @@ struct ParagraphLayout {
         }
         var frame = TwoColumnPageFrame(paperWidth: paperWidth, paperHeight: paperHeight,
             left: left, originY: top - firstBaselineOffset, textWidth: textWidth,
-            columnWidth: columnWidth, columnHeight: bodyColumnHeight, ruleWidth: columnRule)
+            columnWidth: columnWidth, columnHeight: splitStripHeight ?? bodyColumnHeight, ruleWidth: columnRule)
         if let settings = outputHistory.takeBalance(sheet: index) {
             guard let breakPoint, !floatOnly else { throw BarenError("Missing balanced column break") }
             let plan = try BalancedColumnPlacement(frame: frame, settings: settings, nodes: nativeColumnNodes,
@@ -4127,6 +4140,7 @@ struct ParagraphLayout {
         let source = breakPoint == nil ? nil : pendingFlushSource
         pendingFlushSource = nil
         guard var first = firstColumn else {
+            if splitStripHeight == nil { headMarks = output.headMarks }
             firstColumn = HeldPageColumn(page: pages.removeLast(), material: output,
                                          hasFloatingMaterial: containsFloats, flushSource: source)
             resetColumnFloats()
@@ -4173,7 +4187,9 @@ struct ParagraphLayout {
         } else {
             topMaterial = nil
         }
+        if splitStripHeight != nil { headMarks?.restore(in: &output.outputMarks) }
         first.complete(with: &pages[index], output: &output, frame: frame, top: topMaterial, includeRule: flush == nil || source?.full == true)
+        splitStripHeight = nil
         return output
     }
 
@@ -6712,7 +6728,9 @@ extension ParagraphLayout {
         // The full-width introduction ends a naturally packed vbox before
         // any resulting outer-page output is allowed to run.
         observeBoxPacking?(.known(0))
-        if outer.bodyColumnHeight < outer.interline.leading * 5 / 2 {
+        if outer.stripPhase == .placed {
+            try outer.finishCrowdedStrip()
+        } else if outer.bodyColumnHeight < outer.interline.leading * 5 / 2 {
             if outer.warnings.count < 100 { outer.warnings.append("Full-width column heading too tall on page " + String(outer.pageNumber)) }
             try outer.completePendingSheet()
         }
@@ -7146,6 +7164,9 @@ extension ParagraphLayout {
     @discardableResult
     private mutating func ejectCrowdedFloatColumn(goal: Int64? = nil, afterHere: Bool = false) throws -> Bool {
         guard (needPage || goal != nil), needsEmptyColumn else { return false }
+        guard !stripKeepsFloatColumn else {
+            throw BarenError("A column of floats after a crowded full-width strip is unsupported")
+        }
         try ensurePage(preparingFloats: false)
         if let goal { pageGoal = goal - footnoteReserve + enlargement.extra }
         try closeCrowdedColumn(afterHere: afterHere)
@@ -7318,34 +7339,28 @@ extension ParagraphLayout {
     }
 }
 
-// The real strip handler takes the current first column, then the empty
-// box contributed by the end of the environment. No page ships at either
-// break. The same removal is replayed before the saved full-width heading.
+// The real strip handler takes the current column, then the empty box
+// contributed by the end of the environment. In the second column it also
+// takes back the first. No page ships at either break. The same removal is
+// replayed before the saved full-width heading.
 extension ParagraphLayout {
-    func stripInput(placeholder: Bool) throws -> StripInput {
-        guard stripPhase == (placeholder ? .held : .collecting),
-              columnWidth != nil, firstColumn == nil, columnHeading == nil,
+    func stripInput(_ step: StripStep) throws -> StripInput {
+        guard stripPhase == (step == .place ? .held : .collecting),
+              columnWidth != nil, columnHeading == nil,
               enclosingLayouts.isEmpty, !horizontalMode, measuredBoxDepth == 0,
               !needPage, pages.count == shippedPages + 1, !boxes.isEmpty,
               !hasFloatingMaterial, placedFloats.top.isEmpty, placedFloats.bottom.isEmpty,
               !placedFloats.hasMargins, columnFootnotes.isEmpty, enlargement.isEmpty,
               pendingMarks.isEmpty, !nativeSource.hasPending, header.isEmpty else {
-            throw BarenError("A full-width strip requires an ordinary first column without insertions")
+            throw BarenError("A full-width strip requires ordinary columns without insertions")
         }
         let index = pages.count - 1
         let writes = pendingIO[index] ?? []
-        let boxCount = nativeColumnNodes.reduce(into: 0) { count, node in
-            switch node {
-            case .box, .line, .emptyVBox: count += 1
-            default: break
-            }
-        }
-        guard boxCount == boxes.count, (runningMarks[index] ?? []).isEmpty,
-              NativeColumnMaterial.unsupportedNodes(nativeColumnNodes).isEmpty,
-              NativeColumnMaterial.operations(in: nativeColumnNodes) == writes else {
+        guard Self.representsStripColumn(nativeColumnNodes, boxes: boxes.count, writes: writes,
+                                         marks: runningMarks[index] ?? []) else {
             throw BarenError("Unrepresented marks, destinations or writes before a full-width strip")
         }
-        if placeholder {
+        if step == .place {
             guard boxes.count == 1, nativeColumnNodes.count == 2, case .glue = nativeColumnNodes[0],
                   case .box(let item) = nativeColumnNodes[1], item.box.verticalList?.isEmpty == true,
                   item.box.width == 0, item.box.height == 0, item.box.depth == 0, writes.isEmpty else {
@@ -7353,29 +7368,121 @@ extension ParagraphLayout {
             }
         }
         return StripInput(nodes: nativeColumnNodes, goal: pageGoal, maximumDepth: activeMaxDepth, writes: writes,
-                          destinations: pages[index].anchors.map(\.id))
+                          destinations: pages[index].anchors.map(\.id), left: try stripLeftColumn())
     }
 
+    private static func representsStripColumn(_ nodes: [NativeColumnNode], boxes: Int, writes: [Int],
+                                              marks: [ColumnMark]) -> Bool {
+        var count = 0, pageMarks = 0
+        for node in nodes {
+            switch node {
+            case .box, .line, .emptyVBox: count += 1
+            case .mark(.pageMark(.tex), _): pageMarks += 1
+            default: break
+            }
+        }
+        return count == boxes && pageMarks == marks.count && NativeColumnMaterial.unsupportedNodes(nodes).isEmpty
+            && NativeColumnMaterial.operations(in: nodes) == writes
+    }
+
+    // \@makecol appends the forced fill, the cancelled depth and \@textbottom
+    // to the column that \@opcol saves. The strip handler unboxes that list.
+    private func stripLeftColumn() throws -> StripLeftColumn? {
+        guard let first = firstColumn else { return nil }
+        guard !first.hasFloatingMaterial, let source = first.flushSource,
+              Self.representsStripColumn(source.nodes, boxes: source.boxes.count, writes: first.material.writes,
+                                         marks: first.material.marks) else {
+            throw BarenError("A full-width strip in the second column requires an ordinary first column")
+        }
+        var tail: [TeXGlue] = []
+        switch source.point.fill {
+        case .newPage(let skip)?:
+            if let skip { tail.append(TeXGlue(widthSP: skip)) }
+            tail.append(TeXGlue(stretch: .init(amountSP: 65_536, order: 1)))
+        case .clearInsertions?: throw BarenError("Cleared insertions beside a full-width strip are unsupported")
+        case nil: break
+        }
+        return StripLeftColumn(nodes: source.nodes, tail: tail, ragged: source.ragged, height: source.height,
+                               maximumDepth: source.maximumDepth, discarded: source.discarded,
+                               writes: first.material.writes, destinations: first.page.anchors.map(\.id))
+    }
+
+    // The penalty of a strip first fires the best earlier break of an
+    // overfull column. The strip then takes only what follows it.
+    private mutating func settleStripColumn() throws {
+        try drainPendingNativeSourceContributions()
+        bodyPosition.spacing.contribute()
+        while !boxes.isEmpty {
+            let prefix = bodyPosition.spacing.prefix(holdingLastKern: false)
+            let point = PageBreakPoint(cut: currentCut(), penalty: -10_004, trailingWidth: prefix.width,
+                                       trailingFlex: bodyPosition.spacing.flex, atGlue: false,
+                                       absorbedDepth: prefix.absorbedDepth)
+            guard breakMetrics.score(point, boxes: boxes, footnotes: columnFootnotes) == PageBreakCost.awful,
+                  let selected = breakHistory.finiteBreak(through: boxes.count) else { return }
+            try ship(at: selected, observedAt: point)
+        }
+    }
+
+    // Below 2.5 lines the package leaves the first column empty. The
+    // output routine does the same for the second one below 1.5 lines.
+    private mutating func finishCrowdedStrip() throws {
+        guard bodyColumnHeight < interline.leading * 5 / 2 else { return }
+        guard splitStripHeight == nil, bodyColumnHeight >= interline.leading * 3 / 2 else {
+            return try completePendingSheet()
+        }
+        try ensurePage(preparingFloats: false)
+        try closeCrowdedColumn(afterHere: false)
+        try ship(at: PageBreakPoint(cut: currentCut(), penalty: -10_000))
+        stripKeepsFloatColumn = true
+    }
+
+    var hasWaitingFloats: Bool { hasUnplacedFloats || !deferredFloats.isEmpty || !spanningTop.isEmpty }
+
     private mutating func detachStripColumn(lines: [Int], placeholder: Bool) throws {
-        let input = try stripInput(placeholder: placeholder)
+        if placeholder, lines.isEmpty, needPage, stripPhase == .collecting {
+            // Only the rest of a split strip begins on an unopened page.
+            guard columnWidth != nil, firstColumn == nil, columnHeading == nil, !hasWaitingFloats,
+                  columnFootnotes.isEmpty, pendingMarks.isEmpty, !nativeSource.hasPending else {
+                throw BarenError("The rest of a split full-width strip requires an empty page")
+            }
+            stripPhase = .awaitingHeading
+            return
+        }
+        let step: StripStep = !placeholder ? .hold : stripPhase == .held ? .place : .holdAndPlace
+        let input = try stripInput(step)
+        let left = step == .hold ? nil : input.left
         var ids = lines.makeIterator()
-        for case .line(let line) in input.nodes {
+        for case .line(let line) in (left?.nodes ?? []) + input.nodes {
             guard let id = ids.next() else { throw BarenError("Missing line in strip column replay") }
             _ = try line.install(as: id, in: &self)
         }
         guard ids.next() == nil else { throw BarenError("Extra line in strip column replay") }
         anchorNames.subtract(input.destinations)
+        // Each output cycle reads the marks of its own box 255. Those that
+        // move into the full-width box are invisible to the page builder.
+        advanceTeXMarks(runningMarks[pages.count - 1] ?? [])
+        // Output leaves the depth of the surrounding vertical list alone.
+        // The end of the environment reads it for the glue it discards.
+        let depth = currentPreviousDepth
         removeWorkingColumn()
+        if let left {
+            anchorNames.subtract(left.destinations)
+            for id in left.writes { verticalIOFlex.removeValue(forKey: id) }
+            firstColumn = nil
+        }
         hasBody = false
         nativeFramePrefix = nil
         bodyPosition.previousLine = nil
-        stripPhase = placeholder ? .awaitingHeading : .held
+        previousDepthOverride = depth
+        stripPhase = step == .hold ? .held : .awaitingHeading
     }
 
     var readyForStripHeading: Bool {
         stripPhase == .awaitingHeading && needPage && !horizontalMode && pendingMarks.isEmpty
             && columnHeading == nil && firstColumn == nil
     }
+
+    var hasColumnBoxes: Bool { !boxes.isEmpty }
 
     var hasPlacedStrip: Bool { stripPhase == .placed && columnHeading != nil }
 }

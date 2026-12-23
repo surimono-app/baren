@@ -384,6 +384,12 @@ extension EngineJob {
 
     func requestFont(spread: [TeXToken], size: [TeXToken], baseline: [TeXToken]) throws {
         let sizeSP = try sizeDimension(size)
+        // \set@fontsize scans the size into this scratch register before it
+        // reads the other arguments, and leaves it there. The column
+        // balancing of cuted reads the leftover value.
+        if case .dimensionRegister(let scratch)? = getMeaning(controlToken("@tempdimb")) {
+            try setDimension(.numbered(scratch), sizeSP, global: false)
+        }
         let baselineSP = try sizeDimension(baseline)
         let spreadTokens = try expandList(spread)
         let spreadText = try textValue(spreadTokens)

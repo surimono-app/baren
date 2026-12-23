@@ -10,10 +10,24 @@ package sources and documentation.
 
 Baren tokenizes the patterns to identify a supported output routine,
 its two-column assembly and its special output branches. It uses its
-own column builder for ordinary pages. In a supported first column,
-it transfers the selected material and placeholder to the live TeX
-special-output handler in two passes. The package computes the split
-and the strip box. Baren places that box above the following column pair.
+own column builder for ordinary pages. At a supported strip, it
+transfers the selected material and placeholder to the live TeX
+special-output handler. This takes two passes between paragraphs and one
+pass inside a paragraph or at the top of a column. For a strip in the
+second column, Baren also returns the held first column and the spacing
+discarded at the old break. The package computes the split and the strip
+box. Baren places that box above the following column pair. If the strip
+does not fit, the rest starts the next page. Little room below a strip
+leaves empty columns, as in the original output. For the rest, Baren
+combines the last step of the package's `\@outputdblcol` with the column
+size update of the LaTeX kernel's `\@startcolumn`. See
+[LaTeX-command-format.md](LaTeX-command-format.md).
+
+Baren reports a diagnostic for a second strip on a page and for footnotes,
+floats or a full-width title beside a strip. It also reports a second
+column that would lose its last line, a first column that would print
+again below a split strip, and code in the strip that reads the box of
+the first column.
 
 The tests use the command patterns with a minimal class and can also
 run the reference installation. Baren does not ship the generated

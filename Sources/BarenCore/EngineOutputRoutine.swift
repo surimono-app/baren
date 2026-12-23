@@ -14,6 +14,8 @@ public enum OutputParameterAssignment: Sendable {
     case marks(TeXMarkSnapshot)
     case detachedPendingMarks
     case trackStripColumns
+    case settleStripColumn
+    case splitStrip(columnHeight: Int64)
     case detachStripColumn(lines: [Int], placeholder: Bool)
 }
 

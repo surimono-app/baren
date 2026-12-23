@@ -10,7 +10,8 @@ extension EngineJob {
             // The standard page layout currently keeps aggregate spacing,
             // not every discarded node. Reject that route instead of returning
             // a fabricated empty list. Explicit output retains the real nodes.
-            guard explicitOutput.activeDimensions != nil || explicitOutput.tracksListTail else {
+            // A strip supplies the measured spacing for its own action.
+            guard !pageDiscardList.isEmpty || explicitOutput.activeDimensions != nil || explicitOutput.tracksListTail else {
                 throw fail("Page discards outside a supported explicit output list are unsupported")
             }
             let result = pageDiscardList

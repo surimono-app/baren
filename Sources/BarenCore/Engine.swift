@@ -480,6 +480,8 @@ final class EngineJob {
     var standardOutputDimensions: StandardOutputDimensions?
     var balancedColumnActive = false
     var stripHandoff: StripHandoff?
+    var stripKeepsEmptyColumn = false
+    var changedDiscardSaving = false
     var pageProbeIndex = 0
     var localPageUpdates: Set<Int> = []
     var localFloatQuotaWrites: [Int: Set<FloatQuota>] = [:]

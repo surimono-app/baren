@@ -61,7 +61,7 @@ final class StripColumnOutputTests: XCTestCase {
         }
     }
 
-    private func compileStrip(_ body: String, setup: String = "",
+    private func compileStrip(_ body: String, setup: String = "", maxPasses: Int = 1,
                               engine: BarenEngineProfile = .dvi) throws -> PageDocument {
         let dist = try ReferenceTeX.current.distribution()
         let style = dist.appendingPathComponent("tex/latex/sttools/cuted.sty")
@@ -83,7 +83,7 @@ final class StripColumnOutputTests: XCTestCase {
         \end{document}
         """#
         try Data(source.utf8).write(to: root.appendingPathComponent("main.tex"))
-        return try Baren.compileProject(entry: "main.tex", root: root, maxPasses: 1,
+        return try Baren.compileProject(entry: "main.tex", root: root, maxPasses: maxPasses,
             texmf: dist, fontProfile: .computerModern, engineProfile: engine).document
     }
 
@@ -154,10 +154,288 @@ final class StripColumnOutputTests: XCTestCase {
         }
     }
 
+    private func checkGlyphs(_ body: String, setup: String = "", _ expected: [(String, x: Int64, y: Int64)],
+                             file: StaticString = #filePath, line: UInt = #line) throws {
+        let doc = try compileStrip(body, setup: setup)
+        XCTAssertEqual(doc.pages.count, 1, file: file, line: line)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).sorted(), expected.map(\.0).sorted(), file: file, line: line)
+        for (text, x, y) in expected {
+            guard let run = runs.first(where: { $0.text == text }) else { continue }
+            // The reference origins are integers after TeX's 1in offset.
+            XCTAssertLessThanOrEqual(abs(run.xSP - x), 1, "\(text) x \(run.xSP)", file: file, line: line)
+            XCTAssertLessThanOrEqual(abs(run.ySP - y), 1, "\(text) y \(run.ySP)", file: file, line: line)
+        }
+    }
+
+    // Origins below come from the DVI of LaTeX 2024-11-01 PL2 and cuted 2.0.
+    func testSecondColumnStripRebalancesBothColumns() throws {
+        let left: Int64 = 4_736_286, right: Int64 = 20_432_158
+        let columns = #"\noindent A\par\noindent B\par\newpage\noindent C\par\noindent Dg"#
+        let rest = #"\begin{strip}\noindent X\par\end{strip}\noindent E\par\noindent F\par"#
+        try checkGlyphs(columns + #"\par "# + rest, [
+            ("A", left, 8_865_054), ("B", left, 9_715_201), ("C", left, 11_029_562),
+            ("D", right, 8_865_054), ("g", 20_932_781, 8_865_054),
+            ("X", left, 11_619_386), ("E", left, 13_323_322), ("F", left, 14_109_754),
+        ])
+    }
+
+    // The balancing loop compares \@tempdimb, last set by a font size change,
+    // with the column height. A stale larger value stretched the left column.
+    func testUnevenColumnsBesideAShortPageKeepTheirNaturalSpacing() throws {
+        let left: Int64 = 4_736_286, right: Int64 = 20_432_158
+        try checkGlyphs(#"\noindent A\par\noindent B\par\noindent C\par"#
+            + #"\begin{strip}\noindent X\par\end{strip} \noindent E\par"#, setup: #"\textheight=300pt"#, [
+            ("A", left, 8_865_054), ("B", left, 9_651_486), ("C", right, 8_865_054),
+            ("X", left, 10_962_206), ("E", left, 12_666_142),
+        ])
+    }
+
+    func testStripInsideASecondColumnParagraphKeepsItsText() throws {
+        let left: Int64 = 4_736_286, right: Int64 = 20_432_158
+        try checkGlyphs(#"\noindent A\par\noindent B\par\newpage\noindent C\par\noindent Dg "#
+            + #"\begin{strip}\noindent X\par\end{strip} E\par\noindent F\par"#, [
+            ("A", left, 8_865_054), ("B", left, 9_678_792), ("C", left, 10_672_756),
+            ("D", right, 8_865_054), ("g", 20_932_781, 8_865_054),
+            ("X", left, 11_459_188), ("E", left + 218_453, 13_163_124), ("F", left, 13_949_556),
+        ])
+        try checkGlyphs(#"\noindent A\par\noindent B "#
+            + #"\begin{strip}\noindent X\par\end{strip} E\par\noindent F\par"#, [
+            ("A", left, 8_865_054), ("B", right, 8_865_054), ("X", left, 10_568_990),
+            ("E", left + 218_453, 12_272_926), ("F", left, 13_059_358),
+        ])
+    }
+
+    func testSecondColumnStripRestoresTheSpacingAtTheOldBreak() throws {
+        let letters = "ABCDEFGHIJKLMNOPQRSTUVW"
+        let rest = #"\begin{strip}\noindent X\par\end{strip} \noindent Y\par\noindent Z\par"#
+        let left: Int64 = 4_736_286, right: Int64 = 20_432_158
+        // The end of the environment drops one baseline glue before the
+        // package reads the list, so an earlier skip is not visible there.
+        let between = lines(letters.prefix(20)) + #"\vskip7pt "# + lines(letters.dropFirst(20))
+        for (setup, body) in [("", lines(letters[...])), (#"\raggedbottom"#, lines(letters[...])), ("", between)] {
+            var expected = zip(letters.prefix(12), 0...).map { (String($0), x: left, y: 8_865_054 + 786_432 * Int64($1)) }
+            let second: [Int64] = [8_865_054, 9_666_050, 10_467_045, 11_268_041, 12_069_036, 12_870_032,
+                                   13_671_027, 14_472_023, 15_913_815, 16_714_810, 17_515_806]
+            expected += zip(letters.dropFirst(12), second).map { (String($0), x: right, y: $1) }
+            expected += [("X", left, 19_154_206), ("Y", left, 20_858_142), ("Z", left, 21_644_574)]
+            try checkGlyphs(body + rest, setup: #"\textheight=240pt"# + setup, expected)
+        }
+        // A paragraph has no such first output and retains the 7pt skip.
+        let paragraph = #"\noindent "# + letters.dropFirst(20).map(String.init).joined(separator: #"\par\noindent "#)
+        var expected: [(String, x: Int64, y: Int64)] = [
+            ("A", left, 8_865_054), ("L", left, 17_521_268), ("M", right, 8_865_054), ("T", right, 14_467_775),
+            ("U", right, 15_920_491), ("W", right, 17_521_268), ("X", left, 19_159_668),
+            ("Y", left + 218_453, 20_863_604), ("Z", left, 21_650_036),
+        ]
+        let doc = try compileStrip(lines(letters.prefix(20)) + #"\vskip7pt "# + paragraph
+            + #" \begin{strip}\noindent X\par\end{strip} Y\par\noindent Z\par"#, setup: #"\textheight=240pt"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages[0].runs.map(\.text).sorted(), (letters + "XYZ").map(String.init))
+        for run in doc.pages[0].runs {
+            guard let i = expected.firstIndex(where: { $0.0 == run.text }) else { continue }
+            let item = expected.remove(at: i)
+            XCTAssertLessThanOrEqual(max(abs(run.xSP - item.x), abs(run.ySP - item.y)), 1, run.text)
+        }
+        XCTAssertTrue(expected.isEmpty)
+    }
+
+    func testSecondColumnStripShipsWritesAndDestinationsOnce() throws {
+        for engine in [BarenEngineProfile.dvi, .pdfTeX] {
+            func anchor(_ name: String) -> String { engine == .pdfTeX ? #"\pdfdest name {\#(name)} xyz"# : "" }
+            let source = #"""
+            \noindent A\write16{PFX:A=\thepage}\#(anchor("left"))\par\noindent B\par\newpage
+            \noindent C\write16{PFX:C=\thepage}\#(anchor("right"))\par\noindent D\par
+            \begin{strip}\noindent X\write16{PFX:X=\thepage}\#(anchor("wide"))\par\end{strip}
+            \ifvoid\@leftcolumn\else\errmessage{retained first column}\fi
+            \noindent E\write16{PFX:E=\thepage}\#(anchor("after"))\par\newpage
+            \noindent F\par\clearpage\noindent G\write16{PFX:G=\thepage}\par
+            """#
+            let doc = try compileStrip(source, engine: engine)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABCDXEF", "G"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") },
+                           ["PFX:A=1", "PFX:C=1", "PFX:X=1", "PFX:E=1", "PFX:G=2"])
+            if engine == .pdfTeX {
+                XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["left", "right", "wide", "after"], []])
+                XCTAssertThrowsError(try compileStrip(source.replacingOccurrences(of: "{after}", with: "{left}"),
+                                                      engine: engine)) {
+                    XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+                }
+            }
+        }
+    }
+
+    func testSecondColumnStripReferencesItsNumberedEquation() throws {
+        let doc = try compileStrip(#"""
+        \noindent A \ref{wide}\par\newpage\noindent B\par
+        \begin{strip}\begin{equation}x=y\label{wide}\end{equation}\end{strip}
+        \noindent See \ref{wide} on \pageref{wide}.\par
+        \begin{equation}u=v\end{equation}
+        """#, maxPasses: 4)
+        XCTAssertEqual(doc.pages.count, 1)
+        let text = doc.pages[0].runs.map(\.text).joined()
+        XCTAssertTrue(text.contains("See1on1."), text)
+        XCTAssertFalse(text.contains("??"), text)
+        // The first number is flush with the full measure, the second with the column.
+        let numbers = doc.pages[0].runs.filter { $0.text == ")" }.map(\.xSP)
+        XCTAssertEqual(numbers.count, 2, text)
+        XCTAssertEqual((numbers.max() ?? 0) - (numbers.min() ?? 0), 239 * 65_536 + 32_768)
+    }
+
+    private func lines<S: Sequence>(_ letters: S) -> String where S.Element == Character {
+        letters.map { #"\noindent "# + String($0) + #"\par "# }.joined()
+    }
+
+    private func checkPages(_ doc: PageDocument, _ expected: [[(Int64, String, [Int64])]],
+                            file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(doc.pages.count, expected.count, file: file, line: line)
+        for (page, columns) in zip(doc.pages, expected) {
+            XCTAssertEqual(page.runs.count, columns.reduce(0) { $0 + $1.1.count }, file: file, line: line)
+            for (x, letters, ys) in columns {
+                for (letter, y) in zip(letters, ys) {
+                    let run = page.runs.first { $0.text == String(letter) }
+                    XCTAssertLessThanOrEqual(abs((run?.xSP ?? 0) - x), 1, "\(letter) x", file: file, line: line)
+                    XCTAssertLessThanOrEqual(abs((run?.ySP ?? 0) - y), 1, "\(letter) y", file: file, line: line)
+                }
+            }
+        }
+    }
+
+    // A column can be overfull by one line when the strip begins. The first
+    // penalty fires the earlier break, and the room below the strip decides
+    // whether text continues there, beside it or on the next page.
+    func testStripNearTheEndOfAPageLeavesTheColumnsOfTheOriginalOutput() throws {
+        let left: Int64 = 4_736_286, right: Int64 = 20_432_158
+        let letters = "ABCDEFGHIJKLMNOPQRST"
+        let rest = #"\begin{strip}\noindent X\par\end{strip} \noindent Y\par\noindent Z\par"#
+        func column(_ count: Int, step: Int64 = 786_432) -> [Int64] { (0..<Int64(count)).map { 8_865_054 + step * $0 } }
+        for (count, pages) in [
+            (16, [[(left, "ABCDEFGHIXYZ", column(9) + [16_401_694, 18_105_630, 18_892_062]),
+                   (right, "JKLMNOP", [8_865_054, 9_834_987, 10_804_920, 11_774_852, 12_744_785, 13_714_718, 15_156_510])]]),
+            (18, [[(left, "ABCDEFGHIJX", column(10) + [17_188_126]),
+                   (right, "KLMNOPQRYZ", [8_865_054, 9_804_403, 10_743_753, 11_683_102, 12_622_451, 14_064_243,
+                                          15_003_593, 15_942_942, 18_892_062, 19_678_494])]]),
+            (20, [[(left, "ABCDEFGHIJKX", column(11) + [17_974_558]),
+                   (right, "LMNOPQRST", [8_865_054, 9_782_558, 10_700_062, 11_617_566, 13_059_358, 13_976_862,
+                                         14_894_366, 15_811_870, 16_729_374])],
+                  [(left, "YZ", column(2))]]),
+        ] as [(Int, [[(Int64, String, [Int64])]])] {
+            checkPages(try compileStrip(lines(letters.prefix(count)) + rest, setup: #"\textheight=180pt"#), pages)
+        }
+    }
+
+    func testStripThatDoesNotFitContinuesOnTheNextPage() throws {
+        let left: Int64 = 4_736_286, right: Int64 = 20_432_158
+        let body = lines("ABCDEFGH") + #"\begin{strip}"# + lines("abcdefghijkl")
+            + #"\write16{PFX:end=\thepage}\label{end}\end{strip} \noindent Y\par\noindent Z\par"#
+        let doc = try compileStrip(body, setup: #"\textheight=180pt"#)
+        let columns: [Int64] = [8_865_054, 9_673_331, 10_481_609, 11_289_886]
+        checkPages(doc, [
+            [(left, "ABCDabcdefghij", columns + (0..<10).map { 12_928_286 + 786_432 * $0 }), (right, "EFGH", columns)],
+            [(left, "klYZ", [8_664_805, 9_451_237, 11_155_173, 11_941_605])],
+        ])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }, ["PFX:end=2"])
+        XCTAssertThrowsError(try compileStrip(#"\begin{figure}[p]F\end{figure}"# + body, setup: #"\textheight=180pt"#)) {
+            XCTAssertTrue(String(describing: $0).contains("strip"), "\($0)")
+        }
+    }
+
+    // No first column follows the split on this sheet. The heading keeps the
+    // mark of the earlier one, and the divider covers the empty pair.
+    func testSplitStripKeepsTheHeadingMarkAndTheColumnRule() throws {
+        let body = #"\pagestyle{headings}\noindent A\markright{p}\par "# + lines("BCDEFGHIJKLMNOPQ")
+            + #"\noindent R\markright{q}\par \begin{strip}"# + lines("abcdefgh") + #"\end{strip} \noindent Y\par\noindent Z\par"#
+        let doc = try compileStrip(body, setup: #"\textheight=180pt\columnseprule=1pt"#)
+        XCTAssertEqual(doc.pages.map { page in page.runs.filter { $0.ySP < 8_000_000 }.map(\.text) }, [["p", "1"], ["q", "2"]])
+        let rules = doc.pages.map { $0.rules.filter { $0.widthSP == 65_536 } }
+        XCTAssertEqual(rules.map { $0.map(\.heightSP) }, [[7_340_032, 3_473_408], [8_171_976]])
+        // Rules use TeX's 1in origin rounded up to 4736287sp.
+        XCTAssertTrue(rules.joined().allSatisfy { $0.xSP == 20_071_711 })
+        XCTAssertEqual(rules.map { $0.map { $0.ySP + $0.heightSP } }, [[15_549_727, 23_545_119], [20_071_711]])
+    }
+
+    func testStripReportsLayoutsThatThePackagePrintsIncorrectly() throws {
+        let strip = #"\begin{strip}\noindent X\par\end{strip} \noindent Y\par"#
+        let tall = #"\begin{strip}"# + lines("abcdefghijkl") + #"\end{strip} \noindent Y\par"#
+        let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDE"
+        for (setup, body) in [
+            // The line after the second column would disappear.
+            ("", lines(letters) + strip),
+            // The first column ends in a fill and would be printed twice.
+            ("", lines("AB") + #"\newpage"# + lines("CDEFGH") + tall),
+            ("", #"\noindent A\footnote{Note.}\par"# + strip),
+        ] {
+            XCTAssertThrowsError(try compileStrip(body, setup: #"\textheight=180pt"# + setup)) {
+                XCTAssertTrue(String(describing: $0).lowercased().contains("strip"), "\($0)")
+            }
+        }
+    }
+
+    // The layout still holds the first column here, so its box register is
+    // empty. The original output would take the other branch.
+    func testFirstColumnIsNotReadAsEmptyInsideAStrip() throws {
+        let columns = #"\noindent A\par\noindent B\par\newpage\noindent C\par\noindent D\par"#
+        for use in [#"\ifvoid\@leftcolumn X\else Y\fi"#, #"\the\ht\@leftcolumn"#, #"\copy\@leftcolumn"#] {
+            XCTAssertThrowsError(try compileStrip(columns + #"\begin{strip}\noindent "# + use + #"\par\end{strip} E"#)) {
+                XCTAssertTrue(String(describing: $0).contains("first column inside a full-width strip"), "\($0)")
+            }
+        }
+        // It is really empty while the first column is being built.
+        let doc = try compileStrip(#"\noindent A\par\begin{strip}\noindent\ifvoid\@leftcolumn X\else Y\fi\par\end{strip} E"#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AXE")
+    }
+
+    func testSplitStripContinuesInTheOutputThatShippedItsPage() throws {
+        let body = lines("ABCDEFGH") + #"\begin{strip}"# + lines("abcdefghijkl") + #"\end{strip} \noindent Y\par"#
+        let doc = try compileStrip(body, setup: #"""
+        \textheight=180pt \let\originaladdviper\@addviper
+        \def\@addviper{\typeout{D=\the\deadcycles}\originaladdviper}
+        """#)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("D=") }.last, "D=0")
+    }
+
+    func testDisabledDiscardsBesideASecondColumnStripAreReported() throws {
+        let columns = #"\noindent A\par\noindent B\par\newpage\noindent C\par\noindent D\par"#
+        let strip = #"\begin{strip}\noindent X\par\end{strip} \noindent E\par"#
+        for (setup, body) in [
+            (#"\savingvdiscards=0"#, columns + strip),
+            ("", #"\savingvdiscards=0 "# + columns + #"\savingvdiscards=1 "# + strip),
+            ("", #"{\savingvdiscards=0 "# + columns + "}" + strip),
+        ] {
+            XCTAssertThrowsError(try compileStrip(body, setup: setup)) {
+                XCTAssertTrue(String(describing: $0).contains("vertical discards"), "\($0)")
+            }
+        }
+        // Nothing was discarded before a strip in the first column.
+        XCTAssertNoThrow(try compileStrip(#"\noindent A\par"# + strip, setup: #"\savingvdiscards=0"#))
+    }
+
+    func testSecondColumnStripAtTheEndOfTheDocumentKeepsEveryLine() throws {
+        let doc = try compileStrip(#"\noindent Left.\par\newpage\noindent A.\par\noindent B.\par\begin{strip}Wide.\par\end{strip}"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "Left.A.B.Wide.")
+    }
+
+    // The label, the number and both writes cross the split with their lines.
+    func testNumberedEquationsKeepTheirPagesInASplitStrip() throws {
+        let body = lines("ABCDEFGH") + #"\begin{strip}"# + lines("abcd")
+            + #"\begin{equation}p\label{one}\write16{PFX:one=\thepage}\end{equation}"# + lines("efghij")
+            + #"\begin{equation}q\label{two}\write16{PFX:two=\thepage}\end{equation}\end{strip} "#
+            + #"\noindent See \ref{one}/\pageref{one} \ref{two}/\pageref{two}.\par"#
+        let doc = try compileStrip(body, setup: #"\textheight=180pt"#, maxPasses: 4)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PFX:") }.suffix(2), ["PFX:one=1", "PFX:two=2"])
+        let pages = doc.pages.map { $0.runs.map(\.text).joined() }
+        XCTAssertEqual(pages.map { $0.components(separatedBy: "(1)").count - 1 }, [1, 0], "\(pages)")
+        XCTAssertEqual(pages.map { $0.components(separatedBy: "(2)").count - 1 }, [0, 1], "\(pages)")
+        XCTAssertTrue(pages[1].contains("See1/12/2."), pages[1])
+    }
+
     func testUnsupportedStripCannotLoseEitherColumnOrAChangedBox() throws {
         let body = #"\noindent A.\par\noindent B.\par\begin{strip}Wide.\par\end{strip}"#
         _ = try compileStrip(body + #"\noindent Last."#)
-        for input in [#"\noindent Left.\par\newpage"# + body, body + #"\setbox\hold@viper=\box\voidb@x X"#,
+        for input in [body + #"\setbox\hold@viper=\box\voidb@x X"#,
                       body + #"\global\ht\hold@viper=1pt X"#, body + #"\par"# + body] {
             XCTAssertThrowsError(try compileStrip(input)) {
                 XCTAssertTrue(String(describing: $0).lowercased().contains("strip"), "\($0)")

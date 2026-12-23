@@ -85,6 +85,7 @@ extension EngineJob {
             state.maxDeadCycles = value
             if global { for i in saved.indices { saved[i].maxDeadCycles = value } }
         } else if name == "savingvdiscards" {
+            if document, min(value, state.savingVDiscards) <= 0 { changedDiscardSaving = true }
             state.savingVDiscards = value
             if global { for i in saved.indices { saved[i].savingVDiscards = value } }
         } else if name == "holdinginserts" {
