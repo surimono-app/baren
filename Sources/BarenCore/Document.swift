@@ -272,7 +272,36 @@ struct ShippedDestinations {
         }
     }
 
-    func contains(_ name: String) -> Bool { names.contains(Array(name.utf8)) }
+    func contains(_ name: String) -> Bool { contains(Array(name.utf8)) }
+    fileprivate func contains(_ name: [UInt8]) -> Bool { names.contains(name) }
+}
+
+/// Looks up the destinations of text links. Every glyph of a link is a run
+/// with the same name, which can be long. Look it up once per link and keep
+/// each missing name only once.
+struct TextLinkLookup {
+    private let destinations: ShippedDestinations
+    private var last: (link: String, missing: Bool)?
+    private var seen: Set<[UInt8]> = []
+    /// The distinct missing names in the order of the runs.
+    private(set) var missing: [String] = []
+    /// How many names were copied for a lookup.
+    private(set) var copies = 0
+
+    init(_ document: PageDocument) throws {
+        destinations = try ShippedDestinations(document)
+    }
+
+    mutating func isMissing(_ link: String?) -> Bool {
+        guard let link, link.hasPrefix("#") else { return false }
+        if let last, isSameLink(last.link, link) { return last.missing }
+        let name = Array(link.utf8.dropFirst())
+        copies += 1
+        let isMissing = !destinations.contains(name)
+        if isMissing, seen.insert(name).inserted { missing.append(String(link.dropFirst())) }
+        last = (link, isMissing)
+        return isMissing
+    }
 }
 
 extension PageDocument {
@@ -284,27 +313,21 @@ extension PageDocument {
 
     /// The driver destinations exist only after its positions resolve.
     fileprivate mutating func markMissingTextLinks() throws {
-        let destinations = try ShippedDestinations(self)
-        var missing: [String] = []
+        var links = try TextLinkLookup(self)
         for (index, page) in pages.enumerated() {
-            for (position, run) in page.runs.enumerated() {
-                guard let name = run.linkedDestination, !destinations.contains(name) else { continue }
+            for (position, run) in page.runs.enumerated() where links.isMissing(run.link) {
                 pages[index].runs[position].unresolvedLink = true
-                missing.append(name)
             }
         }
         // Every glyph of a text link is a run. Its count would mean nothing.
-        reportMissing("Link warning: text link(s)", missing)
+        reportMissing("Link warning: text link(s)", links.missing)
     }
 
     var hasConsistentTextLinks: Bool {
         get throws {
-            let destinations = try ShippedDestinations(self)
+            var links = try TextLinkLookup(self)
             return pages.allSatisfy { page in
-                page.runs.allSatisfy { run in
-                    let missing = run.linkedDestination.map { !destinations.contains($0) } ?? false
-                    return run.unresolvedLink == (missing ? true : nil)
-                }
+                page.runs.allSatisfy { $0.unresolvedLink == (links.isMissing($0.link) ? true : nil) }
             }
         }
     }
@@ -315,15 +338,14 @@ extension PageDocument {
 func isSameLink(_ a: String?, _ b: String?) -> Bool {
     switch (a, b) {
     case (nil, nil): return true
-    case let (a?, b?): return a.utf8.elementsEqual(b.utf8)
+    case let (a?, b?):
+        // The glyphs of one link share the storage of its name, which can
+        // be long. Do not read the name again for each of them.
+        let isShared = a.utf8.withContiguousStorageIfAvailable { a in
+            b.utf8.withContiguousStorageIfAvailable { a.baseAddress == $0.baseAddress && a.count == $0.count }
+        }
+        return isShared == true || a.utf8.elementsEqual(b.utf8)
     default: return false
-    }
-}
-
-extension GlyphRun {
-    fileprivate var linkedDestination: String? {
-        guard let link, link.hasPrefix("#") else { return nil }
-        return String(link.dropFirst())
     }
 }
 

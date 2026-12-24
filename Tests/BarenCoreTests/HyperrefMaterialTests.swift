@@ -67,6 +67,53 @@ final class HyperrefMaterialTests: XCTestCase {
         }
     }
 
+    func testLongMissingNameIsCopiedOncePerLink() throws {
+        // Every glyph of a link is a run that carries the whole name.
+        let long = String(repeating: "x", count: 4_096)
+        var copies: Set<Int> = []
+        for words in [40, 160] {
+            let text = Array(repeating: "abcdefgh", count: words).joined(separator: " ")
+            let doc = try compile(#"""
+            \noindent\hyperlink{\#(long)}{\#(text)} \hyperlink{a}{\#(text)}
+            \hyperlink{\#(long)}{P}\hyperlink{K}{Q}\hypertarget{a}{R}
+            """#)
+            let runs = doc.pages.flatMap(\.runs)
+            func marks(_ link: String) -> [Bool?] { runs.filter { $0.link == link }.map(\.unresolvedLink) }
+            XCTAssertEqual(marks("#" + long), Array(repeating: true, count: 8 * words + 1))
+            XCTAssertEqual(marks("#a"), Array(repeating: nil, count: 8 * words))
+            XCTAssertEqual(marks("#K"), [true])
+            XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+                           ["Link warning: text link(s) reference 2 missing destination(s). First target: " + long])
+            var links = try TextLinkLookup(doc)
+            for run in runs { XCTAssertEqual(links.isMissing(run.link), run.unresolvedLink == true) }
+            XCTAssertEqual(links.missing, [long, "K"])
+            // At most one copy for each of the four links.
+            XCTAssertLessThanOrEqual(links.copies, 4)
+            copies.insert(links.copies)
+            // This name equals K as a String, but not as bytes.
+            XCTAssertTrue(links.isMissing("#\u{212A}"))
+            XCTAssertEqual(links.missing.map { Array($0.utf8) }, [long, "K", "\u{212A}"].map { Array($0.utf8) })
+            XCTAssertNoThrow(try doc.classicDVI())
+        }
+        XCTAssertEqual(copies.count, 1, "The copies must not grow with the glyphs")
+    }
+
+    func testAlternatingLongMissingNamesAreReportedOnce() throws {
+        let long = String(repeating: "x", count: 4_096)
+        let pairs = 200
+        let doc = try compile(#"""
+        \def\a{\hyperlink{\#(long)a}{P}}\def\b{\hyperlink{\#(long)b}{Q}}\noindent \#(String(repeating: #"\a\b "#, count: pairs))
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), String(repeating: "PQ", count: pairs))
+        XCTAssertTrue(runs.allSatisfy { $0.unresolvedLink == true })
+        XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+                       ["Link warning: text link(s) reference 2 missing destination(s). First target: " + long + "a"])
+        var links = try TextLinkLookup(doc)
+        for run in runs { XCTAssertTrue(links.isMissing(run.link)) }
+        XCTAssertEqual(links.missing, [long + "a", long + "b"])
+    }
+
     func testEmptyTextLinkReachesAnEmptyDriverDestination() throws {
         for link in [#"\href{#}{P}"#, #"\hyperlink{}{P}"#] {
             var doc = try compile(#"\setup\noindent "# + link + #"\newpage\noindent\ptarget{}B"#)
