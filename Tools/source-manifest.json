@@ -6694,8 +6694,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExpandedGlyphOutputTests.swift",
-      "bytes": 6498,
-      "sha256": "7ddcad89209e2e8657088ab0d5e0003a174d74827d227aed8a053ad3507f011e",
+      "bytes": 6571,
+      "sha256": "81a5f1183b5a9bfa9a2c1af395e8385052830f5a476c7fd80f7a8bbc493ed2c6",
       "mode": "100644"
     },
     {
@@ -7570,8 +7570,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/LayoutIntegrationTests.swift",
-      "bytes": 6497,
-      "sha256": "26ee3751c56bfcb88c9d57704271bae7c50d3df51e1e895de98bfc5d31fc0a2b",
+      "bytes": 6865,
+      "sha256": "6c9af2065b29c27e9f7e959f6e82594f8e5966521992bfb68bd370db7124bf3f",
       "mode": "100644"
     },
     {
