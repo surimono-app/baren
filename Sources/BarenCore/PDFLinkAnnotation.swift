@@ -17,11 +17,14 @@ public struct PDFLinkAnnotation: Codable, Equatable, Sendable {
     /// pdfTeX can emit a degenerate /Rect for an intervening zero-sized box.
     /// Preserve it for PDF export without creating a browser hit target.
     public internal(set) var zeroAreaContinuation: Bool? = nil
+    /// True only when no shipped page has the named destination. The edges
+    /// and appearance remain, but a PDF file gives the link no action.
+    public internal(set) var unresolved: Bool? = nil
 
     func mapEdges(_ transform: (Int64) -> Int64) -> Self {
         Self(target: target, uri: uri, leftSP: transform(leftSP), topSP: transform(topSP),
              rightSP: transform(rightSP), bottomSP: transform(bottomSP), appearance: appearance,
-             zeroAreaContinuation: zeroAreaContinuation)
+             zeroAreaContinuation: zeroAreaContinuation, unresolved: unresolved)
     }
 
     static func validURI(_ address: String) -> Bool {

@@ -42,7 +42,7 @@ struct ParagraphLineBreaker {
                     if let last = current.fragments.last, !last.text.isEmpty, !part.text.isEmpty,
                        (fontProfile == .computerModern && next.prefixWidth != nil
                         ? partIndex == 0 : last.source == part.source),
-                       last.link == part.link, last.font == part.font,
+                       isSameLink(last.link, part.link), last.font == part.font,
                        last.size == part.size, last.role == part.role {
                         let n = current.fragments.count-1
                         if fontProfile == .computerModern {

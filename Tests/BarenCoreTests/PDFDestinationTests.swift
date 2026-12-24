@@ -149,6 +149,45 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertEqual(after.ySP, mid.ySP + 25 * 65536)
     }
 
+    /// Only the text of the broken link carries the mark, and it keeps its name.
+    private func checkMissing(_ document: @autoclosure () throws -> PageDocument, _ name: String, text: String,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        do {
+            let document = try document()
+            let runs = document.pages.flatMap(\.runs)
+            let marked = runs.filter { $0.unresolvedLink == true }
+            XCTAssertEqual(marked.map(\.text).joined(), text, file: file, line: line)
+            XCTAssertTrue(marked.allSatisfy { $0.link?.utf8.elementsEqual(("#" + name).utf8) == true },
+                          file: file, line: line)
+            XCTAssertTrue(runs.allSatisfy { $0.unresolvedLink != false }, file: file, line: line)
+            XCTAssertEqual(document.messages.filter { $0.contains("missing destination") },
+                ["Link warning: text link(s) reference 1 missing destination(s). First target: " + (name.isEmpty ? "(empty)" : name)],
+                file: file, line: line)
+        } catch { XCTFail("\(error)", file: file, line: line) }
+    }
+
+    func testMissingTextLinkHasNoAnnotationInTheDVI() throws {
+        let source = #"\noindent\hyperlink{lost}{P}\hyperlink{Dest}{Q}\pdfdest name{Dest}xyz\relax"#
+        let doc = try compile(source)
+        checkMissing(doc, "lost", text: "P")
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "PQ")
+        let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+        XCTAssertFalse(bytes.contains("6c6f7374"))
+        XCTAssertEqual(bytes.components(separatedBy: "/Dest <44657374>").count - 1, 2)
+        XCTAssertEqual(bytes.components(separatedBy: "/ANN pdfmark").count - 1, 1)
+        // A wrong mark would silently drop a link or write a dead one.
+        var copy = doc
+        for index in copy.pages[0].runs.indices { copy.pages[0].runs[index].unresolvedLink = nil }
+        XCTAssertThrowsError(try copy.classicDVI()) {
+            XCTAssertTrue(String(describing: $0).contains("text links do not match"), "\($0)")
+        }
+        copy = doc
+        for index in copy.pages[0].runs.indices { copy.pages[0].runs[index].unresolvedLink = true }
+        XCTAssertThrowsError(try copy.classicDVI()) {
+            XCTAssertTrue(String(describing: $0).contains("text links do not match"), "\($0)")
+        }
+    }
+
     func testHyperrefStarredNamesRemainLiteralInAnchorsAndLinks() throws {
         let doc = try compile(#"""
         \def\starname{section*.1}\def\view{XYZ}
@@ -167,9 +206,7 @@ final class PDFDestinationTests: XCTestCase {
 
     func testStarDoesNotMatchAnotherNameOrBypassDestinationChecks() throws {
         let dest = #"\pdfdest name{section*.1}xyz\relax "#
-        XCTAssertThrowsError(try compile(dest + #"\noindent\hyperlink{section.1}{Back}"#)) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #section.1"))
-        }
+        checkMissing(try compile(dest + #"\noindent\hyperlink{section.1}{Back}"#), "section.1", text: "Back")
         XCTAssertThrowsError(try compile(dest + "X" + dest + "Y")) {
             XCTAssertTrue(String(describing: $0).contains("duplicate anchor"))
         }
@@ -253,18 +290,76 @@ final class PDFDestinationTests: XCTestCase {
                 let doc = try compileLink(id, id)
                 let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
                 XCTAssertEqual(dvi.components(separatedBy: "/Dest <\(hex)>").count - 1, 2)
-                XCTAssertThrowsError(try compileLink(id, other)) {
-                    XCTAssertTrue(String(describing: $0).contains("Unresolved link: #"), "\($0)")
+                XCTAssertTrue(doc.pages.flatMap(\.runs).allSatisfy { $0.unresolvedLink == nil })
+                checkMissing(try compileLink(id, other), other, text: "P")
+            }
+        }
+    }
+
+    func testAdjacentLinksToEquivalentNamesStaySeparateThroughLayout() throws {
+        // U+212A and K are equal as Strings. Neither word building, hyphen
+        // merging nor reconstitution may give the second text the first link.
+        let kelvin = "\u{212A}"
+        // An unbroken word joins again at a cut between two links. The bundled
+        // font does so only for one source position, as in a macro.
+        for (first, second, width) in [("P", "Q", 300), ("f", "i", 300), ("re", "markable", 300),
+                                       ("re", "markable", 30), ("remark", "remark", 300)] {
+            for exactFirst in [true, false] {
+                let (a, b) = exactFirst ? (kelvin, "K") : ("K", kelvin)
+                let source = #"""
+                \hyphenation{re-mark-able remark-remark}\def\twice#1{\hyperlink{#1}{remark}}
+                \hsize=\#(width)pt\pretolerance=-1\tolerance=10000\rightskip=0pt plus 40pt
+                \noindent A \#(first == second ? #"\twice{\#(a)}\twice{\#(b)}"#
+                    : #"\hyperlink{\#(a)}{\#(first)}\hyperlink{\#(b)}{\#(second)}"#)\par
+                \noindent\hypertarget{\#(kelvin)}{T}\par
+                """#
+                let label = "\(first)|\(second) at \(width), \(exactFirst ? "resolved first" : "missing first")"
+                for profile in [BarenFontProfile.computerModern, .bundled] {
+                    let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                                       fontProfile: profile).document
+                    let runs = doc.pages.flatMap(\.runs)
+                    func text(_ name: String, _ mark: Bool?) -> String {
+                        runs.filter { $0.link?.utf8.elementsEqual(("#" + name).utf8) == true && $0.unresolvedLink == mark }
+                            .map(\.text).joined().replacingOccurrences(of: "-", with: "")
+                    }
+                    XCTAssertEqual(text(a, exactFirst ? nil : true), first, label)
+                    XCTAssertEqual(text(b, exactFirst ? true : nil), second, label)
+                    XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") }.count, 1, label)
                 }
             }
         }
     }
 
+    func testEmptyTextLinkDisablesOnlyItself() throws {
+        let body = #"\hyperlink{a}{Good}\hypertarget{a}{A}"#
+        for (link, text) in [(#"\href{#}{Top}"#, "Top"), (#"\hyperlink{}{Empty}"#, "Empty")] {
+            for (font, engine) in [(.bundled, .standard), (.computerModern, .standard), (.computerModern, .pdfTeX),
+                                   (.computerModern, .dvi)] as [(BarenFontProfile, BarenEngineProfile)] {
+                let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": #"\noindent "# + link + " " + body],
+                                                   fontProfile: font, engineProfile: engine).document
+                checkMissing(doc, "", text: text)
+                let good = doc.pages.flatMap(\.runs).filter { $0.link == "#a" }
+                XCTAssertEqual(good.map(\.text).joined(), "Good")
+                XCTAssertTrue(good.allSatisfy { $0.unresolvedLink == nil })
+                XCTAssertTrue(try Baren.html(doc).contains(##""link":"#","##))
+                guard font == .computerModern, engine != .pdfTeX else { continue }
+                let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+                XCTAssertEqual(bytes.components(separatedBy: "/ANN pdfmark").count - 1, 1)
+                XCTAssertFalse(bytes.contains("/Dest <>"))
+            }
+        }
+    }
+
+    func testMissingEquivalentNamesAreCountedSeparately() throws {
+        let source = "\\noindent\\hyperlink{K}{P} \\hyperlink{\u{212A}}{Q}"
+        let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source]).document
+        XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+                       ["Link warning: text link(s) reference 2 missing destination(s). First target: K"])
+    }
+
     func testDetachedDestinationAndRepeatedLabelsUsePhysicalAnchors() throws {
         let detached = #"\noindent A\hbox{X\pdfdest name{Dest}xyz\relax Y}\setbox1=\lastbox\par"#
-        XCTAssertThrowsError(try compile(detached + #"\newpage\noindent\hyperlink{Dest}{P}"#)) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #Dest"), "\($0)")
-        }
+        checkMissing(try compile(detached + #"\newpage\noindent\hyperlink{Dest}{P}"#), "Dest", text: "P")
         let repeated = try compile(#"""
         \noindent A\label{dest}B\par\newpage
         \setbox0=\hbox{X\label{dest}Y}\noindent C\unhbox0 D\par
@@ -309,9 +404,7 @@ final class PDFDestinationTests: XCTestCase {
         }
         // Unpacking into another stored box doesn't register anything yet.
         let held = box + #"\setbox1=\hbox{A\unhcopy0 B}"#
-        XCTAssertThrowsError(try compile(held + link)) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #Dest"), "\($0)")
-        }
+        checkMissing(try compile(held + link), "Dest", text: "P")
         let doc = try compile(held + #"\noindent\box1\par "# + link)
         XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.id), ["Dest"])
     }
@@ -332,9 +425,7 @@ final class PDFDestinationTests: XCTestCase {
 
     func testDestinationOnUnshippedTerminalPageDoesNotResolveALink() throws {
         let pending = #"\noindent\hyperlink{Dest}{P}\newpage\pdfdest name{Dest}xyz\relax"#
-        XCTAssertThrowsError(try compile(pending)) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #Dest"), "\($0)")
-        }
+        checkMissing(try compile(pending), "Dest", text: "P")
         let shipped = try compile(pending + #"\null"#)
         XCTAssertEqual(shipped.pages.map { $0.anchors.map(\.id) }, [[], ["Dest"]])
     }
@@ -385,14 +476,13 @@ final class PDFDestinationTests: XCTestCase {
             XCTAssertEqual(output.auxiliary.passes, 2)
             XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) }, [["D"], []])
             XCTAssertEqual(output.document.pages.last?.runs.last?.link, "#D")
-            XCTAssertThrowsError(try recompiled(first + link + writeSaved, limit: 1)) {
-                XCTAssertTrue(String(describing: $0).contains("Unresolved link: #D"), "\($0)")
-            }
+            XCTAssertFalse(output.document.messages.contains { $0.contains("missing destination") })
+            let provisional = try recompiled(first + link + writeSaved, limit: 1)
+            XCTAssertEqual(provisional.auxiliary.status, .passLimit)
+            checkMissing(provisional.document, "D", text: "P")
         }
         let final = detached.replacingOccurrences(of: "saved=0", with: "saved=1")
-        XCTAssertThrowsError(try recompiled(final + link + writeSaved)) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #D"), "\($0)")
-        }
+        checkMissing(try recompiled(final + link + writeSaved).document, "D", text: "P")
     }
 
     func testNoFilesCycleAndPassLimitStillValidateTheReturnedDocument() throws {

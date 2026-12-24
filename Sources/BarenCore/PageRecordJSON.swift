@@ -77,6 +77,9 @@ struct PageRecordJSON {
         if let slot = run.texSlot { out.raw(#","texSlot":"#); out.integer(Int64(slot)) }
         out.raw(#","text":"#)
         guard out.string(run.text) else { return false }
+        if let unresolved = run.unresolvedLink {
+            out.raw(#","unresolvedLink":"#); out.raw(unresolved ? "true" : "false")
+        }
         out.raw(#","xSP":"#); out.integer(run.xSP)
         out.raw(#","ySP":"#); out.integer(run.ySP)
         out.raw("}")

@@ -71,7 +71,11 @@ const result = pages.map((page,index) => {
         if (a.hasAttribute('data-baren-pdf-link')) {
             const data = JSON.parse(a.getAttribute('data-baren-pdf-link'));
             if (link.hdvipsLink || !data || typeof data.target !== 'string') throw Error('Invalid PDF link target');
-            if ('uri' in data) {
+            if ('unresolved' in data) {
+                if (data.unresolved !== true || 'uri' in data || href || a.getAttribute('aria-disabled') !== 'true' ||
+                    document.getElementById(data.target)?.hasAttribute('data-baren-pdf-anchor-sp'))
+                    throw Error('Invalid unresolved PDF link');
+            } else if ('uri' in data) {
                 const inert = href === '' && a.getAttribute('aria-disabled') === 'true';
                 if (data.target !== '' || typeof data.uri !== 'string' || (!inert && href !== data.uri))
                     throw Error('Invalid PDF URI target');
@@ -786,11 +790,12 @@ def write_outline_tree(writer, entries, error, *, direct):
             # pypdf would otherwise silently recode an ASCII-only UTF-16
             # title into PDFDocEncoding. Keep actions and names separate.
             entry.get_object()[NameObject('/Title')] = ByteStringObject(encoded)
-        if direct:
+        # A missing pdfTeX destination leaves the title without an action.
+        if direct and key is not None:
             entry.get_object()[NameObject('/A')] = DictionaryObject({
                 NameObject('/S'): NameObject('/GoTo'), NameObject('/D'): TextStringObject(key),
             })
-        else:
+        elif not direct:
             entry.get_object()[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(key))
         if stack:
             stack[-1][1] -= 1
@@ -835,10 +840,10 @@ def install_pdftex_outlines(writer, pages, targets, report):
     entries = []
     size = 0
     for item in items:
-        if not isinstance(item, dict) or set(item) - {'titleUTF16BE'} != {'target', 'title', 'count'}:
+        if not isinstance(item, dict) or set(item) - {'titleUTF16BE', 'unresolved'} != {'target', 'title', 'count'}:
             raise ValueError(error)
         key, title, count = item['target'], item['title'], item['count']
-        if (not valid_pdftex_target(key, targets) or not valid_pdftex_text(title) or not title
+        if (not valid_pdftex_target(key, targets, item) or not valid_pdftex_text(title) or not title
                 or type(count) is not int or abs(count) > 65535):
             raise ValueError(error)
         size += len(key) + len(title.encode('utf-8')) + 32
@@ -849,7 +854,7 @@ def install_pdftex_outlines(writer, pages, targets, report):
             if item['titleUTF16BE'] is not True or len(title.encode('utf-16-be')) > 1022:
                 raise ValueError(error)
             encoded = b'\xfe\xff' + title.encode('utf-16-be')
-        entries.append((count, title, key, encoded))
+        entries.append((count, title, None if 'unresolved' in item else key, encoded))
     report['pdf_pdftex_outlines'] = write_outline_tree(writer, entries, error, direct=True)
 
 
@@ -1057,10 +1062,14 @@ def valid_pdftex_text(value):
             and (value.isascii() or len(value.encode('utf-16-be')) <= 1022))
 
 
-def valid_pdftex_target(name, targets):
+def valid_pdftex_target(name, targets, item):
+    # An item is marked exactly when no page has the name it refers to.
+    unresolved = 'unresolved' in item
+    if unresolved and item['unresolved'] is not True:
+        return False
     return (isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9*:._-]{1,256}', name)
             and name not in ('pages', 'baren-document', 'baren-document-view', 'baren-paper-style')
-            and name in targets)
+            and (name in targets) != unresolved)
 
 
 def install_pdftex_metadata(writer, xml):
@@ -1116,14 +1125,14 @@ def install_pdftex_link(writer, index, link, targets, height):
     data = link['pdfLink']
     error = 'Invalid PDF link annotation'
     if (not isinstance(data, dict) or 'hdvipsLink' in link
-            or set(data) - {'zeroAreaContinuation', 'uri'} != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
+            or set(data) - {'zeroAreaContinuation', 'uri', 'unresolved'} != {'target', 'appearance', 'leftSP', 'topSP', 'rightSP', 'bottomSP'}):
         raise ValueError(error)
     name, style = data['target'], data['appearance']
     if not isinstance(style, dict) or set(style) - {'borderWidthBP', 'highlight', 'color', 'flags'}:
         raise ValueError(error)
     if 'uri' in data:
         uri = data['uri']
-        if not isinstance(uri, str) or name != '':
+        if not isinstance(uri, str) or name != '' or 'unresolved' in data:
             raise ValueError(error)
         # An unqualified mailbox is preserved verbatim in the PDF action.
         # HTML never resolves that string relative to a local file.
@@ -1134,9 +1143,13 @@ def install_pdftex_link(writer, index, link, targets, height):
                                    NameObject('/S'): NameObject('/URI'),
                                    NameObject('/URI'): TextStringObject(uri)})
     else:
-        if not valid_pdftex_target(name, targets) or link['href'] != '#' + quote(name, safe='*'):
+        # A missing target keeps its rectangle and appearance only. /A is
+        # optional, and a dangling name could match after a later merge.
+        if (not valid_pdftex_target(name, targets, data)
+                or link['href'] != ('' if 'unresolved' in data else '#' + quote(name, safe='*'))):
             raise ValueError(error)
-        action = DictionaryObject({NameObject('/S'): NameObject('/GoTo'), NameObject('/D'): TextStringObject(name)})
+        action = None if 'unresolved' in data else DictionaryObject({
+            NameObject('/S'): NameObject('/GoTo'), NameObject('/D'): TextStringObject(name)})
     left, top = pdftex_point(data['leftSP'], data['topSP'], height)
     right, bottom = pdftex_point(data['rightSP'], data['bottomSP'], height)
     zero_area = data['leftSP'] == data['rightSP'] or data['topSP'] == data['bottomSP']
@@ -1147,8 +1160,9 @@ def install_pdftex_link(writer, index, link, targets, height):
     annotation = DictionaryObject({
         NameObject('/Type'): NameObject('/Annot'), NameObject('/Subtype'): NameObject('/Link'),
         NameObject('/Rect'): RectangleObject((left, bottom, right, top)),
-        NameObject('/A'): action,
     })
+    if action is not None:
+        annotation[NameObject('/A')] = action
     if 'borderWidthBP' in style:
         width = style['borderWidthBP']
         if type(width) is not int or width not in (0, 1):

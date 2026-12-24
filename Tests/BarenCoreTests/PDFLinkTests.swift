@@ -176,8 +176,9 @@ final class PDFLinkTests: XCTestCase {
         XCTAssertThrowsError(try compile(entries([3, 1]) + #"\noindent "# + target + "X")) {
             XCTAssertTrue(String(describing: $0).contains("Incomplete PDF outline tree"), "\($0)")
         }
-        XCTAssertThrowsError(try compile(entries([3, 0]) + "X")) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved PDF outline destination"), "\($0)")
+        // A missing destination doesn't hide a tree which is itself broken.
+        XCTAssertThrowsError(try compile(entries([3]) + "X")) {
+            XCTAssertTrue(String(describing: $0).contains("Incomplete PDF outline tree"), "\($0)")
         }
     }
 
@@ -209,7 +210,7 @@ final class PDFLinkTests: XCTestCase {
         let valid = #"\pdfoutline goto name{Hfootnote.1}"#
         let text = #"\noindent "# + target + "Z"
         for code in [#"\pdfoutline attr{/C[1 0 0]}goto name{Hfootnote.1}{T}"#,
-                     #"\pdfoutline goto name{missing}{T}"#, #"\pdfoutline goto page1{/Fit}{T}"#,
+                     #"\pdfoutline goto page1{/Fit}{T}"#,
                      #"\pdfoutline user{a}{T}"#, valid + "count-1{T}", valid + "count65536{T}",
                      valid + "{<FEFFD800>}", valid + "{a) /Flag (b}", valid + "{(A)(B)}", valid + "{}",
                      String(repeating: valid + "count1{T}", count: 65) + valid + "{K}"] {
@@ -217,6 +218,114 @@ final class PDFLinkTests: XCTestCase {
         }
         XCTAssertThrowsError(try compile(valid + "{T}X", profile: .dvi))
         XCTAssertNil(try compile("X").pdfOutlines)
+    }
+
+    // pdfTeX 1.40.29 ships both pages, reports each name as "referenced but
+    // does not exist" and leaves the original GoTo action on every item.
+    func testMissingDestinationDisablesOnlyItsLinksAndKeepsThePage() throws {
+        func link(_ name: String, _ text: String) -> String {
+            #"\pdfstartlink attr{/Border[0 0 1]/C[1 0 0]}goto name{\#(name)}\relax \#(text)\pdfendlink "#
+        }
+        let body = #"\noindent "# + link("lost", "One") + link("Hfootnote.1", "Two") + link("lost", "Three")
+            + link("gone", "Four") + #"\par\newpage\noindent "# + target + "X"
+        let complete = body + #"\pdfdest name{lost}xyz\relax\pdfdest name{gone}xyz\relax "#
+        for scale in [nil, 137] as [Int?] {
+            let reader = scale.map { ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                marginsMM: .init(top: 8.125, right: 10.5, bottom: 7.25, left: 12.75), textScalePercent: $0) }
+            let doc = try compile(body, reader: reader), resolved = try compile(complete, reader: reader)
+            let links = try XCTUnwrap(doc.pages.first?.pdfLinks)
+            XCTAssertEqual(links.map(\.target), ["lost", "Hfootnote.1", "lost", "gone"])
+            XCTAssertEqual(links.map(\.unresolved), [true, nil, true, true])
+            XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+                ["pdfTeX warning: 3 link(s) reference 2 missing destination(s). First target: lost"])
+            // The mark is the only difference on the page from a complete manuscript.
+            var page = try XCTUnwrap(doc.pages.first)
+            for index in links.indices { page.pdfLinks?[index].unresolved = nil }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            XCTAssertEqual(try encoder.encode(page), try encoder.encode(XCTUnwrap(resolved.pages.first)))
+            XCTAssertFalse(resolved.messages.contains { $0.contains("missing destination") })
+            XCTAssertNil(try Baren.json(resolved).range(of: Data("unresolved".utf8)))
+            let saved = try JSONDecoder().decode(PageDocument.self, from: Baren.json(doc))
+            XCTAssertEqual(saved.pages.first?.pdfLinks, links)
+        }
+    }
+
+    func testMissingBookmarkDestinationKeepsTheTreeAndItsTitle() throws {
+        let doc = try compile(#"""
+        \pdfoutline goto name{gone}count-3{<FEFF0041>}
+        \pdfoutline goto name{Hfootnote.1}{B}
+        \pdfoutline goto name{gone}{C}
+        \noindent
+        """# + target + "X")
+        let items = try XCTUnwrap(doc.pdfOutlines)
+        XCTAssertEqual(items.map(\.title), ["A", "B", "C"])
+        XCTAssertEqual(items.map(\.target), ["gone", "Hfootnote.1", "gone"])
+        XCTAssertEqual(items.map(\.count), [-2, 0, 0])
+        XCTAssertEqual(items.map(\.titleUTF16BE), [true, nil, nil])
+        XCTAssertEqual(items.map(\.unresolved), [true, nil, true])
+        XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+            ["pdfTeX warning: 2 bookmark(s) reference 1 missing destination(s). First target: gone"])
+        XCTAssertEqual(try JSONDecoder().decode(PageDocument.self, from: Baren.json(doc)).pdfOutlines, items)
+        let whole = try compile(#"\pdfoutline goto name{Hfootnote.1}{B}\noindent "# + target + "X")
+        XCTAssertNil(try Baren.json(whole).range(of: Data("unresolved".utf8)))
+        XCTAssertFalse(whole.messages.contains { $0.contains("missing destination") })
+    }
+
+    func testLinksAndBookmarksRequireTheActualDestinationBytes() throws {
+        // U+212A is canonically equivalent to K, but a different PDF name.
+        let doc = try compile(#"""
+        \pdfoutline goto name{K}{T}\noindent\pdfstartlink goto name{K}\relax A\pdfendlink
+        \pdfdest name{K}xyz\relax B
+        """#)
+        XCTAssertEqual(doc.pages.first?.pdfLinks?.map(\.unresolved), [nil])
+        var other = doc
+        let anchor = try XCTUnwrap(doc.pages.first?.anchors.first)
+        other.pages[0].anchors = [PageAnchor(id: "\u{212A}", xSP: anchor.xSP, ySP: anchor.ySP)]
+        try Baren.finishNavigation(&other)
+        XCTAssertEqual(other.pages.first?.pdfLinks?.map(\.unresolved), [true])
+        XCTAssertEqual(other.pdfOutlines?.map(\.unresolved), [true])
+        XCTAssertEqual(other.messages.filter { $0.contains("missing destination") }.count, 2)
+        other.pages[0].anchors.append(anchor)
+        XCTAssertThrowsError(try Baren.finishNavigation(&other)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+        }
+    }
+
+    func testOnlyTheReturnedPassReportsAMissingDestination() throws {
+        // The destination first exists on the second pass. Nothing from the
+        // earlier pass remains in the messages or on the links.
+        let source = #"""
+        \documentclass{probe}
+        \makeatletter
+        \def\saved{0}
+        \begin{document}
+        \noindent \pdfstartlink goto name{late}\relax A\pdfendlink
+        \ifnum\saved=0\relax\else\pdfdest name{late}xyz\relax\fi B
+        \immediate\write\@auxout{\string\gdef\string\saved{1}}
+        \end{document}
+        """#
+        func compile(_ limit: Int) throws -> CompilationOutput {
+            try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                maxPasses: limit, fontProfile: .computerModern, engineProfile: .pdfTeX)
+        }
+        let first = try compile(1), final = try compile(5)
+        XCTAssertEqual(first.auxiliary.status, .passLimit)
+        XCTAssertEqual(first.document.pages.first?.pdfLinks?.map(\.unresolved), [true])
+        XCTAssertTrue(first.document.messages.contains { $0.contains("1 missing destination(s)") })
+        XCTAssertEqual(final.auxiliary.status, .stable)
+        XCTAssertEqual(final.document.pages.first?.pdfLinks?.map(\.unresolved), [nil])
+        XCTAssertFalse(final.document.messages.contains { $0.contains("missing destination") })
+    }
+
+    func testMissingDestinationDoesNotExcuseADuplicateOrAnInvalidName() throws {
+        let missing = #"\noindent\pdfstartlink goto name{lost}\relax A\pdfendlink "#
+        XCTAssertThrowsError(try compile(missing + target + "X" + target + "Y")) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+        }
+        XCTAssertThrowsError(try compile(#"\noindent\pdfstartlink goto name{a b}\relax A\pdfendlink"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported PDF link destination name"), "\($0)")
+        }
     }
 
     func testForwardDestinationUsesTheLineBoxAndTheExactGoToAction() throws {
@@ -633,7 +742,7 @@ final class PDFLinkTests: XCTestCase {
 
     func testUnpairedMissingAndUnsupportedOperationsCannotDisappear() {
         for invalid in [
-            start + "X", end + "Y", start + "X" + end,
+            start + "X", end + "Y",
             start + "A" + start + "B" + end + end + target,
             start + #"A\par\noindent B"# + end + target,
             #"\pdfstartlink user{/Subtype/Link}X\pdfendlink"#,

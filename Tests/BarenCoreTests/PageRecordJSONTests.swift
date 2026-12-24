@@ -48,6 +48,7 @@ final class PageRecordJSONTests: XCTestCase {
         run.quarterTurns = .right
         run.glyphMatrix = GlyphMatrix(x: 0.7071067811865476, y: -0.25)
         run.horizontalPermille = 1020
+        run.unresolvedLink = true
         return run
     }
 
@@ -66,7 +67,7 @@ final class PageRecordJSONTests: XCTestCase {
 
     func testEveryMemberMatchesFoundation() throws {
         let glyph = try fullGlyph(), path = try fullPath()
-        checkEveryMemberIsSet(glyph, skipping: ["dviBox"], count: 21)
+        checkEveryMemberIsSet(glyph, skipping: ["dviBox"], count: 22)
         checkEveryMemberIsSet(try XCTUnwrap(glyph.source), count: 3)
         checkEveryMemberIsSet(try XCTUnwrap(glyph.glyphMatrix), count: 2)
         checkEveryMemberIsSet(try XCTUnwrap(glyph.fillRGBComponents), count: 3)

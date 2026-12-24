@@ -97,11 +97,12 @@
     }
     let size = 0;
     for (const item of items) {
-      const {target, title, count} = item || {};
-      if (!validPDFTarget(target) || !names.has(target) || !validPDFText(title) || !title ||
+      const {target, title, count, unresolved} = item || {};
+      if (!validPDFTarget(target) || names.has(target) !== (unresolved === undefined) ||
+          (unresolved !== undefined && unresolved !== true) || !validPDFText(title) || !title ||
           !Number.isInteger(count) || Math.abs(count) > 65535 ||
           (item.titleUTF16BE !== undefined && (item.titleUTF16BE !== true || title.length > 511)) ||
-          Object.keys(item).length !== (item.titleUTF16BE === true ? 4 : 3) ||
+          Object.keys(item).length !== 3 + (item.titleUTF16BE === true) + (unresolved === true) ||
           (size += target.length + title.length + 32) > 4194304) throw new Error("Invalid PDF outline");
       if (remaining.length) --remaining[remaining.length - 1];
       if (count) remaining.push(Math.abs(count));
@@ -128,18 +129,21 @@
       if (links === undefined) return;
       if (!Array.isArray(links) || !links.length || links.length > 65535) throw new Error("Invalid PDF links");
       for (const link of links) {
-        const {target, uri, appearance, leftSP, topSP, rightSP, bottomSP} = link || {};
+        const {target, uri, unresolved, appearance, leftSP, topSP, rightSP, bottomSP} = link || {};
         const {borderWidthBP = 1, color = [0, 0, 0], highlight = "I", flags} = appearance || {};
         const page = targets.get(target);
+        if (unresolved !== undefined && (unresolved !== true || uri !== undefined || page)) {
+          throw new Error("Invalid unresolved PDF link");
+        }
         // A bare mailbox in a PDF URI is a relative reference. Keep it for
         // PDF output without exposing a file-relative href in an HTML view.
         const mailbox = typeof uri === "string" && driverURI("mailto:" + uri);
-        const validAction = uri === undefined ? page && validPDFTarget(target)
+        const validAction = uri === undefined ? (page || unresolved) && validPDFTarget(target)
                                               : target === "" && (driverURI(uri) || mailbox);
         if (!validAction ||
             !appearance || typeof appearance !== "object" || Array.isArray(appearance) ||
             Object.keys(appearance).some(k => !["borderWidthBP", "color", "highlight", "flags"].includes(k)) ||
-            Object.keys(link).some(k => !["target", "uri", "appearance", "leftSP", "topSP", "rightSP", "bottomSP", "zeroAreaContinuation"].includes(k)) ||
+            Object.keys(link).some(k => !["target", "uri", "appearance", "leftSP", "topSP", "rightSP", "bottomSP", "zeroAreaContinuation", "unresolved"].includes(k)) ||
             ![0, 1].includes(borderWidthBP) || !["N", "I", "O", "P"].includes(highlight) ||
             (flags !== undefined && flags !== 4) || !Array.isArray(color) || color.length !== 3 ||
             color.some(value => !Number.isFinite(value) || value < 0 || value > 1)) {
@@ -152,10 +156,13 @@
           throw new Error("Invalid PDF link rectangle");
         const href = uri ?? "#" + encodeURIComponent(target);
         const label = mailbox ? "PDF URI " + uri : uri ?? "Go to page " + page;
-        const a = make("a", {...(mailbox ? {} : {href}), "aria-label":label, "data-baren-pdf-link":JSON.stringify(link)});
+        const attrs = unresolved
+          ? {"aria-disabled":"true", "aria-label":"Unresolved named destination"}
+          : {...(mailbox ? {} : {href}), "aria-label":label};
+        const a = make("a", {...attrs, "data-baren-pdf-link":JSON.stringify(link)});
         if (mailbox) {
           a.setAttribute("aria-disabled", "true");
-        } else {
+        } else if (!unresolved) {
           a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
         }
         if (zeroArea) {
@@ -164,7 +171,7 @@
           a.setAttribute("pointer-events", "none");
         }
         const stroke = borderWidthBP ? "rgb(" + color.map(c => Math.round(c * 255)).join(",") + ")" : "none";
-        a.append(make("rect", {x:left, y:top, width, height, fill:"transparent", "pointer-events":zeroArea || mailbox ? "none" : "all",
+        a.append(make("rect", {x:left, y:top, width, height, fill:"transparent", "pointer-events":zeroArea || mailbox || unresolved ? "none" : "all",
           stroke, "stroke-width":borderWidthBP * PT_PER_IN / 72, class:flags === 4 ? "baren-pdf-hit baren-print-link" : "baren-pdf-hit"}));
         svg.append(a);
       }
@@ -384,7 +391,9 @@
         firstSheet.setAttribute("data-baren-hdvips-navigation", JSON.stringify({outlines, labels}));
       }
     }
-    return {targets, consume, finish, documentInfo};
+    const textTarget = name => pending.get(encodeURIComponent(name).replace(/%(..)|./g,
+      (match, hex) => hex ? hex.toLowerCase() : match.charCodeAt(0).toString(16)))?.id;
+    return {targets, consume, finish, documentInfo, textTarget};
   }
   // A fixed-sheet print host already owns the paper and hardware margins.
   // Keep its sizing opt-in. The ordinary browser and PDF routes need @page.
@@ -442,7 +451,15 @@
       return family;
     }
     const occupiedIDs = new Set(doc.pages.flatMap(page => (page.anchors || []).map(anchor => String(anchor.id))));
+    const anchorIDs = new Set(occupiedIDs);
     const driver = driverTargets(doc, occupiedIDs);
+    // A text link names a page anchor or a driver destination. The second
+    // kind has a generated id. Undefined means that no page has the name.
+    const isTextTarget = link => typeof link === "string" && link.startsWith("#");
+    const textTarget = link => {
+      const name = link.slice(1);
+      return anchorIDs.has(name) ? name : driver.textTarget(name);
+    };
     const pdfInfo = directPDFInfo(doc.pdfInfo);
     const pdfMetadata = directPDFMetadata(doc.pdfMetadataXML);
     if (doc.dviMetadataPage !== undefined && (!pdfMetadata || !Number.isInteger(doc.dviMetadataPage) ||
@@ -675,7 +692,11 @@
             unit(r.xSP,"rotation x") + " " + unit(r.ySP,"rotation y") + ")"});
           group.append(node); node = group;
         }
-        const target = linkURL(r.link);
+        if (r.unresolvedLink) {
+          const a = make("a", {"aria-disabled":"true", "aria-label":r.text});
+          a.append(node); svg.append(a); return;
+        }
+        const target = linkURL(isTextTarget(r.link) ? "#" + textTarget(r.link) : r.link);
         if (!target) { svg.append(node); return; }
         const a = make("a", {href:target, "aria-label":r.text});
         a.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",target);
@@ -792,6 +813,9 @@
         const x = unit(r.xSP,"x"), size = unit(r.sizeSP,"font size");
         let y = unit(r.ySP,"y");
         integer(r.advanceSP,"advance");
+        const missing = isTextTarget(r.link) && textTarget(r.link) === undefined;
+        if (r.unresolvedLink === undefined ? missing : r.unresolvedLink !== true || !missing)
+          throw new Error(r.unresolvedLink === undefined ? "Invalid PDF link target" : "Invalid unresolved PDF link");
         if (r.quarterTurns != null && (!Number.isInteger(r.quarterTurns) || r.quarterTurns < 0 || r.quarterTurns > 3))
           throw new Error("Invalid glyph rotation");
         if (r.glyphMatrix != null) {

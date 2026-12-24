@@ -308,9 +308,10 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertTrue(output.document.pages.flatMap(\.anchors).isEmpty)
         XCTAssertNil(output.auxiliary.files["main.aux"])
         let linked = #"\noindent\hyperlink{dest}{See}\clearpage"# + body
-        XCTAssertThrowsError(try inTextColumn(linked, action: #"\ifnum\c@page=2 "# + replace + #"\fi"#)) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #dest"), String(describing: $0))
-        }
+        let missing = try inTextColumn(linked, action: #"\ifnum\c@page=2 "# + replace + #"\fi"#)
+        XCTAssertTrue(missing.pages.flatMap(\.anchors).isEmpty)
+        XCTAssertEqual(missing.pages.flatMap(\.runs).filter { $0.unresolvedLink == true }.map(\.text).joined(), "See")
+        XCTAssertTrue(missing.messages.contains { $0.contains("1 missing destination(s). First target: dest") })
     }
 
     func testAnUnshippedLabelCanBeDefinedLaterButAReusedOneIsAlreadyDefined() throws {

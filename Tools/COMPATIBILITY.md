@@ -160,7 +160,13 @@ from the sources instead of converting newer output.
   the same tracked contents. Either result can still need a missing reference
   or other user action. Check `document.dviHyperrefLinks` for entries with
   `unresolved == true` as well. That check covers the DVI driver path.
-  For direct PDF links, compilation already rejects a missing named destination.
+  For direct PDF output, check `pdfLinks` on each page and
+  `document.pdfOutlines` for the same mark. A text link without hyperref sets
+  `unresolvedLink` on its glyph runs. Each kind also adds a warning to
+  `document.messages`. Earlier versions rejected these documents instead.
+  A marked item keeps its text and geometry but has no action in the
+  preview, printed PDF or Classic DVI.
+  The renderer rejects a mark that disagrees with the shipped destinations.
   A link can fail independently of a label.
 - With `passLimit` or `cycle`, inspect the messages, `unstableFiles` and
   any `cycleLength`. Label the preview as provisional until resolved.

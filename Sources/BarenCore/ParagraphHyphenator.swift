@@ -154,7 +154,7 @@ struct ParagraphHyphenator: Sendable {
             var cuts = Set(offsets.map { letters.lowerBound + $0 })
             let stock = try textFaces.profile == .computerModern ? StockTextFace.select(first.font, at: first.size) : nil
             if let stock, !cuts.isEmpty,
-               original.fragments.allSatisfy({ $0.link == first.link && $0.role == first.role
+               original.fragments.allSatisfy({ isSameLink($0.link, first.link) && $0.role == first.role
                    && $0.shiftedBaselineSP == first.shiftedBaselineSP }) {
                 // Groups do not survive as TeX list nodes. On a hyphenating
                 // pass their same-font letters are reconstructed together,

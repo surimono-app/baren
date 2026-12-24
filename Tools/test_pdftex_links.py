@@ -59,6 +59,23 @@ class PDFTeXLinkTests(unittest.TestCase):
         self.assertNotIn('/Dest', leaf)
         self.assertEqual(self.report['pdf_pdftex_outlines'], 5)
 
+    def test_missing_bookmark_target_keeps_the_item_without_an_action(self):
+        first = self.report['pages'][0]
+        first['links'] = []
+        lost = dict(title='A', target='lost', count=1, unresolved=True)
+        leaf = dict(title='B', target='part*:test', count=0)
+        first['pdfOutlines'] = [lost, leaf]
+        doc = self.write()
+        root = doc.trailer['/Root']['/Outlines']
+        self.assertEqual((root['/First']['/Title'], root['/First']['/Count'], root['/Count']), ('A', 1, 2))
+        self.assertFalse({'/A', '/Dest'} & set(root['/First']))
+        self.assertEqual(root['/First']['/First']['/A'], {'/S': '/GoTo', '/D': 'part*:test'})
+        self.assertNotIn('lost', doc.named_destinations)
+        for change in [dict(unresolved=False), dict(unresolved=1), dict(target='part*:test'), dict(target='a b')]:
+            first['pdfOutlines'] = [dict(lost, **change), leaf]
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'Invalid PDF outline'):
+                self.write()
+
     def test_finalized_closed_branch_has_only_one_visible_child_in_parent(self):
         first = self.report['pages'][0]
         # The engine finalized the declared [1, -3, 0, 0] at end of input.
@@ -137,16 +154,16 @@ global.SVGGraphicsElement = class {};
 const box = () => ({left:0, top:0, width:790, height:1110, right:790, bottom:1110});
 const node = attrs => ({id:attrs.id, getBoundingClientRect:box, hasAttribute:k => k in attrs,
                        getAttribute:k => attrs[k] ?? null});
-const a = node({...(data.uri ? {'aria-disabled':'true'} : {href:'#part*%3Atest'}),
+const a = node({...(data.uri || data.unresolved ? {'aria-disabled':'true'} : {href:'#part*%3Atest'}),
                 'data-baren-pdf-link':JSON.stringify(data)});
 const dest = node({id:data.target, 'data-baren-pdf-anchor-sp':'8799519 9651487'});
-const pages = [{'a':[a]}, {'[id]':data.uri ? [] : [dest]}].map(children => ({
+const pages = [{'a':[a]}, {'[id]':data.uri || data.unresolved ? [] : [dest]}].map(children => ({
     ...node({'data-baren-sheet-sp':'39000000 52099153 39000000 55380990'}),
     querySelectorAll:q => children[q] ?? []
 }));
 const doc = {fonts:[], images:[], documentElement:{dataset:{}},
     querySelectorAll:q => q === '[data-baren-page]' ? pages : [],
-    getElementById:id => id === dest.id ? dest : null, head:{append() {}}, createElement:() => ({})};
+    getElementById:id => id === dest.id && !data.unresolved ? dest : null, head:{append() {}}, createElement:() => ({})};
 measure(doc, done => done(), false).then(report => console.log(report));
 """
         result = subprocess.run(['node', '-e', program], text=True, capture_output=True, timeout=15, check=True,
@@ -165,6 +182,41 @@ measure(doc, done => done(), false).then(report => console.log(report));
         link = self.write().pages[0]['/Annots'][0].get_object()
         self.assertEqual(link['/A'], {'/Type': '/Action', '/S': '/URI', '/URI': 'editor@example.org'})
         self.assertEqual(link['/Rect'], [158.813, 707.125, 181.091, 714.044])
+
+        data = dict(self.data, target='lost', unresolved=True)
+        result = subprocess.run(['node', '-e', program], text=True, capture_output=True, timeout=15, check=True,
+                                input=json.dumps(dict(body=bridge.MEASURE_PAGES, data=data)))
+        self.report = json.loads(result.stdout)
+        link = self.write().pages[0]['/Annots'][0].get_object()
+        self.assertFalse({'/A', '/Dest'} & set(link))
+
+    def test_missing_target_keeps_the_appearance_without_an_action(self):
+        # A name without a destination could start to work after a merge
+        # with another file. Keep only the rectangle and its attributes.
+        self.data.update(target='lost', unresolved=True)
+        self.record['href'] = ''
+        doc = self.write()
+        link = doc.pages[0]['/Annots'][0].get_object()
+        self.assertEqual(link['/Subtype'], '/Link')
+        self.assertFalse({'/A', '/Dest'} & set(link))
+        self.assertEqual(link['/Rect'], [154.496, 706.129, 161.47, 714.929])
+        self.assertEqual((link['/H'], link['/F'], link['/C'], link['/Border']), ('/I', 4, [1, 0, 0], [0, 0, 0]))
+        self.assertEqual(set(doc.named_destinations), {'part*:test'})
+        for changes, href in [(dict(unresolved=False), ''), (dict(unresolved=1), ''), ({}, '#lost'),
+                              (dict(target='part*:test'), ''), (dict(target='a b'), ''),
+                              (dict(uri='https://example.org'), ''),
+                              (dict(target='', uri='https://example.org'), 'https://example.org')]:
+            self.record.update(href=href, pdfLink=dict(self.data, **changes))
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'Invalid PDF link'):
+                self.write()
+
+    def test_missing_text_link_has_no_annotation(self):
+        # The renderer leaves such text in an <a> without any href.
+        links = self.report['pages'][0]['links']
+        links.append(dict(href='', rect=[10, 10, 40, 20]))
+        self.assertEqual(len(self.write().pages[0]['/Annots']), 1)
+        links[-1]['href'] = '#part*%3Atest'
+        self.assertEqual(len(self.write().pages[0]['/Annots']), 2)
 
     def test_absent_attributes_stay_absent(self):
         self.data['appearance'] = {}
