@@ -153,6 +153,7 @@ extension EngineJob {
             replay.copyExecutionBudget(from: self)
             replay.pdfResources = pdfResources
             replay.pdfCatalogView = pdfCatalogView
+            replay.pdfPageLabels = pdfPageLabels
             replay.pdfImages = pdfImages
         }
         // pdfTeX's glyph table is global to the job, including the final aux
@@ -197,6 +198,7 @@ extension EngineJob {
             copyExecutionBudget(from: replay)
             pdfResources = replay.pdfResources
             pdfCatalogView = replay.pdfCatalogView
+            pdfPageLabels = replay.pdfPageLabels
         }
         pdfGlyphToUnicodeMappings = replay.pdfGlyphToUnicodeMappings
         state.pdfIntegerParameters.generateUnicode = replay.state.pdfIntegerParameters.generateUnicode

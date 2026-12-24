@@ -234,6 +234,7 @@ private extension EngineJob {
         pdfLastMatch = source.pdfLastMatch
         pdfResources = source.pdfResources
         pdfCatalogView = source.pdfCatalogView
+        pdfPageLabels = source.pdfPageLabels
         pdfDestinationFeatures = source.pdfDestinationFeatures
         pdfGlyphToUnicodeMappings = source.pdfGlyphToUnicodeMappings
         duplicateMathDestinations = source.duplicateMathDestinations

@@ -329,7 +329,7 @@ final class HyperrefMaterialTests: XCTestCase {
         let utf16 = try parse(#"/Count -0/Dest (a\050b) cvn/Title (\376\377\060\102) /OUT"#)
         XCTAssertEqual(utf16.outline?.nameHex, "612862")
         XCTAssertEqual(utf16.outline?.titleHex, "feff3042")
-        for args in ["0<</S/R>>1<</S/A>>2<</S/a>>", "0<</P()>>"] {
+        for args in ["0<</S/R>>1<</S/A>>2<</S/a>>", "0<</P()>>", #"0<</P(\376\377\000A\000-)/S/D /St 2>>1<</P(1/2)>>"#] {
             let mark = try parse(" {Catalog} <</PageLabels<</Nums[" + args + "]>>>> /PUT")
             var nav = HDvipsNavigationState()
             let text = try XCTUnwrap(nav.emit(mark))
@@ -357,7 +357,8 @@ final class HyperrefMaterialTests: XCTestCase {
         let first: [String: Any] = ["index": 0, "style": "D", "start": 1]
         let invalid: [[[String: Any]]] = [[], [first, first], [["index": 1, "style": "D", "start": 1]],
             [first, ["index": 2, "style": "D", "start": 1]], [["index": 0, "style": "blank", "start": 2]],
-            [["index": 0, "style": "D", "start": 0]], [["index": 0, "style": "D/Bad", "start": 1]]]
+            [["index": 0, "style": "D", "start": 0]], [["index": 0, "style": "D/Bad", "start": 1]],
+            [["index": 0, "style": "D", "start": 1, "prefixHex": ""]], [["index": 0, "style": "D", "start": 1, "prefixHex": "01"]]]
         for values in invalid {
             var record = try XCTUnwrap(raw as? [String: Any])
             var edited = pages, rows = rules
@@ -380,12 +381,21 @@ final class HyperrefMaterialTests: XCTestCase {
                     "/Count 0/Dest (a) cvn/Title (X)/Action (bad) /OUT"] {
             XCTAssertThrowsError(try compile(#"\setup\noindent\ptarget{a}\special{ps:SDict begin [\#(cmd) pdfmark end}A"#))
         }
-        for nums in ["", "1<</S/D>>", "0<</S/d>>", "0<</S/r /St 0>>", "0<</P(X)>>",
+        for nums in ["", "1<</S/D>>", "0<</S/d>>", "0<</S/r /St 0>>", "0<</P(X)/St 2>>", "0<</P()/S/D>>",
+                     "0<</St 2/S/D>>", "0<</S/D/P(X)>>", "0<</P(X)/St 2/S/D>>",
                      "0<</S/D>>0<</S/R>>", "0<</S/D>>1<</S/R>>", "0<</S/D /Bad 1>>"] {
             XCTAssertThrowsError(try compile(#"\setup\special{ps:SDict begin [ {Catalog} <</PageLabels<</Nums[\#(nums)]>>>> /PUT pdfmark end}A"#))
         }
         let entry = #"\special{ps:SDict begin [ {Catalog} <</PageLabels<</Nums[0<</S/D>>]>>>> /PUT pdfmark end}"#
         XCTAssertThrowsError(try compile(#"\setup"# + entry + entry + "A"))
+        // A box that never ships has no page count to compare with.
+        func unshipped(_ count: Int) -> String {
+            let nums = (0..<count).map { "\($0)<</S/D>>" }.joined()
+            return #"\setup\setbox1=\hbox{\special{ps:SDict begin [ {Catalog} <</PageLabels<</Nums["# + nums
+                + "]>>>> /PUT pdfmark end}}A"
+        }
+        XCTAssertNoThrow(try compile(unshipped(4096)))
+        XCTAssertThrowsError(try compile(unshipped(4097)))
     }
 
     func testFormulaDestinationsAreResolvedInTheShippedListOnly() throws {

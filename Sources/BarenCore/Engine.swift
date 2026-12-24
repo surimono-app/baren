@@ -327,6 +327,7 @@ final class EngineJob {
     var pdfResources = PDFPageResources()
     var pdfImages = PDFImageStore()
     var pdfCatalogView: DocumentView?
+    var pdfPageLabels: [PDFPageLabel]?
     var pdfDestinationFeatures: PDFDestinationFeatures = []
     var duplicateMathDestinations = 0
     var preamble = false

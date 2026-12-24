@@ -79,7 +79,18 @@ extension EngineJob {
     // Catalog extensions run immediately, even in an unshipped box. Keep
     // them on the job and validate the initial page against final output.
     func scanPDFCatalog(at source: SourcePoint) throws {
-        guard let words = PDFWords.read(try expandedPDFText(), catalogStrings: true) else {
+        let tokens = try expandedPDFTokens()
+        var text = try spellTokens(tokens)
+        var declared: [PDFPageLabel]?, labels: [PDFPageLabel]?
+        if text.contains("/PageLabels") {
+            // A prefix can have the raw bytes of a PDF string, which the
+            // spelled text would encode a second time.
+            let bytes = try driverStringBytes(tokens)
+            do {
+                if let entry = try PDFPageLabel.take(from: bytes) { (declared, text) = entry }
+            } catch let error as BarenError { throw fail(error.description, at: source) }
+        }
+        guard let words = PDFWords.read(text, catalogStrings: true) else {
             throw fail("Unsupported PDF catalog content", at: source)
         }
         var view = pdfCatalogView ?? DocumentView()
@@ -109,6 +120,8 @@ extension EngineJob {
                     throw fail("Unsupported PDF viewer preferences", at: source)
                 }
                 view.displayDocTitle = value == "true"
+            case "/PageLabels" where declared != nil && pdfPageLabels == nil:
+                swap(&labels, &declared)
             default:
                 throw fail("Unsupported or duplicate PDF catalog entry", at: source)
             }
@@ -132,6 +145,7 @@ extension EngineJob {
             view.destination = .init(page: Int(page), kind: kind,
                                      parameters: fields.dropFirst().map { _ in nil })
         }
+        if let labels { pdfPageLabels = labels }
         if !view.isEmpty {
             try view.validate()
             pdfCatalogView = view

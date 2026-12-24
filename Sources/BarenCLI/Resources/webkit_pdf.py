@@ -126,12 +126,15 @@ const result = pages.map((page,index) => {
         metrics = {widthSP, heightSP, mediaWidthSP, mediaHeightSP};
     }
     const toBP = sp => sp / 65536 * 72 / 72.27;
+    // Leave the field out of a page without labels, also for --inspect.
+    const pageLabels = page.getAttribute('data-baren-pdf-page-labels');
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
         pdfInfo:JSON.parse(page.getAttribute('data-baren-pdf-info')),
         pdfMetadataXML:JSON.parse(page.getAttribute('data-baren-pdf-metadata')),
         pdfOutlines:JSON.parse(page.getAttribute('data-baren-pdf-outlines')),
         hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
         hdvipsNavigation:JSON.parse(page.getAttribute('data-baren-hdvips-navigation')),
+        ...(pageLabels === null ? {} : {pdfPageLabels:JSON.parse(pageLabels)}),
         namedDestinations: metrics?.anchors?.map(anchor => anchor.id) ??
             anchors.filter(anchor => anchor.pdfSP).map(anchor => anchor.id),
         mediaHeightSP:metrics?.mediaHeightSP ?? metrics?.heightSP,
@@ -858,10 +861,60 @@ def install_pdftex_outlines(writer, pages, targets, report):
     report['pdf_pdftex_outlines'] = write_outline_tree(writer, entries, error, direct=True)
 
 
-def install_driver_navigation(writer, pages, report):
-    """Use byte destinations from the same name tree as the shipped DVI."""
+def write_page_labels(writer, labels, page_count, error):
+    """Write the checked label ranges of either driver to the catalog."""
     from pypdf.generic import ArrayObject, ByteStringObject, DictionaryObject, NameObject, NumberObject
 
+    if not isinstance(labels, list) or not 1 <= len(labels) <= 4096:
+        raise ValueError(error)
+    nums = ArrayObject()
+    previous = -1
+    digits = 0
+    for row in labels:
+        if not isinstance(row, dict) or set(row) - {'prefixHex'} != {'index', 'start', 'style'}:
+            raise ValueError(error)
+        index, start, style = row['index'], row['start'], row['style']
+        if (type(index) is not int or not previous < index < page_count or (previous < 0 and index)
+                or type(start) is not int or not 1 <= start <= 2147483647
+                or style not in ('D', 'r', 'R', 'a', 'A', 'blank') or (style == 'blank' and start != 1)):
+            raise ValueError(error)
+        prefix = b''
+        if 'prefixHex' in row:
+            if not driver_text(row['prefixHex'], error):
+                raise ValueError(error)
+            prefix = bytes.fromhex(row['prefixHex'])
+            digits += len(row['prefixHex'])
+            if digits > 2097152:
+                raise ValueError(error)
+        value = DictionaryObject()
+        if prefix or style == 'blank':
+            value[NameObject('/P')] = ByteStringObject(prefix)
+        if style != 'blank':
+            value[NameObject('/S')] = NameObject('/' + style)
+            if start != 1:
+                value[NameObject('/St')] = NumberObject(start)
+        nums.extend((NumberObject(index), value))
+        previous = index
+    writer._root_object[NameObject('/PageLabels')] = DictionaryObject({NameObject('/Nums'): nums})
+    return len(labels)
+
+
+def install_pdftex_page_labels(writer, pages, report):
+    error = 'Invalid PDF page labels'
+    if any('pdfPageLabels' in page for page in pages[1:]):
+        raise ValueError(error)
+    if not pages or 'pdfPageLabels' not in pages[0]:
+        return
+    if any(page.get('hdvipsNavigation') is not None or page.get('hdvipsDocInfo') is not None
+           or page.get('driverDestinations') or any('hdvipsLink' in link for link in page['links'])
+           for page in pages):
+        raise ValueError(error)
+    labels = pages[0]['pdfPageLabels']
+    report['pdf_pdftex_label_ranges'] = write_page_labels(writer, labels, len(pages), error)
+
+
+def install_driver_navigation(writer, pages, report):
+    """Use byte destinations from the same name tree as the shipped DVI."""
     error = 'Invalid hdvips navigation'
     if any(page.get('hdvipsNavigation') is not None for page in pages[1:]):
         raise ValueError(error)
@@ -889,30 +942,7 @@ def install_driver_navigation(writer, pages, report):
     if entries:
         report['pdf_hdvips_outlines'] = write_outline_tree(writer, entries, error, direct=False)
     if 'labels' in data:
-        labels = data['labels']
-        if not isinstance(labels, list) or not 1 <= len(labels) <= 4096:
-            raise ValueError(error)
-        nums = ArrayObject()
-        previous = -1
-        for row in labels:
-            if not isinstance(row, dict) or set(row) != {'index', 'start', 'style'}:
-                raise ValueError(error)
-            index, start, style = row['index'], row['start'], row['style']
-            if (type(index) is not int or not previous < index < len(pages) or (previous < 0 and index)
-                    or type(start) is not int or not 1 <= start <= 2147483647
-                    or style not in ('D', 'r', 'R', 'a', 'A', 'blank') or (style == 'blank' and start != 1)):
-                raise ValueError(error)
-            value = DictionaryObject()
-            if style == 'blank':
-                value[NameObject('/P')] = ByteStringObject(b'')
-            else:
-                value[NameObject('/S')] = NameObject('/' + style)
-                if start != 1:
-                    value[NameObject('/St')] = NumberObject(start)
-            nums.extend((NumberObject(index), value))
-            previous = index
-        writer._root_object[NameObject('/PageLabels')] = DictionaryObject({NameObject('/Nums'): nums})
-        report['pdf_hdvips_label_ranges'] = len(labels)
+        report['pdf_hdvips_label_ranges'] = write_page_labels(writer, data['labels'], len(pages), error)
 
 
 def driver_info_fields(info):
@@ -1275,6 +1305,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     report['pdf_named_destinations'] = len(names) + install_driver_destinations(writer, pages)
     install_driver_navigation(writer, pages, report)
     install_pdftex_outlines(writer, pages, pdf_targets, report)
+    install_pdftex_page_labels(writer, pages, report)
     for index, page in enumerate(pages):
         info = page.get('hdvipsDocInfo')
         if page.get('pdfMetadataXML') is not None:

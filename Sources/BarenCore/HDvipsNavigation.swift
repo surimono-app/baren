@@ -14,37 +14,9 @@ struct HDvipsOutline: Codable, Equatable, Sendable {
     }
 }
 
-struct HDvipsPageLabel: Codable, Equatable, Sendable {
-    enum Style: String, Codable, Sendable {
-        case decimal = "D", roman = "r", upperRoman = "R", alpha = "a", upperAlpha = "A"
-        case blank
-    }
-
-    let index: Int // zero-based physical page
-    let style: Style
-    let start: Int
-
-    static func check(_ entries: [Self]) throws {
-        let error = BarenError("Invalid hdvips page labels")
-        guard entries.first?.index == 0, entries.count <= 4096 else { throw error }
-        var previous = -1
-        for row in entries {
-            guard row.index > previous, row.index < 65_535, (1...2_147_483_647).contains(row.start),
-                  row.style != .blank || row.start == 1 else { throw error }
-            previous = row.index
-        }
-    }
-
-    var declaration: String {
-        let base = style == .blank ? "/P()" : "/S/" + style.rawValue
-        let offset = start == 1 ? "" : " /St " + String(start)
-        return String(index) + "<<" + base + offset + ">>"
-    }
-}
-
 enum HDvipsNavigation {
     case outline(HDvipsOutline)
-    case pageLabels([HDvipsPageLabel])
+    case pageLabels([PDFPageLabel])
 
     static func parse(_ text: String) throws -> Self? {
         guard text.contains("/OUT") || text.contains("/PageLabels") else { return nil }
@@ -86,43 +58,17 @@ enum HDvipsNavigation {
             try expect(name("OUT"))
             result = .outline(entry)
         } else if first == .delimiter(123), text.contains("/PageLabels") {
+            // The text spells a raw byte as a character, so its value is lost.
+            guard raw.allSatisfy({ $0 < 128 }) else {
+                throw BarenError("Unsupported raw byte in hdvips page labels: use an octal escape")
+            }
             try expect(atom("Catalog"))
             try expect(.delimiter(125))
             try expect(.openDictionary)
             try expect(name("PageLabels"))
-            try expect(.openDictionary)
-            try expect(name("Nums"))
-            try expect(.delimiter(91))
-            var entries: [HDvipsPageLabel] = []
-            while true {
-                let token = try reader.next()
-                if token == .delimiter(93) { break }
-                guard entries.count < 4096 else { throw error }
-                let index = try integer(token)
-                try expect(.openDictionary)
-                let key = try reader.next()
-                let style: HDvipsPageLabel.Style
-                if key == name("P") {
-                    try expect(.string([]))
-                    style = .blank
-                } else {
-                    guard key == name("S"), case .name(let code) = try reader.next(),
-                          code.count == 1, let value = HDvipsPageLabel.Style(rawValue: String(decoding: code, as: UTF8.self))
-                    else { throw error }
-                    style = value
-                }
-                var start = 1
-                let tail = try reader.next()
-                if tail == name("St"), style != .blank {
-                    start = try integer(reader.next())
-                    try expect(.closeDictionary)
-                } else if tail != .closeDictionary { throw error }
-                entries.append(HDvipsPageLabel(index: index, style: style, start: start))
-            }
-            try expect(.closeDictionary)
+            let entries = try PDFPageLabel.read(&reader, ordered: true)
             try expect(.closeDictionary)
             try expect(name("PUT"))
-            try HDvipsPageLabel.check(entries)
             result = .pageLabels(entries)
         } else { return nil }
         try expect(atom("pdfmark"))
@@ -158,11 +104,14 @@ struct HDvipsNavigationState {
             return "ps:SDict begin [/Count " + String(entry.count) + "/Dest (" + name.octal
                 + ") cvn/Title (" + title.octal + ") /OUT pdfmark end"
         case (.pageLabels, nil, let labels?):
-            try HDvipsPageLabel.check(labels)
+            try PDFPageLabel.check(labels)
             guard lastLabel == nil, let row = labels.last else { throw error }
             lastLabel = (row.index, node.source)
-            return "ps:SDict begin [ {Catalog} <</PageLabels<</Nums[" +
-                labels.map(\.declaration).joined() + "]>>>> /PUT pdfmark end"
+            let payload = "ps:SDict begin [ {Catalog} <</PageLabels<</Nums[" +
+                (try labels.map { try $0.declaration() }).joined() + "]>>>> /PUT pdfmark end"
+            // The octal spelling of a prefix is longer than the original.
+            guard payload.utf8.count <= 131_072 else { throw BarenError("Excessive hdvips navigation payload") }
+            return payload
         default: throw error
         }
     }
