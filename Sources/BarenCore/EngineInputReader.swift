@@ -244,6 +244,10 @@ extension EngineJob {
         return (frame, first, second)
     }
 
+    /// The target of a definition without parameter text, if the next two
+    /// tokens show it. This reads nothing and has no execution cost.
+    var definitionHead: TeXSymbol? { operandPair(.definitionHead)?.1.symbol }
+
     // Fast path. A poll or a hard limit still requires individual reads.
     func takeOperandPair(_ use: OperandPairUse = .ordinary) throws -> (TeXToken, TeXToken)? {
         guard execution.untilPoll > 2,

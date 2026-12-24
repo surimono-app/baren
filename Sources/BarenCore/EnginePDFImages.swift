@@ -265,7 +265,7 @@ extension EngineJob {
                 guard pdfResources.hyperrefPageAnchors.indices.contains(index) else {
                     throw fail("Missing PDF page anchor state before image scan", at: point)
                 }
-                if let anchor = pdfResources.hyperrefPageAnchors[index] { pdfResources.includeDestination(anchor) }
+                if let anchor = pdfResources.hyperrefPageAnchors[index].target { pdfResources.includeDestination(anchor) }
             }
             for target in page.anchors { pdfResources.includeDestination(target) }
             try includeShippedPDFFonts(page.runs, at: point)

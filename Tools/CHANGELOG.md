@@ -126,8 +126,9 @@ Class-based Computer Modern documents in the pdfTeX profiles use the kernel alig
 ### Changes after #791
 
 - `render.js` puts consecutive paths that use the same clip into one `<g clip-path>`, but only when each path clearly overlaps the clip. The drawing stays the same. CSS or scripts that expect one group for every path can be affected. A document with many clipped paths prints faster in WebKit and uses less memory (#793).
-- Direct PDF output accepts the page labels that `hyperref` writes when the page numbers are not simply 1, 2, 3. Before, a `book` with `\frontmatter`, a cover without a page number or a document that starts on page 4 stopped with `Unsupported or duplicate PDF catalog entry`. A `report` with `\maketitle` still stops if its title page and first page both define the destination `page.1`. The dvips route now also accepts a label prefix, such as `A-1`. The printed PDF keeps the labels on both routes (#794).
+- Direct PDF output accepts the page labels that `hyperref` writes when the page numbers are not simply 1, 2, 3. Before, a `book` with `\frontmatter`, a cover without a page number or a document that starts on page 4 stopped with `Unsupported or duplicate PDF catalog entry`. The dvips route now also accepts a label prefix, such as `A-1`. The printed PDF keeps the labels on both routes (#794).
 - `PageDocument.pdfPageLabels` and the type `PDFPageLabel` are new. The page JSON has the field only if direct PDF output declares labels. On the dvips route the labels stay with the shipped special and gain an optional `prefixHex` (#794).
+- With direct PDF output, a `report` with `\maketitle` no longer stops with `Empty or duplicate anchor on shipped page 2: page.1`. `hyperref` names a destination after the printed number of each page, and a title page and the page after it can both be page 1. Baren keeps the first destination and adds the pdfTeX warning to the compilation messages, up to five and then a count. A link to a repeated name goes to the first page. A duplicate that the manuscript itself makes still stops (#795).
 
 ### Changes from #507 to #791
 

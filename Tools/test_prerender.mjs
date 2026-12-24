@@ -445,6 +445,17 @@ test('direct PDF links preserve the annotation edges and a forward destination w
   }
 });
 
+test('a link to a repeated page name goes to the only page that keeps it', async () => {
+  const page = {widthSP:200*pt, heightSP:100*pt, anchors:[], runs:[], rules:[]};
+  const link = {target:'page.1', leftSP:5*pt, topSP:8*pt, rightSP:13*pt, bottomSP:15*pt, appearance:{borderWidthBP:0}};
+  const html = await prerenderHTML(wrap({...doc, pages:[{...page, anchors:[{id:'page.1', xSP:pt, ySP:pt}]},
+    {...page, pdfLinks:[link]}, {...page, anchors:[{id:'page.2', xSP:pt, ySP:pt}]}]}));
+  const sheets = html.split(/(?=<svg [^>]*viewBox)/).slice(1);
+  assert.deepEqual(sheets.map(s => (s.match(/id="page\.\d"/g) || []).join()), ['id="page.1"', '', 'id="page.2"']);
+  assert.match(sheets[1], /href="#page\.1"/);
+  assert.match(sheets[1], /aria-label="Go to page 1"/);
+});
+
 test('missing direct PDF destinations keep the border and stay inert', async () => {
   const edge = {target:'lost', leftSP:5*pt, topSP:8*pt, rightSP:13*pt, bottomSP:15*pt,
     appearance:{borderWidthBP:1, color:[1,0,0]}, unresolved:true};
