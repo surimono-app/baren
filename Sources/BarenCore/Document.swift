@@ -622,13 +622,16 @@ public enum Baren {
         try verifyResolvedPaint(document)
         try JobDeadline.check()
         #if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
-        if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *), document.pages.count >= 4 {
+        if #available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *), !document.pages.isEmpty {
+            let short = document.pages.count < 4
             do {
                 return try PageResponseJSON.documentParts(document)
-            } catch is EncodingError {
+            } catch where short || error is EncodingError {
                 // Reproduce the full Foundation coding path, including page
                 // and array indices, for a malformed caller-supplied value.
-                try JobDeadline.check()
+                // In a short document that value also takes precedence over
+                // an interruption, which is reported after the encoding.
+                if !short { try JobDeadline.check() }
             }
         }
         #endif
@@ -664,7 +667,13 @@ public enum Baren {
         var quoted: Int?, name: String?
         var escaped = false
         let decoder = JSONDecoder()
-        for (index, byte) in zip(data.indices, data) {
+        // Data's iterator is an opaque call per byte. Copy a large catalog
+        // in blocks instead of holding it twice.
+        let block = 64 * 1024
+        let bytes = stride(from: data.startIndex, to: data.endIndex, by: block).lazy.flatMap {
+            [UInt8](data[$0..<min($0 + block, data.endIndex)])
+        }
+        for (index, byte) in zip(data.indices, bytes) {
             if let start = quoted {
                 if escaped { escaped = false }
                 else if byte == 0x5C { escaped = true }

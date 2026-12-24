@@ -239,35 +239,54 @@ struct StockTextFace {
         metrics = try TeXFontMetrics(data: Data(data))
     }
 
+    /// The properties of the face's name which decide whether a character
+    /// is accepted. A string has one face, so resolve them once per string.
+    private struct InputRules {
+        let cork: Bool
+        let math: PSNFSSMath?
+        let refusal: String?
+        let euler: Bool
+        let virtualFont: CorkText.VirtualFont?
+
+        init(name: String) {
+            cork = CorkText.usesEncoding(name)
+            math = PSNFSSMath(rawValue: name)
+            if NewTXFonts.math.contains(name) || NewTXFonts.companion.contains(name) {
+                refusal = "NewTX non-text fonts require an explicitly supported slot"
+            } else if FontAwesomeFree.names.contains(name) {
+                refusal = "Font Awesome symbols require an explicitly supported slot"
+            } else if name == TXTextRing.font {
+                refusal = "TX symbols require an explicitly supported slot"
+            } else if StockTextFace.amsTextNames.contains(name) {
+                refusal = "AMSa text requires an explicitly supported symbol slot"
+            } else {
+                refusal = nil
+            }
+            euler = EulerRomanText.names.contains(name)
+            virtualFont = cork ? CorkText.VirtualFont(name: name) : nil
+        }
+    }
+
     /// CMR can replace both operands and then use the result as the left
     /// operand of the next pair. Keeping one pending glyph handles f + f + i
     /// even when consecutive characters arrive in separate expansion events.
-    private func consume(_ scalar: Unicode.Scalar, at size: Int64, tail: inout StockTextGlyph?) throws -> (StockTextGlyph?, Int64) {
-        let cork = CorkText.usesEncoding(name)
+    private func consume(_ scalar: Unicode.Scalar, at size: Int64, rules: InputRules,
+                         tail: inout StockTextGlyph?) throws -> (StockTextGlyph?, Int64) {
         let byte: UInt8
-        if cork, let slot = CorkText.slot(for: scalar) { byte = slot }
+        if rules.cork, let slot = CorkText.slot(for: scalar) { byte = slot }
         else if (32...126).contains(scalar.value) { byte = UInt8(scalar.value) }
         else { throw BarenError("Unsupported physical text input in " + name) }
         // The amsmath strut reads a literal parenthesis from textfont0.
         // The other roles do not have an ASCII text encoding.
-        if let math = PSNFSSMath(rawValue: name) {
+        if let math = rules.math {
             guard math == .operators else { throw BarenError("PSNFSS math text requires the OT1 operator font") }
             try math.checkSlot(byte)
         }
-        guard !NewTXFonts.math.contains(name), !NewTXFonts.companion.contains(name) else {
-            throw BarenError("NewTX non-text fonts require an explicitly supported slot")
-        }
-        guard !FontAwesomeFree.names.contains(name) else {
-            throw BarenError("Font Awesome symbols require an explicitly supported slot")
-        }
-        guard name != TXTextRing.font else { throw BarenError("TX symbols require an explicitly supported slot") }
-        guard !Self.amsTextNames.contains(name) else {
-            throw BarenError("AMSa text requires an explicitly supported symbol slot")
-        }
-        guard !EulerRomanText.names.contains(name) || EulerRomanText.characters[Int(byte)] != nil else {
+        if let refusal = rules.refusal { throw BarenError(refusal) }
+        guard !rules.euler || EulerRomanText.characters[Int(byte)] != nil else {
             throw BarenError("Unavailable Euler Roman input slot")
         }
-        if cork, let missing = CorkText.missingVirtualGlyph(byte, in: name) {
+        if let missing = rules.virtualFont?.missingGlyph(byte) {
             throw BarenError("Original PSNFSS virtual font has no glyph: " + missing)
         }
         guard let width = metrics.width(of: byte, at: size) else {
@@ -298,7 +317,8 @@ struct StockTextFace {
 
     func measure(_ text: String, at size: Int64, tail: inout StockTextGlyph?) throws -> Int64 {
         var total: Int64 = 0
-        for scalar in text.unicodeScalars { total += try consume(scalar, at: size, tail: &tail).1 }
+        let rules = InputRules(name: name)
+        for scalar in text.unicodeScalars { total += try consume(scalar, at: size, rules: rules, tail: &tail).1 }
         return total
     }
 
@@ -318,8 +338,9 @@ struct StockTextFace {
     func shape(_ text: String, at size: Int64, limit: Int = 250_000) throws -> (glyphs: [StockTextGlyph], width: Int64) {
         var glyphs: [StockTextGlyph] = [], tail: StockTextGlyph?
         var total: Int64 = 0
+        let rules = InputRules(name: name)
         for scalar in text.unicodeScalars {
-            let (glyph, delta) = try consume(scalar, at: size, tail: &tail)
+            let (glyph, delta) = try consume(scalar, at: size, rules: rules, tail: &tail)
             total += delta
             if let glyph {
                 guard glyphs.count < limit else { throw BarenError("Stock font glyph limit exceeded") }

@@ -504,6 +504,60 @@ final class RGBPNGTests: XCTestCase {
         }
     }
 
+    func testHuffmanCodesOfEveryLengthAndTruncatedTails() throws {
+        var packed: [UInt8] = [], used = 0
+        func put(_ value: Int, _ count: Int) {
+            for bit in 0..<count {
+                if used.isMultiple(of: 8) { packed.append(0) }
+                if value >> bit & 1 != 0 { packed[used / 8] |= 1 << (used % 8) }
+                used += 1
+            }
+        }
+        // Canonical codes, sent from the most significant bit.
+        func table(_ widths: [Int]) -> [Int: (code: Int, width: Int)] {
+            var result: [Int: (code: Int, width: Int)] = [:], code = 0
+            for width in 1...15 {
+                code <<= 1
+                for symbol in widths.indices where widths[symbol] == width {
+                    result[symbol] = (code, width)
+                    code += 1
+                }
+            }
+            return result
+        }
+        func send(_ symbol: Int, _ codes: [Int: (code: Int, width: Int)]) throws {
+            let (code, width) = try XCTUnwrap(codes[symbol])
+            for bit in (0..<width).reversed() { put(code >> bit & 1, 1) }
+        }
+        // One dynamic block. Bytes 0...14 have codes of 1...15 bits, and the
+        // end-of-block code also has 15.
+        put(1, 1); put(2, 2); put(0, 5); put(0, 5); put(15, 4)
+        let widths = (0..<19).map { $0 < 13 ? 4 : 5 }
+        for symbol in [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15] { put(widths[symbol], 3) }
+        let lengths = table(widths)
+        for width in 1...15 { try send(width, lengths) }
+        try send(18, lengths); put(127, 7)
+        try send(18, lengths); put(92, 7)
+        try send(15, lengths)
+        try send(0, lengths)
+        let codes = table(Array(1...15) + [Int](repeating: 0, count: 241) + [15])
+        let expected = (0..<600).map { UInt8($0 * 7 % 15) } + [14, 0, 13, 8, 9, 0]
+        for value in expected { try send(Int(value), codes) }
+        try send(256, codes)
+        var low = 1, high = 0
+        for value in expected { low = (low + Int(value)) % 65521; high = (high + low) % 65521 }
+        let checksum = [high >> 8, high & 255, low >> 8, low & 255].map { UInt8($0) }
+
+        var stream = try PNGInflate([120, 156] + packed + checksum)
+        XCTAssertEqual(try stream.decode(expected: expected.count), expected)
+        for count in stride(from: 5, to: packed.count, by: 1) {
+            var short = try PNGInflate([120, 156] + packed.prefix(count) + checksum)
+            XCTAssertThrowsError(try short.decode(expected: expected.count), "\(count) bytes") {
+                XCTAssertTrue(String(describing: $0).contains("Truncated PNG compressed data"), String(describing: $0))
+            }
+        }
+    }
+
     func testInflateChecksTheEnclosingDeadline() throws {
         var stream = try PNGInflate([120, 156, 115, 28, 233, 0, 24, 0, 0, 169, 253, 66, 5])
         XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 5) {

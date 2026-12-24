@@ -39,6 +39,10 @@ struct PNGInflate {
     private struct Alphabet {
         let counts: [Int]
         let symbols: [Int]
+        // Indexed by the next nine stream bits. An entry holds the symbol
+        // and its code length, or zero when the code is longer or unassigned.
+        private let short: [UInt16]
+        private static let shortBits = 9
 
         init(_ lengths: [Int], complete: Bool = false, allowEmpty: Bool = false) throws {
             let longest = lengths.max() ?? 0
@@ -58,9 +62,38 @@ struct PNGInflate {
             }
             self.counts = counts
             self.symbols = symbols
+
+            var short = [UInt16](repeating: 0, count: 1 << Self.shortBits)
+            var code = 0, position = 0
+            for length in counts.indices.dropFirst().prefix(Self.shortBits) {
+                code <<= 1
+                for symbol in symbols[position..<(position + counts[length])] {
+                    // A code is sent from its most significant bit.
+                    var index = 0
+                    for bit in 0..<length where code >> bit & 1 != 0 { index |= 1 << (length - 1 - bit) }
+                    while index < short.count {
+                        short[index] = UInt16(symbol << 4 | length)
+                        index += 1 << length
+                    }
+                    code += 1
+                }
+                position += counts[length]
+            }
+            self.short = short
         }
 
         func symbol(_ stream: inout PNGInflate) throws -> Int {
+            // Near the end, read bit by bit so truncation is found at the
+            // same bit as for a long code.
+            if stream.bitIndex + Self.shortBits <= stream.bitLimit {
+                let start = stream.bitIndex
+                let entry = Int(short[try stream.bits(Self.shortBits)])
+                if entry != 0 {
+                    stream.bitIndex = start + (entry & 15)
+                    return entry >> 4
+                }
+                stream.bitIndex = start
+            }
             var first = 0, offset = 0, value = 0
             for count in counts.dropFirst() {
                 value = (value << 1) | (try stream.bits(1))
