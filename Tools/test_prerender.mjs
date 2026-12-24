@@ -1362,7 +1362,7 @@ test('static HTML preserves DOCVIEW for PDF export without executing input scrip
 });
 
 
-test('vector clips share only identical page-local geometry and rule without merging paint groups', async () => {
+test('vector clips share only identical page-local geometry and rule', async () => {
   const shape = x => [{kind:'move',pointsSP:[0,0]},{kind:'line',pointsSP:[x,0]},
                       {kind:'line',pointsSP:[x,pt]},{kind:'close',pointsSP:[]}];
   const clip = x => ({segments:shape(x),evenOdd:false});
@@ -1405,7 +1405,128 @@ test('vector clips share only identical page-local geometry and rule without mer
   // Each key occupies 65,528 path characters + 8 for "nonzero:".
   const four = [100,101,102,103].map(x => longClip(13104,x));
   const atLimit = await render(page([...four.map(x => path(x)),path(four[3]),path(a),path(a)]));
-  assert.deepEqual(refs(atLimit),[1,2,3,4,4,6,7]);
+  assert.deepEqual(refs(atLimit),[1,2,3,4,6,7]);
+});
+
+test('successive paths under the same clips share one group and keep their paint order', async () => {
+  const box = (x, evenOdd=false) => ({evenOdd, segments:[{kind:'move',pointsSP:[x*pt,0]},{kind:'line',pointsSP:[9*pt,0]},
+    {kind:'line',pointsSP:[9*pt,9*pt]},{kind:'close',pointsSP:[]}]});
+  const [a, b, c] = [box(0), box(1), box(2)];
+  const mark = {xSP:pt, ySP:pt, widthSP:pt, heightSP:pt};
+  const point = (x,y) => ({xSP:x*pt,ySP:y*pt});
+  const rasterImages = {png1:{pixelWidth:1, pixelHeight:1, png:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC'}};
+  // An array is a path with its clips. The others name an operation between paths.
+  async function draw(items, change = {}) {
+    const page = {widthSP:20*pt, heightSP:20*pt, runs:[], rules:[], images:[], paths:[], paintOrder:[]};
+    const add = (kind, list, item) => { page.paintOrder.push({kind, index:list.length}); list.push(item); };
+    items.forEach((item, index) => {
+      if (Array.isArray(item)) add('path', page.paths, {style:'fill', segments:c.segments, rgb:index, clips:item, ...change[index]});
+      else if (item === 'rule') add('rule', page.rules, mark);
+      else if (item === 'run') add('run', page.runs, {text:'x', xSP:pt, ySP:pt, sizeSP:pt, advanceSP:pt});
+      else add('image', page.images, {asset:'png1', topLeft:point(1,1), topRight:point(2,1), bottomLeft:point(1,2)});
+    });
+    const html = await prerenderHTML(wrap({version:1, units:'sp', pages:[page], ...(page.images.length && {rasterImages})}));
+    // Read back everything painted in order, with the clips around it, and count the clip groups.
+    const drawing = html.slice(html.indexOf('<svg ')).replace(/<defs>.*?<\/defs>/g, '');
+    const open = [], painted = [], kinds = {rect:'rule', text:'run', use:'image'};
+    let groups = 0;
+    for (const [tag, name, attributes] of drawing.matchAll(/<\/?([a-z]+)([^>]*)>/g)) {
+      if (tag.startsWith('</')) { if (name === 'g') open.pop(); continue; }
+      const operation = name === 'path' ? Number.parseInt(attributes.match(/(?:fill|stroke)="#(\w+)"/)[1], 16) : kinds[name];
+      if (operation !== undefined) painted.push([operation, ...open.filter(id => id)]);
+      if (name !== 'g') continue;
+      const id = attributes.match(/^ clip-path="url\(#(baren-pgf-clip-\d+)\)"$/)?.[1];
+      if (id) ++groups;
+      open.push(id);
+    }
+    return {html, groups, painted};
+  }
+  const defined = async (...clips) => {
+    // Paint each clip once first. A definition also ends the open group.
+    const items = clips.map(clip => [clip]);
+    const {painted} = await draw(items);
+    return {items, ids:painted.map(row => row[1])};
+  };
+  const {items, ids:[A, B, C]} = await defined(a, b, c);
+  const check = async (rest, groups, chains) => {
+    const drawn = await draw([...items, ...rest]);
+    assert.equal(drawn.groups - items.length, groups);
+    assert.deepEqual(drawn.painted.slice(items.length), rest.map((item, index) =>
+      [Array.isArray(item) ? index + items.length : item, ...chains[index]]));
+  };
+  // A new object with the same shape is the same clip.
+  await check([[a],[structuredClone(a)],[a]], 1, [[A],[A],[A]]);
+  await check([[a],[b],[a]], 3, [[A],[B],[A]]);
+  await check([[a],[],[a]], 2, [[A],[],[A]]);
+  for (const between of ['rule', 'run', 'image']) await check([[a], between, [a]], 2, [[A],[],[A]]);
+  // Nested clips share the outer part, and stop sharing at the first difference.
+  await check([[a,b],[a,b],[a,c],[a],[a,c],[b,c],[b,a]], 7, [[A,B],[A,B],[A,C],[A],[A,C],[B,C],[B,A]]);
+  await check([[a,a],[a],[a,a]], 3, [[A,A],[A],[A,A]]);
+  // A path whose bounds may miss its clips keeps its own groups. WebKit then skips it as before.
+  const shape = (...points) => [...points.map((p, i) => ({kind:i ? 'line' : 'move', pointsSP:p.map(v => Math.round(v*pt))})), {kind:'close', pointsSP:[]}];
+  const window = (left, top, right, bottom) => ({evenOdd:false, segments:shape([left,top],[right,top],[right,bottom],[left,bottom])});
+  const w = window(4, 4, 12, 12), inside = shape([5,5],[8,5],[8,8]);
+  // Define the clips first, then count the groups of a path between two others.
+  const groupsOf = async (segments, clips = [w]) =>
+    (await draw([clips, [], clips, clips, clips], {2:{segments:inside}, 3:{segments}, 4:{segments:inside}})).groups / clips.length - 1;
+  assert.equal(await groupsOf(shape([1,1],[5,1],[5,5])), 1);
+  assert.equal(await groupsOf(shape([6,1],[6,20])), 1);
+  for (const outside of [shape([1,5],[4,5],[4,8]), shape([1,5],[4.01,5],[4.01,8]), shape([12,5],[15,5],[15,8]),
+                         shape([5,1],[8,1],[8,4]), shape([5,12],[8,12],[8,15]), shape([4,1],[4,20]), []]) {
+    assert.equal(await groupsOf(outside), 3);
+  }
+  // Neither a control point nor a move without a line shows where the paint is.
+  assert.equal(await groupsOf([{kind:'move',pointsSP:[pt,5*pt]},{kind:'curve',pointsSP:[6*pt,5*pt,6*pt,8*pt,pt,8*pt]}]), 3);
+  assert.equal(await groupsOf([...shape([1,1],[2,1],[2,2]),{kind:'move',pointsSP:[6*pt,6*pt]}]), 3);
+  // It has to enter the common part of nested clips. Otherwise not even the outer group is shared.
+  assert.equal(await groupsOf(shape([4.5,4.5],[8,4.5],[4.5,8]), [w, window(6, 6, 12, 12)]), 1);
+  assert.equal(await groupsOf(shape([4.5,8],[5.5,8],[5.5,9]), [w, window(6, 6, 12, 12)]), 3);
+  // Only the bounds count. This triangle ends before the corner of the inner clip.
+  assert.equal(await groupsOf(shape([4.5,4.5],[7,4.5],[4.5,7]), [w, window(6, 6, 12, 12)]), 1);
+  // A rectangle that touches the left end of a circle.
+  const k = 4 * 0.5523, circle = {evenOdd:false, segments:[[12,8], [12,8+k,8+k,12,8,12], [8-k,12,4,8+k,4,8],
+    [4,8-k,8-k,4,8,4], [8+k,4,12,8-k,12,8]].map((p, i) => ({kind:i ? 'curve' : 'move', pointsSP:p.map(v => Math.round(v*pt))}))};
+  assert.equal(await groupsOf(window(2, 5, 4, 11).segments, [circle]), 3);
+  assert.equal(await groupsOf(window(2, 5, 5, 11).segments, [circle]), 1);
+  // The bounds must overlap by more than the margin, also those of nested clips.
+  for (const [overlap, groups] of [[4095, 3], [4096, 3], [4097, 1]]) {
+    const part = overlap / pt;
+    for (const [left, top] of [[2, 6], [6, 2], [12 - part, 6], [6, 12 - part]]) {
+      assert.equal(await groupsOf(window(left, top, left === 2 ? 4 + part : 14, top === 2 ? 4 + part : 14).segments), groups);
+    }
+  }
+  const across = window(3, 3, 20, 20).segments;
+  for (const [overlap, shared] of [[1, false], [4096, false], [4097, true]]) {
+    for (const inner of [window(12 - overlap / pt, 4, 20, 12), window(4, 12 - overlap / pt, 12, 20)]) {
+      const nested = [w, inner];
+      const {groups} = await draw([nested, [], nested, nested], {0:{segments:across}, 2:{segments:across}, 3:{segments:across}});
+      assert.equal(groups, shared ? 4 : 6);
+    }
+  }
+  // The fill rule is part of the clip.
+  const odd = await draw([[a],[box(0, true)],[a],[a]]);
+  assert.equal(odd.groups, 3);
+  assert.notEqual(odd.painted[1][1], odd.painted[0][1]);
+  // Every path keeps the attributes that it has without a clip.
+  const line = {style:'stroke', widthSP:pt, lineCap:1, lineJoin:2, miterLimit:10, dashSP:[pt], dashPhaseSP:0};
+  const styles = {0:{}, 1:{opacity:0.5}, 2:{...line, opacity:0.25}, 3:{...line, dashSP:[]},
+    4:{...line, opacity:0.8, knockoutFill:{rgb:0xabcdef, evenOdd:true, opacity:0.4}}, 5:{style:'evenOdd'}};
+  const plain = await draw([[],[],[],[],[],[]], styles), grouped = await draw([[a],[a],[a],[a],[a],[a]], styles);
+  assert.deepEqual([plain.groups, grouped.groups], [0, 1]);
+  const drawnPaths = ({html}) => html.replace(/<defs>.*?<\/defs>/g, '').match(/<path [^>]*>/g);
+  assert.equal(new Set(drawnPaths(plain)).size, 6);
+  assert.deepEqual(drawnPaths(grouped), drawnPaths(plain));
+  // The same around a transparent path that is not shared.
+  const apart = {...styles, 2:{...styles[2], segments:window(12, 5, 15, 8).segments}};
+  const single = await draw([[],[],[],[],[],[]], apart), split = await draw([[a],[a],[a],[a],[a],[a]], apart);
+  assert.equal(split.groups, 3);
+  assert.deepEqual(split.painted.map(row => row[0]), [0, 1, 2, 3, 4, 5].map(index => index === 4 ? 0xabcdef : index));
+  assert.deepEqual(drawnPaths(split), drawnPaths(single));
+  // A repeated clip is still checked, also right after an equal one.
+  const broken = structuredClone(a);
+  broken.segments[0].pointsSP[0] = 0.5;
+  await assert.rejects(draw([[a],[a],[broken]]), /Invalid sp/);
+  await assert.rejects(draw([[a],[a],[{...a, segments:[{kind:'move',pointsSP:[0]}]}]]), /Invalid vector path segment/);
 });
 
 test('vector paint opacity follows the individual path style', async () => {

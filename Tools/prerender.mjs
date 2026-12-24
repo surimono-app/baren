@@ -35,6 +35,10 @@ class Element {
     else this.children.push(child);
   }
 
+  get lastChild() {
+    return this.children.at(-1) ?? null;
+  }
+
   replaceChildren(fragment) {
     this.children.length = 0;
     this.append(fragment);
