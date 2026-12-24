@@ -38,6 +38,17 @@
     const s = state(); s.report = message; s.error = error;
     ui.status.textContent = message; ui.statusbox.dataset.error = String(error);
   }
+  function missingLinks(doc) {
+    const marked = items => (items ?? []).filter(item => item.unresolved).length;
+    // A text link has one run per glyph. Count its destination only once.
+    const names = new Set();
+    let count = marked(doc.dviHyperrefLinks) + marked(doc.pdfOutlines);
+    for (const page of doc.pages ?? []) {
+      count += marked(page.pdfLinks);
+      for (const run of page.runs ?? []) if (run.unresolvedLink) names.add(run.link);
+    }
+    return count + names.size;
+  }
   function controls() {
     const proof = mode === "proof", s = state();
     for (const id of ["swift","local","proof"]) ui["mode-"+id].setAttribute("aria-pressed",String(mode === id));
@@ -247,7 +258,7 @@
         await loadFaces(result.document);
         if (active !== job || currentMode !== mode) return;
         const aux = result.auxiliary;
-        const missing = result.document.dviHyperrefLinks?.filter(link => link.unresolved).length;
+        const missing = missingLinks(result.document);
         let refs = "", provisional = Boolean(missing);
         // The local reference server returns only the DVI document.
         // If a host supplies reference details, honor them in either mode.

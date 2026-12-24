@@ -46,6 +46,9 @@ public struct GlyphRun: Codable, Sendable {
     /// Autoexpanded TeX glyph, on its own horizontal axis. The original
     /// font and size are retained. The advance already includes expansion.
     public internal(set) var horizontalPermille: Int64? = nil
+    /// True only when `link` names a destination that no shipped page has.
+    /// The text remains. Neither the preview nor the DVI file links it.
+    public internal(set) var unresolvedLink: Bool? = nil
     var dviBox: DVIBoxIdentity? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -53,6 +56,7 @@ public struct GlyphRun: Codable, Sendable {
         case text, xSP, ySP, sizeSP, advanceSP, role, link, source
         case fontFace, glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
         case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns, glyphMatrix
+        case unresolvedLink
     }
 }
 
@@ -197,7 +201,7 @@ public struct PageDocument: Codable, Sendable {
     public let version: Int
     public let units: String
     public let producer: String
-    public let pages: [BarenPage]
+    public internal(set) var pages: [BarenPage]
     public let inputs: [String]
     public internal(set) var messages: [String]
     /// Supported PostScript dependencies emitted once on the first DVI page.
@@ -247,6 +251,79 @@ public struct PageDocument: Codable, Sendable {
         guard version == 1, units == "sp" else {
             throw BarenError("Unsupported Baren page document: expected version 1 and units sp")
         }
+    }
+}
+
+/// Destination names of the shipped pages. The duplicate check rejects
+/// canonically equivalent names, but a link needs the exact bytes that the
+/// drivers and the browser compare.
+struct ShippedDestinations {
+    private var names: Set<[UInt8]>
+
+    init(_ pages: [BarenPage]) {
+        names = Set(pages.lazy.flatMap(\.anchors).map { Array($0.id.utf8) })
+    }
+
+    /// A text link can also name a destination of the hdvips driver.
+    init(_ document: PageDocument) throws {
+        self.init(document.pages)
+        for row in document.dviHyperrefDestinations ?? [] {
+            names.insert(try HyperrefDestinationName(hex: row.nameHex).bytes)
+        }
+    }
+
+    func contains(_ name: String) -> Bool { names.contains(Array(name.utf8)) }
+}
+
+extension PageDocument {
+    fileprivate mutating func reportMissing(_ items: String, _ names: [String]) {
+        guard let first = names.first else { return }
+        let count = Set(names.map { Array($0.utf8) }).count
+        messages.append("\(items) reference \(count) missing destination(s). First target: \(first.isEmpty ? "(empty)" : first)")
+    }
+
+    /// The driver destinations exist only after its positions resolve.
+    fileprivate mutating func markMissingTextLinks() throws {
+        let destinations = try ShippedDestinations(self)
+        var missing: [String] = []
+        for (index, page) in pages.enumerated() {
+            for (position, run) in page.runs.enumerated() {
+                guard let name = run.linkedDestination, !destinations.contains(name) else { continue }
+                pages[index].runs[position].unresolvedLink = true
+                missing.append(name)
+            }
+        }
+        // Every glyph of a text link is a run. Its count would mean nothing.
+        reportMissing("Link warning: text link(s)", missing)
+    }
+
+    var hasConsistentTextLinks: Bool {
+        get throws {
+            let destinations = try ShippedDestinations(self)
+            return pages.allSatisfy { page in
+                page.runs.allSatisfy { run in
+                    let missing = run.linkedDestination.map { !destinations.contains($0) } ?? false
+                    return run.unresolvedLink == (missing ? true : nil)
+                }
+            }
+        }
+    }
+}
+
+/// Text links agree only when their bytes do. String equality would merge
+/// links to two destinations with canonically equivalent names.
+func isSameLink(_ a: String?, _ b: String?) -> Bool {
+    switch (a, b) {
+    case (nil, nil): return true
+    case let (a?, b?): return a.utf8.elementsEqual(b.utf8)
+    default: return false
+    }
+}
+
+extension GlyphRun {
+    fileprivate var linkedDestination: String? {
+        guard let link, link.hasPrefix("#") else { return nil }
+        return String(link.dropFirst())
     }
 }
 
@@ -466,6 +543,7 @@ public enum Baren {
             }
             try finishNavigation(&document)
             try document.resolveHyperrefDestinations()
+            try document.markMissingTextLinks()
             try document.bindImages(job.pdfImages)
             if case let .recording(_, reads) = project {
                 try reads.shareRasters(job.pdfImages, in: document)
@@ -570,7 +648,7 @@ public enum Baren {
 
     // An earlier pass can still change its page list after aux replay. Check
     // the document actually returned, including single-pass and unstable jobs.
-    private static func finishNavigation(_ document: inout PageDocument) throws {
+    static func finishNavigation(_ document: inout PageDocument) throws {
         // Working layout claims can outlive a detached box or miss a name
         // spliced by unpacking. Collect all shipped names first for forward links.
         var shippedNames: Set<String> = []
@@ -581,28 +659,26 @@ public enum Baren {
                 }
             }
         }
+        let destinations = ShippedDestinations(document.pages)
         if let items = document.pdfOutlines {
-            document.pdfOutlines = try PDFOutline.finalized(items, targets: shippedNames)
+            document.pdfOutlines = try PDFOutline.finalized(items, targets: destinations)
         }
-        for page in document.pages {
-            for link in page.pdfLinks ?? [] {
+        // pdfTeX ships the page and warns about a name that no page defines.
+        // Keep every item of the manuscript, but mark it as inert.
+        var links: [String] = []
+        for (index, page) in document.pages.enumerated() {
+            for (position, link) in (page.pdfLinks ?? []).enumerated() {
                 if let uri = link.uri {
                     guard link.target.isEmpty, PDFLinkAnnotation.validURI(uri) else { throw BarenError("Invalid PDF URI") }
-                } else if !shippedNames.contains(link.target) {
-                    throw BarenError("Unresolved PDF link: \(link.target)")
-                }
-            }
-            for run in page.runs {
-                guard let target = run.link, target.hasPrefix("#") else { continue }
-                // Preserve conservative String duplicate rejection, but require
-                // an exact match for the bytes the driver writes.
-                let name = String(target.dropFirst())
-                guard let match = shippedNames.firstIndex(of: name),
-                      shippedNames[match].utf8.elementsEqual(name.utf8) else {
-                    throw BarenError("Unresolved link: \(target)")
+                } else if !destinations.contains(link.target) {
+                    document.pages[index].pdfLinks?[position].unresolved = true
+                    links.append(link.target)
                 }
             }
         }
+        document.reportMissing("pdfTeX warning: \(links.count) link(s)", links)
+        let bookmarks = (document.pdfOutlines ?? []).filter { $0.unresolved == true }.map(\.target)
+        document.reportMissing("pdfTeX warning: \(bookmarks.count) bookmark(s)", bookmarks)
     }
 
     private static func verifyResolvedPaint(_ document: PageDocument) throws {

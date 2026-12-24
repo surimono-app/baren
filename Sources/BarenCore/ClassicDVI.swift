@@ -25,12 +25,17 @@ extension PageDocument {
         guard writer.hyperref?.destinations == dviHyperrefDestinations else {
             throw BarenError("Classic DVI: hyperref destinations do not match shipped instructions")
         }
+        guard try hasConsistentTextLinks else {
+            throw BarenError("Classic DVI: text links do not match shipped destinations")
+        }
         return result
     }
 
     mutating func resolveHyperrefDestinations() throws {
         guard pages.contains(where: { $0.rules.contains { $0.dviHyperref != nil } }) else { return }
-        var writer = ClassicDVIWriter()
+        // Text links resolve against these destinations, so their annotations
+        // cannot be written yet. They do not affect a driver position.
+        var writer = ClassicDVIWriter(writesTextLinks: false)
         _ = try writer.encode(self)
         dviHyperrefDestinations = writer.hyperref?.destinations
         dviHyperrefLinks = writer.hyperref?.links
@@ -54,6 +59,7 @@ private struct ClassicDVIWriter {
         }
     }
 
+    var writesTextLinks = true
     var data = Data()
     var fonts: [Font] = []
     var fontIDs: [Font: UInt8] = [:]
@@ -315,9 +321,9 @@ private struct ClassicDVIWriter {
 
     // PDF strings are byte strings. Hex encoding keeps parentheses, backslashes,
     // UTF-8 and PostScript syntax in names/URLs entirely outside executable code.
-    func pdfString(_ string: String) throws -> String {
+    func pdfString(_ string: String, allowsEmpty: Bool = false) throws -> String {
         let bytes = Array(string.utf8)
-        guard !bytes.isEmpty, bytes.count <= 65_535 else { throw error("invalid navigation string length") }
+        guard allowsEmpty || !bytes.isEmpty, bytes.count <= 65_535 else { throw error("invalid navigation string length") }
         let digits = Array("0123456789abcdef".utf8)
         var encoded: [UInt8] = [60]
         encoded.reserveCapacity(bytes.count * 2 + 2)
@@ -343,7 +349,7 @@ private struct ClassicDVIWriter {
     }
 
     func linkRectangle(_ glyph: GlyphRun) throws -> LinkRectangle? {
-        guard let target = glyph.link else { return nil }
+        guard let target = glyph.link, glyph.unresolvedLink != true else { return nil }
         guard let name = glyph.texFont, let slot = glyph.texSlot,
               Int32(exactly: glyph.xSP) != nil, Int32(exactly: glyph.ySP) != nil else {
             throw error("invalid linked glyph")
@@ -377,7 +383,8 @@ private struct ClassicDVIWriter {
     mutating func annotation(_ rectangle: LinkRectangle, height: Int64) throws {
         let action: String
         if rectangle.target.hasPrefix("#") {
-            action = "/Dest " + (try pdfString(String(rectangle.target.dropFirst())))
+            // The driver protocol also admits an empty name.
+            action = "/Dest " + (try pdfString(String(rectangle.target.dropFirst()), allowsEmpty: true))
         } else {
             action = "/Action << /Subtype /URI /URI " + (try pdfString(rectangle.target)) + " >>"
         }
@@ -392,11 +399,12 @@ private struct ClassicDVIWriter {
 
     mutating func navigation(_ page: BarenPage, height: Int64) throws {
         for anchor in page.anchors { try destination(anchor, height: height) }
+        guard writesTextLinks else { return }
         var pending: LinkRectangle?
         for glyph in page.runs {
             let rectangle = try linkRectangle(glyph)
             if var previous = pending, let rectangle,
-               previous.target == rectangle.target, previous.baseline == rectangle.baseline,
+               isSameLink(previous.target, rectangle.target), previous.baseline == rectangle.baseline,
                // Repeated macro calls can share a definition SourcePoint.
                // Bound joining to one em so unrelated large gaps remain
                // unlinked. Very stretched words may use separate annotations.
@@ -485,7 +493,7 @@ private struct ClassicDVIWriter {
         // of their shipped page. Only the fixed trusted payload is reconstructed.
         for payload in preferences { try special(payload) }
         for _ in 0..<emptyCatalogPutCount { try special(EmptyCatalogPut.payload) }
-        if !page.anchors.isEmpty || page.runs.contains(where: { $0.link != nil }) {
+        if !page.anchors.isEmpty || page.runs.contains(where: { $0.link != nil && $0.unresolvedLink != true }) {
             let restore = x != oneInchSP || y != oneInchSP
             let oldX = x, oldY = y, oldMotion = hyperref?.motion
             if restore {

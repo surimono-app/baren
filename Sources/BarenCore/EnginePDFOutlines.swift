@@ -7,6 +7,9 @@ public struct PDFOutline: Codable, Sendable, Equatable {
     /// Preserve a source byte order mark even when the decoded title fits
     /// in PDFDocEncoding. Older documents leave this hint absent.
     public let titleUTF16BE: Bool?
+    /// True only when no shipped page has the target. The bookmark keeps
+    /// its title and place in the tree, but a PDF file gives it no action.
+    public internal(set) var unresolved: Bool? = nil
 
     // pdf_print_str preserves an already delimited literal or complete
     // hexadecimal string. Otherwise pdfTeX supplies the parentheses.
@@ -24,12 +27,11 @@ public struct PDFOutline: Codable, Sendable, Equatable {
         return try HyperrefStringBytes(bytes)
     }
 
-    static func finalized(_ items: [Self], targets: Set<String>) throws -> [Self] {
+    static func finalized(_ items: [Self], targets: ShippedDestinations) throws -> [Self] {
+        var result = items
         var remaining: [(index: Int, missing: Int)] = []
         for (index, item) in items.enumerated() {
-            guard targets.contains(item.target) else {
-                throw BarenError("Unresolved PDF outline destination: \(item.target)")
-            }
+            if !targets.contains(item.target) { result[index].unresolved = true }
             if !remaining.isEmpty { remaining[remaining.count - 1].missing -= 1 }
             if item.count != 0 {
                 guard remaining.count < 64 else { throw BarenError("Excessive PDF outline depth") }
@@ -41,13 +43,12 @@ public struct PDFOutline: Codable, Sendable, Equatable {
         // In particular, hyperref may count the same children for two
         // bookmarks with the same destination. Keep the original preorder
         // and open flags. PageDocument stores direct, not visible, counts.
-        var result = items
         for (index, missing) in remaining where missing > 0 {
             let item = items[index]
             let children = abs(item.count) - missing
             guard children > 0 else { throw BarenError("Incomplete PDF outline tree") }
             result[index] = Self(target: item.target, title: item.title, count: item.count < 0 ? -children : children,
-                                 titleUTF16BE: item.titleUTF16BE)
+                                 titleUTF16BE: item.titleUTF16BE, unresolved: result[index].unresolved)
         }
         return result
     }

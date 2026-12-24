@@ -83,7 +83,8 @@ final class ExpandedGlyphOutputTests: XCTestCase {
                          horizontalPermille: 1020)
         let b = GlyphRun(text: "A", xSP: origin + 501_351, ySP: a.ySP, sizeSP: a.sizeSP,
                          advanceSP: 491_521, role: "body", link: nil, source: nil, texFont: "cmr10", texSlot: 65)
-        let page = BarenPage(widthSP: 30_000_000, heightSP: 45_000_000, runs: [a, b])
+        var page = BarenPage(widthSP: 30_000_000, heightSP: 45_000_000, runs: [a, b])
+        page.anchors = [PageAnchor(id: "here", xSP: origin, ySP: a.ySP)]
         let document = PageDocument(version: 1, units: "sp", producer: "baren", pages: [page], inputs: [], messages: [])
         let data = try document.classicDVI()
         XCTAssertNotNil(data.range(of: Data([243, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 8] + Array("cmr10+20".utf8))))

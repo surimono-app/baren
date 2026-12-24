@@ -394,9 +394,10 @@ final class NativeEmptyClearPageTests: XCTestCase {
     func testDiscardedDestinationCannotResolveALinkOrReserveTheName() throws {
         let first = #"\begin{figure}[p]\hypertarget{x}{F}\end{figure}\clearpage "#
         let discard = #"\setbox\@outputbox\vbox{\hbox{Z}}"#
-        XCTAssertThrowsError(try floatProject(first + #"\hyperlink{x}{See}"#, action: discard)) {
-            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #x"), String(describing: $0))
-        }
+        let missing = try floatProject(first + #"\hyperlink{x}{See}"#, action: discard).document
+        XCTAssertTrue(missing.pages.flatMap(\.anchors).isEmpty)
+        XCTAssertEqual(missing.pages.flatMap(\.runs).filter { $0.unresolvedLink == true }.map(\.text).joined(), "See")
+        XCTAssertTrue(missing.messages.contains { $0.contains("1 missing destination(s). First target: x") })
         let replacement = try floatProject(first + #"\hypertarget{x}{M}"#, action: discard)
         XCTAssertEqual(replacement.document.pages.map { $0.anchors.map(\.id) }, [[], ["x"]])
     }

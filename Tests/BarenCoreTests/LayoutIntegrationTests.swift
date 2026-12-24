@@ -100,11 +100,14 @@ final class LayoutIntegrationTests: XCTestCase {
     }
 
     func testMissingOrDuplicateInternalDestinationIsReported() throws {
-        let bad = [#"\href{#missing}{Jump}"#, #"\label{x}One\par\label{x}Two"#]
-        for source in bad {
-            try project(["main.tex":source]) { root in
-                XCTAssertThrowsError(try Baren.compile(entry:"main.tex",root:root))
-            }
+        try project(["main.tex":#"\href{#missing}{Jump}"#]) { root in
+            let doc = try Baren.compile(entry:"main.tex",root:root)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.unresolvedLink == true }.map(\.text).joined(), "Jump")
+            XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+                           ["Link warning: text link(s) reference 1 missing destination(s). First target: missing"])
+        }
+        try project(["main.tex":#"\label{x}One\par\label{x}Two"#]) { root in
+            XCTAssertThrowsError(try Baren.compile(entry:"main.tex",root:root))
         }
     }
 

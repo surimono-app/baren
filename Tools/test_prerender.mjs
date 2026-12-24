@@ -412,6 +412,90 @@ test('direct PDF links preserve the annotation edges and a forward destination w
   }
 });
 
+test('missing direct PDF destinations keep the border and stay inert', async () => {
+  const edge = {target:'lost', leftSP:5*pt, topSP:8*pt, rightSP:13*pt, bottomSP:15*pt,
+    appearance:{borderWidthBP:1, color:[1,0,0]}, unresolved:true};
+  const page = {widthSP:200*pt, heightSP:100*pt, anchors:[{id:'here', xSP:pt, ySP:pt}], runs:[], rules:[]};
+  const linked = (...links) => prerenderHTML(wrap({...doc, pages:[{...page, pdfLinks:links}]}));
+  const html = await linked(edge, {...edge, target:'here', unresolved:undefined});
+  const [missing, valid] = html.match(/<a [^>]*data-baren-pdf-link=[^>]*><rect [^>]*>/g);
+  assert.match(missing, /^<a aria-disabled="true" aria-label="Unresolved named destination"/);
+  assert.doesNotMatch(missing, /href=/);
+  assert.match(missing, /&quot;target&quot;:&quot;lost&quot;/);
+  assert.match(missing, /&quot;unresolved&quot;:true/);
+  assert.match(missing, /pointer-events="none"/);
+  assert.match(missing, /stroke="rgb\(255,0,0\)"/);
+  // The other link is drawn exactly as in a document without a missing name.
+  assert.ok((await linked({...edge, target:'here', unresolved:undefined})).includes(valid));
+  assert.match(valid, /href="#here"/);
+  assert.doesNotMatch(valid, /aria-disabled|unresolved/);
+  const empty = {...edge, rightSP:edge.leftSP, bottomSP:edge.topSP, zeroAreaContinuation:true};
+  assert.match(await linked(empty), /<a aria-disabled="true"[^>]*aria-hidden="true"/);
+  for (const [change, failure] of [
+    [{unresolved:undefined}, /Invalid PDF link/], [{target:'here'}, /Invalid unresolved PDF link/],
+    [{unresolved:false}, /Invalid unresolved PDF link/], [{unresolved:1}, /Invalid unresolved PDF link/],
+    [{unresolved:null}, /Invalid unresolved PDF link/],
+    [{uri:'https://example.org/'}, /Invalid unresolved PDF link/],
+    [{target:'', uri:'https://example.org/'}, /Invalid unresolved PDF link/],
+    [{target:''}, /Invalid PDF link/], [{target:'a b'}, /Invalid PDF link/], [{target:'pages'}, /Invalid PDF link/]
+  ]) await assert.rejects(linked({...edge, ...change}), failure);
+});
+
+test('missing bookmark destinations keep their title and require an exact mark', async () => {
+  const pages = [{widthSP:200*pt, heightSP:100*pt, anchors:[{id:'page.1', xSP:pt, ySP:pt}], runs:[], rules:[]}];
+  const lost = {target:'lost', title:'Parent', count:1, titleUTF16BE:true, unresolved:true};
+  const leaf = {target:'page.1', title:'Leaf', count:0};
+  const build = entries => prerenderHTML(wrap({...doc, pages, pdfXYZDestinations:true, pdfOutlines:entries}));
+  const encoded = (await build([lost, leaf])).match(/data-baren-pdf-outlines="([^"]+)"/)[1];
+  assert.deepEqual(JSON.parse(encoded.replaceAll('&quot;', '"')), [lost, leaf]);
+  for (const change of [{unresolved:undefined}, {unresolved:false}, {unresolved:1}, {target:'page.1'}, {target:'a b'},
+                        {uri:'https://example.org/'}]) {
+    await assert.rejects(build([{...lost, ...change}, leaf]), /PDF outline/);
+  }
+});
+
+test('missing text links keep the glyphs without a target', async () => {
+  const run = {text:'Jump', link:'#lost', xSP:pt, ySP:10*pt, sizeSP:10*pt, advanceSP:20*pt, unresolvedLink:true};
+  const page = {widthSP:200*pt, heightSP:100*pt, anchors:[{id:'here', xSP:pt, ySP:pt}], rules:[]};
+  const build = change => prerenderHTML(wrap({...doc, pages:[{...page, runs:[{...run, ...change}]}]}));
+  const html = await build({});
+  assert.match(html, /<a aria-disabled="true" aria-label="Jump"><text [^>]*>Jump<\/text><\/a>/);
+  assert.doesNotMatch(html, /href="#lost"/);
+  for (const change of [{unresolvedLink:false}, {unresolvedLink:1}, {link:'#here'}, {link:'https://example.org/'},
+                        {link:undefined}, {link:''}]) {
+    await assert.rejects(build(change), /Invalid unresolved PDF link/);
+  }
+  const empty = await build({link:'#'});
+  assert.match(empty, /<a aria-disabled="true" aria-label="Jump"><text [^>]*>Jump<\/text><\/a>/);
+  assert.doesNotMatch(empty, /href="#"/);
+  await assert.rejects(build({link:'#', unresolvedLink:undefined}), /Invalid PDF link target/);
+  for (const producer of ['baren-swift', 'reference-dvi', undefined]) {
+    const page = {widthSP:200*pt, heightSP:100*pt, runs:[{...run, unresolvedLink:undefined}]};
+    await assert.rejects(prerenderHTML(wrap({...doc, producer, pages:[page]})), /Invalid PDF link target/);
+  }
+});
+
+test('text links reach a driver destination through its generated id', async () => {
+  const mark = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
+  const run = {text:'Jump', xSP:pt, ySP:10*pt, sizeSP:10*pt, advanceSP:20*pt};
+  const build = (runs, hex) => prerenderHTML(wrap({version:1, units:'sp', pages:[{widthSP:100*pt, heightSP:120*pt,
+    anchors:[{id:'here', xSP:pt, ySP:pt}], runs,
+    rules:[mark({kind:'prolog'}), mark({kind:'start'}), mark({kind:'anchor', operand:12}),
+      mark({kind:'destination', nameHex:hex})]}], dviHyperrefDestinations:[{page:1, nameHex:hex, xBP:3, yBP:4}]}));
+  const html = await build([{...run, link:'#é/a'}, {...run, link:'#here'}], 'c3a92f61');
+  assert.match(html, /<g id="baren-hdvips-1"/);
+  assert.match(html, /<a href="#baren-hdvips-1" aria-label="Jump"/);
+  assert.match(html, /<a href="#here" aria-label="Jump"/);
+  // The driver protocol also admits an empty name.
+  assert.match(await build([{...run, link:'#'}], ''), /<a href="#baren-hdvips-1" aria-label="Jump"/);
+  await assert.rejects(build([{...run, link:'#é/a', unresolvedLink:true}], 'c3a92f61'), /Invalid unresolved PDF link/);
+  // Neither a different encoding nor a generated id is a TeX name.
+  for (const link of ['#é/a', '#baren-hdvips-1']) {
+    await assert.rejects(build([{...run, link}], 'e92f61'), /Invalid PDF link target/);
+    assert.match(await build([{...run, link, unresolvedLink:true}], 'e92f61'), /<a aria-disabled="true" aria-label="Jump"/);
+  }
+});
+
 test('hdvips URI links keep the literal target and reject mixed or unsafe fields', async () => {
   const mark = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
   const sample = (uri, override = {}) => {
@@ -720,7 +804,7 @@ test('an oblique TeX glyph keeps its baseline and cannot absorb adjacent letters
     xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt});
   const label = {...glyph('B',30),glyphMatrix:{x:0.8,y:-0.6}};
   const draw = change => prerenderHTML(wrap({version:1,units:'sp',pages:[{widthSP:200*pt,heightSP:100*pt,
-    runs:[glyph('A',25),{...label,...change},glyph('C',35)]}]}));
+    anchors:[{id:'rotated',xSP:pt,ySP:pt}],runs:[glyph('A',25),{...label,...change},glyph('C',35)]}]}));
   const html = await draw({});
   assert.match(html, /<g transform="translate\(30 20\) matrix\(0\.8 -0\.6 0\.6 0\.8 0 0\) translate\(-30 -20\)"><text /);
   assert.equal((html.match(/<text /g) || []).length,3);

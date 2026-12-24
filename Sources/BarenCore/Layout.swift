@@ -2229,7 +2229,8 @@ struct ParagraphLayout {
     }
 
     private func safeLink(_ text: String) -> Bool {
-        if text.hasPrefix("#") { return text.count > 1 }
+        // An empty name is only a missing destination, resolved at shipout.
+        if text.hasPrefix("#") { return true }
         guard let url = URL(string: text), let scheme = url.scheme?.lowercased() else { return false }
         return (["http", "https"].contains(scheme) && url.host != nil) || scheme == "mailto"
     }
@@ -5642,7 +5643,7 @@ struct ParagraphLayout {
         func appendPiece(to word: inout ParagraphWord) throws {
             guard !piece.isEmpty else { return }
             // A group can select a different size in the middle of one word.
-            if !newFragment, let last = word.fragments.last, !last.text.isEmpty, last.link == link, last.size == active.size, last.font == active.font, last.role == role,
+            if !newFragment, let last = word.fragments.last, !last.text.isEmpty, isSameLink(last.link, link), last.size == active.size, last.font == active.font, last.role == role,
                (stock != nil ? last.needsStockMeasurement : (last.source.file == source.file && last.source.line == source.line)) {
                 let i = word.fragments.count - 1
                 if stock != nil, (last.origins.last?.point ?? last.source) != source {
@@ -5674,7 +5675,7 @@ struct ParagraphLayout {
             let code = corkSlot.map(UInt32.init) ?? scalar.value
             if pendingLiteralHyphen {
                 let previous = word.fragments.last
-                if !newFragment, previous?.link == link, let tail = previous?.stockTail,
+                if !newFragment, isSameLink(previous?.link, link), let tail = previous?.stockTail,
                    let byte = UInt8(exactly: code), case .ligature? = stock?.metrics.pairAction(after: tail.slot, before: byte) {
                     pendingLiteralHyphen = false
                 } else { try finishLiteralHyphen() }
@@ -5718,7 +5719,7 @@ struct ParagraphLayout {
                 // adjacency just as it does for an ordinary character run.
                 if piece.isEmpty, !newFragment, let previous = word.fragments.last,
                    previous.font == active.font, previous.size == active.size,
-                   previous.link == link, previous.role == role,
+                   isSameLink(previous.link, link), previous.role == role,
                    let left = previous.encodedGlyph?.followingKernSlot, let stock,
                    case .kern(let raw)? = stock.metrics.pairAction(after: left, before: UInt8(code)) {
                     guard let kern = TeXFontMetrics.scaleFixWord(raw, sizeSP: active.size) else {

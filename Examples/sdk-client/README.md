@@ -62,7 +62,8 @@ do {
     let aux = job.auxiliary
     guard aux.status == .singlePass || aux.status == .stable,
           aux.unresolved.isEmpty,
-          job.document.dviHyperrefLinks?.contains(where: { $0.unresolved == true }) != true
+          job.document.dviHyperrefLinks?.contains(where: { $0.unresolved == true }) != true,
+          !job.document.pages.contains(where: { $0.runs.contains(where: { $0.unresolvedLink == true }) })
     else {
         throw BarenError("References need attention")
     }

@@ -29,6 +29,84 @@ final class HyperrefMaterialTests: XCTestCase {
 
     private let annotation = #"[/Color [0 .75 1]/H /I/Border [0 0 1]BorderArrayPatch/Subtype /Link/Dest (a) cvn H.B /ANN pdfmark"#
 
+    func testTextLinksUseDestinationsOfTheDriverByTheirExactBytes() throws {
+        let doc = try compile(#"""
+        \setup\noindent\hyperlink{a}{P}\hyperlink{b}{Q}\hyperlink{c}{R}
+        \newpage\noindent\ptarget{a}B\hypertarget{c}{C}
+        """#)
+        XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.nameHex), ["61"])
+        let runs = doc.pages[0].runs.filter { $0.link != nil }
+        XCTAssertEqual(runs.map(\.text), ["P", "Q", "R"])
+        XCTAssertEqual(runs.map(\.unresolvedLink), [nil, true, nil])
+        XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+                       ["Link warning: text link(s) reference 1 missing destination(s). First target: b"])
+        let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(bytes.components(separatedBy: "/Dest <61>").count - 1, 1)
+        XCTAssertFalse(bytes.contains("/Dest <62>"))
+        XCTAssertEqual(bytes.components(separatedBy: "/Dest <63>").count - 1, 2)
+    }
+
+    func testMissingTextLinksDoNotStopTheDriverPositions() throws {
+        // The driver positions resolve before any link is marked. Neither an
+        // empty name nor one beyond the DVI string limit may stop them.
+        let long = String(repeating: "x", count: 65_536)
+        for (link, name) in [(#"\href{#}{P}"#, ""), (#"\hyperlink{}{P}"#, ""), (#"\hyperlink{\#(long)}{P}"#, long)] {
+            let doc = try compile(#"""
+            \setup\noindent \#(link) \hyperlink{a}{Q} \hyperlink{c}{R}
+            \newpage\noindent\ptarget{a}B\hypertarget{c}{C}
+            """#)
+            let runs = doc.pages[0].runs.filter { $0.link != nil }
+            XCTAssertEqual(runs.map(\.text), ["P", "Q", "R"])
+            XCTAssertEqual(runs.map(\.unresolvedLink), [true, nil, nil])
+            XCTAssertEqual(doc.messages.filter { $0.contains("missing destination") },
+                           ["Link warning: text link(s) reference 1 missing destination(s). First target: "
+                            + (name.isEmpty ? "(empty)" : name)])
+            let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+            XCTAssertEqual(bytes.components(separatedBy: "/ANN pdfmark").count - 1, 2)
+            XCTAssertNoThrow(try Baren.html(doc))
+        }
+    }
+
+    func testEmptyTextLinkReachesAnEmptyDriverDestination() throws {
+        for link in [#"\href{#}{P}"#, #"\hyperlink{}{P}"#] {
+            var doc = try compile(#"\setup\noindent "# + link + #"\newpage\noindent\ptarget{}B"#)
+            XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.nameHex), [""])
+            XCTAssertEqual(doc.pages[0].runs.map(\.unresolvedLink), [nil])
+            XCTAssertFalse(doc.messages.contains { $0.contains("missing destination") })
+            let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+            XCTAssertEqual(bytes.components(separatedBy: "/Dest <> /Subtype /Link /ANN pdfmark").count - 1, 1)
+            XCTAssertNoThrow(try Baren.html(doc))
+            // Only the target of a link may be empty, not a page anchor.
+            doc.pages[1].anchors.append(PageAnchor(id: "", xSP: 0, ySP: 0))
+            XCTAssertThrowsError(try doc.classicDVI()) {
+                XCTAssertTrue(String(describing: $0).contains("invalid navigation string length"))
+            }
+        }
+    }
+
+    func testAdjacentTextLinksToEquivalentNamesKeepTwoAnnotations() throws {
+        // Both glyphs share the source position in the macro. U+212A and K
+        // are equal as Strings, but name different destinations.
+        var doc = try compile(#"""
+        \setup\def\both#1{\hyperlink{#1}{P}}\noindent\both{k}\both{K}
+        \newpage\noindent\ptarget{K}B\hypertarget{k}{C}
+        """#)
+        let anchor = try XCTUnwrap(doc.pages[1].anchors.first)
+        XCTAssertEqual(anchor.id, "k")
+        doc.pages[1].anchors = [PageAnchor(id: "\u{212A}", xSP: anchor.xSP, ySP: anchor.ySP)]
+        let old = try XCTUnwrap(doc.pages[0].runs.first)
+        var run = GlyphRun(text: old.text, xSP: old.xSP, ySP: old.ySP, sizeSP: old.sizeSP, advanceSP: old.advanceSP,
+                           role: old.role, link: "#\u{212A}", source: old.source)
+        run.texFont = old.texFont
+        run.texSlot = old.texSlot
+        doc.pages[0].runs[0] = run
+        XCTAssertEqual(doc.pages[0].runs.first?.source, doc.pages[0].runs.last?.source)
+        let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(bytes.components(separatedBy: "/ANN pdfmark").count - 1, 2)
+        XCTAssertEqual(bytes.components(separatedBy: "/Dest <4b>").count - 1, 1)
+        XCTAssertEqual(bytes.components(separatedBy: "/Dest <e284aa>").count - 1, 2)
+    }
+
     func testLinkRectanglesAreBoundToTheFinalShippedMarkOrder() throws {
         let body = #"""
         \def\link{\special{ps:SDict begin \#(annotation) end}}

@@ -217,8 +217,15 @@ test('Studio accepts a local DVI alone and reports any supplied reference proble
   assert.equal(ui.save.disabled,true);
   await render({auxiliary:{status:'unknown',passes:1,unresolved:[]}});
   assert.equal(ui.print.disabled,true);
-  await render({document:{...document,dviHyperrefLinks:[{unresolved:true}]}});
-  assert.equal(ui.print.disabled,true);
+  for (const missing of [{dviHyperrefLinks:[{unresolved:true}]}, {pdfOutlines:[{unresolved:true},{}]},
+                         {pages:[{runs:[],pdfLinks:[{},{unresolved:true}]}]},
+                         {pages:[{runs:[{link:'#a',unresolvedLink:true},{link:'#a',unresolvedLink:true}]}]}]) {
+    await render({document:{...document,...missing}});
+    assert.match(ui.status.textContent,/ 1 link\(s\) have no named destination/);
+    assert.equal(ui.print.disabled,true);
+    await render({});
+    assert.equal(ui.print.disabled,false);
+  }
   await render({});
   assert.equal(ui.print.disabled,false);
   const pending = ui.compile.onclick();
