@@ -17,6 +17,9 @@ extension PageDocument {
         guard !pages.contains(where: { $0.pdfLinks != nil }) else {
             throw BarenError("Classic DVI: direct PDF link annotations are unsupported")
         }
+        guard pdfPageLabels == nil else {
+            throw BarenError("Classic DVI: direct PDF page labels are unsupported")
+        }
         var writer = ClassicDVIWriter()
         let result = try writer.encode(self)
         guard writer.hyperref?.links == dviHyperrefLinks else {

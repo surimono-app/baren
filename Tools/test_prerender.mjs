@@ -352,6 +352,39 @@ test('direct PDF bookmarks keep named actions and reject invalid preorder trees'
   }
 });
 
+test('direct PDF page labels are checked before they reach the PDF bridge', async () => {
+  const page = {widthSP:200*pt, heightSP:100*pt, runs:[], rules:[]};
+  const pages = [page, page];
+  const labels = [{index:0, style:'blank', start:1, prefixHex:'feff0041'}, {index:1, style:'D', start:7}];
+  const build = (pdfPageLabels, more = {}) => prerenderHTML(wrap({...doc, pages, pdfPageLabels, ...more}));
+  const html = await build(labels);
+  assert.equal((html.match(/data-baren-pdf-page-labels=/g) || []).length, 1);
+  const encoded = html.match(/data-baren-pdf-page-labels="([^"]+)"/)[1];
+  assert.deepEqual(JSON.parse(encoded.replaceAll('&quot;', '"')), labels);
+  assert.doesNotMatch(await prerenderHTML(wrap({...doc, pages})), /page-labels/);
+  const table = JSON.parse(await readFile(new URL('../Tests/Fixtures/pdf-page-labels/cases.json', import.meta.url), 'utf8'));
+  const sheets = Array(table.pages).fill(page);
+  for (const rows of table.accept) await build(rows, {pages:sheets});
+  for (const rows of [null, ...table.rejectDecoding, ...table.rejectExport]) {
+    await assert.rejects(build(rows, {pages:sheets}), /Invalid PDF page labels/, JSON.stringify(rows).slice(0, 200));
+  }
+  const special = {xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref:{kind:'prolog'}};
+  await assert.rejects(build(labels, {pages:[{...page, rules:[special]}, page]}), /Conflicting PDF page labels/);
+  await assert.rejects(build(labels, {dviHyperrefDestinations:[]}), /Conflicting PDF page labels/);
+  // The driver's own check reads a link table first.
+  await assert.rejects(build(labels, {dviHyperrefLinks:[]}), /Invalid hdvips link table/);
+});
+
+test('page label limits accept their last value', async () => {
+  const page = {widthSP:200*pt, heightSP:100*pt, runs:[], rules:[]};
+  const build = (count, row) => prerenderHTML(wrap({...doc, pages:Array(count).fill(page),
+    pdfPageLabels:Array.from({length:count}, (_, index) => ({index, style:'blank', start:1, ...row}))}));
+  assert.match(await build(4096), /data-baren-pdf-page-labels=/);
+  const long = {prefixHex:'41'.repeat(1024)};
+  assert.match(await build(1024, long), /data-baren-pdf-page-labels=/);
+  await assert.rejects(build(1025, long), /PDF page labels/);
+});
+
 test('direct PDF page destinations retain sp coordinates without link annotations', async () => {
   const pages = [{widthSP:200*pt, heightSP:100*pt, anchors:[{id:'page.1', xSP:pt, ySP:pt-1}], runs:[], rules:[]}];
   const html = await prerenderHTML(wrap({...doc, pages, pdfXYZDestinations:true}));
@@ -592,7 +625,7 @@ test('hdvips link areas retain the device rectangle and reference the final gene
 test('hdvips exports checked outlines and page labels in shipout order', async () => {
   const carrier = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
   const outline = (count, titleHex) => carrier({kind:'outline', outline:{count, nameHex:'61', titleHex}});
-  const labels = [{index:0, style:'R', start:2}, {index:1, style:'D', start:1}];
+  const labels = [{index:0, style:'R', start:2}, {index:1, style:'D', start:1, prefixHex:'412d'}];
   const sample = {version:1, units:'sp', pages:[
     {widthSP:100*pt, heightSP:120*pt, runs:[],
      rules:[carrier({kind:'prolog'}), outline(-1, 'feff3042'), carrier({kind:'pageLabels', pageLabels:labels})]},
@@ -611,6 +644,8 @@ test('hdvips exports checked outlines and page labels in shipout order', async (
     rule => rule[1].dviHyperref.operand = 4,
     rule => rule[2].dviHyperref.pageLabels[0].style = 'bad',
     rule => rule[2].dviHyperref.pageLabels[1].index = 2,
+    rule => rule[2].dviHyperref.pageLabels[1].prefixHex = '',
+    rule => rule[2].dviHyperref.pageLabels[1].extra = 1,
     rule => rule.push(rule[2]),
     rule => rule[0].dviHyperref.outline = {}
   ]) {

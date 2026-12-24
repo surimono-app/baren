@@ -171,7 +171,7 @@ class HDvipsBridgeTests(unittest.TestCase):
                 return dict(nameHex=key, count=count, titleHex='feff' + title.encode('utf-16-be').hex())
             outline = [entry('One', 2), entry('あ', -1, '62'), entry('Leaf', 0), entry('Sibling', 0), entry('End', 0)]
             labels = [dict(index=0, style='r', start=1), dict(index=1, style='D', start=10),
-                      dict(index=2, style='blank', start=1)]
+                      dict(index=2, style='D', start=1, prefixHex='feff0041')]
             pages = [dict(width=280, height=160, links=[], anchors=[]) for _ in range(3)]
             pages[0].update(hdvipsNavigation=dict(outlines=outline, labels=labels),
                             driverDestinations=[dict(nameHex='61', xBP=4, yBP=55)])
@@ -198,7 +198,8 @@ class HDvipsBridgeTests(unittest.TestCase):
             nums = catalog['/PageLabels']['/Nums']
             self.assertEqual(nums[1]['/S'], '/r')
             self.assertEqual(nums[3]['/St'], 10)
-            self.assertIn('/P', nums[5])
+            self.assertNotIn('/P', nums[3])
+            self.assertEqual((nums[5]['/P'].original_bytes, nums[5]['/S']), (b'\xfe\xff\x00A', '/D'))
 
     def test_navigation_rejects_unshipped_and_invalid_records(self):
         from pypdf import PdfWriter
@@ -211,6 +212,7 @@ class HDvipsBridgeTests(unittest.TestCase):
                     dict(outlines=[], labels=[dict(label, style='D/Bad')]),
                     dict(outlines=[], labels=[dict(label, start=0)]),
                     dict(outlines=[], labels=[dict(label, index=1)]),
+                    dict(outlines=[], labels=[dict(label, prefixHex='')]),
                     dict(outlines=[], labels=[label, label])]:
             with self.subTest(data=obj), self.assertRaisesRegex(ValueError, 'Invalid hdvips navigation'):
                 bridge.install_driver_navigation(PdfWriter(), [dict(hdvipsNavigation=obj,

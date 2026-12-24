@@ -110,7 +110,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // hdvips setup. Absent for the usual setup-first order.
     let leadingHeaderCount: Int?
     let outline: HDvipsOutline?
-    let pageLabels: [HDvipsPageLabel]?
+    let pageLabels: [PDFPageLabel]?
     let annotation: HDvipsAnnotation?
     var isPagePrefix: Bool { kind == .packageProlog || kind == .distiller }
 
@@ -139,7 +139,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
         }
         annotation = fields.contains(.annotation) ? try fields.decode(HDvipsAnnotation.self, forKey: .annotation) : nil
         outline = fields.contains(.outline) ? try fields.decode(HDvipsOutline.self, forKey: .outline) : nil
-        pageLabels = fields.contains(.pageLabels) ? try fields.decode([HDvipsPageLabel].self, forKey: .pageLabels) : nil
+        pageLabels = fields.contains(.pageLabels) ? try fields.decode([PDFPageLabel].self, forKey: .pageLabels) : nil
     }
 
     // This fixed group consists of pdfmark setup, the finite document

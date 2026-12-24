@@ -171,6 +171,17 @@ from the sources instead of converting newer output.
   the annotation leads nowhere.
   The renderer rejects a mark that disagrees with the shipped destinations.
   A link can fail independently of a label.
+- `document.pdfPageLabels` holds the page labels of direct PDF output. They
+  name pages in a PDF viewer and never change a page number on the sheet.
+  An earlier build ignores the field, so a PDF printed with it numbers
+  the pages 1, 2, 3. Classic DVI rejects a document with this field.
+  Decoding rejects a malformed row. Export and the renderer also check the
+  order of the rows and the page count, and reject labels that are mixed
+  with instructions of the dvips route.
+  Swift reads an explicit null as a document without labels. The renderer
+  and `webkit_pdf.py` reject it.
+- On the dvips route, spell a label prefix with ASCII characters and octal
+  escapes, as `hyperref` does. A raw byte above 127 stops the document.
 - With `passLimit` or `cycle`, inspect the messages, `unstableFiles` and
   any `cycleLength`. Label the preview as provisional until resolved.
 - Check `document.messages` and `readerPaperWarnings` before printing. Reader

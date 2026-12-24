@@ -242,6 +242,9 @@ public struct PageDocument: Codable, Sendable {
     /// inch. Set on the final document, after any Reader transformations.
     public internal(set) var pdfXYZDestinations: Bool? = nil
     public internal(set) var pdfOutlines: [PDFOutline]? = nil
+    /// Page label ranges that direct PDF output declared in its catalog.
+    /// On the DVI route the same ranges stay with their shipped special.
+    public internal(set) var pdfPageLabels: [PDFPageLabel]? = nil
     /// Reader-only physical placement warnings. Omitted when none were found.
     public internal(set) var readerPaperWarnings: [ReaderPaperWarning]? = nil
 
@@ -250,6 +253,14 @@ public struct PageDocument: Codable, Sendable {
     func validateExportFormat() throws {
         guard version == 1, units == "sp" else {
             throw BarenError("Unsupported Baren page document: expected version 1 and units sp")
+        }
+        if let labels = pdfPageLabels {
+            try PDFPageLabel.check(labels)
+            guard let last = labels.last, last.index < pages.count else { throw BarenError("Invalid PDF page labels") }
+            guard dviHyperrefDestinations == nil, dviHyperrefLinks == nil,
+                  !pages.contains(where: { $0.rules.contains { $0.dviHyperref != nil } }) else {
+                throw BarenError("Conflicting PDF page labels")
+            }
         }
     }
 }
@@ -563,6 +574,7 @@ public enum Baren {
                 document.pdfOutlines = job.pdfResources.outlines
                 document.pdfXYZDestinations = true
             }
+            document.pdfPageLabels = job.pdfPageLabels
             try finishNavigation(&document)
             try document.resolveHyperrefDestinations()
             try document.markMissingTextLinks()

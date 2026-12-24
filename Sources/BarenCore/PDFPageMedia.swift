@@ -25,6 +25,9 @@ extension EngineJob {
             guard document.documentView == nil else { throw fail("Conflicting document view settings") }
             try view.validate(pageCount: document.pages.count)
         }
+        if let last = pdfPageLabels?.last, last.index >= document.pages.count {
+            throw fail("PDF page label refers to a missing physical page")
+        }
         // dvips performs a document-wide prescan. pdfTeX's direct PDF output
         // ignores papersize specials and uses its own shipout registers.
         let dviPaper = acceptsHDvipsPositions ? resolved.paper : nil

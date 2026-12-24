@@ -113,6 +113,35 @@
     return JSON.stringify(items);
   }
 
+  // Both drivers declare the same ranges for the printed file. The labels
+  // name pages in a PDF viewer and change nothing on the sheets.
+  function pageLabelRanges(entries, pageCount, driver) {
+    const error = "Invalid " + driver + " page labels";
+    if (!Array.isArray(entries) || !entries.length || entries.length > 4096 ||
+        entries[0]?.index !== 0) throw new Error(error);
+    let previous = -1, digits = 0;
+    return entries.map(row => {
+      const {index, style, start, prefixHex} = row || {};
+      if (!Number.isInteger(index) || index <= previous || index >= pageCount ||
+          !Number.isInteger(start) || start < 1 || start > 2147483647 ||
+          !["D", "R", "r", "A", "a", "blank"].includes(style) || (style === "blank" && start !== 1) ||
+          (prefixHex !== undefined && (!prefixHex || !validDriverText(prefixHex))) ||
+          Object.keys(row).length !== (prefixHex === undefined ? 3 : 4) ||
+          (digits += prefixHex?.length ?? 0) > 2097152) throw new Error(error);
+      previous = index;
+      return {index, style, start, prefixHex};
+    });
+  }
+
+  function directPDFPageLabels(doc) {
+    if (doc.pdfPageLabels === undefined) return;
+    if (doc.dviHyperrefDestinations !== undefined || doc.dviHyperrefLinks !== undefined ||
+        doc.pages.some(page => (page.rules || []).some(rule => Object.hasOwn(rule, "dviHyperref")))) {
+      throw new Error("Conflicting PDF page labels");
+    }
+    return JSON.stringify(pageLabelRanges(doc.pdfPageLabels, doc.pages.length, "PDF"));
+  }
+
   // Direct-PDF edges are already in the same top-down frame as the page.
   // Do not infer a link's height from the glyph outlines or split the text.
   function directPDFLinks(doc, hasPDFLinks) {
@@ -304,18 +333,8 @@
       outlines.push({count, nameHex, titleHex});
     }
     function pageLabels(entries) {
-      if (labels || !Array.isArray(entries) || !entries.length || entries.length > 4096 ||
-          entries[0]?.index !== 0) throw new Error("Invalid hdvips page labels");
-      let previous = -1;
-      labels = entries.map(row => {
-        const {index, style, start} = row || {};
-        if (!Number.isInteger(index) || index <= previous || index >= doc.pages.length ||
-            !Number.isInteger(start) || start < 1 || start > 2147483647 ||
-            !["D", "R", "r", "A", "a", "blank"].includes(style) ||
-            (style === "blank" && start !== 1)) throw new Error("Invalid hdvips page label");
-        previous = index;
-        return {index, style, start};
-      });
+      if (labels) throw new Error("Invalid hdvips page labels");
+      labels = pageLabelRanges(entries, doc.pages.length, "hdvips");
     }
     const links = doc.dviHyperrefLinks;
     if (links !== undefined && (!Array.isArray(links) || !links.length || links.length > 65535)) {
@@ -469,6 +488,7 @@
     if (pdfInfo && (driver.documentInfo || !doc.pages.length)) throw new Error("Conflicting PDF document information");
     if (doc.pdfXYZDestinations !== undefined && doc.pdfXYZDestinations !== true) throw new Error("Invalid PDF destinations");
     const pdfOutlines = directPDFOutlines(doc);
+    const pdfPageLabels = directPDFPageLabels(doc);
     const hasPDFLinks = doc.pages.some(p => p.pdfLinks !== undefined);
     const addPDFLinks = directPDFLinks(doc, hasPDFLinks);
     // Put each original PNG in one definition. A manuscript may ship an
@@ -535,6 +555,7 @@
       sheet.className = "page"; sheet.dataset.barenPage = String(idx + 1);
       sheet.dataset.bitmapOrigin = bitmapOrigin;
       if (pdfOutlines && idx === 0) sheet.setAttribute("data-baren-pdf-outlines", pdfOutlines);
+      if (pdfPageLabels && idx === 0) sheet.setAttribute("data-baren-pdf-page-labels", pdfPageLabels);
       if (pdfInfo && idx === 0) sheet.setAttribute("data-baren-pdf-info", pdfInfo);
       if (pdfMetadata && idx === 0) sheet.setAttribute("data-baren-pdf-metadata", pdfMetadata);
       if (driver.documentInfo && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", driver.documentInfo);

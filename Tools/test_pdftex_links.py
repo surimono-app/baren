@@ -113,6 +113,64 @@ class PDFTeXLinkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Invalid PDF outline'):
             self.write()
 
+    def test_page_labels_reach_the_catalog(self):
+        first, second = self.report['pages']
+        first['links'] = []
+        labels = [dict(index=0, style='blank', start=1), dict(index=1, style='D', start=4, prefixHex='feff0041002d')]
+        first['pdfPageLabels'] = labels
+        doc = self.write()
+        nums = doc.trailer['/Root']['/PageLabels']['/Nums']
+        self.assertEqual([nums[0], nums[2]], [0, 1])
+        self.assertEqual((nums[1]['/P'], set(nums[1])), ('', {'/P'}))
+        self.assertEqual((nums[3]['/P'].original_bytes, nums[3]['/S'], nums[3]['/St']),
+                         (b'\xfe\xff\x00A\x00-', '/D', 4))
+        self.assertEqual(doc.page_labels, ['', 'A-4'])
+        self.assertEqual(self.report['pdf_pdftex_label_ranges'], 2)
+
+    def test_invalid_page_labels_cannot_disappear(self):
+        first, second = self.report['pages']
+        first['links'] = []
+        self.assertNotIn('/PageLabels', self.write().trailer['/Root'])
+        row = dict(index=0, style='D', start=1)
+        for bad in [None, [], [row, dict(row, index=2)]]:
+            first['pdfPageLabels'] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'Invalid PDF page labels'):
+                self.write()
+        first['pdfPageLabels'] = [row]
+        for page in (first, second):
+            for key, value in [('hdvipsNavigation', dict(outlines=[])), ('hdvipsDocInfo', '{}'),
+                               ('driverDestinations', [dict(nameHex='61', xBP=1, yBP=1)])]:
+                page[key] = value
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'Invalid PDF page labels'):
+                    bridge.install_pdftex_page_labels(None, self.report['pages'], {})
+                del page[key]
+            page['links'].append(dict(href='https://example.org/', hdvipsLink=dict(nameHex='')))
+            with self.assertRaisesRegex(ValueError, 'Invalid PDF page labels'):
+                bridge.install_pdftex_page_labels(None, self.report['pages'], {})
+            page['links'].pop()
+        second['pdfPageLabels'] = first.pop('pdfPageLabels')
+        with self.assertRaisesRegex(ValueError, 'Invalid PDF page labels'):
+            self.write()
+
+    def test_page_label_rows_follow_the_shared_table(self):
+        from pypdf import PdfWriter
+        table = json.loads((ROOT / 'Tests/Fixtures/pdf-page-labels/cases.json').read_text())
+        for rows in table['accept']:
+            self.assertEqual(bridge.write_page_labels(PdfWriter(), rows, table['pages'], 'labels'), len(rows))
+        for rows in [None, *table['rejectDecoding'], *table['rejectExport']]:
+            with self.subTest(rows=str(rows)[:200]), self.assertRaisesRegex(ValueError, 'labels'):
+                bridge.write_page_labels(PdfWriter(), rows, table['pages'], 'labels')
+
+    def test_page_label_limits_accept_their_last_value(self):
+        from pypdf import PdfWriter
+        def ranges(count, **extra):
+            return [dict(index=i, style='blank', start=1, **extra) for i in range(count)]
+        self.assertEqual(bridge.write_page_labels(PdfWriter(), ranges(4096), 5000, 'labels'), 4096)
+        self.assertEqual(bridge.write_page_labels(PdfWriter(), ranges(1024, prefixHex='41' * 1024), 5000, 'labels'), 1024)
+        for bad in [ranges(4097), ranges(1025, prefixHex='41' * 1024)]:
+            with self.assertRaisesRegex(ValueError, 'labels'):
+                bridge.write_page_labels(PdfWriter(), bad, 5000, 'labels')
+
     def test_page_destination_survives_without_links(self):
         page, other = self.report['pages']
         page['links'] = []
@@ -169,6 +227,13 @@ measure(doc, done => done(), false).then(report => console.log(report));
         result = subprocess.run(['node', '-e', program], text=True, capture_output=True, timeout=15, check=True,
                                 input=json.dumps(dict(body=bridge.MEASURE_PAGES, data=self.data)))
         self.report = json.loads(result.stdout)
+        # --inspect prints these pages. A page without labels has no field.
+        self.assertTrue(all('pdfPageLabels' not in page for page in self.report['pages']))
+        labels = [dict(index=0, style='r', start=1)]
+        labeled = program.replace("'data-baren-sheet-sp':", "'data-baren-pdf-page-labels':data.labels, 'data-baren-sheet-sp':", 1)
+        marked = subprocess.run(['node', '-e', labeled], text=True, capture_output=True, timeout=15, check=True,
+                                input=json.dumps(dict(body=bridge.MEASURE_PAGES, data=dict(self.data, labels=json.dumps(labels)))))
+        self.assertEqual(json.loads(marked.stdout)['pages'][0]['pdfPageLabels'], labels)
         self.check_cross_page_target()
 
         # pdfLaTeX, article 10 pt, empty style, hsize 275 pt, no indent.
