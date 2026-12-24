@@ -21,7 +21,7 @@ enum TeXInputFile: Sendable {
             return Data(bytes: address, count: buffer.count)
         }
         if let value = String(data: owned, encoding: .utf8) {
-            self = value.utf8.elementsEqual(owned) ? .text(value) : .decodedUTF8(value, owned)
+            self = Self.isUTF8(owned, of: value) ? .text(value) : .decodedUTF8(value, owned)
         } else { self = .bytes(owned) }
     }
 
@@ -73,12 +73,21 @@ enum TeXInputFile: Sendable {
     // Ordinary UTF-8 Data is already normalized to .text by init(data:).
     func sameBytes(as other: Self) -> Bool {
         switch (self, other) {
-        case let (.text(left), .text(right)): return left.utf8.elementsEqual(right.utf8)
+        case let (.text(left), .text(right)): return Self.isUTF8(left.utf8, of: right)
         case let (.bytes(left), .bytes(right)): return left == right
         case let (.decodedUTF8(lhs, left), .decodedUTF8(rhs, right)):
-            return left == right && lhs.utf8.elementsEqual(rhs.utf8)
+            return left == right && Self.isUTF8(lhs.utf8, of: rhs)
         default: return false
         }
+    }
+
+    // Compare the stored bytes in place. Only a bridged string without
+    // contiguous UTF-8 needs its iterator.
+    private static func isUTF8<Bytes: Collection>(_ bytes: Bytes, of text: String) -> Bool where Bytes.Element == UInt8 {
+        let same = text.utf8.withContiguousStorageIfAvailable { left in
+            bytes.withContiguousStorageIfAvailable { left.elementsEqual($0) }
+        }
+        return (same ?? nil) ?? text.utf8.elementsEqual(bytes)
     }
 
     func utf8Text(path: String) throws -> String {

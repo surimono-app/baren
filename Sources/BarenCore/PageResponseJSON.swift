@@ -104,15 +104,15 @@ package struct PageResponseJSON {
                 // in each of the concurrent Foundation encoders.
                 let page = pages[start + offset]
                 let encoded = Result { () throws -> [Data] in
-                    let writer = Self()
-                    // Compact text pages are cheaper as a single fragment.
+                    let parts = try Self().object(page)
+                    // Keep a compact text page as a single fragment.
                     // Even one path or image can carry large nested data.
                     if page.runs.count <= 1024, (page.paintOrder?.count ?? 0) <= 1024,
                        page.rules.count <= 256, page.paths?.isEmpty != false,
                        page.images?.isEmpty != false {
-                        return [try writer.json.encode(page)]
+                        return [try Self.joined(parts)]
                     }
-                    return try writer.object(page)
+                    return parts
                 }
                 results.withLock { $0[offset] = encoded }
             }
@@ -150,9 +150,15 @@ package struct PageResponseJSON {
             parts.append(Data("]".utf8))
             return parts
         }
-        if T.self == [PagePath].self, let paths = value as? [PagePath] { return try batches(paths) }
-        if T.self == [GlyphRun].self, let runs = value as? [GlyphRun] { return try batches(runs) }
-        if T.self == [PaintStep].self, let order = value as? [PaintStep] { return try batches(order) }
+        if T.self == [PagePath].self, let paths = value as? [PagePath] {
+            return try batches(paths, direct: PageRecordJSON.path)
+        }
+        if T.self == [GlyphRun].self, let runs = value as? [GlyphRun] {
+            return try batches(runs, direct: PageRecordJSON.glyph)
+        }
+        if T.self == [PaintStep].self, let order = value as? [PaintStep] {
+            return try batches(order, direct: PageRecordJSON.paint)
+        }
         if T.self == [PageRule].self, let rules = value as? [PageRule] { return try batches(rules) }
         if T.self == [String: PageRaster].self, let images = value as? [String: PageRaster] {
             return try members(images) { [try json.encode($0)] }
@@ -160,14 +166,21 @@ package struct PageResponseJSON {
         return [try json.encode(value)]
     }
 
-    private func batches<Element: Encodable>(_ values: [Element]) throws -> [Data] {
+    private func batches<Element: Encodable>(
+        _ values: [Element], direct: ((Element, inout PageRecordJSON) -> Bool)? = nil
+    ) throws -> [Data] {
+        var writer = PageRecordJSON()
+        func encode(_ values: ArraySlice<Element>) throws -> Data {
+            if let direct, let bytes = writer.batch(values, write: direct) { return bytes }
+            return try json.encode(Array(values))
+        }
         let count = 256
-        guard values.count > count else { return [try json.encode(values)] }
+        guard values.count > count else { return [try encode(values[...])] }
         var parts = [Data("[".utf8)]
         for start in stride(from: 0, to: values.count, by: count) {
             if start != 0 { parts.append(Data(",".utf8)) }
-            let chunk = try json.encode(Array(values[start..<min(start + count, values.count)]))
-            // Foundation encoded a nonempty array. Only remove its brackets.
+            let chunk = try encode(values[start..<min(start + count, values.count)])
+            // This is a nonempty JSON array. Only remove its brackets.
             parts.append(chunk.dropFirst().dropLast())
         }
         parts.append(Data("]".utf8))

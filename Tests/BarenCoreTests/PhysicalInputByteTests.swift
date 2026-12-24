@@ -11,6 +11,40 @@ final class PhysicalInputByteTests: XCTestCase {
         result.document.pages.flatMap(\.runs).map(\.text).joined()
     }
 
+    func testInputIdentityUsesBytesNotCanonicalEquivalence() throws {
+        // These strings compare equal, and the last two have equal lengths.
+        for (left, right) in [("é", "e\u{301}"), ("a\u{323}\u{307}", "a\u{307}\u{323}")] {
+            XCTAssertEqual(left, right)
+            XCTAssertFalse(TeXInputFile.text(left).sameBytes(as: .text(right)))
+            XCTAssertTrue(TeXInputFile.text(left).sameBytes(as: TeXInputFile(data: Data(left.utf8))))
+        }
+        #if canImport(Darwin)
+        // A bridged UTF-16 string has no contiguous UTF-8 to compare.
+        let units: [unichar] = [0x65, 0x301]
+        let bridged = NSString(characters: units, length: units.count) as String
+        XCTAssertTrue(TeXInputFile.text(bridged).sameBytes(as: .text("e\u{301}")))
+        XCTAssertTrue(TeXInputFile.text("e\u{301}").sameBytes(as: .text(bridged)))
+        XCTAssertFalse(TeXInputFile.text(bridged).sameBytes(as: .text("e\u{300}")))
+        #endif
+        // A byte-order mark can be dropped when decoding, never when comparing.
+        let mark = Data([0xEF, 0xBB, 0xBF]) + Data("A".utf8)
+        XCTAssertFalse(TeXInputFile(data: mark).sameBytes(as: TeXInputFile(data: Data("A".utf8))))
+        XCTAssertTrue(TeXInputFile(data: mark).sameBytes(as: TeXInputFile(data: mark)))
+    }
+
+    func testFontWidthPrimitivesStillDependOnTheFontProfile() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \typeout{\ifdefined\fontcharwd Y\else N\fi\ifdefined\rpcode Y\else N\fi\ifdefined\pdfoutput Y\else N\fi\ifdefined\def Y\else N\fi}
+        X\end{document}
+        """#
+        for (profile, expected) in [(BarenFontProfile.bundled, "NNYY"), (.computerModern, "YYYY")] {
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                                  fontProfile: profile, engineProfile: .pdfTeX)
+            XCTAssertEqual(result.document.messages, [expected])
+        }
+    }
+
     func testBadByteInPhysicalCommentAndValidUTF8AfterIt() throws {
         let bytes = Data(#"\documentclass{baren}\begin{document}\typeout{A}% "#.utf8)
             + Data([0xC3, 0xFF, 13, 10]) + Data(#"\typeout{正しい}X\end{document}"#.utf8)

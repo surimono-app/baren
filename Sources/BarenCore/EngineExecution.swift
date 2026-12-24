@@ -40,11 +40,16 @@ extension EngineJob {
         "%","#","$","&","_","{","}"," "
     ]).union(FixedGlue.names).union(["baren@badvariable", "baren@keyvalerror", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "insertpenalties", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","noalign","raise","lower","moveright","moveleft","unhbox","unhcopy","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
+    // Their availability depends on the engine profile, even where a name is
+    // also listed among the built-in commands.
+    private static let fontWidthPrimitives: Set<String> = Set([
+        "leftmarginkern", "rightmarginkern", "fontcharwd", "pdfprotrudechars", "pdfadjustspacing", "efcode", "pdffontexpand",
+    ]).union(FontProtrusionCode.primitives)
+    private static let unconditionalBuiltins = builtins.subtracting(fontWidthPrimitives)
+
     func isBuiltin(_ name: String) -> Bool {
-        if name == "leftmarginkern" || name == "rightmarginkern" || name == "fontcharwd" || name == "pdfprotrudechars" || name == "pdfadjustspacing"
-            || name == "efcode" || name == "pdffontexpand" || FontProtrusionCode.primitives.contains(name) {
-            return supportsFontCharacterWidth
-        }
+        if Self.unconditionalBuiltins.contains(name) { return true }
+        if Self.fontWidthPrimitives.contains(name) { return supportsFontCharacterWidth }
         if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
         if engineProfile.usesPDFTeXPrimitives,
            name == "pdfoutput" || name == "pdfinfo" || name == "pdffilesize" || name == "pdffilemoddate" || name == "pdfglyphtounicode" ||
@@ -659,7 +664,7 @@ extension EngineJob {
         guard let name = symbol.name else { throw fail("Unsupported token " + symbol.notation) }
         try checkRunningHeadCommand(name, global: global, at: t.point)
         try checkGlobalDefinitionsSupport(for: name)
-        if fontProfile == .computerModern {
+        if fontProfile == .computerModern, Self.physicalTextCommands.contains(name) {
             if let accent = OT1TextAccent.commands[name] {
                 try writeOT1Accent(name, mark: accent.slot, combining: accent.combining, at: t.point)
                 return
@@ -684,8 +689,11 @@ extension EngineJob {
         // Output and alignment callbacks can execute another token before
         // this one returns. Probe commands in kernel order so each handler
         // releases its local storage before trying the next command family.
-        let completion = try executeMaterialCommand(name, t, global)
-            ?? executeParameterCommand(name, t, global)
+        // Definitions and groups are most of the commands of a package-heavy
+        // document, and neither of the first two families handles them.
+        let defines = Self.frequentDefinitions.contains(name)
+        let completion = try (defines ? nil : executeMaterialCommand(name, t, global))
+            ?? (defines ? nil : executeParameterCommand(name, t, global))
             ?? executeDefinitionCommand(name, t, symbol, global: global, prefixes: prefixes)
             ?? executeKernelCommand(name, t, global)
             ?? executeTypesettingCommand(name, t)
@@ -696,6 +704,16 @@ extension EngineJob {
             try finishAssignment()
         }
     }
+
+    // One lookup rules out all of these tables for an ordinary command.
+    private static let physicalTextCommands = Set(OT1TextAccent.commands.keys)
+        .union(OT1TextAccent.symbols.keys).union(EncodedTextSymbol.wrappers.keys)
+        .union(EncodedTextSymbol.named.keys).union(EncodedTextSymbol.composites)
+
+    private static let frequentDefinitions: Set<String> = [
+        "let", "futurelet", "def", "edef", "gdef", "xdef", "global", "long", "protected", "outer",
+        "begingroup", "endgroup", "bgroup", "egroup",
+    ]
 
     // nil tries the next family. Only a normally completed command passes
     // through the shared assignment check.

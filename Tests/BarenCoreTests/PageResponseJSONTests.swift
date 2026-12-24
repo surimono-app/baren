@@ -207,6 +207,63 @@ final class PageResponseJSONTests: XCTestCase {
         }) { XCTAssertEqual(String(describing: $0), "Compilation time limit exceeded") }
         XCTAssertFalse(try PageResponseJSON.encodeDocument(value).isEmpty)
     }
+
+    // A small document has always been encoded in one step, with one check
+    // afterwards, so an invalid value is reported before an expired limit or
+    // a cancellation. A longer one checks between its batches of pages.
+    @available(macOS 15, iOS 18, watchOS 11, tvOS 18, visionOS 2, *)
+    func testInvalidValueAndInterruptionKeepTheirOrder() async throws {
+        func make(_ count: Int, invalid: Bool) -> PageDocument {
+            let pages = (0..<count).map { index -> BarenPage in
+                var page = BarenPage(widthSP: 700, heightSP: 900)
+                page.runs = (0..<(60_000 / count)).map {
+                    GlyphRun(text: "文", xSP: Int64($0), ySP: 5, sizeSP: 10, advanceSP: 10, role: "text", link: nil, source: nil)
+                }
+                if invalid && index == count - 1 {
+                    page.runs[page.runs.count - 1].glyphMatrix = GlyphMatrix(x: .infinity, y: 0.5)
+                }
+                return page
+            }
+            return PageDocument(version: 1, units: "sp", producer: "baren-swift", pages: pages, inputs: [], messages: [])
+        }
+        func outcome(_ work: () throws -> Data) -> String {
+            do { _ = try work() }
+            catch is EncodingError { return "invalid" }
+            catch is CancellationError { return "cancelled" }
+            catch { return String(describing: error) }
+            return "bytes"
+        }
+        let clock = ContinuousClock()
+        for (count, expectsInvalid) in [(1, true), (2, true), (3, true), (4, false)] {
+            for invalid in [true, false] {
+                let document = make(count, invalid: invalid)
+                let complete = invalid ? "invalid" : "bytes"
+                XCTAssertEqual(outcome { try Baren.json(document) }, complete)
+                let elapsed = clock.measure { _ = outcome { try Baren.json(document) } }
+                // The interruption is timed, so on a busy machine it can also
+                // arrive after the end. Then the complete outcome is right, and
+                // another moment is tried until one falls within the encoding.
+                func interrupted(_ expected: String, _ attempt: (Int) async throws -> String) async throws {
+                    for divisor in [4, 8, 16, 3, 32, 2, 4, 8, 16, 64] {
+                        let result = try await attempt(max(1, Int(elapsed / .milliseconds(1)) / divisor))
+                        if result == expected { return }
+                        XCTAssertEqual(result, complete, "\(count) pages")
+                    }
+                    XCTFail("No interruption of \(count) pages was reported as \(expected)")
+                }
+                let reportsValue = invalid && expectsInvalid
+                try await interrupted(reportsValue ? "invalid" : "Compilation time limit exceeded") { limit in
+                    outcome { try Baren.withTimeLimit(milliseconds: limit) { try Baren.json(document) } }
+                }
+                try await interrupted(reportsValue ? "invalid" : "cancelled") { limit in
+                    let task = Task.detached { outcome { try Baren.json(document) } }
+                    try await Task.sleep(for: .milliseconds(limit))
+                    task.cancel()
+                    return await task.value
+                }
+            }
+        }
+    }
     #endif
 
     func testCancelledDocumentDoesNotReachOutput() async throws {

@@ -451,11 +451,8 @@ extension EngineJob {
             default:
                 throw fail("Painted or observable material in a standard shipout layer is unsupported")
             }
-            guard var builder = pageProbe else { throw fail("Missing standard shipout layer layout") }
-            pageProbe = nil
-            do { try builder.consume(event) }
-            catch { pageProbe = builder; throw error }
-            pageProbe = builder
+            guard hasPageProbe else { throw fail("Missing standard shipout layer layout") }
+            try consumeDetachedMeasurementEvent(event)
             pageProbeIndex += 1
         }
     }

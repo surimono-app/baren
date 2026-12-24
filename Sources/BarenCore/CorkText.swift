@@ -14,10 +14,30 @@ enum CorkText {
     }
 
     static func missingVirtualGlyph(_ slot: UInt8, in name: String) -> String? {
-        PSNFSSTimesFace(rawValue: name)?.missingGlyph(slot) ??
-            PSNFSSPalatinoFace(rawValue: name)?.missingGlyph(slot) ??
-            PSNFSSCourierFace(rawValue: name)?.missingGlyph(slot) ??
-            PSNFSSHelveticaFace(rawValue: name)?.missingGlyph(slot)
+        VirtualFont(name: name)?.missingGlyph(slot)
+    }
+
+    /// The bound PSNFSS virtual font. Its name selects at most one face.
+    enum VirtualFont {
+        case times(PSNFSSTimesFace), palatino(PSNFSSPalatinoFace)
+        case courier(PSNFSSCourierFace), helvetica(PSNFSSHelveticaFace)
+
+        init?(name: String) {
+            if let face = PSNFSSTimesFace(rawValue: name) { self = .times(face) }
+            else if let face = PSNFSSPalatinoFace(rawValue: name) { self = .palatino(face) }
+            else if let face = PSNFSSCourierFace(rawValue: name) { self = .courier(face) }
+            else if let face = PSNFSSHelveticaFace(rawValue: name) { self = .helvetica(face) }
+            else { return nil }
+        }
+
+        func missingGlyph(_ slot: UInt8) -> String? {
+            switch self {
+            case .times(let face): return face.missingGlyph(slot)
+            case .palatino(let face): return face.missingGlyph(slot)
+            case .courier(let face): return face.missingGlyph(slot)
+            case .helvetica(let face): return face.missingGlyph(slot)
+            }
+        }
     }
 
     static let markerBase: UInt32 = 0xF0000

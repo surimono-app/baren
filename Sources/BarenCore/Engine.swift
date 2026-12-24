@@ -429,10 +429,57 @@ final class EngineJob {
     var observesFloatQueues = false
     var lastFloatQueues = FloatQueueOccupancy()
 
+    // The layout properties read after every expansion step, whether or not
+    // an event reached the builder in between.
+    private struct PageProbeObservation {
+        var columnShipouts: Int
+        var floatQueues: FloatQueueOccupancy
+    }
+
     // Own one slot per live probe. Values saved for a box, a running field
     // or a nested output remain independent ParagraphLayout snapshots.
+    // Even testing the inline optional can copy the entire layout, so its
+    // presence and the last observation are kept beside it. Every write
+    // discards both. They are never carried over to another slot.
     private final class PageProbeSlot {
-        var layout: ParagraphLayout?
+        private var storage: ParagraphLayout?
+        private var installed: Bool?
+        private var observation: PageProbeObservation?
+
+        var layout: ParagraphLayout? {
+            _read { yield storage }
+            _modify {
+                installed = nil
+                observation = nil
+                yield &storage
+            }
+        }
+
+        var isInstalled: Bool {
+            if let installed { return installed }
+            let present = storage != nil
+            installed = present
+            return present
+        }
+
+        // Project from the optional in place. Reading storage! by value
+        // can copy the entire page even when a probe has no events.
+        func observe() -> PageProbeObservation {
+            if let observation { return observation }
+            let current = Self.project(&storage!)
+            observation = current
+            return current
+        }
+
+        func firstShippedMedia() -> (width: Int64, height: Int64)? { Self.media(&storage!) }
+
+        private static func media(_ layout: inout ParagraphLayout) -> (width: Int64, height: Int64)? {
+            layout.firstShippedMedia
+        }
+
+        private static func project(_ layout: inout ParagraphLayout) -> PageProbeObservation {
+            PageProbeObservation(columnShipouts: layout.columnShipouts, floatQueues: layout.floatQueueOccupancy)
+        }
     }
     private var pageProbeSlot: PageProbeSlot?
     private var attachedProbe: PageProbeSlot {
@@ -446,32 +493,32 @@ final class EngineJob {
         _modify { yield &attachedProbe.layout }
     }
 
-    // These two observations are made for every probe, including an empty
-    // one. Inspect the slot directly to avoid materializing a layout snapshot.
-    var hasPageProbe: Bool {
-        guard let slot = pageProbeSlot else { return false }
-        return slot.layout != nil
-    }
-    // Project these values from the optional in place. Reading layout!
-    // by value can copy the entire page even when a probe has no events.
     // Each access ends before a write, shipout or callback can re-enter.
-    private func observeProbe<T>(_ read: (inout ParagraphLayout) -> T) -> T {
-        read(&attachedProbe.layout!)
-    }
-
-    var probedColumnShipouts: Int { observeProbe { $0.columnShipouts } }
-    var probedFloatQueues: FloatQueueOccupancy { observeProbe { $0.floatQueueOccupancy } }
-    var probedFirstMedia: (width: Int64, height: Int64)? { observeProbe { $0.firstShippedMedia } }
+    var hasPageProbe: Bool { pageProbeSlot?.isInstalled ?? false }
+    var probedColumnShipouts: Int { attachedProbe.observe().columnShipouts }
+    var probedFloatQueues: FloatQueueOccupancy { attachedProbe.observe().floatQueues }
+    var probedFirstMedia: (width: Int64, height: Int64)? { attachedProbe.firstShippedMedia() }
 
     // The output routine can re-enter the job while consume has exclusive
     // access to this layout. Detach the slot, not every field of the layout.
     // A temporary probe installed by the callback gets a distinct slot.
-    func consumeDetachedPageEvent(_ event: EngineEvent) throws -> [StandardOutputTransition] {
+    private func withDetachedProbe<T>(_ body: (PageProbeSlot) throws -> T) rethrows -> T {
         let slot = attachedProbe
         pageProbeSlot = nil
         defer { pageProbeSlot = slot }
-        try slot.layout!.consume(event)
-        return slot.layout!.takeStandardOutputTransitions()
+        return try body(slot)
+    }
+
+    func consumeDetachedPageEvent(_ event: EngineEvent) throws -> [StandardOutputTransition] {
+        try withDetachedProbe { slot in
+            try slot.layout!.consume(event)
+            return slot.layout!.takeStandardOutputTransitions()
+        }
+    }
+
+    // A nested output measurement drains its transitions separately.
+    func consumeDetachedMeasurementEvent(_ event: EngineEvent) throws {
+        try withDetachedProbe { try $0.layout!.consume(event) }
     }
 
     var explicitOutput = ExplicitOutputState()

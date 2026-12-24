@@ -95,8 +95,20 @@ struct PDFImageStore {
     var written = PDFImageWrites()
     var assets: [Int: PageRaster] = [:]
     private typealias PNGInfo = (metrics: RGBPNG.Metrics, scanlineBytes: Int, profile: Range<Int>?)
-    private var validated: [Data: (id: Int, info: PNGInfo)] = [:]
-    private var previous: [Data: PNGInfo] = [:]
+    // Hashing reads the whole image. A pass looks each one up several times,
+    // so carry the hash with the bytes. Equality still compares every byte.
+    private struct Source: Hashable {
+        let bytes: Data
+        private let hash: Int
+        init(_ bytes: Data) {
+            self.bytes = bytes
+            hash = bytes.hashValue
+        }
+        static func == (left: Self, right: Self) -> Bool { left.hash == right.hash && left.bytes == right.bytes }
+        func hash(into hasher: inout Hasher) { hasher.combine(hash) }
+    }
+    private var validated: [Source: (id: Int, info: PNGInfo)] = [:]
+    private var previous: [Source: PNGInfo] = [:]
     private(set) var reusedRasters = 0
     var figures = PDFFigureStore()
     var images: [Int: PDFImageBox] = [:]
@@ -117,17 +129,18 @@ struct PDFImageStore {
     }
 
     func presentation(of source: Data, in document: PageDocument) -> (png: Data, profile: Range<Int>?)? {
-        guard let known = validated[source],
+        guard let known = validated[Source(source)],
               let output = document.rasterImages?["png" + String(known.id)] else { return nil }
         return (output.png, known.info.profile)
     }
 
     mutating func raster(_ bytes: Data, id: Int) throws -> (id: Int, metrics: RGBPNG.Metrics) {
-        if let known = validated[bytes] { return (known.id, known.info.metrics) }
+        let source = Source(bytes)
+        if let known = validated[source] { return (known.id, known.info.metrics) }
         let remaining = Self.validationLimit - validatedScanlineBytes
         let png: PNGInfo
         try JobDeadline.check()
-        if let prior = previous.removeValue(forKey: bytes), prior.scanlineBytes <= remaining {
+        if let prior = previous.removeValue(forKey: source), prior.scanlineBytes <= remaining {
             png = prior
             reusedRasters += 1
         } else {
@@ -137,7 +150,7 @@ struct PDFImageStore {
             png = try RGBPNG.validate(Array(bytes), remaining: remaining)
         }
         validatedScanlineBytes += png.scanlineBytes
-        validated[bytes] = (id, png)
+        validated[source] = (id, png)
         // pdfTeX emits the original samples in DeviceRGB. Only the
         // presentation copy loses iCCP. Source identity, dependencies,
         // size, and the cache key use the full original bytes.

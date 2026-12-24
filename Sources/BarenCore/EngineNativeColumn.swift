@@ -576,11 +576,8 @@ extension EngineJob {
                     throw fail("Outer material from a native column helper is unsupported")
                 }
             }
-            guard var builder = pageProbe else { throw fail("Missing native column measurement layout") }
-            pageProbe = nil
-            do { try builder.consume(event) }
-            catch { pageProbe = builder; throw error }
-            pageProbe = builder
+            guard hasPageProbe else { throw fail("Missing native column measurement layout") }
+            try consumeDetachedMeasurementEvent(event)
             pageProbeIndex += 1
         }
     }

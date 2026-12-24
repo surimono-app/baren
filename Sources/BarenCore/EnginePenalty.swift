@@ -25,8 +25,16 @@ public struct PagePenalties: Equatable, Sendable {
 extension EngineJob {
     func isIntegerParameter(_ name: String) -> Bool {
         if name == "pdfprotrudechars" || name == "pdfadjustspacing" { return supportsFontCharacterWidth }
-        return (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil)) || name == "globaldefs" || EngineClock.keys[name] != nil || ["savingvdiscards", "holdinginserts", "outputpenalty", "maxdeadcycles", "deadcycles", "insertpenalties"].contains(name) || name == "tracinglostchars" || name == "delimiterfactor" || PagePenalties.parameters[name] != nil || ParagraphParameters.integers[name] != nil
+        return Self.commonIntegerParameters.contains(name)
+            || (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil))
     }
+
+    // Available in every profile. This is asked for most executed commands,
+    // almost always about a name which is not a parameter at all.
+    private static let commonIntegerParameters: Set<String> = Set([
+        "globaldefs", "savingvdiscards", "holdinginserts", "outputpenalty", "maxdeadcycles", "deadcycles",
+        "insertpenalties", "tracinglostchars", "delimiterfactor"
+    ]).union(EngineClock.keys.keys).union(PagePenalties.parameters.keys).union(ParagraphParameters.integers.keys)
 
     func writeIntegerParameter(_ name: String, _ value: Int64, global: Bool) throws {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
