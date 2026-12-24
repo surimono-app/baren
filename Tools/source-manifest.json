@@ -39892,14 +39892,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 37488,
-      "sha256": "3e829d4a5e08c714caa1653d30c19c4930c2e76c18ae116d20e26cb83e82016a",
+      "bytes": 48922,
+      "sha256": "cf887215e204f64fdf01b6897061daa87d857a64c71d0bfb5c0098631fdc2e2e",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 14809,
-      "sha256": "ea190361f4930fbef7fef32ad2039118892e5f59bdd0a9c34717c410ba584654",
+      "bytes": 14990,
+      "sha256": "b2ca3606f764fb3423147c14baefabe678428244e42e8f94eaae15158521bf1b",
       "mode": "100644"
     },
     {

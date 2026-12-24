@@ -4,7 +4,7 @@
 
 ## Development candidate: 0.43.0
 
-This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution.
+This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).
 
 
 T1 Palatino text now supports the eight PSNFSS `ppl` faces and the original `bx` to `b` substitutions at requested font sizes. The original TFM metrics and supported VF slots determine character placement. Self-contained HTML uses separately named outlines derived from TeX Gyre Pagella 2.501; these are not claimed to be the original Adobe or URW outlines. Missing original VF slots, OT1/TS1 Palatino, arbitrary physical fonts and unverified mathematical families remain explicit boundaries. Text declarations call the current public font selector and ring-accent helper, including saved aliases and local replacements.
@@ -122,3 +122,80 @@ The preloaded LaTeX backend callback follows document-start hook order. The stan
 Core font metrics and Japanese mapping data use generated, lazily decoded Base64 resources. The original source assets and their licenses remain in the source tree. Run `python3 Tools/generate_packed_resources.py --check` to verify their fixed byte identities and generated representation.
 
 Class-based Computer Modern documents in the pdfTeX profiles use the kernel alignment templates for `tabular` and `tabular*`. Paragraph columns, nested tables, multicolumn spans, partial rules and stretchable column gaps share the primitive alignment and box code. See the [original-engine comparisons and boundaries](../Tests/Fixtures/text-tabular-template/README.md).
+
+### Changes from #507 to #791
+
+These entries cover 19 to 24 December 2026. Numbers refer to pull requests. The list was compiled afterwards from the pull requests and checked against the source. The outputs were not compared again, so [some differences may be missing](#what-this-list-leaves-out).
+
+#### Output that can change for documents that already compiled
+
+Line breaks, page breaks, line numbers or running heads can change in the following cases.
+
+- The first paragraph after a heading returns to the `\clubpenalty` that the class and preamble had set, instead of a later value (#555).
+- Hyphenation skips leading nonletters such as an opening quotation mark or a digit to reach the first letter of a word (#665). A word that starts or ends at a PDF link boundary can also be hyphenated, and its link stays on the correct pieces (#650, #651).
+- With font expansion, line breaking accounts for ligatures formed at the edges of a line (#556).
+- When a page break ends a `lineno` paragraph, its lines are numbered before the page is shipped. The first line could lose its number before (#523).
+- `\fontsize` sets `\f@size` and the scratch register `\@tempdimb` before it reads the line spacing, as in LaTeX. A line spacing computed from either value can change, also in documents without column strips (#786).
+- `\@documentclasshook` runs after an external document class has loaded. `fancyhdr` then uses the class's own normal size for running heads (#628).
+
+Positions can change around displayed mathematics.
+
+- A vertical box keeps the displays in its paragraphs, with their equation numbers and surrounding space. They were lost before (#656). Multiline displays in a box keep their line spacing (#658).
+- A display opened in vertical mode uses the spacing of the command that actually ran, including redefined and aliased forms of `\[` (#657, #681).
+- Text after a display no longer inherits the space factor and last skip of the text before it (#677).
+- `\unskip` in a formula removes trailing explicit glue (#660). Text that was already expanded keeps its horizontal scale when its box moves into a formula (#678).
+
+References, links and metadata can change as follows.
+
+- Counter names keep their category codes in reset lists, anchors and standard headings. `cleveref` can then find the parent counter and no longer merges references from different sections into one range (#684, #686).
+- `\alph` and `\Alph` are ordinary macros, as in LaTeX, so `hyperref` recognizes them when it names appendix destinations. A value outside 0 to 26 still stops, now with LaTeX's `Counter too large` error (#637, #682).
+- Link destinations are compared by their exact UTF-8 bytes. A link could reach a destination whose name only looked the same, such as one with U+212A KELVIN SIGN instead of `K` (#790).
+- A theorem sets its link destination once, before the label separator (#636).
+- `\fmtname` is defined, so packages that test for LaTeX2e take that branch (#630).
+- Direct PDF output keeps the bookmarks of the `bookmark` package when the document does not open a table of contents (#674). A bookmark title written as UTF-16BE keeps that encoding, even if it contains only ASCII letters (#675).
+- The dvips route no longer adds a default `DOCINFO` when the document declares none (#671).
+- When WebKit prints an RGBA PNG whose pixels are all opaque, the renderer's image check can no longer add a soft mask to the PDF (#787).
+
+#### Documents that can now compile
+
+Each entry covers the tested cases. Input outside them still stops with a diagnostic.
+
+- **Missing link destinations.** A link or bookmark to a name that does not exist no longer stops the document. Baren marks the item and adds a warning. This applies to `hyperref` through dvips (#664), direct PDF links and bookmarks, and text links, including a link with an empty target such as `\href{#}{…}` (#790). On the dvips route, a bookmark or a standalone special without a destination still stops. Duplicate and invalid names still stop, except that direct PDF output warns and keeps the first destination when a duplicate in a `\mathchoice` branch has already been shipped (#615).
+- **Full-width strips and final columns.** `cuted` 2.0 strips can start in either column, inside a paragraph or near the end of a page, and can continue on the next page (#655, #659, #786). `flushend` 4.0 balances ordinary final columns (#667). See the [supported cases and limits](../Notices/Column-strips.md).
+- **Links across pages.** A direct PDF link in one column can continue from the end of one page to the start of the next, including the part in the running foot and head (#629, #631).
+- **Pages and running heads.** Two-column running heads and title pages run the class's own commands (#654). Pages containing only floats keep their marks, running heads and delayed writes in one and two columns (#663, #734, #735). A color driver can run in the running heads of a custom output routine (#736), and the default profile accepts standard DVI color commands in two columns (#780). A `\thispagestyle` footer can start with `\raisebox`, as in `letter` (#752, #754). A footnote rule can contain a fixed `\vskip` (#652).
+- **Protrusion and font expansion.** More paragraphs can use them, including those with hyphenated words, explicit kerns and penalties, PDF links, delayed writes, inline formulas, operators, accents, delimiters and figures (mainly #508 to #611, and #633). `\leftmarginkern` and `\rightmarginkern` read the resulting margins (#508).
+- **Fonts.** T1 Times and Palatino accept bold and italic in either order (#513). Running heads can select these families, including small caps and italic (#529, #530, #532). T1 Courier can switch between regular and bold (#573). Upright medium BBM has metrics and outlines at eight design sizes (#569). An undefined italic small-caps shape or upright U-encoded shape uses the declared LaTeX substitute with a warning (#607, #610). Built-in headings resolve their OT1 size through the font declarations, so a 13 pt request selects 12 pt (#705).
+- **Commands, tables and boxes.** `\RawNoindent` (#507), the `para/begin` and `cmd/item/before` hooks (#634, #635), `\box_move_up:nn` (#632), and `\leaders`, `\cleaders` and `\xleaders` in formulas inside horizontal boxes (#753) are supported. Formulas can rescan token lists, define functions and iterate over expl3 lists (#536). An `array` row can end in an empty cell (#585), and nested alignments keep their own column separators (#599). Float types need not be powers of two (#603). A float whose box holds several delayed writes no longer fails intermittently (#602). An environment whose end macro opens the matching group closes correctly (#768).
+- **Japanese classes.** Ten horizontal upLaTeX fixtures compile with the October 2024 `jlreq` (#695). The July 2026 `jlreq` is not supported. `jsarticle` and `jsreport` no longer stop at the first page when their size setup clears the font selection once (#774).
+- **Images.** RGB and RGBA PNG files can carry the standard sRGB gamma, text, a modification time (#533), a background color, Exif data that only repeats the image size (#625), or a supported RGB display profile (#626). An image can follow a page that uses Times or Courier TS1 symbols (#546). Direct PDF output can import [a subset of single-page PDF 1.4 plots](../README.md#output-and-driver-details) (#649). The dvips route can read a subset of Gnuplot 4.6 and 5.2 EPS plots (#661).
+- **dvips color and document settings.** Named colors from an `xcolor` prologue written by the same job (#669), the document language and title display (#670), and the XMP packet written by `hyperxmp` 5.13 (#672) are kept.
+- **Reader layout.** A class can finish its margin calculations at the start of the document (#730). The `pdftex` profile accepts protrusion and declared fonts in Reader (#731, #732).
+
+The interpreter still stops after at most 8 million steps. Many operations now use fewer steps, so a long document that reached the limit before can finish, for example after #737.
+
+#### Swift API and page data
+
+No public declaration was removed. Most additions do not affect existing calls.
+
+- `OutputParameterAssignment` has four new cases: `trackStripColumns`, `detachStripColumn(lines:placeholder:)`, `settleStripColumn` and `splitStrip(columnHeight:)`. An exhaustive `switch` without a default needs to handle them (#659, #786).
+- `EngineDiagnostic.missingInput` and `MissingTeXInput` identify a required TeX file that was not found (#738).
+- `TeXPackageCatalog`, `TeXPackageResolver`, `TeXPackageLock` and `TeXPackageResolutionError` identify package releases, keep one release per package and record what a document used (#739 to #742, #744, #746). `projectMembers` and `projectOwners(for:)` prevent bundled files from mixing with a different local copy (#778). Unmodified project copies can be completed from the same release (#784). See [the package guide](../README.md#look-up-a-missing-tex-file).
+- `unresolved` was added to `DVIHyperrefLink` (#664), and to `PDFLinkAnnotation` and `PDFOutline` (#790). `GlyphRun` has `unresolvedLink` (#790).
+- `PDFOutline.titleUTF16BE` records the title encoding (#675). `PageDocument.dviCatalogPuts` and `dviMetadataPage` hold the dvips document settings and the page that wrote the XMP packet (#670, #672).
+- `PagePath.opacity` and `knockoutFill` describe transparent drawings (#638). Classic DVI export rejects them.
+
+The new page fields are optional and use the same names in page JSON. The format stays at version 1. An older version ignores them, so it can draw a transparent shape as opaque. It can also reject a page file that contains a link or bookmark to a missing destination.
+
+#### Commands, Wasm and Studio
+
+- `baren check --diagnostic-json` writes a failure to standard error as JSON (#738). `baren lookup-package` and `baren list-packages` print package information (#739, #746).
+- The Wasm command accepts `lookupPackage` and `listPackages`, and returns `missingInput` when a request sets `includeMissingInput` (#738, #739, #746).
+- The Wasm command rejects an unknown `operation` and any `protocolVersion` other than 1. It typeset an unknown operation as an ordinary document before. The JavaScript helpers also reject a page document that is not version 1 in `sp` (#701).
+- A Wasm request can be up to 24 MiB, increased from 12 MiB. PNG files have their own 8 MiB budget, separate from the 8 MiB for other inputs. The separate budget also applies to Swift callers and to `baren project` (#627).
+- Studio prints and saves output only for a current build without unresolved references or links. Other pages remain visible as a preview (#706).
+- `BarenCompilationCache` checks the spelling of virtual output names before it reuses a result. A new input whose name differs only in Unicode normalization now reports the conflict (#710).
+
+#### What this list leaves out
+
+Speed and memory changes, development tools and changes available only through `package` access are omitted. Changes to diagnostic wording are also omitted. The entry on protrusion and font expansion summarizes many small steps and does not list every accepted combination. Some corrections to single constructs may be missing. To check a particular document, [compile it with both versions and compare the pages](COMPATIBILITY.md#changing-versions).

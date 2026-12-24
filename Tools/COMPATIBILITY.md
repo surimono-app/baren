@@ -166,6 +166,9 @@ from the sources instead of converting newer output.
   `document.messages`. Earlier versions rejected these documents instead.
   A marked item keeps its text and geometry but has no action in the
   preview, printed PDF or Classic DVI.
+  On the DVI driver path, Classic DVI and the printed PDF still contain a
+  link annotation with its rectangle and the missing destination name, but
+  the annotation leads nowhere.
   The renderer rejects a mark that disagrees with the shipped destinations.
   A link can fail independently of a label.
 - With `passLimit` or `cycle`, inspect the messages, `unstableFiles` and
