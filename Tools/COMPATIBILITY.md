@@ -182,6 +182,15 @@ from the sources instead of converting newer output.
   and `webkit_pdf.py` reject it.
 - On the dvips route, spell a label prefix with ASCII characters and octal
   escapes, as `hyperref` does. A raw byte above 127 stops the document.
+- Direct PDF output can repeat the page destinations of `hyperref`, such as
+  `page.1`. `document.pages` then has only the first anchor of the name, and
+  `document.messages` has the warning. Anchor names stay unique. A page hook
+  that writes any name other than the one hyperref built for the page still
+  stops on a repeat. If the manuscript redefines the internal macros and
+  makes the same name, Baren cannot tell the two apart and only warns.
+  For a usual page name the warning is the pdfTeX text without its line
+  breaks. The shortened form of a long name and the log context are not
+  reproduced.
 - With `passLimit` or `cycle`, inspect the messages, `unstableFiles` and
   any `cycleLength`. Label the preview as provisional until resolved.
 - Check `document.messages` and `readerPaperWarnings` before printing. Reader

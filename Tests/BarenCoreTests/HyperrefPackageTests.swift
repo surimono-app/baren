@@ -8,7 +8,8 @@ final class HyperrefPackageTests: XCTestCase {
     private func compile(_ preamble: String = "", scale: Int? = nil,
                          profile: BarenEngineProfile = .dvi, direct: Bool = false,
                          info: String = DVIHyperrefSpecial.defaultInfo, byteFiles: [String: Data] = [:],
-                         body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#) throws -> PageDocument {
+                         body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#,
+                         work: (CompilationWork) -> Void = { _ in }) throws -> PageDocument {
         let source = #"""
         \documentclass{proof}\usepackage{hyperref}\pagestyle{empty}
         \makeatletter\#(preamble)\makeatother
@@ -38,9 +39,23 @@ final class HyperrefPackageTests: XCTestCase {
         let driver = direct ? #"""
         \def\Hy@FirstPageHook{\pdfinfo{/Author(A)/Title(One)}\global\let\Hy@FirstPageHook\@empty}
         \def\point#1{\pdfdest name{#1}xyz\relax}
-        \def\Hy@EveryPageBoxHook{\vbox to0pt{\kern\voffset\kern\topmargin\kern-1bp\relax
+        \newcount\Hy@pagecounter\newif\ifHy@plainpages\newif\ifHy@hypertexnames\Hy@hypertexnamestrue
+        \def\texorpdfstring#1#2{#1}
+        \def\Hy@EveryPageBoxHook{%
+          \ifHy@hypertexnames
+            \ifHy@plainpages
+              \def\Hy@TempPageAnchor{\point{page.\the\c@page}}\xdef\@currentHpage{page.\the\c@page}%
+            \else
+              \begingroup\let\texorpdfstring\@secondoftwo\xdef\@the@H@page{\thepage}\endgroup
+              \def\Hy@TempPageAnchor{\point{page.\@the@H@page}}\xdef\@currentHpage{page.\@the@H@page}%
+            \fi
+          \else
+            \global\advance\Hy@pagecounter1\relax
+            \def\Hy@TempPageAnchor{\point{page.\the\Hy@pagecounter}}\xdef\@currentHpage{page.\the\Hy@pagecounter}%
+          \fi
+          \vbox to0pt{\kern\voffset\kern\topmargin\kern-1bp\relax
           \hbox to0pt{\kern\hoffset\kern\ifodd\c@page\oddsidemargin\else\evensidemargin\fi\kern-1bp\relax
-          \point{page.\thepage}\hss}\vss}}
+          \Hy@TempPageAnchor\hss}\vss}}
         """# : #"""
         \def\Hy@FirstPageHook{\begingroup\def\local{inside}\special{\#(DVIHyperrefSpecial.setup)}%
           \special{\#(info)}\special{\#(DVIHyperrefSpecial.prolog)}%
@@ -53,8 +68,10 @@ final class HyperrefPackageTests: XCTestCase {
                      file: driver, "l3backend-dvips.def": #"\AddToHook{shipout/firstpage}{\special{header=l3backend-dvips.pro}}"#]
         let layout = scale.map { ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
             marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: $0) }
-        return try Baren.compileProject(entry: "main.tex", files: files, byteFiles: byteFiles,
-                                        fontProfile: .computerModern, engineProfile: profile, readerLayout: layout).document
+        let result = try Baren.compileProject(entry: "main.tex", project: ProjectInputs(files: files, byteFiles: byteFiles),
+            maxPasses: 5, fontProfile: .computerModern, engineProfile: profile, readerLayout: layout)
+        work(result.work)
+        return result.output.document
     }
 
     func testPackagePreservesDanglingNamedAnnotationsWithAnExplicitWarning() throws {
@@ -115,6 +132,219 @@ final class HyperrefPackageTests: XCTestCase {
         XCTAssertTrue(disabled.pages.allSatisfy { $0.anchors.isEmpty })
         XCTAssertNil(disabled.pdfXYZDestinations)
         XCTAssertEqual(disabled.pdfInfo?["Title"], "One")
+    }
+
+    private func duplicates(_ doc: PageDocument) -> [String] {
+        doc.messages.filter { $0.contains("duplicate") }
+    }
+
+    private func points(_ doc: PageDocument) -> [[Int64]] {
+        doc.pages.flatMap { $0.anchors.map { [$0.xSP, $0.ySP] } }
+    }
+
+    func testRepeatedPageDestinationKeepsTheFirstPageLikePDFTeX() throws {
+        func body(_ change: String) -> String {
+            #"""
+            \pdfoutline goto name{page.1}{Top}\noindent A\newpage\#(change)
+            \noindent B\pdfstartlink goto name{page.1}X\pdfendlink\newpage\noindent C
+            """#
+        }
+        for scale in [nil, 80] as [Int?] {
+            let control = try compile(scale: scale, profile: .pdfTeX, direct: true, body: body(""))
+            let doc = try compile(scale: scale, profile: .pdfTeX, direct: true, body: body(#"\setcounter{page}{1}"#))
+            XCTAssertEqual(control.pages.map { $0.anchors.map(\.id) }, [["page.1"], ["page.2"], ["page.3"]])
+            XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["page.1"], [], ["page.2"]])
+            XCTAssertEqual(points(doc).first, points(control).first)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text) }, control.pages.map { $0.runs.map(\.text) })
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) }, control.pages.map { $0.runs.map(\.ySP) })
+            XCTAssertEqual(duplicates(control), [])
+            XCTAssertEqual(duplicates(doc), ["pdfTeX warning (ext4): destination with the same identifier "
+                + "(name{page.1}) has been already used, duplicate ignored"])
+            XCTAssertEqual(doc.pages[1].pdfLinks?.map(\.target), ["page.1"])
+            XCTAssertEqual(doc.pages[1].pdfLinks?.map(\.unresolved), [nil])
+            XCTAssertEqual(doc.pdfOutlines?.map(\.unresolved), [nil])
+            XCTAssertEqual(doc.pdfOutlines?.map(\.target), ["page.1"])
+            let copy = try JSONDecoder().decode(PageDocument.self, from: Baren.json(doc))
+            XCTAssertEqual(points(copy), points(doc))
+            XCTAssertEqual(copy.pages.map { $0.anchors.map(\.id) }, doc.pages.map { $0.anchors.map(\.id) })
+            XCTAssertEqual(copy.messages, doc.messages)
+            XCTAssertEqual(copy.pages[1].pdfLinks, doc.pages[1].pdfLinks)
+            XCTAssertNoThrow(try Baren.html(copy))
+        }
+    }
+
+    func testLabelsAndTheOpenActionCountPhysicalPagesAfterARepeatedName() throws {
+        let catalog = #"\pdfcatalog{/PageLabels<</Nums[0<</S/D>>1<</S/D>>]>>} openaction goto page 2 {/Fit}"#
+        let doc = try compile(catalog, profile: .pdfTeX, direct: true,
+                              body: #"\noindent A\newpage\setcounter{page}{1}\noindent B"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["page.1"], []])
+        XCTAssertEqual(doc.pdfPageLabels?.map(\.index), [0, 1])
+        XCTAssertEqual(doc.pdfPageLabels?.map(\.start), [1, 1])
+        XCTAssertEqual(doc.documentView?.destination?.page, 2)
+    }
+
+    func testPageDestinationNeverHidesADuplicateOfTheManuscript() throws {
+        let restart = #"\newpage\setcounter{page}{1}\noindent "#
+        for body in [#"\noindent A\pdfdest name{page.1}xyz\relax B"#,
+                     #"\noindent A\newpage\noindent B\pdfdest name{page.1}xyz\relax C"#,
+                     #"\noindent A"# + restart + #"B\pdfdest name{page.1}xyz\relax C"#,
+                     #"\noindent A\point{a}B"# + restart + #"C\point{a}D"#,
+                     #"\setbox0=\hbox{X\point{a}Y}\noindent A\unhcopy0"# + restart + #"B\unhbox0"#] {
+            XCTAssertThrowsError(try compile(profile: .pdfTeX, direct: true, body: body), body) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate"), "\($0)")
+            }
+        }
+    }
+
+    func testOnlyTheNameThatHyperrefBuiltForThePageCanRepeat() throws {
+        let next = #"\noindent A\newpage\noindent B"#, restart = #"\noindent A\newpage\setcounter{page}{1}\noindent B"#
+        let roman = #"\def\thepage{\romannumeral\c@page}"#, fixed = #"\def\point#1{\pdfdest name{page.1}xyz\relax}"#
+        let hook = #"\let\original\Hy@EveryPageBoxHook\def\Hy@EveryPageBoxHook"#
+        // The page hook of the manuscript, not hyperref, repeats these names.
+        for (change, body) in [(#"\def\point#1{\pdfdest name{fixed}xyz\relax}"#, next), (fixed, next),
+                               (fixed + #"\setcounter{page}{2}"#, restart), (roman + fixed, restart),
+                               (#"\def\point#1{\pdfdest name{page.\the\c@page}xyz\relax}"# + roman, restart),
+                               // Nothing shows which name hyperref built for this page.
+                               (#"\gdef\@currentHpage{page.1}\def\Hy@EveryPageBoxHook{\vbox to0pt{\kern0pt\kern0pt\kern0pt"#
+                                + #"\hbox to0pt{\kern0pt\kern0pt\point{page.\thepage}\hss}\vss}}"#, restart),
+                               (hook + #"{\original\xdef\@currentHpage{\relax page.1}}"#, restart),
+                               (hook + #"{\original\xdef\@currentHpage##1{page.1}}"#, restart)] {
+            XCTAssertThrowsError(try compile(change, profile: .pdfTeX, direct: true, body: body), change) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate"), "\(change) \($0)")
+            }
+        }
+        for (change, names) in [(roman, [["page.i"], []]), (#"\def\thepage{A-\number\c@page}"#, [["page.A-1"], []]),
+                                (roman + #"\Hy@plainpagestrue"#, [["page.1"], []]),
+                                (#"\def\thepage{\texorpdfstring{[x]}{\romannumeral\c@page}}"#, [["page.i"], []]),
+                                (#"\Hy@hypertexnamesfalse"#, [["page.1"], ["page.2"]]),
+                                (hook + #"{\original\xdef\other##1{x}\xdef\other{y}}"#, [["page.1"], []])] {
+            let doc = try compile(change, profile: .pdfTeX, direct: true, body: restart)
+            XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, names, change)
+            XCTAssertEqual(duplicates(doc).count, names[1].isEmpty ? 1 : 0, change)
+        }
+        // "page." and the page number together have at most 256 bytes.
+        func long(_ count: Int) throws -> PageDocument {
+            try compile(#"\def\thepage{"# + String(repeating: "a", count: count - 5) + "}", profile: .pdfTeX, direct: true, body: next)
+        }
+        let doc = try long(256)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id.utf8.count) }, [[256], []])
+        XCTAssertEqual(duplicates(doc).count, 1)
+        XCTAssertThrowsError(try long(257))
+    }
+
+    func testThePageNameIsNotExpandedAgainAfterTheHook() throws {
+        let hook = #"\def\thepage{\folio}\let\original\Hy@EveryPageBoxHook"#
+            + #"\def\Hy@EveryPageBoxHook{\def\folio{\romannumeral\c@page}\original}"#
+        let doc = try compile(hook, profile: .pdfTeX, direct: true, body: #"\noindent A\newpage\noindent B"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["page.i"], ["page.ii"]])
+    }
+
+    func testReadingThePageNameLeavesNoTraceInTheShipout() throws {
+        // The hook hides this definition. Nothing after the hook may run it.
+        let change = #"""
+        \def\thepage{\folio}\def\folio{\ifnum\pdfmatch{b}{b}=1 i\fi\csname probe\endcsname}
+        \let\original\Hy@EveryPageBoxHook\def\Hy@EveryPageBoxHook{\def\folio{\romannumeral\c@page}\original}
+        """#
+        let state = #"\pdflastmatch0/\ifcsname probe\endcsname defined\else free\fi}"#
+        let doc = try compile(change, profile: .pdfTeX, direct: true, body: #"""
+            \setbox0=\hbox{\ifnum\pdfmatch{a}{a}=1 \fi}\noindent A\write16{SHIP=\#(state)\newpage
+            \typeout{PAGE=\#(state)\noindent B
+            """#)
+        for place in ["SHIP", "PAGE"] {
+            XCTAssertTrue(doc.messages.contains { $0.contains(place + "=0->a/free") }, "\(doc.messages)")
+        }
+    }
+
+    // A global definition in the page hook is observed, a local one is not.
+    // Both read the same input, so every limit has to stay where it is.
+    func testObservingThePageNameCostsNoWorkAndNoInputFrame() throws {
+        let hook = #"\let\original\Hy@EveryPageBoxHook\def\Hy@EveryPageBoxHook"#
+        func cost(_ command: String) throws -> CompilationWork {
+            var result = CompilationWork()
+            _ = try compile(hook + #"{\\#(command)\other{ok}\\#(command)\@currentHpage{ok}\original}"#,
+                            profile: .pdfTeX, direct: true, body: #"\noindent A"#) { result = $0 }
+            return result
+        }
+        XCTAssertEqual(try cost("xdef"), try cost("edef"))
+        XCTAssertGreaterThan(try cost("edef").pushedTokens, 0)
+
+        // Each macro resumes at \relax, so it keeps its input frame.
+        let chain = (1...512).map {
+            #"\expandafter\def\csname d\#($0)\expandafter\endcsname\expandafter{\csname d\#($0 - 1)\endcsname\relax}"#
+        }.joined(separator: "\n")
+        func failure(_ command: String, depth: Int) -> String? {
+            let change = #"\expandafter\def\csname d0\endcsname{\\#(command)\other{ok}}"# + chain + hook
+                + #"{\csname d\#(depth)\endcsname\original}"#
+            do { _ = try compile(change, profile: .pdfTeX, direct: true, body: #"\noindent A"#) }
+            catch { return String(describing: error) }
+            return nil
+        }
+        var works = 256, fails = 512
+        while fails - works > 1 {
+            let depth = (works + fails) / 2
+            if failure("edef", depth: depth) == nil { works = depth } else { fails = depth }
+        }
+        XCTAssertNil(failure("xdef", depth: works), "\(works)")
+        let limit = try XCTUnwrap(failure("edef", depth: fails))
+        XCTAssertTrue(limit.contains("TeX expansion limit exceeded"), limit)
+        XCTAssertEqual(failure("xdef", depth: fails), limit)
+    }
+
+    func testRepeatedPageDestinationWarningsAreCountedAfterTheFirstFive() throws {
+        let page = #"\setcounter{page}{1}\noindent A\newpage"#
+        for (count, more) in [(5, 0), (6, 0), (7, 1), (30, 24)] {
+            let doc = try compile(profile: .pdfTeX, direct: true, body: String(repeating: page + "\n", count: count))
+            XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) },
+                           [["page.1"]] + Array(repeating: [], count: count - 1))
+            let warnings = duplicates(doc)
+            XCTAssertEqual(warnings.count, min(count - 1, 5) + (more > 0 ? 1 : 0))
+            XCTAssertEqual(warnings.last?.hasPrefix("pdfTeX warning: \(more) more"), more > 0)
+        }
+    }
+
+    func testOnlyTheReturnedPassReportsARepeatedPageDestination() throws {
+        let save = #"\makeatletter\immediate\write\@auxout{\string\gdef\string\saved{1}}\makeatother"#
+        for (value, expected) in [(0, 0), (1, 1)] {
+            let doc = try compile(#"\ifx\saved\@undefined\def\saved{0}\fi"#, profile: .pdfTeX, direct: true,
+                body: save + #"\noindent A\newpage\ifnum\saved=\#(value)\relax\setcounter{page}{1}\fi\noindent B"#)
+            XCTAssertEqual(duplicates(doc).count, expected)
+            XCTAssertEqual(doc.pages.map { $0.anchors.count }, [1, 1 - expected])
+        }
+    }
+
+    func testPageRecordsHaveToMatchTheShippedPages() throws {
+        let doc = try compile(#"\let\Hy@EveryPageBoxHook\@empty"#, profile: .pdfTeX, direct: true,
+                              body: #"\noindent A\newpage\noindent A"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.count }, [0, 0])
+        func resolve(_ doc: PageDocument, _ records: [(String, Int?)]) throws -> PageDocument {
+            let job = EngineJob(project: .memory(["main.tex": .text("")]), engineProfile: .pdfTeX)
+            job.pdfResources.hyperrefPageAnchors = records.map {
+                HyperrefPageAnchor(target: PageAnchor(id: $0.0, xSP: 1, ySP: 2), page: $0.1, namesPage: true)
+            }
+            return try job.resolveOutputMedia(doc)
+        }
+        // Two shipouts of the same material are two pages.
+        var same = try resolve(doc, [("page.1", 0), ("page.1", 1)])
+        XCTAssertEqual(same.pages.map(\.anchors.count), [1, 0])
+        XCTAssertEqual(duplicates(same).count, 1)
+        XCTAssertNoThrow(try Baren.finishNavigation(&same))
+        // One shipout that is applied twice is not. The body has no
+        // destination that could stop it later.
+        var twice = doc, empty = doc
+        twice.pages[1] = twice.pages[0]
+        empty.pages = []
+        for (doc, records) in [(twice, [("page.1", 0), ("page.1", 0)]), (doc, [("page.1", 0)]), (doc, [("page.1", 0), ("page.2", nil)]),
+                               (doc, [("page.1", 0), ("page.1", 1), ("page.1", 2)]), (empty, [("page.1", 0)])] {
+            XCTAssertThrowsError(try resolve(doc, records)) {
+                XCTAssertTrue(String(describing: $0).contains("Missing hpdftex declarations"), "\($0)")
+            }
+        }
+        // PDF names are bytes. Swift compares these two spellings as equal, so
+        // the second is not a repeat and the final check stops on it.
+        var spelled = try resolve(doc, [("\u{e9}", 0), ("e\u{301}", 1)])
+        XCTAssertEqual(spelled.pages.map(\.anchors.count), [1, 1])
+        XCTAssertEqual(duplicates(spelled), [])
+        XCTAssertThrowsError(try Baren.finishNavigation(&spelled))
     }
 
     func testBoxPrefixUsesLongDefinitionsLocallyAndRetainsPageAnchors() throws {

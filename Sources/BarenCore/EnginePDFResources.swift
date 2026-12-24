@@ -62,7 +62,7 @@ struct PDFPageResources {
     }
     // One entry for every physical hpdftex wrapper. A disabled page anchor
     // is a real wrapper with no destination, not a missing shipout.
-    var hyperrefPageAnchors: [PageAnchor?] = []
+    var hyperrefPageAnchors: [HyperrefPageAnchor] = []
     func objectStreamCount(including images: PDFImageWrites, hasOpenAction: Bool) -> Int {
         guard let header, header.compressObjects else { return 0 }
         // Imported PDF objects and the PNG transparency group require

@@ -5,6 +5,16 @@ struct HDvipsPagePatch {
     let anchor: [PageRule]
 }
 
+struct HyperrefPageAnchor {
+    let target: PageAnchor?
+    /// Zero-based index of the shipout that ran the wrapper. The layout
+    /// counts it, so one shipout that is applied twice repeats the index.
+    let page: Int?
+    /// The target has the name that hyperref built for this page. A page hook
+    /// that writes any other name made a destination of the manuscript.
+    let namesPage: Bool
+}
+
 extension EngineJob {
     var usesHDvipsPackage: Bool {
         (engineProfile == .dvi || engineProfile == .standard)
@@ -49,7 +59,7 @@ extension EngineJob {
         try scanArgument([body[0]]) { try drainStandardOutputActions(allowParagraphReset: true) }
         var patch: DVIHyperrefSpecial?
         var anchor: [PageRule] = []
-        var destination: PageAnchor?
+        var destination: PageAnchor?, builtName: String?
         try scanArgument([body[1]]) {
             try scanStandardOutputActions { token in
                 switch primitiveName(token) {
@@ -77,6 +87,15 @@ extension EngineJob {
                         destination = target.offset(byX: PageCoordinateOrigin.physicalOneInchSP + x,
                                                     y: PageCoordinateOrigin.physicalOneInchSP + y)
                     } else { anchor = try hdvipsPageAnchorRules(page, at: token.point) }
+                case "xdef" where direct:
+                    // hyperref stores the finished name of the page in this
+                    // macro, in every branch, before it makes the anchor. The
+                    // value counts only after an assignment in this hook: one
+                    // of an earlier page can be equal. Look at the target
+                    // without reading it, so the definition costs the same.
+                    let name = TeXSymbol.control("@currentHpage"), target = definitionHead
+                    try execute(token)
+                    if builtName != nil || target == name { builtName = storedCharacters(of: name) }
                 case "advance", "begingroup", "def", "edef", "escapechar", "fontencoding",
                      "futurelet", "global", "let", "long", "relax", "xdef":
                     try execute(token)
@@ -100,8 +119,24 @@ extension EngineJob {
         if let patch {
             dviOutput.hdvipsPagePatches.append(HDvipsPagePatch(declaration: patch, anchor: anchor))
         } else {
-            pdfResources.hyperrefPageAnchors.append(destination)
+            pdfResources.hyperrefPageAnchors.append(HyperrefPageAnchor(target: destination,
+                page: standardOutputPageContext?.transition.physicalPageIndex,
+                namesPage: destination.map { $0.id.utf8.elementsEqual((builtName ?? "").utf8) } ?? false))
         }
+    }
+
+    // Read a stored name without running any macro of the manuscript.
+    private func storedCharacters(of name: TeXSymbol) -> String? {
+        guard case .macro(let macro)? = getMeaning(TeXToken(symbol: name, point: point)),
+              macro.prefix.isEmpty, macro.delimiters.isEmpty,
+              // PDFLinkAnnotation.validName accepts no destination above 256 bytes.
+              macro.body.count <= 256 else { return nil }
+        var text = ""
+        for token in macro.body {
+            guard case .character(let character, _) = token.symbol else { return nil }
+            text.unicodeScalars.append(character)
+        }
+        return text
     }
 
     // The live zero-sized vbox determines the offsets and odd/even margins.

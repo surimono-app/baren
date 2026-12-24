@@ -37,16 +37,23 @@ extension EngineJob {
             && (dviOutput.hdvipsFirstPage != nil || document.pages.contains { $0.rules.contains { $0.dviHyperref != nil } })
         let paper = usesPDFTeXFormatPaper || namedA4 ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
         var remainingHatchSegments = 100_000
+        let wrappers = pdfResources.hyperrefPageAnchors
+        if usesHPDFTeXPackage || !wrappers.isEmpty {
+            guard wrappers.map(\.page) == document.pages.indices.map(Optional.some) else {
+                throw fail("Missing hpdftex declarations at physical shipout")
+            }
+        }
+        var pageDestinations: Set<[UInt8]> = [], repeated: [String] = []
         let pages = try document.pages.enumerated().map { index, original in
             var page = original
             try attachHDvipsPrefix(to: &page, at: index, count: document.pages.count)
-            if usesHPDFTeXPackage || !pdfResources.hyperrefPageAnchors.isEmpty {
-                guard pdfResources.hyperrefPageAnchors.count == document.pages.count else {
-                    throw fail("Missing hpdftex declarations at physical shipout")
-                }
-                if let target = pdfResources.hyperrefPageAnchors[index] {
-                    page.anchors.insert(target, at: 0)
-                }
+            // hyperref names a destination after the printed number of each
+            // page. pdfTeX keeps the first page of a repeated name. Only these
+            // names can repeat. The final check stops on any other duplicate.
+            if !wrappers.isEmpty, let target = wrappers[index].target {
+                if wrappers[index].namesPage, !pageDestinations.insert(Array(target.id.utf8)).inserted {
+                    repeated.append(target.id)
+                } else { page.anchors.insert(target, at: 0) }
             }
             let width = readerPageFrame != nil ? page.widthSP : (dviPaper?.width ?? page.mediaWidthSP ?? paper.width ?? page.widthSP)
             let height = readerPageFrame != nil ? page.heightSP : (dviPaper?.height ?? page.mediaHeightSP ?? paper.height ?? page.heightSP)
@@ -86,8 +93,14 @@ extension EngineJob {
                 throw fail("Conflicting or misplaced dvips XMP metadata")
             }
         }
+        var warnings = repeated.prefix(5).map {
+            "pdfTeX warning (ext4): destination with the same identifier (name{\($0)}) has been already used, duplicate ignored"
+        }
+        if repeated.count > 5 {
+            warnings.append("pdfTeX warning: \(repeated.count - 5) more duplicate page destination(s) ignored")
+        }
         return PageDocument(version: document.version, units: document.units, producer: document.producer,
-                            pages: pages, inputs: document.inputs, messages: document.messages,
+                            pages: pages, inputs: document.inputs, messages: document.messages + warnings,
                             dviHeaderFiles: document.dviHeaderFiles,
                             dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
