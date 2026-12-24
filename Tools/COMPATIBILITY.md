@@ -11,10 +11,11 @@ when reporting results from an unreleased build.
 | Swift package and native CLI | Release version or pinned commit | Build both libraries with the application and rerun its fixtures. |
 | WASI command | Request `protocolVersion`, currently 1 | Prefer an explicit numeric 1. Keep old requests that omit the field. |
 | Saved pages and HTML data | `version` and `units`, currently 1 and `sp` | Validate both before interpreting a coordinate. |
+| Package catalogs and saved locks | `formatVersion`. A catalog uses 2 if any release has nonempty `projectMembers`, otherwise 1. A `TeXPackageLock` uses 1. | Reject other versions. Keep the original until the new version accepts it. |
 | Studio | Distribution containing the host, renderer, assets and Wasm | Upgrade the complete set together. |
 | Project and auxiliary files | Producer, input revision, settings and dependencies | Keep the original project. Regenerate outputs if their meaning is uncertain. |
 
-The three version numbers are independent. A release that changes the package
+These version numbers are independent. A release that changes the package
 version can continue to write page format 1 and accept request protocol 1.
 
 ## What 1.x is intended to keep
@@ -145,9 +146,10 @@ Keep the previous checkout or `Package.resolved` until you accept the new one.
 
 Discard in-memory caches in both directions. An older build ignores a page or
 project field it does not know, together with its value. For a field it knows,
-it rejects an unknown engine or profile name. Other values, such as
-`maxPasses`, are checked when compilation starts. Recompile from the sources
-instead of converting newer output.
+it rejects an unknown engine or profile name. An unknown `fontFace` name
+prevents it from opening the whole page file. Other values, such as
+`maxPasses` (1 through 8), are checked when compilation starts. Recompile
+from the sources instead of converting newer output.
 
 ## When is a result ready?
 
@@ -183,7 +185,9 @@ access, and rebuild it after a permission change.
 Cancellation and deadlines are cooperative. `Baren.withTimeLimit` takes a
 positive millisecond count or nil. A nested limit cannot extend an enclosing
 deadline. Continue to enforce the application's own memory, time and file
-access policies. A timeout is a failed operation.
+access policies. A timeout is a failed operation. Its error is neither a
+`BarenError` nor an `EngineDiagnostic`, so include a general `catch`.
+Task cancellation throws Swift's `CancellationError`.
 
 ## Commands and browser integration
 
@@ -203,6 +207,8 @@ times and progress messages are intended for people.
 
 For Wasm, check the response's `ok` and the payload for the chosen operation.
 See [WASI request compatibility](../Web/README.md#wasi-request-compatibility).
+The command ignores request fields it does not know. A misspelled optional
+setting can therefore silently fall back to its default.
 Older modules could treat an unknown operation as ordinary typesetting.
 An updated host should check its request before invoking a module and reject
 a reply of the wrong kind. Call the corresponding helper for DVI and
@@ -217,6 +223,13 @@ Baren follows [Semantic Versioning 2.0.0](https://semver.org/) from 1.0.0.
 | Compatible correction to supported behavior | Patch. Document visible changes to layout or diagnostics. |
 | Compatible feature or deprecation | Minor. Keep the old call and give a migration example. |
 | Removal, incompatible defaults, changed parameter types, a new case that breaks existing exhaustive switches, or dropping a supported format | Major. Document a migration and how to retain the last compatible tool. |
+
+No public Swift declaration, command or option is deprecated at present.
+
+The package manifest declares macOS 15 and Swift tools 5.9. The tools version
+declares the minimum required Swift compiler and selects the manifest format.
+It does not establish the oldest tested compiler. The README names the
+[verified toolchain](../README.md#build-and-try-it).
 
 Before release, compare both Swift symbol graphs and build external clients
 against the old and new packages. Check function references as well as calls.
