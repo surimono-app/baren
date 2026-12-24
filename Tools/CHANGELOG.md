@@ -190,10 +190,10 @@ The new page fields are optional and use the same names in page JSON. The format
 #### Commands, Wasm and Studio
 
 - `baren check --diagnostic-json` writes a failure to standard error as JSON (#738). `baren lookup-package` and `baren list-packages` print package information (#739, #746).
-- The Wasm command accepts `lookupPackage` and `listPackages`, and returns `missingInput` when a request sets `includeMissingInput` (#738, #739, #746).
+- The Wasm command accepts `lookupPackage` and `listPackages`, and can include `missingInput` in an error response when a request sets `includeMissingInput` (#738, #739, #746).
 - The Wasm command rejects an unknown `operation` and any `protocolVersion` other than 1. It typeset an unknown operation as an ordinary document before. The JavaScript helpers also reject a page document that is not version 1 in `sp` (#701).
 - A Wasm request can be up to 24 MiB, increased from 12 MiB. PNG files have their own 8 MiB budget, separate from the 8 MiB for other inputs. The separate budget also applies to Swift callers and to `baren project` (#627).
-- Studio prints and saves output only for a current build without unresolved references or links. Other pages remain visible as a preview (#706).
+- Studio prints and saves output only for a current build without unresolved references or links. Other pages remain visible as a preview (#706, #790).
 - `BarenCompilationCache` checks the spelling of virtual output names before it reuses a result. A new input whose name differs only in Unicode normalization now reports the conflict (#710).
 
 #### What this list leaves out
