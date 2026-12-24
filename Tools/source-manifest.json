@@ -5878,8 +5878,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 60977,
-      "sha256": "6b305290fce193d7b028e7de6c25ec81cffafd96fab3fecb944ba8c004582e46",
+      "bytes": 63199,
+      "sha256": "98495e204a15895d260c390b9e051531eadb0ce803c629547f0f6791bb20f947",
       "mode": "100644"
     },
     {
@@ -39892,8 +39892,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 48953,
-      "sha256": "87e32419ba5aa727c22d5706049d507146780099bf4639f8e405571cd23add7c",
+      "bytes": 49300,
+      "sha256": "f5a3a340a0ea2609e2ca79b45ed6fc0c10bb63359e70cd3e7261c3522164407a",
       "mode": "100644"
     },
     {
@@ -40198,8 +40198,8 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 15582,
-      "sha256": "2ae7322212d22760d82518a6cec4a50820b4e6a0992b5c40eb7de79327b3f255",
+      "bytes": 15648,
+      "sha256": "4f24bfd0ca57b7ace39d9d6d278c92a96d926a8474256327e7e29a5ff5ea69ec",
       "mode": "100755"
     },
     {
@@ -40456,8 +40456,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 90563,
-      "sha256": "4bbb5eb78565c5dfb994ca19c8b8aaca8c03ea94ec2c56722f3118bae134b454",
+      "bytes": 99087,
+      "sha256": "0fa9473173536883126e7a87c4714d59524cb65da60138b18aaa1f27d3975cd6",
       "mode": "100644"
     },
     {

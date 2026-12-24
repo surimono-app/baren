@@ -123,6 +123,10 @@ Core font metrics and Japanese mapping data use generated, lazily decoded Base64
 
 Class-based Computer Modern documents in the pdfTeX profiles use the kernel alignment templates for `tabular` and `tabular*`. Paragraph columns, nested tables, multicolumn spans, partial rules and stretchable column gaps share the primitive alignment and box code. See the [original-engine comparisons and boundaries](../Tests/Fixtures/text-tabular-template/README.md).
 
+### Changes after #791
+
+- `render.js` puts consecutive paths that use the same clip into one `<g clip-path>`, but only when each path clearly overlaps the clip. The drawing stays the same. CSS or scripts that expect one group for every path can be affected. A document with many clipped paths prints faster in WebKit and uses less memory (#793).
+
 ### Changes from #507 to #791
 
 These entries cover 19 to 24 December 2026. Numbers refer to pull requests. The list was compiled afterwards from the pull requests and checked against the source. The outputs were not compared again, so [some differences may be missing](#what-this-list-leaves-out).

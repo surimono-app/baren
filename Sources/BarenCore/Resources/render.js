@@ -625,6 +625,40 @@
         const defs = make("defs"); defs.append(cp); svg.append(defs);
         return id;
       }
+      // Successive paths under the same clips share one group. WebKit resolves
+      // a clip once per group. These groups have no other attribute, and the
+      // paint of a path, including its opacity, stays on the path.
+      const clipGroups = new WeakMap();
+      // WebKit does not paint a group when its bounds miss the bounds of the
+      // clip. In a shared group it would paint such a path, and antialiasing
+      // could leave ink on the edge. Share only when the bounds overlap, so
+      // that WebKit would have painted a group of its own. This does not tell
+      // whether the shapes meet. Bounds use the end points of drawn segments,
+      // which never exceed the real extent. The margin covers rounding.
+      function meetsClipBounds(path) {
+        const margin = 4096;
+        const extent = segments => {
+          let from, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          for (const {kind, pointsSP} of segments) {
+            if (!pointsSP?.length) continue;
+            const to = pointsSP.slice(-2);
+            if (kind !== "move" && from) for (const [x, y] of [from, to]) {
+              x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+            }
+            from = to;
+          }
+          return [x0, y0, x1, y1];
+        };
+        let left = -Infinity, top = -Infinity, right = Infinity, bottom = Infinity;
+        for (const {segments} of path.clips) {
+          const [x0, y0, x1, y1] = extent(segments);
+          left = Math.max(left, x0); top = Math.max(top, y0); right = Math.min(right, x1); bottom = Math.min(bottom, y1);
+        }
+        const [x0, y0, x1, y1] = extent(path.segments);
+        return left + margin < right && top + margin < bottom &&
+          x0 + margin < right && x1 - margin > left &&
+          y0 + margin < bottom && y1 - margin > top;
+      }
       function addPath(path) {
         const attrs = {d:pathData(path.segments)};
         if (path.style === "stroke") {
@@ -647,9 +681,14 @@
           attrs[path.style === "stroke" ? "stroke-opacity" : "fill-opacity"] = path.opacity;
         }
         let target = svg;
+        const shares = path.clips.length > 0 && meetsClipBounds(path);
         for (const clip of path.clips) {
           const id = vectorClip(clip);
+          // Only the last element can take the path without changing the paint order.
+          const last = target.lastChild;
+          if (shares && last && clipGroups.get(last) === id) { target = last; continue; }
           const group = make("g",{"clip-path":"url(#"+id+")"});
+          if (shares) clipGroups.set(group, id);
           target.append(group); target = group;
         }
         if (path.knockoutFill !== undefined) {
