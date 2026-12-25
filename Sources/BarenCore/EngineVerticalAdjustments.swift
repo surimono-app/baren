@@ -79,7 +79,7 @@ extension EngineJob {
         }
     }
 
-    // Empty and penalty-only lists have a compact public event. Once
+    // Empty and penalty-only lists have a compact event. Once
     // any other material appears, preserve the entire list in order.
     private func outerAdjustmentEvent(_ id: Int, _ nodes: [PackedVerticalNode],
                                       at point: SourcePoint) throws -> EngineEvent {

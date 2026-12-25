@@ -221,7 +221,7 @@ package struct EngineResult: Sendable {
     /// Supported PDF information keys without the leading slash and their decoded values.
     package var pdfInfo: [String: String]? = nil
     package var pdfMetadataXML: String? = nil
-    // The public event replay uses the expansions captured at each original shipout.
+    // The event replay uses the expansions captured at each original shipout.
     var firstLaTeXCaseConversionForT1: EngineDiagnostic?
     var pageOutput = PageOutputRecords()
     var dviHeaderFiles: [String] = []

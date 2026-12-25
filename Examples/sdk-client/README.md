@@ -30,7 +30,7 @@ let package = Package(
     platforms: [.macOS("15.0")],
     dependencies: [
         .package(url: "https://github.com/surimono-app/baren.git",
-                 revision: "5168bc376c3e897351a5de146f11eea1d90c35be")
+                 revision: "e0ed526df902911fe48b9d3adb9abb4d6d05e7a1")
     ],
     targets: [
         .executableTarget(name: "FirstPages", dependencies: [
@@ -87,6 +87,7 @@ belongs to the latest edit before exporting. See the
 The package also provides `BarenParagraph` for applications that only
 need paragraph layout. For that use case, depend on
 `.product(name: "BarenParagraph", package: "baren")` and import
-`BarenParagraph` in the client. Its declarations are
+`BarenParagraph` in the client. Except for
+`BarenTimeLimitError`, its declarations are
 [experimental](../../Tools/COMPATIBILITY.md#experimental-declarations) and can
 change in a minor release.

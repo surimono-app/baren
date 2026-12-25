@@ -1,6 +1,6 @@
 import BarenParagraph
 
-// Keep the existing BarenCore API source-compatible for package clients.
+// Short names for the BarenParagraph types that this module uses.
 typealias DiscretionaryStartWidths = BarenParagraph.DiscretionaryStartWidths
 package typealias TeXFontMetrics = BarenParagraph.TeXFontMetrics
 package typealias TeXGlue = BarenParagraph.TeXGlue

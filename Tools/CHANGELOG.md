@@ -111,7 +111,7 @@ The `f` argument variants expand the front of an argument until the original TeX
 
 The original engine accepts some assignment-prefix combinations that this prototype still rejects, including a global prefix passing through `use:e` and `relax`. Verification reports distinguish original-valid unsupported inputs from inputs rejected by both engines.
 
-Explicit `pdfglyphtounicode` registrations are retained per compiler job in `EngineResult` and optional `PageDocument` metadata. The metadata survives page JSON and dynamic HTML output. `explicitPDFGlyphUnicodeMapping(for:texFont:)` resolves explicit font-specific overrides and suppressions without inferring missing entries. Registrations made during the supported final auxiliary-file replay survive that replay; a failed replay does not publish partial changes.
+Explicit `pdfglyphtounicode` registrations are retained per compiler job in optional `PageDocument` metadata. The metadata survives page JSON and dynamic HTML output. `explicitPDFGlyphUnicodeMapping(for:texFont:)` resolves explicit font-specific overrides and suppressions without inferring missing entries. Registrations made during the supported final auxiliary-file replay survive that replay; a failed replay does not publish partial changes.
 
 The Linux WebKitGTK bridge applies supported registrations to PDF ToUnicode maps using verified original glyph names in the Computer Modern/AMS display catalog. It preserves painted page streams, glyph programs, advances, and coordinates. Font-specific mappings take precedence, multiple-character and supplementary Unicode destinations are supported, and each used registered glyph must be found across all matching PDF font subsets. Suppression removes the selected ToUnicode entry; a PDF reader may still infer text from another font table.
 
@@ -125,9 +125,9 @@ Class-based Computer Modern documents in the pdfTeX profiles use the kernel alig
 
 ### Changes after #791
 
-- **Swift API, incompatible.** The public API is reduced to what 1.x can keep. `TeXEngine.evaluate` and the types used only by it, `DisplayMath`, `MathBox`, `Baren.compileMeasured`, `JapaneseFontMetrics` and the font metric and glue names of `BarenCore` are no longer public. `BarenFontFace` is a struct with a string instead of an enum. Fourteen enums are marked `@nonexhaustive`, so a `switch` outside the package needs `@unknown default`. Some declarations are now [experimental](COMPATIBILITY.md#experimental-declarations). See [how to move to 1.0](COMPATIBILITY.md#moving-to-10).
-- A page file with an unknown `fontFace` name can be opened. The name is kept in JSON, and `Baren.html` and `classicDVI()` reject the document. Before, the whole file failed to open. An unknown field in a page label row is ignored in the same way as other unknown fields.
-- `BarenTimeLimitError` reports an expired time limit. The wording is unchanged.
+- **Swift API, incompatible.** The public API is reduced to what 1.x can keep. `TeXEngine.evaluate` and the types used only by it, `DisplayMath`, `MathBox`, `Baren.compileMeasured`, `JapaneseFontMetrics`, the types of single font families such as `PSNFSSTimesFace`, and the font metric and glue names of `BarenCore` are no longer public. `BarenFontFace` is a struct with a string instead of an enum, and its `init(rawValue:)` accepts any name. Fourteen enums are marked `@nonexhaustive`, so a `switch` outside the package needs `@unknown default`. Some declarations are now [experimental](COMPATIBILITY.md#experimental-declarations). See [how to move to 1.0](COMPATIBILITY.md#moving-to-10).
+- A page file with an unknown `fontFace` name can be opened. The name is kept in JSON, and `Baren.html` and `classicDVI()` reject the document. Before, the whole file failed to open. A saved page that uses a bundled Latin Modern math font such as `lmmi10` for text can also be opened again. An unknown field in a page label row is ignored in the same way as other unknown fields.
+- `BarenTimeLimitError` reports an expired time limit. The wording is unchanged. A time limit or a cancellation while Baren reads the `hyperref` specials of the dvips route is no longer reported as a mistake in the document.
 - `render.js` puts consecutive paths that use the same clip into one `<g clip-path>`, but only when each path clearly overlaps the clip. The drawing stays the same. CSS or scripts that expect one group for every path can be affected. A document with many clipped paths prints faster in WebKit and uses less memory (#793).
 - Direct PDF output accepts the page labels that `hyperref` writes when the page numbers are not simply 1, 2, 3. Before, a `book` with `\frontmatter`, a cover without a page number or a document that starts on page 4 stopped with `Unsupported or duplicate PDF catalog entry`. The dvips route now also accepts a label prefix, such as `A-1`. The printed PDF keeps the labels on both routes (#794).
 - `PageDocument.pdfPageLabels` and the type `PDFPageLabel` are new. The page JSON has the field only if direct PDF output declares labels. On the dvips route the labels stay with the shipped special and gain an optional `prefixHex` (#794).
@@ -186,9 +186,9 @@ The interpreter still stops after at most 8 million steps. Many operations now u
 
 #### Swift API and page data
 
-No public declaration was removed. Most additions do not affect existing calls.
+These changes removed no public declaration. [Later changes](#changes-after-791) do. Most additions do not affect existing calls.
 
-- `OutputParameterAssignment` has four new cases: `trackStripColumns`, `detachStripColumn(lines:placeholder:)`, `settleStripColumn` and `splitStrip(columnHeight:)`. An exhaustive `switch` without a default needs to handle them (#659, #786).
+- `OutputParameterAssignment` had four new cases for strips (#659, #786). The type is no longer public.
 - `EngineDiagnostic.missingInput` and `MissingTeXInput` identify a required TeX file that was not found (#738).
 - `TeXPackageCatalog`, `TeXPackageResolver`, `TeXPackageLock` and `TeXPackageResolutionError` identify package releases, keep one release per package and record what a document used (#739 to #742, #744, #746). `projectMembers` and `projectOwners(for:)` prevent bundled files from mixing with a different local copy (#778). Unmodified project copies can be completed from the same release (#784). See [the package guide](../README.md#look-up-a-missing-tex-file).
 - `unresolved` was added to `DVIHyperrefLink` (#664), and to `PDFLinkAnnotation` and `PDFOutline` (#790). `GlyphRun` has `unresolvedLink` (#790).
