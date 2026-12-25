@@ -941,7 +941,7 @@ test('bitmap accent vectors and text use the same requested origin', async () =>
   const document = {version:1,units:'sp',pages:[{widthSP:200*pt,heightSP:100*pt,runs:[run('',3),run('x\u0303',120)]}]};
   const html = await prerenderHTML(wrap(document), {bitmapOrigin:'dvipdfmx'});
   const vectorY = Number(html.match(/<path[^>]*transform="translate\(1 ([^ )]+)/)[1]);
-  const textY = Number(html.match(/<tspan[^>]*x="1" y="([^"]+)"/)[1]);
+  const textY = Number(html.match(/<tspan[^>]*x="1 6" y="([^"]+)"/)[1]);
   assert.equal(vectorY, textY);
   assert.ok(Math.abs(textY-(20+1/8.302200317382812)) < 1e-12);
 });
@@ -1110,6 +1110,26 @@ test('T1 dotless accent bases retain logical i and j while bare dotless characte
   assert.match(html, /data-tex-slot="26"[^>]*>ȷ<\/tspan>/u);
   assert.match(html, /<tspan x="25 44" y="20" style="font-family:BarenEC\d+v2;/);
   assert.doesNotMatch(html, />ȷ̃<\/tspan>/u);
+});
+
+test('a combining mark has its own origin at the end of the advance of its base', async () => {
+  // Without an origin of its own the mark is placed by the system. CoreText in macOS 26 raises it
+  // above the base, and text extracted from the PDF then has spaces around it.
+  const raw = (slot, text, x, extra) => ({...wordRun, xSP:x*pt, text, texFont:'ecrm1000', texSlot:slot, ...extra});
+  const html = await prerenderHTML(wrap(glyphDocument([
+    raw(101,'e\u0301',1), raw(99,'c\u0327',25), raw(120,'x\u0302\u0304',50), raw(101,'e',75),
+    raw(101,'e\u0301',100, {horizontalPermille:500}), raw(28,'fi\u0302',125),
+    raw(171,'\u{1f12f}\u0301',150, {texFont:'tcrm1000'})
+  ])));
+  const origins = text => html.match(new RegExp('<tspan x="([^"]*)" [^>]*>' + text + '</tspan>', 'u'))[1];
+  assert.equal(origins('c\u0327'), '25 44');
+  assert.equal(origins('x\u0302\u0304'), '50 69 69');
+  assert.equal(origins('e'), '75');
+  assert.deepEqual([...html.matchAll(/<tspan x="([^"]*)" [^>]*>e\u0301<\/tspan>/gu)].map(m => m[1]), ['1 20', '100 138']);
+  // SVG counts characters, not UTF-16 units, so a base outside the BMP has one origin too.
+  assert.equal(origins('\u{1f12f}\u0301'), '150 169');
+  // Origins for single letters would break the ligature, so its mark stays with the glyph.
+  assert.equal(origins('fi\u0302'), '125');
 });
 
 test('T1 wordmark uses its logical screen character and the same empty glyph through a print alias', async () => {
