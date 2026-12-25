@@ -1,6 +1,6 @@
 // PGF's dvips protocol uses a small stack language. Decode only its drawing
 // vocabulary, never pass user input to a PostScript interpreter.
-public struct PGFSpecial: Sendable, Equatable {
+package struct PGFSpecial: Sendable, Equatable {
     enum Body: Sendable, Equatable {
         case setup(Int)
         indirect case hatchDeclaration(Int, HatchPattern)

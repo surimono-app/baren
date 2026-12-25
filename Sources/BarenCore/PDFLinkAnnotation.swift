@@ -145,7 +145,7 @@ final class PDFLinkContinuation: Sendable, Equatable {
 
 /// A link is a pair of nonpainting whatsits. Both positions follow the
 /// containing box, including glue, copies and any subsequent page break.
-public struct PDFLinkBoundary: Sendable, Equatable {
+package struct PDFLinkBoundary: Sendable, Equatable {
     struct Start: Sendable, Equatable {
         let target: String
         var uri: String? = nil

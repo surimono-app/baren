@@ -4,7 +4,7 @@ import FoundationEssentials
 import Foundation
 #endif
 
-public enum PageStyle: String, Sendable {
+package enum PageStyle: String, Sendable {
     case empty, plain, headings
 }
 
@@ -15,7 +15,7 @@ enum PlainFolio: Equatable {
     case unsupported(String)
 }
 
-public enum PageNumberFormat: String, Sendable {
+package enum PageNumberFormat: String, Sendable {
     case arabic, lowerRoman = "roman", upperRoman = "Roman"
     case lowerAlpha = "alph", upperAlpha = "Alph", gobble
 

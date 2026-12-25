@@ -1,7 +1,7 @@
 // LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 // Float-related definitions are also described in Notices/LaTeX-float-format.md.
-public struct FloatColumnLimits: Sendable {
+package struct FloatColumnLimits: Sendable {
     var topCount, bottomCount, totalCount: Int64
     let topLimit, bottomLimit, floatPageMinimum: Int64
     var topRatio: Int64 = 0
@@ -16,7 +16,7 @@ public struct FloatColumnLimits: Sendable {
     }
 }
 
-public enum FloatQuota: Int, Sendable {
+package enum FloatQuota: Int, Sendable {
     // Offsets from the format's c@topnumber count register.
     case top = 6, bottom = 4, total = 3
 
@@ -33,7 +33,7 @@ struct FloatQuotas {
     var top, bottom, total: Int64?
 }
 
-public struct FloatPlacement: Sendable {
+package struct FloatPlacement: Sendable {
     let type: Int64
     let spanning: Bool
     let options: String

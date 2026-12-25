@@ -2,7 +2,7 @@ import BarenParagraph
 
 /// Glue selected while packing an explicit Japanese horizontal box. UpTeX
 /// looks up these registers at the closing brace, after nested groups restore.
-public struct JapaneseSpacing: Equatable, Sendable {
+package struct JapaneseSpacing: Equatable, Sendable {
     var breakCodes: [Int: JapaneseBreakPenalty] = [:]
     var widowPenalty = 0
     var betweenJapanese: TeXGlue?
@@ -19,13 +19,13 @@ public struct JapaneseSpacing: Equatable, Sendable {
     }
 }
 
-public struct JapaneseSpacingParameters: Equatable, Sendable {
+package struct JapaneseSpacingParameters: Equatable, Sendable {
     let betweenJapanese: TeXGlue?
     let betweenScripts: TeXGlue?
     let widowPenalty: Int
 }
 
-public enum JapaneseCodeChange: Sendable {
+package enum JapaneseCodeChange: Sendable {
     case latin(Int, Int?)
     case japanese(Int, Int?)
     case penalty(Int, before: Bool, amount: Int?)

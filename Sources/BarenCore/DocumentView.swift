@@ -142,7 +142,7 @@ public struct DocumentView: Codable, Equatable, Sendable {
 }
 
 /// A bounded document metadata declaration remains material until its box ships.
-public struct DocumentViewSpecial: Equatable, Sendable {
+package struct DocumentViewSpecial: Equatable, Sendable {
     enum Operation: Equatable, Sendable {
         case documentView(DocumentView)
         case emptyCatalogPut

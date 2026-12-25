@@ -3,7 +3,7 @@
 import BarenParagraph
 
 /// Physical OT1 accent and base character selected by LaTeX's text commands.
-public struct OT1TextAccent: Sendable {
+package struct OT1TextAccent: Sendable {
     let mark: UInt8
     let base: UInt8?
     let combining: String

@@ -1,6 +1,6 @@
 // TeX stores expanded tokens. A mark with an empty payload still counts as
 // the first mark if it precedes other marks of its class in the same box.
-public struct TeXPageMark: Sendable {
+package struct TeXPageMark: Sendable {
     let number: Int
     let tokens: [TeXToken]
 }
@@ -59,7 +59,7 @@ extension TeXPageMark {
     }
 }
 
-public struct TeXMarkSnapshot: Sendable {
+package struct TeXMarkSnapshot: Sendable {
     var top: [Int: [TeXToken]] = [:]
     var first: [Int: [TeXToken]] = [:]
     var bottom: [Int: [TeXToken]] = [:]

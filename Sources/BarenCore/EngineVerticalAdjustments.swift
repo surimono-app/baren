@@ -1,6 +1,6 @@
 // Only migrate material the outer page builder can reproduce in full.
 // Keep finite and higher-order glue components and their original order.
-public enum OuterAdjustmentNode: Sendable {
+package enum OuterAdjustmentNode: Sendable {
     case penalty(Int64)
     case mark(TeXPageMark, SourcePoint)
     case glue(TeXGlue)

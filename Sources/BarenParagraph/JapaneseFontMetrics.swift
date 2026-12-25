@@ -6,25 +6,25 @@ import Foundation
 
 /// The character-type, dimension and glue/kern tables of a binary JFM.
 /// Callers supply font-encoding values (Unicode for the stock upTeX JFMs).
-public struct JapaneseFontMetrics: Sendable {
-    public enum Direction: String, Codable, Sendable { case horizontal, vertical }
-    public enum ParseError: Error, Equatable { case invalidHeader, invalidTable, invalidType, invalidProgram, invalidSize }
-    public struct Dimensions: Equatable, Sendable {
-        public let widthSP, heightSP, depthSP, italicSP: Int64
+package struct JapaneseFontMetrics: Sendable {
+    package enum Direction: String, Codable, Sendable { case horizontal, vertical }
+    package enum ParseError: Error, Equatable { case invalidHeader, invalidTable, invalidType, invalidProgram, invalidSize }
+    package struct Dimensions: Equatable, Sendable {
+        package let widthSP, heightSP, depthSP, italicSP: Int64
     }
-    public enum PairAdjustment: Equatable, Sendable {
+    package enum PairAdjustment: Equatable, Sendable {
         case kern(Int64)
         case glue(widthSP: Int64, stretchSP: Int64, shrinkSP: Int64)
-        public var widthSP: Int64 {
+        package var widthSP: Int64 {
             switch self {
             case .kern(let width), .glue(let width, _, _): return width
             }
         }
     }
-    public let direction: Direction
-    public let designSizeSP: Int64
-    public let checksum: UInt32
-    public var typeCount: Int { types.count }
+    package let direction: Direction
+    package let designSizeSP: Int64
+    package let checksum: UInt32
+    package var typeCount: Int { types.count }
     private struct TypeInfo: Sendable {
         let width, height, depth, italic: UInt32
         let program: Int?
@@ -33,7 +33,7 @@ public struct JapaneseFontMetrics: Sendable {
     private let types: [TypeInfo]
     private let instructions, kerns, glues, parameters: [UInt32]
 
-    public init(data: Data) throws {
+    package init(data: Data) throws {
         guard data.count >= 28, data.count <= 4 * 32767, data.count.isMultiple(of: 4) else { throw ParseError.invalidHeader }
         let bytes = Array(data)
         func half(_ i: Int) -> Int { Int(bytes[i * 2]) << 8 | Int(bytes[i * 2 + 1]) }
@@ -107,15 +107,15 @@ public struct JapaneseFontMetrics: Sendable {
         }
     }
 
-    public func characterType(_ code: Int) -> Int { codes[code] ?? 0 }
+    package func characterType(_ code: Int) -> Int { codes[code] ?? 0 }
 
-    public func dimensions(of code: Int, at sizeSP: Int64) throws -> Dimensions {
+    package func dimensions(of code: Int, at sizeSP: Int64) throws -> Dimensions {
         let type = types[characterType(code)]
         return try Dimensions(widthSP: scale(type.width, sizeSP), heightSP: scale(type.height, sizeSP),
                               depthSP: scale(type.depth, sizeSP), italicSP: scale(type.italic, sizeSP))
     }
 
-    public func adjustment(from left: Int, to right: Int, at sizeSP: Int64) throws -> PairAdjustment? {
+    package func adjustment(from left: Int, to right: Int, at sizeSP: Int64) throws -> PairAdjustment? {
         guard var i = types[characterType(left)].program else { return nil }
         let target = characterType(right)
         while true {
@@ -134,7 +134,7 @@ public struct JapaneseFontMetrics: Sendable {
     }
 
     /// Parameters 2 onward are dimensions. The slant (parameter 1) is unitless.
-    public func parameter(_ number: Int, at sizeSP: Int64) throws -> Int64? {
+    package func parameter(_ number: Int, at sizeSP: Int64) throws -> Int64? {
         guard number >= 2, number <= parameters.count else { return nil }
         return try scale(parameters[number - 1], sizeSP)
     }

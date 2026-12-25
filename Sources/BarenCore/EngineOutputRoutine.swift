@@ -1,6 +1,6 @@
 // LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
-public enum OutputParameterAssignment: Sendable {
+package enum OutputParameterAssignment: Sendable {
     case customRoutine(SourcePoint?)
     case verticalPageSize(Int64)
     case columnHeight(Int64)

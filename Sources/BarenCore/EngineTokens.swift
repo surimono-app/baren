@@ -20,7 +20,7 @@ public struct SourcePoint: Codable, Equatable, Sendable {
 // Box associated values so those boundaries do not each reserve space for the
 // largest math/paragraph snapshot. Keep every event and its value semantics:
 // coalescing boundaries would also change replay/deadline checkpoints.
-public indirect enum EngineEvent: Sendable {
+package indirect enum EngineEvent: Sendable {
     case japaneseParagraphSettings(JapaneseSpacing)
     case japaneseSpacingParameters(JapaneseSpacingParameters)
     case japaneseCodeChange(JapaneseCodeChange)
@@ -196,8 +196,8 @@ public indirect enum EngineEvent: Sendable {
     case spacedDisplayMath(String, SourcePoint, DisplaySkips)
 }
 
-public struct EngineResult: Sendable {
-    public var events: [EngineEvent] {
+package struct EngineResult: Sendable {
+    package var events: [EngineEvent] {
         didSet {
             // An edited stream can have the same dimensions and a different
             // text or box. Its previous painted columns are no longer valid.
@@ -208,19 +208,19 @@ public struct EngineResult: Sendable {
             }
         }
     }
-    public var inputs: [String]
-    public var messages: [String]
+    package var inputs: [String]
+    package var messages: [String]
     /// Explicit glyph registrations executed by this job, including font keys
     /// such as "tfm:cmr10/A". This does not seed a format's implicit mappings.
     /// PageDocument and its embedded HTML JSON retain this table as metadata.
     /// Drawing leaves it unchanged; the supported WebKit bridge applies it to
     /// PDF text maps when original glyph identities can be verified.
-    public var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
+    package var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
     /// Final raw pdfgentounicode value. The format default (1) is omitted.
-    public var pdfGenerateUnicode: Int64? = nil
+    package var pdfGenerateUnicode: Int64? = nil
     /// Supported PDF information keys without the leading slash and their decoded values.
-    public var pdfInfo: [String: String]? = nil
-    public var pdfMetadataXML: String? = nil
+    package var pdfInfo: [String: String]? = nil
+    package var pdfMetadataXML: String? = nil
     // The public event replay uses the expansions captured at each original shipout.
     var firstLaTeXCaseConversionForT1: EngineDiagnostic?
     var pageOutput = PageOutputRecords()

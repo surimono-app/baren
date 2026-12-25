@@ -118,7 +118,7 @@ struct RunningOutputBox {
 
 // Events retain the box at its contribution point. Looking it up later by
 // material or register would incorrectly observe subsequent dimension edits.
-public struct StoredBoxSnapshot: Sendable {
+package struct StoredBoxSnapshot: Sendable {
     let box: StoredHorizontalBox
 }
 

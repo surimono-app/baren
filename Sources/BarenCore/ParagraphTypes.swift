@@ -2,6 +2,6 @@ import BarenParagraph
 
 // Keep the existing BarenCore API source-compatible for package clients.
 typealias DiscretionaryStartWidths = BarenParagraph.DiscretionaryStartWidths
-public typealias TeXFontMetrics = BarenParagraph.TeXFontMetrics
-public typealias TeXGlue = BarenParagraph.TeXGlue
-public typealias TeXGluePart = BarenParagraph.TeXGluePart
+package typealias TeXFontMetrics = BarenParagraph.TeXFontMetrics
+package typealias TeXGlue = BarenParagraph.TeXGlue
+package typealias TeXGluePart = BarenParagraph.TeXGluePart

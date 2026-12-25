@@ -5,13 +5,13 @@ import Foundation
 #endif
 
 public enum TeXEngine {
-    public static func evaluate(entry: String, files: [String: String], engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
+    package static func evaluate(entry: String, files: [String: String], engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
         let job = EngineJob(project: try ProjectInputs(files: files), engineProfile: engineProfile, outputProduct: .events)
         return try job.run(entry)
     }
 
     #if !os(WASI)
-    public static func evaluate(entry: String, root: URL, engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
+    package static func evaluate(entry: String, root: URL, engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
         let job = EngineJob(project: .directory(root.standardizedFileURL.resolvingSymlinksInPath()),
                             engineProfile: engineProfile, outputProduct: .events)
         return try job.run(entry)

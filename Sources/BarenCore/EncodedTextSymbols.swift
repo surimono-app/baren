@@ -2,7 +2,7 @@ import BarenParagraph
 
 /// NFSS chooses the encoding for each text command independently of the
 /// surrounding OT1 font. The encoding and slot determine the physical glyph.
-public enum StockTextEncoding: Equatable, Sendable {
+package enum StockTextEncoding: Equatable, Sendable {
     case oml, oms, ts1, amsa, icon, euler, lms, newTXLettersA
     case newTXCompanion(font: String, sizeSP: Int64)
     case psnfssMathSymbol(font: String, sizeSP: Int64)

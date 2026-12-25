@@ -666,7 +666,7 @@ public enum Baren {
         return portable
     }
 
-    public static func compileMeasured(entry: String, root: URL) throws -> (document: PageDocument, engineNS: UInt64, layoutNS: UInt64, events: Int) {
+    package static func compileMeasured(entry: String, root: URL) throws -> (document: PageDocument, engineNS: UInt64, layoutNS: UInt64, events: Int) {
         let result = try measureJob(entry: entry, root: root)
         return (result.document, result.engineNS, result.layoutNS, result.events)
     }
