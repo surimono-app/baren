@@ -107,7 +107,7 @@ extension EngineJob {
         // pTeX's ordinary font primitive also loads Latin TFM fonts. Keep
         // explicit jfont/tfont declarations on the Japanese metric path.
         if command == "font", fontProfile == .computerModern,
-           let face = BarenFontFace(rawValue: name), face.hasDeclaredSize {
+           let face = TextFace(rawValue: name), face.hasDeclaredSize {
             try definePhysicalFont(name, selector: target, global: global)
             return
         }

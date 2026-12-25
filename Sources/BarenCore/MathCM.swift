@@ -234,7 +234,7 @@ extension MathLayout {
         case "OMS/cmsy/m/n": face = "cmsy" + String(min(Int(design)!, 10)); scale = pointSize
         case "OMX/cmex/m/n": face = "cmex10"; scale = parameters.usesComputerModern ? 655360 : baseSize
         case "OT1/cmr/bx/n", "OT1/cmr/m/it", "OT1/cmss/m/n":
-            let face: BarenFontFace
+            let face: TextFace
             switch descriptor {
             case "OT1/cmss/m/n": face = .sans
             case "OT1/cmr/bx/n": face = .bold

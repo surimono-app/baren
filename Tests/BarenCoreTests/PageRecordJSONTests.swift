@@ -35,7 +35,7 @@ final class PageRecordJSONTests: XCTestCase {
     private func fullGlyph() throws -> GlyphRun {
         var run = GlyphRun(text: "ﬁ𝛼", xSP: .min, ySP: .max, sizeSP: -1, advanceSP: 0, role: "math",
                            link: "https://example.test/a?b=\"c\"", source: SourcePoint(file: "章/a\\b.tex", line: 12, column: 0))
-        run.fontFace = .computerModern("cmr10")
+        run.textFace = .computerModern("cmr10")
         run.glyphOffsetsSP = [0, -65_536, 1_234_567_890_123]
         run.texFont = "cmmi10"
         run.texSlot = 255

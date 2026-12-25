@@ -178,7 +178,7 @@ enum ECTextFonts {
     static let displayedSlots: Set<UInt8> = Set(0...255)
 }
 
-extension BarenFontFace {
+extension TextFace {
     var isCork: Bool {
         switch self {
         case .psnfss(let physical): return physical.isT1

@@ -60,10 +60,10 @@ final class NewTXPhysicalTests: XCTestCase {
 
     func testPhysicalNamesAreFiniteAndProfilesRemainDisjoint() throws {
         for name in NewTXFonts.names {
-            let face = try XCTUnwrap(BarenFontFace(rawValue: name))
+            let face = try XCTUnwrap(TextFace(rawValue: name))
             XCTAssertEqual(try StockTextFace.select(face, at: 655360).name, name)
         }
-        XCTAssertNil(BarenFontFace(rawValue: "ntx-Regular-tlf-ot1r"))
+        XCTAssertNil(TextFace(rawValue: "ntx-Regular-tlf-ot1r"))
         XCTAssertThrowsError(try compile(#"\font\demo=rm-qhvr\demo A"#, profile: .bundled))
         for name in ["ntxsy", "ts1-qtmr", "ntx-Unknown"] {
             XCTAssertThrowsError(try compile(#"\font\demo="# + name + #"\demo Hello"#))

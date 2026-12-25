@@ -10,7 +10,7 @@ package enum PageStyle: String, Sendable {
 
 enum PlainFolio: Equatable {
     case normal
-    case selected(Int64, BarenFontFace)
+    case selected(Int64, TextFace)
     case outer(String)
     case unsupported(String)
 }

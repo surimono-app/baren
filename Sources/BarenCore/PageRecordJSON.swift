@@ -35,7 +35,7 @@ struct PageRecordJSON {
             out.raw(#","fillRGBComponents":"#)
             guard out.color(color) else { return false }
         }
-        if let face = run.fontFace {
+        if let face = run.textFace {
             out.raw(#","fontFace":"#)
             guard out.string(face.rawValue) else { return false }
         }

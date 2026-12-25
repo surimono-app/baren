@@ -1,16 +1,16 @@
 extension EngineJob {
     // A physical selector names a TFM, not an NFSS family or a face alias.
     // Keep the two profiles disjoint, including for explicit font definitions.
-    func physicalFont(_ name: String) throws -> (face: BarenFontFace, metrics: TeXFontMetrics) {
+    func physicalFont(_ name: String) throws -> (face: TextFace, metrics: TeXFontMetrics) {
         if fontProfile == .bundled {
-            let face: BarenFontFace
+            let face: TextFace
             switch name {
             case "barenroman": face = .regular
             case "barenbold": face = .bold
             case "barenslanted": face = .slanted
             default:
                 var diagnostic = fail("Unavailable physical text font: " + name)
-                if let face = BarenFontFace(rawValue: name), face.hasDeclaredSize,
+                if let face = TextFace(rawValue: name), face.hasDeclaredSize,
                    (try? StockTextFace.select(face, at: 655360)) != nil {
                     diagnostic.requirement = .stockTextFont
                 }
@@ -21,7 +21,7 @@ extension EngineJob {
         if let loaded = nfssFonts.externalMetrics[name], let face = loaded.face {
             return (.dvips(face), loaded.metrics)
         }
-        guard let face = BarenFontFace(rawValue: name), face.hasDeclaredSize else {
+        guard let face = TextFace(rawValue: name), face.hasDeclaredSize else {
             throw fail("Unavailable physical text font: " + name)
         }
         return try (face, StockTextFace.select(face, at: 655360).metrics)

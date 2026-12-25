@@ -241,7 +241,7 @@ struct Fragment: Sendable {
     @PendingMaterial var leader: HorizontalLeader? = nil
     @PendingMaterial var flexGlue: TeXGlue? = nil
     var role: String = "body"
-    var font: BarenFontFace = .regular
+    var font: TextFace = .regular
     @PendingMaterial var mark: LayoutMark? = nil
     // An adjustment has no horizontal dimensions or ink. Paragraph packing
     // extracts its original vertical list after the line containing this node.

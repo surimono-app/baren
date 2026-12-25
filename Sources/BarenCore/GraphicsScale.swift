@@ -162,7 +162,7 @@ struct PageGraphicsTransform {
         if let matrix { try matrix.checkSize(size(run.sizeSP)) }
         return try GlyphRun(text: run.text, xSP: p.x, ySP: p.y,
             sizeSP: size(run.sizeSP), advanceSP: projected(run.advanceSP),
-            role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
+            role: run.role, link: run.link, source: run.source, textFace: run.textFace,
             glyphOffsetsSP: run.glyphOffsetsSP?.map(offset), texFont: run.texFont, texSlot: run.texSlot,
             japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
             japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size),

@@ -6,7 +6,7 @@ import Foundation
 
 /// The OT1 and T1 designs declared in the upstream PSNFSS font files.
 /// The TeX font programs include ligatures and kerns in addition to dimensions.
-public enum PSNFSSTimesFace: String, CaseIterable, Sendable {
+package enum PSNFSSTimesFace: String, CaseIterable, Sendable {
     case ptmr7t
     case ptmrc7t
     case ptmri7t

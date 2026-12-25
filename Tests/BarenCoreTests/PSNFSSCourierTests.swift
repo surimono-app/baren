@@ -64,7 +64,7 @@ final class PSNFSSCourierTests: XCTestCase {
             XCTAssertTrue(String(describing: $0).contains("requires a supported stock text encoding"))
         }
         for name in ["pcrr8r", "pcrri7t", "pcrunknown7t"] {
-            XCTAssertNil(BarenFontFace(rawValue: name))
+            XCTAssertNil(TextFace(rawValue: name))
         }
     }
 
@@ -128,9 +128,9 @@ final class PSNFSSCourierTests: XCTestCase {
 
     func testSavedBoxesSerializationAndStandaloneHTML() throws {
         for physical in PSNFSSCourierFace.allCases {
-            let face = BarenFontFace.psnfssCourier(physical)
+            let face = TextFace.psnfssCourier(physical)
             let data = try JSONEncoder().encode(face)
-            XCTAssertEqual(try JSONDecoder().decode(BarenFontFace.self, from: data), face)
+            XCTAssertEqual(try JSONDecoder().decode(TextFace.self, from: data), face)
             XCTAssertEqual(try JSONDecoder().decode(String.self, from: data), physical.rawValue)
         }
         let document = try compile(##"""

@@ -301,7 +301,7 @@ final class PageStyleTests: XCTestCase {
     func testBundledCenteredFolioUsesTheSelectedFaceForItsAdvanceAndPosition() throws {
         // Digit advances from the bundled 10pt metrics. The slanted
         // face is a control with the same digit width as the regular face.
-        let samples: [(String, BarenFontFace, Int64)] = [
+        let samples: [(String, TextFace, Int64)] = [
             ("bfseries", .bold, 376_831), ("itshape", .italic, 334_960),
             ("scshape", .smallCaps, 362_265), ("slshape", .slanted, 327_680)
         ]
@@ -316,8 +316,8 @@ final class PageStyleTests: XCTestCase {
             let body = try XCTUnwrap(page.runs.first { $0.role == "body" })
             let footer = try XCTUnwrap(page.runs.first { $0.role == "footer" })
             XCTAssertEqual(footer.text, "11")
-            XCTAssertEqual(body.fontFace, face)
-            XCTAssertEqual(footer.fontFace, face)
+            XCTAssertEqual(body.textFace, face)
+            XCTAssertEqual(footer.textFace, face)
             XCTAssertEqual(footer.glyphOffsetsSP, [0, advance])
             XCTAssertEqual(footer.glyphOffsetsSP, body.glyphOffsetsSP)
             XCTAssertEqual(footer.advanceSP, 2 * advance)

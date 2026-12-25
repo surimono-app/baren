@@ -20,6 +20,7 @@ extension PageDocument {
         guard pdfPageLabels == nil else {
             throw BarenError("Classic DVI: direct PDF page labels are unsupported")
         }
+        try TextFace.requireKnown(Set(pages.lazy.flatMap { $0.runs.compactMap(\.textFace) }))
         var writer = ClassicDVIWriter()
         let result = try writer.encode(self)
         guard writer.hyperref?.links == dviHyperrefLinks else {

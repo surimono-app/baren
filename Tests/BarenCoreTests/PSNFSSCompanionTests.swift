@@ -141,7 +141,7 @@ final class PSNFSSCompanionTests: XCTestCase {
         let input = #"\usefont{OT1}{ptm}{m}{n}\noindent "#
         XCTAssertThrowsError(try compile(#"\usefont{TS1}{ptm}{m}{n}A"#))
         XCTAssertThrowsError(try compile(#"\font\specialface=ptmr8c \specialface A"#))
-        XCTAssertNil(BarenFontFace(rawValue: "ptmr8c"))
+        XCTAssertNil(TextFace(rawValue: "ptmr8c"))
         let bullet = input + #"\textbullet"#
         XCTAssertThrowsError(try compile(bullet, preamble: #"\DeclareEncodingSubset{TS1}{ptm}{9}"#)) {
             XCTAssertTrue(String(describing: $0).contains("Unavailable PSNFSS TS1 request"))

@@ -8,6 +8,21 @@ import BarenHTMLAssets
 import Dispatch
 #endif
 
+/// The stored name of a text face. A later version can add names, and
+/// ``GlyphRun/fontFace`` keeps a name that this version does not know.
+/// `Baren.html` and `classicDVI()` reject a page that uses such a face.
+public struct BarenFontFace: RawRepresentable, Hashable, Codable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public static let regular = Self(rawValue: "regular")
+    public static let bold = Self(rawValue: "bold")
+    public static let slanted = Self(rawValue: "slanted")
+    public static let smallCaps = Self(rawValue: "smallCaps")
+    public static let italic = Self(rawValue: "italic")
+    public static let sans = Self(rawValue: "sans")
+}
+
 public struct GlyphRun: Codable, Sendable {
     public let text: String
     public let xSP: Int64
@@ -20,7 +35,8 @@ public struct GlyphRun: Codable, Sendable {
     /// Origins of the individual characters relative to xSP, for the fixed
     /// printable-ASCII face. Single-character runs need only xSP.
     /// Absent in legacy Page IR and for the regular face.
-    public internal(set) var fontFace: BarenFontFace? = nil
+    public var fontFace: BarenFontFace? { textFace.map { BarenFontFace(rawValue: $0.rawValue) } }
+    var textFace: TextFace? = nil
     public internal(set) var glyphOffsetsSP: [Int64]? = nil
     /// Original TeX font and encoding slot. A run may carry one shaped glyph
     /// for multiple Unicode letters, or no text for a repeated delimiter part.
@@ -54,7 +70,8 @@ public struct GlyphRun: Codable, Sendable {
     enum CodingKeys: String, CodingKey {
         case horizontalPermille
         case text, xSP, ySP, sizeSP, advanceSP, role, link, source
-        case fontFace, glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
+        case textFace = "fontFace"
+        case glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
         case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns, glyphMatrix
         case unresolvedLink
     }
@@ -875,6 +892,8 @@ public enum Baren {
             try document.validateExportFormat()
             encoded = nil
         }
+        let usedFaces = Set(document.pages.lazy.flatMap { $0.runs.compactMap(\.textFace) })
+        try TextFace.requireKnown(usedFaces)
         // A caller may have decoded and edited the link table. Recompute
         // its device rectangles from the actual paint order before handing
         // a hit area to the DOM, even for repeated links to the same name.
@@ -896,8 +915,7 @@ public enum Baren {
                 with: "<script type=\"application/json\" id=\"baren-document\" data-bitmap-origin=\"" + bitmapOrigin.rawValue + "\">")
         }
         var values = [String: String]()
-        let usedFaces = Set(document.pages.lazy.flatMap { $0.runs.compactMap(\.fontFace) })
-        for (face, file, marker) in [(BarenFontFace.bold, "cmunbx", "__BAREN_BOLD_FONT_DATA__"),
+        for (face, file, marker) in [(TextFace.bold, "cmunbx", "__BAREN_BOLD_FONT_DATA__"),
                                       (.slanted, "cmunsl", "__BAREN_SLANTED_FONT_DATA__")] {
             if usedFaces.contains(face) {
                 values[marker] = try resource(file, "ttf").base64EncodedString()

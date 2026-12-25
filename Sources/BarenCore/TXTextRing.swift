@@ -3,7 +3,7 @@
 // See Notices/TX-text-ring.md for the probe and drawing construction.
 enum TXTextRing {
     static let font = "txsy"
-    static let face = BarenFontFace.computerModern(font)
+    static let face = TextFace.computerModern(font)
     static let slot: UInt8 = 13
 
     // Encode a single character in the same format as the stock metrics.

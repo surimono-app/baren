@@ -125,7 +125,7 @@ struct ReaderPageFrame: Equatable {
                 if let matrix = run.glyphMatrix { try matrix.checkSize(size(run.sizeSP)) }
                 return try GlyphRun(text: run.text, xSP: origin, ySP: physical(run.ySP),
                          sizeSP: size(run.sizeSP), advanceSP: physical(run.advanceSP),
-                         role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
+                         role: run.role, link: run.link, source: run.source, textFace: run.textFace,
                          glyphOffsetsSP: run.glyphOffsetsSP?.map(offset), texFont: run.texFont, texSlot: run.texSlot,
                          japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
                          japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, glyphMatrix: run.glyphMatrix,

@@ -10,17 +10,17 @@ struct ParagraphHyphenator: Sendable {
     }
 
     private var exceptions: [Int: [String: [Int]]] = [:]
-    private var nonhyphenatingFonts: Set<BarenFontFace> = []
+    private var nonhyphenatingFonts: Set<TextFace> = []
 
     mutating func merge(_ updates: [String: [Int]], language: Int) {
         exceptions[language, default: [:]].merge(updates) { _, replacement in replacement }
     }
 
-    mutating func setHyphenation(_ allowed: Bool, for face: BarenFontFace) {
+    mutating func setHyphenation(_ allowed: Bool, for face: TextFace) {
         if allowed { nonhyphenatingFonts.remove(face) } else { nonhyphenatingFonts.insert(face) }
     }
 
-    func allowsHyphenation(in face: BarenFontFace) -> Bool {
+    func allowsHyphenation(in face: TextFace) -> Bool {
         !nonhyphenatingFonts.contains(face)
     }
 

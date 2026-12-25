@@ -65,7 +65,7 @@ final class PSNFSSHelveticaTests: XCTestCase {
             XCTAssertTrue(String(describing: $0).contains("requires a supported stock text encoding"))
         }
         for name in ["phvr8r", "phvri7t", "phvunknown7t"] {
-            XCTAssertNil(BarenFontFace(rawValue: name))
+            XCTAssertNil(TextFace(rawValue: name))
         }
     }
 
@@ -99,9 +99,9 @@ final class PSNFSSHelveticaTests: XCTestCase {
 
     func testSavedBoxesSerializationAndStandaloneHTML() throws {
         for physical in PSNFSSHelveticaFace.allCases {
-            let face = BarenFontFace.psnfssHelvetica(physical)
+            let face = TextFace.psnfssHelvetica(physical)
             let data = try JSONEncoder().encode(face)
-            XCTAssertEqual(try JSONDecoder().decode(BarenFontFace.self, from: data), face)
+            XCTAssertEqual(try JSONDecoder().decode(TextFace.self, from: data), face)
             XCTAssertEqual(try JSONDecoder().decode(String.self, from: data), physical.rawValue)
         }
         let document = try compile(##"""

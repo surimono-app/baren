@@ -42,7 +42,7 @@ final class RunningMarkMaterialTests: XCTestCase {
         let runs = try XCTUnwrap(document.pages.first).runs
         let mark = runs.filter { $0.role == "header" && $0.text != "1" }
         XCTAssertEqual(mark.map(\.text).joined(), "ABC")
-        XCTAssertEqual(mark.first?.fontFace, .slanted)
+        XCTAssertEqual(mark.first?.textFace, .slanted)
         XCTAssertNotEqual(mark.first(where: { $0.text == "B" })?.fontFace, .slanted)
         XCTAssertEqual(runs.first(where: { $0.role == "body" && $0.text.contains("Body") })?.fontFace, nil)
     }

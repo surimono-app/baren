@@ -350,7 +350,7 @@ final class StandardSectionTests: XCTestCase {
         let doc = try compile("", #"I{\bfseries MM}I"#)
         let runs = doc.pages[0].runs
         XCTAssertEqual(runs.map(\.text), ["I","MM","I"])
-        XCTAssertEqual(runs.map(\.fontFace), [nil, .bold, nil])
+        XCTAssertEqual(runs.map(\.textFace), [nil, .bold, nil])
         let bold = try EngineJob.boldFontMetrics.get()
         let advance = try XCTUnwrap(bold.width(of: 77, at: 655360))
         XCTAssertEqual(runs[1].advanceSP, 2 * advance)

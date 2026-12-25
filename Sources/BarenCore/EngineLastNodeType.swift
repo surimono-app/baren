@@ -30,7 +30,7 @@ extension EngineJob {
         // Reconstruct only this matched pair; explicit font selections
         // also emit a size event and still need a full horizontal list.
         var restored = false
-        var runFace: BarenFontFace?
+        var runFace: TextFace?
         for event in events.reversed() {
             switch event {
             case .textBoundary: boundary = true

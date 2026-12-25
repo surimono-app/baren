@@ -171,7 +171,7 @@ struct StockTextFace {
         declaredSizes.min { abs(requested - $0) < abs(requested - $1) }!
     }
 
-    static func select(_ face: BarenFontFace, at size: Int64) throws -> StockTextFace {
+    static func select(_ face: TextFace, at size: Int64) throws -> StockTextFace {
         // These are the discrete size specifications in ot1cmr.fd. A missing
         // optical size must be diagnosed before claiming stock-font fidelity.
         if case .computerModern(let name) = face {
@@ -223,6 +223,7 @@ struct StockTextFace {
         case .slanted: name = "cmsl" + String(max(8, min(optical, 12)))
         case .italic: name = "cmti" + String(max(7, min(optical, 12)))
         case .smallCaps: name = "cmcsc10"
+        case .unknown(let name): throw BarenError("Unknown text face: " + name)
         case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
         }
         guard let chosen = try catalog.get()[name] else { throw BarenError("Missing stock TFM: " + name) }

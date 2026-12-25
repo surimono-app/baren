@@ -1682,7 +1682,7 @@ extension EngineJob {
     }
 
     func applyAcquiredBodyFont(_ font: FontInstance) throws {
-        guard var face = BarenFontFace(rawValue: font.name), face.hasDeclaredSize else {
+        guard var face = TextFace(rawValue: font.name), face.hasDeclaredSize else {
             throw fail("Unavailable acquired NFSS body font")
         }
         // Retain the established Page IR face for an unchanged stock roman
@@ -1690,7 +1690,7 @@ extension EngineJob {
         // physical size still carries its exact declared face and size.
         if let request = try directBodyFontRequest(), request.fields[1] == "cmr",
            font.size == StockTextFace.canonicalSize(request.sizeSP) {
-            let stock: BarenFontFace = request.fields[2] == "m" ? .regular : .bold
+            let stock: TextFace = request.fields[2] == "m" ? .regular : .bold
             if try StockTextFace.select(stock, at: font.size).name == font.name { face = stock }
         }
         if state.font.face != face || state.dimensions["fontsize"] != font.size { state.font.pending = true }
