@@ -175,9 +175,9 @@ An optional field can be added to an existing format when an old reader
 can safely ignore it and a new reader can interpret older files without it.
 For example, Reader settings that omit `textScalePercent` use 100 and those
 that omit `compactHandout` use false. A new unit, a different interpretation
-of existing geometry or a drawing instruction required for correct output
-needs a new format or an explicitly negotiated capability. Reject an
-unsupported format. Never relabel it as version 1. To migrate a saved
+of existing geometry, a new name in a field with fixed values other than
+`fontFace`, or a new drawing instruction needs a new version of the page
+format. Reject an unsupported format. Never relabel it as version 1. To migrate a saved
 document, use the following steps.
 
 1. Open the old file with its original reader and keep an untouched copy.
@@ -200,12 +200,12 @@ Keep the previous checkout or `Package.resolved` until you accept the new one.
 
 Discard in-memory caches in both directions. An older build ignores a page or
 project field it does not know, together with its value. For a field it knows,
-it rejects an unknown name, such as that of an engine or a profile. The
-exception is `fontFace`: it opens a page with an unknown name and keeps the name when it writes JSON, but `Baren.html` and
-`classicDVI()` reject the document. Most unknown names make a version in
-which `BarenFontFace` is an enum reject the whole page file. Other values, such as
-`maxPasses` (1 through 8), are checked when compilation starts. Recompile
-from the sources instead of converting newer output.
+it rejects an unknown engine, profile or `documentView` name while reading
+the file. It keeps an unknown `fontFace` name or drawing instruction, and
+rejects it when it draws the page or writes DVI. Most unknown `fontFace` names
+make a version in which `BarenFontFace` is an enum reject the whole page file.
+Other values, such as `maxPasses` (1 through 8), are checked when compilation
+starts. Recompile from the sources instead of converting newer output.
 
 ## When is a result ready?
 
