@@ -29,7 +29,7 @@ build can still change it.
 | Defaults | `maxPasses` 5, `BarenFontProfile.bundled`, `BarenEngineProfile.standard`, `BarenBitmapOrigin.metafont`, no Reader layout, no generated bibliography or index, no time limit. |
 | CLI | Command and option names, JSON results, result on stdout, problems on stderr, exit status 0 or 1. An optional helper can return its own error status. The JSON of `inspect-xdv` and `write-xdv` is [experimental](#experimental-declarations). |
 | Build directory | `index.html`, `pages.json`, `current/auxiliary.json`, and `document.pdf` or `current/document.dvi` when requested. `current` selects one complete build. |
-| Page JSON | Version 1 in `sp`. Existing fields keep their names, types and meaning, except those of [experimental declarations](#experimental-declarations). New optional fields can appear, and new values of `fontFace` and of `pageMode` and `kind` in `documentView`. |
+| Page JSON | Version 1 in `sp`. Existing fields keep their names, types and meaning, except those of [experimental declarations](#experimental-declarations). New optional fields can appear, and new values of `fontFace`, `documentView.pageMode` and `documentView.destination.kind`. |
 | Project JSON | A file with only `entry`, `files` and `origins` stays readable. With every setting omitted, the defaults above apply. `latexEngine` selects its own profile when `engineProfile` is omitted, and `indexStyle` turns on index generation. |
 | Diagnostics | `EngineDiagnostic` with `point`, `reason` and `inputStack`, and the separate `missingInput` value. An expired time limit throws `BarenTimeLimitError`. `--diagnostic-json` writes `ok`, `error` and an optional `missingInput`. |
 | WASI | Request protocol 1, its [operations and payloads](../Web/README.md#wasi-request-compatibility), and rejection of an unknown operation or version. The JavaScript functions `BarenWASI.createHost`, `run`, `compileProject`, `classicDVI`, `inspectExpansion`, `lookupPackage` and `listPackages`. New operations can be added. |
@@ -59,9 +59,9 @@ contain `Experimental`. The mark on a type covers its members.
 
 - `XDVInspection`, which reads only part of the XeTeX records.
 - `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
-  and the `Baren.html` functions that take one. Each accepts only files from
-  certain versions of its generator. A new version can require you to
-  generate the file again.
+  and the `Baren.html` functions that take one. Each accepts only the catalog
+  formats and contents that this version supports. A new version can require
+  you to generate the file again.
 - The data that `classicDVI()` needs to write a saved page again: `DVIBoxRange`,
   `DVICatalogPut`, `DVIEmptySpecial`, `DVIHyperrefDestination`,
   `DVIHyperrefSpecial`, and the fields `dviBoxRanges`, `dviCatalogPuts`,
@@ -200,10 +200,10 @@ Keep the previous checkout or `Package.resolved` until you accept the new one.
 Discard in-memory caches in both directions. An older build ignores a page or
 project field it does not know, together with its value. For a field it knows,
 it rejects an unknown engine or profile name, and a page file with an unknown
-`pageMode` or `kind` in `documentView`. It opens a page with an unknown
+`documentView.pageMode` or `documentView.destination.kind`. It opens a page with an unknown
 `fontFace` name and keeps the name when it writes JSON, but `Baren.html` and
-`classicDVI()` reject the document. Versions in which `BarenFontFace` is an
-enum cannot open such a page file. Other values, such as
+`classicDVI()` reject the document. Most unknown names make a version in
+which `BarenFontFace` is an enum reject the whole page file. Other values, such as
 `maxPasses` (1 through 8), are checked when compilation starts. Recompile
 from the sources instead of converting newer output.
 

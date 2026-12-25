@@ -49,6 +49,12 @@ package enum CompilationDeadline {
         error is BarenTimeLimitError || error is CancellationError
     }
 
+    /// Like `try?`, but passes an interruption on. Use it where a missing value
+    /// would be reported as a mistake in the document.
+    package static func attempt<T>(_ operation: () throws -> T) throws -> T? {
+        do { return try operation() } catch where !isInterruption(error) { return nil }
+    }
+
     package static func withLimit<T>(milliseconds: Int?, _ operation: () throws -> T) throws -> T {
         guard let milliseconds else { return try operation() }
         guard milliseconds > 0 else { throw InvalidLimit() }

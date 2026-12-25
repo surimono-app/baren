@@ -2524,8 +2524,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSymbolFonts.swift",
-      "bytes": 11932,
-      "sha256": "5f81a0ca0a354cf7d9152415f240d44a47cae1f09efef30f39eb90380b4c09c6",
+      "bytes": 11978,
+      "sha256": "66361e8253eadfcf557e6d2e2eb22e6017bbe06e1768ac064a2e230494549876",
       "mode": "100644"
     },
     {
@@ -6088,8 +6088,8 @@
     },
     {
       "path": "Sources/BarenParagraph/CompilationDeadline.swift",
-      "bytes": 2685,
-      "sha256": "a36c29f1ad77588d8dea1124a02a036c5101a66660a6ed67337f1e1ebf55ed94",
+      "bytes": 2996,
+      "sha256": "955a2abae8f1cf945b5ff4a4fd223087a24d37cc3dceba48d3e864a271819c4e",
       "mode": "100644"
     },
     {
@@ -6430,8 +6430,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/CompilationDeadlineTests.swift",
-      "bytes": 1537,
-      "sha256": "033e6cad5ac57bb060aa8e6bc3c4679d29e0f6368ace191c7a72778cb2cdac3c",
+      "bytes": 2384,
+      "sha256": "b3520d3a41cb8e697a23e89edfec892af9293debbe69071c60cea717e877e41d",
       "mode": "100644"
     },
     {
@@ -7228,8 +7228,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FormatDelimiterTests.swift",
-      "bytes": 3716,
-      "sha256": "4b2108888b5ef2c6194449882257938787700379226b613bc9b7cdaf2bd804f6",
+      "bytes": 4166,
+      "sha256": "aad5469959b5b993f1ab5e9f48b118e0ce0b1efd3546e234d4eb377d0c9f1a7c",
       "mode": "100644"
     },
     {
@@ -39910,14 +39910,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 51621,
-      "sha256": "04a9b9e0befcbebfc2afb709ea63849d6c4b4a6ccf24f05ae3b0378f02a53bf9",
+      "bytes": 51677,
+      "sha256": "bd342dbac9abc4abfa20d5371e59aaad4ee71cabbd0125e31040828cbbf13892",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 21179,
-      "sha256": "863f50f0e28f69cdfaf6fd3e7692b260b9848d7ccc407f363781e0b9765a4609",
+      "bytes": 21251,
+      "sha256": "1f21c1514ac1f6f586f046c031343ce718b8c5ccdb6f6659cc9dea302213c5f9",
       "mode": "100644"
     },
     {

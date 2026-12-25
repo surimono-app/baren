@@ -186,7 +186,8 @@ extension EngineJob {
         let large = try mathFamily(named: textArg()) * 256 + scanArgument(argument()) { try eightBitCharacterCode() }
         let code = small * 4096 + large
         if let name = symbol.name {
-            guard let cls, availableForDefinition(symbol) || (try? meaning(of: target[0]))?.contains("\\delimiter") == true else {
+            guard let cls, try availableForDefinition(symbol) ||
+                    JobDeadline.attempt({ try meaning(of: target[0]) })?.contains("\\delimiter") == true else {
                 throw fail("Math delimiter is already defined: " + name)
             }
             let hex = String(cls * 0x1000000 + code, radix: 16, uppercase: true)
