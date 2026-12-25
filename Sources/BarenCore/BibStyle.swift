@@ -46,7 +46,7 @@ struct BibStyleParser {
         let start = cursor.index
         while let byte = cursor.peek, byte > 32, ![34,35,37,39,123,125].contains(byte) { cursor.take() }
         guard cursor.index > start else { throw cursor.error("Expected BST identifier") }
-        return String(decoding: cursor.bytes[start..<cursor.index], as: UTF8.self).lowercased()
+        return BibCharacters.lower(String(decoding: cursor.bytes[start..<cursor.index], as: UTF8.self))
     }
 
     private mutating func block(_ depth: Int) throws -> [BibInstruction] {

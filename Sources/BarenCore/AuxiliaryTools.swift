@@ -23,10 +23,10 @@ struct BibliographyPassCache {
     var sources: [String: String] = [:]
     var output: BarenBibTeX.Output?
 
-    mutating func evaluate(_ aux: String, input: (String) throws -> String?) throws -> (BarenBibTeX.Output, Bool)? {
+    mutating func evaluate(_ aux: String, japanese: Bool = false, input: (String) throws -> String?) throws -> (BarenBibTeX.Output, Bool)? {
         // Citation order and include position affect BibTeX. TeX's other
         // records (including newly written bibcite labels) do not.
-        let relevant = aux.split(whereSeparator: \.isNewline).compactMap { line -> String? in
+        let relevant = BarenBibTeX.auxiliaryLines(aux).compactMap { line -> String? in
             let commands = [#"\citation{"#, #"\bibdata{"#, #"\bibstyle{"#, #"\@input{"#]
             return commands.contains(where: { line.hasPrefix($0) }) ? String(line) : nil
         }
@@ -39,7 +39,7 @@ struct BibliographyPassCache {
             if same { return (output, true) }
         }
         var read: [String: String] = [:]
-        let result = try BarenBibTeX.generate(auxiliary: aux) { name in
+        let result = try BarenBibTeX.generate(auxiliary: aux, japanese: japanese) { name in
             let contents = try input(name)
             read[name] = contents
             return contents
@@ -84,7 +84,7 @@ extension EngineJob {
         // before publishing it or reading its output in the next pass.
         func evaluateBibliography(_ aux: String) throws -> (BarenBibTeX.Output, Bool)? {
             do {
-                let result = try state.bibliography.evaluate(aux) { try virtualInput($0)?.text }
+                let result = try state.bibliography.evaluate(aux, japanese: engineProfile.isJapanese) { try virtualInput($0)?.text }
                 if result != nil { project.recordBibliographyTool() }
                 return result
             } catch {

@@ -1174,8 +1174,8 @@
     },
     {
       "path": "Sources/BarenCore/AuxiliaryTools.swift",
-      "bytes": 7446,
-      "sha256": "e0532703cc40dfa61f1dcae8217f6c10e6a66efc2180ccbed63e76eb763994b3",
+      "bytes": 7519,
+      "sha256": "4cbae5c38899567e0f4cc28b83ca55aa873344e8ea241f8eb86bc1f727b5af16",
       "mode": "100644"
     },
     {
@@ -1198,38 +1198,38 @@
     },
     {
       "path": "Sources/BarenCore/BibCharacters.swift",
-      "bytes": 5706,
-      "sha256": "2626cfece3056ab42fc932de768d817cb194bd0332357d1367fe065f41952642",
+      "bytes": 10002,
+      "sha256": "f07284b7191932ad1bda248386ac8d65e16dd9ec0e20e5db20fb5370423ad39c",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/BibDatabase.swift",
-      "bytes": 6895,
-      "sha256": "faaecc5d94756008068fb53cf93a51205b395d527560b6bd31b1039d56ce1a9d",
+      "bytes": 7297,
+      "sha256": "6253f78b78d705df745aacd5b64b9ceb914a3ff14cfca9e04ee4320c863be7d2",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/BibOutputBuffer.swift",
-      "bytes": 2191,
-      "sha256": "5c72267e50a0df542a150f3159c557e85ea3da272fe2a4232a698e46cdffb560",
+      "bytes": 2535,
+      "sha256": "edbf702cf76a64204b737a76ea48bde4f2216088eb2ecc6fe910b0d13d3c8cf0",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/BibStyle.swift",
-      "bytes": 3371,
-      "sha256": "f9d152d48a709b539c7fe53a075deefdd2dd196f597cec67e23c84299e78ee03",
+      "bytes": 3379,
+      "sha256": "6b766710e58ad70706ad031f3774fd31789ec8e9d4233c17ee24aeec7ee4e21b",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/BibTeX.swift",
-      "bytes": 21350,
-      "sha256": "20a003d921693efc933061a19e58becb277ac231433adccbf6bbc0843d148e82",
+      "bytes": 22154,
+      "sha256": "0f7135efe0d704b2d499bf69750e2c78abff38cce5f90a5ecadf4f32f7d6b41c",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/BibText.swift",
-      "bytes": 8073,
-      "sha256": "5880a0de12534ed49df90e4c4153ba283f807160303f937e7ce359fddadf0582",
+      "bytes": 9011,
+      "sha256": "195c0d758df162e94a96eca44aee6fc9d748ca84343922d1d4b6baf599d5f64c",
       "mode": "100644"
     },
     {
@@ -1492,8 +1492,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineBibliography.swift",
-      "bytes": 2781,
-      "sha256": "a5b62eed6ddc8bc95279f1546ae2807a2bcd624b27bbac6e8f1e31bb834b4f9e",
+      "bytes": 3499,
+      "sha256": "bb6cd9bf58c6c8b5291d9eb8c83f2a6ea58fc328578172d34240eb27b008ff9f",
       "mode": "100644"
     },
     {
@@ -6250,8 +6250,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BibTeXTests.swift",
-      "bytes": 27606,
-      "sha256": "23fb3102ae38790612ccccd094bb6f6d9aaf69d7aaca47ad3407b24e221450e3",
+      "bytes": 43804,
+      "sha256": "3716fe1fa756e54e5301c364c5bd902a1da72e40ef29296a2418fd4583d0ea23",
       "mode": "100644"
     },
     {
@@ -6322,8 +6322,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/CitationTests.swift",
-      "bytes": 1279,
-      "sha256": "5f875d855a15565b006ef83be1552e933873f7ef0eae06eeaa1d4882215bf32d",
+      "bytes": 3590,
+      "sha256": "b8760898401cc16275a6132220bbbc213ca5aa88a29a38a2eaff842bb9a49b55",
       "mode": "100644"
     },
     {
@@ -39910,8 +39910,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 52235,
-      "sha256": "2dcaecfd0ad49f4a9f3865e68daa6c449602b7564c723153e43998e64e0da45f",
+      "bytes": 53761,
+      "sha256": "ad732de9958cb51e4bca6ef412a8a3b31150e99adfe70e436ad0aac40c6c6bc6",
       "mode": "100644"
     },
     {
