@@ -5,6 +5,9 @@ import Foundation
 #endif
 
 /// Answers available when the expansion scanner has a well-defined continuation.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum ExpansionReply: Sendable {
     case resume
     case insert(String)
@@ -35,6 +38,9 @@ public enum ExpansionReply: Sendable {
 }
 
 public struct ExpansionInspection: Encodable, Sendable {
+#if hasAttribute(nonexhaustive)
+    @nonexhaustive
+#endif
     public enum Status: String, Encodable, Sendable { case completed, stopped, failed }
     public let status: Status
     public let inputs: [String]

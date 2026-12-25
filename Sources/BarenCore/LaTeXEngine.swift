@@ -1,5 +1,8 @@
 /// The LaTeX engine selected by an upstream document or a project manifest.
 /// A resolved profile is an entry point to Baren's tested subset of that engine.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum LaTeXEngine: String, CaseIterable, Codable, Sendable {
     case latex = "latex"
     case pdfLaTeX = "pdflatex"

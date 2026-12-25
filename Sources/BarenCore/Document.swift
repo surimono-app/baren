@@ -387,6 +387,9 @@ public struct BarenError: Error, CustomStringConvertible, Sendable {
 
 /// Only files written by this job are exposed. Paths are relative virtual keys.
 public struct AuxiliaryOutput: Codable, Sendable {
+#if hasAttribute(nonexhaustive)
+    @nonexhaustive
+#endif
     public enum Status: String, Codable, Sendable { case singlePass, stable, passLimit, cycle }
     public let passes: Int
     public let status: Status
@@ -401,6 +404,9 @@ public struct AuxiliaryOutput: Codable, Sendable {
 
 /// Synchronous notifications from one job. A write is provisional until the
 /// compile call returns successfully. The callback may cancel the owning Task.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum CompilationEvent: Sendable {
     case startedPass(Int)
     case wroteVirtualFile(String)

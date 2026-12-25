@@ -1174,8 +1174,8 @@
     },
     {
       "path": "Sources/BarenCore/AuxiliaryTools.swift",
-      "bytes": 7330,
-      "sha256": "3a8f558279bcc39ab65e03425083da810c88dc5270499a6447a401dc00e34593",
+      "bytes": 7446,
+      "sha256": "e0532703cc40dfa61f1dcae8217f6c10e6a66efc2180ccbed63e76eb763994b3",
       "mode": "100644"
     },
     {
@@ -1234,8 +1234,8 @@
     },
     {
       "path": "Sources/BarenCore/BitmapGlyphOrigin.swift",
-      "bytes": 401,
-      "sha256": "0db0cbf8eb08ef318c88135f65d81781ed12c29e058b4384920cc09904dbcbb0",
+      "bytes": 455,
+      "sha256": "0b1c4190adcce0ec334309a2385f1f704820169a9116c1422f396162e357dea0",
       "mode": "100644"
     },
     {
@@ -1414,14 +1414,14 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 59925,
-      "sha256": "73da52a38810c9d20ca76ca65d6e4557188bb667f93440e27008c8dc9be35e23",
+      "bytes": 60037,
+      "sha256": "0ed17d35d9db927abf39ae82d823d004a3093db4dd813fd87a7ded0db9d64664",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/DocumentView.swift",
-      "bytes": 16947,
-      "sha256": "c19c6f918face754be182bf6054a68a609239089b892a5eda8c66f7154dc4970",
+      "bytes": 17067,
+      "sha256": "55a7ce2995565b90256f3842c2d86618957ea19a75540e4fa54e6b7d70f3229d",
       "mode": "100644"
     },
     {
@@ -2062,8 +2062,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineJapanese.swift",
-      "bytes": 7288,
-      "sha256": "dd21231009ac5216448a9452775c29d7a5f6237cef9cafde597832db7a4c9a66",
+      "bytes": 7342,
+      "sha256": "7359c2d1b246c681f52bd7d5e191c2c52ba81018d9a4b688cb68fc741426af57",
       "mode": "100644"
     },
     {
@@ -2668,8 +2668,8 @@
     },
     {
       "path": "Sources/BarenCore/ExpansionInspection.swift",
-      "bytes": 7232,
-      "sha256": "eed3c59a350e8c2ca49ec01b277fc96b3a5cceec1c1beab2bff2b9096c424cb4",
+      "bytes": 7344,
+      "sha256": "e612347006a0b431207c80a8db6423c86126e3133ce1ae534f16172db5f21fd1",
       "mode": "100644"
     },
     {
@@ -3016,8 +3016,8 @@
     },
     {
       "path": "Sources/BarenCore/LaTeXEngine.swift",
-      "bytes": 2044,
-      "sha256": "2abea7f8654d2b6fa75957a44a03929549918c250ea5f2b997a1b4dbfccfacef",
+      "bytes": 2098,
+      "sha256": "26609a15036067e289783d253e4a0d7a624e97cb7b9731f2620d18c8da6f85c3",
       "mode": "100644"
     },
     {
@@ -6004,8 +6004,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXPackageCatalog.swift",
-      "bytes": 16115,
-      "sha256": "84a6bfd3cf7f6806304dc6e4aa2064637063f2782eab06b758c2cd56c8a6e186",
+      "bytes": 16173,
+      "sha256": "dee18728e62c80086598055c0db6d07c62eecf5a96c7234b9cc7673831e484d6",
       "mode": "100644"
     },
     {
@@ -6016,8 +6016,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXPackageResolver.swift",
-      "bytes": 26771,
-      "sha256": "2cb4a951808638a9d17b44470750ac4dc542b7250136d4d2d8345e3d0a5917e9",
+      "bytes": 26825,
+      "sha256": "fd0eed5c334c151220a250414ef0facebafadeaa746196baea96b2f6f92a8fa0",
       "mode": "100644"
     },
     {
@@ -6046,8 +6046,8 @@
     },
     {
       "path": "Sources/BarenCore/TextFontProfile.swift",
-      "bytes": 16628,
-      "sha256": "d71feb01f8badd861d699e4d3cbf62c299acbe41952fbfdda1104ce76e052aaa",
+      "bytes": 16682,
+      "sha256": "ddbfbb98817f1980e5d25772c8ef4d6dab1abffc694226217cfb2aed125ac4d3",
       "mode": "100644"
     },
     {

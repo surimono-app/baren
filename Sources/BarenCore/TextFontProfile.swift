@@ -6,6 +6,9 @@ import Foundation
 
 /// The bundled profile preserves existing Page IR. The optional OT1 profile
 /// selects the stock TeX Live Computer Modern text sizes supported below.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum BarenFontProfile: String, Codable, Sendable {
     case bundled
     case computerModern = "computer-modern"
