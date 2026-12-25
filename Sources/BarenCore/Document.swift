@@ -79,6 +79,8 @@ public struct GlyphRun: Codable, Sendable {
 
 /// A zero-length DVI extension. It retains shipout order and position without
 /// painting a rectangle or admitting arbitrary driver instructions.
+///
+/// - Experimental: This declaration can change in a minor release.
 public enum DVIEmptySpecial: String, Codable, Sendable { case empty }
 
 // Keep an optional glue prefix out of every ordinary rule's inline storage.
@@ -101,7 +103,9 @@ public struct PageRule: Codable, Sendable {
     var centeredScaleMarker = false
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviEmptySpecial: DVIEmptySpecial? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHyperref: DVIHyperrefSpecial? = nil
     var dviBox: DVIBoxIdentity? = nil
     // An outer vertical whatsit has its own glue prefix, separate from the
@@ -173,6 +177,7 @@ public struct BarenPage: Codable, Sendable {
     public internal(set) var paintOrder: [PaintStep]? = nil
     public internal(set) var paths: [PagePath]? = nil
     public internal(set) var images: [PageImage]? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviBoxRanges: [DVIBoxRange]? = nil
     public internal(set) var pdfLinks: [PDFLinkAnnotation]? = nil
     var pdfLinkMargin: Int64 = 0
@@ -223,11 +228,15 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var messages: [String]
     /// Supported PostScript dependencies emitted once on the first DVI page.
     /// HTML rendering uses Baren's corresponding native drawing operations.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHeaderFiles: [String]? = nil
     /// Only validated PNGs referenced by a placement on a shipped page.
     public internal(set) var rasterImages: [String: PageRaster]? = nil
     /// Indices of complete, fixed PGF setup declarations in shipout order.
     /// Each index selects trusted bytes; manuscript PostScript is not stored.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviPGFPrologs: [Int]? = nil
     /// Explicit pdfTeX glyph registrations from the final successful pass.
     /// Destinations remain hexadecimal data; an explicit suppression is distinct
@@ -246,14 +255,23 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var documentView: DocumentView? = nil
     /// One-based physical page numbers of shipped empty Catalog PUT declarations.
     /// Duplicates retain box-copy effects; no manuscript PostScript is stored.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
     /// Nonempty literal dvips Catalog updates, in physical shipout order.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviCatalogPuts: [DVICatalogPut]? = nil
     /// One-based physical page that installed the XMP packet through pdfmark.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviMetadataPage: Int? = nil
     /// Only present for the pinned dvips protocol on a shipped DVI page.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
     public internal(set) var dviHyperrefLinks: [DVIHyperrefLink]? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHyperrefDefaultA4: Bool? = nil
     /// Physical positions for pdfTeX XYZ destinations use the scanned TeX
     /// inch. Set on the final document, after any Reader transformations.
@@ -848,16 +866,21 @@ public enum Baren {
 
     /// Export with optional, locally prepared ps2pk35 outlines. The TeX metrics
     /// and source text come from the same page document in both cases.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?) throws -> String {
         try html(document, psnfssTimes: psnfssTimes, bitmapOrigin: .metafont)
     }
 
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?, bitmapOrigin: BarenBitmapOrigin) throws -> String {
         try html(document, newTX: nil, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin)
     }
 
     /// Use a caller-supplied local catalog for NewTX glyphs. No font files
     /// are located or opened on behalf of a TeX input.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, newTX: NewTXDisplayCatalog?,
                             psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
                             bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
@@ -866,6 +889,8 @@ public enum Baren {
 
     /// Render virtual PSNFSS math with a locally generated, verified catalog.
     /// Only faces used by the document are embedded in the resulting HTML.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
                             newTX: NewTXDisplayCatalog? = nil, psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
                             bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {

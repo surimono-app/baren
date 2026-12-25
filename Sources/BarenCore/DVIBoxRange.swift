@@ -43,6 +43,8 @@ struct DVIBoxCursor {
 
 /// Inclusive paint-order interval. Entries are in opening order, with an
 /// enclosing box preceding its children when the first painted mark is shared.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct DVIBoxRange: Codable, Sendable, Equatable {
     public let first: Int
     public let last: Int

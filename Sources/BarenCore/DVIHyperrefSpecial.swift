@@ -83,6 +83,8 @@ struct HDvipsPageOffset: Codable, Equatable, Sendable {
 
 /// Finite hdvips operations. No raw PostScript is stored in a document.
 /// Use a shared immutable payload so ordinary PageRules stay small.
+///
+/// - Experimental: This declaration can change in a minor release.
 public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public static func == (lhs: DVIHyperrefSpecial, rhs: DVIHyperrefSpecial) -> Bool {
         lhs.kind == rhs.kind && lhs.operand == rhs.operand && lhs.nameHex == rhs.nameHex && lhs.source == rhs.source
@@ -279,6 +281,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
 
 /// A final driver destination. page is one-based, coordinates are bp with
 /// the origin at the lower-left of the resolved physical sheet.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct DVIHyperrefDestination: Codable, Equatable, Sendable {
     public let nameHex: String
     public let page: Int

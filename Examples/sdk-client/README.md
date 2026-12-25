@@ -87,4 +87,6 @@ belongs to the latest edit before exporting. See the
 The package also provides `BarenParagraph` for applications that only
 need paragraph layout. For that use case, depend on
 `.product(name: "BarenParagraph", package: "baren")` and import
-`BarenParagraph` in the client.
+`BarenParagraph` in the client. Its declarations are
+[experimental](../../Tools/COMPATIBILITY.md#experimental-declarations) and can
+change in a minor release.

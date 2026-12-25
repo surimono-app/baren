@@ -7,6 +7,8 @@ import Foundation
 /// Character dimensions and interword glue from an 8-bit TeX Font Metric file.
 /// Readers for JFM and OpenType have different contracts. TFM character codes
 /// are font-encoding slots, not Unicode scalar values.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct TeXFontMetrics: Sendable {
     public enum ParseError: Error, Equatable, Sendable {
         case invalidHeader
