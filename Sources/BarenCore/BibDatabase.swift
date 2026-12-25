@@ -1,4 +1,6 @@
-// The BibTeX profile reads ASCII database records. TeX spelling and grouping
+// As in BibTeX, bytes above 127 are ordinary characters of keys, names and
+// fields. Only ASCII letters fold when names are compared (upBibTeX also folds
+// others, but then é and É cannot be two keys). TeX spelling and grouping
 // inside a field are preserved for the bibliography style.
 struct BibRecord {
     let key: String
@@ -11,7 +13,7 @@ struct BibDatabase {
     var macros: [String: String]
     var preamble = ""
     var warnings: [String] = []
-    private var keys: Set<String> = []
+    private var keys: Set<[UInt8]> = []
     private var storedBytes = 0
 
     init(macros: [String: String]) { self.macros = macros }
@@ -19,7 +21,7 @@ struct BibDatabase {
     mutating func read(_ text: String, filename: String) throws {
         var input = try BibCursor(text, filename: filename)
         while input.seek(64) {
-            let kind = try input.identifier().lowercased()
+            let kind = try BibCharacters.lower(input.identifier())
             input.space()
             if kind == "comment" { continue } // BibTeX resumes scanning at the next @.
             guard let opening = input.take(), opening == 123 || opening == 40 else {
@@ -29,26 +31,26 @@ struct BibDatabase {
             input.space()
             switch kind {
             case "string":
-                let key = try input.identifier().lowercased()
+                let key = try BibCharacters.lower(input.identifier())
                 try input.expect(61)
                 macros[key] = try value(&input)
             case "preamble":
                 preamble += try value(&input)
             default:
                 let key = try input.citationKey(closing: closing)
-                guard keys.insert(key.lowercased()).inserted else { throw input.error("Repeated bibliography key " + key) }
+                guard keys.insert(BibCharacters.key(key)).inserted else { throw input.error("Repeated bibliography key " + key) }
                 var fields: [String: String] = [:]
                 input.space()
                 while input.consume(44) {
                     input.space()
                     if input.peek == closing { break }
                     guard fields.count < 512 else { throw input.error("Bibliography field count limit exceeded") }
-                    let field = try input.identifier().lowercased()
+                    let field = try BibCharacters.lower(input.identifier())
                     try input.expect(61)
-                    var contents = try value(&input)[...]
-                    if contents.first == " " { contents = contents.dropFirst() }
-                    if contents.last == " " { contents = contents.dropLast() }
-                    guard fields.updateValue(String(contents), forKey: field) == nil else { throw input.error("Repeated field " + field) }
+                    var contents = try value(&input).utf8[...]
+                    if contents.first == 32 { contents = contents.dropFirst() }
+                    if contents.last == 32 { contents = contents.dropLast() }
+                    guard fields.updateValue(String(Substring(contents)), forKey: field) == nil else { throw input.error("Repeated field " + field) }
                 }
                 guard records.count < 32_768 else { throw input.error("Bibliography entry limit exceeded") }
                 records.append(BibRecord(key: key, type: kind, fields: fields))
@@ -69,7 +71,7 @@ struct BibDatabase {
             else {
                 let word = try input.identifier()
                 if word.utf8.allSatisfy({ (48...57).contains($0) }) { part = word }
-                else if let defined = macros[word.lowercased()] { part = defined }
+                else if let defined = macros[BibCharacters.lower(word)] { part = defined }
                 else {
                     guard warnings.count < 8192 else { throw input.error("Bibliography warning limit exceeded") }
                     warnings.append("\(input.filename):\(input.line): undefined string \(word)")
@@ -77,7 +79,7 @@ struct BibDatabase {
                 }
             }
             guard result.utf8.count + part.utf8.count <= ProjectInputs.fileLimit else { throw input.error("Bibliography field limit exceeded") }
-            if result.last == " " && part.first == " " { result += part.dropFirst() }
+            if result.utf8.last == 32 && part.utf8.first == 32 { result += Substring(part.utf8.dropFirst()) }
             else { result += part }
             input.space()
         } while input.consume(35)
@@ -94,10 +96,13 @@ struct BibCursor {
     var line = 1
 
     init(_ source: String, filename: String) throws {
-        guard source.utf8.count <= ProjectInputs.fileLimit, source.utf8.allSatisfy({ $0 < 128 && $0 != 0 }) else {
-            throw BarenError(filename + ": expected an ASCII BibTeX input of at most 1 MiB")
+        guard source.utf8.count <= ProjectInputs.fileLimit, !source.utf8.contains(0) else {
+            throw BarenError(filename + ": expected a BibTeX input of at most 1 MiB without null bytes")
         }
-        self.bytes = Array(source.utf8)
+        // A byte order mark would become part of the first command of a style.
+        var bytes = Array(source.utf8)
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes.removeFirst(3) }
+        self.bytes = bytes
         self.filename = filename
     }
 

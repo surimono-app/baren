@@ -15,7 +15,15 @@ public enum BarenBibTeX {
         return output
     }
 
-    static func generate(auxiliary: String, input: (String) throws -> String?) throws -> Output? {
+    // isNewline also accepts U+0085, which upTeX leaves in a key such as Å when
+    // it reads that letter as two bytes.
+    static func auxiliaryLines(_ source: String) -> [Substring] {
+        source.split { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }
+    }
+
+    // pLaTeX and upLaTeX documents use the rules of upBibTeX, which knows
+    // letters and punctuation outside ASCII. The others use BibTeX itself.
+    static func generate(auxiliary: String, japanese: Bool = false, input: (String) throws -> String?) throws -> Output? {
         var citations: [String] = [], data: [String] = [], style: String?
         var visited: Set<String> = [], total = 0
         // Retain the project-only instruction both for the initial lookup
@@ -34,7 +42,7 @@ public enum BarenBibTeX {
         func readAux(_ source: String, depth: Int) throws {
             total += source.utf8.count
             guard total <= ProjectInputs.jobLimit, depth <= 16 else { throw BarenError("BibTeX auxiliary input exceeds the job limit") }
-            for line in source.split(whereSeparator: \.isNewline) {
+            for line in auxiliaryLines(source) {
                 guard let brace = line.firstIndex(of: "{") else { continue }
                 let command = line[..<brace]
                 guard [#"\citation"#,#"\bibdata"#,#"\bibstyle"#,#"\@input"#].contains(command) else { continue }
@@ -68,7 +76,7 @@ public enum BarenBibTeX {
         var parser = try BibStyleParser(source: source, filename: file)
         guard citations.count <= 32_768, data.count <= 256 else { throw BarenError("BibTeX citation or file count limit exceeded") }
         let commands = try parser.parse()
-        let machine = BibMachine(style: file)
+        let machine = BibMachine(style: file, japanese: japanese)
         for command in commands {
             machine.line = command.line
             switch command.name {
@@ -93,41 +101,45 @@ public enum BarenBibTeX {
 
 private final class BibMachine {
     enum Value { case integer(Int), text(String), missing, reference(String), function([BibInstruction]) }
-    let style: String
+    let style: String, japanese: Bool
     var line = 1, hasRead = false
     var macros: [String: String] = [:]
     var warnings: [String] = [], messages: [String] = []
     var output: String { buffer.text }
-    private var buffer = BibOutputBuffer(), preamble = ""
+    private var buffer: BibOutputBuffer, preamble = ""
     private var fields: Set<String> = ["crossref"], entryInts: Set<String> = [], entryStrings: Set<String> = ["sort.key$"]
     private var global: [String: Value] = [:], functions: [String: [BibInstruction]] = [:]
     private var records: [BibRecord] = [], values: [[String: Value]] = [], order: [Int] = [], current: Int?
     private var stack: [Value] = [], steps = 0, depth = 0, bytesProcessed = 0, warningBytes = 0
-    init(style: String) { self.style = style }
+    init(style: String, japanese: Bool) {
+        self.style = style
+        self.japanese = japanese
+        buffer = BibOutputBuffer(japanese: japanese)
+    }
     func error(_ reason: String) -> BarenError { BarenError("\(style):\(line): \(reason)") }
 
     func select(_ database: BibDatabase, citations: [String]) throws {
         hasRead = true
         preamble = database.preamble
         for diagnostic in database.warnings { try warn(diagnostic) }
-        let byKey = Dictionary(uniqueKeysWithValues: database.records.enumerated().map { ($0.element.key.lowercased(), $0.offset) })
-        var spelling: [String: String] = [:], ordered: [String] = []
+        let byKey = Dictionary(uniqueKeysWithValues: database.records.enumerated().map { (BibCharacters.key($0.element.key), $0.offset) })
+        var spelling: [[UInt8]: String] = [:], ordered: [String] = []
         for key in citations {
-            let lc = key.lowercased()
+            let lc = BibCharacters.key(key)
             if let previous = spelling[lc] {
-                guard previous == key, key != "*" else { throw error("Repeated wildcard or inconsistent citation key case: " + key) }
+                guard previous.utf8.elementsEqual(key.utf8), key != "*" else { throw error("Repeated wildcard or inconsistent citation key case: " + key) }
             } else { spelling[lc] = key; ordered.append(key) }
         }
         var seen: Set<Int> = []
         func add(_ idx: Int) {
             if seen.insert(idx).inserted {
                 let record = database.records[idx]
-                records.append(BibRecord(key: spelling[record.key.lowercased()] ?? record.key, type: record.type, fields: record.fields))
+                records.append(BibRecord(key: spelling[BibCharacters.key(record.key)] ?? record.key, type: record.type, fields: record.fields))
             }
         }
         for key in ordered {
             if key == "*" { for idx in database.records.indices { add(idx) } }
-            else if let idx = byKey[key.lowercased()] { add(idx) }
+            else if let idx = byKey[BibCharacters.key(key)] { add(idx) }
             else { try warn("I didn't find a database entry for \"" + key + "\"") }
         }
         // An unlisted parent cited by at least two selected children becomes a
@@ -135,8 +147,8 @@ private final class BibMachine {
         var refCounts: [Int:Int] = [:], parents: [Int] = []
         for record in records {
             guard let name = record.fields["crossref"] else { continue }
-            guard let idx = byKey[name.lowercased()] else { throw error("Missing crossref parent: " + name) }
-            if !seen.contains(idx), let child = byKey[record.key.lowercased()], idx <= child {
+            guard let idx = byKey[BibCharacters.key(name)] else { throw error("Missing crossref parent: " + name) }
+            if !seen.contains(idx), let child = byKey[BibCharacters.key(record.key)], idx <= child {
                 throw error("A crossref parent must follow its child in the database: " + name)
             }
             if refCounts[idx] == nil { parents.append(idx) }
@@ -145,13 +157,13 @@ private final class BibMachine {
         for idx in parents where refCounts[idx, default: 0] >= 2 { add(idx) }
         var inheritedFields = 0
         for i in records.indices {
-            guard let name = records[i].fields["crossref"], let idx = byKey[name.lowercased()] else { continue }
+            guard let name = records[i].fields["crossref"], let idx = byKey[BibCharacters.key(name)] else { continue }
             let parent = database.records[idx]
             guard parent.fields["crossref"] == nil else { throw error("Nested bibliography crossrefs are not supported") }
             inheritedFields += parent.fields.count
             guard inheritedFields <= 131_072 else { throw error("Bibliography crossref inheritance limit exceeded") }
             records[i].fields.merge(parent.fields) { child, _ in child }
-            records[i].fields["crossref"] = seen.contains(idx) ? (spelling[parent.key.lowercased()] ?? parent.key) : nil
+            records[i].fields["crossref"] = seen.contains(idx) ? (spelling[BibCharacters.key(parent.key)] ?? parent.key) : nil
         }
         values = Array(repeating: [:], count: records.count)
         order = Array(records.indices)
@@ -287,7 +299,7 @@ private final class BibMachine {
                 func limited(_ bound: Int) throws -> Value {
                     guard text.utf8.count > bound else { return value }
                     try warn("String assignment to " + key + " truncated to " + String(bound) + " characters")
-                    return .text(String(decoding: text.utf8.prefix(bound), as: UTF8.self))
+                    return .text(BibCharacters.prefix(text, bytes: bound))
                 }
                 if case .text? = global[key] { global[key] = try limited(200_000); return }
                 if let i = current, entryStrings.contains(key) { values[i][key] = try limited(500); return }
@@ -305,7 +317,7 @@ private final class BibMachine {
             let b = try pop(), a = try pop()
             switch (a,b) {
             case let (.integer(a),.integer(b)): stack.append(.integer(a == b ? 1 : 0))
-            case let (.text(a),.text(b)): try tick(a.utf8.count + b.utf8.count); stack.append(.integer(a == b ? 1 : 0))
+            case let (.text(a),.text(b)): try tick(a.utf8.count + b.utf8.count); stack.append(.integer(a.utf8.elementsEqual(b.utf8) ? 1 : 0))
             default: throw error("Incompatible BST comparison")
             }
         case "*":
@@ -346,12 +358,15 @@ private final class BibMachine {
         case "int.to.str$": stack.append(.text(String(try int())))
         case "int.to.chr$":
             let n = try int()
-            guard (0...127).contains(n), let c = UnicodeScalar(n) else { throw error("Non-ASCII BST character code") }
+            guard japanese || (0...127).contains(n) else { throw error("Non-ASCII BST character code") }
+            guard let c = UInt32(exactly: n).flatMap(UnicodeScalar.init) else { throw error("Invalid BST character code") }
             stack.append(.text(String(c)))
         case "chr.to.int$":
             let s = try string()
-            guard s.utf8.count == 1, let n = s.utf8.first else { throw error("Expected a single ASCII character") }
-            stack.append(.integer(Int(n)))
+            guard s.unicodeScalars.count == 1, let c = s.unicodeScalars.first else { throw error("Expected a single character") }
+            // Styles take a text apart with substring$ to look for digits.
+            // BibTeX gets the first byte of a longer character there.
+            stack.append(.integer(japanese ? Int(c.value) : Int(s.utf8.first!)))
         default: try textFunction(name)
         }
     }
@@ -360,28 +375,25 @@ private final class BibMachine {
         switch name {
         case "format.name$":
             let format = try string(), number = try int(), names = try string()
-            stack.append(.text(try BibText.formatName(names, number: number, format: format)))
-        case "num.names$": stack.append(.integer(BibText.names(try string()).count))
+            stack.append(.text(try BibText.formatName(names, number: number, format: format, japanese: japanese)))
+        case "num.names$": stack.append(.integer(BibText.names(try string(), japanese: japanese).count))
         case "add.period$":
             let s = try string()
-            let last = s.last(where: { $0 != "}" })
-            stack.append(.text(last == nil || ".!?".contains(last!) ? s : s + "."))
+            let last = s.unicodeScalars.last(where: { $0 != "}" })
+            let ends = last.map { ".!?".unicodeScalars.contains($0) || japanese && BibText.japaneseStops.contains($0) } ?? true
+            stack.append(.text(ends ? s : s + "."))
         case "change.case$":
             let mode = try string(), s = try string()
-            stack.append(.text(try BibText.changeCase(s, mode: mode)))
+            stack.append(.text(try BibText.changeCase(s, mode: mode, japanese: japanese)))
         case "substring$":
-            let n = try int(), start = try int(), s = try string(), bytes = s.utf8
-            let length = bytes.count
-            guard n > 0, start != 0, Int64(start).magnitude <= UInt64(length) else { stack.append(.text("")); return }
-            let lo = start > 0 ? start - 1 : max(0, length + start + 1 - min(n,length))
-            let hi = start > 0 ? lo + min(n,length-lo) : length + start + 1
-            stack.append(.text(String(decoding: bytes.dropFirst(lo).prefix(hi-lo), as: UTF8.self)))
+            let n = try int(), start = try int()
+            stack.append(.text(BibCharacters.substring(try string(), start: start, count: n, japanese: japanese)))
         case "text.prefix$":
             let n = try int()
             stack.append(.text(BibCharacters.process(try string(), .prefix(max(0,n))).text))
         case "text.length$": stack.append(.integer(BibCharacters.process(try string(), .length).value))
         case "purify$": stack.append(.text(BibCharacters.process(try string(), .purify).text))
-        case "width$": stack.append(.integer(BibCharacters.process(try string(), .width).value))
+        case "width$": stack.append(.integer(BibCharacters.process(try string(), .width, japanese: japanese).value))
         default: throw error("Unsupported BST function: " + name)
         }
     }

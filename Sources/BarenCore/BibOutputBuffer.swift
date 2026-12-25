@@ -1,6 +1,9 @@
 // BibTeX breaks an overlong line during write$, even if the style never
 // executes newline$. A long unbreakable word can exceed the nominal width.
 struct BibOutputBuffer {
+    // upBibTeX keeps a space after a multibyte character on its line. pTeX and
+    // upTeX ignore the end of a line there, so a break would lose the space.
+    let japanese: Bool
     private var pending: [UInt8] = []
     private var indentation = 0
     private var searchedThrough = 0
@@ -16,8 +19,8 @@ struct BibOutputBuffer {
         while pending.count - start + indentation > 79 {
             let windowEnd = start + 79 - indentation
             let minimum = start + 3 - indentation
-            let split = pending[minimum...windowEnd].lastIndex(where: Self.white)
-                ?? pending[max(windowEnd + 1, searchedThrough)..<pending.count].firstIndex(where: Self.white)
+            let split = (minimum...windowEnd).last(where: breakable)
+                ?? (max(windowEnd + 1, searchedThrough)..<pending.count).first(where: breakable)
             guard let split else { searchedThrough = pending.count; break }
             try emit(from: start, through: split)
             start = split + 1
@@ -35,6 +38,12 @@ struct BibOutputBuffer {
         pending.removeAll(keepingCapacity: true)
         indentation = 0
         searchedThrough = 0
+    }
+
+    init(japanese: Bool) { self.japanese = japanese }
+
+    private func breakable(_ i: Int) -> Bool {
+        Self.white(pending[i]) && !(japanese && i > 0 && pending[i - 1] >= 128)
     }
 
     private static func white(_ b: UInt8) -> Bool { b == 32 || b == 9 }
