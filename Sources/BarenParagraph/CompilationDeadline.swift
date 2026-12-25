@@ -43,6 +43,12 @@ package enum CompilationDeadline {
         if let deadline, now() >= deadline { throw BarenTimeLimitError() }
     }
 
+    /// A job that ran out of time or was cancelled, not a mistake in its input.
+    /// Code that adds a source position to an error must let these pass.
+    package static func isInterruption(_ error: Error) -> Bool {
+        error is BarenTimeLimitError || error is CancellationError
+    }
+
     package static func withLimit<T>(milliseconds: Int?, _ operation: () throws -> T) throws -> T {
         guard let milliseconds else { return try operation() }
         guard milliseconds > 0 else { throw InvalidLimit() }

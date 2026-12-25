@@ -229,7 +229,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
             }
             guard let command = try HyperrefPositionCommand.parse(payload) else { return nil }
             return DVIHyperrefSpecial(command, at: point)
-        } catch {
+        } catch where !JobDeadline.isInterruption(error) {
             throw EngineDiagnostic(point: point, reason: String(describing: error))
         }
     }

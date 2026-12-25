@@ -321,6 +321,26 @@ final class HyperrefMaterialTests: XCTestCase {
         XCTAssertNotNil(dvi.range(of: Data("/Nums[0<</S/r>>1<</S/D /St 12>>]".utf8)))
     }
 
+    func testATimeoutOrCancellationIsNotReportedAsAMistakeInTheDocument() async throws {
+        let point = SourcePoint(file: "main.tex", line: 8, column: 2)
+        let payload = "ps:SDict begin [ {Catalog} <</PageLabels<</Nums[0<</S/R>>]>>>> /PUT pdfmark end"
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 1) {
+            Thread.sleep(forTimeInterval: 0.01)
+            return try DVIHyperrefSpecial.parse(payload, at: point)
+        }) { XCTAssertTrue($0 is BarenTimeLimitError, "\($0)") }
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try DVIHyperrefSpecial.parse(payload, at: point)
+        }
+        do {
+            _ = try await cancelled.value
+            XCTFail("A cancelled job returned a value")
+        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        XCTAssertThrowsError(try DVIHyperrefSpecial.parse(payload.replacingOccurrences(of: "/S/R", with: "/S/Q"), at: point)) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.point, point)
+        }
+    }
+
     func testLiteralOutlinesAndLabelsAreRevalidatedAtExport() throws {
         let point = SourcePoint(file: "main.tex", line: 8, column: 2)
         func parse(_ s: String) throws -> DVIHyperrefSpecial {
