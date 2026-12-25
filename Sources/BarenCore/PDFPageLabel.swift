@@ -31,25 +31,16 @@ public struct PDFPageLabel: Codable, Equatable, Sendable {
         self.prefixHex = prefixHex
     }
 
-    /// Rejects a malformed row, an unknown field and a null prefix. The order
-    /// of the rows and the page count are checked at export.
+    /// Rejects a malformed row and a null prefix. Like the other records of
+    /// a page, it ignores a field that a later version added. The order of
+    /// the rows and the page count are checked at export.
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
-        guard try decoder.container(keyedBy: FieldName.self).allKeys.allSatisfy({
-            CodingKeys(stringValue: $0.stringValue) != nil
-        }) else { throw BarenError("Invalid PDF page labels") }
         index = try fields.decode(Int.self, forKey: .index)
         style = try fields.decode(Style.self, forKey: .style)
         start = try fields.decode(Int.self, forKey: .start)
         prefixHex = fields.contains(.prefixHex) ? try fields.decode(String.self, forKey: .prefixHex) : nil
         try checkRow()
-    }
-
-    private struct FieldName: CodingKey {
-        let stringValue: String
-        var intValue: Int? { nil }
-        init(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { nil }
     }
 
     private func checkRow() throws {

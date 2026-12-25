@@ -3286,8 +3286,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFPageLabel.swift",
-      "bytes": 7878,
-      "sha256": "8b06b39ae84ed6f7c17164ff9a4ea685a67331bc86a1506ff11d23ca98866eb5",
+      "bytes": 7522,
+      "sha256": "3a2aa04459a3bc2ced2fc3b83a41ce661314aa755cfb0f4ea0decfef6a0e4b2d",
       "mode": "100644"
     },
     {
@@ -8218,8 +8218,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFPageLabelTests.swift",
-      "bytes": 17085,
-      "sha256": "847f595a4407964859241f4c5e286cd2eb0be8de2a8df8c28be2081b8e08725b",
+      "bytes": 17803,
+      "sha256": "86b451fe9fbf96347803b83684705eeb0458a2d5a7c82b49705cad03a660a4bf",
       "mode": "100644"
     },
     {
@@ -31762,8 +31762,8 @@
     },
     {
       "path": "Tests/Fixtures/pdf-page-labels/cases.json",
-      "bytes": 4893,
-      "sha256": "4f69918292631bb3a5878e6535e1a6dd2aca9d15a4f37957377bc14f04ae1ef3",
+      "bytes": 4918,
+      "sha256": "44ed123d6a787946730565f40873bdfdef4246e513af8766bcd61aaa9d2f282d",
       "mode": "100644"
     },
     {
@@ -40450,8 +40450,8 @@
     },
     {
       "path": "Tools/test_pdftex_links.py",
-      "bytes": 20567,
-      "sha256": "d20034add686a4476fccb5eb296c24a8626e94479e885afe0cebad24db08b244",
+      "bytes": 20678,
+      "sha256": "ff114c74fdef40f7f695ab4ed04ff38eecbfb8847addd7036c9ab96fea83d9d3",
       "mode": "100644"
     },
     {
@@ -40474,8 +40474,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 102221,
-      "sha256": "ef354675b3eeeafc07a5406aae9d3783720ad24eed995cd6e3c17e0621b22dc9",
+      "bytes": 102327,
+      "sha256": "42039d8bc9b52f1f374789ce1abb851e332fdc2f7f4bf3ebc8e6048d1d212f18",
       "mode": "100644"
     },
     {
