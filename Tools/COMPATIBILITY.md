@@ -201,7 +201,7 @@ Keep the previous checkout or `Package.resolved` until you accept the new one.
 Discard in-memory caches in both directions. An older build ignores a page or
 project field it does not know, together with its value. For a field it knows,
 it rejects an unknown engine, profile or `documentView` name while reading
-the file. It keeps an unknown `fontFace` name or drawing instruction, and
+the file. It keeps an unknown `fontFace` name or `kind` in `paintOrder`, and
 rejects it when it draws the page or writes DVI. Most unknown `fontFace` names
 make a version in which `BarenFontFace` is an enum reject the whole page file.
 Other values, such as `maxPasses` (1 through 8), are checked when compilation
