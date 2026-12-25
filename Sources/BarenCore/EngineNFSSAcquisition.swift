@@ -1624,7 +1624,7 @@ extension EngineJob {
             // Record only requests for which this finite extractor agrees
             // with the old stock resolver. A cache hit must preserve the
             // physical name and size produced by the current declaration.
-            guard let physical = try? directBodyPhysicalFont(request),
+            guard let physical = try JobDeadline.attempt({ try directBodyPhysicalFont(request) }),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
         }
         if request.fields[1] == "cmtt", request.fields[2] == "bx" {
@@ -1634,7 +1634,7 @@ extension EngineJob {
             let target = typewriterSubstitutionTarget(request)
             try checkOmittedBodyFontHelpers(["sub@sfcnt", "do@subst@correction", "extract@font"])
             guard textShapeSpecification(request.fields.joined(separator: "/")) == "<->ssub*cmtt/m/" + request.fields[3],
-                  let physical = try? directBodyPhysicalFont(target),
+                  let physical = try JobDeadline.attempt({ try directBodyPhysicalFont(target) }),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
             // Neither global selector may be published until both fit.
             try checkSubstitutionCapacity(request, target: target)

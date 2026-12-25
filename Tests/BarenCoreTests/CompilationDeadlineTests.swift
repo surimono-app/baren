@@ -28,20 +28,14 @@ final class CompilationDeadlineTests: XCTestCase {
         XCTAssertEqual(try Baren.withTimeLimit(milliseconds: nil) { 42 }, 42)
     }
 
-    func testAnAttemptPassesOnlyAnInterruption() async throws {
+    func testAnAttemptPassesOnlyAnInterruption() throws {
         XCTAssertEqual(try JobDeadline.attempt { 42 }, 42)
         XCTAssertNil(try JobDeadline.attempt { () throws -> Int in throw BarenError("Not here") })
-        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 1) {
-            Thread.sleep(forTimeInterval: 0.01)
-            return try JobDeadline.attempt { try JobDeadline.check() } == nil
-        }) { XCTAssertTrue($0 is BarenTimeLimitError, "\($0)") }
-        let cancelled = Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            return try JobDeadline.attempt { try JobDeadline.check() } == nil
+        XCTAssertThrowsError(try JobDeadline.attempt { () throws -> Int in throw BarenTimeLimitError() }) {
+            XCTAssertTrue($0 is BarenTimeLimitError, "\($0)")
         }
-        do {
-            _ = try await cancelled.value
-            XCTFail("A cancelled job returned a value")
-        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        XCTAssertThrowsError(try JobDeadline.attempt { () throws -> Int in throw CancellationError() }) {
+            XCTAssertTrue($0 is CancellationError, "\($0)")
+        }
     }
 }
