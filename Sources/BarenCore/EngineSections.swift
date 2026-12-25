@@ -1,13 +1,13 @@
 // The class supplies the counter, level, margins, vertical glue and font
 // commands. Title tokens execute with the requested font and normal TeX
 // grouping, so user macros, links and labels keep their ordinary meanings.
-public struct SectionLayout: Sendable {
-    public let indent: Int64
-    public let before: TeXGlue
-    public let after: TeXGlue
-    public let penalty: Int64
-    public let indentNext: Bool
-    public let point: SourcePoint
+package struct SectionLayout: Sendable {
+    package let indent: Int64
+    package let before: TeXGlue
+    package let after: TeXGlue
+    package let penalty: Int64
+    package let indentNext: Bool
+    package let point: SourcePoint
 }
 
 extension EngineJob {

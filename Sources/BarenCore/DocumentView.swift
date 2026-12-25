@@ -8,8 +8,14 @@ import Foundation
 /// Language and the title preference belong only to the PDF catalog.
 /// Coordinates are PDF default-user-space points, not TeX scaled points.
 public struct DocumentView: Codable, Equatable, Sendable {
+#if hasAttribute(nonexhaustive)
+    @nonexhaustive
+#endif
     public enum PageMode: String, Codable, Sendable { case useNone = "UseNone", useOutlines = "UseOutlines", useThumbs = "UseThumbs" }
     public struct Destination: Codable, Equatable, Sendable {
+#if hasAttribute(nonexhaustive)
+        @nonexhaustive
+#endif
         public enum Kind: String, Codable, Sendable { case fit = "Fit", fitH = "FitH", fitV = "FitV", xyz = "XYZ" }
         public let page: Int
         public let kind: Kind
@@ -142,7 +148,7 @@ public struct DocumentView: Codable, Equatable, Sendable {
 }
 
 /// A bounded document metadata declaration remains material until its box ships.
-public struct DocumentViewSpecial: Equatable, Sendable {
+package struct DocumentViewSpecial: Equatable, Sendable {
     enum Operation: Equatable, Sendable {
         case documentView(DocumentView)
         case emptyCatalogPut

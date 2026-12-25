@@ -4,7 +4,7 @@ import BarenParagraph
 
 // A positioned box keeps its packed material identity. A downward shift
 // changes the painted baseline and the enclosing dimensions independently.
-public struct PositionedRegisterBox: Sendable {
+package struct PositionedRegisterBox: Sendable {
     let material: Int
     let width, height, depth, shift: Int64
     let writes: [Int: Int]
@@ -20,7 +20,7 @@ public struct PositionedRegisterBox: Sendable {
 // Vertical leaders stay attached to their glue until the surrounding
 // vbox is packed. Splitting, unboxing and repacking can all change the
 // actual span or its distance from the top of that box.
-public final class VerticalLeader: Sendable {
+package final class VerticalLeader: Sendable {
     enum Tile: Sendable {
         case box(StoredHorizontalBox, LeaderAlignment, weight: Int)
         case rule(width: Int64?)

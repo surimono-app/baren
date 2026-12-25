@@ -200,7 +200,7 @@ final class DisplayAlignmentTests: XCTestCase {
                                  aboveShort: TeXGlue(widthSP: 3 * 65_536))
         var parameters = MathParameters(usesComputerModern: true)
         parameters.displayWidthOverrideSP = 4_059_598
-        for (before, after, distance) in [(BarenFontFace.regular, BarenFontFace.bold, 23),
+        for (before, after, distance) in [(TextFace.regular, TextFace.bold, 23),
                                           (.bold, .regular, 28)] {
             var layout = try ParagraphLayout.start(profile: .computerModern)
             let events: [EngineEvent] = [

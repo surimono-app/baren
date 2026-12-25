@@ -101,16 +101,16 @@ final class PSNFSSPalatinoTests: XCTestCase {
                 XCTAssertTrue(String(describing: $0).contains("Font family ppl requires a supported stock text encoding"))
             }
         }
-        XCTAssertNil(BarenFontFace(rawValue: "pplr7t"))
-        XCTAssertNil(BarenFontFace(rawValue: "pplr8r"))
-        XCTAssertNil(BarenFontFace(rawValue: "pplunknown8t"))
+        XCTAssertNil(TextFace(rawValue: "pplr7t"))
+        XCTAssertNil(TextFace(rawValue: "pplr8r"))
+        XCTAssertNil(TextFace(rawValue: "pplunknown8t"))
     }
 
     func testSerializedFacesRemainPhysicalNamesAndHTMLUsesNamedOutlines() throws {
         for physical in PSNFSSPalatinoFace.allCases {
-            let face = BarenFontFace.psnfssPalatino(physical)
+            let face = TextFace.psnfssPalatino(physical)
             let encoded = try JSONEncoder().encode(face)
-            XCTAssertEqual(try JSONDecoder().decode(BarenFontFace.self, from: encoded), face)
+            XCTAssertEqual(try JSONDecoder().decode(TextFace.self, from: encoded), face)
             XCTAssertEqual(String(decoding: encoded, as: UTF8.self), "\"" + physical.rawValue + "\"")
         }
         let document = try compile(#"A{\itshape B}"#)

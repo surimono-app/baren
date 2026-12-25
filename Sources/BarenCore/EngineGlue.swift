@@ -1,11 +1,11 @@
 import BarenParagraph
 
-public struct DisplaySkips: Sendable, Equatable {
-    public let above: TeXGlue?
-    public let below: TeXGlue?
-    public let aboveShort: TeXGlue?
-    public let belowShort: TeXGlue?
-    public init(above: TeXGlue? = nil, below: TeXGlue? = nil, aboveShort: TeXGlue? = nil, belowShort: TeXGlue? = nil) {
+package struct DisplaySkips: Sendable, Equatable {
+    package let above: TeXGlue?
+    package let below: TeXGlue?
+    package let aboveShort: TeXGlue?
+    package let belowShort: TeXGlue?
+    package init(above: TeXGlue? = nil, below: TeXGlue? = nil, aboveShort: TeXGlue? = nil, belowShort: TeXGlue? = nil) {
         self.above = above
         self.below = below
         self.aboveShort = aboveShort

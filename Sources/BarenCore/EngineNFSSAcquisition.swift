@@ -1624,7 +1624,7 @@ extension EngineJob {
             // Record only requests for which this finite extractor agrees
             // with the old stock resolver. A cache hit must preserve the
             // physical name and size produced by the current declaration.
-            guard let physical = try? directBodyPhysicalFont(request),
+            guard let physical = try JobDeadline.attempt({ try directBodyPhysicalFont(request) }),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
         }
         if request.fields[1] == "cmtt", request.fields[2] == "bx" {
@@ -1634,7 +1634,7 @@ extension EngineJob {
             let target = typewriterSubstitutionTarget(request)
             try checkOmittedBodyFontHelpers(["sub@sfcnt", "do@subst@correction", "extract@font"])
             guard textShapeSpecification(request.fields.joined(separator: "/")) == "<->ssub*cmtt/m/" + request.fields[3],
-                  let physical = try? directBodyPhysicalFont(target),
+                  let physical = try JobDeadline.attempt({ try directBodyPhysicalFont(target) }),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
             // Neither global selector may be published until both fit.
             try checkSubstitutionCapacity(request, target: target)
@@ -1682,7 +1682,7 @@ extension EngineJob {
     }
 
     func applyAcquiredBodyFont(_ font: FontInstance) throws {
-        guard var face = BarenFontFace(rawValue: font.name), face.hasDeclaredSize else {
+        guard var face = TextFace(rawValue: font.name), face.hasDeclaredSize else {
             throw fail("Unavailable acquired NFSS body font")
         }
         // Retain the established Page IR face for an unchanged stock roman
@@ -1690,7 +1690,7 @@ extension EngineJob {
         // physical size still carries its exact declared face and size.
         if let request = try directBodyFontRequest(), request.fields[1] == "cmr",
            font.size == StockTextFace.canonicalSize(request.sizeSP) {
-            let stock: BarenFontFace = request.fields[2] == "m" ? .regular : .bold
+            let stock: TextFace = request.fields[2] == "m" ? .regular : .bold
             if try StockTextFace.select(stock, at: font.size).name == font.name { face = stock }
         }
         if state.font.face != face || state.dimensions["fontsize"] != font.size { state.font.pending = true }

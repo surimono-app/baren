@@ -7,7 +7,7 @@ final class ParagraphFontExpansionTests: XCTestCase {
     let font = FontInstance(name: "cmr10", size: 655_360)
     let spec = FontExpansion(stretch: 20, shrink: 20, step: 1)
 
-    private func word(_ text: String, gap: Bool = false, face: BarenFontFace = .regular) throws -> ParagraphWord {
+    private func word(_ text: String, gap: Bool = false, face: TextFace = .regular) throws -> ParagraphWord {
         let width = try StockTextFace.select(face, at: font.size).shape(text, at: font.size).width
         var result = ParagraphWord()
         result.fragments = [Fragment(font: face, text: text, source: point, link: nil, size: font.size, width: width)]

@@ -81,7 +81,7 @@ final class RomanParagraphMarginsTests: XCTestCase {
         }
     }
 
-    private func letter(_ font: BarenFontFace = .regular) throws -> ParagraphWord {
+    private func letter(_ font: TextFace = .regular) throws -> ParagraphWord {
         let source = SourcePoint(file: "interior.tex", line: 1, column: 1)
         let width = try StockTextFace.select(font, at: size).shape("i", at: size).width
         var word = ParagraphWord()

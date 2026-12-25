@@ -365,7 +365,8 @@ test('direct PDF page labels are checked before they reach the PDF bridge', asyn
   const table = JSON.parse(await readFile(new URL('../Tests/Fixtures/pdf-page-labels/cases.json', import.meta.url), 'utf8'));
   const sheets = Array(table.pages).fill(page);
   for (const rows of table.accept) await build(rows, {pages:sheets});
-  for (const rows of [null, ...table.rejectDecoding, ...table.rejectExport]) {
+  // Swift ignores an unknown field. The renderer reads pages of its own version.
+  for (const rows of [null, ...table.unknownFields, ...table.rejectDecoding, ...table.rejectExport]) {
     await assert.rejects(build(rows, {pages:sheets}), /Invalid PDF page labels/, JSON.stringify(rows).slice(0, 200));
   }
   const special = {xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref:{kind:'prolog'}};

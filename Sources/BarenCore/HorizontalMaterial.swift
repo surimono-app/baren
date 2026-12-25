@@ -1,17 +1,17 @@
 import BarenParagraph
 
 /// A running mark with the TeX control-space positions retained across expansion.
-public struct RunningHeadText: Sendable {
-    public var text: String
+package struct RunningHeadText: Sendable {
+    package var text: String
     // Indices among interword separators. TeX's control-space always uses
     // normal interword glue, even if the preceding word ends a sentence.
-    public var controlSpaces: Set<Int>
+    package var controlSpaces: Set<Int>
     // The old outer-folio adapter can draw plain marks only. Preserve an
     // explicit boundary when a paired TeX mark carries actual box material.
     var legacyDiagnostic: String?
     var isEmpty: Bool { text.isEmpty && legacyDiagnostic == nil }
 
-    public init(text: String = "", controlSpaces: Set<Int> = []) {
+    package init(text: String = "", controlSpaces: Set<Int> = []) {
         self.text = text
         self.controlSpaces = controlSpaces
     }
@@ -59,7 +59,7 @@ enum LayoutMark: Sendable {
 
 // TeX's hlist_out and vlist_out share the same integer leader arithmetic.
 // Positions are relative to the enclosing box, after its glue adjustment.
-public enum LeaderAlignment: Sendable {
+package enum LeaderAlignment: Sendable {
     case aligned, centered, expanded
 
     init(_ primitive: String) {
@@ -241,7 +241,7 @@ struct Fragment: Sendable {
     @PendingMaterial var leader: HorizontalLeader? = nil
     @PendingMaterial var flexGlue: TeXGlue? = nil
     var role: String = "body"
-    var font: BarenFontFace = .regular
+    var font: TextFace = .regular
     @PendingMaterial var mark: LayoutMark? = nil
     // An adjustment has no horizontal dimensions or ink. Paragraph packing
     // extracts its original vertical list after the line containing this node.

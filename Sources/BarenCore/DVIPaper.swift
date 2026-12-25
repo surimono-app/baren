@@ -1,6 +1,6 @@
 /// A dvips paper declaration is a shipped whatsit, not a scoped TeX register.
 /// The driver's prescan uses the last declaration in the final DVI page order.
-public struct DVIPaperSpecial: Sendable, Equatable {
+package struct DVIPaperSpecial: Sendable, Equatable {
     let widthSP: Int64
     let heightSP: Int64
     let source: SourcePoint

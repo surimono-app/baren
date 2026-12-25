@@ -25,13 +25,13 @@ extension BarenPage {
             let overprintRun = glyph.overprint.map { mark in
                 GlyphRun(text: "", xSP: x + mark.x, ySP: baseline + mark.y,
                     sizeSP: mark.size ?? fragment.size, advanceSP: mark.width, role: effectiveRole,
-                    link: fragment.link, source: fragment.source, fontFace: fragment.font == .regular ? nil : fragment.font,
+                    link: fragment.link, source: fragment.source, textFace: fragment.font == .regular ? nil : fragment.font,
                     texFont: mark.font ?? glyph.font, texSlot: mark.slot)
             }
             if let overprintRun, glyph.overprint?.afterBase != true { appendRun(overprintRun) }
             appendRun(GlyphRun(text: glyph.text, xSP: x + glyph.originX, ySP: baseline, sizeSP: fragment.size,
                 advanceSP: glyph.paintWidth ?? glyph.width, role: effectiveRole, link: fragment.link,
-                source: fragment.source, fontFace: fragment.font == .regular ? nil : fragment.font,
+                source: fragment.source, textFace: fragment.font == .regular ? nil : fragment.font,
                 texFont: glyph.font, texSlot: glyph.slot))
             if let overprintRun, glyph.overprint?.afterBase == true { appendRun(overprintRun) }
             return
@@ -47,7 +47,7 @@ extension BarenPage {
                 }
                 appendRun(GlyphRun(text: glyph.logicalText(in: stock.name), xSP: position, ySP: baseline,
                     sizeSP: fragment.size, advanceSP: advance, role: effectiveRole,
-                    link: fragment.link, source: origin, fontFace: fragment.font == .regular ? nil : fragment.font,
+                    link: fragment.link, source: origin, textFace: fragment.font == .regular ? nil : fragment.font,
                     texFont: stock.name, texSlot: glyph.slot, horizontalPermille: rate == 0 ? nil : 1000 + rate))
                 position += advance + glyph.kernAfter
                 offset += glyph.text.utf8.count
@@ -63,7 +63,7 @@ extension BarenPage {
         }
         let run = GlyphRun(text: fragment.text, xSP: x, ySP: baseline, sizeSP: fragment.size,
                            advanceSP: fragment.width, role: effectiveRole, link: fragment.link,
-                           source: fragment.source, fontFace: fragment.font == .regular ? nil : fragment.font,
+                           source: fragment.source, textFace: fragment.font == .regular ? nil : fragment.font,
                            glyphOffsetsSP: try textFaces.glyphOffsets(fragment.text, at: fragment.size, font: fragment.font))
         appendRun(run)
     }

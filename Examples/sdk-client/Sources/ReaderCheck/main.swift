@@ -13,7 +13,7 @@ do {
         try Baren.compile(entry: "first.tex", files: ["first.tex": first])
     }
     throw BarenError("First compilation should have timed out")
-} catch where String(describing: error) == "Compilation time limit exceeded" {}
+} catch is BarenTimeLimitError {}
 
 let output = try Baren.withTimeLimit(milliseconds: 30_000) {
     try Baren.compileProject(entry: input.lastPathComponent, root: input.deletingLastPathComponent(),

@@ -20,6 +20,8 @@ enum EmptyCatalogPut {
 
 /// A nonempty, literal Catalog update scoped to a shipped physical page.
 /// Only the final field values are used by the PDF bridge.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct DVICatalogPut: Codable, Equatable, Sendable {
     public let page: Int
     public let language: String?

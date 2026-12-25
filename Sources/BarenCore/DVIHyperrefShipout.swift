@@ -135,7 +135,7 @@ final class DVIHyperrefShipout {
             }
             let encoded = node.kind == .distiller ? DVIHyperrefSpecial.distiller : DVIHyperrefSpecial.payload(command)
             return try budget(encoded)
-        } catch {
+        } catch where !JobDeadline.isInterruption(error) {
             throw EngineDiagnostic(point: node.source, reason: String(describing: error))
         }
     }

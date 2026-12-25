@@ -7,7 +7,7 @@ import Foundation
 /// The eight T1 text designs declared by the upstream PSNFSS t1ppl.fd.
 /// Original TFM bytes determine dimensions, ligatures, kerns and DVI headers.
 /// The separately named display derivatives use TeX Gyre Pagella outlines.
-public enum PSNFSSPalatinoFace: String, CaseIterable, Sendable {
+package enum PSNFSSPalatinoFace: String, CaseIterable, Sendable {
     case pplr8t, pplrc8t, pplri8t, pplro8t
     case pplb8t, pplbc8t, pplbi8t, pplbo8t
 

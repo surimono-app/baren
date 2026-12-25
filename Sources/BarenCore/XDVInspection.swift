@@ -7,6 +7,8 @@ import Foundation
 /// XeTeX v7 native-font records. Coordinates are DVI coordinates in sp,
 /// relative to the DVI origin (before a driver's paper offset or transformations).
 /// Specials are retained as data and are never interpreted.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct XDVInspection: Codable, Sendable {
     public struct Font: Codable, Equatable, Sendable {
         public let id, sizeSP, faceIndex: Int64

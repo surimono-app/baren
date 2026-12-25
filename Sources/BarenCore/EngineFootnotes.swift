@@ -53,7 +53,7 @@ struct HeldFootnoteAdmission: Sendable {
     let registers: FootnoteRegisters
 }
 
-public struct ColumnFootnote: Sendable {
+package struct ColumnFootnote: Sendable {
     var page: BarenPage
     private(set) var height: Int64
     private(set) var depth: Int64

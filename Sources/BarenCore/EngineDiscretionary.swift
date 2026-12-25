@@ -1,7 +1,7 @@
 // The three lists are read in restricted horizontal mode, even when the
 // command occurs between math shifts. A nil reference denotes a truly empty
 // list. A zero-width kern or an empty hbox is still a node.
-public final class DiscretionaryLists: Equatable, Sendable {
+package final class DiscretionaryLists: Equatable, Sendable {
     static let empty = DiscretionaryLists(before: nil, after: nil, replacement: nil)
     let before, after, replacement: Int?
     let appendsDisplacement: Bool
@@ -12,7 +12,7 @@ public final class DiscretionaryLists: Equatable, Sendable {
         self.replacement = replacement
     }
 
-    public static func == (lhs: DiscretionaryLists, rhs: DiscretionaryLists) -> Bool {
+    package static func == (lhs: DiscretionaryLists, rhs: DiscretionaryLists) -> Bool {
         lhs.before == rhs.before && lhs.after == rhs.after && lhs.replacement == rhs.replacement && lhs.appendsDisplacement == rhs.appendsDisplacement
     }
 }

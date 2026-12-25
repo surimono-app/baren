@@ -6,6 +6,9 @@ import Foundation
 
 /// Resolution failures must never be converted to negative existence probes.
 /// A host can offer a different selection or permission and start a new job.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum TeXPackageResolutionError: Error, Equatable, CustomStringConvertible, Sendable {
     case ambiguousPackage(String)
     case ambiguousVersion(String)

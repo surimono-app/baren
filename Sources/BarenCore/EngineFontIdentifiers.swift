@@ -42,7 +42,7 @@ struct FontIdentifiers {
     }
 }
 
-extension BarenFontFace {
+extension TextFace {
     // The compact OT1 path chooses these faces without executing an .fd.
     // Declared faces obtain their names in the loader, after substitution.
     var stockNFSSDescriptor: String? {

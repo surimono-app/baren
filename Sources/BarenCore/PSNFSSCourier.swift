@@ -7,7 +7,7 @@ import Foundation
 /// OT1 and T1 Courier faces selected by the PSNFSS font definitions.
 /// The unchanged TFMs supply TeX dimensions. The VF programs supply
 /// the original slot placement in the BarenCursor display catalog.
-public enum PSNFSSCourierFace: String, CaseIterable, Sendable {
+package enum PSNFSSCourierFace: String, CaseIterable, Sendable {
     case pcrr7t, pcrro7t, pcrrc7t, pcrb7t, pcrbo7t, pcrbc7t
     case pcrr8t, pcrro8t, pcrrc8t, pcrb8t, pcrbo8t, pcrbc8t
 

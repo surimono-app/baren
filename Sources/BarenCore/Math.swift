@@ -4,14 +4,14 @@ import FoundationEssentials
 import Foundation
 #endif
 
-public struct MathRun: Sendable, Equatable {
-    public internal(set) var text: String
-    public var xSP: Int64
-    public var ySP: Int64
-    public let sizeSP: Int64
-    public let advanceSP: Int64
-    public var texFont: String? = nil
-    public var texSlot: UInt8? = nil
+package struct MathRun: Sendable, Equatable {
+    package internal(set) var text: String
+    package var xSP: Int64
+    package var ySP: Int64
+    package let sizeSP: Int64
+    package let advanceSP: Int64
+    package var texFont: String? = nil
+    package var texSlot: UInt8? = nil
     // The inner paragraph already chose this glyph's expansion. Preserve
     // it while translating the box, without expanding the formula again.
     var horizontalPermille: Int64? = nil
@@ -27,11 +27,11 @@ public struct MathRun: Sendable, Equatable {
     var packedText: PackedText?
 }
 
-public struct MathRule: Sendable, Equatable {
-    public var xSP: Int64
-    public var ySP: Int64
-    public let widthSP: Int64
-    public let heightSP: Int64
+package struct MathRule: Sendable, Equatable {
+    package var xSP: Int64
+    package var ySP: Int64
+    package let widthSP: Int64
+    package let heightSP: Int64
     var pgf: PGFSpecial? = nil
     var centeredScaleMarker = false
     var dviPaper: DVIPaperSpecial? = nil
@@ -53,16 +53,16 @@ struct InlineMathGlue: Equatable, Sendable {
 }
 
 /// All dimensions are sp. The baseline is y = 0; downward offsets are positive.
-public struct MathBox: Sendable, Equatable {
-    public internal(set) var widthSP: Int64 = 0
-    public internal(set) var ascentSP: Int64 = 0
-    public internal(set) var descentSP: Int64 = 0
-    public internal(set) var runs: [MathRun] = []
-    public internal(set) var rules: [MathRule] = []
+package struct MathBox: Sendable, Equatable {
+    package internal(set) var widthSP: Int64 = 0
+    package internal(set) var ascentSP: Int64 = 0
+    package internal(set) var descentSP: Int64 = 0
+    package internal(set) var runs: [MathRun] = []
+    package internal(set) var rules: [MathRule] = []
 
     var inlineGlues: [InlineMathGlue] = []
     var startsWithGlue = false
-    public internal(set) var paintOrder: [PaintStep] = []
+    package internal(set) var paintOrder: [PaintStep] = []
 
     init(widthSP: Int64 = 0, ascentSP: Int64 = 0, descentSP: Int64 = 0, runs: [MathRun] = []) {
         self.widthSP = widthSP
@@ -183,12 +183,12 @@ struct EquationNumber: Equatable, Sendable {
     var scannedGlues: [ScannedMathGlue] = []
 }
 
-public struct MathParameters: Equatable, Sendable {
-    public var nullDelimiterSpaceSP: Int64
-    public var scriptSpaceSP: Int64
-    public var surroundSP: Int64
-    public var delimiterFactor: Int64
-    public var delimiterShortfallSP: Int64
+package struct MathParameters: Equatable, Sendable {
+    package var nullDelimiterSpaceSP: Int64
+    package var scriptSpaceSP: Int64
+    package var surroundSP: Int64
+    package var delimiterFactor: Int64
+    package var delimiterShortfallSP: Int64
     var binaryOperatorPenalty: Int64 = 700
     var relationPenalty: Int64 = 500
     var capturedBoxes: [MathBox] = []
@@ -207,22 +207,22 @@ public struct MathParameters: Equatable, Sendable {
     var declaredSkewSlots: [String: UInt8] = [:]
     var declaredFonts: [String: NFSSMathFonts] = [:]
     var localTextFontZero: FontInstance?
-    public var familyFaces: [Int: String]
-    public var thinMuGlue, mediumMuGlue, thickMuGlue: TeXGlue
-    public var thinMu: Int64 {
+    package var familyFaces: [Int: String]
+    package var thinMuGlue, mediumMuGlue, thickMuGlue: TeXGlue
+    package var thinMu: Int64 {
         get { thinMuGlue.widthSP }
         set { thinMuGlue = TeXGlue(widthSP: newValue, stretch: thinMuGlue.stretch, shrink: thinMuGlue.shrink) }
     }
-    public var mediumMu: Int64 {
+    package var mediumMu: Int64 {
         get { mediumMuGlue.widthSP }
         set { mediumMuGlue = TeXGlue(widthSP: newValue, stretch: mediumMuGlue.stretch, shrink: mediumMuGlue.shrink) }
     }
-    public var thickMu: Int64 {
+    package var thickMu: Int64 {
         get { thickMuGlue.widthSP }
         set { thickMuGlue = TeXGlue(widthSP: newValue, stretch: thickMuGlue.stretch, shrink: thickMuGlue.shrink) }
     }
-    public var usesComputerModern: Bool
-    public init(nullDelimiterSpaceSP: Int64 = 78643, scriptSpaceSP: Int64 = 32768, surroundSP: Int64 = 0, usesComputerModern: Bool = false,
+    package var usesComputerModern: Bool
+    package init(nullDelimiterSpaceSP: Int64 = 78643, scriptSpaceSP: Int64 = 32768, surroundSP: Int64 = 0, usesComputerModern: Bool = false,
                 delimiterFactor: Int64 = 901, delimiterShortfallSP: Int64 = 327680,
                 thinMu: Int64 = 3 * 65536, mediumMu: Int64 = 4 * 65536, thickMu: Int64 = 5 * 65536, familyFaces: [Int: String] = [:]) {
         self.familyFaces = familyFaces.filter { EngineJob.defaultSymbolFaces[$0.key] != $0.value }
@@ -236,7 +236,7 @@ public struct MathParameters: Equatable, Sendable {
         self.delimiterFactor = delimiterFactor
         self.delimiterShortfallSP = delimiterShortfallSP
     }
-    public static let standard = Self()
+    package static let standard = Self()
 }
 
 // Search the TeX node tree before flattening it into paint order.
@@ -518,13 +518,13 @@ final class InlineMathBreaks {
     }
 }
 
-public enum MathPresentation: Sendable { case inline, display }
+package enum MathPresentation: Sendable { case inline, display }
 
-public enum DisplayMath {
+package enum DisplayMath {
     /// The default profile preserves the supplied TFM for ordinary ASCII.
     /// Set usesComputerModern for the bundled NFSS font families and their
     /// design-size-specific metrics, kerning, accents, and extensions.
-    public static func typeset(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
+    package static func typeset(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
                                presentation: MathPresentation = .display, parameters: MathParameters = .standard) throws -> MathBox {
         try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: presentation, parameters: parameters, collectInlineGlue: false, breaks: nil).box
     }

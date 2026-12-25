@@ -2,14 +2,14 @@ import BarenParagraph
 
 /// NFSS chooses the encoding for each text command independently of the
 /// surrounding OT1 font. The encoding and slot determine the physical glyph.
-public enum StockTextEncoding: Equatable, Sendable {
+package enum StockTextEncoding: Equatable, Sendable {
     case oml, oms, ts1, amsa, icon, euler, lms, newTXLettersA
     case newTXCompanion(font: String, sizeSP: Int64)
     case psnfssMathSymbol(font: String, sizeSP: Int64)
     case psnfssCompanion(font: String, sizeSP: Int64)
 }
 
-extension BarenFontFace {
+extension TextFace {
     var psnfssFamily: String? {
         switch self {
         case .psnfss: return "ptm"
@@ -56,7 +56,7 @@ struct EncodedTextSymbol: Sendable {
 
     // ts1cmr.fd keeps the current series and shape when changing encoding.
     // Only the four companions below have metrics and display assets here.
-    static func ecCompanion(_ name: String) -> (series: String, shape: String, face: BarenFontFace)? {
+    static func ecCompanion(_ name: String) -> (series: String, shape: String, face: TextFace)? {
         guard ECTextFonts.names.contains(name) else { return nil }
         switch name.prefix(4) {
         case "ecrm": return ("m", "n", .regular)
@@ -67,7 +67,7 @@ struct EncodedTextSymbol: Sendable {
         }
     }
 
-    func glyph(face: BarenFontFace, at size: Int64) throws -> EncodedTextGlyph {
+    func glyph(face: TextFace, at size: Int64) throws -> EncodedTextGlyph {
         if encoding == .lms || encoding == .newTXLettersA {
             guard case .computerModern(let name) = face,
                   (encoding == .lms ? NewTXFonts.symbolFonts.contains(name) : name == "ntxmia"),

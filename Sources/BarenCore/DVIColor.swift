@@ -1,6 +1,6 @@
 /// Dvips color specials are ordered whatsits. A saved box can be measured without
 /// being drawn, and the same box can later be painted under different colors.
-public enum DVIColorSpecial: Equatable, Sendable {
+package enum DVIColorSpecial: Equatable, Sendable {
     case push(Int)
     /// RGB/gray components retain the original driver's binary32 operands.
     /// The packed cases remain available for the fixed palette and legacy

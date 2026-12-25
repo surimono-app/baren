@@ -751,7 +751,7 @@ struct ParagraphLayout {
         try PageRotation.resolve(&pages, imagePaths: imagePaths)
         for page in pages {
             for run in page.runs {
-                if let slot = run.texSlot, slot <= 32 { recordMissingVirtualGlyph(slot, face: run.fontFace, source: run.source) }
+                if let slot = run.texSlot, slot <= 32 { recordMissingVirtualGlyph(slot, face: run.textFace, source: run.source) }
             }
         }
         return PageDocument(version: 1, units: "sp", producer: "baren-swift",
@@ -763,7 +763,7 @@ struct ParagraphLayout {
                             pdfMetadataXML: engine.pdfMetadataXML)
     }
 
-    private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: BarenFontFace?, source: SourcePoint?) {
+    private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: TextFace?, source: SourcePoint?) {
         guard slot <= 32, let face, warnings.count < 100 else { return }
         let missing: String?
         switch face {
@@ -790,7 +790,7 @@ struct ParagraphLayout {
                 result.runs.append(run)
                 continue
             }
-            let face = try StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP)
+            let face = try StockTextFace.select(run.textFace ?? .regular, at: run.sizeSP)
             let shaped = try face.shape(run.text, at: run.sizeSP, limit: budget)
             budget -= shaped.glyphs.count
             var offset: Int64 = 0
@@ -798,7 +798,7 @@ struct ParagraphLayout {
                 let delta = (run.quarterTurns ?? .zero).vector(offset, 0)
                 result.runs.append(GlyphRun(text: glyph.logicalText(in: face.name), xSP: run.xSP + delta.x, ySP: run.ySP + delta.y, sizeSP: run.sizeSP,
                     advanceSP: glyph.width, role: run.role, link: run.link, source: run.source,
-                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, dviBox: run.dviBox))
+                    textFace: run.textFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, dviBox: run.dviBox))
                 offset += glyph.width + glyph.kernAfter
             }
         }
@@ -3740,7 +3740,7 @@ struct ParagraphLayout {
         pendingMarks.insert(contentsOf: prefix.marks, at: index)
     }
 
-    private func runningText(_ mark: RunningHeadText, atRight right: Bool, font: BarenFontFace, size footerSize: Int64,
+    private func runningText(_ mark: RunningHeadText, atRight right: Bool, font: TextFace, size footerSize: Int64,
                              baseline y: Int64, role: String) throws -> [GlyphRun] {
         if let reason = mark.legacyDiagnostic { throw BarenError(reason) }
         var runs: [GlyphRun] = []
@@ -3785,7 +3785,7 @@ struct ParagraphLayout {
         for word in words {
             if !word.text.isEmpty {
                 runs.append(GlyphRun(text: word.text, xSP: x, ySP: y, sizeSP: footerSize,
-                    advanceSP: word.advance, role: role, link: nil, source: nil, fontFace: font == .regular ? nil : font,
+                    advanceSP: word.advance, role: role, link: nil, source: nil, textFace: font == .regular ? nil : font,
                     glyphOffsetsSP: try textFaces.glyphOffsets(word.text, at: footerSize, font: font)))
             }
             x += word.advance + word.space
@@ -4022,7 +4022,7 @@ struct ParagraphLayout {
                 let run = GlyphRun(text: text, xSP: left + (textWidth - width + 1) / 2,
                     ySP: top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
                         + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height), sizeSP: footerSize,
-                    advanceSP: width, role: "footer", link: nil, source: nil, fontFace: font == .regular ? nil : font,
+                    advanceSP: width, role: "footer", link: nil, source: nil, textFace: font == .regular ? nil : font,
                     glyphOffsetsSP: try textFaces.glyphOffsets(text, at: footerSize, font: font))
                 pages[index].appendRun(run)
             }
@@ -5227,7 +5227,7 @@ struct ParagraphLayout {
         }
     }
 
-    private func spacingParameters(for font: BarenFontFace, at size: Int64) throws -> [Int: Int64]? {
+    private func spacingParameters(for font: TextFace, at size: Int64) throws -> [Int: Int64]? {
         guard !fontParameters.isEmpty else { return nil }
         let name: String
         if textFaces.profile == .computerModern { name = try StockTextFace.select(font, at: size).name }
@@ -5974,7 +5974,7 @@ struct ParagraphLayout {
             capture?.append(hyphen, at: x, gapSize: textFaces.active.size)
             let run = GlyphRun(text: hyphen.text, xSP: x, ySP: bodyPosition.y, sizeSP: hyphen.size,
                                advanceSP: hyphen.width, role: role, link: hyphen.link, source: hyphen.source,
-                               fontFace: hyphen.font == .regular ? nil : hyphen.font)
+                               textFace: hyphen.font == .regular ? nil : hyphen.font)
             pages[pages.count - 1].appendRun(run)
             placement.addHyphen(hyphen)
         }

@@ -115,13 +115,13 @@ enum TextCompanion {
         return (width, height, depth)
     }
 
-    static func glyph(_ symbol: EncodedTextSymbol, face: BarenFontFace, at size: Int64) throws -> EncodedTextGlyph {
+    static func glyph(_ symbol: EncodedTextSymbol, face: TextFace, at size: Int64) throws -> EncodedTextGlyph {
         guard let design = sizes.firstIndex(of: size) else {
             throw BarenError("Unsupported stock TS1 size: " + String(size) + " sp")
         }
         let family: (index: Int, prefix: String)
         switch face {
-        case .sans, .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: throw BarenError("TS1 symbols in this font family require an unavailable font")
+        case .sans, .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips, .unknown: throw BarenError("TS1 symbols in this font family require an unavailable font")
         case .regular, .smallCaps: family = (0, "tcrm")
         case .italic: family = (1, "tcti")
         case .slanted: family = (2, "tcsl")

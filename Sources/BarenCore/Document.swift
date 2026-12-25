@@ -8,6 +8,21 @@ import BarenHTMLAssets
 import Dispatch
 #endif
 
+/// The stored name of a text face. A later version can add names, and
+/// ``GlyphRun/fontFace`` keeps a name that this version does not know.
+/// `Baren.html` and `classicDVI()` reject a page that uses such a face.
+public struct BarenFontFace: RawRepresentable, Hashable, Codable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public static let regular = Self(rawValue: "regular")
+    public static let bold = Self(rawValue: "bold")
+    public static let slanted = Self(rawValue: "slanted")
+    public static let smallCaps = Self(rawValue: "smallCaps")
+    public static let italic = Self(rawValue: "italic")
+    public static let sans = Self(rawValue: "sans")
+}
+
 public struct GlyphRun: Codable, Sendable {
     public let text: String
     public let xSP: Int64
@@ -17,10 +32,12 @@ public struct GlyphRun: Codable, Sendable {
     public let role: String
     public let link: String?
     public let source: SourcePoint?
+    /// Absent for the regular face and in older page files. A name written by
+    /// a later version is kept, but `Baren.html` and `classicDVI()` reject it.
+    public var fontFace: BarenFontFace? { textFace.map { BarenFontFace(rawValue: $0.rawValue) } }
+    var textFace: TextFace? = nil
     /// Origins of the individual characters relative to xSP, for the fixed
     /// printable-ASCII face. Single-character runs need only xSP.
-    /// Absent in legacy Page IR and for the regular face.
-    public internal(set) var fontFace: BarenFontFace? = nil
     public internal(set) var glyphOffsetsSP: [Int64]? = nil
     /// Original TeX font and encoding slot. A run may carry one shaped glyph
     /// for multiple Unicode letters, or no text for a repeated delimiter part.
@@ -54,7 +71,8 @@ public struct GlyphRun: Codable, Sendable {
     enum CodingKeys: String, CodingKey {
         case horizontalPermille
         case text, xSP, ySP, sizeSP, advanceSP, role, link, source
-        case fontFace, glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
+        case textFace = "fontFace"
+        case glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
         case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns, glyphMatrix
         case unresolvedLink
     }
@@ -62,6 +80,8 @@ public struct GlyphRun: Codable, Sendable {
 
 /// A zero-length DVI extension. It retains shipout order and position without
 /// painting a rectangle or admitting arbitrary driver instructions.
+///
+/// - Experimental: This declaration can change in a minor release.
 public enum DVIEmptySpecial: String, Codable, Sendable { case empty }
 
 // Keep an optional glue prefix out of every ordinary rule's inline storage.
@@ -84,7 +104,9 @@ public struct PageRule: Codable, Sendable {
     var centeredScaleMarker = false
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviEmptySpecial: DVIEmptySpecial? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHyperref: DVIHyperrefSpecial? = nil
     var dviBox: DVIBoxIdentity? = nil
     // An outer vertical whatsit has its own glue prefix, separate from the
@@ -156,6 +178,7 @@ public struct BarenPage: Codable, Sendable {
     public internal(set) var paintOrder: [PaintStep]? = nil
     public internal(set) var paths: [PagePath]? = nil
     public internal(set) var images: [PageImage]? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviBoxRanges: [DVIBoxRange]? = nil
     public internal(set) var pdfLinks: [PDFLinkAnnotation]? = nil
     var pdfLinkMargin: Int64 = 0
@@ -206,11 +229,15 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var messages: [String]
     /// Supported PostScript dependencies emitted once on the first DVI page.
     /// HTML rendering uses Baren's corresponding native drawing operations.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHeaderFiles: [String]? = nil
     /// Only validated PNGs referenced by a placement on a shipped page.
     public internal(set) var rasterImages: [String: PageRaster]? = nil
     /// Indices of complete, fixed PGF setup declarations in shipout order.
     /// Each index selects trusted bytes; manuscript PostScript is not stored.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviPGFPrologs: [Int]? = nil
     /// Explicit pdfTeX glyph registrations from the final successful pass.
     /// Destinations remain hexadecimal data; an explicit suppression is distinct
@@ -229,14 +256,23 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var documentView: DocumentView? = nil
     /// One-based physical page numbers of shipped empty Catalog PUT declarations.
     /// Duplicates retain box-copy effects; no manuscript PostScript is stored.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
     /// Nonempty literal dvips Catalog updates, in physical shipout order.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviCatalogPuts: [DVICatalogPut]? = nil
     /// One-based physical page that installed the XMP packet through pdfmark.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviMetadataPage: Int? = nil
     /// Only present for the pinned dvips protocol on a shipped DVI page.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
     public internal(set) var dviHyperrefLinks: [DVIHyperrefLink]? = nil
+    /// - Experimental: This declaration can change in a minor release.
     public internal(set) var dviHyperrefDefaultA4: Bool? = nil
     /// Physical positions for pdfTeX XYZ destinations use the scanned TeX
     /// inch. Set on the final document, after any Reader transformations.
@@ -370,6 +406,9 @@ public struct BarenError: Error, CustomStringConvertible, Sendable {
 
 /// Only files written by this job are exposed. Paths are relative virtual keys.
 public struct AuxiliaryOutput: Codable, Sendable {
+#if hasAttribute(nonexhaustive)
+    @nonexhaustive
+#endif
     public enum Status: String, Codable, Sendable { case singlePass, stable, passLimit, cycle }
     public let passes: Int
     public let status: Status
@@ -384,6 +423,9 @@ public struct AuxiliaryOutput: Codable, Sendable {
 
 /// Synchronous notifications from one job. A write is provisional until the
 /// compile call returns successfully. The callback may cancel the owning Task.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum CompilationEvent: Sendable {
     case startedPass(Int)
     case wroteVirtualFile(String)
@@ -666,7 +708,7 @@ public enum Baren {
         return portable
     }
 
-    public static func compileMeasured(entry: String, root: URL) throws -> (document: PageDocument, engineNS: UInt64, layoutNS: UInt64, events: Int) {
+    package static func compileMeasured(entry: String, root: URL) throws -> (document: PageDocument, engineNS: UInt64, layoutNS: UInt64, events: Int) {
         let result = try measureJob(entry: entry, root: root)
         return (result.document, result.engineNS, result.layoutNS, result.events)
     }
@@ -825,16 +867,21 @@ public enum Baren {
 
     /// Export with optional, locally prepared ps2pk35 outlines. The TeX metrics
     /// and source text come from the same page document in both cases.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?) throws -> String {
         try html(document, psnfssTimes: psnfssTimes, bitmapOrigin: .metafont)
     }
 
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?, bitmapOrigin: BarenBitmapOrigin) throws -> String {
         try html(document, newTX: nil, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin)
     }
 
     /// Use a caller-supplied local catalog for NewTX glyphs. No font files
     /// are located or opened on behalf of a TeX input.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, newTX: NewTXDisplayCatalog?,
                             psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
                             bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
@@ -843,6 +890,8 @@ public enum Baren {
 
     /// Render virtual PSNFSS math with a locally generated, verified catalog.
     /// Only faces used by the document are embedded in the resulting HTML.
+    ///
+    /// - Experimental: This declaration can change in a minor release.
     public static func html(_ document: PageDocument, psnfssMath: PSNFSSMathDisplayCatalog?,
                             newTX: NewTXDisplayCatalog? = nil, psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
                             bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
@@ -875,6 +924,8 @@ public enum Baren {
             try document.validateExportFormat()
             encoded = nil
         }
+        let usedFaces = Set(document.pages.lazy.flatMap { $0.runs.compactMap(\.textFace) })
+        try TextFace.requireKnown(usedFaces)
         // A caller may have decoded and edited the link table. Recompute
         // its device rectangles from the actual paint order before handing
         // a hit area to the DOM, even for repeated links to the same name.
@@ -896,8 +947,7 @@ public enum Baren {
                 with: "<script type=\"application/json\" id=\"baren-document\" data-bitmap-origin=\"" + bitmapOrigin.rawValue + "\">")
         }
         var values = [String: String]()
-        let usedFaces = Set(document.pages.lazy.flatMap { $0.runs.compactMap(\.fontFace) })
-        for (face, file, marker) in [(BarenFontFace.bold, "cmunbx", "__BAREN_BOLD_FONT_DATA__"),
+        for (face, file, marker) in [(TextFace.bold, "cmunbx", "__BAREN_BOLD_FONT_DATA__"),
                                       (.slanted, "cmunsl", "__BAREN_SLANTED_FONT_DATA__")] {
             if usedFaces.contains(face) {
                 values[marker] = try resource(file, "ttf").base64EncodedString()

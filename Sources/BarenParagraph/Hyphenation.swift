@@ -1,6 +1,8 @@
 /// Liang's pattern algorithm for the ASCII alphabet. Custom patterns can
 /// represent another language with the same alphabet. Positions count letters
 /// before the hyphen; boundary dots never count as letters.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct TeXHyphenator: Sendable {
     public enum PatternError: Error { case invalidPattern, duplicatePattern, limitExceeded }
     private struct Node: Sendable {

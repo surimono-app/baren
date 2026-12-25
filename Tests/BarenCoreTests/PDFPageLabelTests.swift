@@ -108,8 +108,10 @@ final class PDFPageLabelTests: XCTestCase {
         }
         let blank = try JSONDecoder().decode(DVIHyperrefSpecial.self, from: record(#"{"index":0,"style":"blank","start":1}"#))
         XCTAssertEqual(blank.pageLabels, [PDFPageLabel(index: 0, style: .prefixOnly, start: 1)])
+        let later = try JSONDecoder().decode(DVIHyperrefSpecial.self, from: record(#"{"index":0,"style":"D","start":1,"kids":1}"#))
+        XCTAssertEqual(later.pageLabels, [PDFPageLabel(index: 0, style: .decimal, start: 1)])
         for row in [#"{"index":0,"style":"D","start":0}"#, #"{"index":0,"style":"blank","start":2}"#,
-                    #"{"index":0,"style":"D","start":1,"prefixHex":"01"}"#, #"{"index":0,"style":"D","start":1,"kids":1}"#] {
+                    #"{"index":0,"style":"D","start":1,"prefixHex":"01"}"#] {
             XCTAssertThrowsError(try JSONDecoder().decode(DVIHyperrefSpecial.self, from: record(row)), row)
         }
     }
@@ -170,6 +172,15 @@ final class PDFPageLabelTests: XCTestCase {
             XCTAssertNoThrow(try Baren.html(doc))
             let back = try XCTUnwrap(JSONSerialization.jsonObject(with: Baren.json(doc)) as? [String: Any])
             XCTAssertEqual(back["pdfPageLabels"] as? NSArray, rows as? NSArray)
+        }
+        // A field of a later version is dropped. The rest of the row still counts.
+        let later = try XCTUnwrap(table["unknownFields"] as? [Any])
+        XCTAssertFalse(later.isEmpty)
+        for rows in later {
+            let doc = try decode(rows)
+            XCTAssertNoThrow(try Baren.html(doc))
+            let back = try XCTUnwrap(JSONSerialization.jsonObject(with: Baren.json(doc)) as? [String: Any])
+            XCTAssertEqual(back["pdfPageLabels"] as? NSArray, [["index": 0, "style": "D", "start": 1]] as NSArray)
         }
         let malformed = try XCTUnwrap(table["rejectDecoding"] as? [Any])
         XCTAssertGreaterThan(malformed.count, 30)

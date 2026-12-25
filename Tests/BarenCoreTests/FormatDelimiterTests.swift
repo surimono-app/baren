@@ -78,4 +78,13 @@ final class FormatDelimiterTests: XCTestCase {
         \begin{document}X\end{document}
         """#))
     }
+
+    func testAMarkCannotBeRedefinedAsADelimiter() {
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": #"""
+        \documentclass{baren}
+        \emergencystretch=1pt
+        \DeclareMathDelimiter{\topmark}{\mathopen}{symbols}{"64}{largesymbols}{"04}
+        \begin{document}A\end{document}
+        """#])) { XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "Math delimiter is already defined: topmark") }
+    }
 }

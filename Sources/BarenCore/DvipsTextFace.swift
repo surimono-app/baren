@@ -8,8 +8,8 @@ import Foundation
 /// encoding of the later PSNFSS faces. The TFM belongs to one compilation.
 /// Only a verified file can supply a live face. Portable Page IR records
 /// the name and final advances and does not embed the caller's font file.
-public final class DvipsTextFace: Hashable, Sendable {
-    public let name: String
+package final class DvipsTextFace: Hashable, Sendable {
+    package let name: String
     let metrics: TeXFontMetrics?
 
     private static let signatures = [
@@ -35,8 +35,8 @@ public final class DvipsTextFace: Hashable, Sendable {
         self.metrics = metrics
     }
 
-    public static func == (lhs: DvipsTextFace, rhs: DvipsTextFace) -> Bool { lhs.name == rhs.name }
-    public func hash(into hasher: inout Hasher) { hasher.combine(name) }
+    package static func == (lhs: DvipsTextFace, rhs: DvipsTextFace) -> Bool { lhs.name == rhs.name }
+    package func hash(into hasher: inout Hasher) { hasher.combine(name) }
 
     // The supported input is printable ASCII plus original TFM ligatures.
     // Keep multi-letter ligatures searchable in Page IR.

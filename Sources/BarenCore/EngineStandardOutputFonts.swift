@@ -8,7 +8,7 @@
 // A class name or a snapshot of arbitrary class code is not such a proof.
 struct StandardOutputFontSnapshot {
     let requestSP: Int64
-    let face: BarenFontFace
+    let face: TextFace
     let defaults: [String: String]
     let spread: String
     let normalBaselineRegister: Int?
@@ -350,7 +350,7 @@ extension EngineJob {
         return literal(.control(name), ancestors: [])
     }
 
-    func snapshotStandardOutputFont(face: BarenFontFace) {
+    func snapshotStandardOutputFont(face: TextFace) {
         var defaults: [String: String] = [:]
         for name in Self.standardOutputDefaultNames {
             guard let value = standardOutputFontLiteral(name) else { standardOutputFontSnapshot = nil; return }

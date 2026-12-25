@@ -95,7 +95,7 @@ let html = try Baren.html(output.document)
 let pages = try Baren.json(output.document)
 ```
 
-`BarenCore` provides the compiler, page representation, HTML renderer, auxiliary outputs, and layout options. `BarenParagraph` provides paragraph breaking and hyphenation. The [standalone SDK example](Examples/sdk-client/README.md) exercises the public API from a separate package.
+`BarenCore` provides the compiler, page representation, HTML renderer, auxiliary outputs, and layout options. `BarenParagraph` provides paragraph breaking and hyphenation, and is [experimental](Tools/COMPATIBILITY.md#experimental-declarations) except for `BarenTimeLimitError`. The [standalone SDK example](Examples/sdk-client/README.md) exercises the public API from a separate package.
 
 ### Printing into a host-owned sheet
 

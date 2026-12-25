@@ -3,6 +3,8 @@ import Foundation
 
 /// Locally prepared PSNFSS math outlines. The TeX source cannot select a
 /// catalog or file path. See Tools/build_psnfss_math_display.py.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct PSNFSSMathDisplayCatalog: Sendable {
     public static let byteCount = 506_183
     private static let digest = "cfd59309772dc81445039ba621a50fb6f92de5d82cc2037cd59427601cc37856"

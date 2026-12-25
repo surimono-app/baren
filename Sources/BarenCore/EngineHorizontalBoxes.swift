@@ -66,6 +66,6 @@ extension EngineJob {
 
 }
 
-public enum HorizontalBoxWidth: Sendable {
+package enum HorizontalBoxWidth: Sendable {
     case natural, to(Int64), spread(Int64)
 }

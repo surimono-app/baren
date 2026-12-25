@@ -7,7 +7,7 @@ import Foundation
 // NFSS size selection for the fixed roman TFM bundled with this profile.
 // Requested values are visible to class macros before the selected font and
 // baseline change. Group snapshots retain both states.
-public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
+package enum TextFace: Hashable, Codable, RawRepresentable, Sendable {
     case regular, bold, slanted, smallCaps, italic, sans
     case computerModern(String)
     case latinModern(String)
@@ -16,8 +16,11 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
     case psnfssCourier(PSNFSSCourierFace)
     case psnfssHelvetica(PSNFSSHelveticaFace)
     case dvips(DvipsTextFace)
+    /// Read from a saved page of a later version. It has no metrics or outline
+    /// here, and the engine never selects it.
+    case unknown(String)
 
-    public var rawValue: String {
+    package var rawValue: String {
         switch self {
         case .regular: return "regular"
         case .bold: return "bold"
@@ -31,10 +34,11 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
         case .psnfssCourier(let face): return face.rawValue
         case .psnfssHelvetica(let face): return face.rawValue
         case .dvips(let face): return face.name
+        case .unknown(let name): return name
         }
     }
 
-    public init?(rawValue: String) {
+    package init?(rawValue: String) {
         switch rawValue {
         case "regular": self = .regular
         case "bold": self = .bold
@@ -64,17 +68,33 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
         }
     }
 
-    public init(from decoder: Decoder) throws {
+    package init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
-        guard let decoded = Self(rawValue: try container.decode(String.self)) else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown text face")
+        let name = try container.decode(String.self)
+        switch Self(rawValue: name) {
+        // A TeX request accepts the form of a Latin Modern name and checks
+        // its metrics later. Nothing checks a saved name later, so look it up
+        // here. Math fonts such as lmmi10 do not have that form.
+        case nil, .latinModern?:
+            self = try LatinModernMetrics.bundledMetric(named: name) == nil ? .unknown(name) : .latinModern(name)
+        case let face?:
+            self = face
         }
-        self = decoded
     }
 
-    public func encode(to encoder: Encoder) throws {
+    package func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(rawValue)
+    }
+
+    /// A saved page can name a face of a later version. It opens and exports
+    /// as JSON with that name, but nothing here can draw it.
+    static func requireKnown(_ faces: Set<TextFace>) throws {
+        let names = faces.compactMap { face -> String? in
+            guard case .unknown(let name) = face else { return nil }
+            return name
+        }
+        if let name = names.min() { throw BarenError("This version of Baren cannot draw the text face: " + name) }
     }
 
     var hasDeclaredSize: Bool {
@@ -102,7 +122,7 @@ struct FontInstance: Hashable {
 
 struct FontRequest {
     var isNull = false
-    var face: BarenFontFace = .regular
+    var face: TextFace = .regular
     var explicitFields = false
     var sizeSP: Int64 = 10 * 65536
     var baselineSP: Int64 = 13 * 65536
@@ -145,12 +165,13 @@ extension EngineJob {
     static let italicFontMetrics = Result { try TeXFontMetrics(data: Data(PackageResources.cmti10_tfm)) }
     static let smallCapsFontMetrics = Result { try TeXFontMetrics(data: Data(PackageResources.cmcsc10_tfm)) }
 
-    static func metrics(for font: BarenFontFace, regular: TeXFontMetrics) throws -> TeXFontMetrics {
+    static func metrics(for font: TextFace, regular: TeXFontMetrics) throws -> TeXFontMetrics {
         switch font {
         case .computerModern: throw BarenError("Declared Computer Modern text requires the stock font profile")
         case .sans: throw BarenError("Sans serif requires the computer-modern font profile")
         case .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: throw BarenError("PSNFSS text requires the stock font profile")
         case .latinModern: throw BarenError("Latin Modern requires the stock font profile")
+        case .unknown(let name): throw BarenError("Unknown text face: " + name)
         case .regular: return regular
         case .bold: return try boldFontMetrics.get()
         case .italic: return try italicFontMetrics.get()
@@ -172,6 +193,7 @@ extension EngineJob {
         case .sans: throw fail("Sans serif requires the computer-modern font profile")
         case .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: throw BarenError("PSNFSS text requires the stock font profile")
         case .latinModern: throw fail("Latin Modern requires the stock font profile")
+        case .unknown(let name): throw fail("Unknown text face: " + name)
         case .regular: name = "barenroman"
         case .bold: name = "barenbold"
         case .slanted: name = "barenslanted"
@@ -348,7 +370,7 @@ extension EngineJob {
         return value
     }
 
-    func chooseFontFace(_ face: BarenFontFace) {
+    func chooseFontFace(_ face: TextFace) {
         state.font.isNull = false
         guard state.font.face != face else { return }
         state.font.face = face

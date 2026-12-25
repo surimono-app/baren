@@ -105,6 +105,40 @@ final class PublicInterfaceTests: XCTestCase {
         XCTAssertEqual(try object(Baren.json(reopened)), try object(Data(savedPages.utf8)))
     }
 
+    func testPagesWithAFaceOfALaterVersionOpenButAreNotDrawn() throws {
+        func reopened(_ face: String) throws -> PageDocument {
+            let pages = savedPages.replacingOccurrences(of: #""role":"body""#, with: #""fontFace":"\#(face)","role":"body""#)
+            return try JSONDecoder().decode(PageDocument.self, from: Data(pages.utf8))
+        }
+        let known = try reopened("bold")
+        XCTAssertEqual(known.pages[0].runs[0].fontFace, .bold)
+        XCTAssertFalse(try Baren.html(known).isEmpty)
+
+        // The name is kept as it was written, including text that needs an escape in JSON.
+        for name in ["futureface", "", "Bold", #"a</script>"b"#] {
+            let escaped = name.replacingOccurrences(of: "\"", with: "\\\"")
+            let later = try reopened(escaped)
+            XCTAssertEqual(later.pages[0].runs[0].fontFace, BarenFontFace(rawValue: name))
+            let again = try JSONDecoder().decode(PageDocument.self, from: Baren.json(later))
+            XCTAssertEqual(again.pages[0].runs[0].fontFace?.rawValue, name)
+            for draw in [{ _ = try Baren.html(later) }, { _ = try later.classicDVI() }] as [() throws -> Void] {
+                XCTAssertThrowsError(try draw()) {
+                    XCTAssertEqual(String(describing: $0), "This version of Baren cannot draw the text face: " + name)
+                }
+            }
+        }
+        XCTAssertNil(try JSONDecoder().decode(PageDocument.self, from: Data(savedPages.utf8)).pages[0].runs[0].fontFace)
+        // The public type alone is also one JSON string, with the same equality.
+        let faces = [BarenFontFace.bold, BarenFontFace(rawValue: "bold"), BarenFontFace(rawValue: "futureface")]
+        let names = try JSONEncoder().encode(faces)
+        XCTAssertEqual(String(decoding: names, as: UTF8.self), #"["bold","bold","futureface"]"#)
+        XCTAssertEqual(try JSONDecoder().decode([BarenFontFace].self, from: names), faces)
+        XCTAssertEqual(Set(faces).count, 2)
+        // Only the value of a known field is open. A wrong type still stops.
+        XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(
+            savedPages.replacingOccurrences(of: #""role":"body""#, with: #""fontFace":1,"role":"body""#).utf8)))
+    }
+
     func testCurrentPagesContainEveryRequiredVersionOneField() throws {
         func object(_ value: Any?) throws -> [String: Any] { try XCTUnwrap(value as? [String: Any]) }
         let text = #"\documentclass{baren}\begin{document}\section{T}\label{t}A\par\hrule\end{document}"#
@@ -153,6 +187,24 @@ final class PublicInterfaceTests: XCTestCase {
             "generateIndex", "indexStyle", "maxPasses"
         ])
         XCTAssertEqual((fields["byteFiles"] as? [String: String])?["raw.tex"], "/w==")
+    }
+
+    func testOnlyAnExpiredBudgetThrowsTheTimeLimitError() throws {
+        let endless = ["main.tex": #"\def\again{\again}\again"#]
+        // An inner budget and a longer outer one report the same type.
+        for outer in [nil, 60_000] {
+            XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: outer) {
+                try Baren.withTimeLimit(milliseconds: 1) { try Baren.compile(entry: "main.tex", files: endless) }
+            }) {
+                XCTAssertTrue($0 is BarenTimeLimitError)
+                XCTAssertEqual(String(describing: $0), "Compilation time limit exceeded")
+                XCTAssertEqual(($0 as? BarenTimeLimitError)?.description, "Compilation time limit exceeded")
+            }
+        }
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 0) { 42 }) { XCTAssertFalse($0 is BarenTimeLimitError) }
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 60_000) {
+            try Baren.compile(entry: "main.tex", files: ["main.tex": #"\undefinedcommand"#])
+        }) { XCTAssertFalse($0 is BarenTimeLimitError) }
     }
 
     func testDiagnosticsKeepTheirLocationAndEncodedFields() throws {

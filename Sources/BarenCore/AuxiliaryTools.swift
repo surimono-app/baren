@@ -1,7 +1,13 @@
 /// Records the job-local inputs and output of one bibliography or index step.
 /// Paths use the same relative names as AuxiliaryOutput.files.
 public struct AuxiliaryToolStep: Codable, Equatable, Sendable {
+#if hasAttribute(nonexhaustive)
+    @nonexhaustive
+#endif
     public enum Tool: String, Codable, Sendable { case bibtex, makeindex }
+#if hasAttribute(nonexhaustive)
+    @nonexhaustive
+#endif
     public enum Action: String, Codable, Sendable { case generated, reused, retained }
     public let pass: Int
     public let tool: Tool

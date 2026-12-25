@@ -157,7 +157,8 @@ class PDFTeXLinkTests(unittest.TestCase):
         table = json.loads((ROOT / 'Tests/Fixtures/pdf-page-labels/cases.json').read_text())
         for rows in table['accept']:
             self.assertEqual(bridge.write_page_labels(PdfWriter(), rows, table['pages'], 'labels'), len(rows))
-        for rows in [None, *table['rejectDecoding'], *table['rejectExport']]:
+        # Swift ignores an unknown field. This writer reads pages of its own version.
+        for rows in [None, *table['unknownFields'], *table['rejectDecoding'], *table['rejectExport']]:
             with self.subTest(rows=str(rows)[:200]), self.assertRaisesRegex(ValueError, 'labels'):
                 bridge.write_page_labels(PdfWriter(), rows, table['pages'], 'labels')
 

@@ -1,7 +1,7 @@
 // A direct shipout packs its operand and places that box at the backend origin, or
 // at the host's text frame for a supported native Reader output handoff.
 // It does not run @outputpage, add class heads, or advance the page counter.
-public struct DirectShipoutBox: Sendable {
+package struct DirectShipoutBox: Sendable {
     let material: Int
     let width: Int64
     let height: Int64

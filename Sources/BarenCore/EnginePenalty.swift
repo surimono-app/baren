@@ -1,18 +1,18 @@
 // Values installed by the reference LaTeX2e format. A primitive parameter
 // has its own identity; it does not consume an index in TeX's count register pool.
-public struct PagePenalties: Equatable, Sendable {
-    public var hyphen: Int64 = 50
-    public var explicitHyphen: Int64 = 50
-    public var interline: Int64 = 0
-    public var club: Int64 = 150
-    public var widow: Int64 = 150
-    public var displayWidow: Int64 = 50
-    public var floating: Int64 = 0
-    public var broken: Int64 = 100
-    public var beforeDisplay: Int64 = 10_000
-    public var afterDisplay: Int64 = 0
+package struct PagePenalties: Equatable, Sendable {
+    package var hyphen: Int64 = 50
+    package var explicitHyphen: Int64 = 50
+    package var interline: Int64 = 0
+    package var club: Int64 = 150
+    package var widow: Int64 = 150
+    package var displayWidow: Int64 = 50
+    package var floating: Int64 = 0
+    package var broken: Int64 = 100
+    package var beforeDisplay: Int64 = 10_000
+    package var afterDisplay: Int64 = 0
 
-    public init() {}
+    package init() {}
 
     static let parameters: [String: WritableKeyPath<PagePenalties, Int64>] = [
         "hyphenpenalty": \.hyphen, "exhyphenpenalty": \.explicitHyphen, "interlinepenalty": \.interline, "clubpenalty": \.club,

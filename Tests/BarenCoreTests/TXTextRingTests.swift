@@ -29,7 +29,7 @@ final class TXTextRingTests: XCTestCase {
         XCTAssertEqual(runs.filter { $0.texSlot == 13 }.map(\.text), ["◯", "◯"])
         let dvi = try doc.classicDVI()
         XCTAssertNotNil(dvi.range(of: Data("txsy".utf8)))
-        XCTAssertEqual(BarenFontFace(rawValue: "txsy"), .computerModern("txsy"))
+        XCTAssertEqual(TextFace(rawValue: "txsy"), .computerModern("txsy"))
         let html = try Baren.html(doc)
         XCTAssertTrue(html.contains("BarenRing"))
         XCTAssertTrue(html.contains("A414 413"))

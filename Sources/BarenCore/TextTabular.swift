@@ -4,7 +4,7 @@ import BarenParagraph
 
 // A tabular aligns one restricted horizontal list per cell. The column width
 // is shared by all rows, so their contents must be packed after the last row.
-public struct TextTabularFormat: Sendable {
+package struct TextTabularFormat: Sendable {
     let alignment: MathArrayFormat
     let axis: Int64
 }
@@ -21,7 +21,7 @@ struct TextTableRow {
     let after: Int64?
 }
 
-public enum TabularInterrowNode: Sendable {
+package enum TabularInterrowNode: Sendable {
     case rule(width: Int64?, height: Int64, depth: Int64, at: SourcePoint)
     case space(Int64)
 

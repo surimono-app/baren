@@ -1,7 +1,7 @@
 import BarenParagraph
 
 /// Parameters captured and restored as a group when TeX enters or leaves a scope.
-public struct ParagraphParameters: Sendable, Equatable {
+package struct ParagraphParameters: Sendable, Equatable {
     var binaryOperatorPenalty: Int64 = 700
     var relationPenalty: Int64 = 500
     var horizontalBadness: Int64 = 1000

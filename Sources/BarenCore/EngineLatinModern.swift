@@ -63,7 +63,7 @@ extension EngineJob {
             (encoding == "OMX" && family == "cmex")
     }
 
-    func declaredTextFace(_ physical: String, family: String, encoding: String) throws -> BarenFontFace {
+    func declaredTextFace(_ physical: String, family: String, encoding: String) throws -> TextFace {
         if let supported = NewTXFonts.declarations[family] {
             guard encoding == "OT1" || encoding == "T1", supported[encoding]?.contains(physical) == true else {
                 throw fail("Unavailable NewTX text font mapping: " + family + "/" + physical)
@@ -460,7 +460,7 @@ extension EngineJob {
         // define@newfont suppresses the escape prefix for the duration
         // of the extraction, including calls inside the family program.
         state.escapeCharacter = -1
-        if let font, let face = BarenFontFace(rawValue: font.name), face.hasDeclaredSize {
+        if let font, let face = TextFace(rawValue: font.name), face.hasDeclaredSize {
             state.font.isNull = false
             state.font.face = face
             state.dimensions["fontsize"] = font.size
@@ -846,7 +846,7 @@ extension EngineJob {
         }
     }
 
-    func runningFont(at size: Int64, slanted: Bool = false) throws -> (face: BarenFontFace, sizeSP: Int64?) {
+    func runningFont(at size: Int64, slanted: Bool = false) throws -> (face: TextFace, sizeSP: Int64?) {
         let family = try textValue([controlToken("familydefault")])
         let encoding = try textValue([controlToken("encodingdefault")])
         let series = try textValue([controlToken("seriesdefault")])

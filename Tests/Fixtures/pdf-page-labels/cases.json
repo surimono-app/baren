@@ -10,14 +10,16 @@
     [{"index": 0, "style": "r", "start": 1}, {"index": 1, "style": "R", "start": 3}, {"index": 2, "style": "a", "start": 1}],
     [{"index": 0, "style": "D", "start": 1}, {"index": 2, "style": "A", "start": 1}]
   ],
+  "unknownFields": [
+    [{"index": 0, "style": "D", "start": 1, "kids": 1}],
+    [{"index": 0, "style": "D", "start": 1, "prefix": "A"}]
+  ],
   "rejectDecoding": [
     {},
     "D",
     [null],
     [[]],
     [{"index": 0, "style": "D"}],
-    [{"index": 0, "style": "D", "start": 1, "kids": 1}],
-    [{"index": 0, "style": "D", "start": 1, "prefix": "A"}],
     [{"index": 0, "style": "D", "start": 1, "prefixHex": null}],
     [{"index": 0, "style": "D", "start": 1, "prefixHex": ""}],
     [{"index": 0, "style": "D", "start": 1, "prefixHex": 41}],

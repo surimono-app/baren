@@ -6,7 +6,7 @@ final class ParagraphHyphenatorTests: XCTestCase {
     private let size = 10 * scaledPointsPerPoint
     private let point = SourcePoint(file: "word.tex", line: 1, column: 3)
 
-    private func fragment(_ text: String, font: BarenFontFace = .regular) -> Fragment {
+    private func fragment(_ text: String, font: TextFace = .regular) -> Fragment {
         Fragment(font: font, text: text, source: point, link: nil, size: size, width: 0)
     }
 

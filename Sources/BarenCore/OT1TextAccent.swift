@@ -3,7 +3,7 @@
 import BarenParagraph
 
 /// Physical OT1 accent and base character selected by LaTeX's text commands.
-public struct OT1TextAccent: Sendable {
+package struct OT1TextAccent: Sendable {
     let mark: UInt8
     let base: UInt8?
     let combining: String
@@ -11,7 +11,7 @@ public struct OT1TextAccent: Sendable {
     var stockComposites = true
     var cork = false
     struct RaisedComma: Sendable {
-        let face: BarenFontFace
+        let face: TextFace
         let size: Int64
     }
     var raisedComma: RaisedComma? = nil
@@ -26,7 +26,7 @@ public struct OT1TextAccent: Sendable {
         "o": (28, "ø"), "AE": (29, "Æ"), "OE": (30, "Œ"), "O": (31, "Ø")
     ]
 
-    func glyph(face: BarenFontFace, at size: Int64) throws -> EncodedTextGlyph {
+    func glyph(face: TextFace, at size: Int64) throws -> EncodedTextGlyph {
         if case .dvips = face { throw BarenError("OT1 accents cannot use a DvipsEncoding font") }
         guard !FontAwesomeFree.names.contains(face.rawValue) else {
             throw BarenError("OT1 accents cannot use a Font Awesome font")

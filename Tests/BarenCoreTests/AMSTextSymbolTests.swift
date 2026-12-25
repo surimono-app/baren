@@ -59,7 +59,7 @@ final class AMSTextSymbolTests: XCTestCase {
         """#)
         XCTAssertEqual(doc.messages, ["msam10 at 13.25pt;675387/586137/0"])
         XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texFont), ["cmr10", "msam10", "cmr10"])
-        XCTAssertEqual(BarenFontFace(rawValue: "msam10"), .computerModern("msam10"))
+        XCTAssertEqual(TextFace(rawValue: "msam10"), .computerModern("msam10"))
     }
 
     func testOtherAMSaTextSlotsLettersAndOT1CommandsAreDiagnosed() throws {

@@ -211,7 +211,7 @@ extension EngineJob {
         }
         if let slot = run.texSlot { return usesFont(slot) }
         guard run.texFont == nil else { throw fail("Missing virtual text slot for PDF image numbering") }
-        let face = try StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP)
+        let face = try StockTextFace.select(run.textFace ?? .regular, at: run.sizeSP)
         return try face.shape(run.text, at: run.sizeSP).glyphs.contains { usesFont($0.slot) }
     }
 
@@ -223,7 +223,7 @@ extension EngineJob {
             }
             // The probe precedes expandStockText, so ordinary text may
             // still be a whole run. Use the same optical substitution.
-            let font = try run.texFont ?? StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP).name
+            let font = try run.texFont ?? StockTextFace.select(run.textFace ?? .regular, at: run.sizeSP).name
             if PSNFSSCompanion.names.contains(font) {
                 // Each supported packet in these Times and Courier
                 // 8c VFs paints one glyph from the same 8r face as

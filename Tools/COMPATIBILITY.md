@@ -11,7 +11,7 @@ when reporting results from an unreleased build.
 | Swift package and native CLI | Release version or pinned commit | Build both libraries with the application and rerun its fixtures. |
 | WASI command | Request `protocolVersion`, currently 1 | Prefer an explicit numeric 1. Keep old requests that omit the field. |
 | Saved pages and HTML data | `version` and `units`, currently 1 and `sp` | Validate both before interpreting a coordinate. |
-| Package catalogs and saved locks | `formatVersion`. A catalog uses 2 if any release has nonempty `projectMembers`, otherwise 1. A `TeXPackageLock` uses 1. | Reject other versions. Keep the original until the new version accepts it. |
+| Package catalogs and saved locks | `formatVersion`. A catalog uses 2 if any release has nonempty `projectMembers`, otherwise 1. A `TeXPackageLock` uses 1. | Reject other versions. A later 1.x still reads these. Keep the original until the new version accepts it. |
 | Studio | Distribution containing the host, renderer, assets and Wasm | Upgrade the complete set together. |
 | Project and auxiliary files | Producer, input revision, settings and dependencies | Keep the original project. Regenerate outputs if their meaning is uncertain. |
 
@@ -25,28 +25,50 @@ build can still change it.
 
 | Boundary | Kept within 1.x |
 | --- | --- |
-| Swift | Public declarations of `BarenCore` and `BarenParagraph`, including function references, parameter labels and stored raw values. |
+| Swift source | Public declarations of `BarenCore` that are not [experimental](#experimental-declarations), including function references, parameter labels and stored raw values. Binary compatibility is not included. |
 | Defaults | `maxPasses` 5, `BarenFontProfile.bundled`, `BarenEngineProfile.standard`, `BarenBitmapOrigin.metafont`, no Reader layout, no generated bibliography or index, no time limit. |
-| CLI | Command and option names, result on stdout, problems on stderr, exit status 0 or 1. An optional helper can return its own error status. |
+| CLI | Command and option names, JSON results, result on stdout, problems on stderr, exit status 0 or 1. An optional helper can return its own error status. The JSON of `inspect-xdv` and `write-xdv` is [experimental](#experimental-declarations). |
 | Build directory | `index.html`, `pages.json`, `current/auxiliary.json`, and `document.pdf` or `current/document.dvi` when requested. `current` selects one complete build. |
-| Page JSON | Version 1 in `sp`. Existing fields keep their names, types and meaning. New optional fields can appear. |
+| Page JSON | Version 1 in `sp`. Existing fields keep their names, types and meaning, except those of [experimental declarations](#experimental-declarations). New optional fields and new `fontFace` names can appear. A new name in another field with fixed values, such as `documentView.pageMode`, or a new drawing instruction needs a new version. |
 | Project JSON | A file with only `entry`, `files` and `origins` stays readable. With every setting omitted, the defaults above apply. `latexEngine` selects its own profile when `engineProfile` is omitted, and `indexStyle` turns on index generation. |
-| Diagnostics | `EngineDiagnostic` with `point`, `reason` and `inputStack`, and the separate `missingInput` value. `--diagnostic-json` writes `ok`, `error` and an optional `missingInput`. |
-| WASI | Request protocol 1, its [operations and payloads](../Web/README.md#wasi-request-compatibility), and rejection of an unknown operation or version. |
-| Host printing | `dataset.barenStatus`, `BarenRenderer.prepareForHostPrint`, `BarenRenderer.restoreDocumentPaper` and the `baren-host-print` event. |
+| Diagnostics | `EngineDiagnostic` with `point`, `reason` and `inputStack`, and the separate `missingInput` value. An expired time limit throws `BarenTimeLimitError`. `--diagnostic-json` writes `ok`, `error` and an optional `missingInput`. |
+| WASI | Request protocol 1, its [operations and payloads](../Web/README.md#wasi-request-compatibility), and rejection of an unknown operation or version. The JavaScript functions `BarenWASI.createHost`, `run`, `compileProject`, `classicDVI`, `inspectExpansion`, `lookupPackage` and `listPackages`. New operations can be added. |
+| Host printing | `dataset.barenStatus` with `loading`, `ready` and `error`, `BarenRenderer.prepareForHostPrint`, `BarenRenderer.restoreDocumentPaper`, and the `baren-host-print` event with [its request and reply attributes](../README.md#printing-into-a-host-owned-sheet). |
 
 The following are outside this scope.
 
 - Declarations with `package` access, testable imports and the source layout.
   Baren declares no SPI. An SPI added by a host to its own copy belongs to
   that host.
-- Diagnostic wording, `bench` figures, progress messages, and the markup
-  and styles inside the generated HTML.
+- Diagnostic wording, `bench` figures, progress messages, lines meant for
+  people such as `1 page(s), 1 input(s)`, and the markup and styles inside
+  the generated HTML. `BarenRenderer.draw` belongs to the renderer of the
+  same version.
+- The contents of `replayStop`. Use them with the version that wrote them.
 - Files whose names start with a dot in a build directory.
 - Identical line breaks for a document affected by a correction. The change
   is recorded in the [changelog](CHANGELOG.md).
 - XeLaTeX and LuaLaTeX documents, vertical Japanese text and other features
   listed as unsupported.
+
+### Experimental declarations
+
+These public declarations can change in a minor release. The
+[changelog](CHANGELOG.md) records each change. Their documentation comments
+contain `Experimental`. The mark on a type covers its members.
+
+- `XDVInspection`, which reads only part of the XeTeX records.
+- `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
+  and the `Baren.html` functions that take one. Each accepts only the catalog
+  formats and contents that this version supports. A new version can require
+  you to generate the file again.
+- The data that `classicDVI()` needs to write a saved page again: `DVIBoxRange`,
+  `DVICatalogPut`, `DVIEmptySpecial`, `DVIHyperrefDestination`,
+  `DVIHyperrefSpecial`, and the fields `dviBoxRanges`, `dviCatalogPuts`,
+  `dviEmptyCatalogPuts`, `dviEmptySpecial`, `dviHeaderFiles`, `dviHyperref`,
+  `dviHyperrefDefaultA4`, `dviHyperrefDestinations`, `dviMetadataPage` and
+  `dviPGFPrologs`. `dviHyperrefLinks` is not experimental.
+- The library `BarenParagraph`, except `BarenTimeLimitError`.
 
 [PublicInterfaceTests.swift](../Tests/BarenCoreTests/PublicInterfaceTests.swift)
 checks the main Swift entry points, defaults and JSON fields without internal
@@ -71,23 +93,55 @@ Start with the [SwiftPM example](../Examples/sdk-client/README.md).
 Use `Baren.compileProject` when references or generated files matter. Keep
 its document and auxiliary result together. Use `Baren.compile` for a page
 document alone. Use `BarenParagraph` independently for line breaking and
-hyphenation. Existing imports of `TeXFontMetrics`, `TeXGlue` and `TeXGluePart`
-through `BarenCore` remain valid.
+hyphenation. It is [experimental](#experimental-declarations).
 
-The compatibility surface includes the public declarations in the two
-library products, their protocol conformances, parameter labels, defaults,
-and supported behavior. The package is distributed as source. Rebuild all
+The compatibility surface includes the public declarations described above,
+their protocol conformances, parameter labels, defaults, and supported
+behavior. The package is distributed as source. Rebuild all
 consumers when changing versions. See Swift's
 [library evolution guidance](https://www.swift.org/blog/library-evolution/).
 Package access, testable imports and host-specific SPI are for coordinated
 builds. Pin the exact revision if your adapter needs them.
 
-`TeXEngine.evaluate` exposes a sequence of `EngineEvent` values for clients
-that inspect execution. For printing, searching or sharing laid-out pages,
-use the page document. Event boundaries can change when adjacent material
-is combined. Preserve the public cases and their associated values for 1.x.
-Internal representations can evolve separately. A new enum case can break
-an exhaustive Swift switch, even if older inputs never reach that case.
+A minor release can add a case to an enum marked `@nonexhaustive`. These are
+`BarenEngineProfile`, `BarenFontProfile`, `BarenBitmapOrigin`, `LaTeXEngine`,
+`AuxiliaryOutput.Status`, `AuxiliaryToolStep.Tool` and `.Action`,
+`CompilationEvent`, `ExpansionInspection.Status`, `ExpansionReply`,
+`TeXPackageResolutionError`, `TeXPackageCatalog.Origin`,
+`DocumentView.PageMode` and `DocumentView.Destination.Kind`. End a `switch`
+over one of them with `@unknown default`. Swift 6 mode requires it and Swift 5
+mode warns. A compiler that does not know the attribute does not check this.
+A new case of any other enum that is not experimental waits for a major release.
+A page file that contains a new case also gets a new format version.
+
+### Moving to 1.0
+
+Version 1.0.0 removes declarations that only exposed internal steps of the
+typesetter, and changes `BarenFontFace`. The field names of page JSON are
+unchanged.
+
+| Before | From 1.0.0 |
+| --- | --- |
+| `TeXEngine.evaluate`, to read the text and its positions | `Baren.compile`, then `pages` and their `runs` |
+| `TeXEngine.evaluate`, to look into a failure | `TeXEngine.inspect` |
+| `EngineResult.pdfInfo` | `PageDocument.pdfInfo` |
+| `BarenCore.TeXFontMetrics`, `TeXGlue`, `TeXGluePart` | Import `BarenParagraph` |
+| `Baren.compileMeasured` | Measure the call, or run `baren bench` |
+| `run.fontFace?.rawValue`, to read the name | The same |
+| `if case .computerModern(let name)? = run.fontFace`, or another case with a value | Compare `run.fontFace?.rawValue` with the names that you support. For the TFM name, read `run.texFont` |
+| `BarenFontFace(rawValue: name)`, to check a name | Keep your own list of names |
+| An exhaustive `switch` over a marked enum | Add `@unknown default` |
+| `String(describing: error) == "Compilation time limit exceeded"` | `error is BarenTimeLimitError` |
+
+`BarenFontFace` is now a struct with a string. Comparisons such as
+`run.fontFace == .bold` still work. Its `rawValue` can be a general name such
+as `bold` or the name of a font from any family. `init(rawValue:)` always
+succeeds and does not check that this version can draw the face.
+
+These types have no public replacement: `EngineEvent` and the others used only
+by `TeXEngine.evaluate`, `DisplayMath`, `MathBox`, `JapaneseFontMetrics`,
+`DvipsTextFace`, `PSNFSSTimesFace`, `PSNFSSPalatinoFace`, `PSNFSSCourierFace` and
+`PSNFSSHelveticaFace`. Typeset a formula as a document.
 
 ## Saving and reopening pages
 
@@ -121,9 +175,9 @@ An optional field can be added to an existing format when an old reader
 can safely ignore it and a new reader can interpret older files without it.
 For example, Reader settings that omit `textScalePercent` use 100 and those
 that omit `compactHandout` use false. A new unit, a different interpretation
-of existing geometry or a drawing instruction required for correct output
-needs a new format or an explicitly negotiated capability. Reject an
-unsupported format. Never relabel it as version 1. To migrate a saved
+of existing geometry, a new name in a field with fixed values other than
+`fontFace`, or a new drawing instruction needs a new version of the page
+format. Reject an unsupported format. Never relabel it as version 1. To migrate a saved
 document, use the following steps.
 
 1. Open the old file with its original reader and keep an untouched copy.
@@ -146,10 +200,12 @@ Keep the previous checkout or `Package.resolved` until you accept the new one.
 
 Discard in-memory caches in both directions. An older build ignores a page or
 project field it does not know, together with its value. For a field it knows,
-it rejects an unknown engine or profile name. An unknown `fontFace` name
-prevents it from opening the whole page file. Other values, such as
-`maxPasses` (1 through 8), are checked when compilation starts. Recompile
-from the sources instead of converting newer output.
+it rejects an unknown engine, profile or `documentView` name while reading
+the file. It keeps an unknown `fontFace` name or `kind` in `paintOrder`, and
+rejects it when it draws the page or writes DVI. Most unknown `fontFace` names
+make a version in which `BarenFontFace` is an enum reject the whole page file.
+Other values, such as `maxPasses` (1 through 8), are checked when compilation
+starts. Recompile from the sources instead of converting newer output.
 
 ## When is a result ready?
 
@@ -175,9 +231,11 @@ from the sources instead of converting newer output.
   name pages in a PDF viewer and never change a page number on the sheet.
   An earlier build ignores the field, so a PDF printed with it numbers
   the pages 1, 2, 3. Classic DVI rejects a document with this field.
-  Decoding rejects a malformed row. Export and the renderer also check the
-  order of the rows and the page count, and reject labels that are mixed
-  with instructions of the dvips route.
+  Decoding rejects a malformed row and ignores a field it does not know. The
+  renderer and `webkit_pdf.py` read pages of their own version and reject
+  such a field. Export and the renderer also check the order of the rows
+  and the page count, and reject labels that are mixed with instructions
+  of the dvips route.
   Swift reads an explicit null as a document without labels. The renderer
   and `webkit_pdf.py` reject it.
 - On the dvips route, spell a label prefix with ASCII characters and octal
@@ -214,8 +272,9 @@ access, and rebuild it after a permission change.
 Cancellation and deadlines are cooperative. `Baren.withTimeLimit` takes a
 positive millisecond count or nil. A nested limit cannot extend an enclosing
 deadline. Continue to enforce the application's own memory, time and file
-access policies. A timeout is a failed operation. Its error is neither a
-`BarenError` nor an `EngineDiagnostic`, so include a general `catch`.
+access policies. A timeout is a failed operation and throws
+`BarenTimeLimitError`. This is neither a `BarenError` nor an
+`EngineDiagnostic`. A limit of zero or less throws a different error.
 Task cancellation throws Swift's `CancellationError`.
 
 ## Commands and browser integration
@@ -250,8 +309,14 @@ Baren follows [Semantic Versioning 2.0.0](https://semver.org/) from 1.0.0.
 | Change | Release policy |
 | --- | --- |
 | Compatible correction to supported behavior | Patch. Document visible changes to layout or diagnostics. |
-| Compatible feature or deprecation | Minor. Keep the old call and give a migration example. |
-| Removal, incompatible defaults, changed parameter types, a new case that breaks existing exhaustive switches, or dropping a supported format | Major. Document a migration and how to retain the last compatible tool. |
+| Correction that changes a line break or a page break | Minor. Name the affected documents in the changelog. |
+| Compatible feature, a new case of a `@nonexhaustive` enum, or a change to an experimental declaration | Minor. Record it in the changelog. |
+| Deprecation | Minor. Mark it with `@available(*, deprecated, message:)` and give a migration example. Only a major release removes it, after at least one minor release with the mark. |
+| A higher minimum version of Swift or macOS | Minor. State it at the start of the changelog entry, with the last version for the older system. |
+| For anything not experimental: removal, incompatible defaults, changed parameter types, a new case of an enum without the mark, or dropping a supported format | Major. Document a migration and how to retain the last compatible tool. |
+
+A patch release therefore keeps the line and page breaks of a document that
+already compiled. Pin the version if a printed work must stay identical.
 
 No public Swift declaration, command or option is deprecated at present.
 

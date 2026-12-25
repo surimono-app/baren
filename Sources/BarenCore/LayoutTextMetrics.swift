@@ -3,7 +3,7 @@ import BarenParagraph
 // Scale the bounded printable-ASCII profile once per selected size. Line
 // layout needs glyph height and depth as well as the horizontal advance.
 struct ScaledTextFace: Sendable, Equatable {
-    let font: BarenFontFace
+    let font: TextFace
     struct Glyph: Equatable {
         let width: Int64
         let height: Int64
@@ -17,7 +17,7 @@ struct ScaledTextFace: Sendable, Equatable {
     let spaceShrink: Int64
     let glyphs: [Glyph?]
 
-    init(_ metrics: TeXFontMetrics, size: Int64, font: BarenFontFace = .regular) {
+    init(_ metrics: TeXFontMetrics, size: Int64, font: TextFace = .regular) {
         self.font = font
         self.size = size
         let glue = metrics.interwordGlue(at: size)
@@ -39,7 +39,7 @@ struct ScaledTextFace: Sendable, Equatable {
 /// sizes, but must not select the line's font in the destination paragraph.
 struct LayoutTextMetrics: Sendable {
     fileprivate struct Key: Hashable {
-        let font: BarenFontFace
+        let font: TextFace
         let size: Int64
     }
 
@@ -95,14 +95,14 @@ struct LayoutTextMetrics: Sendable {
         cache.merge(measured)
     }
 
-    func metrics(for font: BarenFontFace, at size: Int64) throws -> TeXFontMetrics {
+    func metrics(for font: TextFace, at size: Int64) throws -> TeXFontMetrics {
         if profile == .computerModern { return try StockTextFace.select(font, at: size).metrics }
         return try EngineJob.metrics(for: font, regular: regular)
     }
 
     // Measuring a possible hyphenation never changes the selected face or
     // consumes a cache slot, including when the cache is full.
-    func scaled(_ font: BarenFontFace, at size: Int64) throws -> ScaledTextFace {
+    func scaled(_ font: TextFace, at size: Int64) throws -> ScaledTextFace {
         if active.font == font && active.size == size { return active }
         if let cached = cache.faces[Key(font: font, size: size)] { return cached }
         return try ScaledTextFace(metrics(for: font, at: size), size: size, font: font)
@@ -111,13 +111,13 @@ struct LayoutTextMetrics: Sendable {
     // Built-in styling requests a family at a nominal size. Like a
     // family change, resolve that request through the OT1 declarations.
     // Sizes already chosen by NFSS stay on the exact selection path.
-    mutating func selectFamily(_ family: BarenFontFace, at requested: Int64) throws {
+    mutating func selectFamily(_ family: TextFace, at requested: Int64) throws {
         let size = profile == .computerModern && !family.hasDeclaredSize
             ? StockTextFace.canonicalSize(requested) : requested
         try selectSize(size, font: family)
     }
 
-    mutating func selectSize(_ size: Int64, font: BarenFontFace? = nil) throws {
+    mutating func selectSize(_ size: Int64, font: TextFace? = nil) throws {
         guard size > 0, size < 1 << 27 else {
             throw BarenError("Font size outside the bundled TFM range")
         }
@@ -130,7 +130,7 @@ struct LayoutTextMetrics: Sendable {
         cache.remember(active, for: key)
     }
 
-    func glyphOffsets(_ text: String, at size: Int64, font: BarenFontFace = .regular) throws -> [Int64]? {
+    func glyphOffsets(_ text: String, at size: Int64, font: TextFace = .regular) throws -> [Int64]? {
         guard profile == .bundled, text.utf8.count > 1 else { return nil }
         let cached = active.font == font && active.size == size ? active : cache.faces[Key(font: font, size: size)]
         let fallback = try cached == nil ? metrics(for: font, at: size) : nil
@@ -148,7 +148,7 @@ struct LayoutTextMetrics: Sendable {
         return offsets
     }
 
-    func widthOf(_ text: String, at size: Int64, font: BarenFontFace = .regular) throws -> Int64 {
+    func widthOf(_ text: String, at size: Int64, font: TextFace = .regular) throws -> Int64 {
         if profile == .computerModern {
             return try StockTextFace.select(font, at: size).shape(text, at: size).width
         }

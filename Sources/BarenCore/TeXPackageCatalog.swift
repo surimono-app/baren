@@ -9,6 +9,9 @@ import Foundation
 public struct TeXPackageCatalog: Sendable, Decodable {
     static let releaseLimit = 512
 
+#if hasAttribute(nonexhaustive)
+    @nonexhaustive
+#endif
     public enum Origin: String, Codable, Sendable {
         case user, bundled, installed
 

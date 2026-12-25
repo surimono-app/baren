@@ -3,6 +3,8 @@ import Foundation
 
 /// Locally generated display data. TeX input cannot specify a catalog.
 /// See Tools/build_newtx_display.py and Notices/NewTX.md.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct NewTXDisplayCatalog: Sendable {
     /// Size of the current catalog. Older, smaller catalogs remain valid
     /// for their original faces. Neither format admits partial downloads.

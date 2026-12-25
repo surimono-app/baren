@@ -1,5 +1,6 @@
 // All three coefficients use TeX's signed 16.16 representation. For fil,
 // fill and filll the integer represents a relative weight instead of points.
+/// - Experimental: This declaration can change in a minor release.
 public struct TeXGluePart: Sendable, Equatable {
     public let amountSP: Int64
     public let order: Int
@@ -9,6 +10,7 @@ public struct TeXGluePart: Sendable, Equatable {
     }
 }
 
+/// - Experimental: This declaration can change in a minor release.
 public struct TeXGlue: Sendable, Equatable {
     public let widthSP: Int64
     public let stretch: TeXGluePart

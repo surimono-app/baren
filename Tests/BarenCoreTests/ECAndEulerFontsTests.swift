@@ -138,8 +138,8 @@ final class ECAndEulerFontsTests: XCTestCase {
             "954133/409500/0", "1436883/576575/0", "1972005/923728/0",
         ])
         XCTAssertEqual(ECTextFonts.names.count, 172)
-        XCTAssertNil(BarenFontFace(rawValue: "ectt0500"))
-        XCTAssertNil(BarenFontFace(rawValue: "ecss0700"))
+        XCTAssertNil(TextFace(rawValue: "ectt0500"))
+        XCTAssertNil(TextFace(rawValue: "ecss0700"))
     }
 
     func testTypewriterCharactersRemainSeparateAndDisableHyphenation() throws {
@@ -200,7 +200,7 @@ final class ECAndEulerFontsTests: XCTestCase {
         for body in [#"\char256"#, #"\char-1"#, #"\c{x}"#, #"\k{x}"#, #"\'{qx}"#] {
             XCTAssertThrowsError(try compile(#"\usefont{T1}{cmr}{m}{n}"# + body, preamble: ecShapes), body)
         }
-        XCTAssertNil(BarenFontFace(rawValue: "ecrm1100"))
+        XCTAssertNil(TextFace(rawValue: "ecrm1100"))
         XCTAssertThrowsError(try compile(#"\usefont{T1}{cmr}{bx}{it}X"#, preamble: ecShapes +
             #"\DeclareFontShape{T1}{cmr}{bx}{it}{<->ecbi1100}{}"#))
     }

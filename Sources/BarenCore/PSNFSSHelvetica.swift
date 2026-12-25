@@ -7,7 +7,7 @@ import Foundation
 /// OT1 and T1 Helvetica faces selected by the PSNFSS font definitions.
 /// The unchanged TFMs supply TeX dimensions. The VF programs supply
 /// the original slot placement in the BarenHeros display catalog.
-public enum PSNFSSHelveticaFace: String, CaseIterable, Sendable {
+package enum PSNFSSHelveticaFace: String, CaseIterable, Sendable {
     case phvr7t, phvro7t, phvrc7t, phvb7t, phvbo7t, phvbc7t
     case phvr8t, phvro8t, phvrc8t, phvb8t, phvbo8t, phvbc8t
 

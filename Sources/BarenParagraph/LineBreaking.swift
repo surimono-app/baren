@@ -1,5 +1,7 @@
 /// Horizontal glue evaluated in scaled points. The four stretch orders
 /// and the four shrink orders are independent TeX quantities.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct LineElasticity: Sendable, Equatable {
     private(set) var valid = true
     var stretch: (Int64, Int64, Int64, Int64) = (0, 0, 0, 0)
@@ -89,6 +91,8 @@ public struct LineElasticity: Sendable, Equatable {
 /// A segment ending at a potential line break. Its leading space vanishes
 /// when the segment starts a line. A discretionary glyph is present only
 /// if this breakpoint is selected.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct DiscretionaryStartWidths: Sendable {
     /// Correction to natural width if this line starts inside a ligature or
     /// kern pair interrupted by the preceding discretionary.
@@ -106,6 +110,7 @@ public struct DiscretionaryStartWidths: Sendable {
     }
 }
 
+/// - Experimental: This declaration can change in a minor release.
 public struct LineSegment: Sendable {
     public let widthSP: Int64
     public let leading: TeXGlue
@@ -403,6 +408,7 @@ package struct LineScoringMargin: Sendable {
     var neutral: Bool { leftSP == 0 && rightSP == 0 && leftVariation == nil && rightVariation == nil }
 }
 
+/// - Experimental: This declaration can change in a minor release.
 public struct LineMeasure: Sendable, Equatable {
     public let indentSP: Int64
     public let widthSP: Int64
@@ -412,6 +418,7 @@ public struct LineMeasure: Sendable, Equatable {
     }
 }
 
+/// - Experimental: This declaration can change in a minor release.
 public struct LineBreakSettings: Sendable, Equatable {
     public var shape: [LineMeasure] = []
     // TeX continues numbering paragraph lines after a display. Only
@@ -445,6 +452,8 @@ public struct LineBreakSettings: Sendable, Equatable {
 
 /// Accumulates the movement of each glue node, rounding its cumulative
 /// position. Rounding each space independently introduces a drift on long lines.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct LineGlueAdjustment: Sendable {
     public let order: Int
     public let stretching: Bool
@@ -475,6 +484,7 @@ public struct LineGlueAdjustment: Sendable {
     }
 }
 
+/// - Experimental: This declaration can change in a minor release.
 public struct BrokenLine: Sendable {
     public let end: Int
     public let measure: LineMeasure
@@ -484,6 +494,7 @@ public struct BrokenLine: Sendable {
     public var adjustment: LineGlueAdjustment
 }
 
+/// - Experimental: This declaration can change in a minor release.
 public struct ParagraphBreaks: Sendable {
     public enum Pass: String, Sendable { case first, hyphenated, emergency }
     public let pass: Pass
@@ -492,6 +503,8 @@ public struct ParagraphBreaks: Sendable {
 
 /// One feasible candidate from TeX's paragraph trace. An artificial break can
 /// rescue the last active node on the last pass without adding line demerits.
+///
+/// - Experimental: This declaration can change in a minor release.
 public struct LineBreakCandidate: Sendable {
     public let pass: ParagraphBreaks.Pass
     public let start: Int
@@ -502,12 +515,15 @@ public struct LineBreakCandidate: Sendable {
     public let artificial: Bool
 }
 
+/// - Experimental: This declaration can change in a minor release.
 public enum ParagraphBreakError: Error, Equatable {
     case inputOutsideProfile
     case noFinalBreak
 }
 
 /// Constant-measure line breaking. All dimensions are integer scaled points.
+///
+/// - Experimental: This declaration can change in a minor release.
 public enum TeXLineBreaker {
     public static func badness(_ shortfall: Int64, available: Int64) -> Int64 {
         if shortfall <= 0 { return 0 }

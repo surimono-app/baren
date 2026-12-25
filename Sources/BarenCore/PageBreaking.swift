@@ -452,7 +452,7 @@ struct PageBreakHistory {
 extension GlyphRun {
     func offset(byX dx: Int64, y dy: Int64) -> GlyphRun {
         GlyphRun(text: text, xSP: xSP + dx, ySP: ySP + dy, sizeSP: sizeSP, advanceSP: advanceSP,
-                 role: role, link: link, source: source, fontFace: fontFace, glyphOffsetsSP: glyphOffsetsSP,
+                 role: role, link: link, source: source, textFace: textFace, glyphOffsetsSP: glyphOffsetsSP,
                  texFont: texFont, texSlot: texSlot, japaneseFont: japaneseFont, inkOffsetSP: inkOffsetSP,
                  japaneseDVICharacter: japaneseDVICharacter, outlineSizeSP: outlineSizeSP, fillRGB: fillRGB, fillRGBComponents: fillRGBComponents, quarterTurns: quarterTurns, glyphMatrix: glyphMatrix,
                  horizontalPermille: horizontalPermille, dviBox: dviBox)

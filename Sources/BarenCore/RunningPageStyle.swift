@@ -2,7 +2,7 @@
 /// with its own defaults and must not inherit a customized regular folio.
 struct PlainFolioFields {
     var size: Int64?
-    var font: BarenFontFace?
+    var font: TextFace?
     var prefix: String?
     var error: String?
 
@@ -27,8 +27,8 @@ struct RunningPageStyle {
     // whether a detached frame consumed the pending page.
     var overrideError: String?
     private var regularPlain = PlainFolioFields()
-    var normalFont: BarenFontFace = .regular
-    var slantedFont: BarenFontFace = .slanted
+    var normalFont: TextFace = .regular
+    var slantedFont: TextFace = .slanted
     var slantedSize: Int64?
     var ink: RGBComponents?
     var format: PageNumberFormat? = .arabic

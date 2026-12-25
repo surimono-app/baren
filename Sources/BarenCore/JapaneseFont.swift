@@ -5,9 +5,9 @@ import FoundationEssentials
 import Foundation
 #endif
 
-public struct JapaneseFontSelection: Equatable, Sendable {
-    public let name: String
-    public let sizeSP: Int64
+package struct JapaneseFontSelection: Equatable, Sendable {
+    package let name: String
+    package let sizeSP: Int64
     static let supportedNames: Set<String> = (["upjisr-h", "upjisr-v", "upjisg-h", "upjisg-v",
         "ujlreq", "ujlreqg", "ujlreq-v", "ujlreqg-v", "ujlreq-jidori", "ujlreqg-jidori",
         "ujlreq-v-jidori", "ujlreqg-v-jidori"] as Set<String>).union(PTeXFonts.names)
@@ -27,7 +27,7 @@ public struct JapaneseFontSelection: Equatable, Sendable {
     private static let jidoriHorizontal = Result { try JapaneseFontMetrics(data: Data(PackageResources.ujlreq_jidori_tfm)) }
     private static let jidoriVertical = Result { try JapaneseFontMetrics(data: Data(PackageResources.ujlreq_v_jidori_tfm)) }
 
-    public func metrics() throws -> JapaneseFontMetrics {
+    package func metrics() throws -> JapaneseFontMetrics {
         if let metric = PTeXFonts.metrics[name] { return try metric.get() }
         switch name {
         case "ujlreq", "ujlreqg": return try Self.jlreqHorizontal.get()
@@ -107,7 +107,7 @@ extension EngineJob {
         // pTeX's ordinary font primitive also loads Latin TFM fonts. Keep
         // explicit jfont/tfont declarations on the Japanese metric path.
         if command == "font", fontProfile == .computerModern,
-           let face = BarenFontFace(rawValue: name), face.hasDeclaredSize {
+           let face = TextFace(rawValue: name), face.hasDeclaredSize {
             try definePhysicalFont(name, selector: target, global: global)
             return
         }

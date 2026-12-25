@@ -1,5 +1,8 @@
 /// Selects the lexical rules of a job independently from its Latin text fonts.
 /// The upTeX profile implements the tested character primitives of e-upTeX u1.30.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum BarenEngineProfile: String, Codable, Sendable {
     case standard
     /// Opt in to the direct pdfTeX macro driver. The historical standard

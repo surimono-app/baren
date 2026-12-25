@@ -11,7 +11,7 @@ final class DvipsTextTests: XCTestCase {
 
     func testNamesDoNotProvideMetricsOrEnableOtherEncodings() throws {
         for name in ["phvb", "ptmb"] {
-            let face = try XCTUnwrap(BarenFontFace(rawValue: name))
+            let face = try XCTUnwrap(TextFace(rawValue: name))
             XCTAssertFalse(face.hasDeclaredSize)
             XCTAssertThrowsError(try StockTextFace.select(face, at: 655360))
             XCTAssertNil(PSNFSSTimesFace(rawValue: name))
@@ -19,7 +19,7 @@ final class DvipsTextTests: XCTestCase {
             XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
                 byteFiles: [name + ".tfm": Data(PackageResources.ptmb7t_tfm)], fontProfile: .computerModern))
         }
-        XCTAssertNil(BarenFontFace(rawValue: "phvb8r"))
+        XCTAssertNil(TextFace(rawValue: "phvb8r"))
         XCTAssertEqual(DisplayCatalogDigest.sha256(Data("abc".utf8)),
                        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
