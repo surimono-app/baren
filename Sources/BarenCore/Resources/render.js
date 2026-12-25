@@ -941,14 +941,15 @@
             const family = useFont(face, mapping[physicalBase]);
             attrs.style = "font-family:" + family + ";font-feature-settings:'liga' " +
               (r.text.length > 1 ? "1" : "0") + ";font-kerning:none";
-            // Give the zero-width mark its own origin at the end of the
+            // Give each zero-width mark its own origin at the end of the
             // advance, so PDF text selection preserves the surrounding word.
-            const logicalDotless = r.text !== base &&
-              ((base === "i" && Object.hasOwn(mapping, "ı")) || (base === "j" && Object.hasOwn(mapping, "ȷ")));
-            const glyphX = physicalBase !== base || logicalDotless ?
-              x + " " + unit(r.xSP + r.advanceSP, "combining mark") : x;
+            // Otherwise CoreText may raise the mark above its base. Origins
+            // for the letters of a ligature would break it, so it keeps one.
+            const marks = r.text.slice(base.length);
+            const glyphX = marks && Array.from(base).length === 1 ?
+              [x, ...Array.from(marks, () => unit(r.xSP + r.advanceSP, "combining mark"))].join(" ") : x;
             const alias = face.printAliases?.[r.texSlot];
-            groupGlyph(r, attrs, {x:glyphX, y, style:attrs.style}, physicalBase + r.text.slice(base.length),
+            groupGlyph(r, attrs, {x:glyphX, y, style:attrs.style}, physicalBase + marks,
               alias?.logical === r.text ? alias.paint : null);
             return;
           }
