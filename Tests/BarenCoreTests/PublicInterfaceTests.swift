@@ -183,6 +183,24 @@ final class PublicInterfaceTests: XCTestCase {
         XCTAssertEqual((fields["byteFiles"] as? [String: String])?["raw.tex"], "/w==")
     }
 
+    func testOnlyAnExpiredBudgetThrowsTheTimeLimitError() throws {
+        let endless = ["main.tex": #"\def\again{\again}\again"#]
+        // An inner budget and a longer outer one report the same type.
+        for outer in [nil, 60_000] {
+            XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: outer) {
+                try Baren.withTimeLimit(milliseconds: 1) { try Baren.compile(entry: "main.tex", files: endless) }
+            }) {
+                XCTAssertTrue($0 is BarenTimeLimitError)
+                XCTAssertEqual(String(describing: $0), "Compilation time limit exceeded")
+                XCTAssertEqual(($0 as? BarenTimeLimitError)?.description, "Compilation time limit exceeded")
+            }
+        }
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 0) { 42 }) { XCTAssertFalse($0 is BarenTimeLimitError) }
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 60_000) {
+            try Baren.compile(entry: "main.tex", files: ["main.tex": #"\undefinedcommand"#])
+        }) { XCTAssertFalse($0 is BarenTimeLimitError) }
+    }
+
     func testDiagnosticsKeepTheirLocationAndEncodedFields() throws {
         let files = ["main.tex": "\\documentclass{baren}\n\\begin{document}\\input{part}\\end{document}",
                      "part.tex": #"A \unknowncommand"#]

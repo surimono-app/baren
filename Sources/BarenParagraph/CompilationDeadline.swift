@@ -2,6 +2,13 @@
 import Dispatch
 #endif
 
+/// The time budget of `Baren.withTimeLimit` ran out. The operation has no
+/// result. Its input can still succeed with a longer budget.
+public struct BarenTimeLimitError: Error, CustomStringConvertible, Sendable {
+    public let description: String
+    package init() { description = "Compilation time limit exceeded" }
+}
+
 package enum CompilationDeadline {
     @TaskLocal private static var deadline: UInt64?
     @TaskLocal private static var sharedInitialization = false
@@ -25,26 +32,20 @@ package enum CompilationDeadline {
         #endif
     }
 
-    private enum ClockError: Error, CustomStringConvertible {
-        case invalid, expired
-
-        var description: String {
-            switch self {
-            case .invalid: return "Compilation time limit must be a positive number of milliseconds"
-            case .expired: return "Compilation time limit exceeded"
-            }
-        }
+    // A budget that is not positive is a mistake of the caller, not a timeout.
+    private struct InvalidLimit: Error, CustomStringConvertible {
+        let description = "Compilation time limit must be a positive number of milliseconds"
     }
 
     package static func check() throws {
         if sharedInitialization { return }
         try Task.checkCancellation()
-        if let deadline, now() >= deadline { throw ClockError.expired }
+        if let deadline, now() >= deadline { throw BarenTimeLimitError() }
     }
 
     package static func withLimit<T>(milliseconds: Int?, _ operation: () throws -> T) throws -> T {
         guard let milliseconds else { return try operation() }
-        guard milliseconds > 0 else { throw ClockError.invalid }
+        guard milliseconds > 0 else { throw InvalidLimit() }
         let (duration, durationOverflow) = UInt64(milliseconds).multipliedReportingOverflow(by: 1_000_000)
         let (expires, clockOverflow) = now().addingReportingOverflow(duration)
         let allowed = durationOverflow || clockOverflow ? UInt64.max : expires

@@ -466,8 +466,8 @@
     },
     {
       "path": "Examples/sdk-client/Sources/ReaderCheck/main.swift",
-      "bytes": 1170,
-      "sha256": "c32d29db0d36c13241215a85f8101b27943c47e057e14a829f7ecf039a33b93f",
+      "bytes": 1124,
+      "sha256": "a742abe241cfa1d96efc2986568eca63ab82d57eaaecdf599a15df094b120861",
       "mode": "100644"
     },
     {
@@ -1312,8 +1312,8 @@
     },
     {
       "path": "Sources/BarenCore/CompilationTimeLimit.swift",
-      "bytes": 537,
-      "sha256": "a0279a8964c744c8220e7e2fd8f3a9f13c05c1de15856a416dc2d7b69ab0f03d",
+      "bytes": 755,
+      "sha256": "16283c8b0ba163537ed9d36f6d287650b0436a986f7b947903044c4024603a11",
       "mode": "100644"
     },
     {
@@ -6088,8 +6088,8 @@
     },
     {
       "path": "Sources/BarenParagraph/CompilationDeadline.swift",
-      "bytes": 2175,
-      "sha256": "9bf1991bfcd85a8ef5f227683d95043cf8ec0292f5466cd11771e3c4315c6a49",
+      "bytes": 2391,
+      "sha256": "4194e0a8940c2e036eca33b1de096c25dad26b54e0814aee9976950fc8ea17d5",
       "mode": "100644"
     },
     {
@@ -8710,8 +8710,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PublicInterfaceTests.swift",
-      "bytes": 14370,
-      "sha256": "273255907a6d0879c6bb3f8d2050e38f17530598dbe4b437903eeded4a914b23",
+      "bytes": 15460,
+      "sha256": "425c11ac680b050b1d05aaab8ec61a228f32d2f64ed222362b0d334da29e86ce",
       "mode": "100644"
     },
     {
