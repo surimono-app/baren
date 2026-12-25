@@ -308,8 +308,9 @@ Baren follows [Semantic Versioning 2.0.0](https://semver.org/) from 1.0.0.
 
 | Change | Release policy |
 | --- | --- |
-| Compatible correction to supported behavior | Patch. Document visible changes to layout or diagnostics. |
+| Compatible correction to supported behavior, except as noted below | Patch. Document visible changes to layout or diagnostics. |
 | Correction that changes a line break or a page break | Minor. Name the affected documents in the changelog. |
+| Accepting a previously rejected input with a warning, even as a bug fix | Minor. Describe the input, the warning and the result in the changelog. |
 | Compatible feature, a new case of a `@nonexhaustive` enum, or a change to an experimental declaration | Minor. Record it in the changelog. |
 | Deprecation | Minor. Mark it with `@available(*, deprecated, message:)` and give a migration example. Only a major release removes it, after at least one minor release with the mark. |
 | A higher minimum version of Swift or macOS | Minor. State it at the start of the changelog entry, with the last version for the older system. |
@@ -317,6 +318,7 @@ Baren follows [Semantic Versioning 2.0.0](https://semver.org/) from 1.0.0.
 
 A patch release therefore keeps the line and page breaks of a document that
 already compiled. Pin the version if a printed work must stay identical.
+A patch release also never changes a rejection into acceptance with a warning.
 
 No public Swift declaration, command or option is deprecated at present.
 
