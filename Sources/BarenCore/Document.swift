@@ -32,11 +32,12 @@ public struct GlyphRun: Codable, Sendable {
     public let role: String
     public let link: String?
     public let source: SourcePoint?
-    /// Origins of the individual characters relative to xSP, for the fixed
-    /// printable-ASCII face. Single-character runs need only xSP.
-    /// Absent in legacy Page IR and for the regular face.
+    /// Absent for the regular face and in older page files. A name written by
+    /// a later version is kept, but `Baren.html` and `classicDVI()` reject it.
     public var fontFace: BarenFontFace? { textFace.map { BarenFontFace(rawValue: $0.rawValue) } }
     var textFace: TextFace? = nil
+    /// Origins of the individual characters relative to xSP, for the fixed
+    /// printable-ASCII face. Single-character runs need only xSP.
     public internal(set) var glyphOffsetsSP: [Int64]? = nil
     /// Original TeX font and encoding slot. A run may carry one shaped glyph
     /// for multiple Unicode letters, or no text for a repeated delimiter part.

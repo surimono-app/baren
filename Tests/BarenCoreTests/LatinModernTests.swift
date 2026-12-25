@@ -61,6 +61,37 @@ final class LatinModernTests: XCTestCase {
         XCTAssertTrue(runs.allSatisfy { $0.advanceSP == 344063 })
     }
 
+    func testSavedPagesOpenOnlyWithABundledFace() throws {
+        func declared(_ font: String) -> String {
+            #"\DeclareFontFamily{OT1}{lmr}{}\DeclareFontShape{OT1}{lmr}{m}{n}{<->\#(font)}{}\endinput"#
+        }
+        // Not every bundled name starts with rm-lm.
+        for font in ["lmmi10", "rm-lmr10"] {
+            let page = try compile("A", roman: declared(font))
+            let saved = try JSONDecoder().decode(PageDocument.self, from: Baren.json(page))
+            XCTAssertEqual(saved.pages[0].runs[0].fontFace, BarenFontFace(rawValue: font))
+            XCTAssertEqual(try Baren.html(saved), try Baren.html(page))
+        }
+        for font in try LatinModernMetrics.names() {
+            let face = try JSONDecoder().decode(TextFace.self, from: JSONEncoder().encode(font))
+            XCTAssertEqual(face, .latinModern(font))
+        }
+        // The slot and TFM name could still be drawn. The unknown face must stop it.
+        let page = try Baren.compile(entry: "main.tex", files: [
+            "main.tex": #"\documentclass{baren}\begin{document}A\end{document}"#
+        ], fontProfile: .computerModern)
+        _ = try page.classicDVI()
+        let edited = String(decoding: try Baren.json(page), as: UTF8.self)
+            .replacingOccurrences(of: #""role":"body""#, with: #""fontFace":"rm-lmunknown","role":"body""#)
+        let later = try JSONDecoder().decode(PageDocument.self, from: Data(edited.utf8))
+        XCTAssertEqual(later.pages[0].runs[0].fontFace?.rawValue, "rm-lmunknown")
+        for draw in [{ _ = try Baren.html(later) }, { _ = try later.classicDVI() }] as [() throws -> Void] {
+            XCTAssertThrowsError(try draw()) {
+                XCTAssertEqual(String(describing: $0), "This version of Baren cannot draw the text face: rm-lmunknown")
+            }
+        }
+    }
+
     func testMathAlphabetUsesTheOriginalLigatureSlotAndPreservesCopyText() throws {
         let src = #"\documentclass{baren}\SetMathAlphabet{\mathbf}{normal}{OT1}{lmr}{bx}{n}\begin{document}$\mathbf{office}$\end{document}"#
         let page = try XCTUnwrap(Baren.compile(entry: "main.tex", files: ["main.tex": src, "ot1lmr.fd": roman],

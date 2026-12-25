@@ -128,6 +128,12 @@ final class PublicInterfaceTests: XCTestCase {
             }
         }
         XCTAssertNil(try JSONDecoder().decode(PageDocument.self, from: Data(savedPages.utf8)).pages[0].runs[0].fontFace)
+        // The public type alone is also one JSON string, with the same equality.
+        let faces = [BarenFontFace.bold, BarenFontFace(rawValue: "bold"), BarenFontFace(rawValue: "futureface")]
+        let names = try JSONEncoder().encode(faces)
+        XCTAssertEqual(String(decoding: names, as: UTF8.self), #"["bold","bold","futureface"]"#)
+        XCTAssertEqual(try JSONDecoder().decode([BarenFontFace].self, from: names), faces)
+        XCTAssertEqual(Set(faces).count, 2)
         // Only the value of a known field is open. A wrong type still stops.
         XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(
             savedPages.replacingOccurrences(of: #""role":"body""#, with: #""fontFace":1,"role":"body""#).utf8)))

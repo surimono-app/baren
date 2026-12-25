@@ -71,7 +71,15 @@ package enum TextFace: Hashable, Codable, RawRepresentable, Sendable {
     package init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let name = try container.decode(String.self)
-        self = Self(rawValue: name) ?? .unknown(name)
+        switch Self(rawValue: name) {
+        // A TeX request accepts the form of a Latin Modern name and checks
+        // its metrics later. Nothing checks a saved name later, so look it up
+        // here. Math fonts such as lmmi10 do not have that form.
+        case nil, .latinModern?:
+            self = try LatinModernMetrics.bundledMetric(named: name) == nil ? .unknown(name) : .latinModern(name)
+        case let face?:
+            self = face
+        }
     }
 
     package func encode(to encoder: Encoder) throws {

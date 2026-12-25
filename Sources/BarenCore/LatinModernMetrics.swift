@@ -34,6 +34,8 @@ enum LatinModernMetrics {
         try catalog.get()[name]
     }
 
+    static func names() throws -> [String] { try catalog.get().keys.sorted() }
+
     static func metrics(named name: String) throws -> TeXFontMetrics {
         guard let font = try bundledMetric(named: name) else { throw BarenError("Unsupported Latin Modern font " + name) }
         return font
