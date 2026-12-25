@@ -37,11 +37,22 @@ extension EngineJob {
       {\let\protect\noexpand\immediate\write\@auxout{\string\bibcite{#2}{#1}}}\fi\ignorespaces}
     """#
 
+    // Read the key as part of the control name, as \@citex does next. In text
+    // é and _ expand differently, or not at all.
     func checkCitation() throws {
-        let key = try textArg()
+        let label = try scanArgument(symbolList("b@", point) + argument() + [controlToken("endcsname")]) {
+            let value = try scanControlName(deferBranchAt: nil)
+            let end = point
+            guard try raw() == nil else { throw fail("Unexpected endcsname in citation key", at: end) }
+            return value
+        }
+        let spelling: TeXToken.Spelling = label.spelling == .single ? .single : .utf8Scalar
+        let key = try spellDiagnosticTokens((label.symbol.name ?? "").unicodeScalars.dropFirst(2).map {
+            TeXToken(symbol: .character($0, 12), point: point, spelling: spelling)
+        })
         guard key.utf8.count <= 1024 else { throw fail("Citation key is too long") }
         refs.used = true
-        if key != "*" && !isDefined(.control("b@" + key)) && refs.unresolved.insert(key).inserted {
+        if key != "*" && !isDefined(label.symbol) && refs.unresolved.insert(key).inserted {
             messages.append("Undefined citation '" + key + "'")
         }
     }
