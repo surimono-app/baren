@@ -258,6 +258,123 @@ final class MacroSegmentBorrowTests: XCTestCase {
         same(frame.token(at: 1), argument[0])
     }
 
+    func testRepeatedShortArgumentsShareOnlyWhenTheSliceIndexIsCompact() throws {
+        let separator = character(":", category: 12)
+        var start = character("a", file: "caller.tex", column: 24)
+        start.protected = true
+        let argument = [start, character("b"), character("c")]
+        let suffix = (0..<8).flatMap { _ in parameter(1) + [separator] }
+        let expanded = (0..<8).flatMap { _ in argument + [separator] }
+
+        // There are 17 slices in each replacement. Only the longer prefix
+        // brings the average payload to two tokens per slice.
+        for prefixLength in [1, 2] {
+            let prefix = Array(repeating: character("p"), count: prefixLength)
+            let expected = prefix + expanded
+            let engine = job()
+            try engine.installMacroReplacement(prefix + suffix, arguments: [argument],
+                balancedArguments: 1, paragraphFreeArguments: 1)
+            let frame = try XCTUnwrap(engine.frames.last)
+            XCTAssertEqual(frame.segmentedTokens?.slices.count, prefixLength == 2 ? 17 : nil)
+            XCTAssertEqual(engine.expansion.allocated, prefixLength == 2 ? 0 : expected.count)
+            for index in 0..<8 {
+                let offset = prefixLength + index * 4
+                let proof = try XCTUnwrap(frame.balancedArguments[offset])
+                XCTAssertEqual(proof.parameter, 1)
+                XCTAssertTrue(proof.paragraphFree)
+                same(proof.tokens, argument)
+                if let shared = frame.segmentedTokens {
+                    argument.withUnsafeBufferPointer { original in
+                        shared.slices[index * 2 + 1].withUnsafeBufferPointer {
+                            XCTAssertEqual($0.baseAddress, original.baseAddress)
+                        }
+                    }
+                }
+            }
+            for token in expected { same(try engine.take("one replacement token"), token) }
+            XCTAssertEqual(frame.cursor, expected.count)
+            XCTAssertEqual(engine.steps, expected.count)
+        }
+    }
+
+    func testCompactReplacementBoundsAreInclusive() throws {
+        let arg = [character("a"), character("b")]
+        for (count, tail, borrowed) in [(16, 2, true), (64, 1, false), (64, 2, true), (65, 2, false)] {
+            let engine = job()
+            let body = (1..<count).flatMap { _ in parameter(1) } + parameter(2)
+            let args = [arg, Array(arg.prefix(tail))]
+            let expected = try engine.replacingParameters(in: body, arguments: args)
+            try engine.installMacroReplacement(body, arguments: args)
+            let frame = try XCTUnwrap(engine.frames.last)
+            XCTAssertEqual(frame.segmentedTokens?.slices.count, borrowed ? count : nil)
+            XCTAssertEqual(engine.expansion.allocated, borrowed ? 0 : expected.count)
+            same((0..<frame.tokenCount).map { frame.token(at: $0) }, expected)
+        }
+    }
+
+    func testVerifiedReadBoundariesStayTheSameAtTheOldThreshold() throws {
+        let body = (0..<16).flatMap { _ in parameter(1) }
+        for width in [2, 3, 4, 5] {
+            let engine = job(), argument = Array(repeating: character("x"), count: width)
+            try engine.installMacroReplacement(body, arguments: [argument])
+            let frame = try XCTUnwrap(engine.frames.last)
+            XCTAssertEqual(frame.segmentedTokens?.slices.count, 16)
+            var copied: [TeXToken] = []
+            _ = frame.appendGroupSlice(until: frame.tokenCount, to: &copied)
+            let expectedCount = width < 4 ? 16 * width : width
+            XCTAssertEqual(frame.cursor, expectedCount)
+            same(copied, Array(repeating: character("x"), count: expectedCount))
+        }
+    }
+
+    func testVerifiedReadsAcrossShortSlicesMatchAFlatReplacement() throws {
+        // A one-token substitution has no balanced-argument entry. Verified
+        // literal runs can therefore extend across many physical slices.
+        let marker = character("#", category: 6)
+        let text = [character("a"), character("b"), character("c")]
+        let end = character("!", category: 12)
+        enum Reader: CaseIterable { case group, delimited, expanded }
+        for mixed in [false, true] {
+            var piece = parameter(1) + text
+            if mixed { piece += parameter(2) + [marker, marker] + text }
+            let inner = (0..<(mixed ? 15 : 16)).flatMap { _ in piece }
+            let body = [character("p")] + braces(inner) + [end]
+            let arg = [character("z", file: "caller.tex", column: 8)]
+            let args = mixed ? [arg, []] : [arg]
+
+            for reader in Reader.allCases {
+                let engine = job(), flat = job()
+                var macro = TeXMacro(prefix: [], delimiters: Array(repeating: [], count: args.count),
+                                     body: body, optionalFirst: nil)
+                try macro.validateDefinition(in: engine)
+                engine.frames = [TeXFrame(arg + (mixed ? braces([]) : []))]
+                try engine.macroCall(macro)
+                let frame = try XCTUnwrap(engine.frames.last)
+                XCTAssertNotNil(frame.segmentedTokens)
+                let literal = try flat.replacingParameters(in: body, arguments: args)
+                let materialized = TeXFrame(literal)
+                materialized.balancedArguments = frame.balancedArguments
+                materialized.verifiedGroups = try XCTUnwrap(frame.verifiedGroups)
+                flat.frames = [materialized]
+                engine.cancellationCheckAt = engine.steps + 9
+                flat.execution = engine.execution
+
+                func read(_ job: EngineJob) throws -> [TeXToken] {
+                    _ = try job.take("prefix")
+                    if reader == .delimited { return try job.delimitedArgument([end], allowParagraph: true) }
+                    _ = try job.take("opening brace")
+                    if reader == .expanded { return try job.expandedListBody(use: .ordinary, balanced: true) }
+                    return try job.groupBody()
+                }
+                same(try read(engine), try read(flat))
+                XCTAssertEqual(engine.point, flat.point)
+                XCTAssertEqual(frame.cursor, materialized.cursor)
+                XCTAssertEqual(engine.steps, flat.steps)
+                XCTAssertEqual(engine.execution.untilPoll, flat.execution.untilPoll)
+            }
+        }
+    }
+
     func testSmallAndFragmentedReplacementsKeepTheirRealAllocationCharge() throws {
         for count in [31, 32] {
             let engine = job()

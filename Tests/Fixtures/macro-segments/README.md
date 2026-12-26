@@ -6,8 +6,11 @@ frame can retain views of those arrays instead of copying their tokens into a
 new array. Decoded parameter pairs retain the second marker token exactly.
 
 The segmented representation is used for at least 32 output tokens, at most
-64 nonempty slices, and at least four output tokens per slice. These conditions
-limit metadata and small-input overhead; they do not change TeX semantics.
+64 nonempty slices, and an average of at least two output tokens per slice.
+These conditions bound the cost of the index. Replacements averaging less
+than four tokens per slice retain the verified read boundaries of their old
+flat storage. Other segmented frames still copy one slice at a time.
+Argument boundaries and the cancellation interval still bound each batch.
 Other replacements still materialize and retain their cumulative token charge.
 Borrowed replacements avoid only the token copies that no longer occur. The
 5,000,000-token, 8,000,000-step and 512-frame limits remain unchanged.
