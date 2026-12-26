@@ -1660,8 +1660,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplBackend.swift",
-      "bytes": 7380,
-      "sha256": "5a431122a43cd2220cbe90fab8f76b23df23396245645b5776891e1b6ec12427",
+      "bytes": 7628,
+      "sha256": "bd0d13e4d24641ed90d34a9e745ef89a8a14399723fae5befe41f1286a89e692",
       "mode": "100644"
     },
     {
@@ -2062,8 +2062,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineJapanese.swift",
-      "bytes": 7591,
-      "sha256": "d1e632a3ae77c5d3a4a23c157055d002baf6c233610bbea14fc339edd2539213",
+      "bytes": 7641,
+      "sha256": "69ffdaab73e2c51a770ea5a16ef5ec11387622716056530c06397b9d33868493",
       "mode": "100644"
     },
     {
@@ -7500,6 +7500,12 @@
       "path": "Tests/BarenCoreTests/JapaneseTests.swift",
       "bytes": 26983,
       "sha256": "c34df087f28b616554eb425f52857b00960a9ec4a22fd277b7a4469e2ff0ade0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/JapaneseVersionAliasTests.swift",
+      "bytes": 3730,
+      "sha256": "2806145dd69289750549d3ed027834b75d4583ee8ae0e6e7cfa6fb10cb3ec409",
       "mode": "100644"
     },
     {
@@ -39928,8 +39934,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 55798,
-      "sha256": "54c0afcfa30ab67da2dcd8070e6641c8abe515602c4402c2ada2ae82184331e4",
+      "bytes": 56028,
+      "sha256": "f6d41a7ec99c335d7074478aaf5de0ba5277cc721b6b179fd119be8a748dd8a2",
       "mode": "100644"
     },
     {

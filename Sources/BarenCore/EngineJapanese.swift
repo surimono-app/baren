@@ -26,16 +26,18 @@ public enum BarenEngineProfile: String, Codable, Sendable {
 }
 
 enum UpTeXCharacters {
-    static let primitives: Set<String> = [
-        // The frozen e-upTeX version is shared by Unicode and EUC-compatible jobs.
-        "ptexversion", "ptexminorversion", "ptexrevision", "epTeXversion", "uptexversion", "uptexrevision",
+    // The frozen e-upTeX version is shared by Unicode and EUC-compatible jobs.
+    static let versionPrimitives = [
+        "ptexversion", "ptexminorversion", "ptexrevision", "epTeXversion", "uptexversion", "uptexrevision"
+    ]
+    static let primitives = Set(versionPrimitives + [
         "epTeXinputencoding", "yoko", "ifydir", "iftdir", "ifddir", "ifmdir",
         "ifybox", "iftbox", "ifdbox", "ifmbox", "ifjfont", "iftfont", "jfam",
         "xspcode", "inhibitxspcode", "prebreakpenalty", "postbreakpenalty", "jcharwidowpenalty",
         "autoxspacing", "noautoxspacing", "inhibitglue", "xkanjiskip", "autospacing", "noautospacing",
         "jfont", "tfont", "kanjiskip", "kcatcode", "kansujichar", "kansuji",
         "jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis"
-    ]
+    ])
     static let digits = [12295, 19968, 20108, 19977, 22235, 20116, 20845, 19971, 20843, 20061]
 
     // Rows consist of a lower bound, a group ID, and its initialization value.

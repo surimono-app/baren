@@ -28,6 +28,10 @@ extension EngineJob {
             // earlier than pdflatex. Keep integer identity, not a macro value.
             assign(.control("l__color_internal_int"), .countRegister(117), global: true)
             assign(.control("g__color_model_int"), .countRegister(118), global: true)
+            // l3names saves each available version primitive before user input.
+            for name in UpTeXCharacters.versionPrimitives {
+                assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
+            }
         }
         // Job execution never enables shell escape. l3sys freezes these
         // branches at initialization, independently of the output driver.

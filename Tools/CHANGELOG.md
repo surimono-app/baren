@@ -37,6 +37,10 @@ take the same branch as the reference e-upTeX format. If that branch
 changes the text or layout, line and page breaks may also change.
 A newly selected branch may also require features Baren does not yet support.
 
+The `ptex` and `uptex` profiles now save LaTeX3 aliases for all six version
+primitives before reading the document. For example, `\tex_uptexversion:D`
+keeps the original integer meaning if the document redefines `\uptexversion`.
+
 ## Development candidate: 0.43.0
 
 This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).
