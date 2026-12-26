@@ -256,9 +256,19 @@ final class PageResponseJSONTests: XCTestCase {
                     outcome { try Baren.withTimeLimit(milliseconds: limit) { try Baren.json(document) } }
                 }
                 try await interrupted(reportsValue ? "invalid" : "cancelled") { limit in
-                    let task = Task.detached { outcome { try Baren.json(document) } }
-                    try await Task.sleep(for: .milliseconds(limit))
-                    task.cancel()
+                    // A single cooperative worker may be busy encoding until
+                    // the task finishes. Deliver cancellation independently,
+                    // counting from the start of the encoding task.
+                    let started = DispatchSemaphore(value: 0)
+                    let task = Task.detached {
+                        started.signal()
+                        return outcome { try Baren.json(document) }
+                    }
+                    Thread.detachNewThread {
+                        started.wait()
+                        Thread.sleep(forTimeInterval: Double(limit) / 1_000)
+                        task.cancel()
+                    }
                     return await task.value
                 }
             }
