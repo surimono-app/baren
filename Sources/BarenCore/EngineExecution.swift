@@ -43,7 +43,8 @@ extension EngineJob {
     // Their availability depends on the engine profile, even where a name is
     // also listed among the built-in commands.
     private static let fontWidthPrimitives: Set<String> = Set([
-        "leftmarginkern", "rightmarginkern", "fontcharwd", "pdfprotrudechars", "pdfadjustspacing", "efcode", "pdffontexpand",
+        "leftmarginkern", "rightmarginkern", "fontcharwd", "fontcharht", "fontchardp", "fontcharic",
+        "pdfprotrudechars", "pdfadjustspacing", "efcode", "pdffontexpand",
     ]).union(FontProtrusionCode.primitives)
     private static let unconditionalBuiltins = builtins.subtracting(fontWidthPrimitives)
 

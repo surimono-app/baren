@@ -79,21 +79,41 @@ extension EngineJob {
         return font
     }
 
-    // e-TeX reads a physical font identifier followed by a character code.
-    // This is a read-only internal dimension, not a glyph or an assignment.
-    func fontCharacterWidth(deferBranchAt depth: Int?) throws -> Int64 {
+    enum FontCharacterDimension: String {
+        case width = "wd", height = "ht", depth = "dp", italic = "ic"
+    }
+
+    // e-TeX reads the font before the character code, even for nullfont.
+    // Read the signed TFM dimension directly: box packing can clamp depths
+    // and a character whose width is zero can still have other dimensions.
+    func fontCharacterDimension(_ kind: FontCharacterDimension, deferBranchAt depth: Int?) throws -> Int64 {
+        let purpose = "Fontchar" + kind.rawValue
         guard supportsFontCharacterWidth else {
-            throw fail("Fontcharwd requires stock fonts and a pdfTeX-compatible engine")
+            throw fail(purpose + " requires stock fonts and a pdfTeX-compatible engine")
         }
-        let font = try physicalFontOperand("Fontcharwd", depth: depth)
+        let font = try physicalFontOperand(purpose, depth: depth)
         let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
         // The TX ring table contains only slot 13, but the source TFM has
         // slots 0...127. Never report an unmeasured character as absent.
         if font.name == TXTextRing.font, slot < 128, slot != TXTextRing.slot {
-            throw fail("Unavailable TX symbol width: " + String(slot))
+            let quantity = kind == .width ? "width" : "metric"
+            throw fail("Unavailable TX symbol " + quantity + ": " + String(slot))
         }
-        guard (0..<(1 << 27)).contains(font.size) else { throw fail("Invalid font size for fontcharwd") }
-        return font.metrics.width(of: slot, at: font.size) ?? 0
+        guard (0..<(1 << 27)).contains(font.size) else {
+            throw fail("Invalid font size for fontchar" + kind.rawValue)
+        }
+        guard let record = font.metrics.indexedDimensions(of: slot) else { return 0 }
+        let word: UInt32
+        switch kind {
+        case .width: word = record.width
+        case .height: word = record.height
+        case .depth: word = record.depth
+        case .italic: word = record.italic
+        }
+        guard let scaled = TeXFontMetrics.scaleFixWord(word, sizeSP: font.size) else {
+            throw fail("Invalid font metric for fontchar" + kind.rawValue)
+        }
+        return scaled
     }
 
     func definePhysicalFont(global: Bool) throws {

@@ -22,7 +22,10 @@ extension EngineJob {
         case "gluestretch", "glueshrink":
             let part = try inspectedGluePart(stretch: primitiveName(token) == "gluestretch", deferBranchAt: depth)
             return TeXGlue(widthSP: part.amountSP)
-        case "fontcharwd": return try TeXGlue(widthSP: fontCharacterWidth(deferBranchAt: depth))
+        case "fontcharwd": return try TeXGlue(widthSP: fontCharacterDimension(.width, deferBranchAt: depth))
+        case "fontcharht": return try TeXGlue(widthSP: fontCharacterDimension(.height, deferBranchAt: depth))
+        case "fontchardp": return try TeXGlue(widthSP: fontCharacterDimension(.depth, deferBranchAt: depth))
+        case "fontcharic": return try TeXGlue(widthSP: fontCharacterDimension(.italic, deferBranchAt: depth))
         case "fontdimen": return try TeXGlue(widthSP: textFontDimension(deferBranchAt: depth))
         case "pagegoal", "pagetotal", "pageshrink", "pagestretch", "pagefilstretch", "pagefillstretch", "pagefilllstretch":
             return try TeXGlue(widthSP: readPageDimension(primitiveName(token)!))

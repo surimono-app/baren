@@ -13,7 +13,8 @@ extension EngineJob {
         doublehyphendemerits dp eTeXrevision eTeXversion edef else emergencystretch end endcsname
         endgroup endinput endlinechar eqno errmessage escapechar everycr everydisplay everyeof everyhbox
         everymath everypar everyvbox exhyphenpenalty expandafter expanded fam fi finalhyphendemerits floatingpenalty font
-        fontcharwd fontdimen fontname futurelet gdef global globaldefs glueexpr glueshrink glueshrinkorder gluestretch
+        fontchardp fontcharht fontcharic fontcharwd fontdimen fontname futurelet gdef global globaldefs
+        glueexpr glueshrink glueshrinkorder gluestretch
         gluestretchorder gluetomu badness halign hangafter hangindent hbadness hbox
         hfuzz hoffset holdinginserts hrule hsize hskip ht hyphenation hyphenchar hyphenpenalty if ifcase ifcat
         ifcsname ifdefined ifdim ifeof iffalse iffontchar ifhbox ifhmode ifincsname ifinner ifmmode

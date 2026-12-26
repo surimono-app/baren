@@ -18,6 +18,14 @@ characters with zero advance as present. This does not change which family
 registers can produce a saved identifier or which fonts can be selected
 for ordinary text.
 
+With the `computer-modern` font profile, the `standard`, `pdftex` and `dvi`
+engines now report a character's height, depth and italic correction through
+`\fontcharht`, `\fontchardp` and `\fontcharic`. These read the same font and
+character code as `\fontcharwd`. Like e-TeX, they read signed dimensions
+from any slot in the font's range, even when its width index marks the
+glyph as absent. Slots outside that range return zero. Each available
+query and `\iffontchar` also has its LaTeX3 `\tex_…:D` alias.
+
 ## Development candidate: 0.43.0
 
 This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).

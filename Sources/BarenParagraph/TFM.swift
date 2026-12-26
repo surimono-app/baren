@@ -53,6 +53,7 @@ public struct TeXFontMetrics: Sendable {
     }
 
     private struct CharacterDimensions: Sendable {
+        let exists: Bool
         let width: UInt32
         let height: UInt32
         let depth: UInt32
@@ -62,7 +63,7 @@ public struct TeXFontMetrics: Sendable {
     }
 
     private let firstCharacter: Int
-    private let characters: [CharacterDimensions?]
+    private let characters: [CharacterDimensions]
     private let ligatureInstructions: [UInt32]
     private let kerningWords: [UInt32]
     private let glueParameters: [UInt32]
@@ -153,7 +154,7 @@ public struct TeXFontMetrics: Sendable {
         ligatureInstructions = (dimensionStart..<kernStart).map(word)
         kerningWords = try (kernStart..<recipes).map { try fixed(word($0)) }
         func optionalPart(_ slot: UInt8) -> UInt8? { slot == 0 ? nil : slot }
-        var loaded: [CharacterDimensions?] = []
+        var loaded: [CharacterDimensions] = []
         loaded.reserveCapacity(count)
         for index in characterStart..<(characterStart + count) {
             let offset = index * 4
@@ -164,26 +165,25 @@ public struct TeXFontMetrics: Sendable {
             guard w < widthCount, h < heightCount, d < depthCount, i < italicCount else {
                 throw ParseError.invalidCharacterIndex
             }
-            if w == 0 {
-                loaded.append(nil)
-            } else {
-                let variant: DelimiterVariant?
-                switch bytes[offset + 2] & 3 {
-                case 2: variant = .larger(bytes[offset + 3])
-                case 3:
-                    let recipe = Int(bytes[offset + 3])
-                    guard recipe < counts[10] else { throw ParseError.invalidCharacterIndex }
-                    let part = 4 * (recipes + recipe)
-                    variant = .extensible(top: optionalPart(bytes[part]), middle: optionalPart(bytes[part + 1]),
-                                          bottom: optionalPart(bytes[part + 2]), repeatSlot: bytes[part + 3])
-                default: variant = nil
-                }
-                loaded.append(CharacterDimensions(width: dimensionTables[0][w],
-                                                  height: dimensionTables[1][h],
-                                                  depth: dimensionTables[2][d],
-                                                  italic: dimensionTables[3][i], delimiter: variant,
-                                                  ligatureStart: bytes[offset + 2] & 3 == 1 ? bytes[offset + 3] : nil))
+            // A zero width index disables the glyph and its tag. Other
+            // dimension indices are still readable by e-TeX for this slot.
+            let tag = w == 0 ? 0 : bytes[offset + 2] & 3
+            let variant: DelimiterVariant?
+            switch tag {
+            case 2: variant = .larger(bytes[offset + 3])
+            case 3:
+                let recipe = Int(bytes[offset + 3])
+                guard recipe < counts[10] else { throw ParseError.invalidCharacterIndex }
+                let part = 4 * (recipes + recipe)
+                variant = .extensible(top: optionalPart(bytes[part]), middle: optionalPart(bytes[part + 1]),
+                                      bottom: optionalPart(bytes[part + 2]), repeatSlot: bytes[part + 3])
+            default: variant = nil
             }
+            loaded.append(CharacterDimensions(exists: w != 0, width: dimensionTables[0][w],
+                                              height: dimensionTables[1][h],
+                                              depth: dimensionTables[2][d],
+                                              italic: dimensionTables[3][i], delimiter: variant,
+                                              ligatureStart: tag == 1 ? bytes[offset + 3] : nil))
         }
         firstCharacter = first
         characters = loaded
@@ -201,10 +201,23 @@ public struct TeXFontMetrics: Sendable {
         }
     }
 
-    private func dimensions(for character: UInt8) -> CharacterDimensions? {
+    private func record(for character: UInt8) -> CharacterDimensions? {
         let index = Int(character) - firstCharacter
         guard characters.indices.contains(index) else { return nil }
         return characters[index]
+    }
+
+    private func dimensions(for character: UInt8) -> CharacterDimensions? {
+        guard let entry = record(for: character), entry.exists else { return nil }
+        return entry
+    }
+
+    // e-TeX queries the indexed fix_words within bc...ec independently
+    // of char_exists. Glyph, ligature and delimiter lookups need a glyph.
+    package func indexedDimensions(of character: UInt8) ->
+        (width: UInt32, height: UInt32, depth: UInt32, italic: UInt32)? {
+        guard let entry = record(for: character) else { return nil }
+        return (entry.width, entry.height, entry.depth, entry.italic)
     }
 
     /// Convert a signed 12.20 fix_word with TeX's staged integer truncation

@@ -28,6 +28,7 @@ Only the circle is available for text output. Other slots stop explicitly.
 \font\test=txsy at 16pt\test
 \setbox0=\hbox{\char13 }
 \immediate\write16{BOX=\number\wd0,\number\ht0,\number\dp0}
+\immediate\write16{IC=\number\fontcharic\test13}
 \newcount\probe
 \loop\advance\probe by1\relax
 \immediate\write16{FD:\the\probe=\number\fontdimen\probe\test}
@@ -40,5 +41,6 @@ Only the circle is available for text output. Other slots stop explicitly.
 ```
 
 The measured width, height and depth in sp are 903873, 696778 and 162529.
+The italic correction of slot 13 is 0 sp.
 The seven font parameters are 18153, 0, 0, 0, 462422, 1048576 and 0.
 The tests also exercise the physical font selector, NFSS, DVI and HTML.
