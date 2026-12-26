@@ -616,7 +616,7 @@ final class HostInputsTests: XCTestCase {
         """#
         func check(_ prefix: String = "", name: String = "plate", option: String = "",
                    local: String? = nil, optIn: Bool = true, found: Bool = false,
-                   expected: [String]? = nil, generated: Set<String> = [],
+                   expected: [String]? = nil, generated: Set<String> = [], delegated: Bool = false,
                    file: StaticString = #filePath, line: UInt = #line) throws {
             let main = #"""
             \documentclass{baren}\usepackage\#(option){graphics}\begin{document}
@@ -644,7 +644,12 @@ final class HostInputsTests: XCTestCase {
             }
             XCTAssertThrowsError(try result.get(), file: file, line: line) { error in
                 let issue = error as? EngineDiagnostic
-                XCTAssertEqual(issue?.reason, "LaTeX error: Missing image", file: file, line: line)
+                if delegated {
+                    XCTAssertEqual(issue?.reason, "LaTeX Error: Missing image", file: file, line: line)
+                    XCTAssertEqual(issue?.operation, .errorMessage, file: file, line: line)
+                } else {
+                    XCTAssertEqual(issue?.reason, "LaTeX error: Missing image", file: file, line: line)
+                }
                 XCTAssertEqual(issue?.requirement, expected.map { .implicitGraphicSearch($0, generated: generated) },
                                file: file, line: line)
                 XCTAssertNil(issue?.missingInput)
@@ -656,6 +661,9 @@ final class HostInputsTests: XCTestCase {
         }
 
         try check(expected: ["plate", "figures/plate", "./plots/plate"])
+        // A document wrapper may pass on the text of an error. It cannot
+        // forward the authority to retry a search for an image.
+        try check(#"\let\saved\GenericError\def\GenericError#1#2#3#4{\saved{#1}{#2}{#3}{#4}}"#, delegated: true)
         try check(name: "./plate", expected: ["./plate"])
         try check(#"\edef\Gin@extensions{\detokenize\expandafter{\Gin@extensions}}"#,
                   expected: ["plate", "figures/plate", "./plots/plate"])

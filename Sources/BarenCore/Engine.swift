@@ -28,6 +28,7 @@ struct TeXMacro {
         didSet {
             isDocumentCommandWrapper = false
             readsReferenceRecord = false
+            usesKernelErrorHandler = false
             kernelDisplayOpener = nil
             mathVersionProgram = nil
             appendUnexpandedTokenCount = nil
@@ -49,6 +50,8 @@ struct TeXMacro {
     var isDocumentCommandWrapper = false
     // Follows copies of the format's expandable label readers, not their names.
     var readsReferenceRecord = false
+    // Only unchanged copies can use the source-aware native error route.
+    var usesKernelErrorHandler = false
     // A let copies the format meaning. Replacing the body clears its role.
     enum KernelDisplayOpener { case command, implementation }
     var kernelDisplayOpener: KernelDisplayOpener?
@@ -2121,6 +2124,14 @@ final class EngineJob {
             switch meaning {
             case .noexpandRelax, .textFont, .japaneseFont, .mathCharacterConstant, .characterConstant, .japaneseCharacterConstant, .dimensionRegister, .countRegister, .skipRegister, .muSkipRegister, .tokenRegister: return false
             case .macro(let m):
+                // A package can intercept all four arguments during expansion.
+                // Otherwise leave the original token and raw message intact for
+                // the Unicode and graphic diagnostics in the interpreter.
+                if m.usesKernelErrorHandler,
+                   try hasKernelMeaning(controlToken("GenericError"), named: "GenericError"),
+                   try hasKernelMeaning(controlToken("GenericError "), named: "GenericError ") {
+                    return false
+                }
                 // Preserve the normal list writer for a copy of the
                 // kernel macro too. Patched copies run their actual body.
                 if ordinaryExecution, m.isLong, m.delimiters.count == 2,
