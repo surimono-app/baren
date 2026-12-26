@@ -162,19 +162,37 @@ public struct TeXFontMetrics: Sendable {
             let h = Int(bytes[offset + 1] >> 4)
             let d = Int(bytes[offset + 1] & 15)
             let i = Int(bytes[offset + 2] >> 2)
+            // TeX validates references even for slots with no glyph.
+            let rawTag = bytes[offset + 2] & 3
+            let target = Int(bytes[offset + 3])
+            switch rawTag {
+            case 1 where target >= counts[8], 3 where target >= counts[10]:
+                throw ParseError.invalidCharacterIndex
+            case 2:
+                guard first <= target, target <= last else { throw ParseError.invalidCharacterIndex }
+                // Like TeX, detect a cycle at its greatest slot. All earlier
+                // links have already been checked for range and cycles.
+                let slot = first + index - characterStart
+                var next = target
+                while next < slot {
+                    let prior = 4 * (characterStart + next - first)
+                    guard bytes[prior + 2] & 3 == 2 else { break }
+                    next = Int(bytes[prior + 3])
+                }
+                guard next != slot else { throw ParseError.invalidCharacterIndex }
+            default: break
+            }
             guard w < widthCount, h < heightCount, d < depthCount, i < italicCount else {
                 throw ParseError.invalidCharacterIndex
             }
             // A zero width index disables the glyph and its tag. Other
             // dimension indices are still readable by e-TeX for this slot.
-            let tag = w == 0 ? 0 : bytes[offset + 2] & 3
+            let tag = w == 0 ? 0 : rawTag
             let variant: DelimiterVariant?
             switch tag {
             case 2: variant = .larger(bytes[offset + 3])
             case 3:
-                let recipe = Int(bytes[offset + 3])
-                guard recipe < counts[10] else { throw ParseError.invalidCharacterIndex }
-                let part = 4 * (recipes + recipe)
+                let part = 4 * (recipes + target)
                 variant = .extensible(top: optionalPart(bytes[part]), middle: optionalPart(bytes[part + 1]),
                                       bottom: optionalPart(bytes[part + 2]), repeatSlot: bytes[part + 3])
             default: variant = nil

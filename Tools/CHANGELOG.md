@@ -26,6 +26,10 @@ from any slot in the font's range, even when its width index marks the
 glyph as absent. Slots outside that range return zero. Each available
 query and `\iffontchar` also has its LaTeX3 `\tex_…:D` alias.
 
+Baren now rejects out-of-range ligature program and extensible recipe indices
+in TFM character records, as well as out-of-range or cyclic links to larger
+characters. These checks also apply to slots with a zero width index.
+
 ## Development candidate: 0.43.0
 
 This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).
