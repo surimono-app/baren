@@ -30,6 +30,13 @@ Baren now rejects out-of-range ligature program and extensible recipe indices
 in TFM character records, as well as out-of-range or cyclic links to larger
 characters. These checks also apply to slots with a zero width index.
 
+The `uptex` profile now exposes the same six pTeX and upTeX version
+primitives as `ptex`. In particular, `ifptex` now detects upTeX 1.30 instead
+of falling back to 1.22. A document that tests the engine version can now
+take the same branch as the reference e-upTeX format. If that branch
+changes the text or layout, line and page breaks may also change.
+A newly selected branch may also require features Baren does not yet support.
+
 ## Development candidate: 0.43.0
 
 This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).

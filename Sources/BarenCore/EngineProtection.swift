@@ -139,7 +139,7 @@ extension EngineJob {
         if engineProfile.usesPDFTeXPrimitives,
            ["pdftexrevision", "pdftexbanner", "pdfstrcmp", "pdfmatch", "pdflastmatch"].contains(name) ||
             PDFTeXEscape.names.contains(name) { return true }
-        if ["ptexrevision", "uptexrevision"].contains(name), engineProfile == .pTeX { return true }
+        if ["ptexrevision", "uptexrevision"].contains(name), engineProfile.isJapanese { return true }
         return Self.suppressedExpandableNames.contains(name) || name == "unless" || conditionalCode(name) != nil
             || !(isBuiltin(name) || engineProfile.hasJapanesePrimitive(name) || ["hyphenchar", "skewchar"].contains(name) || Self.glueParameterNames.contains(name)
                  || isIntegerParameter(name) || state.dimensions[name] != nil)
