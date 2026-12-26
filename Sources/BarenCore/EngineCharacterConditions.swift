@@ -65,7 +65,9 @@ extension EngineJob {
         let token = try expandedOperand("font identifier", deferBranchAt: conditions.count)
         if case .textFont(let font)? = getMeaning(token) {
             if font.name == TXTextRing.font { return .txSymbols }
-            return try .latin(physicalMetrics(font.name))
+            // A frozen family register can name a math-only TFM. Inspect
+            // it without attempting to select that font for ordinary text.
+            return try .latin(inspectedMetrics(font))
         }
         if engineProfile.isJapanese {
             if case .japaneseFont(let font)? = getMeaning(token) { return .japanese(font) }

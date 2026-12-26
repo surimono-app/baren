@@ -12,6 +12,12 @@ exhausted the expansion budget can finish. Replacements that now share storage
 keep the verified read boundaries of the flat buffers they replace. Neither
 limit has changed.
 
+With the `computer-modern` profile, `\iffontchar` can now inspect saved
+identifiers for built-in math fonts such as `cmmi7` and `cmsy10`. It recognizes
+characters with zero advance as present. This does not change which family
+registers can produce a saved identifier or which fonts can be selected
+for ordinary text.
+
 ## Development candidate: 0.43.0
 
 This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).

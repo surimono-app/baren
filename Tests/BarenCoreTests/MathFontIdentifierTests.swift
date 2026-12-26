@@ -11,6 +11,31 @@ final class MathFontIdentifierTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testFrozenScriptFontHasTheSameCharactersAsItsRegister() throws {
+        let result = try compile(#"""
+        \noindent $A_g$\par
+        \expandafter\let\expandafter\saved\the\scriptfont1
+        \def\check#1{\immediate\write16{F:\fontname#1/\number\fontcharwd#1 103 /%
+            \iffontchar#1 103 Y\else N\fi/\iffontchar#1 255 Y\else N\fi}}
+        \check{\scriptfont1 }
+        \check{\the\scriptfont1 }
+        \check{\saved}
+        """#)
+        XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("F:") },
+                       Array(repeating: "F:cmmi7/255675/Y/N", count: 3))
+    }
+
+    func testFrozenMathSymbolWithZeroAdvanceIsPresent() throws {
+        let result = try compile(#"""
+        \setbox0=\hbox{$x$}
+        \expandafter\let\expandafter\saved\the\textfont2
+        \immediate\write16{Z:\fontname\saved/\number\fontcharwd\saved54/%
+          \iffontchar\saved54Y\else N\fi/\iffontchar\saved255Y\else N\fi}
+        \noindent X
+        """#)
+        XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("Z:") }, ["Z:cmsy10/0/Y/N"])
+    }
+
     private func latexSymbolProject(_ body: String, declarations: String = "",
                                     package: String = "latexsym") throws -> PortableProject {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
