@@ -1,3 +1,6 @@
+#if !os(WASI) && compiler(>=6.0) && canImport(Synchronization)
+import Dispatch
+#endif
 import Foundation
 import XCTest
 @testable import BarenCore
@@ -240,29 +243,50 @@ final class PageResponseJSONTests: XCTestCase {
                 let complete = invalid ? "invalid" : "bytes"
                 XCTAssertEqual(outcome { try Baren.json(document) }, complete)
                 let elapsed = clock.measure { _ = outcome { try Baren.json(document) } }
-                // The interruption is timed, so on a busy machine it can also
-                // arrive after the end. Then the complete outcome is right, and
-                // another moment is tried until one falls within the encoding.
-                func interrupted(_ expected: String, _ attempt: (Int) async throws -> String) async throws {
+                // An interruption after the last check can leave the complete outcome unchanged.
+                // The invalid value alone cannot show that an interruption occurred.
+                func interrupted(
+                    _ kind: String,
+                    expecting expected: String,
+                    _ attempt: (Int) async -> (result: String, didInterrupt: Bool)
+                ) async {
+                    let context = "\(count) pages (invalid: \(invalid))"
                     for divisor in [4, 8, 16, 3, 32, 2, 4, 8, 16, 64] {
-                        let result = try await attempt(max(1, Int(elapsed / .milliseconds(1)) / divisor))
-                        if result == expected { return }
-                        XCTAssertEqual(result, complete, "\(count) pages")
+                        let (result, didInterrupt) = await attempt(max(1, Int(elapsed / .milliseconds(1)) / divisor))
+                        if result == expected && didInterrupt { return }
+                        XCTAssertEqual(result, complete, "\(kind), \(context)")
                     }
-                    XCTFail("No interruption of \(count) pages was reported as \(expected)")
+                    XCTFail("No \(kind) during encoding of \(context)")
                 }
                 let reportsValue = invalid && expectsInvalid
-                try await interrupted(reportsValue ? "invalid" : "Compilation time limit exceeded") { limit in
-                    outcome { try Baren.withTimeLimit(milliseconds: limit) { try Baren.json(document) } }
+                let timedOut = "Compilation time limit exceeded"
+                await interrupted("deadline expiry", expecting: reportsValue ? "invalid" : timedOut) { limit in
+                    var expired = false
+                    let result = outcome {
+                        try Baren.withTimeLimit(milliseconds: limit) {
+                            // Observe the active deadline before leaving its task-local scope.
+                            defer {
+                                do { try JobDeadline.check() }
+                                catch { expired = error is BarenTimeLimitError }
+                            }
+                            return try Baren.json(document)
+                        }
+                    }
+                    return (result, expired || result == timedOut)
                 }
-                try await interrupted(reportsValue ? "invalid" : "cancelled") { limit in
+                await interrupted("cancellation", expecting: reportsValue ? "invalid" : "cancelled") { limit in
                     // A single cooperative worker may be busy encoding until
                     // the task finishes. Deliver cancellation independently,
                     // counting from the start of the encoding task.
                     let started = DispatchSemaphore(value: 0)
                     let task = Task.detached {
                         started.signal()
-                        return outcome { try Baren.json(document) }
+                        var cancelled = false
+                        let result = outcome {
+                            defer { cancelled = Task.isCancelled }
+                            return try Baren.json(document)
+                        }
+                        return (result, cancelled)
                     }
                     Thread.detachNewThread {
                         started.wait()
