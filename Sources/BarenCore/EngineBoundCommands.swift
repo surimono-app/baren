@@ -44,6 +44,9 @@ extension EngineJob {
             throw fail("Math character outside a supported math list")
         case .alias(let original): return original
         case .noexpandRelax: return .control("relax")
+        case .macro(let macro) where macro.usesKernelErrorHandler:
+            // Resolve a saved copy without changing its calling site.
+            return token.protected ? nil : .control("@latex@error")
         case .macro, .undefined: return token.protected ? nil : token.symbol
         }
 

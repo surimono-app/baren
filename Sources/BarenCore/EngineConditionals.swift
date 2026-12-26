@@ -61,10 +61,19 @@ extension EngineJob {
 
         // Keep one common snapshot. The class and Japanese fragments run in
         // order on the same temporary job, each exporting only its own names.
-        let base = kernel.state
+        var base = kernel.state
         let hooks = kernel.hookRegistry
         let textTables = try kernel.readClassTextTables(after: base)
         let japanese = try kernel.readJapaneseOverrides(from: base)
+
+        // Only enable the native shortcut after reading the format. Its
+        // binding checks need the finished kernel snapshot.
+        let error = TeXSymbol.control("@latex@error")
+        guard case .macro(var report)? = base.definitions[error] else {
+            throw BarenError("Missing LaTeX error handler")
+        }
+        report.usesKernelErrorHandler = true
+        base.definitions[error] = .macro(report)
         return KernelDefinitions(state: base, textTables: textTables,
                                  japaneseOverrides: japanese,
                                  mathAlphabets: kernel.mathFonts.alphabets,
@@ -450,6 +459,18 @@ extension EngineJob {
             TeXReader(file: "<Baren kernel>", text: formatDefinitions, firstLine: templateLine),
             TeXReader(file: "<Baren vertical space>", text: EngineJob.verticalSpaceDefinitions),
             TeXReader(file: "<Baren command definitions>", text: EngineJob.commandDefinitionContinuations),
+            // Keep existing kernel token locations stable in diagnostics.
+            // A saved robust handler reports the message without prompting
+            // for interactive help. Its replacements receive all four arguments.
+            TeXReader(file: "<Baren LaTeX errors>", text: #"""
+                \DeclareRobustCommand\GenericError[4]{\begingroup
+                  \def\MessageBreak{^^J#1}\set@display@protect
+                  \errmessage{#2}\endgroup}
+                \gdef\@latex@error#1#2{%
+                  \GenericError{\space\space\space\@spaces\@spaces\@spaces}%
+                    {LaTeX Error: #1}%
+                    {See the LaTeX manual or LaTeX Companion for explanation.}{#2}}
+                """#),
         ]
     }
 
