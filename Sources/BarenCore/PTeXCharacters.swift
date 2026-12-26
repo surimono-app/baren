@@ -2,8 +2,7 @@
 /// character representation of the pinned e-pTeX format. DVI/JFM uses JIS row
 /// and cell values, independently of whether a row/cell has a Unicode mapping.
 enum PTeXCharacters {
-    static let primitives: Set<String> = ["kchar", "kchardef", "ptexversion", "ptexminorversion", "ptexrevision",
-                                           "uptexversion", "uptexrevision", "epTeXversion"]
+    static let primitives: Set<String> = ["kchar", "kchardef"]
     static func internalCode(_ unicode: Int) -> Int {
         let jis = UpTeXCharacters.convert(unicode, using: "tojis")
         return jis < 0 ? -1 : jis + 0x8080

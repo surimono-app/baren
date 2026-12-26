@@ -201,9 +201,9 @@ extension EngineJob {
         case "eTeXversion": return 2
         // pdfTeX 1.40.26 exposes an internal integer and a separate expandable revision.
         case "pdftexversion" where engineProfile.usesPDFTeXPrimitives: return 140
-        case "ptexversion" where engineProfile == .pTeX: return 4
-        case "ptexminorversion" where engineProfile == .pTeX, "uptexversion" where engineProfile == .pTeX: return 1
-        case "epTeXversion" where engineProfile == .pTeX: return 230214
+        case "ptexversion" where engineProfile.isJapanese: return 4
+        case "ptexminorversion" where engineProfile.isJapanese, "uptexversion" where engineProfile.isJapanese: return 1
+        case "epTeXversion" where engineProfile.isJapanese: return 230214
         case "currentiflevel": return conditions.count
         case "currentiftype": return conditions.last?.type ?? 0
         case "currentifbranch":
