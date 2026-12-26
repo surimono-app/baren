@@ -1066,9 +1066,10 @@ final class TeXTokenSegments {
     let slices: [ArraySlice<TeXToken>]
     let starts: [Int]
     let count: Int
+    let copiesVerifiedRunsAcrossSlices: Bool
 
-
-    init(_ slices: [ArraySlice<TeXToken>]) {
+    init(_ slices: [ArraySlice<TeXToken>], copiesVerifiedRunsAcrossSlices: Bool = false) {
+        self.copiesVerifiedRunsAcrossSlices = copiesVerifiedRunsAcrossSlices
         precondition(!slices.isEmpty && slices.allSatisfy { !$0.isEmpty })
         self.slices = slices
         var starts: [Int] = [], count = 0
@@ -1356,9 +1357,9 @@ final class TeXFrame {
     }
     private var balancedArgumentStarts: [Int] = []
 
-    // Copy one contiguous piece only. The caller bounds this by the group,
-    // the next argument and the cancellation interval. One copy is one
-    // interpreter operation even on a highly fragmented replacement.
+    // The caller bounds a verified run by the group, the next argument
+    // and the cancellation interval. Normally one read stops at a slice
+    // boundary. Only replacements previously stored flat can cross it.
     func appendGroupSlice(until limit: Int, to result: inout [TeXToken]) -> SourcePoint {
         func append(_ slice: ArraySlice<TeXToken>, at offset: Int) -> SourcePoint {
             let start = slice.startIndex + cursor - offset
@@ -1374,8 +1375,12 @@ final class TeXFrame {
             return append(splice.suffix, at: suffix)
         }
         if let table = segmentedTokens {
-            let i = table.sliceIndex(at: cursor, hint: &currentSlice)
-            return append(table.slices[i], at: table.starts[i])
+            var last: SourcePoint
+            repeat {
+                let i = table.sliceIndex(at: cursor, hint: &currentSlice)
+                last = append(table.slices[i], at: table.starts[i])
+            } while table.copiesVerifiedRunsAcrossSlices && cursor < limit && cursor < table.count
+            return last
         }
         return append(tokens[...], at: 0)
     }

@@ -2146,8 +2146,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMacroSegments.swift",
-      "bytes": 3742,
-      "sha256": "009129006b8d0e120a0f635e6dee44e52e06975b30e73db25277fa777d809a50",
+      "bytes": 4329,
+      "sha256": "a529ff28533d8719d78e7a9dfe7d56f4c80c997f0492e0fd4084c869ed53cff3",
       "mode": "100644"
     },
     {
@@ -2602,8 +2602,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 77186,
-      "sha256": "364ec4604fcc0241220112e830587bc64a69964d88f44cf5254d35b700237104",
+      "bytes": 77538,
+      "sha256": "c506115c70bed83808232f52bcde76d8906dbc48c75da48c99be5c08c72fff7c",
       "mode": "100644"
     },
     {
@@ -7684,8 +7684,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MacroSegmentBorrowTests.swift",
-      "bytes": 22447,
-      "sha256": "a34251e65b9a484bcbc948b408f24bfc8a0dce1350614dcf9d00a4e31bc44c8e",
+      "bytes": 28856,
+      "sha256": "929ed6ad5477557214eb31a7e5f26fa051c580f119d1ab8d6032581aedf75e20",
       "mode": "100644"
     },
     {
@@ -24346,8 +24346,8 @@
     },
     {
       "path": "Tests/Fixtures/macro-segments/README.md",
-      "bytes": 2291,
-      "sha256": "9b8f160811756188f78da4032699348f03b49c5970747f2b612aad8313369eee",
+      "bytes": 2505,
+      "sha256": "8d39724b80755f5192b8a1783a4546a4be7dc3c17d61a5258880e183a7409a6b",
       "mode": "100644"
     },
     {
@@ -39910,8 +39910,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 53761,
-      "sha256": "ad732de9958cb51e4bca6ef412a8a3b31150e99adfe70e436ad0aac40c6c6bc6",
+      "bytes": 54312,
+      "sha256": "b8b47a60298673121d713d72d41fcc009db84bed527260c7f047ca51a2a05e71",
       "mode": "100644"
     },
     {

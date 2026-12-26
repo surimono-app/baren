@@ -2,6 +2,16 @@
 
 [Back to the README](../README.md) · [Architecture](ARCHITECTURE.md)
 
+## Unreleased fixes
+
+Large macro replacements can reuse more of their existing input when they
+repeat short arguments. This avoids charging the expansion budget for copies
+that are no longer made. The [large integer loop](../Tests/Fixtures/expl-integer-functions/unsupported/large-iteration.tex)
+now stops at the execution limit as intended. Some shorter jobs that previously
+exhausted the expansion budget can finish. Replacements that now share storage
+keep the verified read boundaries of the flat buffers they replace. Neither
+limit has changed.
+
 ## Development candidate: 0.43.0
 
 This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).

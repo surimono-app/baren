@@ -64,8 +64,16 @@ extension EngineJob {
             slices.append(body[literalStart...])
             count += body.count - literalStart
         }
-        guard count >= 32, slices.count <= 64, count >= slices.count * 4 else { return nil }
-        let frame = TeXFrame(TeXTokenSegments(slices))
+        // A slice and its starting offset replace a run of full tokens.
+        // Borrow even short repeated arguments when we save at least two
+        // token copies per index entry on average. Use the same structural
+        // cutoff on both hosts so allocation charges cannot depend on ABI.
+        guard count >= 32, slices.count <= 64, count >= slices.count * 2 else { return nil }
+        // Below four tokens per slice we previously read from a flat
+        // buffer. Keep those read boundaries and execution charges without
+        // changing how existing segmented frames copy verified ranges.
+        let frame = TeXFrame(TeXTokenSegments(slices,
+            copiesVerifiedRunsAcrossSlices: count < slices.count * 4))
         frame.balancedArguments = proofs
         return frame
     }
