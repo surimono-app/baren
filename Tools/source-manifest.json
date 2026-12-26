@@ -6148,8 +6148,8 @@
     },
     {
       "path": "Sources/BarenParagraph/TFM.swift",
-      "bytes": 14161,
-      "sha256": "9d4d7725b371258ba72d40359b95dd98c6659172c354ce98c7c87d512f0dee13",
+      "bytes": 15055,
+      "sha256": "2dba27f7337746d903845b051294e608bff2110a5025f1bbdbdd9ba3210534d1",
       "mode": "100644"
     },
     {
@@ -8964,6 +8964,12 @@
       "path": "Tests/BarenCoreTests/StripColumnOutputTests.swift",
       "bytes": 39405,
       "sha256": "60445ba55a78fe062ad375d0eabf4cdf65cea4abf66b25381633fc1dfe3fdd12",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/TFMCharacterTagTests.swift",
+      "bytes": 4646,
+      "sha256": "d1b359707356dd55d1a9c558b3f9963d5731fe5a9df14bbd710b841771def9c1",
       "mode": "100644"
     },
     {
@@ -39916,8 +39922,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 55140,
-      "sha256": "5872644f6bc2612dc361cda9a83ffdb223b760c2274a4d1017ef04c20167886b",
+      "bytes": 55365,
+      "sha256": "df4e8ba647c81f47097da3927a92611464a46fb9437a731b6364a00800a261b4",
       "mode": "100644"
     },
     {
