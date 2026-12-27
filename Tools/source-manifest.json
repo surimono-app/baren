@@ -658,8 +658,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 57480,
-      "sha256": "50c733262274c65f2ae56c5001f23b6bb09458e93e896ee94d8fe7cefc578d80",
+      "bytes": 57704,
+      "sha256": "3b1b8db00d1d3d7b7ec43ee589be118da032132ba6b2b2953d8cd5e9e604ab15",
       "mode": "100644"
     },
     {
@@ -2554,8 +2554,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTemplateKeyApplication.swift",
-      "bytes": 10548,
-      "sha256": "1f1812acf6fe3d6a2f37502dd8cf8f93d6ebc3d537a2feafe3adf085d7d95993",
+      "bytes": 10585,
+      "sha256": "c4eb5ece33788704e051a7fbdcf94de50260565a55e264e2e2fe2993c320d6f1",
       "mode": "100644"
     },
     {
@@ -7038,6 +7038,12 @@
       "path": "Tests/BarenCoreTests/ExplNonLongDefinitionTests.swift",
       "bytes": 10858,
       "sha256": "27f527087f0d502f013c1d78287ae58375df9cf4d4b2040d0729be1daa9f62b6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplNonLongSetterTests.swift",
+      "bytes": 2567,
+      "sha256": "a449bfec74f4175f17895f48615b37d4d986d583860c75cfcaab55759d49f3c4",
       "mode": "100644"
     },
     {
@@ -40048,8 +40054,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 60249,
-      "sha256": "5efd2cbd3fbce7197e069dcd8412984dd00c0911e8f7e60e0b0bc2aed4c89394",
+      "bytes": 60343,
+      "sha256": "eefdbe8f1689aeaca8fb935b2acc821b266f00b8ef7aca0d8cbf462b1ef53b6a",
       "mode": "100644"
     },
     {

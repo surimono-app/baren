@@ -1,5 +1,5 @@
 // LaTeX3-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
-// Original: l3keys.dtx in l3kernel 2025-01-18 and lttemplates.dtx in LaTeX 2024-11-01.
+// Originals: l3basics.dtx and l3keys.dtx in l3kernel 2025-01-18 and lttemplates.dtx in LaTeX 2024-11-01.
 // See Notices/LaTeX-command-format.md for sources and maintenance.
 extension EngineJob {
     // Parsing, unused-key collection, and context restoration remain ordinary
@@ -23,7 +23,7 @@ extension EngineJob {
      \if_cs_exist:w#1\cs_end:\else:\use_i:nnnn\fi:\cs_set_eq:cN{#1}\tex_undefined:D}
     \cs_gset_nopar:Npe\c__keys_default_root_str{\tl_to_str:n{key~default~>~}}
     \cs_gset_nopar:Npe\c__keys_inherit_root_str{\tl_to_str:n{key~inherit~>~}}
-    \cs_generate_variant:Nn\cs_set_nopar:Npe{c}
+    \protected\def\cs_set_nopar:cpe{\exp_args:Nc\cs_set_nopar:Npe}
     \cs_new_protected:Npn\__baren_keys_boolean_default:{
      \__baren_keys_default_set:nn{true}{1}}
     \prg_new_conditional:Npnn\__keys_quark_if_no_value:N#1{TF}{
