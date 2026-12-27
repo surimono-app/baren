@@ -8,6 +8,19 @@ import Foundation
 let scaledPointsPerPoint: Int64 = 65_536
 private let sp = scaledPointsPerPoint
 
+// A header can be set just once and painted on thousands of pages.
+// Keep the first run per page free, as for an unbroken header. Bound
+// the extra runs before allocating them in either font profile.
+struct HeaderRunBudget {
+    private var remaining = 250_000
+
+    mutating func charge(parts: Int) throws {
+        guard parts > 1 else { return }
+        guard parts - 1 <= remaining else { throw BarenError("Header run limit exceeded") }
+        remaining -= parts - 1
+    }
+}
+
 private struct OpenHorizontalBox {
     let width: HorizontalBoxWidth
     var alignmentAdjustment: LineGlueAdjustment?
@@ -567,7 +580,8 @@ struct ParagraphLayout {
     var currentSpaceFactor: Int? { horizontalMode ? spaceFactor : nil }
     private var horizontalMode = false
     private var resumesAfterDisplay = false
-    private var header = ""
+    private var header: [String] = []
+    private var headerBudget = HeaderRunBudget()
     private var classDocument = false
     private var footerSize: Int64 = 10 * sp
     private var firstBaselineOffset: Int64 = 0
@@ -1118,7 +1132,7 @@ struct ParagraphLayout {
             try add(text, source: source, link: nil)
         case let .link(url, label, source):
             guard safeLink(url) else { throw BarenError("Unsupported link at \(source.file):\(source.line): \(url)") }
-            try add(label, source: source, link: url)
+            try addDisplayText(label, source: source, link: url)
         case let .indent(insertBox, point):
             // In horizontal mode \noindent does nothing, while \indent appends
             // another indent box at the current position.
@@ -1530,7 +1544,7 @@ struct ParagraphLayout {
             interline.leading = baselineSP
         case let .header(text):
             try flush()
-            header = text
+            header = text.segments.filter { !$0.isEmpty }
         case .textBoundary:
             try settleStockGlyphs(tailOnly: true)
             nextTextStartsFragment = true
@@ -1890,7 +1904,7 @@ struct ParagraphLayout {
             try textFaces.selectFamily(textFaces.active.font, at: saved * 13 / 10)
             try startParagraph()
             horizontalMode = true
-            try add(label, source: source, link: nil)
+            try addDisplayText(label, source: source, link: nil)
             try flush(role: "heading")
             try textFaces.selectSize(saved)
         case let .anchor(id, source):
@@ -4256,11 +4270,15 @@ struct ParagraphLayout {
         bodyPosition.previousLine = nil
         needPage = false
         hasBody = false
-        if !header.isEmpty {
-            let width = try textFaces.widthOf(header, at: 9 * sp)
-            let run = GlyphRun(text: header, xSP: left, ySP: min(18 * sp, top),
-                               sizeSP: 9 * sp, advanceSP: width, role: "header", link: nil, source: nil, glyphOffsetsSP: try textFaces.glyphOffsets(header, at: 9 * sp))
+        try headerBudget.charge(parts: header.count)
+        var headerX = left
+        for part in header {
+            let width = try textFaces.widthOf(part, at: 9 * sp)
+            let run = GlyphRun(text: part, xSP: headerX, ySP: min(18 * sp, top),
+                               sizeSP: 9 * sp, advanceSP: width, role: "header", link: nil, source: nil,
+                               glyphOffsetsSP: try textFaces.glyphOffsets(part, at: 9 * sp))
             pages[pages.count - 1].appendRun(run)
+            headerX += width
         }
         nativeFramePrefix = currentCut()
         // The output routine contributes a zero-height write after clearpage
@@ -5633,6 +5651,16 @@ struct ParagraphLayout {
         try finishWord()
     }
 
+    private mutating func addDisplayText(_ label: DisplayText, source: SourcePoint, link: String?) throws {
+        for (index, part) in label.segments.enumerated() {
+            if index > 0 {
+                try settleStockGlyphs(tailOnly: true)
+                nextTextStartsFragment = true
+            }
+            if !part.isEmpty { try add(part, source: source, link: link) }
+        }
+    }
+
     private mutating func add(_ text: String, source: SourcePoint, link: String?, literalSpace: Bool = false) throws {
         var piece = ""
         var width: Int64 = 0
@@ -6362,6 +6390,7 @@ extension ParagraphLayout {
         frame.twoSided = twoSided
         frame.footerSize = footerSize
         frame.header = header
+        frame.headerBudget = headerBudget
         frame.frenchRunningHeads = frenchRunningHeads
         frame.classDocument = classDocument
         frame.usesTopSkip = usesTopSkip
@@ -6374,6 +6403,7 @@ extension ParagraphLayout {
     }
 
     private mutating func adoptNativeStandardOutputFrameState(_ frame: ParagraphLayout) {
+        headerBudget = frame.headerBudget
         lastRunningMark = frame.lastRunningMark
         runningStyle.adoptConsumedState(from: frame.runningStyle)
     }

@@ -113,7 +113,7 @@ extension EngineJob {
         \countdef\count@=255
         \countdef\m@ne=22 \m@ne=-1
         \def\@empty{}\let\empty\@empty
-        \def\MessageBreak{ }
+        \let\MessageBreak\relax
         \def\on@line{ on input line \the\inputlineno}
         \def\@spaces{\space\space\space\space}
         \chardef\@unused=0
