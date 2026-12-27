@@ -9,6 +9,7 @@ enum LuaValue: Equatable {
     case bytes([UInt8])
     case table(Int)
     case function(Int)
+    case operation(Int)
 
     var typeName: String {
         switch self {
@@ -17,7 +18,7 @@ enum LuaValue: Equatable {
         case .integer, .float: return "number"
         case .bytes: return "string"
         case .table: return "table"
-        case .function: return "function"
+        case .function, .operation: return "function"
         }
     }
 

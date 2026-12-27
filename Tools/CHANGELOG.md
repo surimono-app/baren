@@ -25,6 +25,10 @@ per parsed chunk and identify the defining chunk in function errors.
 The interpreter has no connection to TeX yet. LuaLaTeX documents
 remain unsupported.
 
+The experimental Lua interpreter accepts named operations from the
+document owner. Each call uses the current handler and exchanges
+only scalar values. No operations are enabled by default.
+
 ## Unreleased fixes
 
 Variants created by `\cs_generate_variant:Nn` for register and

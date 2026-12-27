@@ -34,6 +34,7 @@ final class LuaVM {
         case bytes([UInt8])
         case table(Int)
         case function(Int)
+        case operation(Int)
     }
 
     // A local may still be live in the register used by GETTABLE or
@@ -55,6 +56,9 @@ final class LuaVM {
     }
 
     private let budget: LuaBudget
+    private let generation: UInt64
+    private let operations: LuaOperations
+    private var handler: LuaHandler?
     private var code = LuaCode()
     private var definition: Definition?
     private var tables = [[Key: LuaValue]]()
@@ -65,12 +69,16 @@ final class LuaVM {
     private var extraArguments = [LuaValue]()
     private var depth = 0
 
-    init(budget: LuaBudget) {
+    init(budget: LuaBudget, generation: UInt64, operations: LuaOperations) {
+        self.generation = generation
+        self.operations = operations
         self.budget = budget
     }
 
     func run(_ source: [UInt8], arguments: [LuaValue], discardResults: Bool,
-             chunk: Int?) throws -> [LuaValue] {
+             chunk: Int?, handler: LuaHandler?) throws -> [LuaValue] {
+        self.handler = handler
+        defer { self.handler = nil }
         try budget.poll()
         code = try LuaParser.parse(source, budget: budget)
         extraArguments = arguments
@@ -90,6 +98,7 @@ final class LuaVM {
         if tables.isEmpty {
             try budget.charge(1, bytes: 144)
             tables.append([:])
+            try installOperations()
         }
         try declare("_ENV", .table(0), at: 1)
         frameStart = bindings.count
@@ -106,7 +115,7 @@ final class LuaVM {
         for value in values {
             try budget.charge(1)
             switch value {
-            case .function, .table:
+            case .function, .table, .operation:
                 throw LuaError(.permission, 1, "reference cannot leave the Lua job")
             default: break
             }
@@ -162,6 +171,7 @@ final class LuaVM {
             return .bytes(b)
         case .table(let t): return .table(t)
         case .function(let f): return .function(f)
+        case .operation(let i): return .operation(i)
         }
     }
 
@@ -274,7 +284,53 @@ final class LuaVM {
         }
     }
 
+    // Operations are immutable job-local identities. The Lua tables that
+    // contain them remain ordinary mutable tables. Never recreate a field
+    // that Lua has removed or replaced in a shared environment.
+    private func installOperations() throws {
+        if let error = operations.error { throw error }
+        for (index, operation) in operations.entries.enumerated() {
+            try budget.charge(1, work: 129, bytes: 384)
+            let library = Key.bytes(Array(operation.library.utf8))
+            let member = Key.bytes(Array(operation.member.utf8))
+            let table: Int
+            if case .table(let id)? = tables[0][library] {
+                table = id
+            } else {
+                try budget.charge(1, bytes: 368)
+                table = tables.count
+                tables.append([:])
+                tables[0][library] = .table(table)
+            }
+            guard tables[table][member] == nil else {
+                throw LuaError(.permission, 1, "duplicate Lua operation")
+            }
+            tables[table][member] = .operation(index)
+        }
+    }
+
+    private func dispatch(_ id: Int, _ values: [LuaValue], _ line: Int) throws -> [LuaValue] {
+        guard let handler else {
+            throw LuaError(.permission, line, "Lua operation has no active handler")
+        }
+        let arguments = try budget.outputs(values, at: line)
+        try budget.poll()
+        let result: [LuaScalar]
+        do {
+            result = try handler(generation, operations.entries[id], arguments)
+        } catch {
+            // As with a failed checkpoint, do not rewrite host errors or
+            // retry a call that could already have changed external state.
+            budget.invalidate()
+            throw error
+        }
+        try budget.poll()
+        guard result.count <= 4096 else { throw LuaError(.limit, line, "too many Lua results") }
+        return try budget.inputs(result, at: line)
+    }
+
     private func invoke(_ value: LuaValue, _ args: [LuaValue], _ line: Int) throws -> [LuaValue] {
+        if case .operation(let id) = value { return try dispatch(id, args, line) }
         guard case .function(let id) = value else {
             throw LuaError(.runtime, line, "attempt to call a \(value.typeName) value")
         }

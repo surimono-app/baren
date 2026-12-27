@@ -16,12 +16,12 @@ the program starts. A checkpoint error reaches the caller unchanged and
 invalidates the document. A final checkpoint runs before returning a result.
 
 Each call evaluates one text chunk. Chunks of the same document share
-the remaining budgets. By default each chunk starts with a fresh empty
-environment, including when the caller supplies arguments. No host object,
-file path, standard library, module loader, process, network or clock is
-available to the program. The checkpoint is an interpreter operation. Lua
-code cannot call it. Binary chunks and labels or `goto` statements report
-an unsupported feature.
+the remaining budgets. By default each chunk starts with a fresh
+environment containing only the operations the owner lists. Passing
+arguments does not add globals. The interpreter provides no host objects,
+file paths, standard libraries, module loader, processes, network or clock.
+Lua code cannot call the checkpoint.
+Binary chunks and labels or `goto` statements report an unsupported feature.
 
 Inputs and outputs are ordered arrays of nil, booleans, signed 64-bit
 integers, binary64 numbers and byte strings. A zero in a string is data.
@@ -61,13 +61,50 @@ owner invalidates or releases the document. Invalidation during a call
 takes effect at a checkpoint and releases the arena as the call unwinds.
 A checkpoint that refers to its own document should capture it weakly.
 
+## Explicit operations
+
+An owner can list experimental [operations](../Sources/BarenLua/Operations.swift)
+when creating a document. For example, listing library `state` and member
+`read` lets the program call `state.read(7)`. The owner supplies a handler
+to that execution of `evaluate` or `execute`. It receives the document
+generation, the registered name pair and the ordered scalar arguments.
+It returns an ordered list of scalars. The same value and size limits
+apply in both directions. Calling a listed operation without a current
+handler reports a permission error.
+
+A document can list up to 256 distinct pairs. Each name contains 1 to 64
+ASCII letters, digits or underscores and cannot begin with a digit. Use
+bracket syntax for Lua keywords. A library named `_ENV` is a field of the
+environment. For example, use `_ENV._ENV.read()` to call its `read` member.
+
+The first call checks its inputs and parses the chunk before installing
+operations. A syntax error can therefore precede a registration error.
+Excess entries, invalid names or duplicates prevent the program from
+running. Each new arena starts with the listed operations.
+
+The tables are ordinary Lua tables. In a shared arena, replacing a member or
+removing a library persists across calls. A saved operation still identifies
+the original pair and uses the current handler. It cannot retain a previous
+handler or cross the scalar boundary. A colon call such as `state:read()`
+passes a table and is refused before dispatch.
+
+The interpreter checks cancellation before and after each dispatch. The
+owner must check the generation and authorization for every operation,
+limit its own work and allocations, and honor cancellation during long
+operations. Handlers run synchronously and cannot reenter the document.
+Once the generation and reentry checks pass, any failure closes a document
+with listed operations. This includes input or syntax errors, even with
+per-chunk arenas. A handler error propagates unchanged. No call is retried.
+The owner is responsible for discarding any partial effects.
+
 ## Language coverage
 
 The language reference is Lua 5.3.6 as embedded in LuaTeX and LuaHBTeX
 1.18.0. The interpreter supports expressions, assignments, local variables,
 lexical closures, multiple results, varargs, tables, functions and methods,
 conditionals, numeric and generic `for`, `while`, `repeat`, `break` and
-`return`. A generic loop needs a program-supplied iterator.
+`return`. A generic loop can use a Lua function or a registered
+operation as its iterator.
 
 This is a subset. Names use ASCII letters, digits and underscore. Built-in
 functions, metatables, coroutines and tail-call elimination are absent.
@@ -116,6 +153,11 @@ from process memory measurements. The owner may lower either document ceiling.
 A shared document charges 128 bytes per parsed chunk to track its code
 and number. Functions defined together share that code. Each closure
 costs 160 bytes in either mode.
+
+Installing operations charges 129 work units and 384 bytes per pair,
+plus one work unit and 368 bytes per distinct library. A shared document
+pays this setup cost once. The default per-chunk mode pays it for every
+new arena, even for chunks that never call an operation.
 
 The frame limit counts expressions and blocks as well as calls. For example,
 a recursive factorial with a base case at 1 and `return n * factorial(n - 1)`
@@ -168,5 +210,7 @@ and selected diagnostics. The [document tests](../Tests/BarenLuaTests/DocumentTe
 exercise permission changes, resource exhaustion, invalidation, cancellation,
 reentry and cleanup across calls. The [lifetime tests](../Tests/BarenLuaTests/LifetimeTests.swift)
 cover shared globals, closures, discarded results and interruptions between
-updates. These tests do not establish support for a LuaLaTeX document or
-any particular TeX package.
+updates. The [operation tests](../Tests/BarenLuaTests/OperationTests.swift)
+check saved aliases, replacement, dispatch order, result limits, handler
+lifetime and failures. These tests do not establish support for a LuaLaTeX
+document or any particular TeX package.

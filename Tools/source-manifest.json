@@ -6106,8 +6106,8 @@
     },
     {
       "path": "Sources/BarenLua/Document.swift",
-      "bytes": 4827,
-      "sha256": "22d2ba67b032b7bc747b6a4634fd155f45c4921a632737fe764db72f16e32965",
+      "bytes": 4610,
+      "sha256": "52c68dd057e9c66457e9ed7e8c9d0227ed68a65a83298fe72c1c20acb6b9616a",
       "mode": "100644"
     },
     {
@@ -6123,6 +6123,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenLua/Operations.swift",
+      "bytes": 3855,
+      "sha256": "3d607738dd42279640663a6b148b1935ae708ba80b6a2e9528d3ef1066ae3a78",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenLua/Parser.swift",
       "bytes": 29534,
       "sha256": "2cddf65a1338ccd5153afe3ca0ad06d5f3c22385e23819b5414e8c478609b586",
@@ -6130,14 +6136,14 @@
     },
     {
       "path": "Sources/BarenLua/Runtime.swift",
-      "bytes": 3688,
-      "sha256": "8e648935ff673f20c4ca71e2e14b697b5e30fb0fb3fe43f92f93c26fa84ce3ce",
+      "bytes": 3724,
+      "sha256": "aba93cdc0b4564e48eea218591065fbe81e6d73ba804a4991cf5fc66ae89b4ce",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenLua/VM.swift",
-      "bytes": 27112,
-      "sha256": "1c549e5f3acfcce7a77b0efb73c680cd04bfcaf9b9791e2dc8b302a926aaeac3",
+      "bytes": 29604,
+      "sha256": "39237cd81459b7350bd0773971541f9b1c3d15e76984e2831242364443036557",
       "mode": "100644"
     },
     {
@@ -9360,6 +9366,12 @@
       "path": "Tests/BarenLuaTests/LifetimeTests.swift",
       "bytes": 4446,
       "sha256": "f80fa9303d3cc400dd37076ac41d5caf56a607d565a8a639c8d595b775d6d7d8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenLuaTests/OperationTests.swift",
+      "bytes": 18030,
+      "sha256": "99a07fdfcb2208dc81563d72e5b55bb98cc357e29e729ec9b75df3f87cb1e311",
       "mode": "100644"
     },
     {
@@ -40066,8 +40078,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 61069,
-      "sha256": "423b160ed5d9b24a04fe042d91c700684df38688d88a3e69b1d4346c532629fc",
+      "bytes": 61260,
+      "sha256": "b7fc6552e796faaec5bd8b50cd1920f67f4216c4dbd2b5ae6069b26e4a0ff6ef",
       "mode": "100644"
     },
     {
@@ -40078,8 +40090,8 @@
     },
     {
       "path": "Tools/ExperimentalLua.md",
-      "bytes": 9677,
-      "sha256": "ce67a443dc066789dd87e66240ae82fe021b8d0c1fd1e3546911b1c5d1baa484",
+      "bytes": 12215,
+      "sha256": "1dce80ef8df4c35e7d60ceb1d1f5694ffa55ea94e046eb46a4295e3cb4e18159",
       "mode": "100644"
     },
     {
