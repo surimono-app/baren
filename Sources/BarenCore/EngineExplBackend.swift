@@ -7,9 +7,12 @@ extension EngineJob {
     func installExplEngineIdentity() {
         let engine = engineProfile.isJapanese ? engineProfile.rawValue : "pdftex"
         setTokenMacro("c_sys_engine_str", symbolList(engine, point))
+        installExplScratchRegisters()
         // l3names saves the enabled primitive meanings before document input.
         // The existence conditional also works in profiles without dimensions.
-        for name in ["fontcharwd", "fontcharht", "fontchardp", "fontcharic", "iffontchar"] where isBuiltin(name) {
+        let primitives = ["toks", "escapechar", "lccode", "lowercase", "mathchardef",
+                          "fontcharwd", "fontcharht", "fontchardp", "fontcharic", "iffontchar"]
+        for name in primitives where isBuiltin(name) {
             assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
         }
         if engineProfile.usesPDFTeXPrimitives {

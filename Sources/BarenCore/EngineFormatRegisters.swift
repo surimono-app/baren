@@ -23,6 +23,19 @@ extension EngineJob {
         139: "@reqcolroom", 140: "@textfloatsheight",
     ]
 
+    // These expl3 aliases follow l3int and l3skip under LPPL-1.3c-or-later.
+    // See Notices/LaTeX-command-format.md for sources and maintenance.
+    func installExplScratchRegisters() {
+        // The built-in output routine does not use these slots. Install
+        // their names after loading the kernel so a local normalfont hook
+        // can still use a countdef alias for the same number. Neither
+        // allocator nor the current values should change.
+        for (offset, prefix) in ["l_tmpa", "l_tmpb", "g_tmpa", "g_tmpb"].enumerated() {
+            assign(.control(prefix + "_int"), .countRegister(25 + offset), global: true)
+            assign(.control(prefix + "_dim"), .dimensionRegister(16 + offset), global: true)
+        }
+    }
+
     func installFormatRegisters() {
         // This profile already supplies English patterns as language 0 and
         // Italian as language 1. Match the corresponding original format:

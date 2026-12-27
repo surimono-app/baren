@@ -4,6 +4,18 @@
 
 ## Unreleased features
 
+The four expl3 scratch integers and four scratch dimensions now use
+the same numbered registers as in the reference formats. Named
+value variants can read these registers. The format also provides
+five saved primitives for token registers, escape characters,
+lowercase conversion, lowercase codes and math character definitions.
+
+These scratch names are already defined in the reference formats.
+If a document used `\int_new:N` or `\dim_new:N` to supply a missing
+scratch register such as `\l_tmpa_int` or `\l_tmpa_dim`, remove that
+declaration or guard it with `\cs_if_exist:NF`. Redeclaring the name
+now reports an error.
+
 All 16 expl3 character categories now have both a character form
 and a numeric form. For example, `\char_set_catcode_letter:n{61+2}`
 lets subsequent question marks be part of a control word in the

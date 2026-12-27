@@ -80,8 +80,8 @@ extension EngineJob {
               !hookRegistry.ordering.hasLocalRules(for: "normalfont"), !hookRegistry.ordering.hasDefaultRules,
               try canOmitStandardOutputFontAssignments() else { return false }
 
-        // Predefined scratch and state registers may be used by the font
-        // protocol itself. Only independently allocated counters are inert.
+        // Reserve the frozen kernel's counters and the page number. The
+        // output routine does not use the expl3 scratch slots 25 through 28.
         let reserved = try Self.kernelCountRegisters.get()
         let contributions = registered.contributions(labels: registered.names, reversed: false)
         var tokenCount = 0

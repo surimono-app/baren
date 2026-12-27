@@ -7,6 +7,7 @@ final class StandardOutputPageTests: XCTestCase {
         .appendingPathComponent("Fixtures/standard-output-page")
 
     private func compile(_ name: String, readerLayout: ReaderPageLayout? = nil,
+                         profile: BarenEngineProfile = .standard,
                          transformSource: (String) -> String = { $0 }) throws -> PageDocument {
         let original = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
         let source = transformSource(original).replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
@@ -22,7 +23,7 @@ final class StandardOutputPageTests: XCTestCase {
         \onecolumn\pagestyle{plain}
         """#
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
-                                 fontProfile: .computerModern, readerLayout: readerLayout)
+                                 fontProfile: .computerModern, engineProfile: profile, readerLayout: readerLayout)
     }
 
     private func expected(_ name: String) throws -> [String: Any] {
@@ -37,6 +38,48 @@ final class StandardOutputPageTests: XCTestCase {
         let prefix = frozen["tracePrefix"] as? String ?? "BAREN-MN:"
         XCTAssertEqual(result.pages.count, pages, name)
         XCTAssertEqual(result.messages.filter { $0.hasPrefix(prefix) }, frozen["trace"] as! [String], name)
+    }
+
+    func testLocalNormalFontHookWithScratchCountAliases() throws {
+        let name = "output-font-local-count"
+        let trace = try XCTUnwrap(expected(name)["trace"] as? [String])
+        let original = #"\newcount\normalcalls"#
+        let aliases = (25...28).map { #"\countdef\normalcalls=\#($0)\relax"# }
+        let saved = #"\ExplSyntaxOn \let\normalcalls\l_tmpa_int \ExplSyntaxOff"#
+        for profile in [BarenEngineProfile.standard, .pdfTeX, .dvi, .pTeX, .upTeX] {
+            for declaration in [original, saved] + aliases {
+                let doc = try compile(name, profile: profile) { source in
+                    XCTAssertTrue(source.contains(original))
+                    return source.replacingOccurrences(of: original, with: declaration)
+                }
+                let label = "\(profile.rawValue) \(declaration)"
+                XCTAssertEqual(doc.pages.count, 2, label)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BAREN-MN:") }, trace, label)
+            }
+        }
+    }
+
+    func testLocalNormalFontHookWithDirectScratchNames() throws {
+        let name = "output-font-local-count"
+        let trace = try XCTUnwrap(expected(name)["trace"] as? [String])
+        let original = #"\newcount\normalcalls"#
+        let begin = #"\begin{document}"#
+        let registers = [#"\l_tmpa_int"#, #"\l_tmpb_int"#, #"\g_tmpa_int"#, #"\g_tmpb_int"#]
+        for profile in [BarenEngineProfile.standard, .pdfTeX, .dvi, .pTeX, .upTeX] {
+            for register in registers {
+                let doc = try compile(name, profile: profile) { source in
+                    XCTAssertTrue(source.contains(original) && source.contains(begin))
+                    let changed = source.replacingOccurrences(of: original, with: #"\ExplSyntaxOn "#)
+                        .replacingOccurrences(of: #"\normalcalls"#, with: register)
+                        .replacingOccurrences(of: begin, with: #"\ExplSyntaxOff "# + begin)
+                    XCTAssertTrue(changed.contains(#"\advance"# + register))
+                    return changed
+                }
+                let label = "\(profile.rawValue) \(register)"
+                XCTAssertEqual(doc.pages.count, 2, label)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BAREN-MN:") }, trace, label)
+            }
+        }
     }
 
     func testCurrentOutputDefinitionAndSavedAliasRestoreLocally() throws {

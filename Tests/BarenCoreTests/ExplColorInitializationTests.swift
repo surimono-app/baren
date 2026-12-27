@@ -93,9 +93,14 @@ final class ExplColorInitializationTests: XCTestCase {
         }
     }
 
-    func testPredefinedExplScratchRegisterRemainsAnExplicitUnsupportedBoundary() throws {
-        XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: files("variant-v-values.tex"))) { error in
-            XCTAssertTrue(String(describing: error).contains("Unsupported control sequence \\l_tmpa_int"))
+    func testNamedValuesReadPredefinedScratchRegisters() throws {
+        // The fixture's unsupported category records the original gap.
+        // Use the unchanged reference trace to check current behavior.
+        let name = "variant-v-values.tex"
+        let trace = try expected(name)
+        for profile in [BarenEngineProfile.standard, .pdfTeX, .dvi, .pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: files(name), engineProfile: profile)
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("BAREN-") }, trace, profile.rawValue)
         }
     }
 
