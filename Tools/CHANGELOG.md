@@ -4,6 +4,11 @@
 
 ## Unreleased features
 
+All 16 expl3 character categories now have both a character form
+and a numeric form. For example, `\char_set_catcode_letter:n{61+2}`
+lets subsequent question marks be part of a control word in the
+current group.
+
 The expl3 `nopar` constructors can define functions that reject
 paragraphs in their arguments. Both protected and ordinary functions
 support explicit parameter text and inferred signatures. The new

@@ -546,6 +546,8 @@ extension EngineJob {
         try readFormatFragment(TeXReader(file: "<Baren reference first aid>", text: EngineJob.referenceFirstAid))
         try readFormatFragment(TeXReader(file: "<Baren expl3 function definitions>",
                                          text: EngineJob.explNonLongFunctionDefinitions))
+        try readFormatFragment(TeXReader(file: "<Baren expl3 character categories>",
+                                         text: EngineJob.explCharacterCategoryDefinitions))
     }
 
     // Only the external pdfTeX class adapter installs these definitions.

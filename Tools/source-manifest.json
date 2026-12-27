@@ -658,8 +658,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 57704,
-      "sha256": "3b1b8db00d1d3d7b7ec43ee589be118da032132ba6b2b2953d8cd5e9e604ab15",
+      "bytes": 57996,
+      "sha256": "2f9866f2962ecd645bf3c846df6e1a7f1375868f464e4c61bf8a1d5058a21fab",
       "mode": "100644"
     },
     {
@@ -1570,8 +1570,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 41988,
-      "sha256": "e717d3af6024edf2111813c07fc0d601d30407a976389d29da898b7ede4d0236",
+      "bytes": 42165,
+      "sha256": "a67501a2ea40a6f726ca284595506c28cd4a87ea892beebe27119e73f72ec82b",
       "mode": "100644"
     },
     {
@@ -1692,6 +1692,12 @@
       "path": "Sources/BarenCore/EngineExplCSFreeCheck.swift",
       "bytes": 3070,
       "sha256": "755518039d52ac8f03d246d1c4b92cf41ad7ffa26e67b4f37b82008a07c38fd9",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/EngineExplCharacterCategories.swift",
+      "bytes": 2502,
+      "sha256": "b4b46574e17a68f61ba3e5fcf1f62af2d6a9df3f97b432108f69a9c99d531832",
       "mode": "100644"
     },
     {
@@ -6844,8 +6850,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplCharacterCategoryTests.swift",
-      "bytes": 3266,
-      "sha256": "0695c7fdaa112601b5e29d7500b8be462ae745216de13b8a018c4cd740c36c35",
+      "bytes": 11483,
+      "sha256": "a80eaa7c9008a1470810b295ba01734d2448512e1899d82bcbc03fddb523becf",
       "mode": "100644"
     },
     {
@@ -40054,8 +40060,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 60343,
-      "sha256": "eefdbe8f1689aeaca8fb935b2acc821b266f00b8ef7aca0d8cbf462b1ef53b6a",
+      "bytes": 60556,
+      "sha256": "6e1435818511d20cf5447654917008dc1181ce6f9fb885b808a90e9b5c128b94",
       "mode": "100644"
     },
     {

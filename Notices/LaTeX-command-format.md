@@ -243,6 +243,8 @@ Those jsclasses-derived portions retain the upstream **BSD 2-clause license**, w
 | `jsreport.cls` | `82e1b72dcd7ae9c26077bea2ce693e65ce379a6b2a40e919a0b93939794c9356` |
 | Original `LICENSE` | `b5562523be46ad42d2f8425e142c53cf3be578daa32bafbf4a14f9505729f95b` |
 
+`EngineExplCharacterCategories.swift` adapts the remaining character and numeric category setters from `l3token.dtx` in l3kernel 2025-01-18. The wrappers pass the character constant or numeric expression to the current `char_set_catcode:nn` definition. They remain under LPPL 1.3c or later.
+
 The letter, superscript, other-character, and space category wrappers in `EngineTemplateRuntimeSupport.swift` retain the original protected-long `l3token.dtx` definitions. The `tex_globaldefs:D` and `tex_afterassignment:D` names retain the primitive meanings selected by `l3names.dtx`; later replacement of the public primitive names does not replace these saved aliases. These definitions use the same pinned l3kernel release and remain under LPPL 1.3c or later.
 
 The glue initialization fragment in `EngineTemplateRuntimeSupport.swift` retains local/global zeroing, create-or-clear dispatch, existence predicate aliases, and the name/value setter variants from `l3skip.dtx`. Dimension zeroing uses the original zero-glue register, and glue zeroing saves that dimension helper's meaning. Numbered constants and scratch registers use the identities and initial values observed in the pinned LaTeX format without advancing the allocation counter. The fragment preserves current constructor/setter calls and saved primitive meanings; these LaTeX3 adaptations remain under LPPL 1.3c or later.
