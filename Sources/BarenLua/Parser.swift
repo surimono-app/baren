@@ -42,7 +42,7 @@ struct LuaCode {
     }
 
     var expressions: [(op: Operation, line: Int)] = []
-    var blocks: [[(stmt: Statement, line: Int)]] = []
+    var blocks: [(statements: [(stmt: Statement, line: Int)], entryLine: Int)] = []
     var entry = 0
 }
 
@@ -313,7 +313,9 @@ final class LuaParser {
             statements.append((try statement(), line))
         }
         let result = code.blocks.count
-        code.blocks.append(statements)
+        // An empty block has no first statement. Use its closing token
+        // (or the end of the chunk) when charging for block entry.
+        code.blocks.append((statements, statements.first?.1 ?? current.line))
         return result
     }
 

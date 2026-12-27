@@ -14,6 +14,11 @@ remain unsupported.
 
 ## Unreleased fixes
 
+In the experimental Lua interpreter, a limit reached when entering
+an empty block now points to its closing token or the end of the chunk.
+Nonempty blocks still use the first statement. This does not affect TeX
+input, line breaks or page breaks.
+
 Large macro replacements can reuse more of their existing input when they
 repeat short arguments. This avoids charging the expansion budget for copies
 that are no longer made. The [large integer loop](../Tests/Fixtures/expl-integer-functions/unsupported/large-iteration.tex)

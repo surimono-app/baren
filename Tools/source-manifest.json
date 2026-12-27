@@ -6112,8 +6112,8 @@
     },
     {
       "path": "Sources/BarenLua/Parser.swift",
-      "bytes": 29325,
-      "sha256": "6035c4e2775a9dfa78276e960468374701fba9e5f2eecb6e73b8864b46a566a8",
+      "bytes": 29534,
+      "sha256": "2cddf65a1338ccd5153afe3ca0ad06d5f3c22385e23819b5414e8c478609b586",
       "mode": "100644"
     },
     {
@@ -6124,8 +6124,8 @@
     },
     {
       "path": "Sources/BarenLua/VM.swift",
-      "bytes": 27092,
-      "sha256": "abca5535b9f53cf1b49a532002d70edba6dfb87c711ba450ed3841047541a185",
+      "bytes": 27112,
+      "sha256": "1c549e5f3acfcce7a77b0efb73c680cd04bfcaf9b9791e2dc8b302a926aaeac3",
       "mode": "100644"
     },
     {
@@ -9322,8 +9322,8 @@
     },
     {
       "path": "Tests/BarenLuaTests/LifetimeTests.swift",
-      "bytes": 3041,
-      "sha256": "115191c2e10259abf011fc7f9d6c64450f6de77a7a56f39e8469677b9277cb1c",
+      "bytes": 4446,
+      "sha256": "f80fa9303d3cc400dd37076ac41d5caf56a607d565a8a639c8d595b775d6d7d8",
       "mode": "100644"
     },
     {
@@ -40030,8 +40030,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 59268,
-      "sha256": "9ccca95fa1daa87dd55e14cff77e6f36e41a99959befc5e3a20f350cbbfff7c8",
+      "bytes": 59515,
+      "sha256": "ab50c90bd19252dff59d8cc0629d8f35b1a9c008ccb2605a674740cfba87de45",
       "mode": "100644"
     },
     {
