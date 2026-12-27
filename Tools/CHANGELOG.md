@@ -2,6 +2,17 @@
 
 [Back to the README](../README.md) · [Architecture](ARCHITECTURE.md)
 
+## Unreleased features
+
+The expl3 `nopar` constructors can define functions that reject
+paragraphs in their arguments. Both protected and ordinary functions
+support explicit parameter text and inferred signatures. The new
+`\cs_split_function:N` helper separates the name and signature at
+the first colon. The existing long forms are unchanged.
+
+The existing `\cs_set_nopar:cpe` setter can still expand inside an
+expanded definition. Its protection is tracked separately.
+
 ## Unreleased experiments
 
 A [Swift interpreter for a subset of Lua 5.3.6](ExperimentalLua.md) runs

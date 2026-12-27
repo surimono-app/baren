@@ -206,6 +206,8 @@ The math-alphabet declaration adapters in `EngineSymbolFonts.swift` follow the p
 
 `EngineExplCSFreeCheck.swift` adapts the checked-construction helper, `cs_to_str:N` name conversion, control sequence meanings, and macro specifiers from `l3basics.dtx`, token formatting aliases and macro tests from `l3token.dtx`, and the corresponding message from `l3msg.dtx`. The name conversion retains the original escape-character handling and current helper calls. The checked-construction helper preserves current predicate and message-handler calls; the default message text follows Baren's established diagnostic wording. These definitions retain LPPL 1.3c or later.
 
+`EngineExplNonLongDefinitions.swift` adapts the function name splitter, signature validation and non-long constructors from `l3basics.dtx`, and the short missing-colon and invalid-signature messages from `l3msg.dtx`. It builds the constructor families during format initialization and retains Baren’s existing definitions for the basic setters. These adaptations remain under LPPL 1.3c or later.
+
 `EngineExplExistence.swift` adapts the independent existence predicates and their optimized branch continuations from `l3basics.dtx` and `l3prg.dtx`. The portable named-query path preserves absent names and the original captured aliases. These definitions retain LPPL 1.3c or later.
 
 `EngineExplMeaningCopy.swift` adapts local, global, and new control-sequence meaning copies from `l3basics.dtx`. Global and new copies retain their calls to the current local setter, while the primitive assignment and global-prefix aliases keep their saved identities. These definitions retain LPPL 1.3c or later.

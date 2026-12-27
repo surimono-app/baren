@@ -544,6 +544,8 @@ extension EngineJob {
         try readFormatFragment(coverage)
         // Precompile the package hook once, with a separate source map.
         try readFormatFragment(TeXReader(file: "<Baren reference first aid>", text: EngineJob.referenceFirstAid))
+        try readFormatFragment(TeXReader(file: "<Baren expl3 function definitions>",
+                                         text: EngineJob.explNonLongFunctionDefinitions))
     }
 
     // Only the external pdfTeX class adapter installs these definitions.

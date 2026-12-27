@@ -658,8 +658,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 57081,
-      "sha256": "a1490078fdafe58c9f5b5760ebc536ec50a3d843ea25f397d30415eb1f09739b",
+      "bytes": 57480,
+      "sha256": "50c733262274c65f2ae56c5001f23b6bb09458e93e896ee94d8fe7cefc578d80",
       "mode": "100644"
     },
     {
@@ -1570,8 +1570,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 41813,
-      "sha256": "c021f534b5b1ad52f0054c65a061737e10cbc2b22154be58d80d9cc76d396045",
+      "bytes": 41988,
+      "sha256": "e717d3af6024edf2111813c07fc0d601d30407a976389d29da898b7ede4d0236",
       "mode": "100644"
     },
     {
@@ -1830,6 +1830,12 @@
       "path": "Sources/BarenCore/EngineExplNoValue.swift",
       "bytes": 344,
       "sha256": "541747286db9c311be20f9b37d12e2cf49e8d59fb5ae75f463e4181fc9791aa8",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/EngineExplNonLongDefinitions.swift",
+      "bytes": 4081,
+      "sha256": "3ca45d7e51b03095c1c0c9b9ea35f70fb367056855b42b1707d7deb524f3c020",
       "mode": "100644"
     },
     {
@@ -7026,6 +7032,12 @@
       "path": "Tests/BarenCoreTests/ExplNoValuePredicateTests.swift",
       "bytes": 1794,
       "sha256": "1b3455355403f1202e53a5fee6e1ddb0e07fbf5f330bdaf4ebae2e1d6b4c2289",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplNonLongDefinitionTests.swift",
+      "bytes": 10858,
+      "sha256": "27f527087f0d502f013c1d78287ae58375df9cf4d4b2040d0729be1daa9f62b6",
       "mode": "100644"
     },
     {
@@ -40036,8 +40048,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 59777,
-      "sha256": "6b9a04aadf1b8b5502183c9b059ee5af6021ef5254a883630599da545cd72441",
+      "bytes": 60249,
+      "sha256": "5efd2cbd3fbce7197e069dcd8412984dd00c0911e8f7e60e0b0bc2aed4c89394",
       "mode": "100644"
     },
     {
