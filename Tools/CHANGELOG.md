@@ -5,8 +5,12 @@
 ## Unreleased experiments
 
 A [Swift interpreter for a subset of Lua 5.3.6](ExperimentalLua.md) runs
-as a separate package target for tests. It has no connection to TeX yet.
-LuaLaTeX documents remain unsupported.
+as a separate package target for tests. The owner can now keep globals
+and closures between calls in one document. The default still starts
+each call with an empty environment. Shared documents charge 128 bytes
+per parsed chunk and identify the defining chunk in function errors.
+The interpreter has no connection to TeX yet. LuaLaTeX documents
+remain unsupported.
 
 ## Unreleased fixes
 

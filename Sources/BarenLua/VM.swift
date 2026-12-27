@@ -1,4 +1,4 @@
-/// Each run owns all of its mutable state. Lexical bindings form immutable
+/// Each arena owns all of its mutable state. Lexical bindings form immutable
 /// parent chains with mutable values. Closures retain indexes, never a Swift
 /// reference cycle, and cannot see locals introduced after their definition.
 final class LuaVM {
@@ -8,7 +8,21 @@ final class LuaVM {
         var value: LuaValue
     }
 
+    // A block index is local to its defining chunk. Only a shared
+    // document needs to retain compiled code after returning. All its
+    // closures from the same chunk can point to one immutable owner.
+    private final class Definition {
+        let number: Int
+        let code: LuaCode
+
+        init(_ number: Int, _ code: LuaCode) {
+            self.number = number
+            self.code = code
+        }
+    }
+
     private struct Closure {
+        let definition: Definition?
         let prototype: LuaCode.Prototype
         let environment: Int?
     }
@@ -41,7 +55,8 @@ final class LuaVM {
     }
 
     private let budget: LuaBudget
-    private let code: LuaCode
+    private var code = LuaCode()
+    private var definition: Definition?
     private var tables = [[Key: LuaValue]]()
     private var closures = [Closure]()
     private var bindings = [Binding]()
@@ -50,27 +65,43 @@ final class LuaVM {
     private var extraArguments = [LuaValue]()
     private var depth = 0
 
-    private init(_ code: LuaCode, _ budget: LuaBudget) {
-        self.code = code
+    init(budget: LuaBudget) {
         self.budget = budget
     }
 
-    static func run(_ source: [UInt8], arguments: [LuaValue] = [], budget: LuaBudget) throws -> [LuaValue] {
+    func run(_ source: [UInt8], arguments: [LuaValue], discardResults: Bool,
+             chunk: Int?) throws -> [LuaValue] {
         try budget.poll()
-        let code = try LuaParser.parse(source, budget: budget)
-        let job = LuaVM(code, budget)
-        job.extraArguments = arguments
-        // In Lua 5.3 a free name is an indexed access through the
-        // lexically visible _ENV. The initial upvalue is an empty table.
-        try budget.charge(1, bytes: 144)
-        job.tables.append([:])
-        try job.declare("_ENV", .table(0), at: 1)
-        job.frameStart = job.bindings.count
+        code = try LuaParser.parse(source, budget: budget)
+        extraArguments = arguments
+        defer {
+            code = LuaCode()
+            definition = nil
+            extraArguments = []
+            environment = nil
+            frameStart = 0
+        }
+        if let chunk {
+            try budget.charge(1, bytes: 128)
+            definition = Definition(chunk, code)
+        }
+        // Every chunk has its own _ENV upvalue. Its initial value is
+        // always the arena's global table, even after rebinding _ENV.
+        if tables.isEmpty {
+            try budget.charge(1, bytes: 144)
+            tables.append([:])
+        }
+        try declare("_ENV", .table(0), at: 1)
+        frameStart = bindings.count
         let values: [LuaValue]
-        switch try job.block(code.entry) {
+        switch try block(code.entry) {
         case .finish(let output): values = output
         case .next: values = []
         case .stop: throw LuaError(.runtime, 1, "unexpected break")
+        }
+        if discardResults {
+            try budget.poll()
+            return []
         }
         for value in values {
             try budget.charge(1)
@@ -108,7 +139,7 @@ final class LuaVM {
 
     private func closure(_ prototype: LuaCode.Prototype, at line: Int) throws -> LuaValue {
         try budget.charge(line, bytes: 160)
-        closures.append(Closure(prototype: prototype, environment: environment))
+        closures.append(Closure(definition: definition, prototype: prototype, environment: environment))
         return .function(closures.count - 1)
     }
 
@@ -247,8 +278,8 @@ final class LuaVM {
         guard case .function(let id) = value else {
             throw LuaError(.runtime, line, "attempt to call a \(value.typeName) value")
         }
-        let saved = (environment, extraArguments, frameStart)
-        defer { (environment, extraArguments, frameStart) = saved }
+        let saved = (code, definition, environment, extraArguments, frameStart)
+        defer { (code, definition, environment, extraArguments, frameStart) = saved }
         frameStart = bindings.count
         let function = closures[id]
         let prototype = function.prototype
@@ -259,7 +290,18 @@ final class LuaVM {
         let rest = args.dropFirst(prototype.parameters.count)
         try budget.charge(line, work: rest.count + 1, bytes: rest.count * 48)
         extraArguments = prototype.variadic ? Array(rest) : []
-        switch try block(prototype.body) {
+        // Argument setup is charged to the caller's line. Switch to the
+        // defining chunk only while running the body, including any new
+        // closures it creates.
+        definition = function.definition
+        if let definition { code = definition.code }
+        let result: Result
+        do {
+            result = try block(prototype.body)
+        } catch {
+            throw budget.located(error, in: definition?.number)
+        }
+        switch result {
         case .finish(let values): return values
         case .next: return []
         case .stop: throw LuaError(.runtime, line, "unexpected break")

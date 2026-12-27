@@ -1,5 +1,6 @@
-/// Private, one-job Lua 5.3 values. References are indexes in a single
-/// evaluation arena. Only scalars may cross the evaluation boundary.
+/// A reference is an index in an arena owned by one document.
+/// The owner chooses whether each chunk gets a fresh arena.
+/// Only scalars may cross the evaluation boundary.
 enum LuaValue: Equatable {
     case none
     case boolean(Bool)
@@ -34,7 +35,12 @@ package struct LuaError: Error, Equatable {
     package let line: Int
     package let message: String
 
-    init(_ stage: Stage, _ line: Int, _ message: String) {
+    /// One-based chunk number in a shared document. A function body
+    /// reports the chunk that defined it, even when called from another.
+    package let chunk: Int?
+
+    init(_ stage: Stage, _ line: Int, _ message: String, chunk: Int? = nil) {
+        self.chunk = chunk
         self.stage = stage
         self.line = line
         self.message = message
@@ -83,6 +89,15 @@ final class LuaBudget {
         } else {
             stepsUntilPoll -= work
         }
+    }
+
+    // Annotate the innermost interpreter error once. Checkpoint failures
+    // invalidate the budget first and must pass through unchanged, even
+    // if the host itself threw a LuaError.
+    func located(_ error: Error, in chunk: Int?) -> Error {
+        guard !invalidated, let chunk, let issue = error as? LuaError,
+              issue.chunk == nil else { return error }
+        return LuaError(issue.stage, issue.line, issue.message, chunk: chunk)
     }
 
     func invalidate() {
