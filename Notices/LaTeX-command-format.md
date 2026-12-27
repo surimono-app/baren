@@ -202,6 +202,8 @@ The output-route selection and dependency-date checks in `EngineExplSyntax.swift
 
 The math-alphabet declaration adapters in `EngineSymbolFonts.swift` follow the private-name checks, independent/shared font distinction and rebinding behavior of `DeclareMathAlphabet`, `SetMathAlphabet` and `DeclareSymbolFontAlphabet` in the pinned LaTeX base `ltfssdcl.dtx` definitions. LaTeX-derived behavior and definitions retain LPPL 1.3c or later; the native family-cache integration and page renderer are independent Baren code.
 
+`EngineTemplateKeyApplication.swift` uses the protected `cs_set_nopar:cpe` wrapper from `l3basics.dtx` to pass a constructed control sequence to the current expanded setter. The adaptation remains under LPPL 1.3c or later.
+
 `EngineExplCSFree.swift` adapts control-sequence availability predicates from `l3basics.dtx`, including the portable name-query branch that does not create missing names. `EngineExplIntegerAssignment.swift` adapts local and global integer value-copy assignments and the protected global expression setter from `l3int.dtx`. These definitions retain LPPL 1.3c or later.
 
 `EngineExplCSFreeCheck.swift` adapts the checked-construction helper, `cs_to_str:N` name conversion, control sequence meanings, and macro specifiers from `l3basics.dtx`, token formatting aliases and macro tests from `l3token.dtx`, and the corresponding message from `l3msg.dtx`. The name conversion retains the original escape-character handling and current helper calls. The checked-construction helper preserves current predicate and message-handler calls; the default message text follows Baren's established diagnostic wording. These definitions retain LPPL 1.3c or later.

@@ -10,9 +10,6 @@ support explicit parameter text and inferred signatures. The new
 `\cs_split_function:N` helper separates the name and signature at
 the first colon. The existing long forms are unchanged.
 
-The existing `\cs_set_nopar:cpe` setter can still expand inside an
-expanded definition. Its protection is tracked separately.
-
 ## Unreleased experiments
 
 A [Swift interpreter for a subset of Lua 5.3.6](ExperimentalLua.md) runs
@@ -24,6 +21,11 @@ The interpreter has no connection to TeX yet. LuaLaTeX documents
 remain unsupported.
 
 ## Unreleased fixes
+
+The expl3 setter `\cs_set_nopar:cpe` now stays intact inside
+`\edef`. A saved call constructs the name and uses the current
+setter when it runs. Previously, just saving the setter could cause
+an unexpected end of group.
 
 The expl3 argument-count generator now reports the function name and the
 evaluated count for values outside 0 through 9. Previously it reported
