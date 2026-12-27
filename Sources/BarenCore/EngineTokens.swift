@@ -16,6 +16,15 @@ public struct SourcePoint: Codable, Equatable, Sendable {
     }
 }
 
+/// Text drawn by the built-in class. A relax between segments interrupts
+/// ligatures and kerning without adding a space or a line break opportunity.
+package struct DisplayText: Equatable, ExpressibleByStringLiteral, Sendable {
+    let segments: [String]
+
+    init(_ segments: [String]) { self.segments = segments }
+    package init(stringLiteral value: String) { segments = [value] }
+}
+
 // A replay may retain hundreds of thousands of payload-free group boundaries.
 // Box associated values so those boundaries do not each reserve space for the
 // largest math/paragraph snapshot. Keep every event and its value semantics:
@@ -152,8 +161,8 @@ package indirect enum EngineEvent: Sendable {
     case pdfMedia(axis: PDFMediaAxis, value: Int64?, global: Bool)
     case fontFace(TextFace)
     case fontSelection(sizeSP: Int64, baselineSP: Int64)
-    case header(String)
-    case link(String, String, SourcePoint)
+    case header(DisplayText)
+    case link(String, DisplayText, SourcePoint)
     case beginSection(SectionLayout)
     case endSection
     case horizontalGap(Int64, SourcePoint)
@@ -180,7 +189,7 @@ package indirect enum EngineEvent: Sendable {
     case directShipout(DirectShipoutBox)
     case coalescingVerticalGlue(TeXGlue)
     case addParagraphPenalty(Int64)
-    case heading(String, SourcePoint)
+    case heading(DisplayText, SourcePoint)
     case anchor(String, SourcePoint)
     case textBoundary
     case verticalRule(width: Int64, height: Int64?, depth: Int64?, SourcePoint)

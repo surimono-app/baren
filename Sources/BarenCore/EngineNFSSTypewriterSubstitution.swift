@@ -30,9 +30,11 @@ extension EngineJob {
         }
         try checkBodyAcquisitionPrimitives()
         try checkBodyFontExtractionHelpers()
+        // GenericInfo and GenericWarning each bind MessageBreak locally.
+        // Its caller's definition cannot change this substitution program.
         try checkOmittedBodyFontHelpers(["s@fct@ssub", "sub@sfcnt", "do@subst@correction",
             "split@name", "tryif@simple", "@font@info", "@font@warning", "fontsubfuzz",
-            "GenericInfo", "GenericWarning", "on@line", "MessageBreak"])
+            "GenericInfo", "GenericWarning", "on@line"])
     }
 
     func checkSubstitutionCapacity(_ request: NFSSBodyFontRequest, target: NFSSBodyFontRequest) throws {

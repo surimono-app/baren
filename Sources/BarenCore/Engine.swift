@@ -1641,10 +1641,12 @@ final class EngineJob {
     func scanText(_ tokens: [TeXToken], filename: Bool = false, consume: (String, Bool) -> Void) throws {
         try scanExpandedText(expandList(tokens), filename: filename, consume: consume)
     }
-    func scanExpandedText(_ parsed: [TeXToken], filename: Bool = false, consume: (String, Bool) -> Void) throws {
+    func scanExpandedText(_ parsed: [TeXToken], filename: Bool = false, onRelax: (() -> Void)? = nil,
+                          consume: (String, Bool) -> Void) throws {
         for t in parsed {
             if let x = t.symbol.literal, let cat = t.symbol.category, ([10,11,12].contains(cat) || cat >= 16 || (filename && x == "_" && cat == 8)) { consume(x, false) }
             else if case .control(let name) = t.symbol, ["%", "#", "$", "_", "&", "{", "}", " "].contains(name) { consume(name, name == " ") }
+            else if let onRelax, primitiveName(t) == "relax" { onRelax() }
             else if t.symbol.category != 1 && t.symbol.category != 2 { throw fail("Expected text, found " + t.symbol.notation) }
         }
     }
@@ -1653,6 +1655,18 @@ final class EngineJob {
         try scanText(tokens) { text, _ in result += text }
         return result
     }
+    // Names, keys and file paths still use the strict scanner.
+    func displayTextArgument() throws -> DisplayText {
+        var segments = [String]()
+        var part = ""
+        try scanExpandedText(expandList(argument()), onRelax: {
+            segments.append(part)
+            part = ""
+        }) { text, _ in part += text }
+        segments.append(part)
+        return DisplayText(segments)
+    }
+
     func runningHeadArgument() throws -> RunningHeadText {
         var result = RunningHeadText()
         var separator = 0

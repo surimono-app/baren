@@ -58,6 +58,38 @@ values produced by earlier versions. PDF string conversion now discards the
 error help for the unset title and avoids two spurious warnings. The printed
 title and page layout are unchanged.
 
+For Baren 1.1, LaTeX gives `\MessageBreak` the meaning of `\relax`
+outside messages. Baren used to insert an extra space there, including in
+section titles written to the table of contents. In a narrow paragraph
+that just fits `ABCD`, `AB\MessageBreak CD` now stays on one line. An
+explicit space in `AB CD` still permits a break. Documents that relied on
+the extra space may have different line and page breaks.
+
+Warnings and errors use their own line breaks. Outside those messages,
+`\typeout`, `\write` and `\message` can show the control sequence itself.
+It can also appear in `.aux` and `.toc` files. As in LaTeX, the initial
+meaning passes `\@ifundefined` and permits `\newcommand\MessageBreak`.
+Use that command to supply a definition. An initial
+`\renewcommand\MessageBreak` now reports an undefined command.
+
+Built-in `baren` headings, headers and link labels now accept `\relax`
+and its aliases, including the typesetting meaning of `\protect` when a
+robust command expands to text. These tokens separate ligatures and
+kerning pairs without inserting a space. Names and paths still require text.
+
+Previously, `\MessageBreak` could become a space in names and paths.
+Baren now reports an error in text-only arguments such as the name in
+`\hypertarget{A\MessageBreak B}{X}`. Use literal text in these arguments.
+
+Package and class labels printed in diagnostics use message expansion.
+For example, a saved alias of `\MessageBreak` keeps its spelling there.
+Using `\MessageBreak` itself in the label makes the continuation prefix
+refer to itself and can exhaust the expansion limit.
+
+In a built-in `\barenheader`, each nonempty segment after the first
+adds a drawing run. Layout allows 250,000 such additional runs in total
+across page constructions. An unbroken header uses none of this allowance.
+
 ## Development candidate: 0.43.0
 
 This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).

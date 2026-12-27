@@ -50,6 +50,37 @@ extension EngineJob {
         return try diagnosticText(tokens: argument(), typeout: typeout)
     }
 
+    // The native path retains structured errors and missing-input details.
+    // Bind \MessageBreak during expansion as GenericError does, so a macro
+    // can produce a break and an alias saved before the call stays distinct.
+    func latexDiagnostic(_ message: [TeXToken], command: String,
+                         source: [TeXToken]) throws -> (origin: String, detail: String) {
+        let key = TeXSymbol.control("MessageBreak")
+        let saved = state.definitions[key]
+        var body = symbolList("\n", point)
+        if command.hasPrefix("@latex@") {
+            body += Array(repeating: controlToken("space"), count: 3)
+        } else {
+            body += symbolList("(", point) + source + symbolList(")", point)
+            if command.hasPrefix("Class") {
+                body += symbolList(" ", point) + [controlToken("space")]
+            }
+        }
+        body += Array(repeating: controlToken("@spaces"), count: command.hasPrefix("Package") ? 4 : 3)
+        state.definitions[key] = .macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil))
+        defer { state.definitions[key] = saved }
+        // The sender is part of the printed message. It is not used to
+        // open a file. An alias of \relax must keep its own spelling here.
+        let origin: String
+        if command.hasPrefix("@latex@") {
+            origin = "LaTeX"
+        } else {
+            let sender = try diagnosticText(tokens: source, typeout: true)
+            origin = (command.hasPrefix("Class") ? "Class " : "Package ") + sender
+        }
+        return (origin, try diagnosticText(tokens: message, typeout: true))
+    }
+
     func diagnosticText(tokens: [TeXToken], typeout: Bool) throws -> String {
         let previousWriteMode = inWriteExpansion
         if typeout { inWriteExpansion = true }

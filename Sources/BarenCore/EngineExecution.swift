@@ -1468,11 +1468,9 @@ extension EngineJob {
         case "baren@endsymbolfallback": try recordSymbolFallback()
         case "normalsize": throw fail("The active class has not defined its normal font size")
         case "ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line":
-            let origin: String
-            if name.hasPrefix("@latex@") { origin = "LaTeX" }
-            else { origin = (name.hasPrefix("Class") ? "Class " : "Package ") + (try textArg()) }
+            let source: [TeXToken] = name.hasPrefix("@latex@") ? [] : try argument()
             let message = try argument()
-            let detail = try diagnosticText(tokens: message, typeout: true)
+            let (origin, detail) = try latexDiagnostic(message, command: name, source: source)
             if name.hasSuffix("Error") || name == "@latex@error" {
                 _ = try argument()
                 var diagnostic = fail(origin + " error: " + detail)
@@ -1799,11 +1797,11 @@ extension EngineJob {
         case "(": try scanMath(at: t.point, delimiter: .parenthesis)
         case ")": throw fail("Unexpected end of inline math")
         case "]": throw fail("Unexpected end of display math")
-        case "section": emit(.heading(try textArg(),t.point))
-        case "barenheader": emit(.header(try textArg()))
+        case "section": emit(.heading(try displayTextArgument(),t.point))
+        case "barenheader": emit(.header(try displayTextArgument()))
         case "href", "hyperlink":
             let url = try name == "hyperlink" ? "#" + textArg() : readLinkURL()
-            let label = try textArg()
+            let label = try displayTextArgument()
             try observePDFDestinationFeature(.link, at: t.point)
             emit(.link(url,label,t.point))
         case "baren@atdocument":
