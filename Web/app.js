@@ -168,10 +168,13 @@
     s.report = "Text width: "+(which==="A"?"300":"240")+" pt. The first page has "+lines+" text lines.";
     if (mode === "proof") choose("proof");
   }
-  function changed() {
+  function changed({addition = false} = {}) {
     stop(false);
     const s = state(); s.revision++;
-    report("The source has changed. Compile to update the preview.");
+    if (!addition) s.latestAddition = null;
+    // A later selection can fail before an earlier addition finishes.
+    if (!addition || !s.error || s.latestAddition?.error !== s.report)
+      report("The source has changed. Compile to update the preview.");
     controls();
   }
   const edges = ["top", "right", "bottom", "left"];
@@ -450,11 +453,25 @@
     return {entry:data.entry,files:copy(data.files),fileTimes:Object.keys(fileTimes).length ? copy(fileTimes) : undefined,byteFiles:bytes.length ? copy(byteFiles) : undefined,origins:Object.keys(origins).length ? copy(origins) : undefined,distributionFiles:distributionFiles.length ? [...distributionFiles] : undefined,stockTimesMetric,stockT1Metrics,fontProfile:data.fontProfile,engineProfile:data.engineProfile,latexEngine:data.latexEngine,readerLayout:data.readerLayout,generateBibliography:data.generateBibliography,generateIndex:data.generateIndex,indexStyle:data.indexStyle,maxPasses:data.maxPasses};
   }
   async function fileAction(input, task) {
+    const files = [...input.files]; input.value = "";
+    if (!files.length) return;
     const s = state(), revision = s.revision, id = loadId;
-    try {
-      const files = [...input.files]; input.value = "";
-      if (files.length) await task(files, () => state() === s && s.revision === revision && id === loadId);
-    } catch (error) { if (s === state()) report(error.message,true); }
+    // A new project supersedes earlier reads before any file can finish.
+    const adding = input === ui.open;
+    if (adding) s.latestAddition = {};
+    else s.projectRead = {};
+    const project = s.projectRead, addition = s.latestAddition;
+    const current = () => state() === s && id === loadId && s.projectRead === project;
+    const valid = () => current() && s.revision === revision;
+    try { await task(files, valid); }
+    catch (error) {
+      // A previous addition can finish first. It changes the revision,
+      // but an error from the latest addition is still relevant.
+      if (adding ? current() && s.latestAddition === addition : valid()) {
+        if (adding) addition.error = error.message;
+        report(error.message,true);
+      }
+    }
   }
   ui.open.onchange = () => fileAction(ui.open, async (files, valid) => {
     const s = state(), staged = copy(s.files), byteFiles = copy(s.byteFiles), fileTimes = copy(s.fileTimes);
@@ -467,14 +484,14 @@
       }
       try { staged[file.name] = new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(data); }
       catch {
-        if (mode !== "swift") throw Error("Open non-UTF-8 source in Swift / WASM mode.");
+        if (s !== modes.swift) throw Error("Open non-UTF-8 source in Swift / WASM mode.");
         let binary = "";
         for (let i = 0; i < data.length; i += 16384) binary += String.fromCharCode(...data.subarray(i, i + 16384));
         byteFiles[file.name] = btoa(binary);
       }
     }
     const checked = projectFiles({entry:s.entry,files:staged,byteFiles,origins:s.origins,fileTimes,distributionFiles:s.distributionFiles,stockTimesMetric:s.stockTimesMetric,stockT1Metrics:s.stockT1Metrics});
-    if (valid()) { s.files = checked.files; s.byteFiles = checked.byteFiles; s.fileTimes = checked.fileTimes; s.origins = checked.origins; s.distributionFiles = checked.distributionFiles; s.selected = files[0].name; tabs(); changed(); }
+    if (valid()) { s.files = checked.files; s.byteFiles = checked.byteFiles; s.fileTimes = checked.fileTimes; s.origins = checked.origins; s.distributionFiles = checked.distributionFiles; s.selected = files[0].name; tabs(); changed({addition:true}); }
   });
   ui.import.onchange = () => fileAction(ui.import, async ([file], valid) => {
     if (file.size > 24*1048576) throw Error("Project JSON must not exceed 24 MiB.");

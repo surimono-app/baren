@@ -40084,8 +40084,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 61885,
-      "sha256": "47c852a6cc5762a35dc6497df0a64f5eb04d68ae0b8923eb34e747758ed8b097",
+      "bytes": 62225,
+      "sha256": "ae1da43b17bc6e8a4fbb7f8d5361367caf66ae56d598160358e64fe0523d9bda",
       "mode": "100644"
     },
     {
@@ -41626,8 +41626,8 @@
     },
     {
       "path": "Web/app.js",
-      "bytes": 34813,
-      "sha256": "49444ef44b402fc1c4030ab0de482ac41b6a73f4629fadd66e21197ab8655e37",
+      "bytes": 35646,
+      "sha256": "1e1b46c9f3dc18fa6ad9aaaf7eeca6f06dc505e3125748f52570c37c75d7b4cc",
       "mode": "100644"
     },
     {
@@ -41638,8 +41638,8 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 45362,
-      "sha256": "d329b89f6722009eab55499dd97d7a61bc718d693fa55dd7e1511477268c147d",
+      "bytes": 55297,
+      "sha256": "27f171d267f020617fff380934a088300e190803a66032c5fd7c6a9b173770bf",
       "mode": "100644"
     },
     {

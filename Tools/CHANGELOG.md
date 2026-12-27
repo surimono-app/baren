@@ -43,6 +43,12 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+When you open two projects in quick succession, the Web editor now
+keeps your latest choice even if the first file finishes loading first.
+An earlier read error no longer replaces the status of a newer project
+or edit. When two file additions overlap, a failure in the later
+addition remains visible even if the earlier one finishes last.
+
 Variants created by `\cs_generate_variant:Nn` for register and
 definition commands now stay intact in `\edef`. This also applies
 to many other unexpandable commands, including `\vcenter` and

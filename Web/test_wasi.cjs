@@ -70,7 +70,7 @@ function studioUI(overrides = {}) {
   const window = {BarenRenderer:{draw(){}}, addEventListener(){}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'app.js'),'utf8'), {
     document, window, location:{hash:'',protocol:'file:'}, URL:{createObjectURL:()=>''},
-    Option:class {}, Blob, TextEncoder, atob, btoa, ...overrides
+    Option:class {}, Blob, TextEncoder, TextDecoder, atob, btoa, ...overrides
   });
   ui['mode-swift'].onclick();
   return ui;
@@ -234,6 +234,244 @@ test('Studio accepts a local DVI alone and reports any supplied reference proble
   await pending;
   await new Promise(setImmediate);
   assert.equal(ui.print.disabled,true);
+});
+
+test('Studio keeps the most recently chosen project if files finish in either order', async () => {
+  for (const first of [0,1]) {
+    const ui = studioUI();
+    const pending = [], finish = [];
+    for (let i=0; i<2; ++i) {
+      ui.import.files = [{size:8,text:()=>new Promise(resolve=>{finish[i]=resolve;})}];
+      pending.push(ui.import.onchange());
+    }
+    for (const i of [first,1-first]) {
+      finish[i](JSON.stringify({entry:'main.tex',files:{'main.tex':'project '+i}}));
+      await pending[i];
+    }
+    assert.equal(ui.source.value,'project 1');
+    assert.equal(ui.statusbox.dataset.error,'false');
+  }
+});
+
+test('Studio ignores a stale file error after a project change or edit', async () => {
+  for (const change of ['project','edit']) {
+    const ui = studioUI();
+    let fail;
+    ui.import.files = [{size:8,text:()=>new Promise((_,reject)=>{fail=reject;})}];
+    const pending = ui.import.onchange();
+    if (change==='project') {
+      ui.import.files = [new Blob([JSON.stringify({entry:'main.tex',files:{'main.tex':'new'}})])];
+      await ui.import.onchange();
+    } else {
+      ui.source.value = 'new';
+      ui.source.oninput();
+    }
+    const current = ui.status.textContent;
+    fail(Error('Cannot read the previous project'));
+    await pending;
+    assert.equal(ui.status.textContent,current);
+    assert.equal(ui.statusbox.dataset.error,'false');
+    assert.equal(ui.source.value,'new');
+  }
+});
+
+test('Studio reports the current read error and keeps an empty selection inert', async () => {
+  const ui = studioUI();
+  let release;
+  ui.import.files = [{size:8,text:()=>new Promise(resolve=>{release=resolve;})}];
+  const pending = ui.import.onchange();
+  ui.import.files = [];
+  await ui.import.onchange();
+  release(JSON.stringify({entry:'main.tex',files:{'main.tex':'pending'}}));
+  await pending;
+  assert.equal(ui.source.value,'pending');
+  ui.import.files = [{size:8,text:async()=>{throw Error('Current project failed');}}];
+  await ui.import.onchange();
+  assert.match(ui.status.textContent,/Current project failed/);
+  assert.equal(ui.statusbox.dataset.error,'true');
+  assert.equal(ui.source.value,'pending');
+});
+
+test('A project selection takes precedence over a pending source addition', async () => {
+  const ui = studioUI();
+  let loaded, added;
+  ui.open.files = [{name:'extra.tex',size:1,arrayBuffer:()=>new Promise(resolve=>{added=resolve;})}];
+  const pending = ui.open.onchange();
+  ui.import.files = [{size:8,text:()=>new Promise(resolve=>{loaded=resolve;})}];
+  const project = ui.import.onchange();
+  added(new Uint8Array([66]).buffer);
+  await pending;
+  loaded(JSON.stringify({entry:'main.tex',files:{'main.tex':'selected'}}));
+  await project;
+  assert.equal(ui.source.value,'selected');
+  assert.equal(ui.statusbox.dataset.error,'false');
+});
+
+test('Studio keeps an earlier project out after the latest selection fails', async () => {
+  const ui = studioUI();
+  let complete;
+  ui.import.files = [{size:8,text:()=>new Promise(resolve=>{complete=resolve;})}];
+  const earlier = ui.import.onchange();
+  ui.import.files = [{size:8,text:async()=>{throw Error('Latest read failed');}}];
+  await ui.import.onchange();
+  complete(JSON.stringify({entry:'main.tex',files:{'main.tex':'stale'}}));
+  await earlier;
+  assert.equal(ui.source.value,'A');
+  assert.match(ui.status.textContent,/Latest read failed/);
+  assert.equal(ui.statusbox.dataset.error,'true');
+});
+
+test('Studio checks the current mode and Wasm selection when a project read settles', async () => {
+  for (const action of ['switch','return','reload']) for (const success of [true,false]) {
+    const ui = studioUI({
+      WebAssembly:{compile:async()=>({}),Module:{exports:()=>[{name:'_start',kind:'function'}]}}
+    });
+    let complete, fail;
+    ui.import.files = [{size:8,text:()=>new Promise((resolve,reject)=>{complete=resolve;fail=reject;})}];
+    const pending = ui.import.onchange();
+    if (action==='reload') {
+      ui.module.files = [new Blob(['replacement'])];
+      await ui.module.onchange();
+    } else {
+      ui['mode-local'].onclick();
+      if (action==='return') ui['mode-swift'].onclick();
+    }
+    const status = ui.status.textContent;
+    if (success) complete(JSON.stringify({entry:'main.tex',files:{'main.tex':'loaded'}}));
+    else fail(Error('Could not read'));
+    await pending;
+    if (action==='return') {
+      assert.equal(ui.source.value,success?'loaded':'A');
+      assert.equal(ui.statusbox.dataset.error,String(!success));
+      if (!success) assert.match(ui.status.textContent,/Could not read/);
+    } else {
+      assert.equal(ui.source.value,'A');
+      assert.equal(ui.status.textContent,status);
+      if (action==='switch') {
+        ui['mode-swift'].onclick();
+        assert.equal(ui.source.value,'A');
+        assert.equal(ui.statusbox.dataset.error,'false');
+      }
+    }
+  }
+});
+
+test('Studio keeps UTF-8 additions editable and reports the latest addition error', async () => {
+  const ui = studioUI();
+  let first, second;
+  ui.open.files = [{name:'a.tex',size:3,arrayBuffer:()=>new Promise(resolve=>{first=resolve;})}];
+  const earlier = ui.open.onchange();
+  ui.open.files = [{name:'b.tex',size:1,arrayBuffer:()=>new Promise(resolve=>{second=resolve;})},
+                   {name:'bad.exe',size:1}];
+  const later = ui.open.onchange();
+  first(new TextEncoder().encode('あ').buffer);
+  await earlier;
+  assert.equal(ui.source.value,'あ');
+  assert.equal(ui.source.readOnly,false);
+  second(new Uint8Array([66]).buffer);
+  await later;
+  assert.equal(ui.source.value,'あ');
+  assert.equal(ui.statusbox.dataset.error,'true');
+  assert.match(ui.status.textContent,/Select a TeX source/);
+});
+
+test('Studio drops obsolete file addition errors', async () => {
+  for (const action of ['project','edit','addition']) {
+    const ui = studioUI();
+    let fail;
+    ui.open.files = [{name:'a.tex',size:1,arrayBuffer:()=>new Promise((_,reject)=>{fail=reject;})}];
+    const earlier = ui.open.onchange();
+    if (action==='project') {
+      ui.import.files = [new Blob([JSON.stringify({entry:'main.tex',files:{'main.tex':'new'}})])];
+      await ui.import.onchange();
+    } else if (action==='edit') {
+      ui.source.value = 'new';
+      ui.source.oninput();
+    } else {
+      ui.open.files = [{name:'b.tex',size:3,arrayBuffer:async()=>new TextEncoder().encode('new').buffer}];
+      await ui.open.onchange();
+    }
+    const status = ui.status.textContent;
+    fail(Error('Previous file failed'));
+    await earlier;
+    assert.equal(ui.source.value,'new');
+    assert.equal(ui.status.textContent,status);
+    assert.equal(ui.statusbox.dataset.error,'false');
+  }
+});
+
+test('Studio preserves a fast addition error until an edit and ignores failures after an edit', async () => {
+  for (const action of ['first','edit']) {
+    const ui = studioUI();
+    let finish, fail;
+    ui.open.files = [{name:'first.tex',size:1,arrayBuffer:()=>new Promise(resolve=>{finish=resolve;})}];
+    const earlier = ui.open.onchange();
+    ui.open.files = action==='first' ? [{name:'bad.exe',size:1}] :
+      [{name:'second.tex',size:1,arrayBuffer:()=>new Promise((_,reject)=>{fail=reject;})}];
+    const later = ui.open.onchange();
+    if (action==='first') {
+      await later;
+      assert.match(ui.status.textContent,/Select a TeX source/);
+    }
+    finish(new Uint8Array([66]).buffer);
+    await earlier;
+    assert.equal(ui.source.value,'B');
+    if (action==='first') {
+      assert.equal(ui.statusbox.dataset.error,'true');
+      assert.match(ui.status.textContent,/Select a TeX source/);
+    }
+    ui.source.value = 'edited';
+    ui.source.oninput();
+    if (action==='edit') {
+      fail(Error('No longer current'));
+      await later;
+    }
+    assert.equal(ui.statusbox.dataset.error,'false');
+    assert.equal(ui.source.value,'edited');
+  }
+});
+
+test('Studio reads an addition in its original mode and checks the destination at completion', async () => {
+  for (const action of ['switch','return','reload']) {
+    const ui = studioUI({
+      WebAssembly:{compile:async()=>({}),Module:{exports:()=>[{name:'_start',kind:'function'}]}}
+    });
+    let first, last;
+    ui.open.files = [{name:'raw.tex',size:1,arrayBuffer:()=>new Promise(resolve=>{first=resolve;})},
+                     {name:'last.tex',size:1,arrayBuffer:()=>new Promise(resolve=>{last=resolve;})}];
+    const pending = ui.open.onchange();
+    if (action==='reload') {
+      ui.module.files = [new Blob(['replacement'])];
+      await ui.module.onchange();
+    } else ui['mode-local'].onclick();
+    first(new Uint8Array([255]).buffer);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(typeof last,'function');
+    if (action==='return') ui['mode-swift'].onclick();
+    last(new Uint8Array([67]).buffer);
+    await pending;
+    if (action==='switch') ui['mode-swift'].onclick();
+    assert.equal(ui.source.value,action==='return'?'\xff':'A');
+    assert.equal(ui.source.readOnly,action==='return');
+    assert.equal(ui.statusbox.dataset.error,'false');
+  }
+});
+
+test('Studio keeps the first committed change when adding a file after choosing a project', async () => {
+  for (const addFirst of [true,false]) {
+    const ui = studioUI();
+    let load, add;
+    ui.import.files = [{size:8,text:()=>new Promise(resolve=>{load=resolve;})}];
+    const project = ui.import.onchange();
+    ui.open.files = [{name:'new.tex',size:1,arrayBuffer:()=>new Promise(resolve=>{add=resolve;})}];
+    const addition = ui.open.onchange();
+    const finishProject = () => { load(JSON.stringify({entry:'main.tex',files:{'main.tex':'new'}})); return project; };
+    const finishAddition = () => { add(new Uint8Array([66]).buffer); return addition; };
+    if (addFirst) { await finishAddition(); await finishProject(); }
+    else { await finishProject(); await finishAddition(); }
+    assert.equal(ui.source.value,addFirst?'B':'new');
+    assert.equal(ui.statusbox.dataset.error,'false');
+  }
 });
 
 function projectImporter() {
