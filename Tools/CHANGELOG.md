@@ -2,6 +2,12 @@
 
 [Back to the README](../README.md) · [Architecture](ARCHITECTURE.md)
 
+## Unreleased experiments
+
+A [Swift interpreter for a subset of Lua 5.3.6](ExperimentalLua.md) runs
+as a separate package target for tests. It has no connection to TeX yet.
+LuaLaTeX documents remain unsupported.
+
 ## Unreleased fixes
 
 Large macro replacements can reuse more of their existing input when they

@@ -22,6 +22,9 @@ let package = Package(
         .executable(name: "baren-wasm", targets: ["BarenWasm"])
     ],
     targets: [
+        // Experimental interpreter. Only its own tests depend on this target.
+        .target(name: "BarenLua"),
+        .testTarget(name: "BarenLuaTests", dependencies: ["BarenLua"]),
         .target(name: "BarenParagraph", resources: [.embedInCode("Resources/hyphen.tex"), .embedInCode("Resources/hyph-it.tex")]),
         .target(
             name: "BarenCore",
