@@ -2,6 +2,32 @@
 import XCTest
 
 final class LifetimeTests: XCTestCase {
+    func testLimitsAtEmptyBlocksUseTheirClosingLine() throws {
+        func sample(_ prelude: String?, _ source: String) throws -> Set<Int> {
+            var lines = Set<Int>()
+            // Vary the budget to stop at both the test and the block entry.
+            for work in 1_024..<1_088 {
+                let job = LuaDocument(generation: 1, work: work, bytes: 1_048_576,
+                                      lifetime: prelude == nil ? .chunk : .document, checkpoint: {})
+                if let prelude { try job.execute(Array(prelude.utf8), generation: 1) }
+                do {
+                    try job.execute(Array(source.utf8), generation: 1)
+                    XCTFail("The loop must exhaust its budget")
+                } catch let error as LuaError {
+                    XCTAssertEqual(error.stage, .limit)
+                    XCTAssertEqual(error.message, "Lua work limit exceeded")
+                    if prelude == nil || error.chunk == 1 { lines.insert(error.line) }
+                }
+            }
+            return lines
+        }
+        XCTAssertEqual(try sample(nil, "\n\nwhile true do\nend"), [3, 4])
+        XCTAssertEqual(try sample(nil, "\n\nrepeat ;\nuntil false"), [4])
+        let call = "while true do f() end"
+        XCTAssertEqual(try sample("\n\nfunction f()\nend", call), [4])
+        XCTAssertEqual(try sample("\n\nfunction f()\nlocal x\nend", call), [4])
+    }
+
     func testSeparateChunksWithinOneDocument() throws {
         XCTAssertEqual(try StateExamples.check(), 43)
     }

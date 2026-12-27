@@ -497,12 +497,13 @@ private extension LuaVM {
 
     func block(_ id: Int, restore: Bool = true) throws -> Result {
         let saved = environment
-        try push(code.blocks[id].first?.line ?? 1)
+        let block = code.blocks[id]
+        try push(block.entryLine)
         defer {
             if restore { environment = saved }
             depth -= 1
         }
-        for (statement, line) in code.blocks[id] {
+        for (statement, line) in block.statements {
             try budget.charge(line)
             switch try runStatement(statement, line) {
             case .next: continue
