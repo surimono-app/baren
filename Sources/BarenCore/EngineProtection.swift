@@ -144,6 +144,7 @@ extension EngineJob {
         "fontname","jobname","ifeof","ifdim","ifcase","ifodd","or","else","fi","number","the","arabic","roman","Roman",
         "@arabic","@roman","@Roman","value",
         "IfBlankTF","MakeUppercase","MakeLowercase","baren@unexposedfloatlist",
+        "leftmarginkern","rightmarginkern",
         "topmark","firstmark","botmark","splitfirstmark","splitbotmark",
         "topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks",
         // TeX classifies input/endinput as expandable even though this engine

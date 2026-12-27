@@ -43,6 +43,45 @@ extension EngineJob {
         .union(FixedGlue.names).union(DirectPDFPrimitives.spellings).union(PDFTeXEscape.names)
         .union(PDFTeXMargins.names).union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)
 
+    // l3basics checks whether noexpand preserves the command, then
+    // inspects the protection flag on macros. A let retains the original
+    // primitive even if its spelling has since been redefined.
+    func variantNeedsProtection(_ base: TeXToken) -> Bool {
+        switch getMeaning(base) {
+        case .macro(let macro)?: return macro.isProtected
+        case .undefined?, nil: return false  // forward declaration
+        case .alias(let original)?:
+            guard let name = original.name else { return original.literal != nil }
+            // Keep the execution and layout tables separate. These
+            // unexpandable commands are absent from primitiveSpellings.
+            // LaTeX also retains end as @@end, uses implicit braces
+            // for bgroup/egroup and supplies a protected shipout.
+            switch name {
+            case "vcenter", "batchmode", "nonstopmode", "scrollmode", "errorstopmode", "interactionmode",
+                 "@@end", "bgroup", "egroup", "shipout": return true
+            case "end", "underline", "-": return false  // LaTeX replacements
+            default: break
+            }
+            // Other format commands implemented by the host are not
+            // necessarily unexpandable primitives.
+            guard Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name) else { return false }
+            var suppressed = base
+            suppressed.protected = true
+            guard actsAsRelaxAfterNoexpand(suppressed) else { return true }
+            // The kernel looks for "pr" before the first "ma" in the
+            // printed meaning. Even an expandable primitive can match,
+            // as in ifpdfprimitive. Include the current escape character.
+            var previous = Unicode.Scalar(state.escapeCharacter)
+            for scalar in name.unicodeScalars {
+                if previous == "m", scalar == "a" { break }
+                if previous == "p", scalar == "r" { return true }
+                previous = scalar
+            }
+            return false
+        default: return true  // registers, character constants and fonts
+        }
+    }
+
     func isOriginalPrimitive(_ token: TeXToken) -> Bool {
         guard let name = token.symbol.name,
               Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name),

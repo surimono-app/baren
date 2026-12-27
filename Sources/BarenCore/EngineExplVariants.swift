@@ -46,10 +46,7 @@ extension EngineJob {
             if adapterIsFree {
                 try defineArgumentAdapter(adapter, bases: signature, prefix: prefix, last: last)
             }
-            let protected: Bool
-            if prefix[...last].contains("x") { protected = true }
-            else if case .macro(let macro)? = getMeaning(base) { protected = macro.isProtected }
-            else { protected = false }
+            let protected = prefix[...last].contains("x") || variantNeedsProtection(base)
             let body = [adapter, base]
             assign(target, .macro(TeXMacro(prefix: [], delimiters: [],
                                           body: body, optionalFirst: nil, isLong: true, isProtected: protected)), global: true)

@@ -27,6 +27,15 @@ remain unsupported.
 
 ## Unreleased fixes
 
+Variants created by `\cs_generate_variant:Nn` for register and
+definition commands now stay intact in `\edef`. This also applies
+to many other unexpandable commands, including `\vcenter` and
+`\interactionmode`. The wrapper still looks up its base when it runs.
+Some format commands implemented directly by Baren, including
+`\AddToHook`, still differ in how their variants expand.
+Margin kern commands also retain their expansion behavior in variants
+and compare like other expandable commands under `\noexpand`.
+
 The expl3 setter `\cs_set_nopar:cpe` now stays intact inside
 `\edef`. A saved call constructs the name and uses the current
 setter when it runs. Previously, just saving the setter could cause
