@@ -23,7 +23,7 @@ extension EngineJob {
 
     static let templateRuntimeSupportDefinitions = #"""
     \ExplSyntaxOn
-    
+    \msg_new:nnn {kernel}{bad-number-of-arguments} {Function~'#1'~cannot~be~defined~with~#2~arguments.}
     \let\l__template_assignments_tl\c_empty_tl
     \let\l__template_value_tl\c_empty_tl
     \let\l__template_var_tl\c_empty_tl

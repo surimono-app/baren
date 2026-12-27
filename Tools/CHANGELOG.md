@@ -14,6 +14,11 @@ remain unsupported.
 
 ## Unreleased fixes
 
+The expl3 argument-count generator now reports the function name and the
+evaluated count for values outside 0 through 9. Previously it reported
+an unknown kernel message. Baren uses its existing package error prefix
+and does not display the extended help text.
+
 In the experimental Lua interpreter, a limit reached when entering
 an empty block now points to its closing token or the end of the chunk.
 Nonempty blocks still use the first statement. This does not affect TeX
