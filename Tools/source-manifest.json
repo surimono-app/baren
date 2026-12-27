@@ -1912,8 +1912,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplVariants.swift",
-      "bytes": 14030,
-      "sha256": "36e58380271eb4e8f56e53e08f198be51e470b8290e3c3e71c318dbf3c7bc730",
+      "bytes": 13886,
+      "sha256": "0f18df20b8aaf51ec4bf1cafcd454409306d4b3edeedc9f890935c15ca9b28d0",
       "mode": "100644"
     },
     {
@@ -2380,14 +2380,14 @@
     },
     {
       "path": "Sources/BarenCore/EnginePrimitiveIdentity.swift",
-      "bytes": 6444,
-      "sha256": "041d79f95a764a117eca8a930d24fd2bd19e2ae9d44759c49aa474c0a40f8dd2",
+      "bytes": 8600,
+      "sha256": "e8eecd73d53f17c86afcd53473a5f84d4b2c186b8f622c313ab8e27de1bc3751",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineProtection.swift",
-      "bytes": 10394,
-      "sha256": "bca3eeea9e5f88d2773700f3b7877b5af2906c9130afad32fdb7c6af760c6cbe",
+      "bytes": 10438,
+      "sha256": "f4e138bd230be906db9fcbd80140b29b312f8361f8c6de25d5e117a19f6dfdc9",
       "mode": "100644"
     },
     {
@@ -7134,6 +7134,12 @@
       "path": "Tests/BarenCoreTests/ExplTokenLookaheadTests.swift",
       "bytes": 14141,
       "sha256": "81d5cfa50fc14ede0669d18c5bc8e54efcbc26fd1311a4f099a448e32ade2db7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplVariantProtectionTests.swift",
+      "bytes": 12837,
+      "sha256": "02fbbad2d9c70259fbbc07e3bf705bbeee7a7c77ec057a60e519adf4f1e3bf99",
       "mode": "100644"
     },
     {
@@ -40060,8 +40066,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 60556,
-      "sha256": "6e1435818511d20cf5447654917008dc1181ce6f9fb885b808a90e9b5c128b94",
+      "bytes": 61069,
+      "sha256": "423b160ed5d9b24a04fe042d91c700684df38688d88a3e69b1d4346c532629fc",
       "mode": "100644"
     },
     {
