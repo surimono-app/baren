@@ -658,8 +658,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 56810,
-      "sha256": "e41a661e177fdde1360e1587a153802393e73a467f55915e5130b3ff27f61b67",
+      "bytes": 57081,
+      "sha256": "a1490078fdafe58c9f5b5760ebc536ec50a3d843ea25f397d30415eb1f09739b",
       "mode": "100644"
     },
     {
@@ -2566,8 +2566,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTemplateRuntimeSupport.swift",
-      "bytes": 11456,
-      "sha256": "687d56a042514efaa75d1153c98d4ec6273593b28bdb9c431899494d257e7276",
+      "bytes": 11555,
+      "sha256": "38cb1aed642f835b6e4997c3e91e774408154cb488974142de85dbc84540d33f",
       "mode": "100644"
     },
     {
@@ -6780,6 +6780,12 @@
       "path": "Tests/BarenCoreTests/ExplAlignmentScopeTests.swift",
       "bytes": 3994,
       "sha256": "a933b2cde9027553c1c9aef52050db1ffbeaba4a45b67cf3c4a4a1b1a1f181fe",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplArgumentCountMessageTests.swift",
+      "bytes": 1791,
+      "sha256": "91c17f9b4825df8659f8f08e9b89a5520669aa2ec9eb152fe4b7c7f4b48da203",
       "mode": "100644"
     },
     {
@@ -40030,8 +40036,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 59515,
-      "sha256": "ab50c90bd19252dff59d8cc0629d8f35b1a9c008ccb2605a674740cfba87de45",
+      "bytes": 59777,
+      "sha256": "6b9a04aadf1b8b5502183c9b059ee5af6021ef5254a883630599da545cd72441",
       "mode": "100644"
     },
     {
