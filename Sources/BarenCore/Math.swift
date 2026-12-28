@@ -590,8 +590,7 @@ package enum DisplayMath {
             guard parameters.usesComputerModern else { throw BarenError("Literal math quotes require TeX font metrics") }
             for style in [MathStyle.text, .script, .scriptscript] {
                 let face = try layout.font(family: 0, style: style)
-                guard face.textForAlphabetSlot(34) == "”", face.textForAlphabetSlot(96) == "‘",
-                      face.textForAlphabetSlot(92) == "“" else {
+                guard face.supportsLiteralMathQuotes else {
                     throw BarenError("Unsupported operator encoding for literal math quotes: " + face.name)
                 }
             }

@@ -43,6 +43,13 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Text extracted from math alphabets now includes letters in Computer
+Modern slanted roman, small caps, italic typewriter, and slanted
+typewriter. For example, `\hat{y}` in one of these alphabets keeps
+both the letter and the combining mark. The glyphs and their positions
+are unchanged. Literal math quotes in a reassigned operator family
+have the same restrictions as before.
+
 In two-column output, LaTeX temporarily redefines `\topmark` and
 `\firstmark` for the sheet when the left column has a nonempty first
 mark. Saved aliases of the primitives, `\topmarks0` and `\firstmarks0`

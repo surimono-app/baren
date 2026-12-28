@@ -149,6 +149,20 @@ struct MathFont {
         return try LatinModernMetrics.metrics(named: name)
     }
 
+    private var isSlantedOrSmallCapsRoman: Bool {
+        switch name {
+        case "cmsl8", "cmsl9", "cmsl10", "cmsl12", "cmcsc10": return true
+        default: return false
+        }
+    }
+
+    // Decoding the letters in a math alphabet does not establish that
+    // the same font supports the operator family's quote ligatures.
+    var supportsLiteralMathQuotes: Bool {
+        !isSlantedOrSmallCapsRoman && textForAlphabetSlot(34) == "”" &&
+            textForAlphabetSlot(96) == "‘" && textForAlphabetSlot(92) == "“"
+    }
+
     func textForAlphabetSlot(_ slot: UInt8) -> String {
         if name.hasPrefix("bbm") { return String(Unicode.Scalar(slot)) }
         if EulerRomanText.names.contains(name) { return EulerRomanText.characters[Int(slot)] ?? "" }
@@ -158,7 +172,10 @@ struct MathFont {
         if ["lmsy", "lmbsy", "cmsy", "cmbsy"].contains(where: { name.hasPrefix($0) }) && (65...90).contains(slot) {
             return String(Unicode.Scalar(slot))
         }
-        guard NewTXFonts.ot1.contains(name) || name == PSNFSSMath.operators.rawValue ||
+        // Decode OT1 first. StockTextGlyph applies each design's
+        // exceptions, including the arrows and typewriter punctuation.
+        guard isSlantedOrSmallCapsRoman || name == "cmitt10" || name == "cmsltt10" ||
+                NewTXFonts.ot1.contains(name) || name == PSNFSSMath.operators.rawValue ||
                 name == "ptmb7t" || name == "ptmri7t" || name == "pcrr7t" ||
                 ["rm-lm", "cmr", "cmbx", "cmti", "cmss"].contains(where: { name.hasPrefix($0) }) else { return "" }
         let literal: String
