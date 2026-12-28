@@ -57,6 +57,7 @@ struct MathFont {
     let name: String
     let metrics: TeXFontMetrics
     let size: Int64
+    var rendering = MathRendering()
 
     static let catalog = Result {
         let files: [(String, [UInt8])] = [
@@ -135,18 +136,27 @@ struct MathFont {
     }
 
     static func declaredMetrics(named name: String) throws -> TeXFontMetrics {
-        if let face = PSNFSSMath(rawValue: name) { return try face.metrics() }
+        try declaredMetricResult(named: name).get()
+    }
+
+    // A missing entry can prevent drawing an otherwise valid declared
+    // face. A malformed catalog or a failed metric parser is still fatal.
+    static func declaredMetricResult(named name: String) throws -> Result<TeXFontMetrics, BarenError> {
+        if let face = PSNFSSMath(rawValue: name) { return .success(try face.metrics()) }
         if let times = PSNFSSTimesFace(rawValue: name), PSNFSSMath.alphabets.values.contains(times) {
-            return try times.metrics()
+            return .success(try times.metrics())
         }
-        if let metrics = try NewTXFonts.lookup(name) { return metrics }
+        if let metrics = try NewTXFonts.lookup(name) { return .success(metrics) }
         if name.hasPrefix("cm") || ECTextFonts.names.contains(name) || EulerRomanText.names.contains(name)
             || StockTextFace.amsTextNames.contains(name) {
-            if let math = try catalog.get()[name] { return math }
-            if let text = try StockTextFace.catalog.get()[name] { return text.metrics }
-            throw BarenError("Missing Computer Modern font: " + name)
+            if let math = try catalog.get()[name] { return .success(math) }
+            if let text = try StockTextFace.catalog.get()[name] { return .success(text.metrics) }
+            return .failure(BarenError("Missing Computer Modern font: " + name))
         }
-        return try LatinModernMetrics.metrics(named: name)
+        guard let metric = try LatinModernMetrics.bundledMetric(named: name) else {
+            return .failure(BarenError("Unsupported Latin Modern font " + name))
+        }
+        return .success(metric)
     }
 
     private var isSlantedOrSmallCapsRoman: Bool {
@@ -191,23 +201,51 @@ struct MathFont {
         return StockTextGlyph(slot: slot, text: literal, width: 0).logicalText(in: name)
     }
 
-    func glyph(_ slot: UInt8, text: String, italic: Bool = true) throws -> MathBox {
-        try PSNFSSMath(rawValue: name)?.checkSlot(slot)
-        if let missing = PSNFSSCourierFace(rawValue: name)?.missingGlyph(slot) {
-            throw BarenError("Unavailable PSNFSS Courier math alphabet glyph: " + missing)
+    func usesOT1AccentSlot(_ slot: UInt8) -> Bool {
+        // A declared VF can provide the accent without providing an
+        // ordinary math alphabet or the operators' quote ligatures.
+        if let face = PSNFSSHelveticaFace(rawValue: name) { return !face.isT1 }
+        if let face = PSNFSSCourierFace(rawValue: name) { return !face.isT1 }
+        // Some OT1 designs use arrows in the ligature slots. Distinguish
+        // a dot accent from the typewriters' underscore at slot 95.
+        if slot == 0x5F { return textForAlphabetSlot(slot) == "˙" }
+        return isSlantedOrSmallCapsRoman || supportsLiteralMathQuotes ||
+            (textForAlphabetSlot(11) == "↑" && textForAlphabetSlot(12) == "↓")
+    }
+
+    func glyph(_ slot: UInt8, text: String, italic: Bool = true, accent: Bool = false) throws -> MathBox {
+        do { try PSNFSSMath(rawValue: name)?.checkSlot(slot) }
+        catch let error as BarenError {
+            try rendering.unavailable(error)
         }
-        if let missing = PSNFSSTimesFace(rawValue: name)?.missingGlyph(slot) {
-            throw BarenError("Unavailable PSNFSS Times math alphabet glyph: " + missing)
+        // A virtual accent uses the VF packet, including its warning
+        // rule. That ink is available both in DVI and the display catalog.
+        // Do not admit a missing letter as ordinary text.
+        if !accent, let missing = PSNFSSCourierFace(rawValue: name)?.missingGlyph(slot) {
+            let error = BarenError("Unavailable PSNFSS Courier math alphabet glyph: " + missing)
+            try rendering.unavailable(error)
+        }
+        if !accent, let missing = PSNFSSTimesFace(rawValue: name)?.missingGlyph(slot) {
+            let error = BarenError("Unavailable PSNFSS Times math alphabet glyph: " + missing)
+            try rendering.unavailable(error)
         }
         if ECTextFonts.names.contains(name), !ECTextFonts.displayedSlots.contains(slot) {
-            throw BarenError("Rendering this T1 slot is unavailable: " + String(slot))
+            let error = BarenError("Rendering this T1 slot is unavailable: " + String(slot))
+            try rendering.unavailable(error)
         }
-        if EulerRomanText.names.contains(name), EulerRomanText.characters[Int(slot)] == nil {
-            throw BarenError("Rendering this Euler Roman slot is unavailable: " + String(slot))
+        // Euler Roman reserves position 127 for the zero-width ghost.
+        // A math accent may request it. Keep the actual slot, with no
+        // letter or combining mark in the copied text.
+        if EulerRomanText.names.contains(name), EulerRomanText.characters[Int(slot)] == nil,
+           !(accent && slot == 127) {
+            let error = BarenError("Rendering this Euler Roman slot is unavailable: " + String(slot))
+            try rendering.unavailable(error)
         }
         guard let width = metrics.width(of: slot, at: size), let height = metrics.height(of: slot, at: size),
               let depth = metrics.depth(of: slot, at: size), let correction = metrics.italicCorrection(of: slot, at: size) else {
-            throw BarenError("Missing glyph in " + name + " at slot " + String(slot))
+            let error = BarenError("Missing glyph in " + name + " at slot " + String(slot))
+            try rendering.unavailable(error)
+            return MathBox()
         }
         let logical = text.isEmpty ? NewTXFonts.character(in: name, slot: slot) ?? text : text
         return MathBox(widthSP: width + (italic ? correction : 0), ascentSP: height, descentSP: depth, runs: [
@@ -218,8 +256,34 @@ struct MathFont {
 
 extension MathLayout {
     func font(family: Int, style: MathStyle) throws -> MathFont {
+        var face = try resolvedFont(family: family, style: style).get()
+        face.rendering = rendering
+        return face
+    }
+
+    private func descriptor(for family: Int) -> String? {
+        parameters.familyFaces[family] ?? EngineJob.defaultSymbolFaces[family]
+    }
+
+    // TeX's fetch requires a defined family. A delimiter search may
+    // encounter null_font without a diagnostic. Keep our existing
+    // rendering restriction only if the array is actually used.
+    func characterFont(family: Int, style: MathStyle, delimiter: Bool = false, accent: Bool = false) throws -> MathFont? {
+        switch try resolvedFont(family: family, style: style, accent: accent) {
+        case .success(var face):
+            face.rendering = rendering
+            return face
+        case .failure(let limitation):
+            if !delimiter && descriptor(for: family) == nil { throw limitation }
+            try rendering.unavailable(limitation)
+            return nil
+        }
+    }
+
+    private func resolvedFont(family: Int, style: MathStyle, accent: Bool = false) throws
+        -> Result<MathFont, BarenError> {
         if family == 0, style == .text || style == .display, let assigned = parameters.localTextFontZero {
-            return try MathFont.localText(assigned)
+            return .success(try MathFont.localText(assigned))
         }
         let suffix: String
         switch style {
@@ -233,17 +297,37 @@ extension MathLayout {
             let chosen = pointSize == 717619 ? 10 : min(12, Int(pointSize / 65536))
             design = String(chosen)
         } else { design = suffix }
-        let descriptor = parameters.familyFaces[family] ?? EngineJob.defaultSymbolFaces[family]
+        let descriptor = descriptor(for: family)
         if let descriptor, let loaded = parameters.declaredFonts[descriptor] {
             let physical = loaded.font(style)
-            return MathFont(name: physical.name, metrics: try MathFont.declaredMetrics(named: physical.name), size: physical.sizeSP)
+            // An explicitly declared accent uses the physical VF packet.
+            // Do not widen support for letters, symbols or delimiters.
+            if accent {
+                let metrics: TeXFontMetrics?
+                switch CorkText.VirtualFont(name: physical.name) {
+                case .courier(let face) where descriptor.hasPrefix(face.isT1 ? "T1/pcr/" : "OT1/pcr/"):
+                    metrics = try face.metrics()
+                case .helvetica(let face) where descriptor.hasPrefix(face.isT1 ? "T1/phv/" : "OT1/phv/"):
+                    metrics = try face.metrics()
+                case .palatino(let face) where descriptor.hasPrefix("T1/ppl/"):
+                    metrics = try face.metrics()
+                default: metrics = nil
+                }
+                if let metrics {
+                    return .success(MathFont(name: physical.name, metrics: metrics, size: physical.sizeSP))
+                }
+            }
+            return try MathFont.declaredMetricResult(named: physical.name).map {
+                MathFont(name: physical.name, metrics: $0, size: physical.sizeSP)
+            }
         }
         let face: String
         let scale: Int64
         switch descriptor {
         case "OT1/cmr/m/n" where parameters.usesComputerModern && pointSize >= 1132462:
-            let selected = try StockTextFace.select(.regular, at: pointSize)
-            return MathFont(name: selected.name, metrics: selected.metrics, size: pointSize)
+            return try StockTextFace.opticalSelection(.regular, at: pointSize).map {
+                MathFont(name: $0.name, metrics: $0.metrics, size: pointSize)
+            }
         case "OT1/cmr/m/n": face = "cmr" + design; scale = pointSize
         case "OML/cmm/m/it": face = "cmmi" + design; scale = pointSize
         case "OML/cmm/b/it": face = "cmmib" + String(min(Int(design)!, 10)); scale = pointSize
@@ -257,8 +341,9 @@ extension MathLayout {
             case "OT1/cmr/bx/n": face = .bold
             default: face = .italic
             }
-            let selected = try StockTextFace.select(face, at: pointSize)
-            return MathFont(name: selected.name, metrics: selected.metrics, size: pointSize)
+            return try StockTextFace.opticalSelection(face, at: pointSize).map {
+                MathFont(name: $0.name, metrics: $0.metrics, size: pointSize)
+            }
         case "U/bbm/m/n" where parameters.usesComputerModern:
             // ubbm.fd selects the design for each math style at its requested size.
             scale = requestedSize(style)
@@ -268,7 +353,7 @@ extension MathLayout {
             case 717619: face = "bbm10"
             case 943718: face = "bbm12"
             case 1132462, 1359217, 1630536: face = "bbm17"
-            default: throw BarenError("Unavailable BBM math size: " + String(scale))
+            default: return .failure(BarenError("Unavailable BBM math size: " + String(scale)))
             }
         case "U/msa/m/n", "U/msb/m/n", "U/euf/m/n", "U/euf/b/n":
             let prefix = ["U/msa/m/n": "msam", "U/msb/m/n": "msbm", "U/euf/m/n": "eufm", "U/euf/b/n": "eufb"][descriptor!]!
@@ -276,15 +361,18 @@ extension MathLayout {
             let opticalSize = requested < 6 * 65536 ? 5 : (requested < 8 * 65536 ? 7 : 10)
             face = prefix + String(opticalSize)
             scale = requested
-        default: throw BarenError("Unavailable math font for family " + String(family) + ": " + (descriptor ?? "undefined"))
+        default:
+            let error = BarenError("Unavailable math font for family " + String(family) + ": " + (descriptor ?? "undefined"))
+            return .failure(error)
         }
         guard let metrics = try MathFont.catalog.get()[face] else { throw BarenError("Missing math font " + face) }
-        return MathFont(name: face, metrics: metrics, size: scale)
+        return .success(MathFont(name: face, metrics: metrics, size: scale))
     }
 
     func ordinaryCharacter(_ code: UInt8, style: MathStyle) throws -> MathBox {
         let (family, slot) = MathSymbol.asciiSlot(code)
-        return try font(family: family, style: style).glyph(slot, text: String(decoding: [code], as: UTF8.self))
+        guard let face = try characterFont(family: family, style: style) else { return MathBox() }
+        return try face.glyph(slot, text: String(decoding: [code], as: UTF8.self))
     }
 }
 

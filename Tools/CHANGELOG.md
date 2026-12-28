@@ -4,6 +4,99 @@
 
 ## Unreleased features
 
+For 1.1, class-7 math characters and accents now use the current `\fam`
+when it is in range. The pTeX and upTeX profiles recognize families
+16 through 255 for this purpose. Extracted text keeps combining
+marks for OT1 accents in bold, slanted, and small caps fonts. The
+letter or accent can now use a different physical font. For example,
+with Computer Modern Typewriter assigned to `\textfont0`, the dot in
+`\mathbf{\dot{x}}` comes from the bold font. This restores the dot
+both on the page and when copying the letter. A fixed family-0
+accent still uses the assigned operators font.
+
+A math alphabet can select a bundled Computer Modern OT1 text face
+under a document-defined family name with a direct size rule such as
+`<->cmsl10` and empty setup and adjustment programs. For instance,
+`\sample{\hat{\alpha}}` uses that face for the hat when `\sample` is
+the corresponding alphabet. The pTeX and upTeX profiles used the
+operators font for the hat, and the DVI profile could reject the
+alphabet. Formulas that used a different accent width or now select
+a different letter design can change size.
+
+In T1 fonts, slots 94 and 126 retain the combining circumflex and
+tilde in extracted text. Slots 18, 22, 95 and 127 no longer add OT1
+combining marks.
+For example, `\mathaccent"7012 a` in a T1 math alphabet gives `a`
+instead of `à` when copied. Changing the selected family can change
+the printed glyph and its advance.
+
+In Euler Fraktur, the circumflex at slot 94 retains its combining
+mark. This mapping does not apply to slots 18, 19 and 127. These
+contain quotation marks and an alternate digit one, so the extracted
+text no longer adds an OT1 grave, acute or diaeresis for those slots.
+
+A declared Courier, Helvetica or Palatino math alphabet can supply
+an accent over a fixed-family symbol. For example, in OT1 Helvetica,
+`\sample{\hat{\alpha}}` uses Helvetica for the hat and keeps the
+Greek letter in the math italic font. Letters in these alphabets
+still require separate support. An Euler Roman accent at slot 127
+uses the font's zero-width ghost, which has no ink or copied text.
+
+A missing letter in a virtual font can have an explicit rule in its
+place. For example, in a complete PSNFSS Times math setup with the
+bold text alphabet in family 4, `{\fam4\mathaccent"7011 \mathchar"0041 }`
+can now finish. It draws the original rule over A and reports
+`Missing glyph dotlessj in ptmb7t` when the page is shipped. Slot 32
+in this font similarly reports `lslashslash`. This also applies to
+the corresponding Times italic alphabet. In T1 Helvetica or Palatino,
+`\sample{\mathaccent"708D \mathchar"0041 }` can now finish with a
+rule and a warning for `Eng`. Slot 173 in the upright face warns for
+`eng`. The same accents in OT1 Courier or Helvetica can request
+positions absent from the font metrics. Baren then keeps the base
+letter and follows the missing accent rules below.
+
+The virtual font warning also applies to a text box in a formula.
+For example, `$\hbox{\usefont{OT1}{pcr}{m}{n}\j}$` with Courier
+installed now reports `Missing glyph dotlessj in pcrr7t` on output.
+The substitute rule is unchanged. A discarded box does not warn.
+
+Each `array` cell starts a new inline formula. For example, in
+`\mathbf{\begin{array}{c}A\end{array}}` the cell's default family
+applies to `A`. Documents that relied on an outer family in an array
+may see different glyph widths and line or page breaks. A character or
+accent needs a defined family when its formula is built. For example, an array
+cell containing `\mathaccent"0F16 g` requires family 15 even inside
+the discarded display branch of an inline `\mathchoice`. A direct
+reference in an unused branch outside such a cell is harmless.
+An undefined character family or a missing accent with
+`\tracinglostchars` set to 3 can therefore stop a job that used to
+finish. A declared face that Baren cannot draw, such as
+RSFS with `mathrsfs` installed, stops the job only if its array is
+selected. The same applies to a math leader, an unavailable delimiter
+font, or a paint limit in a cell. Baren stops adding ink at the limit
+and still checks the remaining items for errors and warnings. An
+undefined delimiter family in a selected array can still fail where
+TeX would try another size or use a null delimiter. Assigning arbitrary
+fonts to these families remains unsupported.
+
+A known difference remains for missing ordinary glyphs. In a discarded
+array, Baren can skip the missing character without the diagnostic or
+the strict-mode error that TeX would issue. The missing accent rules
+below apply only to accents.
+
+A missing accent in a selected math font used to stop compilation. For
+example, with `\DeclareMathAlphabet{\markfont}{U}{euf}{m}{n}`,
+`$\markfont{\bar{g}}_2$` now produces the base letter and its subscript
+without the bar. With `\tracinglostchars` set to 1 or 2, Baren reports
+`Missing math accent in <font> at slot <number>` when it builds the
+formula, including in an output box, a running header or footer, or
+an array cell. Replaying a packed column preserves the warnings from
+its output routine. Array cells are built first, followed by the
+equation number and then the remaining display body. After 100 such
+warnings, Baren reports that it has suppressed further warnings.
+A value of 0 is silent. Values of 3 or higher stop compilation. This
+change requires a minor release.
+
 The four expl3 scratch integers and four scratch dimensions now use
 the same numbered registers as in the reference formats. Named
 value variants can read these registers. The format also provides
@@ -43,7 +136,7 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
-When a formula uses a different font for operators, copied text now
+When a formula uses a different OT1 or T1 font for operators, copied text now
 follows the actual accent glyph in that font. This applies both to a
 local `\textfont0=\font` and to declarations using `\SetSymbolFont`.
 For example, `\dot{x}` uses slot 95. Computer Modern Typewriter and
@@ -51,13 +144,6 @@ T1 Courier put an underscore there, so copying gives `x` without a
 combining dot. OT1 Courier has a dot accent and keeps it. T1 punctuation
 no longer adds unrelated OT1 accents. The circumflex and tilde retain
 their combining marks.
-
-The printed glyphs and positions are unchanged. An existing limitation
-can affect the copied text inside a math alphabet. For example, with
-Computer Modern Typewriter assigned to `\textfont0`, Baren prints an
-underscore above the bold letter in `\mathbf{\dot{x}}`, where TeX
-selects a bold dot. The copied letter now matches Baren's output and
-loses its dot in this case.
 
 Text extracted from math alphabets now includes letters in Computer
 Modern slanted roman, small caps, italic typewriter, and slanted

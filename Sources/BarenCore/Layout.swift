@@ -658,6 +658,7 @@ struct ParagraphLayout {
     private var words: [ParagraphWord] = []
     private var word = ParagraphWord()
     private var warnings: [String] = []
+    private(set) var accentWarnings = MathAccentWarnings()
     private var anchorNames: Set<String> = []
     func ownsDestination(_ name: String) -> Bool {
         anchorNames.contains(name) || enclosingLayouts.contains { $0.anchorNames.contains(name) }
@@ -770,11 +771,18 @@ struct ParagraphLayout {
         try PageRotation.resolve(&pages, imagePaths: imagePaths)
         for page in pages {
             for run in page.runs {
-                if let slot = run.texSlot, slot <= 32 { recordMissingVirtualGlyph(slot, face: run.textFace, source: run.source) }
+                guard let slot = run.texSlot else { continue }
+                // The VF rule belongs to the shipped glyph, not to a
+                // choice or a saved box that may never reach a page.
+                if run.role == "math", let name = run.texFont, name.hasPrefix("p") {
+                    recordMissingVirtualGlyph(slot, face: TextFace(rawValue: name), source: run.source, math: true)
+                } else if slot <= 32 {
+                    recordMissingVirtualGlyph(slot, face: run.textFace, source: run.source)
+                }
             }
         }
         return PageDocument(version: 1, units: "sp", producer: "baren-swift",
-                            pages: pages, inputs: engine.inputs, messages: engine.messages + warnings,
+                            pages: pages, inputs: engine.inputs, messages: engine.messages + warnings + accentWarnings.messages,
                             dviHeaderFiles: engine.dviHeaderFiles.isEmpty ? nil : engine.dviHeaderFiles,
                             dviPGFPrologs: engine.dviPGFPrologs.isEmpty ? nil : engine.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: engine.pdfGlyphToUnicodeMappings.isEmpty ? nil : engine.pdfGlyphToUnicodeMappings,
@@ -782,13 +790,15 @@ struct ParagraphLayout {
                             pdfMetadataXML: engine.pdfMetadataXML)
     }
 
-    private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: TextFace?, source: SourcePoint?) {
-        guard slot <= 32, let face, warnings.count < 100 else { return }
+    private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: TextFace?, source: SourcePoint?,
+                                                    math: Bool = false) {
+        guard let face, warnings.count < 100 else { return }
         let missing: String?
         switch face {
         case .psnfss(let physical): missing = physical.missingGlyph(slot)
         case .psnfssCourier(let physical): missing = physical.missingGlyph(slot)
         case .psnfssHelvetica(let physical): missing = physical.missingGlyph(slot)
+        case .psnfssPalatino(let physical) where math: missing = physical.missingGlyph(slot)
         default: return
         }
         guard let name = missing else { return }
@@ -1973,11 +1983,13 @@ struct ParagraphLayout {
         if japaneseParagraphSettingsWereUsed { try beginJapaneseSegment(before: .math) }
         let inParagraph = horizontalBoxes.isEmpty && measuredBoxDepth == 0
         let segments: [InlineMathSegment]
+        let notices = MathAccentNotices()
         do {
             segments = try DisplayMath.inlineSegments(source, sizeSP: size, metrics: textFaces.regular,
                                                        parameters: parameters, inParagraph: inParagraph,
-                                                       inHorizontalBox: !horizontalBoxes.isEmpty)
+                                                       inHorizontalBox: !horizontalBoxes.isEmpty, notices: notices)
         } catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
+        notices.append(to: &accentWarnings, at: point)
         for (index, segment) in segments.enumerated() {
             var opening = index == 0 ? parameters.surroundSP : 0
             var closing = index == segments.count - 1 ? parameters.surroundSP : 0
@@ -2125,8 +2137,12 @@ struct ParagraphLayout {
             nativeColumnNodes.append(.unsupported("Unspaced display has no native column handoff"))
         }
         let formula: MathBox
-        do { formula = try DisplayMath.displayList(source, sizeSP: size, metrics: textFaces.regular, parameters: parameters) }
-        catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
+        let number: DisplayMathRow.Number?
+        let notices = MathAccentNotices()
+        do {
+            (formula, number) = try DisplayMath.displayList(source, sizeSP: size, metrics: textFaces.regular,
+                                                            parameters: parameters, notices: notices)
+        } catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
         try ensurePage()
         let lowerLimit = min(paperHeight, top - firstBaselineOffset + textHeight)
         let displayMeasure = parameters.displayWidthOverrideSP ?? paragraph.line.widthSP
@@ -2134,8 +2150,7 @@ struct ParagraphLayout {
         let displayLeft = left + displayIndent
         let row: DisplayMathRow
         do {
-            let number = try parameters.equationNumber?.typeset(sizeSP: size, metrics: textFaces.regular,
-                                                               parameters: parameters)
+            notices.append(to: &accentWarnings, at: point)
             row = try DisplayMathRow(formula: formula, measure: displayMeasure, number: number,
                                       usesDisplaySkips: skips != nil)
         } catch let error as BarenError {
@@ -3553,7 +3568,13 @@ struct ParagraphLayout {
         // Stock shipout must not append the provisional notes a second time.
         columnFootnotes.removeAll(keepingCapacity: true)
         insertions = InsertionTotals()
-        if let material = nativeOutput.material { adoptNativeColumnMaterial(material.wrappedValue) }
+        if let material = nativeOutput.material {
+            adoptNativeColumnMaterial(material.wrappedValue)
+        } else {
+            // Replay retains the helper's paint and diagnostics, not
+            // its live box cache or the original job's write handles.
+            accentWarnings.merge(packed.accentWarnings)
+        }
         try setDimension("maxdepth", packed.maximumDepth)
     }
 
@@ -3977,6 +3998,9 @@ struct ParagraphLayout {
             let verso = twoSided && pageNumber.isMultiple(of: 2)
             try prepareClassHead(at: index, id: program, verso: verso, marks: outputMarks)
             guard let running = outputHistory[headAt: index] else { throw BarenError("Missing running head for shipped page") }
+            // Both live composition and replay adopt the diagnostics
+            // of the detached field layout once per physical page.
+            accentWarnings.merge(running.accentWarnings)
             var composed = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
             let fields = columnWidth == nil ? running.pdfFields : nil
             composed.appendRunningField(running.header, x: left, y: top - firstBaselineOffset - headSeparation,
@@ -6443,6 +6467,7 @@ extension ParagraphLayout {
     }
 
     private mutating func adoptNativeStandardOutputFrameState(_ frame: ParagraphLayout) {
+        accentWarnings.merge(frame.accentWarnings)
         headerBudget = frame.headerBudget
         lastRunningMark = frame.lastRunningMark
         runningStyle.adoptConsumedState(from: frame.runningStyle)
@@ -6471,7 +6496,9 @@ extension ParagraphLayout {
         if runningStyle.style == .plain, runningStyle.selectedPlain.prefix != nil {
             throw BarenError("Legacy running marks inside custom standard output are unsupported")
         }
-        adoptNativeColumnMaterial(material)
+        // The parent adopts the measured body separately. Reusing it
+        // in a frame must not duplicate its diagnostics on each page.
+        adoptMeasuredBoxesAndFonts(material)
         pageNumber = number
         shippedPages = physicalCount
         nativeCustomPhysicalPageOffset = 0
@@ -6525,6 +6552,13 @@ extension ParagraphLayout {
     }
 
     private mutating func adoptNativeColumnMaterial(_ measured: ParagraphLayout) {
+        // Output routines build boxes in a detached layout. Transfer
+        // its diagnostics once, independently of which boxes survive.
+        accentWarnings.merge(measured.accentWarnings)
+        adoptMeasuredBoxesAndFonts(measured)
+    }
+
+    private mutating func adoptMeasuredBoxesAndFonts(_ measured: ParagraphLayout) {
         storedBoxes = measured.storedBoxes
         rawStoredBoxes = measured.rawStoredBoxes
         storedFragmentCount = measured.storedFragmentCount
@@ -6743,6 +6777,9 @@ extension ParagraphLayout {
     private func resumeOuterLayout(_ outer: inout ParagraphLayout) {
         copySharedState(to: &outer)
         outer.runningStyle.adoptNestedSelection(from: runningStyle)
+        // A nested list is built once, even if the resulting box is
+        // discarded or copied. Carry diagnostics at construction time.
+        outer.accentWarnings.merge(accentWarnings)
     }
 
     private enum VerticalBoxScope { case nested, detached }

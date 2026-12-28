@@ -4,6 +4,25 @@ enum MathStyle: String {
     case script = "scriptstyle"
     case scriptscript = "scriptscriptstyle"
 
+    func selectedBranch(_ branches: [[MathItem]]) -> [MathItem] {
+        switch self {
+        case .display: return branches[0]
+        case .text: return branches[1]
+        case .script: return branches[2]
+        case .scriptscript: return branches[3]
+        }
+    }
+
+    // A choice is spliced into the current list. Style changes in it
+    // persist, unlike changes inside a subsidiary list.
+    func after(_ item: MathItem) -> Self {
+        switch item {
+        case .style(let style): return style
+        case .choice(let branches): return selectedBranch(branches).reduce(self) { $0.after($1) }
+        default: return self
+        }
+    }
+
     var fractionChild: Self {
         switch self {
         case .display: return .text
@@ -100,7 +119,7 @@ indirect enum MathItem {
     case classed(MathAtomClass, MathItem)
     case smashed(MathItem)
     case packed(MathBox, centeredOnAxis: Bool)
-    case array(MathArrayFormat, rows: [[[MathItem]]], extras: [Int64])
+    case array(MathArrayFormat, cells: MathArrayContents, extras: [Int64])
     case accent(MathAccent, MathItem)
     case radical(MathDelimiterCode, index: [MathItem]?, body: MathItem)
     case delimited(MathDelimiterCode, [MathItem], MathDelimiterCode)
@@ -154,6 +173,18 @@ indirect enum MathItem {
         return (accent, body)
     }
 
+    // A missing accent only exposes a character if its original
+    // nucleus was a character field. Recursively recovering a sub-list
+    // can reveal its margin glyphs but cannot change the field type.
+    var exposesAccentNucleus: Bool {
+        switch self {
+        case .accent(_, let body): return body.singleGlyph
+        case .classed(.ordinary, let body): return body.exposesAccentNucleus
+        case .group(let items) where items.count == 1: return items[0].exposesAccentNucleus
+        default: return false
+        }
+    }
+
     var singleGlyph: Bool {
         if case .glyph = self { return true }
         if case .symbol = self { return true }
@@ -194,7 +225,10 @@ struct MathParser {
     var capturedBoxes: [MathBox] = []
     var discretionaries: [DiscretionaryLists] = []
     var arrayFormats: [MathArrayFormat] = []
+    var buildCells: ((MathArrayFormat, [[[MathItem]]]) throws -> MathArrayCells)?
+    var arrayCache = MathArrayContents.Cache()
     var scannedGlues: [ScannedMathGlue] = []
+    var extendedFamilies: [Int: Int] = [:]
     var deferredOperations: [DeferredMathOperation] = []
     private(set) var glueIndex = 0
     private(set) var arrayBoundary: String? = nil
@@ -427,6 +461,7 @@ struct MathParser {
     mutating func atom(depth: Int) throws -> MathItem {
         guard depth <= 32 else { throw error("Math nesting exceeds 32 levels") }
         guard let c = next() else { throw error("Expected a math atom") }
+        let extended = extendedFamilies.isEmpty ? nil : extendedFamilies[index]
         if c == 123 { return .group(try group(depth: depth)) }
         if c == 92 {
             let name = command()
@@ -450,6 +485,7 @@ struct MathParser {
             switch name {
             case " ": return .space(.control)
             case "barenarray":
+                let start = arrayCache.completed
                 let id = try mathCode(maximum: 1023)
                 guard arrayFormats.indices.contains(id) else { throw error("Unknown math array format") }
                 var rows: [[[MathItem]]] = [], cells: [[MathItem]] = [], extras: [Int64] = []
@@ -465,7 +501,10 @@ struct MathParser {
                     if arrayBoundary == "barenrow" { extras.append(try dimension()) }
                     else { extras.append(0); break }
                 }
-                return .array(arrayFormats[id], rows: rows, extras: extras)
+                guard let buildCells else { throw error("Missing array cell layout") }
+                let format = arrayFormats[id]
+                let contents = arrayCache.store(try buildCells(format, rows), rows: rows, since: start)
+                return .array(format, cells: contents, extras: extras)
             case "barenbox", "barenvcenter":
                 let id = try mathCode(maximum: 4095)
                 guard capturedBoxes.indices.contains(id) else { throw error("Unknown box inside the math list") }
@@ -493,9 +532,15 @@ struct MathParser {
                 guard code >> 12 != 1 || (code >> 8 & 15) == 3 else {
                     throw error("A numeric large operator requires the extension font family")
                 }
+                if let extended, code >> 12 == 7 {
+                    return .symbol(MathSymbol(code: code, text: "", family: extended))
+                }
                 return MathSymbol.decoded(code)
             case "mathaccent":
                 let code = try mathCode(maximum: 32767)
+                if let extended, code >> 12 == 7 {
+                    return .accent(MathAccent(extended, UInt8(code & 255), ""), try atom(depth: depth + 1))
+                }
                 return .accent(MathAccent(code: code), try atom(depth: depth + 1))
             case "sqrt", "sqrtsign", "root", "radical":
                 var sign = MathDelimiterCode.squareRoot
@@ -538,6 +583,9 @@ struct MathParser {
         if quote {
             hasLiteralQuotes = true
             return MathSymbol.decoded(Int(c))
+        }
+        if let extended, EngineJob.formatMathCode(Int(c)) >> 12 == 7 {
+            return .symbol(MathSymbol(code: Int(c), text: "", family: extended))
         }
         return .glyph(c)
     }

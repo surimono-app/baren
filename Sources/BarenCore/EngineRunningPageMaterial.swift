@@ -22,6 +22,7 @@ struct RunningFontUpdates: Sendable {
 // Keep the two fields separate: the physical body and its deferred operations
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
+    var accentWarnings = MathAccentWarnings()
     var boundColumnHeadMarks = false
     var pageStyleAfterGroup: [TeXToken] = []
     var pageStyleWrites: [(id: Int, source: SourcePoint)] = []
@@ -735,7 +736,8 @@ extension EngineJob {
             return PDFRunningFields(width: width, headHeight: head.height, headDepth: head.depth,
                 headOffset: max(0, head.height - header.height), footHeight: footer.height, footDepth: footer.depth)
         }
-        var material = RunningPageMaterial(boundColumnHeadMarks: marks.primitiveZero != nil,
+        var material = RunningPageMaterial(accentWarnings: layout.accentWarnings,
+            boundColumnHeadMarks: marks.primitiveZero != nil,
             fontPickup: pickup, fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
             pdfFields: try linkFields(),

@@ -25,14 +25,19 @@ struct LargeMathOperator {
 extension MathLayout {
     func largeOperator(_ op: LargeMathOperator, placement: LimitPlacement, upper: MathItem?, lower: MathItem?,
                        style: MathStyle, cramped: Bool) throws -> MathBox {
-        let face = try font(family: 3, style: style)
+        guard let face = try characterFont(family: 3, style: style) else {
+            // The operator cannot be drawn, but its limits still belong
+            // to this cell and can issue their own diagnostics.
+            return try operatorScripts(MathBox(), italicCorrection: 0, placement: placement,
+                                       upper: upper, lower: lower, style: style, cramped: cramped)
+        }
         var slot = op.slot
         if style == .display, case .larger(let larger)? = face.metrics.delimiterVariant(of: slot) { slot = larger }
         let glyph = try face.glyph(slot, text: op.symbol)
         let shift = half(glyph.ascentSP - glyph.descentSP) - symbolParameter(.axis, style)
         var center = MathBox()
         center.place(glyph, x: 0, y: shift)
-        return try operatorScripts(center, italicCorrection: glyph.widthSP - glyph.runs[0].advanceSP, placement: placement,
+        return try operatorScripts(center, italicCorrection: glyph.widthSP - (glyph.runs.first?.advanceSP ?? 0), placement: placement,
                                    upper: upper, lower: lower, style: style, cramped: cramped)
     }
 
@@ -40,13 +45,13 @@ extension MathLayout {
                          style: MathStyle, cramped: Bool) throws -> MathBox {
         var base = try box(body, style: style, cramped: cramped)
         var correction: Int64 = 0
-        if let (family, slot) = body.mathCharacter(includingScripts: false) {
-            let face = try font(family: family, style: style)
+        if let (family, slot) = body.mathCharacter(includingScripts: false),
+           let face = try characterFont(family: family, style: style) {
             let code: UInt8
             if style == .display, case .larger(let larger)? = face.metrics.delimiterVariant(of: slot) { code = larger }
             else { code = slot }
             let glyph = try face.glyph(code, text: base.runs.first?.text ?? "")
-            correction = glyph.widthSP - glyph.runs[0].advanceSP
+            correction = glyph.widthSP - (glyph.runs.first?.advanceSP ?? 0)
             // make_op centers the clean (hpacked) nucleus. A raw glyph
             // can have a negative depth, e.g. cmsy10's centered dot.
             var packed = MathBox()
@@ -71,7 +76,7 @@ extension MathLayout {
         let under = try lower.map { try box($0, style: style.scriptChild, cramped: true) }
         let width = max(center.widthSP, over?.widthSP ?? 0, under?.widthSP ?? 0)
         let tilt = half(italicCorrection)
-        let face = try font(family: 3, style: style)
+        guard let face = try characterFont(family: 3, style: style) else { return center }
         func spacing(_ number: Int) throws -> Int64 {
             guard let value = face.metrics.mathParameter(number, at: face.size) else {
                 throw BarenError("The selected math extension font has no big operator spacing parameter \(number)")

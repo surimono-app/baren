@@ -10,7 +10,8 @@ extension EngineJob {
     /// Convert dimension operands while the caller's TeX registers and the
     /// input token stream are still available. `primitiveName` preserves the
     /// meaning of a command saved with \let even after the name is redefined.
-    func mathCommandFragment(_ command: String, scannedGlues: inout [ScannedMathGlue]) throws -> String? {
+    func mathCommandFragment(_ command: String, scannedGlues: inout [ScannedMathGlue],
+                             extendedFamily: inout Int?) throws -> String? {
         func capture(_ value: TeXGlue, mu: Bool) -> String {
             let captured = ScannedMathGlue(value: value, mu: mu)
             scannedGlues.append(captured)
@@ -22,7 +23,7 @@ extension EngineJob {
             return capture(space.read(glue(.muParameter(space.register))), mu: true)
         }
         switch command {
-        case "char": return try mathCharacterFragment(eightBitCharacterCode())
+        case "char": return try mathCharacterFragment(eightBitCharacterCode(), extendedFamily: &extendedFamily)
         case "$": return "\\mathchar 36 " // LaTeX's mathdollar is fixed to the operators family.
         case "leavevmode": return ""  // Already in horizontal math mode.
         case "unhbox", "unhcopy":
@@ -76,9 +77,11 @@ extension EngineJob {
         case "hskip", "mskip":
             let mu = command == "mskip"
             return try capture(readGlue(mu: mu), mu: mu)
-        case "radical", "delimiter", "mathaccent", "mathchar":
-            let code = try integer()
-            return "\\" + command + " " + String(command == "mathchar" ? effectiveMathCode(code) : code) + " "
+        case "radical", "delimiter":
+            return "\\" + command + " " + String(try integer()) + " "
+        case "mathaccent", "mathchar":
+            let code = effectiveMathCode(try integer(), extendedFamily: &extendedFamily)
+            return "\\" + command + " " + String(code) + " "
         case "vrule":
             var result = "\\vrule "
             while true {
@@ -101,8 +104,12 @@ extension EngineJob {
             return capture(fill.value, mu: false)
         }
     }
-    private func effectiveMathCode(_ code: Int) -> Int {
-        if code >> 12 == 7, (0...15).contains(state.mathFamily) { return state.mathFamily * 256 + (code & 255) }
+    private func effectiveMathCode(_ code: Int, extendedFamily: inout Int?) -> Int {
+        guard code >> 12 == 7 else { return code }
+        if (0...15).contains(state.mathFamily) { return state.mathFamily * 256 + (code & 255) }
+        if engineProfile.isJapanese, (16...255).contains(state.mathFamily) {
+            extendedFamily = state.mathFamily
+        }
         return code
     }
 
@@ -131,7 +138,7 @@ extension EngineJob {
         try push(tokens)
     }
 
-    private func mathCharacterFragment(_ character: Int) throws -> String {
+    private func mathCharacterFragment(_ character: Int, extendedFamily: inout Int?) throws -> String {
         let code = state.mathCodes[character] ?? Self.formatMathCode(character)
         if code == 0x8000 {
             guard let scalar = Unicode.Scalar(character) else { throw fail("Invalid math character code") }
@@ -140,7 +147,7 @@ extension EngineJob {
             try push([active])
             return ""
         }
-        return "\\mathchar " + String(effectiveMathCode(code)) + " "
+        return "\\mathchar " + String(effectiveMathCode(code, extendedFamily: &extendedFamily)) + " "
     }
 
     private func muKern(_ scaled: Int64) -> String {
@@ -320,11 +327,12 @@ extension EngineJob {
         // nested math in amstext must restore the outer script sizes on exit.
         try push([controlToken("check@mathfonts")])
         var arrayFormats: [MathArrayFormat] = []
-        var arrayGroups: [Int] = []
+        var arrayGroups: [(depth: Int, format: Int)] = []
         var arrayTemplateContexts: [PrimitiveAlignmentEntry?] = []
         let surroundingAlignment = primitiveAlignmentEntry
         defer { primitiveAlignmentEntry = surroundingAlignment }
-        var numberedBody: (source: String, left: Bool, glues: [ScannedMathGlue])?
+        var numberedBody: (source: String, left: Bool, glues: [ScannedMathGlue], families: [Int: Int])?
+        var extendedFamilies: [Int: Int] = [:]
         var scannedGlues: [ScannedMathGlue] = []
         // The parser reads glue operands from a side table. Track the
         // contiguous tail of this list, independently of earlier groups
@@ -348,7 +356,7 @@ extension EngineJob {
         var length = 0
 
         while let token = try raw(ordinaryExecution: true) {
-            if let depth = arrayGroups.last, saved.count == depth,
+            if let depth = arrayGroups.last?.depth, saved.count == depth,
                let entry = primitiveAlignmentEntry, entry.replaysTerminator,
                !entry.active, !entry.arrayMathShiftFinished, mathSymbol(token).category == 3 {
                 invalidateMathAlignmentPacking()
@@ -439,7 +447,8 @@ extension EngineJob {
             if name == "eqno" || name == "leqno" {
                 guard !alignedDisplay else { throw fail("An aligned display cannot have a separate equation tag") }
                 guard !delimiter.inline, saved.count == depth + 1, numberedBody == nil else { throw fail("Misplaced equation number") }
-                numberedBody = (source, name == "leqno", scannedGlues)
+                numberedBody = (source, name == "leqno", scannedGlues, extendedFamilies)
+                extendedFamilies = [:]
                 scannedGlues = []
                 trailingGlues = 0
                 source = ""
@@ -450,12 +459,16 @@ extension EngineJob {
                 continue
             }
             if try closesMath(symbol, name: name, delimiter: delimiter, at: start) {
-                let number = numberedBody.map { EquationNumber(source: source, left: $0.left, scannedGlues: scannedGlues) }
+                let number = numberedBody.map {
+                    EquationNumber(source: source, left: $0.left, scannedGlues: scannedGlues,
+                                   extendedFamilies: extendedFamilies, tracingLostChars: state.tracingLostChars)
+                }
                 if let body = numberedBody {
                     guard saved.count == depth + 2 else { throw fail("Unclosed group inside equation number") }
                     try endGroup(semi: true)
                     source = body.source
                     scannedGlues = body.glues
+                    extendedFamilies = body.families
                 }
                 if groups.last?.kind == .mathLeft { throw fail("Missing right delimiter before end of math") }
                 guard saved.count == depth + 1 else { throw fail("Unclosed assignment group in math") }
@@ -483,6 +496,8 @@ extension EngineJob {
                 geometry.isSoleVerticalBox = capturedBoxes.count == 1 && source == verticalBoxSource
                 geometry.discretionaries = discretionaries
                 geometry.scannedGlues = scannedGlues
+                geometry.extendedFamilies = extendedFamilies
+                geometry.tracingLostChars = state.tracingLostChars
                 geometry.deferredOperations = deferredOperations
                 geometry.equationNumber = number
                 if alignedDisplay {
@@ -536,6 +551,7 @@ extension EngineJob {
             }
 
             var fragment: String
+            var extendedFamily: Int?
             if name == "rule" {
                 try queueMathRule(at: token.point)
                 continue
@@ -587,14 +603,18 @@ extension EngineJob {
                 state.tokenLists[Self.everyCRRegister] = [] // Kernel \ialign
                 assign(.control("\\"), .alias(.control("baren@arraycr")), global: false)
                 beginGroup(.alignment, semi: true)
-                arrayGroups.append(saved.count)
+                // Each array cell starts its own inline formula. Ending
+                // the alignment groups restores the surrounding family.
+                state.mathFamily = -1
+                arrayGroups.append((saved.count, arrayFormats.count - 1))
                 arrayTemplateContexts.append(primitiveAlignmentEntry)
                 let entry = PrimitiveAlignmentEntry(
                     after: [TeXToken(symbol: .character("$", 3), point: token.point)], replaysTerminator: true)
                 primitiveAlignmentEntry = entry
                 entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: inputContext.streamDepth)
             } else if let active = arrayGroups.last, symbol.category == 4 || name == "baren@arraycr" || name == "cr" || name == "endarray" {
-                guard saved.count == active else { throw fail("Unbalanced group at array cell boundary") }
+                guard saved.count == active.depth else { throw fail("Unbalanced group at array cell boundary") }
+                arrayFormats[active.format].cellTracingLostChars.append(state.tracingLostChars)
                 invalidateMathAlignmentPacking()
                 if let entry = primitiveAlignmentEntry {
                     if entry.moreColumns != nil && !entry.arrayMathShiftFinished {
@@ -616,6 +636,7 @@ extension EngineJob {
                     fragment = "\\barenend "
                 } else {
                     beginGroup(.alignment, semi: true)
+                    state.mathFamily = -1
                     primitiveAlignmentEntry?.begin(group: alignmentGroupDepth, scan: restrictedScanDepth,
                                                    stream: inputContext.streamDepth)
                     fragment = symbol.category == 4 ? "\\barencell " : "\\barenrow " + String(extra) + "sp "
@@ -722,9 +743,10 @@ extension EngineJob {
                 continue
             } else if symbol.category == 7 { fragment = "^" }
             else if symbol.category == 8 { fragment = "_" }
-            else if case .mathCharacterConstant(let code)? = getMeaning(token) { fragment = "\\mathchar " + String(effectiveMathCode(code)) + " " }
-            else if case .characterConstant(let code)? = getMeaning(token) { fragment = try mathCharacterFragment(code) }
-            else if let name, let command = try mathCommandFragment(name, scannedGlues: &scannedGlues) {
+            else if case .mathCharacterConstant(let code)? = getMeaning(token) { fragment = "\\mathchar " + String(effectiveMathCode(code, extendedFamily: &extendedFamily)) + " " }
+            else if case .characterConstant(let code)? = getMeaning(token) { fragment = try mathCharacterFragment(code, extendedFamily: &extendedFamily) }
+            else if let name, let command = try mathCommandFragment(name, scannedGlues: &scannedGlues,
+                                                                  extendedFamily: &extendedFamily) {
                 if name == "mathchoice" {
                     remainingChoices[saved.count] = 4
                 } else if name == "left" {
@@ -761,11 +783,15 @@ extension EngineJob {
                     guard isDefined(active.symbol) else { throw fail("Undefined active math character: " + String(char)) }
                     try push([active]); continue
                 }
-                fragment = "\\mathchar " + String(effectiveMathCode(code)) + " "
+                fragment = "\\mathchar " + String(effectiveMathCode(code, extendedFamily: &extendedFamily)) + " "
             }
             else if let char = symbol.literal {
                 guard !["^", "_", "{", "}", "\\"].contains(char) else {
                     throw fail("Unsupported ordinary math character: " + char)
+                }
+                if (16...255).contains(state.mathFamily), engineProfile.isJapanese,
+                   let byte = char.utf8.first, byte < 128, Self.formatMathCode(Int(byte)) >> 12 == 7 {
+                    extendedFamily = state.mathFamily
                 }
                 fragment = char
             }
@@ -773,6 +799,10 @@ extension EngineJob {
 
             length += fragment.utf8.count
             guard length <= 4096 else { throw fail("Formula exceeds 4096 bytes") }
+            // e-upTeX can select an eight-bit family for a class-7 atom.
+            // Keep the original bytes, even in a long unused mathchoice
+            // branch. Only variable atoms need the extra family.
+            if let extendedFamily { extendedFamilies[source.utf8.count] = extendedFamily }
             source += fragment
             if fragment == MathParser.ignoreSpaces { continue }
             let tailKern = mathLastKernSP

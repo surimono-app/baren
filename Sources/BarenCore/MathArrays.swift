@@ -9,6 +9,7 @@ struct MathArrayBoundary: Sendable, Equatable {
 
 struct MathArrayFormat: Sendable, Equatable {
     var columns: [Character] = []
+    var cellTracingLostChars: [Int64] = []
     var boundaries: [MathArrayBoundary] = [.init()]
     var lastClass = 6
     var ruleCount = 0
@@ -106,16 +107,141 @@ extension EngineJob {
     }
 }
 
+// TeX builds every cell, including in unselected mathchoice branches.
+// An array is packed before a surrounding choice is made. Remember
+// its first rendering limitation, but still check every later noad in
+// the same cell. A failed array never supplies boxes to the output.
+typealias MathArrayCells = Result<[[MathBox]], BarenError>
+
+// Each array is checked as the parser finishes it. Keep its result
+// where possible. Only the parser can discard paint. Layout can
+// recover a discarded result from the original lists.
+final class MathArrayContents {
+    private(set) var cells: MathArrayCells?
+    let rows: [[[MathItem]]]
+
+    private init(_ cells: MathArrayCells?, rows: [[[MathItem]]] = []) {
+        self.cells = cells
+        self.rows = rows
+    }
+
+    struct Cache {
+        private(set) var completed = 0
+        private var remaining = 32768
+        private var entries: [(contents: MathArrayContents, paint: Int, credit: Int, end: Int)] = []
+
+        mutating func store(_ result: MathArrayCells, rows: [[[MathItem]]], since start: Int) -> MathArrayContents {
+            // The caller has just packed the parent. Its children no
+            // longer need separate cache entries. Counting all of them
+            // would protect the same subtree once per enclosing array.
+            if completed > start {
+                var released = 0
+                entries.removeAll { child in
+                    guard child.end > start else { return false }
+                    child.contents.cells = nil
+                    released += child.paint
+                    return true
+                }
+                remaining += released
+            }
+            completed += 1
+            // A failed array has no paint. Keep the error even if it is
+            // not selected until much later.
+            guard case .success(let packed) = result else { return MathArrayContents(result) }
+            let paint = packed.reduce(0) { total, line in
+                total + line.reduce(0) { $0 + $1.paintOrder.count }
+            }
+            guard paint > 0 else { return MathArrayContents(result) }
+
+            // Estimate rebuild cost by the number of arrays in a subtree.
+            // Spend that credit when keeping it forces another subtree
+            // to go uncached. A lone leaf cannot displace an entire nest
+            // at each level, nor can an old nest monopolize the cache
+            // while later arrays are repeatedly rebuilt.
+            let arrays = completed - start
+            while paint > remaining, let old = entries.first {
+                if old.credit > arrays {
+                    // Reducing only the smallest credit preserves order.
+                    entries[0].credit -= arrays
+                    return MathArrayContents(nil, rows: rows)
+                }
+                old.contents.cells = nil
+                remaining += old.paint
+                entries.removeFirst()
+            }
+            guard paint <= remaining else { return MathArrayContents(nil, rows: rows) }
+            let entry = MathArrayContents(result, rows: rows)
+            let position = entries.firstIndex { $0.credit > arrays } ?? entries.endIndex
+            entries.insert((entry, paint, arrays, completed), at: position)
+            remaining -= paint
+            return entry
+        }
+    }
+}
+
+struct MathRendering {
+    final class PendingArray {
+        var failure: BarenError?
+    }
+
+    var array: PendingArray?
+
+    func unavailable(_ error: BarenError) throws {
+        guard let array else { throw error }
+        if array.failure == nil { array.failure = error }
+    }
+}
+
 extension MathLayout {
-    func array(_ format: MathArrayFormat, rows: [[[MathItem]]], extras: [Int64], style: MathStyle) throws -> MathBox {
+    // Each cell ends an inline formula before TeX chooses a mathchoice
+    // branch. Pack now and let the parser decide whether it can keep
+    // the result or needs to rebuild a selected array at layout.
+    func arrayCells(_ format: MathArrayFormat, rows: [[[MathItem]]]) throws -> MathArrayCells {
         let count = rows.map(\.count).max() ?? 0
         guard count <= format.columns.count else { throw BarenError("Extra alignment tab in math array") }
-        guard count != 0 else { return MathBox() }
+        guard count != 0 else { return .success([]) }
         let rulePaints = rows.reduce(0) { count, line in
             count + format.boundaries.prefix(line.count + 1).reduce(0) { $0 + $1.rules.count }
         }
-        guard rulePaints <= 32768 else { throw BarenError("Array exceeds 32768 painted rules") }
-        let cells = try rows.map { try $0.map { try row($0, style: .text) } }
+        var trace = format.cellTracingLostChars.makeIterator()
+        var layout = self
+        let pending = MathRendering.PendingArray()
+        // The rules are painted only by array(), after the choice.
+        // Still process the cells for missing glyphs and hard errors.
+        if rulePaints > 32768 { pending.failure = BarenError("Array exceeds 32768 painted rules") }
+        // A cell can contain a large copied box. Bound the total paint
+        // retained for this array before the surrounding choice is made.
+        // Reserve rules only if every row is certain to paint them.
+        // The finished row still checks the actual combined count.
+        let paintsRules = format.ruleWidth > 0 && format.strutHeight + format.strutDepth > 0
+        var remaining = 32768 - (paintsRules ? rulePaints : 0)
+        layout.rendering.array = pending
+        var cells: [[MathBox]] = []
+        for line in rows {
+            var boxes: [MathBox] = []
+            for items in line {
+                layout.parameters.tracingLostChars = trace.next() ?? parameters.tracingLostChars
+                let box = try layout.row(items, style: .text)
+                guard pending.failure == nil else { continue }
+                guard box.paintOrder.count <= remaining else {
+                    pending.failure = BarenError("Formula exceeds 32768 painted glyphs and rules")
+                    boxes.removeAll()
+                    cells.removeAll()
+                    continue
+                }
+                remaining -= box.paintOrder.count
+                boxes.append(box)
+            }
+            if pending.failure == nil { cells.append(boxes) }
+            else { cells.removeAll() }
+        }
+        if let failure = pending.failure { return .failure(failure) }
+        return .success(cells)
+    }
+
+    func array(_ format: MathArrayFormat, cells: [[MathBox]], extras: [Int64], style: MathStyle) throws -> MathBox {
+        let count = cells.map(\.count).max() ?? 0
+        guard count != 0 else { return MathBox() }
         var widths = Array(repeating: Int64(0), count: count)
         var heights: [Int64] = [], depths: [Int64] = []
         for (i, line) in cells.enumerated() {

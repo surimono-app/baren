@@ -264,10 +264,11 @@ struct PackedNativeColumn: Sendable {
     let depth: Int64
     let maximumDepth: Int64
     let pageDimensions: StandardOutputDimensions
+    let accentWarnings: MathAccentWarnings
 
     func forReplay() throws -> Self {
         Self(page: try page.withoutDeferredOperations(), height: height, depth: depth,
-             maximumDepth: maximumDepth, pageDimensions: pageDimensions)
+             maximumDepth: maximumDepth, pageDimensions: pageDimensions, accentWarnings: accentWarnings)
     }
 }
 
