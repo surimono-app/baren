@@ -145,4 +145,26 @@ final class PSNFSSCourierTests: XCTestCase {
         XCTAssertTrue(html.contains("TeX Gyre Cursor 2.609"))
         XCTAssertTrue(html.contains("GUST Font License"))
     }
+
+    func testLocalMathAccentsUseTheSelectedCourierEncoding() throws {
+        for (encoding, face, text) in [("OT1", "pcrr7t", "x\u{0307}y\u{0304}"), ("T1", "pcrr8t", "xy")] {
+            let doc = try compile(#"""
+            {\usefont{\#(encoding)}{pcr}{m}{n}%
+            $\textfont0=\font \mathaccent"005F x\mathaccent"0016 y\hat{z}$}
+            """#)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), text + "z\u{0302}", face)
+            XCTAssertEqual(runs.filter { $0.texFont == face }.compactMap(\.texSlot), [95, 22, 94], face)
+        }
+    }
+
+    func testLocalOT1CourierKeepsTheOtherAccentMarks() throws {
+        let doc = try compile(#"""
+        {\usefont{OT1}{pcr}{m}{n}%
+        $\textfont0=\font \grave{a}\acute{b}\check{c}\breve{d}\mathring{e}\ddot{f}\tilde{g}$}
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "a\u{0300}b\u{0301}c\u{030C}d\u{0306}e\u{030A}f\u{0308}g\u{0303}")
+        XCTAssertEqual(runs.filter { $0.texFont == "pcrr7t" }.compactMap(\.texSlot), [18, 19, 20, 21, 23, 127, 126])
+    }
 }

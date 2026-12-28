@@ -3100,8 +3100,8 @@
     },
     {
       "path": "Sources/BarenCore/MathAccents.swift",
-      "bytes": 3452,
-      "sha256": "4bf5872645342df5bcec3032dab7d8daf189f269b66d2c7a4c683d865cfb907b",
+      "bytes": 4285,
+      "sha256": "cb1a0fcf08178dadaf08f6902769f2ef81344be29c57c19b4a45453a51d213de",
       "mode": "100644"
     },
     {
@@ -7816,8 +7816,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathAccentDeclarationTests.swift",
-      "bytes": 4418,
-      "sha256": "e4713d20a6d9576cff420b78e042a5c4185e7903043f77663416a9e4a6ffb20d",
+      "bytes": 7858,
+      "sha256": "99d2ee34b8199af3e22ae29c84ee2ca2298817ff1ac3cab76cac91e21b113661",
       "mode": "100644"
     },
     {
@@ -8452,8 +8452,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PSNFSSCourierTests.swift",
-      "bytes": 7989,
-      "sha256": "d26fd08703ba290466ae899faf6d247b5424f62b7c6ada533d87bdc3f3085749",
+      "bytes": 9125,
+      "sha256": "97713844a12eb2e0981cdaddcfb3b224fcbcd254c2edca4df8d5d1260bc3842b",
       "mode": "100644"
     },
     {
@@ -40084,8 +40084,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 63687,
-      "sha256": "b2e9b07ef9d449000a4a00dde4277ef81e109f3b7f2ba5de82b00a5d57954ea5",
+      "bytes": 64568,
+      "sha256": "282fbbdca497742cf18cf10b87188575f921f3a7957d1f5793f16d9c9f3f483b",
       "mode": "100644"
     },
     {
