@@ -12,6 +12,23 @@ struct MathAccent {
         slot = UInt8(code & 255)
         combining = Self.named.values.first { $0.family == (code >> 8 & 15) && $0.slot == UInt8(code & 255) }?.combining ?? ""
     }
+    func combiningMark(in face: MathFont) -> String {
+        guard family == 0, !combining.isEmpty else { return combining }
+        // Both a local \textfont0 and an operators declaration can put
+        // a T1 face here. Among the named OT1 accents, only the printable
+        // circumflex and tilde have the same meaning at those T1 slots.
+        if CorkText.usesEncoding(face.name) {
+            return slot == 0x5E || slot == 0x7E ? combining : ""
+        }
+        if slot == 0x5F {
+            // OT1 Courier has a dot accent. Computer Modern and Latin
+            // Modern typewriters use their literal underscore instead.
+            let glyph = StockTextGlyph(slot: slot, text: "_", width: 0)
+            if glyph.logicalText(in: face.name) == "_" { return "" }
+        }
+        return combining
+    }
+
     static let named: [String: Self] = [
         "acute": Self(0, 0x13, "\u{0301}"), "grave": Self(0, 0x12, "\u{0300}"),
         "ddot": Self(0, 0x7F, "\u{0308}"), "tilde": Self(0, 0x7E, "\u{0303}"),
@@ -60,7 +77,7 @@ extension MathLayout {
             base = try box(.scripts(nucleus, upper: upper, lower: lower), style: style, cramped: cramped)
             overlap += base.ascentSP - oldHeight
         }
-        if let semanticRun { base.runs[semanticRun].text += accent.combining }
+        if let semanticRun { base.runs[semanticRun].text += accent.combiningMark(in: face) }
         var result = MathBox()
         result.place(mark, x: skew + half(originalWidth - mark.widthSP),
                      y: -base.ascentSP + overlap - mark.descentSP)

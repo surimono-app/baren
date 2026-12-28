@@ -43,6 +43,22 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+When a formula uses a different font for operators, copied text now
+follows the actual accent glyph in that font. This applies both to a
+local `\textfont0=\font` and to declarations using `\SetSymbolFont`.
+For example, `\dot{x}` uses slot 95. Computer Modern Typewriter and
+T1 Courier put an underscore there, so copying gives `x` without a
+combining dot. OT1 Courier has a dot accent and keeps it. T1 punctuation
+no longer adds unrelated OT1 accents. The circumflex and tilde retain
+their combining marks.
+
+The printed glyphs and positions are unchanged. An existing limitation
+can affect the copied text inside a math alphabet. For example, with
+Computer Modern Typewriter assigned to `\textfont0`, Baren prints an
+underscore above the bold letter in `\mathbf{\dot{x}}`, where TeX
+selects a bold dot. The copied letter now matches Baren's output and
+loses its dot in this case.
+
 Text extracted from math alphabets now includes letters in Computer
 Modern slanted roman, small caps, italic typewriter, and slanted
 typewriter. For example, `\hat{y}` in one of these alphabets keeps
