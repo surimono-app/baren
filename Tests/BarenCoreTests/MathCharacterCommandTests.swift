@@ -18,6 +18,92 @@ final class MathCharacterCommandTests: XCTestCase {
         XCTAssertEqual(output.document.pages.flatMap(\.runs).map(\.text).joined(), "%#&$$%%")
     }
 
+    private let alternateOT1Faces = [
+        ("cmr", "sl", "cmsl8"), ("cmr", "sl", "cmsl9"),
+        ("cmr", "sl", "cmsl10"), ("cmr", "sl", "cmsl12"),
+        ("cmr", "sc", "cmcsc10"), ("cmtt", "it", "cmitt10"),
+        ("cmtt", "sl", "cmsltt10")
+    ]
+
+    func testOT1MathLettersSurviveExtractionWithAndWithoutAnAccent() throws {
+        for (family, shape, font) in alternateOT1Faces {
+            let source = #"""
+            \documentclass{baren}
+            \DeclareFontFamily{OT1}{\#(family)}{}
+            \DeclareFontShape{OT1}{\#(family)}{m}{\#(shape)}{<->\#(font)}{}
+            \DeclareMathAlphabet{\sample}{OT1}{\#(family)}{m}{\#(shape)}
+            \pagestyle{empty}\begin{document}
+            $\sample{A\hat{y}z}$
+            \end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                               fontProfile: .computerModern, engineProfile: .dvi).document
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "Ay\u{302}z", font)
+            XCTAssertEqual(runs.compactMap(\.texSlot), [65, 94, 121, 122], font)
+            XCTAssertEqual(runs.filter { $0.texSlot != 94 }.map(\.texFont), [font, font, font], font)
+        }
+    }
+
+    func testOT1MathAlphabetSlotsFollowThePhysicalDesign() throws {
+        func letters(_ name: String) throws -> [String] {
+            let face = try MathFont(name: name, metrics: MathFont.declaredMetrics(named: name), size: 655360)
+            return [0, 11, 12, 34, 36, 60, 92, 95, 121, 127].map(face.textForAlphabetSlot)
+        }
+        XCTAssertEqual(try letters("cmsl10"), ["Γ", "ff", "fi", "”", "$", "¡", "“", "˙", "y", "¨"])
+        XCTAssertEqual(try letters("cmcsc10"), ["Γ", "↑", "↓", "”", "$", "<", "“", "˙", "y", "¨"])
+        XCTAssertEqual(try letters("cmitt10"), ["Γ", "↑", "↓", "\"", "£", "<", "\\", "_", "y", "¨"])
+        XCTAssertEqual(try letters("cmsltt10"), ["Γ", "↑", "↓", "\"", "$", "<", "\\", "_", "y", "¨"])
+    }
+
+    func testOT1MathLigatureAndSubscriptKeepTheirOwnText() throws {
+        func runs(_ body: String) throws -> [GlyphRun] {
+            let source = #"""
+            \documentclass{baren}
+            \DeclareFontFamily{OT1}{cmr}{}
+            \DeclareFontShape{OT1}{cmr}{m}{sl}{<->cmsl10}{}
+            \DeclareMathAlphabet{\sample}{OT1}{cmr}{m}{sl}
+            \pagestyle{empty}\begin{document}
+            $\sample{\#(body)}$
+            \end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                               fontProfile: .computerModern, engineProfile: .dvi).document
+            return doc.pages.flatMap(\.runs)
+        }
+        let ligature = try runs("fi")
+        XCTAssertEqual(ligature.map(\.text), ["fi"])
+        XCTAssertEqual(ligature.map(\.texSlot), [12])
+        XCTAssertEqual(ligature.map(\.xSP), [1638400])
+        XCTAssertEqual(ligature.map(\.ySP), [2949120])
+        XCTAssertEqual(ligature.map(\.advanceSP), [364090])
+        let accented = try runs(#"\hat{y}_i"#)
+        XCTAssertEqual(accented.map(\.texSlot), [94, 121, 105])
+        XCTAssertEqual(accented.map(\.text), ["", "y\u{302}", "i"])
+    }
+
+    func testExtractableOT1LettersDoNotEnableLiteralOperatorQuotes() throws {
+        func check(_ family: String, _ shape: String, _ rule: String) {
+            let source = #"""
+            \documentclass{baren}
+            \DeclareFontFamily{OT1}{\#(family)}{}
+            \DeclareFontShape{OT1}{\#(family)}{m}{\#(shape)}{\#(rule)}{}
+            \SetSymbolFont{operators}{normal}{OT1}{\#(family)}{m}{\#(shape)}
+            \pagestyle{empty}\begin{document}$``$\end{document}
+            """#
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                                         fontProfile: .computerModern, engineProfile: .dvi)) { error in
+                XCTAssertTrue(String(describing: error).contains("Unsupported operator encoding for literal math quotes"), rule)
+            }
+        }
+        for (family, shape, font) in alternateOT1Faces {
+            check(family, shape, "<->" + font)
+        }
+        // A supported text size does not establish support in either script size.
+        check("cmr", "sl", "<-8>cmsl8<8->cmr10")
+        check("cmr", "sl", "<-6>cmsl8<6->cmr10")
+    }
+
     func testLiteralMathQuotesUseTheOperatorFontAndItsLigatures() throws {
         let output = try compile(#"""
         \setbox0=\hbox{$``$$-$$"$}
