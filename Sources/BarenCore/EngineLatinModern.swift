@@ -571,7 +571,7 @@ extension EngineJob {
     }
 
     func latinPhysicalFont(_ descriptor: String, at size: Int64, seen: Set<String> = [],
-                           checkingStockMath: Bool = false) throws -> NFSSPhysicalFont {
+                           checkingStockMath: Bool = false, directMathShape: String? = nil) throws -> NFSSPhysicalFont {
         let key = NFSSSelectionKey(descriptor: descriptor, size: size)
         // A new substitution key re-extracts and replaces the target
         // selector even if its own key was used before. A repeat of the
@@ -586,7 +586,8 @@ extension EngineJob {
            let installed = try compactStockExtensionFont(at: size) {
             result = installed
         } else {
-            result = try resolveLatinFont(descriptor, at: size, seen: seen, checkingStockMath: checkingStockMath)
+            result = try resolveLatinFont(descriptor, at: size, seen: seen, checkingStockMath: checkingStockMath,
+                                          directMathShape: directMathShape)
         }
         // Validate the result of substitutions as well as direct requests.
         if let error = unsupportedNewTXMapping(result.name, for: descriptor) { throw error }
@@ -707,7 +708,7 @@ extension EngineJob {
     ]
 
     private func resolveLatinFont(_ descriptor: String, at size: Int64, seen: Set<String>,
-                                  checkingStockMath: Bool) throws -> NFSSPhysicalFont {
+                                  checkingStockMath: Bool, directMathShape: String?) throws -> NFSSPhysicalFont {
         let fields = descriptor.split(separator: "/").map(String.init)
         guard fields.count == 4, !seen.contains(descriptor), seen.count < 16 else {
             throw fail("Invalid or cyclic NFSS font substitution: " + descriptor)
@@ -725,7 +726,7 @@ extension EngineJob {
         guard !hasFontShapeAdjustment(descriptor, fallback: preloaded) else {
             throw fail("Unsupported NFSS font shape adjustment: " + descriptor)
         }
-        guard let spec = textShapeSpecification(descriptor) ?? preloaded else {
+        guard let spec = textShapeSpecification(descriptor) ?? directMathShape ?? preloaded else {
             throw fail("Missing declared font shape: " + descriptor)
         }
         let (expression, size) = try nfssSizeRule(spec, at: size, descriptor: descriptor)
@@ -866,7 +867,19 @@ extension EngineJob {
         guard fontDeclarations.hasShapes || !parameters.familyFaces.isEmpty else { return }
         let selected = Self.defaultSymbolFaces.merging(parameters.familyFaces) { _, replacement in replacement }
         let timesMath = parameters.usesComputerModern && PSNFSSMath.isInstalled(in: selected)
+        // A class-7 accent can be the only use of an extra alphabet.
+        // Resolve its literal OT1 shape through the same three NFSS
+        // selectors as a known family, without changing the four core
+        // families or admitting the alias as a body text font.
+        var direct: [String: String] = [:]
+        if parameters.usesComputerModern {
+            let core = Set((0...3).compactMap { selected[$0] })
+            for (family, descriptor) in selected where family >= 4 && !core.contains(descriptor) {
+                direct[descriptor] = try directOT1MathShape(descriptor)
+            }
+        }
         let descriptors = Set(selected.values.filter { descriptor in
+            if direct[descriptor] != nil { return true }
             let fields = descriptor.split(separator: "/")
             if fields.count == 4, fields[1] == "ztmcm" {
                 return timesMath && PSNFSSMath.byDescriptor[descriptor] != nil
@@ -887,7 +900,8 @@ extension EngineJob {
             let check = stock && (descriptor == selected[2] ||
                 (descriptor == selected[3] && descriptor == FontIdentifiers.stockExtensionFace))
             func pick(_ style: MathStyle) throws -> NFSSPhysicalFont {
-                let font = try latinPhysicalFont(descriptor, at: layout.requestedSize(style), checkingStockMath: check)
+                let font = try latinPhysicalFont(descriptor, at: layout.requestedSize(style),
+                                                 checkingStockMath: check, directMathShape: direct[descriptor])
                 // These OT1 text metrics can implement the two declared
                 // alphabets. Never let a rebound letter or symbol family
                 // interpret the same byte as a different character.

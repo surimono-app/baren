@@ -3,7 +3,12 @@
 struct MathSymbol {
     let code: Int
     let text: String
-    var family: Int { code >> 8 & 15 }
+    let family: Int
+    init(code: Int, text: String, family: Int? = nil) {
+        self.code = code
+        self.text = text
+        self.family = family ?? (code >> 8 & 15)
+    }
     var slot: UInt8 { UInt8(code & 255) }
     var kind: MathAtomClass { MathAtomClass(rawValue: code >> 12 == 7 ? 0 : code >> 12) ?? .ordinary }
 

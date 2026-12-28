@@ -181,6 +181,8 @@ struct EquationNumber: Equatable, Sendable {
     let source: String
     let left: Bool
     var scannedGlues: [ScannedMathGlue] = []
+    var extendedFamilies: [Int: Int] = [:]
+    var tracingLostChars: Int64 = 2
 }
 
 package struct MathParameters: Equatable, Sendable {
@@ -196,6 +198,8 @@ package struct MathParameters: Equatable, Sendable {
     var hasDigitChoices = false
     var discretionaries: [DiscretionaryLists] = []
     var scannedGlues: [ScannedMathGlue] = []
+    var extendedFamilies: [Int: Int] = [:]
+    var tracingLostChars: Int64 = 2
     var deferredOperations: [DeferredMathOperation] = []
     var equationNumber: EquationNumber?
     var arrayFormats: [MathArrayFormat] = []
@@ -532,20 +536,29 @@ package enum DisplayMath {
     /// Display packing needs the outer glue's shrink components when the
     /// formula competes with an equation number for the line measure.
     static func displayList(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
-                            parameters: MathParameters) throws -> MathBox {
-        try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .display,
-                    parameters: parameters, collectInlineGlue: true, breaks: nil).box
+                            parameters: MathParameters, notices: MathAccentNotices? = nil) throws
+        -> (formula: MathBox, number: DisplayMathRow.Number?) {
+        // TeX has already packed inner boxes and array cells when it
+        // converts the equation number. The display list comes last.
+        var number: DisplayMathRow.Number?
+        let formula = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .display,
+                                  parameters: parameters, collectInlineGlue: true, breaks: nil, notices: notices) {
+            number = try parameters.equationNumber?.typeset(sizeSP: sizeSP, metrics: metrics,
+                                                           parameters: parameters, notices: notices)
+        }
+        return (formula.box, number)
     }
 
     /// Only the outer list of an inline formula in a paragraph contributes
     /// breakpoints. An explicit horizontal box still shares its glue ratio
     /// with the formula but remains a single item in the enclosing paragraph.
     static func inlineSegments(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
-                               parameters: MathParameters, inParagraph: Bool, inHorizontalBox: Bool) throws -> [InlineMathSegment] {
+                               parameters: MathParameters, inParagraph: Bool, inHorizontalBox: Bool,
+                               notices: MathAccentNotices? = nil) throws -> [InlineMathSegment] {
         let breaks = inParagraph ? InlineMathBreaks(parameters: parameters) : nil
         let parts = inHorizontalBox && parameters.scannedGlues.contains(where: { $0.leader != nil }) ? BoxedMathParts() : nil
         let last = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
-                               parameters: parameters, collectInlineGlue: true, breaks: breaks, boxed: parts)
+                               parameters: parameters, collectInlineGlue: true, breaks: breaks, boxed: parts, notices: notices)
         if let parts, !parts.segments.isEmpty {
             parts.append(last.box)
             return parts.segments
@@ -558,9 +571,10 @@ package enum DisplayMath {
         return breaks.segments
     }
 
-    private static func convert(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics, presentation: MathPresentation,
-                                parameters: MathParameters, collectInlineGlue: Bool, breaks: InlineMathBreaks?,
-                                boxed: BoxedMathParts? = nil) throws -> (box: MathBox, loneScript: Bool) {
+    static func convert(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics, presentation: MathPresentation,
+                        parameters: MathParameters, collectInlineGlue: Bool, breaks: InlineMathBreaks?,
+                        boxed: BoxedMathParts? = nil, notices: MathAccentNotices? = nil,
+                        beforeLayout: () throws -> Void = {}) throws -> (box: MathBox, loneScript: Bool) {
         guard source.utf8.count <= 4096 else { throw BarenError("Display formula exceeds 4096 bytes") }
         guard sizeSP > 0 && sizeSP < (1 << 27) else { throw BarenError("Invalid math font size") }
         guard [parameters.nullDelimiterSpaceSP, parameters.scriptSpaceSP, parameters.surroundSP, parameters.delimiterShortfallSP,
@@ -578,12 +592,13 @@ package enum DisplayMath {
         guard !parameters.usesComputerModern || MathLayout.stockSizes[sizeSP] != nil || parameters.requestedFontSizeSP != nil else {
             throw BarenError("Unsupported Computer Modern math base size; expected a declared NFSS size between 5 and 24.88 pt")
         }
-        var parser = MathParser(bytes: Array(source.utf8), capturedBoxes: parameters.capturedBoxes, discretionaries: parameters.discretionaries, arrayFormats: parameters.arrayFormats, scannedGlues: parameters.scannedGlues, deferredOperations: parameters.deferredOperations)
+        var parser = MathParser(bytes: Array(source.utf8), capturedBoxes: parameters.capturedBoxes, discretionaries: parameters.discretionaries, arrayFormats: parameters.arrayFormats, scannedGlues: parameters.scannedGlues, extendedFamilies: parameters.extendedFamilies, deferredOperations: parameters.deferredOperations)
+        let layout = MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters, notices: notices)
+        if !parameters.arrayFormats.isEmpty { parser.buildCells = layout.arrayCells }
         let list = try parser.row(depth: 0, until: .end)
         // A lone character is an outer character node in pTeX. A box
         // painting one glyph is not interchangeable with that node.
         breaks?.singleCharacter = list.count == 1 && list[0].singleGlyph
-        let layout = MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters)
         if parser.hasLiteralQuotes {
             // The bundled profile does not run the TeX ligature program.
             // A rebound operator family may also use different slots.
@@ -595,9 +610,16 @@ package enum DisplayMath {
                 }
             }
         }
+        try beforeLayout()
         let box = try layout.row(list, style: presentation == .display ? .display : .text,
                                  collectInlineGlue: collectInlineGlue, breaks: breaks, boxed: boxed)
         let digitChoice = parameters.hasDigitChoices && MathItem.isScriptDigitChoice(list)
-        return (box, digitChoice || (list.count == 1 && list[0].isLoneScriptGlyph))
+        guard list.count == 1 else { return (box, digitChoice) }
+        var single = list[0]
+        if notices?.recovered == true, case .scripts = single {
+            let style: MathStyle = presentation == .display ? .display : .text
+            single = try layout.recoveredAccentCharacter(single, style: style) ?? single
+        }
+        return (box, single.isLoneScriptGlyph)
     }
 }

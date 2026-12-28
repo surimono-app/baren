@@ -98,6 +98,22 @@ extension EngineJob {
             isStockMathFamily(encoding: encoding, family: family)
     }
 
+    // A document may give a bundled OT1 face its own NFSS family
+    // name. Only an unmodified direct size rule is sufficient evidence
+    // for the physical font. Leave setup, substitutions, and unknown
+    // designs to their existing paths.
+    func directOT1MathShape(_ descriptor: String) throws -> String? {
+        let fields = descriptor.split(separator: "/", omittingEmptySubsequences: false)
+        guard fields.count == 4, fields[0] == "OT1", !fields.contains(""),
+              !Self.tracksPhysicalFamily(String(fields[1]), encoding: "OT1"),
+              matchesFontMacro("OT1+" + fields[1], body: []),
+              case .macro(let shape)? = getMeaning(controlToken(descriptor)),
+              shape.body.count == 1, let spec = shape.body[0].symbol.name,
+              spec.hasPrefix("<->cm"), matchesPlainFontShape(descriptor, specification: spec),
+              try StockTextFace.catalog.get()[String(spec.dropFirst(3))] != nil else { return nil }
+        return spec
+    }
+
     func declareFontFamily() throws {
         let encoding = try textArg(), family = try textArg(), setup = try argument()
         try validateBody(setup, parameters: 0)

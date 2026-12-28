@@ -206,6 +206,12 @@ struct StockTextFace {
         if case .psnfssPalatino(let physical) = face {
             return StockTextFace(name: physical.rawValue, metrics: try physical.metrics())
         }
+        return try opticalSelection(face, at: size).get()
+    }
+
+    // For the standard OT1 shapes the requested size can be unavailable
+    // even when the catalog is complete. Keep metric errors fatal.
+    static func opticalSelection(_ face: TextFace, at size: Int64) throws -> Result<StockTextFace, BarenError> {
         let optical: Int
         switch size {
         case 5*65536: optical = 5
@@ -216,7 +222,7 @@ struct StockTextFace {
         case 10*65536, 717619: optical = 10
         case 12*65536, 943718: optical = 12
         case 1132462, 1359217, 1630536: optical = 17
-        default: throw BarenError("Unsupported stock OT1 text size: " + String(size) + " sp")
+        default: return .failure(BarenError("Unsupported stock OT1 text size: " + String(size) + " sp"))
         }
         let name: String
         switch face {
@@ -230,7 +236,7 @@ struct StockTextFace {
         case .computerModern, .latinModern, .psnfss, .psnfssPalatino, .psnfssCourier, .psnfssHelvetica, .dvips: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
         }
         guard let chosen = try catalog.get()[name] else { throw BarenError("Missing stock TFM: " + name) }
-        return chosen
+        return .success(chosen)
     }
 
     private init(name: String, metrics: TeXFontMetrics) {

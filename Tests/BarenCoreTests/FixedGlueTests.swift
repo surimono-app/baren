@@ -162,7 +162,9 @@ final class FixedGlueTests: XCTestCase {
         for command in FixedGlue.allCases {
             let count = captured.count
             let previous = job.mathLastSkip
-            let text = try job.mathCommandFragment(command.rawValue, scannedGlues: &captured)
+            var family: Int?
+            let text = try job.mathCommandFragment(command.rawValue, scannedGlues: &captured, extendedFamily: &family)
+            XCTAssertNil(family)
             if command.axis == .horizontal {
                 XCTAssertEqual(text, ScannedMathGlue.marker)
                 XCTAssertEqual(captured.count, count + 1)

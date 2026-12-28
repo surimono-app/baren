@@ -3,7 +3,9 @@
 struct MathLayout {
     let baseSize: Int64
     let metrics: TeXFontMetrics
-    let parameters: MathParameters
+    var parameters: MathParameters
+    var notices: MathAccentNotices? = nil
+    var rendering = MathRendering()
 
     // fontmath.ltx declares text, script and scriptscript sizes independently.
     static let stockSizes: [Int64: (Int64, Int64)] = [
@@ -55,16 +57,9 @@ struct MathLayout {
         var breaksPair = false
         while let item = pending.popLast() {
             if case .choice(let alternatives) = item {
-                let index: Int
-                switch style {
-                case .display: index = 0
-                case .text: index = 1
-                case .script: index = 2
-                case .scriptscript: index = 3
-                }
                 atoms.append((.style(style), .ordinary, style, cramped, true))
                 breaksPair = true
-                pending.append(contentsOf: alternatives[index].reversed())
+                pending.append(contentsOf: style.selectedBranch(alternatives).reversed())
                 continue
             }
             if case .style(let change) = item {
@@ -138,7 +133,10 @@ struct MathLayout {
             if case .penalty(let value) = atom.item { appendPenalty(value); continue }
             if case .whatsit(let operation) = atom.item {
                 if case .color = operation {
-                    guard paintCount < 32768 else { throw BarenError("Formula exceeds 32768 paint operations") }
+                    guard paintCount < 32768 else {
+                        try rendering.unavailable(BarenError("Formula exceeds 32768 paint operations"))
+                        continue
+                    }
                     paintCount += 1
                 }
                 operation.append(to: &result)
@@ -188,15 +186,19 @@ struct MathLayout {
                   let (family, left) = atom.item.mathCharacter(includingScripts: false),
                   let (nextFamily, right) = atoms[index + 1].item.mathCharacter(includingScripts: true),
                   family == nextFamily {
-                let face = try font(family: family, style: atom.style)
+                guard let face = try characterFont(family: family, style: atom.style) else { break }
                 suppressItalic = face.metrics.interwordGlue(at: face.size)?.space != 0
                 switch face.metrics.pairAction(after: left, before: right) {
                 case .kern(let word):
                     trailingKern = TeXFontMetrics.scaleFixWord(word, sizeSP: face.size)!
                 case .ligature(let operation, let replacement):
-                    guard operation == 0 else { throw BarenError("Unsupported math ligature operation " + String(operation)) }
-                    let symbol = MathItem.symbol(MathSymbol(code: family * 256 + Int(replacement),
-                        text: face.textForAlphabetSlot(replacement)))
+                    guard operation == 0 else {
+                        let error = BarenError("Unsupported math ligature operation " + String(operation))
+                        try rendering.unavailable(error)
+                        break
+                    }
+                    let symbol = MathItem.symbol(MathSymbol(code: (family & 15) * 256 + Int(replacement),
+                        text: face.textForAlphabetSlot(replacement), family: family))
                     let next = atoms[index + 1].item
                     if case .scripts(_, let upper, let lower) = next {
                         atom.item = .scripts(symbol, upper: upper, lower: lower)
@@ -211,7 +213,8 @@ struct MathLayout {
             var child = try box(atom.item, style: atom.style, cramped: atom.cramped)
             if suppressItalic, let glyph = child.runs.first { child.widthSP = glyph.advanceSP }
             guard paintCount + child.paintOrder.count <= 32768 else {
-                throw BarenError("Formula exceeds 32768 painted glyphs and rules")
+                try rendering.unavailable(BarenError("Formula exceeds 32768 painted glyphs and rules"))
+                continue
             }
             if let previous, let glue = spacing(from: previous, to: atom.kind, style: atom.style) {
                 appendSpace(glue)
@@ -219,7 +222,18 @@ struct MathLayout {
             paintCount += child.paintOrder.count
             // Use the final atom after ligature formation, not the original
             // spelling. Never recover a proof once an unknown node was seen.
-            breaks?.appendNucleus(atom.item, style: atom.style)
+            if let breaks, notices?.recovered == true,
+               let recovered = try recoveredAccentCharacter(atom.item, style: atom.style) {
+                // A choice contributes a style marker and its selected list.
+                // A second noad or a nested accent still makes this a box.
+                if items.count == 1, index == atoms.count - 1,
+                   atoms[..<index].allSatisfy({ if case .style = $0.item { return true }; return false }) {
+                    breaks.singleCharacter = atom.item.exposesAccentNucleus && recovered.singleGlyph
+                }
+                breaks.appendNucleus(recovered, style: atom.style)
+            } else {
+                breaks?.appendNucleus(atom.item, style: atom.style)
+            }
             let origin = result.widthSP
             result.place(child, x: origin, y: 0)
             result.widthSP = origin + child.widthSP + trailingKern
@@ -270,7 +284,9 @@ struct MathLayout {
             return face.controlSpace(at: baseSize)
         case .fixed(let amount): return TeXGlue(widthSP: amount)
         case .mu(let amount): return physicalMuGlue(TeXGlue(widthSP: amount), style: style)
-        case .leader: throw BarenError("A math leader requires the outer formula of a horizontal box")
+        case .leader(let leader):
+            try rendering.unavailable(BarenError("A math leader requires the outer formula of a horizontal box"))
+            return leader.glue
         case .glue(let value, let mu): return mu ? physicalMuGlue(value, style: style) : value
         case .named(let name):
             let glue: TeXGlue
@@ -281,7 +297,11 @@ struct MathLayout {
             }
             return physicalMuGlue(name.read(glue), style: style)
         case .quad(let count):
-            let face = parameters.usesComputerModern ? try font(family: 0, style: .text).metrics : metrics
+            let face: TeXFontMetrics
+            if parameters.usesComputerModern {
+                guard let operators = try characterFont(family: 0, style: .text) else { return TeXGlue(widthSP: 0) }
+                face = operators.metrics
+            } else { face = metrics }
             return TeXGlue(widthSP: count * (face.quad(at: baseSize) ?? baseSize))
         }
     }
@@ -299,7 +319,23 @@ struct MathLayout {
         case .style: throw BarenError("A math style cannot be used as an operand")
         case .choice: throw BarenError("A math choice used as a script or bar operand must be grouped")
         case .space(let space): return try MathBox(widthSP: physicalSpace(space, style: style).widthSP)
-        case .array(let format, let rows, let extras): return try array(format, rows: rows, extras: extras, style: style)
+        case .array(let format, let contents, let extras):
+            let cells: MathArrayCells
+            if let ready = contents.cells {
+                cells = ready
+            } else {
+                // Cell diagnostics were emitted at parse time, including
+                // in other branches. Recreate just the paint for this use.
+                var layout = self
+                layout.notices = MathAccentNotices()
+                cells = try layout.arrayCells(format, rows: contents.rows)
+            }
+            switch cells {
+            case .success(let boxes): return try array(format, cells: boxes, extras: extras, style: style)
+            case .failure(let error):
+                try rendering.unavailable(error)
+                return MathBox()
+            }
         case let .packed(value, centeredOnAxis):
             guard centeredOnAxis else { return value }
             let extent = value.ascentSP + value.descentSP
@@ -322,13 +358,14 @@ struct MathLayout {
         case .operatorNucleus(let body, let placement):
             return try operatorNucleus(body, placement: placement, upper: nil, lower: nil, style: style, cramped: cramped)
         case .symbol(let symbol):
-            let face = try font(family: symbol.family, style: style)
+            guard let face = try characterFont(family: symbol.family, style: style) else { return MathBox() }
             return try face.glyph(symbol.slot, text: symbol.text.isEmpty ? face.textForAlphabetSlot(symbol.slot) : symbol.text)
         case .glyph(let c):
             if parameters.usesComputerModern { return try ordinaryCharacter(c, style: style) }
             guard let w = metrics.width(of: c, at: em), let h = metrics.height(of: c, at: em),
                   let d = metrics.depth(of: c, at: em), min(w, min(h,d)) >= 0 else {
-                throw BarenError("Glyph is unavailable in the math font")
+                try rendering.unavailable(BarenError("Glyph is unavailable in the math font"))
+                return MathBox()
             }
             return MathBox(widthSP: w, ascentSP: h, descentSP: d, runs: [
                 MathRun(text: String(decoding: [c], as: UTF8.self), xSP: 0, ySP: 0, sizeSP: em, advanceSP: w)
@@ -476,7 +513,7 @@ struct MathLayout {
     }
 
     func defaultRule(_ style: MathStyle) throws -> Int64 {
-        let extensionFont = try font(family: 3, style: style)
+        guard let extensionFont = try characterFont(family: 3, style: style) else { return 0 }
         guard let thickness = extensionFont.metrics.mathParameter(8, at: extensionFont.size) else {
             throw BarenError("The selected math extension font has no default rule thickness")
         }

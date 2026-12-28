@@ -190,6 +190,20 @@ final class MathFontIdentifierTests: XCTestCase {
         }
     }
 
+    func testArrayInAnUnselectedChoiceCanUseARegisterOnlyFace() throws {
+        let cell = #"\begin{array}{c}\mathscr{A}\end{array}"#
+        let project = try latexSymbolProject(#"$\mathchoice{\#(cell)}{x}{y}{z}$"#, package: "mathrsfs")
+        let inputs = try XCTUnwrap(project.distributionFiles)
+        XCTAssertTrue(inputs.contains("ursfs.fd"))
+        let replay = try Baren.compileProject(entry: project.entry, files: project.files,
+            byteFiles: project.byteFiles ?? [:], origins: project.origins, distributionFiles: inputs,
+            fontProfile: .computerModern)
+        XCTAssertEqual(replay.document.pages.flatMap(\.runs).map(\.text).joined(), "x")
+        XCTAssertThrowsError(try latexSymbolProject(#"$\mathchoice{x}{\#(cell)}{y}{z}$"#, package: "mathrsfs")) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable math font for family"), "\($0)")
+        }
+    }
+
     func testRegisterMetricsDoNotAuthorizeGlyphsOrAlteredRSFSAndTXMIPrograms() {
         for body in [#"$\mathscr{A}$"#, #"$\altv$"#] {
             XCTAssertThrowsError(try latexSymbolProject(body, declarations: additionalSymbols, package: "mathrsfs")) {

@@ -75,11 +75,14 @@ struct DisplayMathRow {
 }
 
 extension EquationNumber {
-    func typeset(sizeSP: Int64, metrics: TeXFontMetrics, parameters: MathParameters) throws -> DisplayMathRow.Number {
+    func typeset(sizeSP: Int64, metrics: TeXFontMetrics, parameters: MathParameters,
+                 notices: MathAccentNotices? = nil) throws -> DisplayMathRow.Number {
         var local = parameters
         local.scannedGlues = scannedGlues
-        let tag = try DisplayMath.typeset(source, sizeSP: sizeSP, metrics: metrics,
-                                           presentation: .inline, parameters: local)
+        local.extendedFamilies = extendedFamilies
+        local.tracingLostChars = tracingLostChars
+        let tag = try DisplayMath.convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
+                                          parameters: local, collectInlineGlue: false, breaks: nil, notices: notices).box
         let layout = MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters)
         return try DisplayMathRow.Number(box: tag, left: left, symbolQuad: layout.equationNumberQuad())
     }

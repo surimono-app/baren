@@ -11,7 +11,7 @@ extension MathLayout {
         }
         for selector in [code.value >> 12, code.value & 4095] where selector != 0 {
             for fontStyle in sizes {
-                let face = try font(family: selector >> 8, style: fontStyle)
+                guard let face = try characterFont(family: selector >> 8, style: fontStyle, delimiter: true) else { continue }
                 var slot = UInt8(selector & 255)
                 var visited: Set<UInt8> = []
                 while face.metrics.width(of: slot, at: face.size) != nil {
@@ -43,7 +43,10 @@ extension MathLayout {
         }
         let step = stride * (middle == nil ? 1 : 2)
         let copies = step > 0 ? (max(0, target - fixed) + step - 1) / step : 0
-        guard copies * (middle == nil ? 1 : 2) <= 4096 else { throw BarenError("Extensible delimiter exceeds 4096 repeated pieces") }
+        guard copies * (middle == nil ? 1 : 2) <= 4096 else {
+            try rendering.unavailable(BarenError("Extensible delimiter exceeds 4096 repeated pieces"))
+            return MathBox()
+        }
         let repeats = Array(repeating: repeatSlot, count: Int(copies))
         var slots = top.map { [$0] } ?? []
         slots += repeats
