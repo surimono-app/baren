@@ -216,6 +216,186 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    private var returningStyle: String {
+        #"""
+        \documentclass{article}\makeatletter
+        \def\later{\write16{place:style/\the\count0}}
+        \def\ps@run{\def\@oddhead{H\hfil\thepage}\let\@evenhead\@oddhead
+          \def\@oddfoot{}\let\@evenfoot\@oddfoot}
+        \def\ps@special{\ps@run\aftergroup\later}
+        \makeatother
+        """#
+    }
+
+    func testEmptyRightColumnAfterAFloatConsumesTheReturnedWrite() throws {
+        let start = returningStyle + #"""
+        \makeatletter\newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}
+        \newenvironment{figure}{\@float{figure}}{\end@float}\makeatother
+        \begin{document}\twocolumn\pagestyle{run}\thispagestyle{special}
+        \noindent A\newpage\begin{figure}[p]\noindent X\write16{place:float/\the\count0}
+        \rule{10pt}{320pt}\par\end{figure}\noindent B
+        """#
+        for more in [false, true] {
+            let tail = more ? #"\clearpage\noindent C\write16{place:body/\the\count0}"# : ""
+            let source = start + tail + #"\end{document}"#
+            let doc = try compile(source)
+            XCTAssertEqual(doc.pages.count, more ? 3 : 2)
+            let expected = ["place:float/2", "place:style/2"] + (more ? ["place:body/3"] : [])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("place:") }, expected)
+
+            let files = [
+                "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
+                "probe.cls": initial
+            ]
+            let job = try EngineJob(project: ProjectInputs(files: files), fontProfile: .computerModern,
+                                    outputProduct: .events)
+            let events = try job.run("main.tex")
+            var replay = try ParagraphLayout.start(profile: .computerModern)
+            let pages = try replay.build(events).pages
+            XCTAssertEqual(pages.map { $0.runs.map(\.text) }, doc.pages.map { $0.runs.map(\.text) })
+            let sheets = replay.takeStandardOutputTransitions().filter { $0.ships }
+            XCTAssertEqual(sheets.map { $0.writes.map(\.id) }, more ? [[], [0, 1], [2]] : [[], [0, 1]])
+            XCTAssertEqual(sheets.map { $0.writes.map(\.page) }, more ? [[], [2, 2], [3]] : [[], [2, 2]])
+        }
+    }
+
+    func testStyleWriteSurvivesAnEmptyRightColumnAtOneColumn() throws {
+        let doc = try compile(returningStyle + #"""
+        \begin{document}\twocolumn\pagestyle{run}\thispagestyle{special}
+        \noindent A\onecolumn\write16{place:edge/\the\count0}\noindent B\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("place:") }, ["place:style/2", "place:edge/2"])
+    }
+
+    func testStyleWriteWaitsForBodyMaterialPastAFloatPage() throws {
+        let before = returningStyle + #"""
+        \makeatletter\newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}
+        \newenvironment{figure*}{\@dblfloat{figure}}{\end@dblfloat}\makeatother
+        \begin{document}\twocolumn\pagestyle{run}\thispagestyle{special}
+        \noindent A\begin{figure*}[p]\noindent X\write16{place:float/\the\count0}
+        \rule{10pt}{320pt}\par\end{figure*}\newpage\noindent B\newpage
+        """#
+        let last = try compile(before + #"\end{document}"#)
+        XCTAssertEqual(last.pages.count, 2)
+        XCTAssertEqual(last.messages.filter { $0.hasPrefix("place:") }, ["place:float/2"])
+        let more = try compile(before + #"\noindent C\write16{place:body/\the\count0}\end{document}"#)
+        XCTAssertEqual(more.pages.count, 3)
+        XCTAssertEqual(more.messages.filter { $0.hasPrefix("place:") },
+                       ["place:float/2", "place:style/3", "place:body/3"])
+    }
+
+    func testPairedPageStyleCanOverrideTheColumnMarksLocallyOrGlobally() throws {
+        func check(_ first: String, _ commands: String, header: String, delayed: String,
+                   after: String = "R/M/R/M", line: UInt = #line) throws {
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \let\F\firstmark\let\T\topmark
+            \def\ps@run{\def\@oddhead{\firstmark\hfil\thepage}\let\@evenhead\@oddhead
+                         \def\@oddfoot{}\let\@evenfoot\@oddfoot}
+            \def\ps@last{\ps@run\#(commands)}\makeatother
+            \begin{document}\twocolumn\pagestyle{run}\thispagestyle{last}
+            \mark{\#(first)}\mark{M}\noindent A\write16{C:\firstmark/\topmark/\F/\T}\newpage
+            \mark{R}\mark{S}\noindent B\newpage
+            \immediate\write16{C:\firstmark/\topmark/\F/\T}\noindent C\end{document}
+            """#
+            let doc = try compile(source)
+            XCTAssertEqual(fieldText(doc, "body"), ["AB", "C"], line: line)
+            XCTAssertEqual(fieldText(doc, "header").first, header, line: line)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("C:") },
+                           ["C:" + delayed, "C:" + after], line: line)
+        }
+        try check("L", #"\let\firstmark\botmark"#, header: "S1", delayed: "L//R/M")
+        try check("L", #"\let\firstmark\F"#, header: "R1", delayed: "L//R/M")
+        try check("", #"\def\firstmark{W}\def\topmark{Y}"#, header: "W1", delayed: "R/M/R/M")
+        try check("L", #"\gdef\firstmark{X}\gdef\topmark{U}"#, header: "X1",
+                  delayed: "X/U/R/M", after: "X/U/R/M")
+    }
+
+    func testPairedStyleRunsAfterParagraphResetAndDefersAftergroupPastTheWrites() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \let\F\firstmark
+        \def\report#1{\immediate\write16{P:#1/\thepage/\the\tolerance/\firstmark/\F}}
+        \def\later{\report{later}\gdef\firstmark{J}}
+        \def\ps@run{\def\@oddhead{\firstmark\hfil\thepage}\let\@evenhead\@oddhead
+                     \def\@oddfoot{}\let\@evenfoot\@oddfoot}
+        \def\ps@last{\ps@run\def\sloppy{\tolerance9999 \emergencystretch 3em\relax}
+                      \let\firstmark\botmark\def\@oddhead{\report{head}\firstmark\hfil\thepage}
+                      \aftergroup\relax\aftergroup\later}
+        \makeatother\begin{document}\twocolumn\tolerance237\pagestyle{run}\thispagestyle{last}
+        \mark{L}\mark{M}\noindent A\write16{P:write/\thepage/\the\tolerance/\firstmark/\F}\newpage
+        \mark{R}\mark{S}\noindent B\newpage\report{body}\noindent C\end{document}
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX, .pTeX, .upTeX] {
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+            XCTAssertEqual(fieldText(doc, "body"), ["AB", "C"])
+            XCTAssertEqual(fieldText(doc, "header"), ["S1", "J2"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("P:") },
+                           ["P:head/1/237/S/R", "P:write/1/237/L/R", "P:later/1/237/L/R", "P:body/2/237/J/R"])
+        }
+    }
+
+    func testPairedStyleParagraphBoxesUseTheResetIndentation() throws {
+        for box in [#"\vbox"#, #"\vtop"#] {
+            let source = #"""
+            \documentclass{probe}\makeatletter
+            \def\ps@run{\def\@oddhead{\hfil\thepage}\let\@evenhead\@oddhead
+              \def\@oddfoot{}\let\@evenfoot\@oddfoot}
+            \def\ps@special{\ps@run
+              \def\@oddhead{\#(box){\hsize=100pt H\par}\hfil}\let\@evenhead\@oddhead}
+            \makeatother\begin{document}\twocolumn\pagestyle{run}
+            \thispagestyle{special}\noindent A\newpage\noindent B\end{document}
+            """#
+            let doc = try compile(source)
+            XCTAssertEqual(fieldText(doc, "body"), ["AB"])
+            XCTAssertEqual(fieldText(doc, "header"), ["H"])
+            let head = try XCTUnwrap(doc.pages.first?.runs.first { $0.role == "header" })
+            XCTAssertEqual(head.xSP, 8_799_519, box)
+            XCTAssertEqual(head.ySP, 6_571_295, box)
+        }
+    }
+
+    func testOnePageStyleWritesReturnBeforeTheNextColumnBody() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \newcount\ctr \ctr=7
+        \def\readnow#1{\immediate\write16{order:#1/\the\count0/\the\ctr}}
+        \def\defer#1{\write16{order:#1/\the\count0/\the\ctr}}
+        \def\later{\defer{first}\readnow{after}\defer{second}}
+        \def\ps@run{\def\@oddhead{\readnow{head}H\hfil}\let\@evenhead\@oddhead
+          \def\@oddfoot{}\let\@evenfoot\@oddfoot}
+        \def\ps@special{\ps@run\aftergroup\later}
+        \makeatother\begin{document}\twocolumn\pagestyle{run}\thispagestyle{special}
+        \noindent A\defer{left}\newpage\noindent B\defer{right}
+        """#
+        let first = ["order:head/1/7", "order:left/1/7", "order:right/1/7", "order:after/1/7"]
+        // Ending with just the returned whatsits cannot create another sheet.
+        let last = try compile(source + #"\end{document}"#)
+        XCTAssertEqual(last.pages.count, 1)
+        XCTAssertEqual(last.messages.filter { $0.hasPrefix("order:") }, first)
+        let more = try compile(source + #"\newpage\defer{edge}\ctr=9\relax\noindent C\defer{body}\end{document}"#)
+        XCTAssertEqual(more.pages.count, 2)
+        XCTAssertEqual(more.messages.filter { $0.hasPrefix("order:") }, first + [
+            "order:head/2/9", "order:first/2/9", "order:second/2/9", "order:edge/2/9", "order:body/2/9"
+        ])
+    }
+
+    func testPairedOnePageStyleRunsInsideTheShipoutVBox() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \def\observe#1{\immediate\write16{scope:#1/\the\currentgrouptype/\the\currentgrouplevel}}
+        \def\later{\observe{after}}
+        \def\ps@run{\def\@oddhead{H\hfil}\let\@evenhead\@oddhead\def\@oddfoot{}\let\@evenfoot\@oddfoot}
+        \def\ps@special{\ps@run\observe{box}\begingroup\observe{nested}\endgroup\aftergroup\later}
+        \makeatother\begin{document}\twocolumn\pagestyle{run}\thispagestyle{special}
+        \mark{L}\noindent A\newpage\noindent B\newpage\noindent C\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("scope:") },
+                       ["scope:box/4/3", "scope:nested/14/4", "scope:after/8/1"])
+    }
+
     func testPairedHeadingWithNoFooterUsesTheLiveClassHookAndTitleOverride() throws {
         let source = #"""
         \documentclass{probe}\makeatletter\@twosidetrue

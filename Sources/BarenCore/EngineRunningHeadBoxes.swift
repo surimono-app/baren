@@ -88,6 +88,7 @@ extension EngineJob {
         child.io.shippingPage = page
         child.io.entry = io.entry
         child.activeOutputMarks = marks
+        child.bindColumnHeadMarks(marks)
         child.state.counts[0] = page
         // The output routine restores normal typesetting and sets protect to relax.
         child.state.definitions[.control("protect")] = .alias(.control("relax"))

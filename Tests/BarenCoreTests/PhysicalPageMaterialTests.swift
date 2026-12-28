@@ -102,4 +102,108 @@ final class PhysicalPageMaterialTests: XCTestCase {
         XCTAssertEqual(top.writes, [1, 2])
         XCTAssertTrue(top.marks.isEmpty)
     }
+
+    private func checkColumnMarkNames(_ left: String, _ right: String,
+                                      output: String, primitive: String,
+                                      file: StaticString = #filePath, line: UInt = #line) throws {
+        let source = #"""
+        \documentclass{baren}
+        \begin{document}\twocolumn
+        \let\savedtop\topmark \let\savedfirst\firstmark
+        \def\showmarks#1{\write16{COL:#1/\topmark/\firstmark/\botmark/\savedtop/\savedfirst/\topmarks0/\firstmarks0/\botmarks0/\firstmarks3}}
+        \#(left)\hbox{A}\showmarks{l}\newpage
+        \#(right)\hbox{B}\showmarks{r}\newpage
+        \immediate\showmarks{a}\hbox{C}\end{document}
+        """#
+        let files = ["main.tex": source]
+        let live = try Baren.compile(entry: "main.tex", files: files)
+        XCTAssertEqual(live.pages.map { $0.runs.map(\.text).joined() }, ["AB", "C"], file: file, line: line)
+        XCTAssertEqual(live.messages.filter { $0.hasPrefix("COL:") },
+                       ["COL:l/" + output, "COL:r/" + output, "COL:a/" + primitive], file: file, line: line)
+    }
+
+    func testColumnHeadCommandsLeaveSavedAndNumberedPrimitivesAlone() throws {
+        try checkColumnMarkNames(#"\mark{L}\mark{M}\marks3{N}"#, #"\mark{R}\mark{S}\marks3{T}\marks3{U}"#,
+                                 output: "/L/S/M/R/M/R/S/T", primitive: "M/R/S/M/R/M/R/S/T")
+        try checkColumnMarkNames(#"\mark{L}"#, "",
+                                 output: "/L/L/L/L/L/L/L/", primitive: "L/L/L/L/L/L/L/L/")
+    }
+
+    func testEmptyLeftMarkDoesNotRebindTheHeadCommands() throws {
+        let value = "Z/R/S/Z/R/Z/R/S/T"
+        try checkColumnMarkNames(#"\mark{}\mark{Z}"#, #"\mark{R}\mark{S}\marks3{T}"#,
+                                 output: value, primitive: value)
+    }
+
+    func testColumnHeadMarkReplacementKeepsLiteralParameterTokens() throws {
+        let source = #"""
+        \documentclass{baren}
+        \begin{document}\twocolumn
+        \def\literal{a##b}\def\pair{####}
+        \hbox{X}\newpage\mark{##}\hbox{Y}\newpage
+        \mark{a#b}\hbox{A}\write16{F:\firstmark/\ifx\firstmark\literal Y\else N\fi/\meaning\firstmark}
+        \newpage\mark{R}\hbox{B}\write16{T:\topmark/\ifx\topmark\pair Y\else N\fi/\meaning\topmark}
+        \newpage\immediate\write16{N:\firstmark/\topmark}
+        \hbox{C}\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F:") || $0.hasPrefix("T:") || $0.hasPrefix("N:") },
+                       ["F:a##b/Y/macro:->a##b", "T:####/Y/macro:->####", "N:R/a##b"])
+    }
+
+    func testColumnHeadRebindsRestoredNamesAndRespectsShipoutHook() throws {
+        let source = #"""
+        \documentclass{baren}
+        \begin{document}\twocolumn
+        \let\F\firstmark\let\T\topmark
+        \def\firstmark{X}\let\firstmark\F \def\topmark{Y}\let\topmark\T
+        \def\report#1{\write16{M:#1/\firstmark/\topmark/\F/\T}}
+        \mark{L}\hbox{A}\report{a}\newpage \mark{R}\hbox{B}\newpage
+        \AddToHook{shipout/before}{\let\firstmark\F\def\topmark{Z}}
+        \mark{M}\hbox{C}\report{b}\newpage \mark{S}\hbox{D}\newpage
+        \immediate\report{c}\hbox{E}\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("M:") }, ["M:a/L//R/L", "M:b/S/Z/S/M", "M:c/S/M/S/M"])
+    }
+
+    func testClassHeadReadsColumnMacrosAndPrimitivesIndependently() throws {
+        let source = #"""
+        \documentclass{baren}
+        \makeatletter
+        \def\ps@journal{\ps@empty\def\@oddhead{\hbox{}\normalfont\leftmark\hfil\thepage}}
+        \def\leftmark{\firstmark\F\firstmarks0\relax}
+        \makeatother
+        \begin{document}\twocolumn\pagestyle{journal}\let\F\firstmark
+        \mark{L}\hbox{A}\newpage \mark{R}\hbox{B}
+        \end{document}
+        """#
+        let files = ["main.tex": source]
+        let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() }, ["LRR1"])
+        let events = try EngineJob(project: ProjectInputs(files: files), fontProfile: .computerModern).run("main.tex")
+        var replay = try ParagraphLayout.start(profile: .computerModern)
+        let pages = try replay.build(events).pages
+        XCTAssertEqual(pages.map { $0.runs.map(\.text) }, doc.pages.map { $0.runs.map(\.text) })
+    }
+
+    func testColumnTopMarkExpandsOnceWhenTheLeftColumnCloses() throws {
+        let source = #"""
+        \documentclass{baren}
+        \begin{document}\twocolumn
+        \let\F\firstmark \let\T\topmark
+        \def\report{\write16{C:\firstmark/\topmark/\F/\T}}
+        \def\word{before}\def\topmark{\word}
+        \mark{L}\hbox{A}\report\newpage
+        \def\word{later}\def\topmark{right}
+        \mark{R}\hbox{B}\newpage
+        \immediate\report
+        \let\topmark\F \mark{X}\mark{Y}\hbox{C}\newpage
+        \let\topmark\T \mark{Z}\hbox{D}\report\newpage
+        \immediate\report\hbox{E}\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("C:") },
+                       ["C:L/later/R/L", "C:R/right/R/L", "C:X/X/Z/Y", "C:Z/Y/Z/Y"])
+    }
 }

@@ -117,6 +117,7 @@ extension EngineJob {
         standardOutputPageContext = context
         isApplyingPageCounterActions = true
         if ownsOutputGroup { beginGroup(.output, semi: false) }
+        if !transition.boundColumnHeadMarks { bindColumnHeadMarks(step.marks) }
         defer {
             discardOutputAction(scope)
             standardOutputPageContext = nil
@@ -249,6 +250,19 @@ extension EngineJob {
         }
         try checkStandardShipoutContinuation()
         try resetStandardTypesetProtection()
+        if !context.transition.pageStyleAfterGroup.isEmpty {
+            let depth = saved.count
+            let start = events.count
+            try scanArgument(context.transition.pageStyleAfterGroup) {
+                try scanStandardOutputActions(returnStyleWrites: true) { try execute($0) }
+            }
+            // The surrounding wrapper must not see these nodes a second time.
+            events.removeSubrange(start...)
+            guard saved.count == depth, afterAssignmentToken == nil, assignmentPrefixes.isEmpty else {
+                throw fail("Unbalanced or incomplete one-page style aftergroup action")
+            }
+            try checkStandardShipoutContinuation()
+        }
         try executeStandardOutputActions([controlToken("global"), controlToken("let"),
                                           controlToken("if@newlist"), controlToken("@@if@newlist")])
         try setDimension("@colht", state.dimensions["textheight", default: 550 * 65536], global: true)
@@ -543,7 +557,8 @@ extension EngineJob {
     }
 
     func scanStandardOutputActions(allowParagraphReset: Bool = false, localFontReset: Bool = false,
-                                   unchangedTopSkip: TeXGlue? = nil, action: (TeXToken) throws -> Void) throws {
+                                   unchangedTopSkip: TeXGlue? = nil, returnStyleWrites: Bool = false,
+                                   action: (TeXToken) throws -> Void) throws {
         var checkedEvents = events.count
         while let token = try nextExpanded(ordinaryExecution: true) {
             if token.symbol.category == 10 { continue }
@@ -559,6 +574,13 @@ extension EngineJob {
                 if consumeNonpaintingBoxPack(event) { continue }
                 if case .textBoundary = event { continue }
                 if case let .verticalGlue("topskip", value) = event, value == unchangedTopSkip { continue }
+                // Only ordinary write nodes emitted after the page box has
+                // shipped can return to the contribution list through this path.
+                if returnStyleWrites, case let .deferredIO(id, false) = event,
+                   let saved = io.pending[id], case .write = saved.operation, let shipoutBoxes {
+                    shipoutBoxes.pageStyleWrites.append((id, saved.point))
+                    continue
+                }
                 if allowParagraphReset {
                     switch event {
                     case .dimension, .verticalGlue, .paragraphParameters: continue

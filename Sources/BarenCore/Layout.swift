@@ -47,6 +47,7 @@ struct RunningBoxContents: Sendable {
 final class ShipoutBoxTransfer {
     fileprivate let original: RunningBoxContents
     var additions: [RunningBoxContents] = []
+    var pageStyleWrites: [(id: Int, source: SourcePoint)] = []
 
     // The layer builder is detached from the physical page list. Lend the
     // existing slice only for the lifetime of this synchronous callback.
@@ -183,6 +184,9 @@ struct ParagraphLayout {
     private var twoSided = false
     private var topSpacing: Int64?
     private var pendingMarks: [LayoutMark] = []
+    // A whatsit returned by an output routine belongs to the next
+    // contribution list. It is not part of an intervening float box.
+    private var returnedStyleWrites: [(id: Int, source: SourcePoint)] = []
     private var clearPageWritePending = false
     private var hasReturnedClearBox = false
     private var standardOutputTransitions: [StandardOutputTransition] = []
@@ -603,6 +607,7 @@ struct ParagraphLayout {
     }
     var hasLivePageOverride: Bool { hasLiveStyleCommand || hasChangedPlainFields }
     private var customOutputAt: SourcePoint?
+    var columnTopMark: ((TeXMarkSnapshot) throws -> [TeXToken]?)?
     var lineNumberOutput: (() -> SourcePoint?)?
     var numberedColumn: ((Bool, SourcePoint) throws -> Int?)?
     private var rawHoldingInserts: Int64 = 0
@@ -3714,7 +3719,9 @@ struct ParagraphLayout {
         nativeColumnLines = placement.nativeLines(on: next)
         let nativePrefixDelta: Int
         if recordsNativeColumnNodes {
-            nativePrefixDelta = customPrefix.count + placement.appendNativeNodes(
+            // The new column can start with both output material and
+            // writes from a page style. Count the actual prefix once.
+            nativePrefixDelta = pagePrefix.nativeNodes + placement.appendNativeNodes(
                 to: &nativeColumnNodes, on: next, topSkip: columnTopSkip)
         } else {
             nativePrefixDelta = 0
@@ -3873,7 +3880,7 @@ struct ParagraphLayout {
     }
 
     @discardableResult
-    private mutating func finishStandardOutput(closeEntry: Bool = true,
+    private mutating func finishStandardOutput(closeEntry: Bool = true, sheet: Int? = nil,
                                                carriedInsertionRegister: Int? = nil) throws -> FootnoteRegisters? {
         if let applyPhysicalOutput {
             let boxes = ShipoutBoxTransfer(original: RunningBoxContents(packed: storedBoxes, raw: rawStoredBoxes),
@@ -3883,6 +3890,12 @@ struct ParagraphLayout {
                 try setDimension("topskip", skip.widthSP)
             }
             for addition in boxes.additions { try installRunningBoxes(addition) }
+            if !boxes.pageStyleWrites.isEmpty {
+                guard let sheet, sheet < shippedPages, outputHistory[headAt: sheet] != nil else {
+                    throw BarenError("Missing frame for one-page style writes")
+                }
+                outputHistory[headAt: sheet]?.pageStyleWrites = boxes.pageStyleWrites
+            }
         } else if standardOutputTransitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) {
             throw BarenError("A one-page top skip reset requires the live physical output builder")
         }
@@ -4115,8 +4128,14 @@ struct ParagraphLayout {
                                    observed: material.balancedDimensions ?? observed,
                                    fullWidthFloatPage: fullWidthFloatPage)
         }
-        let registers = try finishStandardOutput(closeEntry: ownsEntry,
+        let registers = try finishStandardOutput(closeEntry: ownsEntry, sheet: index,
                                                   carriedInsertionRegister: carriedInsertionRegister)
+        // A held first column shares an index with its eventual sheet.
+        // Replay already has that frame, but the writes only exist after
+        // the second column ships. A write alone cannot force a new page.
+        if index < shippedPages, let frame = outputHistory[headAt: index], !frame.pageStyleWrites.isEmpty {
+            returnedStyleWrites += frame.pageStyleWrites
+        }
         outputCompleted = true
         return registers
     }
@@ -4155,6 +4174,9 @@ struct ParagraphLayout {
         let source = breakPoint == nil ? nil : pendingFlushSource
         pendingFlushSource = nil
         guard var first = firstColumn else {
+            if output.headMarks != nil, let top = try columnTopMark?(output.outputMarks) {
+                output.outputMarks.top[0] = top
+            }
             if splitStripHeight == nil { headMarks = output.headMarks }
             firstColumn = HeldPageColumn(page: pages.removeLast(), material: output,
                                          hasFloatingMaterial: containsFloats, flushSource: source)
@@ -4216,7 +4238,10 @@ struct ParagraphLayout {
         var transition = StandardOutputTransition(penalty: nil, ships: true, writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
             pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0, physicalPageIndex: physicalShipoutCount)
-        runningStyle.apply(to: &transition, packed: outputHistory[headAt: index], twoColumns: columnWidth != nil)
+        let packed = outputHistory[headAt: index]
+        transition.boundColumnHeadMarks = packed?.boundColumnHeadMarks == true
+        transition.pageStyleAfterGroup = packed?.pageStyleAfterGroup ?? []
+        runningStyle.apply(to: &transition, packed: packed, twoColumns: columnWidth != nil)
         standardOutputTransitions.append(transition)
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
@@ -4253,10 +4278,25 @@ struct ParagraphLayout {
         return pageNumber.isMultiple(of: 2) ? margins.even : margins.odd
     }
 
-    private mutating func ensurePage(preparingFloats: Bool = true) throws {
+    private mutating func takeReturnedStyleWrites() -> [(id: Int, source: SourcePoint)] {
+        defer { returnedStyleWrites.removeAll() }
+        return returnedStyleWrites
+    }
+
+    private mutating func ensurePage(preparingFloats: Bool = true, floatOnly: Bool = false) throws {
         if preparingFloats { try prepareFloatColumn() }
         try validate()
         guard needPage || pages.isEmpty else { return }
+        // Wait until the new body column starts. Closing the previous
+        // column can clear its native nodes more than once, especially
+        // for a blank partner followed by a switch to one column.
+        if !floatOnly && !returnedStyleWrites.isEmpty {
+            let writes = takeReturnedStyleWrites()
+            pendingMarks.insert(contentsOf: writes.map { .write($0.id) }, at: 0)
+            if recordsNativeColumnNodes {
+                nativeColumnNodes.insert(contentsOf: writes.map { .mark(.write($0.id), $0.source) }, at: 0)
+            }
+        }
         // Both columns, including any leading whatsits, must use a single
         // provisional origin until the physical sheet is ready to ship.
         if firstColumn == nil { left = physicalColumnLeft }
@@ -7313,7 +7353,10 @@ extension ParagraphLayout {
         pages.append(BarenPage(widthSP: paperWidth, heightSP: paperHeight))
         hasBody = false
         // A blank partner is still a text column. Its empty box consumes
-        // leading declarations, unlike a column built only from floats.
+        // returned writes and declarations, unlike a column of floats.
+        for write in takeReturnedStyleWrites() {
+            placeMark(.write(write.id), at: left, y: top - firstBaselineOffset)
+        }
         for mark in takePendingPageDeclarations() {
             placeMark(mark, at: left, y: top - firstBaselineOffset)
         }
@@ -7341,7 +7384,7 @@ extension ParagraphLayout {
         defer {
             if !bodyDeclarations.isEmpty { pendingMarks.insert(contentsOf: bodyDeclarations, at: 0) }
         }
-        try ensurePage(preparingFloats: false)
+        try ensurePage(preparingFloats: false, floatOnly: true)
         let page = pages.count - 1
         try plan.place(in: &pages[page], x: left, top: top - firstBaselineOffset,
                        writes: &pendingIO[page, default: []])

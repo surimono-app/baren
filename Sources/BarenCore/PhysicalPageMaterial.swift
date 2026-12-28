@@ -50,6 +50,9 @@ struct PageHeadMarks {
     let first: [TeXToken]
 
     func restore(in snapshot: inout TeXMarkSnapshot) {
+        if snapshot.primitiveZero == nil {
+            snapshot.primitiveZero = (snapshot.top[0] ?? [], snapshot.first[0] ?? [])
+        }
         snapshot.top[0] = top
         snapshot.first[0] = first
     }
