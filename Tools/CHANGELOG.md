@@ -43,6 +43,24 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+In two-column output, LaTeX temporarily redefines `\topmark` and
+`\firstmark` for the sheet when the left column has a nonempty first
+mark. Saved aliases of the primitives, `\topmarks0` and `\firstmarks0`
+now retain the TeX values from the right column. Running heads and
+deferred writes can read both values. The temporary definitions
+preserve literal parameter tokens and can be changed by shipout
+hooks. In two-column mode, a one-page style may override the names
+for the running head without changing deferred writes unless it
+assigns globally. Its `\aftergroup` tokens run after shipout and
+before the page number advances. The fields inherit the paragraph
+reset even inside a vertical box. A delayed `\write` from these tokens
+waits for the next body column, even if a float page intervenes
+or the document switches back to one column. An empty right column
+that completes a sheet counts as a body column. The write alone
+does not start a page. The style observes a vertical box group inside
+the paragraph reset. No body line or page breaks changed in the
+comparison documents.
+
 When you open two projects in quick succession, the Web editor now
 keeps your latest choice even if the first file finishes loading first.
 An earlier read error no longer replaces the status of a newer project

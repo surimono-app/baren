@@ -156,6 +156,8 @@ struct StandardOutputTransition {
     var resetsBottomFloatDepth = false
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
     var pageDimensions: StandardOutputDimensions? = nil
+    var boundColumnHeadMarks = false
+    var pageStyleAfterGroup: [TeXToken] = []
     var isFirstPhysicalPage = false
     var physicalPageIndex: Int? = nil
     // The actual rendered style, after thispagestyle and folio overrides.

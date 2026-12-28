@@ -64,7 +64,12 @@ package struct TeXMarkSnapshot: Sendable {
     var first: [Int: [TeXToken]] = [:]
     var bottom: [Int: [TeXToken]] = [:]
 
+    // Preserve the primitives behind the names temporarily rebound by
+    // LaTeX's \@setmarks. Both numbered marks and saved aliases use them.
+    var primitiveZero: (top: [TeXToken], first: [TeXToken])?
+
     mutating func advance<S: Sequence>(_ marks: S) where S.Element == TeXPageMark {
+        primitiveZero = nil
         top = bottom
         first = top
         var seen = Set<Int>()
@@ -89,6 +94,38 @@ extension EngineJob {
         return TeXPageMark(number: number, tokens: tokens)
     }
 
+    // The first output stores one expansion of \topmark before the
+    // second column can change its definition. Keep the ordinary
+    // primitive value in the snapshot unless the name was rebound.
+    func expandedColumnTopMark(_ marks: TeXMarkSnapshot) throws -> [TeXToken]? {
+        switch getMeaning(controlToken("topmark")) {
+        case .alias(.control("firstmark"))?: return marks.first[0] ?? []
+        case .alias(.control("botmark"))?: return marks.bottom[0] ?? []
+        case .macro(let macro)? where macro.prefix.isEmpty && macro.delimiters.isEmpty
+                && macro.optionalFirst == nil && macro.documentArguments == nil:
+            return try replacingParameters(in: macro.body.tokens(in: self), arguments: [])
+        default: return nil
+        }
+    }
+
+    // \@outputdblcol gives the two names local macro definitions before
+    // \@outputpage. A later hook can change them again in the same group.
+    func bindColumnHeadMarks(_ marks: TeXMarkSnapshot) {
+        guard marks.primitiveZero != nil else { return }
+        func bind(_ name: String, _ tokens: [TeXToken]) {
+            // The token list supplied by \the is a literal replacement.
+            var body: [TeXToken] = []
+            for token in tokens {
+                if token.symbol.category == 6 { body.append(token) }
+                body.append(token)
+            }
+            let macro = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)
+            assign(.control(name), .macro(macro), global: false, applyingGlobalDefinitions: false)
+        }
+        bind("topmark", marks.top[0] ?? [])
+        bind("firstmark", marks.first[0] ?? [])
+    }
+
     func readMarkValue(_ name: String, deferBranchAt depth: Int?) throws -> [TeXToken] {
         let number = try name.hasSuffix("marks") ? countIndex(deferBranchAt: depth) : 0
         if name.hasPrefix("split") {
@@ -102,6 +139,10 @@ extension EngineJob {
             marks = pageProbe?.currentTeXMarks ?? TeXMarkSnapshot()
         } else {
             return []
+        }
+        if number == 0, let saved = marks.primitiveZero {
+            if name.hasPrefix("top") { return saved.top }
+            if name.hasPrefix("first") { return saved.first }
         }
         if name.hasPrefix("top") { return marks.top[number] ?? [] }
         if name.hasPrefix("first") { return marks.first[number] ?? [] }

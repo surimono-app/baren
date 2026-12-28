@@ -263,6 +263,24 @@ final class IndexedPageOutputTests: XCTestCase {
         }
     }
 
+    func testPairedOverrideRestoresTheIndexedFieldsOnTheNextPage() throws {
+        let doc = try runningDocument { source in
+            let prefix = source.components(separatedBy: #"\pagestyle{headings}"#)[0]
+            return prefix + #"""
+            \def\ps@special{\ps@empty
+              \def\@oddhead{\vbox{\hsize=100pt H\par}\hfil}\let\@evenhead\@oddhead}
+            \pagestyle{headings}
+            \begin{document}\twocolumn\thispagestyle{special}
+            \mark{{Lo}{Ro}}\noindent A\newpage
+            \mark{{Le}{Re}}\noindent B\newpage\noindent C\end{document}
+            """#
+        }
+        let heads = doc.pages.map { $0.runs.filter { $0.role == "header" } }
+        XCTAssertEqual(heads.map { $0.map(\.text).joined() }, ["H", "2Le"])
+        XCTAssertEqual(heads.map { $0.first?.xSP }, [8_799_519, 8_799_519])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FIELD=") }, ["FIELD=2/runhead/ga/Inside/9999"])
+    }
+
     func testRunningFieldsUseTheLocalResetAndThePhysicalPageMarks() throws {
         let doc = try runningDocument()
         let headers = doc.pages.map { $0.runs.filter { $0.role == "header" } }

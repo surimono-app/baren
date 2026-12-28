@@ -22,6 +22,9 @@ struct RunningFontUpdates: Sendable {
 // Keep the two fields separate: the physical body and its deferred operations
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
+    var boundColumnHeadMarks = false
+    var pageStyleAfterGroup: [TeXToken] = []
+    var pageStyleWrites: [(id: Int, source: SourcePoint)] = []
     var fontPickup: [TeXSymbol]? = nil
     var fieldReset: RunningFieldReset? = nil
     var paragraphTarget: RunningParagraphProgram? = nil
@@ -328,14 +331,25 @@ extension EngineJob {
             }
             assign(.control("if@firstcolumn"), .alias(.control("iftrue")), global: true)
         }
-        if let command = livePageOverrides[id] {
-            // Wrapped output detaches the layout before resolving the style.
-            // Its setup can already expand the page counter (e.g. in a write).
-            let previousPage = io.shippingPage
-            io.shippingPage = page
-            defer { io.shippingPage = previousPage }
-            try installLivePageOverride(command, outputDepth: outputDepth)
+        // The column substitutions belong to the output group. The
+        // one-page style is local to the box containing the fields:
+        // only its global assignments reach the delayed writes.
+        let oldMarks = activeOutputMarks
+        activeOutputMarks = marks
+        defer { activeOutputMarks = oldMarks }
+        bindColumnHeadMarks(marks)
+        let groupStyle = inTwoColumns && livePageOverrides[id] != nil
+        func installPageStyle() throws {
+            if let command = livePageOverrides[id] {
+                // Wrapped output detaches the layout before resolving the style.
+                // Its setup can already expand the page counter (e.g. in a write).
+                let previousPage = io.shippingPage
+                io.shippingPage = page
+                defer { io.shippingPage = previousPage }
+                try installLivePageOverride(command, outputDepth: outputDepth)
+            }
         }
+        if !groupStyle { try installPageStyle() }
         let paragraphTarget = try hookRegistry["selectfont"].flatMap {
             try runningParagraphProgram($0)
         }
@@ -376,7 +390,10 @@ extension EngineJob {
             // selected ID need not be the document's persistent heading ID.
             let regular = liveRegularFieldID == id && (state.pageStyle == .plain
                 || (state.pageStyle == .empty && nativeCustomStandardOutput?.activeFieldGroup != nil))
-            guard id == state.classHeadID || (!indexed && (regular || livePageOverrides[id] != nil)) else {
+            // A paired override has its own ID even when the persistent
+            // fields use indexed fonts. The physical reset verifies those
+            // original fields after the local style group has closed.
+            guard id == state.classHeadID || groupStyle || (!indexed && (regular || livePageOverrides[id] != nil)) else {
                 throw fail("Running style changed before page packaging")
             }
             fieldReset = RunningFieldReset(classHeadID: state.classHeadID, indexed: indexed,
@@ -389,6 +406,40 @@ extension EngineJob {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A changed paragraph or color helper in live running material is unsupported")
             }
+        }
+        func paragraphResetCommands() -> [String] {
+            var commands = ["let", "protect", "noexpand"]
+            if replayParagraph {
+                // Save the list flag locally. Only the physical shipout
+                // does the kernel's global bookkeeping.
+                commands += ["language", "document@default@language", "@resetactivechars", "let", "@@if@newlist",
+                             "if@newlist", "@newlistfalse"]
+            }
+            return commands + ["@arrayparboxrestore", "let", "\\", "@normalcr", "let", "protect", "relax"]
+        }
+        // The measuring layout must consume the paragraph reset as well
+        // as the fields. Otherwise its boxes inherit the body indentation
+        // even though the style reads a reset parindent register.
+        let eventStart = events.count
+        defer { events.removeSubrange(eventStart..<events.count) }
+        if groupStyle {
+            guard saved.count < 510 else { throw fail("Over-nested one-page style") }
+            // A local redefinition in the style must not change the
+            // paragraph reset that precedes the box in \@outputpage.
+            beginGroup(.semiSimple, semi: true)
+            let depth = saved.count
+            let wasApplying = isApplyingPageCounterActions
+            isApplyingPageCounterActions = true
+            defer { isApplyingPageCounterActions = wasApplying }
+            try scanArgument(paragraphResetCommands().map { controlToken($0) }) {
+                try drainStandardOutputActions(allowParagraphReset: true)
+            }
+            guard saved.count == depth, state.globalDefinitions == 0, afterAssignmentToken == nil,
+                  assignmentPrefixes.isEmpty else { throw fail("Unbalanced one-page style reset") }
+            // The style runs inside the shipout vbox, one level
+            // deeper than the group around the paragraph reset.
+            beginGroup(.vbox, semi: false)
+            try installPageStyle()
         }
         guard getMeaning(controlToken("@thehead")) == nil, getMeaning(controlToken("@thefoot")) == nil else {
             throw fail("A changed physical running-field wrapper is unsupported")
@@ -434,9 +485,7 @@ extension EngineJob {
         let persistent = saved[scopeDepth - 1]
         let oldLayout = pageProbe
         let oldIndex = pageProbeIndex
-        let eventStart = events.count
         let oldPage = io.shippingPage
-        let oldMarks = activeOutputMarks
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldCustom = isRunningNativeCustomOutput
@@ -447,16 +496,13 @@ extension EngineJob {
         pageProbe = measurement
         pageProbeIndex = eventStart
         io.shippingPage = page
-        activeOutputMarks = marks
         runningPagePacking = packing
         isMeasuringNativeColumn = true
         isRunningNativeCustomOutput = false
         defer {
-            events.removeSubrange(eventStart..<events.count)
             pageProbe = oldLayout
             pageProbeIndex = oldIndex
             io.shippingPage = oldPage
-            activeOutputMarks = oldMarks
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
             runningPagePacking = nil
@@ -473,13 +519,8 @@ extension EngineJob {
                 throw fail("Unsupported update during running-page NFSS pickup")
             }
             beginGroup(.semiSimple, semi: true)
-            var commands = ["let", "protect", "noexpand"]
-            if replayParagraph {
-                commands += ["language", "document@default@language", "@resetactivechars", "let", "@@if@newlist",
-                             "if@newlist", "@newlistfalse"]
-            }
-            commands += ["@arrayparboxrestore", "let", "\\", "@normalcr", "let", "protect", "relax",
-                         "reset@font", "normalsize", "normalsfcodes", "let", "label", "@gobble",
+            var commands = groupStyle ? [] : paragraphResetCommands()
+            commands += ["reset@font", "normalsize", "normalsfcodes", "let", "label", "@gobble",
                          "let", "index", "@gobble", "let", "glossary", "@gobble"]
             try scanArgument(commands.map { controlToken($0) }) {
                 try scanStandardOutputActions(allowParagraphReset: true, localFontReset: true) { try execute($0) }
@@ -511,7 +552,7 @@ extension EngineJob {
             // a transient group at the same depth.
             var reset: [TeXToken] = colored ? [open] : []
             if pickup == nil {
-                if replayParagraph {
+                if replayParagraph && !groupStyle {
                     // Model the list flag locally in each field. The physical
                     // reset still owns its sole global save and restoration.
                     reset += controls(["let", "protect", "noexpand", "language", "document@default@language",
@@ -520,13 +561,13 @@ extension EngineJob {
                 }
                 // The font hook observes the paragraph box reset and can change
                 // resulting lengths. Both fields inherit that local result.
-                if paragraphTarget != nil {
+                if paragraphTarget != nil && !groupStyle {
                     reset += controls(["let", "protect", "noexpand", "@parboxrestore"])
                 }
                 reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
                     "let", "index", "@gobble", "let", "glossary", "@gobble",
                     "normalfont", "normalsize", "normalsfcodes"])
-                if !replayParagraph && paragraphTarget == nil { reset += controls(["@parboxrestore"]) }
+                if !replayParagraph && paragraphTarget == nil && !groupStyle { reset += controls(["@parboxrestore"]) }
             }
             reset += controls(["normalcolor", "lineskip"])
             reset += symbolList("0pt", source) + controls(["lineskiplimit"])
@@ -694,10 +735,22 @@ extension EngineJob {
             return PDFRunningFields(width: width, headHeight: head.height, headDepth: head.depth,
                 headOffset: max(0, head.height - header.height), footHeight: footer.height, footDepth: footer.depth)
         }
-        return RunningPageMaterial(fontPickup: pickup, fieldReset: fieldReset, paragraphTarget: paragraphTarget,
+        var material = RunningPageMaterial(boundColumnHeadMarks: marks.primitiveZero != nil,
+            fontPickup: pickup, fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
             pdfFields: try linkFields(),
             headerWrites: headerWrites, footerWrites: footerWrites, globalBoxes: globalBoxes,
             spacingUpdates: spacingUpdates, fontUpdates: packing.fontUpdates)
+        if groupStyle {
+            // TeX inserts the box's aftergroup tokens after the shipout,
+            // following \endgroup and \set@typeset@protect from the kernel.
+            material.pageStyleAfterGroup = afterGroupTokens.removeValue(forKey: saved.count) ?? []
+            try endGroup(semi: false)
+            guard afterGroupTokens[saved.count]?.isEmpty != false else {
+                throw fail("Aftergroup in the one-page paragraph reset is unsupported")
+            }
+            try endGroup(semi: true)
+        }
+        return material
     }
 }

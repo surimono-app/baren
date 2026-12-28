@@ -306,6 +306,7 @@ extension EngineJob {
                 guard let self else { throw BarenError("Column start outside its document") }
                 return try self.needsLiveColumnStart()
             }
+            pageProbe?.columnTopMark = { [weak self] marks in try self?.expandedColumnTopMark(marks) }
             pageProbe?.lineNumberOutput = { [weak self] in self?.state.lineNumberOutputAt }
             pageProbe?.numberedColumn = { [weak self] first, source in
                 guard let self else { throw BarenError("Numbered column outside its document") }
