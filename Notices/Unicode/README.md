@@ -1,4 +1,6 @@
-# Unicode string case data
+# Unicode data
+
+## String case data
 
 Baren's `UnicodeCaseTables.swift` is generated from Unicode 16.0.0 data used by the referenced expl3 distribution. The accompanying [Unicode License V3](Unicode-License.txt) must remain with this derived data. Runtime conversion does not use Swift's or the operating system's Unicode case tables.
 
@@ -21,3 +23,121 @@ python3 Tools/generate_unicode_case_tables.py \
 The generator combines UnicodeData's simple upper/lower mappings with unconditional multi-character SpecialCasing mappings. To match the referenced expl3 implementation, string casefold starts with simple lowercase mappings and replaces entries using CaseFolding C/F records. Conditional language or context mappings and T records are not applied. This is compatibility behavior for that expl3 version, not a claim of conformance to general Unicode casefold behavior; Cherokee defaults can differ from the usual Unicode result.
 
 The reference versions are LaTeX 2024-11-01 patch level 2 and expl3 2025-01-18. The fixtures compare all three conversion forms for 2,417 candidate Basic Multilingual Plane code points against bytes captured from the real LaTeX implementation. Language-dependent text casing, non-ASCII pTeX/upTeX conversion, and malformed UTF-8 are outside this scope. The referenced pdfTeX/expl3 combination stops on four-byte UTF-8 with an undefined command, so Baren explicitly diagnoses non-BMP input for this operation.
+
+## Canonical normalization
+
+The experimental XeTeX line reader uses Unicode 15.1.0 data under
+the [Unicode License V3](Unicode-License.txt). The case tables above
+remain on Unicode 16.0.0. The XeTeX reference from TeX Live r70630
+normalizes each line with TECkit 2.5.12. Its mappings match the
+15.1.0 data for the composition, decomposition and combining class
+tests. Using 16.0.0 would introduce 20 new canonical decompositions
+and 12 new nonzero combining classes.
+
+The generated Swift table contains 2,061 decompositions and 388
+ranges for 922 scalars with nonzero combining class. There are 941
+ordinary composition pairs. Hangul syllables are handled separately.
+The runtime uses the same code and tables on Native and Wasm.
+
+### XeTeX input rules
+
+The reader handles a physical line before tokenization. The reference
+treats a leading combining mark differently from standard Unicode
+normalization. It keeps the first decomposed scalar in place. In
+composition mode that mark can combine across an intervening mark
+of a lower class. The four extra pairs for this case are unreachable
+in standard NFC. For example, U+0315 followed by U+0300 keeps its
+order at the start of a line. After an ordinary letter the marks
+are reordered.
+
+During line normalization the reference also removes U+FFFF before
+ordering marks and trimming trailing spaces. The reader counts these
+removals separately. With normalization off, U+FFFF remains in the
+text. In either case it consumes input budget.
+
+### Encoding names
+
+This internal reader accepts the following ASCII names, ignoring case.
+
+* `auto` detects the encoding when the file opens. It cannot be selected
+  again on an open file.
+* `utf8`, `utf16le`, `utf16be`, `utf16` (host byte order) and `bytes`
+  select built-in decoding.
+* `utf-8`, `latin1` and `iso-8859-1` select the supported mappings.
+
+Other names raise `unsupportedEncoding` and leave the reader unchanged.
+The reference accepts additional names such as `ISO8859-1` and
+`windows-1252`. For an unknown name such as `baren-unlisted` it warns and
+reads raw bytes. Baren has no such fallback in this reader.
+
+### Decoding errors and cancellation
+
+The spelling of the encoding affects how the reader handles malformed
+input. A count of zero substitutions does not establish that the input
+was valid UTF-8.
+
+* Built-in `utf8` reads a stray continuation byte (80 through BF in hex)
+  as the character with that value, without substitution or warning.
+* Each substitution in built-in `utf8` counts as one warning. An incomplete
+  sequence leaves the first non-continuation byte available. A complete
+  four-byte sequence above U+10FFFF produces one U+FFFD. A lead byte from
+  F8 through FF by itself consumes just that byte and produces one U+FFFD.
+* Mapped `utf-8` replaces each maximal subpart of an ill-formed sequence
+  with U+FFFD without a built-in warning. UTF-16 also substitutes
+  without warning for a lone low surrogate or a high surrogate followed
+  by an ordinary unit. A literal U+FFFD is never counted as a
+  substitution.
+* The reader rejects complete overlong forms and encoded surrogate values
+  in built-in `utf8`, consecutive high surrogates in UTF-16, and incomplete
+  UTF-16 units. A final high surrogate requires another unit. The byte
+  offset of a truncated unit is its expected start, which can be the end
+  of the file. A failed read leaves the line available for a retry.
+
+These rejections define the limits of Baren's decoder. They do not
+predict an error in XeTeX. For example, the reference decodes the
+overlong sequence `C1 81` as U+0041 in built-in `utf8`, while Baren
+rejects it. Both decoders substitute U+FFFD for an incomplete lead
+byte at the end of a file. In mapped `utf-8` both replace `C1 81`
+with two U+FFFD characters.
+
+The checkpoint callback is for cancellation and deadlines. Sorting can
+make the number of calls depend on the standard library. The caller must
+not use that count to charge interpreter steps or access the reader
+during its own read.
+
+### Regeneration and conformance
+
+Place the first two files in the same directory. The generator checks
+their hashes before transforming the Unicode data into Swift tables.
+The third file is only needed for the standalone UAX #15 test.
+
+| Original data | SHA-256 |
+| --- | --- |
+| [UnicodeData.txt](https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt) | `2fc713e6a31a87c4850a37fe2caffa4218180fadb5de86b43a143ddb4581fb86` |
+| [CompositionExclusions.txt](https://www.unicode.org/Public/15.1.0/ucd/CompositionExclusions.txt) | `59d2d9e3dfdf0a999cf9dae11d594f053631222679a2f5710315ea07f7fe82af` |
+| [NormalizationTest.txt](https://www.unicode.org/Public/15.1.0/ucd/NormalizationTest.txt) | `871238e37e3be0696ec2bd0891119a041b052da1a84485eda05a5438724b223e` |
+
+Run the following from the repository root, substituting your UCD
+directory. Omit `--check` to regenerate the table.
+
+```sh
+ucd=/path/to/ucd
+python3 Tools/generate_xe_normalization.py "$ucd" --check
+swift test --filter XeTeXInputTests
+```
+
+The package tests pin the counts and SHA-256 of the generated UInt32
+tables. The standalone test exercises the standard Unicode rules using
+all five columns in each of 19,074 rows and the 1,095,035 remaining
+Unicode scalars. It compares UTF-8 bytes, including for canonically
+equivalent strings. The line reader tests above cover the XeTeX
+behavior separately.
+
+```sh
+work=$(mktemp -d)
+swiftc -parse-as-library -Osize -whole-module-optimization \
+  Sources/BarenCore/XeCanonicalTables.swift \
+  Sources/BarenCore/XeCanonical.swift Tools/test_xe_normalization.swift \
+  -o "$work/check"
+"$work/check" < "$ucd/NormalizationTest.txt"
+```

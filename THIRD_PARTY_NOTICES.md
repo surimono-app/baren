@@ -31,7 +31,7 @@ The files below preserve upstream copyright statements, license texts, source id
 | Harano Aji display subsets | SIL Open Font License 1.1, distributed under the BarenJPMincho and BarenJPGothic names. See [Japanese-class-fonts.md](Notices/Japanese-class-fonts.md). |
 | Japanese metric, mapping, and class data | Applicable ptex-fonts, uptex-fonts, jlreq, and jsclasses notices are retained with their resources and examples. See [Japanese font provenance](Notices/Japanese-class-fonts.md), [upLaTeX kinsoku data](Notices/upLaTeX-kinsoku.txt), and [jsclasses license](Examples/japanese-chapters/LICENSE-jsclasses.txt). |
 | English and Italian hyphenation patterns | The upstream terms and copyright headers are retained in [hyphen.tex](Sources/BarenParagraph/Resources/hyphen.tex), [hyph-it.tex](Sources/BarenParagraph/Resources/hyph-it.tex), and [TeX-hyphenation.txt](Notices/TeX-hyphenation.txt). |
-| Unicode case data | Unicode License V3. See [Unicode/README.md](Notices/Unicode/README.md). |
+| Unicode case and normalization data | Unicode License V3. See [Unicode/README.md](Notices/Unicode/README.md). |
 | Original BibTeX standard styles | The original copying and naming conditions are retained. See [BibTeX-styles.txt](Notices/BibTeX-styles.txt). |
 | Swift and WASI runtime components in compiled WebAssembly | The applicable upstream licenses and notices are in [Notices/Wasm](Notices/Wasm/Sources.md). These runtime components are not relicensed under Baren's MIT license. |
 
