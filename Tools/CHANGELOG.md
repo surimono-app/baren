@@ -136,6 +136,23 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+A line break at a space or `\hskip` after a box now keeps the final
+kern inside that box. For example, with 10 pt cmr10 and a 14 pt line,
+`\noindent\hfill\hbox{A\kern3pt} B\par` puts A three points farther
+left. The first line previously lost the kern along with the space.
+A negative kern moves A in the opposite direction. A kern after the
+box or exposed by `\unhbox` still disappears at the break.
+
+Paragraphs with such a box before a break can wrap and paginate
+differently because the line now includes the full width of the box.
+For example, with 10 pt cmr10, `\hsize=19pt\rightskip=0pt plus1fil`
+and `\noindent X \hbox{A\kern3pt} B\par`, X, A and B now occupy
+three lines instead of two. With a 550 pt text height, 12 pt baselines
+and no space between paragraphs, 16 repetitions now fill two pages
+instead of one. The same correction can keep text together when the
+kern is negative. Paragraphs using font expansion or margin protrusion
+can now use these boxes without the previous unsupported-material error.
+
 Documents that load an external LaTeX class on the standard, DVI or
 pdfTeX profile now inherit the format's display skips. Classes that
 set only some of these lengths retain the other defaults. Explicit

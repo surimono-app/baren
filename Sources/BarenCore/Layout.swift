@@ -5122,7 +5122,8 @@ struct ParagraphLayout {
             }
             if let last = word.fragments.last, last.flexGlue == nil {
                 let closing = detachClosingMathSurround()
-                let kern = last.explicitKern ? word.fragments.removeLast().width : nil
+                // A box is one node. Only discard a kern on the outer list.
+                let kern = last.explicitKern && !word.endsInPackedBox ? word.fragments.removeLast().width : nil
                 if let kern { word.width -= kern }
                 if !word.fragments.isEmpty {
                     try finishWord()
@@ -5352,8 +5353,9 @@ struct ParagraphLayout {
                            shrink: .init(amountSP: shrink.amountSP * 1000 / sf, order: shrink.order))
         }
         lastHorizontalGlue = glue
-        // A space after an explicit kern (including italic correction) has
-        // the same break and discard semantics as an explicit horizontal skip.
+        // Keep routing spaces after a kern through the glue path, even
+        // for a boxed kern. This preserves the choice of line breaker.
+        // appendHorizontalGlue decides whether the kern can be discarded.
         if horizontalBoxes.isEmpty, word.fragments.last?.explicitKern == true {
             try appendHorizontalGlue(glue, at: source)
             return

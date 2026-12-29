@@ -80,6 +80,83 @@ final class ParagraphUnskipTests: XCTestCase {
         ])
     }
 
+    func testLineBreakKeepsKernsInsidePackedBoxes() throws {
+        // LaTeX, cmr10 at 10 pt. The first line is flush right, the
+        // second starts at the left margin. A is 491521 sp wide.
+        for (body, offset) in [
+            (#"\hbox{A\kern3pt} B"#, 229_375),
+            (#"\hbox{A\kern3pt}\hskip2pt B"#, 229_375),
+            (#"\hbox{A\kern-2pt} B"#, 557_055),
+            (#"\hbox{A\kern1pt\kern2pt} B"#, 229_375),
+            (#"\hbox{\hbox{A\kern3pt}} B"#, 229_375),
+            (#"\setbox1=\hbox{A\kern3pt}\copy1\hskip2pt B"#, 229_375),
+            (#"\hbox{A\kern3pt} \unskip\hskip2pt B"#, 229_375),
+            (#"A\hbox{\kern3pt} B"#, 229_375),
+            (#"\setbox1=\hbox{\hbox{A\kern3pt}}\unhcopy1\hskip0pt B"#, 229_375),
+            (#"\hbox{A}\kern3pt\hskip2pt B"#, 425_983),
+            (#"A\kern3pt\hskip2pt B"#, 425_983),
+            (#"\setbox1=\hbox{A\kern3pt}\unhbox1\hskip2pt B"#, 425_983)
+        ] {
+            let doc = try paragraph(#"\hsize=14pt\baselineskip=12pt\hfill "# + body)
+            let page = try XCTUnwrap(doc.pages.first)
+            let a = try XCTUnwrap(page.runs.first { $0.text == "A" })
+            let b = try XCTUnwrap(page.runs.first { $0.text == "B" })
+            XCTAssertEqual(a.xSP - b.xSP, Int64(offset), body)
+            XCTAssertEqual(b.ySP - a.ySP, 12 * 65_536, body)
+        }
+    }
+
+    func testPackedKernCountsWhenChoosingTheLineBreak() throws {
+        let doc = try paragraph(#"\hsize=19pt\rightskip=0pt plus1fil\baselineskip=12pt X \hbox{A\kern3pt} B"#)
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(runs.map(\.text), ["X", "A", "B"])
+        let start = try XCTUnwrap(runs.first)
+        XCTAssertEqual(runs.map { $0.ySP - start.ySP }, [0, 786_432, 1_572_864])
+        XCTAssertEqual(runs.map { $0.xSP - start.xSP }, [0, 0, 0])
+    }
+
+    func testUndoingSkipKeepsTheKernInsideTheBox() throws {
+        let doc = try paragraph(#"\hbox{A\kern3pt}\hskip2pt\unskip\message{LAST(\number\lastkern)}\hskip2pt B"#)
+        XCTAssertTrue(doc.messages.contains("LAST(0)"))
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        let a = try XCTUnwrap(runs.first { $0.text == "A" })
+        let b = try XCTUnwrap(runs.first { $0.text == "B" })
+        XCTAssertEqual(b.ySP, a.ySP)
+        XCTAssertEqual(b.xSP - a.xSP, 819_201)
+    }
+
+    func testBoxedKernKeepsTheBuiltInClassLineBreakingMode() throws {
+        // No explicit line settings. The space still selects TeX line
+        // breaking for this paragraph, even for a zero-width kern.
+        for kern in ["0pt", "3pt"] {
+            let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\noindent \hbox{A\kern"# + kern
+                + "} " + String(repeating: "AA ", count: 22) + #"Z\par\end{document}"#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            let first = try XCTUnwrap(runs.first)
+            XCTAssertEqual(runs.prefix { $0.ySP == first.ySP }.map(\.text).joined(), String(repeating: "A", count: 33), kern)
+            XCTAssertEqual(runs.map(\.text).joined(), String(repeating: "A", count: 45) + "Z", kern)
+        }
+    }
+
+    func testPackedKernKeepsTheBoxIntactForFontExpansionAndProtrusion() throws {
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \hsize=14pt \parindent=0pt \baselineskip=12pt \rightskip=0pt plus1fil
+        \lpcode\font65=125 \rpcode\font65=75 \pdfprotrudechars=2
+        \pdffontexpand\font 20 20 1 autoexpand\relax\pdfadjustspacing=2
+        \noindent \hbox{A\kern3pt} B\par\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": cl],
+                                    fontProfile: .computerModern, engineProfile: .pdfTeX)
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        let a = try XCTUnwrap(runs.first { $0.text == "A" })
+        let b = try XCTUnwrap(runs.first { $0.text == "B" })
+        XCTAssertEqual(a.xSP - b.xSP, -81_920)
+        XCTAssertEqual(b.ySP - a.ySP, 786_432)
+    }
+
     // Widths and break positions from reference LaTeX, article, 10 pt.
     func testItalicCorrectionIsDiscardedAtAnInterwordBreak() throws {
         for end in [#"\textit{and }"#, #"\textit{and\hskip4pt}"#, #"\textit{and} "#,
