@@ -409,6 +409,9 @@ struct InlineMathSegment {
     let box: MathBox
     let leading: [TeXGlue]
     let hasNucleus: Bool
+    // A whatsit or pTeX displacement can stop a leading-glue scan
+    // without setting the final visible position before a display.
+    let hasDisplayEdge: Bool
     let singleCharacter: Bool
     var loneScript = false
     var marginEdges: InlineMathEdges?
@@ -422,9 +425,13 @@ struct InlineMathSegment {
 final class BoxedMathParts {
     private(set) var segments: [InlineMathSegment] = []
 
+    var hasDisplayEdge = false
+
     func append(_ box: MathBox, before leader: MathLeader? = nil) {
-        segments.append(InlineMathSegment(box: box, leading: [], hasNucleus: true, singleCharacter: false,
+        segments.append(InlineMathSegment(box: box, leading: [], hasNucleus: true,
+                                          hasDisplayEdge: hasDisplayEdge, singleCharacter: false,
                                           penalty: nil, followingLeader: leader))
+        hasDisplayEdge = false
     }
 }
 
@@ -432,6 +439,7 @@ final class InlineMathBreaks {
     private(set) var segments: [InlineMathSegment] = []
     private var leading: [TeXGlue] = []
     var hasNucleus = false
+    private var hasDisplayEdge = false
     var singleCharacter = false
     var marginEdges: InlineMathEdges? = InlineMathEdges()
     private var pendingSpace = false
@@ -494,6 +502,7 @@ final class InlineMathBreaks {
                                               fixedDelimiters: fixedDelimiters)
         if marginEdges?.append(item, first: !hasNucleus, context: context) == false { marginEdges = nil }
         hasNucleus = true
+        hasDisplayEdge = true
     }
 
     func collectLeading(_ glue: TeXGlue) -> Bool {
@@ -513,12 +522,14 @@ final class InlineMathBreaks {
             }
         }
         segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus,
+                                        hasDisplayEdge: hasDisplayEdge,
                                         singleCharacter: singleCharacter, marginEdges: marginEdges,
                                         penalty: penalty, discretionary: discretionary))
         pendingSpace = false
         marginEdges = InlineMathEdges()
         leading = []
         hasNucleus = false
+        hasDisplayEdge = false
     }
 }
 
@@ -556,7 +567,9 @@ package enum DisplayMath {
                                parameters: MathParameters, inParagraph: Bool, inHorizontalBox: Bool,
                                notices: MathAccentNotices? = nil) throws -> [InlineMathSegment] {
         let breaks = inParagraph ? InlineMathBreaks(parameters: parameters) : nil
-        let parts = inHorizontalBox && parameters.scannedGlues.contains(where: { $0.leader != nil }) ? BoxedMathParts() : nil
+        // A formula in an hbox can later return to the paragraph via
+        // \unhbox. Preserve its visible edge even without any leaders.
+        let parts = inHorizontalBox ? BoxedMathParts() : nil
         let last = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
                                parameters: parameters, collectInlineGlue: true, breaks: breaks, boxed: parts, notices: notices)
         if let parts, !parts.segments.isEmpty {
@@ -564,7 +577,8 @@ package enum DisplayMath {
             return parts.segments
         }
         guard let breaks else {
-            return [InlineMathSegment(box: last.box, leading: [], hasNucleus: true, singleCharacter: false,
+            return [InlineMathSegment(box: last.box, leading: [], hasNucleus: true,
+                                      hasDisplayEdge: parts?.hasDisplayEdge ?? true, singleCharacter: false,
                                       loneScript: last.loneScript, penalty: nil)]
         }
         breaks.finish(last.box, penalty: nil)

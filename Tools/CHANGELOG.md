@@ -145,6 +145,29 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+On lines where the last visible character has a nonzero right
+boundary kern, Baren now uses that character to choose the skips
+around a following display even when an unpacked `\hbox` ends in
+inline math containing only spaces, kerns, glue without leaders,
+penalties or other nonprinting material. An empty box, a zero-sized
+rule or a leader still sets a new edge. A box kept intact still
+contributes its full width.
+
+The fix also affects inline math written directly in the paragraph
+when it contains only nonprinting whatsits such as `\special{}` or
+`\write16{ABC}`, or just an empty `\discretionary{}{}{}` in pTeX
+and upTeX.
+
+For example, set seven unindented paragraphs of
+`\setbox2=\hbox{''$ $}\unhbox2$$x$$Z` in 10 pt ecrm1000, with a
+53 pt measure, 12 pt baseline skip and zero paragraph skip. The
+display now uses the short skips (0 pt above, 7 pt below) in place
+of 12 pt on each side. This moves the next line up by 17 pt and
+reduces the page count from four to three at text heights of 110
+or 140 pt, and from three to two at 180 pt. The same change applies
+with `\unhcopy2`, with `$\penalty0$` in the unpacked box, or when
+the paragraph starts directly with `''$\special{}$$$x$$Z`.
+
 For text fonts with a trailing boundary kern, Baren now excludes
 that kern when measuring the last visible character before a displayed
 formula. The kern still advances the pen and counts toward box width.
