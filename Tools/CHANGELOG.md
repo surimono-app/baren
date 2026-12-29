@@ -4,6 +4,15 @@
 
 ## Unreleased features
 
+An experimental, internal XeTeX reader now decodes physical input
+lines. It counts substitutions and records the first affected byte
+offset on each line. It supports the built-in UTF-8 and UTF-16
+forms, raw bytes and a limited set of mapped encodings. Optional
+line normalization follows the
+[reference input rules](../Notices/Unicode/README.md#canonical-normalization).
+Existing engines keep their current input paths. A selectable XeTeX
+profile and XeLaTeX document support are still in development.
+
 For 1.1, class-7 math characters and accents now use the current `\fam`
 when it is in range. The pTeX and upTeX profiles recognize families
 16 through 255 for this purpose. Extracted text keeps combining

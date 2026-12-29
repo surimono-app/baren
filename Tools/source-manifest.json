@@ -946,8 +946,8 @@
     },
     {
       "path": "Notices/Unicode/README.md",
-      "bytes": 2258,
-      "sha256": "0e92e0a67999b1b10474674b2e0086366b2593cba969a83b997831a721220489",
+      "bytes": 7905,
+      "sha256": "82a15b50e1bf7bfa7a2bc7a0d5073b62bcf4615922887a21df3ffad7ab9e4734",
       "mode": "100644"
     },
     {
@@ -6099,6 +6099,24 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/XeCanonical.swift",
+      "bytes": 6789,
+      "sha256": "2d6a88076379ff22f359ad17542694037d5bf7a1d7334be8814cb98c144b128e",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/XeCanonicalTables.swift",
+      "bytes": 55902,
+      "sha256": "cdca6f1d4d38b418dec99d89686a2dad89e298fce9eb86683100ec4151b1744c",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/XeTeXInput.swift",
+      "bytes": 11774,
+      "sha256": "5bf5e503c2e81f77e7a593be1d8d1e2eab45a5922c70e8ffb832db0696d14320",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenLua/Display.swift",
       "bytes": 3138,
       "sha256": "e7d2d1af1c88c010569cad2b7fe8f31567c2d9f58b0df3df96a4315f5dbd4430",
@@ -6226,8 +6244,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 6700,
-      "sha256": "08cc75ef65abb1160d23c619002468c9889840e5476e46ae0726b774e9f035dc",
+      "bytes": 6718,
+      "sha256": "1b52a8d689b940d9cdad7bc49fd4b0359ef0aeda8de20547e9d64a6024395500",
       "mode": "100644"
     },
     {
@@ -9342,6 +9360,12 @@
       "path": "Tests/BarenCoreTests/XDVOutputTests.swift",
       "bytes": 2983,
       "sha256": "482c18ab8988882715595c0c3993cf036684347eb92cc4de40bb1e1ef1cd2d04",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/XeTeXInputTests.swift",
+      "bytes": 23124,
+      "sha256": "4588b7f337f737d4823d8a4de2cb7c238ff3b86e2370cc554f701c9a7a2af131",
       "mode": "100644"
     },
     {
@@ -40090,8 +40114,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 74454,
-      "sha256": "2dea0bbad4f62ddc37d6005dca6e9510900611697cd04aea826632d44899a9ef",
+      "bytes": 74957,
+      "sha256": "242f4e3a1acdcf64bfcddf163d11e99439d7fa07a000d7342cca0da8a1a173d4",
       "mode": "100644"
     },
     {
@@ -40356,6 +40380,12 @@
       "path": "Tools/generate_unicode_case_tables.py",
       "bytes": 4349,
       "sha256": "288621a59ac6ce6ac44e4dde4596172d90ab6bb75d1d481d40f460f9c1bcea1b",
+      "mode": "100755"
+    },
+    {
+      "path": "Tools/generate_xe_normalization.py",
+      "bytes": 4703,
+      "sha256": "2225ce46cce8f8f28ebb6644eadb082514636a8932d3c8dfa2a72735fe5a060a",
       "mode": "100755"
     },
     {
@@ -40734,6 +40764,12 @@
       "path": "Tools/test_typewriter_display.mjs",
       "bytes": 1650,
       "sha256": "97ddde94634a28c4d3c9c820d6ec8c12521ea1fa984a4b7fcf8ffbef42f2d1fa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_xe_normalization.swift",
+      "bytes": 3406,
+      "sha256": "949176dd46960aada11894799866c1346d8e1091fcc4727a21c13ac840ae9021",
       "mode": "100644"
     },
     {
