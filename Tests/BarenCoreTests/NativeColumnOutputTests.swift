@@ -48,10 +48,10 @@ final class NativeColumnOutputTests: XCTestCase {
     private func compile(_ source: String) throws -> PageDocument {
         try compileProbe(source).document
     }
-    private func compileProbe(_ source: String) throws -> CompilationOutput {
+    private func compileProbe(_ source: String, engine: BarenEngineProfile = .standard) throws -> CompilationOutput {
         try Baren.compileProject(entry: "main.tex", files: [
             "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
-            "probe.cls": initial], fontProfile: .computerModern)
+            "probe.cls": initial], fontProfile: .computerModern, engineProfile: engine)
     }
     func testFullWidthHeadingKeepsItsBoxesOutOfTheOuterCustomOutputPage() throws {
         let routine = #"\output={\global\advance\trips1\shipout\box255}"#
@@ -198,7 +198,8 @@ final class NativeColumnOutputTests: XCTestCase {
     private func inTextColumn(_ body: String, action: String = "", before: String = "") throws -> PageDocument {
         try inTextProject(body, action: action, before: before).document
     }
-    private func inTextProject(_ body: String, action: String = "", before: String = "") throws -> CompilationOutput {
+    private func inTextProject(_ body: String, action: String = "", before: String = "",
+                               engine: BarenEngineProfile = .standard) throws -> CompilationOutput {
         let source = #"""
         \documentclass{article}\makeatletter
         \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
@@ -216,7 +217,7 @@ final class NativeColumnOutputTests: XCTestCase {
         \par\clearpage
         \end{document}
         """#
-        return try compileProbe(source)
+        return try compileProbe(source, engine: engine)
     }
 
     func testInTextRegistersAndPenaltiesAreVisibleBeforeAndAfterMakeColumn() throws {
@@ -1553,8 +1554,23 @@ final class NativeColumnOutputTests: XCTestCase {
             let copy = try inTextColumn(body, action: #"\setbox255=\vbox{\unvbox255}"#, before: displaySetup)
             XCTAssertEqual(copy.pages.first?.runs.first { $0.text == "x" }?.ySP, expected, body)
         }
-        XCTAssertThrowsError(try inTextColumn(#"\noindent A\[x\]Z."#)) { error in
-            XCTAssertTrue(String(describing: error).contains("Unspaced display"), String(describing: error))
+    }
+
+    func testClassDisplaySkipsReachTheNativeColumn() throws {
+        let body = #"\noindent A\[x\]Z."#
+        // pdfTeX DVI with the external probe class, which sets no display skips.
+        let doc = try inTextColumn(body)
+        XCTAssertEqual(doc.pages.count, 1)
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(runs.map(\.text).joined(), "AxZ.")
+        XCTAssertEqual(runs.map(\.xSP), [8_799_519, 19_917_201, 8_799_519, 9_200_017])
+        XCTAssertEqual(runs.map(\.ySP), [8_865_055, 9_651_487, 10_896_671, 10_896_671])
+
+        // Profiles without these defaults still reject an unspaced handoff.
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            XCTAssertThrowsError(try inTextProject(body, engine: engine)) { error in
+                XCTAssertTrue(String(describing: error).contains("Unspaced display"), String(describing: error))
+            }
         }
     }
 
