@@ -136,6 +136,58 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Documents that load an external LaTeX class on the standard, DVI or
+pdfTeX profile now inherit the format's display skips. Classes that
+set only some of these lengths retain the other defaults. Explicit
+values, including zero, take precedence. A custom column output
+routine can now receive a display from an external class that leaves
+these lengths unset. Previously this could stop the job with an
+`Unspaced display` diagnostic.
+
+The outer class determines these defaults. Plain input and a direct
+`\documentclass{baren}` keep their existing spacing. A wrapper class
+containing `\LoadClass{baren}` gets the external class defaults. With
+the bundled fonts, default page geometry and `\pagestyle{empty}`,
+three paragraphs of `\noindent A\[x\]Z.\par` in this wrapper now fit
+on one page instead of two. The short display skips replace the
+built-in spacing. With seven such paragraphs, both font profiles now
+use two pages instead of three. In that example the fourth display
+now reports `Overfull display math`. The bundled fonts previously
+gave this warning on the sixth display, and Computer Modern on
+the fourth and seventh.
+
+A separate two-column example uses the same paragraph text in a
+minimal external class with 10 pt type on a 12 pt baseline,
+`\parskip=0pt plus1pt`, a 345 pt text width and a 10 pt column gap.
+With the bundled fonts and `\twocolumn\flushbottom`, the short skips
+change how many paragraphs start on each page. At a text height of
+110 pt, seven paragraphs now start in groups of 5 and 2 (previously
+4 and 3), and twelve in groups of 5, 5 and 2 (previously 4 on each
+page). At 80 pt, five now split 4 and 1 (previously 3 and 2).
+
+The defaults take effect at class loading. An earlier assignment
+that reads an unset register, such as
+`\advance\abovedisplayskip by 1pt` before `\documentclass`, still
+starts from zero.
+
+If all four skips were unset, starting a display in vertical mode
+now adds a line for the implicit paragraph above the formula. In a
+minimal one-column class with a 345 pt line width, 10 pt type on a
+12 pt baseline and `\parskip=0pt plus1pt`, the baseline of x in
+`A\par\[x\]B` and `A\par$$x$$B` is now 24 pt below A. With the
+bundled fonts, B is 19 pt below x in both cases. The Computer Modern
+profile follows pdfTeX and leaves 24 pt for `\[` and 19 pt for `$$`.
+
+In a minimal class that selects 10 pt type on a 12 pt baseline and
+leaves all four skips unset, the paragraph `A A A A A A-` followed
+by `$$B$$` in a 62 pt box with no indent now has 12 pt of space
+above and below the display. The box is 24 pt taller. The extra
+space can move a display or a following line to the next page.
+When the short skips apply, they instead contribute 0 pt above and
+7 pt below, before stretching or shrinking. Display centering in
+these documents can also move by one scaled point because the
+format rounds a half scaled point up.
+
 When a formula uses a different OT1 or T1 font for operators, copied text now
 follows the actual accent glyph in that font. This applies both to a
 local `\textfont0=\font` and to declarations using `\SetSymbolFont`.

@@ -1,3 +1,5 @@
+import BarenParagraph
+
 // The traditional LaTeX2e class/package option protocol. A file owns its
 // requested options until its input frame ends. Handlers are live TeX macros.
 struct LaTeXOption {
@@ -406,6 +408,9 @@ extension EngineJob {
             // preloaded LaTeX UTF-8 macros and active input octets.
             if key != "baren.cls" { try installLaTeXUTF8Input() }
             setCurrentInputName("")
+            if !usesBuiltinDocumentClass, engineProfile.usesPDFTeXPrimitives {
+                installClassDisplaySkips()
+            }
             if engineProfile.isJapanese { try installJapaneseClassFormat() }
             if !usesBuiltinDocumentClass, engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern {
                 try installClassTextTables()
@@ -431,6 +436,25 @@ extension EngineJob {
         // class, its base, and their after hooks all run above it.
         if command == "documentclass" { try push([controlToken("@documentclasshook")]) }
         try enterFileContext(file, reload: false)
+    }
+
+    // The LaTeX format supplies four independent display skips. Initialize
+    // only unset parameters before reading the outer class and its options.
+    // Plain input and the built-in class keep their compact display spacing.
+    private func installClassDisplaySkips() {
+        let stretch = TeXGluePart(amountSP: 3 * 65_536)
+        let normal = TeXGlue(widthSP: 12 * 65_536, stretch: stretch,
+                             shrink: .init(amountSP: 9 * 65_536))
+        let defaults: [(GlueRegister, TeXGlue)] = [
+            (.parameter("abovedisplayskip"), normal),
+            (.parameter("belowdisplayskip"), normal),
+            (.parameter("abovedisplayshortskip"), .init(stretch: stretch)),
+            (.parameter("belowdisplayshortskip"), .init(widthSP: 7 * 65_536, stretch: stretch,
+                                                        shrink: .init(amountSP: 4 * 65_536))),
+        ]
+        for (register, value) in defaults where state.glues[register] == nil {
+            state.glues[register] = value
+        }
     }
 
     // latex.ltx stores *expanded* values in this order, not the current
