@@ -220,6 +220,8 @@ struct MathLayout {
                 appendSpace(glue)
             }
             paintCount += child.paintOrder.count
+            // Even a zero-sized box contributes a visible node.
+            boxed?.hasDisplayEdge = true
             // Use the final atom after ligature formation, not the original
             // spelling. Never recover a proof once an unknown node was seen.
             if let breaks, notices?.recovered == true,

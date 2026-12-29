@@ -92,6 +92,46 @@ final class DisplayParagraphTests: XCTestCase {
         }
     }
 
+    func testUnboxedInlineMathOnlyExtendsTheDisplayEdgeForVisibleNodes() throws {
+        let profiles: [BarenEngineProfile] = [.dvi, .pdfTeX, .pTeX, .upTeX]
+        // Short skips reduce the total height by 17pt. Even a zero-size
+        // box or rule can make TeX choose the normal skips here.
+        let write = #"\write16{ABC}"#
+        let nonprinting = [" ", #"\kern0pt"#, #"\kern20pt"#, #"\mkern0mu"#, #"\mskip6mu"#,
+                           #"\displaystyle"#, #"\special{}"#, write,
+                           #"\discretionary{}{}{}"#, #"\penalty0"#]
+        let visible = [#"\hbox{}"#, #"\mathord{}"#, "{}", #"\vrule width0pt height0pt depth0pt"#]
+        for body in nonprinting + visible {
+            let text = "''$" + body + "$"
+            let output = body == write ? ["ABC"] : []
+            let expected = visible.contains(body) ? 3_597_088 : 2_482_976
+            try checkBoundaryKern(text, widthSP: 53 * 65_536, height: expected,
+                                  profiles: profiles, shipoutMessages: output)
+            let box = #"\hbox{"# + text + "}"
+            try checkBoundaryKern(box, widthSP: 53 * 65_536, height: 3_597_088,
+                                  profiles: profiles, shipoutMessages: output)
+            try checkBoundaryKern(#"\setbox2="# + box + #"\unhbox2"#, widthSP: 53 * 65_536,
+                                  height: expected, profiles: profiles, shipoutMessages: output)
+        }
+    }
+
+    func testDisplaySkipsAfterCopiedOrNestedBoxesAndMathLeaders() throws {
+        let profiles: [BarenEngineProfile] = [.dvi, .pdfTeX, .pTeX, .upTeX]
+        let empty = #"\setbox2=\hbox{''$ $}"#
+        // Copying or reboxing the list preserves the quote's visible edge.
+        for before in [empty + #"\unhcopy2"#,
+                       empty + #"\setbox4=\hbox{\unhbox2}\unhbox4"#,
+                       #"\mathsurround=2pt "# + empty + #"\unhbox2"#] {
+            try checkBoundaryKern(before, widthSP: 53 * 65_536, height: 2_482_976, profiles: profiles)
+        }
+        // A leader advances the edge even when its tile paints nothing.
+        for before in [#"\setbox2=\hbox{''$\leaders\hbox to2pt{}\hskip4pt$}\unhbox2"#,
+                       #"\setbox2=\hbox{''$\hbox{}\penalty0$}\unhbox2"#,
+                       #"''\hbox{$ $}"#] {
+            try checkBoundaryKern(before, widthSP: 53 * 65_536, height: 3_597_088, profiles: profiles)
+        }
+    }
+
     func testClosingQuoteAfterHyphenationOrAReplacementList() throws {
         try checkBoundaryKern("efficient''", widthSP: 121 * 65_536, height: 2_482_976)
         try checkBoundaryKern(#"\discretionary{}{}{\hbox{''}}"#, widthSP: 53 * 65_536, height: 3_597_088)
@@ -107,6 +147,7 @@ final class DisplayParagraphTests: XCTestCase {
 
     private func checkBoundaryKern(_ before: String, widthSP: Int, height: Int,
                                    profiles: [BarenEngineProfile] = [.dvi, .pdfTeX],
+                                   shipoutMessages: [String] = [],
                                    file: StaticString = #filePath, line: UInt = #line) throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}
@@ -126,7 +167,8 @@ final class DisplayParagraphTests: XCTestCase {
         for profile in profiles {
             let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": settings],
                                         fontProfile: .computerModern, engineProfile: profile)
-            XCTAssertEqual(doc.messages, ["BOX(\(widthSP),\(height),0)"], before, file: file, line: line)
+            XCTAssertEqual(doc.messages, ["BOX(\(widthSP),\(height),0)"] + shipoutMessages,
+                           before, file: file, line: line)
         }
     }
 

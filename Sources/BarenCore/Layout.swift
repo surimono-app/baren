@@ -2019,7 +2019,7 @@ struct ParagraphLayout {
             }
             try registerMathDestinations(segment.box, at: point)
             appendFormulaBox(segment.box, opening: opening, closing: closing, at: point,
-                             hasNucleus: segment.hasNucleus, discardableTail: !segment.hasNucleus && canDiscard,
+                             hasDisplayEdge: segment.hasDisplayEdge, discardableTail: !segment.hasNucleus && canDiscard,
                              sealed: !inParagraph, singleCharacter: segment.singleCharacter,
                              verticalBox: parameters.isSoleVerticalBox && segments.count == 1,
                              loneScript: segment.loneScript,
@@ -2053,7 +2053,7 @@ struct ParagraphLayout {
     }
 
     private mutating func appendFormulaBox(_ box: MathBox, opening: Int64, closing: Int64, at point: SourcePoint,
-                                           hasNucleus: Bool, discardableTail: Bool, sealed: Bool,
+                                           hasDisplayEdge: Bool, discardableTail: Bool, sealed: Bool,
                                            singleCharacter: Bool, verticalBox: Bool, loneScript: Bool,
                                            edges: InlineMathEdges?) {
         let width = box.widthSP + opening + closing
@@ -2068,7 +2068,7 @@ struct ParagraphLayout {
         }
         // The math boundaries alone do not count as a visible node.
         // An empty box inside the formula does, even if it paints nothing.
-        word.fragments.append(Fragment(hasNoDisplayEdge: !hasNucleus,
+        word.fragments.append(Fragment(hasNoDisplayEdge: !hasDisplayEdge,
                                        isInlineMathBoundary: true, packedMathEdge: edge,
                                        singleMathCharacter: singleCharacter, inlineMathEdges: edges,
                                        formula: formula, text: "", source: point,
