@@ -10,6 +10,12 @@ offset on each line. It supports the built-in UTF-8 and UTF-16
 forms, raw bytes and a limited set of mapped encodings. Optional
 line normalization follows the
 [reference input rules](../Notices/Unicode/README.md#canonical-normalization).
+The reader can track input limits and warnings across nested files.
+It reserves the larger of the original byte count and the size of
+any decoded text supplied by the host. If the reader's own decoding
+needs more space, it charges the extra bytes to the same job.
+A line that exceeds a limit or is cancelled leaves the file position
+and warning counts unchanged.
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.
 
