@@ -14,6 +14,122 @@ final class DisplayParagraphTests: XCTestCase {
         return try DisplayMathRow(formula: formula, measure: 64, number: number, usesDisplaySkips: true)
     }
 
+    func testDisplayDoesNotCountTheRightBoundaryKernAsInk() throws {
+        // The double quote in ecrm1000 is followed by a TFM boundary
+        // kern. A packed box still contributes its entire width.
+        for (before, short) in [("''", true), (#"''\kern0pt"#, true),
+                                (#"\hbox{''}"#, false), ("''A", false)] {
+            try checkBoundaryKern(before, widthSP: 53 * 65_536, height: short ? 2_482_976 : 3_597_088)
+        }
+    }
+
+    func testDisplayAfterThePostBreakListAndAClosingQuote() throws {
+        for (tail, short) in [("''", true), (#"\hbox{''}"#, false),
+                              (#"\setbox2=\hbox{''}\unhbox2"#, true)] {
+            let before = #"\looseness=1 \hyphenpenalty=-10000 \exhyphenpenalty=-10000 "#
+                + #"AAAAAAA\discretionary{}{efficient}{}"# + tail
+            try checkBoundaryKern(before, widthSP: 7_899_520, height: short ? 3_269_408 : 4_383_520)
+        }
+    }
+
+    func testStretchBeforeAClosingQuoteCanForceNormalDisplaySkips() throws {
+        for before in [#"\hfil ''"#, #"\hfill ''"#, #"\setbox2=\hbox{\hfil''}\unhbox2"#] {
+            try checkBoundaryKern(before, widthSP: 53 * 65_536, height: 3_597_088)
+        }
+        // A higher order of stretch after the quote leaves this glue fixed.
+        try checkBoundaryKern(#"\parfillskip=0pt plus1fill\hfil ''"#,
+                              widthSP: 53 * 65_536, height: 2_482_976)
+    }
+
+    func testNonprintingParagraphTailIsDistinctFromAnEmptyBox() throws {
+        for tail in [#"\penalty0"#, #"\discretionary{}{}{}"#, #"\hskip0pt\kern0pt"#, #"\vadjust{}"#] {
+            try checkBoundaryKern("''" + tail, widthSP: 53 * 65_536, height: 2_482_976)
+        }
+        try checkBoundaryKern(#"''\hbox{}"#, widthSP: 53 * 65_536, height: 3_597_088)
+    }
+
+    func testDisplayAfterAnUnprintedBreakMarker() throws {
+        // A discretionary followed by glue and an explicit kern followed
+        // by glue each preserve a breakpoint, even if no break is taken.
+        for before in [#"''\discretionary{-}{}{} "#, #"''\- "#,
+                       #"''\hskip0pt\kern0pt\hskip0pt\kern0pt"#,
+                       #"\setbox2=\hbox{''\discretionary{}{}{}}\unhbox2"#,
+                       #"\setbox2=\hbox{''\-}\unhbox2"#] {
+            try checkBoundaryKern(before, widthSP: 53 * 65_536, height: 2_482_976)
+        }
+        for before in [#"''\null"#, #"\setbox2=\hbox{''\hbox{}}\unhbox2"#,
+                       #"\setbox2=\hbox{''\discretionary{}{}{A}}\unhbox2"#] {
+            try checkBoundaryKern(before, widthSP: 53 * 65_536, height: 3_597_088)
+        }
+    }
+
+    func testDisplayTreatsSharedStretchAsVariableBeforeTheQuote() throws {
+        // Only one eleventh of the free width goes to the first glue.
+        // TeX still uses the full display skips when that glue stretches.
+        let before = #"\parfillskip=0pt plus10fil \hfil ''"#
+        try checkBoundaryKern(before, widthSP: 200 * 65_536, height: 3_597_088)
+    }
+
+    func testDisplayAfterJapaneseDisplacementOrInhibitedSpacing() throws {
+        let profiles: [BarenEngineProfile] = [.pTeX, .upTeX]
+        // A Japanese discretionary inserts a displacement node. It can
+        // survive another discretionary or explicit glue, but adds no ink.
+        for tail in [#"\discretionary{}{}{}\discretionary{}{}{}"#,
+                     #"\discretionary{}{}{}\hskip0pt"#, #"\inhibitglue"#] {
+            try checkBoundaryKern("''" + tail, widthSP: 53 * 65_536, height: 2_482_976, profiles: profiles)
+        }
+        try checkBoundaryKern(#"\hbox{''}\inhibitglue"#, widthSP: 53 * 65_536,
+                              height: 3_597_088, profiles: profiles)
+    }
+
+    func testDisplayDistinguishesEmptyMathFromABoxInMath() throws {
+        for tail in [#"$ $"#, #"$\kern0pt$"#, #"$\mskip0mu$"#] {
+            try checkBoundaryKern("''" + tail, widthSP: 53 * 65_536, height: 2_482_976)
+        }
+        try checkBoundaryKern(#"\mathsurround=2pt ''$ $"#, widthSP: 53 * 65_536, height: 2_482_976)
+        for tail in [#"${}$"#, #"$\hbox{}$"#] {
+            try checkBoundaryKern("''" + tail, widthSP: 53 * 65_536, height: 3_597_088)
+        }
+    }
+
+    func testClosingQuoteAfterHyphenationOrAReplacementList() throws {
+        try checkBoundaryKern("efficient''", widthSP: 121 * 65_536, height: 2_482_976)
+        try checkBoundaryKern(#"\discretionary{}{}{\hbox{''}}"#, widthSP: 53 * 65_536, height: 3_597_088)
+        try checkBoundaryKern(#"\discretionary{}{}{\hbox{}}''"#, widthSP: 53 * 65_536, height: 2_482_976)
+    }
+
+    func testDisplayObservesShrinkOnlyBeforeTheLastVisibleNode() throws {
+        try checkBoundaryKern(#"\hskip0pt minus10pt ''\hskip52pt\kern0pt"#,
+                              widthSP: 53 * 65_536, height: 3_597_088)
+        try checkBoundaryKern(#"''\hskip52pt minus10pt\kern0pt"#,
+                              widthSP: 53 * 65_536, height: 2_482_976)
+    }
+
+    private func checkBoundaryKern(_ before: String, widthSP: Int, height: Int,
+                                   profiles: [BarenEngineProfile] = [.dvi, .pdfTeX],
+                                   file: StaticString = #filePath, line: UInt = #line) throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \hyphenation{ef-fi-cient}
+        \begin{document}
+        \font\F=ecrm1000\F
+        \setbox0=\vbox{\hsize=\#(widthSP)sp
+        \parindent=0pt \parskip=0pt \baselineskip=12pt \lineskip=1pt \lineskiplimit=0pt
+        \pretolerance=-1 \tolerance=10000 \spaceskip=3pt plus 3pt minus 2pt
+        \abovedisplayskip=12pt \belowdisplayskip=12pt
+        \abovedisplayshortskip=0pt \belowdisplayshortskip=7pt
+        \noindent \#(before)$$x$$Z\par}
+        \message{BOX(\number\wd0,\number\ht0,\number\dp0)}\box0
+        \end{document}
+        """#
+        let settings = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for profile in profiles {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": settings],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(doc.messages, ["BOX(\(widthSP),\(height),0)"], before, file: file, line: line)
+        }
+    }
+
     func testAdjustedTextUsesItsLastVisibleNodeForDisplaySpacing() throws {
         // latex and pdflatex, 10pt article. A final kern or the right
         // margin does not extend the visible part of the preceding line.

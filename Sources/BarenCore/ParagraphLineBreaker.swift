@@ -62,7 +62,9 @@ struct ParagraphLineBreaker {
                         var fragment = current.fragments[n]
                         if !fragment.text.isEmpty {
                             let selected = try StockTextFace.select(fragment.font, at: fragment.size)
-                            fragment.width = try selected.shape(fragment.text, at: fragment.size).width
+                            let shaped = try selected.shape(fragment.text, at: fragment.size)
+                            fragment.width = shaped.width
+                            fragment.stockTail = shaped.glyphs.last
                             current.fragments[n] = fragment
                         }
                         current.width += fragment.width
@@ -111,7 +113,9 @@ struct ParagraphLineBreaker {
         let face = try StockTextFace.select(last.font, at: last.size)
         word.width -= last.width
         last.text += hyphen.text
-        last.width = try face.shape(last.text, at: last.size).width
+        let shaped = try face.shape(last.text, at: last.size)
+        last.width = shaped.width
+        last.stockTail = shaped.glyphs.last
         word.width += last.width
         word.fragments[word.fragments.count - 1] = last
         // isAutomaticHyphen still supplies the interline broken penalty.
@@ -148,6 +152,9 @@ struct ParagraphLineBreaker {
                 }
                 let glues = [words[i].leadingGlue] + words[i].additionalLeading
                 let retained = glues.map { Fragment(flexGlue: $0, text: "", source: point, link: nil, size: size, width: $0.widthSP) }
+                let lastBox = words[i].lastBoxEnd
+                words[i].realizedBoxEnd = lastBox == 0 ? post.lastBoxEnd
+                    : post.fragments.count + retained.count + lastBox
                 words[i].fragments = post.fragments + retained + words[i].fragments
                 words[i].width += post.width + glues.reduce(0) { $0 + $1.widthSP }
                 words[i].height = max(words[i].height, post.height)
@@ -158,6 +165,8 @@ struct ParagraphLineBreaker {
                   let part = try discretionaryPart(breaks.contains(i + 1) ? disc.before : disc.replacement) else {
                 continue
             }
+            let lastBox = part.lastBoxEnd
+            if lastBox > 0 { words[i].realizedBoxEnd = words[i].fragments.count + lastBox }
             words[i].fragments += part.fragments
             words[i].width += part.width
             words[i].height = max(words[i].height, part.height)

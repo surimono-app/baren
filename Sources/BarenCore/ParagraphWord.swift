@@ -53,6 +53,15 @@ struct ParagraphWord: Sendable {
     // A nested box stays indivisible when the enclosing hbox is unpacked.
     // The fragment range also preserves dimensions explicitly assigned to it.
     var packedSpans: [Int: PackedSpan] = [:]
+
+    // A discretionary can insert material on either side of the original
+    // fragments. The display scan needs only the last box boundary in the
+    // resulting word, independent of the ranges recorded by the DVI driver.
+    var realizedBoxEnd = 0
+    var lastBoxEnd: Int {
+        packedSpans.reduce(realizedBoxEnd) { max($0, $1.key + $1.value.count) }
+    }
+
     // Only the vbox that owns a running rule can change its painted
     // width. Its balancing kern and stored advance remain as packed.
     var runningWidths: [Int: (height: Int64, depth: Int64)] = [:]

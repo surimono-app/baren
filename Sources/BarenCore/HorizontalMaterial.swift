@@ -227,6 +227,10 @@ struct Fragment: Sendable {
     // Retain penalty nodes inside packed hboxes for tail-sensitive operations.
     enum BreakPlaceholder { case penalty, discretionaryGlue }
     var breakPlaceholder: BreakPlaceholder? = nil
+    // Breakpoints, displacement nodes and math boundaries can move
+    // with unpacked material. Their width counts, but they don't set
+    // the last visible position before a displayed formula.
+    var hasNoDisplayEdge = false
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
     // The primitive and the font-command path can both supply the
