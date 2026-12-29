@@ -38,11 +38,36 @@ struct ParagraphLineContents {
         return width
     }
 
+    /// A TFM boundary kern advances the pen but is not a visible node.
+    /// Stop at the last packed box, whose full width counts even when
+    /// its contents end with a kern. Unpacking restores the inner nodes.
+    func boundaryKernBeforeDisplay() throws -> Int64 {
+        for word in words.reversed() {
+            let start = word.lastBoxEnd
+            for fragment in word.fragments.dropFirst(start).reversed() {
+                if fragment.explicitKern || fragment.italicCorrectionKern || fragment.horizontalPenalty != nil ||
+                    fragment.hasNoDisplayEdge || fragment.breakPlaceholder != nil || fragment.mark != nil ||
+                    fragment.inhibitsJapaneseGlue || fragment.verticalAdjustment != nil ||
+                    (fragment.flexGlue != nil && fragment.leader == nil) { continue }
+                guard !fragment.text.isEmpty, fragment.encoded == nil, fragment.japanese == nil else { return 0 }
+                let face = try StockTextFace.select(fragment.font, at: fragment.size)
+                guard face.metrics.rightBoundaryCharacter != nil else { return 0 }
+                // A run rebuilt during hyphenation may have no cached tail.
+                let last = try fragment.stockTail ?? face.shape(fragment.text, at: fragment.size).glyphs.last
+                guard let last else { return 0 }
+                return try face.rightBoundaryKern(after: last.slot, at: fragment.size)
+            }
+            if start > 0 { return 0 }
+        }
+        return 0
+    }
+
     /// For an adjusted Roman line, the painted width includes rightskip
     /// and parfillskip. The display decision instead uses the natural end
     /// of the last visible node, including the initial negative margin kern.
     /// DisplayParagraph adds the two text quads from the current font.
-    func widthBeforeDisplay(margins: RomanMarginPacking, indent: Int64, leftSkip: TeXGlue) -> Int64 {
+    func widthBeforeDisplay(margins: RomanMarginPacking, indent: Int64,
+                            leftSkip: TeXGlue, boundaryKern: Int64) -> Int64 {
         let maximum: Int64 = 1_073_741_823
         let growing = margins.shortfall > 0
         let part = margins.elasticity.dominant(stretching: growing)
@@ -71,13 +96,14 @@ struct ParagraphLineContents {
             for (index, fragment) in word.fragments.enumerated() {
                 if let span = word.packedSpans[index] { packedEnd = index + span.count }
                 x += fragment.width
+                if let glue = fragment.flexGlue { observe(glue) }
+                if let formula = fragment.formula {
+                    for space in formula.box.inlineGlues { observe(space.glue) }
+                }
                 if index < packedEnd {
                     if index + 1 != packedEnd { continue }
-                } else if let math = fragment.fixedInlineMath {
-                    // The natural width already includes each inter-atom
-                    // space. Its stretch or shrink precedes visible ink.
-                    for space in math.inlineGlues { observe(space.glue) }
-                } else if fragment.text.isEmpty && !fragment.paragraphIndent && !fragment.isRule {
+                } else if fragment.text.isEmpty && !fragment.paragraphIndent && !fragment.isRule &&
+                            fragment.fixedInlineMath == nil {
                     continue
                 }
                 // TeX intentionally avoids relying on rounded glue_set
@@ -86,12 +112,17 @@ struct ParagraphLineContents {
                 end = x
             }
         }
-        return end
+        return end - boundaryKern
     }
 
     /// The last line updates the observable TeX badness before page building.
     /// Include internal glue, even in math, with the same skip order as hpack.
     func finalPackingBadness(width: Int64, settings: LineBreakSettings) throws -> Int64 {
+        let packing = try finalPacking(width: width, settings: settings)
+        return try packing.elasticity.packingBadness(shortfallSP: packing.shortfall, hasNodes: true)
+    }
+
+    func finalPacking(width: Int64, settings: LineBreakSettings) throws -> RomanMarginPacking {
         guard isFinal else { throw BarenError("Expected the last line of a paragraph") }
         let fill = retainsFinalFill ? settings.lastLineFill : TeXGlue()
         let natural = settings.left.widthSP + settings.right.widthSP + fill.widthSP + naturalWidth
@@ -106,7 +137,7 @@ struct ParagraphLineContents {
             }
             for fragment in words[i].fragments { fragment.addElasticity(to: &elasticity) }
         }
-        return try elasticity.packingBadness(shortfallSP: width - natural, hasNodes: true)
+        return RomanMarginPacking(left: 0, right: 0, shortfall: width - natural, elasticity: elasticity)
     }
 
     // Retain the unadjusted horizontal nodes before drawing turns glue into

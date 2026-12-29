@@ -1397,7 +1397,7 @@ struct ParagraphLayout {
                 // Even an empty discretionary is a node. Keep it between the
                 // preceding tail and the replacement so lastkern, unskip and
                 // unpenalty cannot inspect or remove material through it.
-                appendGap(0, at: point)
+                appendNonprintingGap(at: point)
                 if let replacement = try paragraphBreaker.discretionaryPart(lists.replacement) {
                     let first = word.fragments.count
                     for (start, var span) in replacement.packedSpans {
@@ -1416,7 +1416,7 @@ struct ParagraphLayout {
             lastHorizontalGlue = nil
             // The empty replacement occupies no width, but its discretionary
             // node still blocks tail-sensitive operations in a packed box.
-            if !horizontalBoxes.isEmpty { appendGap(0, at: point); break }
+            if !horizontalBoxes.isEmpty { appendNonprintingGap(at: point); break }
             if !horizontalMode {
                 try startParagraph()
                 horizontalMode = true
@@ -2007,7 +2007,10 @@ struct ParagraphLayout {
                     closing = 0
                 }
             } else if !segment.leading.isEmpty {
-                if opening != 0 { appendGap(opening, at: point); opening = 0 }
+                if opening != 0 {
+                    appendNonprintingGap(width: opening, at: point)
+                    opening = 0
+                }
                 for glue in segment.leading {
                     word.fragments.append(Fragment(isInlineMathBoundary: true, flexGlue: glue, text: "", source: point,
                                                    link: nil, size: size, width: glue.widthSP))
@@ -2016,8 +2019,8 @@ struct ParagraphLayout {
             }
             try registerMathDestinations(segment.box, at: point)
             appendFormulaBox(segment.box, opening: opening, closing: closing, at: point,
-                             discardableTail: !segment.hasNucleus && canDiscard, sealed: !inParagraph,
-                             singleCharacter: segment.singleCharacter,
+                             hasNucleus: segment.hasNucleus, discardableTail: !segment.hasNucleus && canDiscard,
+                             sealed: !inParagraph, singleCharacter: segment.singleCharacter,
                              verticalBox: parameters.isSoleVerticalBox && segments.count == 1,
                              loneScript: segment.loneScript,
                              edges: inParagraph ? segment.marginEdges : nil)
@@ -2050,8 +2053,9 @@ struct ParagraphLayout {
     }
 
     private mutating func appendFormulaBox(_ box: MathBox, opening: Int64, closing: Int64, at point: SourcePoint,
-                                           discardableTail: Bool, sealed: Bool, singleCharacter: Bool,
-                                           verticalBox: Bool, loneScript: Bool, edges: InlineMathEdges?) {
+                                           hasNucleus: Bool, discardableTail: Bool, sealed: Bool,
+                                           singleCharacter: Bool, verticalBox: Bool, loneScript: Bool,
+                                           edges: InlineMathEdges?) {
         let width = box.widthSP + opening + closing
         let formula = InlineFormula(box, surround: opening, closingSurround: sealed ? 0 : closing, discardableTail: discardableTail)
         // Nonzero math-on/off nodes stop a packed edge search.
@@ -2062,7 +2066,10 @@ struct ParagraphLayout {
         if sealed && loneScript && box.runs.count == 1 && box.rules.isEmpty && box.inlineGlues.isEmpty {
             edge = opening == 0 && closing == 0 ? .scriptGlyph : .opaque
         }
-        word.fragments.append(Fragment(isInlineMathBoundary: true, packedMathEdge: edge,
+        // The math boundaries alone do not count as a visible node.
+        // An empty box inside the formula does, even if it paints nothing.
+        word.fragments.append(Fragment(hasNoDisplayEdge: !hasNucleus,
+                                       isInlineMathBoundary: true, packedMathEdge: edge,
                                        singleMathCharacter: singleCharacter, inlineMathEdges: edges,
                                        formula: formula, text: "", source: point,
                                        link: nil, size: size, width: width))
@@ -5081,7 +5088,7 @@ struct ParagraphLayout {
     private mutating func prepareForHorizontalGlue(at point: SourcePoint) throws {
         if horizontalBoxes.isEmpty, word.fragments.isEmpty, word.leadingEndsInKern {
             let kern = try word.takeLeadingKern()
-            appendGap(0, at: point)
+            appendNonprintingGap(at: point)
             word.emptyDiscardableSegment = true
             try finishWord()
             word.glueBreakOrigin = .leadingKern
@@ -5104,7 +5111,7 @@ struct ParagraphLayout {
                 word.fragments.append(Fragment(breakPlaceholder: .discretionaryGlue, text: "", source: point,
                                                link: nil, size: size, width: 0))
             } else {
-                appendGap(0, at: point)
+                appendNonprintingGap(at: point)
             }
             word.emptyDiscardableSegment = true
             try finishWord()
@@ -5160,7 +5167,12 @@ struct ParagraphLayout {
     private mutating func appendPendingDisplacement(at point: SourcePoint) {
         guard pendingDisplacement, horizontalBoxes.isEmpty else { return }
         pendingDisplacement = false
-        appendGap(0, at: point)
+        appendNonprintingGap(at: point)
+    }
+
+    private mutating func appendNonprintingGap(width: Int64 = 0, at point: SourcePoint) {
+        word.fragments.append(Fragment(hasNoDisplayEdge: true, text: "", source: point, link: nil, size: size, width: width))
+        word.width += width
     }
 
     private mutating func appendGap(_ amount: Int64, at source: SourcePoint) {
@@ -5878,7 +5890,7 @@ struct ParagraphLayout {
                 word.hasUnretainedLeadingMaterial = true
             }
             if word.hasLeadingGap || !word.additionalLeading.isEmpty {
-                appendGap(0, at: source)
+                appendNonprintingGap(at: source)
                 word.emptyDiscardableSegment = words.last?.endsWithExplicitPenalty == true
             }
         }
@@ -5886,7 +5898,7 @@ struct ParagraphLayout {
         // It can be discarded only if TeX breaks before that material.
         if word.fragments.isEmpty, word.leadingEndsInKern,
            let point = words.last?.fragments.last?.source {
-            appendGap(0, at: point)
+            appendNonprintingGap(at: point)
             word.emptyDiscardableSegment = true
         }
         if word.fragments.isEmpty, let last = words.last, let point = last.fragments.last?.source,
@@ -5898,7 +5910,7 @@ struct ParagraphLayout {
                 word.clearLeadingGap() // The terminating fill replaces this last space.
             }
             word.emptyDiscardableSegment = last.endsWithExplicitPenalty
-            appendGap(0, at: point)
+            appendNonprintingGap(at: point)
         }
         try finishWord()
     }
@@ -6022,10 +6034,16 @@ struct ParagraphLayout {
             try positionBaseline(for: line)
             lastWidth = try paintLine(line, number: number, in: plan, beginsNewParagraph: beginsNewParagraph,
                                       verticalPenalty: penalty, role: role, runningLink: &runningLink)
-            if beforeDisplay, end == words.count, let margins = selected.margins {
+            if beforeDisplay, end == words.count {
                 let contents = ParagraphLineContents(words, in: selected.range)
-                lastWidth = contents.widthBeforeDisplay(margins: margins, indent: selected.measure?.indentSP ?? 0,
-                                                        leftSkip: paragraphParameters.lineSettings.left)
+                let kern = textFaces.profile == .computerModern ? try contents.boundaryKernBeforeDisplay() : 0
+                if selected.margins != nil || kern != 0 {
+                    let settings = paragraphParameters.lineSettings
+                    let packing = try selected.margins ?? contents.finalPacking(
+                        width: selected.measure?.widthSP ?? measure, settings: settings)
+                    lastWidth = contents.widthBeforeDisplay(margins: packing, indent: selected.measure?.indentSP ?? 0,
+                                                            leftSkip: settings.left, boundaryKern: kern)
+                }
             }
             try migrateLine(endingAt: end, link: runningLink)
         }

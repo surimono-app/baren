@@ -136,6 +136,22 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+For text fonts with a trailing boundary kern, Baren now excludes
+that kern when measuring the last visible character before a displayed
+formula. The kern still advances the pen and counts toward box width.
+Breakpoints, pTeX displacement nodes and the boundaries of an empty
+inline formula do not count as visible material. A packed box contributes its full width, even if it ends with a kern.
+
+In 10 pt ecrm1000, a line ending in `''` at a measure of 53 pt can
+now use the short display skips. With 12 pt above and below and short
+skips of 0 pt and 7 pt, the next line moves up by 17 pt. For example,
+seven unindented paragraphs of `''$$x$$Z` on a page with a 110 pt text
+height, 12 pt baseline skip and zero paragraph skip take three pages
+instead of four. In the other direction, with a 200 pt measure and
+`\parfillskip=0pt plus10fil`, the stretch before the quote in `\hfil ''`
+now calls for the normal skips. The next line moves down by 17 pt with
+the same skip values. Both changes can move page breaks.
+
 A line break at a space or `\hskip` after a box now keeps the final
 kern inside that box. For example, with 10 pt cmr10 and a 14 pt line,
 `\noindent\hfill\hbox{A\kern3pt} B\par` puts A three points farther
