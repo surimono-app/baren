@@ -583,6 +583,9 @@ struct ParagraphLayout {
     var isPackingLayerParagraph: Bool { packedParagraph != nil }
     var currentSpaceFactor: Int? { horizontalMode ? spaceFactor : nil }
     private var horizontalMode = false
+    // A zero-width indent can be elided for line breaking and painting.
+    // It is still a visible box for pre_display_size on the first line.
+    private var implicitZeroIndent = false
     private var resumesAfterDisplay = false
     private var header: [String] = []
     private var headerBudget = HeaderRunBudget()
@@ -1034,6 +1037,7 @@ struct ParagraphLayout {
         case let .takeLastHorizontalBox(id, point):
             try takeLastHorizontalBox(id, at: point)
         case .removeParagraphIndent:
+            if words.isEmpty && word.fragments.isEmpty { implicitZeroIndent = false }
             if let last = word.fragments.last, last.paragraphIndent {
                 word.width -= last.width
                 word.fragments.removeLast()
@@ -1238,7 +1242,7 @@ struct ParagraphLayout {
         switch event {
         case let .emptyBox(point):
             observeBoxPacking?(.known(0))
-            if horizontalMode { lastHorizontalGlue = nil; appendGap(0, at: point) }
+            if horizontalMode { lastHorizontalGlue = nil; appendGap(0, at: point, isEmptyBox: true) }
             else {
                 try drainPendingNativeSourceContributions()
                 try ensurePage()
@@ -1421,6 +1425,7 @@ struct ParagraphLayout {
                 try startParagraph()
                 horizontalMode = true
                 if paragraphIndent != 0 { appendIndentBox(at: point) }
+                else if !suppressNextIndent { implicitZeroIndent = true }
             }
             guard let glyph = textFaces.active.glyphs[Int(45 - 32)] else { throw BarenError("Missing discretionary hyphen") }
             word.hyphenAtBreak = Fragment(font: textFaces.active.font, text: "-", source: point, link: nil, size: size, width: glyph.width)
@@ -1627,7 +1632,7 @@ struct ParagraphLayout {
                     packedParagraph?.insert(.previousDepth(InterlineGap.ignoredDepth))
                 }
                 try consume(.indent(true, point))
-                if let bracketWidth { appendGap(bracketWidth, at: point) }
+                if let bracketWidth { appendGap(bracketWidth, at: point, isEmptyBox: true) }
             }
             displayParagraph = try prepareDisplayParagraph()
         case let .beginDisplayAlignment(_, indent, point):
@@ -1680,8 +1685,7 @@ struct ParagraphLayout {
             if !horizontalMode {
                 try startParagraph()
                 horizontalMode = true
-                if !suppressNextIndent && (paragraphIndent != 0 || japaneseParagraphSettingsWereUsed) { appendIndentBox(at: point) }
-                suppressNextIndent = false
+                appendImplicitIndent(at: point)
             }
         case let .italicCorrection(point): try insertItalicCorrection(at: point, fontCommand: false)
         case let .fontCommandItalicCorrection(point): try insertItalicCorrection(at: point, fontCommand: true)
@@ -1976,8 +1980,7 @@ struct ParagraphLayout {
         spaceFactor = 1000
         if !horizontalMode {
             try startParagraph()
-            if !suppressNextIndent && (paragraphIndent != 0 || japaneseParagraphSettingsWereUsed) { appendIndentBox(at: point) }
-            suppressNextIndent = false
+            appendImplicitIndent(at: point)
             horizontalMode = true
         }
         if japaneseParagraphSettingsWereUsed { try beginJapaneseSegment(before: .math) }
@@ -2732,6 +2735,7 @@ struct ParagraphLayout {
     }
 
     private mutating func startParagraph() throws {
+        implicitZeroIndent = false
         try drainPendingNativeSourceContributions()
         bodyPosition.spacing.contribute()
         previousParagraphLines = 0
@@ -4468,7 +4472,10 @@ struct ParagraphLayout {
         lastTakenHorizontalBox = nil
         guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Removing the last box in vertical mode is unsupported") }
         try settleStockGlyphs()
-        guard let last = word.fragments.last else { return }
+        guard let last = word.fragments.last else {
+            if words.isEmpty && horizontalBoxes.isEmpty { implicitZeroIndent = false }
+            return
+        }
         let candidate = word.packedSpans.filter { $0.key + $0.value.count == word.fragments.count }.min { $0.key < $1.key }
         let start: Int, raw: ParagraphWord?, material: Int?
         var content = ParagraphWord()
@@ -4992,7 +4999,7 @@ struct ParagraphLayout {
             drawMath(formula.box, x: x + formula.surround, baseline: bodyPosition.y, at: fragment.source)
             return
         }
-        guard fragment.japanese != nil || fragment.encodedGlyph != nil || !fragment.text.isEmpty else { return }
+        guard fragment.hasTextGlyph else { return }
         try pages[pages.count - 1].appendText(fragment, at: x, baseline: bodyPosition.y, role: role, textFaces: textFaces)
     }
 
@@ -5175,8 +5182,8 @@ struct ParagraphLayout {
         word.width += width
     }
 
-    private mutating func appendGap(_ amount: Int64, at source: SourcePoint) {
-        word.fragments.append(Fragment(text: "", source: source, link: nil, size: size, width: amount))
+    private mutating func appendGap(_ amount: Int64, at source: SourcePoint, isEmptyBox: Bool = false) {
+        word.fragments.append(Fragment(isEmptyBox: isEmptyBox, text: "", source: source, link: nil, size: size, width: amount))
         word.width += amount
     }
 
@@ -5240,6 +5247,16 @@ struct ParagraphLayout {
         word.fragments.insert(correction, at: end)
         word.leaderPrefixExtents.removeAll()
         word.width += correction.width
+    }
+
+    private mutating func appendImplicitIndent(at source: SourcePoint) {
+        defer { suppressNextIndent = false }
+        guard !suppressNextIndent else { return }
+        if paragraphIndent != 0 || japaneseParagraphSettingsWereUsed {
+            appendIndentBox(at: source)
+        } else {
+            implicitZeroIndent = true
+        }
     }
 
     private mutating func appendIndentBox(at source: SourcePoint) {
@@ -5797,8 +5814,7 @@ struct ParagraphLayout {
                 if !horizontalMode {
                     try startParagraph()
                     horizontalMode = true
-                    if !suppressNextIndent && (paragraphIndent != 0 || japaneseParagraphSettingsWereUsed) { appendIndentBox(at: source) }
-                    suppressNextIndent = false
+                    appendImplicitIndent(at: source)
                 }
                 if paragraphParameters.languageID != currentWordLanguage.id { currentWordLanguage = ParagraphWord.Language(paragraphParameters) }
                 if piece.isEmpty && japaneseParagraphSettingsWereUsed { try beginJapaneseSegment(before: .latin(Int(code))) }
@@ -5954,6 +5970,8 @@ struct ParagraphLayout {
     @discardableResult
     private mutating func flush(role: String = "body", beforeDisplay: Bool = false) throws -> Int64? {
         try finishParagraphWords(beforeDisplay: beforeDisplay)
+        let hasZeroIndent = implicitZeroIndent
+        implicitZeroIndent = false
         guard !words.isEmpty else {
             if let glue = activeParagraphGlue {
                 // An empty paragraph leaves its already contributed parskip
@@ -6037,13 +6055,13 @@ struct ParagraphLayout {
             if beforeDisplay, end == words.count {
                 let contents = ParagraphLineContents(words, in: selected.range)
                 let kern = textFaces.profile == .computerModern ? try contents.boundaryKernBeforeDisplay() : 0
-                if selected.margins != nil || kern != 0 {
-                    let settings = paragraphParameters.lineSettings
-                    let packing = try selected.margins ?? contents.finalPacking(
-                        width: selected.measure?.widthSP ?? measure, settings: settings)
-                    lastWidth = contents.widthBeforeDisplay(margins: packing, indent: selected.measure?.indentSP ?? 0,
-                                                            leftSkip: settings.left, boundaryKern: kern)
-                }
+                // TeX measures to the last visible node, even on unadjusted lines.
+                let settings = paragraphParameters.lineSettings
+                let packing = try selected.margins ?? contents.finalPacking(
+                    width: selected.measure?.widthSP ?? measure, settings: settings)
+                lastWidth = contents.widthBeforeDisplay(margins: packing, indent: selected.measure?.indentSP ?? 0,
+                                                        leftSkip: settings.left, boundaryKern: kern,
+                                                        hasZeroIndent: number == 0 && hasZeroIndent)
             }
             try migrateLine(endingAt: end, link: runningLink)
         }

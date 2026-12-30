@@ -61,6 +61,13 @@ package struct MathBox: Sendable, Equatable {
     package internal(set) var rules: [MathRule] = []
 
     var inlineGlues: [InlineMathGlue] = []
+    // A display sees the last outer noad, before any trailing space.
+    // Glue after that node can affect subsequent text but not this edge.
+    struct DisplayEdge: Sendable, Equatable {
+        let widthSP: Int64
+        let glueCount: Int
+    }
+    var displayEdge: DisplayEdge?
     var startsWithGlue = false
     package internal(set) var paintOrder: [PaintStep] = []
 

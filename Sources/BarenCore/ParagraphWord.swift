@@ -54,12 +54,31 @@ struct ParagraphWord: Sendable {
     // The fragment range also preserves dimensions explicitly assigned to it.
     var packedSpans: [Int: PackedSpan] = [:]
 
-    // A discretionary can insert material on either side of the original
-    // fragments. The display scan needs only the last box boundary in the
-    // resulting word, independent of the ranges recorded by the DVI driver.
-    var realizedBoxEnd = 0
+    // Once a discretionary is chosen, the box positions used to
+    // measure the line can differ from those of the original word.
+    // Keep the DVI driver's original box metadata separate.
+    var displayBoxEnds: [Int: Int]?
+
+    func displayBoxEnd(at index: Int) -> Int? {
+        if let displayBoxEnds { return displayBoxEnds[index] }
+        guard let span = packedSpans[index] else { return nil }
+        return index + span.count
+    }
+
     var lastBoxEnd: Int {
-        packedSpans.reduce(realizedBoxEnd) { max($0, $1.key + $1.value.count) }
+        if let displayBoxEnds { return displayBoxEnds.values.max() ?? 0 }
+        return packedSpans.reduce(0) { max($0, $1.key + $1.value.count) }
+    }
+
+    mutating func recordDisplayBoxes(in part: ParagraphWord, startingAt offset: Int) {
+        guard !part.packedSpans.isEmpty else { return }
+        if displayBoxEnds == nil {
+            displayBoxEnds = [:]
+            for (start, box) in packedSpans { displayBoxEnds?[start] = start + box.count }
+        }
+        for (start, box) in part.packedSpans {
+            displayBoxEnds?[offset + start] = offset + start + box.count
+        }
     }
 
     // Only the vbox that owns a running rule can change its painted

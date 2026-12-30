@@ -151,6 +151,9 @@ extension MathBox {
         moveInk(untilRun: box.runs.count, untilRule: box.rules.count)
         box.widthSP += displacement
         box.inlineGlues.removeAll()
+        // The natural display edge refers to the original glue list.
+        // This copy is for painting the already packed box only.
+        box.displayEdge = nil
         return box
     }
 }
@@ -181,6 +184,10 @@ struct Fragment: Sendable {
     }
     var encoded: Encoded? = nil
     var encodedGlyph: EncodedTextGlyph? { encoded?.glyph }
+
+    // Japanese and encoded glyphs carry their own character data.
+    var hasTextGlyph: Bool { japanese != nil || encodedGlyph != nil || !text.isEmpty }
+
     var expandedGlyphs: [FontExpansionMeasurement.Placement]? = nil
     @PendingMaterial var stockTail: StockTextGlyph? = nil
     var needsStockMeasurement = false
@@ -231,6 +238,8 @@ struct Fragment: Sendable {
     // with unpacked material. Their width counts, but they don't set
     // the last visible position before a displayed formula.
     var hasNoDisplayEdge = false
+    // An empty box still counts when measuring the line before a display.
+    var isEmptyBox = false
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
     // The primitive and the font-command path can both supply the

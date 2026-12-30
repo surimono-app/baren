@@ -156,6 +156,35 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+A displayed formula now uses the position of the last visible node on
+the preceding line when choosing the space above and below it. This
+also applies when the line has no margin adjustment. A trailing kern,
+unpainted glue or the italic correction after a bare math character
+still advances the pen. The display measurement stops before that
+space. A packed box, a rule and glue carrying leaders count at their
+full width. This includes a box supplied by a discretionary replacement
+or by the text that starts the next line after a discretionary break.
+Even a zero-width indent counts. When glue before the last visible
+node participates in stretching or shrinking, TeX uses the normal skips
+regardless of the final painted position.
+
+For example, set an unindented paragraph in 10 pt cmr10, with a 12 pt
+baseline skip, zero paragraph skip and a text height of 43 or 49 pt.
+Use 12 pt above and below a display, with short skips of 0 and 7 pt.
+At a 65 pt measure, `A\kern5pt$$x$$Z`, `A\hskip5pt\penalty100$$x$$Z`
+and `$A\kern5pt$$$x$$Z` now use the short skips. The line with `Z`
+moves up by 17 pt, so each example fits on one page instead of two.
+At a 59 pt measure, `A\kern-5pt$$x$$Z` now uses the normal skips.
+The line with `Z` moves down by 17 pt onto a second page.
+
+With the same skips and a 3 pt math surround, the effect accumulates
+over seven unindented paragraphs. At a 64 pt measure, repeat
+`A\kern3pt$$x$$Z`, `\hbox{A}\kern3pt$$x$$Z` or `$x\kern3pt$$$x$$Z`. At
+text heights of 110 or 140 pt, the example takes three pages instead
+of four. At 180 pt, it takes two instead of three. For seven copies of
+`A\kern-2pt$$x$$Z` at a 60 pt measure, the page counts change in
+the opposite direction at those heights.
+
 When `\endinput` runs before `\input` on the same line, TeX reads
 one line of the newly opened file and then returns to the caller.
 Baren now stops at that same point and continues with the caller's

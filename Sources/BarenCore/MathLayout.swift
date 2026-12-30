@@ -224,21 +224,40 @@ struct MathLayout {
             boxed?.hasDisplayEdge = true
             // Use the final atom after ligature formation, not the original
             // spelling. Never recover a proof once an unknown node was seen.
-            if let breaks, notices?.recovered == true,
+            var recoveredCharacter = false
+            if notices?.recovered == true, breaks != nil || (boxed != nil && atom.item.exposesAccentNucleus),
                let recovered = try recoveredAccentCharacter(atom.item, style: atom.style) {
+                // A nested accent keeps its sub-list even if both marks
+                // are missing. Only an original character field is bare.
+                recoveredCharacter = atom.item.exposesAccentNucleus && recovered.singleGlyph
                 // A choice contributes a style marker and its selected list.
-                // A second noad or a nested accent still makes this a box.
                 if items.count == 1, index == atoms.count - 1,
                    atoms[..<index].allSatisfy({ if case .style = $0.item { return true }; return false }) {
-                    breaks.singleCharacter = atom.item.exposesAccentNucleus && recovered.singleGlyph
+                    breaks?.singleCharacter = recoveredCharacter
                 }
-                breaks.appendNucleus(recovered, style: atom.style)
+                breaks?.appendNucleus(recovered, style: atom.style)
             } else {
                 breaks?.appendNucleus(atom.item, style: atom.style)
             }
             let origin = result.widthSP
             result.place(child, x: origin, y: 0)
             result.widthSP = origin + child.widthSP + trailingKern
+            if breaks != nil || boxed != nil {
+                // A bare math character can be followed by an italic
+                // correction kern. A packed nucleus contributes its full width.
+                // A class command such as \mathrel can carry a character
+                // field directly. An operator or a braced list that did not
+                // reduce to a character still contributes the entire box.
+                let direct: Bool
+                if case .classed(_, let field) = atom.item {
+                    direct = field.singleGlyph
+                } else {
+                    direct = atom.item.singleGlyph
+                }
+                let advance = direct || recoveredCharacter ? child.runs.first?.advanceSP : nil
+                result.displayEdge = .init(widthSP: origin + (advance ?? child.widthSP),
+                                           glueCount: result.inlineGlues.count)
+            }
             // TeX tests the immediate next mlist node, before skipping style,
             // explicit glue and other nodes. It omits the automatic penalty
             // before another relation, an explicit penalty, or the list end.

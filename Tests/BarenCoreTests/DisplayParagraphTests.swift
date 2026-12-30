@@ -145,21 +145,212 @@ final class DisplayParagraphTests: XCTestCase {
                               widthSP: 53 * 65_536, height: 2_482_976)
     }
 
+    func testDisplayAfterTrailingSpaceOnAnUnadjustedLine() throws {
+        // Measured with pdfTeX in DVI mode. The glue order that justifies
+        // this line occurs only after its last visible node.
+        try checkBoundaryKern(#"A\kern-5pt"#, widthSP: 59 * 65_536, height: 3_593_556, font: "cmr10")
+        for before in [#"A\kern5pt"#, #"A\hskip5pt\penalty100"#, #"A$\kern5pt$"#,
+                       #"$A\kern5pt$"#, #"$A\hskip5pt$"#] {
+            try checkBoundaryKern(before, widthSP: 65 * 65_536, height: 2_479_444, font: "cmr10")
+        }
+        // An empty box, a rule or leaders still establishes a new edge.
+        for before in [#"A\kern5pt\hbox{}"#, #"A\kern5pt\vrule width0pt height0pt depth0pt"#,
+                       #"A\leaders\hbox{.}\hskip5pt\kern0pt"#, #"A$\kern5pt\hbox{}$"#,
+                       #"\hbox{A\kern5pt}"#] {
+            try checkBoundaryKern(before, widthSP: 65 * 65_536, height: 3_593_556, font: "cmr10")
+        }
+    }
+
+    func testJapaneseCharactersContributeToTheEdgeBeforeADisplay() throws {
+        // The two JFMs have different heights. A short display pair
+        // reduces either vbox height by exactly 17pt.
+        let fonts: [(BarenEngineProfile, String, Int)] = [
+            (.pTeX, "min10", 3_655_328), (.upTeX, "upjisr-h", 3_722_444)
+        ]
+        for (profile, face, normal) in fonts {
+            let select = #"\jfont\J="# + face + #" at 10pt\relax \J "#
+            for (before, measure, short) in [
+                ("日日日日日日日日日", 100, false), ("日本", 100, true),
+                ("A日本", 82, false), ("日本。", 82, false),
+                (#"日本文\kern8pt"#, 106, true), (#"日本文\kern-10pt"#, 92, false)
+            ] {
+                try checkBoundaryKern(select + before, widthSP: measure * 65_536,
+                                      height: normal - (short ? 17 * 65_536 : 0),
+                                      font: "cmr10", profiles: [profile])
+            }
+        }
+    }
+
+    func testEncodedGlyphsContributeToTheEdgeBeforeADisplay() throws {
+        try checkBoundaryKern(#"\'e"#, widthSP: 54 * 65_536, height: 3_600_839, font: "cmr10")
+        try checkBoundaryKern(#"caf\'e"#, widthSP: 75 * 65_536, height: 3_600_839, font: "cmr10")
+        try checkBoundaryKern(#"caf\'e"#, widthSP: 92 * 65_536, height: 2_486_727, font: "cmr10")
+        try checkBoundaryKern(#"\char233"#, widthSP: 54 * 65_536, height: 3_566_148)
+    }
+
+    func testCenteredLinesAndInvisibleBoxesBeforeADisplay() throws {
+        // The left skip moves visible text. A box counts even when empty.
+        for before in [#"\centering A"#,
+                       #"\leftskip=0pt plus 1fil \rightskip=0pt plus 1fil \parfillskip=0pt A"#] {
+            try checkBoundaryKern(before, widthSP: 100 * 65_536, height: 3_593_556, font: "cmr10")
+        }
+        for before in [#"A\hphantom{BBB}"#, #"A\makebox[20pt]{}"#] {
+            try checkBoundaryKern(before, widthSP: 78 * 65_536, height: 3_593_556, font: "cmr10")
+        }
+    }
+
+    func testMissingAccentKeepsTheOriginalNucleusAtTheDisplayEdge() throws {
+        // Slot 255 is absent in cmr10. With no accent to stack, the
+        // original character field leaves an italic correction kern.
+        let prefix = #"\tracinglostchars=0 "#
+        for body in [#"$\mathaccent"00FF f$"#, #"$\mathord{\mathaccent"00FF f}$"#] {
+            try checkBoundaryKern(prefix + body, widthSP: 3_637_710, height: 3_600_839, font: "cmr10")
+            try checkBoundaryKern(prefix + body, widthSP: 3_637_711, height: 2_486_727, font: "cmr10")
+        }
+        // A second accent makes the outer nucleus a list, even if
+        // both accents are missing. A packed hbox also keeps its width.
+        for body in [#"$\mathaccent"00FF{\mathaccent"00FF f}$"#,
+                     #"$\hbox{$\mathaccent"00FF f$}$"#] {
+            try checkBoundaryKern(prefix + body, widthSP: 3_637_711, height: 3_600_839, font: "cmr10")
+        }
+    }
+
+    func testDiscretionaryReplacementKeepsBoxBoundariesBeforeADisplay() throws {
+        // Replacement material is spliced into the preceding word if
+        // the break is not selected. Only the outermost box edge counts.
+        for part in [#"\hbox{B\kern5pt}"#, #"\hbox to20pt{}"#, #"\hbox{B\hskip5pt}"#,
+                     #"\hbox{B}\hbox{\kern5pt}"#, #"B\kern5pt\hbox{}"#,
+                     #"\hbox{B\kern5pt}\kern-5pt"#] {
+            try checkBoundaryKern(#"A\discretionary{}{}{"# + part + "}", widthSP: 80 * 65_536,
+                                  height: 3_593_556, font: "cmr10")
+        }
+        try checkBoundaryKern(#"A\discretionary{}{}{\hbox{B}\kern5pt}"#, widthSP: 80 * 65_536,
+                              height: 2_479_444, font: "cmr10")
+        try checkBoundaryKern(#"A\discretionary{}{}{\hbox{B\kern-5pt}}"#, widthSP: 70 * 65_536,
+                              height: 2_479_444, font: "cmr10")
+        try checkBoundaryKern(#"efficient\hbox{B\kern5pt}"#, widthSP: 130 * 65_536,
+                              height: 3_600_839, font: "cmr10")
+    }
+
+    func testPostBreakMaterialShiftsTheFollowingBoxesBeforeADisplay() throws {
+        let force = #"\hyphenpenalty=-10000 \exhyphenpenalty=-10000 "#
+        for text in [#"C\discretionary{-}{A}{}\hbox{B\kern5pt}"#,
+                     #"C\discretionary{-}{A\hbox{B\kern5pt}}{}\kern-5pt"#,
+                     #"C\discretionary{-}{A\hbox{B}}{}\hbox{\kern5pt}"#,
+                     #"C\discretionary{-}{A}{}\hbox to20pt{}"#] {
+            try checkBoundaryKern(force + text, widthSP: 80 * 65_536, height: 4_379_988, font: "cmr10")
+        }
+        try checkBoundaryKern(force + #"C\discretionary{-}{A}{}B\kern5pt"#, widthSP: 80 * 65_536,
+                              height: 3_265_876, font: "cmr10")
+    }
+
+    func testImplicitZeroIndentCountsBeforeAWideDisplay() throws {
+        // A 70pt display starts at 15pt, less than two quads past
+        // the invisible indent box. The same line without it is short.
+        for before in [#"\hskip0pt"#, #"\hskip5pt"#, #"\ "#, #"$ $"#, #"$\kern5pt$"#] {
+            for indent in [true, false] {
+                try checkBoundaryKern(before, widthSP: 100 * 65_536, height: indent ? 3_145_728 : 2_031_616,
+                                      font: "cmr10", implicitIndent: indent, display: #"\hbox to70pt{}"#)
+            }
+        }
+    }
+
+    func testInlineDisplayEdgeAtOneScaledPointOfClearance() throws {
+        // For an unscripted f the last character ends at 320,855sp.
+        // Two quads and the width of the centered x give the equality
+        // case below. At the next scaled point TeX rounds the offset up.
+        for before in [#"$f$"#, #"$f\hskip0pt plus1fil$"#, #"$f\kern-5pt$"#] {
+            try checkBoundaryKern(before, widthSP: 3_637_710, height: 3_600_839, font: "cmr10")
+            try checkBoundaryKern(before, widthSP: 3_637_711, height: 2_486_727, font: "cmr10")
+        }
+        for before in [#"$\hskip0pt plus1fil f$"#, #"$f\hskip0pt plus1fil$A"#] {
+            try checkBoundaryKern(before, widthSP: 180 * 65_536, height: 3_600_839, font: "cmr10")
+        }
+        try checkBoundaryKern(#"$f^2\kern5pt$"#, widthSP: 4_366_802, height: 3_679_193, font: "cmr10")
+        try checkBoundaryKern(#"$f^2\kern5pt$"#, widthSP: 4_366_803, height: 2_565_081, font: "cmr10")
+    }
+
+    func testTrailingKernCanMoveTheLineAfterADisplayToAnotherPage() throws {
+        let settings = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for (width, kern, expected) in [(65, 5, ["AxZ"]), (59, -5, ["Ax", "Z"])] {
+            let source = #"""
+            \documentclass{probe}\textheight=43pt\onecolumn\pagestyle{empty}
+            \begin{document}
+            \font\F=cmr10\F \hsize=\#(width)pt
+            \parindent=0pt \parskip=0pt \baselineskip=12pt
+            \abovedisplayskip=12pt \belowdisplayskip=12pt
+            \abovedisplayshortskip=0pt \belowdisplayshortskip=7pt
+            \noindent A\kern\#(kern)pt$$x$$Z\par
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": settings],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, expected, "\(width) pt")
+            }
+        }
+    }
+
+    func testAnEmptyBoxStillSetsTheEdgeBeforeADisplay() throws {
+        try checkBoundaryKern(#"A\kern5pt\null"#, widthSP: 65 * 65_536, height: 3_593_556, font: "cmr10")
+        try checkBoundaryKern(#"A\kern-5pt\null"#, widthSP: 59 * 65_536, height: 2_479_444, font: "cmr10")
+
+        // In vertical mode the LaTeX kernel supplies an empty .6\linewidth
+        // box before \[. A kern of exactly that width has a different effect.
+        let settings = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        for (body, height) in [(#"\[x\]"#, 48), (#"\indent\kern .6\linewidth$$x$$"#, 31)] {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \begin{document}
+            \font\F=cmr10\F
+            \setbox0=\vbox{\hsize=100pt \linewidth=100pt
+            \parindent=15pt \parskip=0pt \baselineskip=12pt
+            \abovedisplayskip=12pt \belowdisplayskip=12pt
+            \abovedisplayshortskip=0pt \belowdisplayshortskip=7pt
+            \#(body)Z\par}
+            \message{BOX(\number\wd0,\number\ht0,\number\dp0)}\box0
+            \end{document}
+            """#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": settings],
+                                            fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertEqual(doc.messages, ["BOX(6553600,\(height * 65_536),0)"], body)
+            }
+        }
+    }
+
+    func testMathClassesAndPackedFieldsSetDifferentDisplayEdges() throws {
+        // TeX emits a bare nucleus directly for these classes. The italic
+        // correction after f is then a trailing kern. An operator or a
+        // group around a binary atom keeps the correction inside its box.
+        for before in [#"$\mathord{f}\kern2pt$"#, #"$\mathbin f\kern2pt$"#, #"$\mathrel{f}\kern2pt$"#] {
+            try checkBoundaryKern(before, widthSP: 3_637_710, height: 3_600_839, font: "cmr10")
+            try checkBoundaryKern(before, widthSP: 3_637_711, height: 2_486_727, font: "cmr10")
+        }
+        for before in [#"$\mathop{f}\kern2pt$"#, #"${\mathbin{f}}\kern2pt$"#] {
+            try checkBoundaryKern(before, widthSP: 3_778_796, height: 3_600_839, font: "cmr10")
+            try checkBoundaryKern(before, widthSP: 3_778_797, height: 2_486_727, font: "cmr10")
+        }
+    }
+
     private func checkBoundaryKern(_ before: String, widthSP: Int, height: Int,
+                                   font: String = "ecrm1000",
                                    profiles: [BarenEngineProfile] = [.dvi, .pdfTeX],
                                    shipoutMessages: [String] = [],
+                                   implicitIndent: Bool = false, display: String = "x",
                                    file: StaticString = #filePath, line: UInt = #line) throws {
+        let start = implicitIndent ? "" : #"\noindent "#
         let source = #"""
         \documentclass{probe}\pagestyle{empty}
         \hyphenation{ef-fi-cient}
         \begin{document}
-        \font\F=ecrm1000\F
+        \font\F=\#(font)\F
         \setbox0=\vbox{\hsize=\#(widthSP)sp
         \parindent=0pt \parskip=0pt \baselineskip=12pt \lineskip=1pt \lineskiplimit=0pt
         \pretolerance=-1 \tolerance=10000 \spaceskip=3pt plus 3pt minus 2pt
         \abovedisplayskip=12pt \belowdisplayskip=12pt
         \abovedisplayshortskip=0pt \belowdisplayshortskip=7pt
-        \noindent \#(before)$$x$$Z\par}
+        \#(start)\#(before)$$\#(display)$$Z\par}
         \message{BOX(\number\wd0,\number\ht0,\number\dp0)}\box0
         \end{document}
         """#
