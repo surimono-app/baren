@@ -20,6 +20,10 @@ These tools support the native library, the WebAssembly host, independent refere
 
 ## Independent comparisons
 
+[`verify_external_math.py`](verify_external_math.py) checks the
+[standalone Swift client](../Examples/math-client/README.md#compare-with-latex)
+against LaTeX DVI, with an optional comparison to the WASI client.
+
 `paragraph_indent_reference.py`, `font_layout_reference.py`, and `display_glue_reference.py` compile the corresponding bundled inputs with local `pdftex` and decode its DVI independently. Swift tests use these helpers when their prerequisites are available. The reference engine's integer scaled-point positions are not computed by Baren's layout implementation.
 
 Run the tool tests from the repository root. Some Python tests use `pypdf`, `fonttools`, `pymupdf` and `pillow`. Missing Python packages can cause import errors. They are required only for development. If you use `uv`, you can run the Python suite in a temporary environment with `uv run --with pypdf --with fonttools --with pymupdf --with pillow python3 -B -m unittest discover -s Tools`. Tests that require external fixtures or reference engines may skip when those inputs are unavailable.

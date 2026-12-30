@@ -59,7 +59,7 @@ extension MathLayout {
             let piece = try font.glyph(slot, text: index == 0 ? text : "")
             if index == 0 { height = piece.ascentSP }
             let baseline = y + piece.ascentSP - height
-            result.place(piece, x: 0, y: baseline)
+            place(piece, in: &result, as: .piece, x: 0, y: baseline)
             y += piece.ascentSP + piece.descentSP
         }
         result.widthSP = repeatGlyph.widthSP
@@ -78,15 +78,15 @@ extension MathLayout {
     }
 
     func fenced(_ body: MathBox, left: MathDelimiterCode, right: MathDelimiterCode,
-                target: Int64, style: MathStyle) throws -> MathBox {
+                target: Int64, style: MathStyle, role: MathFormula.Role = .content) throws -> MathBox {
         let axis = symbolParameter(.axis, style)
         let opening = try variableDelimiter(left, target: target, style: style)
         let closing = try variableDelimiter(right, target: target, style: style)
         func shift(_ box: MathBox) -> Int64 { half(box.ascentSP - box.descentSP) - axis }
         var result = MathBox()
-        result.place(opening, x: 0, y: shift(opening))
-        result.place(body, x: opening.widthSP, y: 0)
-        result.place(closing, x: opening.widthSP + body.widthSP, y: shift(closing))
+        place(opening, in: &result, as: .openingDelimiter, x: 0, y: shift(opening))
+        place(body, in: &result, as: role, x: opening.widthSP, y: 0)
+        place(closing, in: &result, as: .closingDelimiter, x: opening.widthSP + body.widthSP, y: shift(closing))
         result.widthSP = opening.widthSP + body.widthSP + closing.widthSP
         return result
     }
@@ -100,13 +100,13 @@ extension MathLayout {
         clearance += half(max(0, root.descentSP - extent - clearance))
         let signY = -(content.ascentSP + clearance)
         var result = MathBox()
-        result.place(root, x: 0, y: signY)
+        place(root, in: &result, as: .radicalSign, x: 0, y: signY)
         let barY = signY - root.ascentSP
         if root.ascentSP > 0 && content.widthSP > 0 {
-            result.addRule(MathRule(xSP: root.widthSP, ySP: barY,
-                                         widthSP: content.widthSP, heightSP: root.ascentSP))
+            placeRule(MathRule(xSP: root.widthSP, ySP: barY,
+                               widthSP: content.widthSP, heightSP: root.ascentSP), in: &result)
         }
-        result.place(content, x: root.widthSP, y: 0)
+        place(content, in: &result, as: .radicand, x: root.widthSP, y: 0)
         result.ascentSP = max(result.ascentSP, root.ascentSP - barY)
         result.widthSP = root.widthSP + content.widthSP
         guard let degree else { return result }
@@ -116,9 +116,9 @@ extension MathLayout {
         // Scanning .6 as a TeX dimension gives the 16.16 fraction 39322.
         let raise = (result.ascentSP - result.descentSP) * 39322 / 65536
         var indexed = MathBox()
-        indexed.place(index, x: 5 * mu, y: -raise)
+        place(index, in: &indexed, as: .rootIndex, x: 5 * mu, y: -raise)
         let signX = index.widthSP - 5 * mu
-        indexed.place(result, x: signX, y: 0)
+        place(result, in: &indexed, as: .radical, x: signX, y: 0)
         indexed.widthSP = signX + result.widthSP
         return indexed
     }
