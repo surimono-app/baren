@@ -150,7 +150,6 @@ struct TeXState {
     // Only completed native font acquisition may authorize an omitted cache
     // selector during output. Equal user assignments do not retain that origin.
     var nativeNFSSFontCaches: Set<TeXSymbol> = []
-    var explSyntax: ([Int], Int)?
     var classOnlyKeys: Set<String> = []
     var keysPassedToPackages: Set<String> = []
     var formatKeys: [String: [String: FormatKey]] = [:]

@@ -1818,7 +1818,7 @@ extension EngineJob {
         case "baren@csnew", "baren@csset", "baren@csgset", "baren@csnewprotected", "baren@cssetprotected", "baren@csgsetprotected":
             try defineExplFunction(new: name.hasPrefix("baren@csnew"), global: name.hasPrefix("baren@csgset"),
                                    protected: name.hasSuffix("protected"))
-        case "baren@explon": setExplSyntax(true)
+        case "baren@explon": enableExplSyntax()
         case "baren@exploff": finishExplSyntax()
         case "pagestyle", "thispagestyle": try selectPageStyle(once: name == "thispagestyle")
         case "pagenumbering": try selectPageNumberFormat()

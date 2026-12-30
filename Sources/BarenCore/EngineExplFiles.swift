@@ -1,5 +1,5 @@
 // LaTeX3-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
-// Original: l3file.dtx in l3kernel 2025-01-18 (expl3-code.tex).
+// Originals: l3file.dtx and expl3.dtx in l3kernel 2025-01-18 (expl3-code.tex and expl3.ltx).
 // See Notices/LaTeX-command-format.md for sources and maintenance.
 extension EngineJob {
     /// Kpathsea's TeX suffix list controls whether the default .tex suffix is
@@ -105,25 +105,28 @@ extension EngineJob {
         }
     }
 
+    // The mode belongs to the logical filename stack, not the physical
+    // input stream. Save it before calling the current \ExplSyntaxOff,
+    // and run the live switch after the filename has been restored.
     // Append these commands after the existing format, preserving source
     // positions recorded in previously generated page documents.
     static let filenameDefinitions = #"""
     \ExplSyntaxOn
-    % A file can temporarily change LaTeX's logical filename without
-    % opening an input stream. The live stacks are visible to package code.
+    \def\l__expl_status_stack_tl{0}
+    \def\baren@popfilesyntax#1#2\@nil{\def\l__expl_status_stack_tl{#2}\ifx1#1\expandafter\ExplSyntaxOn\else\expandafter\ExplSyntaxOff\fi}
     \def\baren@filebefore{\UseHook{file/before}\UseHook{file/\CurrentFile/before}}
     \def\baren@fileafter{\baren@restoreinput\UseHook{file/\CurrentFile/after}\UseHook{file/after}\baren@endfound}
-    \def\@pushfilename{
-      \baren@checkpreamble
+    \def\@pushfilename{\baren@checkpreamble
       \exp_args:Ne\__kernel_file_input_push:n{\tl_to_str:N\@currname.\tl_to_str:N\@currext}
+      \tl_put_left:Ne\l__expl_status_stack_tl{\bool_if:NTF\l__kernel_expl_bool{1}{0}}\ExplSyntaxOff
       \xdef\@currnamestack{{\@currname}{\@currext}{\the\catcode64}\@currnamestack}
       \xdef\@kernel@currpathstack{{\@currpath}\@kernel@currpathstack}
       \baren@pushfilename}
-    \def\@popfilename{
-      \baren@checkpreamble\baren@popfilename
+    \def\@popfilename{\baren@checkpreamble\baren@popfilename
       \expandafter\@p@pfilename\@currnamestack\@nil
       \expandafter\@p@pfilepath\@kernel@currpathstack\@nil
-      \__kernel_file_input_pop:}
+      \__kernel_file_input_pop:
+      \tl_if_empty:NTF\l__expl_status_stack_tl{\ExplSyntaxOff}{\expandafter\baren@popfilesyntax\l__expl_status_stack_tl\@nil}}
     \def\@p@pfilename#1#2#3#4\@nil{
       \gdef\@currname{#1}\gdef\@currext{#2}\catcode64=#3\relax\gdef\@currnamestack{#4}}
     \def\@p@pfilepath#1{\gdef\@currpath{#1}\@p@pfilepath@aux\@empty}

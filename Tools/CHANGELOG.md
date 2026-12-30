@@ -169,6 +169,13 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Loading a LaTeX class or package now calls the current `\ExplSyntaxOff`
+before reading the file and restores the caller's syntax with the
+current switch after returning. Packages that save or wrap these
+commands can now affect how spaces and control names are read, and
+therefore where lines or pages break. Ordinary `\input` continues to
+share the caller's syntax.
+
 Saving `\ExplSyntaxOff` with `\let` now captures the category codes and
 end-of-line character from that activation. When saved outside expl3
 syntax the command stays empty. A later call through the saved name
