@@ -8,11 +8,7 @@ extension InternalVerticalMode {
         depth == group && (category == 2 || name == "egroup")
     }
 
-    static func startsParagraph(category: Int?, name: String) -> Bool {
-        switch category {
-        case 3, 11, 12, 16, 17, 18, 19: return true
-        default: break
-        }
+    static func startsParagraph(name: String) -> Bool {
         switch name {
         // A control space starts a paragraph even at the top of a vbox.
         // Ordinary category-10 spaces are still discarded in vertical mode.
