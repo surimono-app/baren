@@ -18,7 +18,7 @@ struct PDFVectorPage {
         let value: Double
         let stroke: Bool
     }
-    let widthBP, heightBP: Int
+    let minorVersion, widthBP, heightBP: Int
     let content: [UInt8]
     let fonts: [String: Font]
     let alpha: [String: Alpha]
@@ -28,6 +28,7 @@ struct PDFVectorPage {
 
     init(_ data: [UInt8], remaining: Int = Self.streamLimit) throws {
         let table = try PDFObjectTable(data)
+        minorVersion = table.minorVersion
         var graph = Graph(table: table)
         try graph.info()
         var root = try graph.object(table.root)
@@ -85,7 +86,8 @@ struct PDFVectorPage {
         }
 
         mutating func info() throws {
-            var input = try object(table.info)
+            guard let info = table.info else { return }
+            var input = try object(info)
             try input.expect("<<")
             var keys: Set = ["/CreationDate", "/ModDate", "/Title", "/Producer", "/Creator", "/Author", "/Subject"]
             while !(try input.consume(">>")) {
@@ -143,6 +145,9 @@ struct PDFVectorPage {
         mutating func alpha(_ input: inout PDFByteReader) throws -> [String: Alpha] {
             var result: [String: Alpha] = [:]
             guard try input.consume("/ExtGState") else { return result }
+            guard table.minorVersion >= 4 else {
+                throw BarenError("Opacity requires a PDF 1.4 or later figure")
+            }
             try input.expect("<<")
             while !(try input.consume(">>")) {
                 let name = try input.resourceName("/GS")

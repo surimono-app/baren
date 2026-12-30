@@ -4,7 +4,7 @@ import XCTest
 /// Byte-built fixtures keep object numbers independent of file order and
 /// include binary bytes in stream lengths and cross-reference offsets.
 enum VectorPDFFixture {
-    static func make(_ bodies: [[UInt8]], info: Int = 1, root: Int = 2,
+    static func make(_ bodies: [[UInt8]], info: Int? = 1, root: Int = 2, trailer: String? = nil,
                      offset: (Int, Int) -> Int = { _, value in value }) -> [UInt8] {
         var result = Array("%PDF-1.4\n".utf8) + [37, 255, 254, 250, 249, 10]
         var offsets = [Int](repeating: 0, count: bodies.count + 1)
@@ -20,7 +20,9 @@ enum VectorPDFFixture {
             result += ("0000000000" + String(position)).suffix(10).utf8
             result += " 00000 n \n".utf8
         }
-        result += "trailer\n<< /Size \(size) /Info \(info) 0 R /Root \(root) 0 R >>\n".utf8
+        let reference = info.map { "/Info \($0) 0 R " } ?? ""
+        let fields = trailer ?? "/Size \(size) \(reference)/Root \(root) 0 R"
+        result += "trailer\n<< \(fields) >>\n".utf8
         result += "startxref\n\(start)\n%%EOF\n".utf8
         return result
     }
@@ -66,6 +68,52 @@ final class PDFObjectTableTests: XCTestCase {
         let bad = Array(compressed.dropLast()) + [0]
         XCTAssertThrowsError(try decode(VectorPDFFixture.stream(bad, filter: "/Filter /FlateDecode")))
         XCTAssertThrowsError(try decode(VectorPDFFixture.stream(compressed) + [65]))
+    }
+
+    private let id = "<Da7b0bF6e8cfd9d7e010020304050607><ef8bbff6e8cfd9d7e010020304050607>"
+
+    private func trailer(_ fields: String) -> [UInt8] {
+        VectorPDFFixture.make([empty, empty], trailer: fields)
+    }
+
+    func testTrailerKeyOrderAndOptionalID() throws {
+        let table = try PDFObjectTable(trailer("/ID[\(id)]/Root 2 0 R/Size 3/Info 1 0 R"))
+        XCTAssertEqual(table.root, 2)
+        XCTAssertEqual(table.info, 1)
+        XCTAssertNil(try PDFObjectTable(trailer("/Root 1 0 R/Size 3")).info)
+    }
+
+    func testOnlyClosedTrailersAndGenerationZeroReferences() {
+        let required = "/Root 2 0 R/Size 3"
+        for invalid in ["/Size 3", "/Root 1 0 R", "/Size 2/Root 1 0 R", "/Size 3/Root 2 1 R",
+                        required + "/Root 2 0 R", required + "/Info 1 0 R/Info 1 0 R",
+                        required + "/Size 3", required + "/Info 0 0 R",
+                        required + "/ID [\(id)]/ID[\(id)]", required + "/ID[]",
+                        required + "/ID [<0000><1100>]", required + "/ID [\(id)<>]",
+                        required + "/ID [<X\(id.dropFirst(2))]", required + "/Prev 0",
+                        required + "/Encrypt 1 0 R", required + "/XRefStm 15"] {
+            XCTAssertThrowsError(try PDFObjectTable(trailer(invalid)), invalid)
+        }
+    }
+
+    func testLineEndingsDoNotChangeRecordWidthOrBinaryPayload() throws {
+        let bytes = VectorPDFFixture.make([empty, empty])
+        let free = try XCTUnwrap(bytes.indices.first { bytes[$0...].starts(with: "65535 f".utf8) }) + 7
+        for ending: [UInt8] in [[32, 10], [32, 13], [13, 10], [10], [13, 10, 10], [32, 32], [10, 32]] {
+            var modified = bytes
+            modified.replaceSubrange(free..<(free + 2), with: ending)
+            if ending.count == 2 && (ending[1] == 10 || ending[1] == 13) {
+                XCTAssertNoThrow(try PDFObjectTable(modified))
+            } else {
+                XCTAssertThrowsError(try PDFObjectTable(modified))
+            }
+        }
+        let payload: [UInt8] = [10, 13, 255, 10]
+        for ending in ["\n", "\r\n"] {
+            let body = Array("<< /Length 4 >>\rstream\(ending)".utf8) + payload + Array("\rendstream".utf8)
+            XCTAssertEqual(try decode(body), payload)
+        }
+        XCTAssertThrowsError(try decode(Array("<< /Length 1 >>\nstream\rA\nendstream".utf8)))
     }
 
     func testRejectsBadOffsetsOutOfRangeReferencesAndRevisions() throws {

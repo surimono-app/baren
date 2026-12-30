@@ -4,6 +4,13 @@
 
 ## Unreleased features
 
+Vector figures with a classic PDF 1.3–1.7 cross-reference table can use
+different trailer key orders, optional file IDs, and LF, CRLF, or CR line
+endings. A figure without an information dictionary consumes one fewer
+object on import. Scanning a supported figure newer than the configured
+output version reports a warning. Compressed cross-reference streams,
+encryption, and incremental revisions still stop the import.
+
 Imported vector PDF figures support Helvetica-Bold, Helvetica-Oblique,
 and Helvetica-BoldOblique with the same verified Latin encoding as
 Helvetica. ZapfDingbats circles, squares, triangles, and diamonds use
