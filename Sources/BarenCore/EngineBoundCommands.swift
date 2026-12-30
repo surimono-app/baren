@@ -79,7 +79,22 @@ extension EngineJob {
         try nullCharacter(scalar, at: source, space: false)
     }
 
-    private func writeCharacterConstant(_ code: Int, at source: SourcePoint) throws {
+    func writeCharacterNumber(_ code: Int, at source: SourcePoint) throws {
+        if usesXeTokens, code > 255 { return try writeWideCharacter(code, at: source) }
+        if try writeIconSlot(code, at: source) || writeTXTextSlot(code, at: source) || writeAMSTextSlot(code, at: source) ||
+            writeNewTXMathSlot(code, at: source) { return }
+        if try writeEulerTextSlot(code, at: source) { return }
+        if try writeCorkSlot(code, at: source) { return }
+        let unicode = engineProfile == .pTeX && code > 255 ? PTeXCharacters.convert(code, using: "toucs") : code
+        guard let scalar = Unicode.Scalar(unicode) else { throw fail("Invalid or unmapped character code") }
+        if engineProfile.isJapanese && code > 255 { try emitJapanese(scalar, at: source) }
+        else if state.font.isNull && (0...255).contains(code) { try nullCharacter(scalar, at: source, space: false) }
+        else if code == 32 { try writeLiteralSpace(at: source) }
+        else if (33...126).contains(code) { try writeScalar(scalar, at: source) }
+        else { throw fail("Rendering this eight-bit font slot is unavailable") }
+    }
+
+    func writeCharacterConstant(_ code: Int, at source: SourcePoint) throws {
         if usesXeTokens, code > 255 { return try writeWideCharacter(code, at: source) }
         if try writeIconSlot(code, at: source) || writeTXTextSlot(code, at: source) || writeAMSTextSlot(code, at: source) ||
             writeNewTXMathSlot(code, at: source) { return }

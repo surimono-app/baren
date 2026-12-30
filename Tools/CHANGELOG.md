@@ -48,8 +48,9 @@ value of the other field across groups.
 The same job can assign, copy and read `\XeTeXinterchartoks`. The plain
 format supplies its initial spacing lists. Class 4095 denotes a boundary.
 The ignored character class 4096 is rejected as a pair operand. A scope
-can hold up to 4,096 nonempty pairs. Automatic insertion is a separate
-step and is still unavailable.
+can hold up to 4,096 nonempty pairs. Positive values of
+`\XeTeXinterchartokenstate` enable insertion while executing text. The
+tokens run before the next character and can affect its interpretation.
 
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.

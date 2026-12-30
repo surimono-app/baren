@@ -1031,9 +1031,9 @@ struct ParagraphLayout {
         case let .setPreviousDepth(value, point):
             guard !horizontalMode else { throw EngineDiagnostic(point: point, reason: "Previous depth is defined only in vertical mode") }
             previousDepthOverride = value
-        case .setSpaceFactor(let value, let point):
+        case .setSpaceFactor(let value, let point, let adjust):
             guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Space factor is defined only in horizontal mode") }
-            spaceFactor = value
+            spaceFactor = adjust && value > 1000 && spaceFactor < 1000 ? 1000 : value
         case let .unpackHorizontalBox(id, writes, point):
             try unpackHorizontalBox(id, writes: writes, at: point)
         case let .takeLastHorizontalBox(id, point):

@@ -24,7 +24,7 @@ package struct PagePenalties: Equatable, Sendable {
 
 extension EngineJob {
     func isIntegerParameter(_ name: String) -> Bool {
-        if usesXeTokens, name == "XeTeXinputnormalization" { return true }
+        if usesXeTokens, name == "XeTeXinputnormalization" || name == "XeTeXinterchartokenstate" { return true }
         if name == "pdfprotrudechars" || name == "pdfadjustspacing" { return supportsFontCharacterWidth }
         return Self.commonIntegerParameters.contains(name)
             || (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil))
@@ -42,6 +42,11 @@ extension EngineJob {
         if usesXeTokens, name == "XeTeXinputnormalization" {
             state.xeInputNormalization = value
             if global { for i in saved.indices { saved[i].xeInputNormalization = value } }
+            return
+        }
+        if usesXeTokens, name == "XeTeXinterchartokenstate" {
+            state.xeInterTokenState = value
+            if global { for i in saved.indices { saved[i].xeInterTokenState = value } }
             return
         }
         runningPagePacking?.recordValue(name, global: global)
