@@ -248,6 +248,14 @@ extension EngineJob {
                 pdfImages.written.bitmapFonts.insert(FontInstance(name: font, size: run.sizeSP))
                 continue
             }
+            // The stock Computer Modern TS1 faces are physical fonts.
+            // Each design has its own PDF font, shared by all its slots.
+            // PSNFSS companions above are virtual and share the body face.
+            if font.hasPrefix("tc"), let slot = run.texSlot,
+               try TextCompanion.physicalWidth(of: slot, in: font, at: run.sizeSP) != nil {
+                pdfImages.written.fonts.insert(font)
+                continue
+            }
             guard try StockTextFace.catalog.get()[font] != nil ||
                     ((font.hasPrefix("cm") || font.hasPrefix("msam") || font.hasPrefix("msbm"))
                      && MathFont.catalog.get()[font] != nil) else {

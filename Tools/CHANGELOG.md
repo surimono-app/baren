@@ -264,6 +264,11 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Stock Computer Modern TS1 symbols on earlier pages now reserve
+one PDF font per physical design before a later image scan. This
+allows previously rejected scans without changing the numbering
+of virtual PSNFSS symbols or the breaks of accepted documents.
+
 A plain LaTeX label on a page that has already shipped no longer blocks
 a later PDF image scan. Labels keep their reader positions without
 reserving PDF destination objects. In a document with both labels and

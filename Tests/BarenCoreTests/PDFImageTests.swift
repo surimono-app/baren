@@ -227,6 +227,41 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testStockTS1DesignsReserveTheirOwnFontsBeforeImageScans() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        // Two scans with pdfLaTeX. The first image ships on a page
+        // using cmr10 even if the first page used only a TS1 symbol.
+        let cases = [
+            (#"\textasteriskcentered{}"#, 6, 11),
+            (#"A\textbullet{}\textdagger{}\textcopyright{}"#, 7, 11),
+            (#"A\textbullet{}{\fontsize{12}{14}\selectfont\textbullet{}}"#, 8, 12),
+            (#"A\textdagger{}{\bfseries\textbullet{}}{\itshape\textdagger{}}{\slshape\textbullet{}}"#, 10, 14),
+            (#"A\setbox0=\hbox{B\textbullet{}}"#, 6, 10)
+        ]
+        for (body, first, second) in cases {
+            for level in [0, 2] {
+                let source = #"""
+                \documentclass{probe}\pdfobjcompresslevel=\#(level)
+                \begin{document}\noindent \#(body)\par\newpage
+                \noindent B\pdfximage{tile.png}\typeout{I=\the\pdflastximage}\pdfrefximage\pdflastximage\par\newpage
+                \noindent\pdfximage{tile.png}\typeout{I=\the\pdflastximage}X\end{document}
+                """#
+                let doc = try Baren.compileProject(entry: "main.tex", files: ["probe.cls": cls, "main.tex": source],
+                    byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))],
+                    fontProfile: .computerModern, engineProfile: .pdfTeX).document
+                let stream = level == 0 ? 0 : 1
+                XCTAssertEqual(doc.messages, ["I=\(first + stream)", "I=\(second + stream)"], body)
+                XCTAssertEqual(doc.pages.count, 3)
+                XCTAssertEqual(doc.pages[1].images?.count, 1)
+            }
+        }
+    }
+
     func testShippedTS1CompanionAndBodyShareOnePhysicalPDFFont() throws {
         let cls = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
