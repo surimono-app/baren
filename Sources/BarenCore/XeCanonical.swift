@@ -1,11 +1,13 @@
 // Unicode Standard Annex #15. The tables and Hangul arithmetic are shared by
 // Native and WASI. Never use host collation or String equality for scalar identity.
-enum XeCanonical {
+typealias XeCanonical = CanonicalUnicode
+
+enum CanonicalUnicode {
     enum Failure: Error { case limit }
     enum Context { case unicode, xeInputLine }
     typealias Scalar = Unicode.Scalar
 
-    private struct Unit {
+    struct Unit {
         let scalar: Scalar
         let order: UInt8
     }
@@ -112,9 +114,17 @@ enum XeCanonical {
         }
     }
 
-    /// Normalize a single decoded line. Both input and output are bounded.
-    static func normalize(_ text: String, composing: Bool, limit: Int,
-                          context: Context = .unicode, checkpoint: () throws -> Void) throws -> String {
+    /// Ordered NFD units for one field, with combining classes
+    /// retained for matching collation elements. No bibliography or TeX I/O.
+    static func collationUnits(_ text: String, limit: Int,
+                               checkpoint: () throws -> Void) throws -> [Unit] {
+        try checkpoint()
+        return try decompose(text, composing: false, limit: limit, context: .unicode,
+                             checkpoint: checkpoint).parts
+    }
+
+    private static func decompose(_ text: String, composing: Bool, limit: Int, context: Context,
+                                  checkpoint: () throws -> Void) throws -> (parts: [Unit], initialMark: Bool) {
         guard limit >= 0 else { throw Failure.limit }
         var parts: [Unit] = []
         var count = 0
@@ -131,6 +141,14 @@ enum XeCanonical {
         // mark. In Unicode normalization the whole initial run is ordered.
         let initialMark = context == .xeInputLine && (parts.first?.order ?? 0) != 0
         try orderMarks(&parts, from: initialMark ? 1 : 0, checkpoint: checkpoint)
+        return (parts, initialMark)
+    }
+
+    /// Normalize a single decoded line. Both input and output are bounded.
+    static func normalize(_ text: String, composing: Bool, limit: Int,
+                          context: Context = .unicode, checkpoint: () throws -> Void) throws -> String {
+        let (parts, initialMark) = try decompose(text, composing: composing, limit: limit,
+                                                 context: context, checkpoint: checkpoint)
         var output = [Scalar]()
         output.reserveCapacity(min(parts.count, limit))
         var starter: Int?

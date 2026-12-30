@@ -142,6 +142,34 @@ swiftc -parse-as-library -Osize -whole-module-optimization \
 "$work/check" < "$ucd/NormalizationTest.txt"
 ```
 
+## Bibliography keys
+
+The Debian 13 reference uses Biber 2.20 and Perl 5.40.1. Its BibTeX
+input stage applies Unicode::Normalize 1.32 (UCD 15.0.0) before
+Unicode::Collate 1.31 uses the older DUCET 13.0.0 weights. These two
+versions are independent. UCD 15.0.0 and Baren's 15.1.0 data agree on
+all 2,061 canonical decompositions and 922 nonzero combining classes.
+The bibliography profile orders the whole leading run of marks, without
+the separate XeTeX line rule. It uses NFD and retains the combining
+classes for collation. Compatibility characters stay distinct at this step.
+
+| Original data | SHA-256 |
+| --- | --- |
+| [UnicodeData.txt](https://www.unicode.org/Public/15.0.0/ucd/UnicodeData.txt) | `806e9aed65037197f1ec85e12be6e8cd870fc5608b4de0fffd990f689f376a73` |
+| [NormalizationTest.txt](https://www.unicode.org/Public/15.0.0/ucd/NormalizationTest.txt) | `fb9ac8cc154a80cad6caac9897af55a4e75176af6f4e2bb6edc2bf8b1d57f326` |
+
+The [Unicode License V3](Unicode-License.txt) covers the derived data.
+To check both profiles from the repository root, set `ucd150` and `ucd151`
+to the respective Unicode 15.0.0 and 15.1.0 data directories.
+
+```sh
+work=$(mktemp -d)
+swiftc -O Tools/test_xe_normalization.swift Sources/BarenCore/XeCanonical.swift \
+    Sources/BarenCore/XeCanonicalTables.swift -o "$work/check"
+"$work/check" --bibliography "$ucd150/UnicodeData.txt" < "$ucd150/NormalizationTest.txt"
+"$work/check" < "$ucd151/NormalizationTest.txt"
+```
+
 ## XeTeX character codes
 
 The experimental input reader uses the initial character assignments
