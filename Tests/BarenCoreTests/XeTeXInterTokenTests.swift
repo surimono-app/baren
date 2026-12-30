@@ -15,6 +15,241 @@ final class XeTeXInterTokenTests: XCTestCase {
         return try job.run("main.tex").messages
     }
 
+    private let pairs = #"""
+    \font\testfont=cmr10 at 10pt\relax\testfont
+    \XeTeXcharclass65=7\relax\XeTeXcharclass66=9\relax
+    \XeTeXcharclass67=4096\relax\XeTeXcharclass68=4095\relax
+    \XeTeXinterchartoks 4095 7={\message{L}}\XeTeXinterchartoks 7 4095={\message{R}}
+    \XeTeXinterchartoks 4095 9={\message{N}}\XeTeXinterchartoks 9 4095={\message{Q}}
+    \XeTeXinterchartoks 7 9={\message{AB}}\XeTeXinterchartoks 9 7={\message{BA}}
+    """#
+
+    private func box(_ text: String, setup: String = "", level: Int = 1) throws -> [String] {
+        try run(#"""
+        \#(pairs)
+        \#(setup)
+        \XeTeXinterchartokenstate=\#(level)\relax
+        \setbox0=\hbox{\#(text)}
+        \XeTeXinterchartokenstate=0\relax\message{\number\wd0}
+        """#)
+    }
+
+    func testPositiveValuesEnableInsertionAndFollowGroups() throws {
+        for level in [-1, 0, 1, 2] {
+            let hooks = level > 0 ? ["L", "AB", "BA", "R"] : []
+            XCTAssertEqual(try box("ABBA", level: level), hooks + ["1911472"])
+        }
+        let body = #"""
+        \let\mode\XeTeXinterchartokenstate
+        \def\showmode{\message{\the\mode}}
+        \showmode{\advance\mode by 2 \showmode}\showmode
+        {\global\mode=1 \showmode}\showmode
+        \mode=0\relax
+        """#
+        XCTAssertEqual(try run(body), ["0", "2", "0", "1", "1"])
+        XCTAssertEqual(try run(#"\message{\meaning\XeTeXinterchartokenstate}"#, format: nil), ["undefined"])
+    }
+
+    func testExpandedCharactersAndAliasesContinueARun() throws {
+        let setup = #"\def\M{AB}\let\Alias=A\chardef\CharA=65\relax"#
+        for text in ["AB", #"\M"#, #"\Alias B"#, #"\CharA B"#, #"\char65 B"#,
+                     #"A\char66 "#, #"A\iftrue B\fi"#, #"A\iffalse B\fi B"#] {
+            XCTAssertEqual(try box(text, setup: setup), ["L", "AB", "Q", "955736"], text)
+        }
+    }
+
+    func testEndOfRunPrecedesTheCommandThatTerminatesIt() throws {
+        XCTAssertEqual(try box(#"A\message{mid}B"#), ["L", "R", "mid", "N", "Q", "955736"])
+        for text in [#"A\relax B"#, #"A\kern0pt B"#, "A{}B"] {
+            XCTAssertEqual(try box(text), ["L", "R", "N", "Q", "955736"], text)
+        }
+        for text in ["A{B}A", #"A\hbox{B}A"#] {
+            XCTAssertEqual(try box(text), ["L", "R", "N", "Q", "L", "R", "1447257"], text)
+        }
+    }
+
+    func testIgnoredAndBoundaryCharacters() throws {
+        XCTAssertEqual(try box("ACB"), ["L", "AB", "Q", "1410847"])
+        XCTAssertEqual(try box("AC"), ["L", "946632"])
+        XCTAssertEqual(try box("CCC"), ["1419948"])
+        XCTAssertEqual(try box("ADB"), ["L", "R", "N", "Q", "1456359"])
+    }
+
+    func testAnInsertionCanConsumeOrReclassifyTheBackedUpCharacter() throws {
+        let take = #"\def\take#1{\message{take:[\string#1]}}\XeTeXinterchartoks 7 9={\take}"#
+        XCTAssertEqual(try box(#"A\char66 "#, setup: take), ["L", "take:[B]", "491521"])
+        let returnIt = #"\def\take#1{\message{take:[\string#1]}#1}\XeTeXinterchartoks 7 9={\take}"#
+        XCTAssertEqual(try box("AB", setup: returnIt), ["L", "take:[B]", "N", "Q", "955736"])
+        let change = #"\XeTeXinterchartoks 7 9={\XeTeXcharclass66=7\relax}"#
+        XCTAssertEqual(try box("AB", setup: change), ["L", "R", "955736"])
+        let disable = #"\XeTeXinterchartoks 7 9={\XeTeXinterchartokenstate=0\relax}"#
+        XCTAssertEqual(try box("AB", setup: disable), ["L", "955736"])
+    }
+
+    func testMaterialStartsInHorizontalModeAndMathHasItsOwnList() throws {
+        for start in ["A", #"\Alias"#, #"\CharA"#, #"\char65 "#] {
+            for every in [false, true] {
+                let body = #"""
+                \#(pairs)
+                \let\Alias=A\chardef\CharA=65\relax
+                \XeTeXinterchartoks 4095 7={\ifhmode\message{H}\else\message{V}\fi}
+                \begin{document}
+                \everypar{\#(every ? #"\message{P}"# : "")}
+                \XeTeXinterchartokenstate=1\relax
+                \#(start)\par
+                $AB$\par
+                $\hbox{AB}$\par
+                \XeTeXinterchartokenstate=0\relax\everypar{}\end{document}
+                """#
+                let prefix = every ? ["P"] : []
+                let expected = prefix + ["H", "R"] + prefix + prefix + ["H", "AB", "Q"]
+                XCTAssertEqual(try run(body), expected, start)
+            }
+        }
+    }
+
+    func testPackedParagraphEndsTheRunBeforeItsDelimiter() throws {
+        for end in ["", #"\par"#] {
+            let body = #"""
+            \#(pairs)
+            \XeTeXinterchartokenstate=1\relax
+            \setbox0=\vbox{AB\#(end)}
+            \setbox0=\hbox{A}
+            \XeTeXinterchartokenstate=0\relax
+            """#
+            XCTAssertEqual(try run(body), ["L", "AB", "Q", "L", "R"])
+        }
+    }
+
+    func testAnEmptyExpansionBreaksLigaturesAndKerningButAnEmptyRegisterDoesNot() throws {
+        for (word, joined, split) in [("fi", "364090", "382295"), ("AV", "910223", "983042")] {
+            let setup = #"""
+            \XeTeXcharclass\#(word.utf8.first!)=7\relax
+            \XeTeXcharclass\#(word.utf8.last!)=9\relax
+            \def\empty{}
+            """#
+            XCTAssertEqual(try box(word, setup: setup + #"\XeTeXinterchartoks 7 9={}"#), ["L", "Q", joined])
+            XCTAssertEqual(try box(word, setup: setup + #"\XeTeXinterchartoks 7 9={\empty}"#), ["L", "Q", split])
+        }
+        XCTAssertEqual(try box("AB", setup: #"\XeTeXinterchartoks 7 9={C\message{c}}"#),
+                       ["L", "c", "Q", "1429052"])
+    }
+
+    func testInsertionObservesTheSpaceFactorBeforeReplay() throws {
+        let setup = #"""
+        \XeTeXcharclass46=9\relax\sfcode65=999 \sfcode46=3000 \sfcode66=1200\relax
+        \XeTeXinterchartoks 4095 7={\message{L:\the\spacefactor}}
+        \XeTeXinterchartoks 9 4095={}
+        """#
+        let hook = #"\XeTeXinterchartoks 7 9={\message{in:\the\spacefactor}}"#
+        let text = #"A.\message{end:\the\spacefactor}"#
+        XCTAssertEqual(try box(text, setup: setup + hook), ["L:999", "in:1000", "end:3000", "673566"])
+        XCTAssertEqual(try box(text, setup: setup + #"\XeTeXinterchartoks 7 9={}"#),
+                       ["L:999", "end:1000", "673566"])
+        XCTAssertEqual(try box("A. B", setup: setup + hook), ["L:999", "in:1000", "N", "1429052"])
+    }
+
+    func testPostHookBacksUpANormalTokenOrAFrozenConditionalRelax() throws {
+        let split = ["L", "R", "N", "Q", "955736"]
+        XCTAssertEqual(try box(#"A\ifnum1=1\fi B"#), split)
+        XCTAssertEqual(try box(#"A\ifdim1pt=1pt\fi B"#), split)
+        XCTAssertEqual(try box(#"A\ifnum1=1 \fi B"#), ["L", "AB", "Q", "955736"])
+        XCTAssertEqual(try box(#"A\noexpand\M B"#, setup: #"\def\M{AB}"#),
+                       ["L", "R", "L", "AB", "Q", "1911472"])
+        let noPost = #"\def\M{AB}\XeTeXinterchartoks 7 4095={}"#
+        XCTAssertEqual(try box(#"A\noexpand\M B"#, setup: noPost), ["L", "N", "Q", "955736"])
+    }
+
+    func testLostGlyphStartsANewRunOnlyIfFollowedByACharacter() throws {
+        let a = "Missing character U+41 in font nullfont"
+        let b = "Missing character U+42 in font nullfont"
+        XCTAssertEqual(try box(#"\nullfont AB"#), ["L", a, "N", b, "Q", "0"])
+        XCTAssertEqual(try box(#"\nullfont A B"#), ["L", a, "R", "N", b, "Q", "0"])
+    }
+
+    func testLetCopiesTheSlotButKeepsAnOrdinaryCharacterMeaning() throws {
+        for (hook, width) in [(#"\let\Z="#, "429578"), (#"\copychar"#, "710456"),
+                              (#"\pair"#, "991334"), (#"\futurelet\Z\Z"#, "991334")] {
+            let result = try run(#"""
+            \font\slotfont=eurm10 at 10pt\relax\slotfont
+            \XeTeXcharclass0=7\relax\XeTeXcharclass66=9\relax
+            \def\copychar#1{\let\Z=#1\ifx\Z#1\else\message{changed}\fi\let\Y=\Z\Y}
+            \def\pair#1{{\global\let\Z=#1}\Z{\let\Z=B}\Z}
+            \XeTeXinterchartoks 9 7={\#(hook)}\XeTeXinterchartokenstate=1\relax
+            \setbox0=\hbox{B\char0 }\XeTeXinterchartokenstate=0\relax
+            \message{\number\wd0}
+            """#)
+            XCTAssertEqual(result, [width], hook)
+        }
+    }
+
+    func testReplayedCharacterNumbersKeepTheirFontSlot() throws {
+        let slots = [("eurm10", 32, "494361"), ("eurm10", 36, "574011"), ("ecrm1000", 255, "327600")]
+        for (font, code, width) in slots {
+            let setup = #"""
+            \font\slotfont=\#(font) at 10pt\relax\slotfont
+            \chardef\slot=\#(code)\relax\XeTeXcharclass\#(code)=7\relax
+            """#
+            for text in [#"\char\#(code) "#, #"\slot"#] {
+                XCTAssertEqual(try box(text, setup: setup, level: 0), [width])
+                XCTAssertEqual(try box(text, setup: setup), ["L", "R", width])
+                let off = #"\XeTeXinterchartoks 4095 7={\XeTeXinterchartokenstate=0\relax}"#
+                XCTAssertEqual(try box(text, setup: setup + off), [width])
+            }
+        }
+        for code in [0, 32, 127, 255, 256, 0xE000, 0x10FFFF] {
+            let setup = #"\nullfont\XeTeXcharclass\#(code)=7\relax"#
+            let text = #"\char\#(code) "#
+            let withoutHook = try box(text, setup: setup, level: 0)
+            let diagnostic = "Missing character U+" + String(code, radix: 16, uppercase: true) + " in font nullfont"
+            XCTAssertEqual(withoutHook.first, diagnostic)
+            XCTAssertEqual(try box(text, setup: setup), ["L", diagnostic, "R"] + Array(withoutHook.dropFirst()))
+        }
+    }
+
+    func testTakingAndReturningACharacterPreservesTheNumericSlotButNotTheReplayFlag() throws {
+        let setup = #"""
+        \font\slotfont=eurm10 at 10pt\relax\slotfont
+        \chardef\slot=36\relax\XeTeXcharclass36=7\relax
+        \def\take#1{#1}\def\restore#1{\XeTeXinterchartokenstate=0\relax#1}
+        \def\store#1{\def\Z{#1}\Z}
+        """#
+        for command in [#"\char36 "#, #"\slot"#] {
+            for hook in [#"\take"#, #"\store"#, #"\futurelet\next\relax"#, #"\kern0pt"#] {
+                let body = setup + #"\XeTeXinterchartoks 9 7={\#(hook)}"#
+                XCTAssertEqual(try box("B" + command, setup: body), ["N", "L", "R", "1003589"], hook)
+            }
+            let disable = setup + #"\XeTeXinterchartoks 9 7={\restore}"#
+            XCTAssertEqual(try box("B" + command, setup: disable), ["N", "1003589"])
+        }
+    }
+
+    func testRecursiveInsertionChecksTheInputStackLimit() throws {
+        XCTAssertThrowsError(try box("A", setup: #"\XeTeXinterchartoks 4095 7={A}"#)) { error in
+            XCTAssertTrue(String(describing: error).contains("TeX expansion limit exceeded"), "\(error)")
+        }
+    }
+
+    func testInsertedTokensAndReplayCheckCancellation() async throws {
+        for distance in 1...3 {
+            let interrupted = Task.detached { () throws -> Bool in
+                let job = EngineJob(project: .memory(["main.tex": .text("")]), xeInput: XeTeXInputSession())
+                let point = SourcePoint(file: "main.tex", line: 1, column: 1)
+                let pair = XeClassPair(left: 4095, right: 0)
+                job.state.xeInterTokens[pair] = [TeXToken(symbol: .control("relax"), point: point)]
+                guard try job.insertXeTokens(before: "A", category: 11, at: point, origin: .literal) else { return false }
+                job.cancellationCheckAt = job.steps + distance
+                withUnsafeCurrentTask { $0?.cancel() }
+                do {
+                    while try job.raw() != nil {}
+                } catch is CancellationError { return true }
+                return false
+            }
+            let stopped = try await interrupted.value
+            XCTAssertTrue(stopped)
+        }
+    }
+
     func testExecutedXeAssignmentsBreakLigaturesAndKerning() throws {
         let setup = #"""
         \font\testfont=cmr10 at 10pt\relax\testfont

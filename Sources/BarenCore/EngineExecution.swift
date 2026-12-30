@@ -552,6 +552,7 @@ extension EngineJob {
         }
     }
     func execute(_ t: TeXToken, allowImmediateImages: Bool = true) throws {
+        if usesXeTokens, try processXeToken(t, meaning: getMeaning(t)) { return }
         state.definitions.pickupProbe?.execute(primitiveName(t), at: saved.count)
         if t.alignmentEnd {
             guard assignmentPrefixes.isEmpty else {
@@ -772,21 +773,11 @@ extension EngineJob {
             assign(target, .japaneseCharacterConstant(code), global: global)
         case "char":
             let code = try integer()
-            if usesXeTokens, code > 255 {
-                try writeWideCharacter(code, at: t.point)
-                return .done
+            if state.xeInterTokenState > 0, xeTextMode {
+                guard let scalar = Unicode.Scalar(code) else { throw fail("Invalid character code", at: t.point) }
+                if try insertXeTokens(before: scalar, category: 12, at: t.point, origin: .number) { return .done }
             }
-            if try writeIconSlot(code, at: t.point) || writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) ||
-                    writeNewTXMathSlot(code, at: t.point) { return .done }
-            if try writeEulerTextSlot(code, at: t.point) { return .done }
-            if try writeCorkSlot(code, at: t.point) { return .done }
-            let unicode = engineProfile == .pTeX && code > 255 ? PTeXCharacters.convert(code, using: "toucs") : code
-            guard let scalar = Unicode.Scalar(unicode) else { throw fail("Invalid or unmapped character code") }
-            if engineProfile.isJapanese && code > 255 { try emitJapanese(scalar, at: t.point) }
-            else if state.font.isNull && (0...255).contains(code) { try nullCharacter(scalar, at: t.point, space: false) }
-            else if code == 32 { try writeLiteralSpace(at: t.point) }
-            else if (33...126).contains(code) { try writeScalar(scalar, at: t.point) }
-            else { throw fail("Rendering this eight-bit font slot is unavailable") }
+            try writeCharacterNumber(code, at: t.point)
         case "insert": try insertColumnMaterial(at: t.point)
         case "setbox": try startStoredBox(global: global, at: t.point)
         case "box", "copy":
@@ -1045,7 +1036,7 @@ extension EngineJob {
                 lookahead = try singleInputToken(take("futurelet lookahead"))
                 guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             }
-            assign(target, meaningForLet(lookahead), global: global)
+            assignLet(target, from: lookahead, global: global)
             // Back up in the same immutable replacement when neither token
             // was split and the frame remains live. Keeping its span lets a
             // following argument reader see the original group boundaries.
@@ -1076,7 +1067,7 @@ extension EngineJob {
                 if isScannedSpace(next) { next = try take("let source") }
             }
             next = try singleInputToken(next)
-            assign(target, meaningForLet(next), global: global)
+            assignLet(target, from: next, global: global)
         case "aftergroup":
             let token = try take("token after group").storedToken
             if !saved.isEmpty { afterGroupTokens[saved.count, default: []].append(token) }

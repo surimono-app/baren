@@ -58,7 +58,7 @@ package indirect enum EngineEvent: Sendable {
     case indent(Bool, SourcePoint)
     case classDocument
     case raggedBottom(Bool)
-    case setSpaceFactor(Int, SourcePoint)
+    case setSpaceFactor(Int, SourcePoint, adjust: Bool = false)
     case setPreviousDepth(Int64, SourcePoint)
     case verticalKern(Int64)
     case spaceFactorCodes(TeXSpaceFactorCodes)
@@ -438,13 +438,15 @@ struct TeXToken: Sendable {
     var symbol: TeXSymbol {
         didSet { lookupCode = TeXDefinitions.lookupCode(symbol) }
     }
-    // Keep the four independent flags beside the symbol tag. Preserve
+    // Keep the flags beside the symbol tag. Preserve
     // the exact symbol and source location across copies and mutations.
     private var flags: UInt8
     private static let protection: UInt8 = 1
     private static let frozen: UInt8 = 2
     private static let stored: UInt8 = 4
     private static let endOfAlignment: UInt8 = 8
+    private static let numericSlot: UInt8 = 16
+    private static let constantSlot: UInt8 = 32
     private(set) var lookupCode: UInt16
     // Nonzero only after a primitive alignment reads this token. Unreading
     // that token must undo its explicit-brace contribution in the same entry.
@@ -498,6 +500,25 @@ struct TeXToken: Sendable {
     var point: SourcePoint
     var spelling: Spelling
     #endif
+    // Numeric character slots have a different rendering path from
+    // literal input. This information, unlike the backed-up frame,
+    // follows a character through macro arguments and token registers.
+    var xeSlotOrigin: XeCharacterRun.Origin {
+        get {
+            if flags & Self.numericSlot != 0 { return .number }
+            if flags & Self.constantSlot != 0 { return .constant }
+            return .literal
+        }
+        set {
+            flags &= ~(Self.numericSlot | Self.constantSlot)
+            switch newValue {
+            case .number: flags |= Self.numericSlot
+            case .constant: flags |= Self.constantSlot
+            case .literal: break
+            }
+        }
+    }
+
     var protected: Bool {
         @inline(__always) get { flags & Self.protection != 0 }
         set { flags = newValue ? flags | Self.protection : flags & ~Self.protection }
@@ -1479,6 +1500,9 @@ struct CapturedArgumentLiterals {
 }
 
 final class TeXFrame {
+    // Set only on a single character backed up by an inter-character
+    // hook. If a macro consumes it as an argument the mark expires.
+    var xeReplayedCharacter = false
     private(set) var reader: TeXReader?
     private(set) var xeFile: XeTeXInputSession.File?
 
@@ -1812,7 +1836,8 @@ final class TeXFrame {
         let stop = start + min(tokenCount - start, limit)
         while cursor < stop {
             let token = token(at: cursor)
-            guard !token.frozenRelax, case .character(let scalar, let category) = token.symbol,
+            guard !token.frozenRelax, token.xeSlotOrigin == .literal,
+                  case .character(let scalar, let category) = token.symbol,
                   (10...12).contains(category), scalar.value < 128,
                   !(scalar == " " && category != 10),
                   token.point.line == point.line, token.point.file == point.file else { break }

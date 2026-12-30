@@ -88,6 +88,7 @@ extension EngineJob {
         case .magnification: return state.magnification
         case .parameter(let name):
             if usesXeTokens, name == "XeTeXinputnormalization" { return state.xeInputNormalization }
+            if usesXeTokens, name == "XeTeXinterchartokenstate" { return state.xeInterTokenState }
             if name == "pdfprotrudechars" { return state.paragraph.protrusionLevel }
             if name == "pdfadjustspacing" { return state.paragraph.expansionLevel }
             if name == "pdfoutput" { return engineProfile == .pdfTeX ? 1 : 0 }

@@ -98,21 +98,33 @@ struct TeXDefinitions {
     // own previous meaning and keeps its own probes and invalidations.
     struct Destination {
         let symbol: TeXSymbol
+        fileprivate let xeSlot: XeCharacterRun.Origin
         fileprivate let row: Int
         fileprivate let column: Int
         fileprivate let slot: Int
 
-        init(_ symbol: TeXSymbol) {
+        init(_ symbol: TeXSymbol, xeSlot: XeCharacterRun.Origin = .literal) {
             self.symbol = symbol
+            self.xeSlot = xeSlot
             (row, column) = TeXDefinitions.address(symbol)
             slot = Int(TeXDefinitions.commandID(symbol))
         }
     }
 
+    // A let-bound replay is still an ordinary character for \ifx,
+    // \meaning and scanning. Keep its rendering metadata in the same
+    // scope as the binding, including direct writes and restoration.
+    private(set) var xeSlotAliases: [TeXSymbol: XeCharacterRun.Origin] = [:]
+
     @discardableResult
     mutating func replace(_ target: Destination, with value: TeXMeaning?,
                           observingPrevious: Bool = false) -> TeXMeaning? {
         let key = target.symbol
+        if target.xeSlot != .literal {
+            xeSlotAliases[key] = target.xeSlot
+        } else if !xeSlotAliases.isEmpty {
+            xeSlotAliases.removeValue(forKey: key)
+        }
         if observingPrevious { pickupProbe?.read(key) }
         pickupProbe?.write(key)
         if checkedPickupInputs?.symbols.contains(key) == true { checkedPickupInputs = nil }
@@ -130,6 +142,7 @@ struct TeXDefinitions {
 
     @discardableResult
     mutating func removeValue(forKey key: TeXSymbol) -> TeXMeaning? {
+        if !xeSlotAliases.isEmpty { xeSlotAliases.removeValue(forKey: key) }
         pickupProbe?.reject()
         checkedPickupInputs = nil
         let (row, column) = Self.address(key)
@@ -141,6 +154,7 @@ struct TeXDefinitions {
     mutating func fillMissing(from defaults: TeXDefinitions) {
         pickupProbe?.reject()
         checkedPickupInputs = nil
+        for (key, slot) in defaults.xeSlotAliases where self[key] == nil { xeSlotAliases[key] = slot }
         for i in direct.indices where direct[i] == nil { direct[i] = defaults.direct[i] }
         for i in rows.indices {
             for j in rows[i].indices where !defaults.rows[i][j].isEmpty {

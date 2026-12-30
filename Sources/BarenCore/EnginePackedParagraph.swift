@@ -94,11 +94,16 @@ extension EngineJob {
             if try expandOne(token) { continue }
             let name = primitiveName(token)
             if verticalBoxLevels[level].closes(at: saved.count, category: token.symbol.category, name: name) {
+                if state.xeInterTokenState > 0, try finishXeRun(before: token) { continue }
                 end = .delimiter
                 try push([token])
                 break
             }
             if horizontalBoxGroups.count == outerHBoxes {
+                if state.xeInterTokenState > 0,
+                   name == "center" || name == "endcenter" || name == "par" ||
+                   name == Self.formatParagraphName || name == "vspace" || InternalVerticalMode.endsParagraph(before: name),
+                   try finishXeRun(before: token) { continue }
                 if let name, name == "center" || name == "endcenter" {
                     try expandCenterList(name)
                     continue
@@ -119,7 +124,8 @@ extension EngineJob {
                     continue
                 }
             }
-            if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
+            if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false ||
+                state.xeInterTokenState > 0,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
             try execute(token)
         }

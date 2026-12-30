@@ -180,6 +180,7 @@ struct TeXState {
     var wideCaseCodes = XeTeXCaseOverrides()
     var xeClasses = XeCharacterClasses()
     var xeInterTokens = XeInterCharacterTokens()
+    var xeInterTokenState: Int64 = 0
     var japaneseMathFamily = -1
     var mathFamily = -1
     var localMathTextFontZero: FontInstance?
@@ -219,6 +220,7 @@ final class EngineJob {
     private(set) var xeCharacterFormat: XeCharacterFormat?
     private(set) var controlNames: TeXControlNames
     var usesXeTokens: Bool { controlNames == .xeTeX }
+    var xeRun = XeCharacterRun()
     let io = TeXFileState()
     var refs = ReferenceState()
     var fontDeclarations = NFSSFontDeclarations()
@@ -1249,12 +1251,14 @@ final class EngineJob {
             try readFile(entry, isEntry: true)
         }
         while !done, let token = try raw(ordinaryExecution: true) {
-            if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false || explicitOutput.tracksListTail,
+            if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false ||
+                explicitOutput.tracksListTail || state.xeInterTokenState > 0,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
             // These three catcodes cannot expand or denote an assignment.
             // Frozen relax and prefixed tokens retain their normal semantics.
             if case let .character(scalar, category) = token.symbol, (10...12).contains(category),
                !token.frozenRelax, assignmentPrefixes.isEmpty {
+                if usesXeTokens, try processXeToken(token, meaning: nil) { continue }
                 if CorkText.slot(for: scalar) != nil {
                     throw fail("Private-use input is not a T1 character slot", at: token.point)
                 }
@@ -1273,7 +1277,7 @@ final class EngineJob {
                 // The ordinary path still diagnoses step and output limits.
                 // A skipped space in vertical mode must not consume the
                 // character which starts a paragraph and triggers everypar.
-                if !preamble, !state.font.isNull,
+                if !preamble, !state.font.isNull, state.xeInterTokenState <= 0,
                    category != 10 || (!hookRegistry.startsParagraph && (state.tokenLists[12]?.isEmpty ?? true)),
                    let frame = frames.last {
                     while true {
@@ -1291,8 +1295,10 @@ final class EngineJob {
                 continue
             }
             if synchronizesControlInput { try synchronizeFileIO() }
-            if try executeLiteralMacroAppend(token) { continue }
-            if try executeTokenRegisterAppend(token) { continue }
+            if state.xeInterTokenState <= 0 {
+                if try executeLiteralMacroAppend(token) { continue }
+                if try executeTokenRegisterAppend(token) { continue }
+            }
             if try expandOne(token, ordinaryExecution: true) { continue }
             try execute(token)
             if beginningDocument, let checkpoint = passCheckpoint {
@@ -1438,6 +1444,7 @@ final class EngineJob {
         nullFontEvents += 1
         guard nullFontEvents <= 250_000 else { throw fail("Too much nullfont material", at: point) }
         if space { emit(.nullSpace(control: false, point)); return }
+        if state.xeInterTokenState > 0 { xeRun.lostCharacter = true }
         let warning = "Missing character U+" + String(scalar.value, radix: 16, uppercase: true) + " in font nullfont"
         if state.tracingLostChars >= 3 { throw fail(warning, at: point) }
         if state.tracingLostChars > 0 && missingFontWarnings <= 1000 {
@@ -1506,7 +1513,7 @@ final class EngineJob {
         if pendingPoint?.file != p.file || pendingPoint?.line != p.line { flushText(); pendingPoint = p }
     }
     func assign(_ target: TeXSymbol, _ value: TeXMeaning, global requestedGlobal: Bool,
-                applyingGlobalDefinitions: Bool = true) {
+                applyingGlobalDefinitions: Bool = true, xeSlot: XeCharacterRun.Origin = .literal) {
         let global = applyingGlobalDefinitions ? assignmentIsGlobal(requestedGlobal) : requestedGlobal
         if case .active(let scalar) = target, (128...255).contains(scalar.value) {
             project.retainPhysicalEncoding()
@@ -1527,7 +1534,7 @@ final class EngineJob {
                 groups[groups.count - 1].localEnvironmentName = true
             }
         }
-        let destination = TeXDefinitions.Destination(target)
+        let destination = TeXDefinitions.Destination(target, xeSlot: xeSlot)
         state.defineSymbol(destination, as: value, conditionalCode: conditionalCode)
         if state.implicitlyCreatedControls.contains(target) { state.implicitlyCreatedControls.remove(target) }
         if state.nativeNFSSFontCaches.contains(target) { state.nativeNFSSFontCaches.remove(target) }
