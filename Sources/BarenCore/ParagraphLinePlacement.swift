@@ -35,16 +35,17 @@ struct ParagraphLinePlacement {
         x += (measure - naturalWidth + 1) / 2
     }
 
-    /// Only the first glue at a separately rounded Japanese boundary uses a
-    /// fresh copy. Additional spaces still share the running adjustment.
+    /// pTeX rounds each implicit kanjiskip independently. Only actual
+    /// glue nodes contribute to the running adjustment.
     mutating func addSpace(before word: ParagraphWord) throws {
-        if word.independentlyRoundedJapaneseGlue {
-            var single = initial
-            x += try single?.width(of: word.leadingGlue) ?? word.gapBefore
-        } else {
-            x += try adjustment?.width(of: word.leadingGlue) ?? word.gapBefore
+        try word.forEachLeadingGlue { glue, implicit in
+            if implicit {
+                var single = initial
+                x += try single?.width(of: glue) ?? glue.widthSP
+            } else {
+                x += try adjustment?.width(of: glue) ?? glue.widthSP
+            }
         }
-        for glue in word.additionalLeading { x += try adjustment?.width(of: glue) ?? glue.widthSP }
     }
 
     mutating func place(_ original: Fragment, height: Int64, depth: Int64) throws

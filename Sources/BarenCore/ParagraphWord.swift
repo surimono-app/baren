@@ -93,7 +93,10 @@ struct ParagraphWord: Sendable {
     var leaderPrefixExtents: [Int: (height: Int64, depth: Int64)] = [:]
     var boxNestingDepth = 0
     var japaneseBoundary: JapaneseParagraphBoundary?
-    var independentlyRoundedJapaneseGlue = false
+    enum ImplicitKanjiGlue {
+        case none, leading, lastAdditional
+    }
+    var implicitKanjiGlue = ImplicitKanjiGlue.none
     var lineBreakExtra: TeXGlue?
     var lineBreakStarred = false
     var endsWithExplicitPenalty = false
@@ -173,6 +176,17 @@ struct ParagraphWord: Sendable {
     var leadingGlue: TeXGlue {
         TeXGlue(widthSP: gapBefore, stretch: .init(amountSP: gapStretch), shrink: .init(amountSP: gapShrink))
     }
+
+    /// Ordinary kanjiskip can use the leading slot. Higher orders get
+    /// their own entry at the end of the Japanese spacing pass. Both
+    /// participate in line breaking and packing.
+    func forEachLeadingGlue(_ visit: (TeXGlue, _ implicit: Bool) throws -> Void) rethrows {
+        try visit(leadingGlue, implicitKanjiGlue == .leading)
+        for i in additionalLeading.indices {
+            try visit(additionalLeading[i], implicitKanjiGlue == .lastAdditional && i + 1 == additionalLeading.endIndex)
+        }
+    }
+
     var hasLeadingGap: Bool { hasLeadingInterwordGlue || leadingGlue != TeXGlue() }
     mutating func clearLeadingGap() {
         gapBefore = 0

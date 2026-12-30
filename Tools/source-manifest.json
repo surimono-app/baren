@@ -2890,8 +2890,8 @@
     },
     {
       "path": "Sources/BarenCore/JapaneseParagraph.swift",
-      "bytes": 7232,
-      "sha256": "ff2850f07cb7ad9e99b728835dd4fe7b5d4aaa9ec797a2141905b159ea7f47ee",
+      "bytes": 7533,
+      "sha256": "12859029332488ceadb615e6a641c379381583a1d8e9cfc4d350e8a6c4a3e4fe",
       "mode": "100644"
     },
     {
@@ -3046,8 +3046,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 434627,
-      "sha256": "b82644f6d829ed6eec671f1fcb0d4d55824a30a47242422ba3cfdbb01cc48cca",
+      "bytes": 434702,
+      "sha256": "25b429c9e37e4184e90b75f163a516316f42dfd130fb2a26236ebfe161e4d125",
       "mode": "100644"
     },
     {
@@ -3538,14 +3538,14 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphLineContents.swift",
-      "bytes": 13236,
-      "sha256": "d80b20cb1e2900f624d38452d9ccde3eb82dbd615662b2d7ff24c2971d2c9cc8",
+      "bytes": 13401,
+      "sha256": "cb77007cad0aecca6cbe8ba10592fe5191eea5b09c289bd44021a3004532fd98",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/ParagraphLinePlacement.swift",
-      "bytes": 3793,
-      "sha256": "db0478dda65cb84143e191b5a8f19b0e36b3a359e338f7829d121afbb9c599be",
+      "bytes": 3703,
+      "sha256": "2f4196795898de36263c976422d40c94997603e22153f4f67e493b0bde698b05",
       "mode": "100644"
     },
     {
@@ -3574,8 +3574,8 @@
     },
     {
       "path": "Sources/BarenCore/ParagraphWord.swift",
-      "bytes": 10342,
-      "sha256": "b635eee3e16e819af5082f5d6f278893c73d044ba8e43d47f05d0dda8fb5dd9c",
+      "bytes": 10951,
+      "sha256": "538d7a5e3a2f09d889b5fb73ea976fa8edef7b39cefe7b3ba5cb9ac4d0c234ee",
       "mode": "100644"
     },
     {
@@ -7623,6 +7623,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/JapaneseDisplaySpacingTests.swift",
+      "bytes": 6594,
+      "sha256": "4b986ecf360ef2f118623aa20d9ac36bd5006f8fc9eca5663fffd94470f3e07c",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/JapaneseMathBoxTests.swift",
       "bytes": 1882,
       "sha256": "31b46981d571e1186b2f0adbd4cb6068c33675b3840c437636c73f4456894e96",
@@ -8716,8 +8722,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphLinePlacementTests.swift",
-      "bytes": 6187,
-      "sha256": "0bb73f5847f6add50672905b0e888dffbc654212430fe31f12c2ad17da535fb7",
+      "bytes": 6165,
+      "sha256": "032a4f6907a097ec30f48bea859d193685262c906c00456d168468843a34b768",
       "mode": "100644"
     },
     {
@@ -40156,8 +40162,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 79737,
-      "sha256": "a7d9bbfed22f602b57db33cf441675241ff041e5c40f8ebe03ce847002a0b4b0",
+      "bytes": 80645,
+      "sha256": "7b4603659e9b12c8a01f207c303dee35b5c7fc9a333589f0c34bd8392156804b",
       "mode": "100644"
     },
     {

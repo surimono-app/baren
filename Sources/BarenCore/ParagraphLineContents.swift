@@ -91,8 +91,11 @@ struct ParagraphLineContents {
         for i in words.indices {
             let word = words[i]
             if i > words.startIndex {
-                add(word.leadingGlue)
-                for glue in word.additionalLeading { add(glue) }
+                // The scan for predisplaysize visits actual glue nodes.
+                // Implicit inter-kanji spacing affects packing only.
+                word.forEachLeadingGlue { glue, implicit in
+                    if !implicit { add(glue) }
+                }
             }
             // A packed box is one visible node, even when its contents
             // end with a kern or consist entirely of whitespace.

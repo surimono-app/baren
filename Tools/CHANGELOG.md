@@ -169,6 +169,20 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+In horizontal pTeX and upTeX paragraphs, automatic spacing between
+adjacent Japanese characters still affects line fitting. The preceding
+line's width for a displayed formula now excludes that implicit space.
+Explicit spaces, spacing across boxes and spacing between Japanese and
+Latin text retain their previous treatment. With 10 pt min10, a 90 pt
+measure, no indent and an 8 pt `\kanjiskip`, `日本$$x$$Z` now uses the
+short display skips. With 12 pt normal skips and 0 pt and 7 pt short
+skips, the change saves 17 pt and can move a page break. A negative
+`\kanjiskip` can have the opposite effect. When the implicit space has
+`fil` or higher stretch, pTeX's independent rounding can also move a
+glyph by a scaled point per gap. Opposite line-break penalties that
+sum to zero still separate adjacent characters. The space there now
+shares the line's running rounding adjustment even for finite stretch.
+
 A displayed formula now uses the position of the last visible node on
 the preceding line when choosing the space above and below it. This
 also applies when the line has no margin adjustment. A trailing kern,

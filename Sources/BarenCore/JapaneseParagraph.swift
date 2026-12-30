@@ -12,16 +12,20 @@ struct JapaneseBreakPenalty: Equatable, Sendable {
 final class JapaneseParagraphBoundary: Sendable {
     let left: JapaneseSpacingEdge
     let right: JapaneseSpacingEdge
-    let penalty: Int
+    let penalty: Int64
+    let hasPenaltyNode: Bool
     let leftSealed: Bool
     let rightSealed: Bool
     let inhibited: Bool
 
-    init(left: JapaneseSpacingEdge, right: JapaneseSpacingEdge, penalty: Int,
+    init(left: JapaneseSpacingEdge, right: JapaneseSpacingEdge, explicit: Int64?, post: Int, pre: Int,
          leftSealed: Bool, rightSealed: Bool, inhibited: Bool) {
         self.left = left
         self.right = right
-        self.penalty = penalty
+        // Match ParagraphWord.breakPenalty even with a 32-bit Wasm Int.
+        penalty = (explicit ?? 0) + Int64(post) + Int64(pre)
+        // Opposite kinsoku penalties can cancel without removing the node.
+        hasPenaltyNode = explicit != nil || post != 0 || pre != 0
         self.leftSealed = leftSealed
         self.rightSealed = rightSealed
         self.inhibited = inhibited
