@@ -15,8 +15,17 @@ struct ParagraphMarginKerns: Sendable {
 }
 
 private extension ParagraphWord {
+    var isBareDiscretionary: Bool {
+        discretionary?.before != nil && fragments.count == 1 &&
+            fragments[0].breakPlaceholder == .penalty && width == 0
+    }
+
     var isDiscretionaryGlueBreak: Bool {
         emptyDiscardableSegment && fragments.count == 1 && fragments[0].breakPlaceholder == .discretionaryGlue
+    }
+
+    var isManualHyphenGlueBreak: Bool {
+        emptyDiscardableSegment && fragments.count == 1 && fragments[0].breakPlaceholder == .manualHyphenGlue
     }
 
     var hasMeasurableMarginLeading: Bool {
@@ -173,7 +182,7 @@ struct RomanParagraphMargins {
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
                       (!word.endsWithMathPenalty || word.fragments.last?.fixedInlineMath != nil) &&
                       word.hasMeasurableMarginLeading &&
-                      (!word.isDiscardableAtLineStart || word.isDiscretionaryGlueBreak ||
+                      (!word.isDiscardableAtLineStart || word.isDiscretionaryGlueBreak || word.isManualHyphenGlueBreak ||
                           (word.emptyDiscardableSegment && word.endsWithExplicitPenalty &&
                            word.fragments.count == 1 && word.fragments[0].breakPlaceholder == .penalty)) &&
                       !word.fragments.isEmpty &&
@@ -203,9 +212,22 @@ struct RomanParagraphMargins {
                 word.fragments += hyphen.fragments
                 word.width += hyphen.width
             }
-            let margin = try edges == nil ? nil : margins(of: word, before: true, after: true,
+            var margin = try edges == nil ? nil : margins(of: word, before: true, after: true,
                                                          skipInitialKerns: range.lowerBound == firstEdge,
                                                          variations: variationTable)
+            // total_pw skips the first discretionary in the paragraph
+            // and any following discardables. At a later line start a
+            // nonempty pre-break list stops the scan. Physical packing
+            // can see the actual hyphen after the lists are realized.
+            if let current = margin, input[range.lowerBound].isBareDiscretionary {
+                var left: LineScoringMargin?
+                if range.lowerBound == 0,
+                   let next = input.dropFirst().first(where: { !$0.isDiscardableAtLineStart }) {
+                    left = try margins(of: next, before: true, after: false, variations: variationTable)
+                }
+                margin = LineScoringMargin(leftSP: left?.leftSP ?? 0, rightSP: current.rightSP,
+                                           leftVariation: left?.leftVariation, rightVariation: current.rightVariation)
+            }
             var capacity: LineExpansionCapacity?
             if scoring != nil, let table = expansionTable {
                 let interrupted = try ParagraphFontExpansion.interruptedKerns(input, at: [range.upperBound],
@@ -223,9 +245,11 @@ struct RomanParagraphMargins {
                 guard i + 1 < input.count, part.fragments.count == 1, part.packedSpans.isEmpty,
                       let hyphen = part.fragments.first, hyphen.text == "-", hyphen.width == part.width,
                       part.width > 0, Self.supportsLineMaterial(part),
-                      let prefix = input[i].fragments.last, !prefix.text.isEmpty,
-                      prefix.font == hyphen.font, prefix.size == hyphen.size,
-                      input[i + 1].fragments.first?.text.isEmpty == false,
+                      let prefix = input[i].fragments.last,
+                      input[i].isBareDiscretionary ||
+                          (!prefix.text.isEmpty && prefix.font == hyphen.font && prefix.size == hyphen.size),
+                      input[i + 1].fragments.first?.text.isEmpty == false ||
+                          input[i + 1].isManualHyphenGlueBreak || input[i + 1].isBareDiscretionary,
                       !input[i + 1].hasLeadingGap, input[i + 1].additionalLeading.isEmpty else {
                     throw Self.unsupportedMaterial
                 }
@@ -413,10 +437,12 @@ struct RomanParagraphMargins {
             try JobDeadline.check()
             start = ParagraphLineContents(words, in: start..<end).words.startIndex
             if start == end {
-                // Only the forced penalty and the two skips survive. The
-                // line still contributes a baseline but has no margin glyph.
-                guard end < words.count, words[end - 1].endsWithExplicitPenalty,
-                      words[end - 1].breakPenalty <= -10_000 else { throw Self.unsupportedMaterial }
+                // Consecutive breaks at penalties, or at a discretionary
+                // and the following glue, can leave an empty baseline.
+                guard (end < words.count && words[end - 1].endsWithExplicitPenalty &&
+                       words[end - 1].breakPenalty <= -10_000) || words[end - 1].isManualHyphenGlueBreak else {
+                    throw Self.unsupportedMaterial
+                }
                 var flex = LineElasticity()
                 flex.add(settings.left)
                 flex.add(settings.right)
@@ -432,6 +458,7 @@ struct RomanParagraphMargins {
             let keepInitialKern = start == 0 && words[leftIndex].fragments.first?.explicitKern == true
             let left = try (keepInitialKern ? nil : edges?[leftIndex].leftSP) ?? (protruding
                 ? margins(of: words[leftIndex], before: true, after: false).leftSP : 0)
+            // Only empty lists let the search pass a discretionary.
             let rightIndex = words[end - 1].isDiscretionaryGlueBreak ? end - 2 : end - 1
             guard rightIndex >= start else { throw Self.unsupportedMaterial }
             let right = try edges?[rightIndex].rightSP ?? (protruding

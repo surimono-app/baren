@@ -158,12 +158,14 @@ public struct LineSegment: Sendable {
             && !automaticHyphen && hasStableInternalEdges
     }
 
-    // A zero-width discretionary followed immediately by glue offers
-    // two distinct penalties for the same visible end of line.
-    fileprivate func followsEmptyDiscretionary(_ previous: LineSegment) -> Bool {
+    // A discretionary followed immediately by glue offers two distinct
+    // breakpoints. Only the flagged break uses the pre-break list.
+    fileprivate func isGlueAfterDiscretionary(_ previous: LineSegment, allowManual: Bool = false) -> Bool {
         discardableAtLineStart && penalty == 0 && widthSP == 0 && leading == TeXGlue() &&
             additionalLeading.isEmpty && hyphenWidthSP == nil && hasFixedMarginEdges &&
-            previous.hyphenWidthSP == 0 && previous.hasFixedMarginEdges && !previous.discardableAtLineStart
+            !previous.discardableAtLineStart && ((previous.hyphenWidthSP == 0 && previous.hasFixedMarginEdges) ||
+                (allowManual && (previous.hyphenWidthSP ?? 0) > 0 && !previous.automaticHyphen &&
+                 previous.postBreakWidthSP == nil && previous.hasStableInternalEdges))
     }
 
     // A link target can contribute one empty, forbidden penalty
@@ -254,14 +256,15 @@ public struct LineSegment: Sendable {
                     if index == 0 && hasInitialMarginPenalty(items) { continue }
                     if hasFixedSkipBeforeNewline(at: index) || hasPenaltyPairBeforeNewline(at: index) ||
                         hasPairedSpacesBeforeFinalMarker(at: index) { continue }
-                    if index > 0, index + 1 < items.count, item.followsEmptyDiscretionary(items[index - 1]) {
+                    if index > 0, index + 1 < items.count || (allowManual && (items[index - 1].hyphenWidthSP ?? 0) > 0),
+                       item.isGlueAfterDiscretionary(items[index - 1], allowManual: allowManual) {
                         continue
                     }
                     // The following glue can itself precede a forbidden
                     // penalty. A break here drops both on the next line.
                     if index > 1, index + 1 < items.count, item.penalty >= 10_000,
                        item.widthSP == 0, item.hyphenWidthSP == nil, item.hasFixedMarginEdges,
-                       items[index - 1].followsEmptyDiscretionary(items[index - 2]) {
+                       items[index - 1].isGlueAfterDiscretionary(items[index - 2], allowManual: allowManual) {
                         continue
                     }
                     // A forbidden penalty after an interword space can
@@ -280,7 +283,7 @@ public struct LineSegment: Sendable {
                 }
                 continue
             }
-            if index + 2 < items.count, items[index + 1].followsEmptyDiscretionary(item) { continue }
+            if index + 2 < items.count, items[index + 1].isGlueAfterDiscretionary(item) { continue }
             // A forced manual hyphen, unlike a forced penalty followed
             // by discardable glue, has its own measured pre-break list.
             if allowManual, index + 1 < items.count, !item.discardableAtLineStart, !item.automaticHyphen,
@@ -814,8 +817,11 @@ public enum TeXLineBreaker {
                 if !final && (item.penalty >= 10_000 || (pass == .first && item.automaticHyphen)) { continue }
                 let p = final ? -10_000 : max(-10_000, item.penalty)
                 let flagged = final || item.hyphenWidthSP != nil
-                let glueAfterDisc = item.discardableAtLineStart && end > 1 && item.followsEmptyDiscretionary(items[end - 2])
-                let visibleEnd = glueAfterDisc ? end - 1 : end
+                let glueAfterDisc = item.discardableAtLineStart && end > 1 &&
+                    item.isGlueAfterDiscretionary(items[end - 2], allowManual: spellings?.hasManualHyphen(at: end - 2) == true)
+                // A pre-break list makes the discretionary itself stop the
+                // search for the right margin, even without replacement ink.
+                let visibleEnd = glueAfterDisc && items[end - 2].hyphenWidthSP == 0 ? end - 1 : end
                 survivors.removeAll(keepingCapacity: true)
                 for slot in best.indices { best[slot] = nil }
                 var minimum = Int64.max

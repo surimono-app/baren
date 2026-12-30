@@ -10,6 +10,14 @@ glyph only when it tests a break at that point, including on the first
 pass. These paragraphs previously stopped with an unsupported-material
 diagnostic. General replacement lists remain outside this profile.
 
+The same profile also handles adjacent manual hyphens and those at
+paragraph boundaries or immediately before glue, including a space
+followed by a forbidden penalty. Breaking at the space leaves the
+hyphen unprinted. A forced break at a terminal
+hyphen keeps the final empty line. The existing diagnostic for an
+indeterminate glue setting still applies when a nonzero expansion
+request rounds to zero and could move visible glyphs.
+
 The experimental [MathFormula API](../Examples/math-client/README.md)
 in BarenCore sets a math list without a document. It reports the
 baseline, axis, dimensions and ordered glyphs and rules in scaled

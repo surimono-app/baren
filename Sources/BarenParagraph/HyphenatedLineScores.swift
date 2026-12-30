@@ -94,6 +94,8 @@ struct HyphenatedLineScores {
         self.prefix = prefix
     }
 
+    func hasManualHyphen(at index: Int) -> Bool { manual[index] != nil }
+
     func residual(_ shortfall: Int64, from start: Int, to end: Int, includeRight: Bool) -> Int64 {
         let first = rows[start]
         let lastStart = starts[end - 1]
