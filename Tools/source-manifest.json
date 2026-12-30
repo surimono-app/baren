@@ -6225,6 +6225,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/XDVDriverSpecials.swift",
+      "bytes": 5560,
+      "sha256": "b005d96113cfaa080c13be9403474815158dee99d51f0919ddf308eec33cf2cb",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/XDVInspection.swift",
       "bytes": 10781,
       "sha256": "6148bc4484c33b82259fdf8a0f046fbe10bd19a1c1ed8832deec3e508d1cc0e7",
@@ -6232,8 +6238,8 @@
     },
     {
       "path": "Sources/BarenCore/XDVOutput.swift",
-      "bytes": 8107,
-      "sha256": "ffe83dc4ee527f47c85169b2616ca583ca3e3038eaacdf8bdd666ff6867a28f9",
+      "bytes": 9504,
+      "sha256": "a92b01c862c0c1f81b4a9bf275b146422142b7b23043a38d0942da2a2bfffbf2",
       "mode": "100644"
     },
     {
@@ -9624,6 +9630,12 @@
       "path": "Tests/BarenCoreTests/WorkCounterTests.swift",
       "bytes": 1601,
       "sha256": "fa886a7cf3b4c03553c47533e18815dfe1661c02ba447d1fe8362f5d1bb6a3c7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/XDVDriverTests.swift",
+      "bytes": 8490,
+      "sha256": "a32322b361549081c580cb28e9ff5a1e6758b0b58f2834201b34163105792149",
       "mode": "100644"
     },
     {
@@ -40444,14 +40456,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 88745,
-      "sha256": "1db27c6bee59dd647bbc5d00bf449c0d28d6881ffce71a74871aa0bc50555bd8",
+      "bytes": 89015,
+      "sha256": "443993a04f650d35974ab20996e6bf7d9c895ed5d256497941b616bee108b062",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 21951,
-      "sha256": "908b269b000fd05471f3a920395ed43e4f8f139d9d620998383b80c26fa73190",
+      "bytes": 23736,
+      "sha256": "1da3094586acf37840a453e87da8b7b6f72bc15652c040be0bfc256f50ee3b7e",
       "mode": "100644"
     },
     {

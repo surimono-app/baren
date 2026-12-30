@@ -5,6 +5,11 @@ import Foundation
 #endif
 
 extension XDVInspection {
+    /// Driver profiles for opt-in output of positioned specials.
+    public enum Driver: String, Sendable {
+        case xdvipdfmx
+    }
+
     /// Serialize positioned native glyphs in paint order. Mixed page records
     /// require explicit order, which inspect() records starting with 0.20.
     public func encodedXDV() throws -> Data {
@@ -12,10 +17,39 @@ extension XDVInspection {
         try writer.write(self)
         return writer.bytes
     }
+
+    /// An image the caller has checked and authorized for the driver.
+    /// Exact UTF-8 paths can differ even when Swift compares two strings as equal.
+    public struct ImageResource: Sendable {
+        public let name: String
+        public let pageCount: Int
+
+        public init(_ name: String, pageCount: Int) {
+            self.name = name
+            self.pageCount = pageCount
+        }
+    }
+
+    /// Serialize records for a specific driver. Supply authorized, relative
+    /// UTF-8 image names without a leading "./". Supply the actual page count
+    /// for a PDF and one for PNG or JPEG. Baren neither opens these files nor
+    /// runs the driver. A host must confine the driver to the intended assets.
+    public func encodedXDV(for driver: Driver, images: [ImageResource] = []) throws -> Data {
+        try JobDeadline.check()
+        var writer = NativeXDVWriter()
+        switch driver {
+        case .xdvipdfmx:
+            writer.driver = try XDVDriverSpecials(images)
+        }
+        try writer.write(self)
+        try JobDeadline.check()
+        return writer.bytes
+    }
 }
 
 private struct NativeXDVWriter {
     var bytes = Data()
+    var driver: XDVDriverSpecials?
     var x: Int64 = 0, y: Int64 = 0
     var fonts = Set<Int64>()
     var recordCount = 0
@@ -92,12 +126,14 @@ private struct NativeXDVWriter {
     }
 
     mutating func special(_ s: XDVInspection.Special) throws {
-        // These operations have explicit coordinates/state in the driver. Link
-        // annotations, transforms and image extensions can depend on the DVI
-        // push/pop stack, which positioned page records do not encode.
-        let value = String(decoding: s.payload, as: UTF8.self)
-        guard value == "color pop" || ["color push ", "papersize=", "pdf:pagesize "].contains(where: value.hasPrefix)
-        else { throw failure("unsupported driver special in positioned output") }
+        if let driver, s.payload.starts(with: "pdf:image ".utf8) {
+            do { try driver.checkImage(s.payload) }
+            catch { throw failure("invalid xdvipdfmx image special: \(error)") }
+        } else {
+            let value = String(decoding: s.payload, as: UTF8.self)
+            guard value == "color pop" || ["color push ", "papersize=", "pdf:pagesize "].contains(where: value.hasPrefix)
+            else { throw failure("unsupported driver special in positioned output") }
+        }
         try move(toX: s.xSP, y: s.ySP)
         bytes.append(242)
         try number(Int64(s.payload.count), 4)
@@ -117,6 +153,7 @@ private struct NativeXDVWriter {
         }
         var i = 0, j = 0, k = 0
         for operation in order {
+            if driver != nil { try JobDeadline.check() }
             switch operation {
             case .run:
                 guard i < page.runs.count else { throw failure("invalid run order") }
@@ -145,6 +182,7 @@ private struct NativeXDVWriter {
         }
         var previous: Int64 = -1
         for (index, page) in doc.pages.enumerated() {
+            if driver != nil { try JobDeadline.check() }
             let start = Int64(bytes.count)
             bytes.append(139)
             let counters = page.counters ?? ([Int64(index + 1)] + [Int64](repeating: 0, count: 9))
