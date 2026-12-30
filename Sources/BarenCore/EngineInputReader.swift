@@ -36,16 +36,31 @@ extension EngineJob {
             input = file
         }
         catch let error as BarenError { throw fail(error) }
+        try checkInputSession()
         let path = input.path
         guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
         guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
-        try chargeInput(input.file.byteCount, for: .source(path))
+        let cursor: XeTeXInputSession.File?
+        if let xeInput {
+            cursor = try openXeSource(input, in: xeInput)
+        } else {
+            try chargeInput(input.file.byteCount, for: .source(path))
+            cursor = nil
+        }
         io.recordInput(path)
         let previous = makeAtLetter ? state.categories["@"] : nil
+        let frame: TeXFrame
+        if let cursor {
+            // TeX starts an empty file on a single blank line. This
+            // synthetic first line consumes no bytes from the file.
+            let first = try nextXeLine(cursor) ?? TeXReader(file: path, text: "\n", xeTokens: true)
+            frame = TeXFrame(first, restoreAt: previous, xeFile: cursor)
+        } else {
+            frame = TeXFrame(input.makeReader(), restoreAt: previous)
+        }
+        frame.reader?.inheritEndInput(from: inputContext.currentFile(in: frames)?.reader)
         if makeAtLetter { state.categories["@"] = 11 }
-        let reader = input.makeReader()
-        reader.inheritEndInput(from: inputContext.currentFile(in: frames)?.reader)
-        frames.append(TeXFrame(reader, restoreAt: previous))
+        frames.append(frame)
         return input.isDistribution
     }
 
@@ -138,6 +153,10 @@ extension EngineJob {
         // leaves this frame in place while a hook opens another file.
         reader.consumeEndInput()
         if !reader.terminalLine && !frame.emittedEOF && !reader.forceEOF {
+            if let cursor = frame.xeFile, let line = try nextXeLine(cursor) {
+                frame.replacePhysicalLine(line)
+                return .readAgain
+            }
             frame.emittedEOF = true
             if let tokens = state.tokenLists[Self.everyEOFRegister], !tokens.isEmpty {
                 try push(tokens)

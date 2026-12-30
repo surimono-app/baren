@@ -677,6 +677,7 @@ extension EngineJob {
         // Preloaded NFSS declarations carry both their TeX meaning and the
         // physical selection metadata, with a separate copy for each job.
         hookRegistry = kernel.hooks
+        hookRegistry.controlNames = controlNames
         fontDeclarations = kernel.fontDeclarations
         state.clock = EngineClock.start()
         state.pdfCreationTime = jobPDFTime

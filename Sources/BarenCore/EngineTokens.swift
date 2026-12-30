@@ -352,6 +352,16 @@ struct XeControlName: Hashable, Sendable {
     }
 }
 
+// A control name has the same identity whether it came from the lexer,
+// a constructed name, or a registry maintained on behalf of the format.
+enum TeXControlNames: Sendable {
+    case ordinary, xeTeX
+
+    func symbol(_ name: String) -> TeXSymbol {
+        self == .xeTeX ? .xeControlSequence(name) : .control(name)
+    }
+}
+
 enum TeXSymbol: Equatable, Hashable, Sendable {
     case loaderBoundary
     // TeX's font_id_base token retains the selected physical instance. A
@@ -742,8 +752,9 @@ final class TeXReader {
     // newlinechar separates lines. A CR or LF inside such a line keeps its
     // own character code and is tokenized under the current catcodes.
     init(file: String, text: String, firstLine: Int = 1, pseudoSeparator: Int? = nil, octets: Set<Int> = [],
-         physicalOctets: Bool = false, terminalLine: Bool = false, verifiedTextForUpTeX: Bool = false) {
-        xeLine = false
+         physicalOctets: Bool = false, terminalLine: Bool = false, verifiedTextForUpTeX: Bool = false,
+         xeTokens: Bool = false) {
+        xeLine = xeTokens
         isPseudoFile = pseudoSeparator != nil
         self.line = firstLine
         self.lastTokenLine = firstLine
@@ -758,7 +769,7 @@ final class TeXReader {
             if let pseudoSeparator {
                 // A high Unicode scalar that was not spelled as one byte
                 // cannot match an eight-bit separator by its code point.
-                boundary = Int(scalar.value) == pseudoSeparator && (scalar.value < 128 || octets.contains(offset))
+                boundary = Int(scalar.value) == pseudoSeparator && (xeTokens || scalar.value < 128 || octets.contains(offset))
             } else {
                 if scalar == "\n", afterCR { afterCR = false; continue }
                 afterCR = scalar == "\r"
@@ -903,10 +914,15 @@ final class TeXReader {
     }
 
     // xetex.web, the expanded-character cases of get_next, including
-    // control-word lookahead. Each XeTeX reader contains one physical line.
+    // control-word lookahead. Never inspect a digit on the next line.
     // The second marker can follow a scalar just reduced by this scanner.
     private func xeReduction(marker: Unicode.Scalar, second: Int) throws -> (Unicode.Scalar, Int)? {
-        let limit = input.count - (endLineScalar == nil ? 1 : 0)
+        // At most six markers and six digits, including the first marker
+        // already read. This also bounds lookahead in long pseudo-files.
+        let stop = min(second + 11, input.count)
+        var limit = second
+        while limit < stop && !isLineBoundary(limit) { limit += 1 }
+        if limit < stop, endLineScalar != nil { limit += 1 }
         guard second + 1 < limit else { return nil }
         var count = 2
         while count < 6, second + 2 * count - 2 < limit,
@@ -1123,6 +1139,7 @@ final class TeXReader {
             if let endLine, line > endLine { return nil }
             if configuredLine != line {
                 configuredLine = line
+                if xeLine { xeNameShift = 0 }
                 endLineScalar = (0...255).contains(endLineCharacter) ? Unicode.Scalar(endLineCharacter) : nil
             }
             if column == 1 && encodedBytes.isEmpty { state = terminalLine ? .midLine : .newLine }
@@ -1444,7 +1461,14 @@ struct CapturedArgumentLiterals {
 }
 
 final class TeXFrame {
-    let reader: TeXReader?
+    private(set) var reader: TeXReader?
+    private(set) var xeFile: XeTeXInputSession.File?
+
+    func replacePhysicalLine(_ line: TeXReader) {
+        precondition(xeFile != nil && reader?.file == line.file)
+        reader = line
+    }
+
     var tokens: [TeXToken] {
         didSet {
             borrowedTokens = nil
@@ -1821,7 +1845,7 @@ final class TeXFrame {
     // Only a root reader and untouched, ordinary lists may straddle
     // the checkpoint. Never carry a borrowed cursor or a return action.
     var canResumePreamble: Bool {
-        cursor == 0 && restoreAt == nil && !emittedEOF && !emittedLoaderBoundary &&
+        xeFile == nil && cursor == 0 && restoreAt == nil && !emittedEOF && !emittedLoaderBoundary &&
             !endsLoader && !requiresInputReturnAssignments && !endsOptionBody &&
             !startsAlignmentEntry && optionExecution == nil && completesDocumentHook == nil &&
             !kernelDisplayPrefix && displayDelimiterSite == nil && !kernelTextBreak &&
@@ -1848,7 +1872,8 @@ final class TeXFrame {
     }
     init(_ splice: TeXTokenSplice) { reader = nil; tokens = []; borrowedTokens = splice; endIndex = splice.count }
     init(_ segments: TeXTokenSegments) { reader = nil; tokens = []; segmentedTokens = segments; endIndex = segments.count }
-    init(_ reader: TeXReader, restoreAt: Int?) {
+    init(_ reader: TeXReader, restoreAt: Int?, xeFile: XeTeXInputSession.File? = nil) {
+        self.xeFile = xeFile
         self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; endIndex = 0
     }
 }

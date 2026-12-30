@@ -50,6 +50,7 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if Self.unconditionalBuiltins.contains(name) { return true }
+        if usesXeTokens, name == "XeTeXinputencoding" || name == "XeTeXdefaultencoding" { return true }
         if Self.fontWidthPrimitives.contains(name) { return supportsFontCharacterWidth }
         if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
         if engineProfile.usesPDFTeXPrimitives,
@@ -277,14 +278,14 @@ extension EngineJob {
     }
     func newcommand(_ command: String, global: Bool, inFamilySetup: Bool = false) throws {
         let short = try takeStar(matchingMeaning: true)
-        let target = TeXSymbol.control(try register(argument()))
+        let target = generatedControl(try register(argument()))
         let exists = !availableForDefinition(target)
         if command != "renewcommand" && (command != "providecommand" || !exists) {
             // provide@command tests the complete name. When it delegates
             // to new@command, @ifdefinable drops the first token of the
             // string, even if define@newfont suppressed the escape prefix.
             if inFamilySetup, let name = target.name {
-                let checked = TeXSymbol.control(String(name.unicodeScalars.dropFirst()))
+                let checked = generatedControl(String(name.unicodeScalars.dropFirst()))
                 guard availableForDefinition(checked) else {
                     throw fail("Control sequence already defined: " + checked.notation)
                 }
@@ -303,7 +304,7 @@ extension EngineJob {
             throw fail("Unsupported optional argument in NFSS family command")
         }
         if command == "DeclareRobustCommand" {
-            let hidden = TeXSymbol.control(target.name! + " ")
+            let hidden = generatedControl(target.name! + " ")
             installRobust(target, meaning: commandMeaning(m, target: hidden, global: global), global: global)
         } else {
             assign(target, commandMeaning(m, target: target, global: global), global: global)
@@ -315,7 +316,7 @@ extension EngineJob {
     // Classes such as amsart retain this body when they replace the wrapper.
     func commandMeaning(_ macro: TeXMacro, target: TeXSymbol, global: Bool) -> TeXMeaning {
         guard let fallback = macro.optionalFirst, let name = target.name else { return .macro(macro) }
-        let escape = (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
+        let escape = controlEscape
         let inner = controlToken(escape + name)
         let open = TeXToken(symbol: .character("[",12), point: point)
         let close = TeXToken(symbol: .character("]",12), point: point)
@@ -900,7 +901,7 @@ extension EngineJob {
         case "onecolumn", "twocolumn": try selectColumns(two: name == "twocolumn")
         case "DeclareOldFontCommand":
             guard canUsePreambleCommands else { throw fail("DeclareOldFontCommand can be used only in the preamble") }
-            let target = TeXSymbol.control(try register(argument()))
+            let target = generatedControl(try register(argument()))
             let text = try argument()
             let math = try argument()
             let body = [controlToken("@fontswitch")] + braceKeyArgument(text) + braceKeyArgument(math)
@@ -1174,6 +1175,12 @@ extension EngineJob {
         case "escapechar":
             try scanOptionalEquals()
             let code = try integer()
+            // Negative and above-range settings suppress the escape.
+            // A surrogate is in XeTeX's character range but has no
+            // scalar representation in the job's Unicode output.
+            if usesXeTokens, (0xD800...0xDFFF).contains(code) {
+                throw fail("XeTeX escape character is not a Unicode scalar", at: t.point)
+            }
             state.escapeCharacter = code
             if global { for i in saved.indices { saved[i].escapeCharacter = code } }
         case "makeatletter", "makeatother":
@@ -1628,13 +1635,34 @@ extension EngineJob {
                 let hasExtension = requested.split(separator: "/").last?.unicodeScalars.contains(".") == true
                 try push(fileListEntry(hasExtension ? requested : path))
             }
+        case "XeTeXinputencoding" where usesXeTokens,
+             "XeTeXdefaultencoding" where usesXeTokens:
+            guard let xeInput else { throw fail("XeTeX encoding changes require the owning job") }
+            let requested = try fileArgument()
+            do {
+                let mode = try XeTeXInput.mode(requested)
+                if name == "XeTeXdefaultencoding" {
+                    // This is a job default for files opened later. The
+                    // decoding of an existing frame belongs to that frame.
+                    xeInput.defaultEncoding = mode
+                } else {
+                    // During \everyeof the child file is still current. A
+                    // selection there must not reach its parent's decoder.
+                    guard let file = inputContext.currentFile(in: frames)?.xeFile else {
+                        throw fail("XeTeX input encoding requires a current source file")
+                    }
+                    try file.select(mode)
+                }
+            } catch let failure as XeTeXInput.Failure {
+                throw fail("Invalid XeTeX input encoding: " + requested + " (" + String(describing: failure) + ")")
+            }
         case "endinput":
             // TeX consumes this request at the next line refill, which
             // can happen in a file opened later on the same line.
             inputContext.currentFile(in: frames)?.reader?.requestEndInput()
         case "settowidth", "settoheight", "settodepth": try startBoxMeasurement(name)
         case "newlength":
-            let target = TeXSymbol.control(try register(argument()))
+            let target = generatedControl(try register(argument()))
             try checkDefinableName(target)
             guard availableForDefinition(target) else { throw fail("Length already defined: " + target.notation) }
             try push([controlToken("newskip"), TeXToken(symbol: target, point: point)])

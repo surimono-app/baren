@@ -108,7 +108,7 @@ struct LaTeXLoader {
 extension EngineJob {
     func setTokenMacro(_ name: String, _ tokens: [TeXToken], global: Bool = false) {
         let macro = TeXMacro(prefix: [], delimiters: [], body: tokens, optionalFirst: nil)
-        assign(.control(name), .macro(macro), global: global)
+        assign(generatedControl(name), .macro(macro), global: global)
     }
 
     func takeStar(matchingMeaning: Bool = false) throws -> Bool {

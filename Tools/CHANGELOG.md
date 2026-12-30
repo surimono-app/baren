@@ -21,6 +21,19 @@ handles XeTeX superscript escapes and keeps distinct control sequence
 names separate unless input normalization has made them identical.
 An incomplete hexadecimal escape that could use leftover input beyond
 the line is reported at the first marker.
+The experimental XeTeX reader can now supply physical lines to a
+compiler job. Each open input file and each data stream retains its
+own decoder. A change to the current file's encoding takes effect
+on its next line. The default encoding applies when a file opens.
+The job reads the normalization setting at the start of each line.
+Control sequence names from this input keep their Unicode scalar
+order, including names created with `\csname`. A job using this reader
+cannot resume a saved preamble that lacks the decoder state.
+Rescanning tokens keeps the job's control sequence names and respects
+line boundaries. A pseudo-file reports an error if its separator would
+split a UTF-16 surrogate pair. An expansion used for output inherits
+the token rules without taking ownership of an open file.
+
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.
 

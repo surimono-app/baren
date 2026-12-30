@@ -145,6 +145,7 @@ extension EngineJob {
         let identifier: String
         switch selector {
         case .control(let control): identifier = control.isEmpty ? "FONT" : control
+        case .xeControl(let key): identifier = key.spelling
         case .active(let scalar): identifier = "FONT" + String(scalar)
         default: throw fail("Expected a font selector")
         }

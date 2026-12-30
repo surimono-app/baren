@@ -113,15 +113,17 @@ extension EngineJob {
 
     private func linkCounter(_ counter: CounterName, parent: String) throws {
         let child = counter.text
-        guard child != parent, !descendants(of:child).contains(parent) else {
+        let childKey = generatedControl("c@" + child)
+        let parentKey = generatedControl("c@" + parent)
+        guard childKey != parentKey, !descendants(of: childKey).contains(parentKey) else {
             throw fail("Cycle in counter reset lists")
         }
         // The internal \@addtoreset accepts names before either count has
         // been allocated. Only \newcounter's optional parent must exist.
-        let affectsPage = parent == "page" || descendants(of: "page").contains(parent)
+        let affectsPage = isPageCounterOrChild(parentKey)
         if affectsPage { try synchronizePageChildren() }
         try appendReset(counter, to:parent)
-        counterChildren[parent, default: []].insert(child)
+        counterChildren[parentKey, default: []].insert(childKey)
         if affectsPage { refreshPageCounterChildren() }
         let argument = counter.argument
         let parentAnchor = controlToken("theH" + parent)
@@ -133,9 +135,14 @@ extension EngineJob {
         setTokenMacro("theH" + child,body,global:true)
     }
 
-    private func descendants(of root: String) -> Set<String> {
+    private func isPageCounterOrChild(_ key: TeXSymbol) -> Bool {
+        let page = TeXSymbol.control("c@page")
+        return key == page || descendants(of: page).contains(key)
+    }
+
+    private func descendants(of root: TeXSymbol) -> Set<TeXSymbol> {
         var pending = Array(counterChildren[root] ?? [])
-        var seen: Set<String> = []
+        var seen: Set<TeXSymbol> = []
         while let name = pending.popLast() {
             if seen.insert(name).inserted { pending.append(contentsOf: counterChildren[name] ?? []) }
         }
@@ -143,8 +150,10 @@ extension EngineJob {
     }
 
     private func refreshPageCounterChildren() {
-        pageChildRegisters = Set(descendants(of: "page").compactMap { name in
-            if case .countRegister(let index)? = getMeaning(controlToken("c@" + name)) { return index }
+        pageChildRegisters = Set(descendants(of: .control("c@page")).compactMap { key in
+            if case .countRegister(let index)? = getMeaning(TeXToken(symbol: key, point: point)) {
+                return index
+            }
             return nil
         })
     }
@@ -159,9 +168,9 @@ extension EngineJob {
     func newCounter(publicCommand: Bool) throws {
         let counter = try readCounterName()
         let name = counter.text
-        let target = TeXSymbol.control("c@" + name)
+        let target = generatedControl("c@" + name)
         guard !publicCommand || availableForDefinition(target) else { throw fail("LaTeX counter already defined: " + name) }
-        let affectsPage = name == "page" || descendants(of: "page").contains(name)
+        let affectsPage = isPageCounterOrChild(target)
         if affectsPage { try synchronizePageChildren() }
         try allocateRegister(target, counter:10, meaning:TeXMeaning.countRegister)
         guard case .countRegister(let index)? = getMeaning(controlToken("c@" + name)) else {
@@ -169,13 +178,13 @@ extension EngineJob {
         }
         try writeCount(index, value:0, global:true)
         setTokenMacro("cl@" + name, [], global:true)
-        counterChildren[name] = []
+        counterChildren[target] = []
         if affectsPage { refreshPageCounterChildren() }
         setTokenMacro("p@" + name, [], global:true)
         try appendReset(counter, to:"@ckpt")
         let argument = counter.argument
         setTokenMacro("theH" + name,[controlToken("the"),controlToken("value")] + argument,global:true)
-        if availableForDefinition(.control("the" + name)) {
+        if availableForDefinition(generatedControl("the" + name)) {
             setTokenMacro("the" + name, [controlToken("@arabic"),controlToken("c@" + name)], global:true)
         } else { messages.append("Counter formatter already defined: " + "the" + name) }
         if publicCommand, let parent = try option() {
