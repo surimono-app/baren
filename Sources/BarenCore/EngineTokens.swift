@@ -697,12 +697,17 @@ final class TeXReader {
     private let physicalOctets: Bool
     private let verifiedTextForUpTeX: Bool
     private let xeLine: Bool
+    private let isPseudoFile: Bool
     private var consumedPhysicalOctet = false
     let terminalLine: Bool
     private var index = 0
     private var line: Int
     private var column = 1
-    private var endLine: Int?
+    // A package rollback ends this reader only. A pending \endinput
+    // belongs to the next refill and follows a nested input instead.
+    private var localEndLine: Int?
+    private var pendingEndLine: Int?
+    private var endLine: Int? { localEndLine ?? pendingEndLine }
     var forceEOF: Bool { endLine != nil }
 
     // At a failed read, TeX has already advanced to the next line. Tokens
@@ -711,7 +716,25 @@ final class TeXReader {
     private var lastTokenLine = 1
     private var lastTokenColumn = 1
     var lastInputPoint: SourcePoint { SourcePoint(file: file, line: lastTokenLine, column: lastTokenColumn) }
-    func endAfterCurrentLine() { endLine = lastTokenLine }
+    func endAfterCurrentLine() { localEndLine = lastTokenLine }
+    func requestEndInput() {
+        // Opening a real file reads the first line. A pseudo-file
+        // requests its first line only when scanning starts.
+        pendingEndLine = isPseudoFile && configuredLine == 0 ? 0 : lastTokenLine
+    }
+
+    func inheritEndInput(from parent: TeXReader?) {
+        guard let parent, parent.pendingEndLine != nil else { return }
+        parent.pendingEndLine = nil
+        requestEndInput()
+    }
+
+    func consumeEndInput() {
+        guard let pendingEndLine else { return }
+        localEndLine = localEndLine ?? pendingEndLine
+        self.pendingEndLine = nil
+    }
+
     private enum State { case newLine, midLine, afterJapanese, skipBlanks }
     private var state = State.newLine
 
@@ -721,6 +744,7 @@ final class TeXReader {
     init(file: String, text: String, firstLine: Int = 1, pseudoSeparator: Int? = nil, octets: Set<Int> = [],
          physicalOctets: Bool = false, terminalLine: Bool = false, verifiedTextForUpTeX: Bool = false) {
         xeLine = false
+        isPseudoFile = pseudoSeparator != nil
         self.line = firstLine
         self.lastTokenLine = firstLine
         self.file = file
@@ -778,6 +802,7 @@ final class TeXReader {
         verifiedTextForUpTeX = false
         terminalLine = false
         xeLine = true
+        isPseudoFile = false
     }
 
     // Share the immutable scalar and octet buffers. The cursor, any
@@ -785,6 +810,7 @@ final class TeXReader {
     // to one pass, including when the boundary falls mid-line.
     init(copying source: TeXReader) {
         xeLine = source.xeLine
+        isPseudoFile = source.isPseudoFile
         file = source.file
         input = source.input
         literalLineFeeds = source.literalLineFeeds
@@ -816,7 +842,8 @@ final class TeXReader {
         index = source.index
         line = source.line
         column = source.column
-        endLine = source.endLine
+        localEndLine = source.localEndLine
+        pendingEndLine = source.pendingEndLine
         lastTokenLine = source.lastTokenLine
         lastTokenColumn = source.lastTokenColumn
         state = source.state
