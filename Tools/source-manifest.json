@@ -1419,9 +1419,15 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/DefinitionArchive.swift",
+      "bytes": 8886,
+      "sha256": "ebdfe2e732305b5f32cf542e53a10a290d9ebc2280ea0614e93223dcf7f8639a",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/DefinitionFormat.swift",
-      "bytes": 8517,
-      "sha256": "14b4b5b0c1b4d698adaabde2984ce5cb6606a2090a825c227c3ca07a1886320c",
+      "bytes": 10116,
+      "sha256": "9281c5cb2dc0491b004c06bbff7eb88b5753cf6b0faa0fc9684f9f031773dc2a",
       "mode": "100644"
     },
     {
@@ -2808,6 +2814,12 @@
       "path": "Sources/BarenCore/FootnoteReadmission.swift",
       "bytes": 3980,
       "sha256": "a96cf3e45d52a7b258fd9af1a081ad7125e1ecd2dc803bf6e29294e5ee07c7f7",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/FormatWire.swift",
+      "bytes": 7062,
+      "sha256": "395c9b0412bc562cae787aca0ede23dcbe05a17946a067c30d7477155ab0af78",
       "mode": "100644"
     },
     {
@@ -6720,6 +6732,12 @@
       "path": "Tests/BarenCoreTests/DeclaredTextFontTests.swift",
       "bytes": 11474,
       "sha256": "f8cb05d0fb7d9f954c28485fc890e83456971de440c4fb968f523df015e8d24d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/DefinitionArchiveTests.swift",
+      "bytes": 12792,
+      "sha256": "1a6be14237f19407cf04a862e2b15e08244a865d59d98431a32a3bffc2fb3fc8",
       "mode": "100644"
     },
     {
@@ -40350,6 +40368,12 @@
       "path": "Tools/COMPATIBILITY.md",
       "bytes": 21820,
       "sha256": "ba2dac96d36db6f59c56269bbd8588767cba9cbd351073d9c7919a13b2b422ed",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/ExperimentalDefinitionArchives.md",
+      "bytes": 3778,
+      "sha256": "afa2f86e1868502fd7311f3ab13cbbd1e4c4578efb528548a991bb1395c9769e",
       "mode": "100644"
     },
     {
