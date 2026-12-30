@@ -40,6 +40,11 @@ strings in UTF-16 order with `\strcmp`. Its expl3 engine and backend
 checks distinguish XeTeX from direct pdfTeX. The selected driver still
 needs a compatible definition file.
 
+The internal job also reads and assigns `\XeTeXcharclass`. The plain
+and LaTeX initial classes follow their respective formats. A global
+assignment of either the class or `\sfcode` preserves the current
+value of the other field across groups.
+
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.
 
