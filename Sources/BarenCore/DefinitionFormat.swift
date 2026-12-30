@@ -10,13 +10,37 @@ import Foundation
 package struct FormatProject {
     private let project: ProjectInputs
     private let format: DefinitionFormat
+    private let identity: Identity?
+    package let disposition: Disposition
 
     package init(sources: [String], files: [String: String], byteFiles: [String: Data] = [:],
-                 fontProfile: BarenFontProfile, engineProfile: BarenEngineProfile) throws {
+                 fontProfile: BarenFontProfile, engineProfile: BarenEngineProfile,
+                 identity: Identity? = nil, restoring archive: Archive? = nil) throws {
         try JobDeadline.check()
         let project = try ProjectInputs(files: files, byteFiles: byteFiles)
         self.project = project
-        format = try DefinitionFormat.read(sources, in: project, fonts: fontProfile, engine: engineProfile)
+        self.identity = identity
+        try identity?.validate(in: project)
+        let inputs = try DefinitionFormat.inputs(sources, in: project, engine: engineProfile)
+        if let archive {
+            guard let identity else { throw BarenError("Missing definition format identity") }
+            do {
+                format = try archive.restore(inputs, in: project, fonts: fontProfile,
+                                             engine: engineProfile, identity: identity)
+                disposition = .restored
+                return
+            } catch let miss as FormatMiss {
+                disposition = .rebuilt(miss)
+            }
+        } else {
+            disposition = .prepared
+        }
+        format = try DefinitionFormat.read(inputs, in: project, fonts: fontProfile, engine: engineProfile)
+    }
+
+    package func archive() throws -> Archive {
+        guard let identity else { throw BarenError("Missing definition format identity") }
+        return try Archive.save(format, identity: identity)
     }
 
     package func compile(entry: String, maxPasses: Int = 5,
@@ -40,23 +64,22 @@ struct DefinitionFormat {
     }
     let fonts: BarenFontProfile
     let engine: BarenEngineProfile
-    let sources: [(path: String, bytes: Int)]
+    struct Input {
+        let path: String
+        let text: String
+    }
+    let sources: [Input]
     let bindings: [Binding]
 
     static let maxBytes = 65_536
     static let maxBindings = 512
 
-    static func read(_ paths: [String], in project: ProjectInputs, fonts: BarenFontProfile,
-                     engine: BarenEngineProfile) throws -> Self {
+    static func inputs(_ paths: [String], in project: ProjectInputs, engine: BarenEngineProfile) throws -> [Input] {
         guard engine.usesPDFTeXPrimitives, (1...32).contains(paths.count) else {
             throw BarenError("Definition format requires 1 to 32 sources and a pdfTeX-compatible engine")
         }
-        let job = EngineJob(project: project, fontProfile: fonts, engineProfile: engine)
-        try job.installKernelConditionals()
-        var sources: [(path: String, bytes: Int)] = []
-        var bindings: [Binding] = []
+        var sources: [Input] = []
         var bytes = 0
-        var ended = false
         for path in paths {
             try JobDeadline.check()
             guard try ProjectInputs.relativePath(path).utf8.elementsEqual(path.utf8),
@@ -66,7 +89,20 @@ struct DefinitionFormat {
             }
             bytes += text.utf8.count
             guard bytes <= maxBytes else { throw BarenError("Definition format input exceeds 64 KiB") }
-            sources.append((path, text.utf8.count))
+            sources.append(Input(path: path, text: text))
+        }
+        return sources
+    }
+
+    static func read(_ sources: [Input], in project: ProjectInputs, fonts: BarenFontProfile,
+                     engine: BarenEngineProfile) throws -> Self {
+        let job = EngineJob(project: project, fontProfile: fonts, engineProfile: engine)
+        try job.installKernelConditionals()
+        var bindings: [Binding] = []
+        var ended = false
+        for (index, source) in sources.enumerated() {
+            try JobDeadline.check()
+            let (path, text) = (source.path, source.text)
             try job.chargeInput(text.utf8.count, for: .source(path))
             let reader = TeXReader(file: path, text: text)
             job.frames.append(TeXFrame(reader, restoreAt: nil))
@@ -74,7 +110,7 @@ struct DefinitionFormat {
                 if token.symbol.category == 10 || token.symbol == .control("par") { continue }
                 guard !ended else { throw job.fail("Material after format dump", at: token.point) }
                 if token.symbol == .control("dump") {
-                    guard sources.count == paths.count else {
+                    guard index == sources.count - 1 else {
                         throw job.fail("Format dump must end the last source", at: token.point)
                     }
                     ended = true
@@ -95,7 +131,7 @@ struct DefinitionFormat {
         guard job.fontProfile == fonts, job.engineProfile == engine, job.frames.isEmpty else {
             throw job.fail("Incompatible definition format")
         }
-        for source in sources { try job.chargeInput(source.bytes, for: .source(source.path)) }
+        for source in sources { try job.chargeInput(source.text.utf8.count, for: .source(source.path)) }
         for binding in bindings {
             try JobDeadline.check()
             let symbol = TeXSymbol.control(binding.name)
@@ -116,6 +152,16 @@ struct DefinitionFormat {
     }
 }
 
+extension DefinitionFormat {
+    static func isControlWord(_ key: String) -> Bool {
+        !key.isEmpty && key != "dump" && key.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) }
+    }
+
+    static func isFontByte(_ c: UInt32) -> Bool {
+        (65...90).contains(c) || (97...122).contains(c) || (48...57).contains(c) || c == 45
+    }
+}
+
 extension EngineJob {
     fileprivate func readFormatBinding(startingAt first: TeXToken) throws -> DefinitionFormat.Binding {
         var command = first
@@ -128,9 +174,8 @@ extension EngineJob {
             throw fail("Unsupported declaration in definition format", at: command.point)
         }
         let target = try nonspace("format control word")
-        guard case .control(let key) = target.symbol, !key.isEmpty, key != "dump", key.utf8.allSatisfy({
-            (65...90).contains($0) || (97...122).contains($0)
-        }), !isDefined(target.symbol) else {
+        guard case .control(let key) = target.symbol, DefinitionFormat.isControlWord(key),
+              !isDefined(target.symbol) else {
             throw fail("Expected a new control word in definition format", at: target.point)
         }
         if name == "font" {
@@ -157,9 +202,7 @@ extension EngineJob {
         }
         var name = ""
         var item = try nonspace("format font name")
-        while case .character(let scalar, _) = item.symbol,
-              (65...90).contains(scalar.value) || (97...122).contains(scalar.value) ||
-              (48...57).contains(scalar.value) || scalar == "-" {
+        while case .character(let scalar, _) = item.symbol, DefinitionFormat.isFontByte(scalar.value) {
             name.unicodeScalars.append(scalar)
             item = try take("format font terminator")
         }
