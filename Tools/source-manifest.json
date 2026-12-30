@@ -1162,8 +1162,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 36349,
-      "sha256": "bc1533359bd62ffc0c86944d62d944130541d5b30d6ade87dd19eed85eeff379",
+      "bytes": 36483,
+      "sha256": "47d477da0d3de9c7cf33ca0c7954afb1b2c28854d2054c3524d840850a5c2179",
       "mode": "100644"
     },
     {
@@ -3430,8 +3430,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFObjectTable.swift",
-      "bytes": 11186,
-      "sha256": "9f4efe41111fc4f44c21d5163c10e56a84185f34178324d19fd39c9db509d28d",
+      "bytes": 12073,
+      "sha256": "88c5cd7fb8d56b78b516aebc82f7027ffd17442acde3068e52eef0393b2764b2",
       "mode": "100644"
     },
     {
@@ -3460,8 +3460,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFVectorPage.swift",
-      "bytes": 9496,
-      "sha256": "41709151ab4c72efd3f6e33f8adefd8d27d81b65e2d41a8760a22011be754da4",
+      "bytes": 13305,
+      "sha256": "c4f4aa3e717b21d59cb24b19ceec13ba06199a317696a91240ed4ffcf35b11f5",
       "mode": "100644"
     },
     {
@@ -8620,8 +8620,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFObjectTableTests.swift",
-      "bytes": 7779,
-      "sha256": "a916b127ed6f86e9f6efd1ec7d80156ce8c769d3b60ec4de39d896566ac59a81",
+      "bytes": 7988,
+      "sha256": "033fcd5c3ddfb4d93b3e7878a1f3467100436d9d9fd91321c51679c03fe17970",
       "mode": "100644"
     },
     {
@@ -8680,8 +8680,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFVectorPageTests.swift",
-      "bytes": 7889,
-      "sha256": "9fa8e7069d071d9742cddb77e82cd00bdb9198a645f77a00027089078be44120",
+      "bytes": 13089,
+      "sha256": "052e49efc4746e5f2ed2f722abdc9590f70349712dd126a4abae0a4bf5d8bfc8",
       "mode": "100644"
     },
     {
@@ -40468,8 +40468,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 91642,
-      "sha256": "a82bf8ecc2d2d264a2eaef6cacbdfc1f9cf87e27d1080dd17de1ab204ba801cf",
+      "bytes": 91963,
+      "sha256": "6f4d4f6f1e58ae28bc99a308a167bec25fe1bb0541e3111b100a1266bc978afd",
       "mode": "100644"
     },
     {

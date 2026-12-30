@@ -31,49 +31,47 @@ struct PDFVectorPage {
         minorVersion = table.minorVersion
         var graph = Graph(table: table)
         try graph.info()
-        var root = try graph.object(table.root)
-        try root.expectAll("<<", "/Type", "/Catalog", "/Pages")
-        let parent = try root.reference()
-        try root.closeDictionary()
-        var pages = try graph.object(parent)
-        try pages.expectAll("<<", "/Type", "/Pages", "/Kids", "[")
-        var page = try graph.object(pages.reference())
-        try pages.expectAll("]", "/Count", "1", "/MediaBox", "[", "0", "0")
-        widthBP = try pages.unsigned()
-        heightBP = try pages.unsigned()
-        guard (1...14400).contains(widthBP), (1...14400).contains(heightBP) else {
-            throw BarenError("Unsupported PDF page dimensions")
-        }
-        try pages.expect("]")
-        try pages.closeDictionary()
-        try page.expectAll("<<", "/Type", "/Page", "/Parent")
-        guard try page.reference() == parent else { throw BarenError("Invalid PDF page parent") }
-        try page.expect("/Contents")
-        var commands = try graph.object(page.reference())
-        try page.expect("/Resources")
-        var resources = try graph.object(page.reference())
-        try page.closeDictionary()
-
-        try resources.expectAll("<<", "/ProcSet", "[", "/PDF")
-        _ = try resources.consume("/Text")
-        try resources.expect("]")
-        fonts = try graph.fonts(&resources)
-        alpha = try graph.alpha(&resources)
         let budget = min(remaining, Self.streamLimit)
-        let profileBytes = try graph.colorSpace(&resources, remaining: budget)
-        // Only the verified ICC stream may be referenced. Fonts with
-        // embedded programs or ToUnicode streams are rejected above.
+        let leaf = try graph.page(budget: budget)
+        widthBP = leaf.media.width
+        heightBP = leaf.media.height
+        fonts = leaf.resources.fonts
+        alpha = leaf.resources.alpha
+        let profileBytes = leaf.resources.profileBytes
         importedStreamCount = profileBytes > 0 ? 1 : 0
-        try resources.closeDictionary()
-        guard graph.visited.count == table.count else { throw BarenError("Unreferenced PDF objects") }
-        // pdfTeX copies Info for PTEX.InfoDict, but writes the page's
-        // Resources dictionary inline. Catalog, page tree, page, content
-        // and the Resources container therefore do not get object numbers.
-        importedObjectCount = table.count - 5
-        try commands.expect("<<")
         guard budget > profileBytes else { throw BarenError("PDF figure stream budget exceeded") }
-        content = try commands.stream(limit: budget - profileBytes)
+        var commands = try graph.object(leaf.contents)
+        try commands.expect("<<")
+        content = try commands.stream(limit: budget - profileBytes) { try graph.length($0) }
+        guard graph.visited.count == table.count else { throw BarenError("Unreferenced PDF objects") }
+        importedObjectCount = graph.importedCount
         decodedBytes = profileBytes + content.count
+    }
+
+    private struct Resources {
+        var fonts: [String: Font] = [:]
+        var alpha: [String: Alpha] = [:]
+        var profileBytes = 0
+    }
+
+    private struct Media {
+        let width, height: Int
+
+        init(_ input: inout PDFByteReader) throws {
+            try input.expectAll("[", "0", "0")
+            width = try input.unsigned()
+            height = try input.unsigned()
+            guard (1...14400).contains(width), (1...14400).contains(height) else {
+                throw BarenError("Unsupported PDF page dimensions")
+            }
+            try input.expect("]")
+        }
+    }
+
+    private struct Leaf {
+        let media: Media
+        let contents: Int
+        let resources: Resources
     }
 
     private struct Graph {
@@ -85,9 +83,115 @@ struct PDFVectorPage {
             return try table.reader(id)
         }
 
+        // pdfTeX reads the page tree, the top-level Resources dictionary,
+        // the contents and its indirect length without copying those objects.
+        // Count only the referenced resources and the optional Info dictionary.
+        var importedCount = 0
+
+        mutating func copiedObject(_ id: Int) throws -> PDFByteReader {
+            let reader = try object(id)
+            importedCount += 1
+            return reader
+        }
+
+        mutating func length(_ id: Int) throws -> Int {
+            var input = try object(id)
+            let value = try input.unsigned()
+            try input.finish()
+            return value
+        }
+
+        mutating func catalog() throws -> Int {
+            var input = try object(table.root)
+            try input.expect("<<")
+            var keys: Set = ["/Type", "/Pages"]
+            var parent: Int?
+            while let key = try input.key(&keys) {
+                if key == "/Type" { try input.expect("/Catalog") }
+                else { parent = try input.reference() }
+            }
+            try input.finish()
+            guard keys.isEmpty, let parent else { throw BarenError("Incomplete PDF catalog") }
+            return parent
+        }
+
+        mutating func page(budget: Int) throws -> Leaf {
+            let parent = try catalog()
+            var input = try object(parent)
+            try input.expect("<<")
+            var keys: Set = ["/Type", "/Count", "/Kids", "/MediaBox"]
+            var child: Int?
+            var inherited: Media?
+            while let key = try input.key(&keys) {
+                switch key {
+                case "/Type": try input.expect("/Pages")
+                case "/Count": try input.expect("1")
+                case "/Kids":
+                    try input.expect("[")
+                    child = try input.reference()
+                    try input.expect("]")
+                default: inherited = try Media(&input)
+                }
+            }
+            try input.finish()
+            guard !keys.contains("/Type"), !keys.contains("/Count"), let child else {
+                throw BarenError("Incomplete PDF page tree")
+            }
+            var page = try object(child)
+            try page.expect("<<")
+            var fields: Set = ["/Type", "/Parent", "/Contents", "/Resources", "/MediaBox"]
+            var contents: Int?
+            var resources: Resources?
+            var media = inherited
+            while let key = try page.key(&fields) {
+                switch key {
+                case "/Type": try page.expect("/Page")
+                case "/Parent":
+                    guard try page.reference() == parent else { throw BarenError("Invalid PDF page parent") }
+                case "/Contents": contents = try page.reference()
+                case "/MediaBox": media = try Media(&page)
+                default:
+                    if try page.consume("<<") {
+                        resources = try resourceDictionary(&page, budget: budget)
+                    } else {
+                        var dictionary = try object(page.reference())
+                        try dictionary.expect("<<")
+                        resources = try resourceDictionary(&dictionary, budget: budget)
+                        try dictionary.finish()
+                    }
+                }
+            }
+            try page.finish()
+            guard !fields.contains("/Type"), !fields.contains("/Parent"), let media, let contents, let resources else {
+                throw BarenError("Incomplete PDF page")
+            }
+            return Leaf(media: media, contents: contents, resources: resources)
+        }
+
+        mutating func resourceDictionary(_ input: inout PDFByteReader, budget: Int) throws -> Resources {
+            var resources = Resources()
+            var keys: Set = ["/ProcSet", "/Font", "/ExtGState", "/ColorSpace"]
+            while let key = try input.key(&keys) {
+                switch key {
+                case "/Font": resources.fonts = try fonts(&input)
+                case "/ExtGState": resources.alpha = try alpha(&input)
+                case "/ColorSpace": resources.profileBytes = try colorSpace(&input, remaining: budget)
+                default:
+                    // ProcSet describes legacy PostScript resources. It never
+                    // enables an operator or authorizes an external lookup.
+                    var names: Set = ["/PDF", "/Text", "/ImageB", "/ImageC", "/ImageI"]
+                    try input.expect("[")
+                    while !(try input.consume("]")) {
+                        guard names.remove(try input.token()) != nil else { throw BarenError("Unsupported PDF ProcSet") }
+                    }
+                }
+            }
+            return resources
+        }
+
         mutating func info() throws {
             guard let info = table.info else { return }
-            var input = try object(info)
+            var input = try copiedObject(info)
             try input.expect("<<")
             var keys: Set = ["/CreationDate", "/ModDate", "/Title", "/Producer", "/Creator", "/Author", "/Subject"]
             while !(try input.consume(">>")) {
@@ -105,12 +209,11 @@ struct PDFVectorPage {
 
         mutating func fonts(_ input: inout PDFByteReader) throws -> [String: Font] {
             var fonts: [String: Font] = [:]
-            guard try input.consume("/Font") else { return fonts }
             try input.expect("<<")
             var encoding: Int?
             while !(try input.consume(">>")) {
                 let name = try input.resourceName("/F")
-                var item = try object(input.reference())
+                var item = try copiedObject(input.reference())
                 try item.expectAll("<<", "/Type", "/Font", "/Subtype", "/Type1", "/Name", name, "/BaseFont")
                 guard let font = try Font(rawValue: item.token()), fonts[name] == nil else {
                     throw BarenError("Unsupported or duplicate PDF font")
@@ -133,7 +236,7 @@ struct PDFVectorPage {
 
         // R's ISOLatin1 encoding changes even ASCII slots 45 and 96.
         mutating func latinEncoding(_ id: Int) throws {
-            var input = try object(id)
+            var input = try copiedObject(id)
             try input.expectAll("<<", "/Type", "/Encoding", "/BaseEncoding", "/WinAnsiEncoding",
                                 "/Differences", "[", "45", "/minus", "96", "/quoteleft",
                                 "144", "/dotlessi", "/grave", "/acute", "/circumflex", "/tilde", "/macron",
@@ -144,14 +247,13 @@ struct PDFVectorPage {
 
         mutating func alpha(_ input: inout PDFByteReader) throws -> [String: Alpha] {
             var result: [String: Alpha] = [:]
-            guard try input.consume("/ExtGState") else { return result }
             guard table.minorVersion >= 4 else {
                 throw BarenError("Opacity requires a PDF 1.4 or later figure")
             }
             try input.expect("<<")
             while !(try input.consume(">>")) {
                 let name = try input.resourceName("/GS")
-                var item = try object(input.reference())
+                var item = try copiedObject(input.reference())
                 try item.expectAll("<<", "/Type", "/ExtGState")
                 let key = try item.token()
                 guard key == "/ca" || key == "/CA", result[name] == nil,
@@ -165,12 +267,11 @@ struct PDFVectorPage {
         }
 
         mutating func colorSpace(_ input: inout PDFByteReader, remaining: Int) throws -> Int {
-            guard try input.consume("/ColorSpace") else { return 0 }
             try input.expectAll("<<", "/sRGB")
-            var space = try object(input.reference())
+            var space = try copiedObject(input.reference())
             try input.expect(">>")
             try space.expectAll("[", "/ICCBased")
-            var profile = try object(space.reference())
+            var profile = try copiedObject(space.reference())
             try space.expect("]")
             try space.finish()
             try profile.expectAll("<<", "/Alternate", "/DeviceRGB", "/N", "3")

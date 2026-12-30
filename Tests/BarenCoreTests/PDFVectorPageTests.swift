@@ -20,6 +20,94 @@ extension VectorPDFFixture {
 final class PDFVectorPageTests: XCTestCase {
     private typealias Fixture = VectorPDFFixture
 
+    private func leafPDF(parentBox: String = "", pageBox: String = "/MediaBox [0 0 180 78]",
+                         resources: String = "<< /ProcSet [/PDF /Text] >>", extra: String = "",
+                         length: String = "5 0 R", integer: String? = nil,
+                         ending: String = "\n") -> [UInt8] {
+        let content = "13 7 110 39 re f\n"
+        let begin = ending == "\r" ? "\r\n" : ending
+        let objects = [
+            "<</Pages 2 0 R/Type/Catalog>>",
+            "<< \(parentBox) /Count 1 /Type /Pages /Kids [3 0 R] >>",
+            "<< \(pageBox) /Resources \(resources) /Parent 2 0 R /Type /Page /Contents 4 0 R \(extra) >>",
+            "<< /Length \(length)>>\(ending)stream\(begin)\(content)\(ending)endstream",
+            integer ?? String(content.utf8.count)
+        ]
+        return Fixture.make(objects.map { Array($0.utf8) }, info: nil, root: 1, ending: ending)
+    }
+
+    func testPageTreeMediaAndIndirectLengthAcrossLineEndings() throws {
+        for ending in ["\n", "\r", "\r\n"] {
+            let page = try PDFVectorPage(leafPDF(parentBox: "/MediaBox [0 0 500 600]", ending: ending))
+            XCTAssertEqual(page.widthBP, 180)
+            XCTAssertEqual(page.heightBP, 78)
+            XCTAssertEqual(page.importedObjectCount, 0)
+            XCTAssertEqual(page.content, Array("13 7 110 39 re f\n".utf8))
+            let inherited = try PDFVectorPage(leafPDF(parentBox: "/MediaBox [0 0 13 70]",
+                                                       pageBox: "", resources: "<< >>", ending: ending))
+            XCTAssertEqual(inherited.widthBP, 13)
+            XCTAssertEqual(inherited.heightBP, 70)
+        }
+    }
+
+    func testInlineResourcesCountOnlyCopiedObjectsAndDecodeAnIndirectCompressedLength() throws {
+        let compressed: [UInt8] = [120, 156, 51, 84, 48, 82, 200, 85, 48, 86, 48,
+                                   81, 200, 81, 8, 230, 2, 0, 20, 134, 2, 193]
+        let page = """
+        << /Type /Page /Parent 2 0 R /MediaBox [0 0 180 78]
+           /Resources << /ExtGState << /GS1 8 0 R >> /Font << /F1 7 0 R >> >>
+           /Contents 4 0 R >>
+        """
+        let bodies = ["<< /Type /Catalog /Pages 2 0 R >>",
+                      "<< /Type /Pages /Count 1 /Kids [3 0 R] >>", page].map { Array($0.utf8) }
+        let stream = Array("<< /Filter /FlateDecode /Length 5 0 R >>\nstream\n".utf8) +
+            compressed + Array("\nendstream".utf8)
+        let tail = [String(compressed.count), "<< /Producer (Example) >>",
+                    "<< /Type /Font /Subtype /Type1 /Name /F1 /BaseFont /Symbol >>",
+                    "<< /Type /ExtGState /ca 0.5 >>"].map { Array($0.utf8) }
+        let data = Fixture.make(bodies + [stream] + tail, info: 6, root: 1)
+        let expected = Array("1 2 m 3 4 l S\n".utf8)
+        let parsed = try PDFVectorPage(data, remaining: expected.count)
+        XCTAssertEqual(parsed.content, expected)
+        XCTAssertEqual(parsed.importedObjectCount, 3) // Info, Symbol, graphics state
+        XCTAssertEqual(parsed.importedStreamCount, 0)
+        XCTAssertThrowsError(try PDFVectorPage(data, remaining: expected.count - 1))
+    }
+
+    func testIndirectLengthIsNotEnabledForImportedICCStreams() throws {
+        let bytes = Fixture.colorProfile()
+        let profile = Array("<< /Alternate /DeviceRGB /N 3 /Length 9 0 R >>\nstream\n".utf8)
+            + bytes + Array("\nendstream".utf8)
+        let data = Fixture.page(resources: "/ColorSpace <</sRGB 7 0 R>>",
+                                objects: [Array("[/ICCBased 8 0 R]".utf8), profile, Array(String(bytes.count).utf8)])
+        XCTAssertThrowsError(try PDFVectorPage(data)) { error in
+            XCTAssertTrue(String(describing: error).contains("Unsupported indirect PDF stream length"))
+        }
+    }
+
+    func testIndirectLengthsRequireOneStandaloneIntegerAndExactData() {
+        for invalid in ["", "0", "-5", "5 0 R", "16", "19", "17 18", "2147483647", "2147483648", "\(Int.max)", "<< >>"] {
+            XCTAssertThrowsError(try PDFVectorPage(leafPDF(integer: invalid)), invalid)
+        }
+        for invalid in ["0 0 R", "4 0 R", "6 0 R", "2147483648 0 R", "5 1 R", "5 0", "5 0 R /Length 17", "17"] {
+            // A direct length also leaves the integer object unreferenced.
+            XCTAssertThrowsError(try PDFVectorPage(leafPDF(length: invalid)), invalid)
+        }
+    }
+
+    func testClosedPageAndResourceDictionaries() throws {
+        let state = "/ExtGState << >>"
+        let text = "/ProcSet [/Text /ImageC /PDF]"
+        XCTAssertNoThrow(try PDFVectorPage(leafPDF(resources: "<< \(state) \(text) >>")))
+        for invalid in [leafPDF(pageBox: ""), leafPDF(extra: "/Parent 2 0 R"),
+                        leafPDF(extra: "/MediaBox [0 0 20 20]"), leafPDF(extra: "/Contents 4 0 R"),
+                        leafPDF(extra: "/Resources << >>"), leafPDF(extra: "/CropBox [0 0 20 20]"),
+                        leafPDF(resources: "<< \(text) \(text) >>"), leafPDF(resources: "<< \(state) \(state) >>"),
+                        leafPDF(resources: "<< /ProcSet [/PDF /PDF] >>"), leafPDF(resources: "<< /XObject << >> >>")] {
+            XCTAssertThrowsError(try PDFVectorPage(invalid))
+        }
+    }
+
     func testLatinFacesMayShareOneVerifiedEncoding() throws {
         let encoding = """
         << /Type /Encoding /BaseEncoding /WinAnsiEncoding
