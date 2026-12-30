@@ -89,7 +89,7 @@ extension EngineJob {
              "dimen", "dimendef", "count", "countdef", "toks", "toksdef",
              "skip", "skipdef", "muskip", "muskipdef":
             return .primitive
-        case "XeTeXcharclass" where usesXeTokens:
+        case "XeTeXcharclass" where usesXeTokens, "XeTeXinterchartoks" where usesXeTokens:
             return .primitive
         case "kchardef":
             return profilePrimitive(engineProfile == .pTeX)

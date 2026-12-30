@@ -45,7 +45,8 @@ extension EngineJob {
 
     static let xePrimitiveSpellings: Set<String> = [
         "XeTeXinputencoding", "XeTeXdefaultencoding", "XeTeXinputnormalization",
-        "Uchar", "Ucharcat", "XeTeXversion", "XeTeXrevision", "ifprimitive", "strcmp", "XeTeXcharclass"
+        "Uchar", "Ucharcat", "XeTeXversion", "XeTeXrevision", "ifprimitive", "strcmp",
+        "XeTeXcharclass", "XeTeXinterchartoks"
     ]
 
     // XeTeX shares the page size and saved positions with pdfTeX, but

@@ -614,7 +614,12 @@ extension EngineJob {
     \begingroup\lccode63=126
     \lowercase{\endgroup\protected\def~{\ifincsname\expandafter?\else\expandafter\nobreakspace\fi}}
     """#
+    // Han spacing follows the public-domain xetex.ini by Jonathan Kew
+    // (tex-ini-files, 2023-11-17).
     private static let xePlainInputDefinitions = #"""
+    \def\xtxHanGlue{\hskip0pt plus 0.1em\relax}
+    \def\xtxHanSpace{\hskip0.2em plus 0.2em minus 0.1em\relax}
+    \def\nobreak{\penalty\@M}
     \begingroup\lccode126=12 \lowercase{\endgroup\outer\def~{\par}}
     \begingroup\lccode126=26 \lowercase{\endgroup\def~{\not=}}
     \begingroup\lccode126=95
@@ -638,6 +643,7 @@ extension EngineJob {
         kernel.state.categories["@"] = 11
         let definitions = format == .latex ? xeLaTeXInputDefinitions : xePlainInputDefinitions
         try kernel.readFormatFragment(TeXReader(file: "<Baren active characters>", text: definitions))
+        if format == .plain { kernel.installPlainInterTokens() }
         var state = kernel.state
         state.categories.useXeDefaults(format)
         state.definitions[.active("\r")] = .alias(.control("par"))
