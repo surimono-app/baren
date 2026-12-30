@@ -1,23 +1,27 @@
 /// A hook-specific rule for a pair takes precedence over the default for that
 /// pair. LaTeX sorts the contributors, retaining statement order within each.
 private struct HookLabelPair: Hashable {
-    let first: String
-    let second: String
-    init(_ a: String, _ b: String) {
-        (first, second) = a <= b ? (a, b) : (b, a)
+    let first: HookLabel
+    let second: HookLabel
+    init(_ a: HookLabel, _ b: HookLabel) {
+        // A rule and its reverse share a key even when Swift compares the
+        // two spellings as equal. Direction lives in the rule itself.
+        let inOrder = a.text == b.text
+            ? a.text.utf8.lexicographicallyPrecedes(b.text.utf8) : a.text < b.text
+        (first, second) = inOrder ? (a, b) : (b, a)
     }
 }
 
 private enum HookOrderRule {
-    case before(String, String)
-    case voids(String)
+    case before(HookLabel, HookLabel)
+    case voids(HookLabel)
     case incompatible(error: Bool)
 }
 
 private struct CachedHookOrder {
-    let names: [String]
+    let names: [HookLabel]
     let reversed: Bool
-    let labels: [String]
+    let labels: [HookLabel]
 }
 
 /// One job owns the rules and the order compiled from them. Running
@@ -34,7 +38,7 @@ struct HookOrdering {
     func hasLocalRules(for hook: String) -> Bool { rules[controlNames.symbol(hook)]?.isEmpty == false }
     var hasDefaultRules: Bool { hasLocalRules(for: Self.defaultHook) }
 
-    func hasApplicableRules(for hook: String, labels: [String]) -> Bool {
+    func hasApplicableRules(for hook: String, labels: [HookLabel]) -> Bool {
         let labels = Set(labels)
         func applies(_ pair: HookLabelPair) -> Bool {
             pair.first != pair.second && labels.contains(pair.first) && labels.contains(pair.second)
@@ -47,20 +51,20 @@ struct HookOrdering {
         cache.removeValue(forKey: controlNames.symbol(hook))
     }
 
-    fileprivate mutating func set(_ rule: HookOrderRule?, for hook: String, between lhs: String, and rhs: String) {
+    fileprivate mutating func set(_ rule: HookOrderRule?, for hook: String, between lhs: HookLabel, and rhs: HookLabel) {
         rules[controlNames.symbol(hook), default: [:]][HookLabelPair(lhs, rhs)] = rule
         if hook == Self.defaultHook { cache.removeAll() }
         else { invalidate(hook) }
     }
 
     // Diagnostic callbacks must not re-enter this table during a sort.
-    mutating func labels(_ names: [String], for hook: String, reversed: Bool,
-                         warning: (String) throws -> Void, fail: (String) -> EngineDiagnostic) throws -> [String] {
+    mutating func labels(_ names: [HookLabel], for hook: String, reversed: Bool,
+                         warning: (String) throws -> Void, fail: (String) -> EngineDiagnostic) throws -> [HookLabel] {
         let key = controlNames.symbol(hook)
         if let cached = cache[key], cached.names == names, cached.reversed == reversed {
             return cached.labels
         }
-        func remember(_ labels: [String]) -> [String] {
+        func remember(_ labels: [HookLabel]) -> [HookLabel] {
             cache[key] = CachedHookOrder(names: names, reversed: reversed, labels: labels)
             return labels
         }
@@ -71,7 +75,7 @@ struct HookOrdering {
         let ranks = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element, $0.offset) })
         var remaining = Array(repeating: 0, count: names.count)
         var outgoing = Array(repeating: [Int](), count: names.count)
-        var hidden = Set<String>()
+        var hidden = Set<HookLabel>()
         // The kernel visits label pairs in registration order. This also
         // determines the FIFO order when several successors become available.
         let pairs = rules.compactMap { pair, rule -> (Int, Int, HookOrderRule, Bool)? in
@@ -91,7 +95,7 @@ struct HookOrdering {
             case .voids(let label):
                 hidden.insert(label)
             case .incompatible(let isError):
-                let message = "Incompatible LaTeX hook labels in " + hook + ": " + names[b] + ", " + names[a]
+                let message = "Incompatible LaTeX hook labels in " + hook + ": " + names[b].text + ", " + names[a].text
                 if isError { throw fail(message) }
                 try warning(message)
             }
@@ -134,12 +138,12 @@ extension EngineJob {
         hookRegistry.ordering.set(rule, for: hooks, between: lhs, and: rhs)
     }
 
-    private func hookRuleLabel() throws -> String {
+    private func hookRuleLabel() throws -> HookLabel {
         let label = try hookNameArgument()
-        return label == "." ? loader.hookLabel ?? "top-level" : label
+        return HookLabel(label == "." ? loader.hookLabel ?? "top-level" : label, using: controlNames)
     }
 
-    func orderedLabels(_ names: [String], for hook: String, reversed: Bool) throws -> [String] {
+    func orderedLabels(_ names: [HookLabel], for hook: String, reversed: Bool) throws -> [HookLabel] {
         try hookRegistry.ordering.labels(names, for: hook, reversed: reversed,
                                 warning: { try recordTranscript($0) }, fail: { fail($0) })
     }

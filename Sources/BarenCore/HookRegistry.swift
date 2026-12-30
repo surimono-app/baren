@@ -5,6 +5,23 @@ enum DocumentHookKind: String {
     case end = "enddocument"
 }
 
+// A labelled contribution keeps its spelling for diagnostics. Ordinary
+// jobs group canonically equivalent labels as before. XeTeX also compares
+// their scalar sequences, including when removing code or applying rules.
+struct HookLabel: Hashable, ExpressibleByStringLiteral {
+    let text: String
+    private let exact: XeControlName?
+
+    init(_ text: String, using names: TeXControlNames) {
+        self.text = text
+        exact = names == .xeTeX ? XeControlName(spelling: text) : nil
+    }
+
+    init(stringLiteral value: String) {
+        self.init(value, using: .ordinary)
+    }
+}
+
 struct DocumentHook {
     enum Phase { case pending, running, completed }
     enum Compilation { case automatic, topLevelOnly, withLabels }
@@ -16,8 +33,8 @@ struct DocumentHook {
     fileprivate(set) var phase = Phase.pending
     fileprivate(set) var declaredReversed: Bool?
     fileprivate(set) var argumentCount: Int?
-    private(set) var names: [String] = []
-    private var fromFile: [String: [Contribution]] = [:]
+    private(set) var names: [HookLabel] = []
+    private var fromFile: [HookLabel: [Contribution]] = [:]
     private var fromDocument: [Contribution] = []
     fileprivate(set) var nextContributions: [Contribution] = []
 
@@ -26,7 +43,7 @@ struct DocumentHook {
         self.argumentCount = argumentCount
     }
 
-    fileprivate mutating func add(_ tokens: [TeXToken], file: String?, usesArguments: Bool = false) {
+    fileprivate mutating func add(_ tokens: [TeXToken], file: HookLabel?, usesArguments: Bool = false) {
         let contribution = Contribution(tokens: tokens, usesArguments: usesArguments)
         if let file {
             if fromFile[file] == nil { names.append(file) }
@@ -40,7 +57,7 @@ struct DocumentHook {
 
     // A removal changes the code pool, not the hook's declaration or one-time
     // state. The wildcard also removes next-use code, as the LaTeX kernel does.
-    fileprivate mutating func remove(label: String) -> Bool {
+    fileprivate mutating func remove(label: HookLabel) -> Bool {
         if label == "*" {
             names.removeAll()
             fromFile.removeAll()
@@ -59,7 +76,7 @@ struct DocumentHook {
 
     fileprivate var hasCode: Bool { hasContributions || !nextContributions.isEmpty }
 
-    func contributions(labels: [String], reversed: Bool) -> [Contribution] {
+    func contributions(labels: [HookLabel], reversed: Bool) -> [Contribution] {
         let ordered = labels.flatMap { fromFile[$0] ?? [] }
         return reversed ? fromDocument + ordered : ordered + fromDocument
     }
@@ -159,6 +176,7 @@ struct HookRegistry {
         let kind = DocumentHookKind(rawValue: name)
         if usesArguments && (kind != nil || named[controlNames.symbol(name)]?.phase == .completed) { return .cannotSupplyArguments }
         ordering.invalidate(name)
+        let label = label.map { HookLabel($0, using: controlNames) }
         if let kind {
             guard document[kind, default: DocumentHook()].phase == .pending else { return .runNow }
             document[kind, default: DocumentHook()].add(tokens, file: label)
@@ -171,6 +189,7 @@ struct HookRegistry {
 
     mutating func remove(_ name: String, label: String) -> Bool {
         defer { updateParagraphFlag(name) }
+        let label = HookLabel(label, using: controlNames)
         let removed: Bool
         if let kind = DocumentHookKind(rawValue: name) {
             removed = document[kind, default: DocumentHook()].remove(label: label)

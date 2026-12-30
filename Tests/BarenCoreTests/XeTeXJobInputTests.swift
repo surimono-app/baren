@@ -147,6 +147,27 @@ final class XeTeXJobInputTests: XCTestCase {
         XCTAssertEqual(result.messages, ["1b", "1a", "2a", "2b", "1b", "1a"])
     }
 
+    func testContributorLabelsKeepTheirOwnRulesAndLifetimes() throws {
+        let split = "e\u{301}"
+        let result = try compile(source([letters,
+            #"\NewHook{X}\AddToHook{X}[é]{\message{a}}\AddToHook{X}[q]{\message{q}}"#,
+            #"\AddToHook{X}[\#(split)]{\message{b}}\UseHook{X}"#,
+            #"\DeclareHookRule{X}{\#(split)}{before}{é}\UseHook{X}"#,
+            #"\DeclareHookRule{X}{é}{voids}{\#(split)}\UseHook{X}"#,
+            #"\RemoveFromHook{X}[é]\UseHook{X}"#
+        ]))
+        XCTAssertEqual(result.messages, ["a", "q", "b", "q", "b", "a", "a", "q", "q", "b"])
+    }
+
+    func testRuleForAbsentLabelDoesNotMoveACanonicallyEquivalentLabel() throws {
+        let split = "e\u{301}"
+        let result = try compile(source([letters,
+            #"\NewHook{X}\AddToHook{X}[q]{\message{q}}\AddToHook{X}[\#(split)]{\message{b}}"#,
+            #"\DeclareHookRule{X}{é}{before}{q}\UseHook{X}"#
+        ]))
+        XCTAssertEqual(result.messages, ["q", "b"])
+    }
+
     func testClosedExpansionInheritsNameLookupWithoutBorrowingTheFileCursor() throws {
         let session = XeTeXInputSession()
         let project = try ProjectInputs(files: [:])
