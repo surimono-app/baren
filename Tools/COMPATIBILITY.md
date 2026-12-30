@@ -127,6 +127,29 @@ what an external driver reads, including fonts.
   2,048 bytes. The existing `encodedXDV()` and `write-xdv` commands keep
   their original restrictions.
 
+### Positioned XDV links
+
+The experimental xdvipdfmx writer also accepts these ASCII records.
+
+- `pdf:ann width 20pt height 9pt depth 0pt` followed by a literal link
+  dictionary such as `<</Subtype/Link/A<</S/GoTo/D(section.2)>>>>`.
+  Use `pt` or `bp`, up to five fractional digits, at most 16,383 per
+  dimension and at least 0.01 for width and height. Depth can be zero.
+- `pdf:dest (section.2) [@thispage /XYZ @xpos @ypos null]` defines a
+  target. Fit and FitB, the H variants with @ypos and the V variants with
+  @xpos are supported. A target can occur after the link. The writer
+  rejects missing and duplicate destinations.
+- `/A<</S/URI/URI(https://example.org/paper)>>` uses the existing DVI
+  URI rules for HTTP, HTTPS and simple mailto links. Targets and URIs
+  are literal printable ASCII, up to 1,024 bytes, without spaces,
+  parentheses or backslashes. The writer accepts a single action,
+  optional /Type /Annot, /F 4, RGB color, highlight mode and a border
+  with zero corner radii and width up to 32.
+- Allow up to 8,192 link and destination records combined, each at most
+  4,096 bytes. Ranges inferred from the DVI stack, indirect objects and
+  extra actions are unsupported. Driver output still requires trusted
+  input. The writer does no network or file lookup.
+
 ## Swift clients
 
 Start with the [SwiftPM example](../Examples/sdk-client/README.md).

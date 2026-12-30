@@ -34,6 +34,7 @@ extension XDVInspection {
     /// UTF-8 image names without a leading "./". Supply the actual page count
     /// for a PDF and one for PNG or JPEG. Baren neither opens these files nor
     /// runs the driver. A host must confine the driver to the intended assets.
+    /// The selected driver also permits explicit URI and resolved local links.
     public func encodedXDV(for driver: Driver, images: [ImageResource] = []) throws -> Data {
         try JobDeadline.check()
         var writer = NativeXDVWriter()
@@ -50,6 +51,7 @@ extension XDVInspection {
 private struct NativeXDVWriter {
     var bytes = Data()
     var driver: XDVDriverSpecials?
+    var links = XDVDriverLinks()
     var x: Int64 = 0, y: Int64 = 0
     var fonts = Set<Int64>()
     var recordCount = 0
@@ -129,6 +131,9 @@ private struct NativeXDVWriter {
         if let driver, s.payload.starts(with: "pdf:image ".utf8) {
             do { try driver.checkImage(s.payload) }
             catch { throw failure("invalid xdvipdfmx image special: \(error)") }
+        } else if driver != nil, s.payload.starts(with: "pdf:ann ".utf8) || s.payload.starts(with: "pdf:dest ".utf8) {
+            do { try links.record(s.payload) }
+            catch { throw failure("invalid xdvipdfmx link special: \(error)") }
         } else {
             let value = String(decoding: s.payload, as: UTF8.self)
             guard value == "color pop" || ["color push ", "papersize=", "pdf:pagesize "].contains(where: value.hasPrefix)
@@ -193,6 +198,10 @@ private struct NativeXDVWriter {
             x = 0; y = 0
             try contents(page)
             bytes.append(140)
+        }
+        if driver != nil {
+            do { try links.finish() }
+            catch { throw failure("invalid xdvipdfmx link: \(error)") }
         }
         let post = Int64(bytes.count)
         bytes.append(248)
