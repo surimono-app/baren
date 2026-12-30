@@ -2380,8 +2380,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePrimitiveIdentity.swift",
-      "bytes": 10239,
-      "sha256": "3ff454032a896104bd8a92929a3bc95e4f8ea3a147b1da6273a700adfb5630aa",
+      "bytes": 10313,
+      "sha256": "27563b0380921afbfdb679075accb1ca808314af57ea1be92d634a35e8d05ebe",
       "mode": "100644"
     },
     {
@@ -9490,8 +9490,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/XeTeXInterTokenTests.swift",
-      "bytes": 4388,
-      "sha256": "930797044fa2e4dfa6aca5d1ba1b9cfac7e0c77d28eaaa2afb2f9af7022ec104",
+      "bytes": 5112,
+      "sha256": "e002f9a46b83088cbb75df1e0705105c65697f27d30b32e00b5cb99703779666",
       "mode": "100644"
     },
     {

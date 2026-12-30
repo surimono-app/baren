@@ -15,6 +15,23 @@ final class XeTeXInterTokenTests: XCTestCase {
         return try job.run("main.tex").messages
     }
 
+    func testExecutedXeAssignmentsBreakLigaturesAndKerning() throws {
+        let setup = #"""
+        \font\testfont=cmr10 at 10pt\relax\testfont
+        \let\pair\XeTeXinterchartoks \let\kind\XeTeXcharclass
+        """#
+        for command in [#"\XeTeXinterchartoks 7 9={X}"#, #"\pair 7 9=\toks3 "#,
+                        #"\XeTeXcharclass65=7 "#, #"\kind65=9 "#] {
+            let body = #"""
+            \#(setup)
+            \setbox0=\hbox{f\#(command)i}\message{\number\wd0}
+            \setbox0=\hbox{A\#(command)V}\message{\number\wd0}
+            \setbox0=\hbox{f\Uchar105 }\message{\number\wd0}
+            """#
+            XCTAssertEqual(try run(body), ["382295", "983042", "364090"], command)
+        }
+    }
+
     func testInitialTokenListsDifferByFormat() throws {
         let probe = (0...3).flatMap { left in
             (0...3).map { right in #"\message{[\the\XeTeXinterchartoks \#(left) \#(right) ]}"# }
