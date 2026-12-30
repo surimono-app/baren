@@ -1,3 +1,14 @@
+extension XeCharacterFormat {
+    // Plain XeTeX plus expl3-generic and the preloaded XeLaTeX format
+    // reserve different counts. In particular, 27 and 31 change roles.
+    var integerRegisters: (characterClasses: Int, firstScratch: Int, mapping: Int) {
+        switch self {
+        case .plain: (27, 29, 35)
+        case .latex: (257, 25, 31)
+        }
+    }
+}
+
 // Numbered aliases from the pinned pdfLaTeX format. The compiler profile
 // supplies its page defaults separately so existing standalone layouts retain
 // their chosen geometry. Both spellings address the same underlying register.
@@ -30,8 +41,14 @@ extension EngineJob {
         // their names after loading the kernel so a local normalfont hook
         // can still use a countdef alias for the same number. Neither
         // allocator nor the current values should change.
+        let registers = (xeCharacterFormat ?? .latex).integerRegisters
+        if xeCharacterFormat == .plain {
+            // The shared kernel initially puts the mapping depth at 31.
+            // In plain this count belongs to g_tmpa_int.
+            assign(.control("g__kernel_prg_map_int"), .countRegister(registers.mapping), global: true)
+        }
         for (offset, prefix) in ["l_tmpa", "l_tmpb", "g_tmpa", "g_tmpb"].enumerated() {
-            assign(.control(prefix + "_int"), .countRegister(25 + offset), global: true)
+            assign(.control(prefix + "_int"), .countRegister(registers.firstScratch + offset), global: true)
             assign(.control(prefix + "_dim"), .dimensionRegister(16 + offset), global: true)
         }
     }
