@@ -37,16 +37,22 @@ final class ExplEExpansionTests: XCTestCase {
     func testSavedExpandedPrimitiveSurvivesPublicRedefinition() throws { try compare("saved-primitive.tex") }
     func testGlobalPrefixReachesTheExpandedDefinition() throws { try compare("prefix.tex") }
 
-    func testUndefinedExpansionAndUnsupportedPrefixedSyntaxRestorationRemainExplicit() throws {
+    func testPrefixAfterRelaxReachesFirstSyntaxRestorationAssignment() throws {
+        // The frozen original exits successfully despite the historical filename.
+        try compare("negative/invalid-prefix.tex")
+    }
+
+    func testUndefinedExpansionAndPrefixBeforeANonAssignmentRemainErrors() throws {
         let boundaries = [
-            "negative/undefined.tex": "Undefined control sequence",
-            "negative/invalid-prefix.tex": "Invalid assignment after global prefix"
+            try input("negative/undefined.tex"): "Undefined control sequence",
+            #"\documentclass{probe}\ExplSyntaxOn\global\use:e{\relax}\message{unreachable}"#:
+                "Invalid assignment after global prefix"
         ]
-        for (name, reason) in boundaries.sorted(by: { $0.key < $1.key }) {
+        for (source, reason) in boundaries.sorted(by: { $0.key < $1.key }) {
             XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
-                files: ["main.tex": input(name), "probe.cls": ""])) { error in
+                files: ["main.tex": source, "probe.cls": ""])) { error in
                 XCTAssertTrue((error as? EngineDiagnostic)?.reason.contains(reason) == true,
-                              name + ": " + String(describing: error))
+                              source + ": " + String(describing: error))
             }
         }
     }
