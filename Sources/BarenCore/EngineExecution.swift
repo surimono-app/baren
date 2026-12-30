@@ -777,6 +777,10 @@ extension EngineJob {
             assign(target, .japaneseCharacterConstant(code), global: global)
         case "char":
             let code = try integer()
+            if usesXeTokens, code > 255 {
+                try writeWideCharacter(code, at: t.point)
+                return .done
+            }
             if try writeIconSlot(code, at: t.point) || writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) ||
                     writeNewTXMathSlot(code, at: t.point) { return .done }
             if try writeEulerTextSlot(code, at: t.point) { return .done }
@@ -955,8 +959,12 @@ extension EngineJob {
             assign(target, .alias(.control("relax")), global: global)
             try scanOptionalEquals()
             let code = try integer()
-            let maximum = name == "mathchardef" ? 32767 : 255
-            guard (0...maximum).contains(code) else { throw fail("Character code outside 0..." + String(maximum)) }
+            if name == "chardef", usesXeTokens {
+                guard Unicode.Scalar(code) != nil else { throw fail("Invalid character code") }
+            } else {
+                let maximum = name == "mathchardef" ? 32767 : 255
+                guard (0...maximum).contains(code) else { throw fail("Character code outside 0..." + String(maximum)) }
+            }
             assign(target, name == "mathchardef" ? .mathCharacterConstant(code) : .characterConstant(code), global: global)
         case "dimen":
             let index = try countIndex()

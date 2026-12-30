@@ -233,7 +233,7 @@ extension EngineJob {
         case "jfam" where engineProfile.isJapanese: return state.japaneseMathFamily
         case "fam": return state.mathFamily
         case "uccode", "lccode":
-            return try characterCaseCode(eightBitCharacterCode(deferBranchAt: depth), upper: primitiveName(token) == "uccode")
+            return try characterCaseCode(caseCodeOperand(deferBranchAt: depth), upper: primitiveName(token) == "uccode")
         case "mathcode":
             let index = try eightBitCharacterCode(deferBranchAt: depth)
             return state.mathCodes[index] ?? Self.formatMathCode(index)

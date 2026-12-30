@@ -19,6 +19,7 @@ extension EngineJob {
                 if positions.last != spelling.unicodeScalars.count { positions.append(spelling.unicodeScalars.count) }
             } else {
                 let lower = characterCaseCode(Int(scalar.value), upper: false)
+                if lower > 255 { throw fail("Hyphenation exceptions require eight-bit lowercase codes") }
                 guard (1...255).contains(lower), let normalized = Unicode.Scalar(lower) else {
                     throw fail("Nonletter in hyphenation exception")
                 }
