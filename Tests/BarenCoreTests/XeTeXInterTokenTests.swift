@@ -300,6 +300,46 @@ final class XeTeXInterTokenTests: XCTestCase {
         XCTAssertEqual(try run(body), ["1:2:2:403"])
     }
 
+    func testClassAllocationDoesNotAliasExplScratchIntegers() throws {
+        let source = #"""
+        \newXeTeXintercharclass\First
+        \ExplSyntaxOn
+        \message{\meaning\l_tmpa_int|\meaning\l_tmpb_int|\meaning\g_tmpa_int|\meaning\g_tmpb_int}
+        \message{\the\g_tmpa_int}
+        \int_gzero:N\g_tmpa_int
+        \ExplSyntaxOff
+        \newXeTeXintercharclass\Second
+        \ExplSyntaxOn
+        \message{\the\First|\the\Second|\the\g_tmpa_int}
+        \int_gset:Nn\g_tmpa_int{12}
+        \tl_map_inline:nn{X}{\message{\the\g_tmpa_int|\the\g__kernel_prg_map_int}}
+        \message{\the\g_tmpa_int|\the\g__kernel_prg_map_int}
+        \ExplSyntaxOff
+        """#
+        XCTAssertEqual(try run(source, format: .plain), [
+            #"\count29|\count30|\count31|\count32"#, "0", "4|5|0", "12|1", "12|0",
+        ])
+        XCTAssertEqual(try run(source), [
+            #"\count25|\count26|\count27|\count28"#, "0", "1|2|0", "12|1", "12|0",
+        ])
+    }
+
+    func testPlainScratchIntegersOwnDistinctRegisters() throws {
+        let source = #"\documentclass{baren}\begin{document}X\end{document}"#
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern,
+                            outputProduct: .events, xeInput: XeTeXInputSession())
+        _ = try job.run("main.tex")
+        let expected = [27: "xe@alloc@intercharclass", 29: "l_tmpa_int", 30: "l_tmpb_int",
+                        31: "g_tmpa_int", 32: "g_tmpb_int", 35: "g__kernel_prg_map_int"]
+        for (index, name) in expected {
+            let aliases = job.state.definitions.entries.compactMap { symbol, definition -> TeXSymbol? in
+                guard case .countRegister(let number) = definition, number == index else { return nil }
+                return symbol
+            }
+            XCTAssertEqual(aliases, [.control(name)])
+        }
+    }
+
     func testClassAllocationReservesTheBoundary() throws {
         let source = #"""
         \catcode64=11\relax

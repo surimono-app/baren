@@ -661,7 +661,7 @@ extension EngineJob {
         // The plain format reserves classes 1...3 for Han spacing.
         // Keep the allocator visible as a real count register so that
         // assignments, aliases and afterassignment can observe it.
-        let counter = format == .plain ? 27 : 257
+        let counter = format.integerRegisters.characterClasses
         let top = format == .plain ? "xe@charclass@boundary" : "e@alloc@intercharclass@top"
         state.definitions[.control("xe@alloc@intercharclass")] = .countRegister(counter)
         state.counts[counter] = format == .plain ? 3 : 0
