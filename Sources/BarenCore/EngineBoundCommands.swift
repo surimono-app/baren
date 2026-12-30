@@ -69,7 +69,18 @@ extension EngineJob {
         return global
     }
 
+    // Accept a scalar as a number without treating it as a slot in an
+    // eight-bit font. Both \char and a bound \chardef take this path.
+    func writeWideCharacter(_ code: Int, at source: SourcePoint) throws {
+        guard let scalar = Unicode.Scalar(code) else { throw fail("Invalid character code", at: source) }
+        guard state.font.isNull else {
+            throw fail("Rendering a Unicode character outside the eight-bit font is unavailable", at: source)
+        }
+        try nullCharacter(scalar, at: source, space: false)
+    }
+
     private func writeCharacterConstant(_ code: Int, at source: SourcePoint) throws {
+        if usesXeTokens, code > 255 { return try writeWideCharacter(code, at: source) }
         if try writeIconSlot(code, at: source) || writeTXTextSlot(code, at: source) || writeAMSTextSlot(code, at: source) ||
             writeNewTXMathSlot(code, at: source) { return }
         if try writeEulerTextSlot(code, at: source) { return }

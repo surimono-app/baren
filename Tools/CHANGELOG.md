@@ -161,6 +161,18 @@ Undelimited macro arguments preserve spacers whose code differs from
 U+0020. The job reports invalid categories and refuses surrogate values
 that cannot be represented in its Unicode output. This does not enable
 a selectable XeTeX engine or install XeLaTeX's character tables.
+In the same internal job, `\chardef` accepts a Unicode scalar and
+`\lccode` and `\uccode` accept scalar indices and replacements.
+These assignments preserve the original token category during case
+conversion. A wide character cannot silently select an eight-bit
+font slot. It gives a diagnostic, including the usual lost-character
+handling in `\nullfont`. The internal job limits explicit case overrides
+above U+00FF to 4,096 distinct character indices in a scope. Lowercase
+and uppercase assignments to one index share an entry.
+Hyphenation exceptions still require eight-bit lowercase codes. An
+exception cannot use a canonically equivalent spelling with a different
+sequence of character numbers. Automatic hyphenation retains the
+existing ASCII pattern range.
 
 A [Swift interpreter for a subset of Lua 5.3.6](ExperimentalLua.md) runs
 as a separate package target for tests. The owner can now keep globals

@@ -139,6 +139,10 @@ extension EngineJob {
     }
 
     private func mathCharacterFragment(_ character: Int, extendedFamily: inout Int?) throws -> String {
+        // A wide \chardef is a character number, never a packed mathcode.
+        guard (0...255).contains(character) else {
+            throw fail("Unicode math character outside the eight-bit font is unavailable")
+        }
         let code = state.mathCodes[character] ?? Self.formatMathCode(character)
         if code == 0x8000 {
             guard let scalar = Unicode.Scalar(character) else { throw fail("Invalid math character code") }

@@ -26,7 +26,11 @@ struct ParagraphHyphenator: Sendable {
 
     private func positions(in name: String, count: Int, language: ParagraphWord.Language, pass: Pass) -> [Int] {
         // An explicit empty entry also overrides the built-in patterns.
-        if let explicit = exceptions[language.id]?[name] {
+        // The exception scanner stores codes 1...255. Swift String equality
+        // can match those keys with a different number of Unicode scalars
+        // after a wide lowercase mapping. Their offsets cannot be reused.
+        if let explicit = exceptions[language.id]?[name],
+           name.unicodeScalars.allSatisfy({ $0.value <= 255 }) {
             return explicit.filter { $0 >= language.leftMinimum && $0 + language.rightMinimum <= count }
         }
         guard pass == .withPatterns, count >= language.leftMinimum + language.rightMinimum else { return [] }
