@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+Imported vector PDF figures support Helvetica-Bold, Helvetica-Oblique,
+and Helvetica-BoldOblique with the same verified Latin encoding as
+Helvetica. ZapfDingbats circles, squares, triangles, and diamonds use
+geometric paths with the standard advances. Other marker slots still
+produce a diagnostic. See [figure outlines](../Notices/PDFVector.md).
+
 Imported vector PDF figures can fill, stroke, or fill and stroke
 supported Type 1 glyphs with `Tr` modes 0, 1, and 2. The mode persists
 across text objects and follows graphics state saves and restores.

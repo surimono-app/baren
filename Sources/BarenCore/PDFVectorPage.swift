@@ -2,7 +2,18 @@
 /// not a general PDF reader. Never dispatch PDF actions or load fonts,
 /// profiles or files from names supplied by the document.
 struct PDFVectorPage {
-    enum Font: String { case helvetica = "/Helvetica", times = "/Times-Roman", symbol = "/Symbol" }
+    enum Font: String {
+        case helvetica = "/Helvetica", helveticaBold = "/Helvetica-Bold"
+        case helveticaOblique = "/Helvetica-Oblique", helveticaBoldOblique = "/Helvetica-BoldOblique"
+        case times = "/Times-Roman", symbol = "/Symbol", dingbats = "/ZapfDingbats"
+
+        var usesLatinEncoding: Bool {
+            switch self {
+            case .helvetica, .helveticaBold, .helveticaOblique, .helveticaBoldOblique, .times: return true
+            case .symbol, .dingbats: return false
+            }
+        }
+    }
     struct Alpha: Equatable {
         let value: Double
         let stroke: Bool
@@ -102,7 +113,7 @@ struct PDFVectorPage {
                 guard let font = try Font(rawValue: item.token()), fonts[name] == nil else {
                     throw BarenError("Unsupported or duplicate PDF font")
                 }
-                if font != .symbol {
+                if font.usesLatinEncoding {
                     try item.expect("/Encoding")
                     let id = try item.reference()
                     if let encoding {
