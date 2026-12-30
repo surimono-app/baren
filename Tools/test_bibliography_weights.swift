@@ -12,11 +12,48 @@ enum CheckBibliographyWeights {
     }
 
     static func main() {
-        do { try run() }
+        do {
+            switch Array(CommandLine.arguments.dropFirst()) {
+            case []: try run()
+            case ["--keys"]: try dumpKeys()
+            default: throw Failure.invalidInput(0)
+            }
+        }
         catch {
-            print("Collation check failed: \(error)")
+            FileHandle.standardError.write(Data("Collation check failed: \(error)\n".utf8))
             exit(1)
         }
+    }
+
+    static func dumpKeys() throws {
+        var number = 0
+        while let line = readLine() {
+            number += 1
+            let fields = line.split(separator: " ")
+            guard fields.count >= 3, fields[1] == "+" || fields[1] == "-" else {
+                throw Failure.invalidInput(number)
+            }
+            let collation: BibliographyCollation
+            switch fields[0] {
+            case "en": collation = .standard
+            case "es": collation = .spanish
+            case "sv": collation = .swedish
+            default: throw Failure.invalidInput(number)
+            }
+            var input = String.UnicodeScalarView()
+            for hex in fields.dropFirst(2) {
+                guard let n = UInt32(hex, radix: 16), let scalar = Unicode.Scalar(n) else {
+                    throw Failure.invalidInput(number)
+                }
+                input.append(scalar)
+            }
+            let key = try BibliographyKey(String(input), collation: collation,
+                                          upperFirst: fields[1] == "+", checkpoint: {})
+            print([key.primary, key.secondary, key.tertiary, key.fourth].map {
+                $0.map { String($0, radix: 16) }.joined(separator: " ")
+            }.joined(separator: "|"))
+        }
+        guard number > 0 else { throw Failure.incomplete }
     }
 
     static func run() throws {

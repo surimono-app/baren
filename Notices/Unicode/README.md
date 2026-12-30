@@ -232,20 +232,24 @@ applies to these data. The test archive is an external input.
 | [CollationTest.zip](https://www.unicode.org/Public/UCA/13.0.0/CollationTest.zip) | `0b1b264eccf413a41b211fbfa549ce2ad26c8954268a34e302fcd4d0dba79207` |
 
 To verify the generated table and the first three levels of every
-non-ignorable key, check the input digests above and run
+non-ignorable key, check the input digests above and run in Bash
 
 ```sh
+(
+set -eo pipefail
 data=/path/to/uca-13.0.0
 python3 Tools/generate_bibliography_collation.py "$data/allkeys.txt" --check
 core=Sources/BarenCore
 tmp=$(mktemp -d)
+trap 'rm -f "$tmp/check" && rmdir "$tmp"' EXIT
 swiftc -parse-as-library -O Tools/test_bibliography_weights.swift \
     "$core/XeCanonical.swift" "$core/XeCanonicalTables.swift" \
     "$core/Bibliography/CollationData.swift" "$core/Bibliography/BibliographyKey.swift" \
-    "$core/Bibliography/BibliographyWeights.swift" -o "$tmp/check"
+    "$core/Bibliography/BibliographyWeights.swift" "$core/Bibliography/BibliographyCollation.swift" \
+    -o "$tmp/check"
 unzip -p "$data/CollationTest.zip" CollationTest/CollationTest_NON_IGNORABLE.txt | "$tmp/check"
-rm "$tmp/check"
-rmdir "$tmp"
+python3 -B Tools/bibliography_profiles.py "$data/allkeys.txt" | "$tmp/check" --keys | shasum -a 256
+)
 swift test --filter BibliographyWeightTests
 ```
 
@@ -255,3 +259,45 @@ lookup of that prefix separately and appends the key of the suffix.
 The Swift tests also exercise case order, a fourth level for implicit
 elements, resource limits and cancellation. The table does not implement
 shifted alternate handling or change classic BibTeX sorting.
+
+### Spanish and Swedish
+
+`BibliographyCollation.swift` implements the Spanish and Swedish **standard**
+orderings for canonically decomposed text. The rule sources are the standard
+collations of the [CLDR 36](https://github.com/unicode-org/cldr/tree/release-36/common/collation)
+data. The [Unicode License V3](Unicode-License.txt) applies. The Swift code
+assigns DUCET 13.0 weights and includes equivalent spellings verified against
+Unicode::Collate::Locale 1.31. The Spanish profile orders ñ after n and does
+not contract ch or ll. In Swedish, v and w share a primary, as in this
+version of the Biber reference. A host configured for reformed Swedish
+may order them differently.
+
+| File | SHA-256 |
+| --- | --- |
+| [es.xml](https://raw.githubusercontent.com/unicode-org/cldr/release-36/common/collation/es.xml) | `ab7b5b8066379ed64830805a231eac31f306c949f30d4ab39c665ab86b9b89cf` |
+| [sv.xml](https://raw.githubusercontent.com/unicode-org/cldr/release-36/common/collation/sv.xml) | `337f33cda747e4488fb01dc31400abbabb11b03f80540d83035a183763a1c427` |
+
+Run `swift test --filter BibliographyLocaleTests` for the locale-specific
+cases. The standalone DUCET verifier always uses the base ordering.
+
+The `--keys` command above checks a different input stream. It reads a
+language, a case option (`+` for upper first or `-` for lower first) and a
+sequence of hexadecimal scalar values. The input generator combines all
+33,068 DUCET entries with contractions, intervening marks, names and a
+repeat series for U+0F73. The one-character baseline also occurs in DUCET.
+For each of the three profiles and both case options there are 34,175
+lines, 34,174 distinct. Expected SHA-256 values for the 205,050 lines are
+
+| Stream | SHA-256 |
+| --- | --- |
+| Input | `a1cbd2b3fca8805f91d44bf07c4b0d8c41bc4577a20c3d814469d9d220ec4cae` |
+| Keys | `9bc5bbbab488ae187483fefbb66ee4501bb7a51cdf79abe881da18b9bfa02e81` |
+
+Reference settings were Perl 5.40.1, Unicode::Normalize 1.32 NFD,
+Unicode::Collate::Locale 1.31, languages `en`, `es`, `sv`, normalization
+`prenormalized`, variable `non-ignorable`, level 4 and `upper_before_lower`
+off then on. For each `getSortKey` result, read big-endian 16-bit words.
+Emit each level as lower-case unpadded hex words separated by a space,
+use a single `|` between levels and terminate each key with LF. These
+inputs are prepared fields. Citation parsing and Biber's TeX preprocessing
+are outside the key comparison.
