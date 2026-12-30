@@ -59,6 +59,8 @@ contain `Experimental`. The mark on a type covers its members.
 
 - [`MathFormula`](../Examples/math-client/README.md), for standalone
   math lists with Computer Modern metrics.
+- [`BibliographyOrder`](../Examples/bibliography-client/README.md), for
+  stable ordering of prepared Unicode bibliography fields.
 - `XDVInspection`, which reads only part of the XeTeX records.
 - `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
   and the `Baren.html` functions that take one. Each accepts only the catalog

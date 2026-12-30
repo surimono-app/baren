@@ -9,6 +9,24 @@
       "mode": "100644"
     },
     {
+      "path": "Examples/bibliography-client/Package.swift",
+      "bytes": 343,
+      "sha256": "3de338c363a81498d26a4b667a18d6853b638890424b0f94df45488d3334b486",
+      "mode": "100644"
+    },
+    {
+      "path": "Examples/bibliography-client/README.md",
+      "bytes": 2994,
+      "sha256": "5432ca76c9dab39d09f1828b681e8991fcf239d059f3a16e53de1cea950793fc",
+      "mode": "100644"
+    },
+    {
+      "path": "Examples/bibliography-client/Sources/BibliographyClient/main.swift",
+      "bytes": 625,
+      "sha256": "5f9d806c979a06357115d4e5bc7d5dd7cb3c80bf1a9ba289d227295982ff7b20",
+      "mode": "100644"
+    },
+    {
       "path": "Examples/bibliography/alpha.bst",
       "bytes": 23907,
       "sha256": "95e0b35ce728b91a136480717dc52cbafa046268f607e22a701633a8d923ea2e",
@@ -1270,8 +1288,14 @@
     },
     {
       "path": "Sources/BarenCore/Bibliography/BibliographyKey.swift",
-      "bytes": 7036,
-      "sha256": "f82a79b0ecd365d1b86dd52704b7a31fd0e9a461aa9d061fa94200bff41551f3",
+      "bytes": 7627,
+      "sha256": "3e42e2a3131599faaed21f70b4c23f5a489b5d943d13fedcd7cc2129ccc37e9e",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Bibliography/BibliographyOrder.swift",
+      "bytes": 6138,
+      "sha256": "b07b5c296906051daa5feec8e273c70d78b47872f66669d5c1dc23343cf13170",
       "mode": "100644"
     },
     {
@@ -6480,6 +6504,12 @@
       "path": "Tests/BarenCoreTests/BibliographyNormalizationTests.swift",
       "bytes": 2693,
       "sha256": "d5b4580bf401a53652b176849d4c2b763f4f7d178c5a747b86b2c766d9ee993b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BibliographyOrderTests.swift",
+      "bytes": 7341,
+      "sha256": "6131e608e6fcaebbdf87d18b7d7fbc5ada99ac85539b29ad6a037f6b063068fa",
       "mode": "100644"
     },
     {
@@ -40414,14 +40444,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 88453,
-      "sha256": "34ca6013a8234d7961a711811f2308b10e083a03fdf18a449f9969a4c0ff54be",
+      "bytes": 88745,
+      "sha256": "1db27c6bee59dd647bbc5d00bf449c0d28d6881ffce71a74871aa0bc50555bd8",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 21820,
-      "sha256": "ba2dac96d36db6f59c56269bbd8588767cba9cbd351073d9c7919a13b2b422ed",
+      "bytes": 21951,
+      "sha256": "908b269b000fd05471f3a920395ed43e4f8f139d9d620998383b80c26fa73190",
       "mode": "100644"
     },
     {
