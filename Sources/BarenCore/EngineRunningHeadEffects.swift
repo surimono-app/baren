@@ -122,7 +122,8 @@ extension EngineJob {
         "leavevmode", "baren@removeindent", "discretionary", "-", "prevdepth", "vskip", "vfil", "vfill", "vfilneg", "vss",
         "penalty", "vspace", "addpenalty", "baren@coalescevspace", "uppercase", "lowercase",
         "begingroup", "bgroup", "endgroup", "egroup", "aftergroup", "afterassignment",
-        "global", "long", "protected", "outer", "relax", "ignorespaces", "par", "indent", "noindent",
+        "global", "long", "protected", "outer", "relax", "ignorespaces",
+        "par", EngineJob.formatParagraphName, "indent", "noindent",
         "immediate", " ", "%", "#", "$", "&", "_", "{", "}", "quad", "qquad",
         "normalfont", "rmfamily", "sffamily", "ttfamily", "bfseries", "mdseries", "itshape", "slshape", "scshape", "upshape",
         // The Japanese format's usefont selects the same local roman face

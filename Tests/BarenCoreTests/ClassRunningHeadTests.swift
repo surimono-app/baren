@@ -26,6 +26,13 @@ final class ClassRunningHeadTests: XCTestCase {
         XCTAssertEqual(replayed.pages.map { $0.runs.map(\.xSP) }, document.pages.map { $0.runs.map(\.xSP) })
     }
 
+    func testParagraphCommandsAreLocalToTheJournalHeaderBox() throws {
+        let files = source(#"\pagestyle{journal}\def\leftmark{A\par B\endgraf C\RawParEnd D}X"#)
+        let document = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+        let heads = document.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() }
+        XCTAssertEqual(heads, ["ABCD1"])
+    }
+
     func testClassRunningHeadUsesTheDeclaredFaceAtShipout() throws {
         let declaration = #"""
         \DeclareFontFamily{OT1}{cmss}{}

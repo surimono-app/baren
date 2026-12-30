@@ -50,7 +50,7 @@ extension EngineJob {
               case .mathCharacterConstant(32_000)? = getMeaning(controlToken("linenopenaltypar")),
               case .countRegister(let count)? = getMeaning(controlToken("linenopenalty")),
               state.counts[count] == -100_000,
-              primitiveName(controlToken("@@@par")) == "par",
+              try hasKernelMeaning(controlToken("@@@par"), named: "par"),
               sameMeaning(controlToken("if@twocolumn"), controlToken(inTwoColumns ? "iftrue" : "iffalse")),
               try kernel(["@tempswatrue", "@tempswafalse", "thr@@", "@cclv", "@M"]),
               ["ifnum", "else", "fi", "iftrue", "iffalse", "relax", "let", "outputpenalty",

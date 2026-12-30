@@ -25,10 +25,10 @@ package struct DisplayText: Equatable, ExpressibleByStringLiteral, Sendable {
     package init(stringLiteral value: String) { segments = [value] }
 }
 
-// A box delimiter closes a paragraph directly. A vertical command
-// first inserts the current paragraph command, just like an explicit \par.
-package enum PackedParagraphEnd: Sendable {
-    case command, delimiter
+// Only the format command unskips. The saved primitive and an implicit
+// end at a box delimiter leave the tail to TeX's line breaker.
+package enum ParagraphEnd: Sendable {
+    case command, primitive, delimiter
 }
 
 // A replay may retain hundreds of thousands of payload-free group boundaries.
@@ -51,6 +51,7 @@ package indirect enum EngineEvent: Sendable {
     case ot1Text(OT1TextAccent, SourcePoint)
     case encodedText(StockTextEncoding, slot: UInt8, text: String, SourcePoint)
     case paragraph
+    case rawParagraph
     case textLineBreak(starred: Bool, extra: TeXGlue?, SourcePoint)
     // As above, after the kernel has already performed its own \unskip.
     case adjustedTextLineBreak(starred: Bool, extra: TeXGlue?, SourcePoint)
@@ -186,7 +187,7 @@ package indirect enum EngineEvent: Sendable {
     case endBoxMeasurement
     case storeMeasuredBox(Int)
     case beginPackedParagraph(SourcePoint)
-    case storePackedParagraph(firstID: Int, end: PackedParagraphEnd)
+    case storePackedParagraph(firstID: Int, end: ParagraphEnd)
     case packedVerticalAdjustment(Int, SourcePoint)
     case outerParagraphAdjustment(Int, penalties: [Int64], SourcePoint)
     case outerParagraphMaterial(Int, [OuterAdjustmentNode], SourcePoint)

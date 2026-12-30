@@ -169,6 +169,16 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+LaTeX's `\RawParEnd`, `\para_raw_end:` and `\tex_par:D` now invoke the
+saved TeX paragraph primitive. Unlike the format's `\par`, that primitive
+does not remove the last horizontal glue before line breaking. This can
+add a line or change a page break in documents using the saved primitive.
+A lone leader at the end of a vertical box also retains an empty line
+when the box closes without a format paragraph command.
+The public `\par` now has a protected macro meaning, so a primitive test
+or a comparison with a saved alias can select a different branch. This
+does not implement arbitrary paragraph hooks.
+
 LaTeX vertical boxes now accept `\ExplSyntaxOn` and `\ExplSyntaxOff`
 between paragraphs. The switches use the same local category codes
 and end-of-line setting as outside a box. These inputs previously

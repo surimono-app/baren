@@ -72,6 +72,13 @@ The paragraph entry adapter in `EngineParagraphShape.swift` follows the
 (`latex.ltx` lines 8616–8650, 8688–8700, LPPL 1.3c or later).
 The raw unindented form bypasses the named hook.
 
+The format and primitive paragraph endings in `EngineStandardClasses.swift`,
+`EngineConditionals.swift`, `EnginePackedParagraph.swift` and `Layout.swift`
+adapt the aliases and trailing-glue behavior of `ltpara.dtx` (the same
+`latex.ltx`, lines 8656–8675 and 8698–8704, LPPL 1.3c or later).
+Baren uses a short protected wrapper around a native operation. It does
+not reproduce the complete macro body or the paragraph-ending hooks.
+
 `EngineDocumentHooks.swift` implements the deferred patch of an ordinary
 parameterless `item` for `cmd/item/before` following the command-hook
 protocol in `ltcmdhooks.dtx` (`latex.ltx` lines 6493–6537 and 6658–6682,

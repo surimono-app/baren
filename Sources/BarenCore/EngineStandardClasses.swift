@@ -60,7 +60,7 @@ extension EngineJob {
         \def\@parse@version@dash#1-#2-#3#4#5\@nil{%
           \if\relax#2\relax\else#1\fi#2#3#4 }
         \def\smallskip{\vspace\smallskipamount}\def\medskip{\vspace\medskipamount}\def\bigskip{\vspace\bigskipamount}
-        \let\@@par\par
+        \protected\long\def\par{\baren@formatpar}\let\@@par\par
         \let\endgraf\@@par
         % The native page builder supplies the packed page. Keep its output
         % action in a real, copyable macro so package wrappers and appended

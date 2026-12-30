@@ -23,8 +23,8 @@ extension InternalVerticalMode {
         }
     }
 
-    // These commands resume vertical processing with the same token.
-    // A literal par ends the paragraph without putting anything back.
+    // These commands insert the current \par in front of themselves.
+    // It can consume the backed-up token or change its meaning.
     static func endsParagraph(before name: String?) -> Bool {
         switch name {
         case "hrule", "vskip", "unvbox", "unvcopy", "pagediscards", "splitdiscards", "addpenalty":
@@ -35,6 +35,10 @@ extension InternalVerticalMode {
 }
 
 extension EngineJob {
+    // The format wrapper can remove trailing glue. The saved primitive
+    // still resolves to "par", even after redefining the public command.
+    static let formatParagraphName = "baren@formatpar"
+
     // The raw form bypasses para/begin but still uses the public
     // everypar. Keep the saved primitive distinct at paragraph entry.
     static let rawParagraphDefinitions = #"""
@@ -84,7 +88,7 @@ extension EngineJob {
         defer { verticalBoxLevels[level].paragraph = false }
         emit(.beginPackedParagraph(first.point))
         try push([first])
-        let end: PackedParagraphEnd
+        let end: ParagraphEnd
         while true {
             let token = try take("paragraph in a vertical box", ordinaryExecution: true)
             if try expandOne(token) { continue }
@@ -99,8 +103,8 @@ extension EngineJob {
                     try expandCenterList(name)
                     continue
                 }
-                if name == "par" {
-                    end = .command
+                if name == "par" || name == Self.formatParagraphName {
+                    end = name == "par" ? .primitive : .command
                     break
                 }
                 if name == "vspace" {
