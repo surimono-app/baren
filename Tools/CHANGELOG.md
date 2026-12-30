@@ -16,6 +16,11 @@ any decoded text supplied by the host. If the reader's own decoding
 needs more space, it charges the extra bytes to the same job.
 A line that exceeds a limit or is cancelled leaves the file position
 and warning counts unchanged.
+The internal reader can now scan one decoded line at a time. It
+handles XeTeX superscript escapes and keeps distinct control sequence
+names separate unless input normalization has made them identical.
+An incomplete hexadecimal escape that could use leftover input beyond
+the line is reported at the first marker.
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.
 

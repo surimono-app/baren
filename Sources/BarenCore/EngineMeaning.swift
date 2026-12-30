@@ -34,6 +34,8 @@ extension EngineJob {
     private func printedToken(_ symbol: TeXSymbol) -> String {
         switch fontIdentifiers.printed(symbol) {
         case .active(let scalar), .character(let scalar, _): return String(scalar)
+        case .xeControl(let key):
+            return key.escaped(by: state.escapeCharacter) + (key.needsSeparator(in: state.categories) ? " " : "")
         case .control(let name), .fontIdentifier(let name, _):
             if name.isEmpty { return meaningEscape + "csname" + meaningEscape + "endcsname " }
             if case .fontIdentifier = symbol { return meaningEscape + name + " " }
@@ -68,7 +70,7 @@ extension EngineJob {
                     }.joined()
                 }
                 return meaningEscape + name
-            case .active: return "undefined"
+            case .active, .xeControl: return "undefined"
             case .loaderBoundary: throw fail("Incomplete meaning operand")
             }
         }

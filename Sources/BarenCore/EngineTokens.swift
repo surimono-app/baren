@@ -318,16 +318,65 @@ public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Senda
     }
 }
 
+// Swift String equality allows canonical equivalence. XeTeX compares
+// the actual character sequence after any requested input normalization.
+// Keep a single string for diagnostics, printing and exact comparisons.
+struct XeControlName: Hashable, Sendable {
+    let spelling: String
+
+    init?(spelling: String) {
+        guard spelling.utf8.contains(where: { $0 >= 128 }) else { return nil }
+        self.spelling = spelling
+    }
+
+    func escaped(by code: Int) -> String {
+        guard let escape = Unicode.Scalar(code) else { return printed }
+        return String(escape) + printed
+    }
+
+    // xetex.web uses the string pool for non-BMP control symbols.
+    // slow_print's direct character range ends just before U+FFFF.
+    var printed: String { spelling == "\u{FFFF}" ? "" : spelling }
+
+    func needsSeparator(in categories: TeXCategories) -> Bool {
+        spelling.utf16.count > 1 || spelling.unicodeScalars.first.map { categories.isControlLetter($0) } == true
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.spelling.utf8.elementsEqual(rhs.spelling.utf8)
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(spelling.utf8.count)
+        for byte in spelling.utf8 { hasher.combine(byte) }
+    }
+}
+
 enum TeXSymbol: Equatable, Hashable, Sendable {
     case loaderBoundary
     // TeX's font_id_base token retains the selected physical instance. A
     // later redefinition of its printable control sequence cannot replace it.
     indirect case fontIdentifier(String, FontInstance?)
     case control(String)
+    case xeControl(XeControlName)
     case active(Unicode.Scalar)
     case character(Unicode.Scalar, Int)
 
+    // An ASCII primitive must still find its existing definition.
+    static func xeControlSequence(_ spelling: String) -> Self {
+        guard let key = XeControlName(spelling: spelling) else { return .control(spelling) }
+        return .xeControl(key)
+    }
+
     var name: String? {
+        if case .xeControl(let key) = self { return key.spelling }
+        return primitiveSpelling
+    }
+
+    // Commands in the implicit format use ordinary control symbols.
+    // A raw Unicode name (e.g. a Kelvin sign instead of ASCII K) may
+    // compare equal as a Swift String yet have no such definition.
+    var primitiveSpelling: String? {
         if case .control(let name) = self { return name }
         return nil
     }
@@ -361,6 +410,7 @@ enum TeXSymbol: Equatable, Hashable, Sendable {
     var notation: String {
         switch self {
         case .loaderBoundary: return "<loader boundary>"
+        case .xeControl(let key): return "\\" + key.spelling
         case .control(let name), .fontIdentifier(let name, _): return "\\" + name
         case .active(let c), .character(let c, _): return String(c)
         }
@@ -453,7 +503,7 @@ struct TeXToken: Sendable {
         // this transient command. Leave inert and frozen input untouched.
         guard protected, !frozenRelax else { return self }
         switch symbol {
-        case .control, .active:
+        case .control, .xeControl, .active:
             var token = self
             token.protected = false
             token.storedAfterNoexpand = true
@@ -646,6 +696,7 @@ final class TeXReader {
     private let octetPositions: Set<Int>
     private let physicalOctets: Bool
     private let verifiedTextForUpTeX: Bool
+    private let xeLine: Bool
     private var consumedPhysicalOctet = false
     let terminalLine: Bool
     private var index = 0
@@ -669,6 +720,7 @@ final class TeXReader {
     // own character code and is tokenized under the current catcodes.
     init(file: String, text: String, firstLine: Int = 1, pseudoSeparator: Int? = nil, octets: Set<Int> = [],
          physicalOctets: Bool = false, terminalLine: Bool = false, verifiedTextForUpTeX: Bool = false) {
+        xeLine = false
         self.line = firstLine
         self.lastTokenLine = firstLine
         self.file = file
@@ -710,10 +762,29 @@ final class TeXReader {
         self.octetPositions = bytePositions
     }
 
+    // XeTeXInput has already recognized the physical line, trimmed it
+    // and applied any requested normalization. Preserve empty lines and
+    // leave the endline character to next(), just like a regular file.
+    init(file: String, xeLine line: XeTeXInput.Line) {
+        self.file = file
+        self.line = line.number
+        lastTokenLine = line.number
+        var scalars = Array(line.text.unicodeScalars)
+        scalars.append("\n")
+        input = scalars
+        literalLineFeeds = []
+        octetPositions = []
+        physicalOctets = false
+        verifiedTextForUpTeX = false
+        terminalLine = false
+        xeLine = true
+    }
+
     // Share the immutable scalar and octet buffers. The cursor, any
     // pending ^^ reduction and the bytes of the current scalar belong
     // to one pass, including when the boundary falls mid-line.
     init(copying source: TeXReader) {
+        xeLine = source.xeLine
         file = source.file
         input = source.input
         literalLineFeeds = source.literalLineFeeds
@@ -729,7 +800,8 @@ final class TeXReader {
     // Compare scalars through the complete line containing the cursor
     // and any pending ^^ lookahead. Never reuse an observed EOF.
     func resumePrefix(from source: TeXReader) -> Bool {
-        guard !source.terminalLine, !source.physicalOctets, source.literalLineFeeds.isEmpty,
+        guard !xeLine, !source.xeLine,
+              !source.terminalLine, !source.physicalOctets, source.literalLineFeeds.isEmpty,
               source.octetPositions.isEmpty, !source.forceEOF, !terminalLine, !physicalOctets,
               literalLineFeeds.isEmpty, octetPositions.isEmpty else { return false }
         let peek = source.reduced?.end ?? source.index
@@ -751,6 +823,7 @@ final class TeXReader {
         encodedBytes = source.encodedBytes
         byteIndex = source.byteIndex
         reduced = source.reduced
+        xeNameShift = source.xeNameShift
         endLineScalar = source.endLineScalar
         configuredLine = source.configuredLine
     }
@@ -782,12 +855,65 @@ final class TeXReader {
         }
     }
 
-    private func peek(_ categories: TeXCategories) throws -> (Unicode.Scalar, Int) {
+    // While scanning a control name XeTeX shifts the unread suffix
+    // left, leaving the end of the old buffer in place. The suffix is
+    // still unmodified in our immutable input. Only the most recent
+    // shift matters: it leaves at least two old scalars and at most
+    // two hex digits can be missing after the marker count check.
+    private var xeNameShift = 0
+
+    private func xeAmbiguousSuffix(missing: Int, limit: Int) -> Bool {
+        // The original sentinel is a space unless endlinechar replaced it.
+        guard xeNameShift > 0 else { return endLineScalar != nil }
+        let start = limit - xeNameShift
+        guard start >= 0, missing <= xeNameShift else { return true }
+        // A non-hex digit guarantees the short form. Never fold discarded
+        // digits into a character, or read anything outside this line.
+        for i in start..<(start + missing) {
+            if hexDigit(physical(i).value) == nil { return false }
+        }
+        return true
+    }
+
+    // xetex.web, the expanded-character cases of get_next, including
+    // control-word lookahead. Each XeTeX reader contains one physical line.
+    // The second marker can follow a scalar just reduced by this scanner.
+    private func xeReduction(marker: Unicode.Scalar, second: Int) throws -> (Unicode.Scalar, Int)? {
+        let limit = input.count - (endLineScalar == nil ? 1 : 0)
+        guard second + 1 < limit else { return nil }
+        var count = 2
+        while count < 6, second + 2 * count - 2 < limit,
+              physical(second + count - 1) == marker {
+            count += 1
+        }
+        var value: UInt32 = 0
+        let start = second + count - 1
+        for i in start..<(start + count) {
+            guard i < limit, let digit = hexDigit(physical(i).value) else {
+                if i == limit, xeAmbiguousSuffix(missing: start + count - i, limit: limit) {
+                    throw EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
+                                           reason: "Incomplete XeTeX hexadecimal escape at end of line")
+                }
+                let first = physical(second + 1).value
+                guard first < 128 else { return nil }
+                return (Unicode.Scalar(first ^ 64)!, second + 2)
+            }
+            value = 16 * value + digit
+        }
+        guard value <= 0x10FFFF else { return nil }
+        guard let scalar = Unicode.Scalar(value) else {
+            throw EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
+                                   reason: "XeTeX expanded character is not a Unicode scalar")
+        }
+        return (scalar, start + count)
+    }
+
+    private func peek(_ categories: TeXCategories, scanningName: Bool = false) throws -> (Unicode.Scalar, Int) {
         if !encodedBytes.isEmpty {
             let scalar = Unicode.Scalar(encodedBytes[byteIndex])
             return (scalar, categories[scalar])
         }
-        if reduced == nil, input[index].value >= 128, !octetPositions.contains(index) {
+        if !xeLine, reduced == nil, input[index].value >= 128, !octetPositions.contains(index) {
             let scalar = input[index]
             if categories.profile == .pTeX {
                 let internalCode = PTeXCharacters.internalCode(Int(scalar.value))
@@ -821,6 +947,14 @@ final class TeXReader {
         var end = reduced?.end ?? index + 1
         while end + 1 < input.count, !isLineBoundary(end - 1),
               input[end] == scalar, category == 7 {
+            if xeLine {
+                guard let step = try xeReduction(marker: scalar, second: end) else { break }
+                if scanningName { xeNameShift = step.1 - end }
+                (scalar, end) = step
+                reduced = step
+                category = categories[scalar]
+                continue
+            }
             let value = physical(end + 1).value
             guard value < 128 else { break }
             if let high = hexDigit(value), end + 2 < input.count,
@@ -970,10 +1104,17 @@ final class TeXReader {
             let point = SourcePoint(file: file, line: line, column: column)
             let (c, category) = try peek(categories)
             try checkPhysicalOctet(categories)
-            let sourceUTF8 = !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
+            let sourceUTF8 = !xeLine && !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
             advance()
             switch category {
             case 0:
+                // XeTeX returns null_cs if the escape is the last
+                // character, including when the endline is the escape.
+                // A disabled endline is not a literal U+0000.
+                if xeLine, index == input.count || (endLineScalar == nil && isLineBoundary(index)) {
+                    if index < input.count { advance() }
+                    return TeXToken(symbol: .control(""), point: point)
+                }
                 guard index < input.count else {
                     throw EngineDiagnostic(point: point, reason: "Incomplete control sequence")
                 }
@@ -984,16 +1125,16 @@ final class TeXReader {
                     firstCategory = 11
                     name = prefix
                 } else {
-                    let first = try peek(categories)
+                    let first = try peek(categories, scanningName: true)
                     try checkPhysicalOctet(categories)
-                    utf8Control = !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
+                    utf8Control = !xeLine && !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
                     advance()
                     firstCategory = first.1
                     name = String(first.0)
                 }
                 if TeXCategories.isControlLetter(category: firstCategory) {
                     while index < input.count, line == point.line {
-                        let (next, nextCategory) = try peek(categories)
+                        let (next, nextCategory) = try peek(categories, scanningName: true)
                         guard TeXCategories.isControlLetter(category: nextCategory) else { break }
                         try checkPhysicalOctet(categories)
                         name.unicodeScalars.append(next)
@@ -1003,7 +1144,8 @@ final class TeXReader {
                 } else if firstCategory == 10 {
                     state = .skipBlanks
                 } else { state = .midLine }
-                return TeXToken(symbol: .control(name), point: point, spelling: utf8Control ? .utf8Scalar : .single)
+                let symbol: TeXSymbol = xeLine ? .xeControlSequence(name) : .control(name)
+                return TeXToken(symbol: symbol, point: point, spelling: utf8Control ? .utf8Scalar : .single)
             case 5:
                 discardRest(of: point.line)
                 let previous = state
