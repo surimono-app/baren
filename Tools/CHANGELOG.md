@@ -4,6 +4,10 @@
 
 ## Unreleased features
 
+The experimental xdvipdfmx profile preserves explicit link rectangles,
+URI actions and named destinations, including forward references. It
+diagnoses unresolved targets. See [XDV links](COMPATIBILITY.md#positioned-xdv-links).
+
 The experimental XDV writer can retain XeTeX image specials for
 xdvipdfmx when a caller supplies the allowed image names and page counts.
 See [driver resources](COMPATIBILITY.md#xdv-driver-resources).
