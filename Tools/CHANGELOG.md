@@ -4,6 +4,11 @@
 
 ## Unreleased features
 
+The experimental [BibliographyOrder API](../Examples/bibliography-client/README.md)
+orders prepared Unicode fields in six language profiles. It returns the
+original row indices, preserving duplicate entries. The existing BibTeX
+and upBibTeX style programs keep their previous sorting rules.
+
 Roman paragraphs using margin protrusion or font expansion now accept
 manual hyphens (`\-`) inside words. The line breaker scores the extra
 glyph only when it tests a break at that point, including on the first

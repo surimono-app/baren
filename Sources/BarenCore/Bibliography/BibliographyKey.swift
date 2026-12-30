@@ -1,7 +1,7 @@
 /// A key compares complete levels in order. In particular an accent on
 /// the first letter must not outweigh a later difference in base letters.
 struct BibliographyKey: Equatable {
-    enum Failure: Error { case table, size, work }
+    enum Failure: Error { case table, size, total, work }
     private(set) var primary: [UInt16] = []
     private(set) var secondary: [UInt16] = []
     private(set) var tertiary: [UInt16] = []
@@ -16,6 +16,15 @@ struct BibliographyKey: Equatable {
     /// The caller supplies cancellation and deadline checks for the whole job.
     init(_ field: String, collation: BibliographyCollation = .standard,
          upperFirst: Bool, checkpoint: () throws -> Void) throws {
+        var allowance = Self.elementLimit
+        try self.init(field, collation: collation, upperFirst: upperFirst,
+                      remainingTotal: &allowance, checkpoint: checkpoint)
+    }
+
+    // Count even fully ignorable elements against the job, without
+    // including that accounting in the value of the key.
+    init(_ field: String, collation: BibliographyCollation, upperFirst: Bool,
+         remainingTotal: inout Int, checkpoint: () throws -> Void) throws {
         let units: [Unit]
         do {
             units = try CanonicalUnicode.collationUnits(field, limit: Self.fieldLimit, checkpoint: checkpoint)
@@ -28,7 +37,9 @@ struct BibliographyKey: Equatable {
         while let match = try scan.next(checkpoint: checkpoint) {
             try match.apply { element in
                 guard remaining > 0 else { throw Failure.size }
+                guard remainingTotal > 0 else { throw Failure.total }
                 remaining -= 1
+                remainingTotal -= 1
                 if element.primary != 0 { primary.append(element.primary) }
                 if element.secondary != 0 { secondary.append(element.secondary) }
                 if element.tertiary != 0 {
