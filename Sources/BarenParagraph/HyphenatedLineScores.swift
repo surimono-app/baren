@@ -11,6 +11,11 @@ package struct LineSpellingScore: Sendable {
         stretch = capacity?.stretchSP ?? 0
         shrink = capacity?.shrinkSP ?? 0
     }
+
+    func valid(stretchSteps: Int64, shrinkSteps: Int64) -> Bool {
+        margin.valid && (0...1_073_741_823).contains(stretch) && (0...1_073_741_823).contains(shrink)
+            && (stretchSteps > 0 || stretch == 0) && (shrinkSteps > 0 || shrink == 0)
+    }
 }
 
 /// Pattern hyphenation changes both the number of pieces and the
@@ -21,25 +26,40 @@ struct HyphenatedLineScores {
     private let rows: [[LineSpellingScore]]
     private let starts: [Int]
     private let prefix: [LineExpansionCapacity]
+    // An explicit hyphen does not reshape either neighbouring fragment.
+    // Keep its pre-break score separate from the unbroken prefix sum.
+    private let manual: [Int: LineSpellingScore]
     private let stretchSteps: Int64
     private let shrinkSteps: Int64
 
     init(_ items: [LineSegment], stretchSteps: Int64, shrinkSteps: Int64,
+         manual: [Int: LineSpellingScore] = [:],
          score: (Range<Int>) throws -> LineSpellingScore) throws {
         guard !items.isEmpty, items.count <= 8192, items.first?.leading == TeXGlue(),
-              items.first?.additionalLeading.isEmpty == true, LineSegment.permitsMarginBreaks(items),
+              items.first?.additionalLeading.isEmpty == true,
+              LineSegment.permitsMarginBreaks(items, allowManual: !manual.isEmpty),
               (0...1000).contains(stretchSteps), (0...500).contains(shrinkSteps) else {
             throw ParagraphBreakError.inputOutsideProfile
         }
         self.stretchSteps = stretchSteps
         self.shrinkSteps = shrinkSteps
+        self.manual = manual
+        for (index, value) in manual {
+            guard items.indices.contains(index), index + 1 < items.count,
+                  !items[index].automaticHyphen, !items[index].discardableAtLineStart,
+                  (items[index].hyphenWidthSP ?? 0) > 0,
+                  value.valid(stretchSteps: stretchSteps, shrinkSteps: shrinkSteps) else {
+                throw ParagraphBreakError.inputOutsideProfile
+            }
+        }
         var rows: [[LineSpellingScore]] = []
         var starts: [Int] = []
         var prefix = [LineExpansionCapacity(stretchSP: 0, shrinkSP: 0)]
         var first = 0
         for (index, item) in items.enumerated() {
             guard item.postBreakWidthSP == nil, item.hasStableInternalEdges,
-                  item.automaticHyphen ? item.hyphenWidthSP != nil : (item.hyphenWidthSP ?? 0) == 0,
+                  item.automaticHyphen ? item.hyphenWidthSP != nil :
+                      ((item.hyphenWidthSP ?? 0) == 0 || (first == index && manual[index] != nil)),
                   index > first || item.discretionaryStart == nil,
                   index == first || (item.leading == TeXGlue() && item.additionalLeading.isEmpty),
                   index - first <= 63 else { throw ParagraphBreakError.inputOutsideProfile }
@@ -49,9 +69,7 @@ struct HyphenatedLineScores {
                 for last in start...index {
                     try CompilationDeadline.check()
                     let value = try score(start..<(last + 1))
-                    guard value.margin.valid,
-                          (0...1_073_741_823).contains(value.stretch), (0...1_073_741_823).contains(value.shrink),
-                          stretchSteps > 0 || value.stretch == 0, shrinkSteps > 0 || value.shrink == 0,
+                    guard value.valid(stretchSteps: stretchSteps, shrinkSteps: shrinkSteps),
                           !items[start].discardableAtLineStart || value.margin.neutral else {
                         throw ParagraphBreakError.inputOutsideProfile
                     }
@@ -82,14 +100,14 @@ struct HyphenatedLineScores {
         let left, right: LineScoringMargin
         let stretch, shrink: Int64
         if lastStart <= start {
-            let part = first[end - start - 1]
+            let part = manual[end - 1] ?? first[end - start - 1]
             left = part.margin
             right = part.margin
             stretch = part.stretch
             shrink = part.shrink
         } else {
             let suffix = first.last!
-            let head = rows[lastStart][end - lastStart - 1]
+            let head = manual[end - 1] ?? rows[lastStart][end - lastStart - 1]
             let middle = start + first.count
             left = suffix.margin
             right = head.margin

@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+Roman paragraphs using margin protrusion or font expansion now accept
+manual hyphens (`\-`) inside words. The line breaker scores the extra
+glyph only when it tests a break at that point, including on the first
+pass. These paragraphs previously stopped with an unsupported-material
+diagnostic. General replacement lists remain outside this profile.
+
 The experimental [MathFormula API](../Examples/math-client/README.md)
 in BarenCore sets a math list without a document. It reports the
 baseline, axis, dimensions and ordered glyphs and rules in scaled
