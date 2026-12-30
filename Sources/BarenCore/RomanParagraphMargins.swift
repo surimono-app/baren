@@ -166,9 +166,10 @@ struct RomanParagraphMargins {
               settings.looseness == 0,
               let first = words.first, !first.hasLeadingGap, first.additionalLeading.isEmpty,
               words.allSatisfy({ word in
-                  // Literal hyphens leave an empty discretionary. Neither
-                  // that node nor a penalty supplies replacement glyphs.
-                  (word.discretionary == nil || word.discretionary == .empty) &&
+                  // A pre-break hyphen can be scored independently of
+                  // the spelling on an unbroken line. Validate it below.
+                  word.discretionary?.after == nil && word.discretionary?.replacement == nil &&
+                      word.discretionary?.appendsDisplacement != true &&
                       word.hyphenAtBreak == nil && word.verticalAdjustments.isEmpty &&
                       (!word.endsWithMathPenalty || word.fragments.last?.fixedInlineMath != nil) &&
                       word.hasMeasurableMarginLeading &&
@@ -190,13 +191,56 @@ struct RomanParagraphMargins {
         let segments = try paragraphBreaker.segments(for: words)
         // Level one only adjusts packed lines. Check the same breakpoints
         // here even when no margin or expansion scores go to the breaker.
-        guard LineSegment.permitsMarginBreaks(segments) else { throw Self.unsupportedMaterial }
+        guard LineSegment.permitsMarginBreaks(segments, allowManual: true) else { throw Self.unsupportedMaterial }
         let variationTable = paragraphParameters.expansionLevel > 1 && expansion != nil ? expansionTable : nil
         let firstEdge = LineSegment.hasInitialMarginPenalty(segments) ? 1 : 0
         let edges = try scoringEdges(variationTable, firstEdge: firstEdge)
+        let scoring = paragraphParameters.expansionLevel > 1 ? expansion : nil
+        func score(_ input: [ParagraphWord], _ range: Range<Int>,
+                   adding hyphen: ParagraphWord? = nil) throws -> LineSpellingScore {
+            var word = try paragraphBreaker.spelling(input[range])
+            if let hyphen {
+                word.fragments += hyphen.fragments
+                word.width += hyphen.width
+            }
+            let margin = try edges == nil ? nil : margins(of: word, before: true, after: true,
+                                                         skipInitialKerns: range.lowerBound == firstEdge,
+                                                         variations: variationTable)
+            var capacity: LineExpansionCapacity?
+            if scoring != nil, let table = expansionTable {
+                let interrupted = try ParagraphFontExpansion.interruptedKerns(input, at: [range.upperBound],
+                                                                              from: range.lowerBound)
+                capacity = try ParagraphFontExpansion([word], table: table, scoring: true,
+                                                      interruptedKerns: interrupted)?.capacities.first
+            }
+            return LineSpellingScore(margins: margin, capacity: capacity)
+        }
+        func manualScores(_ input: [ParagraphWord]) throws -> [Int: LineSpellingScore] {
+            var scores: [Int: LineSpellingScore] = [:]
+            for i in input.indices where input[i].discretionary?.before != nil {
+                try JobDeadline.check()
+                guard let part = try paragraphBreaker.discretionaryPart(input[i].discretionary?.before) else { continue }
+                guard i + 1 < input.count, part.fragments.count == 1, part.packedSpans.isEmpty,
+                      let hyphen = part.fragments.first, hyphen.text == "-", hyphen.width == part.width,
+                      part.width > 0, Self.supportsLineMaterial(part),
+                      let prefix = input[i].fragments.last, !prefix.text.isEmpty,
+                      prefix.font == hyphen.font, prefix.size == hyphen.size,
+                      input[i + 1].fragments.first?.text.isEmpty == false,
+                      !input[i + 1].hasLeadingGap, input[i + 1].additionalLeading.isEmpty else {
+                    throw Self.unsupportedMaterial
+                }
+                scores[i] = try score(input, i..<(i + 1), adding: part)
+            }
+            return scores
+        }
+        let manual = try manualScores(words)
         let selected: ParagraphBreaks?
         if plain.pretolerance < 0 {
             selected = nil
+        } else if !manual.isEmpty {
+            selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain,
+                stretchSteps: scoring?.stretchSteps ?? 0, shrinkSteps: scoring?.shrinkSteps ?? 0,
+                manual: manual) { try score(words, $0) }
         } else if let expansion, paragraphParameters.expansionLevel > 1 {
             selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain,
                 expansion: expansion.capacities, stretchSteps: expansion.stretchSteps,
@@ -207,37 +251,24 @@ struct RomanParagraphMargins {
         } else {
             selected = try TeXLineBreaker.firstPass(segments, measureSP: measure, settings: plain)
         }
-        if let selected { return (selected, edges, firstEdge, nil) }
+        if let selected { return manual.isEmpty ? (selected, edges, firstEdge, nil) : (selected, nil, firstEdge, words) }
         // Defer pattern work until the first pass really fails. A new
         // discretionary invalidates both the word capacities and the edges.
         guard let split = try hyphenate?(words) else { throw unsupported }
-        let scoring = paragraphParameters.expansionLevel > 1 ? expansion : nil
-        if split.count != words.count || split.contains(where: \.isAutomaticHyphen) {
+        if !manual.isEmpty || split.count != words.count || split.contains(where: \.isAutomaticHyphen) {
             let pieces = try paragraphBreaker.segments(for: split)
-            guard pieces.count == split.count, LineSegment.permitsMarginBreaks(pieces) else {
+            guard pieces.count == split.count, LineSegment.permitsMarginBreaks(pieces, allowManual: !manual.isEmpty) else {
                 throw Self.unsupportedMaterial
             }
             let later: ParagraphBreaks
-            if scoring == nil && edges == nil {
+            if scoring == nil && edges == nil && manual.isEmpty {
                 later = try TeXLineBreaker.laterPasses(pieces, measureSP: measure, settings: plain,
                     expansion: nil, stretchSteps: 0, shrinkSteps: 0, scoringMargins: nil)
             } else {
                 guard scoring == nil || expansionTable != nil else { throw unsupported }
                 later = try TeXLineBreaker.laterPasses(pieces, measureSP: measure, settings: plain,
-                    stretchSteps: scoring?.stretchSteps ?? 0, shrinkSteps: scoring?.shrinkSteps ?? 0) { range in
-                    let word = try paragraphBreaker.spelling(split[range])
-                    let margin = try edges == nil ? nil : margins(of: word, before: true, after: true,
-                                                                 skipInitialKerns: range.lowerBound == firstEdge,
-                                                                 variations: variationTable)
-                    var capacity: LineExpansionCapacity?
-                    if scoring != nil, let table = expansionTable {
-                        let interrupted = try ParagraphFontExpansion.interruptedKerns(split, at: [range.upperBound],
-                                                                                      from: range.lowerBound)
-                        capacity = try ParagraphFontExpansion([word], table: table, scoring: true,
-                                                              interruptedKerns: interrupted)?.capacities.first
-                    }
-                    return LineSpellingScore(margins: margin, capacity: capacity)
-                }
+                    stretchSteps: scoring?.stretchSteps ?? 0, shrinkSteps: scoring?.shrinkSteps ?? 0,
+                    manual: try manualScores(split)) { try score(split, $0) }
             }
             return (later, nil, firstEdge, split)
         }

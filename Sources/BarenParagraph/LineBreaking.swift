@@ -181,7 +181,7 @@ public struct LineSegment: Sendable {
     // \nobreak\hfil\break the forced break occupies a separate segment.
     // The preceding penalty prevents it from ever starting a line and
     // the nonzero fill stops the search for a protruding right glyph.
-    package static func permitsMarginBreaks(_ items: [LineSegment]) -> Bool {
+    package static func permitsMarginBreaks(_ items: [LineSegment], allowManual: Bool = false) -> Bool {
         // A run-in heading can end with a fixed skip, two empty
         // no-break penalties and the fill of a forced newline (~\\).
         // A break before the skip discards this entire sequence. On the
@@ -281,6 +281,10 @@ public struct LineSegment: Sendable {
                 continue
             }
             if index + 2 < items.count, items[index + 1].followsEmptyDiscretionary(item) { continue }
+            // A forced manual hyphen, unlike a forced penalty followed
+            // by discardable glue, has its own measured pre-break list.
+            if allowManual, index + 1 < items.count, !item.discardableAtLineStart, !item.automaticHyphen,
+               (item.hyphenWidthSP ?? 0) > 0, item.postBreakWidthSP == nil { continue }
             guard index + 1 < items.count, item.hyphenWidthSP == nil else { return false }
             if !item.discardableAtLineStart { continue }
             guard index > 0, items[index - 1].penalty >= 10_000,
@@ -616,13 +620,26 @@ public enum TeXLineBreaker {
                   trace: trace, scoringMargins: scoringMargins)
     }
 
+    /// Explicit discretionary hyphens can be used before pattern matching.
+    package static func firstPass(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
+                                  stretchSteps: Int64, shrinkSteps: Int64, manual: [Int: LineSpellingScore],
+                                  score: (Range<Int>) throws -> LineSpellingScore) throws -> ParagraphBreaks? {
+        guard settings.looseness == 0 else { throw ParagraphBreakError.inputOutsideProfile }
+        let scores = try HyphenatedLineScores(items, stretchSteps: stretchSteps, shrinkSteps: shrinkSteps,
+                                              manual: manual, score: score)
+        return try solve(items, measureSP: measureSP, settings: settings, firstPassOnly: true,
+                         trace: nil, spellings: scores)
+    }
+
     /// A later pass with spelling-specific scores. Restrict the callback
     /// to preparation: the active-node search itself never shapes text.
     package static func laterPasses(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
                                     stretchSteps: Int64, shrinkSteps: Int64,
+                                    manual: [Int: LineSpellingScore] = [:],
                                     score: (Range<Int>) throws -> LineSpellingScore) throws -> ParagraphBreaks {
         guard settings.looseness == 0 else { throw ParagraphBreakError.inputOutsideProfile }
-        let scores = try HyphenatedLineScores(items, stretchSteps: stretchSteps, shrinkSteps: shrinkSteps, score: score)
+        let scores = try HyphenatedLineScores(items, stretchSteps: stretchSteps, shrinkSteps: shrinkSteps,
+                                              manual: manual, score: score)
         var later = settings
         later.pretolerance = -1
         guard let result = try solve(items, measureSP: measureSP, settings: later, firstPassOnly: false,

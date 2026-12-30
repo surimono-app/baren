@@ -6004,8 +6004,8 @@
     },
     {
       "path": "Sources/BarenCore/RomanParagraphMargins.swift",
-      "bytes": 26015,
-      "sha256": "7a4dcfb3435039f4a2a276cf4fed35bac3636733fc294b75f414b7889e619b8d",
+      "bytes": 28006,
+      "sha256": "cb9c8bd2daf498fa6923a0655087c4c1500b930715202840d0c373ee2ae250d8",
       "mode": "100644"
     },
     {
@@ -6274,8 +6274,8 @@
     },
     {
       "path": "Sources/BarenParagraph/HyphenatedLineScores.swift",
-      "bytes": 5133,
-      "sha256": "77cb1edaa81a50558affc3cddacc4b44169f2f06b12be2a2971f478e5cb0abae",
+      "bytes": 6077,
+      "sha256": "23514c9c4b680e127c8030db4b38a17e1bb00f6f928e9e8699138879b5b91168",
       "mode": "100644"
     },
     {
@@ -6292,8 +6292,8 @@
     },
     {
       "path": "Sources/BarenParagraph/LineBreaking.swift",
-      "bytes": 50709,
-      "sha256": "f5b08c429f189ce80e2750eab0e452dfd0a3f7ed346e8475ccc630743d9cbfb0",
+      "bytes": 52049,
+      "sha256": "cc5fae2d938083fa2a708fb5a003c1f86930d24d99ebfe61062b55785c08ffe5",
       "mode": "100644"
     },
     {
@@ -7944,6 +7944,12 @@
       "path": "Tests/BarenCoreTests/MacroSpliceBorrowTests.swift",
       "bytes": 14935,
       "sha256": "09f959533e3a379332105c0e89c949339915ae23ebbe4e54ca0cf4b2183f98fb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ManualHyphenMarginTests.swift",
+      "bytes": 8197,
+      "sha256": "154bb62f8f1d73a81ee9c1ac12fe7ec1a7c35aa76874ce35406ee5f48be1a028",
       "mode": "100644"
     },
     {
@@ -40324,8 +40330,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 87669,
-      "sha256": "5ef2255d9663697312577c2f596b2a601120871c9224a9da1208d13d18144d9e",
+      "bytes": 88019,
+      "sha256": "1afb626a958b0d6dacba779d686ebeffbeb9502249a43c70e260bb38baeabfd9",
       "mode": "100644"
     },
     {
