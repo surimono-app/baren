@@ -45,7 +45,8 @@ extension EngineJob {
 
     static let xePrimitiveSpellings: Set<String> = [
         "XeTeXinputencoding", "XeTeXdefaultencoding", "XeTeXinputnormalization",
-        "Uchar", "Ucharcat", "XeTeXversion", "XeTeXrevision", "ifprimitive", "strcmp", "XeTeXcharclass"
+        "Uchar", "Ucharcat", "XeTeXversion", "XeTeXrevision", "ifprimitive", "strcmp",
+        "XeTeXcharclass", "XeTeXinterchartoks"
     ]
 
     // XeTeX shares the page size and saved positions with pdfTeX, but
@@ -140,6 +141,7 @@ extension EngineJob {
         }
         guard let name, name != "char", name != "kchar" else { return false }
         return Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name)
+            || (usesXeTokens && Self.xePrimitiveSpellings.contains(name))
             || state.dimensions[name] != nil || isIntegerParameter(name)
             || Self.glueParameterNames.contains(name)
             || [Self.formatParagraphName, "fontencoding", "fontfamily", "fontseries", "fontshape", "fontsize", "selectfont",

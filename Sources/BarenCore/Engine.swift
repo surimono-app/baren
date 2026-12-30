@@ -179,6 +179,7 @@ struct TeXState {
     var uppercaseCodes: [Int: Int] = [:]
     var wideCaseCodes = XeTeXCaseOverrides()
     var xeClasses = XeCharacterClasses()
+    var xeInterTokens = XeInterCharacterTokens()
     var japaneseMathFamily = -1
     var mathFamily = -1
     var localMathTextFontZero: FontInstance?
@@ -274,6 +275,7 @@ final class EngineJob {
         if usesXeTokens {
             state.wideCaseCodes.beginScope()
             state.xeClasses.beginScope()
+            state.xeInterTokens.beginScope()
         }
         groups.append((kind, semi, false))
     }
@@ -676,6 +678,7 @@ final class EngineJob {
         if usesXeTokens {
             state.wideCaseCodes.beginScope()
             state.xeClasses.beginScope()
+            state.xeInterTokens.beginScope()
         }
         mathFonts = parent.mathFonts
         lastBoxPacking = parent.lastBoxPacking

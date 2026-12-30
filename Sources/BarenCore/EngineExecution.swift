@@ -977,6 +977,8 @@ extension EngineJob {
             try assignTokenList(Self.pdfPageResourcesRegister, global: global)
         case "everyeof", "everyhbox", "everyvbox", "everycr", "output":
             if let index = namedTokenRegister(name) { try assignTokenList(index, global: global) }
+        case "XeTeXinterchartoks" where usesXeTokens:
+            try assignXeInterTokens(global: global)
         case "toks":
             try assignTokenList(countIndex(), global: global)
         case "toksdef":

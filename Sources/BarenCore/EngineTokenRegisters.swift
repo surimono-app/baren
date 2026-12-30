@@ -110,10 +110,21 @@ extension EngineJob {
         frames.append(TeXFrame(reader, restoreAt: nil))
     }
 
-    func tokenRegister(_ token: TeXToken, deferBranchAt depth: Int? = nil) throws -> Int? {
-        if case .tokenRegister(let index)? = getMeaning(token) { return index }
-        if let index = namedTokenRegister(primitiveName(token)) { return index }
-        if primitiveName(token) == "toks" { return try countIndex(deferBranchAt: depth) }
+    // An empty register is a valid source. Only nil means the operand
+    // wasn't a register and may instead open a balanced token list.
+    private func registerContents(_ token: TeXToken, deferBranchAt depth: Int? = nil) throws -> [TeXToken]? {
+        let meaning = getMeaning(token)
+        if case .tokenRegister(let index)? = meaning { return state.tokenLists[index] ?? [] }
+        let name = primitiveName(token, meaning: meaning)
+        if let index = namedTokenRegister(name) { return state.tokenLists[index] ?? [] }
+        if name == "toks" {
+            let index = try countIndex(deferBranchAt: depth)
+            return state.tokenLists[index] ?? []
+        }
+        if name == "XeTeXinterchartoks", usesXeTokens {
+            let pair = try xeClassPair(deferBranchAt: depth)
+            return state.xeInterTokens[pair]
+        }
         return nil
     }
 
@@ -184,6 +195,29 @@ extension EngineJob {
         return left + right
     }
 
+    func tokenListValue(wrapOutput: Bool) throws -> (TeXToken, [TeXToken]) {
+        var token = try expandedOperand("token list or token register")
+        while primitiveName(token) == "relax" { token = try expandedOperand("token list or token register") }
+        let tokens: [TeXToken]
+        if let source = try registerContents(token) {
+            tokens = source
+        } else {
+            guard token.symbol.category == 1 || primitiveName(token) == "bgroup" else {
+                throw fail("Expected opening brace or token register")
+            }
+            let body = try groupBody(storing: true)
+            // TeX wraps a nonempty output routine scanned as general text.
+            // Copying an existing token list does not introduce another group.
+            if wrapOutput && !body.isEmpty {
+                tokens = [TeXToken(symbol: .character("{", 1), point: token.point)]
+                    + body + [TeXToken(symbol: .character("}", 2), point: point)]
+            } else {
+                tokens = body
+            }
+        }
+        return (token, tokens)
+    }
+
     func assignTokenList(_ index: Int, global: Bool) throws {
         try scanOptionalEquals()
         // A numeric \toks index may have pushed the equals sign back.
@@ -194,25 +228,7 @@ extension EngineJob {
             storeTokenList(index, result, global: false)
             return
         }
-        var token = try expandedOperand("token list or token register")
-        while primitiveName(token) == "relax" { token = try expandedOperand("token list or token register") }
-        let tokens: [TeXToken]
-        if let source = try tokenRegister(token) {
-            tokens = state.tokenLists[source] ?? []
-        } else {
-            guard token.symbol.category == 1 || primitiveName(token) == "bgroup" else {
-                throw fail("Expected opening brace or token register")
-            }
-            let body = try groupBody(storing: true)
-            // TeX wraps a nonempty output routine scanned as general text.
-            // Copying an existing token list does not introduce another group.
-            if index == Self.outputRegister && !body.isEmpty {
-                tokens = [TeXToken(symbol: .character("{", 1), point: token.point)]
-                    + body + [TeXToken(symbol: .character("}", 2), point: point)]
-            } else {
-                tokens = body
-            }
-        }
+        let (token, tokens) = try tokenListValue(wrapOutput: index == Self.outputRegister)
         if index == Self.pdfPageResourcesRegister {
             guard preamble, global || saved.isEmpty, pdfResources.install(try spellTokens(tokens)) else {
                 throw fail("Unsupported PDF page resource list", at: token.point)
@@ -269,7 +285,7 @@ extension EngineJob {
         if let expression = try internalExpression(operand, deferBranchAt: depth) {
             return symbolList(formatGlue(expression, mu: expressionGlueUnit(operand) == true), p)
         }
-        if let index = try tokenRegister(operand, deferBranchAt: depth) { return state.tokenLists[index] ?? [] }
+        if let tokens = try registerContents(operand, deferBranchAt: depth) { return tokens }
         if let n = try internalInteger(operand, deferBranchAt: depth) { return symbolList(String(n), p) }
         if let register = try glueRegister(operand, deferBranchAt: depth) {
             return symbolList(formatGlue(glue(register), mu: register.isMu), p)
