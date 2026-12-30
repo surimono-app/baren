@@ -521,7 +521,13 @@ public enum Baren {
 
     static func compileProject(entry: String, project: ProjectInputs, maxPasses: Int, captureInputs: Bool = false, reuseImageValidation: Bool = true, reusePreamble: Bool = true, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
                                        editorPreamble: EditorPreamble? = nil,
+                                       definitionFormat: DefinitionFormat? = nil,
                                        onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> MeasuredOutput {
+        // Editor checkpoints and portable captures do not carry an external
+        // definition format. Do not let either lose or replace this overlay.
+        guard definitionFormat == nil || (editorPreamble == nil && !captureInputs) else {
+            throw BarenError("Definition formats require an independent project")
+        }
         let style = try (generateIndex || indexStyle != nil) ? MakeIndexStyle(indexStyle) : nil
         guard (1...8).contains(maxPasses) else { throw BarenError("Pass limit must be between 1 and 8") }
         let frame = try readerLayout.map(ReaderPageFrame.init)
@@ -539,6 +545,7 @@ public enum Baren {
             let job = EngineJob(project: firstPass?.recording ?? project, fontProfile: fontProfile,
                                 engineProfile: engineProfile, outputProduct: .document)
             job.passCheckpoint = firstPass
+            job.definitionFormat = definitionFormat
             job.jobPDFTime = pdfTime
             job.pdfImages = nextImages
             nextImages = PDFImageStore()

@@ -284,6 +284,7 @@ final class EngineJob {
     var didFinishContents = false
     var beginningDocument = false
     var passCheckpoint: PassPreamble?
+    var definitionFormat: DefinitionFormat?
     var documentInitializationStarted = false
     var frames: [TeXFrame] = []
     var inputContext = TeXInputContext()
@@ -1246,6 +1247,7 @@ final class EngineJob {
         if !resumingPreamble {
             io.entry = try ProjectInputs.relativePath(entry)
             try installKernelConditionals()
+            try definitionFormat?.install(in: self)
             passCheckpoint?.clock = state.clock
             try JobDeadline.check()
             try readFile(entry, isEntry: true)
