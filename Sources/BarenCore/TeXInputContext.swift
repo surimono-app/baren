@@ -11,6 +11,16 @@ struct TeXInputContext {
 
     var streamDepth: Int { callers.count }
 
+    // Closed token-list scans keep their caller's reader active.
+    // A pseudo-file or a terminal line takes precedence over its caller.
+    func currentFile(in frames: [TeXFrame]) -> TeXFrame? {
+        if let local = frames.last(where: { $0.reader != nil }) { return local }
+        for caller in callers.reversed() {
+            if let parent = caller.frames.last(where: { $0.reader != nil }) { return parent }
+        }
+        return nil
+    }
+
     mutating func suspend(_ frames: inout [TeXFrame], at point: SourcePoint) {
         callers.append(Caller(frames: frames, point: point))
         frames = []

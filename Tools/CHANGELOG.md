@@ -156,6 +156,13 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+When `\endinput` runs before `\input` on the same line, TeX reads
+one line of the newly opened file and then returns to the caller.
+Baren now stops at that same point and continues with the caller's
+next line. A `\scantokens` input checks for the pending stop before
+its first line. A forced stop skips `\everyeof` in either case.
+A package end hook can still open and read an entire file.
+
 On lines where the last visible character has a nonzero right
 boundary kern, Baren now uses that character to choose the skips
 around a following display even when an unpacked `\hbox` ends in

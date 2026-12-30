@@ -1629,9 +1629,9 @@ extension EngineJob {
                 try push(fileListEntry(hasExtension ? requested : path))
             }
         case "endinput":
-            // The bytes after the current line are ignored; already tokenized
-            // macro replacement lists stay on the input stack.
-            if let frame = frames.last(where: { $0.reader != nil }) { frame.reader?.endAfterCurrentLine() }
+            // TeX consumes this request at the next line refill, which
+            // can happen in a file opened later on the same line.
+            inputContext.currentFile(in: frames)?.reader?.requestEndInput()
         case "settowidth", "settoheight", "settodepth": try startBoxMeasurement(name)
         case "newlength":
             let target = TeXSymbol.control(try register(argument()))

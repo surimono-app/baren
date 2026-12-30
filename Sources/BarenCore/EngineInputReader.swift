@@ -43,7 +43,9 @@ extension EngineJob {
         io.recordInput(path)
         let previous = makeAtLetter ? state.categories["@"] : nil
         if makeAtLetter { state.categories["@"] = 11 }
-        frames.append(TeXFrame(input.makeReader(), restoreAt: previous))
+        let reader = input.makeReader()
+        reader.inheritEndInput(from: inputContext.currentFile(in: frames)?.reader)
+        frames.append(TeXFrame(reader, restoreAt: previous))
         return input.isDistribution
     }
 
@@ -132,6 +134,9 @@ extension EngineJob {
     // Neither a loader probe nor a boundary token pops the reader. A hook
     // can put work above it, in which case the next read starts there.
     private func endOfFile(_ reader: TeXReader, frame: TeXFrame, stopAtLoaderEnd: Bool) throws -> FileEnd {
+        // The refill has consumed \endinput, even if a loader probe
+        // leaves this frame in place while a hook opens another file.
+        reader.consumeEndInput()
         if !reader.terminalLine && !frame.emittedEOF && !reader.forceEOF {
             frame.emittedEOF = true
             if let tokens = state.tokenLists[Self.everyEOFRegister], !tokens.isEmpty {
