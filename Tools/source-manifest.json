@@ -1654,8 +1654,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 121602,
-      "sha256": "d720af7d65e38dfa30f5175eeaa11ae559117e5035f060db5bd5641623a65648",
+      "bytes": 121616,
+      "sha256": "451a58dc15a57db83227b76ebed66411c9d22b82068b596850f89d3a1b6a7cfd",
       "mode": "100644"
     },
     {
@@ -1882,8 +1882,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplSyntax.swift",
-      "bytes": 43776,
-      "sha256": "5a3184a0597e8e949ac0240e59fe6e64e0166609a5ff180cbf69453f18e02143",
+      "bytes": 45237,
+      "sha256": "847f234d5c14ebe3270e8c9f2c052b193a0fd4725b2570594122c1717f504ed3",
       "mode": "100644"
     },
     {
@@ -2578,8 +2578,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTemplateRuntimeSupport.swift",
-      "bytes": 11555,
-      "sha256": "38cb1aed642f835b6e4997c3e91e774408154cb488974142de85dbc84540d33f",
+      "bytes": 11531,
+      "sha256": "d770d58b0037a427315cc519002669e1ad8f22bd8efd9141a3133e4b9b2d943a",
       "mode": "100644"
     },
     {
@@ -6946,8 +6946,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplEExpansionTests.swift",
-      "bytes": 2700,
-      "sha256": "7314481596ee4a2dba8bfe92713dc0e641104ec11c4c91b038ab99be8f739c55",
+      "bytes": 2986,
+      "sha256": "58e084f2be05d4a3b1ce02c478462ecf8bdae0bbc317ddd032535899e0720e91",
       "mode": "100644"
     },
     {
@@ -9024,6 +9024,12 @@
       "path": "Tests/BarenCoreTests/SavePositionTests.swift",
       "bytes": 11723,
       "sha256": "e1756ff1d5c8933f35add441611f97eb77627f2c8ce8d79e4f7a14319fe18a6d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/SavedExplSyntaxTests.swift",
+      "bytes": 4404,
+      "sha256": "37e56f8aac74587a40e64579fd656fee9b8ad171d93f446573e71ce9b396736a",
       "mode": "100644"
     },
     {
@@ -40180,8 +40186,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 81845,
-      "sha256": "f048bc9437abf2124595d3672b409f4cabceb6afcbf42136d3989a5d12c8a758",
+      "bytes": 82320,
+      "sha256": "5e4cd47d5eeaa5260be777c30a64b9375539d58ffc087b288bd22d9b8aa21f6b",
       "mode": "100644"
     },
     {
@@ -41080,8 +41086,8 @@
     },
     {
       "path": "Tools/verify_expl_e_expansion.py",
-      "bytes": 1440,
-      "sha256": "3215a72caa21c7f5ecc25646c735ba9e9522d9f11896970a30a306f447277d44",
+      "bytes": 1339,
+      "sha256": "630bdd7ce65ebeaa2d18a22fc9473a9b52a4b71d01b3f0a6db1c11d542f2af08",
       "mode": "100644"
     },
     {

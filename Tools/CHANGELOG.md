@@ -169,6 +169,14 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Saving `\ExplSyntaxOff` with `\let` now captures the category codes and
+end-of-line character from that activation. When saved outside expl3
+syntax the command stays empty. A later call through the saved name
+can therefore change how subsequent input is read, including whether
+spaces contribute to the line width and where lines or pages break.
+When active, the first restoration assignment also consumes a
+pending global prefix or assignment hook, as in the LaTeX kernel.
+
 Inside vertical boxes, ending a paragraph with a vertical command
 such as `\vskip` now executes the current `\par` before reading that
 command again. A redefinition can add text, change the command,

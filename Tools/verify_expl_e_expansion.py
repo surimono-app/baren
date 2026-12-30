@@ -10,7 +10,6 @@ from verify_expl_quarks import verify
 FIXTURES = ROOT / 'Tests/Fixtures/expl-e-expansion'
 BOUNDARIES = {
     'negative/undefined.tex': 'Undefined control sequence',
-    'negative/invalid-prefix.tex': 'Invalid assignment after global prefix',
 }
 
 
@@ -24,6 +23,6 @@ if __name__ == '__main__':
     report = verify(args.cli.resolve(), args.texmf_dist.resolve(), args.wasm.resolve() if args.wasm else None,
                     args.keep.resolve() if args.keep else None, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
                     trace_prefix='BAREN-E:',
-                    scope='Expandable use:e through the saved expanded primitive, including parameter tokens, protected tokens, nesting, long arguments, and assignment order. A global prefix that reaches ExplSyntaxOff after a relax remains an explicit unsupported boundary.')
+                    scope='Expandable use:e through the saved expanded primitive, including parameter tokens, protected tokens, nesting, long arguments, assignment order, and a global prefix reaching the first ExplSyntaxOff assignment after a relax.')
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

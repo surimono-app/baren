@@ -250,10 +250,10 @@ extension EngineJob {
     \cs_new_eq:NN \clist_use:N \tl_use:N
     \cs_generate_variant:Nn \clist_use:N { c }
     
-    \let\tex_catcode:D\catcode
     \let\tex_globaldefs:D\globaldefs
     \let\tex_afterassignment:D\afterassignment
-    \cs_new_protected:Npn\char_set_catcode:nn#1#2{\tex_catcode:D\int_eval:n{#1}=\int_eval:n{#2}\exp_stop_f:}
+    \cs_new_protected:Npn\char_set_catcode:nn#1#2
+      {\tex_catcode:D\int_eval:n{#1}=\int_eval:n{#2}\exp_stop_f:}
     \cs_new_protected:Npn\char_set_catcode_active:n#1{\char_set_catcode:nn{#1}{13}}
     \cs_new_protected:Npn\char_set_catcode_letter:N#1{\char_set_catcode:nn{`#1}{11}}
     \cs_new_protected:Npn\char_set_catcode_math_superscript:N#1{\char_set_catcode:nn{`#1}{7}}

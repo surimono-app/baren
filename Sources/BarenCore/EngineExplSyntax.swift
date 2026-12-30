@@ -26,19 +26,51 @@ extension EngineJob {
                  + braceKeyArgument(symbolList(String(columns), point)))
     }
 
+    // The kernel gives \ExplSyntaxOff a new definition on the first
+    // activation. A \let copies those particular assignments, even when
+    // invoked outside this group or during another activation.
+    private func defineSyntaxOff(_ body: [TeXToken]) {
+        var macro = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)
+        macro.isLong = true
+        macro.isProtected = true
+        assign(.control("ExplSyntaxOff"), .macro(macro), global: false)
+    }
+
+    private func saveSyntax() {
+        let categories = Self.explCategories.map { state.categories[$0.0] }
+        state.explSyntax = (categories, state.endLineCharacter)
+        var body: [TeXToken] = []
+        for ((scalar, _), category) in zip(Self.explCategories, categories) {
+            body.append(controlToken("tex_catcode:D"))
+            body += symbolList("\(scalar.value)=\(category)", point)
+            body.append(controlToken("scan_stop:"))
+        }
+        body.append(controlToken("tex_endlinechar:D"))
+        body += symbolList("=\(state.endLineCharacter)", point)
+        body.append(controlToken("scan_stop:"))
+        body.append(controlToken("baren@exploff"))
+        defineSyntaxOff(body)
+    }
+
+    func finishExplSyntax() {
+        state.explSyntax = nil
+        assign(.control("l__kernel_expl_bool"), .characterConstant(0), global: false)
+        defineSyntaxOff([])
+    }
+
     func setExplSyntax(_ enabled: Bool) {
         if enabled {
-            if state.explSyntax == nil {
-                state.explSyntax = (Self.explCategories.map { state.categories[$0.0] }, state.endLineCharacter)
-            }
+            if state.explSyntax == nil { saveSyntax() }
             for (scalar, category) in Self.explCategories { state.categories[scalar] = category }
             state.endLineCharacter = 32
+            assign(.control("l__kernel_expl_bool"), .characterConstant(1), global: false)
         } else if let (categories, endLine) = state.explSyntax {
+            // Filename hooks need to switch immediately, before scanning
+            // their arguments. No user tokens run between these assignments.
             for (pair, old) in zip(Self.explCategories, categories) { state.categories[pair.0] = old }
             state.endLineCharacter = endLine
-            state.explSyntax = nil
-        } else { return }
-        assign(.control("l__kernel_expl_bool"), .characterConstant(enabled ? 1 : 0), global: false)
+            finishExplSyntax()
+        }
     }
 
     func stringCase(variable: Bool, success: Bool, fallback: Bool) throws {
@@ -164,7 +196,7 @@ extension EngineJob {
     // wrappers survive edef/write expansion. See Notices/LaTeX-command-format.md.
     static let explSyntaxDefinitions = #"""
     \protected\def\ExplSyntaxOn{\baren@explon}
-    \protected\def\ExplSyntaxOff{\baren@exploff}
+    \protected\long\def\ExplSyntaxOff{}
     \protected\def\ProvidesExplPackage{\@expl@provides@file@@Nnnnnn\ProvidesPackage{Package}}
     \protected\def\ProvidesExplClass{\@expl@provides@file@@Nnnnnn\ProvidesClass{Document Class}}
     \protected\def\ProvidesExplFile{\@expl@provides@file@@Nnnnnn\ProvidesFile{File}}
@@ -177,7 +209,7 @@ extension EngineJob {
     \long\def\@expl@provides@file@@N#1{v\if#1v\else#1\fi}
     \protected\long\def\@expl@provides@generic@@wnnw#1\fi#2[#3]{\immediate\write-1{#1: #2 #3}}
     \ExplSyntaxOn
-    \let\tex_edef:D\edef \let\tex_xdef:D\xdef
+    \let\tex_catcode:D\catcode \let\tex_endlinechar:D\endlinechar \let\tex_edef:D\edef \let\tex_xdef:D\xdef
     \let\__kernel_tl_gset:Nx\tex_xdef:D
     \let\__kernel_exp_not:w\unexpanded
     \let\tex_def:D\def
