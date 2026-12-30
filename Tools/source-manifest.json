@@ -3046,8 +3046,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 435516,
-      "sha256": "387fc5bfe3634fc9d3f2ab85473ad8fab02bd8f86781eb4302f657a99fcb277c",
+      "bytes": 435782,
+      "sha256": "742ebb01f7cc8bd935175b2bdb3f15ea4b62014e63b8c41d38a2d38bf16e3b0b",
       "mode": "100644"
     },
     {
@@ -7716,6 +7716,12 @@
       "path": "Tests/BarenCoreTests/LanguageAllocationTests.swift",
       "bytes": 3318,
       "sha256": "b7168f546b09e2842194d1e28f6b0d337e8ed98870e4158b9bc55d6a7b2fd668",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/LastIndentBoxTests.swift",
+      "bytes": 2981,
+      "sha256": "2b82b2af901f94c7c3dbf004db49e9a9a46357cc1ba83048c3d33d35afbfc95f",
       "mode": "100644"
     },
     {
@@ -40168,8 +40174,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 81161,
-      "sha256": "839da8d494c77c8793e39907c5336344c6a6e66a59872a03f32732a974898bd0",
+      "bytes": 81471,
+      "sha256": "4f142c88c2e58628166978c825b838890aafd337377aa4e56ebfa65dcc820032",
       "mode": "100644"
     },
     {

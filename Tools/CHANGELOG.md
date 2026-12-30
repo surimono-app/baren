@@ -169,6 +169,12 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+In a paragraph, `\lastbox` can now retrieve a zero-width indent
+when it is the last item in the list. It returns a real empty
+horizontal box once, with the width set at paragraph entry.
+Documents that test for a void box in this situation can select
+a different branch, which may affect line and page breaks.
+
 Inside a LaTeX vertical box, an unindented paragraph containing
 only a skip no longer adds an empty line when ended by `\par` or
 by a vertical command such as `\vskip`. Closing the box directly
