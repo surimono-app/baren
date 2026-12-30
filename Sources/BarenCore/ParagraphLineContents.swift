@@ -67,7 +67,7 @@ struct ParagraphLineContents {
     /// of the last visible node, including the initial negative margin kern.
     /// DisplayParagraph adds the two text quads from the current font.
     func widthBeforeDisplay(margins: RomanMarginPacking, indent: Int64,
-                            leftSkip: TeXGlue, boundaryKern: Int64) -> Int64 {
+                            leftSkip: TeXGlue, boundaryKern: Int64, hasZeroIndent: Bool) -> Int64 {
         let maximum: Int64 = 1_073_741_823
         let growing = margins.shortfall > 0
         let part = margins.elasticity.dominant(stretching: growing)
@@ -84,6 +84,10 @@ struct ParagraphLineContents {
             x += glue.widthSP
         }
         add(leftSkip)
+        if hasZeroIndent {
+            if variable || x >= maximum { return maximum }
+            end = x
+        }
         for i in words.indices {
             let word = words[i]
             if i > words.startIndex {
@@ -94,16 +98,28 @@ struct ParagraphLineContents {
             // end with a kern or consist entirely of whitespace.
             var packedEnd = 0
             for (index, fragment) in word.fragments.enumerated() {
-                if let span = word.packedSpans[index] { packedEnd = index + span.count }
+                if let end = word.displayBoxEnd(at: index) { packedEnd = end }
+                let start = x
                 x += fragment.width
                 if let glue = fragment.flexGlue { observe(glue) }
+                if index >= packedEnd, fragment.isInlineMathBoundary,
+                   let formula = fragment.formula, let edge = formula.box.displayEdge {
+                    let spaces = formula.box.inlineGlues
+                    for space in spaces.prefix(edge.glueCount) { observe(space.glue) }
+                    if variable { return maximum }
+                    end = start + formula.surround + edge.widthSP
+                    if end >= maximum { return maximum }
+                    for space in spaces.dropFirst(edge.glueCount) { observe(space.glue) }
+                    continue
+                }
                 if let formula = fragment.formula {
                     for space in formula.box.inlineGlues { observe(space.glue) }
                 }
                 if index < packedEnd {
                     if index + 1 != packedEnd { continue }
-                } else if fragment.text.isEmpty && !fragment.paragraphIndent && !fragment.isRule &&
-                            fragment.fixedInlineMath == nil {
+                } else if fragment.hasNoDisplayEdge ||
+                            (!fragment.hasTextGlyph && !fragment.paragraphIndent && !fragment.isRule &&
+                             !fragment.isEmptyBox && fragment.leader == nil && fragment.fixedInlineMath == nil) {
                     continue
                 }
                 // TeX intentionally avoids relying on rounded glue_set

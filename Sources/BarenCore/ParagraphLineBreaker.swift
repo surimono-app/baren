@@ -152,9 +152,15 @@ struct ParagraphLineBreaker {
                 }
                 let glues = [words[i].leadingGlue] + words[i].additionalLeading
                 let retained = glues.map { Fragment(flexGlue: $0, text: "", source: point, link: nil, size: size, width: $0.widthSP) }
-                let lastBox = words[i].lastBoxEnd
-                words[i].realizedBoxEnd = lastBox == 0 ? post.lastBoxEnd
-                    : post.fragments.count + retained.count + lastBox
+                if !post.packedSpans.isEmpty || !words[i].packedSpans.isEmpty {
+                    let offset = post.fragments.count + retained.count
+                    var ends: [Int: Int] = [:]
+                    for (start, box) in post.packedSpans { ends[start] = start + box.count }
+                    for (start, box) in words[i].packedSpans {
+                        ends[offset + start] = offset + start + box.count
+                    }
+                    words[i].displayBoxEnds = ends
+                }
                 words[i].fragments = post.fragments + retained + words[i].fragments
                 words[i].width += post.width + glues.reduce(0) { $0 + $1.widthSP }
                 words[i].height = max(words[i].height, post.height)
@@ -165,8 +171,7 @@ struct ParagraphLineBreaker {
                   let part = try discretionaryPart(breaks.contains(i + 1) ? disc.before : disc.replacement) else {
                 continue
             }
-            let lastBox = part.lastBoxEnd
-            if lastBox > 0 { words[i].realizedBoxEnd = words[i].fragments.count + lastBox }
+            words[i].recordDisplayBoxes(in: part, startingAt: words[i].fragments.count)
             words[i].fragments += part.fragments
             words[i].width += part.width
             words[i].height = max(words[i].height, part.height)
