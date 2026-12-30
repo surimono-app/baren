@@ -4474,10 +4474,10 @@ struct ParagraphLayout {
         lastTakenHorizontalBox = nil
         guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Removing the last box in vertical mode is unsupported") }
         try settleStockGlyphs()
-        guard let last = word.fragments.last else {
-            if words.isEmpty && horizontalBoxes.isEmpty { implicitZeroIndent = nil }
-            return
-        }
+        // The implicit indent is a real, empty hbox. It can only be
+        // detached from its own list, once all later nodes are gone.
+        materializeLoneIndent()
+        guard let last = word.fragments.last else { return }
         let candidate = word.packedSpans.filter { $0.key + $0.value.count == word.fragments.count }.min { $0.key < $1.key }
         let start: Int, raw: ParagraphWord?, material: Int?
         var content = ParagraphWord()
@@ -5267,6 +5267,16 @@ struct ParagraphLayout {
         word.width += paragraphIndent
     }
 
+    private mutating func materializeLoneIndent() {
+        // Use the original box, even if \parindent has changed since
+        // paragraph entry. Never look through glue or into a nested box.
+        guard let source = implicitZeroIndent, horizontalMode, horizontalBoxes.isEmpty,
+              words.isEmpty, word.fragments.isEmpty, !word.hasLeadingGap,
+              word.additionalLeading.isEmpty, word.discretionary == nil else { return }
+        word.fragments.append(Fragment(paragraphIndent: true, text: "", source: source, link: nil, size: size, width: 0))
+        implicitZeroIndent = nil
+    }
+
     private mutating func shipExplicitBox(_ shipped: DirectShipoutBox) throws {
         guard enclosingLayouts.isEmpty, !horizontalMode, boxes.isEmpty,
               pages.count == shippedPages, columnFootnotes.isEmpty,
@@ -5935,12 +5945,7 @@ struct ParagraphLayout {
             word.emptyDiscardableSegment = last.endsWithExplicitPenalty
             appendNonprintingGap(at: point)
         }
-        // The indent was packed at paragraph entry. A later change to
-        // \parindent must not resize it or suppress its empty line.
-        if let source = implicitZeroIndent, horizontalMode, words.isEmpty,
-           word.fragments.isEmpty, !word.hasLeadingGap, word.additionalLeading.isEmpty {
-            word.fragments.append(Fragment(paragraphIndent: true, text: "", source: source, link: nil, size: size, width: 0))
-        }
+        materializeLoneIndent()
         try finishWord()
     }
 
