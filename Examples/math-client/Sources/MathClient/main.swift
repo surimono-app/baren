@@ -33,4 +33,8 @@ func printTree(_ node: MathFormula.Box, depth: Int) {
 }
 
 try checkAPI()
-printLayout(try formula.typeset())
+let original = try formula.typeset()
+let parsed = try MathFormula(parsing: #"\left\langle\frac{x^2_i}{\alpha+1}=\sqrt[3]{\hat x}\right\rangle"#)
+let restored = try parsed.typeset()
+precondition(restored == original)
+printLayout(original)

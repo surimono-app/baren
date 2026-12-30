@@ -8,7 +8,9 @@ The experimental [MathFormula API](../Examples/math-client/README.md)
 in BarenCore sets a math list without a document. It reports the
 baseline, axis, dimensions and ordered glyphs and rules in scaled
 points. A placement tree connects the parts of the formula to their
-input lists and paint ranges. It uses the embedded Computer Modern metrics. It does not
+input lists and paint ranges. `MathFormula(parsing:)` also reads
+standalone ASCII math into an inspectable list. The API uses the
+embedded Computer Modern metrics. It does not
 expand macros or change document layout.
 
 An experimental, internal XeTeX reader now decodes physical input
