@@ -50,7 +50,12 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if Self.unconditionalBuiltins.contains(name) { return true }
-        if usesXeTokens, name == "XeTeXinputencoding" || name == "XeTeXdefaultencoding" { return true }
+        if usesXeTokens {
+            switch name {
+            case "XeTeXinputencoding", "XeTeXdefaultencoding", "Uchar", "Ucharcat": return true
+            default: break
+            }
+        }
         if Self.fontWidthPrimitives.contains(name) { return supportsFontCharacterWidth }
         if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
         if engineProfile.usesPDFTeXPrimitives,

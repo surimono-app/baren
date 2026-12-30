@@ -155,6 +155,13 @@ the first colon. The existing long forms are unchanged.
 
 ## Unreleased experiments
 
+The internal XeTeX input job now expands `\Uchar` and `\Ucharcat`.
+Each produces one token, including for supplementary Unicode scalars.
+Undelimited macro arguments preserve spacers whose code differs from
+U+0020. The job reports invalid categories and refuses surrogate values
+that cannot be represented in its Unicode output. This does not enable
+a selectable XeTeX engine or install XeLaTeX's character tables.
+
 A [Swift interpreter for a subset of Lua 5.3.6](ExperimentalLua.md) runs
 as a separate package target for tests. The owner can now keep globals
 and closures between calls in one document. The default still starts
