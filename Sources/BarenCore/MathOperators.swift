@@ -36,7 +36,7 @@ extension MathLayout {
         let glyph = try face.glyph(slot, text: op.symbol)
         let shift = half(glyph.ascentSP - glyph.descentSP) - symbolParameter(.axis, style)
         var center = MathBox()
-        center.place(glyph, x: 0, y: shift)
+        place(glyph, in: &center, as: .operatorGlyph, x: 0, y: shift)
         return try operatorScripts(center, italicCorrection: glyph.widthSP - (glyph.runs.first?.advanceSP ?? 0), placement: placement,
                                    upper: upper, lower: lower, style: style, cramped: cramped)
     }
@@ -87,15 +87,15 @@ extension MathLayout {
         var result = MathBox(widthSP: width)
         if let over {
             let gap = try max(spacing(9), spacing(11) - over.descentSP)
-            result.place(over, x: half(width - over.widthSP) + tilt,
-                         y: -center.ascentSP - gap - over.descentSP)
+            place(over, in: &result, as: .upperLimit, x: half(width - over.widthSP) + tilt,
+                  y: -center.ascentSP - gap - over.descentSP)
             result.ascentSP += padding
         }
-        result.place(center, x: half(width - center.widthSP), y: 0)
+        place(center, in: &result, as: .nucleus, x: half(width - center.widthSP), y: 0)
         if let under {
             let gap = try max(spacing(10), spacing(12) - under.ascentSP)
-            result.place(under, x: half(width - under.widthSP) - tilt,
-                         y: center.descentSP + gap + under.ascentSP)
+            place(under, in: &result, as: .lowerLimit, x: half(width - under.widthSP) - tilt,
+                  y: center.descentSP + gap + under.ascentSP)
             result.descentSP += padding
         }
         result.widthSP = width

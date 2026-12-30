@@ -6,6 +6,7 @@ struct MathLayout {
     var parameters: MathParameters
     var notices: MathAccentNotices? = nil
     var rendering = MathRendering()
+    var recordsTree = false
 
     // fontmath.ltx declares text, script and scriptscript sizes independently.
     static let stockSizes: [Int64: (Int64, Int64)] = [
@@ -53,13 +54,17 @@ struct MathLayout {
         var style = initial, cramped = initiallyCramped, result = MathBox()
         var atoms: [(item: MathItem, kind: MathAtomClass, style: MathStyle, cramped: Bool, breaksPair: Bool)] = []
         var pending = Array(items.reversed())
+        let origins = recordsTree ? MathRowOrigins(count: items.count) : nil
         var previousAtomIndex: Int?
         var breaksPair = false
         while let item = pending.popLast() {
+            origins?.consume()
             if case .choice(let alternatives) = item {
                 atoms.append((.style(style), .ordinary, style, cramped, true))
                 breaksPair = true
-                pending.append(contentsOf: style.selectedBranch(alternatives).reversed())
+                let selected = style.selectedBranch(alternatives)
+                origins?.expand(count: selected.count)
+                pending.append(contentsOf: selected.reversed())
                 continue
             }
             if case .style(let change) = item {
@@ -179,6 +184,7 @@ struct MathLayout {
             // TeX's make_ord marks the left character as a math_text_char
             // before consulting the lig/kern program. Text fonts then omit
             // its italic correction even when this pair has no instruction.
+            let first = index
             var suppressItalic = false
             var trailingKern: Int64 = 0
             while parameters.usesComputerModern, atom.kind == .ordinary, index + 1 < atoms.count,
@@ -240,7 +246,8 @@ struct MathLayout {
                 breaks?.appendNucleus(atom.item, style: atom.style)
             }
             let origin = result.widthSP
-            result.place(child, x: origin, y: 0)
+            place(child, in: &result, as: .atom, x: origin, y: 0,
+                  items: origins?.range(from: first, through: index))
             result.widthSP = origin + child.widthSP + trailingKern
             if breaks != nil || boxed != nil {
                 // A bare math character can be followed by an italic
@@ -414,6 +421,8 @@ struct MathLayout {
         case .bar(let nucleus, let above):
             var result = try box(nucleus, style: style, cramped: cramped || above)
             let thickness = try defaultRule(style)
+            let drawsRule = result.widthSP > 0 && thickness > 0
+            wrapNucleus(&result, afterRule: above && drawsRule)
             let y: Int64
             if above {
                 y = -result.ascentSP - 4 * thickness
@@ -422,9 +431,9 @@ struct MathLayout {
                 y = result.descentSP + 3 * thickness
                 result.descentSP += 5 * thickness
             }
-            if result.widthSP > 0 && thickness > 0 {
+            if drawsRule {
                 let rule = MathRule(xSP: 0, ySP: y, widthSP: result.widthSP, heightSP: thickness)
-                result.addRule(rule, first: above)
+                placeRule(rule, in: &result, first: above)
             }
             return result
         }
@@ -496,6 +505,7 @@ struct MathLayout {
     func sideScripts(_ nucleusBox: MathBox, upper: MathItem?, lower: MathItem?, style: MathStyle,
                      cramped: Bool, singleGlyph: Bool, italic: Bool) throws -> MathBox {
         var result = nucleusBox
+        wrapNucleus(&result)
         let upperX = result.widthSP, child = style.scriptChild
         // A math-character nucleus tucks the subscript under its italic
         // correction. The superscript starts beyond that correction.
@@ -525,11 +535,11 @@ struct MathLayout {
                     if lift > 0 { up += lift; down -= lift }
                 }
             }
-            result.place(sup, x: upperX, y: -up)
+            place(sup, in: &result, as: .superscript, x: upperX, y: -up)
         } else if let sub {
             down = max(down, symbolParameter(.sub1, style), sub.ascentSP - 4 * xHeight / 5)
         }
-        if let sub { result.place(sub, x: lowerX, y: down) }
+        if let sub { place(sub, in: &result, as: .subscript, x: lowerX, y: down) }
         return result
     }
 
@@ -565,18 +575,18 @@ struct MathLayout {
             up = max(up, top.descentSP + axis + delta + clearance)
             down = max(down, bottom.ascentSP - axis + delta + clearance)
         }
-        result.place(top, x: half(width - top.widthSP), y: -up)
+        place(top, in: &result, as: .numerator, x: half(width - top.widthSP), y: -up)
         if thickness > 0 && width > 0 {
-            result.addRule(MathRule(xSP: 0, ySP: -axis - half(thickness), widthSP: width, heightSP: thickness))
+            placeRule(MathRule(xSP: 0, ySP: -axis - half(thickness), widthSP: width, heightSP: thickness), in: &result)
         }
         // TeX builds the vertical list with two half-thickness distances and
         // one rule, then explicitly sets its depth. An odd sp thickness can
         // move the painted denominator by one sp without changing that depth.
         let paintedDown = down + thickness - 2 * half(thickness)
-        result.place(bottom, x: half(width - bottom.widthSP), y: paintedDown)
+        place(bottom, in: &result, as: .denominator, x: half(width - bottom.widthSP), y: paintedDown)
         result.widthSP = width
         result.descentSP = max(0, down + bottom.descentSP)
         let required = symbolParameter(displayed ? .delimiterDisplay : .delimiterText, style)
-        return try fenced(result, left: layout.left, right: layout.right, target: required, style: style)
+        return try fenced(result, left: layout.left, right: layout.right, target: required, style: style, role: .fraction)
     }
 }

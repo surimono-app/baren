@@ -70,6 +70,9 @@ package struct MathBox: Sendable, Equatable {
     var displayEdge: DisplayEdge?
     var startsWithGlue = false
     package internal(set) var paintOrder: [PaintStep] = []
+    // Parent-relative placements only, with no glyph or rule copies.
+    // Empty on the normal document path.
+    var placements: [MathPlacement] = []
 
     init(widthSP: Int64 = 0, ascentSP: Int64 = 0, descentSP: Int64 = 0, runs: [MathRun] = []) {
         self.widthSP = widthSP

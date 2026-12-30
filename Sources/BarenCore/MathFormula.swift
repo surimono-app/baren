@@ -91,11 +91,14 @@ public struct MathFormula: Sendable {
         /// The axis of the initial style, relative to the baseline.
         public let axisYSP: Int64
         public let paint: [Paint]
+        /// Root of the placement tree for this formula.
+        public let root: Box
     }
 
     /// Set one unbroken formula with the embedded Computer Modern metrics.
     /// Throws on an unsupported field, font size, dimension or symbol.
-    /// Each list is limited to 4096 items in total and 32 levels of nesting.
+    /// Including unselected branches, the entire formula is limited to
+    /// 4096 items and 32 levels of nesting.
     public func typeset(_ settings: Settings = Settings()) throws -> Layout {
         try JobDeadline.check()
         guard !items.isEmpty else { throw BarenError("Empty math list") }
@@ -112,7 +115,7 @@ public struct MathFormula: Sendable {
                                         scriptSpaceSP: settings.scriptSpaceSP, usesComputerModern: true,
                                         thinMu: settings.thinMu, mediumMu: settings.mediumMu, thickMu: settings.thickMu)
         let metrics = try StockTextFace.select(.regular, at: settings.sizeSP).metrics
-        let layout = MathLayout(baseSize: settings.sizeSP, metrics: metrics, parameters: parameters)
+        let layout = MathLayout(baseSize: settings.sizeSP, metrics: metrics, parameters: parameters, recordsTree: true)
         let style = settings.style.mathStyle
         let box = try layout.row(list, style: style, cramped: settings.cramped)
         var paint: [Paint] = []
@@ -136,7 +139,7 @@ public struct MathFormula: Sendable {
         }
         try JobDeadline.check()
         return Layout(widthSP: box.widthSP, ascentSP: box.ascentSP, descentSP: box.descentSP,
-                      axisYSP: -layout.symbolParameter(.axis, style), paint: paint)
+                      axisYSP: -layout.symbolParameter(.axis, style), paint: paint, root: try box.formulaTree())
     }
 }
 

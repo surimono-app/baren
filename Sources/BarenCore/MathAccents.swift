@@ -198,9 +198,9 @@ extension MathLayout {
             base.runs[semanticRun].text += combining
         }
         var result = MathBox()
-        result.place(mark, x: skew + half(originalWidth - mark.widthSP),
-                     y: -base.ascentSP + overlap - mark.descentSP)
-        result.place(base, x: 0, y: 0)
+        place(mark, in: &result, as: .accent, x: skew + half(originalWidth - mark.widthSP),
+              y: -base.ascentSP + overlap - mark.descentSP)
+        place(base, in: &result, as: .nucleus, x: 0, y: 0)
         result.widthSP = base.widthSP
         result.descentSP = base.descentSP
         return result

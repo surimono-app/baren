@@ -22,6 +22,14 @@ func printLayout(_ layout: MathFormula.Layout) {
             fatalError("Update the sample for the new paint operation")
         }
     }
+    printTree(layout.root, depth: 0)
+}
+
+func printTree(_ node: MathFormula.Box, depth: Int) {
+    print("part", depth, node.role.rawValue, node.xSP, node.ySP, node.widthSP, node.ascentSP, node.descentSP,
+          node.paintRange.lowerBound, node.paintRange.upperBound,
+          node.itemRange?.lowerBound ?? -1, node.itemRange?.upperBound ?? -1)
+    for child in node.children { printTree(child, depth: depth + 1) }
 }
 
 try checkAPI()

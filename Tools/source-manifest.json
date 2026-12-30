@@ -286,8 +286,8 @@
     },
     {
       "path": "Examples/math-client/README.md",
-      "bytes": 2814,
-      "sha256": "f5c09564aec31aab391c9108c8a7907a2d0a88bf5cd485039adbf629ce691302",
+      "bytes": 5562,
+      "sha256": "10de2fb6f75f9cc1b03d434ac28fddd0cf8a51938a15956cc94ad63780feddd0",
       "mode": "100644"
     },
     {
@@ -298,8 +298,8 @@
     },
     {
       "path": "Examples/math-client/Sources/MathClient/main.swift",
-      "bytes": 1099,
-      "sha256": "19f0d1615e7e6457dd8f453a6e5173415e16f9bdc32e679acdd088b5d20dbe3b",
+      "bytes": 1517,
+      "sha256": "fc2abdf0ef71d18d33d4ff7234ad3db0d95fb17afa6c8d99051e61ee4c52b299",
       "mode": "100644"
     },
     {
@@ -3142,14 +3142,14 @@
     },
     {
       "path": "Sources/BarenCore/Math.swift",
-      "bytes": 32301,
-      "sha256": "59f91098a1645e886223a08989b18b324e426cac0fada0392a3fb7c9e67cab50",
+      "bytes": 32454,
+      "sha256": "0d91345b001dc5fa8bb1ec680fbb646bfcb4099da43486bbb0c7f69649b0e9c2",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/MathAccents.swift",
-      "bytes": 9802,
-      "sha256": "79dd26635f7660f6e364a27cd396dbaf0db5ef53a5fbd795154cdffaa286edc1",
+      "bytes": 9834,
+      "sha256": "101484327241ea557ade82f22ccd305b929fad2ef1b03c819d242624fdd0df47",
       "mode": "100644"
     },
     {
@@ -3166,8 +3166,8 @@
     },
     {
       "path": "Sources/BarenCore/MathDelimiters.swift",
-      "bytes": 6862,
-      "sha256": "8af120c220d9897bd4bb3fa766cf1e3014018c17ac9789fda2ee47c6eacc190d",
+      "bytes": 7074,
+      "sha256": "88526fdb6b1e841b0f6a14c27d27c416bd815726fd80c089c7d79d7d38f74962",
       "mode": "100644"
     },
     {
@@ -3178,14 +3178,20 @@
     },
     {
       "path": "Sources/BarenCore/MathFormula.swift",
-      "bytes": 12632,
-      "sha256": "2584e94c532283c724afbb5d374ad690aab5b08d9832ed0bcf1ed93371d79348",
+      "bytes": 12805,
+      "sha256": "929864f851cc311295e15a52cab98b7d9034570858c44e72dab8e8f17329c724",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/MathFormulaTree.swift",
+      "bytes": 5229,
+      "sha256": "766acfb931138dd6fa60bd9090f49dbcfdccc10cd164be143dc3fb6c93209732",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/MathLayout.swift",
-      "bytes": 31194,
-      "sha256": "7febc2650754d610aad78212d6e1f9c6b4096fedb736ea666ef2fe3d8513be96",
+      "bytes": 31798,
+      "sha256": "a4e5227cccfcce89553e20b0be1e0c6ab6b42b9f0bd9942ed993a9780ecf903f",
       "mode": "100644"
     },
     {
@@ -3202,8 +3208,8 @@
     },
     {
       "path": "Sources/BarenCore/MathOperators.swift",
-      "bytes": 5633,
-      "sha256": "c578611e639e34d04db99c8268ae5d188ae8b0273605e60e2b73b1b7384a84f2",
+      "bytes": 5711,
+      "sha256": "7a99565f3f10961893abc32c568809c4db97d08369f654b9a449a83d2d768b91",
       "mode": "100644"
     },
     {
@@ -8022,6 +8028,12 @@
       "path": "Tests/BarenCoreTests/MathFormulaTests.swift",
       "bytes": 9363,
       "sha256": "886605d823d2aa3d75536c6070b735899e1e61bb88350f2b82790bcc566f7624",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MathFormulaTreeTests.swift",
+      "bytes": 7780,
+      "sha256": "73a703072c357b830ad1f51e90580be3f41bb1cd105b35cf8b952b5d4983cbd2",
       "mode": "100644"
     },
     {
@@ -40300,8 +40312,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 87491,
-      "sha256": "9ca75e4799f0a5a9b597b66f4df9e04413544ff1586838c5273ba91538c71da5",
+      "bytes": 87581,
+      "sha256": "ba6a3c013be16012faa0723f1afa3f428be18c8ddadc1c83dd9725500eb7381f",
       "mode": "100644"
     },
     {
@@ -40324,8 +40336,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 12569,
-      "sha256": "32d40bedf3d92a9d04ea7993b2695165cffadc923f1e08ccd39447ff047b755a",
+      "bytes": 12781,
+      "sha256": "389223c122bf456768d3a9a5d2f36eb0c4978ea356b43b4c1af81d3f1e839117",
       "mode": "100644"
     },
     {
@@ -40674,6 +40686,12 @@
       "path": "Tools/render_pages.py",
       "bytes": 10832,
       "sha256": "06f8397b9e28cfaba3806a7cfcf8e3ffd20b3282d51554b3ed89a365c4d5ac6f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/run_math_client.cjs",
+      "bytes": 963,
+      "sha256": "16d1cd097897f60c34ce7232db5ad21f261109ad0ddd46d854d62f72d0210c28",
       "mode": "100644"
     },
     {
@@ -41394,6 +41412,12 @@
       "path": "Tools/verify_explicit_make_column.py",
       "bytes": 2168,
       "sha256": "c725ae185c22380f8d1963189c3515b8488f0f7b27b93c6d9ade6d398892d210",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_external_math.py",
+      "bytes": 7618,
+      "sha256": "d61c8e8d265f3b569ce2f6758d30f530f2f79c00b74898dee366c3525239e927",
       "mode": "100644"
     },
     {
