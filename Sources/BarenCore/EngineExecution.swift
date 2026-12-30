@@ -598,6 +598,9 @@ extension EngineJob {
             symbol = resolved
         }
         if actsAsRelaxAfterNoexpand(t) { return }
+        if case .xeControl = symbol {
+            throw fail("Undefined control sequence " + symbol.notation, at: t.point)
+        }
         let prefixes = assignmentPrefixes
         if !prefixes.isEmpty, symbol == .control("relax") || symbol.category == 10 { return }
         if prefixes.hasMacroOnlyPrefix {

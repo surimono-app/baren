@@ -235,7 +235,7 @@ extension EngineJob {
         // a literal opening brace; this character cannot have an outer meaning.
         if use != .ordinary {
             switch first.symbol {
-            case .control, .active: break
+            case .control, .xeControl, .active: break
             default: return nil
             }
             guard second.symbol.category != 10 else { return nil }

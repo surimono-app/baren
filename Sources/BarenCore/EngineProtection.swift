@@ -105,6 +105,9 @@ extension EngineJob {
         let escape = (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
         for token in tokens {
             switch fontIdentifiers.printed(token.symbol) {
+            case .xeControl(let key):
+                emit(key.escaped(by: state.escapeCharacter), .single)
+                if key.needsSeparator(in: state.categories) { emit(" ", .single) }
             case .control(let name), .fontIdentifier(let name, _):
                 if name.isEmpty { emit(escape + "csname" + escape + "endcsname ", .single); continue }
                 emit(escape, .single)
@@ -165,7 +168,7 @@ extension EngineJob {
         default: return false
         }
         guard symbol.literal == nil else { return false }
-        guard let name = symbol.name else { return true }
+        guard let name = symbol.primitiveSpelling else { return true }
         if name == "DeclareFixedFont" { return !(engineProfile.isJapanese && pageProfileActive) }
         if ["jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis", "kansuji"].contains(name), engineProfile.isJapanese { return true }
         if engineProfile.usesPDFTeXPrimitives,

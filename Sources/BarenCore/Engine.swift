@@ -2207,7 +2207,7 @@ final class EngineJob {
     }
     func expandPrimitive(_ symbol: TeXSymbol, at p: SourcePoint, deferBranchAt depth: Int?,
                          listUse: ExpandedListUse?, input: TeXSymbol? = nil) throws -> Bool {
-        guard let name = symbol.name else { return false }
+        guard let name = symbol.primitiveSpelling else { return false }
         state.definitions.pickupProbe?.primitive(name, conditions: conditions.count)
         // A conditional can be waiting for a number while an inner \number
         // or \the expands. Leave its delimiter on the input until that
@@ -2237,7 +2237,7 @@ final class EngineJob {
             // a verified replacement or a bulk-copied argument segment.
             var t = try take("noexpand operand")
             switch t.symbol {
-            case .control, .active: t.protected = true
+            case .control, .xeControl, .active: t.protected = true
             default: break
             }
             try push([t]); return true
@@ -2552,12 +2552,13 @@ final class EngineJob {
         case "string":
             let token = try take("string operand")
             let spelling: String
+            let prefix = (0...255).contains(state.escapeCharacter)
+                ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
             switch fontIdentifiers.printed(token.symbol) {
             case .loaderBoundary: throw fail("Incomplete string operand at loader boundary")
             case .active(let c), .character(let c, _): spelling = String(c)
+            case .xeControl(let key): spelling = key.escaped(by: state.escapeCharacter)
             case .control(let name), .fontIdentifier(let name, _):
-                let prefix = (0...255).contains(state.escapeCharacter)
-                    ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
                 // TeX prints the null control sequence as \csname\endcsname.
                 spelling = name.isEmpty ? prefix + "csname" + prefix + "endcsname" : prefix + name
             }
@@ -2735,6 +2736,7 @@ final class EngineJob {
             if case .undefined = m { return false }
             return true
         }
+        if case .xeControl = s { return false }
         if hidesImplicitLink(s) { return false }
         // The lightweight implicit section command is supplied by the Baren
         // document profile. A standard external class defines its own command.

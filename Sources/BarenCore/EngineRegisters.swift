@@ -61,9 +61,9 @@ extension EngineJob {
 
     func primitiveName(_ token: TeXToken, meaning: TeXMeaning?) -> String? {
         switch meaning {
-        case .alias(let original)?: return original.name
+        case .alias(let original)?: return original.primitiveSpelling
         case .noexpandRelax?: return "relax"
-        case nil: return token.symbol.name
+        case nil: return token.symbol.primitiveSpelling
         default: return nil
         }
     }
@@ -461,6 +461,11 @@ extension EngineJob {
             case .fontIdentifier: throw fail("Improper alphabetic constant")
             case .loaderBoundary: throw fail("Incomplete character constant at loader boundary")
             case .character(let c, _), .active(let c): spelling = String(c)
+            case .xeControl(let key):
+                // Only a direct single_base token can serve as a constant.
+                // Supplementary symbols use the string pool in XeTeX.
+                guard key.spelling.utf16.count == 1 else { throw fail("Improper alphabetic constant") }
+                spelling = key.spelling
             case .control(let n):
                 guard !engineProfile.isJapanese || n.unicodeScalars.allSatisfy({ $0.value <= 255 }) else {
                     throw fail("Improper alphabetic or KANJI constant")
