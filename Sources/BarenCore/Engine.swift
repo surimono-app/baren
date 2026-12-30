@@ -1224,6 +1224,9 @@ final class EngineJob {
     private func runDocument(_ entry: String, resumingPreamble: Bool) throws -> EngineResult {
         try JobDeadline.check()
         if xeInput != nil {
+            guard engineProfile == .standard else {
+                throw fail("XeTeX input cannot be combined with a separate engine profile")
+            }
             // A normal preamble has no snapshot of the physical input decoder.
             guard !resumingPreamble else { throw fail("Cannot resume a preamble with XeTeX input") }
             passCheckpoint = nil
@@ -2540,6 +2543,11 @@ final class EngineJob {
             let amount = (name == "leftmarginkern" ? box.marginKerns?.left : box.marginKerns?.right) ?? 0
             try push(symbolList(amount == 0 ? "0pt" : printScaled(amount), p))
             return true
+        case "strcmp" where usesXeTokens:
+            let lhs = try xeStringOperand(deferBranchAt: depth)
+            let rhs = try xeStringOperand(deferBranchAt: depth)
+            let value = lhs == rhs ? 0 : lhs.lexicographicallyPrecedes(rhs) ? -1 : 1
+            try push(symbolList(String(value), p)); return true
         case "pdfstrcmp" where engineProfile.usesPDFTeXPrimitives:
             let lhs = try pdfStringOperand(deferBranchAt: depth)
             let rhs = try pdfStringOperand(deferBranchAt: depth)
@@ -2597,6 +2605,9 @@ final class EngineJob {
             try push(symbolList(banner, p)); return true
         case "eTeXrevision":
             try push(symbolList(".6", p)); return true
+        case "XeTeXrevision" where usesXeTokens:
+            // The input experiment targets XeTeX 0.999998 (TeX Live 2026).
+            try push(symbolList(".999998", p)); return true
         case "jobname":
             try push(symbolList(String(io.auxPath.dropLast(4)), p,
                                 rawUTF8: engineProfile.usesPDFTeXPrimitives)); return true

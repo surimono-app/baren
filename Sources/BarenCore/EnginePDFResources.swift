@@ -160,15 +160,19 @@ extension EngineJob {
     }
 
     func expandedPDFTokens(deferBranchAt depth: Int? = nil) throws -> [TeXToken] {
-        var opening = try expandedOperand("opening brace of PDF content", deferBranchAt: depth)
+        try expandedBracedTokens("PDF content", deferBranchAt: depth)
+    }
+
+    func expandedBracedTokens(_ context: String, deferBranchAt depth: Int?) throws -> [TeXToken] {
+        var opening = try expandedOperand("opening brace of " + context, deferBranchAt: depth)
         while primitiveName(opening) == "relax" {
-            opening = try expandedOperand("opening brace of PDF content", deferBranchAt: depth)
+            opening = try expandedOperand("opening brace of " + context, deferBranchAt: depth)
         }
         let isLeftBrace: Bool
         if case .alias(let original)? = getMeaning(opening) { isLeftBrace = original.category == 1 }
         else { isLeftBrace = opening.symbol.category == 1 }
         guard isLeftBrace || primitiveName(opening) == "bgroup" else {
-            throw fail("Expected braced PDF content")
+            throw fail("Expected braced " + context)
         }
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }

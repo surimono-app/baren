@@ -5,7 +5,7 @@
 // operations are supported. Unimplemented operations retain their diagnostic.
 extension EngineJob {
     func installExplEngineIdentity() {
-        let engine = engineProfile.isJapanese ? engineProfile.rawValue : "pdftex"
+        let engine = usesXeTokens ? "xetex" : (engineProfile.isJapanese ? engineProfile.rawValue : "pdftex")
         setTokenMacro("c_sys_engine_str", symbolList(engine, point))
         installExplScratchRegisters()
         // l3names saves the enabled primitive meanings before document input.
@@ -15,7 +15,14 @@ extension EngineJob {
         for name in primitives where isBuiltin(name) {
             assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
         }
-        if engineProfile.usesPDFTeXPrimitives {
+        if usesXeTokens {
+            for name in Self.xePrimitiveSpellings.sorted() + ["lpcode", "rpcode"] {
+                assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
+            }
+            for name in ["savepos", "lastxpos", "lastypos", "pagewidth", "pageheight"] {
+                assign(.control("tex_" + name + ":D"), .alias(.control("pdf" + name)), global: true)
+            }
+        } else if engineProfile.usesPDFTeXPrimitives {
             let names = engineProfile == .pdfTeX ? DirectPDFPrimitives.names : ["pdfinfo"]
             for name in ["pdfoutput"] + names {
                 assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
@@ -38,7 +45,7 @@ extension EngineJob {
         }
         // Job execution never enables shell escape. l3sys freezes these
         // branches at initialization, independently of the output driver.
-        state.definitions[.control("c_sys_shell_escape_int")] = .mathCharacterConstant(0)
+        state.definitions[.control("c_sys_shell_escape_int")] = usesXeTokens ? .characterConstant(0) : .mathCharacterConstant(0)
         for name in ["sys_if_shell", "sys_if_shell_restricted", "sys_if_shell_unrestricted"] {
             installExplSystemConditional(name, matching: false, global: false)
         }
@@ -65,11 +72,12 @@ extension EngineJob {
 
     func finaliseExplSystem() throws {
         try checkExplSystemAssignmentContext()
-        let direct = engineProfile == .pdfTeX
+        let direct = engineProfile == .pdfTeX && !usesXeTokens
         setTokenMacro("c_sys_output_str", symbolList(direct ? "pdf" : "dvi", point), global: true)
         installExplSystemConditional("sys_if_output_dvi", matching: !direct, global: true)
         installExplSystemConditional("sys_if_output_pdf", matching: direct, global: true)
-        var selected = direct ? "pdftex" : "dvips"
+        // l3sys treats XDV as DVI output but selects the XeTeX driver.
+        var selected = usesXeTokens ? "xetex" : (direct ? "pdftex" : "dvips")
         let classOptions = controlToken("@classoptionslist")
         if isDefined(classOptions.symbol), primitiveName(classOptions) != "relax" {
             let tokens = try explVariableValue(classOptions)
@@ -116,7 +124,13 @@ extension EngineJob {
             setTokenMacro("g__sys_backend_tl", request, global: true)
         }
         let selected = try spellTokens(explVariableValue(controlToken("g__sys_backend_tl")))
-        if engineProfile == .pdfTeX {
+        if usesXeTokens {
+            if selected == "xdvipdfmx" {
+                setTokenMacro("g__sys_backend_tl", symbolList("xetex", point), global: true)
+            } else if selected != "xetex" && selected != "dvisvgm" {
+                throw fail("Backend request inconsistent with XeTeX execution: " + selected)
+            }
+        } else if engineProfile == .pdfTeX {
             if selected == "pdfmode" {
                 setTokenMacro("g__sys_backend_tl", symbolList("pdftex", point), global: true)
             } else if selected != "pdftex" {

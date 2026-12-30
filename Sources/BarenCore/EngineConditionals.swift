@@ -644,6 +644,7 @@ extension EngineJob {
         if format == .plain { state.definitions[.active("\t")] = nil }
         state.spaceFactorCodes.unicodeDefaults = true
         state.paragraph.xeCharacterFormat = format
+        installXePrimitiveNames(in: &state, format: format)
         return state
     }
 
@@ -746,7 +747,10 @@ extension EngineJob {
         state.pdfCreationTime = jobPDFTime
         state.categories.profile = engineProfile
         installExplEngineIdentity()
-        if engineProfile.usesPDFTeXPrimitives {
+        if usesXeTokens {
+            state.dimensions["pdfpagewidth"] = 0
+            state.dimensions["pdfpageheight"] = 0
+        } else if engineProfile.usesPDFTeXPrimitives {
             for (alias, original) in PDFTeXIntegerParameters.aliases {
                 state.definitions[.control(alias)] = .alias(.control(original))
             }
