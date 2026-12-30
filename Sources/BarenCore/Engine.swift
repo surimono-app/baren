@@ -2609,8 +2609,7 @@ final class EngineJob {
             // The input experiment targets XeTeX 0.999998 (TeX Live 2026).
             try push(symbolList(".999998", p)); return true
         case "jobname":
-            try push(symbolList(String(io.auxPath.dropLast(4)), p,
-                                rawUTF8: engineProfile.usesPDFTeXPrimitives)); return true
+            try push(fileNameTokens(String(io.auxPath.dropLast(4)), at: p)); return true
         case "meaning":
             let oldDepth = restrictedScanDepth
             restrictedScanDepth = 0
