@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+The experimental [MathFormula API](../Examples/math-client/README.md)
+in BarenCore sets a math list without a document. It reports the
+baseline, axis, dimensions and ordered glyphs and rules in scaled
+points. It uses the embedded Computer Modern metrics. It does not
+expand macros or change document layout.
+
 An experimental, internal XeTeX reader now decodes physical input
 lines. It counts substitutions and records the first affected byte
 offset on each line. It supports the built-in UTF-8 and UTF-16

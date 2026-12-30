@@ -57,6 +57,8 @@ These public declarations can change in a minor release. The
 [changelog](CHANGELOG.md) records each change. Their documentation comments
 contain `Experimental`. The mark on a type covers its members.
 
+- [`MathFormula`](../Examples/math-client/README.md), for standalone
+  math lists with Computer Modern metrics.
 - `XDVInspection`, which reads only part of the XeTeX records.
 - `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
   and the `Baren.html` functions that take one. Each accepts only the catalog
@@ -139,9 +141,11 @@ as `bold` or the name of a font from any family. `init(rawValue:)` always
 succeeds and does not check that this version can draw the face.
 
 These types have no public replacement: `EngineEvent` and the others used only
-by `TeXEngine.evaluate`, `DisplayMath`, `MathBox`, `JapaneseFontMetrics`,
+by `TeXEngine.evaluate`, `JapaneseFontMetrics`,
 `DvipsTextFace`, `PSNFSSTimesFace`, `PSNFSSPalatinoFace`, `PSNFSSCourierFace` and
-`PSNFSSHelveticaFace`. Typeset a formula as a document.
+`PSNFSSHelveticaFace`. For the earlier `DisplayMath` and `MathBox`
+prototypes, use the experimental `MathFormula` list and layout for
+standalone formulas. Use a document for macros and font declarations.
 
 ## Saving and reopening pages
 

@@ -166,6 +166,19 @@ indirect enum MathItem {
         return script.singleGlyph
     }
 
+    // TeX removes a surrounding ordinary atom when its only field is
+    // an accent noad. Keep existing scripts for the duplicate checks.
+    var ungroupedAccent: MathItem {
+        let ordinary: MathItem
+        if case .classed(.ordinary, let body) = self { ordinary = body }
+        else { ordinary = self }
+        guard case .group(let fields) = ordinary, fields.count == 1 else { return self }
+        switch fields[0] {
+        case .accent, .scripts(.accent, _, _): return fields[0]
+        default: return self
+        }
+    }
+
     // The accent builder moves scripts into the nucleus before stacking
     // the accent only for a single math character.
     var accentAbsorbingScripts: (MathAccent, MathItem)? {
@@ -235,7 +248,11 @@ struct MathParser {
     var index = 0
 
     func error(_ text: String) -> BarenError { BarenError("Math column \(index + 1): " + text) }
-    func isLetter(_ c: UInt8) -> Bool { (65...90).contains(c) || (97...122).contains(c) }
+    private static func isLetter(_ c: UInt8) -> Bool { (65...90).contains(c) || (97...122).contains(c) }
+    static func isLiteral(_ c: UInt8) -> Bool {
+        isLetter(c) || (48...57).contains(c) ||
+            [33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 58, 59, 60, 61, 62, 63, 91, 93, 96, 124].contains(c)
+    }
     mutating func next() -> UInt8? {
         while index < bytes.count && [9, 10, 13, 32].contains(bytes[index]) { index += 1 }
         return index < bytes.count ? bytes[index] : nil
@@ -243,7 +260,7 @@ struct MathParser {
     mutating func command() -> String {
         index += 1
         let start = index
-        while index < bytes.count && isLetter(bytes[index]) { index += 1 }
+        while index < bytes.count && Self.isLetter(bytes[index]) { index += 1 }
         if start == index, index < bytes.count { index += 1 }
         return String(decoding: bytes[start..<index], as: UTF8.self)
     }
@@ -324,18 +341,11 @@ struct MathParser {
             // empty ordinary noad for a following subscript or superscript.
             if case .space = item { list.append(item); continue }
             var upper: MathItem?, lower: MathItem?
-            // TeX removes a surrounding ordinary atom when its sole field is
-            // an accent noad. New scripts then attach to that accent's nucleus.
-            let ordinaryField: MathItem
-            if case .classed(.ordinary, let body) = item { ordinaryField = body }
-            else { ordinaryField = item }
-            if case .group(let fields) = ordinaryField, fields.count == 1 {
-                switch fields[0] {
-                case .accent: item = fields[0]
-                case .scripts(let accent, let existingUpper, let existingLower):
-                    if case .accent = accent { item = accent; upper = existingUpper; lower = existingLower }
-                default: break
-                }
+            item = item.ungroupedAccent
+            if case .scripts(let base, let sup, let sub) = item {
+                item = base
+                upper = sup
+                lower = sub
             }
             while let marker = nextInList() {
                 if marker == 92 {
@@ -576,7 +586,7 @@ struct MathParser {
         // slots. Decode them like mathchar so the face supplies OT1 text
         // and a pair of grave accents can form the opening ligature.
         let quote = c == 34 || c == 96
-        guard isLetter(c) || (48...57).contains(c) || quote || [33, 40, 41, 42, 43, 44, 45, 46, 47, 58, 59, 60, 61, 62, 63, 91, 93, 124].contains(c) else {
+        guard Self.isLiteral(c) else {
             throw error("Expected an ASCII letter, digit, operator, delimiter, or fraction")
         }
         index += 1
