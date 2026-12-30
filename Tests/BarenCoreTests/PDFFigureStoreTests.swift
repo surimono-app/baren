@@ -183,6 +183,40 @@ final class PDFFigureStoreTests: XCTestCase {
         }
     }
 
+    func testClassicFigureVersionsAndWarningsOnRepeatedScans() throws {
+        let scan = #"\pdfximage{plot.pdf}\pdfrefximage\pdflastximage"#
+        for version: UInt8 in 3...7 {
+            var data = Fixture.page()
+            data[7] = 48 + version
+            let doc = try compile(#"\pdfminorversion=5 "# + scan + scan, data)
+            XCTAssertEqual(doc.pages.first?.paths?.count, 2)
+            let warnings = doc.messages.filter { $0.contains("PDF inclusion:") }
+            XCTAssertEqual(warnings.count, version > 5 ? 2 : 0)
+            XCTAssertTrue(warnings.allSatisfy { $0.contains("file plot.pdf") && $0.contains("<1.\(version)>")
+                && $0.contains("at most version <1.5>") })
+        }
+        XCTAssertThrowsError(try compile(#"\pdfminorversion=3 "# + scan, Fixture.page()))
+        var alpha = Fixture.page(resources: "/ExtGState <</GS1 7 0 R>>",
+                                 objects: [Array("<< /Type /ExtGState /ca 0.5 >>".utf8)])
+        XCTAssertNoThrow(try compile(scan, alpha))
+        alpha[7] = 51
+        XCTAssertThrowsError(try compile(scan, alpha))
+    }
+
+    func testFigureWithoutInfoDoesNotReserveAnExtraObject() throws {
+        let bodies = ["<< /Type /Catalog /Pages 2 0 R >>",
+                      "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 180 78] >>",
+                      "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources 5 0 R >>"].map { Array($0.utf8) }
+        let data = Fixture.make(bodies + [Fixture.stream(Array("13 7 110 39 re f\n".utf8)),
+                                          Array("<< /ProcSet [/PDF /Text] >>".utf8)], info: nil, root: 1)
+        let item = #"\immediate\pdfximage{plot.pdf}\typeout{N=\the\pdflastximage}"#
+        let doc = try compile(item + item + item + #"\pdfrefximage\pdflastximage"#, data)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("N=") }, ["N=1", "N=2", "N=3"])
+        XCTAssertEqual(doc.pages.first?.paths?.count, 1)
+        XCTAssertThrowsError(try PDFVectorPage(Fixture.make(bodies + [Fixture.stream([65]),
+            Array("<< /ProcSet [/PDF] >>".utf8), Array("<< >>".utf8)], info: nil, root: 1)))
+    }
+
     func testUnsupportedImportPoliciesCannotSilentlyChangeObjectNumbers() {
         let scan = #"\pdfximage{plot.pdf}\pdfrefximage\pdflastximage"#
         for setting in ["pdfsuppressptexinfo", "pdfinclusionerrorlevel"] {
@@ -191,7 +225,7 @@ final class PDFFigureStoreTests: XCTestCase {
             }
         }
         var newer = Fixture.page()
-        newer[7] = 55 // %PDF-1.7
+        newer[7] = 56 // %PDF-1.8 is not a defined header
         XCTAssertThrowsError(try compile(scan, newer)) { error in
             XCTAssertTrue(String(describing: error).contains("Unsupported PDF header"))
         }

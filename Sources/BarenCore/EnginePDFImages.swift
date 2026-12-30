@@ -368,6 +368,12 @@ extension EngineJob {
             let figure: PDFFigureStore.Figure
             do { figure = try pdfImages.figures.resolve(bytes, at: point) }
             catch let error as BarenError { throw fail(error, at: point) }
+            // As in pdfTeX, report every scan, even on a cache hit. The
+            // version does not authorize any additional content operators.
+            if header.major == 1, figure.minorVersion > header.minor {
+                try recordTranscript("pdfTeX warning (file \(input.path)): PDF inclusion: found PDF version "
+                    + "<1.\(figure.minorVersion)>, but at most version <1.\(header.minor)> allowed")
+            }
             let box = PDFImageBox(asset: id, width: figure.width, height: figure.height,
                                   pixelBoxWidth: figure.width, pixelBoxHeight: figure.height, vector: figure.commands)
             pdfImages.images[id] = box

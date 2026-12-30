@@ -9,6 +9,7 @@ import Foundation
 struct PDFFigureStore {
     struct Figure {
         let width, height: Int64
+        let minorVersion: Int
         let commands: [PDFDrawing]
         let objects, streams, decodedBytes: Int
         // Even a stream that inflates to zero bytes needs room to start
@@ -60,7 +61,8 @@ struct PDFFigureStore {
             // MediaBox coordinates are integral bp in this subset.
             (Int64(bp) * 7227 * 65536 + 3600) / 7200
         }
-        let figure = Figure(width: dimension(page.widthBP), height: dimension(page.heightBP), commands: commands,
+        let figure = Figure(width: dimension(page.widthBP), height: dimension(page.heightBP),
+                            minorVersion: page.minorVersion, commands: commands,
                             objects: page.importedObjectCount, streams: page.importedStreamCount,
                             decodedBytes: page.decodedBytes,
                             minimumStreamBudget: page.decodedBytes + (page.content.isEmpty ? 1 : 0))
