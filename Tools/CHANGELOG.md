@@ -213,6 +213,14 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Paragraphs inside a vertical box can now start with a character
+defined by `\chardef` or pTeX's `\kchardef`, or with an alias for a
+character or a math shift. These inputs previously stopped at the
+first token. The paragraph entry hook sees the original command and
+can redefine it before use. A Japanese character constant also runs
+that hook when it starts a paragraph in the main vertical list. This
+may affect line and page breaks in documents that add material there.
+
 The internal XeTeX input path keeps each Unicode scalar in `\jobname`
 and expl3 file names as a single token. An unbraced argument previously
 consumed only the first UTF-8 byte of a non-ASCII character. File lookup

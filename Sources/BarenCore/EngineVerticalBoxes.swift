@@ -486,7 +486,8 @@ extension EngineJob {
             verticalBoxLevels[level].refreshLastSkip()
             let token = try expandedOperand("end of vbox", ordinaryExecution: true)
             try checkStandardOutputLayerToken(token)
-            let name = primitiveName(token) ?? ""
+            let meaning = getMeaning(token)
+            let name = primitiveName(token, meaning: meaning) ?? ""
             if verticalBoxLevels[level].closes(at: saved.count, category: token.symbol.category, name: name) {
                 if returningLegacyPage { throw fail("A legacy wrapper dropped the original page") }
                 break
@@ -602,7 +603,7 @@ extension EngineJob {
             default:
                 if let fill = FixedGlue(name, along: .vertical) {
                     verticalBoxLevels[level].nodes.append(.glue(fill.value))
-                } else if InternalVerticalMode.startsParagraph(category: token.symbol.category, name: name) {
+                } else if Self.startsParagraphAsCharacter(token, meaning: meaning) || InternalVerticalMode.startsParagraph(name: name) {
                     try appendPackedParagraph(token, level: level)
                 } else if canExecuteInVerticalBox(token, name: name) {
                     try execute(token)

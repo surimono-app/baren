@@ -225,6 +225,33 @@ final class PTeXTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(runs.first?.inkOffsetSP), 0)
         XCTAssertEqual(runs[1].inkOffsetSP, 0)
     }
+    func testJapaneseCharacterConstantRunsEveryParOnceInTheMainList() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \kchardef\first=`日\relax
+        \begin{document}
+        \everypar{\message{START}}\first 本\par
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages, ["START"])
+        let japanese = doc.pages.flatMap(\.runs).filter { $0.japaneseFont != nil }
+        XCTAssertEqual(japanese.map(\.japaneseDVICharacter), [18044, 19292])
+    }
+
+    func testJapaneseCharacterConstantsAndAliasesStartPackedParagraphs() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \kchardef\first=`日\relax\let\second=日
+        \begin{document}
+        \setbox0=\vbox{\everypar{\message{START}}\first 本\par\second 本\par}
+        \box0
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages, ["START", "START"])
+        let japanese = doc.pages.flatMap(\.runs).filter { $0.japaneseFont != nil }
+        XCTAssertEqual(japanese.map(\.japaneseDVICharacter), [18044, 19292, 18044, 19292])
+    }
+
     func testJapaneseCharactersFromMeaningAndStringKeepTheirEUCValue() throws {
         let doc = try compile(#"""
         \documentclass{probe}

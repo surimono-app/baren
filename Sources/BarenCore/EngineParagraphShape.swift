@@ -42,20 +42,29 @@ package struct ParagraphParameters: Sendable, Equatable {
 }
 
 extension EngineJob {
+    // Test the current meaning but keep the original token. The paragraph
+    // entry hook can replace its definition before TeX reads it again.
+    static func startsParagraphAsCharacter(_ token: TeXToken, meaning: TeXMeaning?) -> Bool {
+        let category: Int?
+        switch meaning {
+        case .characterConstant?, .japaneseCharacterConstant?: return true
+        case .alias(let original)?: category = original.category
+        default: category = token.symbol.category
+        }
+        switch category {
+        case 3, 11, 12, 16, 17, 18, 19: return true
+        default: return false
+        }
+    }
+
     /// Insert the format's everypar tokens after entering horizontal mode and
     /// before the character or command that triggered the transition.
     func startEveryPar(before token: TeXToken, hook: [TeXToken]) throws -> Bool {
         guard (document || !verticalBoxLevels.isEmpty), !inMathMode, !inRestrictedHorizontalBox else { return false }
-        let name = primitiveName(token)
+        let meaning = getMeaning(token)
+        let name = primitiveName(token, meaning: meaning)
         let explicit = name == "indent" || name == "noindent" || name == "leavevmode"
-        let category = token.symbol.category
-        let character: Bool
-        switch getMeaning(token) {
-        case .characterConstant?: character = true
-        case .alias(let original)?:
-            character = [3, 11, 12].contains(original.category) || (16...19).contains(original.category ?? -1)
-        default: character = category == 11 || category == 12 || category == 3 || (16...19).contains(category ?? -1)
-        }
+        let character = Self.startsParagraphAsCharacter(token, meaning: meaning)
         let companion = fontProfile == .computerModern && name.map { EncodedTextSymbol.named[$0] != nil || EncodedTextSymbol.composites.contains($0) } == true
         let table = name == "baren@begintabular" && pageProfileActive && !usesBuiltinDocumentClass
         guard explicit || character || companion || table || FixedGlue(name, along: .horizontal) != nil ||

@@ -14,6 +14,20 @@ final class PackedParagraphCommandTests: XCTestCase {
         try check(#"\def\finish{\message{END}\saved}\let\par\finish\noindent B\vfil"#, ["END"])
     }
 
+    func testAnImplicitCharacterAtTheTopOfAListStartsAParagraph() throws {
+        for start in [#"\let\lead=A"#, #"\let\lead=!"#, #"\chardef\lead=65\relax"#,
+                      #"\chardef\orig=65\relax\let\lead\orig"#] {
+            try check(start + #"\everypar{\message{START}}\lead V\par"#, ["START"])
+        }
+        try check(#"\let\shift=$\everypar{\message{MATH}}\shift x$"#, ["MATH"])
+    }
+
+    func testTheEntryHookCanChangeTheMeaningOfTheStartingCharacter() throws {
+        let change = #"\everypar{\def\lead{\message{CHANGED}B}}\lead V\par"#
+        try check(#"\let\lead=A"# + change, ["CHANGED"])
+        try check(#"\chardef\lead=65\relax"# + change, ["CHANGED"])
+    }
+
     func testTheInsertedMacroCanReadTheBackedUpTokenAsAnArgument() throws {
         try check(#"\def\par#1{\ifx#1\vskip\message{READ}\fi\saved\kern}\noindent B\step 2pt"#, ["READ"])
     }

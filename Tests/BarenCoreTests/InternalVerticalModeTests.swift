@@ -9,18 +9,26 @@ final class InternalVerticalModeTests: XCTestCase {
             XCTAssertFalse(mode.closes(at: 4, category: category, name: name))
         }
         XCTAssertFalse(mode.closes(at: 3, category: 1, name: nil))
+        let bound = TeXToken(symbol: .control("bound"), point: point)
         for category in [3, 11, 12, 16, 17, 18, 19] {
-            XCTAssertTrue(InternalVerticalMode.startsParagraph(category: category, name: ""))
+            let character = TeXSymbol.character("A", category)
+            let token = TeXToken(symbol: character, point: point)
+            XCTAssertTrue(EngineJob.startsParagraphAsCharacter(token, meaning: nil))
+            XCTAssertTrue(EngineJob.startsParagraphAsCharacter(bound, meaning: .alias(character)))
         }
+        XCTAssertTrue(EngineJob.startsParagraphAsCharacter(bound, meaning: .characterConstant(65)))
+        XCTAssertTrue(EngineJob.startsParagraphAsCharacter(bound, meaning: .japaneseCharacterConstant(0x467C)))
+        XCTAssertFalse(EngineJob.startsParagraphAsCharacter(bound, meaning: .alias(.character(" ", 10))))
+        XCTAssertFalse(EngineJob.startsParagraphAsCharacter(bound, meaning: nil))
         for command in FixedGlue.allCases {
-            XCTAssertEqual(InternalVerticalMode.startsParagraph(category: nil, name: command.rawValue),
+            XCTAssertEqual(InternalVerticalMode.startsParagraph(name: command.rawValue),
                            command.axis == .horizontal)
             XCTAssertEqual(InternalVerticalMode.endsParagraph(before: command.rawValue),
                            command.axis == .vertical)
         }
-        XCTAssertTrue(InternalVerticalMode.startsParagraph(category: nil, name: "unhcopy"))
+        XCTAssertTrue(InternalVerticalMode.startsParagraph(name: "unhcopy"))
         XCTAssertTrue(InternalVerticalMode.endsParagraph(before: "unvcopy"))
-        XCTAssertFalse(InternalVerticalMode.startsParagraph(category: nil, name: "prevdepth"))
+        XCTAssertFalse(InternalVerticalMode.startsParagraph(name: "prevdepth"))
         XCTAssertFalse(InternalVerticalMode.endsParagraph(before: "vspace"))
         XCTAssertFalse(InternalVerticalMode.endsParagraph(before: "par"))
         XCTAssertFalse(InternalVerticalMode.endsParagraph(before: nil))
