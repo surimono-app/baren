@@ -78,7 +78,7 @@ struct LaTeXLoader {
     var stack: [LaTeXFileOptions] = []
     // A logical filename changes the hook label but owns no file options.
     // Nested packages temporarily take precedence over that label.
-    var filenameContexts: [(depth: Int, label: String, syntax: Bool)] = []
+    var filenameContexts: [(depth: Int, label: String)] = []
     var pendingFiles: [(file: LaTeXFileOptions, depth: Int)] = []
     var returningFiles: [Int] = []
     // A package has an outer request and an inner physical input. A
@@ -239,13 +239,11 @@ extension EngineJob {
     // *after* leaving expl3 syntax. Reinsert the original definition so a
     // package's \def and \edef keep their distinct expansion semantics.
     func pushFilename() throws {
-        let syntax = state.explSyntax != nil
-        setExplSyntax(false)
         let command = try argument(allowParagraph: false)
         let target = try argument(allowParagraph: false)
         let value = try argument(allowParagraph: false)
         let name = try hookNameText(value, normalized: false)
-        loader.filenameContexts.append((loader.stack.count, name, syntax))
+        loader.filenameContexts.append((loader.stack.count, name))
         setTokenMacro("g_file_curr_name_str",
             symbolList(name, point, rawUTF8: engineProfile.usesPDFTeXPrimitives), global: true)
         try push(command + target + braceKeyArgument(value))
@@ -256,7 +254,6 @@ extension EngineJob {
             throw fail("Unmatched LaTeX filename pop")
         }
         loader.filenameContexts.removeLast()
-        setExplSyntax(saved.syntax)
     }
 
     private func restoreFilename(_ file: LaTeXFileOptions) {

@@ -38,7 +38,6 @@ extension EngineJob {
 
     private func saveSyntax() {
         let categories = Self.explCategories.map { state.categories[$0.0] }
-        state.explSyntax = (categories, state.endLineCharacter)
         var body: [TeXToken] = []
         for ((scalar, _), category) in zip(Self.explCategories, categories) {
             body.append(controlToken("tex_catcode:D"))
@@ -53,24 +52,22 @@ extension EngineJob {
     }
 
     func finishExplSyntax() {
-        state.explSyntax = nil
         assign(.control("l__kernel_expl_bool"), .characterConstant(0), global: false)
         defineSyntaxOff([])
     }
 
-    func setExplSyntax(_ enabled: Bool) {
-        if enabled {
-            if state.explSyntax == nil { saveSyntax() }
-            for (scalar, category) in Self.explCategories { state.categories[scalar] = category }
-            state.endLineCharacter = 32
-            assign(.control("l__kernel_expl_bool"), .characterConstant(1), global: false)
-        } else if let (categories, endLine) = state.explSyntax {
-            // Filename hooks need to switch immediately, before scanning
-            // their arguments. No user tokens run between these assignments.
-            for (pair, old) in zip(Self.explCategories, categories) { state.categories[pair.0] = old }
-            state.endLineCharacter = endLine
-            finishExplSyntax()
+    private var explSyntaxIsActive: Bool {
+        guard case .characterConstant(let value)? = getMeaning(controlToken("l__kernel_expl_bool")) else {
+            return false
         }
+        return value % 2 != 0
+    }
+
+    func enableExplSyntax() {
+        if !explSyntaxIsActive { saveSyntax() }
+        for (scalar, category) in Self.explCategories { state.categories[scalar] = category }
+        state.endLineCharacter = 32
+        assign(.control("l__kernel_expl_bool"), .characterConstant(1), global: false)
     }
 
     func stringCase(variable: Bool, success: Bool, fallback: Bool) throws {
