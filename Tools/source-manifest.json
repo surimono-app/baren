@@ -6226,8 +6226,8 @@
     },
     {
       "path": "Sources/BarenCore/XDVDriverLinks.swift",
-      "bytes": 6879,
-      "sha256": "aa74813b2380893aac2455135b4a530539d813103ba3d3206bd6bb4d33699bbc",
+      "bytes": 8479,
+      "sha256": "cc875073b8460825f161a3fd474266cb2254ebb5754899060fb3264d5075effe",
       "mode": "100644"
     },
     {
@@ -6238,14 +6238,14 @@
     },
     {
       "path": "Sources/BarenCore/XDVInspection.swift",
-      "bytes": 10781,
-      "sha256": "6148bc4484c33b82259fdf8a0f046fbe10bd19a1c1ed8832deec3e508d1cc0e7",
+      "bytes": 12235,
+      "sha256": "c011705fd9f517674b5ac60cf1359f09677e71e2f383403d801e959a9d9db1d9",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/XDVOutput.swift",
-      "bytes": 10010,
-      "sha256": "eaf8de727ddbff86b66916395bdc89f731e3ede3bd224edf56ac3aec8f1132db",
+      "bytes": 12673,
+      "sha256": "1c8b6a63602fdbff5afdeec2cd421ec77b49d04384939c4542788c647dfca944",
       "mode": "100644"
     },
     {
@@ -9640,8 +9640,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/XDVDriverTests.swift",
-      "bytes": 13772,
-      "sha256": "bc44e1cfd9457db11477ee925543fdfa51acdf954fc8198a8cc34b69581199f9",
+      "bytes": 13764,
+      "sha256": "8206a96039dc93fb191bc55b2531eaac525b21b6deea6f8e1301236cc189a540",
       "mode": "100644"
     },
     {
@@ -9654,6 +9654,12 @@
       "path": "Tests/BarenCoreTests/XDVOutputTests.swift",
       "bytes": 2983,
       "sha256": "482c18ab8988882715595c0c3993cf036684347eb92cc4de40bb1e1ef1cd2d04",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/XDVRangeTests.swift",
+      "bytes": 8908,
+      "sha256": "ecb7eb2f1b55bcf98f5855f69e8eb5a9be5d93bd594550ce47318bd208aead05",
       "mode": "100644"
     },
     {
@@ -40462,14 +40468,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 89242,
-      "sha256": "8dc5aa4347c01169b4965be8f97feed27d69647fed6f68eb3faed5bb6ebbc7a1",
+      "bytes": 89452,
+      "sha256": "c3fac2d854fa6f2ce9eed91a2ec868842656d6e6f5bcc4b95a6cadc8b7cd525e",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 25022,
-      "sha256": "ebdae084e778f587c18cebd0d7ad7b586d748742e9c8a25f9424600a14cd15bb",
+      "bytes": 26076,
+      "sha256": "eb09b3c030ff1eed7c7e9be895b9cfda58fb55880bf24068b1096c838659cd9c",
       "mode": "100644"
     },
     {

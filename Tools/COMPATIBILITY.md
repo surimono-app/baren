@@ -133,8 +133,9 @@ The experimental xdvipdfmx writer also accepts these ASCII records.
 
 - `pdf:ann width 20pt height 9pt depth 0pt` followed by a literal link
   dictionary such as `<</Subtype/Link/A<</S/GoTo/D(section.2)>>>>`.
+  Include width, height and depth in that order, even when depth is zero.
   Use `pt` or `bp`, up to five fractional digits, at most 16,383 per
-  dimension and at least 0.01 for width and height. Depth can be zero.
+  dimension and at least 0.01 for width and height.
 - `pdf:dest (section.2) [@thispage /XYZ @xpos @ypos null]` defines a
   target. Fit and FitB, the H variants with @ypos and the V variants with
   @xpos are supported. A target can occur after the link. The writer
@@ -145,8 +146,23 @@ The experimental xdvipdfmx writer also accepts these ASCII records.
   parentheses or backslashes. The writer accepts a single action,
   optional /Type /Annot, /F 4, RGB color, highlight mode and a border
   with zero corner radii and width up to 32.
-- Allow up to 8,192 link and destination records combined, each at most
-  4,096 bytes. Ranges inferred from the DVI stack, indirect objects and
+- Open a range with `pdf:bann` and the same link dictionary, then close
+  it with `pdf:eann`. In the driver's default link mode the stack splits
+  a link across lines. Glyphs and images contribute to the hit area.
+  Rules or spacing alone cannot make a link. Empty, nested and unclosed
+  ranges are rejected, as are explicit `pdf:ann` records inside a range.
+  A range crossing a page boundary must begin inside at least one pushed frame.
+- For those pages `XDVInspection` now includes `linkStack` alongside
+  `order`, one step per paint operation. Each step gives the lowest
+  stack depth since the previous operation and the new depth. Inspection
+  accepts up to 512 levels. The xdvipdfmx writer rejects steps deeper
+  than the driver's limit of 256.
+  Preserve both lists when editing. If you delete a range, remove
+  `linkStack` from every page that no longer contains or continues a
+  range link. Reinspect the original bytes if an older record lacks this
+  information. Ordinary pages omit the field.
+- Allow up to 8,192 link and destination records combined, including
+  range boundaries, each at most 4,096 bytes. Indirect objects and
   extra actions are unsupported. Driver output still requires trusted
   input. The writer does no network or file lookup.
 

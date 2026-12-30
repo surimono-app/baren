@@ -210,7 +210,7 @@ final class XDVDriverTests: XCTestCase {
         }
         try assertRejected(rectangle + "<</Subtype/Link>>", message: "link special")
         try assertRejected(rectangle + "<<" + web + ">>", message: "link special")
-        try assertRejected("pdf:bann<</Subtype/Link " + web + ">>", message: "unsupported driver")
+        try assertRejected("pdf:bann<</Subtype/Link " + web + ">>", message: "link stack")
     }
 
     func testExplicitLinkDimensionAndResourceBoundaries() throws {

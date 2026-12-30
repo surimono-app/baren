@@ -10,8 +10,31 @@ struct XDVDriverLinks {
     private var destinations = Set<[UInt8]>()
     private var targets = Set<[UInt8]>()
     private var count = 0
+    private var startDepth: Int?
+    private var hasContent = false
+    var inRange: Bool { startDepth != nil }
 
-    mutating func record(_ payload: Data) throws {
+    /// Both markers are also recognized during inspection, without
+    /// interpreting arguments or deciding whether the record is valid.
+    static func rangeBoundary(_ bytes: Data) -> Bool? {
+        guard bytes.starts(with: "pdf:".utf8) else { return nil }
+        if bytes.starts(with: "pdf:bann".utf8) { return true }
+        if bytes.starts(with: "pdf:eann".utf8) { return false }
+        return nil
+    }
+
+    // With xdvipdfmx's default link mode, glyphs and placed images
+    // contribute rectangles. A motion or rule alone does not.
+    mutating func drawable(depth: Int) {
+        if let startDepth, depth >= startDepth { hasContent = true }
+    }
+
+    func endPage() throws {
+        // A depth-zero link cannot break on a return to the parent.
+        if startDepth == 0 { throw BarenError("Top-level XDV link crosses a page boundary") }
+    }
+
+    mutating func record(_ payload: Data, depth: Int) throws {
         guard count < 8192, payload.count <= 4096,
               payload.allSatisfy({ (32...126).contains($0) }) else {
             throw BarenError("Expected a bounded ASCII link record")
@@ -25,7 +48,17 @@ struct XDVDriverLinks {
                 throw BarenError("Duplicate XDV link destination")
             }
         case "pdf:ann":
+            guard !inRange else { throw BarenError("Nested XDV link annotation") }
             try parser.rectangle()
+            if let target = try parser.annotation() { targets.insert(target) }
+        case "pdf:eann":
+            guard inRange else { throw BarenError("Unmatched XDV range end") }
+            guard hasContent else { throw BarenError("Empty XDV link range") }
+            startDepth = nil
+        case "pdf:bann":
+            guard !inRange else { throw BarenError("Nested XDV link range") }
+            startDepth = depth
+            hasContent = false
             if let target = try parser.annotation() { targets.insert(target) }
         default:
             throw BarenError("Unsupported XDV link command")
@@ -34,6 +67,7 @@ struct XDVDriverLinks {
     }
 
     func finish() throws {
+        guard !inRange else { throw BarenError("Unclosed XDV link range") }
         guard targets.isSubset(of: destinations) else { throw BarenError("Unresolved XDV link destination") }
     }
 }
