@@ -1129,14 +1129,24 @@ final class EngineJob {
         return [body.storedToken]
     }
 
-    private func argument(allowParagraph: Bool, literal: inout ArgumentSpelling) throws -> [TeXToken] {
+    private func argumentStart(macroParameter: Bool) throws -> TeXToken {
+        // An undelimited TeX macro argument skips only space_token.
+        // Ucharcat can also produce a spacer whose code is not U+0020.
+        guard macroParameter && usesXeTokens else { return try nonspace("argument") }
+        var token = try take("argument")
+        while token.symbol == .character(" ", 10) { token = try take("argument") }
+        return token
+    }
+
+    private func argument(allowParagraph: Bool, literal: inout ArgumentSpelling,
+                          macroParameter: Bool = false) throws -> [TeXToken] {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         if let value = try smallArgument(allowParagraph: allowParagraph, literal: &literal) { return value }
-        var first = try nonspace("argument")
+        var first = try argumentStart(macroParameter: macroParameter)
         if let entry = primitiveAlignmentEntry, entry.replaysTerminator,
            try switchAlignmentTemplate(&first, entry: entry, startingArgument: true) {
-            first = try nonspace("argument")
+            first = try argumentStart(macroParameter: macroParameter)
         }
         try checkArgumentParagraph(first, allowed: allowParagraph)
         if first.symbol.category == 1 {
@@ -1748,7 +1758,7 @@ final class EngineJob {
                                                checkingMarkers: delim.isEmpty && i < 16 && m.groupIndex != nil)
                 if i < 16 { literal.delimiters = ArgumentDelimiters() }
                 let value = try delim.isEmpty
-                    ? argument(allowParagraph: m.isLong, literal: &literal)
+                    ? argument(allowParagraph: m.isLong, literal: &literal, macroParameter: true)
                     : delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
                 args.append(value)
                 if value.count >= 5, let proof = literal.delimiters, proof.limit >= 5 || !proof.nested.isEmpty {
@@ -2290,6 +2300,28 @@ final class EngineJob {
             try skipBranch(stopAtElse: false); return true
         case "fi":
             guard conditions.popLast() != nil else { throw fail("Unexpected fi") }
+            return true
+        case "Uchar" where usesXeTokens, "Ucharcat" where usesXeTokens:
+            let code = try integer(deferBranchAt: depth)
+            // A surrogate is in XeTeX's numeric range but cannot be a
+            // token in this job. Do not turn it into a replacement glyph.
+            guard let scalar = Unicode.Scalar(code) else {
+                throw fail("Invalid XeTeX Unicode scalar: \(code)", at: p)
+            }
+            let category: Int
+            if name == "Ucharcat" {
+                category = try integer(deferBranchAt: depth)
+                switch category {
+                case 1...4, 6...8, 10...13: break
+                default: throw fail("Invalid XeTeX Ucharcat category: \(category)", at: p)
+                }
+            } else {
+                category = scalar == " " ? 10 : 12
+            }
+            // This is a token, not input to the line reader. In particular,
+            // a category-10 token can have a character code other than 32.
+            let generated: TeXSymbol = category == 13 ? .active(scalar) : .character(scalar, category)
+            try pushExpansion([TeXToken(symbol: generated, point: p)])
             return true
         case "number":
             try push(symbolList(String(try integer(deferBranchAt: depth)),p))
