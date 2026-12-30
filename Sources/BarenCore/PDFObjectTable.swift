@@ -1,5 +1,5 @@
-/// Restricted PDF 1.3–1.7 syntax for single-page vector imports. No indirect
-/// lengths, object streams, incremental updates, or recovery by scanning
+/// Restricted PDF 1.3–1.7 syntax for single-page vector imports. No
+/// object streams, incremental updates, or recovery by scanning
 /// through binary data. See ISO 32000-1, sections 7.2, 7.3, and 7.5.
 struct PDFByteReader {
     private(set) var bytes: ArraySlice<UInt8>
@@ -86,18 +86,41 @@ struct PDFByteReader {
         guard bytes.isEmpty else { throw BarenError("Unexpected trailing PDF data") }
     }
 
-    /// The caller has consumed the opening dictionary and any required
-    /// color-space fields. The rest must be just the length and optional Flate.
-    mutating func stream(limit: Int) throws -> [UInt8] {
-        try expect("/Length")
-        let length = try unsigned()
-        let compressed = try consume("/Filter")
-        if compressed { try expect("/FlateDecode") }
-        try expect(">>")
+    // Each dictionary supplies its own finite set of keys. Reading a key
+    // consumes it once, so order is immaterial and duplicates never win.
+    mutating func key(_ available: inout Set<String>) throws -> String? {
+        if try consume(">>") { return nil }
+        guard let key = available.remove(try token()) else {
+            throw BarenError("Unsupported or duplicate PDF dictionary field")
+        }
+        return key
+    }
+
+    /// The caller consumed the dictionary opening and any verified
+    /// color-space fields. Only page contents opt into indirect lengths.
+    mutating func stream(limit: Int, lengthObject: (Int) throws -> Int = { _ in
+        throw BarenError("Unsupported indirect PDF stream length")
+    }) throws -> [UInt8] {
+        var keys: Set = ["/Filter", "/Length"]
+        var length: Int?
+        while let field = try key(&keys) {
+            if field == "/Filter" {
+                try expect("/FlateDecode")
+            } else {
+                let value = try unsigned()
+                if try consume("0") {
+                    try expect("R")
+                    length = try lengthObject(value)
+                } else {
+                    length = value
+                }
+            }
+        }
+        let compressed = !keys.contains("/Filter")
+        guard let length, length > 0, limit > 0 else { throw BarenError("Invalid PDF stream length") }
         skipSpace()
         try literal("stream")
         try lineEnd(allowCR: false)
-        guard length > 0, limit > 0 else { throw BarenError("Invalid PDF stream length") }
         let payload = try take(length)
         if bytes.first == 10 || bytes.first == 13 { try lineEnd() }
         try literal("endstream")

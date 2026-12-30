@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+A single-page PDF figure can supply a page-local or inherited MediaBox,
+an inline or indirect Resources dictionary, and an indirect integer for
+the content length. Page and resource dictionary order no longer affects
+these imports. Duplicate fields, dangling references, and unsupported
+resources still stop the import.
+
 Vector figures with a classic PDF 1.3–1.7 cross-reference table can use
 different trailer key orders, optional file IDs, and LF, CRLF, or CR line
 endings. A figure without an information dictionary consumes one fewer

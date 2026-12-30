@@ -5,25 +5,27 @@ import XCTest
 /// include binary bytes in stream lengths and cross-reference offsets.
 enum VectorPDFFixture {
     static func make(_ bodies: [[UInt8]], info: Int? = 1, root: Int = 2, trailer: String? = nil,
-                     offset: (Int, Int) -> Int = { _, value in value }) -> [UInt8] {
-        var result = Array("%PDF-1.4\n".utf8) + [37, 255, 254, 250, 249, 10]
+                     ending: String = "\n", offset: (Int, Int) -> Int = { _, value in value }) -> [UInt8] {
+        let recordEnd = ending == "\r\n" ? ending : " " + ending
+        var result = Array("%PDF-1.4\(ending)".utf8) + [37, 255, 254, 250, 249]
+        result += ending.utf8
         var offsets = [Int](repeating: 0, count: bodies.count + 1)
         for i in bodies.indices.reversed() {
             offsets[i + 1] = offset(i + 1, result.count)
-            result += "\(i + 1) 0 obj\n".utf8
+            result += "\(i + 1) 0 obj\(ending)".utf8
             result += bodies[i]
-            result += "\nendobj\n".utf8
+            result += "\(ending)endobj\(ending)".utf8
         }
         let start = result.count, size = offsets.count
-        result += "xref\n0 \(size)\n0000000000 65535 f \n".utf8
+        result += "xref\(ending)0 \(size)\(ending)0000000000 65535 f\(recordEnd)".utf8
         for position in offsets.dropFirst() {
             result += ("0000000000" + String(position)).suffix(10).utf8
-            result += " 00000 n \n".utf8
+            result += " 00000 n\(recordEnd)".utf8
         }
         let reference = info.map { "/Info \($0) 0 R " } ?? ""
         let fields = trailer ?? "/Size \(size) \(reference)/Root \(root) 0 R"
-        result += "trailer\n<< \(fields) >>\n".utf8
-        result += "startxref\n\(start)\n%%EOF\n".utf8
+        result += "trailer\(ending)<< \(fields) >>\(ending)".utf8
+        result += "startxref\(ending)\(start)\(ending)%%EOF\(ending)".utf8
         return result
     }
 
