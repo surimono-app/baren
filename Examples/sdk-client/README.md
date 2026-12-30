@@ -13,10 +13,10 @@ The example first runs a separate job with a short time limit. It then compiles 
 
 The example is a Swift 6 package. It does not fetch any remote package dependencies. More complete preview lifecycle and cache handling are demonstrated in [reader-session-sdk](../reader-session-sdk/README.md).
 
-## Try a pinned revision
+## Try a pinned version
 
-Create an empty folder and use the following `Package.swift`. The revision
-pins a development snapshot of Baren. Keep it and the generated
+Create an empty folder and use the following `Package.swift`. It pins
+version 1.0.0 of Baren. Keep the exact version and the generated
 `Package.resolved` with the client so another build selects the same sources.
 An initial checkout needs network access. The sample document uses the
 bundled class and needs no external TeX tree.
@@ -30,7 +30,7 @@ let package = Package(
     platforms: [.macOS("15.0")],
     dependencies: [
         .package(url: "https://github.com/surimono-app/baren.git",
-                 revision: "e0ed526df902911fe48b9d3adb9abb4d6d05e7a1")
+                 exact: "1.0.0")
     ],
     targets: [
         .executableTarget(name: "FirstPages", dependencies: [

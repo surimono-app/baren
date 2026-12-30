@@ -1,8 +1,8 @@
 # Compatibility and migration
 
-Baren is still a development build. This document sets the policy for the
-1.x series. Check the version of the running executable and record its commit
-when reporting results from an unreleased build.
+This document sets the policy for the 1.x series, which starts with 1.0.0.
+Check the version of the running executable and record its commit when
+reporting results from an unreleased build.
 
 ## Which version should I check?
 
@@ -20,8 +20,8 @@ version can continue to write page format 1 and accept request protocol 1.
 
 ## What 1.x is intended to keep
 
-This scope takes effect with the 1.0.0 release. Until then a development
-build can still change it.
+This scope takes effect with the 1.0.0 release. It does not cover earlier
+development builds.
 
 | Boundary | Kept within 1.x |
 | --- | --- |
@@ -188,7 +188,7 @@ document, use the following steps.
 
 ## Changing versions
 
-Pin one version or commit, as in the [SwiftPM example](../Examples/sdk-client/README.md#try-a-pinned-revision).
+Pin one version or commit, as in the [SwiftPM example](../Examples/sdk-client/README.md#try-a-pinned-version).
 Keep the previous checkout or `Package.resolved` until you accept the new one.
 
 1. Export the project with the current build and its usual options, using
