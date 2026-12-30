@@ -1,28 +1,53 @@
 /// A simple horizontal PDF text run. The Tm matrix can rotate the run
 /// (for example an axis label) without changing the path graphics state.
 struct PDFVectorText {
+    // ISO 32000-1 §9.3.6. Tr is a graphics state parameter, so the
+    // value after a show can differ from the mode used for the glyphs.
+    enum RenderingMode: Int {
+        case fill, stroke, fillStroke
+
+        init(_ number: Double) throws {
+            guard let raw = Int(exactly: number), let mode = Self(rawValue: raw) else {
+                throw BarenError("Unsupported PDF figure text rendering mode")
+            }
+            self = mode
+        }
+
+        var paint: PDFDrawing {
+            switch self {
+            case .fill: return .paint(.fill, thenStroke: false)
+            case .stroke: return .paint(.stroke, thenStroke: false)
+            case .fillStroke: return .paint(.fill, thenStroke: true)
+            }
+        }
+    }
+
     struct Placement {
         let glyph: PDFVectorGlyph
         let offset: Double
     }
+    let renderingMode: RenderingMode
+    private(set) var finalMode: RenderingMode = .fill
     private let matrix: [Double]
     private let scale: Double
     private(set) var placements: [Placement] = []
     private var position = 0.0
 
     /// The resource name has already been resolved by this page. Require
-    /// an explicit Tf and Tm, one optional show, and no implicit text state
-    /// updates that could influence the next object.
-    init(font: PDFVectorPage.Font, input: inout PDFByteReader) throws {
+    /// an explicit Tf and Tm and one optional show. Only the rendering
+    /// mode carries over to the next text object in this subset.
+    init(font: PDFVectorPage.Font, input: inout PDFByteReader, mode: RenderingMode = .fill) throws {
         let size = try input.figureNumber()
         guard size > 0 else { throw BarenError("Invalid PDF figure font size") }
         scale = size / 1000
         try input.expect("Tf")
+        let beforeMatrix = try input.renderingMode() ?? mode
         var m: [Double] = []
         for _ in 0..<6 { m.append(try input.figureNumber()) }
         guard m[0] * m[3] != m[1] * m[2] else { throw BarenError("Singular PDF figure text matrix") }
         matrix = m
         try input.expect("Tm")
+        renderingMode = try input.renderingMode() ?? beforeMatrix
         input.skipSpace()
         switch input.bytes.first {
         case 40:
@@ -47,6 +72,7 @@ struct PDFVectorText {
             try input.expect("TJ")
         default: break
         }
+        finalMode = try input.renderingMode() ?? renderingMode
         try input.expect("ET")
     }
 
@@ -89,6 +115,18 @@ struct PDFVectorText {
 }
 
 private extension PDFByteReader {
+    mutating func renderingMode() throws -> PDFVectorText.RenderingMode? {
+        // Commit only a complete Tr. The first matrix coefficient may
+        // also look like a rendering mode, and strings are not tokens.
+        var probe = self
+        probe.skipSpace()
+        guard let first = probe.bytes.first, (43...57).contains(first),
+              let number = PDFDrawing.decimal(try probe.token()), try probe.consume("Tr") else { return nil }
+        let mode = try PDFVectorText.RenderingMode(number)
+        self = probe
+        return mode
+    }
+
     mutating func figureNumber() throws -> Double {
         guard let value = try PDFDrawing.decimal(token()) else { throw BarenError("Expected PDF figure number") }
         return value

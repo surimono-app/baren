@@ -4,6 +4,13 @@
 
 ## Unreleased features
 
+Imported vector PDF figures can fill, stroke, or fill and stroke
+supported Type 1 glyphs with `Tr` modes 0, 1, and 2. The mode persists
+across text objects and follows graphics state saves and restores.
+An outlined text run uses one stroke to preserve text knockout.
+Invisible text, text clipping, and translucent fill-and-stroke text
+with multiple drawn glyphs produce diagnostics.
+
 The experimental `encodedFigureDVI(images:)` API writes DVI v2 for
 dvipdfmx from a figure-only XDV inspection.
 Native fonts and glyphs require XDV. See [Figure DVI](COMPATIBILITY.md#figure-dvi).
