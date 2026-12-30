@@ -61,7 +61,8 @@ contain `Experimental`. The mark on a type covers its members.
   math lists with Computer Modern metrics.
 - [`BibliographyOrder`](../Examples/bibliography-client/README.md), for
   stable ordering of prepared Unicode bibliography fields.
-- `XDVInspection`, which reads only part of the XeTeX records.
+- `XDVInspection` and its [Figure DVI](#figure-dvi) writer. The reader
+  accepts a subset of the XeTeX records.
 - `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
   and the `Baren.html` functions that take one. Each accepts only the catalog
   formats and contents that this version supports. A new version can require
@@ -165,6 +166,25 @@ The experimental xdvipdfmx writer also accepts these ASCII records.
   range boundaries, each at most 4,096 bytes. Indirect objects and
   extra actions are unsupported. Driver output still requires trusted
   input. The writer does no network or file lookup.
+
+### Figure DVI
+
+The experimental `encodedFigureDVI(images:)` API passes a font-free figure
+document to a dvipdfmx workflow. It writes DVI v2 from the same XDV
+inspection that provides the image matrices, rules and links.
+
+```swift
+let drawing = try XDVInspection.inspect(xdvData)
+let dvi = try drawing.encodedFigureDVI(images: [.init("plot.pdf", pageCount: 2)])
+```
+
+- The resource declarations, driver confinement, limits and link metadata
+  requirements above apply to both outputs. Only dvipdfmx is supported for
+  these DVI specials. A generic viewer may ignore images and links.
+- Even unused native font declarations and empty glyph runs require XDV.
+  The writer rejects the entire document if a page cannot be represented.
+- This leaves `PageDocument.classicDVI()` and the CLI unchanged.
+  `XDVInspection.inspect` continues to read XDV v7 only.
 
 ## Swift clients
 

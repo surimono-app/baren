@@ -6244,8 +6244,8 @@
     },
     {
       "path": "Sources/BarenCore/XDVOutput.swift",
-      "bytes": 12673,
-      "sha256": "1c8b6a63602fdbff5afdeec2cd421ec77b49d04384939c4542788c647dfca944",
+      "bytes": 13894,
+      "sha256": "86c663a2c3dc06f50610be97b44652a9f03555a14b2ecf99b17d85d2a9e0c9f0",
       "mode": "100644"
     },
     {
@@ -9658,8 +9658,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/XDVRangeTests.swift",
-      "bytes": 8908,
-      "sha256": "ecb7eb2f1b55bcf98f5855f69e8eb5a9be5d93bd594550ce47318bd208aead05",
+      "bytes": 12332,
+      "sha256": "eb34848311bd01b79c75a137bef05eb3552cadd3f32589f4bbf8a77450fbd3b5",
       "mode": "100644"
     },
     {
@@ -40468,14 +40468,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 89452,
-      "sha256": "c3fac2d854fa6f2ce9eed91a2ec868842656d6e6f5bcc4b95a6cadc8b7cd525e",
+      "bytes": 89648,
+      "sha256": "374f92c30260160c5b502b12a61c1d1a442d6cb718ab234f59e8b683c3637168",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 26076,
-      "sha256": "eb09b3c030ff1eed7c7e9be895b9cfda58fb55880bf24068b1096c838659cd9c",
+      "bytes": 26979,
+      "sha256": "facb9e11c7fe781656cacc2ab2148194d5b299710269b915535511f15e15ae09",
       "mode": "100644"
     },
     {

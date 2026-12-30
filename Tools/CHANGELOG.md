@@ -4,6 +4,10 @@
 
 ## Unreleased features
 
+The experimental `encodedFigureDVI(images:)` API writes DVI v2 for
+dvipdfmx from a figure-only XDV inspection.
+Native fonts and glyphs require XDV. See [Figure DVI](COMPATIBILITY.md#figure-dvi).
+
 The experimental XDV driver now keeps link boundaries across lines,
 nested boxes and pages. Reinspect older positioned data before writing
 a range link. See [XDV links](COMPATIBILITY.md#positioned-xdv-links).

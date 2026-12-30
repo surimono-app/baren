@@ -125,11 +125,15 @@ final class XDVRangeTests: XCTestCase {
             try inspect([Array(repeating: 141, count: depth) + body + Array(repeating: 142, count: depth)])
         }
         _ = try check(source(256))
+        XCTAssertNoThrow(try source(256).encodedFigureDVI(images: resources))
         for depth in [257, 512] {
             let input = try source(depth)
             XCTAssertEqual(input.pages[0].linkStack?.first?.depth, UInt16(depth))
             XCTAssertThrowsError(try input.encodedXDV(for: .xdvipdfmx, images: resources)) {
                 XCTAssertTrue(String(describing: $0).contains("xdvipdfmx link stack exceeds 256"))
+            }
+            XCTAssertThrowsError(try input.encodedFigureDVI(images: resources)) {
+                XCTAssertTrue(String(describing: $0).contains("Figure DVI output: dvipdfmx link stack exceeds 256"))
             }
         }
         XCTAssertThrowsError(try source(513))
@@ -145,17 +149,20 @@ final class XDVRangeTests: XCTestCase {
         var frames = Array(repeating: ["unwindTo": 0, "depth": 256], count: 3898)
         frames += Array(repeating: ["unwindTo": 0, "depth": 80], count: 2)
         page["linkStack"] = frames
-        func write() throws -> Data {
+        func write(dvi: Bool = false) throws -> Data {
             json["pages"] = [page]
             let value = try JSONDecoder().decode(XDVInspection.self, from: JSONSerialization.data(withJSONObject: json))
+            if dvi { return try value.encodedFigureDVI(images: resources) }
             return try value.encodedXDV(for: .xdvipdfmx, images: resources)
         }
+        XCTAssertNoThrow(try write(dvi: true))
         let inspected = try XDVInspection.inspect(write())
         XCTAssertEqual(inspected.pages[0].linkStack?.count, 3900)
         var specials = try XCTUnwrap(page["specials"] as? [[String: Any]])
         specials[3899]["xSP"] = 1 // one more movement instruction
         page["specials"] = specials
         XCTAssertThrowsError(try write()) { XCTAssertTrue(String(describing: $0).contains("too many XDV instructions")) }
+        XCTAssertThrowsError(try write(dvi: true)) { XCTAssertTrue(String(describing: $0).contains("too many DVI instructions")) }
     }
 
     func testInspectionRespondsToCancellation() async throws {
@@ -169,5 +176,58 @@ final class XDVRangeTests: XCTestCase {
             _ = try await task.value
             XCTFail("Inspected cancelled data")
         } catch is CancellationError {}
+    }
+
+    func testFigureDVIKeepsPositionsPaintOrderAndContinuationPages() throws {
+        let rule: [UInt8] = [132, 0, 1, 0, 0, 0, 2, 0, 0]
+        let first = [141, 143, 251] + special(begin) + special(image) + rule + [142]
+        let last = [141, 157, 40] + special(image) + special(end) + [142]
+        let input = try inspect([first, last])
+        let xdv = try input.encodedXDV(for: .xdvipdfmx, images: resources)
+        var dvi = try input.encodedFigureDVI(images: resources)
+        let trailer = try XCTUnwrap(dvi.lastIndex { $0 != 223 })
+        XCTAssertEqual(dvi.count % 4, 0)
+        XCTAssertEqual(Array(dvi.prefix(2)), [247, 2])
+        XCTAssertEqual(dvi[trailer - 5], 249)
+        XCTAssertEqual(dvi[trailer], 2)
+        XCTAssertThrowsError(try XDVInspection.inspect(dvi))
+        // Every byte other than the two version markers has the same
+        // meaning for this subset of DVI and XDV.
+        dvi[1] = 7
+        dvi[trailer] = 7
+        XCTAssertEqual(dvi, xdv)
+        let pages = try XDVInspection.inspect(dvi).pages
+        XCTAssertEqual(pages[0].rules.first?.xSP, -5)
+        XCTAssertEqual(pages[1].specials.first?.ySP, 40)
+        XCTAssertEqual(pages[1].linkStack?.map(\.depth), [1, 1])
+    }
+
+    func testFigureDVIRejectsUnrepresentableFontsAndRuns() throws {
+        let unused = try inspect([special(image)], native: true)
+        let withRun = try inspect([[172, 253, 0, 1, 0, 0, 0, 0]], native: true)
+        var edited = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(withRun)) as? [String: Any])
+        edited["fonts"] = []
+        let runOnly = try JSONDecoder().decode(XDVInspection.self, from: JSONSerialization.data(withJSONObject: edited))
+        XCTAssertEqual(runOnly.pages.first?.runs.count, 1)
+        for input in [unused, withRun, runOnly] {
+            XCTAssertThrowsError(try input.encodedFigureDVI(images: resources)) { error in
+                XCTAssertTrue(String(describing: error).contains("native fonts or glyph runs"))
+            }
+        }
+    }
+
+    func testFigureDVIValidatesAllResourcesAndRanges() throws {
+        let input = try inspect([special(image)])
+        XCTAssertThrowsError(try input.encodedFigureDVI()) { error in
+            XCTAssertTrue(String(describing: error).contains("invalid dvipdfmx image special:"))
+        }
+        let missingEnd = try inspect([[141] + special(begin) + special(image) + [142]])
+        XCTAssertThrowsError(try missingEnd.encodedFigureDVI(images: resources)) {
+            XCTAssertTrue(String(describing: $0).contains("Unclosed XDV link range"))
+        }
+        let unsupported = try inspect([special(image), special("other:do")])
+        XCTAssertThrowsError(try unsupported.encodedFigureDVI(images: resources)) {
+            XCTAssertTrue(String(describing: $0).contains("unsupported driver special"))
+        }
     }
 }
