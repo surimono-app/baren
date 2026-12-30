@@ -3,7 +3,7 @@ extension EngineJob {
     /// selects the format's active-octet input convention. A caller's explicit
     /// catcodes or UseRawInputEncoding survive this format boundary.
     func installLaTeXUTF8Input() throws {
-        guard !engineProfile.isJapanese,
+        guard !usesXeTokens, !engineProfile.isJapanese,
               !availableForDefinition(.control("inputencodingname")),
               try textValue([controlToken("inputencodingname")]) == "utf8" else { return }
         state.categories.enableLaTeXUTF8Input()

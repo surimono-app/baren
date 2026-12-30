@@ -36,6 +36,7 @@ extension EngineJob {
     func characterCaseCode(_ index: Int, upper: Bool) -> Int {
         if index > 255, let value = state.wideCaseCodes.value(at: index, upper: upper) { return value }
         if let explicit = (upper ? state.uppercaseCodes : state.paragraph.lowercaseCodes)[index] { return explicit }
+        if let format = xeCharacterFormat { return format.caseCode(index, upper: upper) }
         return Self.defaultCaseCode(index, upper: upper)
     }
 
