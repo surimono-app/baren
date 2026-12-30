@@ -47,6 +47,21 @@ final class PDFObjectTableTests: XCTestCase {
         return try input.stream(limit: limit)
     }
 
+    func testStructuralIntegerDiagnosticsAreIndependentOfHostWordSize() throws {
+        var last = PDFByteReader(Array("2147483647".utf8)[...])
+        XCTAssertEqual(try last.unsigned(), Int(Int32.max))
+        for digits in ["2147483648", "4294967295", "9223372036854775807", "9223372036854775808"] {
+            let image = VectorPDFFixture.page(box: "0 0 \(digits) 100")
+            XCTAssertThrowsError(try PDFVectorPage(image)) { error in
+                XCTAssertTrue(String(describing: error).contains("Expected nonnegative PDF integer"))
+            }
+            let stream = Array("<< /Length \(digits) >>\nstream\nA\nendstream".utf8)
+            XCTAssertThrowsError(try decode(stream)) { error in
+                XCTAssertTrue(String(describing: error).contains("Expected nonnegative PDF integer"))
+            }
+        }
+    }
+
     func testReadsExactBinaryLengthAndBoundedFlate() throws {
         let stream = VectorPDFFixture.stream(compressed, filter: "/Filter /FlateDecode")
         let expected = Array("1 2 m 3 4 l S\n".utf8)

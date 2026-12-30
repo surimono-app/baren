@@ -64,11 +64,14 @@ struct PDFByteReader {
     }
 
     mutating func unsigned() throws -> Int {
+        // File offsets, references, lengths and dimensions are all bounded
+        // well below this limit. Reject larger tokens at the same stage
+        // on 32-bit Wasm and 64-bit native hosts.
         let value = try token()
-        guard value.utf8.allSatisfy({ (48...57).contains($0) }), let result = Int(value) else {
+        guard value.utf8.allSatisfy({ (48...57).contains($0) }), let result = Int32(value) else {
             throw BarenError("Expected nonnegative PDF integer")
         }
-        return result
+        return Int(result)
     }
 
     mutating func reference() throws -> Int {
