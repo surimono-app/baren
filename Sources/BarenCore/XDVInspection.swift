@@ -6,7 +6,8 @@ import Foundation
 
 /// XeTeX v7 native-font records. Coordinates are DVI coordinates in sp,
 /// relative to the DVI origin (before a driver's paper offset or transformations).
-/// Specials are retained as data and are never interpreted.
+/// Special payloads stay opaque. Pages touched by a link range also
+/// retain stack depths so a driver can break it at the same boundaries.
 ///
 /// - Experimental: This declaration can change in a minor release.
 public struct XDVInspection: Codable, Sendable {
@@ -33,7 +34,18 @@ public struct XDVInspection: Codable, Sendable {
     }
     public enum Operation: String, Codable, Sendable { case run, rule, special }
 
+    /// The shallowest stack level reached since the preceding paint
+    /// operation, then the stack depth at this operation. Both start at
+    /// zero on a new page. A pop followed by a push can split a link even
+    /// when two consecutive operations are at the same depth.
+    public struct StackStep: Codable, Equatable, Sendable {
+        public let unwindTo: UInt16
+        public let depth: UInt16
+    }
+
     public struct Page: Codable, Sendable {
+        /// Parallel to order on pages containing or continuing range links.
+        public fileprivate(set) var linkStack: [StackStep]?
         public fileprivate(set) var counters: [Int64]?
         public fileprivate(set) var order: [Operation]?
         public fileprivate(set) var runs: [Run] = []
@@ -51,6 +63,7 @@ public struct XDVInspection: Codable, Sendable {
     /// Inspect a native-font XDV. TFM glyph instructions and unsupported XDV
     /// extensions fail with their byte offset instead of producing partial geometry.
     public static func inspect(_ data: Data) throws -> Self {
+        try JobDeadline.check()
         guard data.count <= maximumBytes else { throw BarenError("XDV exceeds 16 MiB") }
         var reader = NativeXDV(bytes: Array(data))
         return try reader.document()
@@ -67,6 +80,16 @@ private struct NativeXDV {
     var fonts: [Int64: XDVInspection.Font] = [:]
     var used: Set<Int64> = [], inPostamble: Set<Int64> = []
     var selected: Int64?
+    var steps: [XDVInspection.StackStep] = []
+    var minimumDepth = 0
+    var rangeOpen = false, recordsRange = false
+
+    mutating func append(_ operation: XDVInspection.Operation) {
+        page.order?.append(operation)
+        steps.append(.init(unwindTo: UInt16(minimumDepth), depth: UInt16(stack.count)))
+        minimumDepth = stack.count
+    }
+
     // Horizontal, vertical, w, x, y, z as stored by DVI's push/pop instructions.
     var regs = [Int64](repeating: 0, count: 6), stack: [[Int64]] = []
 
@@ -130,7 +153,7 @@ private struct NativeXDV {
             positions.append((regs[0] + x, regs[1] + y))
         }
         let glyphs = try positions.map { try XDVInspection.Glyph(id: number(2), xSP: $0.0, ySP: $0.1) }
-        page.order?.append(.run)
+        append(.run)
         page.runs.append(.init(fontID: id, xSP: regs[0], ySP: regs[1], widthSP: width,
                               actualText: text, glyphs: glyphs))
         used.insert(id)
@@ -148,12 +171,16 @@ private struct NativeXDV {
             try addRecords(1)
             let h = try number(4, signed: true), w = try number(4, signed: true)
             if h > 0, w > 0 {
-                page.order?.append(.rule)
+                append(.rule)
                 page.rules.append(.init(xSP: regs[0], baselineSP: regs[1], heightSP: h, widthSP: w))
             }
             if op == 132 { regs[0] += w }
         case 140:
             guard stack.isEmpty else { throw error("nonempty stack at end of page") }
+            if recordsRange { page.linkStack = steps }
+            steps.removeAll(keepingCapacity: !recordsRange)
+            minimumDepth = 0
+            recordsRange = rangeOpen
             pages.append(page)
             page = .init()
             open = false
@@ -163,6 +190,7 @@ private struct NativeXDV {
         case 142:
             guard let saved = stack.popLast() else { throw error("DVI stack underflow") }
             regs = saved
+            minimumDepth = min(minimumDepth, stack.count)
         case 143...146, 157...160:
             let axis = op < 157 ? 0 : 1, first = axis == 0 ? 142 : 156
             let delta = try number(op - first, signed: true)
@@ -179,7 +207,11 @@ private struct NativeXDV {
             let size = try number(op - 238)
             guard size <= Int64(bytes.count - position) else { throw error("truncated special") }
             let payload = try Data(take(Int(size)))
-            page.order?.append(.special)
+            if let opening = XDVDriverLinks.rangeBoundary(payload) {
+                rangeOpen = opening
+                recordsRange = true
+            }
+            append(.special)
             page.specials.append(.init(xSP: regs[0], ySP: regs[1], payload: payload))
         case 253, 254: try nativeRun(hasText: op == 254)
         default: throw error("unsupported page opcode " + String(op))
@@ -193,6 +225,7 @@ private struct NativeXDV {
         _ = try take(comment)
         var instructions = 0
         while position < bytes.count {
+            if instructions.isMultiple(of: 1024) { try JobDeadline.check() }
             instructions += 1
             guard instructions <= 2_000_000 else { throw error("too many XDV instructions") }
             opcodeOffset = position

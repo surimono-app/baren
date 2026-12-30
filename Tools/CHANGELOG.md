@@ -4,6 +4,10 @@
 
 ## Unreleased features
 
+The experimental XDV driver now keeps link boundaries across lines,
+nested boxes and pages. Reinspect older positioned data before writing
+a range link. See [XDV links](COMPATIBILITY.md#positioned-xdv-links).
+
 The experimental xdvipdfmx profile preserves explicit link rectangles,
 URI actions and named destinations, including forward references. It
 diagnoses unresolved targets. See [XDV links](COMPATIBILITY.md#positioned-xdv-links).

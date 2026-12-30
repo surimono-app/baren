@@ -34,7 +34,8 @@ extension XDVInspection {
     /// UTF-8 image names without a leading "./". Supply the actual page count
     /// for a PDF and one for PNG or JPEG. Baren neither opens these files nor
     /// runs the driver. A host must confine the driver to the intended assets.
-    /// The selected driver also permits explicit URI and resolved local links.
+    /// The selected driver permits explicit and range links to URIs and
+    /// resolved local destinations. Range links require the inspected linkStack.
     public func encodedXDV(for driver: Driver, images: [ImageResource] = []) throws -> Data {
         try JobDeadline.check()
         var writer = NativeXDVWriter()
@@ -55,6 +56,32 @@ private struct NativeXDVWriter {
     var x: Int64 = 0, y: Int64 = 0
     var fonts = Set<Int64>()
     var recordCount = 0
+    var stack: [(Int64, Int64)] = []
+    var maximumDepth = 0, instructions = 0
+
+    /// Recreate the nesting needed by the link driver. The positioned
+    /// records still supply absolute coordinates. Pop restores the pen,
+    /// while font selection, as in DVI, remains outside the stack.
+    mutating func step(unwindTo low: Int, depth: Int) throws {
+        // XDV inspection can retain more than xdvipdfmx accepts.
+        // Check DVI_STACK_DEPTH_MAX before emitting the driver's postamble.
+        guard depth <= 256 else { throw failure("xdvipdfmx link stack exceeds 256") }
+        guard low <= stack.count, low <= depth else {
+            throw failure("invalid link stack step")
+        }
+        instructions += stack.count - low + depth - low
+        guard instructions <= 2_000_000 else { throw failure("too many XDV instructions") }
+        while stack.count > low {
+            (x, y) = stack.removeLast()
+            bytes.append(142)
+        }
+        while stack.count < depth {
+            stack.append((x, y))
+            bytes.append(141)
+        }
+        maximumDepth = max(maximumDepth, depth)
+    }
+
     let units = [UInt8](arrayLiteral: 0x01, 0x83, 0x92, 0xc0, 0x1c, 0x3b, 0x00, 0x00, 0, 0, 3, 0xe8)
 
     func failure(_ text: String) -> BarenError { BarenError("XDV output: " + text) }
@@ -90,8 +117,8 @@ private struct NativeXDVWriter {
     }
 
     mutating func move(toX newX: Int64, y newY: Int64) throws {
-        if x != newX { bytes.append(146); try number(difference(newX, x), 4, signed: true) }
-        if y != newY { bytes.append(160); try number(difference(newY, y), 4, signed: true) }
+        if x != newX { instructions += 1; bytes.append(146); try number(difference(newX, x), 4, signed: true) }
+        if y != newY { instructions += 1; bytes.append(160); try number(difference(newY, y), 4, signed: true) }
         x = newX
         y = newY
     }
@@ -129,10 +156,14 @@ private struct NativeXDVWriter {
 
     mutating func special(_ s: XDVInspection.Special) throws {
         if let driver, s.payload.starts(with: "pdf:image ".utf8) {
-            do { try driver.checkImage(s.payload) }
+            do {
+                try driver.checkImage(s.payload)
+                links.drawable(depth: stack.count)
+            }
             catch { throw failure("invalid xdvipdfmx image special: \(error)") }
-        } else if driver != nil, s.payload.starts(with: "pdf:ann ".utf8) || s.payload.starts(with: "pdf:dest ".utf8) {
-            do { try links.record(s.payload) }
+        } else if driver != nil, s.payload.starts(with: "pdf:ann ".utf8) || s.payload.starts(with: "pdf:dest ".utf8)
+                    || XDVDriverLinks.rangeBoundary(s.payload) != nil {
+            do { try links.record(s.payload, depth: stack.count) }
             catch { throw failure("invalid xdvipdfmx link special: \(error)") }
         } else {
             let value = String(decoding: s.payload, as: UTF8.self)
@@ -149,6 +180,7 @@ private struct NativeXDVWriter {
     mutating func contents(_ page: XDVInspection.Page) throws {
         typealias Op = XDVInspection.Operation
         let counts: [(Op, Int)] = [(.run, page.runs.count), (.rule, page.rules.count), (.special, page.specials.count)]
+        guard counts.allSatisfy({ $0.1 <= 150_000 }) else { throw failure("too many page records") }
         let order: [Op]
         if let specified = page.order { order = specified }
         else {
@@ -156,12 +188,25 @@ private struct NativeXDVWriter {
             guard present.count <= 1 else { throw failure("mixed records require paint order") }
             order = present.first.map { Array(repeating: $0.0, count: $0.1) } ?? []
         }
+        let steps = driver == nil ? nil : page.linkStack
+        if driver != nil {
+            let required = links.inRange || page.specials.contains { XDVDriverLinks.rangeBoundary($0.payload) != nil }
+            guard !required || (page.order != nil && steps?.count == order.count),
+                  steps == nil || required else { throw failure("missing or inconsistent link stack") }
+        }
         var i = 0, j = 0, k = 0
-        for operation in order {
+        for (index, operation) in order.enumerated() {
             if driver != nil { try JobDeadline.check() }
+            if let steps {
+                let frame = steps[index]
+                try step(unwindTo: Int(frame.unwindTo), depth: Int(frame.depth))
+            }
+            instructions += 1
             switch operation {
             case .run:
                 guard i < page.runs.count else { throw failure("invalid run order") }
+                instructions += 1 // native font selection
+                if !page.runs[i].glyphs.isEmpty { links.drawable(depth: stack.count) }
                 try run(page.runs[i]); i += 1
             case .rule:
                 guard j < page.rules.count else { throw failure("invalid rule order") }
@@ -171,13 +216,21 @@ private struct NativeXDVWriter {
                 try special(page.specials[k]); k += 1
             }
             recordCount += 1
+            guard instructions <= 2_000_000 else { throw failure("too many XDV instructions") }
             guard recordCount <= 150_000, bytes.count <= XDVInspection.maximumBytes else { throw failure("too many page records or bytes") }
+        }
+        if steps != nil {
+            try step(unwindTo: 0, depth: 0)
+            do { try links.endPage() }
+            catch { throw failure("invalid xdvipdfmx link: \(error)") }
         }
         guard i == page.runs.count, j == page.rules.count, k == page.specials.count else { throw failure("paint order omits page records") }
     }
 
     mutating func write(_ doc: XDVInspection) throws {
         guard doc.version == 7, doc.pages.count <= 2048, doc.fonts.count <= 4096 else { throw failure("unsupported document") }
+        // Postamble and trailer, font definitions twice, and page boundaries.
+        instructions = 2 + doc.fonts.count * 2 + doc.pages.count * 2
         bytes.append(contentsOf: [247, 7])
         bytes.append(contentsOf: units)
         bytes.append(0)
@@ -210,7 +263,7 @@ private struct NativeXDVWriter {
         guard let height = doc.maximumHeightSP, let width = doc.maximumWidthSP else { throw failure("document requires postamble dimensions") }
         try number(height, 4)
         try number(width, 4)
-        try number(0, 2) // The positioned stream never pushes the DVI register stack.
+        try number(Int64(maximumDepth), 2)
         try number(Int64(doc.pages.count), 2)
         for f in doc.fonts { try font(f) }
         bytes.append(249)
