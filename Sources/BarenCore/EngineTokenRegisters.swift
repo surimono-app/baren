@@ -64,10 +64,17 @@ extension EngineJob {
     func scanPseudoInput(deferBranchAt depth: Int?) throws {
         let separator = state.newLineCharacter
         let byteSeparator = (0...255).contains(separator) ? separator : -1
+        // XeTeX scans the UTF-16 string pool for a single newlinechar.
+        // A supplementary scalar cannot match a single code unit.
+        let xeSeparator = (0...0xFFFF).contains(separator) ? separator : -1
         var text = ""
         var octets = Set<Int>()
         var offset = 0
         try spellTokens(generalText(deferBranchAt: depth)) { part, spelling in
+            if xeInput != nil {
+                text += part
+                return
+            }
             for c in part.unicodeScalars {
                 // pdfTeX compares newlinechar with each byte, even inside
                 // UTF-8 input. Keep unsplit Unicode text intact for rendering.
@@ -88,7 +95,9 @@ extension EngineJob {
         }
         guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
         try chargeInput(text.utf8.count, for: .data)
-        let reader = TeXReader(file: "<scantokens>", text: text, pseudoSeparator: byteSeparator, octets: octets)
+        let reader = TeXReader(file: "<scantokens>", text: text,
+                               pseudoSeparator: xeInput == nil ? byteSeparator : xeSeparator,
+                               octets: octets, xeTokens: xeInput != nil)
         reader.inheritEndInput(from: inputContext.currentFile(in: frames)?.reader)
         frames.append(TeXFrame(reader, restoreAt: nil))
     }

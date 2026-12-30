@@ -24,6 +24,7 @@ package struct PagePenalties: Equatable, Sendable {
 
 extension EngineJob {
     func isIntegerParameter(_ name: String) -> Bool {
+        if xeInput != nil, name == "XeTeXinputnormalization" { return true }
         if name == "pdfprotrudechars" || name == "pdfadjustspacing" { return supportsFontCharacterWidth }
         return Self.commonIntegerParameters.contains(name)
             || (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil))
@@ -38,6 +39,11 @@ extension EngineJob {
 
     func writeIntegerParameter(_ name: String, _ value: Int64, global: Bool) throws {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
+        if xeInput != nil, name == "XeTeXinputnormalization" {
+            state.xeInputNormalization = value
+            if global { for i in saved.indices { saved[i].xeInputNormalization = value } }
+            return
+        }
         runningPagePacking?.recordValue(name, global: global)
         if name == "pdfadjustspacing" {
             if value > 0, !expansionFonts.isEmpty { try checkExpansionContext() }

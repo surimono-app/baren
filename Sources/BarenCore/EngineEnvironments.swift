@@ -5,7 +5,7 @@ extension EngineJob {
     func defineEnvironment(renew: Bool) throws {
         let short = try takeStar()
         let name = try textArg()
-        let target = TeXSymbol.control(name)
+        let target = generatedControl(name)
         try checkDefinableName(target)
         let exists = !availableForDefinition(target)
         guard renew == exists else {
@@ -15,7 +15,7 @@ extension EngineJob {
         let closing = try argument()
         try validateBody(closing, parameters: 0)
         assign(target, .macro(opening), global: false)
-        assign(.control("end" + name), .macro(TeXMacro(prefix: [], delimiters: [], body: closing,
+        assign(generatedControl("end" + name), .macro(TeXMacro(prefix: [], delimiters: [], body: closing,
                                                       optionalFirst: nil, isLong: !short)), global: false)
     }
 

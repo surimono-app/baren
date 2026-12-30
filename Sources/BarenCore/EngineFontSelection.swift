@@ -381,7 +381,7 @@ extension EngineJob {
     }
 
     func controlToken(_ name: String) -> TeXToken {
-        TeXToken(symbol: .control(name), point: point)
+        TeXToken(symbol: generatedControl(name), point: point)
     }
 
     func sizeDimension(_ tokens: [TeXToken]) throws -> Int64 {

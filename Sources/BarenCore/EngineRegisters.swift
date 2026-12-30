@@ -87,6 +87,7 @@ extension EngineJob {
         switch register {
         case .magnification: return state.magnification
         case .parameter(let name):
+            if xeInput != nil, name == "XeTeXinputnormalization" { return state.xeInputNormalization }
             if name == "pdfprotrudechars" { return state.paragraph.protrusionLevel }
             if name == "pdfadjustspacing" { return state.paragraph.expansionLevel }
             if name == "pdfoutput" { return engineProfile == .pdfTeX ? 1 : 0 }

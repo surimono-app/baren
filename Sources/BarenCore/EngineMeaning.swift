@@ -28,7 +28,7 @@ extension EngineJob {
     }
 
     private var meaningEscape: String {
-        (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
+        controlEscape
     }
 
     private func printedToken(_ symbol: TeXSymbol) -> String {

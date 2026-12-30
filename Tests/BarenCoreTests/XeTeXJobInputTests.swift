@@ -1,0 +1,251 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class XeTeXJobInputTests: XCTestCase {
+    private let header = #"\documentclass{baren}\endlinechar=-1\relax\newlinechar=-1\relax"#
+    private let trailer = #"\begin{document}X\end{document}"#
+    private let letters = #"\catcode"0301=11\relax\catcode"E9=11\relax"#
+
+    private func source(_ lines: [String]) -> Data {
+        Data((([header] + lines + [trailer]).joined(separator: "\n") + "\n").utf8)
+    }
+
+    private func compile(_ data: Data, input: XeTeXInputSession? = XeTeXInputSession(),
+                         files: [String: Data] = [:]) throws -> EngineResult {
+        var bytes = files
+        bytes["main.tex"] = data
+        let project = try ProjectInputs(files: [:], byteFiles: bytes)
+        let job = EngineJob(project: project, fontProfile: .computerModern, outputProduct: .events, xeInput: input)
+        return try job.run("main.tex")
+    }
+
+    func testOrdinaryJobKeepsItsPrimitivesAndDiagnostics() throws {
+        let query = source([#"\ifdefined\XeTeXinputencoding\message{open}\else\message{closed}\fi"#,
+                            #"\ifdefined\XeTeXinputnormalization\message{levels}\else\message{none}\fi"#])
+        XCTAssertEqual(try compile(query, input: nil).messages, ["closed", "none"])
+        XCTAssertEqual(try compile(query).messages, ["open", "levels"])
+        for name in ["XeTeXinputencoding", "XeTeXdefaultencoding"] {
+            let text = source([#"\\#(name) "bytes"\relax"#])
+            XCTAssertThrowsError(try compile(text, input: nil)) { error in
+                XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Unsupported control sequence \\" + name)
+            }
+        }
+    }
+
+    func testNextPhysicalLineChangesEncodingOnlyInTheCurrentFile() throws {
+        let session = XeTeXInputSession()
+        let parent = source([
+            #"\XeTeXdefaultencoding "bytes"\relax\input child.tex\relax\message{parent:\the\inputlineno:é}"#,
+            #"\message{after:\the\inputlineno:é}"#
+        ])
+        let child = #"\message{child:\the\inputlineno:é}\XeTeXinputencoding "utf8"\relax\message{same:é}"#
+            + "\r\n" + #"\message{new:\the\inputlineno:é}"# + "\r\n"
+        let result = try compile(parent, input: session, files: ["child.tex": Data(child.utf8)])
+        XCTAssertEqual(result.inputs, ["main.tex", "child.tex"])
+        XCTAssertEqual(result.messages, ["child:1:Ã©", "same:Ã©", "new:2:é", "parent:2:é", "after:3:é"])
+        XCTAssertEqual(session.lines, 6)
+        XCTAssertEqual(session.defaultEncoding, .bytes)
+    }
+
+    func testEndInputFinishesTheLineWithoutDecodingTheNextOne() throws {
+        let session = XeTeXInputSession()
+        var child = Data(#"\message{child}\endinput\message{finish}"#.utf8)
+        child.append(contentsOf: [10, 0xff, 10])
+        let result = try compile(source([#"\input child.tex\relax\message{back:\the\inputlineno}"#]),
+                                 input: session, files: ["child.tex": child])
+        XCTAssertEqual(result.messages, ["child", "finish", "back:2"])
+        XCTAssertEqual(session.lines, 4)
+        XCTAssertTrue(session.warnings.isEmpty)
+        XCTAssertEqual(session.replacements, 0)
+    }
+
+    func testWarningsUseByteOffsetsInTheFileThatWasRead() throws {
+        let session = XeTeXInputSession()
+        var child = Data(#"\message{"#.utf8)
+        child.append(contentsOf: [0xff, 0xfe, 125, 10])
+        let result = try compile(source([#"\input child.tex\relax"#]), input: session, files: ["child.tex": child])
+        XCTAssertEqual(result.messages, ["\u{FFFD}\u{FFFD}"])
+        XCTAssertEqual(session.replacements, 2)
+        XCTAssertEqual(session.warnings, [.init(file: "child.tex", line: 1, firstByte: 9, count: 2)])
+    }
+
+    func testFileSignatureSetsByteOrderBeforeReadingTheFirstLine() throws {
+        let text = [header, #"\message{L\the\inputlineno:漢😀}"#, trailer].joined(separator: "\n") + "\n"
+        for encoding in [String.Encoding.utf16LittleEndian, .utf16BigEndian] {
+            var bytes = Data(encoding == .utf16LittleEndian ? [0xFF, 0xFE] : [0xFE, 0xFF])
+            bytes.append(try XCTUnwrap(text.data(using: encoding)))
+            XCTAssertEqual(try compile(bytes).messages, ["L2:漢😀"])
+        }
+    }
+
+    func testGroupedNormalizationActsAtLineBoundaries() throws {
+        let mark = "\u{301}"
+        let result = try compile(source([
+            #"\begingroup\XeTeXinputnormalization=1\relax\message{a:e\#(mark)}"#,
+            #"\message{b:e\#(mark)}\XeTeXinputnormalization=2\relax"#,
+            #"\message{c:é}\endgroup"#,
+            #"\message{d:é:e\#(mark)}"#
+        ]))
+        let expected = ["a:e" + mark, "b:é", "c:e" + mark, "d:é:e" + mark]
+        XCTAssertEqual(result.messages.map { Array($0.utf8) }, expected.map { Array($0.utf8) })
+    }
+
+    func testDistinctUnicodeNamesSurviveCommandAndFontCreation() throws {
+        let split = "e\u{301}"
+        let result = try compile(source([letters,
+            #"\newcommand{\é}[1][1]{\message{a#1}}\newcommand{\\#(split)}[1][2]{\message{b#1}}"#,
+            #"\é\\#(split)"#,
+            #"\font\é=cmr10\relax\font\\#(split)=cmr7\relax"#,
+            #"\message{\fontname\é|\fontname\\#(split)}"#
+        ]))
+        XCTAssertEqual(result.messages, ["a1", "b2", "cmr10|cmr7"])
+    }
+
+    func testAResetChainCanContainBothUnicodeSpellings() throws {
+        let split = "e\u{301}"
+        let show = #"\message{\arabic{é}|\arabic{\#(split)}}"#
+        let result = try compile(source([letters,
+            #"\newcounter{Top}\newcounter{é}[Top]\newcounter{\#(split)}[é]"#,
+            #"\setcounter{é}{11}\setcounter{\#(split)}{27}"#,
+            show, #"\stepcounter{Top}"#, show
+        ]))
+        XCTAssertEqual(result.messages, ["11|27", "0|0"])
+        XCTAssertThrowsError(try compile(source([#"\makeatletter\newcounter{A}\newcounter{B}[A]\@addtoreset{A}{B}"#]))) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Cycle in counter reset lists")
+        }
+    }
+
+    func testLimitFailureDoesNotCommitTheRejectedLine() throws {
+        let text = source([#"\message{first}"#, #"\message{later}"#])
+        let budget = header.utf8.count + 1
+        let session = XeTeXInputSession(decodedLimit: budget)
+        XCTAssertThrowsError(try compile(text, input: session)) { error in
+            let diagnostic = error as? EngineDiagnostic
+            XCTAssertEqual(diagnostic?.point.line, 2)
+            XCTAssertEqual(diagnostic?.reason, "XeTeX decoded input exceeds job budget")
+        }
+        XCTAssertEqual(session.lines, 1)
+        XCTAssertEqual(session.decodedBytes, budget)
+    }
+
+    func testEmptyFileUsesOneSyntheticLineWithoutChargingForIt() throws {
+        for empty in [Data(), Data([0xef, 0xbb, 0xbf]), Data([0xfe, 0xff])] {
+            let session = XeTeXInputSession()
+            let body = source([
+                #"\begingroup\def\par{\message{par:\the\inputlineno}}\endlinechar=13\relax"# +
+                #"\everyeof{\message{eof:\the\inputlineno}}\input child.tex\relax\endgroup"#
+            ])
+            let result = try compile(body, input: session, files: ["child.tex": empty])
+            XCTAssertEqual(result.messages, ["par:1", "eof:2"])
+            XCTAssertEqual(session.lines, 3)
+            XCTAssertEqual(session.decodedBytes, body.count)
+        }
+    }
+
+    func testFirstRefillMayBelongToTheFileOpenedOnTheSameLine() throws {
+        let session = XeTeXInputSession()
+        let main = source([#"\everyeof{\message{eof:\the\inputlineno}}\input child.tex\relax\everyeof{}"#])
+        let child = [#"\message{head}"#, #"\endinput\input grand.tex\relax\message{tail}"#,
+                     #"\message{last:\the\inputlineno}"#].joined(separator: "\n")
+        var grand = Data(#"\message{first:\the\inputlineno}"#.utf8)
+        grand.append(contentsOf: [10, 0xff, 10])
+        let result = try compile(main, input: session, files: [
+            "child.tex": Data(child.utf8), "grand.tex": grand
+        ])
+        XCTAssertEqual(result.messages, ["head", "first:1", "tail", "last:3", "eof:4"])
+        XCTAssertEqual(session.lines, 7)
+        XCTAssertTrue(session.warnings.isEmpty)
+    }
+
+    func testGlobalNormalizationSurvivesBothGroups() throws {
+        let show = #"\message{\the\XeTeXinputnormalization:é}"#
+        let result = try compile(source([
+            #"\begingroup\XeTeXinputnormalization=1\relax\begingroup"#,
+            #"\global\XeTeXinputnormalization=2\relax\endgroup"#,
+            show + #"\endgroup"#, show
+        ]))
+        XCTAssertEqual(result.messages.map { Array($0.utf8) }, Array(repeating: Array("2:e\u{301}".utf8), count: 2))
+    }
+
+    func testInvalidEncodingDoesNotConsumeAnotherLine() throws {
+        for encoding in ["auto", "invalid-encoding"] {
+            let session = XeTeXInputSession()
+            let data = source([#"\XeTeXinputencoding "\#(encoding)"\relax"#, #"\message{later}"#])
+            XCTAssertThrowsError(try compile(data, input: session)) { error in
+                let diagnostic = error as? EngineDiagnostic
+                XCTAssertEqual(diagnostic?.point.line, 2)
+                XCTAssertTrue(diagnostic?.reason.hasPrefix("Invalid XeTeX input encoding: " + encoding) == true)
+            }
+            XCTAssertEqual(session.lines, 2)
+            XCTAssertNil(session.defaultEncoding)
+        }
+    }
+
+    func testEscapeCharacterAboveTheByteRange() throws {
+        let result = try compile(source([
+            letters,
+            #"\escapechar=945\relax\message{\string\é|\string\alpha}"#,
+            #"\escapechar=-1\relax\message{\string\é|\string\alpha}"#
+        ]))
+        XCTAssertEqual(result.messages, ["αé|αalpha", "é|alpha"])
+    }
+
+    func testEncodingAtEOFStillRefersToTheChildFile() throws {
+        let session = XeTeXInputSession()
+        let main = source([
+            #"\everyeof{\XeTeXinputencoding "bytes"\relax\message{at eof}}\input child.tex\relax\everyeof{}"#,
+            #"\message{back:é}"#
+        ])
+        let child = Data("\\message{child}\n".utf8)
+        let result = try compile(main, input: session, files: ["child.tex": child])
+        XCTAssertEqual(result.messages, ["child", "at eof", "back:é"])
+        XCTAssertEqual(session.lines, 5)
+    }
+
+    func testTranscriptNewlinesAndInputEndlinesHaveDifferentRanges() throws {
+        let result = try compile(source([
+            #"\newlinechar="3B1\relax\message{aαb}"#,
+            #"\newlinechar="1F600\relax\message{c😀d}"#,
+            #"\newlinechar=-1\relax\endlinechar="3B1\relax"#,
+            #"\message{e"#, #"f}\endlinechar=-1\relax"#
+        ]))
+        XCTAssertEqual(result.messages, ["a\nb", "c\nd", "ef"])
+    }
+
+    func testPseudoFilePreservesDistinctNamesAndReadsSuperscriptsByLine() throws {
+        let split = "e\u{301}"
+        let session = XeTeXInputSession()
+        let result = try compile(source([
+            letters + "\\def\\é{one}\\def\\\(split){two}",
+            #"\newlinechar=33\relax\catcode94=12\relax"#,
+            #"\scantokens{\catcode94=7\relax!\message{\é:\\#(split):^^^^03b1:\the\inputlineno}}"#
+        ]), input: session)
+        XCTAssertEqual(result.messages, ["one:two:α:2"])
+        // Pseudo-files consume the ordinary job budget, not another physical decoding pass.
+        XCTAssertEqual(session.lines, 5)
+    }
+
+    func testPseudoFileSplitsOnOneUTF16UnitAndDoesNotNormalizeAgain() throws {
+        let result = try compile(source([
+            #"\newlinechar="3B1\relax\scantokens{\def\a{AαB}}"#,
+            #"\newlinechar="E9\relax\scantokens{\def\b{AéB}}"#,
+            #"\newlinechar="1F600\relax\scantokens{\def\c{A😀B}}"#,
+            #"\newlinechar=-1\relax\XeTeXinputnormalization=1\relax\scantokens{\message{\a|\b|\c|e\#("\u{301}")}}"#
+        ]))
+        XCTAssertEqual(result.messages.map { Array($0.utf8) }, [Array("AB|AB|A😀B|e\u{301}".utf8)])
+    }
+
+    func testInputRecursionStopsAtTheSecondFile() throws {
+        let session = XeTeXInputSession()
+        let main = source([#"\input child.tex\relax"#])
+        let child = Data(#"\input main.tex\relax"#.utf8)
+        XCTAssertThrowsError(try compile(main, input: session, files: ["child.tex": child])) { error in
+            let diagnostic = error as? EngineDiagnostic
+            XCTAssertEqual(diagnostic?.point.file, "child.tex")
+            XCTAssertEqual(diagnostic?.point.line, 1)
+            XCTAssertEqual(diagnostic?.reason, "Recursive input: main.tex")
+        }
+        XCTAssertEqual(session.lines, 3)
+    }
+}

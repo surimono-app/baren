@@ -1,7 +1,7 @@
 extension EngineJob {
     func installRobust(_ target: TeXSymbol, meaning: TeXMeaning, global: Bool) {
         guard let name = target.name else { return }
-        let hidden = TeXSymbol.control(name + " ")
+        let hidden = generatedControl(name + " ")
         var wrapper: [TeXSymbol] = []
         if name.unicodeScalars.count == 1, let scalar = name.unicodeScalars.first,
            (state.categories[scalar]) != 11 {
@@ -15,9 +15,10 @@ extension EngineJob {
 
     func makeRobust() throws {
         let name = try register(argument())
-        let target = TeXSymbol.control(name)
+        let target = generatedControl(name)
         guard isDefined(target), !availableForDefinition(target) else { throw fail("Cannot make undefined command robust: " + target.notation) }
-        if isDefined(.control(name + " ")), !availableForDefinition(.control(name + " ")) { return }
+        let hidden = generatedControl(name + " ")
+        if isDefined(hidden), !availableForDefinition(hidden) { return }
         var meaning = state.definitions[target] ?? .alias(target)
         // An optional command owns a second macro named by \string.
         // Move it to the hidden robust command as in the kernel's
@@ -25,7 +26,7 @@ extension EngineJob {
         if case .macro(let macro) = meaning, macro.prefix.isEmpty, macro.delimiters.isEmpty,
            !macro.isLong, !macro.isOuter, macro.body.count >= 3,
            macro.body[0].symbol == .control("@protected@testopt"),
-           macro.body[1].symbol == target, macro.body[2].symbol == .control("\\" + name) {
+           macro.body[1].symbol == target, macro.body[2].symbol == generatedControl("\\" + name) {
             let original = macro.body[2]
             let inner = controlToken("\\" + name + " ")
             var tokens = try macro.body.tokens(in: self)
@@ -102,7 +103,7 @@ extension EngineJob {
     // UTF-8 source characters. Keep those origins when serializing a list
     // that will be read again (detokenize or the scantokens pseudo-file).
     func spellTokens(_ tokens: [TeXToken], emit: (String, TeXToken.Spelling) -> Void) throws {
-        let escape = (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
+        let escape = controlEscape
         for token in tokens {
             switch fontIdentifiers.printed(token.symbol) {
             case .xeControl(let key):

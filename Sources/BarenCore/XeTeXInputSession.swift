@@ -31,12 +31,12 @@ final class XeTeXInputSession {
         self.decodedLimit = min(ProjectInputs.jobLimit, max(0, decodedLimit))
     }
 
-    // TeX sources only. Data streams such as \openin must not earn steps
-    // or register a source path when opened.
-    func open(_ source: ResolvedInput, budget: inout TeXInputBudget) throws -> File {
+    // Data streams must not earn steps or register a TeX source path.
+    func open(_ source: ResolvedInput, budget: inout TeXInputBudget, asStream: Bool = false) throws -> File {
         let size = source.file.byteCount
         guard size <= ProjectInputs.fileLimit else { throw XeTeXInput.Failure.fileLimit }
-        guard budget.charge(size, for: .source(source.path)) else { throw Failure.jobLimit }
+        let use: TeXInputBudget.Use = asStream ? .data : .source(source.path)
+        guard budget.charge(size, for: use) else { throw Failure.jobLimit }
         let input = try XeTeXInput(bytes: Array(source.file.originalBytes), encoding: defaultEncoding,
                                    fileLimit: ProjectInputs.fileLimit)
         return File(path: source.path, input: input, reservation: size, session: self)

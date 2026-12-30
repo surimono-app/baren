@@ -134,6 +134,7 @@ enum TeXMeaning {
 }
 
 struct TeXState {
+    var xeInputNormalization: Int64 = 0
     var boxes: [Int: StoredHorizontalBox] = [:]
     var counts: [Int: Int64] = [:]
     // Any direct edit invalidates learned boundaries. Only defineSymbol
@@ -211,6 +212,8 @@ struct TeXState {
 final class EngineJob {
     var interaction: ExpansionInteraction?
     let project: ProjectInputs
+    // Internal reader opt-in. No public profile enables this route.
+    let xeInput: XeTeXInputSession?
     let io = TeXFileState()
     var refs = ReferenceState()
     var fontDeclarations = NFSSFontDeclarations()
@@ -539,7 +542,9 @@ final class EngineJob {
     var localFloatQuotaWrites: [Int: Set<FloatQuota>] = [:]
     var localFloatDefaults: Set<Int> = []
     var localShipoutPageDepth: Int?
-    var counterChildren: [String: Set<String>] = [:]
+    // Keys are the actual c@ control symbols. XeTeX can distinguish
+    // parent and child names with canonically equivalent spellings.
+    var counterChildren: [TeXSymbol: Set<TeXSymbol>] = [:]
     var pageChildRegisters: Set<Int> = []
     var isApplyingPageCounterActions = false
     var standardOutputPageContext: StandardOutputPageContext?
@@ -586,7 +591,9 @@ final class EngineJob {
     let fontProfile: BarenFontProfile
 
     init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled,
-         engineProfile: BarenEngineProfile = .standard, outputProduct: OutputProduct = .document) {
+         engineProfile: BarenEngineProfile = .standard, outputProduct: OutputProduct = .document,
+         xeInput: XeTeXInputSession? = nil) {
+        self.xeInput = xeInput
         self.outputProduct = outputProduct
         self.engineProfile = engineProfile
         self.fontProfile = fontProfile
@@ -1190,6 +1197,11 @@ final class EngineJob {
 
     private func runDocument(_ entry: String, resumingPreamble: Bool) throws -> EngineResult {
         try JobDeadline.check()
+        if xeInput != nil {
+            // A normal preamble has no snapshot of the physical input decoder.
+            guard !resumingPreamble else { throw fail("Cannot resume a preamble with XeTeX input") }
+            passCheckpoint = nil
+        }
         if !resumingPreamble {
             io.entry = try ProjectInputs.relativePath(entry)
             try installKernelConditionals()
@@ -2552,8 +2564,7 @@ final class EngineJob {
         case "string":
             let token = try take("string operand")
             let spelling: String
-            let prefix = (0...255).contains(state.escapeCharacter)
-                ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
+            let prefix = controlEscape
             switch fontIdentifiers.printed(token.symbol) {
             case .loaderBoundary: throw fail("Incomplete string operand at loader boundary")
             case .active(let c), .character(let c, _): spelling = String(c)
@@ -2589,7 +2600,7 @@ final class EngineJob {
         case "arabic", "roman", "Roman", "@arabic", "@roman", "@Roman":
             try expandCounterRepresentation(name,at:p,depth:depth); return true
         case "value":
-            let target = TeXSymbol.control("c@" + (try textArg()))
+            let target = generatedControl("c@" + (try textArg()))
             if !isDefined(target) { assign(target,.alias(.control("relax")),global:false, applyingGlobalDefinitions: false) }
             try push([TeXToken(symbol:target,point:p)]); return true
         case "baren@unexposedfloatlist":
@@ -2605,6 +2616,19 @@ final class EngineJob {
             return true
         }
     }
+    // Names synthesized by \csname and LaTeX helper macros must agree
+    // with the tokens read from this job's physical input.
+    func generatedControl(_ spelling: String) -> TeXSymbol {
+        xeInput == nil ? .control(spelling) : .xeControlSequence(spelling)
+    }
+
+    var controlEscape: String {
+        let code = state.escapeCharacter
+        guard xeInput != nil || (0...255).contains(code),
+              let value = Unicode.Scalar(code) else { return "" }
+        return String(value)
+    }
+
     func scanControlName(deferBranchAt depth: Int?) throws -> TeXToken {
         csNameDepth += 1
         defer { csNameDepth -= 1 }
@@ -2654,7 +2678,8 @@ final class EngineJob {
             if token.spelling == .utf8Scalar { multibyte = true }
             name += character
         }
-        return TeXToken(symbol: .control(name), point: origin, spelling: multibyte ? .utf8ControlName : .single)
+        let symbol = generatedControl(name)
+        return TeXToken(symbol: symbol, point: origin, spelling: multibyte ? .utf8ControlName : .single)
     }
     // Scanning a number, a dimension or a character may open another
     // conditional before this one has chosen a branch (TeX's save_cond_ptr).
@@ -2864,5 +2889,39 @@ extension EngineJob {
         lastBoxPacking = source.lastBoxPacking
         boxPackingRevision = source.boxPackingRevision
         mathPackingRevision = source.mathPackingRevision
+    }
+}
+
+// Charge each file when opened, then only for decoded growth beyond its reservation.
+extension EngineJob {
+    func openXeSource(_ input: ResolvedInput, in session: XeTeXInputSession,
+                      asStream: Bool = false) throws -> XeTeXInputSession.File {
+        do {
+            return try session.open(input, budget: &inputBudget, asStream: asStream)
+        } catch XeTeXInputSession.Failure.jobLimit {
+            let use: TeXInputBudget.Use = asStream ? .data : .source(input.path)
+            throw fail(use.failure)
+        } catch let problem as XeTeXInput.Failure {
+            throw EngineDiagnostic(point: SourcePoint(file: input.path, line: 1, column: 1),
+                                   reason: "XeTeX input decoding failed: \(problem)")
+        }
+    }
+
+    func nextXeLine(_ cursor: XeTeXInputSession.File) throws -> TeXReader? {
+        try readXeLine(cursor).map { TeXReader(file: cursor.path, xeLine: $0) }
+    }
+
+    func readXeLine(_ cursor: XeTeXInputSession.File) throws -> XeTeXInput.Line? {
+        let point = SourcePoint(file: cursor.path, line: cursor.input.nextLineNumber, column: 1)
+        do {
+            return try cursor.nextLine(budget: &inputBudget, normalization: state.xeInputNormalization,
+                                         checkpoint: { try JobDeadline.check() })
+        } catch XeTeXInputSession.Failure.jobLimit {
+            throw fail(TeXInputBudget.Use.data.failure, at: point)
+        } catch XeTeXInputSession.Failure.decodedLimit {
+            throw EngineDiagnostic(point: point, reason: "XeTeX decoded input exceeds job budget")
+        } catch let problem as XeTeXInput.Failure {
+            throw EngineDiagnostic(point: point, reason: "XeTeX input decoding failed: \(problem)")
+        }
     }
 }

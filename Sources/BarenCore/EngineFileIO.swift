@@ -13,6 +13,7 @@ final class TeXFileState {
         let lineOctets: [Int: Set<Int>]
         let pngEnvelope: Bool
         var index = 0
+        var xeFile: XeTeXInputSession.File?
     }
     enum Operation {
         case open(Int, String)
@@ -259,13 +260,18 @@ extension EngineJob {
     func transcriptLine(_ text: String) -> String {
         var lines = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
-            if Int(scalar.value) == state.newLineCharacter && scalar.value < 256 {
+            if Int(scalar.value) == state.newLineCharacter && (xeInput != nil || scalar.value < 256) {
                 lines.append("\n")
             } else if scalar.value < 32 || scalar.value == 127 {
                 // TeX prints nonprinting ASCII using its double-caret spelling.
                 lines.append("^")
                 lines.append("^")
                 lines.append(Unicode.Scalar(scalar.value ^ 64)!)
+            } else if xeInput != nil, (128..<160).contains(scalar.value) {
+                // XeTeX prints C1 controls with two lower-case hex digits.
+                lines.append("^")
+                lines.append("^")
+                lines.append(contentsOf: String(scalar.value, radix: 16).unicodeScalars)
             } else {
                 lines.append(scalar)
             }
@@ -411,6 +417,15 @@ extension EngineJob {
             }
             return
         }
+        if let xeInput {
+            // Capture the default encoding when the stream is opened.
+            // Read and normalize each line only when TeX requests it.
+            let cursor = try openXeSource(input, in: xeInput, asStream: true)
+            io.recordInput(input.path)
+            io.readers[number] = .init(path: input.path, lines: [], lineOctets: [:],
+                                       pngEnvelope: input.file.hasPNGHeaderAndTrailer, xeFile: cursor)
+            return
+        }
         try chargeInput(input.file.byteCount, for: .data)
         io.recordInput(input.path)
         func endOfLine(_ c: Character) -> Bool { c == "\n" || c == "\r" || c == "\r\n" }
@@ -441,16 +456,26 @@ extension EngineJob {
         guard var reader = io.readers[number] else { throw fail("Interactive terminal input is unavailable for closed stream") }
         var body: [TeXToken] = [], depth = 0
         repeat {
-            let eof = reader.index >= reader.lines.count
-            var raw = eof ? Substring() : reader.lines[reader.index]
             let line = reader.index + 1
             let octets = reader.lineOctets[reader.index] ?? []
-            while raw.last == " " { raw = raw.dropLast() }
+            let decoded: XeTeXInput.Line?
+            let eof: Bool
+            var raw: Substring
+            if let file = reader.xeFile {
+                decoded = try readXeLine(file)
+                eof = decoded == nil
+                raw = decoded?.text[...] ?? Substring()
+            } else {
+                decoded = nil
+                eof = reader.index >= reader.lines.count
+                raw = eof ? Substring() : reader.lines[reader.index]
+                while raw.last == " " { raw = raw.dropLast() }
+            }
             if eof { io.readers.removeValue(forKey: number) }
             else { reader.index += 1; io.readers[number] = reader }
             let position = SourcePoint(file: reader.path, line: line, column: 1)
             if lineMode {
-                body = symbolList(String(raw), position, rawUTF8: !engineProfile.isJapanese)
+                body = symbolList(String(raw), position, rawUTF8: reader.xeFile == nil && !engineProfile.isJapanese)
                 for offset in octets { body[offset].spelling = .single }
                 if (0...255).contains(state.endLineCharacter), let end = Unicode.Scalar(state.endLineCharacter) {
                     body.append(TeXToken(symbol: .character(end, end == " " ? 10 : 12), point: position))
@@ -460,7 +485,7 @@ extension EngineJob {
                 // text. A PNG signature with an assigned category still
                 // belongs to TeX, as do raw line reads and ordinary streams.
                 if line == 1, !eof, source.file == "graphics.sty", isEPSBoundingBoxRead(at: source) {
-                    let png = reader.pngEnvelope && octets.contains(0) &&
+                    let png = reader.pngEnvelope && (reader.xeFile != nil || octets.contains(0)) &&
                         !state.categories.acceptsPhysicalOctet("\u{89}")
                     let rejected = (!reader.pngEnvelope || png) && hostRejectsEPSScan(of: reader.path)
                     if png || rejected {
@@ -471,8 +496,13 @@ extension EngineJob {
                         throw diagnostic
                     }
                 }
-                let lexer = TeXReader(file: reader.path, text: String(raw) + "\n", firstLine: line,
+                let lexer: TeXReader
+                if let decoded {
+                    lexer = TeXReader(file: reader.path, xeLine: decoded)
+                } else {
+                    lexer = TeXReader(file: reader.path, text: String(raw) + "\n", firstLine: line,
                                       octets: octets, physicalOctets: !octets.isEmpty)
+                }
                 while let token = try lexer.next(categories: state.categories, endLineCharacter: state.endLineCharacter) {
                     if token.symbol.category == 1 { depth += 1 }
                     if token.symbol.category == 2 { depth -= 1 }
