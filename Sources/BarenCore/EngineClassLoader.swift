@@ -244,8 +244,7 @@ extension EngineJob {
         let value = try argument(allowParagraph: false)
         let name = try hookNameText(value, normalized: false)
         loader.filenameContexts.append((loader.stack.count, name))
-        setTokenMacro("g_file_curr_name_str",
-            symbolList(name, point, rawUTF8: engineProfile.usesPDFTeXPrimitives), global: true)
+        setTokenMacro("g_file_curr_name_str", fileNameTokens(name, at: point), global: true)
         try push(command + target + braceKeyArgument(value))
     }
 

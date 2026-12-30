@@ -3,6 +3,50 @@ import XCTest
 @testable import BarenCore
 
 final class UnicodeFilenameTests: XCTestCase {
+    private func readFirst(_ stem: String, body: String, extra: [String: String] = [:],
+                           format: XeCharacterFormat? = .latex) throws -> [String] {
+        var inputs = extra
+        let entry = stem + ".tex"
+        inputs[entry] = #"""
+        \documentclass{baren}
+        \endlinechar=-1\relax
+        \def\first#1#2\stop{\message{code=\number`#1}}
+        \#(body)
+        \begin{document}X\end{document}
+        """#
+        let job = EngineJob(project: try ProjectInputs(files: inputs), fontProfile: .computerModern,
+                            outputProduct: .events, xeInput: format == nil ? nil : XeTeXInputSession(),
+                            xeCharacterFormat: format ?? .latex)
+        return try job.run(entry).messages
+    }
+
+    func testXeJobNameConsumesAScalarAtATime() throws {
+        let probe = #"\expandafter\first\jobname\stop"#
+        for format in [XeCharacterFormat.plain, .latex] {
+            for stem in ["é", "日本", "𐐀", "a.b", "e\u{301}"] {
+                let expected = "code=\(stem.unicodeScalars.first!.value)"
+                XCTAssertEqual(try readFirst(stem, body: probe, format: format), [expected])
+            }
+        }
+        XCTAssertEqual(try readFirst("é", body: probe, format: nil), ["code=195"])
+    }
+
+    func testXeFileParsingAndLookupKeepScalarTokens() throws {
+        let body = #"""
+        \ExplSyntaxOn
+        \file_parse_full_name:nNNN{日/𐐀.tex}\l_tmpa_str\l_tmpb_str\l_tmpc_str
+        \expandafter\first\l_tmpa_str\stop
+        \expandafter\first\l_tmpb_str\stop
+        \edef\found{\file_full_name:n{é}}
+        \expandafter\first\found\stop
+        \file_input:n{é.tex}
+        \ExplSyntaxOff
+        """#
+        let extra = ["é.tex": #"\ExplSyntaxOn\expandafter\first\g_file_curr_name_str\stop\ExplSyntaxOff"#]
+        XCTAssertEqual(try readFirst("main", body: body, extra: extra),
+                       ["code=26085", "code=66560", "code=233", "code=233"])
+    }
+
     private let composed = "caf\u{e9}.txt"
     private let decomposed = "cafe\u{301}.txt"
 

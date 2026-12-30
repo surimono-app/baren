@@ -40,10 +40,17 @@ extension EngineJob {
         return (directory, filename, "")
     }
 
+    // The same printable file name can have different token boundaries.
+    // A XeTeX macro argument consumes one Unicode scalar, while pdfTeX
+    // can consume one byte from a compact UTF-8 spelling.
+    func fileNameTokens(_ name: String, at source: SourcePoint) -> [TeXToken] {
+        symbolList(name, source, rawUTF8: !usesXeTokens && engineProfile.usesPDFTeXPrimitives)
+    }
+
     func setExplCurrentInputName(_ name: String) {
         let (directory, stem, ext) = explFileParts(name)
         for (key, value) in [("g_file_curr_dir_str", directory), ("g_file_curr_name_str", stem), ("g_file_curr_ext_str", ext)] {
-            setTokenMacro(key, symbolList(value, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+            setTokenMacro(key, fileNameTokens(value, at: point))
         }
     }
 
@@ -53,7 +60,7 @@ extension EngineJob {
         if operation == "parse" {
             let (directory, stem, ext) = explFileParts(name)
             try push([directory, stem, ext].flatMap {
-                braceKeyArgument(symbolList($0, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+                braceKeyArgument(fileNameTokens($0, at: point))
             })
             return
         }
@@ -69,7 +76,7 @@ extension EngineJob {
         }
         let found = try lookup(name) ?? searchLaTeXInputPaths(name, lookup: lookup)
         if let found {
-            try push(symbolList(found, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+            try push(fileNameTokens(found, at: point))
         }
     }
 

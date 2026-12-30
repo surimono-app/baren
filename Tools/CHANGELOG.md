@@ -201,6 +201,11 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+The internal XeTeX input path keeps each Unicode scalar in `\jobname`
+and expl3 file names as a single token. An unbraced argument previously
+consumed only the first UTF-8 byte of a non-ASCII character. File lookup
+and the token rules of the existing profiles are unchanged.
+
 LaTeX's `\RawParEnd`, `\para_raw_end:` and `\tex_par:D` now invoke the
 saved TeX paragraph primitive. Unlike the format's `\par`, that primitive
 does not remove the last horizontal glue before line breaking. This can

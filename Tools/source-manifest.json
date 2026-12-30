@@ -1474,8 +1474,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 158921,
-      "sha256": "cb5318f94cd4beb2df9bb5a9d3671a09ad2a94de2b5d7205610092e286987ee9",
+      "bytes": 158852,
+      "sha256": "d8f43fe693af000a54ba819bf301b3873720c7d915f010e663cd3f549519316c",
       "mode": "100644"
     },
     {
@@ -1546,8 +1546,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineClassLoader.swift",
-      "bytes": 56786,
-      "sha256": "4e4274d02e5a3a311a438f54d675702375c4ce7ca5d9c7cda15149029b6c6cd3",
+      "bytes": 56737,
+      "sha256": "d87089445ee81c5762311cb1607463edc8884097639942f1569c56dd6b59261d",
       "mode": "100644"
     },
     {
@@ -1744,8 +1744,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplFiles.swift",
-      "bytes": 12703,
-      "sha256": "0757caa00daa9696f8b76e8267e6d651ddb63f95d90e28893025e3efc3e5552a",
+      "bytes": 12978,
+      "sha256": "ad73d86a153b12bf3991fa74b9f64321645e8ce5c7d2327b8819fe804b3fd00c",
       "mode": "100644"
     },
     {
@@ -9322,8 +9322,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/UnicodeFilenameTests.swift",
-      "bytes": 4295,
-      "sha256": "7c31eec9bf19c6498c8858d1256ef7601bf096a32fd638cdc609713b75bb8560",
+      "bytes": 6273,
+      "sha256": "7a8b1c3fabc70bd8553520360a5674c353d8e56f333400a8a8fb9d3e739ad80c",
       "mode": "100644"
     },
     {
@@ -40240,8 +40240,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 85418,
-      "sha256": "dd7feba05b943694e61b199b3ab145d4fe93acad61aa09704911acb634b0b358",
+      "bytes": 85694,
+      "sha256": "04408ae6d52cd3e468857f872d8d130f17ba035925304adacd32ae9c87c79a86",
       "mode": "100644"
     },
     {
