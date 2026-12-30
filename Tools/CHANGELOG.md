@@ -4,6 +4,11 @@
 
 ## Unreleased features
 
+The experimental XDV writer can retain XeTeX image specials for
+xdvipdfmx when a caller supplies the allowed image names and page counts.
+See [driver resources](COMPATIBILITY.md#xdv-driver-resources).
+The existing writer without a driver still rejects external images.
+
 The experimental [BibliographyOrder API](../Examples/bibliography-client/README.md)
 orders prepared Unicode fields in six language profiles. It returns the
 original row indices, preserving duplicate entries. The existing BibTeX

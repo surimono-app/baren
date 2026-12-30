@@ -91,6 +91,42 @@ BAREN_NATIVE_CLI=.build/release/baren BAREN_NATIVE_WASM=.build/release/baren-was
   python3 -m unittest discover -s Tools -p test_command_interface.py
 ```
 
+### XDV driver resources
+
+The experimental `XDVInspection` API uses positioned records. To preserve
+XeTeX's `pdf:image matrix` records for xdvipdfmx, declare the resources
+available to the driver. For example, a two-page PDF and a single PNG use
+
+```swift
+let records = try XDVInspection.inspect(xdvData)
+let bytes = try records.encodedXDV(
+    for: .xdvipdfmx,
+    images: [.init("charts/data.pdf", pageCount: 2), .init("key.png", pageCount: 1)]
+)
+```
+
+The host must verify the resources, their page counts and access rights.
+The writer does no file I/O. Use a trusted input and a confined driver
+with the same resources. Names alone cannot authenticate files or restrict
+what an external driver reads, including fonts.
+
+- Names use relative UTF-8 paths. Each component can contain letters,
+  digits, non-ASCII bytes, internal spaces and the punctuation `+ - . _`.
+  A component cannot begin with a space, period or hyphen, or end in a
+  space or period. The writer removes one optional `./` from a special
+  for the lookup and matches the remaining bytes exactly. Duplicate
+  paths are rejected. Keep names as a list to avoid collapsing distinct
+  byte sequences in a Swift dictionary keyed by String.
+- Allow up to 4,096 names, 1 MiB in total, 1,024 bytes per path and 255
+  per component. A PDF may declare 1 to 32,767 pages. Page zero selects
+  the default. Positive page numbers start at one. PNG and JPEG (`.jpg`
+  or `.jpeg`) use page zero and have no page box.
+- The writer preserves the original six matrix components, selected
+  PDF page and box, coordinates and paint order. It rejects singular
+  matrices, missing declarations, unknown image options and records over
+  2,048 bytes. The existing `encodedXDV()` and `write-xdv` commands keep
+  their original restrictions.
+
 ## Swift clients
 
 Start with the [SwiftPM example](../Examples/sdk-client/README.md).
