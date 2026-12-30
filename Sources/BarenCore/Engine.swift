@@ -178,6 +178,7 @@ struct TeXState {
     var paragraph = ParagraphParameters()
     var uppercaseCodes: [Int: Int] = [:]
     var wideCaseCodes = XeTeXCaseOverrides()
+    var xeClasses = XeCharacterClasses()
     var japaneseMathFamily = -1
     var mathFamily = -1
     var localMathTextFontZero: FontInstance?
@@ -270,7 +271,10 @@ final class EngineJob {
 
     func beginGroup(_ kind: GroupKind, semi: Bool) {
         saved.append(state)
-        if usesXeTokens { state.wideCaseCodes.beginScope() }
+        if usesXeTokens {
+            state.wideCaseCodes.beginScope()
+            state.xeClasses.beginScope()
+        }
         groups.append((kind, semi, false))
     }
     var didFinishContents = false
@@ -669,7 +673,10 @@ final class EngineJob {
         xeCharacterFormat = parent.xeCharacterFormat
         hookRegistry.controlNames = controlNames
         state = parent.state
-        if usesXeTokens { state.wideCaseCodes.beginScope() }
+        if usesXeTokens {
+            state.wideCaseCodes.beginScope()
+            state.xeClasses.beginScope()
+        }
         mathFonts = parent.mathFonts
         lastBoxPacking = parent.lastBoxPacking
         savedPosition = parent.savedPosition

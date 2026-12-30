@@ -152,6 +152,8 @@ of the TeX Live 2026 XeTeX and XeLaTeX formats. The common data in
 | File | SHA-256 |
 | --- | --- |
 | [UnicodeData.txt](https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt) | `2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c` |
+| [LineBreak.txt](https://www.unicode.org/Public/17.0.0/ucd/LineBreak.txt) | `e6a18fa91f8f6a6f8e534b1d3f128c21ada45bfe152eb6b1bcc5e15fd8ac92e6` |
+| [EastAsianWidth.txt](https://www.unicode.org/Public/17.0.0/ucd/EastAsianWidth.txt) | `ea7ce50f3444a050333448dffef1cadd9325af55cbb764b4a2280faf52170a33` |
 
 The generator encodes runs of categories and single-character case
 exceptions. Letters and marks form control words. Only upper-case letters
@@ -162,7 +164,17 @@ assignments for ASCII and the soft hyphen. These rules follow the
 and the initialized formats. Input normalization and expl3 string
 conversion retain the separate data versions documented above.
 
-To check the table, place the pinned file in a directory and run
+The third array supplies the initial character classes from the
+[plain XeTeX class loader](https://github.com/latex3/unicode-data/blob/main/load-unicode-xetex-classes.tex).
+It maps ID and CJ to 1. For East Asian width F, H or W it also maps
+OP to 2, CL/NS/EX/IS to 3 and CM to 256. Other entries start at zero.
+The XeLaTeX format starts with class zero throughout. Adjacent overrides
+with the same value form a single range. A job can have up to 4,096
+such ranges at once, with values 0 through 4,096 inclusive. The reader
+rejects surrogate code points as character operands even where the
+reference engine permits numeric access to these slots.
+
+To check the table, place the three pinned files in a directory and run
 
 ```sh
 ucd=/path/to/ucd-17.0.0
@@ -171,4 +183,4 @@ swift test --filter XeTeXCharacterFormatTests
 ```
 
 Omit `--check` to regenerate the file. The tests check the counts and
-digest of both arrays in generator order using big-endian UInt32 words.
+digests of all three arrays in generator order using big-endian UInt32 words.

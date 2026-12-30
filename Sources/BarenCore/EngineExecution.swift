@@ -1091,11 +1091,14 @@ extension EngineJob {
         case "baren@raggedbottom", "baren@flushbottom":
             state.raggedBottom = name == "baren@raggedbottom"
             emit(.raggedBottom(state.raggedBottom))
+        case "XeTeXcharclass" where usesXeTokens:
+            try assignXeCharacterClass(global: global)
         case "sfcode":
             let code = try categoryOperand().value
             try scanOptionalEquals()
             let value = try integer()
             guard (0...32_767).contains(value) else { throw fail("Space-factor code out of range") }
+            if global && usesXeTokens { try persistXeCharacterClass(xeCharacterClass(code), for: code) }
             runningPagePacking?.recordSpaceFactor(code, global: global)
             state.spaceFactorCodes[code] = value
             if global { for i in saved.indices { saved[i].spaceFactorCodes[code] = value } }

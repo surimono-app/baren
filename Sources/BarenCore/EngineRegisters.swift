@@ -241,6 +241,9 @@ extension EngineJob {
         case "delcode":
             let index = try eightBitCharacterCode(deferBranchAt: depth)
             return state.delCodes[index] ?? Self.formatDelCodes[index] ?? -1
+        case "XeTeXcharclass" where usesXeTokens:
+            let code = try categoryOperand(deferBranchAt: depth).value
+            return xeCharacterClass(code)
         case "sfcode":
             let code = try categoryOperand(deferBranchAt: depth).value
             return state.spaceFactorCodes[code]

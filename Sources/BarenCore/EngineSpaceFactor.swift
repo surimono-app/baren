@@ -17,6 +17,7 @@ func defaultSpaceFactorCode(_ byte: UInt32) -> Int {
 package struct TeXSpaceFactorCodes: Equatable, Sendable {
     private var assigned: [UInt32: Int] = [:]
     var unicodeDefaults = false
+    var copyCost: Int { assigned.count + 1 }
 
     subscript(_ code: UInt32) -> Int {
         get {
