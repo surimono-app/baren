@@ -246,9 +246,11 @@ swiftc -parse-as-library -O Tools/test_bibliography_weights.swift \
     "$core/XeCanonical.swift" "$core/XeCanonicalTables.swift" \
     "$core/Bibliography/CollationData.swift" "$core/Bibliography/BibliographyKey.swift" \
     "$core/Bibliography/BibliographyWeights.swift" "$core/Bibliography/BibliographyCollation.swift" \
+    "$core/PackedResources.swift" "$core/Bibliography/BibliographyJapanese.swift" \
     -o "$tmp/check"
 unzip -p "$data/CollationTest.zip" CollationTest/CollationTest_NON_IGNORABLE.txt | "$tmp/check"
 python3 -B Tools/bibliography_profiles.py "$data/allkeys.txt" | "$tmp/check" --keys | shasum -a 256
+python3 -B Tools/bibliography_profiles.py --japanese | "$tmp/check" --keys | shasum -a 256
 )
 swift test --filter BibliographyWeightTests
 ```
@@ -301,3 +303,31 @@ Emit each level as lower-case unpadded hex words separated by a space,
 use a single `|` between levels and terminate each key with LF. These
 inputs are prepared fields. Citation parsing and Biber's TeX preprocessing
 are outside the key comparison.
+
+### Japanese
+
+The Japanese profile (`ja`) applies contextual kana ordering for length
+and iteration marks. Its rule reference is the kana section of
+[CLDR 36 ja.xml](https://raw.githubusercontent.com/unicode-org/cldr/release-36/common/collation/ja.xml)
+under the [Unicode License V3](Unicode-License.txt), SHA-256
+`a43b2ca5956e2ce84b20d943af9b5ce07563ec8a3beb4176b2b3d386fa11ab04`.
+The weights follow the Biber reference above. For example, that profile
+gives U+FF3C the weight of U+0027 and U+FFE3 the weight of U+0020.
+These are comparison weights only. The input text stays intact.
+
+For Han, the profile ranks the 6,355 assigned characters in rows 16–84 of
+the existing [JIS X 0208 mapping](../../Sources/BarenCore/JapaneseTables/jis.dat)
+in row order, skipping unassigned cells. The embedded copy is listed in
+[the resource manifest](../MANIFEST-CoreResources.json). Other characters
+retain their base weights. No pronunciation is inferred. Pass a separate
+reading as the leading field when the bibliography supplies one.
+
+The second `--keys` pipeline exercises 65,017 inputs in both case orders.
+It includes the BMP unified ideographs, compatibility forms, voiced marks,
+halfwidth katakana, long vowels, iteration and mismatched scripts. Use
+`swift test --filter BibliographyJapaneseTests` for focused tests.
+
+| Stream | SHA-256 |
+| --- | --- |
+| Japanese input | `8bb1007f4ea801cf897768ece6ced51f180cd4f7f3a05d9fe8b0b08653bdcd43` |
+| Japanese keys | `43338128c9150f79f7eab1eac5e47e12dd8f7c554a845add4df61384dfb3ca37` |

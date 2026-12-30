@@ -24,6 +24,7 @@ enum BibliographyWeights {
     enum Match {
         case one(Element)
         case two(Element, Element)
+        case three(Element, Element, Element)
         case pool(start: Int, length: Int)
 
         func apply(_ append: (Element) throws -> Void) rethrows {
@@ -32,6 +33,10 @@ enum BibliographyWeights {
             case .two(let a, let b):
                 try append(a)
                 try append(b)
+            case .three(let a, let b, let c):
+                try append(a)
+                try append(b)
+                try append(c)
             case .pool(let start, let length):
                 for i in start..<(start + length) {
                     let p = poolOffset + i * 5

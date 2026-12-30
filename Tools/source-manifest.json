@@ -970,8 +970,8 @@
     },
     {
       "path": "Notices/Unicode/README.md",
-      "bytes": 16788,
-      "sha256": "be600ea9c4d93f8ec9582897c1e18e48c468ef12a4e0681990ca0373f53ed6fb",
+      "bytes": 18491,
+      "sha256": "69f8efbcce5db8f6a4e244504c29a183a951d0e3ca22d551ae78cf189b6292a2",
       "mode": "100644"
     },
     {
@@ -1258,8 +1258,14 @@
     },
     {
       "path": "Sources/BarenCore/Bibliography/BibliographyCollation.swift",
-      "bytes": 3784,
-      "sha256": "ec71fa1665e2a86768fd978de1585b31a0e14180d368a2a78d3c6584c2daf369",
+      "bytes": 4133,
+      "sha256": "c3a6cc9d85bbe10bcc3edff96109d2fc1cdb55fcbedee34966f656f6cb07e77b",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Bibliography/BibliographyJapanese.swift",
+      "bytes": 4568,
+      "sha256": "8342b28158c7d425caaa81465da6b568f9667d00ab8f764585babaff402d0c2f",
       "mode": "100644"
     },
     {
@@ -1270,8 +1276,8 @@
     },
     {
       "path": "Sources/BarenCore/Bibliography/BibliographyWeights.swift",
-      "bytes": 4897,
-      "sha256": "ffe98704ba60fc0fca0df01d2c52adb5a294e4e5f26159489bc9f4737069d8fd",
+      "bytes": 5079,
+      "sha256": "ab75cdedba3f27a75450fb9a18bd27abe4e97a66fe7487d64ad7830bdb37445e",
       "mode": "100644"
     },
     {
@@ -6456,6 +6462,12 @@
       "path": "Tests/BarenCoreTests/BibTeXTests.swift",
       "bytes": 43804,
       "sha256": "3716fe1fa756e54e5301c364c5bd902a1da72e40ef29296a2418fd4583d0ea23",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BibliographyJapaneseTests.swift",
+      "bytes": 3846,
+      "sha256": "ecfb0f17a627e91906b323cac2ffa877075828809e3aca16cbbbd893cbc279b3",
       "mode": "100644"
     },
     {
@@ -40438,8 +40450,8 @@
     },
     {
       "path": "Tools/bibliography_profiles.py",
-      "bytes": 1931,
-      "sha256": "285022271cdb15f9a285460214b643cabc8a16edf22b61e52f54b528a01f7140",
+      "bytes": 3538,
+      "sha256": "37dd7967d6790f3b35cf577ad26ab785f7147c181c488d23db5b6d2c7f58776d",
       "mode": "100644"
     },
     {
@@ -40816,8 +40828,8 @@
     },
     {
       "path": "Tools/test_bibliography_weights.swift",
-      "bytes": 5088,
-      "sha256": "7f442604ab7557ce1d21c69278e85691a8b08fd5d6c7b63b4023292b3858aac9",
+      "bytes": 5133,
+      "sha256": "d75651065eac6b16d70c52b0f31f217b307eae76d912b21bd66372e217d51e54",
       "mode": "100644"
     },
     {
