@@ -38,6 +38,7 @@ enum CheckBibliographyWeights {
             case "en": collation = .standard
             case "es": collation = .spanish
             case "sv": collation = .swedish
+            case "ja": collation = .japanese
             default: throw Failure.invalidInput(number)
             }
             var input = String.UnicodeScalarView()

@@ -4,6 +4,7 @@ enum BibliographyCollation {
     case standard
     case spanish
     case swedish
+    case japanese
 
     typealias Match = BibliographyWeights.Match
     private typealias Element = BibliographyWeights.Element
@@ -11,6 +12,8 @@ enum BibliographyCollation {
     func canContract(_ first: UInt32) -> Bool {
         switch self {
         case .standard: break
+        case .japanese:
+            if BibliographyJapanese.isKana(first) { return true }
         case .spanish:
             if first == 0x4E || first == 0x6E { return true }
         case .swedish:
@@ -23,7 +26,11 @@ enum BibliographyCollation {
     }
 
     func sequence(_ first: UInt32, _ second: UInt32, _ third: UInt32 = 0) -> Match? {
-        if third == 0, let match = tailoredPair(first, second) { return match }
+        if self == .japanese {
+            if let match = BibliographyJapanese.sequence(first, second, third) { return match }
+        } else if third == 0, let match = tailoredPair(first, second) {
+            return match
+        }
         return BibliographyWeights.sequence(first, second, third)
     }
 
@@ -34,7 +41,7 @@ enum BibliographyCollation {
         let lower = first | 0x20
         let t: UInt16 = first == lower ? 2 : 8
         switch self {
-        case .standard: return nil
+        case .standard, .japanese: return nil
         case .spanish:
             guard lower == 0x6E, mark == 0x303 else { return nil }
             return .one(Element(0x2119, 0x20, t)) // ñ follows n
@@ -56,6 +63,7 @@ enum BibliographyCollation {
     }
 
     func single(_ scalar: UInt32) -> Match {
+        if self == .japanese { return BibliographyJapanese.single(scalar) }
         if self == .swedish {
             // These letters survive canonical decomposition. This profile
             // gives v and w a shared primary and expands thorn to th.
