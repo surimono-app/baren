@@ -144,9 +144,9 @@ extension EngineJob {
         guard let aux = io.files[io.auxPath], !aux.isEmpty else { return }
         // The real end-of-document list pass executes the aux source, including
         // records written through a user-supplied output stream or macro.
-        // Replay is real input to this job. Each file (including a chapter
-        // aux) opens its own cursor. Only the session's limits, diagnostics
-        // and default encoding are shared with the enclosing job.
+        // Each auxiliary opens a new cursor in the same decoding session.
+        // Copy the execution and input budgets back only after successful
+        // replay, including any fonts first loaded by the child.
         let replay = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile,
                                xeInput: xeInput)
         replay.inheritTeXState(from: self)
@@ -170,6 +170,7 @@ extension EngineJob {
         replay.refs.initialLists = refs.initialLists
         replay.refs.replayingAuxiliary = true
         if xeInput != nil {
+            replay.io.inheritXeReplayInputs(from: io)
             try replay.readFile(io.auxPath)
         } else {
             try replay.checkInputSession()
@@ -202,6 +203,7 @@ extension EngineJob {
         for name in refs.initialLists.keys {
             if let text = replay.io.files[name] { try appendOutput(text, to: name) }
         }
+        if xeInput != nil { try io.adoptXeReplayInputs(from: replay.io) }
         if direct || xeInput != nil { copyExecutionBudget(from: replay) }
         if direct {
             pdfResources = replay.pdfResources

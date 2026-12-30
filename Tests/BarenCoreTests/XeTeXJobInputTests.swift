@@ -232,8 +232,68 @@ final class XeTeXJobInputTests: XCTestCase {
         \immediate\write\@auxout{\string\openin5=child.tex\string\relax\string\read5 to\string\sample\string\message{\string\sample}}
         \makeatother Y\end{document}
         """#
-        let result = try compile(Data(main.utf8), files: ["child.tex": Data("é\n".utf8)])
-        XCTAssertEqual(result.messages, ["closed", "Ã© "])
+        for (data, expected) in [(Data("é\n".utf8), "Ã© "), (Data([0xe9, 10]), "é ")] {
+            let project = try ProjectInputs(files: ["main.tex": main], byteFiles: ["child.tex": data])
+            let job = EngineJob(project: project, outputProduct: .events, xeInput: XeTeXInputSession())
+            job.io.capture = PortableInputCapture()
+            let result = try job.run("main.tex")
+            XCTAssertEqual(result.messages, ["closed", expected])
+            XCTAssertEqual(result.inputs, ["main.tex", "child.tex"])
+            let packet = try XCTUnwrap(job.io.capture?.project(entry: "main.tex"))
+            // A lossless UTF-8 file travels as text, other input as bytes.
+            let child = packet.byteFiles?["child.tex"] ?? packet.files["child.tex"].map { Data($0.utf8) }
+            XCTAssertEqual(child, data)
+            XCTAssertEqual(packet.files.count + (packet.byteFiles?.count ?? 0), 2)
+            let saved = try ProjectInputs(files: packet.files, byteFiles: packet.byteFiles ?? [:])
+            let replay = EngineJob(project: saved, outputProduct: .events, xeInput: XeTeXInputSession())
+            XCTAssertEqual(try replay.run(packet.entry).messages, result.messages)
+        }
+    }
+
+    func testReplayContinuesAnAlreadyOpenStreamAndPublishesItsNewPosition() throws {
+        let main = #"""
+        \documentclass{baren}\begin{document}\makeatletter\@starttoc{toc}
+        \openin5=child.tex\relax\read5 to\foo\message{\foo}
+        \immediate\write\@auxout{\unexpanded{\ifeof5\message{closed}\else\read5 to\bar\message{\bar}\fi}}
+        \makeatother Y\end{document}
+        """#
+        let project = try ProjectInputs(files: ["main.tex": main, "child.tex": "first\nsecond\nthird\n"])
+        let job = EngineJob(project: project, outputProduct: .events, xeInput: XeTeXInputSession())
+        let result = try job.run("main.tex")
+        XCTAssertEqual(result.messages, ["first ", "second "])
+        XCTAssertEqual(result.inputs, ["main.tex", "child.tex"])
+        XCTAssertEqual(job.io.readers[5]?.xeFile?.input.nextLineNumber, 3)
+    }
+
+    func testLaterVirtualWriteDoesNotHideAnExternalReadDuringReplay() throws {
+        let main = #"""
+        \documentclass{baren}\begin{document}\makeatletter\@starttoc{toc}
+        \immediate\write\@auxout{\unexpanded{\openin5=child.tex\relax\read5 to\foo\closein5\relax\message{\foo}}}
+        \immediate\write\@auxout{\unexpanded{\immediate\openout3=child.tex\relax\immediate\write3{new}\immediate\closeout3\relax}}
+        \makeatother Y\end{document}
+        """#
+        let result = try compile(Data(main.utf8), files: ["child.tex": Data("old\n".utf8)])
+        XCTAssertEqual(result.messages, ["old "])
+        XCTAssertEqual(result.inputs, ["main.tex", "child.tex"])
+    }
+
+    func testFailedReplayDoesNotPublishItsCursorOrNewInputs() throws {
+        let project = try ProjectInputs(files: ["one.tex": "a\nb\n", "two.tex": "other\n"])
+        let session = XeTeXInputSession()
+        let job = EngineJob(project: project, xeInput: session)
+        job.io.entry = "main.tex"
+        job.io.capture = PortableInputCapture()
+        job.refs.initialLists["main.toc"] = ""
+        job.io.files["main.aux"] = #"\read5 to\foo\openin6=two.tex\relax\undefinedcommand"#
+        let file = try XCTUnwrap(job.virtualSource("one.tex"))
+        let cursor = try job.openXeSource(file, in: session, asStream: true)
+        job.io.readers[5] = .init(path: file.path, lines: [], lineOctets: [:], pngEnvelope: false, xeFile: cursor)
+        XCTAssertThrowsError(try job.finishContents()) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Unsupported control sequence \\undefinedcommand")
+        }
+        XCTAssertEqual(job.io.readers[5]?.xeFile?.input.nextLineNumber, 1)
+        XCTAssertNil(job.io.readers[6])
+        XCTAssertNil(job.io.capture?.files["two.tex"])
     }
 
     func testLimitFailureDoesNotCommitTheRejectedLine() throws {

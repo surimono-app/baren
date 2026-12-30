@@ -59,6 +59,13 @@ final class XeTeXInputSession {
             try input.select(encoding)
         }
 
+        // The auxiliary pass can continue a numbered stream without
+        // advancing the caller's position if replay fails. XeTeXInput is
+        // a value, so its unchanged byte storage stays shared.
+        func copyForReplay() -> File {
+            File(path: path, input: input, reservation: reservation, session: session)
+        }
+
         // The checkpoint must not access the caller's borrowed budget.
         func nextLine(budget: inout TeXInputBudget, normalization: Int64 = 0,
                       checkpoint: () throws -> Void) throws -> XeTeXInput.Line? {

@@ -39,6 +39,7 @@ final class TeXFileState {
     var capture: PortableInputCapture?
     private(set) var inputs: [String] = []
     private var seenInputs: Set<String> = []
+    private var recordsOnlyExternalReads = false
     var readers: [Int: Reader] = [:]
     var writers: [Int: String] = [:]
     var requestedMissingBibliography = false
@@ -64,7 +65,32 @@ final class TeXFileState {
 
     func recordInput(_ name: String) {
         let path = sourcePath(name)
+        // Decide at open time. A later write can shadow an external file
+        // whose original contents have already affected the replay.
+        if recordsOnlyExternalReads && (inherited[path] != nil || files[path] != nil) { return }
         if seenInputs.insert(path).inserted { inputs.append(path) }
+    }
+
+    func inheritXeReplayInputs(from parent: TeXFileState) {
+        recordsOnlyExternalReads = true
+        capture = parent.capture
+        pathSpellings = parent.pathSpellings
+        readers = parent.readers.mapValues { reader in
+            var copy = reader
+            copy.xeFile = reader.xeFile?.copyForReplay()
+            return copy
+        }
+    }
+
+    func adoptXeReplayInputs(from replay: TeXFileState) throws {
+        // Font adoption may have added metrics to the enclosing capture.
+        if var combined = capture, let found = replay.capture {
+            try combined.merge(found)
+            capture = combined
+        }
+        pathSpellings.merge(replay.pathSpellings) { _, current in current }
+        readers = replay.readers
+        for path in replay.inputs { recordInput(path) }
     }
 
     var byteCount = 0
