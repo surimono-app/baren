@@ -198,7 +198,9 @@ extension EngineJob {
     // to that list so the selected style and actual shipout own them.
     func defineLabel(at source: SourcePoint, mathNode: ((DeferredMathOperation) -> Void)? = nil) throws {
         let key = try referenceKey()
-        try observePDFDestinationFeature([.target, .logicalAnchor], at: source)
+        try observePDFDestinationFeature(document ? [.target, .logicalAnchor]
+            : [.target, .logicalAnchor, .unclassifiedAnchor], at: source)
+        if document, engineProfile == .pdfTeX { pdfResources.anchorOrigins.note(.label, key) }
         let level = scanningInternalVerticalList && verticalBoxLevels.last?.packingNodes == true
             ? verticalBoxLevels.indices.last : nil
         func placeLabel() {

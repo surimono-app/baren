@@ -264,6 +264,16 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+A plain LaTeX label on a page that has already shipped no longer blocks
+a later PDF image scan. Labels keep their reader positions without
+reserving PDF destination objects. In a document with both labels and
+named PDF destinations, only the latter count at shipout. Ambiguous
+origins, built-in text links and targets, and logical labels combined
+with hyperref page wrappers still stop with a diagnostic. The mixed
+lookup keeps up to 8,192 names and 1 MiB of UTF-8 name bytes. This change
+affects previously rejected scans and leaves line and page breaks of
+accepted inputs intact.
+
 Paragraphs inside a vertical box can now start with a character
 defined by `\chardef` or pTeX's `\kchardef`, or with an alias for a
 character or a math shift. These inputs previously stopped at the
