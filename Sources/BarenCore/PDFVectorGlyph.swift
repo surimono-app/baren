@@ -1,4 +1,4 @@
-/// Renamed TeX Gyre outlines. The font selected by the figure determines
+/// Renamed TeX Gyre outlines and geometric markers. The font selected by the figure determines
 /// advances in thousandths of an em even when the outline has a different
 /// design width (Symbol). See Notices/PDFVector.md.
 struct PDFVectorGlyph {
@@ -10,6 +10,10 @@ struct PDFVectorGlyph {
     let segments: [Segment]
 
     private static let sans = decode(PDFVectorFontData.helvetica)
+    private static let bold = decode(PDFVectorFontData.helveticaBold)
+    private static let oblique = decode(PDFVectorFontData.helveticaOblique)
+    private static let boldOblique = decode(PDFVectorFontData.helveticaBoldOblique)
+    private static let markers = decode(PDFVectorFontData.dingbats)
     private static let serif = decode(PDFVectorFontData.times)
     private static let symbols = decode(PDFVectorFontData.symbol)
 
@@ -17,6 +21,10 @@ struct PDFVectorGlyph {
         let glyph: PDFVectorGlyph?
         switch font {
         case .helvetica: glyph = sans[code]
+        case .helveticaBold: glyph = bold[code]
+        case .helveticaOblique: glyph = oblique[code]
+        case .helveticaBoldOblique: glyph = boldOblique[code]
+        case .dingbats: glyph = markers[code]
         case .times: glyph = serif[code]
         case .symbol: glyph = symbols[code]
         }

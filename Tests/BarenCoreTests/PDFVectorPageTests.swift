@@ -26,16 +26,35 @@ final class PDFVectorPageTests: XCTestCase {
         /Differences [45/minus 96/quoteleft 144/dotlessi/grave/acute/circumflex/tilde/macron
         /breve/dotaccent/dieresis/.notdef/ring/cedilla/.notdef/hungarumlaut/ogonek/caron/space] >>
         """
-        func make(_ encoding: String) throws -> PDFVectorPage {
+        func make(_ encoding: String, _ face: PDFVectorPage.Font = .helvetica) throws -> PDFVectorPage {
             let objects = [
-                "<< /Type /Font /Subtype /Type1 /Name /F2 /BaseFont /Helvetica /Encoding 9 0 R >>",
+                "<< /Type /Font /Subtype /Type1 /Name /F2 /BaseFont \(face.rawValue) /Encoding 9 0 R >>",
                 "<< /Type /Font /Subtype /Type1 /Name /F7 /BaseFont /Times-Roman /Encoding 9 0 R >>",
                 encoding
             ].map { Array($0.utf8) }
             return try PDFVectorPage(Fixture.page(resources: "/Font << /F2 7 0 R /F7 8 0 R >>", objects: objects))
         }
-        XCTAssertEqual(try make(encoding).fonts, ["/F2": .helvetica, "/F7": .times])
-        XCTAssertThrowsError(try make(encoding.replacingOccurrences(of: "/minus", with: "/hyphen")))
+        for face in [PDFVectorPage.Font.helvetica, .helveticaBold, .helveticaOblique, .helveticaBoldOblique] {
+            XCTAssertEqual(try make(encoding, face).fonts, ["/F2": face, "/F7": .times])
+            XCTAssertThrowsError(try make(encoding.replacingOccurrences(of: "/minus", with: "/hyphen"), face))
+        }
+    }
+
+    func testDingbatsUsesItsOwnEncodingAndRespectsStrokedMarkers() throws {
+        let face = "<< /Type /Font /Subtype /Type1 /Name /F1 /BaseFont /ZapfDingbats "
+        func read(_ label: String, extra: String = "") throws -> [PDFDrawing] {
+            let bytes = Fixture.page("BT /F1 1 Tf 1 Tr 12 0 0 12 3 4 Tm (\(label)) Tj 0 Tr ET",
+                                     resources: "/Font << /F1 7 0 R >>", objects: [Array((face + extra + ">>").utf8)])
+            let page = try PDFVectorPage(bytes)
+            var program = PDFVectorProgram(page: page, at: SourcePoint(file: "markers.pdf", line: 1, column: 1))
+            return try program.read()
+        }
+        let circle = try read("l")
+        XCTAssertEqual(circle.filter { if case .geometry(.curve) = $0 { return true }; return false }.count, 4)
+        XCTAssertTrue(circle.contains(.paint(.stroke, thenStroke: false)))
+        XCTAssertFalse(circle.contains(.paint(.fill, thenStroke: false)))
+        XCTAssertThrowsError(try read("a"))
+        XCTAssertThrowsError(try read("l", extra: "/Encoding /WinAnsiEncoding "))
     }
 
     func testPageTreeAndResourcesLeaveNoUnresolvedReferences() throws {
