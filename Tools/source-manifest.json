@@ -970,8 +970,8 @@
     },
     {
       "path": "Notices/Unicode/README.md",
-      "bytes": 11690,
-      "sha256": "cef88ca48f28ca07508348115a1496cb19c873e45e3d26826bf2055f82f23c83",
+      "bytes": 14151,
+      "sha256": "4f98c1ef1a934ab8b29843727f657d769c90ae81a9cd3d0543197b13f557796d",
       "mode": "100644"
     },
     {
@@ -1254,6 +1254,24 @@
       "path": "Sources/BarenCore/BibText.swift",
       "bytes": 9011,
       "sha256": "195c0d758df162e94a96eca44aee6fc9d748ca84343922d1d4b6baf599d5f64c",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Bibliography/BibliographyKey.swift",
+      "bytes": 6890,
+      "sha256": "951f19898e950f07877145dd726bf3f30dedcfb2d4018038aa0f9c4f1e4cd459",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Bibliography/BibliographyWeights.swift",
+      "bytes": 4897,
+      "sha256": "ffe98704ba60fc0fca0df01d2c52adb5a294e4e5f26159489bc9f4737069d8fd",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Bibliography/CollationData.swift",
+      "bytes": 264766,
+      "sha256": "1358174b91faf573bc4f85bfc5ea7bf6578c817749b62910c11ec12dcf52e9c6",
       "mode": "100644"
     },
     {
@@ -6346,8 +6364,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 6740,
-      "sha256": "899fe23fcfb612def0c49f8348fcc18d3dea0648cf81ea80f86e46778edee9f2",
+      "bytes": 6751,
+      "sha256": "8e9fc419a16af905169ba3cb35606542bc3b9f02f1bdaf5893314cd05aece24c",
       "mode": "100644"
     },
     {
@@ -6438,6 +6456,12 @@
       "path": "Tests/BarenCoreTests/BibliographyNormalizationTests.swift",
       "bytes": 2693,
       "sha256": "d5b4580bf401a53652b176849d4c2b763f4f7d178c5a747b86b2c766d9ee993b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BibliographyWeightTests.swift",
+      "bytes": 4657,
+      "sha256": "a6c16d1c36f5af9073cd08d891af61e002cf31931c1319c98093a671e1afcfcb",
       "mode": "100644"
     },
     {
@@ -40629,6 +40653,12 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/generate_bibliography_collation.py",
+      "bytes": 4984,
+      "sha256": "e4676b87c2856a544d67972fa2c7c3b52dc32747fc2dfdbb5264ef12087e366d",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/generate_packed_resources.py",
       "bytes": 6534,
       "sha256": "246ce9a95eeb0fbf1e3d116ac5e539418fc9ef3f3107db78d4ae5f01b72e8945",
@@ -40765,6 +40795,12 @@
       "bytes": 12851,
       "sha256": "ce019b7e89757a292ee6ff2e064b3f05dd0a1ed8b69ca7a949e69e85ce445d8c",
       "mode": "100755"
+    },
+    {
+      "path": "Tools/test_bibliography_weights.swift",
+      "bytes": 3504,
+      "sha256": "fbfa375337de1252308041f3daf457e958f50d8f917fd3ec16863996e4cb951b",
+      "mode": "100644"
     },
     {
       "path": "Tools/test_boundary_dependency_probe.py",

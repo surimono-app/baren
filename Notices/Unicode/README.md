@@ -212,3 +212,46 @@ swift test --filter XeTeXCharacterFormatTests
 
 Omit `--check` to regenerate the file. The tests check the counts and
 digests of all three arrays in generator order using big-endian UInt32 words.
+
+## Non-ignorable bibliography keys
+
+The bibliography key builder uses the [Unicode Collation Algorithm, revision 43](https://www.unicode.org/reports/tr10/tr10-43.html)
+with the version of the default collation element table (DUCET) used by
+Unicode::Collate 1.31 in the Biber 2.20 reference environment. This table
+version is independent of the normalization version above. The generated
+`CollationData.swift` contains compressed ranges, expansions and contractions
+derived from all 33,068 rows. `BibliographyWeights.swift` uses assigned
+ranges for the implicit values in table 16. The [Unicode License V3](Unicode-License.txt)
+applies to these data. The test archive is an external input.
+
+| File | SHA-256 |
+| --- | --- |
+| [allkeys.txt](https://www.unicode.org/Public/UCA/13.0.0/allkeys.txt) | `a3255d45b7af97f4dc14fb8364d7573b434425e5c58cacf00d16901ce081c78d` |
+| [UnicodeData.txt](https://www.unicode.org/Public/13.0.0/ucd/UnicodeData.txt) | `bdbffbbfc8ad4d3a6d01b5891510458f3d36f7170422af4ea2bed3211a73e8bb` |
+| [PropList.txt](https://www.unicode.org/Public/13.0.0/ucd/PropList.txt) | `485b5a3ed25dbf1f94dfa5a9b69d8b4550ffd0c33045ccc55ccfd7c80b2a40cf` |
+| [CollationTest.zip](https://www.unicode.org/Public/UCA/13.0.0/CollationTest.zip) | `0b1b264eccf413a41b211fbfa549ce2ad26c8954268a34e302fcd4d0dba79207` |
+
+To verify the generated table and the first three levels of every
+non-ignorable key, check the input digests above and run
+
+```sh
+data=/path/to/uca-13.0.0
+python3 Tools/generate_bibliography_collation.py "$data/allkeys.txt" --check
+core=Sources/BarenCore
+tmp=$(mktemp -d)
+swiftc -parse-as-library -O Tools/test_bibliography_weights.swift \
+    "$core/XeCanonical.swift" "$core/XeCanonicalTables.swift" \
+    "$core/Bibliography/CollationData.swift" "$core/Bibliography/BibliographyKey.swift" \
+    "$core/Bibliography/BibliographyWeights.swift" -o "$tmp/check"
+unzip -p "$data/CollationTest.zip" CollationTest/CollationTest_NON_IGNORABLE.txt | "$tmp/check"
+rm "$tmp/check"
+rmdir "$tmp"
+swift test --filter BibliographyWeightTests
+```
+
+The verifier checks 207,239 strings. Another 30 rows start with a
+surrogate, which Swift strings cannot represent. It verifies the numeric
+lookup of that prefix separately and appends the key of the suffix.
+The Swift tests also exercise case order, a fourth level for implicit
+elements, resource limits and cancellation. The table does not implement
+shifted alternate handling or change classic BibTeX sorting.
