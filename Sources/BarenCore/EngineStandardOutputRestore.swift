@@ -52,7 +52,7 @@ extension EngineJob {
 
     private func hasLocalLineNumberReset() throws -> Bool {
         guard ["iftrue", "iffalse"].contains(primitiveName(controlToken("ifLineNumbers")) ?? ""),
-              primitiveName(controlToken("@@@par")) == "par",
+              try hasKernelMeaning(controlToken("@@@par"), named: "par"),
               ["ifx", "fi"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
               standardOutputMacroSymbols(getMeaning(controlToken("LineNumbersfalse"))) ==
                 [.control("let"), .control("ifLineNumbers"), .control("iffalse")],

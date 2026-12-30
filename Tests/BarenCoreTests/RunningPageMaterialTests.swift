@@ -52,6 +52,16 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TOP=") }, ["TOP=3->T"])
     }
 
+    func testParagraphEndCommandsStayInertInTheHeaderBox() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \begin{document}
+        \def\@oddhead{A\par B\RawParEnd C\endgraf D\hfil}
+        X\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["ABCD"])
+    }
+
     func testChangesToPlainFieldsAfterSelectionReachTheShippedPage() throws {
         let doc = try compile(#"""
         \documentclass{article}\makeatletter

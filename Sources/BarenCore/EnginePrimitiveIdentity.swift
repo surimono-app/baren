@@ -58,7 +58,7 @@ extension EngineJob {
             // for bgroup/egroup and supplies a protected shipout.
             switch name {
             case "vcenter", "batchmode", "nonstopmode", "scrollmode", "errorstopmode", "interactionmode",
-                 "@@end", "bgroup", "egroup", "shipout": return true
+                 "@@end", Self.formatParagraphName, "bgroup", "egroup", "shipout": return true
             case "end", "underline", "-": return false  // LaTeX replacements
             default: break
             }
@@ -114,7 +114,7 @@ extension EngineJob {
         return Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name)
             || state.dimensions[name] != nil || isIntegerParameter(name)
             || Self.glueParameterNames.contains(name)
-            || ["fontencoding", "fontfamily", "fontseries", "fontshape", "fontsize", "selectfont",
+            || [Self.formatParagraphName, "fontencoding", "fontfamily", "fontseries", "fontshape", "fontsize", "selectfont",
                 "baren@selectfontafterrequest", "baren@nfssbodyloaded", "baren@nfssbodyselected", "baren@capturefixedtextfont", "typeout"].contains(name)
     }
 }

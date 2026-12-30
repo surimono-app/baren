@@ -489,6 +489,10 @@ extension EngineJob {
         """#
 
     private func installFormatRegistersAndSymbols() {
+        for name in ["tex_par:D", "para_raw_end:", "RawParEnd"] {
+            assign(.control(name), .alias(.control("par")), global: true)
+        }
+        assign(.control("para_end:"), meaningForLet(controlToken("par")), global: true)
         var floatList: [TeXToken] = []
         for index in 0..<52 {
             let letter = String(Unicode.Scalar(65 + index % 26)!)

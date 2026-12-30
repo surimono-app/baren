@@ -881,7 +881,7 @@ struct ParagraphLayout {
             // Formatting changes follow the engine's assignment and restore
             // events too, even when the box is later discarded.
             case .hyphenationExceptions, .languageHyphenationExceptions,
-                 .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .fontProtrusionCode, .fontExpansion, .fontExpansionCode, .dimension, .pdfMedia, .outputParameter,
+                 .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .rawParagraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .fontProtrusionCode, .fontExpansion, .fontExpansionCode, .dimension, .pdfMedia, .outputParameter,
                  .verticalGlue, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .adjustedTextLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
@@ -948,7 +948,7 @@ struct ParagraphLayout {
         case .controlSpace, .nullSpace, .missingCharacter, .literalSpace, .japaneseParagraphSettings,
              .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox,
              .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .encodedText, .ot1Text, .text,
-             .link, .indent, .paragraph:
+             .link, .indent, .paragraph, .rawParagraph:
             try consumeText(event)
         case .pageStyleInk, .pageStyleRGBInk, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial,
              .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .outputParameter,
@@ -1160,14 +1160,15 @@ struct ParagraphLayout {
             if !horizontalMode { try startParagraph() }
             horizontalMode = true
             if insertBox { appendIndentBox(at: point) }
-        case .paragraph:
+        case .paragraph, .rawParagraph:
             guard tabular == nil else { throw BarenError("Paragraphs inside a tabular cell are unsupported") }
             if !horizontalBoxes.isEmpty { return } // TeX ignores \par in restricted horizontal mode.
             try drainPendingNativeSourceContributions()
             // A paragraph command in outer vertical mode runs build_page
             // even if there is no line to flush (for example after a skip).
             if !horizontalMode { bodyPosition.spacing.contribute(holdingLastKern: true) }
-            try flush()
+            let end: ParagraphEnd = if case .rawParagraph = event { .primitive } else { .command }
+            try flush(ending: end)
             horizontalMode = false
             if resumesAfterDisplay {
                 bodyPosition.previousLine?.paragraphSkip += paragraphSkip
@@ -5882,14 +5883,14 @@ struct ParagraphLayout {
         nextTextStartsFragment = newFragment
     }
 
-    private mutating func finishParagraphWords(beforeDisplay: Bool, packedEnd: PackedParagraphEnd?) throws {
+    private mutating func finishParagraphWords(beforeDisplay: Bool, ending: ParagraphEnd) throws {
         if pendingLiteralHyphen { try finishLiteralHyphen() }
         pendingDisplacement = false
         // LaTeX's \para_end: removes one final glue before \tex_par:D.
         // A lone skip after \noindent therefore produces no line. Two
         // skips, an indent box, or an earlier penalty still leave material.
         if classDocument, horizontalMode, !beforeDisplay, !flushingOuterVerticalBox,
-           horizontalBoxes.isEmpty, (packedParagraph == nil || packedEnd == .command),
+           horizontalBoxes.isEmpty, ending == .command,
            words.isEmpty, word.fragments.count == 1, !word.hasLeadingGap,
            word.additionalLeading.isEmpty, word.discretionary == nil,
            let only = word.fragments.first, only.flexGlue != nil, lastHorizontalGlue != nil {
@@ -5901,6 +5902,11 @@ struct ParagraphLayout {
         if horizontalBoxes.isEmpty, let tail = word.fragments.last,
            tail.leader != nil, tail.flexGlue != nil {
             try consume(.removeLastGlue(tail.source))
+            // The primitive replaces the last glue with a penalty. Even
+            // a lone leader leaves a line when no format unskip ran.
+            if ending != .command, words.isEmpty, word.fragments.isEmpty {
+                appendNonprintingGap(at: tail.source)
+            }
         }
         // A trailing literal space is removed by \par. The preceding JFM
         // boundary survives on the shipped line and participates in justification.
@@ -5987,8 +5993,9 @@ struct ParagraphLayout {
 
     @discardableResult
     private mutating func flush(role: String = "body", beforeDisplay: Bool = false,
-                                packedEnd: PackedParagraphEnd? = nil) throws -> Int64? {
-        try finishParagraphWords(beforeDisplay: beforeDisplay, packedEnd: packedEnd)
+                                ending: ParagraphEnd? = nil) throws -> Int64? {
+        let end = ending ?? (packedParagraph == nil ? .command : .delimiter)
+        try finishParagraphWords(beforeDisplay: beforeDisplay, ending: end)
         let hasZeroIndent = implicitZeroIndent != nil
         implicitZeroIndent = nil
         guard !words.isEmpty else {
@@ -6779,8 +6786,8 @@ extension ParagraphLayout {
         self = child
     }
 
-    private mutating func endPackedParagraph(firstID: Int, end: PackedParagraphEnd) throws {
-        try flush(packedEnd: end)
+    private mutating func endPackedParagraph(firstID: Int, end: ParagraphEnd) throws {
+        try flush(ending: end)
         guard let capture = packedParagraph, var enclosing = enclosingLayouts.popLast() else {
             throw BarenError("Unbalanced paragraph capture in a vertical box")
         }
