@@ -61,7 +61,7 @@ package indirect enum EngineEvent: Sendable {
     case setSpaceFactor(Int, SourcePoint)
     case setPreviousDepth(Int64, SourcePoint)
     case verticalKern(Int64)
-    case spaceFactorCodes([UInt32: Int])
+    case spaceFactorCodes(TeXSpaceFactorCodes)
     case controlSpace(SourcePoint)
     case italicCorrection(SourcePoint)
     case fontCommandItalicCorrection(SourcePoint)
@@ -619,10 +619,13 @@ func baseCategory(_ c: Unicode.Scalar) -> Int {
 
 /// The current category is read for every input character. Common scalar
 /// values use a copy-on-write table shared by group snapshots. Other Unicode
-/// characters retain their ordinary category until an assignment changes it.
+/// characters use the selected format's categories until explicitly assigned.
 struct TeXCategories {
     private static let defaults: [UInt8] = (0..<256).map { UInt8(baseCategory(Unicode.Scalar($0)!)) }
+    private static let xeDefaults: [UInt8] = (0..<256).map { UInt8(XeCharacterFormat.plain.category(Unicode.Scalar($0)!)) }
+    private static let xeLaTeXDefaults: [UInt8] = (0..<256).map { UInt8(XeCharacterFormat.latex.category(Unicode.Scalar($0)!)) }
     private var bytes = Self.defaults
+    private var unicodeDefaults = false
     private var others: [Unicode.Scalar: UInt8] = [:]
     private var changedHighBytes = 0
     private var assignedHighBytes = Set<Unicode.Scalar>()
@@ -632,6 +635,13 @@ struct TeXCategories {
     // defaults separate from explicit user assignments: malformed physical
     // octets must still report their original source position.
     private(set) var latexUTF8Input = false
+
+    // Called only on a fresh format, before the first line of user input.
+    mutating func useXeDefaults(_ format: XeCharacterFormat) {
+        unicodeDefaults = true
+        bytes = format == .latex ? Self.xeLaTeXDefaults : Self.xeDefaults
+        changedHighBytes = bytes[128...].filter { $0 != 12 }.count
+    }
 
     mutating func enableLaTeXUTF8Input() {
         latexUTF8Input = true
@@ -655,7 +665,7 @@ struct TeXCategories {
     }
 
     func needsSeparateBytes(_ scalar: Unicode.Scalar) -> Bool {
-        changedHighBytes > 0 && scalar.utf8.contains { bytes[Int($0)] != 12 }
+        !unicodeDefaults && changedHighBytes > 0 && scalar.utf8.contains { bytes[Int($0)] != 12 }
     }
 
     var profile: BarenEngineProfile = .standard
@@ -686,7 +696,8 @@ struct TeXCategories {
     subscript(_ scalar: Unicode.Scalar) -> Int {
         get {
             if scalar.value < 256 { return Int(bytes[Int(scalar.value)]) }
-            return Int(others[scalar] ?? 12)
+            if let value = others[scalar] { return Int(value) }
+            return unicodeDefaults ? XeCharacterFormat.wideCategory(scalar.value) : 12
         }
         set {
             if scalar.value < 256 {

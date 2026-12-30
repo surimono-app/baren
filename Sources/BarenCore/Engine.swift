@@ -184,7 +184,7 @@ struct TeXState {
     var mathVersion = "normal"
     var mathCodes: [Int: Int] = [:]
     var delCodes: [Int: Int] = [:]
-    var spaceFactorCodes: [UInt32: Int] = [:]
+    var spaceFactorCodes = TeXSpaceFactorCodes()
     var indentAfterHeading = true
     var raggedBottom = false
     var pageStyle: PageStyle = .empty
@@ -214,6 +214,7 @@ final class EngineJob {
     let project: ProjectInputs
     // Internal reader opt-in. No public profile enables this route.
     let xeInput: XeTeXInputSession?
+    private(set) var xeCharacterFormat: XeCharacterFormat?
     private(set) var controlNames: TeXControlNames
     var usesXeTokens: Bool { controlNames == .xeTeX }
     let io = TeXFileState()
@@ -595,8 +596,12 @@ final class EngineJob {
 
     init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled,
          engineProfile: BarenEngineProfile = .standard, outputProduct: OutputProduct = .document,
-         xeInput: XeTeXInputSession? = nil) {
+         xeInput: XeTeXInputSession? = nil, xeCharacterFormat: XeCharacterFormat = .plain) {
         self.xeInput = xeInput
+        self.xeCharacterFormat = xeInput == nil ? nil : xeCharacterFormat
+        // The cached plain format already defines an outer form feed.
+        // Its definition did not pass through this job's assign().
+        hasDefinedOuterMacro = self.xeCharacterFormat == .plain
         controlNames = xeInput == nil ? .ordinary : .xeTeX
         self.outputProduct = outputProduct
         self.engineProfile = engineProfile
@@ -661,6 +666,7 @@ final class EngineJob {
         // A closed expansion (e.g. in a header) inherits name lookup,
         // without advancing any of the caller's physical input cursors.
         controlNames = parent.controlNames
+        xeCharacterFormat = parent.xeCharacterFormat
         hookRegistry.controlNames = controlNames
         state = parent.state
         if usesXeTokens { state.wideCaseCodes.beginScope() }

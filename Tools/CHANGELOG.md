@@ -160,7 +160,7 @@ Each produces one token, including for supplementary Unicode scalars.
 Undelimited macro arguments preserve spacers whose code differs from
 U+0020. The job reports invalid categories and refuses surrogate values
 that cannot be represented in its Unicode output. This does not enable
-a selectable XeTeX engine or install XeLaTeX's character tables.
+a selectable XeTeX engine.
 In the same internal job, `\chardef` accepts a Unicode scalar and
 `\lccode` and `\uccode` accept scalar indices and replacements.
 These assignments preserve the original token category during case
@@ -173,6 +173,13 @@ Hyphenation exceptions still require eight-bit lowercase codes. An
 exception cannot use a canonically equivalent spelling with a different
 sequence of character numbers. Automatic hyphenation retains the
 existing ASCII pattern range.
+
+The internal XeTeX job now starts with the character categories, case
+codes and space factors of plain XeTeX. Tests can also select XeLaTeX's
+initial codes. The two formats differ for control characters, the
+hyphen and the soft hyphen. Unicode letters and marks can form control
+words across input files. These settings do not load a full format,
+provide Unicode fonts or change the engines available to callers.
 
 A [Swift interpreter for a subset of Lua 5.3.6](ExperimentalLua.md) runs
 as a separate package target for tests. The owner can now keep globals

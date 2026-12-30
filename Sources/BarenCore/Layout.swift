@@ -557,7 +557,7 @@ struct ParagraphLayout {
         if !horizontalMode { return verticalTail.pendingKern(native: nativeSource.tail) }
         return try word.lastKernSP()
     }
-    private var spaceFactorCodes: [UInt32: Int] = [:]
+    private var spaceFactorCodes = TeXSpaceFactorCodes()
     private var frenchRunningHeads = false
     var makeColumnTopGlue: ((Int64, TeXMarkSnapshot) throws -> TeXGlue)?
     var balanceSettings: (() throws -> ColumnBalanceSettings?)?
@@ -1112,7 +1112,7 @@ struct ParagraphLayout {
             }
         case let .missingCharacter(scalar, source):
             if !horizontalMode { try consume(.leaveVerticalMode(source)) }
-            let sfcode = spaceFactorCodes[scalar.value] ?? defaultSpaceFactorCode(scalar.value)
+            let sfcode = spaceFactorCodes[scalar.value]
             if sfcode != 0 { spaceFactor = sfcode > 1000 && spaceFactor < 1000 ? 1000 : sfcode }
             ignoreFollowingSpaces = false
             nextTextStartsFragment = true
@@ -1483,7 +1483,7 @@ struct ParagraphLayout {
             classDocument = true
             // The standard LaTeX output routine restores punctuation space factors
             // using the period's preamble sfcode before it typesets the heads.
-            frenchRunningHeads = (spaceFactorCodes[46] ?? defaultSpaceFactorCode(46)) == 1000
+            frenchRunningHeads = spaceFactorCodes[46] == 1000
         case let .normalFontSize(value): footerSize = value
         case let .textFontParameter(name, size, number, value):
             let key = FontInstance(name: name, size: size)
@@ -3819,7 +3819,7 @@ struct ParagraphLayout {
                     case 33, 44, 46, 58, 59, 63:
                         value = frenchRunningHeads ? 1000 : defaultSpaceFactorCode(code.value)
                     default:
-                        value = spaceFactorCodes[code.value] ?? defaultSpaceFactorCode(code.value)
+                        value = spaceFactorCodes[code.value]
                     }
                     if value != 0 { sf = value > 1000 && sf < 1000 ? 1000 : value }
                 }
@@ -5752,7 +5752,7 @@ struct ParagraphLayout {
         if glyph.spaceFactorMode != .character { spaceFactor = 1000 }
         if glyph.spaceFactorMode != .reset {
             let code = UInt32(glyph.slot)
-            let sfcode = spaceFactorCodes[code] ?? defaultSpaceFactorCode(code)
+            let sfcode = spaceFactorCodes[code]
             if sfcode != 0 { spaceFactor = sfcode > 1000 && spaceFactor < 1000 ? 1000 : sfcode }
         }
         nextTextStartsFragment = glyph.followingKernSlot == nil
@@ -5850,7 +5850,7 @@ struct ParagraphLayout {
                         String(code, radix: 16, uppercase: true) + " is outside the bundled printable ASCII font profile")
                 }
                 lastHorizontalGlue = nil
-                let sfcode = spaceFactorCodes[code] ?? defaultSpaceFactorCode(code)
+                let sfcode = spaceFactorCodes[code]
                 if sfcode != 0 { spaceFactor = sfcode > 1000 && spaceFactor < 1000 ? 1000 : sfcode }
                 // The OT1 ring-over-A composite is rlap(mark) followed by
                 // an ordinary A. Keep its logical text and overprint together,

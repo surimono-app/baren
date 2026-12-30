@@ -242,7 +242,7 @@ extension EngineJob {
             return state.delCodes[index] ?? Self.formatDelCodes[index] ?? -1
         case "sfcode":
             let code = try categoryOperand(deferBranchAt: depth).value
-            return state.spaceFactorCodes[code] ?? defaultSpaceFactorCode(code)
+            return state.spaceFactorCodes[code]
         case "efcode":
             let key = try expansionCharacter(depth: depth)
             return expansionCodes[key, default: 1000]

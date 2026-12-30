@@ -7,6 +7,13 @@ package struct ParagraphParameters: Sendable, Equatable {
     var horizontalBadness: Int64 = 1000
     var verticalBadness: Int64 = 1000
     var lowercaseCodes: [Int: Int] = [:]
+    var xeCharacterFormat: XeCharacterFormat?
+    func lowercaseCode(forByte byte: UInt8) -> Int {
+        let code = Int(byte)
+        if let value = lowercaseCodes[code] { return value }
+        if let format = xeCharacterFormat { return format.caseCode(code, upper: false) }
+        return EngineJob.defaultCaseCode(code, upper: false)
+    }
     var language: Int64 = 0
     var leftHyphenMinimum: Int64 = 2
     var rightHyphenMinimum: Int64 = 3

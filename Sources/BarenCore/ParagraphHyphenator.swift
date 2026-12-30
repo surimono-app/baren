@@ -107,7 +107,7 @@ struct ParagraphHyphenator: Sendable {
         if pass == .exceptionsOnly && exceptions.isEmpty { return words }
         var resulting: [ParagraphWord] = []
         func lower(_ byte: UInt8) -> Int {
-            parameters.lowercaseCodes[Int(byte)] ?? EngineJob.defaultCaseCode(Int(byte), upper: false)
+            parameters.lowercaseCode(forByte: byte)
         }
         for unsplit in words {
             // pdfTeX passes whatsits before the first letter after glue. A

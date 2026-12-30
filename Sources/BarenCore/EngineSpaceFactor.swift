@@ -11,3 +11,18 @@ func defaultSpaceFactorCode(_ byte: UInt32) -> Int {
     default: return 1000
     }
 }
+
+// Retain only assigned values in each event. The selected format's
+// initial space factors are shared even after many group snapshots.
+package struct TeXSpaceFactorCodes: Equatable, Sendable {
+    private var assigned: [UInt32: Int] = [:]
+    var unicodeDefaults = false
+
+    subscript(_ code: UInt32) -> Int {
+        get {
+            if let value = assigned[code] { return value }
+            return unicodeDefaults ? XeCharacterFormat.spaceFactor(code) : defaultSpaceFactorCode(code)
+        }
+        set { assigned[code] = newValue }
+    }
+}

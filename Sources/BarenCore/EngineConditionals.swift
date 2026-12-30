@@ -19,7 +19,13 @@ extension EngineJob {
     static let japaneseBreakContinuation = ["null", "ignorespaces"]
 
     private static let kernelConditionals: Result<KernelDefinitions, Error> = Result {
-        try JobDeadline.initializeShared(makeKernelDefinitions)
+        try JobDeadline.initializeShared { try makeKernelDefinitions(unicodeInput: false) }
+    }
+    private static let xeKernelConditionals: Result<KernelDefinitions, Error> = Result {
+        try JobDeadline.initializeShared { try makeKernelDefinitions(unicodeInput: true) }
+    }
+    private var selectedKernel: Result<KernelDefinitions, Error> {
+        usesXeTokens ? Self.xeKernelConditionals : Self.kernelConditionals
     }
 
     // Drain one source, including its expansions, before starting the next.
@@ -33,10 +39,10 @@ extension EngineJob {
         guard frames.isEmpty else { throw BarenError("Incomplete format fragment") }
     }
 
-    private static func makeKernelDefinitions() throws -> KernelDefinitions {
+    private static func makeKernelDefinitions(unicodeInput: Bool) throws -> KernelDefinitions {
         let kernel = EngineJob(project: try ProjectInputs(files: [:]))
         kernel.state.categories["@"] = 11
-        for source in coreFormatSources() { try kernel.readFormatFragment(source) }
+        for source in coreFormatSources(unicodeInput: unicodeInput) { try kernel.readFormatFragment(source) }
         kernel.installFormatRegistersAndSymbols()
         try kernel.readSupplementaryFormat()
         try kernel.initializeMathVersions()
@@ -82,7 +88,7 @@ extension EngineJob {
                                  fontDeclarations: kernel.fontDeclarations)
     }
 
-    private static func coreFormatSources() -> [TeXReader] {
+    private static func coreFormatSources(unicodeInput: Bool) -> [TeXReader] {
         let definitions = ##"""
         \let\@typeset@protect\relax\def\set@typeset@protect{\let\protect\@typeset@protect}
         \let\protect\relax
@@ -402,7 +408,7 @@ extension EngineJob {
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
             EngineJob.bibliographyDefinitions, EngineJob.includeDefinitions,
             EngineJob.stockVerbatimDefinitions, EngineJob.fileContentsDefinitions,
-            EngineJob.utf8InputDefinitions, EngineJob.languageAllocationDefinitions,
+            unicodeInput ? "" : EngineJob.utf8InputDefinitions, EngineJob.languageAllocationDefinitions,
             EngineJob.referenceRecordKernel, EngineJob.standardOutputStateDefinitions,
             EngineJob.packageCommandDefinitions,
             EngineJob.kernelLinkTargetDefinitions,
@@ -595,9 +601,54 @@ extension EngineJob {
         return japanese
     }
 
+    // Character tokens enter a Unicode job as scalars. Installing the
+    // octet decoders as well would give byte-range active characters a
+    // meaning they do not have in this format. Only the active-character
+    // definitions differ here. Build them once on top of the common kernel.
+    private static let xeLaTeXInputDefinitions = #"""
+    \begingroup\catcode0=13 \catcode95=11 \catcode58=11
+    \global\long\def^^@{\msg_expandable_error:nn{kernel}{bad-exp-end-f}}\endgroup
+    \begingroup\lccode126=12 \lowercase{\endgroup\def~{\par}}
+    \begingroup\lccode126=95 \lowercase{\endgroup\def~{\_}}
+    \begingroup\lccode126=173 \lowercase{\endgroup\def~{\-}}
+    \begingroup\lccode63=126
+    \lowercase{\endgroup\protected\def~{\ifincsname\expandafter?\else\expandafter\nobreakspace\fi}}
+    """#
+    private static let xePlainInputDefinitions = #"""
+    \begingroup\lccode126=12 \lowercase{\endgroup\outer\def~{\par}}
+    \begingroup\lccode126=26 \lowercase{\endgroup\def~{\not=}}
+    \begingroup\lccode126=95
+    \lowercase{\endgroup\def~{\leavevmode\kern.06em \vbox{\hrule width.3em}}}
+    \def~{\penalty\@M\ }
+    """#
+
     private static let initialFormat: Result<TeXState, Error> = Result {
+        try initialFormatState(from: kernelConditionals.get().state)
+    }
+    private static let xeInitialFormat: Result<TeXState, Error> = Result {
+        try JobDeadline.initializeShared { try initialXeState(.plain) }
+    }
+    private static let xeLaTeXInitialFormat: Result<TeXState, Error> = Result {
+        try JobDeadline.initializeShared { try initialXeState(.latex) }
+    }
+
+    private static func initialXeState(_ format: XeCharacterFormat) throws -> TeXState {
+        let kernel = EngineJob(project: try ProjectInputs(files: [:]))
+        kernel.state = try initialFormatState(from: xeKernelConditionals.get().state)
+        kernel.state.categories["@"] = 11
+        let definitions = format == .latex ? xeLaTeXInputDefinitions : xePlainInputDefinitions
+        try kernel.readFormatFragment(TeXReader(file: "<Baren active characters>", text: definitions))
+        var state = kernel.state
+        state.categories.useXeDefaults(format)
+        state.definitions[.active("\r")] = .alias(.control("par"))
+        if format == .plain { state.definitions[.active("\t")] = nil }
+        state.spaceFactorCodes.unicodeDefaults = true
+        state.paragraph.xeCharacterFormat = format
+        return state
+    }
+
+    private static func initialFormatState(from kernel: TeXState) throws -> TeXState {
         var state = EngineJob.initialState
-        let kernel = try EngineJob.kernelConditionals.get().state
         state.definitions.fillMissing(from: kernel.definitions)
         state.tokenLists[outputRegister] = try formatOutputRoutine.get()
         state.counts.merge(kernel.counts) { current, _ in current }
@@ -622,7 +673,9 @@ extension EngineJob {
     // Public format control sequences may themselves be redefined. Compare
     // with the installed format, not another mutable control sequence or the
     // primitive-only initialState, when a native implementation needs to know
-    // which LaTeX protocol is currently selected.
+    // which LaTeX protocol is currently selected. The static queries below
+    // are for common LaTeX protocols and the byte decoder's own reference
+    // handler. Use selectedKernel for a job's actual set of definitions.
     static func kernelControlMeaning(_ name: String) throws -> TeXMeaning? {
         try kernelConditionals.get().state.definitions[.control(name)]
     }
@@ -630,7 +683,7 @@ extension EngineJob {
     // New dimensions follow the format's last dimen (count 11), skipping
     // the region allocated backwards for insertions from count 20.
     func isAllocatedOutputDimension(_ index: Int) throws -> Bool {
-        let format = try Self.kernelConditionals.get().state
+        let format = try selectedKernel.get().state
         guard let firstLimit = format.counts[11], Int64(index) > firstLimit,
               Int64(index) <= state.counts[11, default: 0], Self.formatDimensions[index] == nil else { return false }
         return index >= 256 || Int64(index) < state.counts[20, default: 0]
@@ -645,7 +698,7 @@ extension EngineJob {
 
     func hasKernelMeaning(_ token: TeXToken, named name: String) throws -> Bool {
         let symbol = TeXSymbol.control(name)
-        let kernel = try Self.kernelConditionals.get()
+        let kernel = try selectedKernel.get()
         let override = engineProfile.isJapanese ? kernel.japaneseOverrides[symbol] : nil
         guard let expected = override ?? kernel.state.definitions[symbol] else {
             throw fail("Missing kernel definition: " + name)
@@ -656,15 +709,21 @@ extension EngineJob {
     func installClassTextTables() throws {
         // A pre-class \csname lookup can leave an implicit \relax.
         // A caller's explicit definition (including \let to \relax) wins.
-        for (symbol, meaning) in try Self.kernelConditionals.get().textTables {
+        for (symbol, meaning) in try selectedKernel.get().textTables {
             guard state.definitions[symbol] == nil || state.implicitlyCreatedControls.contains(symbol) else { continue }
             assign(symbol, meaning, global: true)
         }
     }
 
     func installKernelConditionals() throws {
-        state = try Self.initialFormat.get()
-        let kernel = try Self.kernelConditionals.get()
+        if let format = xeCharacterFormat {
+            state = try (format == .latex ? Self.xeLaTeXInitialFormat : Self.xeInitialFormat).get()
+            emit(.spaceFactorCodes(state.spaceFactorCodes))
+            emit(.paragraphParameters(state.paragraph))
+        } else {
+            state = try Self.initialFormat.get()
+        }
+        let kernel = try selectedKernel.get()
         if case .macro(let normal)? = state.definitions[.control("mv@normal")] {
             mathFonts.defaults = normal.mathVersionProgram
         }

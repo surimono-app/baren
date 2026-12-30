@@ -141,3 +141,34 @@ swiftc -parse-as-library -Osize -whole-module-optimization \
   -o "$work/check"
 "$work/check" < "$ucd/NormalizationTest.txt"
 ```
+
+## XeTeX character codes
+
+The experimental input reader uses the initial character assignments
+of the TeX Live 2026 XeTeX and XeLaTeX formats. The common data in
+`XeCharacterTables.swift` comes from Unicode 17.0.0 under the
+[Unicode License V3](Unicode-License.txt).
+
+| File | SHA-256 |
+| --- | --- |
+| [UnicodeData.txt](https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt) | `2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c` |
+
+The generator encodes runs of categories and single-character case
+exceptions. Letters and marks form control words. Only upper-case letters
+start with a space factor of 999 outside ASCII. Closing and final
+punctuation have a space factor of zero. The formats apply their own
+assignments for ASCII and the soft hyphen. These rules follow the
+[Unicode data loader](https://github.com/latex3/unicode-data/blob/main/load-unicode-data.tex)
+and the initialized formats. Input normalization and expl3 string
+conversion retain the separate data versions documented above.
+
+To check the table, place the pinned file in a directory and run
+
+```sh
+ucd=/path/to/ucd-17.0.0
+python3 Tools/generate_xe_character_codes.py "$ucd" --check
+swift test --filter XeTeXCharacterFormatTests
+```
+
+Omit `--check` to regenerate the file. The tests check the counts and
+digest of both arrays in generator order using big-endian UInt32 words.
