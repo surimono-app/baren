@@ -11,6 +11,9 @@ struct PDFDestinationFeatures: OptionSet {
     static let namedXYZ = Self(rawValue: 32)
     // A built-in label or hypertarget is not a pdfTeX object reservation.
     static let logicalAnchor = Self(rawValue: 64)
+    // Unlike a plain LaTeX label, a built-in target or raw-TeX
+    // anchor has no unambiguous mapping to a physical PDF object.
+    static let unclassifiedAnchor = Self(rawValue: 128)
 }
 
 // Only typed navigation settings reach the output document. Other catalog
@@ -42,6 +45,7 @@ extension EngineJob {
             throw fail("Unsupported PDF named destination", at: source)
         }
         try observePDFDestinationFeature([.target, .namedXYZ], at: source)
+        if engineProfile == .pdfTeX { pdfResources.anchorOrigins.note(.destination, name) }
         return name
     }
 

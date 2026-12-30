@@ -176,7 +176,7 @@ extension EngineJob {
         }
         if shipped > 0 {
             guard !pattern, pdfResources.hatches.isEmpty,
-                  pdfDestinationFeatures.intersection([.logicalAnchor, .link]).isEmpty,
+                  canNumberShippedImages,
                   !isRunningNativeCustomOutput, !isMeasuringNativeColumn,
                   !isApplyingPageCounterActions, standardOutputDimensions == nil,
                   !isPackingRunningPageMaterial, let pages = pageProbe?.shippedPDFPages else {
@@ -257,6 +257,15 @@ extension EngineJob {
         }
     }
 
+    // LaTeX writes a plain label to the auxiliary file. Baren keeps a
+    // position for the reader, but pdfTeX allocates no destination for
+    // that write. Keep rejecting unclassified targets and text links.
+    private var canNumberShippedImages: Bool {
+        guard pdfDestinationFeatures.intersection([.link, .unclassifiedAnchor]).isEmpty else { return false }
+        return !pdfDestinationFeatures.contains(.logicalAnchor)
+            || (!usesHPDFTeXPackage && pdfResources.hyperrefPageAnchors.isEmpty)
+    }
+
     func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {
         for page in pages.dropFirst(pdfImages.written.pages) {
             try spend(page.runs.count + page.rules.count + 1)
@@ -267,7 +276,21 @@ extension EngineJob {
                 }
                 if let anchor = pdfResources.hyperrefPageAnchors[index].target { pdfResources.includeDestination(anchor) }
             }
-            for target in page.anchors { pdfResources.includeDestination(target) }
+            if !pdfDestinationFeatures.contains(.logicalAnchor) {
+                for target in page.anchors { pdfResources.includeDestination(target) }
+            } else if pdfDestinationFeatures.contains(.namedXYZ), !page.anchors.isEmpty {
+                guard pdfResources.anchorOrigins.complete else {
+                    throw fail("PDF anchor origin limit exceeded for image numbering after shipout", at: point)
+                }
+                try spend(page.anchors.count)
+                for target in page.anchors {
+                    switch pdfResources.anchorOrigins[target.id] {
+                    case .destination: pdfResources.includeDestination(target)
+                    case .label: continue
+                    case .ambiguous: throw fail("Ambiguous PDF destination for image numbering after shipout", at: point)
+                    }
+                }
+            }
             try includeShippedPDFFonts(page.runs, at: point)
             // The probe still owns the uncomposed body. A previous picture
             // or wrapper can have selected a font never used in that body.

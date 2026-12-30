@@ -1,3 +1,32 @@
+// The page probe exposes anchor IDs, not their creating commands. Never
+// reserve an object at scan time: a box may be discarded, copied or
+// shipped out of order. Retain bounded origin data only for distinguishing
+// mixed labels and destinations when a later image needs a number.
+struct PDFAnchorOrigins {
+    enum Kind { case label, destination, ambiguous }
+
+    private var kinds: [String: Kind] = [:]
+    private var remainingBytes = 1_048_576
+    private(set) var complete = true
+
+    mutating func note(_ kind: Kind, _ name: String) {
+        guard complete else { return }
+        if let previous = kinds[name] {
+            if previous != kind { kinds[name] = .ambiguous }
+        } else if kinds.count < 8192, name.utf8.count <= remainingBytes {
+            remainingBytes -= name.utf8.count
+            kinds[name] = kind
+        } else {
+            // Do not impose new limits on jobs that never need this
+            // distinction. Stop only if a mixed lookup is required.
+            complete = false
+            kinds.removeAll()
+        }
+    }
+
+    subscript(_ name: String) -> Kind { kinds[name] ?? .ambiguous }
+}
+
 // A page in Baren carries resolved drawing operations, never a raw PDF
 // dictionary. Keep the forward references until they can be checked. Only
 // resources whose complete meaning we can represent may finish the job.
@@ -37,6 +66,7 @@ struct PDFPageResources {
     // A named destination has a single object, whether first mentioned
     // by an outline, a shipped GoTo action, or the destination itself.
     var namedDestinations: Set<String> = []
+    var anchorOrigins = PDFAnchorOrigins()
     private var writtenDestinations: Set<String> = []
     private var usedLinkReservations: Set<Int> = []
     private var extraLinkObjects = 0

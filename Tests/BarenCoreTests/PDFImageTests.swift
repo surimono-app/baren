@@ -352,11 +352,93 @@ final class PDFImageTests: XCTestCase {
                 engineProfile: .pdfTeX).document
         }
         XCTAssertEqual(try run("A").pages.count, 2)
-        for first in [#"\hypertarget{before}{A}"#, #"A\label{before}"#] {
+        let labeled = try run(#"A\label{before}"#)
+        XCTAssertEqual(labeled.pages.first?.anchors.map(\.id), ["before"])
+        for first in [#"\hypertarget{before}{A}"#, #"A\label{first}\hypertarget{before}{B}"#,
+                      #"A\label{first}\href{https://example.org}{B}"#] {
             XCTAssertThrowsError(try run(first)) { error in
                 XCTAssertTrue(String(describing: error).contains("object numbering after shipout"), "\(error)")
             }
         }
+    }
+
+    func testImageNumbersDistinguishLabelWritesFromPhysicalDestinations() throws {
+        let cls = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in\textwidth=345pt\textheight=550pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \def\thepage{\arabic{page}}\onecolumn\raggedbottom\pagestyle{empty}
+        """#
+        func numbers(_ body: String, compression: Int = 2) throws -> [String] {
+            let source = #"""
+            \documentclass{probe}
+            \pdfobjcompresslevel=\#(compression)
+            \begin{document}\noindent \#(body)\par\newpage
+            \noindent B\pdfximage{tile.png}\typeout{ID=\the\pdflastximage}\pdfrefximage\pdflastximage\par\newpage
+            \noindent\pdfximage{tile.png}\typeout{ID=\the\pdflastximage}X\end{document}
+            """#
+            let doc = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": cls],
+                byteFiles: ["tile.png": XCTUnwrap(Data(base64Encoded: black))], fontProfile: .computerModern,
+                engineProfile: .pdfTeX).document
+            return doc.messages.filter { $0.hasPrefix("ID=") }
+        }
+        // pdfLaTeX reserves a destination only on the page that ships
+        // it. Labels do not create PDF dictionaries or object streams.
+        let label = #"\label{x}"#, destination = #"\pdfdest name{z}xyz\relax "#
+        let many = (0..<112).map { #"\label{key\#($0)}"# }.joined()
+        for body in ["A", label + "A", "A" + label, "A" + many,
+                     #"A\setbox0=\hbox{B\label{x}}"#, #"A$1\label{x}+2$"#] {
+            XCTAssertEqual(try numbers(body), ["ID=7", "ID=11"])
+            XCTAssertEqual(try numbers(body, compression: 0), ["ID=6", "ID=10"])
+        }
+        for body in [destination + label, label + destination] {
+            XCTAssertEqual(try numbers("A" + body), ["ID=8", "ID=12"])
+            XCTAssertEqual(try numbers("A" + body, compression: 0), ["ID=7", "ID=11"])
+        }
+        let between = #"A\label{x}\newpage\noindent B\pdfximage{tile.png}"#
+        XCTAssertThrowsError(try numbers(between + #"\pdfdest name{x}xyz\relax"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+        }
+        XCTAssertThrowsError(try numbers(#"A\setbox0=\hbox{C\label{x}\pdfdest name{z}xyz\relax}\copy0\box0"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), "\($0)")
+        }
+        let later = #"A\label{one}\newpage\noindent B"#
+        XCTAssertEqual(try numbers(later + label), ["ID=10", "ID=14"])
+        XCTAssertEqual(try numbers(later + destination), ["ID=11", "ID=15"])
+        XCTAssertEqual(try numbers("A" + label + #"\setbox0=\hbox{"# + destination + "}"), ["ID=7", "ID=11"])
+        XCTAssertThrowsError(try numbers("A" + label + #"\setbox0=\hbox{\pdfdest name{x}xyz\relax}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Ambiguous PDF destination"), "\($0)")
+        }
+    }
+
+    func testBoundedPDFAnchorOriginsNeverGuess() {
+        var origins = PDFAnchorOrigins()
+        origins.note(.label, "one")
+        origins.note(.label, "one")
+        XCTAssertEqual(origins["one"], .label)
+        XCTAssertEqual(origins["unknown"], .ambiguous)
+        origins.note(.destination, "one")
+        origins.note(.label, "one")
+        XCTAssertEqual(origins["one"], .ambiguous)
+        for n in 1..<8192 { origins.note(.destination, String(n)) }
+        XCTAssertEqual(origins["1"], .destination)
+        XCTAssertTrue(origins.complete)
+        origins.note(.label, "past limit")
+        XCTAssertFalse(origins.complete)
+        XCTAssertEqual(origins["1"], .ambiguous)
+        origins.note(.label, "one")
+        XCTAssertEqual(origins["one"], .ambiguous)
+        var bytes = PDFAnchorOrigins()
+        for n in 0..<1024 {
+            let suffix = String(n)
+            bytes.note(.label, String(repeating: "x", count: 1024 - suffix.count) + suffix)
+        }
+        let last = String(repeating: "x", count: 1020) + "1023"
+        XCTAssertEqual(bytes[last], .label)
+        XCTAssertTrue(bytes.complete)
+        bytes.note(.label, "z")
+        XCTAssertFalse(bytes.complete)
+        XCTAssertEqual(bytes[last], .ambiguous)
     }
 
     func testDiscardedAndCopiedLinksReserveObjectsWhenScanned() throws {
