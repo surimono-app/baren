@@ -10,6 +10,8 @@ final class MathFormulaTests: XCTestCase {
                          _ settings: MathFormula.Settings = .init(),
                          file: StaticString = #filePath, line: UInt = #line) throws {
         let actual = try MathFormula(items).typeset(settings)
+        let parsed = try MathFormula(parsing: source)
+        XCTAssertEqual(try parsed.typeset(settings), actual, file: file, line: line)
         let parameters = MathParameters(nullDelimiterSpaceSP: settings.nullDelimiterSpaceSP,
                                         scriptSpaceSP: settings.scriptSpaceSP, usesComputerModern: true,
                                         thinMu: settings.thinMu, mediumMu: settings.mediumMu, thickMu: settings.thickMu)

@@ -65,6 +65,41 @@ without spaces. Unknown names, invalid fields, unavailable glyphs and
 out-of-range settings throw. The operation observes task cancellation
 and an enclosing `Baren.withTimeLimit`.
 
+## Inspect or change a formula
+
+Start with the body of an ASCII math expression. Read its fields
+and create a new value to change just one of them.
+
+```swift
+let source = try MathFormula(parsing: #"\frac{x_i}{2}"#)
+if case .fraction(let top, _) = source.items.first {
+    let updated = MathFormula([.fraction(numerator: top, denominator: [.character("3")])])
+    let result = try updated.typeset()
+    print(result.widthSP)
+}
+```
+
+This parser uses Baren's standalone math grammar. Omit math mode
+delimiters. It recognizes literal characters, standard named symbols,
+groups, scripts, four styles, `\mathchoice`, named math spaces, large
+operators and limits, `\frac`, `\over`, accents, bars, square and indexed
+roots, and paired `\left` and `\right` delimiters. Names of equivalent
+symbols can change. For example, `\leq` and `\le` give the same item.
+The resulting list is semantic, so whitespace and spelling are not
+preserved. This API does not expand document macros or open files.
+Commands that have no list representation, such as `\penalty`, fail
+even in unselected branches. Use the document compiler for packages,
+custom fonts, explicit glue and box commands.
+
+Write literal delimiters such as `<` and `>` without a backslash.
+Use `\:` for a medium space. The control symbols `\<`, `\>`, `\/` and `\.`
+are unsupported. To put a script immediately after a choice, supply
+its empty base explicitly, as in `\mathchoice{a}{b}{c}{d}{}^2`.
+
+Source input is limited to 4096 bytes. The list limits also apply
+after parsing, including implicit fields such as an empty nucleus
+before a leading script.
+
 ## Inspect the boxes
 
 ```swift

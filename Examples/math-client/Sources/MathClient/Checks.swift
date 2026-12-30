@@ -42,4 +42,24 @@ func checkAPI() throws {
             fatalError("Invalid list was accepted")
         } catch is BarenError {}
     }
+    let fraction = try MathFormula(parsing: #"\frac{x_i}{2}"#)
+    guard case .fraction(let numerator, let denominator) = fraction.items.first else {
+        fatalError("Missing fraction fields")
+    }
+    precondition(denominator == [.character("2")])
+    let changed = try MathFormula([.fraction(numerator: numerator, denominator: [.character("3")])]).typeset()
+    let expected = try MathFormula(parsing: #"\frac{x_i}{3}"#).typeset()
+    precondition(changed == expected)
+    let nestedSource = String(repeating: "{", count: 32) + "x" + String(repeating: "}", count: 32)
+    let deepSource = try MathFormula(parsing: nestedSource).typeset()
+    precondition(deepSource.paint.count == 1)
+    let bytes = try MathFormula(parsing: String(repeating: "a", count: 4096))
+    precondition(bytes.items.count == 4096)
+    for invalid in ["{" + nestedSource + "}", String(repeating: "x", count: 4097),
+                    #"\mathchoice{a}{}{}{\penalty0}"#, #"\frac{x}"#, #"\input{file}"#] {
+        do {
+            _ = try MathFormula(parsing: invalid)
+            fatalError("Invalid source was accepted")
+        } catch is BarenError {}
+    }
 }

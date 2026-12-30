@@ -286,20 +286,20 @@
     },
     {
       "path": "Examples/math-client/README.md",
-      "bytes": 5562,
-      "sha256": "10de2fb6f75f9cc1b03d434ac28fddd0cf8a51938a15956cc94ad63780feddd0",
+      "bytes": 7163,
+      "sha256": "fb4f5125ff4b96845cc1b53df0bb908339ca0532362e0e7c35b190ecaf1ceb8f",
       "mode": "100644"
     },
     {
       "path": "Examples/math-client/Sources/MathClient/Checks.swift",
-      "bytes": 1753,
-      "sha256": "cb0e6300453a1b4cde52d70a14774fedd8294417359c5b3899605aaff5d197ec",
+      "bytes": 2893,
+      "sha256": "daf9ce3bdd2e8f1909814293f0f3c9d9621d21fb543d1a0a5fb3ed32cd079431",
       "mode": "100644"
     },
     {
       "path": "Examples/math-client/Sources/MathClient/main.swift",
-      "bytes": 1517,
-      "sha256": "fc2abdf0ef71d18d33d4ff7234ad3db0d95fb17afa6c8d99051e61ee4c52b299",
+      "bytes": 1720,
+      "sha256": "f59fea6bcc22a2a898fa5e2f2781ec2c9cb90bfa42d19f5250049fc8a4ecb36a",
       "mode": "100644"
     },
     {
@@ -3178,8 +3178,14 @@
     },
     {
       "path": "Sources/BarenCore/MathFormula.swift",
-      "bytes": 12805,
-      "sha256": "929864f851cc311295e15a52cab98b7d9034570858c44e72dab8e8f17329c724",
+      "bytes": 12891,
+      "sha256": "76b6d7293dbbadea942d869b982faa6051e0e3e37ef15bccfb281316198e675c",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/MathFormulaParser.swift",
+      "bytes": 7198,
+      "sha256": "46a3d3131ba7eeb39851e64fad3bedf1a3d3bd08d27fe6ade76380433b99e50a",
       "mode": "100644"
     },
     {
@@ -8025,9 +8031,15 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/MathFormulaParserTests.swift",
+      "bytes": 6775,
+      "sha256": "7ef7be6ce5012e7efe84ce8062031e157304e4997b3c49495ba0cebec7e263ab",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/MathFormulaTests.swift",
-      "bytes": 9363,
-      "sha256": "886605d823d2aa3d75536c6070b735899e1e61bb88350f2b82790bcc566f7624",
+      "bytes": 9502,
+      "sha256": "a842e08e29dd85ede9e5e5d854b8ecf4cd766856e4c2ac9310572e36d0bdbd56",
       "mode": "100644"
     },
     {
@@ -40312,8 +40324,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 87581,
-      "sha256": "ba6a3c013be16012faa0723f1afa3f428be18c8ddadc1c83dd9725500eb7381f",
+      "bytes": 87669,
+      "sha256": "5ef2255d9663697312577c2f596b2a601120871c9224a9da1208d13d18144d9e",
       "mode": "100644"
     },
     {

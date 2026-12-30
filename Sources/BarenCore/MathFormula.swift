@@ -35,6 +35,12 @@ public struct MathFormula: Sendable {
         self.items = items
     }
 
+    func checkedList() throws -> [MathItem] {
+        guard !items.isEmpty else { throw BarenError("Empty math list") }
+        var builder = StandaloneMathList()
+        return try builder.row(items, depth: 0)
+    }
+
     /// Computer Modern sizes in scaled points, in ascending order.
     public static var supportedSizesSP: [Int64] { MathLayout.stockSizes.keys.sorted() }
 
@@ -101,7 +107,6 @@ public struct MathFormula: Sendable {
     /// 4096 items and 32 levels of nesting.
     public func typeset(_ settings: Settings = Settings()) throws -> Layout {
         try JobDeadline.check()
-        guard !items.isEmpty else { throw BarenError("Empty math list") }
         guard MathLayout.stockSizes[settings.sizeSP] != nil else {
             throw BarenError("Unsupported Computer Modern math base size")
         }
@@ -109,8 +114,7 @@ public struct MathFormula: Sendable {
                settings.mediumMu, settings.thickMu].allSatisfy({ (-1_073_741_823...1_073_741_823).contains($0) }) else {
             throw BarenError("Math parameters exceed the TeX dimension range")
         }
-        var builder = StandaloneMathList()
-        let list = try builder.row(items, depth: 0)
+        let list = try checkedList()
         let parameters = MathParameters(nullDelimiterSpaceSP: settings.nullDelimiterSpaceSP,
                                         scriptSpaceSP: settings.scriptSpaceSP, usesComputerModern: true,
                                         thinMu: settings.thinMu, mediumMu: settings.mediumMu, thickMu: settings.thickMu)
