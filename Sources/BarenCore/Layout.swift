@@ -5492,7 +5492,7 @@ struct ParagraphLayout {
         else if case .japanese(let glyph) = left { post = glyph.postPenalty }
         else { post = japaneseParagraphSettings.breakCodes[left.code]?.value(before: false) ?? 0 }
         let pre = rightSealed ? 0 : japaneseParagraphSettings.breakCodes[right.code]?.value(before: true) ?? 0
-        let explicit = afterPenalty ? Int(prior?.breakPenalty ?? 0) : 0
+        let explicit = afterPenalty ? prior?.breakPenalty : nil
         if followsDiscretionary {
             let source = tail.japaneseBoxPadding && preceding.count > 1 ? preceding[preceding.count - 2].source : tail.source
             appendGap(0, at: source)
@@ -5500,8 +5500,9 @@ struct ParagraphLayout {
             pendingDisplacement = false
         }
         try finishWord()
-        word.japaneseBoundary = JapaneseParagraphBoundary(left: left, right: right, penalty: explicit + post + pre,
-                                                          leftSealed: leftSealed, rightSealed: rightSealed, inhibited: inhibited)
+        word.japaneseBoundary = JapaneseParagraphBoundary(
+            left: left, right: right, explicit: explicit, post: post, pre: pre,
+            leftSealed: leftSealed, rightSealed: rightSealed, inhibited: inhibited)
     }
 
     private mutating func adjustJapaneseParagraph() throws {
@@ -5523,17 +5524,21 @@ struct ParagraphLayout {
                     breakable = false
                 case .glue(let glue, let automatic):
                     breakable = true
+                    let implicit = automatic && !boundary.hasPenaltyNode
+                        && !boundary.leftSealed && !boundary.rightSealed
+                        && boundary.left.isJapanese && boundary.right.isJapanese
                     if glue.stretch.order == 0 && glue.shrink.order == 0 && words[i].additionalLeading.isEmpty {
                         words[i].gapBefore += glue.widthSP
                         words[i].gapStretch += glue.stretch.amountSP
                         words[i].gapShrink += glue.shrink.amountSP
-                        words[i].independentlyRoundedJapaneseGlue = automatic && boundary.penalty == 0
-                            && !boundary.leftSealed && !boundary.rightSealed && !words[i - 1].endsWithExplicitPenalty
-                            && boundary.left.isJapanese && boundary.right.isJapanese
-                    } else { words[i].additionalLeading.append(glue) }
+                        if implicit { words[i].implicitKanjiGlue = .leading }
+                    } else {
+                        words[i].additionalLeading.append(glue)
+                        if implicit { words[i].implicitKanjiGlue = .lastAdditional }
+                    }
                 }
             }
-            words[i - 1].breakPenalty = Int64(breakable || boundary.penalty != 0 ? boundary.penalty : 10_000)
+            words[i - 1].breakPenalty = breakable || boundary.penalty != 0 ? boundary.penalty : 10_000
         }
         if japaneseParagraphSettings.widowPenalty != 0 { applyJapaneseWidowPenalty() }
 
@@ -5605,7 +5610,7 @@ struct ParagraphLayout {
             return
         }
         words[i - 1].breakPenalty += Int64(japaneseParagraphSettings.widowPenalty)
-        words[i].independentlyRoundedJapaneseGlue = false
+        words[i].implicitKanjiGlue = .none
     }
 
     private mutating func prepareJapaneseBox(_ settings: JapaneseSpacing) throws {

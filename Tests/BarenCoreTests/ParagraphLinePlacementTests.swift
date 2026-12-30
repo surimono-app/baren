@@ -71,7 +71,7 @@ final class ParagraphLinePlacementTests: XCTestCase {
             adjustment: LineGlueAdjustment(shortfallSP: 2, elasticity: elasticity()), margins: margins)
         var pen = try ParagraphLinePlacement(line: line, origin: 0, leftSkip: glue)
         var word = gap()
-        word.independentlyRoundedJapaneseGlue = true
+        word.implicitKanjiGlue = .leading
         word.additionalLeading = [glue]
         try pen.addSpace(before: word)
         XCTAssertEqual(pen.x, 2 + 3 + 2)
@@ -82,7 +82,7 @@ final class ParagraphLinePlacementTests: XCTestCase {
             adjustment: LineGlueAdjustment(shortfallSP: 2, elasticity: elasticity()), margins: nil)
         var pen = try ParagraphLinePlacement(line: line, origin: 0, leftSkip: glue)
         var word = gap()
-        word.independentlyRoundedJapaneseGlue = true
+        word.implicitKanjiGlue = .leading
         word.additionalLeading = [glue]
         try pen.addSpace(before: word)
         XCTAssertEqual(pen.x, 3 + 3 + 2)
