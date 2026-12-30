@@ -418,6 +418,9 @@ extension EngineJob {
         // Case shifts put transformed tokens back on the input stack. The
         // vertical dispatcher still determines whether they begin a paragraph.
         case "uppercase", "lowercase", "makeatletter", "makeatother": return true
+        // Apply the usual local catcode assignments before reading the
+        // next token. Switching syntax does not start a paragraph.
+        case "baren@explon", "baren@exploff": return true
         // Run conditional input through the ordinary file context and hooks.
         // Its returned material is read here, on the current box's input stack.
         case "IfFileExists", "InputIfFileExists", "baren@beginfound", "baren@freezeinput",
