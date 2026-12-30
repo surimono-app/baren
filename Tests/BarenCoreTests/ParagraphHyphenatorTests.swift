@@ -227,7 +227,7 @@ final class ParagraphHyphenatorTests: XCTestCase {
             try layout.consume(.fontHyphenation(.regular, allowed: !allowed))
             try layout.consume(.beginPackedParagraph(point))
             try layout.consume(.fontHyphenation(.regular, allowed: allowed))
-            try layout.consume(.storePackedParagraph(firstID: 1))
+            try layout.consume(.storePackedParagraph(firstID: 1, end: .delimiter))
             let doc = try layout.build(engine)
             XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(),
                            allowed ? "Xabc-def-ghijklY" : "XabcdefghijklY")

@@ -25,6 +25,12 @@ package struct DisplayText: Equatable, ExpressibleByStringLiteral, Sendable {
     package init(stringLiteral value: String) { segments = [value] }
 }
 
+// A box delimiter closes a paragraph directly. A vertical command
+// first inserts the current paragraph command, just like an explicit \par.
+package enum PackedParagraphEnd: Sendable {
+    case command, delimiter
+}
+
 // A replay may retain hundreds of thousands of payload-free group boundaries.
 // Box associated values so those boundaries do not each reserve space for the
 // largest math/paragraph snapshot. Keep every event and its value semantics:
@@ -180,7 +186,7 @@ package indirect enum EngineEvent: Sendable {
     case endBoxMeasurement
     case storeMeasuredBox(Int)
     case beginPackedParagraph(SourcePoint)
-    case storePackedParagraph(firstID: Int)
+    case storePackedParagraph(firstID: Int, end: PackedParagraphEnd)
     case packedVerticalAdjustment(Int, SourcePoint)
     case outerParagraphAdjustment(Int, penalties: [Int64], SourcePoint)
     case outerParagraphMaterial(Int, [OuterAdjustmentNode], SourcePoint)

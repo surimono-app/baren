@@ -84,11 +84,13 @@ extension EngineJob {
         defer { verticalBoxLevels[level].paragraph = false }
         emit(.beginPackedParagraph(first.point))
         try push([first])
+        let end: PackedParagraphEnd
         while true {
             let token = try take("paragraph in a vertical box", ordinaryExecution: true)
             if try expandOne(token) { continue }
             let name = primitiveName(token)
             if verticalBoxLevels[level].closes(at: saved.count, category: token.symbol.category, name: name) {
+                end = .delimiter
                 try push([token])
                 break
             }
@@ -97,12 +99,16 @@ extension EngineJob {
                     try expandCenterList(name)
                     continue
                 }
-                if name == "par" { break }
+                if name == "par" {
+                    end = .command
+                    break
+                }
                 if name == "vspace" {
                     try pushParagraphSpace(starred: takeStar(), amount: argument())
                     continue
                 }
                 if InternalVerticalMode.endsParagraph(before: name) {
+                    end = .command
                     try push([token])
                     break
                 }
@@ -112,7 +118,7 @@ extension EngineJob {
             try execute(token)
         }
         let firstID = nextStoredBoxID
-        emit(.storePackedParagraph(firstID: firstID))
+        emit(.storePackedParagraph(firstID: firstID, end: end))
         try advanceLayoutProbe()
         guard let layout = pageProbe else { throw fail("Missing packed paragraph") }
         let lines = layout.measuredParagraphLines

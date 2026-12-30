@@ -8,8 +8,8 @@ glue elasticity, tail-node observations, nested boxes and deferred writes.
 `expected.json` was generated independently with the pinned original pdfTeX,
 format, LaTeX sources and TFM metrics recorded in its `reference` object. It
 contains original traces and full physical DVI structure for every fixture,
-including the valid TeX inputs under `negative/`. Those inputs remain explicit
-Baren boundaries; their original success is not a Baren success expectation.
+including the valid TeX inputs under `negative/`. The verifier lists the
+remaining Baren boundaries explicitly in `BOUNDARIES`.
 
 The positive cases cover natural and fixed-width repacking, finite and infinite
 left/right/final-line glue, penalties, a trailing explicit kern, nested box
@@ -19,6 +19,12 @@ glue and rules whose omitted height/depth must resolve in the new box.
 Explicit `unkern` removes only a real terminal kern, including zero-width
 kerns; it does not cross a box, penalty or glue. Unretained leading kerns
 and implicit font-boundary kern removal remain explicit boundaries.
+
+The original one-skip fixture `negative/unretained-terminal-glue.tex` now
+runs through the physical comparison. Its path and frozen observation
+are unchanged. LaTeX removes the only skip before ending the paragraph,
+leaving no line to extract. A separate two-skip test retains the explicit
+diagnostic for an unretained line.
 
 Tail observations first assign `lastskip`, `lastpenalty` or `lastkern` to a
 register and then print that register. Expanding the primitives inside a TeX

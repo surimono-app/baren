@@ -47,8 +47,12 @@ final class ParagraphLineUnboxingTests: XCTestCase {
     func testOriginalTracesAndPhysicalDVIForEveryFiniteCase() throws {
         let expected = try JSONDecoder().decode(Reference.self,
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
-        let names = expected.cases.keys.filter { !$0.hasPrefix("negative/") }.sorted()
-        XCTAssertEqual(names.count, 15)
+        // Keep this former boundary's original path, input hash and DVI.
+        // LaTeX removes its only glue, so \lastbox returns a void box.
+        let names = expected.cases.keys.filter {
+            !$0.hasPrefix("negative/") || $0 == "negative/unretained-terminal-glue.tex"
+        }.sorted()
+        XCTAssertEqual(names.count, 16)
         for name in names {
             let reference = try XCTUnwrap(expected.cases[name])
             let document = try compile(name)
@@ -263,13 +267,30 @@ final class ParagraphLineUnboxingTests: XCTestCase {
 
     func testUnretainedNodesStillRejectUnpackingExplicitly() throws {
         for name in ["explicit-discretionary", "automatic-hyphen", "kern-before-glue", "vertical-adjustment",
-                     "inline-math", "unretained-terminal-glue"] {
+                     "inline-math"] {
             XCTAssertThrowsError(try compile("negative/" + name + ".tex"), name) {
                 XCTAssertTrue(String(describing: $0).contains("Missing unpacked horizontal box material"), name)
             }
         }
         XCTAssertThrowsError(try compile("negative/font-boundary-kern.tex")) {
             XCTAssertTrue(String(describing: $0).contains("Removing a font boundary kern from a horizontal list is unsupported"))
+        }
+    }
+
+    func testASecondSkipStillLeavesAnUnretainedLine() throws {
+        // Unlike the pinned one-skip case, \par can only remove the second
+        // glue. Unpacking the remaining line requires its original list.
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}\begin{document}
+        \setbox0=\vbox{\hsize=150pt\noindent\hskip2pt\hskip3pt\par\global\setbox1=\lastbox}
+        \noindent\unhcopy1\par\noindent Z\par
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                                   fontProfile: .computerModern, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("Missing unpacked horizontal box material"))
+            }
         }
     }
 

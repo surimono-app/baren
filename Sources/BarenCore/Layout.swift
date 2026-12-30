@@ -585,7 +585,9 @@ struct ParagraphLayout {
     private var horizontalMode = false
     // A zero-width indent can be elided for line breaking and painting.
     // It is still a visible box for pre_display_size on the first line.
-    private var implicitZeroIndent = false
+    // Keep the original point in case removing the following material
+    // leaves this zero-width box as the entire paragraph.
+    private var implicitZeroIndent: SourcePoint?
     private var resumesAfterDisplay = false
     private var header: [String] = []
     private var headerBudget = HeaderRunBudget()
@@ -1037,7 +1039,7 @@ struct ParagraphLayout {
         case let .takeLastHorizontalBox(id, point):
             try takeLastHorizontalBox(id, at: point)
         case .removeParagraphIndent:
-            if words.isEmpty && word.fragments.isEmpty { implicitZeroIndent = false }
+            if horizontalBoxes.isEmpty && words.isEmpty && word.fragments.isEmpty { implicitZeroIndent = nil }
             if let last = word.fragments.last, last.paragraphIndent {
                 word.width -= last.width
                 word.fragments.removeLast()
@@ -1425,7 +1427,7 @@ struct ParagraphLayout {
                 try startParagraph()
                 horizontalMode = true
                 if paragraphIndent != 0 { appendIndentBox(at: point) }
-                else if !suppressNextIndent { implicitZeroIndent = true }
+                else if !suppressNextIndent { implicitZeroIndent = point }
             }
             guard let glyph = textFaces.active.glyphs[Int(45 - 32)] else { throw BarenError("Missing discretionary hyphen") }
             word.hyphenAtBreak = Fragment(font: textFaces.active.font, text: "-", source: point, link: nil, size: size, width: glyph.width)
@@ -1852,7 +1854,7 @@ struct ParagraphLayout {
     private mutating func consumePackingAndHeadings(_ event: EngineEvent) throws {
         switch event {
         case .beginPackedParagraph(let point): try beginPackedParagraph(at: point)
-        case .storePackedParagraph(let firstID): try endPackedParagraph(firstID: firstID)
+        case .storePackedParagraph(let firstID, let end): try endPackedParagraph(firstID: firstID, end: end)
         case let .packedVerticalAdjustment(id, point):
             guard packedParagraph != nil, horizontalMode, horizontalBoxes.isEmpty else {
                 throw EngineDiagnostic(point: point, reason: "Vertical adjustments outside a packed paragraph are unsupported")
@@ -2735,7 +2737,7 @@ struct ParagraphLayout {
     }
 
     private mutating func startParagraph() throws {
-        implicitZeroIndent = false
+        implicitZeroIndent = nil
         try drainPendingNativeSourceContributions()
         bodyPosition.spacing.contribute()
         previousParagraphLines = 0
@@ -4473,7 +4475,7 @@ struct ParagraphLayout {
         guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Removing the last box in vertical mode is unsupported") }
         try settleStockGlyphs()
         guard let last = word.fragments.last else {
-            if words.isEmpty && horizontalBoxes.isEmpty { implicitZeroIndent = false }
+            if words.isEmpty && horizontalBoxes.isEmpty { implicitZeroIndent = nil }
             return
         }
         let candidate = word.packedSpans.filter { $0.key + $0.value.count == word.fragments.count }.min { $0.key < $1.key }
@@ -5255,7 +5257,7 @@ struct ParagraphLayout {
         if paragraphIndent != 0 || japaneseParagraphSettingsWereUsed {
             appendIndentBox(at: source)
         } else {
-            implicitZeroIndent = true
+            implicitZeroIndent = source
         }
     }
 
@@ -5870,14 +5872,14 @@ struct ParagraphLayout {
         nextTextStartsFragment = newFragment
     }
 
-    private mutating func finishParagraphWords(beforeDisplay: Bool) throws {
+    private mutating func finishParagraphWords(beforeDisplay: Bool, packedEnd: PackedParagraphEnd?) throws {
         if pendingLiteralHyphen { try finishLiteralHyphen() }
         pendingDisplacement = false
         // LaTeX's \para_end: removes one final glue before \tex_par:D.
         // A lone skip after \noindent therefore produces no line. Two
         // skips, an indent box, or an earlier penalty still leave material.
         if classDocument, horizontalMode, !beforeDisplay, !flushingOuterVerticalBox,
-           horizontalBoxes.isEmpty, packedParagraph == nil,
+           horizontalBoxes.isEmpty, (packedParagraph == nil || packedEnd == .command),
            words.isEmpty, word.fragments.count == 1, !word.hasLeadingGap,
            word.additionalLeading.isEmpty, word.discretionary == nil,
            let only = word.fragments.first, only.flexGlue != nil, lastHorizontalGlue != nil {
@@ -5933,6 +5935,12 @@ struct ParagraphLayout {
             word.emptyDiscardableSegment = last.endsWithExplicitPenalty
             appendNonprintingGap(at: point)
         }
+        // The indent was packed at paragraph entry. A later change to
+        // \parindent must not resize it or suppress its empty line.
+        if let source = implicitZeroIndent, horizontalMode, words.isEmpty,
+           word.fragments.isEmpty, !word.hasLeadingGap, word.additionalLeading.isEmpty {
+            word.fragments.append(Fragment(paragraphIndent: true, text: "", source: source, link: nil, size: size, width: 0))
+        }
         try finishWord()
     }
 
@@ -5973,10 +5981,11 @@ struct ParagraphLayout {
     }
 
     @discardableResult
-    private mutating func flush(role: String = "body", beforeDisplay: Bool = false) throws -> Int64? {
-        try finishParagraphWords(beforeDisplay: beforeDisplay)
-        let hasZeroIndent = implicitZeroIndent
-        implicitZeroIndent = false
+    private mutating func flush(role: String = "body", beforeDisplay: Bool = false,
+                                packedEnd: PackedParagraphEnd? = nil) throws -> Int64? {
+        try finishParagraphWords(beforeDisplay: beforeDisplay, packedEnd: packedEnd)
+        let hasZeroIndent = implicitZeroIndent != nil
+        implicitZeroIndent = nil
         guard !words.isEmpty else {
             if let glue = activeParagraphGlue {
                 // An empty paragraph leaves its already contributed parskip
@@ -6765,8 +6774,8 @@ extension ParagraphLayout {
         self = child
     }
 
-    private mutating func endPackedParagraph(firstID: Int) throws {
-        try flush()
+    private mutating func endPackedParagraph(firstID: Int, end: PackedParagraphEnd) throws {
+        try flush(packedEnd: end)
         guard let capture = packedParagraph, var enclosing = enclosingLayouts.popLast() else {
             throw BarenError("Unbalanced paragraph capture in a vertical box")
         }

@@ -169,6 +169,15 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Inside a LaTeX vertical box, an unindented paragraph containing
+only a skip no longer adds an empty line when ended by `\par` or
+by a vertical command such as `\vskip`. Closing the box directly
+still leaves the line, following the 2024-11-01 PL2 reference format.
+The 2025-11-01 LaTeX format instead inserts a paragraph command
+at that boundary. A zero-width indent also preserves its line
+when the following skip is removed, inside and outside a box.
+These cases can change box heights and subsequent page breaks.
+
 In horizontal pTeX and upTeX paragraphs, automatic spacing between
 adjacent Japanese characters still affects line fitting. The preceding
 line's width for a displayed formula now excludes that implicit space.

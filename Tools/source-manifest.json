@@ -2332,8 +2332,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePackedParagraph.swift",
-      "bytes": 5740,
-      "sha256": "7729bd3278515aa786ccd79d6d3b1497c70a460fd9745677a47f0387bbecf09b",
+      "bytes": 5925,
+      "sha256": "7f373a4071b0d81143bc961ee79504ce0168870a472ea96d8a5f01d6db94522c",
       "mode": "100644"
     },
     {
@@ -2614,8 +2614,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 86477,
-      "sha256": "b9b21c38d5c26bb192dbae8ce7b3c4bda118ffc831061b2bfda4f58e8ce2a729",
+      "bytes": 86720,
+      "sha256": "cefd443967fecf641284ae69fd99f546d2ff1c9162fa64138a78ffca1cbf9f16",
       "mode": "100644"
     },
     {
@@ -3046,8 +3046,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 434702,
-      "sha256": "25b429c9e37e4184e90b75f163a516316f42dfd130fb2a26236ebfe161e4d125",
+      "bytes": 435516,
+      "sha256": "387fc5bfe3634fc9d3f2ab85473ad8fab02bd8f86781eb4302f657a99fcb277c",
       "mode": "100644"
     },
     {
@@ -6759,6 +6759,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/EmptyPackedParagraphTests.swift",
+      "bytes": 6392,
+      "sha256": "7be762135d218681e62a6d3cf9ede28c1bbf75e5d1c27cfb7ed6644fce02f358",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/EncodingSubsetTests.swift",
       "bytes": 2720,
       "sha256": "530b3871ecb27c80e5989b0563250c8e6b0b3b8ecbd638aeea26f7348dfcd7f9",
@@ -8686,8 +8692,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphHyphenatorTests.swift",
-      "bytes": 14344,
-      "sha256": "c2c0e2c7c7b27f4540d3e172d4a58be1a169f4a29ad619ad9972e3fc8e4eac56",
+      "bytes": 14361,
+      "sha256": "7864c7a2e89f6c306603ce0fc8a6125b463847508eb4de3e6de71b4fac48a348",
       "mode": "100644"
     },
     {
@@ -8734,8 +8740,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphLineUnboxingTests.swift",
-      "bytes": 20356,
-      "sha256": "53b740a3b9d32bcf9c25c3cce510c66e3f09a0977368f2e1343707016ee0a348",
+      "bytes": 21445,
+      "sha256": "26a1587725179e1b336fd2c07d8bc441d8ff058242ba289998d6027ff37cd905",
       "mode": "100644"
     },
     {
@@ -31336,8 +31342,8 @@
     },
     {
       "path": "Tests/Fixtures/paragraph-line-unboxing/README.md",
-      "bytes": 2306,
-      "sha256": "68d848e4063d40c0eded092353dfc1c4f185abbe96887cc81928dacb4eadadc0",
+      "bytes": 2604,
+      "sha256": "7c439dda8d9066d086b6ef99a80fc7f91e97166b1c3e15550083a008ac6718c3",
       "mode": "100644"
     },
     {
@@ -40162,8 +40168,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 80645,
-      "sha256": "7b4603659e9b12c8a01f207c303dee35b5c7fc9a333589f0c34bd8392156804b",
+      "bytes": 81161,
+      "sha256": "839da8d494c77c8793e39907c5336344c6a6e66a59872a03f32732a974898bd0",
       "mode": "100644"
     },
     {
@@ -41536,8 +41542,8 @@
     },
     {
       "path": "Tools/verify_paragraph_line_unboxing.py",
-      "bytes": 3724,
-      "sha256": "cb47c76eb4667874faddb8d15d63a9c05678f345e9fd1194fe119c79bcdb157c",
+      "bytes": 3675,
+      "sha256": "7bbdb6bc9cbe7c340154a8157a12270ea7285b150502e16264a37c661b00f385",
       "mode": "100644"
     },
     {
