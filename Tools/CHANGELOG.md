@@ -169,6 +169,13 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Inside vertical boxes, ending a paragraph with a vertical command
+such as `\vskip` now executes the current `\par` before reading that
+command again. A redefinition can add text, change the command,
+or consume it as an argument. This can affect line and page breaks.
+Invalid definitions now produce their normal errors or reach the
+existing expansion and execution limits.
+
 In a paragraph, `\lastbox` can now retrieve a zero-width indent
 when it is the last item in the list. It returns a real empty
 horizontal box once, with the width set at paragraph entry.

@@ -108,9 +108,11 @@ extension EngineJob {
                     continue
                 }
                 if InternalVerticalMode.endsParagraph(before: name) {
-                    end = .command
-                    try push([token])
-                    break
+                    // TeX's head_for_vmode reads the current \par before
+                    // rereading the vertical command. A local definition
+                    // may contribute material or consume that command.
+                    try push([controlToken("par"), token])
+                    continue
                 }
             }
             if hookRegistry.startsParagraph || afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
