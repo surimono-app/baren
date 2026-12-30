@@ -169,6 +169,11 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+LaTeX vertical boxes now accept `\ExplSyntaxOn` and `\ExplSyntaxOff`
+between paragraphs. The switches use the same local category codes
+and end-of-line setting as outside a box. These inputs previously
+stopped with an unsupported-material diagnostic.
+
 Loading a LaTeX class or package now calls the current `\ExplSyntaxOff`
 before reading the file and restores the caller's syntax with the
 current switch after returning. Packages that save or wrap these
