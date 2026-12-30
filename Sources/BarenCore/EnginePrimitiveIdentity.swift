@@ -43,6 +43,32 @@ extension EngineJob {
         .union(FixedGlue.names).union(DirectPDFPrimitives.spellings).union(PDFTeXEscape.names)
         .union(PDFTeXMargins.names).union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)
 
+    static let xePrimitiveSpellings: Set<String> = [
+        "XeTeXinputencoding", "XeTeXdefaultencoding", "XeTeXinputnormalization",
+        "Uchar", "Ucharcat", "XeTeXversion", "XeTeXrevision", "ifprimitive", "strcmp"
+    ]
+
+    // XeTeX shares the page size and saved positions with pdfTeX, but
+    // offering the other driver's primitives selects the wrong branches
+    // of engine tests. Seed undefined meanings before user assignments,
+    // so normal definitions, saved aliases and group restoration work.
+    static func installXePrimitiveNames(in state: inout TeXState, format: XeCharacterFormat) {
+        let shared: Set<String> = ["pdfpageheight", "pdfpagewidth", "pdfsavepos", "pdflastxpos", "pdflastypos"]
+        for name in primitiveSpellings.union(["pdfinfo", "efcode"]).sorted() {
+            if (name.hasPrefix("pdf") || name.hasPrefix("ifpdf") || name == "efcode"),
+               !shared.contains(name) {
+                state.definitions[.control(name)] = .undefined
+            }
+        }
+        if format == .latex {
+            state.definitions[.control("pdfstrcmp")] = .alias(.control("strcmp"))
+        } else {
+            // The plain format has no LaTeX end-of-paragraph wrapper.
+            state.definitions[.control("par")] = .alias(.control("par"))
+            state.definitions[.control("endgraf")] = .alias(.control("par"))
+        }
+    }
+
     // l3basics checks whether noexpand preserves the command, then
     // inspects the protection flag on macros. A let retains the original
     // primitive even if its spelling has since been redefined.
@@ -64,7 +90,8 @@ extension EngineJob {
             }
             // Other format commands implemented by the host are not
             // necessarily unexpandable primitives.
-            guard Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name) else { return false }
+            guard Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name) ||
+                  (usesXeTokens && Self.xePrimitiveSpellings.contains(name)) else { return false }
             var suppressed = base
             suppressed.protected = true
             guard actsAsRelaxAfterNoexpand(suppressed) else { return true }
@@ -84,7 +111,8 @@ extension EngineJob {
 
     func isOriginalPrimitive(_ token: TeXToken) -> Bool {
         guard let name = token.symbol.name,
-              Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name),
+              Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name) ||
+              (usesXeTokens && Self.xePrimitiveSpellings.contains(name)),
               isDefined(token.symbol) else { return false }
         switch getMeaning(token) {
         case nil: return true

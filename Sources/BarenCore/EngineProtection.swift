@@ -171,7 +171,7 @@ extension EngineJob {
         guard symbol.literal == nil else { return false }
         guard let name = symbol.primitiveSpelling else { return true }
         if name == "DeclareFixedFont" { return !(engineProfile.isJapanese && pageProfileActive) }
-        if usesXeTokens, name == "Uchar" || name == "Ucharcat" { return true }
+        if usesXeTokens, name == "Uchar" || name == "Ucharcat" || name == "XeTeXrevision" || name == "strcmp" { return true }
         if ["jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis", "kansuji"].contains(name), engineProfile.isJapanese { return true }
         if engineProfile.usesPDFTeXPrimitives,
            ["pdftexrevision", "pdftexbanner", "pdfstrcmp", "pdfmatch", "pdflastmatch"].contains(name) ||

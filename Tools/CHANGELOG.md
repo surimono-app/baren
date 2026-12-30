@@ -34,6 +34,12 @@ line boundaries. A pseudo-file reports an error if its separator would
 split a UTF-16 surrogate pair. An expansion used for output inherits
 the token rules without taking ownership of an open file.
 
+This internal job now reports the XeTeX 0.999998 version and revision,
+tests primitive identity with `\ifprimitive`, and compares expanded
+strings in UTF-16 order with `\strcmp`. Its expl3 engine and backend
+checks distinguish XeTeX from direct pdfTeX. The selected driver still
+needs a compatible definition file.
+
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.
 

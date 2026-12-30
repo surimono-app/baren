@@ -36,6 +36,10 @@ extension EngineJob {
     func conditionalCode(_ name: String) -> Int? {
         // Every conditional name, including engine extensions, starts with "if".
         guard name.utf8.first == 0x69 else { return nil }
+        if usesXeTokens {
+            if name == "ifprimitive" { return 22 }
+            if name == "ifpdfprimitive" || Self.pdfAbsoluteConditionCodes[name] != nil { return nil }
+        }
         if engineProfile.usesPDFTeXPrimitives, let code = Self.pdfAbsoluteConditionCodes[name] { return code }
         if engineProfile.isJapanese {
             switch name {
@@ -166,7 +170,7 @@ extension EngineJob {
             } else if case .japanese(let selection) = font {
                 truth = selection.vertical == (name == "iftfont")
             } else { truth = false }
-        case "ifpdfprimitive":
+        case "ifpdfprimitive", "ifprimitive":
             let token = try singleInputToken(take("primitive identity"))
             truth = isOriginalPrimitive(token)
         case "ifeof":
