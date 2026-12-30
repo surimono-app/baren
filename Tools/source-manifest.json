@@ -460,8 +460,8 @@
     },
     {
       "path": "Examples/sdk-client/README.md",
-      "bytes": 3836,
-      "sha256": "0dd7f2c4df6b7ea7fec55b77836eb6641f886a386b1a832f64d86e71f9f31b3a",
+      "bytes": 3793,
+      "sha256": "e12a52cf4f98864394eaf40ef0f342ffc5630d70b4ff5957dce26a705376e1dd",
       "mode": "100644"
     },
     {
@@ -1120,8 +1120,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 36134,
-      "sha256": "8d258076056e8d86a642ca11845eef46583165e1a3204af763a9c1b616fd03e6",
+      "bytes": 36216,
+      "sha256": "d0468c51ba56d0de5593cfd7acb7ac7ec9244292500db26c625485a483692024",
       "mode": "100644"
     },
     {
@@ -1150,8 +1150,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 25506,
-      "sha256": "34b3da673f1acf45cec71be40fb8f3fd50ca0c802515abb9ecd33551d042751d",
+      "bytes": 25482,
+      "sha256": "534e771e92bb5f3b5d623cf5acac7a6285f73a693a156e419169026613927a3c",
       "mode": "100644"
     },
     {
@@ -39910,14 +39910,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 53761,
-      "sha256": "ad732de9958cb51e4bca6ef412a8a3b31150e99adfe70e436ad0aac40c6c6bc6",
+      "bytes": 53920,
+      "sha256": "bd33b926dbb64b9c61bc6089a0d02618f7eb69855bb0e54bcf496374cf777379",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 21586,
-      "sha256": "dcf03b8462d8a02d18f9886c2c3467fe05892d93af13617e39e8ec87801aa52a",
+      "bytes": 21568,
+      "sha256": "f37b75c2e8069d8f697d21cefcef7d891c709a066a7f5a09a09183bb2ae76cd0",
       "mode": "100644"
     },
     {

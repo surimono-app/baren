@@ -2,9 +2,11 @@
 
 [Back to the README](../README.md) · [Architecture](ARCHITECTURE.md)
 
-## Development candidate: 0.43.0
+## 1.0.0
 
-This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution. Changes from pull request #507 onward are listed [at the end](#changes-from-507-to-791).
+Released on 30 December 2026. This is the first stable release. It extends the 0.42 prototype and includes the work done under the development version 0.43.0. The [versioning policy](COMPATIBILITY.md#versioning-and-release-checks) applies from this version.
+
+Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Changes from pull request #507 onward are listed in [Changes after #791](#changes-after-791) and [Changes from #507 to #791](#changes-from-507-to-791).
 
 
 T1 Palatino text now supports the eight PSNFSS `ppl` faces and the original `bx` to `b` substitutions at requested font sizes. The original TFM metrics and supported VF slots determine character placement. Self-contained HTML uses separately named outlines derived from TeX Gyre Pagella 2.501; these are not claimed to be the original Adobe or URW outlines. Missing original VF slots, OT1/TS1 Palatino, arbitrary physical fonts and unverified mathematical families remain explicit boundaries. Text declarations call the current public font selector and ring-accent helper, including saved aliases and local replacements.
@@ -109,7 +111,7 @@ The supported expl3 file operations resolve names inside the virtual project, ma
 
 The `f` argument variants expand the front of an argument until the original TeX stopping rule leaves its remaining tokens unchanged. They preserve current function and adapter lookup, saved aliases, and the distinction between predefined adapters and protection helpers captured when a new adapter is generated. Mixed `c/e/o/x/V/f` arguments use the original f continuation; a full expansion is not substituted for it. Protected `x` argument variants remain available. Captured argument parameters and group delimiters are validated before an adapter is installed. Converting a ninth argument, or generating an `f` or `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported. Successful small fixtures and accepted package initialization do not imply that an entire package or manuscript is supported.
 
-The original engine accepts some assignment-prefix combinations that this prototype still rejects, including a global prefix passing through `use:e` and `relax`. Verification reports distinguish original-valid unsupported inputs from inputs rejected by both engines.
+The original engine accepts some assignment-prefix combinations that Baren still rejects, including a global prefix passing through `use:e` and `relax`. Verification reports distinguish original-valid unsupported inputs from inputs rejected by both engines.
 
 Explicit `pdfglyphtounicode` registrations are retained per compiler job in optional `PageDocument` metadata. The metadata survives page JSON and dynamic HTML output. `explicitPDFGlyphUnicodeMapping(for:texFont:)` resolves explicit font-specific overrides and suppressions without inferring missing entries. Registrations made during the supported final auxiliary-file replay survive that replay; a failed replay does not publish partial changes.
 

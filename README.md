@@ -1,6 +1,6 @@
 # Baren
 
-Baren is an experimental TeX and LaTeX typesetter written in Swift. It turns a manuscript into positioned pages you can inspect as JSON, view as self-contained HTML, or recompose for a different sheet size. The compiler has no external Swift package dependencies and runs natively or as WebAssembly (WASI).
+Baren is a TeX and LaTeX typesetter written in Swift. It turns a manuscript into positioned pages you can inspect as JSON, view as self-contained HTML, or recompose for a different sheet size. The compiler has no external Swift package dependencies and runs natively or as WebAssembly (WASI).
 
 [Quick start](#build-and-try-it) · [Try the browser playground](https://surimono-app.github.io/baren/) · [Build the browser playground](Web/README.md#build-and-open) · [Swift API](#use-the-swift-library) · [Architecture](Tools/ARCHITECTURE.md) · [Changelog](Tools/CHANGELOG.md)
 
@@ -9,9 +9,9 @@ Baren is an experimental TeX and LaTeX typesetter written in Swift. It turns a m
 - **Read at a different size.** [Reader layout](#reader-layout) recalculates line and page breaks for new margins and text sizes instead of zooming a fixed page.
 - **Work with Japanese text.** Baren supports a subset of horizontal pLaTeX and upLaTeX. It can [write classic DVI](#command-line-features) for supported `latex`, `platex` and `uplatex` inputs with the Computer Modern font profile.
 
-## Development candidate: 0.43.0
+## Version 1.0.0
 
-This is a prototype, not a new stable release. The [0.43.0 development notes](Tools/CHANGELOG.md#development-candidate-0430) describe the tested cases and known limits.
+This is the first stable release. The [1.0.0 notes](Tools/CHANGELOG.md#100) describe the tested cases and known limits. The [compatibility policy](Tools/COMPATIBILITY.md#what-1x-is-intended-to-keep) lists what stays the same within 1.x and which declarations are still experimental.
 
 ## Build and try it
 
@@ -71,7 +71,7 @@ The [reader session example](Examples/reader-session-sdk/README.md) demonstrates
 
 ## Use the Swift library
 
-Follow the [SwiftPM example](Examples/sdk-client/README.md#try-a-pinned-revision) to start a new app at a pinned revision. The [compatibility and migration guide](Tools/COMPATIBILITY.md) covers saved pages, reference checks, CLI status, Wasm requests and versioning.
+Follow the [SwiftPM example](Examples/sdk-client/README.md#try-a-pinned-version) to start a new app at a pinned version. The [compatibility and migration guide](Tools/COMPATIBILITY.md) covers saved pages, reference checks, CLI status, Wasm requests and versioning.
 
 For a local checkout, add Baren as a package dependency and use the `BarenCore` product.
 
