@@ -14,7 +14,8 @@ struct BibliographyKey: Equatable {
 
     /// Use non-ignorable weights, with the reference's optional case ordering.
     /// The caller supplies cancellation and deadline checks for the whole job.
-    init(_ field: String, upperFirst: Bool, checkpoint: () throws -> Void) throws {
+    init(_ field: String, collation: BibliographyCollation = .standard,
+         upperFirst: Bool, checkpoint: () throws -> Void) throws {
         let units: [Unit]
         do {
             units = try CanonicalUnicode.collationUnits(field, limit: Self.fieldLimit, checkpoint: checkpoint)
@@ -23,7 +24,7 @@ struct BibliographyKey: Equatable {
         }
         guard Table.available else { throw Failure.table }
         var remaining = Self.elementLimit
-        var scan = Scanner(units: units, budget: 64 * units.count + 256)
+        var scan = Scanner(units: units, collation: collation, budget: 64 * units.count + 256)
         while let match = try scan.next(checkpoint: checkpoint) {
             try match.apply { element in
                 guard remaining > 0 else { throw Failure.size }
@@ -53,6 +54,7 @@ struct BibliographyKey: Equatable {
 
     private struct Scanner {
         let units: [Unit]
+        let collation: BibliographyCollation
         var budget: Int
         var position = 0
         var links: [Int] = []
@@ -86,20 +88,20 @@ struct BibliographyKey: Equatable {
             try charge(checkpoint)
             let first = units[position].scalar.value
             position += 1
-            guard position < units.count, CollationData.canContract(first) else { return Table.single(first) }
+            guard position < units.count, collation.canContract(first) else { return collation.single(first) }
 
             // The longest sequence in this DUCET has three scalars. Test
             // complete triples even when the two-scalar prefix has no entry.
             let second = try live(position, checkpoint)
-            guard second < units.count else { return Table.single(first) }
+            guard second < units.count else { return collation.single(first) }
             let b = units[second].scalar.value
             let third = try live(second + 1, checkpoint)
             if third < units.count, units[third].scalar.value != 0,
-               let match = Table.sequence(first, b, units[third].scalar.value) {
+               let match = collation.sequence(first, b, units[third].scalar.value) {
                 position = third + 1
                 return match
             }
-            if let pair = Table.sequence(first, b) {
+            if let pair = collation.sequence(first, b) {
                 position = second + 1
                 if let longer = try extensionMatch(first, b, after: second, checkpoint: checkpoint) {
                     return longer
@@ -109,7 +111,7 @@ struct BibliographyKey: Equatable {
             if let pair = try extensionMatch(first, nil, after: second - 1, checkpoint: checkpoint) {
                 return pair
             }
-            return Table.single(first)
+            return collation.single(first)
         }
 
         // A non-starter following the sequence can match across lower
@@ -126,8 +128,8 @@ struct BibliographyKey: Equatable {
                 if unit.order == 0 { break }
                 let value = unit.scalar.value
                 let found: Table.Match?
-                if let b { found = Table.sequence(a, b, value) }
-                else { found = Table.sequence(a, value) }
+                if let b { found = collation.sequence(a, b, value) }
+                else { found = collation.sequence(a, value) }
                 if let found {
                     if links.isEmpty { links = [Int](repeating: 0, count: units.count) }
                     links[i] = i + 1

@@ -970,8 +970,8 @@
     },
     {
       "path": "Notices/Unicode/README.md",
-      "bytes": 14151,
-      "sha256": "4f98c1ef1a934ab8b29843727f657d769c90ae81a9cd3d0543197b13f557796d",
+      "bytes": 16788,
+      "sha256": "be600ea9c4d93f8ec9582897c1e18e48c468ef12a4e0681990ca0373f53ed6fb",
       "mode": "100644"
     },
     {
@@ -1257,9 +1257,15 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/Bibliography/BibliographyCollation.swift",
+      "bytes": 3784,
+      "sha256": "ec71fa1665e2a86768fd978de1585b31a0e14180d368a2a78d3c6584c2daf369",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Bibliography/BibliographyKey.swift",
-      "bytes": 6890,
-      "sha256": "951f19898e950f07877145dd726bf3f30dedcfb2d4018038aa0f9c4f1e4cd459",
+      "bytes": 7036,
+      "sha256": "f82a79b0ecd365d1b86dd52704b7a31fd0e9a461aa9d061fa94200bff41551f3",
       "mode": "100644"
     },
     {
@@ -6450,6 +6456,12 @@
       "path": "Tests/BarenCoreTests/BibTeXTests.swift",
       "bytes": 43804,
       "sha256": "3716fe1fa756e54e5301c364c5bd902a1da72e40ef29296a2418fd4583d0ea23",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BibliographyLocaleTests.swift",
+      "bytes": 5230,
+      "sha256": "ebcb447887e67d26d4e6e545b863fb58d80d8e468023636d51051b4eea03c88a",
       "mode": "100644"
     },
     {
@@ -40425,6 +40437,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/bibliography_profiles.py",
+      "bytes": 1931,
+      "sha256": "285022271cdb15f9a285460214b643cabc8a16edf22b61e52f54b528a01f7140",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/build_bbm.py",
       "bytes": 3431,
       "sha256": "d708c96229287697812ea593d10d9329e44d2378f697bc2bafd440010fb97b34",
@@ -40798,8 +40816,8 @@
     },
     {
       "path": "Tools/test_bibliography_weights.swift",
-      "bytes": 3504,
-      "sha256": "fbfa375337de1252308041f3daf457e958f50d8f917fd3ec16863996e4cb951b",
+      "bytes": 5088,
+      "sha256": "7f442604ab7557ce1d21c69278e85691a8b08fd5d6c7b63b4023292b3858aac9",
       "mode": "100644"
     },
     {
