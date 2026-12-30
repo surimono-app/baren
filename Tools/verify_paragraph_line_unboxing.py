@@ -18,7 +18,6 @@ BOUNDARIES = {
         'negative/kern-before-glue.tex',
         'negative/vertical-adjustment.tex',
         'negative/inline-math.tex',
-        'negative/unretained-terminal-glue.tex',
     )
 }
 BOUNDARIES['negative/font-boundary-kern.tex'] = 'Removing a font boundary kern from a horizontal list is unsupported'
