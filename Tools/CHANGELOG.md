@@ -52,6 +52,10 @@ can hold up to 4,096 nonempty pairs. Positive values of
 `\XeTeXinterchartokenstate` enable insertion while executing text. The
 tokens run before the next character and can affect its interpretation.
 
+The internal job supports `\newXeTeXintercharclass`. The first class
+allocated is 4 for plain and 1 for LaTeX. Both reserve 4095 for the
+boundary between a character run and other material.
+
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.
 

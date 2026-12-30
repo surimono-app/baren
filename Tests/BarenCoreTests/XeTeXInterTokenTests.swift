@@ -267,6 +267,55 @@ final class XeTeXInterTokenTests: XCTestCase {
         }
     }
 
+    func testClassAllocationPreservesFormatCountersAndAliases() throws {
+        for (format, first, counter) in [(XeCharacterFormat.plain, 4, 27), (.latex, 1, 257)] {
+            let source = #"""
+            \catcode64=11\relax
+            \message{\meaning\xe@alloc@intercharclass}
+            \let\New\newXeTeXintercharclass\let\newXeTeXintercharclass\relax
+            \def\observe{\message{before:\the\xe@alloc@intercharclass}}
+            {\afterassignment\observe\New\Left}
+            \New\Right
+            \message{\the\Left:\the\Right:\the\allocationnumber:\the\xe@alloc@intercharclass}
+            \XeTeXcharclass65=\Left\relax\XeTeXcharclass66=\Right\relax
+            \XeTeXinterchartoks\Left\Right={\message{pair}}
+            \XeTeXinterchartokenstate=1\relax\setbox0=\hbox{AB}
+            \XeTeXinterchartokenstate=0\relax
+            """#
+            XCTAssertEqual(try run(source, format: format),
+                           ["\\count\(counter)", "before:\(first)", "\(first):\(first+1):\(first+1):\(first+1)", "pair"])
+        }
+    }
+
+    func testClassAllocationIsIndependentOfCountAllocation() throws {
+        let counts = String(repeating: #"\newcount\temp\temp=403\relax"#, count: 300)
+        let body = #"""
+        \catcode64=11\relax
+        \newXeTeXintercharclass\first
+        \#(counts)
+        \newXeTeXintercharclass\later
+        \message{\the\first:\the\later:\the\xe@alloc@intercharclass:\the\temp}
+        """#
+        XCTAssertEqual(try run(body, format: .plain), ["4:5:5:403"])
+        XCTAssertEqual(try run(body), ["1:2:2:403"])
+    }
+
+    func testClassAllocationReservesTheBoundary() throws {
+        let source = #"""
+        \catcode64=11\relax
+        \xe@alloc@intercharclass=4093\relax
+        \newXeTeXintercharclass\Last
+        \message{\the\Last:\the\allocationnumber:\the\xe@alloc@intercharclass}
+        """#
+        for format in [XeCharacterFormat.plain, .latex] {
+            XCTAssertEqual(try run(source, format: format), ["4094:4094:4094"])
+            XCTAssertThrowsError(try run(source + #"\newXeTeXintercharclass\Excess"#, format: format)) {
+                XCTAssertTrue(String(describing: $0).contains(#"No room for a new \XeTeXcharclass"#))
+            }
+        }
+        XCTAssertThrowsError(try run(#"\newXeTeXintercharclass\Left"#, format: nil))
+    }
+
     func testInitialTokenListsDifferByFormat() throws {
         let probe = (0...3).flatMap { left in
             (0...3).map { right in #"\message{[\the\XeTeXinterchartoks \#(left) \#(right) ]}"# }

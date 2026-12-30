@@ -603,9 +603,12 @@ extension EngineJob {
 
     // Character tokens enter a Unicode job as scalars. Installing the
     // octet decoders as well would give byte-range active characters a
-    // meaning they do not have in this format. Only the active-character
-    // definitions differ here. Build them once on top of the common kernel.
+    // meaning they do not have in this format. Add each format's active
+    // characters and inter-character definitions to the common kernel.
+    // The LaTeX allocator adapts ltalloc.dtx (see the LaTeX notices).
     private static let xeLaTeXInputDefinitions = #"""
+    \def\newXeTeXintercharclass{%
+      \e@alloc\XeTeXcharclass\chardef\xe@alloc@intercharclass\m@ne\e@alloc@intercharclass@top}
     \begingroup\catcode0=13 \catcode95=11 \catcode58=11
     \global\long\def^^@{\msg_expandable_error:nn{kernel}{bad-exp-end-f}}\endgroup
     \begingroup\lccode126=12 \lowercase{\endgroup\def~{\par}}
@@ -614,9 +617,19 @@ extension EngineJob {
     \begingroup\lccode63=126
     \lowercase{\endgroup\protected\def~{\ifincsname\expandafter?\else\expandafter\nobreakspace\fi}}
     """#
-    // Han spacing follows the public-domain xetex.ini by Jonathan Kew
-    // (tex-ini-files, 2023-11-17).
+    // Han spacing and the class allocator follow public-domain xetex.ini
+    // by Jonathan Kew, with allocation by Enrico Gregorio (2023-11-17).
     private static let xePlainInputDefinitions = #"""
+    \def\xe@ch@ck#1#2#3{%
+      \ifnum#1<#2\else\errmessage{No room for a new #3}\fi}
+    \def\xe@alloc@#1#2#3#4#5{%
+      \global\advance#1\@ne
+      \xe@ch@ck#1#4#2%
+      \allocationnumber#1%
+      \global#3#5\allocationnumber
+      \wlog{\string#5=\string#2\the\allocationnumber}}
+    \def\newXeTeXintercharclass{%
+      \xe@alloc@\xe@alloc@intercharclass\XeTeXcharclass\chardef\xe@charclass@boundary}
     \def\xtxHanGlue{\hskip0pt plus 0.1em\relax}
     \def\xtxHanSpace{\hskip0.2em plus 0.2em minus 0.1em\relax}
     \def\nobreak{\penalty\@M}
@@ -645,6 +658,14 @@ extension EngineJob {
         try kernel.readFormatFragment(TeXReader(file: "<Baren active characters>", text: definitions))
         if format == .plain { kernel.installPlainInterTokens() }
         var state = kernel.state
+        // The plain format reserves classes 1...3 for Han spacing.
+        // Keep the allocator visible as a real count register so that
+        // assignments, aliases and afterassignment can observe it.
+        let counter = format == .plain ? 27 : 257
+        let top = format == .plain ? "xe@charclass@boundary" : "e@alloc@intercharclass@top"
+        state.definitions[.control("xe@alloc@intercharclass")] = .countRegister(counter)
+        state.counts[counter] = format == .plain ? 3 : 0
+        state.definitions[.control(top)] = .characterConstant(XeCharacterRun.boundary)
         state.categories.useXeDefaults(format)
         state.definitions[.active("\r")] = .alias(.control("par"))
         if format == .plain { state.definitions[.active("\t")] = nil }
