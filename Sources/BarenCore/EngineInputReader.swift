@@ -36,6 +36,7 @@ extension EngineJob {
             input = file
         }
         catch let error as BarenError { throw fail(error) }
+        try checkInputSession()
         let path = input.path
         guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
         guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
@@ -52,7 +53,7 @@ extension EngineJob {
         if let cursor {
             // TeX starts an empty file on a single blank line. This
             // synthetic first line consumes no bytes from the file.
-            let first = try nextXeLine(cursor) ?? TeXReader(file: path, text: "\n")
+            let first = try nextXeLine(cursor) ?? TeXReader(file: path, text: "\n", xeTokens: true)
             frame = TeXFrame(first, restoreAt: previous, xeFile: cursor)
         } else {
             frame = TeXFrame(input.makeReader(), restoreAt: previous)

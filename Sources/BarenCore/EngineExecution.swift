@@ -50,7 +50,7 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if Self.unconditionalBuiltins.contains(name) { return true }
-        if xeInput != nil, name == "XeTeXinputencoding" || name == "XeTeXdefaultencoding" { return true }
+        if usesXeTokens, name == "XeTeXinputencoding" || name == "XeTeXdefaultencoding" { return true }
         if Self.fontWidthPrimitives.contains(name) { return supportsFontCharacterWidth }
         if engineProfile == .pdfTeX, DirectPDFPrimitives.spellings.contains(name) { return true }
         if engineProfile.usesPDFTeXPrimitives,
@@ -1178,7 +1178,7 @@ extension EngineJob {
             // Negative and above-range settings suppress the escape.
             // A surrogate is in XeTeX's character range but has no
             // scalar representation in the job's Unicode output.
-            if xeInput != nil, (0xD800...0xDFFF).contains(code) {
+            if usesXeTokens, (0xD800...0xDFFF).contains(code) {
                 throw fail("XeTeX escape character is not a Unicode scalar", at: t.point)
             }
             state.escapeCharacter = code
@@ -1635,15 +1635,16 @@ extension EngineJob {
                 let hasExtension = requested.split(separator: "/").last?.unicodeScalars.contains(".") == true
                 try push(fileListEntry(hasExtension ? requested : path))
             }
-        case "XeTeXinputencoding" where xeInput != nil,
-             "XeTeXdefaultencoding" where xeInput != nil:
+        case "XeTeXinputencoding" where usesXeTokens,
+             "XeTeXdefaultencoding" where usesXeTokens:
+            guard let xeInput else { throw fail("XeTeX encoding changes require the owning job") }
             let requested = try fileArgument()
             do {
                 let mode = try XeTeXInput.mode(requested)
                 if name == "XeTeXdefaultencoding" {
                     // This is a job default for files opened later. The
                     // decoding of an existing frame belongs to that frame.
-                    xeInput?.defaultEncoding = mode
+                    xeInput.defaultEncoding = mode
                 } else {
                     // During \everyeof the child file is still current. A
                     // selection there must not reach its parent's decoder.

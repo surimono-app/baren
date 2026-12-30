@@ -144,13 +144,16 @@ extension EngineJob {
         guard let aux = io.files[io.auxPath], !aux.isEmpty else { return }
         // The real end-of-document list pass executes the aux source, including
         // records written through a user-supplied output stream or macro.
-        let replay = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
+        // Replay is real input to this job. Each file (including a chapter
+        // aux) opens its own cursor. Only the session's limits, diagnostics
+        // and default encoding are shared with the enclosing job.
+        let replay = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile,
+                               xeInput: xeInput)
         replay.inheritTeXState(from: self)
+        if direct || xeInput != nil { replay.copyExecutionBudget(from: self) }
         if direct {
-            // This is the end-of-document input, not a fresh TeX pass.
-            // Charge its reads to the same step budget. Retain the earlier
-            // outline tree, header and object reservations until it succeeds.
-            replay.copyExecutionBudget(from: self)
+            // Retain the earlier outline tree, header and object reservations
+            // until replay succeeds.
             replay.pdfResources = pdfResources
             replay.pdfCatalogView = pdfCatalogView
             replay.pdfPageLabels = pdfPageLabels
@@ -166,7 +169,12 @@ extension EngineJob {
         replay.io.transcriptBytes = io.transcriptBytes
         replay.refs.initialLists = refs.initialLists
         replay.refs.replayingAuxiliary = true
-        replay.frames = [TeXFrame(TeXReader(file: io.auxPath, text: aux), restoreAt: nil)]
+        if xeInput != nil {
+            try replay.readFile(io.auxPath)
+        } else {
+            try replay.checkInputSession()
+            replay.frames = [TeXFrame(TeXReader(file: io.auxPath, text: aux), restoreAt: nil)]
+        }
         if direct {
             // ltmiscen.dtx: compare late label records rather than calling
             // the preamble-only installer saved by a bibliography wrapper.
@@ -194,8 +202,8 @@ extension EngineJob {
         for name in refs.initialLists.keys {
             if let text = replay.io.files[name] { try appendOutput(text, to: name) }
         }
+        if direct || xeInput != nil { copyExecutionBudget(from: replay) }
         if direct {
-            copyExecutionBudget(from: replay)
             pdfResources = replay.pdfResources
             pdfCatalogView = replay.pdfCatalogView
             pdfPageLabels = replay.pdfPageLabels

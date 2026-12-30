@@ -260,14 +260,14 @@ extension EngineJob {
     func transcriptLine(_ text: String) -> String {
         var lines = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
-            if Int(scalar.value) == state.newLineCharacter && (xeInput != nil || scalar.value < 256) {
+            if Int(scalar.value) == state.newLineCharacter && (usesXeTokens || scalar.value < 256) {
                 lines.append("\n")
             } else if scalar.value < 32 || scalar.value == 127 {
                 // TeX prints nonprinting ASCII using its double-caret spelling.
                 lines.append("^")
                 lines.append("^")
                 lines.append(Unicode.Scalar(scalar.value ^ 64)!)
-            } else if xeInput != nil, (128..<160).contains(scalar.value) {
+            } else if usesXeTokens, (128..<160).contains(scalar.value) {
                 // XeTeX prints C1 controls with two lower-case hex digits.
                 lines.append("^")
                 lines.append("^")
@@ -417,6 +417,7 @@ extension EngineJob {
             }
             return
         }
+        try checkInputSession()
         if let xeInput {
             // Capture the default encoding when the stream is opened.
             // Read and normalize each line only when TeX requests it.

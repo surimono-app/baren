@@ -81,7 +81,7 @@ extension EngineJob {
         let target = try definitionTarget(nonspace("target token list"))
         let spelling = try spellTokens(argument())
         let origin = point
-        let separator = state.newLineCharacter
+        let separator = usesXeTokens ? try xePseudoSeparator(in: spelling) : state.newLineCharacter
         let multiline = spelling.unicodeScalars.contains { Int($0.value) == separator }
         var text = ""
         for scalar in spelling.unicodeScalars {
@@ -94,7 +94,7 @@ extension EngineJob {
         if !multiline, let marker { text = String(marker) + text + String(marker) }
         guard text.utf8.count <= ProjectInputs.fileLimit else { throw fail("Rescanned token list exceeds input limit") }
         try chargeInput(text.utf8.count, for: .rescan)
-        let reader = TeXReader(file: origin.file, text: text, firstLine: origin.line)
+        let reader = TeXReader(file: origin.file, text: text, firstLine: origin.line, xeTokens: usesXeTokens)
         var tokens: [TeXToken] = []
         while let token = try reader.next(categories: state.categories, endLineCharacter: multiline ? state.endLineCharacter : -1) {
             tokens.append(token)

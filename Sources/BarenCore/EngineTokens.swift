@@ -862,7 +862,6 @@ final class TeXReader {
         byteIndex = source.byteIndex
         reduced = source.reduced
         xeNameShift = source.xeNameShift
-        xeLineEnd = source.xeLineEnd
         endLineScalar = source.endLineScalar
         configuredLine = source.configuredLine
     }
@@ -914,24 +913,16 @@ final class TeXReader {
         return true
     }
 
-    // A decoded file reader holds a single line. A pseudo-file can hold
-    // many. Locate the end at most once on lines that actually use ^^.
-    private var xeLineEnd = 0
-
     // xetex.web, the expanded-character cases of get_next, including
     // control-word lookahead. Never inspect a digit on the next line.
     // The second marker can follow a scalar just reduced by this scanner.
     private func xeReduction(marker: Unicode.Scalar, second: Int) throws -> (Unicode.Scalar, Int)? {
-        if xeLineEnd == 0 {
-            if isPseudoFile {
-                var end = second
-                while end < input.count && !isLineBoundary(end) { end += 1 }
-                xeLineEnd = min(end + 1, input.count)
-            } else {
-                xeLineEnd = input.count
-            }
-        }
-        let limit = xeLineEnd - (endLineScalar == nil ? 1 : 0)
+        // At most six markers and six digits, including the first marker
+        // already read. This also bounds lookahead in long pseudo-files.
+        let stop = min(second + 11, input.count)
+        var limit = second
+        while limit < stop && !isLineBoundary(limit) { limit += 1 }
+        if limit < stop, endLineScalar != nil { limit += 1 }
         guard second + 1 < limit else { return nil }
         var count = 2
         while count < 6, second + 2 * count - 2 < limit,
@@ -1148,10 +1139,7 @@ final class TeXReader {
             if let endLine, line > endLine { return nil }
             if configuredLine != line {
                 configuredLine = line
-                if xeLine && isPseudoFile {
-                    xeNameShift = 0
-                    xeLineEnd = 0
-                }
+                if xeLine { xeNameShift = 0 }
                 endLineScalar = (0...255).contains(endLineCharacter) ? Unicode.Scalar(endLineCharacter) : nil
             }
             if column == 1 && encodedBytes.isEmpty { state = terminalLine ? .midLine : .newLine }

@@ -61,17 +61,25 @@ extension EngineJob {
         }
     }
 
+    // XeTeX scans the UTF-16 string pool for a single newlinechar. A
+    // supplementary scalar cannot match one unit, and splitting a surrogate
+    // pair would produce input that the Unicode token reader cannot represent.
+    func xePseudoSeparator(in text: String) throws -> Int {
+        let code = state.newLineCharacter
+        if (0xD800...0xDFFF).contains(code), text.utf16.contains(UInt16(code)) {
+            throw fail("XeTeX newline character would split a surrogate pair")
+        }
+        return (0...0xFFFF).contains(code) ? code : -1
+    }
+
     func scanPseudoInput(deferBranchAt depth: Int?) throws {
         let separator = state.newLineCharacter
         let byteSeparator = (0...255).contains(separator) ? separator : -1
-        // XeTeX scans the UTF-16 string pool for a single newlinechar.
-        // A supplementary scalar cannot match a single code unit.
-        let xeSeparator = (0...0xFFFF).contains(separator) ? separator : -1
         var text = ""
         var octets = Set<Int>()
         var offset = 0
         try spellTokens(generalText(deferBranchAt: depth)) { part, spelling in
-            if xeInput != nil {
+            if usesXeTokens {
                 text += part
                 return
             }
@@ -95,9 +103,9 @@ extension EngineJob {
         }
         guard canPushInputFrame() else { throw fail("Input stack limit exceeded") }
         try chargeInput(text.utf8.count, for: .data)
-        let reader = TeXReader(file: "<scantokens>", text: text,
-                               pseudoSeparator: xeInput == nil ? byteSeparator : xeSeparator,
-                               octets: octets, xeTokens: xeInput != nil)
+        let lineBreak = usesXeTokens ? try xePseudoSeparator(in: text) : byteSeparator
+        let reader = TeXReader(file: "<scantokens>", text: text, pseudoSeparator: lineBreak,
+                               octets: octets, xeTokens: usesXeTokens)
         reader.inheritEndInput(from: inputContext.currentFile(in: frames)?.reader)
         frames.append(TeXFrame(reader, restoreAt: nil))
     }

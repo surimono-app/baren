@@ -29,6 +29,10 @@ The job reads the normalization setting at the start of each line.
 Control sequence names from this input keep their Unicode scalar
 order, including names created with `\csname`. A job using this reader
 cannot resume a saved preamble that lacks the decoder state.
+Rescanning tokens keeps the job's control sequence names and respects
+line boundaries. A pseudo-file reports an error if its separator would
+split a UTF-16 surrogate pair. An expansion used for output inherits
+the token rules without taking ownership of an open file.
 
 Existing engines keep their current input paths. A selectable XeTeX
 profile and XeLaTeX document support are still in development.

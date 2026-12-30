@@ -215,6 +215,7 @@ final class EngineJob {
     // Internal reader opt-in. No public profile enables this route.
     let xeInput: XeTeXInputSession?
     private(set) var controlNames: TeXControlNames
+    var usesXeTokens: Bool { controlNames == .xeTeX }
     let io = TeXFileState()
     var refs = ReferenceState()
     var fontDeclarations = NFSSFontDeclarations()
@@ -2631,7 +2632,7 @@ final class EngineJob {
 
     var controlEscape: String {
         let code = state.escapeCharacter
-        guard controlNames == .xeTeX || (0...255).contains(code),
+        guard usesXeTokens || (0...255).contains(code),
               let value = Unicode.Scalar(code) else { return "" }
         return String(value)
     }
@@ -2901,6 +2902,14 @@ extension EngineJob {
 
 // Charge each file when opened, then only for decoded growth beyond its reservation.
 extension EngineJob {
+    func checkInputSession() throws {
+        // An output expansion can inherit tokens without owning a decoder.
+        // Never reopen that input through the ordinary byte-oriented path.
+        guard !usesXeTokens || xeInput != nil else {
+            throw fail("XeTeX file input requires the owning job")
+        }
+    }
+
     func openXeSource(_ input: ResolvedInput, in session: XeTeXInputSession,
                       asStream: Bool = false) throws -> XeTeXInputSession.File {
         do {

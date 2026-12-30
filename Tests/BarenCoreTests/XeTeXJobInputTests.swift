@@ -170,19 +170,70 @@ final class XeTeXJobInputTests: XCTestCase {
 
     func testClosedExpansionInheritsNameLookupWithoutBorrowingTheFileCursor() throws {
         let session = XeTeXInputSession()
-        let project = try ProjectInputs(files: [:])
+        let project = try ProjectInputs(files: ["child.tex": "abc"])
         let parent = EngineJob(project: project, xeInput: session)
         let child = EngineJob(project: project)
         let split = "e\u{301}"
         XCTAssertEqual(child.generatedControl("é"), child.generatedControl(split))
         parent.state.escapeCharacter = 945
+        parent.state.newLineCharacter = 945
+        parent.state.xeInputNormalization = 2
         parent.setTokenMacro("é", [])
         child.inheritTeXState(from: parent)
+        XCTAssertTrue(child.usesXeTokens)
+        XCTAssertTrue(child.isDefined(.control("XeTeXinputnormalization")))
+        XCTAssertEqual(child.state.xeInputNormalization, 2)
+        XCTAssertEqual(child.transcriptLine("xαy"), "x\ny")
         XCTAssertTrue(child.isDefined(child.generatedControl("é")))
         XCTAssertFalse(child.isDefined(child.generatedControl(split)))
         XCTAssertEqual(child.controlEscape, "α")
         XCTAssertNil(child.xeInput)
+        XCTAssertThrowsError(try child.readFile("absent.tex", conditional: true)) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Cannot read input: absent.tex")
+        }
+        XCTAssertThrowsError(try child.readFile("child.tex")) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "XeTeX file input requires the owning job")
+        }
         XCTAssertEqual(session.lines, 0)
+    }
+
+    func testWildcardRemovalClearsAllContributionsAndTheNextUse() throws {
+        let text = source([letters,
+            #"\NewHook{X}\AddToHook{X}[é]{\message{old}}\AddToHookNext{X}{\message{once}}"#,
+            #"\RemoveFromHook{X}[*]\AddToHook{X}[a]{\message{new}}\UseHook{X}"#
+        ])
+        XCTAssertEqual(try compile(text).messages, ["new"])
+    }
+
+    func testContentsReplayReadsTheChapterAuxiliaryWithTheSameInputBudget() throws {
+        let main = #"\documentclass{baren}\begin{document}\makeatletter\@starttoc{toc}\makeatother A\include{chap}Y\end{document}"# + "\n"
+        let chapter = #"\message{chap}B\addtocontents{toc}{é}"# + "\n"
+        let project = try ProjectInputs(files: ["main.tex": main, "chap.tex": chapter])
+        let session = XeTeXInputSession()
+        let job = EngineJob(project: project, fontProfile: .computerModern, outputProduct: .events, xeInput: session)
+        XCTAssertEqual(try job.run("main.tex").messages, ["chap"])
+        XCTAssertEqual(job.io.files["main.toc"], "é\n")
+        let mainAux = try XCTUnwrap(job.io.files["main.aux"])
+        let chapterAux = try XCTUnwrap(job.io.files["chap.aux"])
+        let decoded = main.utf8.count + chapter.utf8.count + mainAux.utf8.count + chapterAux.utf8.count
+        XCTAssertEqual(session.decodedBytes, decoded)
+        XCTAssertGreaterThanOrEqual(job.inputBudget.bytesRead, decoded)
+        XCTAssertThrowsError(try compile(Data(main.utf8), input: XeTeXInputSession(decodedLimit: decoded - 1),
+                                         files: ["chap.tex": Data(chapter.utf8)])) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.point.file, "chap.aux")
+        }
+    }
+
+    func testAuxiliaryReplayOpensAnIndependentStreamWithTheJobEncoding() throws {
+        let main = #"""
+        \documentclass{baren}\begin{document}\makeatletter\@starttoc{toc}
+        \XeTeXdefaultencoding "bytes"\relax
+        \immediate\write\@auxout{\string\openin5=absent.tex\string\relax\string\ifeof5\string\message{closed}\string\fi}
+        \immediate\write\@auxout{\string\openin5=child.tex\string\relax\string\read5 to\string\sample\string\message{\string\sample}}
+        \makeatother Y\end{document}
+        """#
+        let result = try compile(Data(main.utf8), files: ["child.tex": Data("é\n".utf8)])
+        XCTAssertEqual(result.messages, ["closed", "Ã© "])
     }
 
     func testLimitFailureDoesNotCommitTheRejectedLine() throws {
@@ -303,6 +354,40 @@ final class XeTeXJobInputTests: XCTestCase {
             #"\newlinechar=-1\relax\XeTeXinputnormalization=1\relax\scantokens{\message{\a|\b|\c|e\#("\u{301}")}}"#
         ]))
         XCTAssertEqual(result.messages.map { Array($0.utf8) }, [Array("AB|AB|A😀B|e\u{301}".utf8)])
+    }
+
+    func testPseudoFileStopsAnEscapeBeforeTheNextLine() throws {
+        let result = try compile(source([
+            #"\newlinechar=33\relax\catcode94=12\relax"#,
+            #"\scantokens{\catcode94=7\relax!\def\XXX{a^^4!1}}\message{\XXX}"#
+        ]))
+        XCTAssertEqual(result.messages, ["at1"])
+    }
+
+    func testPseudoFileRefusesToSplitASurrogatePair() throws {
+        for code in [0xD83D, 0xDE00] {
+            let setting = "\\newlinechar=\(code)\\relax"
+            let bad = source([setting + #"\scantokens{\message{a😀b}}"#])
+            XCTAssertThrowsError(try compile(bad)) { error in
+                XCTAssertEqual((error as? EngineDiagnostic)?.reason,
+                               "XeTeX newline character would split a surrogate pair")
+            }
+            let good = source([setting + #"\scantokens{\message{a漢b}}"#])
+            XCTAssertEqual(try compile(good).messages, ["a漢b"])
+        }
+    }
+
+    func testGeneratedFileIsReadWithItsOwnDecoder() throws {
+        let text = [
+            #"\documentclass{baren}"#,
+            #"\begin{filecontents*}{child.tex}"#,
+            #"\message{漢😀}"#,
+            #"\end{filecontents*}"#,
+            #"\begin{document}A\input{child.tex}\end{document}"#
+        ].joined(separator: "\n") + "\n"
+        let session = XeTeXInputSession()
+        XCTAssertEqual(try compile(Data(text.utf8), input: session).messages.last, "漢😀")
+        XCTAssertEqual(session.lines, 6)
     }
 
     func testInputRecursionStopsAtTheSecondFile() throws {
