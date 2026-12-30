@@ -25,12 +25,13 @@ private struct CachedHookOrder {
 struct HookOrdering {
     static let defaultHook = "??"
 
-    private var rules: [String: [HookLabelPair: HookOrderRule]] = [:]
-    private var cache: [String: CachedHookOrder] = [:]
+    var controlNames: TeXControlNames = .ordinary
+    private var rules: [TeXSymbol: [HookLabelPair: HookOrderRule]] = [:]
+    private var cache: [TeXSymbol: CachedHookOrder] = [:]
 
-    var uncached: HookOrdering { HookOrdering(rules: rules) }
+    var uncached: HookOrdering { HookOrdering(controlNames: controlNames, rules: rules) }
 
-    func hasLocalRules(for hook: String) -> Bool { rules[hook]?.isEmpty == false }
+    func hasLocalRules(for hook: String) -> Bool { rules[controlNames.symbol(hook)]?.isEmpty == false }
     var hasDefaultRules: Bool { hasLocalRules(for: Self.defaultHook) }
 
     func hasApplicableRules(for hook: String, labels: [String]) -> Bool {
@@ -38,16 +39,16 @@ struct HookOrdering {
         func applies(_ pair: HookLabelPair) -> Bool {
             pair.first != pair.second && labels.contains(pair.first) && labels.contains(pair.second)
         }
-        return rules[hook]?.keys.contains(where: applies) == true ||
-            rules[Self.defaultHook]?.keys.contains(where: applies) == true
+        return rules[controlNames.symbol(hook)]?.keys.contains(where: applies) == true ||
+            rules[.control(Self.defaultHook)]?.keys.contains(where: applies) == true
     }
 
     mutating func invalidate(_ hook: String) {
-        cache.removeValue(forKey: hook)
+        cache.removeValue(forKey: controlNames.symbol(hook))
     }
 
     fileprivate mutating func set(_ rule: HookOrderRule?, for hook: String, between lhs: String, and rhs: String) {
-        rules[hook, default: [:]][HookLabelPair(lhs, rhs)] = rule
+        rules[controlNames.symbol(hook), default: [:]][HookLabelPair(lhs, rhs)] = rule
         if hook == Self.defaultHook { cache.removeAll() }
         else { invalidate(hook) }
     }
@@ -55,15 +56,16 @@ struct HookOrdering {
     // Diagnostic callbacks must not re-enter this table during a sort.
     mutating func labels(_ names: [String], for hook: String, reversed: Bool,
                          warning: (String) throws -> Void, fail: (String) -> EngineDiagnostic) throws -> [String] {
-        if let cached = cache[hook], cached.names == names, cached.reversed == reversed {
+        let key = controlNames.symbol(hook)
+        if let cached = cache[key], cached.names == names, cached.reversed == reversed {
             return cached.labels
         }
         func remember(_ labels: [String]) -> [String] {
-            cache[hook] = CachedHookOrder(names: names, reversed: reversed, labels: labels)
+            cache[key] = CachedHookOrder(names: names, reversed: reversed, labels: labels)
             return labels
         }
-        var rules = self.rules[Self.defaultHook] ?? [:]
-        let localRules = self.rules[hook] ?? [:]
+        var rules = self.rules[.control(Self.defaultHook)] ?? [:]
+        let localRules = self.rules[key] ?? [:]
         rules.merge(localRules) { _, local in local }
         guard !rules.isEmpty else { return remember(reversed ? Array(names.reversed()) : names) }
         let ranks = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element, $0.offset) })

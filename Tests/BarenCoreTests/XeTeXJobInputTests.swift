@@ -116,6 +116,54 @@ final class XeTeXJobInputTests: XCTestCase {
         }
     }
 
+    func testEnvironmentHooksKeepEachSpellingAndItsNextUseSeparate() throws {
+        let split = "e\u{301}"
+        let document = [
+            header, letters,
+            #"\newenvironment{é}{\message{one}}{}"#,
+            #"\newenvironment{\#(split)}{\message{two}}{}"#,
+            #"\AddToHookNext{env/é/before}{\message{next one}}"#,
+            #"\AddToHook{env/é/end}{\message{end one}}"#,
+            #"\AddToHook{env/\#(split)/end}{\message{end two}}"#,
+            #"\AddToHook{env/é/after}{\message{after one}}"#,
+            #"\RemoveFromHook{env/\#(split)/after}[*]"#,
+            #"\begin{document}\begin{\#(split)}X\end{\#(split)}\begin{é}Y\end{é}\end{document}"#
+        ].joined(separator: "\n")
+        let expected = ["LaTeX hooks Warning: Cannot remove label '*' from hook 'env/" + split + "/after'",
+                        "two", "end two", "next one", "one", "end one", "after one"]
+        XCTAssertEqual(try compile(Data(document.utf8)).messages.map { Array($0.utf8) },
+                       expected.map { Array($0.utf8) })
+    }
+
+    func testLocalHookOrderingRulesDoNotCrossSpellings() throws {
+        let split = "e\u{301}"
+        let result = try compile(source([letters,
+            #"\NewHook{é}\NewHook{\#(split)}"#,
+            #"\AddToHook{é}[a]{\message{1a}}\AddToHook{é}[b]{\message{1b}}"#,
+            #"\AddToHook{\#(split)}[a]{\message{2a}}\AddToHook{\#(split)}[b]{\message{2b}}"#,
+            #"\DeclareHookRule{é}{b}{before}{a}"#,
+            #"\UseHook{é}\UseHook{\#(split)}\UseHook{é}"#
+        ]))
+        XCTAssertEqual(result.messages, ["1b", "1a", "2a", "2b", "1b", "1a"])
+    }
+
+    func testClosedExpansionInheritsNameLookupWithoutBorrowingTheFileCursor() throws {
+        let session = XeTeXInputSession()
+        let project = try ProjectInputs(files: [:])
+        let parent = EngineJob(project: project, xeInput: session)
+        let child = EngineJob(project: project)
+        let split = "e\u{301}"
+        XCTAssertEqual(child.generatedControl("é"), child.generatedControl(split))
+        parent.state.escapeCharacter = 945
+        parent.setTokenMacro("é", [])
+        child.inheritTeXState(from: parent)
+        XCTAssertTrue(child.isDefined(child.generatedControl("é")))
+        XCTAssertFalse(child.isDefined(child.generatedControl(split)))
+        XCTAssertEqual(child.controlEscape, "α")
+        XCTAssertNil(child.xeInput)
+        XCTAssertEqual(session.lines, 0)
+    }
+
     func testLimitFailureDoesNotCommitTheRejectedLine() throws {
         let text = source([#"\message{first}"#, #"\message{later}"#])
         let budget = header.utf8.count + 1

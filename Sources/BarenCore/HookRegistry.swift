@@ -77,8 +77,8 @@ struct HookRegistry {
 
     // A kernel declaration fixes order and arity, even before the first
     // contribution. Generic hooks are matched by name but may be declared.
-    private static let kernelHooks: [String: DocumentHook] = {
-        var hooks = ["label": DocumentHook(reversed: false, argumentCount: 1)]
+    private static let kernelHooks: [TeXSymbol: DocumentHook] = {
+        var hooks = [TeXSymbol.control("label"): DocumentHook(reversed: false, argumentCount: 1)]
         for name in [
             "selectfont", "expand@font@defaults", "bfseries", "bfseries/defaults",
             "mdseries", "mdseries/defaults", "rmfamily", "sffamily", "ttfamily", "normalfont",
@@ -89,10 +89,10 @@ struct HookRegistry {
             "enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end",
             "class/before", "package/before", "file/before", "include/before", "include/excluded"
         ] {
-            hooks[name] = DocumentHook(reversed: false, argumentCount: 0)
+            hooks[.control(name)] = DocumentHook(reversed: false, argumentCount: 0)
         }
         for name in ["class/after", "package/after", "file/after", "include/end", "include/after"] {
-            hooks[name] = DocumentHook(reversed: true, argumentCount: 0)
+            hooks[.control(name)] = DocumentHook(reversed: true, argumentCount: 0)
         }
         return hooks
     }()
@@ -102,15 +102,20 @@ struct HookRegistry {
     private(set) var startsParagraph = false
 
     private mutating func updateParagraphFlag(_ name: String) {
-        if name == "para/begin" { startsParagraph = named[name]?.hasCode == true }
+        if name == "para/begin" { startsParagraph = named[controlNames.symbol(name)]?.hasCode == true }
     }
 
     // Permanent document code and ordinary next-use code have separate
     // lifetimes, even when the hook names are the same.
     private var document: [DocumentHookKind: DocumentHook] = [:]
     var ordering = HookOrdering()
+    // Contributions, ordering rules and cached orders all use the same key.
+    var controlNames: TeXControlNames {
+        get { ordering.controlNames }
+        set { ordering.controlNames = newValue }
+    }
 
-    subscript(_ name: String) -> DocumentHook? { named[name] }
+    subscript(_ name: String) -> DocumentHook? { named[controlNames.symbol(name)] }
     func documentHook(_ kind: DocumentHookKind) -> DocumentHook? { document[kind] }
 
     var forRunningHead: HookRegistry {
@@ -123,7 +128,7 @@ struct HookRegistry {
     // component for both availability and order, even for nested paths.
     // Consuming a one-time hook does not itself make the hook usable.
     func reversedOrder(for name: String) -> Bool? {
-        if let reversed = named[name]?.declaredReversed { return reversed }
+        if let reversed = named[controlNames.symbol(name)]?.declaredReversed { return reversed }
         let parts = name.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count >= 3 else { return nil }
         switch parts[0] {
@@ -143,7 +148,7 @@ struct HookRegistry {
     }
 
     func isCompleted(_ name: String) -> Bool {
-        if named[name]?.phase == .completed { return true }
+        if named[controlNames.symbol(name)]?.phase == .completed { return true }
         guard let kind = DocumentHookKind(rawValue: name) else { return false }
         return document[kind]?.phase == .completed
     }
@@ -152,14 +157,14 @@ struct HookRegistry {
                            usesArguments: Bool = false) -> Registration {
         defer { updateParagraphFlag(name) }
         let kind = DocumentHookKind(rawValue: name)
-        if usesArguments && (kind != nil || named[name]?.phase == .completed) { return .cannotSupplyArguments }
+        if usesArguments && (kind != nil || named[controlNames.symbol(name)]?.phase == .completed) { return .cannotSupplyArguments }
         ordering.invalidate(name)
         if let kind {
             guard document[kind, default: DocumentHook()].phase == .pending else { return .runNow }
             document[kind, default: DocumentHook()].add(tokens, file: label)
         } else {
-            guard named[name]?.phase != .completed else { return .runNow }
-            named[name, default: DocumentHook()].add(tokens, file: label, usesArguments: usesArguments)
+            guard named[controlNames.symbol(name)]?.phase != .completed else { return .runNow }
+            named[controlNames.symbol(name), default: DocumentHook()].add(tokens, file: label, usesArguments: usesArguments)
         }
         return .stored
     }
@@ -171,29 +176,29 @@ struct HookRegistry {
             removed = document[kind, default: DocumentHook()].remove(label: label)
             if label == "*" { clearNext(name) }
         } else {
-            removed = named[name]?.remove(label: label) ?? false
+            removed = named[controlNames.symbol(name)]?.remove(label: label) ?? false
         }
         if removed { ordering.invalidate(name) }
         return removed
     }
 
     mutating func declare(_ name: String, reversed: Bool, argumentCount: Int) {
-        var pending = named[name] ?? DocumentHook()
+        var pending = named[controlNames.symbol(name)] ?? DocumentHook()
         // Adding code to a generic hook first activates its default order.
         // A later NewHook keeps that order. Declaring it first bypasses it.
-        pending.declaredReversed = reversed || (named[name] != nil && reversedOrder(for: name) == true)
+        pending.declaredReversed = reversed || (named[controlNames.symbol(name)] != nil && reversedOrder(for: name) == true)
         pending.argumentCount = argumentCount
-        named[name] = pending
+        named[controlNames.symbol(name)] = pending
         ordering.invalidate(name)
     }
 
     mutating func addNext(_ name: String, tokens: [TeXToken], usesArguments: Bool) {
-        named[name, default: DocumentHook()].nextContributions.append(.init(tokens: tokens, usesArguments: usesArguments))
+        named[controlNames.symbol(name), default: DocumentHook()].nextContributions.append(.init(tokens: tokens, usesArguments: usesArguments))
         updateParagraphFlag(name)
     }
 
     mutating func clearNext(_ name: String) {
-        named[name]?.nextContributions.removeAll()
+        named[controlNames.symbol(name)]?.nextContributions.removeAll()
         updateParagraphFlag(name)
     }
 
@@ -205,11 +210,11 @@ struct HookRegistry {
             finish(kind)
             return
         }
-        let current = named[name]
+        let current = named[controlNames.symbol(name)]
         var finished = DocumentHook(reversed: current?.declaredReversed, argumentCount: current?.argumentCount)
         finished.phase = .completed
         finished.nextContributions = current?.nextContributions ?? []
-        named[name] = finished
+        named[controlNames.symbol(name)] = finished
         updateParagraphFlag(name)
     }
 

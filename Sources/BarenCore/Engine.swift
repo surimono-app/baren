@@ -214,6 +214,7 @@ final class EngineJob {
     let project: ProjectInputs
     // Internal reader opt-in. No public profile enables this route.
     let xeInput: XeTeXInputSession?
+    private(set) var controlNames: TeXControlNames
     let io = TeXFileState()
     var refs = ReferenceState()
     var fontDeclarations = NFSSFontDeclarations()
@@ -594,10 +595,12 @@ final class EngineJob {
          engineProfile: BarenEngineProfile = .standard, outputProduct: OutputProduct = .document,
          xeInput: XeTeXInputSession? = nil) {
         self.xeInput = xeInput
+        controlNames = xeInput == nil ? .ordinary : .xeTeX
         self.outputProduct = outputProduct
         self.engineProfile = engineProfile
         self.fontProfile = fontProfile
         self.project = project
+        hookRegistry.controlNames = controlNames
         if !bootstrap {
             state = Self.initialState
             state.categories.profile = engineProfile
@@ -653,6 +656,10 @@ final class EngineJob {
     // Copy the semantic scan cache together with the definitions it describes.
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
+        // A closed expansion (e.g. in a header) inherits name lookup,
+        // without advancing any of the caller's physical input cursors.
+        controlNames = parent.controlNames
+        hookRegistry.controlNames = controlNames
         state = parent.state
         mathFonts = parent.mathFonts
         lastBoxPacking = parent.lastBoxPacking
@@ -2619,12 +2626,12 @@ final class EngineJob {
     // Names synthesized by \csname and LaTeX helper macros must agree
     // with the tokens read from this job's physical input.
     func generatedControl(_ spelling: String) -> TeXSymbol {
-        xeInput == nil ? .control(spelling) : .xeControlSequence(spelling)
+        controlNames.symbol(spelling)
     }
 
     var controlEscape: String {
         let code = state.escapeCharacter
-        guard xeInput != nil || (0...255).contains(code),
+        guard controlNames == .xeTeX || (0...255).contains(code),
               let value = Unicode.Scalar(code) else { return "" }
         return String(value)
     }

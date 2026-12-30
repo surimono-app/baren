@@ -352,6 +352,16 @@ struct XeControlName: Hashable, Sendable {
     }
 }
 
+// A control name has the same identity whether it came from the lexer,
+// a constructed name, or a registry maintained on behalf of the format.
+enum TeXControlNames: Sendable {
+    case ordinary, xeTeX
+
+    func symbol(_ name: String) -> TeXSymbol {
+        self == .xeTeX ? .xeControlSequence(name) : .control(name)
+    }
+}
+
 enum TeXSymbol: Equatable, Hashable, Sendable {
     case loaderBoundary
     // TeX's font_id_base token retains the selected physical instance. A
