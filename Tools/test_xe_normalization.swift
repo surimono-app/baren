@@ -1,5 +1,7 @@
 // Standalone UAX #15 check. See Notices/Unicode/README.md for data and build instructions.
 // Compare scalar sequences, since Swift String equality treats canonical equivalents as equal.
+import Foundation
+
 @main
 enum CheckXeNormalization {
     enum Failure: Error {
@@ -7,20 +9,64 @@ enum CheckXeNormalization {
         case mismatch(line: Int, column: Int, composing: Bool)
         case unexpectedScalar(UInt32)
         case incomplete
+        case usage
+        case wrongVersion
     }
 
-    static func verify(_ input: String, _ expected: String, composing: Bool) throws -> Bool {
+    enum Form {
+        case nfc, nfd, bibliography
+    }
+
+    static func combiningClasses(_ path: String) throws -> [UInt8] {
+        var values = [UInt8](repeating: 0, count: 0x110000)
+        let data = try String(contentsOfFile: path, encoding: .utf8)
+        for (index, row) in data.split(separator: "\n").enumerated() {
+            let columns = row.split(separator: ";", omittingEmptySubsequences: false)
+            guard columns.count == 15, let scalar = Int(columns[0], radix: 16),
+                  values.indices.contains(scalar), let value = UInt8(columns[3]) else {
+                throw Failure.invalidRow(index + 1)
+            }
+            values[scalar] = value
+        }
+        guard values.filter({ $0 != 0 }).count == 922 else { throw Failure.incomplete }
+        return values
+    }
+
+    static func verify(_ input: String, _ expected: String, form: Form, classes: [UInt8]) throws -> Bool {
+        if form == .bibliography {
+            let actual = try CanonicalUnicode.collationUnits(input, limit: 65_536, checkpoint: {})
+            return actual.lazy.map(\.scalar).elementsEqual(expected.unicodeScalars) &&
+                   actual.allSatisfy { $0.order == classes[Int($0.scalar.value)] }
+        }
+        let composing = form == .nfc
         let actual = try XeCanonical.normalize(input, composing: composing, limit: 65_536, checkpoint: {})
         return actual.utf8.elementsEqual(expected.utf8)
     }
 
-    static func main() throws {
+    static func main() {
+        do { try run() }
+        catch {
+            FileHandle.standardError.write(Data("Normalization test failed: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+
+    static func run() throws {
+        let arguments = CommandLine.arguments.dropFirst()
+        let bibliography = arguments.count == 2 && arguments.first == "--bibliography"
+        guard arguments.isEmpty || bibliography else { throw Failure.usage }
+        let classes: [UInt8]
+        if bibliography, let path = arguments.last { classes = try combiningClasses(path) }
+        else { classes = [] }
+        let version = bibliography ? "15.0.0" : "15.1.0"
+        let modes: [Form] = bibliography ? [.bibliography] : [.nfc, .nfd]
         var listed = [Bool](repeating: false, count: 0x110000)
         var part = -1
         var line = 0
         var rows = 0
         while let text = readLine() {
             line += 1
+            if line == 1, text != "# NormalizationTest-\(version).txt" { throw Failure.wrongVersion }
             let data = text.prefix { $0 != "#" }
             if data.allSatisfy({ $0.isWhitespace }) { continue }
             if data.hasPrefix("@Part") {
@@ -51,9 +97,10 @@ enum CheckXeNormalization {
                 listed[Int(c.value)] = true
             }
             for (index, source) in forms.enumerated() {
-                for composing in [true, false] {
+                for mode in modes {
+                    let composing = mode == .nfc
                     let target = (index < 3 ? 1 : 3) + (composing ? 0 : 1)
-                    if try !verify(source, forms[target], composing: composing) {
+                    if try !verify(source, forms[target], form: mode, classes: classes) {
                         throw Failure.mismatch(line: line, column: index + 1, composing: composing)
                     }
                 }
@@ -64,14 +111,18 @@ enum CheckXeNormalization {
         for i in listed.indices where !listed[i] {
             guard let scalar = Unicode.Scalar(i) else { continue }
             let source = String(scalar)
-            for composing in [false, true] {
-                if try !verify(source, source, composing: composing) {
+            for mode in modes {
+                if try !verify(source, source, form: mode, classes: classes) {
                     throw Failure.unexpectedScalar(scalar.value)
                 }
             }
             remaining += 1
         }
         guard part == 3, rows == 19_074, remaining == 1_095_035 else { throw Failure.incomplete }
-        print("Unicode 15.1.0 passed \(rows * 10 + remaining * 2) NFC/NFD checks")
+        if bibliography {
+            print("Unicode 15.0.0 passed \(rows * 5 + remaining) bibliography NFD checks")
+        } else {
+            print("Unicode 15.1.0 passed \(rows * 10 + remaining * 2) NFC/NFD checks")
+        }
     }
 }

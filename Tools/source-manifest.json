@@ -970,8 +970,8 @@
     },
     {
       "path": "Notices/Unicode/README.md",
-      "bytes": 10235,
-      "sha256": "2c102e8aef80de91ec611855661e54fbde5ef5b22a99301f5259fe73ee9e9bdc",
+      "bytes": 11690,
+      "sha256": "cef88ca48f28ca07508348115a1496cb19c873e45e3d26826bf2055f82f23c83",
       "mode": "100644"
     },
     {
@@ -6184,8 +6184,8 @@
     },
     {
       "path": "Sources/BarenCore/XeCanonical.swift",
-      "bytes": 6789,
-      "sha256": "2d6a88076379ff22f359ad17542694037d5bf7a1d7334be8814cb98c144b128e",
+      "bytes": 7721,
+      "sha256": "ddd5d4891407d6d7f03a79995a105088d3d2bd567f347c237c7e8bb8f9538c6d",
       "mode": "100644"
     },
     {
@@ -6432,6 +6432,12 @@
       "path": "Tests/BarenCoreTests/BibTeXTests.swift",
       "bytes": 43804,
       "sha256": "3716fe1fa756e54e5301c364c5bd902a1da72e40ef29296a2418fd4583d0ea23",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BibliographyNormalizationTests.swift",
+      "bytes": 2693,
+      "sha256": "d5b4580bf401a53652b176849d4c2b763f4f7d178c5a747b86b2c766d9ee993b",
       "mode": "100644"
     },
     {
@@ -41032,8 +41038,8 @@
     },
     {
       "path": "Tools/test_xe_normalization.swift",
-      "bytes": 3406,
-      "sha256": "949176dd46960aada11894799866c1346d8e1091fcc4727a21c13ac840ae9021",
+      "bytes": 5634,
+      "sha256": "a08070799511bd36fe73dfd3aa08e611695705014c1be717073299024942eb79",
       "mode": "100644"
     },
     {
