@@ -232,7 +232,7 @@ struct Fragment: Sendable {
     }
 
     // Retain penalty nodes inside packed hboxes for tail-sensitive operations.
-    enum BreakPlaceholder { case penalty, discretionaryGlue }
+    enum BreakPlaceholder { case penalty, discretionaryGlue, manualHyphenGlue }
     var breakPlaceholder: BreakPlaceholder? = nil
     // Breakpoints, displacement nodes and math boundaries can move
     // with unpacked material. Their width counts, but they don't set

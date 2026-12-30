@@ -126,6 +126,68 @@ final class ManualHyphenMarginTests: XCTestCase {
         ], setup: #"\pdfadjustspacing=0 \pdfprotrudechars=1"#)
     }
 
+    func testChoosingGlueAfterADiscretionaryOmitsItsHyphenAndStopsProtrusion() throws {
+        try check(#"AA AA AAA\- AA AA."#, 1_234_260, [
+            ("AAAAAAA", 1020, [-65536, 435815, 1246822, 1748173, 2559179, 3060530, 3561881]),
+            ("AAAA.", 1000, [-65536, 425985, 1114114, 1605635, 2097156])
+        ])
+        try check(#"AA BB A\-\- A BB."#, width: 34, 1_234_260, [
+            ("AABB", 1020, [-65536, 435815, 1346762, 1820261]),
+            ("AABB.", 980, [-65536, 602747, 1271030, 1725961, 2180892])
+        ])
+    }
+
+    func testTerminalDiscretionaryLeavesASeparateFillLineOnlyWhenTaken() throws {
+        try check(#"AA BB A\-"#, 447_828, [
+            ("AABBA", 1000, [-65536, 425985, 1114114, 1578329, 2239152])
+        ])
+        // The second hyphen is the only glyph on line two. The third,
+        // empty line contributes one baseline to the measured height.
+        try check(#"AA BB A\-\-"#, penalty: -10000, 2_020_692, [
+            ("AABBA-", 1020, [-65536, 435815, 1762918, 2236417, 3535667, 4037018]),
+            ("-", 1020, [0])
+        ])
+        try check(#"AA BB A\-\-A BB."#, width: 22, penalty: -10000, 2_807_124, [
+            ("AABB", 980, [-65536, 416155, 1028853, 1483784]),
+            ("A-", 1020, [-65536, 435815]),
+            ("-", 1020, [0]),
+            ("ABB.", 980, [-65536, 547162, 1002093, 1457024])
+        ])
+    }
+
+    func testLeadingDiscretionaryChangesTheScoreAndThePhysicalMarginDifferently() throws {
+        let body = #"\-AA AA AA AA."#
+        try check(body, 447_828, [
+            ("AAAAAAAA.", 980, [0, 481691, 1094389, 1576080, 2188778, 2670469, 3283167, 3764858, 4246549])
+        ])
+        try check(body, penalty: -10000, 1_068_600, [
+            ("-", 1020, [0]),
+            ("AAAAAAAA.", 980, [-65536, 416155, 1028853, 1510544, 2123242, 2604933, 3217631, 3699322, 4181013])
+        ])
+    }
+
+    func testLeftScoreLooksPastInitialGlueButNotAPreBreakListOnALaterLine() throws {
+        // Counting the space marker as the initial edge splits the first
+        // case into two lines. The physical line retains the space.
+        try check(#"\- AA AA AA AA."#, 447_828, [
+            ("AAAAAAAA.", 980, [131072, 612763, 1225461, 1707152, 2319850, 2801541, 3414239, 3895930, 4377621])
+        ], setup: #"\lpcode\F65=900"#)
+        // The hyphen on line three now exists and can protrude at the left.
+        try check(#"AA BB A\-\-A BB."#, width: 22, penalty: -10000, 2_807_124, [
+            ("AABB", 980, [-65536, 416155, 1028853, 1483784]),
+            ("A-", 1020, [-65536, 435815]),
+            ("-", 1020, [-327681]),
+            ("ABB.", 980, [-65536, 547162, 1002093, 1457024])
+        ], setup: #"\lpcode\F45=500"#)
+    }
+
+    func testManualHyphenBreakDiscardsSpaceAndFollowingForbiddenPenalty() throws {
+        try check(#"AA A\- \penalty10000 BB."#, width: 22, 1_234_260, [
+            ("AAA-", 980, [-65536, 416155, 1028853, 1510544]),
+            ("BB.", 1000, [-78643, 385572, 849787])
+        ])
+    }
+
     func testPreBreakScoreDoesNotEnterUnbrokenPrefix() throws {
         let part = LineSegment(widthSP: 120, hyphenWidthSP: 15)
         let word = LineSegment(widthSP: 150)

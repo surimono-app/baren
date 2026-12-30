@@ -5116,12 +5116,12 @@ struct ParagraphLayout {
         } else if horizontalBoxes.isEmpty, word.fragments.isEmpty, word.additionalLeading.isEmpty,
                   !word.hasLeadingGap, words.last?.discretionary != nil {
             // Keep the unflagged break before glue distinct from the
-            // flagged break at a discretionary with empty lists.
+            // flagged break at the preceding discretionary.
             if words.last?.discretionary == .empty {
                 word.fragments.append(Fragment(breakPlaceholder: .discretionaryGlue, text: "", source: point,
                                                link: nil, size: size, width: 0))
             } else {
-                appendNonprintingGap(at: point)
+                appendNonprintingGap(at: point, after: words.last?.discretionary)
             }
             word.emptyDiscardableSegment = true
             try finishWord()
@@ -5180,8 +5180,11 @@ struct ParagraphLayout {
         appendNonprintingGap(at: point)
     }
 
-    private mutating func appendNonprintingGap(width: Int64 = 0, at point: SourcePoint) {
-        word.fragments.append(Fragment(hasNoDisplayEdge: true, text: "", source: point, link: nil, size: size, width: width))
+    private mutating func appendNonprintingGap(width: Int64 = 0, at point: SourcePoint,
+                                              after lists: DiscretionaryLists? = nil) {
+        let preBreakOnly = lists?.before != nil && lists?.after == nil && lists?.replacement == nil
+        word.fragments.append(Fragment(breakPlaceholder: preBreakOnly ? .manualHyphenGlue : nil,
+                                       hasNoDisplayEdge: true, text: "", source: point, link: nil, size: size, width: width))
         word.width += width
     }
 
@@ -5949,7 +5952,7 @@ struct ParagraphLayout {
                 word.clearLeadingGap() // The terminating fill replaces this last space.
             }
             word.emptyDiscardableSegment = last.endsWithExplicitPenalty
-            appendNonprintingGap(at: point)
+            appendNonprintingGap(at: point, after: last.discretionary)
         }
         materializeLoneIndent()
         try finishWord()
