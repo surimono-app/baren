@@ -4,6 +4,11 @@
 
 ## Unreleased features
 
+The dvips route can import line and scatter plots from two additional
+graphics-only Gnuplot EPS profiles. It preserves pen widths, explicit
+colors, dashed lines and marker centers as paths. These profiles do not
+accept embedded label programs or arbitrary PostScript.
+
 A single-page PDF figure can supply a page-local or inherited MediaBox,
 an inline or indirect Resources dictionary, and an indirect integer for
 the content length. Page and resource dictionary order no longer affects

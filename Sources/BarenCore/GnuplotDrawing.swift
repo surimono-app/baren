@@ -87,25 +87,23 @@ struct GnuplotDrawing {
             try cursor.require("setrgbcolor")
             guard stroke != nil else { throw cursor.error("Missing plot style") }
             stroke?.ink = RGBComponents(packed: op == "LC2" ? 0x0000ff : 0)
-        case ("Star", 2):
-            try flush()
+        case ("Star", 2), ("Crs", 2), ("Pls", 2), ("Pnt", 2), ("Circle", 2),
+             ("Box", 2), ("Dia", 2), ("TriU", 2):
+            guard op == "Star" || profile.version.graphicsOnly else {
+                throw cursor.error("Unexpected Gnuplot point symbol")
+            }
+            try symbol(op, x: values[0], y: values[1])
+        case ("[", 0) where profile.version.graphicsOnly:
+            try cursor.require("]", "0", "setdash")
+            guard stroke != nil else { throw cursor.error("Missing plot style") }
             stroke?.dash = []
-            let x = values[0], y = values[1], r = radius
-            guard abs(x) + r <= 65_536, abs(y) + r <= 65_536 else {
-                throw cursor.error("Gnuplot point symbol out of range")
-            }
-            for (dx, dy) in [(0.0, r), (r, 0.0), (r, -r), (r, r)] {
-                path.append(.geometry(.move([x - dx, y - dy])))
-                path.append(.geometry(.line([x + dx, y + dy])))
-            }
-            hasLine = true
-            try flush()
         case ("[", 0), ("currentpoint", 0):
+            guard !profile.version.graphicsOnly else { throw cursor.error("Unexpected Gnuplot label") }
             guard let point = current, !hasLine else { throw cursor.error("Expected an isolated label position") }
             clearPath()
             try label(at: point, rotated: op == "currentpoint")
         case ("gsave", 0):
-            guard path.isEmpty, temporary == nil, let style = stroke else { throw cursor.error("Unexpected plot save") }
+            guard !profile.version.graphicsOnly, path.isEmpty, temporary == nil, let style = stroke else { throw cursor.error("Unexpected plot save") }
             if cursor.peek() == 91 {
                 try cursor.require("[", "]", "0", "setdash")
                 temporary = style
@@ -120,11 +118,18 @@ struct GnuplotDrawing {
             clearPath()
             pattern = false
         case ("PatternFill", 7):
+            guard !profile.version.graphicsOnly else { throw cursor.error("Unexpected Gnuplot pattern") }
             try legend(values)
         case ("grestore", 0):
             guard path.isEmpty, let prior = temporary else { throw cursor.error("Unexpected plot restore") }
             stroke = prior
             temporary = nil
+        case ("LTw", 0) where profile.version.graphicsOnly:
+            // PL strokes the old path, then selects the user width. LTw
+            // sets white but does not call DL or change the current dash.
+            try flush()
+            stroke = .init(width: profile.lineWidth * scale, dash: stroke?.dash ?? [],
+                           ink: RGBComponents(packed: 0xffffff))
         default:
             guard values.isEmpty, let style = try profile.stroke(op, scale: scale) else {
                 throw cursor.error("Unsupported Gnuplot operator or arity")
@@ -132,6 +137,78 @@ struct GnuplotDrawing {
             try flush()
             stroke = style
         }
+    }
+
+    private mutating func symbol(_ op: String, x: Double, y: Double) throws {
+        try flush()
+        guard stroke != nil else { throw cursor.error("Missing plot style") }
+        stroke?.dash = []
+        let r = radius
+        let reach = op == "Pnt" ? 0 : r
+        guard abs(x) + reach <= 65_536, y - reach >= -65_536,
+              y + (op == "TriU" ? r * 1.12 : reach) <= 65_536 else {
+            throw cursor.error("Gnuplot point symbol out of range")
+        }
+        switch op {
+        case "Star", "Pls", "Crs":
+            if op != "Crs" {
+                segment(x, y - r, x, y + r)
+                if profile.version.graphicsOnly { try flush() }
+                segment(x - r, y, x + r, y)
+                if profile.version.graphicsOnly { try flush() }
+            }
+            if op != "Pls" {
+                segment(x - r, y + r, x + r, y - r)
+                if profile.version.graphicsOnly { try flush() }
+                segment(x - r, y - r, x + r, y + r)
+            }
+            try flush()
+            return
+        case "Pnt": break
+        case "Box": polygon([(x - r, y + r), (x - r, y - r), (x + r, y - r), (x + r, y + r)])
+        case "Dia": polygon([(x, y + r), (x - r, y), (x, y - r), (x + r, y)])
+        case "TriU": polygon([(x, y + 1.12 * r), (x - r, y - 0.5 * r), (x + r, y - 0.5 * r)])
+        case "Circle": circle(x: x, y: y, radius: r)
+        default: throw cursor.error("Unexpected Gnuplot point symbol")
+        }
+        try flush()
+
+        // Pnt, also the last step of an outline marker, strokes a
+        // zero-length segment with a round cap and the current pen width.
+        commands.append(.geometry(.cap(1)))
+        segment(x, y, x, y)
+        try flush()
+        commands.append(.geometry(.cap(0)))
+    }
+
+    private mutating func segment(_ x: Double, _ y: Double, _ u: Double, _ v: Double) {
+        path.append(.geometry(.move([x, y])))
+        path.append(.geometry(.line([u, v])))
+        hasLine = true
+    }
+
+    private mutating func polygon(_ points: [(Double, Double)]) {
+        for (i, point) in points.enumerated() {
+            let p = [point.0, point.1]
+            path.append(.geometry(i == 0 ? .move(p) : .line(p)))
+        }
+        if let first = points.first { path.append(.geometry(.line([first.0, first.1]))) }
+        path.append(.geometry(.closePath))
+        hasLine = true
+    }
+
+    private mutating func circle(x: Double, y: Double, radius r: Double) {
+        // The reference EPS renderer turns a full arc into four cubics.
+        let k = 0.5522847498307936 // 4/3 tan(pi/8)
+        var a = r, b = 0.0
+        path.append(.geometry(.move([x + a, y])))
+        for (u, v) in [(0.0, r), (-r, 0.0), (0.0, -r), (r, 0.0)] {
+            path.append(.geometry(.curve([x + a - k * b, y + b + k * a,
+                                          x + u + k * v, y + v - k * u, x + u, y + v])))
+            a = u
+            b = v
+        }
+        hasLine = true
     }
 
     private mutating func clearPath() {
@@ -161,17 +238,17 @@ extension GnuplotEPS.Profile {
     }
 
     /// Each terminal version assigns its own dash array to a numbered
-    /// line type. Axis dashes instead use max(1, UL) in both versions.
+    /// line type. Axis dashes instead use max(1, UL) in all four profiles.
     func stroke(_ name: String, scale: Double) throws -> Stroke? {
         let width = lineWidth * scale
         let black = RGBComponents(packed: 0)
         switch name {
-        case "LTB" where version == .v52:
+        case "LTB" where version != .v46:
             return Stroke(width: 2 * width, dash: [], ink: black)
         case "LTb":
             return Stroke(width: version == .v46 ? 2 * width : width, dash: [], ink: black)
         case "LTa":
-            // In both verified prologs UL uses 10*max(1,UL) for udl.
+            // In each verified prolog UL uses 10*max(1,UL) for udl.
             // Dashlength is used by dl1/dl2, never by this axis type.
             let unit = 10 * max(1, scale)
             return Stroke(width: width / 2, dash: [unit, 2 * unit], ink: black)
@@ -191,11 +268,13 @@ extension GnuplotEPS.Profile {
         case .v46:
             patterns = [[], [4,2], [2,3], [1,1.5], [6,2,1,2], [3,3,1,3], [2,2,2,6],
                         [1,2,6,2,1,2], [2,2,2,2,2,2,2,4]]
-        case .v52:
+        case .v52, .plot50, .plot52:
             patterns = [[], [2,3], [1,1.5], [6,2,1,2], [1,2,6,2,1,2], [4,2],
                         [1.5,1.5,1.5,1.5,1.5,6], [3,3,1,3], [2,2,2,6]]
         }
         let unit = 10 * dashLength * (version == .v46 ? 1 : scale)
-        return Stroke(width: width, dash: patterns[i].map { $0 * unit }, ink: ink)
+        // Only the 5.2 graphics-only profile sets Color=false. DL then
+        // selects black for line types, while an explicit C still sets RGB.
+        return Stroke(width: width, dash: patterns[i].map { $0 * unit }, ink: version == .plot52 ? black : ink)
     }
 }

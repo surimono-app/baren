@@ -49,6 +49,67 @@ final class GnuplotEPSTests: XCTestCase {
         }
     }
 
+    func testGraphicsOnlyLineTypesAndExplicitColors() throws {
+        let snippet = "2 UL LT1 0 0 M 4 0 V stroke [] 0 setdash 1 0 0 C 4 0 M 2 0 V LTw 6 0 M 1 0 V stroke"
+        let color = try draw(snippet, version: .plot50)
+        let mono = try draw(snippet, version: .plot52)
+        XCTAssertEqual(color[3], .color(RGBComponents(packed: 0x00ff00), stroke: true))
+        XCTAssertEqual(mono[3], .color(RGBComponents(packed: 0), stroke: true))
+        let red = RGBComponents(packed: 0xff0000)
+        for version in [GnuplotEPS.Version.plot50, .plot52] {
+            let white = try draw("2 UL LT1 1 UL LTw 0 0 M 4 0 V stroke", version: version)
+            XCTAssertEqual(white[1], .geometry(.width(5)))
+            XCTAssertEqual(white[2], .geometry(.dash([80, 120], 0)))
+        }
+        for output in [color, mono] {
+            XCTAssertEqual(output[1], .geometry(.width(10)))
+            XCTAssertEqual(output[2], .geometry(.dash([80, 120], 0)))
+            XCTAssertEqual(output[8], .geometry(.dash([], 0)))
+            XCTAssertEqual(output[9], .color(red, stroke: true))
+            XCTAssertEqual(output[15], .color(RGBComponents(packed: 0xffffff), stroke: true))
+        }
+    }
+
+    func testOutlineSymbolsKeepTheirCentersAndResetCaps() throws {
+        let centers = try draw("LT1 2 UP 100 100 Box 200 100 Dia 300 100 TriU 400 100 Circle", version: .plot50)
+        XCTAssertEqual(centers.filter { $0 == .geometry(.cap(1)) }.count, 4)
+        XCTAssertEqual(centers.filter { $0 == .geometry(.cap(0)) }.count, 4)
+        XCTAssertEqual(centers.filter { $0 == .paint(.stroke, thenStroke: false) }.count, 8)
+        XCTAssertEqual(centers.filter { $0 == .geometry(.closePath) }.count, 3)
+        for i in [100.0, 200, 300, 400] {
+            let index = try XCTUnwrap(centers.firstIndex(of: .geometry(.move([i, 100]))))
+            XCTAssertEqual(centers[index + 1], .geometry(.line([i, 100])))
+        }
+        XCTAssertTrue(centers.contains(.geometry(.move([37, 163]))))
+        XCTAssertTrue(centers.contains(.geometry(.line([137, 100]))))
+        XCTAssertTrue(centers.contains(.geometry(.move([300, 100 + 1.12 * 63]))))
+        XCTAssertTrue(centers.contains(.geometry(.line([237, 68.5]))))
+        let index = try XCTUnwrap(centers.firstIndex(of: .geometry(.move([463, 100]))))
+        guard case .geometry(.curve(let arc)) = centers[index + 4] else { return XCTFail("Incomplete circle") }
+        XCTAssertEqual(Array(arc.suffix(2)), [463, 100])
+    }
+
+    func testGraphicsOnlyCrossesAndPoints() throws {
+        let result = try draw("LT2 0 0 M 0 2 L 11 12 Crs 0 0 Star 10 10 Pls 12 7 Pnt", version: .plot52)
+        XCTAssertEqual(result.filter { $0 == .paint(.stroke, thenStroke: false) }.count, 10)
+        XCTAssertEqual(result.filter { $0 == .geometry(.dash([], 0)) }.count, 9)
+        XCTAssertEqual(result.filter { $0 == .geometry(.cap(1)) }.count, 1)
+        XCTAssertTrue(result.contains(.geometry(.move([-20.5, 43.5]))))
+        XCTAssertTrue(result.contains(.geometry(.line([42.5, -19.5]))))
+        XCTAssertThrowsError(try draw("LT0 0 65503 TriU", version: .plot50))
+        XCTAssertThrowsError(try draw("0 0 Pnt", version: .plot52))
+        XCTAssertThrowsError(try draw("LT0 0 0 Pnt", version: .v46))
+        XCTAssertThrowsError(try draw("LT0 0 0 Star " + String(repeating: "1 2 Star ", count: 2800), version: .plot52))
+    }
+
+    func testGraphicsOnlyGrammarDoesNotAuthorizeLabelsOrPatterns() {
+        for suffix in ["[ 1 ] 0 setdash", "[] 1 setdash", "[] 0 setdash showpage",
+                       "gsave [] 0 setdash grestore", "0 0 M [ [(Arial) 50 0 true true 1 (0)] ] 0 MCshow",
+                       "1 2 3 4 5 6 7 PatternFill", "1 2 TriUF", "3 4 CircleF"] {
+            XCTAssertThrowsError(try draw("LT0 0 0 Pnt " + suffix, version: .plot52))
+        }
+    }
+
     func testEnhancedLabelsKeepTheirOwnPositionAndAdvance() throws {
         let before = "LTb 100 200 M currentpoint gsave translate -270 rotate 0 0 moveto "
         let parts = #"[ [(Arial) 200 0 true true 1 (r)] [(Arial) 200 60 false true 2 (^)] [(Helvetica) 120 -50 true true 0 (0)] ] -60 MRshow"#
@@ -198,7 +259,8 @@ final class GnuplotEPSTests: XCTestCase {
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "eps" }
         XCTAssertFalse(files.isEmpty)
-        for (index, file) in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }).enumerated() {
+        var exercised = Set<GnuplotEPS.Version>()
+        for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             let text = try String(contentsOf: file, encoding: .utf8)
             let plot = try GnuplotEPS(text, at: source)
             XCTAssertEqual(plot.boundingBox.count, 4)
@@ -206,9 +268,9 @@ final class GnuplotEPSTests: XCTestCase {
             var program = GnuplotDrawing(profile: plot.profile, data: plot.data, at: source)
             let commands = try program.decode()
             XCTAssertTrue(commands.contains(.paint(.stroke, thenStroke: false)))
-            XCTAssertTrue(commands.contains(.paint(.fill, thenStroke: false)))
+            XCTAssertEqual(commands.contains(.paint(.fill, thenStroke: false)), !plot.profile.version.graphicsOnly)
             XCTAssertFalse(plot.data.contains(0))
-            if index == 0 {
+            if exercised.insert(plot.profile.version).inserted {
                 let art = try EPSArtwork(text, at: source)
                 XCTAssertThrowsError(try ConvertedEPS(art, at: source))
                 let box = plot.boundingBox.map { String(Int($0)) }
@@ -224,13 +286,19 @@ final class GnuplotEPSTests: XCTestCase {
                 XCTAssertFalse(paths.isEmpty)
                 XCTAssertTrue(paths.allSatisfy { !$0.clips.isEmpty })
                 let bytes = try doc.classicDVI()
+                if commands.contains(.geometry(.cap(1))) {
+                    XCTAssertTrue(paths.contains { $0.lineCap == 1 })
+                    XCTAssertNotNil(Data(bytes).range(of: Data(" 1 setlinecap".utf8)))
+                }
                 XCTAssertNil(Data(bytes).range(of: Data("plot.eps".utf8)))
                 XCTAssertNil(Data(bytes).range(of: Data("gnudict".utf8)))
                 let changed = text.replacingOccurrences(of: "\ngrestore\nend\nshowpage", with: "\nshowpage\ngrestore\nend\nshowpage")
                 XCTAssertThrowsError(try include(changed))
             }
-            XCTAssertTrue(text.contains("/Color true def"))
-            let changed = text.replacingOccurrences(of: "/Color true def", with: "/Color false def")
+            let flag = plot.profile.version != .plot52
+            let color = "/Color " + String(flag) + " def"
+            XCTAssertTrue(text.contains(color))
+            let changed = text.replacingOccurrences(of: color, with: "/Color " + String(!flag) + " def")
             XCTAssertThrowsError(try GnuplotEPS(changed, at: source))
             XCTAssertThrowsError(try GnuplotEPS(text + "showpage\n", at: source))
         }

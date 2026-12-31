@@ -30,10 +30,24 @@ struct GnuplotEPS: Sendable, Equatable {
 
     enum Version: Sendable {
         case v46, v52
+        case plot50, plot52
 
-        var prologLines: Int { self == .v46 ? 462 : 508 }
+        var graphicsOnly: Bool { self == .plot50 || self == .plot52 }
+        var metadataCount: Int { self == .v46 || self == .plot50 ? 4 : 3 }
+
+        var prologLines: Int {
+            switch self {
+            case .v46: return 462
+            case .v52: return 508
+            case .plot50: return 471
+            case .plot52: return 468
+            }
+        }
+
         var digest: String {
             switch self {
+            case .plot50: return "166b359ec01d5de0cdd5bed6a53378dd98e17801acf005df3077c59139240abb"
+            case .plot52: return "2137fc41d1703eb13e15432b9cb76c2413117af59725030b9611c3e4b727df83"
             case .v46: return "43fdcd205179e2bc1f46a2d99d3db85a99ed24e9575bc73ffdd6b0220fd0e38c"
             case .v52: return "a47959c3e87df0263a9bf7db63db0141f1511d73778bcbaeb7155dd0a3a8fa9d"
             }
@@ -71,9 +85,12 @@ struct GnuplotEPS: Sendable, Equatable {
         switch try line() {
         case "%%Creator: gnuplot 4.6 patchlevel 2", "%%Creator: gnuplot 4.6 patchlevel 6": version = .v46
         case "%%Creator: gnuplot 5.2 patchlevel 2": version = .v52
+        case "%%Creator: gnuplot 5.0 patchlevel 3": version = .plot50
+        case "%%Creator: gnuplot 5.2 patchlevel 6": version = .plot52
         default: throw error("Unsupported Gnuplot EPS creator")
         }
-        guard try line().hasPrefix("%%CreationDate: "), try line() == "%%DocumentFonts: (atend)" else {
+        let fonts = version.graphicsOnly ? "%%DocumentFonts: " : "%%DocumentFonts: (atend)"
+        guard try line().hasPrefix("%%CreationDate: "), try line() == fonts else {
             throw error("Unexpected Gnuplot EPS metadata")
         }
         let fields = try line().split(separator: " ")
@@ -110,7 +127,7 @@ struct GnuplotEPS: Sendable, Equatable {
                 prolog.append(name)
             } else { prolog.append(String(raw)) }
         }
-        guard matchedClip, metadata.count == (version == .v46 ? 4 : 3),
+        guard matchedClip, metadata.count == version.metadataCount,
               parameters.count == 3, let width = parameters["/gnulinewidth"], let dash = parameters["/Dashlength"],
               DisplayCatalogDigest.sha256(Data(prolog.joined(separator: "\n").utf8)) == version.digest else {
             throw error("Unsupported Gnuplot EPS prolog")
@@ -121,16 +138,22 @@ struct GnuplotEPS: Sendable, Equatable {
                          "\(box[0]) \(box[1]) translate", "0.050 0.050 scale", "0 setgray", "newpath"] {
             guard try line() == expected else { throw error("Unsupported Gnuplot EPS page setup") }
         }
-        // The checked background is disabled. Enhanced labels supply their
-        // own fonts, sizes and baseline offsets, independently of vshift.
-        let font = try line().split(separator: " ")
-        let w = (box[2] - box[0]) * 20, h = (box[3] - box[1]) * 20
-        guard font.count == 5, let size = Int(font[2]), (1...1000).contains(size),
-              font == ["(Helvetica)", "findfont", font[2], "scalefont", "setfont"],
-              try line() == "BackgroundColor 0 lt 3 1 roll 0 lt exch 0 lt or or not {BackgroundColor C 1.000 0 0 \(w).00 \(h).00 BoxColFill} if"
-        else { throw error("Unsupported Gnuplot EPS background or font") }
-        let trailer = "\ngrestore\nend\nshowpage\n%%Trailer\n%%DocumentFonts: "
-        guard let suffix = ["Helvetica\n", "Arial Helvetica\n"].map({ trailer + $0 }).first(where: { input.hasSuffix($0) })
+        let trailer = "\ngrestore\nend\nshowpage\n%%Trailer\n"
+        let suffixes: [String]
+        if version.graphicsOnly {
+            suffixes = [trailer]
+        } else {
+            // The checked background is disabled. Enhanced labels supply their
+            // own fonts, sizes and baseline offsets, independently of vshift.
+            let font = try line().split(separator: " ")
+            let w = (box[2] - box[0]) * 20, h = (box[3] - box[1]) * 20
+            guard font.count == 5, let size = Int(font[2]), (1...1000).contains(size),
+                  font == ["(Helvetica)", "findfont", font[2], "scalefont", "setfont"],
+                  try line() == "BackgroundColor 0 lt 3 1 roll 0 lt exch 0 lt or or not {BackgroundColor C 1.000 0 0 \(w).00 \(h).00 BoxColFill} if"
+            else { throw error("Unsupported Gnuplot EPS background or font") }
+            suffixes = ["Helvetica\n", "Arial Helvetica\n"].map { trailer + "%%DocumentFonts: " + $0 }
+        }
+        guard let suffix = suffixes.first(where: { input.hasSuffix($0) })
         else { throw error("Unexpected Gnuplot EPS trailer") }
         data = Array(input.utf8.dropLast(suffix.utf8.count - 1))
     }
