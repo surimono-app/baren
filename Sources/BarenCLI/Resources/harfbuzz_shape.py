@@ -1,4 +1,4 @@
-"""Shape a single directional OpenType run for Baren's positioned XDV writer."""
+"""Shape one OpenType string for Baren's positioned XDV writer."""
 import argparse
 import ctypes as ct
 from ctypes.util import find_library
@@ -41,11 +41,13 @@ def load_harfbuzz():
         'ot_font_set_funcs': (None, [ptr]),
         'font_set_scale': (None, [ptr, integer, integer]),
         'buffer_create': (ptr, []),
+        'buffer_clear_contents': (None, [ptr]),
         'buffer_destroy': (None, [ptr]),
         'buffer_add_utf8': (None, [ptr, string, integer, unsigned, integer]),
         'direction_from_string': (integer, [string, integer]),
         'buffer_set_direction': (None, [ptr, integer]),
         'script_from_string': (ct.c_uint32, [string, integer]),
+        'script_get_horizontal_direction': (integer, [ct.c_uint32]),
         'buffer_set_script': (None, [ptr, ct.c_uint32]),
         'language_from_string': (ptr, [string, integer]),
         'buffer_set_language': (None, [ptr, ptr]),
@@ -81,14 +83,85 @@ def design_scale(hb, face):
         hb.hb_blob_destroy(head)
 
 
-def xetex_sp(units, size_sp, upem):
-    """Convert a cumulative design-space position as in XeTeX 0.999996."""
-    # XeTeXFontInst::unitsToPoints uses single precision. D2Fix adds
-    # half a scaled point and truncates toward zero, even below zero.
+def xetex_points(units, size_sp, upem):
+    """XeTeXFontInst::unitsToPoints uses single precision."""
     size = ct.c_float(size_sp / 65536).value
     product = ct.c_float(ct.c_float(units).value * size).value
-    points = ct.c_float(product / upem).value
-    return int(points * 65536 + 0.5)
+    return ct.c_float(product / upem).value
+
+
+def xetex_sp(units, size_sp, upem, origin=0):
+    """D2Fix adds half a scaled point and truncates toward zero."""
+    return int((origin + xetex_points(units, size_sp, upem)) * 65536 + 0.5)
+
+
+def icu_bidi():
+    """Load only for automatic direction. ICU exports can carry a major version."""
+    for library in ('icuuc', 'icucore'):
+        name = find_library(library)
+        if name:
+            try:
+                return bind_bidi(ct.CDLL(name), name)
+            except (OSError, AttributeError):
+                continue
+    raise ValueError('Automatic direction requires the ICU common library')
+
+
+def bind_bidi(lib, name):
+    import re
+    version = re.search(r'\.(\d+)(?:\.|$)', Path(name).name)
+    suffix = '_' + version[1] if version and not hasattr(lib, 'ubidi_open') else ''
+    ptr, index, u8 = ct.c_void_p, ct.c_int32, ct.c_uint8
+    out = ct.POINTER(index)
+
+    def function(symbol, result, *args):
+        f = getattr(lib, 'ubidi_' + symbol + suffix)
+        f.restype, f.argtypes = result, args
+        return f
+
+    return (function('open', ptr), function('close', None, ptr),
+            function('setPara', None, ptr, ct.POINTER(ct.c_uint16), index, u8, ptr, out),
+            function('countRuns', index, ptr, out),
+            function('getVisualRun', ct.c_int, ptr, index, out, out))
+
+
+def visual_runs(text, default_rtl):
+    """ICU indexes UTF-16. Keep HarfBuzz clusters relative to the entire UTF-8 input."""
+    if any(ch in text for ch in ('\u0085', '\u2028', '\u2029')):
+        raise ValueError('Automatic direction requires a single line')
+    offsets = {0: 0}
+    units = size = 0
+    for ch in text:
+        units += 2 if ord(ch) > 0xffff else 1
+        size += len(ch.encode('utf-8'))
+        offsets[units] = size
+    data = text.encode('utf-16-le' if sys.byteorder == 'little' else 'utf-16-be')
+    source = (ct.c_uint16 * units).from_buffer_copy(data)
+    create, close, set_para, count, visual = icu_bidi()
+    bidi = create()
+    if not bidi:
+        raise ValueError('ICU could not allocate a paragraph')
+    try:
+        # UBIDI_DEFAULT_RTL / LTR: the script decides only in the absence
+        # of a strong character. XeTeX uses visual order for placement.
+        error = ct.c_int32()
+        set_para(bidi, source, units, 0xff if default_rtl else 0xfe, None, ct.byref(error))
+        if error.value > 0:
+            raise ValueError('ICU rejected the paragraph')
+        n = count(bidi, ct.byref(error))
+        if error.value > 0 or not 1 <= n <= 1024:
+            raise ValueError('Expected between 1 and 1024 visual runs')
+        runs = []
+        for i in range(n):
+            a, length = ct.c_int32(), ct.c_int32()
+            direction = visual(bidi, i, ct.byref(a), ct.byref(length))
+            b = a.value + length.value
+            if direction not in (0, 1) or length.value <= 0 or a.value not in offsets or b not in offsets:
+                raise ValueError('Invalid ICU visual run')
+            runs.append((offsets[a.value], offsets[b], 'rtl' if direction else 'ltr'))
+        return runs
+    finally:
+        close(bidi)
 
 
 def shape(args):
@@ -107,6 +180,8 @@ def shape(args):
         raise ValueError('Expected a four-letter ISO 15924 script tag')
     if len(args.feature) > 64:
         raise ValueError('At most 64 features per run')
+    if args.direction == 'auto' and not args.xetex_positions:
+        raise ValueError('Automatic direction requires --xetex-positions')
     with ExitStack() as release:
         def own(handle, destroy):
             if not handle:
@@ -124,24 +199,18 @@ def shape(args):
         scale = design_scale(hb, face) if args.xetex_positions else args.size_sp
         hb.hb_font_set_scale(font, scale, scale)
         buffer = own(hb.hb_buffer_create(), hb.hb_buffer_destroy)
-        hb.hb_buffer_add_utf8(buffer, raw, len(raw), 0, len(raw))
-        hb.hb_buffer_set_direction(buffer, hb.hb_direction_from_string(args.direction.encode(), -1))
-        if args.script:
-            hb.hb_buffer_set_script(buffer, hb.hb_script_from_string(args.script.encode(), -1))
-        hb.hb_buffer_set_language(buffer, hb.hb_language_from_string(args.language.encode('ascii'), -1))
-        hb.hb_buffer_guess_segment_properties(buffer)
+        script = hb.hb_script_from_string(args.script.encode(), -1) if args.script else None
+        if args.direction == 'auto':
+            rtl = hb.hb_direction_from_string(b'rtl', -1)
+            runs = visual_runs(args.text, script and hb.hb_script_get_horizontal_direction(script) == rtl)
+        else:
+            runs = [(0, len(raw), args.direction)]
+        language = hb.hb_language_from_string(args.language.encode('ascii'), -1)
         features = (Feature * len(args.feature))()
         for i, feature in enumerate(args.feature):
             if not hb.hb_feature_from_string(feature.encode('ascii'), -1, ct.byref(features[i])):
                 raise ValueError('Invalid OpenType feature: '+feature)
         shapers = (ct.c_char_p * 2)(b'ot', None)
-        if not hb.hb_shape_full(font, buffer, features, len(features), shapers) or not hb.hb_buffer_allocation_successful(buffer):
-            raise ValueError('OpenType shaping failed')
-        n, m = ct.c_uint(), ct.c_uint()
-        infos = hb.hb_buffer_get_glyph_infos(buffer, ct.byref(n))
-        positions = hb.hb_buffer_get_glyph_positions(buffer, ct.byref(m))
-        if not n.value or n.value != m.value or n.value > 65535:
-            raise ValueError('Glyph count is outside the XDV field range')
         # XeTeX also keeps the pen in single precision. This affects
         # long runs once design-space coordinates exceed 2^24.
         def add(position, delta):
@@ -151,18 +220,49 @@ def shape(args):
 
         # Convert only after adding advances and mark offsets. Rounding
         # each individual advance to sp can shift every following glyph.
-        def to_sp(value):
-            return xetex_sp(value, args.size_sp, scale) if args.xetex_positions else value
+        def to_sp(value, origin):
+            return xetex_sp(value, args.size_sp, scale, origin) if args.xetex_positions else value
 
         glyphs, clusters = [], []
-        x, y = 0, 0
-        for i in range(n.value):
-            g, p = infos[i], positions[i]
-            glyphs.append(dict(id=g.glyph, xSP=to_sp(add(x, p.offset_x)), ySP=to_sp(add(y, -p.offset_y))))
-            clusters.append(g.cluster)
-            x = add(x, p.advance_x)
-            y = add(y, -p.advance_y)
-        x = to_sp(x)
+        origin_x = origin_y = 0.0
+        for start, end, direction in runs:
+            hb.hb_buffer_clear_contents(buffer)
+            # Give each segment its context, without slicing or reordering the input.
+            hb.hb_buffer_add_utf8(buffer, raw, len(raw), start, end - start)
+            hb.hb_buffer_set_direction(buffer, hb.hb_direction_from_string(direction.encode(), -1))
+            if script is not None:
+                hb.hb_buffer_set_script(buffer, script)
+            hb.hb_buffer_set_language(buffer, language)
+            hb.hb_buffer_guess_segment_properties(buffer)
+            if (not hb.hb_shape_full(font, buffer, features, len(features), shapers)
+                    or not hb.hb_buffer_allocation_successful(buffer)):
+                raise ValueError('OpenType shaping failed')
+            n, m = ct.c_uint(), ct.c_uint()
+            infos = hb.hb_buffer_get_glyph_infos(buffer, ct.byref(n))
+            positions = hb.hb_buffer_get_glyph_positions(buffer, ct.byref(m))
+            if n.value != m.value or len(glyphs) + n.value > 65535:
+                raise ValueError('Glyph count is outside the XDV field range')
+            # A segment of default-ignorable characters can disappear
+            # entirely when the font has no space glyph.
+            if not n.value:
+                continue
+            x = y = 0
+            for i in range(n.value):
+                g, p = infos[i], positions[i]
+                glyphs.append(dict(id=g.glyph, xSP=to_sp(add(x, p.offset_x), origin_x),
+                                   ySP=to_sp(add(y, -p.offset_y), origin_y)))
+                clusters.append(g.cluster)
+                x = add(x, p.advance_x)
+                y = add(y, -p.advance_y)
+            if args.xetex_positions:
+                # XeTeX sums single-precision widths in double precision.
+                # Rounding at a segment boundary would shift later glyphs.
+                origin_x += xetex_points(x, args.size_sp, scale)
+                origin_y += xetex_points(y, args.size_sp, scale)
+        if not glyphs:
+            raise ValueError('Glyph count is outside the XDV field range')
+        if args.xetex_positions:
+            x = int(origin_x * 65536 + 0.5)
     lo, hi = -(1 << 31), (1 << 31)-1
     if not lo <= x <= hi or any(g['id'] > 65535 or not lo <= g['xSP'] <= hi or not lo <= g['ySP'] <= hi for g in glyphs):
         raise ValueError('Shaped width, glyph ID or glyph position exceeds the XDV field range')
@@ -173,6 +273,8 @@ def shape(args):
                    language=args.language, script=args.script, features=args.feature, utf8Clusters=clusters)
     if args.xetex_positions:
         shaping['positioning'] = 'xetex'
+    if args.direction == 'auto':
+        shaping['visualRuns'] = [dict(utf8Start=a, utf8Length=b - a, direction=d) for a, b, d in runs]
     return dict(version=7, maximumHeightSP=args.size_sp, maximumWidthSP=abs(x), fonts=[font], pages=[page],
                 shaping=shaping)
 
@@ -183,7 +285,8 @@ if __name__ == '__main__':
     p.add_argument('text')
     p.add_argument('--size-sp', type=int, default=655360)
     p.add_argument('--face', type=int, default=0)
-    p.add_argument('--direction', choices=['ltr', 'rtl'], default='ltr')
+    p.add_argument('--direction', choices=['ltr', 'rtl', 'auto'], default='ltr',
+                   help='auto selects visual runs with ICU and --xetex-positions (Experimental)')
     p.add_argument('--script')
     p.add_argument('--language', default='und')
     p.add_argument('--feature', action='append', default=[])
