@@ -4,6 +4,10 @@
 
 ## Unreleased features
 
+The Experimental `--fallback-font PATH` option of `shape-text` accepts an
+ordered list of fallback fonts. It uses ICU to keep each grapheme in one
+font and reports which parts of the input have no full nominal coverage.
+
 With its Experimental `--direction auto` and `--xetex-positions` options,
 `shape-text` can place mixed left-to-right and right-to-left text in one
 XDV run. It uses ICU to find visual runs and preserves the original text

@@ -143,7 +143,7 @@ Run `.build/release/baren --help` for the complete syntax.
 | `lookup-package` / `list-packages` | Identify the package that provides a TeX file, or list the known releases. See [missing files](#look-up-a-missing-tex-file). |
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
-| `shape-text` | Shape an OpenType string with HarfBuzz. Experimental XeTeX positioning can use ICU for bidirectional text. |
+| `shape-text` | Shape an OpenType string with HarfBuzz. Experimental XeTeX positioning can use ICU for bidirectional text and font fallback. |
 
 ### Choose an engine
 
@@ -230,7 +230,36 @@ Baren shapes up to 1,024 visual runs on one line using one font, with the
 same script tag when supplied. `shaping.visualRuns` lists the direction,
 UTF-8 start and byte length of each run in visual order. Clusters still
 index the original string, which remains intact in XDV as actual text.
-Font fallback, line breaking, TeX spacing between words and XeLaTeX
+For an ordered list of alternatives, repeat the Experimental
+`--fallback-font PATH` option. It requires `--xetex-positions` and ICU.
+For example, with a Latin primary font and an Arabic fallback, use
+`baren shape-text Latin.ttf 'AVسَلَامٌ12بُVA' --direction auto --xetex-positions --fallback-font Arabic.ttf`.
+Omit `--script` to let HarfBuzz guess it for each segment.
+
+Baren tries the primary face first, then face 0 of each alternative, in
+argument order. The first font with nominal glyphs for all characters in
+an extended grapheme cluster wins. This keeps a base and its combining
+marks together. Most default-ignorable characters, such as joiners, need
+no separate glyph. Baren checks Hangul fillers, Mongolian variation
+selector 4 and shorthand format controls for coverage, since HarfBuzz
+10.2 can display missing glyphs for them. Clusters consisting entirely
+of characters that need no glyph use the preceding font, or the following
+font at the start of the line.
+A line of just these characters uses the primary font.
+This check does not guarantee a particular variation
+sequence, ligature or emoji presentation. If no font covers a cluster,
+Baren keeps it in the primary font and lists its UTF-8 byte range in
+`shaping.uncoveredClusters`.
+
+The output lists all supplied fonts in order, starting with font ID 0.
+`shaping.fontRuns` gives the original UTF-8 start, byte length and font ID
+of each XDV run in paint order. Each run holds its original text. Sort
+these ranges by `utf8Start` to recover reading order. With several fonts,
+each segment has its own rounded width. When the same font is selected
+for the entire string, it stays in one XDV run across changes of direction.
+
+The limits are eight alternatives, 128 MiB for all fonts together and
+1,024 output runs. Line breaking, TeX spacing between words and XeLaTeX
 document processing are outside the scope of this helper.
 
 ## WebAssembly
