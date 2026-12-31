@@ -1,0 +1,476 @@
+{
+  "2024": {
+    "format": "07485cccd246b7c86c38d3434a5a5224bca625769b572d8046e0f601b5c16dfe",
+    "executable": "403f4ebba1e7788be99f7c8c15c9e1f9e31bba89eb28c4a2cfc60834022300db",
+    "updvitype": "53c4b96e9f8adecfcc9ce309c32d8b3e77861b7f28d387168ca299cf986e066f",
+    "hyphenation": "7125f9ee91ac80fabee29de5828d5b3297dbb60fea48ee7df85cd04c749eb835",
+    "packages": {
+      "babel": {
+        "bytes": 236144,
+        "sha256": "5e48d0d413784552409bd658aa1dc97d6be9a874b1288c1c231db8df5cebb372",
+        "members": [
+          "tex/generic/babel/hyphen.cfg"
+        ]
+      },
+      "cm": {
+        "bytes": 238064,
+        "sha256": "ebedd3dc7ece433d366d848ea8bd9cd2642a0f49c000c46a2ed1dde5b1cebc1c",
+        "members": [
+          "fonts/tfm/public/cm/cmex10.tfm",
+          "fonts/tfm/public/cm/cmmi10.tfm",
+          "fonts/tfm/public/cm/cmmi5.tfm",
+          "fonts/tfm/public/cm/cmmi7.tfm",
+          "fonts/tfm/public/cm/cmr10.tfm",
+          "fonts/tfm/public/cm/cmr5.tfm",
+          "fonts/tfm/public/cm/cmr7.tfm",
+          "fonts/tfm/public/cm/cmr8.tfm",
+          "fonts/tfm/public/cm/cmr9.tfm",
+          "fonts/tfm/public/cm/cmsy10.tfm",
+          "fonts/tfm/public/cm/cmsy5.tfm",
+          "fonts/tfm/public/cm/cmsy7.tfm",
+          "fonts/tfm/public/cm/cmtt9.tfm"
+        ]
+      },
+      "etoolbox": {
+        "bytes": 8764,
+        "sha256": "0436cf8e4b1a23ca9b802a08f18125839a54ddc02c1fabc09a0bfd705965a124",
+        "members": [
+          "tex/latex/etoolbox/etoolbox.sty"
+        ]
+      },
+      "everyhook": {
+        "bytes": 2080,
+        "sha256": "42bc819e84ad9b5c4da40590b69e35526f3b2d6acf080daff57b7f74e996f7d6",
+        "members": [
+          "tex/latex/everyhook/everyhook.sty"
+        ]
+      },
+      "filehook": {
+        "bytes": 4944,
+        "sha256": "bd11f974119512cc84ded2d657b81449f94b9f2684b2c53ffb456b9109ba2e9a",
+        "members": [
+          "tex/latex/filehook/filehook-2020.sty",
+          "tex/latex/filehook/filehook.sty"
+        ]
+      },
+      "firstaid": {
+        "bytes": 4028,
+        "sha256": "3e640e8376add2169b521dc80da8c1d68ce36e7cd96a7ceb1181b20df0e31071",
+        "members": [
+          "tex/latex/firstaid/latex2e-first-aid-for-external-files.ltx"
+        ]
+      },
+      "hyphen-base": {
+        "bytes": 22632,
+        "sha256": "028804839007504bc4658c576a8ddaa8ebd619d8b34a0fee0057baa16f918765",
+        "members": [
+          "tex/generic/config/language.dat",
+          "tex/generic/hyphen/dumyhyph.tex",
+          "tex/generic/hyphen/hyphen.tex",
+          "tex/generic/hyphen/zerohyph.tex"
+        ]
+      },
+      "jlreq": {
+        "bytes": 157152,
+        "sha256": "234c71e0fbaa7ded7e0a72ba884c82bc364b5413b4f919edce8e0ee1e20aabec",
+        "members": [
+          "fonts/tfm/public/jlreq/ujlreq-v.tfm",
+          "fonts/tfm/public/jlreq/ujlreq.tfm",
+          "fonts/tfm/public/jlreq/ujlreqg-v.tfm",
+          "fonts/tfm/public/jlreq/ujlreqg.tfm",
+          "tex/latex/jlreq/jlreq-complements.sty",
+          "tex/latex/jlreq/jlreq-helpers.sty",
+          "tex/latex/jlreq/jlreq.cls"
+        ]
+      },
+      "knuth-lib": {
+        "bytes": 30508,
+        "sha256": "47f476f35cb04419e7d12667ac6e1a656f5bb2a9496821030490fc132ad85f5b",
+        "members": [
+          "tex/generic/knuth-lib/null.tex"
+        ]
+      },
+      "kpathsea": {
+        "bytes": 33080,
+        "sha256": "d26bc21a1d047a129c08da233301a5767ee9b690ac4cf8351302567f0c3a46ae",
+        "members": [
+          "texmf-dist/web2c/texmf.cnf"
+        ]
+      },
+      "l3backend": {
+        "bytes": 16256,
+        "sha256": "3c2351a206c9d6ca8825626b016da391ae8b6737aa606cd7e80e8c78cb9a1f38",
+        "members": [
+          "tex/latex/l3backend/l3backend-dvips.def"
+        ]
+      },
+      "l3kernel": {
+        "bytes": 181308,
+        "sha256": "43db9701712765ff0fb69584f6b54cde7861d5962e8b5742764b6e2ec540a1fd",
+        "members": [
+          "tex/latex/l3kernel/expl3-code.tex",
+          "tex/latex/l3kernel/expl3.ltx"
+        ]
+      },
+      "latex": {
+        "bytes": 249844,
+        "sha256": "e6787cd8bdc29bf9c5874d7074b864a871ef39e58f1d26255c1c0c48c7b13504",
+        "members": [
+          "tex/latex/base/atbegshi-ltx.sty",
+          "tex/latex/base/atveryend-ltx.sty",
+          "tex/latex/base/fontmath.cfg",
+          "tex/latex/base/fontmath.ltx",
+          "tex/latex/base/fonttext.cfg",
+          "tex/latex/base/fonttext.ltx",
+          "tex/latex/base/latex.ltx",
+          "tex/latex/base/omlcmm.fd",
+          "tex/latex/base/omlenc.def",
+          "tex/latex/base/omscmsy.fd",
+          "tex/latex/base/omsenc.def",
+          "tex/latex/base/omsenc.dfu",
+          "tex/latex/base/omxcmex.fd",
+          "tex/latex/base/ot1cmr.fd",
+          "tex/latex/base/ot1cmss.fd",
+          "tex/latex/base/ot1cmtt.fd",
+          "tex/latex/base/ot1enc.def",
+          "tex/latex/base/ot1enc.dfu",
+          "tex/latex/base/preload.cfg",
+          "tex/latex/base/preload.ltx",
+          "tex/latex/base/t1cmr.fd",
+          "tex/latex/base/t1cmss.fd",
+          "tex/latex/base/t1cmtt.fd",
+          "tex/latex/base/t1enc.def",
+          "tex/latex/base/t1enc.dfu",
+          "tex/latex/base/texsys.cfg",
+          "tex/latex/base/ts1cmr.fd",
+          "tex/latex/base/ts1cmss.fd",
+          "tex/latex/base/ts1cmtt.fd",
+          "tex/latex/base/ts1enc.def",
+          "tex/latex/base/ts1enc.dfu",
+          "tex/latex/base/ucmr.fd",
+          "tex/latex/base/utf8.def"
+        ]
+      },
+      "latex-fonts": {
+        "bytes": 17972,
+        "sha256": "c542058e4dc1dfedc36bd65c44b472f69cf1d85bf271090cb10f698e901ebdbf",
+        "members": [
+          "fonts/tfm/public/latex-fonts/lcircle10.tfm",
+          "fonts/tfm/public/latex-fonts/lcirclew10.tfm",
+          "fonts/tfm/public/latex-fonts/line10.tfm",
+          "fonts/tfm/public/latex-fonts/linew10.tfm"
+        ]
+      },
+      "lm": {
+        "bytes": 11944816,
+        "sha256": "edc2b597c0b9c70ed6d18ca12778dde3dee59396c1e2ec983beea9c34099519c",
+        "members": [
+          "fonts/tfm/public/lm/rm-lmbx10.tfm",
+          "fonts/tfm/public/lm/rm-lmr10.tfm",
+          "fonts/tfm/public/lm/rm-lmr12.tfm",
+          "fonts/tfm/public/lm/rm-lmr9.tfm",
+          "fonts/tfm/public/lm/rm-lmss10.tfm",
+          "fonts/tfm/public/lm/rm-lmss12.tfm",
+          "fonts/tfm/public/lm/rm-lmssbx10.tfm",
+          "tex/latex/lm/lmodern.sty",
+          "tex/latex/lm/ot1lmr.fd",
+          "tex/latex/lm/ot1lmss.fd"
+        ]
+      },
+      "platex": {
+        "bytes": 42292,
+        "sha256": "f6bc18c186f13a18ba80aa4cdc62485a85d335db8f8f3f076abbe027323f884e",
+        "members": [
+          "texmf-dist/tex/platex/base/plcore.ltx",
+          "texmf-dist/tex/platex/base/plexpl3.ltx"
+        ]
+      },
+      "svn-prov": {
+        "bytes": 2412,
+        "sha256": "07f880060df7764f3934e8f86d788b0a974949b19039ab640c9906f1600f559c",
+        "members": [
+          "tex/latex/svn-prov/svn-prov.sty"
+        ]
+      },
+      "unicode-data": {
+        "bytes": 314812,
+        "sha256": "bbbf45043e53d768d5cd9bdb4473334f76cf032db7b7c081f5aec4aa96794809",
+        "members": [
+          "tex/generic/unicode-data/CaseFolding.txt",
+          "tex/generic/unicode-data/GraphemeBreakProperty.txt",
+          "tex/generic/unicode-data/SpecialCasing.txt",
+          "tex/generic/unicode-data/UnicodeData.txt"
+        ]
+      },
+      "uplatex": {
+        "bytes": 14820,
+        "sha256": "1c17f69acb7eeecbd6e9c65e486b4870a14290e4fee97e99188a2cff49d50b60",
+        "members": [
+          "texmf-dist/tex/uplatex/base/jt2gt.fd",
+          "texmf-dist/tex/uplatex/base/jt2mc.fd",
+          "texmf-dist/tex/uplatex/base/jy2gt.fd",
+          "texmf-dist/tex/uplatex/base/jy2mc.fd",
+          "texmf-dist/tex/uplatex/base/ukinsoku.tex",
+          "texmf-dist/tex/uplatex/base/uplatex.ltx",
+          "texmf-dist/tex/uplatex/base/uplcore.ltx",
+          "texmf-dist/tex/uplatex/base/upldefs.ltx",
+          "texmf-dist/tex/uplatex/config/uplatex.ini"
+        ]
+      },
+      "uptex-fonts": {
+        "bytes": 198384,
+        "sha256": "36c46c23a9f1aa9eb42d3b95c25029d26f5b9f3369a0adbf93850d7f9aad9a8b",
+        "members": [
+          "fonts/tfm/uptex-fonts/jis/upjisg-h.tfm",
+          "fonts/tfm/uptex-fonts/jis/upjisg-v.tfm",
+          "fonts/tfm/uptex-fonts/jis/upjisr-h.tfm",
+          "fonts/tfm/uptex-fonts/jis/upjisr-v.tfm"
+        ]
+      },
+      "uptex.x86_64-linux": {
+        "bytes": 1376000,
+        "sha256": "e4b56351673c059c67e85524ae6b8fb45f0d4ef8655a32956510293b963409d2",
+        "members": [
+          "bin/x86_64-linux/euptex",
+          "bin/x86_64-linux/updvitype"
+        ]
+      }
+    }
+  },
+  "2025": {
+    "format": "5ffcc0b665281b6e4b61dde8608db3108477963860a28fc975c5150a1f15f047",
+    "executable": "87760c9d427b7b41c6c31b242da7c3657c3d6f3aa53be323d6911f16089eff4c",
+    "updvitype": "27878cded7f2f5a0935f593b472553db753254ce9f16e47cc35bff6119689621",
+    "hyphenation": "7125f9ee91ac80fabee29de5828d5b3297dbb60fea48ee7df85cd04c749eb835",
+    "packages": {
+      "babel": {
+        "bytes": 243580,
+        "sha256": "5cc3411cf18f2a90402a6ee75ee90984032a593cf4bbd7ad66e38344008e1059",
+        "members": [
+          "tex/generic/babel/hyphen.cfg"
+        ]
+      },
+      "cm": {
+        "bytes": 238064,
+        "sha256": "ebedd3dc7ece433d366d848ea8bd9cd2642a0f49c000c46a2ed1dde5b1cebc1c",
+        "members": [
+          "fonts/tfm/public/cm/cmex10.tfm",
+          "fonts/tfm/public/cm/cmmi10.tfm",
+          "fonts/tfm/public/cm/cmmi5.tfm",
+          "fonts/tfm/public/cm/cmmi7.tfm",
+          "fonts/tfm/public/cm/cmr10.tfm",
+          "fonts/tfm/public/cm/cmr5.tfm",
+          "fonts/tfm/public/cm/cmr7.tfm",
+          "fonts/tfm/public/cm/cmr8.tfm",
+          "fonts/tfm/public/cm/cmr9.tfm",
+          "fonts/tfm/public/cm/cmsy10.tfm",
+          "fonts/tfm/public/cm/cmsy5.tfm",
+          "fonts/tfm/public/cm/cmsy7.tfm",
+          "fonts/tfm/public/cm/cmtt9.tfm"
+        ]
+      },
+      "etoolbox": {
+        "bytes": 8780,
+        "sha256": "12977cb9635da42257ad2b984b5bf8b7c2542ab70a6353dbfef47a61dc9ed7af",
+        "members": [
+          "tex/latex/etoolbox/etoolbox.sty"
+        ]
+      },
+      "everyhook": {
+        "bytes": 2080,
+        "sha256": "42bc819e84ad9b5c4da40590b69e35526f3b2d6acf080daff57b7f74e996f7d6",
+        "members": [
+          "tex/latex/everyhook/everyhook.sty"
+        ]
+      },
+      "filehook": {
+        "bytes": 4956,
+        "sha256": "ac468deed86d323a762622c8bd016191178fbccd4567e02b4af5402f29877adf",
+        "members": [
+          "tex/latex/filehook/filehook-2020.sty",
+          "tex/latex/filehook/filehook.sty"
+        ]
+      },
+      "firstaid": {
+        "bytes": 5184,
+        "sha256": "a61e9c3344373e6d733821c0f3ae806b59cd1039ec2c32da6f39c7bdba7d1694",
+        "members": [
+          "tex/latex/firstaid/latex2e-first-aid-for-external-files.ltx"
+        ]
+      },
+      "hyphen-base": {
+        "bytes": 22636,
+        "sha256": "c7e55c10abc0d5cf7cb3b25a1eec56b384c92a87d81c1a51d90e6ffb60416305",
+        "members": [
+          "tex/generic/config/language.dat",
+          "tex/generic/hyphen/dumyhyph.tex",
+          "tex/generic/hyphen/hyphen.tex",
+          "tex/generic/hyphen/zerohyph.tex"
+        ]
+      },
+      "jlreq": {
+        "bytes": 107388,
+        "sha256": "21a78f02c919e721c04425eb045c7e09646dec913865743caaeb3c6804f7fc49",
+        "members": [
+          "fonts/tfm/public/jlreq/ujlreq-v.tfm",
+          "fonts/tfm/public/jlreq/ujlreq.tfm",
+          "fonts/tfm/public/jlreq/ujlreqg-v.tfm",
+          "fonts/tfm/public/jlreq/ujlreqg.tfm"
+        ]
+      },
+      "knuth-lib": {
+        "bytes": 30508,
+        "sha256": "47f476f35cb04419e7d12667ac6e1a656f5bb2a9496821030490fc132ad85f5b",
+        "members": [
+          "tex/generic/knuth-lib/null.tex"
+        ]
+      },
+      "kpathsea": {
+        "bytes": 33128,
+        "sha256": "8ab7696e5092699c17b75b030eab42bdf9d778240f1c0a85282b69ddffbe3be5",
+        "members": [
+          "texmf-dist/web2c/texmf.cnf"
+        ]
+      },
+      "l3backend": {
+        "bytes": 16544,
+        "sha256": "731a3d7188d7c4646cab7f6a4ff272c93d524082407e3c9625d9d17359ff34e7",
+        "members": [
+          "tex/latex/l3backend/l3backend-dvips.def"
+        ]
+      },
+      "l3kernel": {
+        "bytes": 188720,
+        "sha256": "34f4cc69ceaf8e745479d8b7cd95b66a3c8b80e93adf84cb15ab2e8860f5329f",
+        "members": [
+          "tex/latex/l3kernel/expl3-code.tex",
+          "tex/latex/l3kernel/expl3.ltx"
+        ]
+      },
+      "latex": {
+        "bytes": 260056,
+        "sha256": "7e380fb7069a703b7fdef0aca7e773bed6c04ff2c68210b78a0b5039373531ab",
+        "members": [
+          "tex/latex/base/atbegshi-ltx.sty",
+          "tex/latex/base/atveryend-ltx.sty",
+          "tex/latex/base/fontmath.cfg",
+          "tex/latex/base/fontmath.ltx",
+          "tex/latex/base/fonttext.cfg",
+          "tex/latex/base/fonttext.ltx",
+          "tex/latex/base/latex.ltx",
+          "tex/latex/base/omlcmm.fd",
+          "tex/latex/base/omlenc.def",
+          "tex/latex/base/omscmsy.fd",
+          "tex/latex/base/omsenc.def",
+          "tex/latex/base/omsenc.dfu",
+          "tex/latex/base/omxcmex.fd",
+          "tex/latex/base/ot1cmr.fd",
+          "tex/latex/base/ot1cmss.fd",
+          "tex/latex/base/ot1cmtt.fd",
+          "tex/latex/base/ot1enc.def",
+          "tex/latex/base/ot1enc.dfu",
+          "tex/latex/base/preload.cfg",
+          "tex/latex/base/preload.ltx",
+          "tex/latex/base/t1cmr.fd",
+          "tex/latex/base/t1cmss.fd",
+          "tex/latex/base/t1cmtt.fd",
+          "tex/latex/base/t1enc.def",
+          "tex/latex/base/t1enc.dfu",
+          "tex/latex/base/texsys.cfg",
+          "tex/latex/base/ts1cmr.fd",
+          "tex/latex/base/ts1cmss.fd",
+          "tex/latex/base/ts1cmtt.fd",
+          "tex/latex/base/ts1enc.def",
+          "tex/latex/base/ts1enc.dfu",
+          "tex/latex/base/ucmr.fd",
+          "tex/latex/base/utf8.def"
+        ]
+      },
+      "latex-fonts": {
+        "bytes": 17972,
+        "sha256": "c542058e4dc1dfedc36bd65c44b472f69cf1d85bf271090cb10f698e901ebdbf",
+        "members": [
+          "fonts/tfm/public/latex-fonts/lcircle10.tfm",
+          "fonts/tfm/public/latex-fonts/lcirclew10.tfm",
+          "fonts/tfm/public/latex-fonts/line10.tfm",
+          "fonts/tfm/public/latex-fonts/linew10.tfm"
+        ]
+      },
+      "lm": {
+        "bytes": 11944800,
+        "sha256": "62a817564a6f5410ec08f58f86485dc128ad9c10c0cd75bc558667a07e3692fb",
+        "members": [
+          "fonts/tfm/public/lm/rm-lmbx10.tfm",
+          "fonts/tfm/public/lm/rm-lmr10.tfm",
+          "fonts/tfm/public/lm/rm-lmr12.tfm",
+          "fonts/tfm/public/lm/rm-lmr9.tfm",
+          "fonts/tfm/public/lm/rm-lmss10.tfm",
+          "fonts/tfm/public/lm/rm-lmss12.tfm",
+          "fonts/tfm/public/lm/rm-lmssbx10.tfm",
+          "tex/latex/lm/lmodern.sty",
+          "tex/latex/lm/ot1lmr.fd",
+          "tex/latex/lm/ot1lmss.fd"
+        ]
+      },
+      "platex": {
+        "bytes": 42304,
+        "sha256": "32ed4e998ef0dcb31d0a393ca225e61ab1b096927aadfdcbbfecddfcccf59eda",
+        "members": [
+          "texmf-dist/tex/platex/base/plcore.ltx",
+          "texmf-dist/tex/platex/base/plexpl3.ltx"
+        ]
+      },
+      "svn-prov": {
+        "bytes": 2420,
+        "sha256": "ec7a82fb38ff4a3f18f48c07f83271af40eba94ad795bb84f1ceb60025b07807",
+        "members": [
+          "tex/latex/svn-prov/svn-prov.sty"
+        ]
+      },
+      "unicode-data": {
+        "bytes": 316692,
+        "sha256": "5d1d3516a96246cfbace7457628e285a24df3b3ad77ea9d619bf8c46451ae6d6",
+        "members": [
+          "tex/generic/unicode-data/CaseFolding.txt",
+          "tex/generic/unicode-data/GraphemeBreakProperty.txt",
+          "tex/generic/unicode-data/SpecialCasing.txt",
+          "tex/generic/unicode-data/UnicodeData.txt",
+          "tex/generic/unicode-data/WordBreakProperty.txt"
+        ]
+      },
+      "uplatex": {
+        "bytes": 14836,
+        "sha256": "21423cb7058dd80fb9489463030efa8e2a8a1a24e1db1f255d7691dd70b89453",
+        "members": [
+          "texmf-dist/tex/uplatex/base/jt2gt.fd",
+          "texmf-dist/tex/uplatex/base/jt2mc.fd",
+          "texmf-dist/tex/uplatex/base/jy2gt.fd",
+          "texmf-dist/tex/uplatex/base/jy2mc.fd",
+          "texmf-dist/tex/uplatex/base/ukinsoku.tex",
+          "texmf-dist/tex/uplatex/base/uplatex.ltx",
+          "texmf-dist/tex/uplatex/base/uplcore.ltx",
+          "texmf-dist/tex/uplatex/base/upldefs.ltx",
+          "texmf-dist/tex/uplatex/config/uplatex.ini"
+        ]
+      },
+      "uptex-fonts": {
+        "bytes": 168104,
+        "sha256": "28541dbebc85163bcf7d8237a16f3b61f4f3803e18c555cc44d6c962db39ac65",
+        "members": [
+          "fonts/tfm/uptex-fonts/jis/upjisg-h.tfm",
+          "fonts/tfm/uptex-fonts/jis/upjisg-v.tfm",
+          "fonts/tfm/uptex-fonts/jis/upjisr-h.tfm",
+          "fonts/tfm/uptex-fonts/jis/upjisr-v.tfm"
+        ]
+      },
+      "uptex.x86_64-linux": {
+        "bytes": 1416904,
+        "sha256": "05156918f089f4cbb35fe25bfa13ec81d1810f6d6ef36b195f0c3666320574e0",
+        "members": [
+          "bin/x86_64-linux/euptex",
+          "bin/x86_64-linux/updvitype"
+        ]
+      }
+    }
+  }
+}

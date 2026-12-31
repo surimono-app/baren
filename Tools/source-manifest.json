@@ -23271,6 +23271,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/jlreq-engines.json",
+      "bytes": 17156,
+      "sha256": "20067478d85c339619bdf6ed3b8ad2f422dab51864e22625cbbfe0e4227d8029",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/jlreq-headings/consecutive.tex",
       "bytes": 280,
       "sha256": "a49e9461396118d37942650029582ab2cea5c9101066edd8c83cd881191e9024",
@@ -40468,8 +40474,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 92439,
-      "sha256": "4004fa015ae1a93f86ec1d8ef93018c65213adf85be1f4b0f7ebf15548b5aa4e",
+      "bytes": 92717,
+      "sha256": "6a4efc36811b964ae7be59360c9570c384fa650ef20d35b5769987c54a309c61",
       "mode": "100644"
     },
     {
@@ -40492,14 +40498,20 @@
     },
     {
       "path": "Tools/PERFORMANCE.md",
-      "bytes": 6242,
-      "sha256": "2816ef4eb97d663cf3404e6915799db72a949f439c012e9f2a481efda7ba7a00",
+      "bytes": 6399,
+      "sha256": "1373bd0bebfe5247b0002e0d169895042fc714871fad17ff963c56372d219165",
       "mode": "100644"
     },
     {
       "path": "Tools/README.md",
       "bytes": 12781,
       "sha256": "389223c122bf456768d3a9a5d2f36eb0c4978ea356b43b4c1af81d3f1e839117",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/UPLATEX.md",
+      "bytes": 5966,
+      "sha256": "d0c6a2dd07ec37076eb832f9ff6f7d1bfcd6ccca5b8c3289afcec1f908e00f92",
       "mode": "100644"
     },
     {
@@ -40779,6 +40791,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/measure_jlreq.py",
+      "bytes": 17625,
+      "sha256": "f4ffe6c56d76aa938a473497a16a95d9e084cd46175c8d364752ffc0948252fb",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/newtx_catalog.py",
       "bytes": 825,
       "sha256": "d7a6952ced7ad08c417f78693fd748e6e9256abb47c0fc5a2d13de7ccf22022e",
@@ -41013,6 +41031,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_measure_jlreq.py",
+      "bytes": 13468,
+      "sha256": "08fc4a9df5cefee56e3dfd1242f801d79602f6a0ecc13c9ad8c90e3637b2918d",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_newtx_display.py",
       "bytes": 5147,
       "sha256": "0c0d88a7eef9815e0d3630635c28100d450340ba23d062c407ac5990f78183b0",
@@ -41157,6 +41181,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_upstream_dvi.py",
+      "bytes": 6746,
+      "sha256": "7b44daa36fd5b045917134cab793564ca0774a01cc429e3af2c5e457b89ff3a2",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_xe_normalization.swift",
       "bytes": 5634,
       "sha256": "a08070799511bd36fe73dfd3aa08e611695705014c1be717073299024942eb79",
@@ -41226,6 +41256,12 @@
       "path": "Tools/texlive-publications-2024.json",
       "bytes": 20841,
       "sha256": "1a02dfe32f4bbdfb32900c2ff4e8cb32fbb3ad45f788108c61af85f7bd21a8cd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/upstream_dvi.py",
+      "bytes": 15358,
+      "sha256": "30cef439a9c375f425e3b4b6d2b1552e41939f0e9874091df4241bdcd1796241",
       "mode": "100644"
     },
     {

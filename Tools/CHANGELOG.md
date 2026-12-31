@@ -255,6 +255,11 @@ the first colon. The existing long forms are unchanged.
 
 ## Unreleased experiments
 
+The [upLaTeX comparison tool](UPLATEX.md) checks the layout of ten
+horizontal jlreq documents and measures two pinned TeX Live releases
+on x86-64 Linux. The report includes the raw trial times, changes in
+the DVI encoding and instructions for repeating the comparison offline.
+
 The internal XeTeX input job now expands `\Uchar` and `\Ucharcat`.
 Each produces one token, including for supplementary Unicode scalars.
 Undelimited macro arguments preserve spacers whose code differs from
