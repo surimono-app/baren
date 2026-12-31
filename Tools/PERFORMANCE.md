@@ -1,5 +1,8 @@
 # Measuring native performance
 
+For an upstream baseline, see [Comparing two releases of upLaTeX](UPLATEX.md).
+It covers the same ten horizontal jlreq documents on TeX Live 2024 and 2025.
+
 Choose the quantity you want to compare. All commands below run from the repository root. The example projects use the bundled fonts and need no TeX installation.
 
 ```sh
