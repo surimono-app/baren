@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-kernel-math.md for original sources, changes, and maintenance.
+
 // NFSS uses class + family + slot in the same 15-bit math character TeX
 // exposes through \mathchardef. The defaults here are for the OT1 CM format.
 extension EngineJob {

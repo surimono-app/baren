@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 import BarenParagraph
 
 /// Parameters captured and restored as a group when TeX enters or leaves a scope.

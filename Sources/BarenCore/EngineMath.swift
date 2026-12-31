@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 extension EngineJob {
     // These expl3 operations set definitions or put tokens back on the input.
     // Process their output with the current math scanner and group stack.

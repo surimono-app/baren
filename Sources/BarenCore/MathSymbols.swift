@@ -1,3 +1,7 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-kernel-math.md and Notices/LaTeX-command-format.md for original sources,
+// changes, and maintenance.
+
 /// Standard 10 pt fontmath.ltx symbols. Codes retain the math class, family,
 /// and eight-bit TFM slot, independently of the Unicode extraction string.
 struct MathSymbol {

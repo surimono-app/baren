@@ -1,3 +1,6 @@
+// Flushend-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/Column-strips.md for original sources, changes, and maintenance.
+
 import BarenParagraph
 
 /// Match the final pair installed by flushend. The left box may already
