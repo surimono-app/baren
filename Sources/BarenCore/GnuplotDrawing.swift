@@ -145,8 +145,9 @@ struct GnuplotDrawing {
         stroke?.dash = []
         let r = radius
         let reach = op == "Pnt" ? 0 : r
-        guard abs(x) + reach <= 65_536, y - reach >= -65_536,
-              y + (op == "TriU" ? r * 1.12 : reach) <= 65_536 else {
+        let bottom = y - (op == "TriU" ? 0.5 * r : reach)
+        let top = y + (op == "TriU" ? 1.12 * r : reach)
+        guard abs(x) + reach <= 65_536, bottom >= -65_536, top <= 65_536 else {
             throw cursor.error("Gnuplot point symbol out of range")
         }
         switch op {
@@ -167,7 +168,7 @@ struct GnuplotDrawing {
         case "Pnt": break
         case "Box": polygon([(x - r, y + r), (x - r, y - r), (x + r, y - r), (x + r, y + r)])
         case "Dia": polygon([(x, y + r), (x - r, y), (x, y - r), (x + r, y)])
-        case "TriU": polygon([(x, y + 1.12 * r), (x - r, y - 0.5 * r), (x + r, y - 0.5 * r)])
+        case "TriU": polygon([(x, top), (x - r, bottom), (x + r, bottom)])
         case "Circle": circle(x: x, y: y, radius: r)
         default: throw cursor.error("Unexpected Gnuplot point symbol")
         }

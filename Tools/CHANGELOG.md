@@ -295,6 +295,10 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+The Gnuplot graphics-only EPS reader now accepts upward triangles whose
+base is inside the coordinate limit even when a full radius below the
+center would lie outside it. The limits on all vertices stay in force.
+
 Studio now opens portable projects that contain `.rtx` journal substyles
 or `.sto` caption substyles. Both file types can also be added directly.
 Local reference mode accepts these substyles as UTF-8 text.
