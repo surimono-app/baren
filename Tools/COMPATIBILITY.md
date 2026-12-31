@@ -69,6 +69,9 @@ contain `Experimental`. The mark on a type covers its members.
 - The Experimental `--fallback-font` option of `shape-text`, including its
   multiple XDV runs and the `shaping.fontRuns` and
   `shaping.uncoveredClusters` fields.
+- The Experimental paragraph options of `shape-text` (`--wrap-sp`,
+  `--space-sp`, `--baseline-skip-sp` and `--paragraph-direction`), their
+  multiple positioned lines and the `shaping.paragraph` field.
 - `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
   and the `Baren.html` functions that take one. Each accepts only the catalog
   formats and contents that this version supports. A new version can require

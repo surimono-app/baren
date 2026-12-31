@@ -1162,8 +1162,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 39931,
-      "sha256": "83977439b002ce072db0bf8ef5019534d09ec1e9da4bcefd0d5364ba861d2788",
+      "bytes": 42517,
+      "sha256": "c7a675de9b349f134c4a24a5361e2ef387576e507b9b02ffbd05b1577b870b06",
       "mode": "100644"
     },
     {
@@ -1180,8 +1180,8 @@
     },
     {
       "path": "Sources/BarenCLI/Resources/harfbuzz_shape.py",
-      "bytes": 21512,
-      "sha256": "5634f39833f27bc10f8bf33590cf9f28deb7df49c2394754c546bf64723aed79",
+      "bytes": 35165,
+      "sha256": "cd762baf8398b8ad09755dac423d713392ac48064f7218188c4708cb0490bd7d",
       "mode": "100644"
     },
     {
@@ -1192,8 +1192,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 25690,
-      "sha256": "0bad5f6a85cb57f18b74afcae09e990222f9a8dc869bb4e3209c9d9aaa19216c",
+      "bytes": 25849,
+      "sha256": "215fe07a2293f5e1c2c47651f1768b460b4b4ba1d1bc45e67154cf79988882c3",
       "mode": "100644"
     },
     {
@@ -40474,14 +40474,14 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 93503,
-      "sha256": "572dc078541d4f3a4a4455ed261b9d7bf0b8681176ea1e94149d8f464122a486",
+      "bytes": 93869,
+      "sha256": "db2680e98c30178a0f226ae9f7d94e10b1b7663a71670cfdeb28c83125e13568",
       "mode": "100644"
     },
     {
       "path": "Tools/COMPATIBILITY.md",
-      "bytes": 27369,
-      "sha256": "b860551beb945e6a23816c698a27caacede569dc0d66654293fc7f858d219366",
+      "bytes": 27572,
+      "sha256": "28e01aae53fe3ff7680c559e2f9add097730023e51e652d49b7690085bfd81f4",
       "mode": "100644"
     },
     {
@@ -40990,8 +40990,8 @@
     },
     {
       "path": "Tools/test_harfbuzz_shape.py",
-      "bytes": 27853,
-      "sha256": "78a84217044a97e1e788366aadbfbd4c0a7106b88313dda8dd9756c6a6d31255",
+      "bytes": 40430,
+      "sha256": "8790a0b7c28721fb9145eba59acf2966f6727133940ed791bc5f53d3e0a3e5aa",
       "mode": "100644"
     },
     {
