@@ -1105,3 +1105,50 @@ test('a pinned job date fixes only the real-time clock', () => {
   assert.equal(calls.clock_time_get(0, 0n, 8), 0);
   assert.equal(view.getBigUint64(8,true), 1735689600000000000n);
 });
+
+test('Studio keeps installed and local substyles in the compiler request', async () => {
+  let received;
+  class Worker {
+    postMessage({project}) { received = project; }
+    terminate() {}
+  }
+  const ui = studioUI({Worker, setTimeout, clearTimeout, performance,
+    WebAssembly:{compile:async()=>({}),Module:{exports:()=>[{name:'_start',kind:'function'}]}}
+  });
+  ui.module.files = [new Blob(['module'])];
+  await ui.module.onchange();
+  const project = {entry:'main.tex', files:{'main.tex':'A', 'caption-special.sto':'style'},
+    byteFiles:{'aps4-2.rtx':'/w=='}, distributionFiles:['aps4-2.rtx'],
+    origins:{'caption-special.sto':'caption-special.sto', 'aps4-2.rtx':'texmf-dist/tex/latex/toolkit/aps4-2.rtx'}};
+  ui.import.files = [new Blob([JSON.stringify(project)])];
+  await ui.import.onchange();
+  assert.equal(ui.statusbox.dataset.error,'false',ui.status.textContent);
+  await ui.compile.onclick();
+  try {
+    assert.equal(received.files['caption-special.sto'],'style');
+    assert.equal(received.byteFiles['aps4-2.rtx'],'/w==');
+    assert.deepEqual(Array.from(received.distributionFiles),['aps4-2.rtx']);
+    assert.equal(received.origins['aps4-2.rtx'],project.origins['aps4-2.rtx']);
+    assert.equal(received.origins['caption-special.sto'],'caption-special.sto');
+  } finally { ui.cancel.onclick(); }
+});
+
+test('Studio accepts substyle additions and keeps the project entry restricted to TeX', async () => {
+  const html = fs.readFileSync(path.join(__dirname,'editor.html'),'utf8');
+  const accepted = html.match(/<input[^>]*id="open"[^>]*accept="([^"]+)"/)[1].split(',');
+  const read = projectImporter();
+  for (const ext of ['rtx','sto']) {
+    const ui = studioUI(), name = 'substyle.' + ext;
+    ui.open.files = [{name,size:3,arrayBuffer:async()=>new TextEncoder().encode(ext).buffer}];
+    await ui.open.onchange();
+    assert.equal(ui.statusbox.dataset.error,'false',ui.status.textContent);
+    assert.equal(ui.source.value,ext);
+    assert.equal(ui.source.readOnly,false);
+    assert.ok(accepted.includes('.' + ext));
+    await read({entry:'main.tex',files:{'main.tex':'A',[name]:'B'}});
+    await assert.rejects(read({entry:name,files:{[name]:'B'}}),/entry file/);
+    for (const invalid of ['../'+name,name+'.bak','a//'+name]) {
+      await assert.rejects(read({entry:'main.tex',files:{'main.tex':'A',[invalid]:'B'}}),/Invalid source/);
+    }
+  }
+});

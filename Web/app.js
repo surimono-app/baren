@@ -348,7 +348,7 @@
   function validName(name, binary = false) {
     if (typeof name !== "string" || name.length > 255 || !/^[A-Za-z0-9_./-]+\.[A-Za-z0-9]+$/.test(name) ||
         !name.split("/").every(part => part && part !== "." && part !== "..")) return false;
-    return /\.(tex|sty|cls|clo|def|cfg|fd|ldf|ltx|txt|aux|toc|ind|bbl|bib|bst|eps)$/.test(name) ||
+    return /\.(tex|sty|cls|clo|def|cfg|fd|ldf|ltx|rtx|sto|txt|aux|toc|ind|bbl|bib|bst|eps)$/.test(name) ||
       (binary && /\.(png|pdf|tfm)$/.test(name));
   }
   // Match TeXInputFile's storage classification. The compiler validates
