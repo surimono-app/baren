@@ -14,6 +14,19 @@ class QuietHandler(PlaygroundHandler):
         pass
 
 
+class ProjectValidationTest(unittest.TestCase):
+    def test_local_and_distributed_substyles_are_inputs_only(self):
+        files = {'main.tex': 'A', 'caps/skin.sto': 'B', 'journal.rtx': 'C'}
+        data = {'entry': 'main.tex', 'files': files, 'distributionFiles': ['journal.rtx']}
+        self.assertEqual(project(data), ('main.tex', files))
+        for name in ('caps/skin.sto', 'journal.rtx'):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'entry .tex'):
+                project(dict(data, entry=name))
+        for name in ('../skin.sto', 'journal.rtx.bak'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                project(dict(data, files={**files, name: 'D'}))
+
+
 class PlaygroundTest(unittest.TestCase):
     def setUp(self):
         self.httpd = HTTPServer(('127.0.0.1', 0), QuietHandler)

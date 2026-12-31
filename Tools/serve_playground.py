@@ -18,7 +18,7 @@ from dvi_import import read_document
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'Sources/BarenCore/Resources'
 BODY_LIMIT = 1024 * 1024
-NAME = re.compile(r'[a-zA-Z0-9_][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*\.(?:tex|cls|sty|clo|def|cfg|fd|ldf|ltx)\Z')
+NAME = re.compile(r'[a-zA-Z0-9_][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*\.(?:tex|cls|sty|clo|def|cfg|fd|ldf|ltx|rtx|sto)\Z')
 PAPER = re.compile(rb'^BAREN-PAPER-SP=([0-9]+),([0-9]+)\s*$', re.M)
 
 

@@ -295,6 +295,10 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+Studio now opens portable projects that contain `.rtx` journal substyles
+or `.sto` caption substyles. Both file types can also be added directly.
+Local reference mode accepts these substyles as UTF-8 text.
+
 Stock Computer Modern TS1 symbols on earlier pages now reserve
 one PDF font per physical design before a later image scan. This
 allows previously rejected scans without changing the numbering

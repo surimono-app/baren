@@ -40468,8 +40468,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 92232,
-      "sha256": "f8941eda0034b7ef60b3cc6bbcd25128a27d6145c69bfc5d8a3411922f1689bf",
+      "bytes": 92439,
+      "sha256": "4004fa015ae1a93f86ec1d8ef93018c65213adf85be1f4b0f7ebf15548b5aa4e",
       "mode": "100644"
     },
     {
@@ -40876,8 +40876,8 @@
     },
     {
       "path": "Tools/serve_playground.py",
-      "bytes": 12851,
-      "sha256": "ce019b7e89757a292ee6ff2e064b3f05dd0a1ed8b69ca7a949e69e85ce445d8c",
+      "bytes": 12859,
+      "sha256": "34bda32959958392fa5560318c7e099f7a527ecca7ab7a5b4a20d5f976481b1a",
       "mode": "100755"
     },
     {
@@ -41068,8 +41068,8 @@
     },
     {
       "path": "Tools/test_playground_server.py",
-      "bytes": 4901,
-      "sha256": "1f17bd0e10b031ca0b3066c88ed5a1c6cdf59cf1d4b66338ddeb5ecbc6b64c10",
+      "bytes": 5634,
+      "sha256": "1191534cb3272f5bccf7532ab528f3d34d70ce4fed2a9fc1e44294899a5092d0",
       "mode": "100644"
     },
     {
@@ -42064,20 +42064,20 @@
     },
     {
       "path": "Web/app.js",
-      "bytes": 35646,
-      "sha256": "1e1b46c9f3dc18fa6ad9aaaf7eeca6f06dc505e3125748f52570c37c75d7b4cc",
+      "bytes": 35654,
+      "sha256": "901f2102e63d7f96cab28023edd9b6d43ab0b98bfd7d522fe137f4789a8aa9e4",
       "mode": "100644"
     },
     {
       "path": "Web/editor.html",
-      "bytes": 12507,
-      "sha256": "9f05f3a919be29d4ddf45b78a13170a3c49b5e0ecd4c77d14f0925209f599e55",
+      "bytes": 12517,
+      "sha256": "1dff4f089f90265419210fc4507dadcf29538ae41cca21f841241d47bc5367aa",
       "mode": "100644"
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 55297,
-      "sha256": "27f171d267f020617fff380934a088300e190803a66032c5fd7c6a9b173770bf",
+      "bytes": 57678,
+      "sha256": "2db1a2e3d9eac1e4f2c1827f8a7da3dd4817303746fe220e0e9b3845c98969ca",
       "mode": "100644"
     },
     {
