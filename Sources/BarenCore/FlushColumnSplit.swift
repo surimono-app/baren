@@ -1,3 +1,6 @@
+// Flushend-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/Column-strips.md for original sources, changes, and maintenance.
+
 import BarenParagraph
 
 /// The two output boxes can have different glue settings. Rebuild their

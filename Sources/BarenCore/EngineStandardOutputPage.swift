@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 // The native builder owns page geometry. This adapter executes the current
 // @outputpage wrapper around one already-packed physical page. It admits
 // state-only actions and immediate messages; replacing the page material or
