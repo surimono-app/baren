@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 // Public LaTeX document-command declarations used by classes, including jlreq.
 // The argument grammar is compiled once at declaration time. Source spans remain
 // attached to default values so diagnostics in those values point back to the file.

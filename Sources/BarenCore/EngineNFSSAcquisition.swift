@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 // Finite body-acquisition paths for preloaded OT1 typewriter and roman faces.
 // TeX font keys retain the spelling of f@size; physical TFM instances do not.
 struct NFSSBodyFontRequest {

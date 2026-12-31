@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 extension EngineJob {
     func installRobust(_ target: TeXSymbol, meaning: TeXMeaning, global: Bool) {
         guard let name = target.name else { return }

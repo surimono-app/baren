@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 // NFSS declarations are globally visible control sequences. A shape expands
 // to a size-specification control, whose replacement is the adjustment code.
 // Registering a shape does not load its TFM or select a font.
