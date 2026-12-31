@@ -123,6 +123,136 @@ final class SourceTreeAndJobTests: XCTestCase {
         }
     }
 
+    func testDistributionINIStreamMaintainsScopeOnPortableReplay() throws {
+        try withTree { project, tree in
+            let name = "locale-example.ini"
+            let directory = tree.appendingPathComponent("tex/generic/toolkit/locale/en")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data("key = installed\n".utf8).write(to: directory.appendingPathComponent(name))
+            try Data("ignored\n".utf8).write(to: directory.appendingPathComponent("unused.ini"))
+            let source = #"""
+            \documentclass{baren}
+            \newread\localestream
+            \openin\localestream=./locale-example.ini
+            \ifeof\localestream\typeout{local miss}\else\typeout{local scope}\fi
+            \closein\localestream
+            \openin\localestream=locale-example.ini
+            \ifeof\localestream\errmessage{Missing locale}\else
+              \begingroup\endlinechar=-1
+              \read\localestream to \localeline\typeout{line:[\localeline]}
+              \endgroup
+            \fi
+            \closein\localestream
+            \begin{document}Text\end{document}
+            """#
+            try Data(source.utf8).write(to: project.appendingPathComponent("paper.tex"))
+
+            let installed = try Baren.compileProject(entry: "paper.tex", root: project, texmf: tree)
+            XCTAssertEqual(installed.document.messages, ["local miss", "line:[key = installed]"])
+            let packed = try Baren.portableProject(entry: "paper.tex", root: project, texmf: tree)
+            XCTAssertEqual(packed.origins[name], "texmf-dist/tex/generic/toolkit/locale/en/" + name)
+            XCTAssertEqual(packed.distributionFiles, [name])
+            XCTAssertNil(packed.files["unused.ini"])
+            let replay = try Baren.compileProject(entry: packed.entry, files: packed.files,
+                byteFiles: packed.byteFiles ?? [:], origins: packed.origins,
+                distributionFiles: packed.distributionFiles ?? [])
+            XCTAssertEqual(try Baren.json(replay.document), try Baren.json(installed.document))
+            XCTAssertEqual(replay.auxiliary.files, installed.auxiliary.files)
+
+            try Data("key = project\n".utf8).write(to: project.appendingPathComponent(name))
+            let local = try Baren.compileProject(entry: "paper.tex", root: project, texmf: tree)
+            XCTAssertEqual(local.document.messages, ["local scope", "line:[key = project]"])
+            let copy = try Baren.portableProject(entry: "paper.tex", root: project, texmf: tree)
+            XCTAssertEqual(copy.origins[name], name)
+            XCTAssertFalse(copy.distributionFiles?.contains(name) ?? false)
+        }
+    }
+
+    func testDistributionINIProbeIsCapturedAndInvalidatesCachedLookup() throws {
+        try withTree { project, tree in
+            let tag = "en-XY"
+            let name = "locale-" + tag + ".ini"
+            let origin = "tex/generic/toolkit/locale/en/" + name
+            let installed = tree.appendingPathComponent(origin)
+            try FileManager.default.createDirectory(
+                at: installed.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let source = #"""
+            \documentclass{baren}
+            \def\localetag{en-XY}
+            \IfFileExists{./locale-\localetag.ini}{\typeout{local hit}}{\typeout{local miss}}
+            \IfFileExists{locale-\localetag.ini}{\typeout{bare hit}}{\typeout{bare miss}}
+            \begin{document}Text\end{document}
+            """#
+            try Data(source.utf8).write(to: project.appendingPathComponent("paper.tex"))
+
+            var cache = BarenCompilationCache()
+            func messages() throws -> [String] {
+                try cache.compileProject(entry: "paper.tex", root: project, texmf: tree,
+                                         engineProfile: .dvi).document.messages
+            }
+            XCTAssertEqual(try messages(), ["local miss", "bare miss"])
+            XCTAssertEqual(try messages(), ["local miss", "bare miss"])
+            XCTAssertTrue(cache.reusedLastCompilation)
+
+            let bytes = Data("key = value\n".utf8)
+            try bytes.write(to: installed)
+            XCTAssertEqual(try messages(), ["local miss", "bare hit"])
+            XCTAssertFalse(cache.reusedLastCompilation)
+            let packed = try Baren.portableProject(entry: "paper.tex", root: project, texmf: tree,
+                                                   engineProfile: .dvi)
+            XCTAssertEqual(packed.origins[name], "texmf-dist/" + origin)
+            XCTAssertEqual(packed.distributionFiles, [name])
+            let replay = try Baren.compileProject(entry: packed.entry, files: packed.files,
+                byteFiles: packed.byteFiles ?? [:], origins: packed.origins,
+                distributionFiles: packed.distributionFiles ?? [], engineProfile: .dvi)
+            XCTAssertEqual(replay.document.messages, ["local miss", "bare hit"])
+
+            try bytes.write(to: project.appendingPathComponent(name))
+            XCTAssertEqual(try messages(), ["local hit", "bare hit"])
+            XCTAssertFalse(cache.reusedLastCompilation)
+        }
+    }
+
+    func testDistributionINIKeepsFileSizeLimit() throws {
+        try withTree { project, tree in
+            let name = "locale-example.ini"
+            let file = tree.appendingPathComponent("tex/generic/toolkit/" + name)
+            try Data(repeating: 65, count: ProjectInputs.fileLimit).write(to: file)
+            let sources = try ProjectInputs.sources(root: project, texmf: tree)
+            XCTAssertEqual(try sources.readIfPresent(name)?.file.byteCount, ProjectInputs.fileLimit)
+            try Data(repeating: 65, count: ProjectInputs.fileLimit + 1).write(to: file)
+            XCTAssertThrowsError(try sources.readIfPresent(name, conditional: true)) {
+                XCTAssertTrue(String(describing: $0).contains("at most 1 MiB"))
+            }
+        }
+    }
+
+    func testDistributionINIRespectsAreaOrderAndQualifiedNames() throws {
+        try withTree { project, tree in
+            let name = "locale-example.ini"
+            let paths = ["tex/generic/toolkit/", "tex/latex/toolkit/", "tex/latex-dev/toolkit/"]
+            for path in paths {
+                try Data(path.utf8).write(to: tree.appendingPathComponent(path + name))
+            }
+            try Data("not a source".utf8).write(to: tree.appendingPathComponent("tex/latex-dev/toolkit/hidden.ini"))
+            let sources = try ProjectInputs.sources(root: project, texmf: tree)
+            XCTAssertEqual(try sources.readIfPresent(name)?.origin, "texmf-dist/tex/latex/toolkit/" + name)
+            XCTAssertEqual(try sources.readIfPresent("generic/toolkit/" + name)?.origin,
+                           "texmf-dist/tex/generic/toolkit/" + name)
+            XCTAssertNil(try sources.readIfPresent("./" + name))
+            XCTAssertNil(try sources.readIfPresent("hidden.ini"))
+
+            let other = tree.appendingPathComponent("tex/latex/other")
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            try Data("other".utf8).write(to: other.appendingPathComponent(name))
+            let duplicate = try ProjectInputs.sources(root: project, texmf: tree)
+            XCTAssertThrowsError(try duplicate.readIfPresent(name, conditional: true)) {
+                XCTAssertTrue(String(describing: $0).contains("Ambiguous TeX distribution source"))
+            }
+            XCTAssertEqual(try duplicate.readIfPresent("other/" + name)?.origin, "texmf-dist/tex/latex/other/" + name)
+        }
+    }
+
     func testJournalSubstyleIsResolvedAndPackedWithItsOrigin() throws {
         try withTree { project, tree in
             let path = "tex/latex/toolkit/aps4-2.rtx"

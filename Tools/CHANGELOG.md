@@ -4,6 +4,13 @@
 
 ## Unreleased features
 
+An explicitly selected TeX distribution can now supply `.ini` files,
+including language data read through TeX input streams. Project files
+still take priority. Studio opens these portable projects and preserves
+which files came from the distribution in Swift / Wasm and Local reference
+mode. The reference comparison tool stages project `.ini` files and
+records the locale sources used by TeX.
+
 The Experimental `--wrap-sp` option of `shape-text` fits a bidirectional
 paragraph into lines with fixed word spaces and baseline distance.
 It uses FriBidi for paragraph levels and ICU for grapheme boundaries.

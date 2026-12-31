@@ -15,6 +15,23 @@ class QuietHandler(PlaygroundHandler):
 
 
 class ProjectValidationTest(unittest.TestCase):
+    def test_locale_data_uses_the_existing_project_limits(self):
+        name = 'locale/en/locale-example.ini'
+        files = {'main.tex': 'Hello', name: 'key = value'}
+        data = {'entry': 'main.tex', 'files': files}
+        for distributed in ([], [name]):
+            with self.subTest(distributed=distributed):
+                self.assertEqual(project(dict(data, distributionFiles=distributed)), ('main.tex', files))
+        for invalid in ('../' + name, name + '.bak', 'locale//sample.ini'):
+            with self.subTest(name=invalid), self.assertRaisesRegex(ValueError, 'names and types'):
+                project(dict(data, files={'main.tex': 'Hello', invalid: 'key = value'}))
+        with self.assertRaisesRegex(ValueError, 'distribution input'):
+            project(dict(data, distributionFiles=['missing.ini']))
+        with self.assertRaisesRegex(ValueError, '512 KiB'):
+            project(dict(data, files={'main.tex': 'Hello', name: 'x' * (512 * 1024)}))
+        with self.assertRaisesRegex(ValueError, 'entry .tex'):
+            project(dict(data, entry=name))
+
     def test_local_and_distributed_substyles_are_inputs_only(self):
         files = {'main.tex': 'A', 'caps/skin.sto': 'B', 'journal.rtx': 'C'}
         data = {'entry': 'main.tex', 'files': files, 'distributionFiles': ['journal.rtx']}
