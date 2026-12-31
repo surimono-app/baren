@@ -4,6 +4,11 @@
 
 ## Unreleased features
 
+The optional `shape-text` helper accepts an Experimental
+`--xetex-positions` flag. It rounds the accumulated positions and width
+of a single directional run using XeTeX's design-unit conversion. The
+default shaping mode and document layout are unchanged.
+
 The dvips route can import line and scatter plots from two additional
 graphics-only Gnuplot EPS profiles. It preserves pen widths, explicit
 colors, dashed lines and marker centers as paths. These profiles do not

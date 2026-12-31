@@ -143,7 +143,7 @@ Run `.build/release/baren --help` for the complete syntax.
 | `lookup-package` / `list-packages` | Identify the package that provides a TeX file, or list the known releases. See [missing files](#look-up-a-missing-tex-file). |
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
-| `shape-text` | Shape an OpenType run using the optional HarfBuzz bridge. |
+| `shape-text` | Shape an OpenType run using the optional HarfBuzz bridge. The Experimental `--xetex-positions` flag selects XeTeX rounding. |
 
 ### Choose an engine
 
@@ -211,6 +211,16 @@ Plot input is limited to 256 KiB per file and 8 MiB of reads per pass, in additi
 In the explicit pdfTeX profile, Baren recognizes the default `epstopdf` / `repstopdf` request for a project EPS file. It builds the derived PDF in memory without launching any process. The supported subset uses an integer bounding box, explicit gray or RGB ink, line widths, and filled or stroked rectangles. It requires the standard `name-eps-converted-to.pdf` naming rule and a simple relative input name. A generated image inherits its source timestamp and is private to that pass. A one-image PDF form can clip that vector drawing to a smaller viewport, including a translated image inside the box. Nested forms and mixed contents are unsupported. Image matrices can scale filled rectangles independently along the two axes. Stroked rectangles require a uniform stroke scale, including under rotation and reflection. General PostScript, arbitrary PDF imports, and shell execution are unavailable. Other stream 18 requests report an error.
 
 The optional `--emit pdf` route prints the generated HTML through Linux WebKitGTK. It requires Python 3, PyGObject, WebKitGTK introspection bindings, `pypdf` 3.17 or later, and a display server; a headless setup can use `xvfb-run`. These components are not required for HTML or page JSON output. The `shape-text` helper requires Python 3 and a locally installed HarfBuzz library. Browser and printer output can differ, so validate the rendering path you intend to ship.
+
+By default, `shape-text` asks HarfBuzz for advances in scaled points. With
+the Experimental `--xetex-positions` flag, it shapes in font design units
+and converts each accumulated position and the full width to scaled points
+using XeTeX's rounding. For example, to position one Latin run at 10 pt,
+use `baren shape-text FONT.otf drifts --script Latn --size-sp 655360 --xetex-positions`.
+The result includes `"positioning": "xetex"` under `shaping`. Supply a
+single directional run and the selected font. Paragraph direction, font
+fallback, TeX spacing between words and XeLaTeX document processing are
+outside the scope of this helper.
 
 ## WebAssembly
 

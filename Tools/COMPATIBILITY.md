@@ -63,6 +63,8 @@ contain `Experimental`. The mark on a type covers its members.
   stable ordering of prepared Unicode bibliography fields.
 - `XDVInspection` and its [Figure DVI](#figure-dvi) writer. The reader
   accepts a subset of the XeTeX records.
+- The Experimental `--xetex-positions` mode of `shape-text`, including its
+  `shaping.positioning` result. The default mode keeps its existing fields.
 - `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
   and the `Baren.html` functions that take one. Each accepts only the catalog
   formats and contents that this version supports. A new version can require
