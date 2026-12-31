@@ -514,6 +514,74 @@ test('Studio imports current and legacy projects without downgrading another ope
   }
 });
 
+test('Studio passes installed locale data to Wasm and keeps explicit project files local', async () => {
+  const name = 'locale-example.ini';
+  const data = 'key = text\n';
+  const html = fs.readFileSync(path.join(__dirname,'editor.html'),'utf8');
+  const accept = html.match(/<input[^>]*id="open"[^>]*accept="([^"]+)"/)[1].split(',');
+  for (const installed of [true,false]) {
+    let request;
+    class Worker {
+      postMessage({project}) { request = project; }
+      terminate() {}
+    }
+    const ui = studioUI({Worker, setTimeout, clearTimeout, performance,
+      WebAssembly:{compile:async()=>({}),Module:{exports:()=>[{name:'_start',kind:'function'}]}}
+    });
+    ui.module.files = [new Blob(['module'])];
+    await ui.module.onchange();
+    const origin = 'texmf-dist/tex/generic/toolkit/locale/en/' + name;
+    if (installed) {
+      const project = {protocolVersion:1, entry:'main.tex', files:{'main.tex':'A',[name]:data},
+        origins:{[name]:origin},distributionFiles:[name]};
+      ui.import.files = [new Blob([JSON.stringify(project)])];
+      await ui.import.onchange();
+    } else {
+      const bytes = new TextEncoder().encode(data);
+      ui.open.files = [{name,size:bytes.length,arrayBuffer:async()=>bytes.buffer}];
+      await ui.open.onchange();
+    }
+    assert.equal(ui.statusbox.dataset.error,'false',ui.status.textContent);
+    assert.ok(accept.includes('.ini'));
+    await ui.compile.onclick();
+    try {
+      assert.equal(request.files[name],data);
+      assert.equal(request.origins?.[name],installed ? origin : undefined);
+      assert.deepEqual(Array.from(request.distributionFiles || []),installed ? [name] : []);
+    } finally { ui.cancel.onclick(); }
+  }
+  const read = projectImporter();
+  await assert.rejects(read({entry:name,files:{[name]:data}}),/entry file/);
+  for (const key of ['../'+name,name+'.bak',name+'.exe','dir//'+name]) {
+    await assert.rejects(read({entry:'main.tex',files:{'main.tex':'A',[key]:data}}),/Invalid source/);
+  }
+  await assert.rejects(read({entry:'main.tex',files:{'main.tex':'A',[name]:'x'.repeat(1048577)}}),/1 MiB/);
+});
+
+test('Studio submits captured locale data to Local reference mode', async () => {
+  const name = 'locale-example.ini';
+  const origin = 'texmf-dist/tex/generic/toolkit/locale/en/' + name;
+  const project = {entry:'main.tex',files:{'main.tex':'A',[name]:'key = text\n'},
+    origins:{[name]:origin},distributionFiles:[name]};
+  let request;
+  const ui = studioUI({
+    location:{protocol:'http:',hostname:'localhost',hash:''},
+    fetch:async (url, options)=>{
+      if (url === '/api/capabilities') return {ok:true,json:async()=>({reference:true})};
+      assert.equal(url,'/api/reference');
+      request = JSON.parse(options.body);
+      return {ok:true,json:async()=>({ok:true,document:{producer:'reference-dvi',pages:[{runs:[]}]}})};
+    },
+    AbortController, performance, setTimeout, clearTimeout
+  });
+  await new Promise(setImmediate);
+  ui['mode-local'].onclick();
+  ui.import.files = [new Blob([JSON.stringify(project)])];
+  await ui.import.onchange();
+  await ui.compile.onclick();
+  assert.deepEqual(request,project);
+});
+
 test('versioned host helpers accept their own selectors with an omitted replay', {skip: !wasmPath}, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const p = {entry:'main.tex', files:{'main.tex':'\\hbox{ABC}\\end'},

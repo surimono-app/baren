@@ -6178,8 +6178,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXSourceTree.swift",
-      "bytes": 8781,
-      "sha256": "cdc61c7e26fe960e0bb77c72fa396788a3a0d3ee15f2f284b556f178ab1ff0aa",
+      "bytes": 8787,
+      "sha256": "1b3da205621ecb24448aa93926defcd32e23eb9e5253ed226cd8b9ca130281f9",
       "mode": "100644"
     },
     {
@@ -9298,8 +9298,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/SourceTreeAndJobTests.swift",
-      "bytes": 20226,
-      "sha256": "cd41397c31ce4df31d5d34577f239db680199109763be7ac48eaca3983e17414",
+      "bytes": 27848,
+      "sha256": "e248e29bd69e67b9745340ac81f67e85a7fec0bbc02ab5cb5cd8007b06b9a7a7",
       "mode": "100644"
     },
     {
@@ -40474,8 +40474,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 93869,
-      "sha256": "db2680e98c30178a0f226ae9f7d94e10b1b7663a71670cfdeb28c83125e13568",
+      "bytes": 94264,
+      "sha256": "6e224c8db434ec5b1f6c69825663a1501865c5292e56fb5b9b81dadb4a498300",
       "mode": "100644"
     },
     {
@@ -40690,8 +40690,8 @@
     },
     {
       "path": "Tools/compare_tex_document.py",
-      "bytes": 31596,
-      "sha256": "7001a911d2980071d986a643c6d538f3be75121d08b4cf3674125d61b9fc893b",
+      "bytes": 31604,
+      "sha256": "9dbf0b3e855c1b279055fa5a1afb687d9c71d7e8d46f2fa678782b44ef982aec",
       "mode": "100755"
     },
     {
@@ -40894,8 +40894,8 @@
     },
     {
       "path": "Tools/serve_playground.py",
-      "bytes": 12859,
-      "sha256": "34bda32959958392fa5560318c7e099f7a527ecca7ab7a5b4a20d5f976481b1a",
+      "bytes": 12863,
+      "sha256": "f936129e98b01466e48ead78ed31119bac1fd48d2895f853682f0b9a57c03eac",
       "mode": "100755"
     },
     {
@@ -40920,6 +40920,12 @@
       "path": "Tools/test_command_interface.py",
       "bytes": 10568,
       "sha256": "3e92b77b956b57d7f9d2fb53b80da9d111e62ea5ab30c589a7bf71b6e16d9815",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_compare_tex_document.py",
+      "bytes": 1185,
+      "sha256": "370362c30cdc837448e0cc8c449c171b39c98045c5c372c4fda3bca1ae6cb720",
       "mode": "100644"
     },
     {
@@ -41098,8 +41104,8 @@
     },
     {
       "path": "Tools/test_playground_server.py",
-      "bytes": 5634,
-      "sha256": "1191534cb3272f5bccf7532ab528f3d34d70ce4fed2a9fc1e44294899a5092d0",
+      "bytes": 6718,
+      "sha256": "4bd96c13b6928604e46a595b58b9e07253a6ad664ce427e1653e10e1b7704603",
       "mode": "100644"
     },
     {
@@ -42106,20 +42112,20 @@
     },
     {
       "path": "Web/app.js",
-      "bytes": 35654,
-      "sha256": "901f2102e63d7f96cab28023edd9b6d43ab0b98bfd7d522fe137f4789a8aa9e4",
+      "bytes": 35658,
+      "sha256": "f158b2971c5f06374f0fb7f0a32c03d0125c2dd003cf7a6f706f8b47f6199623",
       "mode": "100644"
     },
     {
       "path": "Web/editor.html",
-      "bytes": 12517,
-      "sha256": "1dff4f089f90265419210fc4507dadcf29538ae41cca21f841241d47bc5367aa",
+      "bytes": 12522,
+      "sha256": "30a8b98de919e54fd2ccdbccb1191af7c53d9011fd389911ff282cf6ce8f3149",
       "mode": "100644"
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 57678,
-      "sha256": "2db1a2e3d9eac1e4f2c1827f8a7da3dd4817303746fe220e0e9b3845c98969ca",
+      "bytes": 60813,
+      "sha256": "386b75ed253bd3b4a8201c0c89e77dc32aef7208fc2e65476a26ed69c1dc8c12",
       "mode": "100644"
     },
     {
