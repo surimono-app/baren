@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 extension EngineJob {
     static let defaultSymbolFaces = [0: "OT1/cmr/m/n", 1: "OML/cmm/m/it", 2: "OMS/cmsy/m/n", 3: "OMX/cmex/m/n"]
 

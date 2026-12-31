@@ -1,3 +1,6 @@
+// LaTeX-derived parts of this file are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+
 // The class supplies the counter, level, margins, vertical glue and font
 // commands. Title tokens execute with the requested font and normal TeX
 // grouping, so user macros, links and labels keep their ordinary meanings.
