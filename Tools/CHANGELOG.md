@@ -4,6 +4,13 @@
 
 ## Unreleased features
 
+The Experimental `--wrap-sp` option of `shape-text` fits a bidirectional
+paragraph into lines with fixed word spaces and baseline distance.
+It uses FriBidi for paragraph levels and ICU for grapheme boundaries.
+It preserves original UTF-8 ranges and supports ordered fallback fonts.
+The default output and the document compiler's line and page breaks
+are unchanged.
+
 The Experimental `--fallback-font PATH` option of `shape-text` accepts an
 ordered list of fallback fonts. It uses ICU to keep each grapheme in one
 font and reports which parts of the input have no full nominal coverage.

@@ -1,4 +1,4 @@
-"""Shape one OpenType string for Baren's positioned XDV writer."""
+"""Shape one OpenType string or paragraph for Baren's positioned XDV writer."""
 import argparse
 import ctypes as ct
 from ctypes.util import find_library
@@ -190,9 +190,10 @@ def visual_runs(text, default_rtl):
         close(bidi)
 
 
-def font_spans(hb, fonts, text, raw):
-    """Pick the first face with nominal glyphs for a whole extended grapheme."""
-    create, close, first, advance, has_property = icu_common('Font fallback', bind_characters)
+def font_spans(hb, fonts, text, raw, *, words=False):
+    """Pick the first face covering each extended grapheme within a word."""
+    purpose = 'Paragraph layout' if words else 'Font fallback'
+    create, close, first, advance, has_property = icu_common(purpose, bind_characters)
     glyph_for = hb.hb_font_get_nominal_glyph
     glyph_for.restype = ct.c_int
     glyph_for.argtypes = [ct.c_void_p, ct.c_uint32, ct.POINTER(ct.c_uint32)]
@@ -206,21 +207,58 @@ def font_spans(hb, fonts, text, raw):
     def covers(font, scalars):
         return all(glyph_for(font, code, ct.byref(glyph)) and glyph.value for code in scalars)
 
-    source, offsets = icu_text(text, 'Font fallback')
+    source, offsets = icu_text(text, purpose)
     error = ct.c_int32()
     # UBRK_CHARACTER with the root locale, independent of the host's language.
     iterator = create(0, b'root', source, len(source), ct.byref(error))
     if not iterator:
         raise ValueError('ICU could not allocate a character iterator')
     spans, missing = [], []
-    try:
-        if error.value > 0 or first(iterator) != 0:
-            raise ValueError('ICU could not segment the text')
+    runs = 0
+    word = 0
+
+    def append_font(start, end, index):
+        nonlocal runs
+        runs += 1
+        if runs > 1024:
+            raise ValueError('At most 1024 font runs')
+        first_in_word = not spans or spans[-1][2] is None
+        spans.append((word if first_in_word else start, end, index))
+
+    def finish_word(end):
+        # A word of controls alone still belongs to the primary font.
+        if word < end and (not spans or spans[-1][2] is None):
+            append_font(word, end, 0)
+
+    def clusters():
         start = 0
         while start < len(raw):
             end = offsets.get(advance(iterator))
             if end is None or end <= start:
                 raise ValueError('Invalid ICU character boundary')
+            # UAX #29 GB9b joins Prepend characters to a following
+            # space. In a paragraph the gap is independent of those
+            # characters, unless the space itself carries a mark.
+            if words and end > start + 1 and raw[end-1] == 32:
+                yield start, end-1
+                start = end-1
+            yield start, end
+            start = end
+
+    try:
+        if error.value > 0 or first(iterator) != 0:
+            raise ValueError('ICU could not segment the text')
+        for start, end in clusters():
+            if words and raw[start:end] in (b' ', b'\t', b'\n', b'\r', b'\r\n'):
+                # Use the original graphemes. A literal space followed by
+                # a mark belongs to a word, but TAB and CRLF break before it.
+                finish_word(start)
+                if spans and spans[-1][2] is None:
+                    spans[-1] = (spans[-1][0], end, None)
+                else:
+                    spans.append((start, end, None))
+                word = end
+                continue
             # UCHAR_DEFAULT_IGNORABLE_CODE_POINT. A joiner or selector
             # does not need a standalone glyph in the chosen font.
             scalars = [c for c in map(ord, raw[start:end].decode())
@@ -229,10 +267,9 @@ def font_spans(hb, fonts, text, raw):
                 # Keep an invisible cluster in its surrounding run, so it
                 # cannot force a font change in the middle of a ligature.
                 # Leading controls join the first visible cluster below.
-                if spans:
+                if spans and spans[-1][2] is not None:
                     begin, _, index = spans[-1]
                     spans[-1] = (begin, end, index)
-                start = end
                 continue
             selected = next((i for i, (font, _) in enumerate(fonts) if covers(font, scalars)), None)
             if selected is None:
@@ -241,14 +278,11 @@ def font_spans(hb, fonts, text, raw):
             if spans and spans[-1][2] == selected:
                 spans[-1] = (spans[-1][0], end, selected)
             else:
-                if len(spans) >= 1024:
-                    raise ValueError('At most 1024 font runs')
-                spans.append((start if spans else 0, end, selected))
-            start = end
+                append_font(start, end, selected)
     finally:
         close(iterator)
-    # A line of controls alone still belongs to the primary font.
-    return spans or [(0, len(raw), 0)], missing
+    finish_word(len(raw))
+    return spans, missing
 
 
 def font_runs(spans, directions):
@@ -273,14 +307,226 @@ def font_runs(spans, directions):
     return groups
 
 
+def bind_paragraph():
+    """Bind the public FriBidi API for paragraph levels and paired brackets."""
+    name = find_library('fribidi')
+    missing = 'Paragraph layout requires FriBidi with bracket support'
+    if not name:
+        raise ValueError(missing)
+    u, index, level = ct.c_uint32, ct.c_int, ct.c_int8
+    p = ct.POINTER(u)
+    levels = ct.POINTER(level)
+    try:
+        lib = ct.CDLL(name)
+
+        def bind(symbol, result, *args):
+            f = getattr(lib, 'fribidi_' + symbol)
+            f.restype, f.argtypes = result, args
+            return f
+
+        return (bind('get_bidi_types', None, p, index, p),
+                bind('get_bracket_types', None, p, index, p, p),
+                bind('get_par_embedding_levels_ex', level, p, p, index, p, levels))
+    except (AttributeError, OSError) as error:
+        raise ValueError(missing) from error
+
+
+def paragraph_order(text, default_rtl, base_level):
+    """Resolve the original paragraph before choosing any line boundaries."""
+    from bisect import bisect_right
+
+    classify, brackets, resolve = bind_paragraph()
+    offsets = [0]
+    for ch in text:
+        offsets.append(offsets[-1] + len(ch.encode('utf-8')))
+    length = len(text)
+    vector = ct.c_uint32 * length
+    data = vector(*map(ord, text))
+    classes, pairs = vector(), vector()
+    levels = (ct.c_int8 * length)()
+    classify(data, length, classes)
+    brackets(data, length, classes, pairs)
+    # FriBidiParType: the low bit is the direction. Weak defaults are
+    # used only in the absence of a strong character (UAX #9 P2-P3).
+    mode = 0x20 | int(bool(default_rtl)) if base_level is None else 0x110 | base_level
+    base = ct.c_uint32(mode)
+    if not resolve(classes, pairs, length, ct.byref(base), levels):
+        raise ValueError('FriBidi could not resolve the paragraph')
+
+    # Keep maximal runs of equal resolved levels. Testing a potential
+    # break must not repeatedly copy a long word's individual scalars.
+    bounds, values = [], []
+    last = {0: 0}
+    # For L1, include whitespace, isolates, explicit formatting and BN
+    # (FriBidiCharType masks). Record the end of the last other scalar.
+    ws = 0x00800000 | 0x00008000 | 0x00001000 | 0x00100000
+    for i, level in enumerate(levels):
+        if not values or level != values[-1]:
+            bounds.append(offsets[i])
+            values.append(level)
+        last[offsets[i+1]] = last[offsets[i]] if classes[i] & ws else offsets[i+1]
+    bounds.append(offsets[-1])
+    base_level = base.value & 1
+
+    def directions(start, end):
+        # L1. Trim to the candidate line and reset its trailing spaces.
+        suffix = max(start, last[end])
+        i = bisect_right(bounds, start) - 1
+        runs = []
+        while start < suffix:
+            until = min(bounds[i+1], suffix)
+            runs.append((start, until, values[i]))
+            start, i = until, i + 1
+        if suffix < end:
+            if runs and runs[-1][2] == base_level:
+                suffix = runs.pop()[0]
+            runs.append((suffix, end, base_level))
+        if len(runs) > 1024:
+            raise ValueError('At most 1024 visual runs before wrapping or in a candidate line')
+
+        # L2. Reverse sequences at each descending level. HarfBuzz
+        # receives logical text and applies the within-run direction,
+        # mark positioning and mirroring itself.
+        # For consecutive thresholds containing the very same runs,
+        # pairs of reversals cancel. Skip the empty intervening levels.
+        thresholds = sorted({r[2] for r in runs}, reverse=True)
+        for level, lower in zip(thresholds, thresholds[1:] + [0]):
+            if (level - lower) % 2 == 0:
+                continue
+            i = 0
+            while i < len(runs):
+                if runs[i][2] < level:
+                    i += 1
+                    continue
+                j = i + 1
+                while j < len(runs) and runs[j][2] >= level:
+                    j += 1
+                runs[i:j] = reversed(runs[i:j])
+                i = j
+        return [(a, b, 'rtl' if level & 1 else 'ltr') for a, b, level in runs]
+
+    return base_level, directions
+
+
+def paragraph_lines(text, raw, default_rtl, spans, target, space, measure, *, base_level=None):
+    """Fit words in logical order using each candidate's visual runs."""
+    from bisect import bisect_right
+    from itertools import groupby
+
+    starts = [a for a, _, _ in spans]
+    words = []
+    for start, end, face in spans:
+        if face is None:
+            continue
+        if words and words[-1][1] == start:
+            words[-1][1] = end
+        else:
+            words.append([start, end])
+    if not words:
+        raise ValueError('Expected a paragraph with at least one word')
+
+    def fragments(directions):
+        for start, end, direction in directions:
+            pieces = []
+            i = bisect_right(starts, start) - 1
+            while start < end:
+                limit = min(end, spans[i][1])
+                pieces.append((i, start, limit, direction))
+                start, i = limit, i + 1
+            yield from (reversed(pieces) if direction == 'rtl' else pieces)
+
+    def groups(directions):
+        if len(directions) == 1:
+            # Both a candidate line and the paragraph start and end
+            # on span boundaries. No visual intersection is needed.
+            start, end, direction = directions[0]
+            lo, hi = bisect_right(starts, start) - 1, bisect_right(starts, end - 1)
+            indices = range(lo, hi)
+            for i in reversed(indices) if direction == 'rtl' else indices:
+                a, b, face = spans[i]
+                yield a, b, face, [(a, b, direction)]
+            return
+        # Keep consecutive segments of the same word and font together
+        # when they describe a single logical range. For example, the
+        # digits in an Arabic word can precede its letters in paint order.
+        for i, pieces in groupby(fragments(directions), key=lambda p: p[0]):
+            _, _, face = spans[i]
+            parts = [(a, b, d) for _, a, b, d in pieces]
+            if len(parts) == 1:
+                yield parts[0][0], parts[0][1], face, parts
+                continue
+            a, b = min(p[0] for p in parts), max(p[1] for p in parts)
+            if sum(y - x for x, y, _ in parts) == b - a:
+                yield a, b, face, parts
+            else:
+                for x, y, d in parts:
+                    yield x, y, face, [(x, y, d)]
+
+    level, line_order = paragraph_order(text, default_rtl, base_level)
+    # A break can bring previously separated fragments of a word
+    # together. Preserve the paragraph's XDV rounding boundaries.
+    spans = sorted((a, b, face) for a, b, face, _ in groups(line_order(0, len(raw))))
+    starts = [a for a, _, _ in spans]
+    widths = {}
+
+    def candidate(start, end):
+        # L1 can move a word's suffix across a space. Use the actual
+        # line's grouping, including any resulting run splits, for fit.
+        runs = line_order(start, end)
+        ordered = list(groups(runs))
+        width = 0
+        for _, _, face, parts in ordered:
+            if face is None:
+                width += space
+            else:
+                key = (face, tuple(parts))
+                if key not in widths:
+                    widths[key] = measure(face, parts)
+                width += widths[key]
+        return start, end, width, runs, ordered
+
+    lines = []
+    current = candidate(*words[0])
+    for start, end in words[1:]:
+        longer = candidate(current[0], end)
+        if longer[2] > target:
+            lines.append(current)
+            current = candidate(start, end)
+        else:
+            current = longer
+    lines.append(current)
+    if (sum(len(line[3]) for line in lines) > 1024 or
+            sum(face is not None for line in lines for _, _, face, _ in line[4]) > 1024):
+        raise ValueError('At most 1024 visual or font runs in a paragraph')
+    return level, lines
+
+
 def shape(args):
     from contextlib import ExitStack
     hb = load_harfbuzz()
-    raw = args.text.encode('utf-8')
+    wrapping = args.wrap_sp is not None
+    # Treat ASCII source whitespace as word separators when wrapping.
+    # Each replacement has the same byte count and UTF-16 length.
+    text = args.text.translate({9: 32, 10: 32, 13: 32}) if wrapping else args.text
+    raw = text.encode('utf-8')
+    original = args.text.encode('utf-8') if text != args.text else raw
     if not raw or len(raw) > 65535 or not 0 < args.size_sp <= 0x7fffffff:
         raise ValueError('Expected a nonempty UTF-8 run of at most 65535 bytes and a positive Int32 size')
-    if any(ord(c) < 32 for c in args.text):
+    if any(ord(c) < 32 for c in text):
+        if wrapping:
+            raise ValueError('Only TAB, LF and CR are allowed as ASCII controls in a paragraph')
         raise ValueError('Provide one line of text')
+    if wrapping:
+        if not args.xetex_positions or args.direction != 'auto':
+            raise ValueError('Wrapping requires --direction auto and --xetex-positions')
+        if any(c in text for c in ('\u0085', '\u2028', '\u2029')):
+            raise ValueError('Wrapping does not support Unicode line or paragraph separators')
+        space = args.space_sp if args.space_sp is not None else (args.size_sp + 1) // 3
+        skip = args.baseline_skip_sp if args.baseline_skip_sp is not None else (args.size_sp * 6 + 2) // 5
+        if not (0 < args.wrap_sp <= 0x7fffffff and 0 <= space <= 0x7fffffff and 0 < skip <= 0x7fffffff):
+            raise ValueError('Invalid paragraph width, space or baseline skip')
+    elif any(v is not None for v in (args.space_sp, args.baseline_skip_sp, args.paragraph_direction)):
+        raise ValueError('Paragraph options require --wrap-sp')
     if len(args.fallback_font) > 8:
         raise ValueError('At most 8 fallback fonts')
     if args.fallback_font and not args.xetex_positions:
@@ -325,7 +571,9 @@ def shape(args):
         script = hb.hb_script_from_string(args.script.encode(), -1) if args.script else None
         if args.direction == 'auto':
             rtl = hb.hb_direction_from_string(b'rtl', -1)
-            runs = visual_runs(args.text, script and hb.hb_script_get_horizontal_direction(script) == rtl)
+            default_rtl = script and hb.hb_script_get_horizontal_direction(script) == rtl
+            if not wrapping:
+                runs = visual_runs(args.text, default_rtl)
         else:
             runs = [(0, len(raw), args.direction)]
         language = hb.hb_language_from_string(args.language.encode('ascii'), -1)
@@ -334,14 +582,15 @@ def shape(args):
             if not hb.hb_feature_from_string(feature.encode('ascii'), -1, ct.byref(features[i])):
                 raise ValueError('Invalid OpenType feature: '+feature)
         shapers = (ct.c_char_p * 2)(b'ot', None)
-        if args.fallback_font:
-            spans, missing = font_spans(hb, fonts, args.text, raw)
-            groups = font_runs(spans, runs)
+        if args.fallback_font or wrapping:
+            spans, missing = font_spans(hb, fonts, args.text, original, words=wrapping)
+            if not wrapping:
+                groups = font_runs(spans, runs)
         else:
             groups = [(0, len(raw), 0, runs)]
         clusters = []
 
-        def shape_group(font, scale, segments):
+        def shape_group(font, scale, segments, *, output=clusters):
             # XeTeX also keeps the pen in single precision. This affects
             # long runs once design-space coordinates exceed 2^24.
             def add(position, delta):
@@ -372,7 +621,7 @@ def shape(args):
                 n, m = ct.c_uint(), ct.c_uint()
                 infos = hb.hb_buffer_get_glyph_infos(buffer, ct.byref(n))
                 positions = hb.hb_buffer_get_glyph_positions(buffer, ct.byref(m))
-                if n.value != m.value or len(clusters) + n.value > 65535:
+                if n.value != m.value or len(output) + n.value > 65535:
                     raise ValueError('Glyph count is outside the XDV field range')
                 # A segment of default-ignorable characters can disappear
                 # entirely when the font has no space glyph.
@@ -383,7 +632,7 @@ def shape(args):
                     g, p = infos[i], positions[i]
                     glyphs.append(dict(id=g.glyph, xSP=to_sp(add(x, p.offset_x), origin_x),
                                        ySP=to_sp(add(y, -p.offset_y), origin_y)))
-                    clusters.append(g.cluster)
+                    output.append(g.cluster)
                     x = add(x, p.advance_x)
                     y = add(y, -p.advance_y)
                 if args.xetex_positions:
@@ -398,20 +647,66 @@ def shape(args):
         lo, hi = -(1 << 31), (1 << 31)-1
         placed = []
         overflow = 'Shaped width, glyph ID or glyph position exceeds the XDV field range'
-        pen = 0
-        for first, last, index, segments in groups:
-            glyphs, width = shape_group(*fonts[index], segments)
-            if not lo <= width <= hi or not lo <= pen + width <= hi:
-                raise ValueError(overflow)
-            for g in glyphs:
-                if (g['id'] > 65535 or not lo <= g['xSP'] <= hi or not lo <= g['ySP'] <= hi
-                        or not lo <= pen + g['xSP'] <= hi):
+        height, widest = args.size_sp, 0
+        if wrapping:
+            # Bound shaping work across distinct measurements of a
+            # word, including rejected line endings. The final output
+            # has its own aggregate 65535-glyph limit.
+            budget = 4 * 65535
+
+            def measure(index, segments):
+                nonlocal budget
+                glyphs, width = shape_group(*fonts[index], segments, output=[])
+                budget -= len(glyphs)
+                if budget < 0:
+                    raise ValueError('Glyph count is outside the XDV field range')
+                if not 0 <= width <= hi:
                     raise ValueError(overflow)
-                g['xSP'] += pen
-            placed.append(dict(actualText=raw[first:last].decode(), fontID=index,
-                               xSP=pen, ySP=0, widthSP=width, glyphs=glyphs))
-            # Each XDV font transition starts a new, independently rounded width.
-            pen += width
+                return width
+
+            base = {'ltr': 0, 'rtl': 1}.get(args.paragraph_direction)
+            level, lines = paragraph_lines(text, raw, default_rtl, spans, args.wrap_sp, space,
+                                           measure, base_level=base)
+            height += (len(lines) - 1) * skip
+            if height > hi:
+                raise ValueError('Paragraph height exceeds the XDV field range')
+            runs, groups = [], []
+            layout = dict(text=args.text, baseLevel=level, widthSP=args.wrap_sp, spaceSP=space,
+                          baselineSkipSP=skip, lines=[])
+        else:
+            lines = [(0, len(raw), None, runs, groups)]
+        for number, (a, b, measured, directions, parts) in enumerate(lines):
+            baseline = number * skip if wrapping else 0
+            pen = 0
+            first_run = len(placed)
+            for first, last, index, segments in parts:
+                if index is None:
+                    pen += space
+                    if pen > hi:
+                        raise ValueError(overflow)
+                    continue
+                glyphs, width = shape_group(*fonts[index], segments)
+                if not lo <= width <= hi or not lo <= pen + width <= hi:
+                    raise ValueError(overflow)
+                for g in glyphs:
+                    if (g['id'] > 65535 or not lo <= g['xSP'] <= hi or not lo <= g['ySP'] <= hi
+                            or not lo <= pen + g['xSP'] <= hi or not lo <= baseline + g['ySP'] <= hi):
+                        raise ValueError(overflow)
+                    g['xSP'] += pen
+                    g['ySP'] += baseline
+                placed.append(dict(actualText=original[first:last].decode(), fontID=index,
+                                   xSP=pen, ySP=baseline, widthSP=width, glyphs=glyphs))
+                if wrapping:
+                    groups.append((first, last, index, segments))
+                pen += width
+            widest = max(widest, abs(pen))
+            if wrapping:
+                if pen != measured:
+                    raise ValueError('Line direction changed a measured width')
+                runs.extend(directions)
+                layout['lines'].append(dict(utf8Start=a, utf8Length=b-a, firstRun=first_run,
+                                            runCount=len(placed)-first_run, ySP=baseline,
+                                            widthSP=pen, overflowSP=max(0, pen - args.wrap_sp)))
         if not clusters:
             raise ValueError('Glyph count is outside the XDV field range')
     page = dict(counters=[1]+[0]*9, runs=placed, rules=[], specials=[], order=['run'] * len(placed))
@@ -423,11 +718,13 @@ def shape(args):
         shaping['positioning'] = 'xetex'
     if args.direction == 'auto':
         shaping['visualRuns'] = [dict(utf8Start=a, utf8Length=b - a, direction=d) for a, b, d in runs]
-    if args.fallback_font:
+    if args.fallback_font or wrapping:
         shaping['fontRuns'] = [dict(utf8Start=a, utf8Length=b - a, fontID=index)
                                for a, b, index, _ in groups]
         shaping['uncoveredClusters'] = missing
-    return dict(version=7, maximumHeightSP=args.size_sp, maximumWidthSP=abs(pen), fonts=faces, pages=[page],
+    if wrapping:
+        shaping['paragraph'] = layout
+    return dict(version=7, maximumHeightSP=height, maximumWidthSP=widest, fonts=faces, pages=[page],
                 shaping=shaping)
 
 
@@ -438,6 +735,10 @@ if __name__ == '__main__':
     p.add_argument('--fallback-font', type=Path, action='append', default=[], metavar='PATH',
                    help='Try another font per grapheme with ICU and --xetex-positions (Experimental)')
     p.add_argument('--size-sp', type=int, default=655360)
+    p.add_argument('--wrap-sp', type=int, help='Wrap a paragraph at spaces (Experimental)')
+    p.add_argument('--space-sp', type=int, help='Width of a word space with --wrap-sp (default: 1/3 em) (Experimental)')
+    p.add_argument('--baseline-skip-sp', type=int, help='Distance between baselines (default: 1.2 em) (Experimental)')
+    p.add_argument('--paragraph-direction', choices=['ltr', 'rtl'], help='Override the paragraph base direction (Experimental)')
     # Preserve the abbreviation accepted before --fallback-font was added.
     p.add_argument('--face', '--fa', type=int, default=0)
     p.add_argument('--direction', choices=['ltr', 'rtl', 'auto'], default='ltr',

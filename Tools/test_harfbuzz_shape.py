@@ -25,6 +25,55 @@ finally:
 HAS_ICU = bool(ctypes.util.find_library('icuuc') or ctypes.util.find_library('icucore'))
 
 
+requires_paragraph = unittest.skipUnless(ctypes.util.find_library('fribidi'), 'requires FriBidi')
+
+
+class ParagraphTests(unittest.TestCase):
+    def test_missing_fribidi_is_a_diagnostic(self):
+        with patch.object(bridge, 'find_library', return_value=None):
+            with self.assertRaisesRegex(ValueError, 'requires FriBidi'):
+                bridge.bind_paragraph()
+
+        # The library may exist but lack bracket-aware resolution.
+        old = SimpleNamespace(fribidi_get_bidi_types=SimpleNamespace(),
+                              fribidi_get_bracket_types=SimpleNamespace())
+        with patch.object(bridge, 'find_library', return_value='libfribidi.so'), \
+             patch.object(bridge.ct, 'CDLL', return_value=old):
+            with self.assertRaisesRegex(ValueError, 'requires FriBidi with bracket support'):
+                bridge.bind_paragraph()
+
+    def test_icu_diagnostics_name_the_requested_mode(self):
+        with patch.object(bridge, 'find_library', return_value=None):
+            for words, purpose in [(True, 'Paragraph layout'), (False, 'Font fallback')]:
+                with self.assertRaisesRegex(ValueError, purpose + ' requires the ICU common library'):
+                    bridge.font_spans(None, [], 'A', b'A', words=words)
+
+    @requires_paragraph
+    def test_nonadjacent_embedding_levels(self):
+        # The central numbers are one level above the Hebrew letter.
+        # The outer paragraph is level zero, with no intervening runs.
+        for depth in (1, 2, 3, 10):
+            text = 'A' + '\u202b' * depth + '1א2' + '\u202c' * depth + 'B'
+            raw = text.encode()
+            base, order = bridge.paragraph_order(text, False, None)
+            self.assertEqual(base, 0)
+            parts = [(raw[a:b].decode().strip('\u202b\u202c'), d) for a, b, d in order(0, len(raw))]
+            self.assertEqual(parts, [('A', 'ltr'), ('2', 'ltr'), ('א', 'rtl'), ('1', 'ltr'), ('B', 'ltr')])
+
+    @requires_paragraph
+    def test_overrides_and_isolates(self):
+        # BidiCharacterTest 15.1.0, isolates flanked by embeddings.
+        text = '\u202ea\u202ab\u202c\u2066c\u2069\u202ad\u202ce\u202c'
+        level, order = bridge.paragraph_order(text, False, None)
+        self.assertEqual(level, 0)
+        offsets = {len(text[:i].encode()): i for i in range(len(text)+1)}
+        visual = []
+        for a, b, direction in order(0, len(text.encode())):
+            part = range(offsets[a], offsets[b])
+            visual.extend(reversed(part) if direction == 'rtl' else part)
+        self.assertEqual([i for i in visual if text[i] not in '\u202a\u202c\u202e'], [11, 9, 7, 6, 5, 3, 1])
+
+
 class XeTeXPositionTests(unittest.TestCase):
     def test_no_icu_is_a_diagnostic(self):
         with patch.object(bridge, 'find_library', return_value=None):
@@ -375,6 +424,172 @@ class FontFallbackTests(unittest.TestCase):
         for font in fonts:
             args.extend(['--fallback-font', font])
         return self.invoke(text, *args, font=self.main, **kwargs)
+
+    def wrap(self, text, width, *fonts, args=(), font=None, failure=False):
+        options = ['--direction', 'auto', '--xetex-positions', '--wrap-sp', str(width)]
+        for fallback in fonts:
+            options.extend(['--fallback-font', fallback])
+        return self.invoke(text, *options, *args, font=font or self.main, script=None, failure=failure)
+
+    @requires_paragraph
+    def test_line_fit_uses_fallback_advances_and_paragraph_levels(self):
+        # The second line starts with Hebrew when three words do not fit.
+        # Its base direction still comes from the first word on line one.
+        for width, first, other, advances, lengths, order, x in [
+            (576000, self.first, self.second, [576000, 160000], [7, 1], [0, 5, 2, 8], [0, 176000, 384000, 0]),
+            (575999, self.first, self.second, [368000, 368000], [4, 4], [0, 2, 5, 8], [0, 176000, 0, 208000]),
+            (576000, self.second, self.first, [400000, 400000], [4, 4], [0, 2, 5, 8], [0, 176000, 0, 240000]),
+        ]:
+            with self.subTest(width=width, first=first.name):
+                result = self.wrap('A ב ג B', width, first, other, args=('--space-sp', '16000'))
+                sh = result['shaping']
+                p = sh['paragraph']
+                self.assertEqual((p['baseLevel'], p['widthSP'], p['baselineSkipSP']), (0, width, 786432))
+                self.assertEqual([line['utf8Length'] for line in p['lines']], lengths)
+                self.assertEqual([line['widthSP'] for line in p['lines']], advances)
+                self.assertEqual(sh['utf8Clusters'], order)
+                runs = result['pages'][0]['runs']
+                self.assertEqual([r['xSP'] for r in runs], x)
+                self.assertEqual([r['fontID'] for r in runs], [0, 1, 1, 0])
+                for line in p['lines']:
+                    i = line['firstRun']
+                    for run in runs[i:i+line['runCount']]:
+                        self.assertEqual(run['ySP'], line['ySP'])
+                        self.assertEqual(run['glyphs'][0]['ySP'], line['ySP'])
+                        self.assertEqual(run['glyphs'][0]['xSP'], run['xSP'])
+                self.assertEqual(result['maximumWidthSP'], max(advances))
+                self.assertEqual(result['maximumHeightSP'], 655360 + 786432)
+        rtl = self.wrap('A ב ג B', 576000, self.first,
+                        args=('--space-sp', '16000', '--paragraph-direction', 'rtl'))
+        self.assertEqual(rtl['shaping']['paragraph']['baseLevel'], 1)
+        self.assertEqual(rtl['shaping']['utf8Clusters'], [5, 2, 0, 8])
+
+    @requires_paragraph
+    def test_original_bytes_and_clusters_across_spaces_and_lines(self):
+        text = '\t א  A\r\n 𝔸\t x⃗ \n'
+        out = self.wrap(text, 380000, self.first, args=('--space-sp', '16000', '--baseline-skip-sp', '765431'))
+        sh = out['shaping']
+        self.assertEqual(sh['uncoveredClusters'], [])
+        self.assertEqual(sh['utf8Clusters'], [6, 2, 10, 16, 16])
+        p = sh['paragraph']
+        self.assertEqual((p['text'], p['baseLevel']), (text, 1))
+        self.assertEqual([(r['utf8Start'], r['utf8Length'], r['ySP'], r['firstRun'], r['runCount'])
+                          for r in p['lines']], [(2, 5, 0, 0, 2), (10, 4, 765431, 2, 1), (16, 4, 1530862, 3, 1)])
+        self.assertEqual([r['actualText'] for r in out['pages'][0]['runs']], ['A', 'א', '𝔸', 'x⃗'])
+        self.assertEqual(out['maximumHeightSP'], 2186222)
+        for sep in ('\r', '\n', '\r\n', '\t', ' '):
+            value = 'A' + sep + '\u0301B'
+            lines = self.wrap(value, 160000)['shaping']['paragraph']['lines']
+            if sep == ' ':
+                self.assertEqual(len(lines), 1)
+                self.assertGreater(lines[0]['overflowSP'], 0)
+            else:
+                self.assertEqual([line['utf8Start'] for line in lines], [0, 1 + len(sep)])
+        incomplete = self.wrap('AA 🧪', 160000)
+        self.assertEqual(incomplete['shaping']['uncoveredClusters'], [dict(utf8Start=3, utf8Length=4)])
+        self.assertEqual(incomplete['shaping']['paragraph']['lines'][0]['overflowSP'], 160000)
+
+    @requires_paragraph
+    def test_prepend_character_before_a_gap(self):
+        # The alternative has the Prepend character but no space.
+        # The gap should not participate in the coverage check.
+        prefix = '\u06dd'
+        face = self.make('Prefix', prefix, 2048, 500)
+        for gap in (' ', '  ', '\n'):
+            out = self.wrap('A' + prefix + gap + 'B', 1, face)
+            sh = out['shaping']
+            self.assertEqual([line['utf8Start'] for line in sh['paragraph']['lines']], [0, 3 + len(gap)])
+            self.assertEqual(sh['uncoveredClusters'], [])
+            self.assertEqual([r['fontID'] for r in sh['fontRuns']], [0, 1, 0])
+        trimmed = self.wrap('A' + prefix + ' ', 1, face)
+        [line] = trimmed['shaping']['paragraph']['lines']
+        self.assertEqual((line['utf8Length'], line['widthSP']), (3, 320000))
+        for extension in ['\u0301', '\u200c', '\u200d']:
+            text = 'A' + prefix + ' ' + extension + 'B'
+            wrapped = self.wrap(text, 1, face)
+            [line] = wrapped['shaping']['paragraph']['lines']
+            self.assertEqual(line['utf8Length'], len(text.encode()))
+        # Unwrapped fallback retains ICU's whole Prepend + space cluster.
+        before = self.shape('A' + prefix + ' B', face)
+        self.assertEqual(before['shaping']['uncoveredClusters'], [dict(utf8Start=1, utf8Length=3)])
+
+    @requires_paragraph
+    def test_line_end_whitespace_can_change_width_by_one_sp(self):
+        from fontTools.ttLib import TTFont
+        font = self.make('Odd', 'aر\u2001', 2048, 989)
+        with TTFont(font) as f:
+            for c, width in [('a', 1255), ('\u2001', 2048)]:
+                f['hmtx'].metrics[f.getBestCmap()[ord(c)]] = (width, 0)
+            f.save(font)
+        # The RTL segment including U+2001 measures 971842 sp in the
+        # paragraph and 971841 sp when L1 moves the space to base level.
+        for text, target, expected in [
+            ('a ر\u2001 ر', 1389442, [1389442, 316480]),
+            ('a ر\u2001 ر', 1389441, [401601, 1304322]),
+            ('a ر\u2001 \u2001 ر', 2060803, [2060803, 316480]),
+        ]:
+            with self.subTest(text=text, target=target):
+                out = self.wrap(text, target, font=font, args=('--space-sp', '16000', '--size-sp', '655361'))
+                self.assertEqual([r['widthSP'] for r in out['shaping']['paragraph']['lines']], expected)
+
+    @requires_paragraph
+    def test_reset_suffix_can_cross_a_word_space(self):
+        from fontTools.ttLib import TTFont
+        font = self.make('Split', '0\u2008\u3000 ', 2048, 1000)
+        with TTFont(font) as f:
+            for c, width in [('0', 1303), ('\u2008', 651), ('\u3000', 2048)]:
+                f['hmtx'].metrics[f.getBestCmap()[ord(c)]] = (width, 0)
+            f.save(font)
+        # At 7 sp the digit and U+2008 together round to 7 sp.
+        # The prior word space can separate them, giving 4 + 2 sp.
+        for width, expected in [(6678, [3340, 3340]), (6679, [6679, 0])]:
+            out = self.wrap('\u3000\n\u202e\n0\u2008 \u061c', width, font=font,
+                            args=('--paragraph-direction', 'ltr', '--size-sp', '7', '--space-sp', '3333'))
+            self.assertEqual([r['widthSP'] for r in out['shaping']['paragraph']['lines']], expected)
+
+    @requires_paragraph
+    def test_paragraph_direction_without_strong_characters(self):
+        for args, expected in [(('--script', 'Arab'), 1),
+                               (('--script', 'Arab', '--paragraph-direction', 'ltr'), 0),
+                               (('--script', 'Latn'), 0)]:
+            result = self.wrap('1 2', 1, args=args)
+            self.assertEqual(result['shaping']['paragraph']['baseLevel'], expected)
+            self.assertEqual(result['shaping']['utf8Clusters'], [0, 2])
+
+    @requires_paragraph
+    def test_visual_run_limit_before_line_breaks(self):
+        # Even if each line would have just one run, ordering the
+        # complete paragraph must handle the intervening RTL gaps.
+        args = ('--paragraph-direction', 'rtl')
+        exact = self.wrap('1 ' * 512, 1, args=args)
+        self.assertEqual(len(exact['shaping']['paragraph']['lines']), 512)
+        message = self.wrap('1 ' * 513, 1, args=args, failure=True)
+        self.assertIn('1024 visual runs before wrapping', message)
+        ltr = self.wrap('1 ' * 513, 1, args=('--paragraph-direction', 'ltr'))
+        self.assertEqual(len(ltr['shaping']['paragraph']['lines']), 513)
+
+    @requires_paragraph
+    def test_paragraph_limits_and_diagnostics(self):
+        for text, width, args, message in [
+            ('  \r\n', 1, (), 'at least one word'),
+            ('A\u2028B', 1, (), 'separators'),
+            ('A\vB', 1, (), 'ASCII controls'),
+            ('A', 0, (), 'Invalid paragraph'),
+            ('A', 2147483648, (), 'Invalid paragraph'),
+            ('A B', 1, ('--space-sp', '-1'), 'Invalid paragraph'),
+            ('A B', 1, ('--baseline-skip-sp', '0'), 'Invalid paragraph'),
+            ('A B', 1, ('--baseline-skip-sp', '2147483647'), 'Paragraph height'),
+            ('A ' * 1025, 1, (), '1024 font runs'),
+            ('Aא' * 513, 1, (), '1024 visual runs'),
+        ]:
+            with self.subTest(n=len(text), width=width, args=args):
+                self.assertIn(message, self.wrap(text, width, args=args, failure=True))
+        self.assertIn('--direction auto', self.invoke('A', '--wrap-sp', '1', failure=True))
+        self.assertIn('require --wrap-sp', self.invoke('A', '--space-sp', '1', failure=True))
+        exact = self.wrap('A ' * 1024, 160000)
+        self.assertEqual(len(exact['shaping']['paragraph']['lines']), 1024)
+        self.assertEqual(exact['shaping']['paragraph']['spaceSP'], 218453)
+        self.assertEqual(self.wrap('A B', 320000, args=('--space-sp', '0'))['maximumWidthSP'], 320000)
 
     def test_priority_supplementary_offsets_and_per_face_scale(self):
         for fonts, width in [((self.first, self.second), 192000), ((self.second, self.first), 224000)]:

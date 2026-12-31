@@ -143,7 +143,7 @@ Run `.build/release/baren --help` for the complete syntax.
 | `lookup-package` / `list-packages` | Identify the package that provides a TeX file, or list the known releases. See [missing files](#look-up-a-missing-tex-file). |
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
-| `shape-text` | Shape an OpenType string with HarfBuzz. Experimental XeTeX positioning can use ICU for bidirectional text and font fallback. |
+| `shape-text` | Shape an OpenType string with HarfBuzz. Experimental options support XeTeX positioning, mixed directions, font fallback and paragraph wrapping. |
 
 ### Choose an engine
 
@@ -256,11 +256,59 @@ The output lists all supplied fonts in order, starting with font ID 0.
 of each XDV run in paint order. Each run holds its original text. Sort
 these ranges by `utf8Start` to recover reading order. With several fonts,
 each segment has its own rounded width. When the same font is selected
-for the entire string, it stays in one XDV run across changes of direction.
+for the entire unwrapped string, it stays in one XDV run across changes
+of direction.
 
 The limits are eight alternatives, 128 MiB for all fonts together and
-1,024 output runs. Line breaking, TeX spacing between words and XeLaTeX
-document processing are outside the scope of this helper.
+1,024 output runs.
+
+### Wrapping a paragraph
+
+The Experimental `--wrap-sp N` option fits one paragraph into lines up
+to N scaled points wide (65,536 sp per point). For example, to use a
+42 pt measure, a 3 pt word space and 14 pt between baselines, run
+
+```sh
+baren shape-text Latin.ttf 'Today שלום עולם 123 tomorrow' \
+    --fallback-font Hebrew.ttf --xetex-positions --direction auto \
+    --wrap-sp 2752512 --space-sp 196608 --baseline-skip-sp 917504
+```
+
+This mode requires `--direction auto`, `--xetex-positions`, ICU for
+grapheme boundaries and FriBidi with paired bracket support. It resolves
+the paragraph direction once, before fitting lines. To override the
+first strong direction, use `--paragraph-direction ltr` or
+`--paragraph-direction rtl`. Each line starts at x = 0. The first
+baseline is y = 0 and y increases down the page.
+
+Baren collapses consecutive ASCII spaces, tabs, CRs and LFs to a
+single gap and discards leading and trailing gaps. A space following a
+Unicode Prepend character such as U+06DD still makes a gap. If a space
+has a following combining mark, joiner or other grapheme extension,
+the whole cluster stays in its word. Other spaces, including nonbreaking
+spaces, stay in the text. NEL, line and paragraph separators
+are rejected. The default gap is one third of the font size, and the
+default baseline skip is 1.2 times the font size, both rounded to sp.
+Each word uses the same font selection rules as above. Baren places
+words in input order until the next word would exceed the measure,
+using each candidate line's visual order and rounded advances. An
+overlong word occupies its own line without hyphenation. The helper
+does not justify text, paginate, or process XeLaTeX documents.
+
+The single output page contains positioned XDV runs in paint order.
+Gaps are positions between runs. To recover the full source, use
+`shaping.paragraph.text`. The paragraph also records `baseLevel`,
+`widthSP`, `spaceSP`, `baselineSkipSP` and `lines`. Each line gives the
+original byte range (`utf8Start`, `utf8Length`), zero-based `firstRun`
+and `runCount` in the page, baseline `ySP`, actual `widthSP` and any
+`overflowSP`. Cluster and run offsets are relative to the original
+UTF-8 input. The paragraph must contain a word. The limits are 65,535
+input bytes, 65,535 output glyphs and 1,024 font runs. To bound the work
+of ordering text, the 1,024 visual run limit applies to the paragraph
+before wrapping (including gaps), each candidate line and the final
+lines combined. For example, in a right-to-left paragraph, digits and
+spaces can alternate direction even when each word will be on its own
+line. These options do not affect the document compiler.
 
 ## WebAssembly
 
