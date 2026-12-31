@@ -3,10 +3,12 @@ import ctypes.util
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / 'Sources/BarenCLI/Resources/harfbuzz_shape.py'
@@ -20,8 +22,45 @@ try:
 finally:
     sys.dont_write_bytecode = previous
 
+HAS_ICU = bool(ctypes.util.find_library('icuuc') or ctypes.util.find_library('icucore'))
+
 
 class XeTeXPositionTests(unittest.TestCase):
+    def test_no_icu_is_a_diagnostic(self):
+        with patch.object(bridge, 'find_library', return_value=None):
+            with self.assertRaisesRegex(ValueError, 'ICU common library'):
+                bridge.visual_runs('A', False)
+
+    def test_icu_symbol_resolution_and_fallback(self):
+        names = ('open', 'close', 'setPara', 'countRuns', 'getVisualRun')
+        symbols = [SimpleNamespace() for _ in names]
+        versioned = SimpleNamespace(**{'ubidi_'+k+'_76': v for k, v in zip(names, symbols)})
+        self.assertEqual(bridge.bind_bidi(versioned, 'libicuuc.so.76'), tuple(symbols))
+        self.assertEqual(bridge.bind_bidi(versioned, 'libicuuc.76.dylib'), tuple(symbols))
+        plain = SimpleNamespace(**{'ubidi_'+k: v for k, v in zip(names, symbols)})
+        with patch.object(bridge, 'find_library', side_effect=['libicuuc.dylib', 'libicucore.dylib']), \
+             patch.object(bridge.ct, 'CDLL', side_effect=[versioned, plain]):
+            self.assertEqual(bridge.icu_bidi(), tuple(symbols))
+
+    @unittest.skipUnless(HAS_ICU, 'requires the optional ICU common library')
+    def test_visual_order_and_original_utf8_ranges(self):
+        # Numbers inside the RTL span remain in logical order. Offsets
+        # after the supplementary character count UTF-8 bytes, not units.
+        self.assertEqual(bridge.visual_runs('\U0001f600ABC\u05d0\u05d112', False),
+                         [(0, 7, 'ltr'), (11, 13, 'ltr'), (7, 11, 'rtl')])
+        self.assertEqual(bridge.visual_runs('سلام123٤٥', False),
+                         [(8, 15, 'ltr'), (0, 8, 'rtl')])
+        self.assertEqual(bridge.visual_runs('()', False), [(0, 2, 'ltr')])
+        self.assertEqual(bridge.visual_runs('()', True), [(0, 2, 'rtl')])
+        self.assertEqual(bridge.visual_runs('a', True), [(0, 1, 'ltr')])
+
+    @unittest.skipUnless(HAS_ICU, 'requires the optional ICU common library')
+    def test_limit_before_shaping(self):
+        alternating = 'a\u05d0' * 512
+        self.assertEqual(len(bridge.visual_runs(alternating, False)), 1024)
+        with self.assertRaisesRegex(ValueError, '1024'):
+            bridge.visual_runs(alternating + 'a', False)
+
     def test_single_precision_and_signed_conversion(self):
         # XeTeX's unitsToPoints uses float arithmetic. D2Fix adds 0.5
         # and then truncates toward zero, including for negative offsets.
@@ -44,6 +83,122 @@ class HarfBuzzRunTests(unittest.TestCase):
             return result.stderr
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def test_auto_requires_xetex_and_one_line(self):
+        error = self.invoke('ABC', '--direction', 'auto', failure=True)
+        self.assertIn('--xetex-positions', error)
+        for ch in ('\u0085', '\u2028', '\u2029'):
+            error = self.invoke('A'+ch+'B', '--direction', 'auto', '--xetex-positions', failure=True)
+            self.assertIn('single line', error)
+
+    @unittest.skipUnless(HAS_ICU, 'requires the optional ICU common library')
+    def test_mixed_run_preserves_text_and_cumulative_positions(self):
+        # An explicit right-to-left override lets the bundled Roman face
+        # cover the visible glyphs. XeTeX 0.999996, script=latn, 852119 sp.
+        text = 'X\u202e123\u202cY'
+        output = self.invoke(text, '--direction', 'auto', '--xetex-positions', '--size-sp', '852119')
+        self.assertEqual(output['shaping']['visualRuns'], [
+            dict(utf8Start=0, utf8Length=1, direction='ltr'),
+            dict(utf8Start=1, utf8Length=6, direction='rtl'),
+            dict(utf8Start=7, utf8Length=4, direction='ltr'),
+        ])
+        self.assertEqual(output['shaping']['utf8Clusters'], [0, 6, 5, 4, 1, 7, 10])
+        [run] = output['pages'][0]['runs']
+        self.assertEqual((run['actualText'], run['widthSP']), (text, 2556357))
+        self.assertEqual(run['glyphs'], [dict(id=g, xSP=x, ySP=0) for g, x in [
+            (57, 0), (20, 639089), (19, 1065149), (18, 1491208),
+            (1, 1917268), (1, 1917268), (58, 1917268),
+        ]])
+        # At 655361 sp, rounding the origin of the RTL run separately
+        # would place the second digit at 819202 sp instead of 819201.
+        other = self.invoke(text, '--direction', 'auto', '--xetex-positions', '--size-sp', '655361')
+        [run] = other['pages'][0]['runs']
+        self.assertEqual(run['widthSP'], 1966083)
+        self.assertEqual([g['xSP'] for g in run['glyphs']],
+                         [0, 491521, 819201, 1146882, 1474562, 1474562, 1474562])
+
+    @unittest.skipUnless(HAS_ICU, 'requires the optional ICU common library')
+    def test_visual_run_without_visible_glyphs(self):
+        try:
+            from fontTools.ttLib import TTFont
+        except ImportError:
+            self.skipTest('requires FontTools for the space-less test font')
+        flags = ('--direction', 'auto', '--xetex-positions')
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'no-space.otf'
+            with TTFont(FONT) as font:
+                for subtable in font['cmap'].tables:
+                    subtable.cmap.pop(32, None)
+                self.assertNotIn(32, font.getBestCmap())
+                font.save(path)
+            normal = self.invoke('abc', *flags, font=path)
+            mixed = self.invoke('abc\u200f', *flags, font=path)
+            [run] = mixed['pages'][0]['runs']
+            [letters] = normal['pages'][0]['runs']
+            self.assertEqual(run, dict(letters, actualText='abc\u200f'))
+            self.assertEqual(len(mixed['shaping']['visualRuns']), 2)
+            self.assertIn('Glyph count', self.invoke('\u200f', *flags, font=path, failure=True))
+
+    @unittest.skipUnless(HAS_ICU, 'requires the optional ICU common library')
+    def test_strong_direction_and_script_default(self):
+        flags = ('--direction', 'auto', '--xetex-positions', '--script', 'Arab')
+        for text, expected in [('()', 'rtl'), ('abc', 'ltr')]:
+            result = self.invoke(text, *flags)
+            self.assertEqual(result['shaping']['visualRuns'], [
+                dict(utf8Start=0, utf8Length=len(text), direction=expected)])
+        explicit = self.invoke('abc', '--direction', 'rtl', '--xetex-positions')
+        self.assertNotIn('visualRuns', explicit['shaping'])
+        self.assertEqual(explicit['shaping']['utf8Clusters'], [2, 1, 0])
+
+    @unittest.skipUnless(HAS_ICU, 'requires the optional ICU common library')
+    def test_mixed_font_features_and_output_limit(self):
+        try:
+            from fontTools.fontBuilder import FontBuilder
+            from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+            from fontTools.pens.ttGlyphPen import TTGlyphPen
+        except ImportError:
+            self.skipTest('requires FontTools to create the test font')
+
+        # A self-contained fixture with Hebrew letters, a supplementary
+        # character, a ligature, and a one-to-many substitution.
+        builder = FontBuilder(2048, isTTF=True)
+        names = ['.notdef', 'A', 'alef', 'bet', 'doubleA', 'lig', 'X']
+        builder.setupGlyphOrder(names)
+        builder.setupCharacterMap({65: 'A', 0x05D0: 'alef', 0x05D1: 'bet',
+                                   0x1D538: 'doubleA', 88: 'X'})
+        builder.setupGlyf({name: TTGlyphPen(None).glyph() for name in names})
+        builder.setupHorizontalMetrics({name: (500, 0) for name in names})
+        builder.setupHorizontalHeader(ascent=800, descent=-200)
+        builder.setupNameTable({'familyName': 'Mixed text', 'styleName': 'Regular'})
+        builder.setupOS2()
+        builder.setupPost()
+        addOpenTypeFeaturesFromString(builder.font, '''
+            feature liga { sub A A by lig; } liga;
+            feature ccmp { sub X by X X; } ccmp;
+        ''')
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'mixed.ttf'
+            builder.save(path)
+            flags = ('--direction', 'auto', '--xetex-positions')
+            text = 'AAאב𝔸AA'
+            for features, ids, clusters in [
+                ((), [5, 3, 2, 4, 5], [0, 4, 2, 6, 10]),
+                (('--feature', 'liga[10:12]=0'), [5, 3, 2, 4, 1, 1], [0, 4, 2, 6, 10, 11]),
+            ]:
+                with self.subTest(features=features):
+                    output = self.invoke(text, *flags, *features, font=path)
+                    self.assertEqual(output['shaping']['utf8Clusters'], clusters)
+                    [run] = output['pages'][0]['runs']
+                    self.assertEqual((run['actualText'], run['widthSP']), (text, 160000 * len(ids)))
+                    self.assertEqual(run['glyphs'], [
+                        dict(id=gid, xSP=160000 * i, ySP=0) for i, gid in enumerate(ids)
+                    ])
+
+            # Both visual segments fit on their own. The combined output
+            # exceeds 65535 glyphs even at a size that keeps the width small.
+            message = self.invoke('X' * 32767 + 'אב', *flags, '--size-sp', '2048',
+                                  font=path, failure=True)
+            self.assertIn('Glyph count is outside the XDV field range', message)
 
     def test_default_still_uses_scaled_harfbuzz_positions(self):
         output = self.invoke('drifts')

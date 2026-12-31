@@ -35,7 +35,9 @@ Baren \(version) · experimental Swift typesetter
   build accepts --newtx-catalog FILE for locally prepared NewTX and TeX Gyre outlines.
   build accepts --bitmap-origin metafont|dvipdfmx for the EC/TS1 display baseline (default metafont).
   baren inspect-xdv FILE.xdv                Inspect the native glyph records in XeTeX v7 XDV
-  baren shape-text FONT TEXT [--direction ltr|rtl] [--feature liga=0]  Position one OpenType run
+  baren shape-text FONT TEXT [--direction ltr|rtl|auto] [--feature liga=0]
+      [--size-sp N] [--face INDEX] [--script TAG] [--language TAG] [--xetex-positions]
+  Experimental --direction auto requires --xetex-positions and ICU.
   baren write-xdv PAGE-RECORDS.json -o OUTPUT.xdv  Write positioned native glyphs to XeTeX v7 XDV
   baren engines                              List LaTeX engines and their default profiles as JSON
   baren --version

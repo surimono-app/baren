@@ -143,7 +143,7 @@ Run `.build/release/baren --help` for the complete syntax.
 | `lookup-package` / `list-packages` | Identify the package that provides a TeX file, or list the known releases. See [missing files](#look-up-a-missing-tex-file). |
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
-| `shape-text` | Shape an OpenType run using the optional HarfBuzz bridge. The Experimental `--xetex-positions` flag selects XeTeX rounding. |
+| `shape-text` | Shape an OpenType string with HarfBuzz. Experimental XeTeX positioning can use ICU for bidirectional text. |
 
 ### Choose an engine
 
@@ -218,9 +218,20 @@ and converts each accumulated position and the full width to scaled points
 using XeTeX's rounding. For example, to position one Latin run at 10 pt,
 use `baren shape-text FONT.otf drifts --script Latn --size-sp 655360 --xetex-positions`.
 The result includes `"positioning": "xetex"` under `shaping`. Supply a
-single directional run and the selected font. Paragraph direction, font
-fallback, TeX spacing between words and XeLaTeX document processing are
-outside the scope of this helper.
+single directional run and the selected font for `--direction ltr`
+(the default) or `--direction rtl`.
+
+For mixed directions in one string, the Experimental `--direction auto`
+option requires `--xetex-positions` and the ICU common library. For example,
+`baren shape-text FONT.ttf 'سلام123٤٥' --script Arab --direction auto --xetex-positions`
+keeps the digits in reading order inside the Arabic text. ICU takes the
+first strong direction and uses the script direction as its fallback.
+Baren shapes up to 1,024 visual runs on one line using one font, with the
+same script tag when supplied. `shaping.visualRuns` lists the direction,
+UTF-8 start and byte length of each run in visual order. Clusters still
+index the original string, which remains intact in XDV as actual text.
+Font fallback, line breaking, TeX spacing between words and XeLaTeX
+document processing are outside the scope of this helper.
 
 ## WebAssembly
 

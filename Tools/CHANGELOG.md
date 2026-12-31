@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+With its Experimental `--direction auto` and `--xetex-positions` options,
+`shape-text` can place mixed left-to-right and right-to-left text in one
+XDV run. It uses ICU to find visual runs and preserves the original text
+and UTF-8 cluster offsets. Explicit directions and the default output
+remain unchanged.
+
 The optional `shape-text` helper accepts an Experimental
 `--xetex-positions` flag. It rounds the accumulated positions and width
 of a single directional run using XeTeX's design-unit conversion. The
