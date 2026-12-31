@@ -102,6 +102,56 @@ final class GnuplotEPSTests: XCTestCase {
         XCTAssertThrowsError(try draw("LT0 0 0 Star " + String(repeating: "1 2 Star ", count: 2800), version: .plot52))
     }
 
+    func testUpwardTriangleUsesItsActualLowerEdgeAtTheCoordinateLimit() throws {
+        for version in [GnuplotEPS.Version.plot50, .plot52] {
+            // 4 UP gives a radius of 126. Only half of it is below the center.
+            let output = try draw("LT0 4 UP 65410 -65473 TriU", version: version)
+            XCTAssertTrue(output.contains(.geometry(.move([65_410, -65_473 + 1.12 * 126]))))
+            XCTAssertTrue(output.contains(.geometry(.line([65_284, -65_536]))))
+            XCTAssertTrue(output.contains(.geometry(.line([65_536, -65_536]))))
+            XCTAssertEqual(output.filter { $0 == .geometry(.width(5)) }.count, 2)
+            let center = try XCTUnwrap(output.firstIndex(of: .geometry(.move([65_410, -65_473]))))
+            XCTAssertEqual(output[center + 1], .geometry(.line([65_410, -65_473])))
+            XCTAssertEqual(output.filter { $0 == .geometry(.cap(1)) }.count, 1)
+            XCTAssertEqual(output.last, .geometry(.cap(0)))
+            let left = try draw("LT0 4 UP -65410 -65473 TriU", version: version)
+            XCTAssertTrue(left.contains(.geometry(.line([-65_536, -65_536]))))
+            let upper = try draw("LT0 4 UP 0 65394 TriU", version: version)
+            XCTAssertTrue(upper.contains(.geometry(.move([0, 65_394 + 1.12 * 126]))))
+            for symbol in ["0 -65474 TriU", "0 65395 TriU", "65411 0 TriU", "-65411 0 TriU",
+                           "0 -65473 Box", "0 -65473 Dia", "0 -65473 Circle", "0 -65473 Star"] {
+                let plot = "LT0 4 UP " + symbol
+                XCTAssertThrowsError(try draw(plot, version: version), symbol) { error in
+                    XCTAssertEqual((error as? EngineDiagnostic)?.reason,
+                                   "Gnuplot point symbol out of range at Gnuplot byte \(plot.utf8.count)")
+                }
+            }
+        }
+        for version in [GnuplotEPS.Version.v46, .v52] {
+            let plot = "LT0 4 UP 65410 -65473 TriU"
+            XCTAssertThrowsError(try draw(plot, version: version)) { error in
+                XCTAssertEqual((error as? EngineDiagnostic)?.reason,
+                               "Unexpected Gnuplot point symbol at Gnuplot byte \(plot.utf8.count)")
+            }
+        }
+    }
+
+    func testLowerEdgeTrianglesCountBothStrokesAgainstTheDrawingLimit() throws {
+        // One miter command, then nine commands for each outline and eight for its center.
+        let plot = "LT0 4 UP " + String(repeating: "65410 -65473 TriU ", count: 3855)
+        for version in [GnuplotEPS.Version.plot50, .plot52] {
+            let output = try draw(plot, version: version)
+            XCTAssertEqual(output.count, 65_536)
+            XCTAssertEqual(output.filter { $0 == .geometry(.cap(1)) }.count, 3855)
+            XCTAssertEqual(output.last, .geometry(.cap(0)))
+            let excess = plot + "0 0 Pnt"
+            XCTAssertThrowsError(try draw(excess, version: version)) { error in
+                XCTAssertEqual((error as? EngineDiagnostic)?.reason,
+                               "Gnuplot drawing limit exceeded at Gnuplot byte \(excess.utf8.count)")
+            }
+        }
+    }
+
     func testGraphicsOnlyGrammarDoesNotAuthorizeLabelsOrPatterns() {
         for suffix in ["[ 1 ] 0 setdash", "[] 1 setdash", "[] 0 setdash showpage",
                        "gsave [] 0 setdash grestore", "0 0 M [ [(Arial) 50 0 true true 1 (0)] ] 0 MCshow",
