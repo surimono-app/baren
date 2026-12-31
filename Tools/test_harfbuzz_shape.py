@@ -37,6 +37,10 @@ class XeTeXPositionTests(unittest.TestCase):
         versioned = SimpleNamespace(**{'ubidi_'+k+'_76': v for k, v in zip(names, symbols)})
         self.assertEqual(bridge.bind_bidi(versioned, 'libicuuc.so.76'), tuple(symbols))
         self.assertEqual(bridge.bind_bidi(versioned, 'libicuuc.76.dylib'), tuple(symbols))
+        entries = ('ubrk_open', 'ubrk_close', 'ubrk_first', 'ubrk_next', 'u_hasBinaryProperty')
+        bound = [SimpleNamespace() for _ in entries]
+        chars = SimpleNamespace(**{k+'_76': v for k, v in zip(entries, bound)})
+        self.assertEqual(bridge.bind_characters(chars, 'libicuuc.so.76'), tuple(bound))
         plain = SimpleNamespace(**{'ubidi_'+k: v for k, v in zip(names, symbols)})
         with patch.object(bridge, 'find_library', side_effect=['libicuuc.dylib', 'libicucore.dylib']), \
              patch.object(bridge.ct, 'CDLL', side_effect=[versioned, plain]):
@@ -74,8 +78,9 @@ class XeTeXPositionTests(unittest.TestCase):
 @unittest.skipUnless(ctypes.util.find_library('harfbuzz'), 'requires the optional HarfBuzz library')
 class HarfBuzzRunTests(unittest.TestCase):
     def invoke(self, text, *args, failure=False, font=FONT, script='Latn'):
+        script_options = ['--script', script] if script else []
         result = subprocess.run([sys.executable, '-B', HELPER, font, text,
-                                 '--script', script, *args],
+                                 *script_options, *args],
                                 capture_output=True, text=True, timeout=30)
         if failure:
             self.assertEqual(result.returncode, 1, result.stderr)
@@ -284,6 +289,8 @@ class HarfBuzzRunTests(unittest.TestCase):
             collection.save(path)
             output = self.invoke('אב', '--face', '1', '--direction', 'rtl',
                                  '--xetex-positions', font=path, script='Hebr')
+            self.assertEqual(output, self.invoke('אב', '--fa', '1', '--direction', 'rtl',
+                                                  '--xetex-positions', font=path, script='Hebr'))
             self.assertEqual(output['fonts'][0]['faceIndex'], 1)
             self.assertEqual(output['shaping']['utf8Clusters'], [2, 0])
             [run] = output['pages'][0]['runs']
@@ -326,6 +333,173 @@ class HarfBuzzRunTests(unittest.TestCase):
     def test_converted_width_must_fit_xdv(self):
         message = self.invoke('WWW', '--size-sp', '2147483647', '--xetex-positions', failure=True)
         self.assertIn('XDV field range', message)
+
+
+@unittest.skipUnless(HAS_ICU and ctypes.util.find_library('harfbuzz'),
+                     'requires the optional ICU and HarfBuzz libraries')
+class FontFallbackTests(unittest.TestCase):
+    invoke = HarfBuzzRunTests.invoke
+
+    def setUp(self):
+        try:
+            from fontTools.fontBuilder import FontBuilder
+            from fontTools.pens.ttGlyphPen import TTGlyphPen
+        except ImportError:
+            self.skipTest('requires FontTools to create the test fonts')
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+
+        def make(name, characters, upem, width):
+            path = Path(temp.name) / (name + '.ttf')
+            builder = FontBuilder(upem, isTTF=True)
+            cmap = {ord(c): 'g' + str(ord(c)) for c in characters}
+            names = ['.notdef', *cmap.values()]
+            builder.setupGlyphOrder(names)
+            builder.setupCharacterMap(cmap)
+            builder.setupGlyf({n: TTGlyphPen(None).glyph() for n in names})
+            builder.setupHorizontalMetrics({n: (width, 0) for n in names})
+            builder.setupHorizontalHeader(ascent=800, descent=-200)
+            builder.setupNameTable({'familyName': name, 'styleName': 'Regular'})
+            builder.setupOS2()
+            builder.setupPost()
+            builder.save(path)
+            return path
+
+        self.main = make('Primary', 'ABx12א👩', 2048, 500)
+        self.first = make('First', 'x⃗אבג𝔸👩💻', 1024, 300)
+        self.second = make('Second', 'אבג𝔸⃗', 2048, 700)
+        self.make = make
+
+    def shape(self, text, *fonts, direction='auto', **kwargs):
+        args = ['--direction', direction, '--xetex-positions']
+        for font in fonts:
+            args.extend(['--fallback-font', font])
+        return self.invoke(text, *args, font=self.main, **kwargs)
+
+    def test_priority_supplementary_offsets_and_per_face_scale(self):
+        for fonts, width in [((self.first, self.second), 192000), ((self.second, self.first), 224000)]:
+            with self.subTest(first=fonts[0].name):
+                result = self.shape('A𝔸B', *fonts)
+                self.assertEqual(result['shaping']['uncoveredClusters'], [])
+                self.assertEqual(result['shaping']['utf8Clusters'], [0, 1, 5])
+                self.assertEqual(result['shaping']['fontRuns'], [
+                    dict(utf8Start=0, utf8Length=1, fontID=0),
+                    dict(utf8Start=1, utf8Length=4, fontID=1),
+                    dict(utf8Start=5, utf8Length=1, fontID=0),
+                ])
+                [page] = result['pages']
+                self.assertEqual(page['order'], ['run'] * 3)
+                self.assertEqual([r['widthSP'] for r in page['runs']], [160000, width, 160000])
+                self.assertEqual([r['glyphs'][0]['xSP'] for r in page['runs']],
+                                 [0, 160000, 160000 + width])
+                self.assertEqual(result['maximumWidthSP'], 320000 + width)
+
+    def test_whole_graphemes_and_nominal_coverage(self):
+        # The second face has the mark but lacks x. The first covers
+        # both. The ZWJ in the final cluster needs no nominal glyph.
+        for text in ['x⃗', '👩\u200d💻']:
+            with self.subTest(text=text):
+                result = self.shape(text, self.second, self.first)
+                [run] = result['pages'][0]['runs']
+                self.assertEqual((run['fontID'], run['actualText']), (2, text))
+                self.assertEqual(result['shaping']['uncoveredClusters'], [])
+        result = self.shape('Ax⃗🧪B', self.second)
+        [run] = result['pages'][0]['runs']
+        self.assertEqual((run['actualText'], run['fontID']), ('Ax⃗🧪B', 0))
+        self.assertEqual(result['shaping']['uncoveredClusters'], [
+            dict(utf8Start=1, utf8Length=4), dict(utf8Start=5, utf8Length=4),
+        ])
+        self.assertIn(0, [g['id'] for g in run['glyphs']])
+
+    def test_mixed_visual_order_and_font_changes_inside_rtl(self):
+        text = 'Aאב12גB'
+        result = self.shape(text, self.first)
+        runs = result['pages'][0]['runs']
+        self.assertEqual([(r['actualText'], r['fontID']) for r in runs],
+                         [('A', 0), ('ג', 1), ('12', 0), ('ב', 1), ('א', 0), ('B', 0)])
+        self.assertEqual(result['shaping']['utf8Clusters'], [0, 7, 5, 6, 3, 1, 9])
+        # An unused candidate must not split the original XDV record.
+        before = self.shape('Aא12B')
+        after = self.shape('Aא12B', self.first)
+        self.assertEqual(after['pages'], before['pages'])
+
+    def test_invisible_clusters_do_not_split_a_fallback_run(self):
+        for text in ('ב\u200fג', '\u2060בג', 'בג\u00ad', '\ufeff\u200fב\u2060ג\u200f'):
+            with self.subTest(text=text):
+                result = self.shape(text, self.first)
+                self.assertEqual(result['shaping']['uncoveredClusters'], [])
+                self.assertEqual(result['shaping']['fontRuns'], [
+                    dict(utf8Start=0, utf8Length=len(text.encode()), fontID=1),
+                ])
+                [run] = result['pages'][0]['runs']
+                direct = self.invoke(text, '--direction', 'auto', '--xetex-positions', font=self.first)
+                self.assertEqual(dict(run, fontID=0), direct['pages'][0]['runs'][0])
+        # Check the logical spans independently of visual reordering.
+        text = '\u2060💻A\u2060ב'
+        result = self.shape(text, self.first, direction='ltr')
+        self.assertEqual(result['shaping']['uncoveredClusters'], [])
+        self.assertEqual(result['shaping']['fontRuns'], [
+            dict(utf8Start=0, utf8Length=7, fontID=1),
+            dict(utf8Start=7, utf8Length=4, fontID=0),
+            dict(utf8Start=11, utf8Length=2, fontID=1),
+        ])
+        # The control can be in a different visual run from A. Its font
+        # and logical position still come from the same assignment.
+        mixed = self.shape(text, self.first)
+        parts = sorted((s['utf8Start'], s['fontID'], r['actualText'])
+                       for s, r in zip(mixed['shaping']['fontRuns'], mixed['pages'][0]['runs']))
+        self.assertEqual(''.join(t for _, _, t in parts), text)
+        self.assertEqual([i for _, i, t in parts for _ in t], [1, 1, 0, 0, 1])
+        result = self.shape('\u200f🦉', self.first)
+        self.assertEqual(result['shaping']['uncoveredClusters'], [dict(utf8Start=3, utf8Length=4)])
+        result = self.invoke('\u200f\u2060', '--xetex-positions', '--fallback-font', self.first)
+        self.assertEqual(result['shaping']['fontRuns'], [dict(utf8Start=0, utf8Length=6, fontID=0)])
+
+    def test_fallback_limits_and_diagnostics(self):
+        message = self.invoke('A', '--fallback-font', self.first, failure=True)
+        self.assertIn('--xetex-positions', message)
+        self.assertIn('8 fallback fonts', self.shape('A', *([self.first] * 9), failure=True))
+        self.assertIn('1024 font runs', self.shape('A𝔸' * 513, self.first, failure=True))
+        self.assertIn('font file', self.shape('A', self.first.with_suffix('.absent'), failure=True))
+        # Each font width fits independently. Their sum does not.
+        error = self.invoke('AAAA𝔸', '--xetex-positions', '--fallback-font', self.first,
+                            '--size-sp', '2147483647', font=self.main, failure=True)
+        self.assertIn('XDV field range', error)
+
+    def test_ignorable_characters_that_require_a_glyph(self):
+        fillers = '\u115f\u1160\u180f\u3164\uffa0\U0001bca0\U0001bca1\U0001bca2\U0001bca3'
+        covered = self.make('Fillers', 'A' + fillers, 1024, 500)
+        for ch in fillers:
+            with self.subTest(code=hex(ord(ch))):
+                # FVS4 is part of the preceding grapheme. A covering
+                # face for the whole cluster must include the A as well.
+                prefix = 'A' if ch == '\u180f' else ''
+                text = prefix + ch
+                result = self.shape(text, covered, script=None)
+                self.assertEqual(result['shaping']['uncoveredClusters'], [])
+                [run] = result['pages'][0]['runs']
+                self.assertEqual(run['fontID'], 1)
+                self.assertNotIn(0, [g['id'] for g in run['glyphs']])
+                missing = self.shape(text, self.first, script=None)
+                self.assertEqual(missing['shaping']['uncoveredClusters'], [
+                    dict(utf8Start=0, utf8Length=len(text.encode())),
+                ])
+
+    def test_combined_file_and_output_limits(self):
+        # Neither the visual nor the font partition exceeds the limit,
+        # but their intersection has 1,025 runs.
+        text = 'Aא𝔸' * 341 + 'A'
+        result = self.shape(text, self.first)
+        self.assertEqual(len(result['shaping']['fontRuns']), 1024)
+        self.assertIn('1024 font runs',
+                      self.shape(text + 'א', self.first, failure=True))
+        with tempfile.TemporaryDirectory() as temp:
+            # A single sparse file at the size limit. The aggregate
+            # check must run before the helper tries to load either font.
+            path = Path(temp) / 'limit.ttf'
+            with path.open('wb') as f:
+                f.truncate(128 * 1024 * 1024)
+            self.assertIn('Combined font size', self.shape('A', path, failure=True))
 
 
 if __name__ == '__main__':

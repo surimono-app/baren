@@ -37,7 +37,8 @@ Baren \(version) · experimental Swift typesetter
   baren inspect-xdv FILE.xdv                Inspect the native glyph records in XeTeX v7 XDV
   baren shape-text FONT TEXT [--direction ltr|rtl|auto] [--feature liga=0]
       [--size-sp N] [--face INDEX] [--script TAG] [--language TAG] [--xetex-positions]
-  Experimental --direction auto requires --xetex-positions and ICU.
+      [--fallback-font PATH]...
+  Experimental --direction auto and --fallback-font require --xetex-positions and ICU.
   baren write-xdv PAGE-RECORDS.json -o OUTPUT.xdv  Write positioned native glyphs to XeTeX v7 XDV
   baren engines                              List LaTeX engines and their default profiles as JSON
   baren --version
