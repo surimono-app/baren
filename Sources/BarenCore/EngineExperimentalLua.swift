@@ -104,6 +104,9 @@ extension EngineJob {
         var source: [UInt8] = []
         source.reserveCapacity(tokens.count)
         for token in tokens {
+            // LuaTeX omits this exact token when serializing the expanded
+            // list. A redefinition may already have expanded to characters.
+            if token.symbol == .control("par") { continue }
             guard case let .character(scalar, category) = token.symbol,
                   (32...126).contains(scalar.value), category != 6 else {
                 throw fail("Unsupported token in directlua source: " + token.symbol.notation, at: token.point)
