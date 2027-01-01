@@ -35,4 +35,10 @@ The files below preserve upstream copyright statements, license texts, source id
 | Original BibTeX standard styles | The original copying and naming conditions are retained. See [BibTeX-styles.txt](Notices/BibTeX-styles.txt). |
 | Swift and WASI runtime components in compiled WebAssembly | The applicable upstream licenses and notices are in [Notices/Wasm](Notices/Wasm/Sources.md). These runtime components are not relicensed under Baren's MIT license. |
 
+The optional native shaping commands use the host's Python 3 and
+HarfBuzz. The article profile and automatic direction also use ICU.
+Paragraph wrapping in `shape-text` additionally uses FriBidi.
+The commands leave these libraries on the host. Check the license of
+each supplied font before embedding it in an output document.
+
 Generated output can embed fonts and their notices. Retain the accompanying notices and complete original archives when redistributing those assets. In particular, both copies of the EC original ZIP are intentional and must not be treated as disposable build artifacts.

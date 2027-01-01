@@ -144,6 +144,7 @@ Run `.build/release/baren --help` for the complete syntax.
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
 | `shape-text` | Shape an OpenType string with HarfBuzz. Experimental options support XeTeX positioning, mixed directions, font fallback and paragraph wrapping. |
+| `shape-article` | Typeset a [short multilingual article](Tools/NATIVE_ARTICLE.md) with explicitly bound fonts. Experimental, native CLI only. |
 
 ### Choose an engine
 
@@ -309,6 +310,23 @@ before wrapping (including gaps), each candidate line and the final
 lines combined. For example, in a right-to-left paragraph, digits and
 spaces can alternate direction even when each word will be on its own
 line. These options do not affect the document compiler.
+
+### Typeset a short multilingual article
+
+The Experimental `shape-article` command reads an article, breaks its
+paragraphs into lines and writes XeTeX v7 XDV. Try the two-page
+[river notes](Examples/native-article/river.tex) with the bundled CMU Serif.
+The host needs Python 3, HarfBuzz and ICU.
+
+```sh
+.build/release/baren shape-article Examples/native-article/river.tex \
+    --font cmunrm.otf Sources/BarenCore/Resources/cmunrm.otf -o river.xdv
+.build/release/baren inspect-xdv river.xdv
+```
+
+The command implements a [limited article and fontspec profile](Tools/NATIVE_ARTICLE.md).
+Provide the font files yourself and mark page breaks in the source.
+The standard compiler, Studio and WASI commands keep their existing layout paths.
 
 ## WebAssembly
 

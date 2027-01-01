@@ -72,6 +72,8 @@ contain `Experimental`. The mark on a type covers its members.
 - The Experimental paragraph options of `shape-text` (`--wrap-sp`,
   `--space-sp`, `--baseline-skip-sp` and `--paragraph-direction`), their
   multiple positioned lines and the `shaping.paragraph` field.
+- The Experimental native [`shape-article` command](NATIVE_ARTICLE.md),
+  its article syntax, font options, JSON summary and XDV layout.
 - `NewTXDisplayCatalog`, `PSNFSSMathDisplayCatalog`, `PSNFSSTimesPrintCatalog`
   and the `Baren.html` functions that take one. Each accepts only the catalog
   formats and contents that this version supports. A new version can require
