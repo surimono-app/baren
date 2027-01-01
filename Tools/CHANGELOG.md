@@ -335,6 +335,32 @@ only scalar values. No operations are enabled by default.
 
 ## Unreleased fixes
 
+References now honor local and global changes to label records, field
+selectors and the LaTeX reference dispatcher. Keys expand in control
+sequence name context when reading `\newlabel` and looking up a key.
+A key that tests `\ifincsname` can therefore select a different record
+or become unresolved. Label writes keep their original expansion.
+Looking up a missing label locally
+defines its name as `\relax`. The unmodified reader keeps surplus
+fields out of the paragraph, as in 1.0. A replacement dispatcher
+receives the entire record, including any material after the fifth
+field. A field that inspects the active conditionals
+can see the dispatcher's branch in `\currentiflevel`, `\currentiftype`
+and `\currentifbranch`. An empty replacement for a label now counts as
+unresolved with the standard reader. Documents that change keys
+or redefine these commands may show different
+reference text and line or page breaks. A nonempty `\everyhbox` or a
+redefinition of `\null`, `\hbox` or `\@empty` can also make the trailing
+box visible or reset sentence spacing, even if the hook adds no text.
+With the standard definitions
+and no such hook, ordinary loaded labels keep their 1.x text spacing,
+including Japanese references inside boxes and capital letters before
+a period. A custom dispatcher can change the visible output for a
+missing label. The key still appears in `auxiliary.unresolved`.
+An incomplete auxiliary record with no readable pair of fields
+continues to produce `??` even with a custom dispatcher.
+These corrections are scheduled for the next minor release.
+
 Studio now opens portable projects that contain `.rtx` journal substyles
 or `.sto` caption substyles. Both file types can also be added directly.
 Local reference mode accepts these substyles as UTF-8 text.

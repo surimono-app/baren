@@ -207,9 +207,10 @@ extension EngineJob {
         case "ptexversion" where engineProfile.isJapanese: return 4
         case "ptexminorversion" where engineProfile.isJapanese, "uptexversion" where engineProfile.isJapanese: return 1
         case "epTeXversion" where engineProfile.isJapanese: return 230214
-        case "currentiflevel": return conditions.count
-        case "currentiftype": return conditions.last?.type ?? 0
+        case "currentiflevel": return conditions.count + inlineReferenceLevel
+        case "currentiftype": return inlineReferenceBranch?.type ?? conditions.last?.type ?? 0
         case "currentifbranch":
+            if inlineReferenceBranch != nil { return -1 }
             switch conditions.last?.branch {
             case .thenBranch, .caseBranch: return 1
             case .elseBranch: return -1

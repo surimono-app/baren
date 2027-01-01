@@ -195,6 +195,16 @@ extension EngineJob {
         return left + right
     }
 
+    // A stored definition or token list may execute later. Reading
+    // general text (e.g. for detokenize) only drops one-read flags.
+    func captureGroupBody(startingWith prefix: [TeXToken] = []) throws -> [TeXToken] {
+        let oldCapture = refs.captureScanDepth
+        // groupBody enters a restricted scanner for the replacement.
+        refs.captureScanDepth = restrictedScanDepth + 1
+        defer { refs.captureScanDepth = oldCapture }
+        return try groupBody(startingWith: prefix, storing: true)
+    }
+
     func tokenListValue(wrapOutput: Bool) throws -> (TeXToken, [TeXToken]) {
         var token = try expandedOperand("token list or token register")
         while primitiveName(token) == "relax" { token = try expandedOperand("token list or token register") }
@@ -205,7 +215,7 @@ extension EngineJob {
             guard token.symbol.category == 1 || primitiveName(token) == "bgroup" else {
                 throw fail("Expected opening brace or token register")
             }
-            let body = try groupBody(storing: true)
+            let body = try captureGroupBody()
             // TeX wraps a nonempty output routine scanned as general text.
             // Copying an existing token list does not introduce another group.
             if wrapOutput && !body.isEmpty {
@@ -224,7 +234,7 @@ extension EngineJob {
         // As in raw(), charge its return before looking at the value.
         try returnEmptyTokenFrames()
         if index >= 0, !global, let prefix = try expandedRegisterPrefix() {
-            let result = try groupBody(startingWith: prefix, storing: true)
+            let result = try captureGroupBody(startingWith: prefix)
             storeTokenList(index, result, global: false)
             return
         }

@@ -132,10 +132,18 @@ extension EngineJob {
                 top.endsOptionBody = false
                 return TeXToken(symbol: .loaderBoundary, point: point)
             }
+            // Return once per read step. A new hook can observe each
+            // remaining level and change the next trailer.
+            if top.referenceTails.count > 1 {
+                let tail = top.referenceTails.removeLast()
+                try finishInlineReference(tail)
+                continue
+            }
             frames.removeLast()
             if top.startsAlignmentEntry, let entry = primitiveAlignmentEntry {
                 entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: inputContext.streamDepth)
             }
+            if let tail = top.referenceTails.last { try finishInlineReference(tail) }
             if let kind = top.completesDocumentHook {
                 try finishDocumentHook(kind)
                 if done { return nil }

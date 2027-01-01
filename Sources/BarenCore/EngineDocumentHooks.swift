@@ -294,7 +294,8 @@ extension EngineJob {
             guard canPushInputFrame() else { throw fail("Document hook nesting limit exceeded") }
             frames.append(TeXFrame([]))
         } else {
-            try push(tokens)
+            // Complete the hook before returning to the calling field.
+            try push(tokens, separateReturn: true)
             frames.last?.endsOptionBody = true
         }
         frames.last?.completesDocumentHook = kind

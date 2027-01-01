@@ -1865,8 +1865,12 @@ final class TeXFrame {
     /// Only a plain, exhausted token list has no return action. Loaders, hooks
     /// and display boundaries must still unwind through raw().
     @inline(__always) var canFinishBeforeExpansion: Bool {
+        isExhaustedExpansion && referenceTails.isEmpty
+    }
+    @inline(__always) var isExhaustedExpansion: Bool {
         cursor == tokenCount && reader == nil && optionExecution == nil &&
-            !startsAlignmentEntry && displayDelimiterSite == nil && completesDocumentHook == nil && !endsOptionBody && !endsLoader
+            !startsAlignmentEntry && displayDelimiterSite == nil && completesDocumentHook == nil &&
+            !endsOptionBody && !endsLoader
     }
     private var options: LaTeXOptionExecution?
     var optionExecution: LaTeXOptionExecution? {
@@ -1877,6 +1881,7 @@ final class TeXFrame {
     var displayDelimiterSite: SourcePoint?
     var kernelDisplayPrefix = false
     var completesDocumentHook: DocumentHookKind?
+    var referenceTails: [ReferenceState.Tail] = []
     var endsOptionBody = false
     var endsLoader = false
     // Braced LaTeX input restores file-hook variables when its reader returns.
@@ -1890,7 +1895,7 @@ final class TeXFrame {
     var canResumePreamble: Bool {
         xeFile == nil && cursor == 0 && restoreAt == nil && !emittedEOF && !emittedLoaderBoundary &&
             !endsLoader && !requiresInputReturnAssignments && !endsOptionBody &&
-            !startsAlignmentEntry && optionExecution == nil && completesDocumentHook == nil &&
+            !startsAlignmentEntry && optionExecution == nil && completesDocumentHook == nil && referenceTails.isEmpty &&
             !kernelDisplayPrefix && displayDelimiterSite == nil && !kernelTextBreak &&
             borrowedTokens == nil && segmentedTokens == nil && fixedList == nil &&
             verifiedGroups == nil && balancedArguments.isEmpty && conditionalEdges == nil &&

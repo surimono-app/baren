@@ -733,8 +733,8 @@ final class EngineJob {
         }
     }
 
-    func push(_ tokens: [TeXToken]) throws {
-        try installTokenFrame(tokens, newlyAllocated: tokens.count)
+    func push(_ tokens: [TeXToken], separateReturn: Bool = false) throws {
+        try installTokenFrame(tokens, newlyAllocated: tokens.count, separateReturn: separateReturn)
         // Backing up a token also backs up its contribution to align_state.
         // Fresh macro/token-list expansions use pushExpansion or the shared
         // frame installer, even if their stored tokens were read in this cell.
@@ -764,16 +764,25 @@ final class EngineJob {
         }
     }
 
-    private func installTokenFrame(_ tokens: [TeXToken], newlyAllocated: Int) throws {
+    private func installTokenFrame(_ tokens: [TeXToken], newlyAllocated: Int, separateReturn: Bool = false) throws {
         if tokens.isEmpty { return }
-        try installTokenFrame(TeXFrame(tokens), newlyAllocated: newlyAllocated)
+        try installTokenFrame(TeXFrame(tokens), newlyAllocated: newlyAllocated, separateReturn: separateReturn)
     }
 
-    private func installTokenFrame(_ frame: TeXFrame, newlyAllocated: Int) throws {
+    private func installTokenFrame(_ frame: TeXFrame, newlyAllocated: Int, separateReturn: Bool = false) throws {
         if frame.tokenCount == 0 { return }
         // TeX releases a consumed macro replacement before installing the next
         // one. A loop with a tail call needs no additional return frame.
         while frames.last?.canFinishBeforeExpansion == true { frames.removeLast() }
+        // Even a non-tail call can end a reference field. Carry the
+        // outstanding text returns on the next replacement, before
+        // checking the limit. An unread suffix still needs its own
+        // frame, as does a math field with a real box left to insert.
+        if !separateReturn, let outer = frames.last, outer.isExhaustedExpansion,
+           outer.referenceTails.last?.mathBox.isEmpty == true {
+            frames.removeLast()
+            swap(&frame.referenceTails, &outer.referenceTails)
+        }
         try chargeExpansion(newlyAllocated)
         guard canPushInputFrame() else { throw fail("TeX expansion limit exceeded") }
         frames.append(frame)
@@ -1082,7 +1091,7 @@ final class EngineJob {
         return parts.head
     }
 
-    private func splitInputSpelling(_ token: TeXToken) -> (head: TeXToken, tail: [TeXToken])? {
+    func splitInputSpelling(_ token: TeXToken) -> (head: TeXToken, tail: [TeXToken])? {
         guard engineProfile.usesPDFTeXPrimitives, token.spelling == .utf8Scalar else { return nil }
         let scalar: Unicode.Scalar
         let control: Bool
@@ -1592,6 +1601,9 @@ final class EngineJob {
     // In an edef the end of the replacement text is determined as TeX
     // expands its input. An expansion may supply a brace to a nested scanner.
     func expandedListBody(use: ExpandedListUse, balanced: Bool) throws -> [TeXToken] {
+        let oldCapture = refs.captureScanDepth
+        if use == .macroReplacement { refs.captureScanDepth = restrictedScanDepth }
+        defer { refs.captureScanDepth = oldCapture }
         var nesting = balanced ? 1 : 0
         var result: [TeXToken] = []
         while true {
@@ -2315,13 +2327,7 @@ final class EngineJob {
             try putBackExpanded(first); return true
         case "csname":
             let key = try scanControlName(deferBranchAt: depth)
-            if !isDefined(key.symbol) {
-                // An explicit let-to-undefined leaves an entry and must not
-                // regain implicit origin when csname subsequently creates relax.
-                let wasAbsent = state.definitions[key.symbol] == nil
-                assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
-                if wasAbsent { state.implicitlyCreatedControls.insert(key.symbol) }
-            }
+            ensureControlName(key)
             try push([key]); return true
         case "or":
             guard conditions.last?.branch == .caseBranch else { throw fail("Unexpected or") }
@@ -2704,6 +2710,18 @@ final class EngineJob {
         guard usesXeTokens || (0...255).contains(code),
               let value = Unicode.Scalar(code) else { return "" }
         return String(value)
+    }
+
+    // Only a real control name lookup creates a local relax. A predicate
+    // such as \ifcsname must not install a definition.
+    func ensureControlName(_ key: TeXToken) {
+        if !isDefined(key.symbol) {
+            // An explicit let-to-undefined leaves an entry and must not
+            // regain implicit origin when csname subsequently creates relax.
+            let wasAbsent = state.definitions[key.symbol] == nil
+            assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
+            if wasAbsent { state.implicitlyCreatedControls.insert(key.symbol) }
+        }
     }
 
     func scanControlName(deferBranchAt depth: Int?) throws -> TeXToken {
