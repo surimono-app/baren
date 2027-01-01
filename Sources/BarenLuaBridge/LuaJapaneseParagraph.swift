@@ -25,6 +25,21 @@ package enum LuaJapaneseParagraph {
         }
     }
 
+    /// A candidate between two capital letters, after `after` source scalars.
+    /// If taken, the preceding glyph uses its advance before the inserted
+    /// hyphen instead of its advance before the next source letter.
+    package struct Hyphen: Sendable {
+        package let after: Int
+        package let precedingAdvanceSP: Int64
+        package let glyph: Glyph
+
+        package init(after: Int, precedingAdvanceSP: Int64, glyph: Glyph) {
+            self.after = after
+            self.precedingAdvanceSP = precedingAdvanceSP
+            self.glyph = glyph
+        }
+    }
+
     package struct Line: Sendable {
         package let range: Range<Int>
         /// Material after the line end has been selected, before glue setting.
@@ -34,6 +49,9 @@ package enum LuaJapaneseParagraph {
         package let advanceSP: Int64
         /// Relative to the left edge. Opening punctuation can protrude.
         package let glyphOriginsSP: [Int64]
+        /// An inserted glyph lies outside the source range. It starts at
+        /// setSP minus its advance. Source origins exclude this glyph.
+        package let hyphen: Glyph?
         /// Break scores precede class-specific adjustment at shipout.
         package let badness: Int64
         package let demerits: Int64
@@ -61,6 +79,7 @@ package enum LuaJapaneseParagraph {
         let offset: Int64
         let before: Int64
         let widowEligible: Bool
+        let letter: Bool
 
         init(_ c: Unicode.Scalar, _ glyph: Glyph, profile: Profile) throws {
             guard glyph.id != 0, (1...1_310_720).contains(glyph.advanceSP) else { throw Failure.invalidGlyph }
@@ -103,6 +122,7 @@ package enum LuaJapaneseParagraph {
             }
             before = penalty
             widowEligible = widow
+            letter = (65...90).contains(c.value)
         }
 
         func penalty(before next: Item, lastEligible: Bool) -> Int64 {
@@ -276,6 +296,7 @@ package enum LuaJapaneseParagraph {
     private struct Choice {
         let end: Int
         let extra: Int64
+        var hyphen: Glyph? = nil
     }
 
     /// A punctuation mark may end the line with or without a supplement.
@@ -283,10 +304,11 @@ package enum LuaJapaneseParagraph {
     /// cancel the extra at the next cell. At a break the extra segment and
     /// the next leading glue are both discarded from the new line.
     private static func breaks(_ chars: [Item], gaps: [Gap], profile: Profile, measure: Int64,
-                               settings: LineBreakSettings) throws -> (ParagraphBreaks, [Choice]) {
+                               settings: LineBreakSettings, hyphens: [Hyphen]) throws -> (ParagraphBreaks, [Choice]) {
         let last = chars.lastIndex { $0.widowEligible }
         var items: [LineSegment] = []
         var ends: [Choice] = []
+        var cut = 0
         var cancel: Int64 = 0
         for i in chars.indices {
             if i.isMultiple(of: 64) { try CompilationDeadline.check() }
@@ -295,8 +317,20 @@ package enum LuaJapaneseParagraph {
             let cost = final ? 0 : chars[i].penalty(before: chars[end], lastEligible: end == last)
             let g = gaps[i].glue
             let leading = TeXGlue(widthSP: g.widthSP - cancel, stretch: g.stretch, shrink: g.shrink)
-            items.append(LineSegment(widthSP: chars[i].width, leading: leading, penalty: cost))
-            ends.append(Choice(end: end, extra: 0))
+            if cut < hyphens.count && hyphens[cut].after == end {
+                let h = hyphens[cut]
+                guard !final, chars[i].letter, chars[end].letter else { throw Failure.outsideProfile }
+                guard h.glyph.id != 0, (1...1_310_720).contains(h.glyph.advanceSP),
+                      (1...1_310_720).contains(h.precedingAdvanceSP) else { throw Failure.invalidGlyph }
+                let correction = h.precedingAdvanceSP + h.glyph.advanceSP - chars[i].width
+                items.append(LineSegment(widthSP: chars[i].width, leading: leading, penalty: 50,
+                                         hyphenWidthSP: correction, automaticHyphen: true))
+                ends.append(Choice(end: end, extra: correction, hyphen: h.glyph))
+                cut += 1
+            } else {
+                items.append(LineSegment(widthSP: chars[i].width, leading: leading, penalty: cost))
+                ends.append(Choice(end: end, extra: 0))
+            }
             cancel = final || cost >= 10_000 ? 0 : supplement(chars[i].kind, in: profile)
             if cancel > 0 {
                 items.append(LineSegment(widthSP: cancel, penalty: cost, discardableAtLineStart: true))
@@ -304,6 +338,7 @@ package enum LuaJapaneseParagraph {
             }
             guard items.count <= 8_192 else { throw Failure.outsideProfile }
         }
+        guard cut == hyphens.count else { throw Failure.outsideProfile }
         return (try TeXLineBreaker.breakLines(items, measureSP: measure, settings: settings), ends)
     }
 
@@ -326,10 +361,12 @@ package enum LuaJapaneseParagraph {
         return (b < a || (a == b && remove < available) ? allowance : 0, false)
     }
 
+    /// Candidates must be strictly increasing. A first-pass solution does
+    /// not use them. The caller supplies any language and font decisions.
     package static func layout(_ text: String, glyphs: [Glyph], measureSP: Int64,
-                               profile: Profile) throws -> Paragraph {
+                               profile: Profile, hyphens: [Hyphen] = []) throws -> Paragraph {
         try CompilationDeadline.check()
-        guard (1...8_192).contains(glyphs.count),
+        guard (1...8_192).contains(glyphs.count), hyphens.count < glyphs.count,
               (1...1_073_741_823).contains(measureSP) else { throw Failure.outsideProfile }
         var chars: [Item] = []
         var gaps: [Gap] = []
@@ -348,7 +385,8 @@ package enum LuaJapaneseParagraph {
         guard scalars.next() == nil else { throw Failure.outsideProfile }
         var settings = LineBreakSettings()
         settings.emergencyStretchSP = 3 * profile.emSP
-        let (result, ends) = try breaks(chars, gaps: gaps, profile: profile, measure: measureSP, settings: settings)
+        let (result, ends) = try breaks(chars, gaps: gaps, profile: profile, measure: measureSP,
+                                        settings: settings, hyphens: hyphens)
         var start = 0
         var lines: [Line] = []
         for line in result.lines {
@@ -358,7 +396,7 @@ package enum LuaJapaneseParagraph {
             // discardable punctuation kern. Its line is empty at shipout.
             if choice.end == start {
                 lines.append(.init(range: start..<start, naturalSP: 0, setSP: 0, advanceSP: 0,
-                                   glyphOriginsSP: [], badness: line.badness, demerits: line.totalDemerits))
+                                   glyphOriginsSP: [], hyphen: nil, badness: line.badness, demerits: line.totalDemerits))
                 continue
             }
             let span = start..<choice.end
@@ -391,7 +429,8 @@ package enum LuaJapaneseParagraph {
             x += extra
             let advance = x + (fill ? output.width(settings.lastLineFill) : 0)
             lines.append(.init(range: span, naturalSP: natural, setSP: x, advanceSP: advance,
-                               glyphOriginsSP: origins, badness: line.badness, demerits: line.totalDemerits))
+                               glyphOriginsSP: origins, hyphen: choice.hyphen,
+                               badness: line.badness, demerits: line.totalDemerits))
             start = choice.end
         }
         try CompilationDeadline.check()

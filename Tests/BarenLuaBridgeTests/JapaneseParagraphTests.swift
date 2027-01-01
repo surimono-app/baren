@@ -142,6 +142,161 @@ final class JapaneseParagraphTests: XCTestCase {
         }
     }
 
+    private var hyphen: P.Glyph { P.Glyph(id: 64, advanceSP: 218_235) }
+
+    func testBreakingInsideAKernedWordReplacesOnlyTheCrossingAdvance() throws {
+        for profile: P.Profile in [.ltjsarticle, .jlreq] {
+            let em = profile.emSP
+            // R-O, T-A, A-T have already been kerned.
+            let widths: [Int64] = [em, 463_995, 509_870, 418_775, 437_125, 473_170, 236_585, 509_870, 491_520, em]
+            let input = widths.map { P.Glyph(id: 1, advanceSP: $0) }
+            let cuts: [P.Hyphen] = [.init(after: 3, precedingAdvanceSP: 509_870, glyph: hyphen),
+                                    .init(after: 5, precedingAdvanceSP: 491_520, glyph: hyphen)]
+            let title = "漢ROTATION字"
+            let wide = try P.layout(title, glyphs: input, measureSP: profile.textWidthSP, profile: profile, hyphens: cuts)
+            XCTAssertEqual(wide.pass, .first)
+            let whole = try XCTUnwrap(wide.lines.first)
+            XCTAssertNil(whole.hyphen)
+            XCTAssertEqual(whole.range, 0..<10)
+            XCTAssertEqual(whole.glyphOriginsSP[5] - whole.glyphOriginsSP[4], 437_125)
+            let narrow = try P.layout(title, glyphs: input, measureSP: 70 * 65_536, profile: profile, hyphens: cuts)
+            XCTAssertEqual(narrow.pass, .emergency)
+            XCTAssertEqual(narrow.lines.map(\.range), [0..<5, 5..<10])
+            let line = try XCTUnwrap(narrow.lines.first)
+            let inserted = try XCTUnwrap(line.hyphen)
+            XCTAssertEqual(inserted.id, 64)
+            XCTAssertEqual(inserted.advanceSP, 218_235)
+            XCTAssertEqual(line.glyphOriginsSP, [0, 2_485_125, 2_949_120, 3_458_990, 3_877_765])
+            XCTAssertEqual(line.setSP - inserted.advanceSP, 4_369_285)
+            XCTAssertEqual(narrow.lines.last?.glyphOriginsSP, [0, 473_170, 709_755, 1_219_625, 1_874_985])
+            XCTAssertNil(narrow.lines.last?.hyphen)
+            let disabled = try P.layout(title, glyphs: input, measureSP: 70 * 65_536, profile: profile)
+            XCTAssertTrue(disabled.lines.allSatisfy { $0.hyphen == nil })
+        }
+    }
+
+    func testAdjacentBreaksKeepTheNeighboringKerns() throws {
+        let widths: [Int64] = [655_360, 446_300, 491_520, 473_170, 482_345, 418_775,
+                               418_775, 473_170, 514_458, 491_520, 491_520, 473_170, 655_360]
+        let cuts = [3, 7, 8].map { P.Hyphen(after: $0, precedingAdvanceSP: 491_520, glyph: hyphen) }
+        let input = widths.map { P.Glyph(id: 1, advanceSP: $0) }
+        for (pt, end, natural) in [(62, 7, 3_841_065), (70, 8, 4_259_840)] {
+            let p = try P.layout("漢EXTRAVAGANT字", glyphs: input, measureSP: Int64(pt * 65_536),
+                                 profile: .jlreq, hyphens: cuts)
+            XCTAssertEqual(p.lines.map(\.range), [0..<end, end..<13])
+            let first = try XCTUnwrap(p.lines.first)
+            XCTAssertEqual(first.naturalSP, Int64(natural))
+            XCTAssertEqual(first.hyphen?.id, 64)
+            XCTAssertEqual(first.setSP - (try XCTUnwrap(first.glyphOriginsSP.last)), 491_520 + 218_235)
+            let next = try XCTUnwrap(p.lines.last)
+            XCTAssertEqual(next.glyphOriginsSP[1], widths[end])
+        }
+    }
+
+    func testSuccessiveHyphenatedLinesCountOnlySourceScalars() throws {
+        let word: [Int64] = [236_585, 491_520, 500_695, 236_585, 491_520, 236_585, 364_380,
+                             236_585, 463_995, 236_585, 409_600, 236_585, 473_170, 491_520]
+        let text = "漢INDIVISIBILITY字INDIVISIBILITY文"
+        for profile: P.Profile in [.ltjsarticle, .jlreq] {
+            let widths = [profile.emSP] + word + [profile.emSP] + word + [profile.emSP]
+            let cuts = [3, 5, 8, 9, 12, 18, 20, 23, 24, 27].map {
+                P.Hyphen(after: $0, precedingAdvanceSP: widths[$0 - 1], glyph: hyphen)
+            }
+            let result = try P.layout(text, glyphs: widths.map { P.Glyph(id: 1, advanceSP: $0) },
+                                      measureSP: 76 * 65_536, profile: profile, hyphens: cuts)
+            XCTAssertEqual(result.pass, .hyphenated)
+            XCTAssertEqual(result.lines.map(\.range), [0..<12, 12..<23, 23..<31])
+            XCTAssertEqual(result.lines.map { $0.hyphen?.id }, [64, 64, nil])
+            XCTAssertEqual(result.lines.map { $0.glyphOriginsSP.count }, [12, 11, 8])
+            XCTAssertEqual(result.lines.prefix(2).map(\.setSP), [4_980_736, 4_980_736])
+        }
+    }
+
+    func testZeroAndNegativeHyphenCorrectionsStillScoreConsecutiveAndFinalBreaks() throws {
+        let letter = P.Glyph(id: 1, advanceSP: 400_000)
+        let mark = P.Glyph(id: 64, advanceSP: 100_000)
+        for before: Int64 in [300_000, 200_000] {
+            let width = 400_000 + before + mark.advanceSP
+            let cuts = [2, 4].map { P.Hyphen(after: $0, precedingAdvanceSP: before, glyph: mark) }
+            let p = try P.layout("ABCDE", glyphs: Array(repeating: letter, count: 5),
+                                 measureSP: width, profile: .jlreq, hyphens: cuts)
+            XCTAssertEqual(p.lines.map(\.range), [0..<2, 2..<4, 4..<5])
+            XCTAssertEqual(p.lines.map(\.setSP), [width, width, 400_000])
+            XCTAssertEqual(p.lines.map(\.badness), [0, 0, 0])
+            // Each exact line costs 10². Each chosen hyphen adds 50²,
+            // consecutive hyphens add 10,000 and the final pair adds 5,000.
+            XCTAssertEqual(p.lines.map(\.demerits), [2_600, 15_200, 20_300])
+            for line in p.lines.prefix(2) {
+                XCTAssertEqual(line.glyphOriginsSP, [0, 400_000])
+                let hyphen = try XCTUnwrap(line.hyphen)
+                XCTAssertEqual(hyphen.id, 64)
+                XCTAssertEqual(line.setSP - hyphen.advanceSP, 400_000 + before)
+            }
+            XCTAssertNil(p.lines.last?.hyphen)
+        }
+    }
+
+    func testCandidateAtEveryBoundaryPreservesTheSegmentLimitAndCancellation() async throws {
+        let letter = P.Glyph(id: 1, advanceSP: 400_000)
+        let mark = P.Glyph(id: 64, advanceSP: 1)
+        let cuts = (1...8_192).map { P.Hyphen(after: $0, precedingAdvanceSP: 399_999, glyph: mark) }
+        @Sendable func run(_ count: Int) throws -> P.Paragraph {
+            try P.layout(String(repeating: "R", count: count), glyphs: Array(repeating: letter, count: count),
+                         measureSP: 8_000_000, profile: .jlreq, hyphens: Array(cuts.prefix(count - 1)))
+        }
+        expect(.outsideProfile) { try run(8_193) }
+        let task = Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try run(8_192)
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Cancelled layout returned")
+        } catch is CancellationError { }
+        let result = try run(8_192)
+        XCTAssertEqual(result.lines.flatMap(\.range), Array(0..<8_192))
+        XCTAssertEqual(result.lines.first?.range, 0..<20)
+        XCTAssertEqual(result.lines.first?.hyphen?.id, 64)
+        var body = P.Body(.jlreq)
+        let rows = try body.place(result, newPage: true, gap: 90_000)
+        XCTAssertEqual(rows.first?.page, 1)
+    }
+
+    func testHyphenPositionsAreOrderedBoundariesInsideCapitalWords() throws {
+        let text = "漢AB7CDE字"
+        let input = glyphs(text, .jlreq)
+        func cuts(_ positions: [Int]) throws -> P.Paragraph {
+            let choices = positions.map { P.Hyphen(after: $0, precedingAdvanceSP: 655_360, glyph: hyphen) }
+            return try P.layout(text, glyphs: input, measureSP: 600_000, profile: .jlreq, hyphens: choices)
+        }
+        XCTAssertNoThrow(try cuts([2, 5, 6]))
+        for positions in [[Int.min], [0], [1], [3], [4], [7], [8], [Int.max], [5, 5], [6, 2],
+                          [2, 6, 5], Array(repeating: 2, count: input.count)] {
+            XCTAssertThrowsError(try cuts(positions)) {
+                guard case P.Failure.outsideProfile = $0 else { return XCTFail("\(positions) \($0)") }
+            }
+        }
+    }
+
+    func testHyphensAreCheckedEvenWhenTheFirstPassFits() throws {
+        let word = glyphs("AA", .jlreq)
+        func check(_ width: Int64, _ id: UInt16 = 64, _ preceding: Int64 = 655_360) throws {
+            let cut = P.Hyphen(after: 1, precedingAdvanceSP: preceding, glyph: .init(id: id, advanceSP: width))
+            let p = try P.layout("AA", glyphs: word, measureSP: 5_000_000, profile: .jlreq, hyphens: [cut])
+            XCTAssertEqual(p.pass, .first)
+            XCTAssertNil(p.lines.first?.hyphen)
+        }
+        for value: Int64 in [.min, -1, 0, 1_310_721, .max] {
+            XCTAssertThrowsError(try check(value)) { XCTAssertEqual($0 as? P.Failure, .invalidGlyph) }
+            XCTAssertThrowsError(try check(218_235, 64, value)) {
+                XCTAssertEqual($0 as? P.Failure, .invalidGlyph)
+            }
+        }
+        XCTAssertThrowsError(try check(218_235, 0)) { XCTAssertEqual($0 as? P.Failure, .invalidGlyph) }
+        try check(1_310_720, 64, 1_310_720)
+        try check(1, 64, 1)
+    }
+
     func testCancelledPageBreakCanBeRetried() async throws {
         let first = try layout("漢字", .jlreq)
         let next = try layout("漢字の続き", .jlreq, 3 * 655_360)
