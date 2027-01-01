@@ -1,0 +1,25 @@
+\documentclass[10pt,a5paper]{article}
+\usepackage{fontspec}
+\setmainfont[Renderer=OpenType,Script=Latin]{cmunrm.otf}
+\newfontfamily\greekface[Script=Greek]{cmunrm.otf}
+\newfontfamily\cyrillicface[Script=Cyrillic]{cmunrm.otf}
+\newcommand\FieldNote[2]{%
+  \par\addvspace{10pt}%
+  {\fontsize{15}{18}\selectfont\noindent #1\par}%
+  \noindent #2\par}
+\pagestyle{empty}
+\XeTeXgenerateactualtext=1
+\AddToHook{shipout/background}{\put(0,0){\special{papersize=148mm,210mm}}}
+\begin{document}
+\FieldNote{The river at dawn}{%
+  At six the water was still. A heron stood at the edge of the reed bed.
+  I wrote the word {\greekface νερό} in the margin of the map.}
+\FieldNote{Crossing the bridge}{%
+  A narrow boat came through the mist. Its name was {\cyrillicface Волна}.
+  We watched the first wave reach the bank.}
+\newpage
+\FieldNote{A note in the café}{%
+  On the back of my ticket I drew the bridge, the reed bed and a line
+  for the wake of the boat.}
+\typeout{Notes complete}
+\end{document}

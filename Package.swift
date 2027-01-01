@@ -40,7 +40,7 @@ let package = Package(
             resources: htmlAssets.map { .process($0) }
         ),
         .executableTarget(name: "BarenWasm", dependencies: ["BarenCore"]),
-        .executableTarget(name: "BarenCLI", dependencies: ["BarenCore"], resources: [.process("Resources/webkit_pdf.py"), .process("Resources/harfbuzz_shape.py")]),
+        .executableTarget(name: "BarenCLI", dependencies: ["BarenCore"], resources: [.process("Resources/webkit_pdf.py"), .process("Resources/harfbuzz_shape.py"), .process("Resources/native_article.py")]),
         .testTarget(name: "BarenCoreTests", dependencies: ["BarenCore", "BarenParagraph"])
     ]
 )

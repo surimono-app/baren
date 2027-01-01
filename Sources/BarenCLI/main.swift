@@ -41,6 +41,8 @@ Baren \(version) · experimental Swift typesetter
       [--paragraph-direction ltr|rtl]]
   Experimental --direction auto and --fallback-font require --xetex-positions and ICU.
   Experimental --wrap-sp also requires --direction auto and FriBidi.
+  \(articleUsage)
+  Experimental native article profile. Requires Python, ICU, HarfBuzz and explicit font files.
   baren write-xdv PAGE-RECORDS.json -o OUTPUT.xdv  Write positioned native glyphs to XeTeX v7 XDV
   baren engines                              List LaTeX engines and their default profiles as JSON
   baren --version
@@ -215,7 +217,7 @@ func benchmark(_ input: URL, options: ArraySlice<String>) throws {
     print(String(decoding: data, as: UTF8.self))
 }
 
-private func inputData(at path: String, limit: Int) throws -> Data {
+func inputData(at path: String, limit: Int) throws -> Data {
     let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
     defer { try? handle.close() }
     var bytes = Data()
@@ -270,6 +272,10 @@ func run(_ args: [String], diagnosticJSON: inout Bool) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         FileHandle.standardOutput.write(try encoder.encode(result))
+        return
+    }
+    if cmd == "shape-article" {
+        try shapeArticle(args)
         return
     }
     if cmd == "shape-text" {

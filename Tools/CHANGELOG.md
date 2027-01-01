@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+The Experimental native `shape-article` command reads a limited set of
+article and fontspec commands. It shapes multilingual text with explicitly
+bound fonts, breaks paragraphs into lines and writes XeTeX v7 XDV.
+The [two-page example](../Examples/native-article/river.tex) uses the
+bundled CMU Serif. Existing document commands keep their line and page breaks.
+
 An explicitly selected TeX distribution can now supply `.ini` files,
 including language data read through TeX input streams. Project files
 still take priority. Studio opens these portable projects and preserves
