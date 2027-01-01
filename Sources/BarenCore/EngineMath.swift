@@ -295,6 +295,14 @@ extension EngineJob {
             throw fail("Math before begin of document")
         }
         guard !inMathMode, saved.count < 512 else { throw fail("Nested math or group limit exceeded") }
+        // Entering horizontal mode before scanning a formula can add
+        // an empty line if a box operand changes a page dimension.
+        // Keep only the count here. The inline event still opens the
+        // paragraph, then applies any assignment made while scanning.
+        let paragraphMath = delimiter.inline && delimiter != .tabular && !inRestrictedHorizontalBox &&
+            (tabularCellDepth ?? 0) <= (verticalBoxLevels.last?.group ?? 0)
+        if paragraphMath { pendingLineCounts.append((verticalBoxLevels.count, nil)) }
+        defer { if paragraphMath { pendingLineCounts.removeLast() } }
         let depth = saved.count
         beginGroup(.mathShift, semi: true)
         var displayStart: (width: Int64, indent: Int64)?
@@ -533,6 +541,9 @@ extension EngineJob {
                     try appendStoredBox(box, at: start)
                 } else if delimiter.inline {
                     emit(.inlineMath(source, start, geometry))
+                    if paragraphMath, let lines = pendingLineCounts.last?.lines {
+                        emit(.setPreviousParagraphLines(lines))
+                    }
                 } else {
                     let skips = displaySkips
                     let hasSkips = skips.above != nil || skips.below != nil || skips.aboveShort != nil || skips.belowShort != nil
@@ -614,6 +625,7 @@ extension EngineJob {
                 // the alignment groups restores the surrounding family.
                 state.mathFamily = -1
                 arrayGroups.append((saved.count, arrayFormats.count - 1))
+                pendingLineCounts.append((verticalBoxLevels.count, 0))
                 arrayTemplateContexts.append(primitiveAlignmentEntry)
                 let entry = PrimitiveAlignmentEntry(
                     after: [TeXToken(symbol: .character("$", 3), point: token.point)], replaysTerminator: true)
@@ -638,6 +650,7 @@ extension EngineJob {
                 if symbol.category != 4 { try checkArrayRowHook() }
                 if name == "endarray" {
                     arrayGroups.removeLast()
+                    pendingLineCounts.removeLast()
                     try endGroup(semi: true)
                     primitiveAlignmentEntry = arrayTemplateContexts.removeLast()
                     fragment = "\\barenend "

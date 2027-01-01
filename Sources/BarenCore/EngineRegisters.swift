@@ -199,9 +199,12 @@ extension EngineJob {
             throw fail("Last penalty in the outer vertical page builder is unsupported")
         case "prevgraf":
             if inWriteExpansion { return 0 }
-            if let inner = verticalBoxLevels.last { return inner.previousParagraphLines }
+            let pending = pendingLineCountIndex
+            if let pending, let lines = pendingLineCounts[pending].lines { return lines }
+            if let inner = verticalBoxLevels.last, !inner.paragraph { return inner.previousParagraphLines }
             if isApplyingPageCounterActions { return 0 }
             try advanceLayoutProbe()
+            if pending != nil { return pageProbe?.inlineParagraphLines ?? 0 }
             return pageProbe?.previousParagraphLines ?? 0
         case "inputlineno": return inputLineNumber
         case "eTeXversion": return 2

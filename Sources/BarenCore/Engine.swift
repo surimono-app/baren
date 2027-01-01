@@ -379,6 +379,16 @@ final class EngineJob {
     var innerMathList: Bool?
     var storedBoxGroups: [Int: (register: Int, global: Bool)] = [:]
     var verticalBoxLevels: [InternalVerticalMode] = []
+    // Compact tables have their own count, shared across cells. A
+    // paragraph-level formula is scanned before layout sees the math
+    // shift, so its count starts unset and inherits the paragraph's.
+    // A real nested vbox takes precedence over either kind of list.
+    var pendingLineCounts: [(level: Int, lines: Int?)] = []
+    var pendingLineCountIndex: Int? {
+        guard let index = pendingLineCounts.indices.last,
+              pendingLineCounts[index].level == verticalBoxLevels.count else { return nil }
+        return index
+    }
     enum AlignmentEntryLookahead { case fresh, rejected }
     var alignmentEntryLookahead: AlignmentEntryLookahead?
     var remainingVerticalLeaderCost = 65_536

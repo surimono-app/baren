@@ -771,7 +771,10 @@ public enum TeXLineBreaker {
         // transition to subsequent lines. lineCount is zero-based here.
         let finalDemeritGroup = max(0, unequalLines - 1)
         func lineMeasure(_ line: Int) -> LineMeasure {
-            settings.lineMeasure(at: line + settings.precedingLines, width: measureSP)
+            // Even a discarded candidate can exceed Int.max on 32-bit
+            // platforms. The last measure repeats past the end of the shape.
+            let (index, overflow) = line.addingReportingOverflow(settings.precedingLines)
+            return settings.lineMeasure(at: overflow ? Int.max : index, width: measureSP)
         }
         func geometry(_ start: Int, _ end: Int, _ line: Int) -> (shortfall: Int64, flex: LineElasticity) {
             let post = start > 0 ? items[start - 1].postBreakWidthSP : nil

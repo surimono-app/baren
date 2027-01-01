@@ -63,6 +63,7 @@ extension EngineJob {
             axis = try math.tabularAxis()
         } else { axis = 0 }
         emit(.beginTextTabular(TextTabularFormat(alignment: alignment, axis: axis), point))
+        pendingLineCounts.append((verticalBoxLevels.count, 0))
         for name in ["\\", "tabularnewline"] {
             assign(.control(name), .alias(.control("baren@tabularnewline")), global: false)
         }
@@ -132,6 +133,7 @@ extension EngineJob {
         case .row: try checkArrayRowHook(); try openTabularCell()
         case .table:
             try checkArrayRowHook()
+            pendingLineCounts.removeLast()
             try endGroup(semi: true)
         }
     }
