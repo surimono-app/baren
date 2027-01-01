@@ -13,11 +13,15 @@ extension EngineJob {
         guard first.symbol.category == 1 || primitiveName(first) == "bgroup" else {
             throw EngineDiagnostic(point: first.point, reason: "Expected an opening brace for hbox")
         }
+        try beginHorizontalBox(width: width, leader: leader, kind: kind, at: source)
+        if let hook = state.tokenLists[Self.everyHBoxRegister] { try push(hook) }
+    }
+
+    func beginHorizontalBox(width: HorizontalBoxWidth, leader: LeaderAlignment?, kind: GroupKind, at source: SourcePoint) throws {
         guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
         beginGroup(kind, semi: false)
         horizontalBoxGroups[saved.count] = HorizontalBoxContext(leader: leader)
         emit(.beginHorizontalBox(width, leader: leader != nil, source))
-        if let hook = state.tokenLists[Self.everyHBoxRegister] { try push(hook) }
     }
     // TeX scans past both spaces and relax tokens before a leader's
     // box operand and again before the glue following a nonvoid tile.

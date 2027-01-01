@@ -179,7 +179,11 @@ extension EngineJob {
             return Int(primitiveName(token) == "pdflastxpos" ? savedPosition.xSP : savedPosition.ySP)
         case "badness": return try observedBoxPackingBadness()
         case "interactionmode": return state.interactionMode
-        case "lastnodetype": return try lastNodeType()
+        case "lastnodetype":
+            // A fresh entry has no nodes until the first unexpandable
+            // token has been examined and its template can start.
+            if alignmentEntryLookahead == .fresh { return -1 }
+            return try lastNodeType()
         case "lastpenalty":
             if inWriteExpansion { return 0 }
             if scanningInternalVerticalList, let list = verticalBoxLevels.last?.nodes {
@@ -259,6 +263,11 @@ extension EngineJob {
         case "skewchar": return try mathFamilySkewCharacter(deferBranchAt: depth)
         case "spacefactor":
             guard !inWriteExpansion else { throw fail("Space factor is undefined during write expansion") }
+            // The probe can still point to an enclosing hbox. Only a
+            // rejected cell keeps the old lookup for its diagnostic.
+            guard !scanningInternalVerticalList || alignmentEntryLookahead == .rejected else {
+                throw fail("Space factor is defined only in horizontal mode")
+            }
             try advanceLayoutProbe()
             guard let factor = pageProbe?.currentSpaceFactor else { throw fail("Space factor is defined only in horizontal mode") }
             return factor

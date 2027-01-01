@@ -2,6 +2,170 @@ import XCTest
 @testable import BarenCore
 
 final class InternalVerticalModeTests: XCTestCase {
+    func testNextEntrySeesAnEmptyListBeforeItsTemplate() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \def\emptyentry{\ifnum\lastnodetype=-1 \omit\message{empty}\fi}
+        \setbox0=\vbox{\halign{#&\message{template}#&#\cr
+          A\kern1pt&\emptyentry B&\ifnum\lastnodetype=-1 \message{third}\fi C\cr
+          D&\ifnum\spacefactor=1000 \emptyentry\fi E&F\cr
+          G&\ifnum\lastnodetype=11 \omit\fi H&I\cr
+        }}
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""])
+        XCTAssertEqual(document.messages, ["empty", "third", "empty", "template"])
+    }
+
+    func testNameCreatedDuringLookaheadIsLocalToTheNewCell() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \setbox0=\vbox{\halign{#&#&#\cr A&
+          \csname newincell\endcsname\ifcsname newincell\endcsname\message{local}\fi B&
+          \ifcsname newincell\endcsname\message{leaked}\else\message{gone}\fi C\cr}}
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""])
+        XCTAssertEqual(document.messages, ["local", "gone"])
+    }
+
+    func testUnfinishedOmittedEntryReportsTheAlignmentStart() {
+        for entry in [#"\omit"#, #"A&\omit"#, #"A&\iftrue\omit"#] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \setbox0=\vbox{\halign{#&#\cr
+            \#(entry)
+            """#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex",
+                files: ["main.tex": source, "probe.cls": ""])) { error in
+                let diagnostic = error as? EngineDiagnostic
+                XCTAssertEqual(diagnostic?.reason, "Unexpected end of input while reading end of alignment cell")
+                XCTAssertEqual(diagnostic?.point, SourcePoint(file: "main.tex", line: 2, column: 16))
+            }
+        }
+    }
+
+    func testRejectedCellLookaheadPreservesTheOriginalDiagnostic() {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \setbox0=\hbox{\vbox{\halign{#\cr A&
+        \ifnum\spacefactor=1000 B\fi\cr}}}
+        \end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex",
+            files: ["main.tex": source, "probe.cls": ""])) { error in
+            let diagnostic = error as? EngineDiagnostic
+            XCTAssertEqual(diagnostic?.reason, "Extra alignment tab in halign")
+            XCTAssertEqual(diagnostic?.point, SourcePoint(file: "main.tex", line: 3, column: 25))
+        }
+    }
+
+    func testOmitCanDependOnTheNewCellsSpaceFactor() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \def\choose{\ifnum\spacefactor=1000 \omit\fi}
+        \setbox0=\hbox{\spacefactor=1520\relax\vbox{%
+          \halign{#&\message{template}#\cr
+            \vbox{\halign{#&#\cr A&\choose B\cr}}&\choose C\cr
+            D&\relax E\cr
+          }}}
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""])
+        XCTAssertEqual(document.messages, ["template"])
+    }
+
+    func testAnExtraTabStillReportsTheNextEntry() {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \setbox0=\vbox{\halign{#\cr A&
+           B\cr}}
+        \end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex",
+            files: ["main.tex": source, "probe.cls": ""])) { error in
+            let diagnostic = error as? EngineDiagnostic
+            XCTAssertEqual(diagnostic?.reason, "Extra alignment tab in halign")
+            XCTAssertEqual(diagnostic?.point, SourcePoint(file: "main.tex", line: 3, column: 4))
+        }
+    }
+
+    func testAlignmentPeeksInTheListOfTheNewCell() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \def\factor{\ifnum\spacefactor=1000 \message{initial}\else\message{other}\fi}
+        \def\mode{\ifhmode\message{horizontal}\else\message{vertical}\fi}
+        \setbox0=\hbox{\spacefactor=1555\relax\vbox{%
+          \halign{#&#&#\cr
+            \mode A\spacefactor=1444\relax&\factor B&\mode C\cr
+            A\spacefactor=1444\relax\span\factor B&\factor C\cr
+            A&\the\spacefactor&\omit\factor\cr
+          }}}
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""])
+        XCTAssertEqual(document.messages, ["vertical", "initial", "horizontal", "other", "initial", "initial"])
+    }
+
+    func testAlignmentPeeksBeforeTheTemplateButAfterStartingTheHorizontalList() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \let\sf\spacefactor
+        \setbox0=\vbox{\halign{#&\spacefactor=1456\relax#\cr
+          A&\ifnum\sf=1000 \message{fresh}\fi\relax
+            \ifnum\sf=1456 \message{template}\fi B\cr}}
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""])
+        XCTAssertEqual(document.messages, ["fresh", "template"])
+    }
+
+    func testHorizontalAlignmentRejectsModeSpecificReadsInTheWrongList() {
+        for body in [#"\the\spacefactor&B\cr"#, #"A&B\cr\the\spacefactor&C\cr"#,
+                     #"A&B\cr\noalign{\global\spacefactor=1777\relax}"#,
+                     #"A&\ifdim\prevdepth<0pt B\fi\cr"#] {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \setbox0=\hbox{\vtop{\halign{#&#\cr \#(body)}}}
+            \end{document}
+            """#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex",
+                files: ["main.tex": source, "probe.cls": ""])) { error in
+                let reason = body.contains("prevdepth")
+                    ? "Previous depth is defined only in vertical mode" : "Space factor is defined only in horizontal mode"
+                XCTAssertEqual((error as? EngineDiagnostic)?.reason, reason, body)
+            }
+        }
+    }
+
+    func testSpaceFactorCannotReachThroughAnInternalVerticalList() throws {
+        for command in [#"\edef\saved{\the\spacefactor}"#, #"\spacefactor=1777\relax"#] {
+            for prefix in ["", #"\noindent X\par"#] {
+                let source = #"""
+                \documentclass{probe}\begin{document}
+                \setbox0=\hbox{\vbox{\#(prefix)\#(command)}}
+                \end{document}
+                """#
+                XCTAssertThrowsError(try Baren.compile(entry: "main.tex",
+                    files: ["main.tex": source, "probe.cls": ""])) { error in
+                    XCTAssertEqual((error as? EngineDiagnostic)?.reason,
+                                   "Space factor is defined only in horizontal mode")
+                }
+            }
+        }
+    }
+
+    func testSpaceFactorUsesTheInnerParagraphOrHorizontalBox() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \def\save{\spacefactor=1777\relax\edef\saved{\the\spacefactor}\typeout{SF=\saved}}
+        \setbox0=\hbox{\vbox{\hbox{\save}\noindent X\save\par}}
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""])
+        XCTAssertEqual(document.messages, ["SF=1777", "SF=1777"])
+    }
+
     func testParagraphBoundaryPredicatesUseTheOwningGroup() {
         let mode = InternalVerticalMode(group: 3, packingNodes: true)
         for (category, name) in [(2, ""), (0, "egroup")] {

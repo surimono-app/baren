@@ -175,9 +175,15 @@ extension EngineJob {
             var cells: [AlignmentCell] = []
             var column = 0
             while true {
-                guard cellCount < cellLimit, material.count < 8192 else { throw fail("Alignment material limit exceeded") }
-                guard preamble.column(column) != nil else { throw fail("Extra alignment tab in halign") }
-                let (box, nextCell, span) = try readAlignmentCell(first: first, column: column, preamble: preamble, at: source)
+                let reachedLimit = cellCount >= cellLimit || material.count >= 8192
+                guard !reachedLimit, preamble.column(column) != nil else {
+                    // Keep the diagnostic at the next entry, including
+                    // an error from expanding its first token. A rejected
+                    // cell never starts a new group or horizontal list.
+                    if column > 0 { _ = try peekNextAlignmentEntry(.rejected) }
+                    throw fail(reachedLimit ? "Alignment material limit exceeded" : "Extra alignment tab in halign")
+                }
+                let (box, nextCell, span) = try readAlignmentCell(rowStart: column == 0 ? first : nil, column: column, preamble: preamble, at: source)
                 // A very wide row retains all its unset boxes and the
                 // placeholders for spans at once. Count every slot. Keep
                 // the original budget for tables supported before 1.1.
@@ -190,7 +196,6 @@ extension EngineJob {
                 column += span
                 cellCount += span
                 if !nextCell { break }
-                first = try alignmentPeek("next alignment entry")
             }
             // The row's interline glue is fixed at fin_row, before later
             // noalign or global assignments can change baselineskip. Preserve
@@ -323,6 +328,13 @@ extension EngineJob {
         throw fail("Expected " + description)
     }
 
+    private func peekNextAlignmentEntry(_ kind: AlignmentEntryLookahead) throws -> TeXToken {
+        let previous = alignmentEntryLookahead
+        alignmentEntryLookahead = kind
+        defer { alignmentEntryLookahead = previous }
+        return try alignmentPeek("next alignment entry")
+    }
+
     private func alignmentRowStart() throws -> TeXToken {
         while true {
             let token = try alignmentPeek("alignment row or end")
@@ -372,13 +384,20 @@ extension EngineJob {
         }
     }
 
-    private func readAlignmentCell(first: TeXToken, column: Int, preamble: AlignmentPreamble,
+    private func readAlignmentCell(rowStart: TeXToken?, column: Int, preamble: AlignmentPreamble,
                                    at source: SourcePoint) throws -> (StoredHorizontalBox, Bool, Int) {
         guard let template = preamble.column(column) else { throw fail("Extra alignment tab in halign") }
-        let omitted = primitiveName(first) == "omit"
+        // The first token of a row was expanded in vertical mode.
+        // After an ampersand TeX starts a fresh horizontal list before
+        // expanding the next token for omit. A span keeps its own list.
         emit(.beginBoxMeasurement(source))
-        try push([TeXToken(symbol: .character("{", 1), point: source)])
-        try openHorizontalBox(kind: .alignment, at: source)
+        try beginHorizontalBox(width: .natural, leader: nil, kind: .alignment, at: source)
+        let first = try rowStart ?? peekNextAlignmentEntry(.fresh)
+        // Preserve the fallback location of the implicit opening brace
+        // until the cell or its template supplies another token.
+        point = source
+        let omitted = primitiveName(first) == "omit"
+        if let hook = state.tokenLists[Self.everyHBoxRegister] { try push(hook) }
         let depth = saved.count
         let outer = primitiveAlignmentEntry
         let entry = PrimitiveAlignmentEntry(after: omitted ? [] : template.after)
