@@ -9,6 +9,71 @@ final class PackedParagraphCommandTests: XCTestCase {
         }
     }
 
+    func testAlignmentAfterTextEndsTheParagraphBeforeReadingItsPreamble() throws {
+        let table = #"\halign{#\cr A\cr}"#
+        try check(#"\def\par{\message{END}\saved}{\noindent B"# + table + "}", ["END"])
+        try check(#"\def\par{\message{END}\saved}\hbox{\vbox{\noindent B"# + table + "}}", ["END"])
+        try check(#"\def\par{\message{END}\saved}\noindent B"# + table, ["END"])
+        try check(#"\def\par{\message{END}\saved}\noindent B\par"# + table, ["END"])
+        try check(#"\let\grid\halign\def\par#1{\ifx#1\halign\message{READ}\fi\saved#1}\noindent B\grid{#\cr C\cr}"#, ["READ"])
+    }
+
+    func testAnInsertedParCanReplaceAnAlignmentBeforeItStarts() throws {
+        let setup = #"\let\grid\halign\def\par{\let\grid\kern\message{NEW}\saved}"#
+        try check(setup + #"\noindent B\grid2pt"#, ["NEW"])
+    }
+
+    func testEmptyParMayConsumeTheCommandButCannotRepeatItWithoutProgress() throws {
+        try check(#"\def\par#1{}\noindent B\halign\saved"#, [])
+        checkRejected(#"\def\par{}\noindent B\halign{#\cr A\cr}"#, column: 38,
+                      reason: #"Unsupported control sequence \halign"#)
+        checkRejected(#"\noindent B\setbox2=\hbox{A\halign{#\cr B\cr}}"#, column: 44,
+                      reason: #"Unsupported control sequence \halign"#)
+        checkRejected(#"\noindent B\discretionary{A\halign{#\cr B\cr}}{}{}"#, column: 44,
+                      reason: #"Unsupported control sequence \halign"#)
+        try check(#"\noindent\begin{tabular}{l}\vbox{\let\par\saved\noindent C\halign{#\cr B\cr}}\end{tabular}"#, [])
+    }
+
+    func testTheInsertedParChangesTabskipBeforeScanningTheAlignment() throws {
+        let start = #"\setbox2=\vbox{\def\par{\tabskip=100pt\saved}\noindent B"#
+        let end = #"\halign{#\cr A\cr}}\message{W=\number\wd2}"#
+        // Two 100pt skips and the natural width of A in cmr10.
+        try check(start + end, ["W=13598721"])
+        try check(start + #"\par"# + end, ["W=13598721"])
+    }
+
+    func testAnAlignmentCannotConsumeAnAssignmentPrefixFromAParagraph() {
+        let entry = #"{#\cr \def\leaked{1}A\cr}"#
+        checkRejected(#"\noindent B\global\halign"# + entry, column: 35,
+                      reason: "Invalid assignment after global prefix")
+        checkRejected(#"\let\grid\halign\noindent B\global\grid"# + entry, column: 51,
+                      reason: "Invalid assignment after global prefix")
+        checkRejected(#"\noindent B\long\halign"# + entry, column: 33,
+                      reason: "Expected a macro definition after long prefix")
+    }
+
+    func testAnAlignmentCannotEndTheSurroundingParagraphInsideAHorizontalBox() {
+        let unsupported = #"Unsupported control sequence \halign"#
+        checkRejected(#"\noindent B\hbox{A\halign{#\cr B\cr}}"#, column: 35, reason: unsupported)
+        checkRejected(#"\noindent B\settowidth{\dimen0}{A\halign{#\cr B\cr}}"#, column: 50, reason: unsupported)
+        checkRejected(#"\noindent\begin{tabular}{l}A\halign{#\cr B\cr}\end{tabular}"#,
+                      column: 45, reason: unsupported)
+        checkRejected(#"\noindent\begin{tabular}{l}\vbox{\noindent C\halign{#\cr B\cr}}\end{tabular}"#,
+                      column: 61, reason: unsupported)
+    }
+
+    private func checkRejected(_ material: String, column: Int, reason: String,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            XCTAssertThrowsError(try emittedMessages(material, profile: profile), file: file, line: line) { error in
+                let diagnostic = error as? EngineDiagnostic
+                XCTAssertEqual(diagnostic?.reason, reason, file: file, line: line)
+                XCTAssertEqual(diagnostic?.point, SourcePoint(file: "main.tex", line: 6, column: column),
+                               file: file, line: line)
+            }
+        }
+    }
+
     func testProtectedAndLocallyAliasedCommandsAreExecuted() throws {
         try check(#"\protected\def\par{\message{END}\saved}\noindent\hskip2pt\vskip0pt"#, ["END"])
         try check(#"\def\finish{\message{END}\saved}\let\par\finish\noindent B\vfil"#, ["END"])

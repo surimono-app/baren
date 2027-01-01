@@ -375,6 +375,12 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+A primitive `\halign` after text in a vertical box ends the paragraph
+before TeX reads the alignment preamble. An inserted `\par` uses its
+current definition and can read or redefine the pending control sequence,
+including an alias of `\halign`. An empty, parameterless `\par` leaves
+the alignment unsupported, as before.
+
 In a primitive `\halign`, a spanning entry now rounds each internal
 `\tabskip` separately, as in TeX. The entry width accounts for large
 opposing glue movements before positioning its contents. The row keeps
