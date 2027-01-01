@@ -351,6 +351,11 @@ must be [enabled explicitly](ExperimentalLua.md#physical-line-callbacks).
 Saved callback functions keep their identity when replaced. Nested Lua
 chunks share the job's registers and globals and have their own locals.
 
+The Experimental package-only [Lua font bridge](ExperimentalLua.md#explicit-font-definitions)
+recognizes a limited form of `luaotfload.define_font`. Each job can read
+nominal glyph IDs and widths from explicitly supplied static OpenType
+faces. This does not select a font or enable LuaLaTeX documents.
+
 ## Unreleased fixes
 
 The experimental Lua test bridge now omits paragraph tokens that remain
