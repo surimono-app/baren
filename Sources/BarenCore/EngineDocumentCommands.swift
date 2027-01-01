@@ -213,7 +213,7 @@ extension EngineJob {
     private func hasDocumentGroup() throws -> Bool {
         var spaces: [TeXToken] = []
         let space = controlToken("c_space_token")
-        while let token = try raw(stopAtLoaderEnd: true) {
+        while let token = try raw(stopAtLoaderEnd: true, documentPeek: true) {
             if sameMeaning(token, space) {
                 spaces.append(TeXToken(symbol: .character(" ", 10), point: token.point))
                 continue
@@ -229,7 +229,7 @@ extension EngineJob {
     private func documentDelimiter(_ expected: TeXSymbol, expandable: Bool,
                                    peekByMeaning: Bool = false) throws -> Bool {
         var spaces: [TeXToken] = []
-        while let t = try raw(stopAtLoaderEnd: true) {
+        while let t = try raw(stopAtLoaderEnd: true, documentPeek: !expandable) {
             if t.symbol.category == 10 { spaces.append(t); continue }
             if peekByMeaning, t.symbol.category == nil, !t.frozenRelax, !t.alignmentEnd,
                case .alias(let character)? = state.definitions.lookup(t, skipped: false),
@@ -242,14 +242,21 @@ extension EngineJob {
                 }
                 if character == expected { return true }
             }
+            let match: Bool
             if peekByMeaning, case .active = expected {
                 // The kernel spells an active token as a single character.
                 // Unlike a named command, its meaning can match an alias.
-                // Compare after the kernel's first peek has spent noexpand.
                 // Never treat a private boundary as an undefined command.
-                if t.symbol != .loaderBoundary,
-                   sameMeaning(t.storedToken, TeXToken(symbol: expected, point: t.point)) { return true }
-            } else if t.symbol == expected { return true }
+                match = t.symbol != .loaderBoundary &&
+                    sameMeaning(t.storedToken, TeXToken(symbol: expected, point: t.point))
+            } else {
+                match = t.symbol == expected
+            }
+            if match {
+                // Consuming a delimiter is an argument scan, even after a peek.
+                if !expandable { _ = try checkOuter(t) }
+                return true
+            }
             // The expandable upstream scanner sees an undelimited argument.
             // A single-token group therefore tests like the enclosed token.
             if expandable && t.symbol.category == 1 {
