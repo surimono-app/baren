@@ -347,6 +347,10 @@ chunks share the job's registers and globals and have their own locals.
 
 ## Unreleased fixes
 
+The experimental Lua test bridge now omits paragraph tokens that remain
+in an expanded `\directlua` argument. A blank line inside Lua source no
+longer stops the job. The ordinary TeX profiles are unchanged.
+
 References now honor local and global changes to label records, field
 selectors and the LaTeX reference dispatcher. Keys expand in control
 sequence name context when reading `\newlabel` and looking up a key.

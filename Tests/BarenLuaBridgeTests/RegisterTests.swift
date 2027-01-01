@@ -365,6 +365,45 @@ final class RegisterTests: XCTestCase {
         XCTAssertTrue(result.messages.contains("timing done"))
     }
 
+    func testParagraphTokensAreOmittedOnlyAfterExpansion() throws {
+        let doc = try evaluate(#"""
+        \def\FromMacro{\par}
+        \directlua{
+          local a = 6
+
+          tex.setcount(500, a + 1\par\FromMacro 2)
+        }
+        \message{first:\the\count500}
+        \begingroup
+          \def\par{3}
+          \directlua{tex.setcount(500, 1\par2)}
+          \message{expanded:\the\count500}
+          \directlua{tex.setcount(500, 1\noexpand\par2)}
+          \message{retained:\the\count500}
+        \endgroup
+        \message{restored:\the\count500}
+        """#)
+        XCTAssertEqual(doc.messages, ["first:18", "expanded:132", "retained:12", "restored:18"])
+    }
+
+    func testParagraphSpellingDoesNotHideAliasesOrOtherControls() throws {
+        for command in [#"\let\Other\par\directlua{a=1\Other2}"#, #"\directlua{a=1\relax2}"#] {
+            XCTAssertThrowsError(try evaluate(command)) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported token in directlua source"))
+            }
+        }
+        var sources: [[UInt8]] = []
+        _ = try TeXEngine.evaluateWithLuaChunks(
+            entry: "main.tex", files: files(#"""
+            \directlua{A\string\par B}
+            \directlua{A\detokenize{\par}B}
+            \let\par\relax
+            \directlua{A\par B}
+            """#)
+        ) { code, _ in sources.append(code) }
+        XCTAssertEqual(sources.map { String(decoding: $0, as: UTF8.self) }, [#"A\parB"#, #"A\par B"#, "AB"])
+    }
+
     func testExpandedArgumentsAndConstructedNamesRunOnce() throws {
         _ = try evaluate(#"""
         \count500=2\relax

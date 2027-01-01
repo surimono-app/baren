@@ -1768,8 +1768,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExperimentalLua.swift",
-      "bytes": 14808,
-      "sha256": "faba2e74c5d5726f791b058dad30485af7cb883be75c0d5145359094ff0d64e2",
+      "bytes": 15020,
+      "sha256": "82574071e27b8e91625205c170c24e3543ac2975cf709c4cdee61ff91e7a5a6f",
       "mode": "100644"
     },
     {
@@ -9808,8 +9808,8 @@
     },
     {
       "path": "Tests/BarenLuaBridgeTests/RegisterTests.swift",
-      "bytes": 24433,
-      "sha256": "e7d5380a27d52166afea6cf2c1a47341e00e92e6f9f1489b5beed457b473d946",
+      "bytes": 25931,
+      "sha256": "ad7938defd117c85731a96d9074e95e6f3680b2d896bbbe10fc7f0df51a10607",
       "mode": "100644"
     },
     {
@@ -40576,8 +40576,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 96916,
-      "sha256": "8bb6ce283f5068b928adcd263244b14fbfe74a809ea2606ba9ad767aab4d76ec",
+      "bytes": 97124,
+      "sha256": "078fa8315888fc464257bdae2d2df805776361261ee9e9e7cbabbc0ad32a0b9d",
       "mode": "100644"
     },
     {
@@ -40594,8 +40594,8 @@
     },
     {
       "path": "Tools/ExperimentalLua.md",
-      "bytes": 25791,
-      "sha256": "ce77090cb05af62de75b1fcd45f720200f523f682b8ab7a2995f3c275d2ee356",
+      "bytes": 25957,
+      "sha256": "48b10e39b6263340526d2885ff4f27dc4a909ccf3e17588ffc7a2a82fc0ba182",
       "mode": "100644"
     },
     {

@@ -112,7 +112,10 @@ and `\relax` commands. TeX expands the balanced argument and
 runs the chunk at expansion time. For example, `\edef` executes a chunk
 while defining the macro, and `\noexpand` can delay it. This subset accepts
 printable ASCII character tokens after expansion, with parameter markers
-excluded. TeX catcodes and expansion still apply. Use `\detokenize` for
+excluded. An exact `\par` token left after expansion, including one from a
+blank line, contributes no bytes. An alias for that command remains an
+unsupported control sequence. TeX catcodes and expansion still apply.
+Use `\detokenize` for
 literal ASCII text. An assignment prefix belongs to the following TeX
 assignment. A chunk can run before an unterminated number has been
 assigned. Use `\relax` to finish the number first. An arithmetic command
