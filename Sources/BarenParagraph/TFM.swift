@@ -282,25 +282,49 @@ public struct TeXFontMetrics: Sendable {
     /// The restart instruction is only interpreted at the program entry.
     public func pairAction(after left: UInt8, before right: UInt8) -> PairAction? {
         guard let start = dimensions(for: left)?.ligatureStart else { return nil }
-        var index = Int(start)
-        guard ligatureInstructions.indices.contains(index) else { return nil }
-        if ligatureInstructions[index] >> 24 > 128 {
+        if case .action(let action) = lookupPair(at: Int(start), before: right, characterEntry: true, step: {}) { return action }
+        return nil
+    }
+
+    private enum PairLookup {
+        case action(PairAction)
+        case noMatch
+        case malformed
+    }
+
+    private func lookupPair(
+        at start: Int, before right: UInt8, characterEntry: Bool, step: () throws -> Void
+    ) rethrows -> PairLookup {
+        var index = start
+        guard ligatureInstructions.indices.contains(index) else { return .malformed }
+        // TeX restarts only at a character's program entry. The left
+        // boundary enters the loop directly, as does a restart target.
+        if characterEntry, ligatureInstructions[index] >> 24 > 128 {
+            try step()
             index = Int(ligatureInstructions[index] & 65535)
         }
         while ligatureInstructions.indices.contains(index) {
+            try step()
             let instruction = ligatureInstructions[index]
             let skip = Int(instruction >> 24)
-            if skip <= 128, UInt8(truncatingIfNeeded: instruction >> 16) == right {
+            if skip > 128 {
+                // This word halts the scan unconditionally. Its address
+                // must still point into the table, as in TeX's font loader.
+                let address = Int(instruction & 65535)
+                return ligatureInstructions.indices.contains(address) ? .noMatch : .malformed
+            }
+            if UInt8(truncatingIfNeeded: instruction >> 16) == right {
                 let op = UInt8(truncatingIfNeeded: instruction >> 8)
                 let rest = UInt8(truncatingIfNeeded: instruction)
-                if op < 128 { return .ligature(operation: op, replacement: rest) }
+                if op < 128 { return .action(.ligature(operation: op, replacement: rest)) }
                 let position = Int(op - 128) * 256 + Int(rest)
-                return kerningWords.indices.contains(position) ? .kern(kerningWords[position]) : nil
+                guard kerningWords.indices.contains(position) else { return .malformed }
+                return .action(.kern(kerningWords[position]))
             }
-            if skip >= 128 { break }
+            if skip == 128 { return .noMatch }
             index += 1 + skip
         }
-        return nil
+        return .malformed
     }
 
     public func mathParameter(_ number: Int, at sizeSP: Int64) -> Int64? {
@@ -332,5 +356,57 @@ public struct TeXFontMetrics: Sendable {
               let stretch = Self.scaleFixWord(glueParameters[1], sizeSP: sizeSP),
               let shrink = Self.scaleFixWord(glueParameters[2], sizeSP: sizeSP) else { return nil }
         return InterwordGlue(space: space, stretch: stretch, shrink: shrink)
+    }
+}
+
+extension TeXFontMetrics {
+    /// Experimental. Shape one horizontal run of 8-bit font slots.
+    /// The caller chooses the two boundaries and maps input indices to
+    /// source positions. This operation does not modify a paragraph.
+    package func shapeLigKern(
+        _ slots: [UInt8], at sizeSP: Int64, leftBoundary: Bool = true, rightBoundary: Bool = true,
+        limits: LigKernLimits = LigKernLimits(), checkpoint: @escaping () throws -> Void = {}
+    ) throws -> LigKernResult {
+        guard (0..<(1 << 27)).contains(sizeSP) else { throw LigKernError.invalidFontSize }
+        return try LigKernMatcher.shape(slots, in: ShapingMetrics(font: self, sizeSP: sizeSP),
+                                        leftBoundary: leftBoundary, rightBoundary: rightBoundary,
+                                        limits: limits, checkpoint: checkpoint)
+    }
+
+    private struct ShapingMetrics: LigKernMetrics {
+        let font: TeXFontMetrics
+        let sizeSP: Int64
+
+        var rightBoundarySlot: UInt8? { font.rightBoundaryCharacter }
+        var hasLeftBoundaryProgram: Bool { font.hasLeftBoundaryProgram }
+
+        func advance(of slot: UInt8) -> Int64? { font.width(of: slot, at: sizeSP) }
+
+        func action(after left: LigKernLeft, before right: UInt8, work: inout LigKernWork) throws -> LigKernAction? {
+            let start: Int
+            let characterEntry: Bool
+            switch left {
+            case .glyph(let slot):
+                guard let entry = font.dimensions(for: slot)?.ligatureStart else { return nil }
+                start = Int(entry)
+                characterEntry = true
+            case .boundary:
+                guard let marker = font.ligatureInstructions.last, marker >> 24 == 255 else { return nil }
+                start = Int(marker & 65535)
+                characterEntry = false
+            }
+            switch try font.lookupPair(at: start, before: right, characterEntry: characterEntry,
+                                       step: { try work.step() }) {
+            case .noMatch: return nil
+            case .malformed: throw LigKernError.invalidProgram
+            case .action(.ligature(let operation, let replacement)):
+                return .ligature(opcode: operation, replacement: replacement)
+            case .action(.kern(let word)):
+                guard let amount = TeXFontMetrics.scaleFixWord(word, sizeSP: sizeSP) else {
+                    throw LigKernError.invalidProgram
+                }
+                return .kern(amount)
+            }
+        }
     }
 }

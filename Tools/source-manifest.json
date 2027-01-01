@@ -6472,8 +6472,14 @@
     },
     {
       "path": "Sources/BarenParagraph/TFM.swift",
-      "bytes": 15055,
-      "sha256": "2dba27f7337746d903845b051294e608bff2110a5025f1bbdbdd9ba3210534d1",
+      "bytes": 18623,
+      "sha256": "adadd65f083e008552762acc1693d63206698cf436704b985b7a5233dade04c9",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenParagraph/TFMLigKernMatcher.swift",
+      "bytes": 10996,
+      "sha256": "0abd31d8d0bcb28921473c0b553490c466c5e6f76a5d008538ed6128e1577351",
       "mode": "100644"
     },
     {
@@ -9474,6 +9480,12 @@
       "path": "Tests/BarenCoreTests/TFMCharacterTagTests.swift",
       "bytes": 4646,
       "sha256": "d1b359707356dd55d1a9c558b3f9963d5731fe5a9df14bbd710b841771def9c1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/TFMLigKernTests.swift",
+      "bytes": 19762,
+      "sha256": "61b89bbfb8e0c007e8b648f8c7f3f5533215101cb9a5ce13017944cb59daca9b",
       "mode": "100644"
     },
     {
@@ -40594,8 +40606,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 97730,
-      "sha256": "0c2ada6dde27f1b2eecf589c4a4a3eaeb22d3364183905aef2dcbe6928151456",
+      "bytes": 98082,
+      "sha256": "c14425be82a95e8c49057943eddf5f8680ab130c511f48a99dd6bf31e68df2b6",
       "mode": "100644"
     },
     {
