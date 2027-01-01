@@ -477,6 +477,13 @@ public struct LineGlueAdjustment: Sendable {
         ratio = GlueRatio(shortfallSP: shortfallSP, availableSP: dominant.available, limitShrink: order == 0)
     }
 
+    package func widthInsideSpan(of glue: TeXGlue) throws -> Int64 {
+        guard valid && glue.isTeXDimension else { throw ParagraphBreakError.inputOutsideProfile }
+        let part = stretching ? glue.stretch : glue.shrink
+        guard part.order == order else { return glue.widthSP }
+        return glue.widthSP + ratio.roundedSpanMovement(for: part.amountSP)
+    }
+
     public mutating func width(of glue: TeXGlue) throws -> Int64 {
         guard valid && glue.isTeXDimension else { throw ParagraphBreakError.inputOutsideProfile }
         let part = stretching ? glue.stretch : glue.shrink

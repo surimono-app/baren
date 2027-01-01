@@ -2704,8 +2704,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 28327,
-      "sha256": "bee15d1535288976922fb246f17f54ab8aa5b60fee2dd86b101fea7b75a48caf",
+      "bytes": 29134,
+      "sha256": "793684e1cae0ae1e91f9309f419b42975e5a3b7ba472d6a1f1a5982dd7cd981e",
       "mode": "100644"
     },
     {
@@ -6460,8 +6460,8 @@
     },
     {
       "path": "Sources/BarenParagraph/LineBreaking.swift",
-      "bytes": 52678,
-      "sha256": "e5854838a8c9f347c2511f5d2afadd5afc5eb2bbc9c317a820198212496c30fe",
+      "bytes": 53050,
+      "sha256": "02e25c15d582a7d7f0b045f829386f71d7f07ca6857fd066b950114ee695a86c",
       "mode": "100644"
     },
     {
@@ -6490,8 +6490,8 @@
     },
     {
       "path": "Sources/BarenParagraph/TeXGlue.swift",
-      "bytes": 2446,
-      "sha256": "cb506df024c52a9b0cd234a7ce49904765e4471704e93111a5886d3fcaf1af31",
+      "bytes": 2923,
+      "sha256": "116cfcd4765b9691a8cae0e0153c5b3e3561c7c7d15fabf69ef1f72bac42f919",
       "mode": "100644"
     },
     {
@@ -6532,8 +6532,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/AlignmentSpanTests.swift",
-      "bytes": 7141,
-      "sha256": "fb775e3332aa9f36f16112b902d5664758138e46cf7c1b10838cfe57c3bace28",
+      "bytes": 10849,
+      "sha256": "b7209e2872ea4d67130299fcb118708019b3a59ae5d005e25ef600f412e1e522",
       "mode": "100644"
     },
     {
@@ -40618,8 +40618,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 100366,
-      "sha256": "fdd8365d8066d34746bc2014826fe6a271b5a06aea46285035513c55edf99da4",
+      "bytes": 100758,
+      "sha256": "d149fe0d555ed72e47c2050956cfd006206351c6e732a16d1f3b238e4a682557",
       "mode": "100644"
     },
     {
