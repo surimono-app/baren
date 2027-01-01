@@ -4,6 +4,13 @@
 
 ## Unreleased features
 
+When a primitive `\halign` looks for a new row, `\everycr` and
+other expandable input see the first entry's group. A name created
+by `\csname` during this lookahead remains local to that entry,
+including any spans. Documents that branch on the group level or
+such names may select different content and change line or page
+breaks.
+
 An assignment to `\prevgraf` now sets the line count of the nearest
 vertical list. An ordinary group does not restore it, and a nested
 vertical box starts its own count. Starting a paragraph resets the

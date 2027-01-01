@@ -24,6 +24,67 @@ final class AlignmentCallbackTests: XCTestCase {
 
     private let probe = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
 
+    func testEveryCrSharesTheFirstCellGroupAcrossNoalignAndSpan() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \def\observe{\ifcsname rowmark\endcsname\message{QA=yes}\else\message{QA=no}\fi}
+        \def\create{\expandafter\consume\csname rowmark\endcsname}
+        \def\consume#1{\noalign{\observe}}
+        \everycr{\create}
+        \setbox0=\vbox{\halign{\observe#\observe&\observe#&\observe#\cr
+          \noalign{\observe}
+          A\span B&C\cr
+          \omit\observe D&\observe E\cr}}
+        \observe
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let page = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                         fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(page.messages, ["QA=yes", "QA=yes", "QA=yes", "QA=yes", "QA=yes",
+                                          "QA=no", "QA=yes", "QA=yes", "QA=no", "QA=no",
+                                          "QA=yes", "QA=no"])
+        }
+    }
+
+    func testFirstTokenNameExpiresAtTheRowTerminator() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \def\observe{\ifcsname rowmark\endcsname\message{QA=yes}\else\message{QA=no}\fi}
+        \def\create{\expandafter\consume\csname rowmark\endcsname}
+        \def\consume#1{}
+        \setbox0=\vbox{\halign{\observe#\cr
+          \create A\cr
+          \noalign{\observe}
+          B\cr}}
+        \observe
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let page = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                         fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(page.messages, ["QA=yes", "QA=no", "QA=no", "QA=no"])
+        }
+    }
+
+    func testRowLookaheadAndNoalignHaveDifferentDepths() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \edef\base{\number\currentgrouplevel}
+        \def\level{\number\numexpr\currentgrouplevel-\base\relax}
+        \def\peek{\expandafter\report\number\numexpr\currentgrouplevel-\base\relax/}
+        \def\report#1/{\noalign{\message{QA=#1/\level/\number\currentgrouptype}}}
+        \everycr{\peek}
+        \setbox0=\vbox{\halign{\message{QA=\level/\number\currentgrouptype}#\cr A\cr B\cr}}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let page = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                         fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(page.messages, ["QA=3/4/7", "QA=3/6", "QA=3/4/7", "QA=3/6", "QA=3/4/7"])
+        }
+    }
+
     func testNoalignRetainsPrimitiveIdentityInExpandedRowPrograms() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}

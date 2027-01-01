@@ -20,6 +20,10 @@ extension EngineJob {
     func beginHorizontalBox(width: HorizontalBoxWidth, leader: LeaderAlignment?, kind: GroupKind, at source: SourcePoint) throws {
         guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
         beginGroup(kind, semi: false)
+        startHorizontalBoxList(width: width, leader: leader, at: source)
+    }
+
+    func startHorizontalBoxList(width: HorizontalBoxWidth, leader: LeaderAlignment?, at source: SourcePoint) {
         horizontalBoxGroups[saved.count] = HorizontalBoxContext(leader: leader)
         emit(.beginHorizontalBox(width, leader: leader != nil, source))
     }

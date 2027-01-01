@@ -2146,8 +2146,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineHorizontalBoxes.swift",
-      "bytes": 3761,
-      "sha256": "dc75d6078191fd6988abbf26f577fd7d54069138bf24db1596a5f546a132cfbf",
+      "bytes": 3952,
+      "sha256": "ba1d7384ab2654ed1e589e8c53c9fc632573185b76e513c2df67769e4f69ca98",
       "mode": "100644"
     },
     {
@@ -2704,8 +2704,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 30797,
-      "sha256": "5bcf7f01e40627d2fa30eb45d5c74e28b9a576b2110cae025084bef19e103334",
+      "bytes": 30935,
+      "sha256": "07b11b0eccc87ee295a3daeb53b58eb44177431d9e2a83376bc4bb82725709a7",
       "mode": "100644"
     },
     {
@@ -6526,8 +6526,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/AlignmentCallbackTests.swift",
-      "bytes": 3871,
-      "sha256": "f9d20d85da405d1cc5c0dcc177a2c8a77805f57e57093b08085c82ed30c27d35",
+      "bytes": 6771,
+      "sha256": "909d4a2e86a291b5c6cb84b11740e58150569adce6484fb808da613ffa43f81b",
       "mode": "100644"
     },
     {
@@ -40624,8 +40624,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 103035,
-      "sha256": "6b30a56f3f957e4fea087fb864aee0970b7f8b74db365315f0a21b521fbd8157",
+      "bytes": 103367,
+      "sha256": "02646015d27ccc4fcef466367937d8659ef1f779d0939113711c7eb0667f3d71",
       "mode": "100644"
     },
     {
