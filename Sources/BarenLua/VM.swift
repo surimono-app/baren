@@ -34,7 +34,7 @@ final class LuaVM {
         case bytes([UInt8])
         case table(Int)
         case function(Int)
-        case operation(Int)
+        case operation(LuaOperationTarget)
     }
 
     // A local may still be live in the register used by GETTABLE or
@@ -58,6 +58,9 @@ final class LuaVM {
     private let budget: LuaBudget
     private let generation: UInt64
     private let operations: LuaOperations
+    private let inputBufferCallback: Bool
+    private static let inputBufferName = Array("process_input_buffer".utf8)
+    private var inputBufferRegistration: LuaValue = .none
     private var handler: LuaHandler?
     private var code = LuaCode()
     private var definition: Definition?
@@ -69,37 +72,33 @@ final class LuaVM {
     private var extraArguments = [LuaValue]()
     private var depth = 0
 
-    init(budget: LuaBudget, generation: UInt64, operations: LuaOperations) {
+    init(budget: LuaBudget, generation: UInt64, operations: LuaOperations, inputBufferCallback: Bool = false) {
         self.generation = generation
         self.operations = operations
         self.budget = budget
+        self.inputBufferCallback = inputBufferCallback
     }
 
     func run(_ source: [UInt8], arguments: [LuaValue], discardResults: Bool,
              chunk: Int?, handler: LuaHandler?) throws -> [LuaValue] {
+        // A token register can suspend an outer Lua frame. The new chunk
+        // sees the same globals, not the caller's locals or varargs.
+        let saved = (self.handler, code, definition, environment, extraArguments, frameStart)
+        defer { (self.handler, code, definition, environment, extraArguments, frameStart) = saved }
         self.handler = handler
-        defer { self.handler = nil }
         try budget.poll()
         code = try LuaParser.parse(source, budget: budget)
+        definition = nil
+        environment = nil
         extraArguments = arguments
-        defer {
-            code = LuaCode()
-            definition = nil
-            extraArguments = []
-            environment = nil
-            frameStart = 0
-        }
+        frameStart = bindings.count
         if let chunk {
             try budget.charge(1, bytes: 128)
             definition = Definition(chunk, code)
         }
         // Every chunk has its own _ENV upvalue. Its initial value is
         // always the arena's global table, even after rebinding _ENV.
-        if tables.isEmpty {
-            try budget.charge(1, bytes: 144)
-            tables.append([:])
-            try installOperations()
-        }
+        try prepareGlobals()
         try declare("_ENV", .table(0), at: 1)
         frameStart = bindings.count
         let values: [LuaValue]
@@ -122,6 +121,42 @@ final class LuaVM {
         }
         try budget.poll()
         return values
+    }
+
+    func filterInputLine(_ bytes: [UInt8], handler: LuaHandler?) throws -> [UInt8] {
+        try prepareGlobals()
+        try budget.charge(1)
+        let function = inputBufferRegistration
+        guard case .function = function else { return bytes }
+
+        try checkInputLine(bytes)
+        let arguments = try budget.inputs([.bytes(bytes)], at: 1)
+        self.handler = handler
+        defer { self.handler = nil }
+        try budget.poll()
+        let values = try invoke(function, arguments, 1)
+        guard values.count == 1 else {
+            throw LuaError(.runtime, 1, "Lua input buffer callback must return one string")
+        }
+        let result = try budget.outputs(values, at: 1)
+        guard case .bytes(let replacement) = result[0] else {
+            throw LuaError(.runtime, 1, "Lua input buffer callback must return one string")
+        }
+        try checkInputLine(replacement)
+        return replacement
+    }
+
+    private func checkInputLine(_ bytes: [UInt8]) throws {
+        guard bytes.count <= 1_048_576 else {
+            throw LuaError(.limit, 1, "Lua input buffer line exceeds 1 MiB")
+        }
+        for start in stride(from: 0, to: bytes.count, by: 4096) {
+            let end = min(start + 4096, bytes.count)
+            try budget.charge(1, work: end - start)
+            guard bytes[start..<end].allSatisfy({ $0 < 128 && $0 != 0 && $0 != 10 && $0 != 13 }) else {
+                throw LuaError(.runtime, 1, "Lua input buffer line must be ASCII without NUL, LF or CR")
+            }
+        }
     }
 
     private func push(_ line: Int) throws {
@@ -287,26 +322,60 @@ final class LuaVM {
     // Operations are immutable job-local identities. The Lua tables that
     // contain them remain ordinary mutable tables. Never recreate a field
     // that Lua has removed or replaced in a shared environment.
-    private func installOperations() throws {
+    private func prepareGlobals() throws {
+        guard tables.isEmpty else { return }
+        try budget.charge(1, bytes: 144)
+        tables.append([:])
         if let error = operations.error { throw error }
         for (index, operation) in operations.entries.enumerated() {
-            try budget.charge(1, work: 129, bytes: 384)
-            let library = Key.bytes(Array(operation.library.utf8))
-            let member = Key.bytes(Array(operation.member.utf8))
-            let table: Int
-            if case .table(let id)? = tables[0][library] {
-                table = id
-            } else {
-                try budget.charge(1, bytes: 368)
-                table = tables.count
-                tables.append([:])
-                tables[0][library] = .table(table)
-            }
-            guard tables[table][member] == nil else {
-                throw LuaError(.permission, 1, "duplicate Lua operation")
-            }
-            tables[table][member] = .operation(index)
+            try installOperation(.host(index), library: operation.library, member: operation.member)
         }
+        if inputBufferCallback {
+            try installOperation(.registerInputBuffer, library: "callback", member: "register")
+            try installOperation(.findInputBuffer, library: "callback", member: "find")
+        }
+    }
+
+    private func installOperation(_ target: LuaOperationTarget, library: String, member: String) throws {
+        try budget.charge(1, work: 129, bytes: 384)
+        let libraryKey = Key.bytes(Array(library.utf8))
+        let memberKey = Key.bytes(Array(member.utf8))
+        let table: Int
+        if case .table(let id)? = tables[0][libraryKey] {
+            table = id
+        } else {
+            try budget.charge(1, bytes: 368)
+            table = tables.count
+            tables.append([:])
+            tables[0][libraryKey] = .table(table)
+        }
+        guard tables[table][memberKey] == nil else {
+            throw LuaError(.permission, 1, "duplicate Lua operation")
+        }
+        tables[table][memberKey] = .operation(target)
+    }
+
+    private func accessInputBufferCallback(_ values: [LuaValue], register: Bool, _ line: Int) throws -> [LuaValue] {
+        try budget.charge(line, work: 1 + values.count)
+        guard values.count == (register ? 2 : 1), case .bytes(let name) = values[0] else {
+            throw LuaError(.runtime, line, "invalid Lua callback arguments")
+        }
+        try budget.charge(line, work: 1 + name.count, bytes: 80)
+        guard name == Self.inputBufferName else {
+            throw LuaError(.runtime, line, "unknown Lua callback event")
+        }
+        if register {
+            switch values[1] {
+            case .function, .boolean(false), .none:
+                inputBufferRegistration = values[1]
+                // LuaTeX and LuaHBTeX 1.18.0 assign this event number
+                // independently of the identity or lifetime of its closure.
+                return [.integer(28)]
+            default:
+                throw LuaError(.runtime, line, "Lua callback must be a Lua function, false or nil")
+            }
+        }
+        return [inputBufferRegistration]
     }
 
     private func dispatch(_ id: Int, _ values: [LuaValue], _ line: Int) throws -> [LuaValue] {
@@ -330,7 +399,13 @@ final class LuaVM {
     }
 
     private func invoke(_ value: LuaValue, _ args: [LuaValue], _ line: Int) throws -> [LuaValue] {
-        if case .operation(let id) = value { return try dispatch(id, args, line) }
+        if case .operation(let target) = value {
+            switch target {
+            case .host(let id): return try dispatch(id, args, line)
+            case .registerInputBuffer, .findInputBuffer:
+                return try accessInputBufferCallback(args, register: target == .registerInputBuffer, line)
+            }
+        }
         guard case .function(let id) = value else {
             throw LuaError(.runtime, line, "attempt to call a \(value.typeName) value")
         }

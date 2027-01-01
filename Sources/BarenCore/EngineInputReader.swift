@@ -55,6 +55,12 @@ extension EngineJob {
             // synthetic first line consumes no bytes from the file.
             let first = try nextXeLine(cursor) ?? TeXReader(file: path, text: "\n", xeTokens: true)
             frame = TeXFrame(first, restoreAt: previous, xeFile: cursor)
+        } else if let filter = experimentalLuaFilter {
+            let file = try ExperimentalLuaInput(input)
+            // Opening an empty file still creates one synthetic blank line.
+            // The Lua callback observes only successful physical reads.
+            let first = try nextLuaLine(file, filter) ?? TeXReader(file: path, text: "\n")
+            frame = TeXFrame(first, restoreAt: previous, luaFile: file)
         } else {
             frame = TeXFrame(input.makeReader(), restoreAt: previous)
         }
@@ -162,6 +168,11 @@ extension EngineJob {
         reader.consumeEndInput()
         if !reader.terminalLine && !frame.emittedEOF && !reader.forceEOF {
             if let cursor = frame.xeFile, let line = try nextXeLine(cursor) {
+                frame.replacePhysicalLine(line)
+                return .readAgain
+            }
+            if let file = frame.luaFile, let filter = experimentalLuaFilter,
+               let line = try nextLuaLine(file, filter) {
                 frame.replacePhysicalLine(line)
                 return .readAgain
             }

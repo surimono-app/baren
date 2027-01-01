@@ -339,6 +339,12 @@ macro replacement text, and optional node name and ID lookups. The targets
 are package-internal. The CLI, library products and Wasm keep their existing
 profiles.
 
+The Experimental in-memory Lua bridge can also filter physical input
+lines and run a restricted token register synchronously. Each option
+must be [enabled explicitly](ExperimentalLua.md#physical-line-callbacks).
+Saved callback functions keep their identity when replaced. Nested Lua
+chunks share the job's registers and globals and have their own locals.
+
 ## Unreleased fixes
 
 References now honor local and global changes to label records, field

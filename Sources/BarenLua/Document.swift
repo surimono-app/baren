@@ -8,6 +8,12 @@ package enum LuaScalar: Equatable, Sendable {
     case bytes([UInt8])
 }
 
+// One explicitly granted synchronous return from a token list. The owner
+// cannot keep the nested entry point, and a nested chunk gets only a normal
+// scalar handler. Other public entry points still refuse reentry.
+package typealias LuaNestedChunk = ([UInt8], @escaping LuaHandler) throws -> Void
+package typealias LuaTokenRunner = (UInt64, [LuaScalar], LuaNestedChunk) throws -> Void
+
 /// One owner uses a document serially. Work and allocation charges
 /// persist between chunks regardless of the selected arena lifetime.
 package final class LuaDocument {
@@ -21,20 +27,26 @@ package final class LuaDocument {
     package static let interfaceVersion = 1
     package static let languageVersion = "5.3.6"
     private let generation: UInt64
+    private let lifetime: Lifetime
     private let operations: LuaOperations
+    private let inputBufferCallback: Bool
     private let budget: LuaBudget
     private var running = false
 
     /// The owner supplies the deadline, cancellation and permission checks.
     /// A stricter limit wins over the interpreter's per-document ceilings.
     package init(generation: UInt64, work: Int, bytes: Int, lifetime: Lifetime = .chunk,
-                 operations: [LuaOperation] = [], checkpoint: @escaping () throws -> Void) {
+                 operations: [LuaOperation] = [], inputBufferCallback: Bool = false,
+                 checkpoint: @escaping () throws -> Void) {
         self.operations = LuaOperations(operations)
         self.generation = generation
+        self.lifetime = lifetime
+        self.inputBufferCallback = inputBufferCallback
         budget = LuaBudget(work: min(work, 8_000_000), bytes: min(bytes, 16 * 1_048_576),
                            checkpoint: checkpoint)
         if lifetime == .document {
-            shared = LuaVM(budget: budget, generation: generation, operations: self.operations)
+            shared = LuaVM(budget: budget, generation: generation, operations: self.operations,
+                           inputBufferCallback: inputBufferCallback)
         }
     }
 
@@ -64,10 +76,73 @@ package final class LuaDocument {
         _ = try run(source, generation: generation, arguments: [], discardResults: true, handler: handler)
     }
 
-    private func run(_ source: [UInt8], generation: UInt64, arguments: [LuaScalar],
-                     discardResults: Bool, handler: LuaHandler?) throws -> [LuaScalar] {
+    /// Experimental. A handler for tex.runtoks can supply the directlua
+    /// chunks found in a prevalidated token register. Do not make this
+    /// capability available to the input-line filter or the nested handler.
+    package func executeWithTokenRuns(_ source: [UInt8], generation: UInt64,
+                                      using handler: @escaping LuaHandler,
+                                      tokenRunner: @escaping LuaTokenRunner) throws {
+        guard lifetime == .document else {
+            throw LuaError(.permission, 1, "Lua token runs require document lifetime")
+        }
+        try execute(source, generation: generation) { [self] current, operation, arguments in
+            guard operation.library == "tex", operation.member == "runtoks" else {
+                return try handler(current, operation, arguments)
+            }
+            try tokenRunner(current, arguments) { bytes, nestedHandler in
+                try budget.poll()
+                guard running, shared != nil else {
+                    throw LuaError(.permission, 1, "inactive Lua token run")
+                }
+                chunks += 1
+                let number = chunks
+                do {
+                    _ = try process(bytes, [], true, number, nestedHandler)
+                } catch {
+                    let issue = budget.located(error, in: number)
+                    invalidate()
+                    throw issue
+                }
+            }
+            return []
+        }
+    }
+
+    /// Experimental. Run the registered process_input_buffer closure on one
+    /// physical line. A nil or false registration passes the bytes through.
+    package func filterInputLine(_ line: [UInt8], generation: UInt64,
+                                 using handler: LuaHandler? = nil) throws -> [UInt8] {
+        try checkExecution(generation)
+        guard inputBufferCallback else {
+            throw LuaError(.permission, 1, "Lua input buffer callback is disabled")
+        }
+        running = true
+        defer { running = false }
+        do {
+            try budget.poll()
+            guard let vm = shared else {
+                throw LuaError(.permission, 1, "Lua document is no longer active")
+            }
+            let result = try vm.filterInputLine(line, handler: handler)
+            try budget.poll()
+            return result
+        } catch {
+            invalidate()
+            throw error
+        }
+    }
+
+    private func checkExecution(_ generation: UInt64) throws {
         guard generation == self.generation else { throw LuaError(.permission, 1, "stale Lua document") }
         guard !running else { throw LuaError(.permission, 1, "reentrant Lua execution") }
+        guard !inputBufferCallback || lifetime == .document else {
+            throw LuaError(.permission, 1, "Lua input buffer callback requires document lifetime")
+        }
+    }
+
+    private func run(_ source: [UInt8], generation: UInt64, arguments: [LuaScalar],
+                     discardResults: Bool, handler: LuaHandler?) throws -> [LuaScalar] {
+        try checkExecution(generation)
         running = true
         defer { running = false }
         // Every successful call consumes work. A failed shared call

@@ -216,6 +216,7 @@ final class EngineJob {
     var interaction: ExpansionInteraction?
     let project: ProjectInputs
     let experimentalLuaChunk: ExperimentalLuaChunk?
+    let experimentalLuaFilter: ExperimentalLuaLineFilter?
     // Internal reader opt-in. No public profile enables this route.
     let xeInput: XeTeXInputSession?
     private(set) var xeCharacterFormat: XeCharacterFormat?
@@ -607,8 +608,10 @@ final class EngineJob {
     init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled,
          engineProfile: BarenEngineProfile = .standard, outputProduct: OutputProduct = .document,
          xeInput: XeTeXInputSession? = nil, xeCharacterFormat: XeCharacterFormat = .plain,
-         experimentalLuaChunk: ExperimentalLuaChunk? = nil) {
+         experimentalLuaChunk: ExperimentalLuaChunk? = nil,
+         experimentalLuaFilter: ExperimentalLuaLineFilter? = nil) {
         self.experimentalLuaChunk = experimentalLuaChunk
+        self.experimentalLuaFilter = experimentalLuaFilter
         self.xeInput = xeInput
         self.xeCharacterFormat = xeInput == nil ? nil : xeCharacterFormat
         // The cached plain format already defines an outer form feed.
@@ -2270,10 +2273,12 @@ final class EngineJob {
                 try recover(fail("Undefined control sequence " + t.symbol.notation))
                 return true
             case .alias(let original):
-                return try expandPrimitive(original, at: t.point, deferBranchAt: depth, listUse: listUse, input: t.symbol)
+                return try expandPrimitive(original, at: t.point, deferBranchAt: depth, listUse: listUse,
+                                           ordinaryExecution: ordinaryExecution, input: t.symbol)
             }
         }
-        if try expandPrimitive(t.symbol, at: t.point, deferBranchAt: depth, listUse: listUse) { return true }
+        if try expandPrimitive(t.symbol, at: t.point, deferBranchAt: depth, listUse: listUse,
+                               ordinaryExecution: ordinaryExecution) { return true }
         if interaction != nil, t.symbol != .loaderBoundary, !isDefined(t.symbol) {
             try recover(fail("Undefined control sequence " + t.symbol.notation))
             return true
@@ -2281,7 +2286,7 @@ final class EngineJob {
         return false
     }
     func expandPrimitive(_ symbol: TeXSymbol, at p: SourcePoint, deferBranchAt depth: Int?,
-                         listUse: ExpandedListUse?, input: TeXSymbol? = nil) throws -> Bool {
+                         listUse: ExpandedListUse?, ordinaryExecution: Bool, input: TeXSymbol? = nil) throws -> Bool {
         guard let name = symbol.primitiveSpelling else { return false }
         state.definitions.pickupProbe?.primitive(name, conditions: conditions.count)
         // A conditional can be waiting for a number while an inner \number
@@ -2315,7 +2320,7 @@ final class EngineJob {
             }
             // The braced form is expandable. Complete its side effects
             // now, including in an edef or as an expandafter operand.
-            try runExperimentalLua(execute, at: p)
+            try runExperimentalLua(execute, at: p, mayRunTokens: ordinaryExecution && expansionDepth == 1)
             return true
         case "noexpand":
             let oldDepth = restrictedScanDepth

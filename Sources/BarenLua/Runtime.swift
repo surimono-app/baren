@@ -9,7 +9,7 @@ enum LuaValue: Equatable {
     case bytes([UInt8])
     case table(Int)
     case function(Int)
-    case operation(Int)
+    case operation(LuaOperationTarget)
 
     var typeName: String {
         switch self {
@@ -28,6 +28,12 @@ enum LuaValue: Equatable {
         default: return true
         }
     }
+}
+
+enum LuaOperationTarget: Hashable {
+    case host(Int)
+    case registerInputBuffer
+    case findInputBuffer
 }
 
 package struct LuaError: Error, Equatable {

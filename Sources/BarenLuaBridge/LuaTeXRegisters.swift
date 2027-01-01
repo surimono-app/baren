@@ -20,15 +20,17 @@ package enum LuaTeXRegisters {
 
     package static func evaluate(
         entry: String, files: [String: String], generation: UInt64, nodeMetadata: Bool = false,
+        inputBufferCallback: Bool = false, tokenRuns: Bool = false,
         work: Int = 8_000_000, bytes: Int = 16 * 1_048_576, checkpoint: @escaping () throws -> Void
     ) throws -> EngineResult {
-        let enabled = nodeMetadata ? operations + LuaTeXNodeMetadata.operations : operations
+        var enabled = nodeMetadata ? operations + LuaTeXNodeMetadata.operations : operations
+        if tokenRuns { enabled.append(LuaOperation(library: "tex", member: "runtoks")) }
         let document = LuaDocument(generation: generation, work: work, bytes: bytes, lifetime: .document,
-                                   operations: enabled, checkpoint: checkpoint)
+                                   operations: enabled, inputBufferCallback: inputBufferCallback, checkpoint: checkpoint)
         defer { document.invalidate() }
         var remaining = 4_096
-        return try TeXEngine.evaluateWithLuaChunks(entry: entry, files: files) { source, registers in
-            try document.execute(source, generation: generation) { current, operation, arguments in
+        func handler(_ registers: ExperimentalTeXRegisters) -> LuaHandler {
+            { current, operation, arguments in
                 guard current == generation else { throw Failure.permission }
                 guard remaining > 0 else { throw Failure.dispatchLimit }
                 remaining -= 1
@@ -42,6 +44,30 @@ package enum LuaTeXRegisters {
                 case ("token", _): return try queryToken(operation, arguments, registers, checkpoint: checkpoint)
                 default: throw Failure.permission
                 }
+            }
+        }
+        var filter: ExperimentalLuaLineFilter?
+        if inputBufferCallback {
+            filter = { line, registers in
+                try document.filterInputLine(line, generation: generation, using: handler(registers))
+            }
+        }
+        return try TeXEngine.evaluateWithLuaChunks(entry: entry, files: files, filterInputLine: filter) { source, registers in
+            if tokenRuns {
+                try document.executeWithTokenRuns(source, generation: generation, using: handler(registers)) {
+                    current, arguments, execute in
+                    guard current == generation else { throw Failure.permission }
+                    guard remaining > 0 else { throw Failure.dispatchLimit }
+                    remaining -= 1
+                    guard arguments.count == 1, let number = integer(arguments[0]) else {
+                        throw Failure.arguments("runtoks")
+                    }
+                    try registers.runTokenList(number) { chunk, access in
+                        try execute(chunk, handler(access))
+                    }
+                }
+            } else {
+                try document.execute(source, generation: generation, using: handler(registers))
             }
         }
     }

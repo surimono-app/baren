@@ -11,9 +11,11 @@ The package uses the [version 1 scalar interface](../Sources/BarenLua/Document.s
 One owner calls a document serially. It supplies a generation number, work
 and allocation budgets, and a throwing checkpoint for cancellation, deadlines
 and permission checks. The caller must provide an effective deadline when one
-is required. A stale generation or a nested evaluation is rejected before
-the program starts. A checkpoint error reaches the caller unchanged and
-invalidates the document. A final checkpoint runs before returning a result.
+is required. A stale generation or an ordinary request for nested evaluation
+is rejected before the program starts. The [explicit token run](#one-synchronous-token-run)
+is the sole exception to the reentry rule. A checkpoint error reaches
+the caller unchanged and invalidates the document. A final checkpoint
+runs before returning a result.
 
 Each call evaluates one text chunk. Chunks of the same document share
 the remaining budgets. By default each chunk starts with a fresh
@@ -42,7 +44,8 @@ closures that capture it without redirecting later chunks. A closure
 runs code from the chunk that defined it.
 
 For a shared document, `LuaError.chunk` counts calls from 1 in the order
-they start. Stale and reentrant requests do not count. Read `line` within
+they start, including chunks started inside an enabled token run.
+Rejected stale and reentrant requests do not count. Read `line` within
 that chunk. If a function from chunk 1 fails in its body during chunk 3,
 the error still names chunk 1. The default per-call mode has no chunk
 number. Errors thrown by the host pass through unchanged.
@@ -91,7 +94,9 @@ passes a table and is refused before dispatch.
 The interpreter checks cancellation before and after each dispatch. The
 owner must check the generation and authorization for every operation,
 limit its own work and allocations, and honor cancellation during long
-operations. Handlers run synchronously and cannot reenter the document.
+operations. Handlers run synchronously. They cannot reenter the document
+through ordinary calls. The token-run handler can use its temporary
+capability to execute inner chunks synchronously.
 Once the generation and reentry checks pass, any failure closes a document
 with listed operations. This includes input or syntax errors, even with
 per-chunk arenas. A handler error propagates unchanged. No call is retried.
@@ -352,6 +357,76 @@ A smaller budget or another limit may stop a program before it reaches any
 one of these bounds. Runtime, syntax, unsupported feature, permission and
 limit errors are separate outcomes. An unsuccessful evaluation returns no
 partial values.
+
+## Physical line callbacks
+
+The in-memory test bridge offers two independent Experimental switches.
+Both default to false. They use the same Lua document, budgets and
+generation as the other operations. The CLI and Wasm profiles are unchanged.
+
+Pass `inputBufferCallback: true` to install `callback.register` and
+`callback.find` for `"process_input_buffer"`. Registration takes a Lua
+function, `false` or `nil`. On success it returns the event number 28 from
+LuaTeX and LuaHBTeX 1.18.0. Lookup returns the last registered value.
+A saved function keeps its identity and captured variables across changes
+to the registration. A fresh document starts with no registration.
+
+A real read removes the line ending and trailing ASCII spaces before
+calling the function. A trailing tab remains. The function receives one
+byte string and must return one byte string. While a function is registered,
+the argument and result must each be at most 1 MiB of ASCII without NUL,
+CR or LF. A violation ends the job, even with an identity function.
+A replacement can change the tokens of this line. A registration in the
+line affects later reads, including input from another file. An empty file
+produces no callback. With no registration or with `false` or `nil`, the
+original line passes through, including non-ASCII UTF-8 text. The filter
+has a fresh register handle during each call. The handle expires on both
+success and failure.
+
+### One synchronous token run
+
+Pass `tokenRuns: true` to expose `tex.runtoks(index)`. An outer braced
+`\directlua` in ordinary TeX execution can request a token register
+numbered 0 through 32767. The operation runs the current list and returns
+zero Lua results. It shares TeX grouping with the caller. For example,
+
+```tex
+\count500=10\relax
+\toks600={\count500=21\relax
+  \directlua{inside=tex.getcount(500)}
+  \count500=25\relax}
+\directlua{
+  local copy=tex.getcount(500)
+  tex.runtoks(600)
+  if not (copy==10 and inside==21 and tex.getcount(500)==25) then bad() end
+}
+```
+
+The list holds at most 4096 tokens and is scanned in isolation. The
+supported commands are `\relax`, literal ASCII assignments to numbered
+`\count` and `\dimen` registers terminated by `\relax`, and braced
+`\directlua` with literal ASCII character tokens. Spaces between commands
+have their ordinary effect, including interword glue in a horizontal box.
+Aliases, other commands, macros and file input are outside
+the subset. An empty list is valid. A pending assignment prefix or
+`\afterassignment`, math, alignment, or a call encountered while scanning
+an argument prevents token runs. They are also unavailable in output
+routines, shipout and running page material.
+
+Each inner chunk has fresh locals, a fresh register handle and access to
+the document globals. It can call the same Lua function that requested
+the token run, including a function found through `callback.find`.
+Afterward the outer code resumes with its previous handler, local variables
+and variable arguments. The current registration and register assignments
+remain visible. Neither the inner chunk nor a physical line filter may
+itself launch a token run. The 4096-operation cap includes each request
+and all inner host operations. The interpreter also shares its call depth,
+work and allocation limits. A failed inner call closes the document.
+
+The package tests cover nested handler lifetimes, errors, replacement
+while a callback is active and the return to the previous execution
+frame. This profile has no mechanism for overlapping physical reads
+from callbacks, a general TeX input stream, or arbitrary LuaTeX events.
 
 ## Checks
 
