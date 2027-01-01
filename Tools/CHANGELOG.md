@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+An Experimental, package-only TFM operation shapes a horizontal run
+of font slots. It follows all eight standard ligature instructions and
+TeX's fallback for other ligature bytes. It tracks source slots and
+boundary marks for each glyph and reports kerns in scaled points.
+Existing text layout and the public pair lookup keep their previous behavior.
+
 The Experimental `shape-text --luahbtex-positions` mode rounds glyph
 widths, adjustments and offsets for horizontal Harf runs. A caller with
 TeX spacing information can pass a signed difference per space using
