@@ -1,6 +1,7 @@
 // pdfTeX's four expandable byte conversions (pdftex.web, utils.c).
 // The result of str_toks is made of other-character tokens and real spaces,
-// independent of the current catcodes. Never interpret a raw byte as UTF-8.
+// independent of the current catcodes. Keep raw octets for pdfTeX jobs.
+// The opt-in scalar bridge decodes text returned by the byte primitives.
 enum PDFTeXEscape: String, CaseIterable {
     case hex = "pdfescapehex", decode = "pdfunescapehex"
     case name = "pdfescapename", string = "pdfescapestring"
@@ -10,11 +11,16 @@ enum PDFTeXEscape: String, CaseIterable {
     private static let delimiters = Set("#%()/<>[]{}".utf8)
 
     func convert(_ bytes: [UInt8], in job: EngineJob, at source: SourcePoint) throws -> [TeXToken] {
+        let scalarResult = self == .decode && job.state.categories.readsLuaScalars
+        var decoded: [UInt8] = []
         var tokens: [TeXToken] = []
-        tokens.reserveCapacity(min(bytes.count, 250_000))
+        if !scalarResult { tokens.reserveCapacity(min(bytes.count, 250_000)) }
         func emit(_ byte: UInt8) throws {
-            guard tokens.count < 250_000 else { throw job.fail("Expanded token list is too large", at: source) }
-            tokens.append(TeXToken(symbol: .character(Unicode.Scalar(byte), byte == 32 ? 10 : 12), point: source))
+            guard tokens.count + decoded.count < 250_000 else {
+                throw job.fail("Expanded token list is too large", at: source)
+            }
+            if scalarResult { decoded.append(byte) }
+            else { tokens.append(TeXToken(symbol: .character(Unicode.Scalar(byte), byte == 32 ? 10 : 12), point: source)) }
         }
         func hexPair(_ byte: UInt8) throws {
             try emit(Self.digits[Int(byte >> 4)])
@@ -61,11 +67,23 @@ enum PDFTeXEscape: String, CaseIterable {
             }
         }
         if let high { try emit(high) }
+        if scalarResult { return try job.luaPDFText(decoded[...], at: source) }
         return tokens
     }
 }
 
 extension EngineJob {
+    // A match can end in the middle of a scalar. Do not replace bad input
+    // with U+FFFD or insert byte-valued tokens into a scalar token list.
+    fileprivate func luaPDFText(_ bytes: ArraySlice<UInt8>, at source: SourcePoint) throws -> [TeXToken] {
+        try JobDeadline.check()
+        guard let text = String(validating: bytes, as: UTF8.self) else {
+            throw fail("Invalid UTF-8 in PDF string result", at: source)
+        }
+        try spend(1 + bytes.count / Self.cancellationInterval)
+        return symbolList(text, source, rawUTF8: true)
+    }
+
     // pdfTeX compares the serialized, expanded token lists as unsigned bytes.
     // TeX octets, UTF-8 source scalars and control-word separators must not
     // be normalized by Swift's Unicode string comparison.
@@ -80,7 +98,8 @@ extension EngineJob {
         bytes.reserveCapacity(tokens.count)
         try spellTokens(tokens) { part, spelling in
             guard bytes.count <= limit else { return }
-            if spelling == .single, part.unicodeScalars.allSatisfy({ $0.value <= 255 }) {
+            if !state.categories.readsLuaScalars, spelling == .single,
+               part.unicodeScalars.allSatisfy({ $0.value <= 255 }) {
                 for scalar in part.unicodeScalars {
                     bytes.append(UInt8(scalar.value))
                     if bytes.count > limit { break }
@@ -128,6 +147,10 @@ extension EngineJob {
         }
         try spend(1 + bytes.count / Self.cancellationInterval)
         var tokens = symbolList(String(bytes.startIndex) + "->", source)
+        if state.categories.readsLuaScalars {
+            tokens += try luaPDFText(bytes, at: source)
+            return tokens
+        }
         tokens.reserveCapacity(tokens.count + bytes.count)
         for byte in bytes {
             tokens.append(TeXToken(symbol: .character(Unicode.Scalar(byte), byte == 32 ? 10 : 12), point: source))

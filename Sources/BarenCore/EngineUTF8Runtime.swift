@@ -48,9 +48,11 @@ extension EngineJob {
     /// independent U+00xx scalars. Japanese character tokens keep their own
     /// output convention. Retokenization retains the original token spellings.
     func spellDiagnosticTokens(_ tokens: [TeXToken]) throws -> String {
-        // The XeTeX reader has already decoded every input token.
-        // Adjacent U+00xx scalars can look like a single UTF-8 sequence.
-        guard !usesXeTokens, engineProfile.usesPDFTeXPrimitives else { return try spellTokens(tokens) }
+        // Both the XeTeX reader and the experimental Lua bridge already
+        // supply scalars. Adjacent U+00xx tokens can look like UTF-8 bytes.
+        guard !usesXeTokens, !state.categories.readsLuaScalars, engineProfile.usesPDFTeXPrimitives else {
+            return try spellTokens(tokens)
+        }
         var bytes: [UInt8] = [], original = ""
         try spellTokens(tokens) { part, spelling in
             original += part

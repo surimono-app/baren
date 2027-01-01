@@ -438,6 +438,12 @@ extension EngineJob {
         let localQuotas = localFloatQuotaWrites.removeValue(forKey: saved.count)
         let restoringFloatDefaults = localFloatDefaults.remove(saved.count) != nil
         if localQuotas != nil || restoringFloatDefaults { try synchronizeFloatQuotas() }
+        // A wrapper may have groups of its own. Close the Lua write
+        // scope with the actual shipout group, before aftergroup actions.
+        if experimentalLuaChunk != nil, let context = standardOutputPageContext,
+           context.luaShipoutGroupDepth == saved.count {
+            context.luaShipoutGroupDepth = nil
+        }
         guard let previous = saved.popLast() else { throw fail("Unexpected end of group") }
         let group = groups.popLast()
         guard group?.semi == semi else { throw fail("Mismatched group terminator") }
@@ -1726,6 +1732,9 @@ extension EngineJob {
             try scanOptionalEquals()
             let key = name == "endlinechar" ? \TeXState.endLineCharacter : \TeXState.newLineCharacter
             let value = try integer()
+            if state.categories.readsLuaScalars, value > 127 {
+                throw fail("Invalid \\" + name, at: t.point)
+            }
             state[keyPath: key] = value
             if global { for i in saved.indices { saved[i][keyPath: key] = value } }
         case "pdfstartlink", "pdfendlink":

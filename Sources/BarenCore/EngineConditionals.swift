@@ -25,7 +25,10 @@ extension EngineJob {
         try JobDeadline.initializeShared { try makeKernelDefinitions(unicodeInput: true) }
     }
     private var selectedKernel: Result<KernelDefinitions, Error> {
-        usesXeTokens ? Self.xeKernelConditionals : Self.kernelConditionals
+        if usesXeTokens || experimentalLuaChunk != nil || state.categories.readsLuaScalars {
+            return Self.xeKernelConditionals
+        }
+        return Self.kernelConditionals
     }
 
     // Drain one source, including its expansions, before starting the next.
@@ -609,6 +612,8 @@ extension EngineJob {
     private static let xeLaTeXInputDefinitions = #"""
     \def\newXeTeXintercharclass{%
       \e@alloc\XeTeXcharclass\chardef\xe@alloc@intercharclass\m@ne\e@alloc@intercharclass@top}
+    """# + "\n" + unicodeLaTeXActiveCharacters
+    private static let unicodeLaTeXActiveCharacters = #"""
     \begingroup\catcode0=13 \catcode95=11 \catcode58=11
     \global\long\def^^@{\msg_expandable_error:nn{kernel}{bad-exp-end-f}}\endgroup
     \begingroup\lccode126=12 \lowercase{\endgroup\def~{\par}}
@@ -642,6 +647,23 @@ extension EngineJob {
 
     private static let initialFormat: Result<TeXState, Error> = Result {
         try initialFormatState(from: kernelConditionals.get().state)
+    }
+    // Share the Unicode LaTeX character definitions without loading the
+    // pdfTeX octet decoders or XeTeX's class allocator and inter-token state.
+    private static let luaInitialFormat: Result<TeXState, Error> = Result {
+        try JobDeadline.initializeShared {
+            let kernel = EngineJob(project: try ProjectInputs(files: [:]))
+            kernel.state = try initialFormatState(from: xeKernelConditionals.get().state)
+            kernel.state.categories["@"] = 11
+            try kernel.readFormatFragment(TeXReader(file: "<Baren active characters>",
+                                                    text: unicodeLaTeXActiveCharacters))
+            kernel.state.categories.useXeDefaults(.latex)
+            kernel.state.categories.readsLuaScalars = true
+            kernel.state.spaceFactorCodes.unicodeDefaults = true
+            kernel.state.paragraph.xeCharacterFormat = .latex
+            kernel.state.definitions[.active("\r")] = .alias(.control("par"))
+            return kernel.state
+        }
     }
     private static let xeInitialFormat: Result<TeXState, Error> = Result {
         try JobDeadline.initializeShared { try initialXeState(.plain) }
@@ -746,6 +768,10 @@ extension EngineJob {
     func installKernelConditionals() throws {
         if let format = xeCharacterFormat {
             state = try (format == .latex ? Self.xeLaTeXInitialFormat : Self.xeInitialFormat).get()
+            emit(.spaceFactorCodes(state.spaceFactorCodes))
+            emit(.paragraphParameters(state.paragraph))
+        } else if experimentalLuaChunk != nil {
+            state = try Self.luaInitialFormat.get()
             emit(.spaceFactorCodes(state.spaceFactorCodes))
             emit(.paragraphParameters(state.paragraph))
         } else {

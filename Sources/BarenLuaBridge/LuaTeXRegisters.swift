@@ -1,0 +1,97 @@
+import BarenCore
+import BarenLua
+
+/// Experimental. Each evaluation owns one Lua document and one TeX job.
+/// The caller uses this synchronous entry point with in-memory inputs.
+package enum LuaTeXRegisters {
+    private static let operations = ["getcount", "getdimen", "setcount", "setdimen"].map {
+        LuaOperation(library: "tex", member: $0)
+    } + ["is_defined", "get_macro"].map {
+        LuaOperation(library: "token", member: $0)
+    }
+    private static let global = LuaScalar.bytes(Array("global".utf8))
+
+    package enum Failure: Error, Equatable {
+        case permission
+        case arguments(String)
+        case unsupportedNodeTypeNumber
+        case dispatchLimit
+    }
+
+    package static func evaluate(
+        entry: String, files: [String: String], generation: UInt64, nodeMetadata: Bool = false,
+        work: Int = 8_000_000, bytes: Int = 16 * 1_048_576, checkpoint: @escaping () throws -> Void
+    ) throws -> EngineResult {
+        let enabled = nodeMetadata ? operations + LuaTeXNodeMetadata.operations : operations
+        let document = LuaDocument(generation: generation, work: work, bytes: bytes, lifetime: .document,
+                                   operations: enabled, checkpoint: checkpoint)
+        defer { document.invalidate() }
+        var remaining = 4_096
+        return try TeXEngine.evaluateWithLuaChunks(entry: entry, files: files) { source, registers in
+            try document.execute(source, generation: generation) { current, operation, arguments in
+                guard current == generation else { throw Failure.permission }
+                guard remaining > 0 else { throw Failure.dispatchLimit }
+                remaining -= 1
+                switch (operation.library, operation.member) {
+                case ("tex", "getcount"): return try read(.count, operation, arguments, registers)
+                case ("tex", "getdimen"): return try read(.dimen, operation, arguments, registers)
+                case ("tex", "setcount"): return try write(.count, operation, arguments, registers)
+                case ("tex", "setdimen"): return try write(.dimen, operation, arguments, registers)
+                case ("node", _) where nodeMetadata:
+                    return try LuaTeXNodeMetadata.evaluate(operation.member, arguments)
+                case ("token", _): return try queryToken(operation, arguments, registers, checkpoint: checkpoint)
+                default: throw Failure.permission
+                }
+            }
+        }
+    }
+
+    static func queryToken(
+        _ operation: LuaOperation, _ arguments: [LuaScalar], _ registers: ExperimentalTeXRegisters,
+        checkpoint: () throws -> Void
+    ) throws -> [LuaScalar] {
+        let name: [UInt8]?
+        if case .bytes(let bytes)? = arguments.first { name = bytes } else { name = nil }
+        switch (operation.library, operation.member) {
+        case ("token", "is_defined"):
+            return [.boolean(try registers.tokenIsDefined(name))]
+        case ("token", "get_macro"):
+            guard let bytes = try registers.tokenMacro(name, checkpoint: checkpoint) else { return [] }
+            return [.bytes(bytes)]
+        default:
+            throw Failure.permission
+        }
+    }
+
+    private static func read(
+        _ kind: ExperimentalTeXRegisters.Kind, _ operation: LuaOperation, _ arguments: [LuaScalar],
+        _ registers: ExperimentalTeXRegisters
+    ) throws -> [LuaScalar] {
+        guard arguments.count == 1, let index = integer(arguments[0]) else {
+            throw Failure.arguments(operation.member)
+        }
+        return [.integer(try registers.read(kind, at: index))]
+    }
+
+    private static func write(
+        _ kind: ExperimentalTeXRegisters.Kind, _ operation: LuaOperation, _ arguments: [LuaScalar],
+        _ registers: ExperimentalTeXRegisters
+    ) throws -> [LuaScalar] {
+        let explicitlyGlobal = arguments.count == 3 && arguments[0] == global
+        let offset = explicitlyGlobal ? 1 : 0
+        guard arguments.count == offset + 2, let index = integer(arguments[offset]),
+              let value = integer(arguments[offset + 1]) else {
+            throw Failure.arguments(operation.member)
+        }
+        try registers.write(kind, at: index, value: value, explicitlyGlobal: explicitlyGlobal)
+        return []
+    }
+
+    private static func integer(_ value: LuaScalar) -> Int64? {
+        switch value {
+        case .integer(let number): return number
+        case .float(let number): return Int64(exactly: number)
+        default: return nil
+        }
+    }
+}

@@ -326,12 +326,18 @@ as a separate package target for tests. The owner can now keep globals
 and closures between calls in one document. The default still starts
 each call with an empty environment. Shared documents charge 128 bytes
 per parsed chunk and identify the defining chunk in function errors.
-The interpreter has no connection to TeX yet. LuaLaTeX documents
-remain unsupported.
+LuaLaTeX documents remain unsupported.
 
 The experimental Lua interpreter accepts named operations from the
 document owner. Each call uses the current handler and exchanges
 only scalar values. No operations are enabled by default.
+
+The experimental [Lua bridge](ExperimentalLua.md#lua-access-to-tex-registers-and-token-queries)
+can run braced `\directlua` in an in-memory TeX test job. It supports
+numbered count and dimension registers, queries for control sequences and
+macro replacement text, and optional node name and ID lookups. The targets
+are package-internal. The CLI, library products and Wasm keep their existing
+profiles.
 
 ## Unreleased fixes
 

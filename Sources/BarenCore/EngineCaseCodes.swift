@@ -37,6 +37,7 @@ extension EngineJob {
         if index > 255, let value = state.wideCaseCodes.value(at: index, upper: upper) { return value }
         if let explicit = (upper ? state.uppercaseCodes : state.paragraph.lowercaseCodes)[index] { return explicit }
         if let format = xeCharacterFormat { return format.caseCode(index, upper: upper) }
+        if state.categories.readsLuaScalars { return XeCharacterFormat.latex.caseCode(index, upper: upper) }
         return Self.defaultCaseCode(index, upper: upper)
     }
 
@@ -55,7 +56,9 @@ extension EngineJob {
     // Both the index and the replacement are character codes. Keep the
     // math- and delimiter-code scanners on their existing slot ranges.
     func caseCodeOperand(deferBranchAt depth: Int? = nil) throws -> Int {
-        if usesXeTokens { return Int(try categoryOperand(deferBranchAt: depth).value) }
+        if usesXeTokens || state.categories.readsLuaScalars {
+            return Int(try categoryOperand(deferBranchAt: depth).value)
+        }
         return try eightBitCharacterCode(deferBranchAt: depth)
     }
 
