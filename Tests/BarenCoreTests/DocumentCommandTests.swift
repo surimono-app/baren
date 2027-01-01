@@ -35,6 +35,87 @@ final class DocumentCommandTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": input]).messages
     }
 
+    func testProtectedDelimiterPeekLeavesAnOuterMacroForOrdinaryExecution() throws {
+        for spec in ["s", "o", "s o", "s t!", "s O{}", "s d<>", "s s s"] {
+            let input = #"\outer\def\outside{\typeout{OUTSIDE}}\NewDocumentCommand\peektest{"#
+                + spec + #"}{\typeout{CALL}}\peektest\outside"#
+            XCTAssertEqual(try messages(input), ["CALL", "OUTSIDE"], spec)
+        }
+        let input = #"""
+        \outer\def\outside{\typeout{OUTSIDE}}
+        \def\spacemaker#1{\let\blank= #1}\spacemaker{ }
+        \NewDocumentCommand\peektest{s o}{\typeout{CALL}}\peektest\blank\outside
+        """#
+        XCTAssertEqual(try messages(input), ["CALL", "OUTSIDE"])
+    }
+
+    func testProtectedPeekStillRejectsAnOuterMacroWhenItIsConsumed() throws {
+        for (spec, input) in [("s m", #"\outside"#), ("s o m", #"\outside"#),
+                              ("s o", #"[\outside]"#), ("s r<>", #"<\outside>"#),
+                              (#"t\outside"#, #"\outside"#)] {
+            let setup = #"\NewDocumentCommand\peektest{"# + spec + #"}{}\outer\def\outside{X}"#
+            XCTAssertThrowsError(try messages(setup + #"\peektest"# + input)) {
+                XCTAssertTrue(String(describing: $0).contains("Forbidden outer control sequence"), spec)
+            }
+        }
+        let setup = #"\NewDocumentCommand\peektest{t~}{}\outer\def~{X}\let\same=~"#
+        XCTAssertThrowsError(try messages(setup + #"\peektest\same"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Forbidden outer control sequence"))
+        }
+    }
+
+    func testProtectedPeekPreservesExistingNoexpandBehavior() throws {
+        let result = try messages(#"""
+        \NewDocumentCommand\peektest{s o}{\typeout{PEEK}}
+        \NewDocumentCommand\named{t\outside}{\typeout{NAMED/\IfBooleanTF{#1}{Y}{N}}}
+        \NewDocumentCommand\activepeektest{t~}{\typeout{ACTIVE/\IfBooleanTF{#1}{Y}{N}}}
+        \outer\def\outside{\typeout{OUTSIDE}}\outer\def~{X}\let\same=~
+        \expandafter\peektest\noexpand\outside
+        \expandafter\named\noexpand\outside
+        \expandafter\activepeektest\noexpand~
+        \expandafter\activepeektest\noexpand\same
+        """#)
+        XCTAssertEqual(result, ["PEEK", "NAMED/Y", "ACTIVE/Y", "ACTIVE/Y"])
+    }
+
+    func testDocumentPeekRespectsEnclosingScansAndPrivateBoundaries() throws {
+        let job = EngineJob(project: .memory([:]))
+        let point = SourcePoint(file: "input.tex", line: 7, column: 21)
+        let token = TeXToken(symbol: .control("outside"), point: point)
+        let macro = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+        job.assign(token.symbol, .macro(macro), global: false)
+        job.restrictedScanDepth = 2
+        job.frames = [TeXFrame([token])]
+        XCTAssertThrowsError(try job.raw(documentPeek: true)) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.point, point)
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, #"Forbidden outer control sequence while scanning: \outside"#)
+        }
+        var end = job.controlToken("egroup")
+        end.alignmentEnd = true
+        job.restrictedScanDepth = 1
+        job.frames = [TeXFrame([end])]
+        XCTAssertThrowsError(try job.raw(documentPeek: true)) {
+            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, "Forbidden alignment template end while scanning")
+        }
+    }
+
+    func testXparseOptionalGroupPeeksAtAnOuterMacro() throws {
+        let source = #"""
+        \documentclass{probe}\usepackage{xparse}
+        \begin{document}
+        \outer\def\outside{\typeout{OUTSIDE}}
+        \NewDocumentCommand\smalltest{g}{\typeout{G/\IfNoValueTF{#1}{absent}{#1}}}
+        \NewDocumentCommand\bigtest{G{default}}{\typeout{G/#1}}
+        \smalltest\outside\bigtest\outside
+        \expandafter\smalltest\noexpand\outside
+        \end{document}
+        """#
+        let package = #"\ExplSyntaxOn\def\__cmd_normalize_type_g:w{}\def\__cmd_normalize_type_G:w{}\ExplSyntaxOff"#
+        let files = ["main.tex": source, "probe.cls": "", "xparse.sty": package]
+        let result = try Baren.compile(entry: "main.tex", files: files)
+        XCTAssertEqual(result.messages, ["G/absent", "OUTSIDE", "G/default", "OUTSIDE", "G/absent"])
+    }
+
     func testXparseGroupScannerWithEachRegistrationNamespace() throws {
         // Isolate the scanner from package loading. The public comparison
         // tool exercises the unmodified xparse files and the same inputs.

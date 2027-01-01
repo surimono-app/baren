@@ -369,6 +369,15 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+A protected LaTeX document command can now leave an `\outer` macro
+untouched after checking for an optional argument or a delimiter.
+For example, a command with the specification `s o` followed by an
+outer macro can finish before the macro runs. Baren previously
+stopped during the lookahead. Ordinary argument scans and matched
+delimiters still reject an outer macro. The 1.x behavior of tokens
+already marked by `\noexpand` is preserved, including a marked outer
+delimiter that Baren accepts where standard LaTeX reports an error.
+
 For the next minor release, protected LaTeX document commands now
 recognize character aliases in `s` and `t` tests. Active delimiters use
 their current meaning. A control sequence used as a delimiter still

@@ -88,7 +88,8 @@ extension EngineJob {
         }
     }
 
-    func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
+    func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false,
+             documentPeek: Bool = false) throws -> TeXToken? {
         while var top = frames.last {
             try spend()
             let next: TeXToken?
@@ -132,6 +133,9 @@ extension EngineJob {
             if var token = next {
                 point = token.point
                 if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(&token, entry: entry) { continue }
+                if documentPeek {
+                    return try checkRestrictedToken(token, ordinaryExecution: false, documentPeek: true)
+                }
                 return try checkOuter(token, ordinaryExecution: ordinaryExecution)
             }
             if top.endsOptionBody {
@@ -225,7 +229,8 @@ extension EngineJob {
         return try checkRestrictedToken(token, ordinaryExecution: ordinaryExecution)
     }
 
-    private func checkRestrictedToken(_ token: TeXToken, ordinaryExecution: Bool) throws -> TeXToken {
+    private func checkRestrictedToken(_ token: TeXToken, ordinaryExecution: Bool,
+                                      documentPeek: Bool = false) throws -> TeXToken {
         // Native acquisition has no TeX-level extraction tail. A callback may
         // execute up to this boundary, but observing its private token would
         // expose different input from define@newfont. Reject before any
@@ -243,7 +248,10 @@ extension EngineJob {
         if token.alignmentEnd, restrictedScanDepth > 0 {
             throw fail("Forbidden alignment template end while scanning")
         }
-        if hasDefinedOuterMacro, restrictedScanDepth > 0, !token.protected, case .macro(let macro)? = getMeaning(token), macro.isOuter {
+        // Only the document command's own outer restriction can be
+        // deferred. Enclosing scans and private boundaries still apply.
+        if hasDefinedOuterMacro, restrictedScanDepth > (documentPeek ? 1 : 0),
+           !token.protected, case .macro(let macro)? = getMeaning(token), macro.isOuter {
             throw fail("Forbidden outer control sequence while scanning: " + token.symbol.notation)
         }
         return token
