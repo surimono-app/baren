@@ -379,6 +379,8 @@ final class EngineJob {
     var innerMathList: Bool?
     var storedBoxGroups: [Int: (register: Int, global: Bool)] = [:]
     var verticalBoxLevels: [InternalVerticalMode] = []
+    enum AlignmentEntryLookahead { case fresh, rejected }
+    var alignmentEntryLookahead: AlignmentEntryLookahead?
     var remainingVerticalLeaderCost = 65_536
     var packedVerticalAdjustments: [Int: [PackedVerticalNode]] = [:]
     var inRestrictedHorizontalBox: Bool {

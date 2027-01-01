@@ -375,6 +375,20 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+An internal vertical list no longer reads or sets the `\spacefactor`
+of an enclosing horizontal box. As in TeX, using `\spacefactor` there
+reports an error. A paragraph or a horizontal box nested inside the
+vertical list still has its own space factor.
+
+When inspecting the next entry after `&` in a primitive horizontal
+alignment, Baren now uses a fresh horizontal list. This can change the
+result of a mode test at the start of a cell. Reading `\prevdepth`
+there reports an error. The last glue, kern and penalty are those of
+the new list. A group-level test during this lookahead sees the new
+cell's group. A control sequence first created there by `\csname`
+is local to that group. A spanned entry continues to use the same
+list and group.
+
 A primitive `\halign` after text in a vertical box ends the paragraph
 before TeX reads the alignment preamble. An inserted `\par` uses its
 current definition and can read or redefine the pending control sequence,

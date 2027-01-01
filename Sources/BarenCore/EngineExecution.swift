@@ -1103,6 +1103,7 @@ extension EngineJob {
             if global { for i in saved.indices { saved[i].spaceFactorCodes[code] = value } }
             emit(.spaceFactorCodes(state.spaceFactorCodes))
         case "spacefactor":
+            guard !scanningInternalVerticalList else { throw fail("Space factor is defined only in horizontal mode") }
             try scanOptionalEquals()
             let value = try integer()
             guard (1...32_767).contains(value) else { throw fail("Space factor must be in 1...32767") }
