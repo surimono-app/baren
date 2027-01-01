@@ -25,8 +25,8 @@ let package = Package(
         // Experimental targets. No library or executable product depends on them.
         .target(name: "BarenLua"),
         .testTarget(name: "BarenLuaTests", dependencies: ["BarenLua"]),
-        .target(name: "BarenLuaBridge", dependencies: ["BarenCore", "BarenLua"]),
-        .testTarget(name: "BarenLuaBridgeTests", dependencies: ["BarenLuaBridge", "BarenCore", "BarenLua"]),
+        .target(name: "BarenLuaBridge", dependencies: ["BarenCore", "BarenLua", "BarenParagraph"]),
+        .testTarget(name: "BarenLuaBridgeTests", dependencies: ["BarenLuaBridge", "BarenCore", "BarenLua", "BarenParagraph"]),
         .target(name: "BarenParagraph", resources: [.embedInCode("Resources/hyphen.tex"), .embedInCode("Resources/hyph-it.tex")]),
         .target(
             name: "BarenCore",

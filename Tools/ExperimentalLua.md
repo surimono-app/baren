@@ -516,6 +516,65 @@ The reader polls the owner's checkpoint while checking mapping tables.
 Failed or cancelled jobs do not publish definitions. Do not reuse a
 returned font ID with another job.
 
+## Horizontal Japanese paragraphs
+
+The Experimental package type
+[`LuaJapaneseParagraph`](../Sources/BarenLuaBridge/LuaJapaneseParagraph.swift)
+models two fixed A4 body profiles. The reference is LuaHBTeX 1.18 with
+LuaTeX-ja 2025-02-08, Harano Aji Mincho Regular and Latin Modern Roman at
+10 pt. Paragraphs have no first-line indent. This operation works directly
+on text and advances supplied by the caller. It runs no Lua or TeX code.
+
+| Profile | Class version | One Japanese full cell (sp) | Default measure (sp) | Baseline skip (sp) |
+| --- | --- | ---: | ---: | ---: |
+| `ltjsarticle` | 2023-07-26 | 606,020 | 29,694,980 | 1,048,576 |
+| `jlreq` | 2024-10-04 | 655,360 | 28,835,847 | 1,114,112 |
+
+Call `layout` with a single paragraph, a profile and a positive measure
+of at most 1,073,741,823 sp. A point contains 65,536 sp. Supply a nonzero
+glyph ID for each Unicode scalar in source order. The caller owns the
+glyph mapping. Use the profile's full cell as the Japanese advance,
+including for punctuation. The layout applies the class-specific cell
+width and offset. Roman advances include any pair adjustments from the
+shaper and must be between 1 and 1,310,720 sp.
+
+The supported input is a subset of Japanese text (U+3041–U+3093,
+U+30A2–U+30F3, U+4E00–U+9FFF and the listed punctuation), ASCII capitals
+and digits. The additional characters are `「」『』（）、。！？・ー々` and `ァ`.
+The caller must supply the original scalars without spaces, commands,
+variation selectors, combining marks or discretionary breaks. A run of
+ASCII capitals and digits stays together. The operation does not apply
+automatic hyphenation, so a long word can break differently in LuaLaTeX.
+Unsupported text, missing glyphs and invalid sizes fail the operation.
+The limit is 8,192 segments, including optional widths after punctuation.
+
+The two profiles use different intercharacter glue and penalties.
+The line breaker scores the original glue before the final adjustment.
+Each line records a half-open scalar range and the origins of its glyphs
+relative to the left edge. An opening bracket can have a negative origin.
+The natural width includes any chosen punctuation allowance. The set
+width ends before paragraph fill. The final advance includes that fill
+and may differ from the requested measure. LuaTeX stores the glue ratio
+in single precision and limits the cumulative movement at output to
+1,000,000,000 sp in either direction. An
+extremely narrow paragraph can have an empty line if both breaks around
+a discardable kern are taken.
+
+Use a separate `Body` for each sequence of paragraphs in the same profile.
+Each call to `place` returns a page number (starting at 1) and baseline
+origin in sp from the lower-left corner for every line. The body uses
+fixed baseline spacing and allows a baseline exactly on the bottom edge.
+The optional gap models a nonnegative, fixed vertical skip between
+paragraphs. It accepts up to 1,073,741,823 sp. A skip at the top of a page
+or one that pushes a line past the bottom edge is discarded. A failed placement
+leaves the previous cursor intact.
+
+These profiles cover only uniform horizontal body text. They do not load
+a class, interpret arbitrary JFMs, run a TeX page builder, set headers or
+footnotes, handle vertical text or enable a LuaLaTeX job. The
+[paragraph tests](../Tests/BarenLuaBridgeTests/JapaneseParagraphTests.swift)
+exercise the two sets of line and page boundaries with fixed advances.
+
 ## Checks
 
 Run `swift test --filter BarenLuaTests` and `swift test --filter BarenLuaBridgeTests`
