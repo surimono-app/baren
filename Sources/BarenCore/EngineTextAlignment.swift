@@ -156,7 +156,7 @@ extension EngineJob {
         let preamble = try readAlignmentPreamble()
         var measuredWidths: [Int64?] = [], material: [AlignmentMaterial] = []
         var spans: [(column: Int, count: Int, width: Int64)] = []
-        var cellCount = 0
+        var cellCount = 0, cellLimit = 65_536
         while true {
             if let hook = state.tokenLists[Self.everyCRRegister] { try push(hook) }
             var first = try alignmentRowStart()
@@ -175,10 +175,14 @@ extension EngineJob {
             var cells: [AlignmentCell] = []
             var column = 0
             while true {
-                guard column < 256, cellCount < 65_536, material.count < 8192 else { throw fail("Alignment material limit exceeded") }
+                guard cellCount < cellLimit, material.count < 8192 else { throw fail("Alignment material limit exceeded") }
                 guard preamble.column(column) != nil else { throw fail("Extra alignment tab in halign") }
                 let (box, nextCell, span) = try readAlignmentCell(first: first, column: column, preamble: preamble, at: source)
-                guard span <= 65_536 - cellCount else { throw fail("Alignment material limit exceeded") }
+                // A very wide row retains all its unset boxes and the
+                // placeholders for spans at once. Count every slot. Keep
+                // the original budget for tables supported before 1.1.
+                if column + span > 256 { cellLimit = 8192 }
+                guard span <= cellLimit - cellCount else { throw fail("Alignment material limit exceeded") }
                 while measuredWidths.count < column + span { measuredWidths.append(nil) }
                 if span == 1 { measuredWidths[column] = max(measuredWidths[column] ?? box.width, box.width) }
                 else { spans.append((column, span, box.width)) }
@@ -210,9 +214,13 @@ extension EngineJob {
         // columns and their natural tabskips have acquired their widths.
         // A column with no entry or ending span has zero width and no
         // following tabskip, as in TeX's unset-preamble resolution.
+        // A short row can share the preamble of a much wider row. Visit
+        // each span only at its end. The sum of all span lengths is
+        // bounded by the material limit, even with repeated templates.
+        let ending = Dictionary(grouping: spans) { $0.column + $0.count - 1 }
         for column in measuredWidths.indices {
             var width = measuredWidths[column]
-            for span in spans where span.column + span.count - 1 == column {
+            for span in ending[column] ?? [] {
                 let preceding = (span.column..<column).reduce(Int64(0)) { $0 + widths[$1] + skips[$1 + 1].widthSP }
                 let required = span.width - preceding
                 width = max(width ?? required, required)
@@ -232,7 +240,9 @@ extension EngineJob {
         guard abs(natural) <= 1_073_741_823, abs(target) <= 1_073_741_823 else { throw fail("Alignment exceeds the TeX dimension range") }
         var elasticity = LineElasticity()
         for skip in skips { elasticity.add(skip) }
-        var adjustment = LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
+        // Every row starts with the same setting and fresh rounding state.
+        let setting = LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
+        var adjustment = setting
         let resolvedSkips = try skips.map { try adjustment.width(of: $0) }
         return try material.map { item in
             switch item {
@@ -246,7 +256,7 @@ extension EngineJob {
                 let rowDepth = max(0, cells.map { $0.box.depth }.max() ?? 0)
                 emit(.beginBoxMeasurement(source))
                 emit(.beginHorizontalBox(.to(target), leader: false, source))
-                emit(.alignmentGlueSetting(target: target, natural: natural, skips: skips))
+                emit(.alignmentGlueSetting(setting))
                 emit(.horizontalGlue(skips[0], source))
                 for cell in cells {
                     let i = cell.column
@@ -335,7 +345,6 @@ extension EngineJob {
                 }
                 guard parameter else { throw fail("Missing parameter in alignment template") }
                 column.followingGlue = glue(.parameter("tabskip"))
-                guard preamble.columns.count < 256 else { throw fail("Alignment exceeds 256 columns") }
                 preamble.columns.append(column)
                 if name == "cr" || name == "crcr" { return preamble }
                 column = AlignmentColumn()
@@ -384,7 +393,7 @@ extension EngineJob {
                       saved.count == depth, groups.last?.kind == .alignment else {
                     throw fail("Unclosed group at end of alignment entry")
                 }
-                guard span < 256, column + span < 256 else { throw fail("Alignment exceeds 256 columns") }
+                guard span < 256 else { throw fail("Alignment span exceeds 256 columns") }
                 guard let nextTemplate = preamble.column(column + span) else { throw fail("Extra alignment tab in halign") }
                 let first = try alignmentPeek("next spanned alignment entry")
                 let omitted = primitiveName(first) == "omit"

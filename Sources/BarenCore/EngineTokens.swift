@@ -1,3 +1,4 @@
+import BarenParagraph
 #if os(WASI)
 import FoundationEssentials
 #else
@@ -177,7 +178,7 @@ package indirect enum EngineEvent: Sendable {
     case horizontalGlue(TeXGlue, SourcePoint)
     case leaveVerticalMode(SourcePoint)
     case beginHorizontalBox(HorizontalBoxWidth, leader: Bool, SourcePoint)
-    case alignmentGlueSetting(target: Int64, natural: Int64, skips: [TeXGlue])
+    case alignmentGlueSetting(LineGlueAdjustment)
     case endHorizontalBox(TeXGlue?)
     case endHorizontalLeader(TeXGlue, LeaderAlignment)
     /// A real natural box pack performed by a guarded native adapter.
