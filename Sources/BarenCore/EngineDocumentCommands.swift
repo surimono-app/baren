@@ -161,7 +161,9 @@ extension EngineJob {
             case .mandatory:
                 value = try argument(allowParagraph: parameter.allowsParagraph)
             case .star:
-                value = [controlToken(try documentDelimiter(parameter.opening, expandable: expandable) ? "BooleanTrue" : "BooleanFalse")]
+                let matched = try documentDelimiter(parameter.opening, expandable: expandable,
+                                                    peekByMeaning: !expandable)
+                value = [controlToken(matched ? "BooleanTrue" : "BooleanFalse")]
             case .optionalGroup:
                 if try hasDocumentGroup() {
                     value = try argument(allowParagraph: parameter.allowsParagraph)
@@ -224,11 +226,30 @@ extension EngineJob {
         return false
     }
 
-    private func documentDelimiter(_ expected: TeXSymbol, expandable: Bool) throws -> Bool {
+    private func documentDelimiter(_ expected: TeXSymbol, expandable: Bool,
+                                   peekByMeaning: Bool = false) throws -> Bool {
         var spaces: [TeXToken] = []
         while let t = try raw(stopAtLoaderEnd: true) {
             if t.symbol.category == 10 { spaces.append(t); continue }
-            if t.symbol == expected { return true }
+            if peekByMeaning, t.symbol.category == nil, !t.frozenRelax, !t.alignmentEnd,
+               case .alias(let character)? = state.definitions.lookup(t, skipped: false),
+               case .character = character {
+                // Protected Boolean grabbers skip implicit spaces and compare
+                // character meanings. Named delimiters use identity.
+                if character == .character(" ", 10) {
+                    spaces.append(TeXToken(symbol: character, point: t.point))
+                    continue
+                }
+                if character == expected { return true }
+            }
+            if peekByMeaning, case .active = expected {
+                // The kernel spells an active token as a single character.
+                // Unlike a named command, its meaning can match an alias.
+                // Compare after the kernel's first peek has spent noexpand.
+                // Never treat a private boundary as an undefined command.
+                if t.symbol != .loaderBoundary,
+                   sameMeaning(t.storedToken, TeXToken(symbol: expected, point: t.point)) { return true }
+            } else if t.symbol == expected { return true }
             // The expandable upstream scanner sees an undelimited argument.
             // A single-token group therefore tests like the enclosed token.
             if expandable && t.symbol.category == 1 {

@@ -369,6 +369,18 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+For the next minor release, protected LaTeX document commands now
+recognize character aliases in `s` and `t` tests. Active delimiters use
+their current meaning. A control sequence used as a delimiter still
+requires the same name. On a mismatch, an implicit space is restored
+as an ordinary space, which a following optional argument can skip.
+A delimiter that itself means a space is skipped and does not match.
+Documents passing `\let` aliases at these positions or using active
+delimiters may select a different branch, consume different arguments
+and change their text, line breaks or page breaks. For example, after
+`\let\asterisk=*`, an `s m` command now reads `\asterisk{word}` as a
+star followed by the argument `word`.
+
 The experimental Lua test bridge now omits paragraph tokens that remain
 in an expanded `\directlua` argument. A blank line inside Lua source no
 longer stops the job. The ordinary TeX profiles are unchanged.
