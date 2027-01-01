@@ -3,6 +3,7 @@ import argparse
 import ctypes as ct
 from ctypes.util import find_library
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -64,7 +65,7 @@ def load_harfbuzz():
     return hb
 
 
-def design_scale(hb, face):
+def design_scale(hb, face, engine='XeTeX'):
     # HarfBuzz may substitute 1000 for an invalid unitsPerEm value.
     # The Experimental mode requires the selected face's own scale.
     head = hb.hb_face_reference_table(face, int.from_bytes(b'head', 'big'))
@@ -77,7 +78,7 @@ def design_scale(hb, face):
             raise ValueError('Missing OpenType unitsPerEm')
         upem = int.from_bytes(ct.string_at(data, 20)[18:20], 'big')
         if not 16 <= upem <= 16384 or upem != hb.hb_face_get_upem(face):
-            raise ValueError('Invalid OpenType unitsPerEm for XeTeX positions')
+            raise ValueError('Invalid OpenType unitsPerEm for '+engine+' positions')
         return upem
     finally:
         hb.hb_blob_destroy(head)
@@ -93,6 +94,102 @@ def xetex_points(units, size_sp, upem):
 def xetex_sp(units, size_sp, upem, origin=0):
     """D2Fix adds half a scaled point and truncates toward zero."""
     return int((origin + xetex_points(units, size_sp, upem)) * 65536 + 0.5)
+
+
+def lua_glue(raw, adjustments):
+    """Index caller-supplied differences from normal spaces by UTF-8 offset."""
+    spaces = [i for i, byte in enumerate(raw) if byte == 32]
+    if adjustments is None:
+        return dict.fromkeys(spaces, 0)
+    values = adjustments.split(',', len(spaces))
+    if len(values) != len(spaces):
+        raise ValueError('Provide one --glue-adjust-sp value per ASCII space in input order')
+    result = {}
+    for offset, token in zip(spaces, values):
+        digits = token[1:] if token[:1] in ('-', '+') else token
+        if not (1 <= len(digits) <= 10 and digits.isascii() and digits.isdecimal()
+                and -(1 << 31) <= int(token) < (1 << 31)):
+            raise ValueError('Expected signed Int32 values in --glue-adjust-sp')
+        result[offset] = int(token)
+    return result
+
+
+def lua_controls(hb, font, text):
+    """Map independently shaped invisible characters to the font's space."""
+    # luaotfload 3.29 with Unicode 16.0 data. Its invisible handler exempts
+    # U+00AD, so the default HarfBuzz substitution would lose a real glyph.
+    invisible = (
+        (0x034F, 0x034F), (0x061C, 0x061C), (0x17B4, 0x17B5), (0x180B, 0x180F),
+        (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0xFE00, 0xFE0F),
+        (0xFEFF, 0xFEFF), (0xFFF0, 0xFFF8), (0x13439, 0x1343F), (0x1BCA0, 0x1BCA3),
+        (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+    )
+
+    def nominal(code):
+        gid = ct.c_uint32()
+        if not hb.hb_font_get_nominal_glyph(font, code, ct.byref(gid)) or not gid.value:
+            raise ValueError('LuaHBTeX positioning requires a font covering the control and space')
+        return gid.value
+
+    result = {}
+    offset = 0
+    for char in text:
+        code = ord(char)
+        end = offset + len(char.encode('utf-8'))
+        if code >= 0x034F and any(lo <= code <= hi for lo, hi in invisible):
+            result[offset] = end, nominal(code), nominal(32)
+        offset = end
+    return result
+
+
+def luahbtex_segment(hb, font, raw, end, rtl, infos, positions, count, scale, pen, glyphs, output,
+                     glue, controls):
+    """Append one horizontal Harf run in visual order. The pen is already in sp."""
+    def sp(value):
+        return math.floor(value * scale + 0.5)
+
+    # A space must form its own cluster in logical order, including
+    # in RTL runs. A ligature can start on the space and consume text.
+    from collections import Counter
+    starts = Counter(infos[i].cluster for i in range(count)) if glue or controls else {}
+    for i in range(count):
+        g, p = infos[i], positions[i]
+        if not g.glyph:
+            raise ValueError('LuaHBTeX positioning requires a font covering the text')
+        if p.advance_y:
+            raise ValueError('LuaHBTeX positioning requires horizontal advances')
+        if raw[g.cluster] == 32:
+            # Kerning can position the space glyph. TeX uses its
+            # adjusted advance for glue but never draws that glyph.
+            if g.cluster not in glue or (g.cluster + 1 < end and g.cluster + 1 not in starts):
+                raise ValueError('Unsupported space cluster in LuaHBTeX positioning')
+            pen += sp(p.advance_x) + glue.pop(g.cluster)
+            continue
+        # luaotfload stores the nominal glyph width and its adjustment on
+        # separate nodes. In TRT the kern precedes the glyph in the logical
+        # list, so in visual order the adjustment again comes after it.
+        nominal = hb.hb_font_get_glyph_h_advance(font, g.glyph)
+        offset = -sp(-p.offset_x) if rtl else sp(p.offset_x)
+        gid = g.glyph
+        width = sp(nominal)
+        if g.cluster in controls:
+            after, original, gid = controls.pop(g.cluster)
+            if (original != g.glyph or starts[g.cluster] != 1
+                    or (after < end and after not in starts)):
+                raise ValueError('Unsupported invisible cluster in LuaHBTeX positioning')
+            # The replacement space and its cancelling kern each round to
+            # sp. At a half sp their sum is +1. Keep any original HB kern.
+            space = hb.hb_font_get_glyph_h_advance(font, gid)
+            cancel = sp(-space)
+            width = sp(space) + cancel
+            # The invisible handler always follows the glyph with this
+            # kern in logical order. In TRT it moves the visual origin.
+            if rtl:
+                offset += cancel
+        glyphs.append(dict(id=gid, xSP=pen + offset, ySP=-sp(p.offset_y)))
+        output.append(g.cluster)
+        pen += width + sp(p.advance_x - nominal)
+    return pen
 
 
 def icu_common(purpose, bind):
@@ -504,6 +601,21 @@ def paragraph_lines(text, raw, default_rtl, spans, target, space, measure, *, ba
 def shape(args):
     from contextlib import ExitStack
     hb = load_harfbuzz()
+    lua_positions = getattr(args, 'luahbtex_positions', False)
+    adjustments = getattr(args, 'glue_adjust_sp', None)
+    if adjustments is not None and not lua_positions:
+        raise ValueError('--glue-adjust-sp requires --luahbtex-positions')
+    if lua_positions:
+        if args.xetex_positions:
+            raise ValueError('Select only one positioning mode')
+        hb.hb_font_get_nominal_glyph.argtypes = [ct.c_void_p, ct.c_uint32, ct.POINTER(ct.c_uint32)]
+        hb.hb_font_get_nominal_glyph.restype = ct.c_int
+        hb.hb_buffer_set_flags.argtypes = [ct.c_void_p, ct.c_uint]
+        hb.hb_buffer_set_flags.restype = None
+        hb.hb_buffer_set_cluster_level.argtypes = [ct.c_void_p, ct.c_int]
+        hb.hb_buffer_set_cluster_level.restype = None
+        hb.hb_font_get_glyph_h_advance.argtypes = [ct.c_void_p, ct.c_uint32]
+        hb.hb_font_get_glyph_h_advance.restype = ct.c_int32
     wrapping = args.wrap_sp is not None
     # Treat ASCII source whitespace as word separators when wrapping.
     # Each replacement has the same byte count and UTF-16 length.
@@ -516,6 +628,10 @@ def shape(args):
         if wrapping:
             raise ValueError('Only TAB, LF and CR are allowed as ASCII controls in a paragraph')
         raise ValueError('Provide one line of text')
+    if lua_positions:
+        if any(c in text for c in ('\u0085', '\u2028', '\u2029')):
+            raise ValueError('Provide a single line for LuaHBTeX positioning')
+        glue = lua_glue(raw, adjustments)
     if wrapping:
         if not args.xetex_positions or args.direction != 'auto':
             raise ValueError('Wrapping requires --direction auto and --xetex-positions')
@@ -546,8 +662,8 @@ def shape(args):
         raise ValueError('Expected a four-letter ISO 15924 script tag')
     if len(args.feature) > 64:
         raise ValueError('At most 64 features per run')
-    if args.direction == 'auto' and not args.xetex_positions:
-        raise ValueError('Automatic direction requires --xetex-positions')
+    if args.direction == 'auto' and not (args.xetex_positions or lua_positions):
+        raise ValueError('Automatic direction requires --xetex-positions or --luahbtex-positions')
     with ExitStack() as release:
         def own(handle, destroy):
             if not handle:
@@ -564,7 +680,11 @@ def shape(args):
                 raise ValueError('This font has no glyphs')
             font = own(hb.hb_font_create(face), hb.hb_font_destroy)
             hb.hb_ot_font_set_funcs(font)
-            scale = design_scale(hb, face) if args.xetex_positions else args.size_sp
+            if lua_positions:
+                scale = design_scale(hb, face, 'LuaHBTeX')
+                controls = lua_controls(hb, font, text)
+            else:
+                scale = design_scale(hb, face) if args.xetex_positions else args.size_sp
             hb.hb_font_set_scale(font, scale, scale)
             fonts.append((font, scale))
         buffer = own(hb.hb_buffer_create(), hb.hb_buffer_destroy)
@@ -608,6 +728,11 @@ def shape(args):
             origin_x = origin_y = 0.0
             for start, end, direction in segments:
                 hb.hb_buffer_clear_contents(buffer)
+                if lua_positions:
+                    # HB_BUFFER_FLAG_PRESERVE_DEFAULT_IGNORABLES and
+                    # HB_BUFFER_CLUSTER_LEVEL_MONOTONE_CHARACTERS, as in luaotfload.
+                    hb.hb_buffer_set_flags(buffer, 4)
+                    hb.hb_buffer_set_cluster_level(buffer, 1)
                 # Give each segment its context, without slicing or reordering the input.
                 hb.hb_buffer_add_utf8(buffer, raw, len(raw), start, end - start)
                 hb.hb_buffer_set_direction(buffer, hb.hb_direction_from_string(direction.encode(), -1))
@@ -626,6 +751,10 @@ def shape(args):
                 # A segment of default-ignorable characters can disappear
                 # entirely when the font has no space glyph.
                 if not n.value:
+                    continue
+                if lua_positions:
+                    x = luahbtex_segment(hb, font, raw, end, direction == 'rtl', infos, positions,
+                                         n.value, args.size_sp / scale, x, glyphs, output, glue, controls)
                     continue
                 x = y = 0
                 for i in range(n.value):
@@ -707,6 +836,10 @@ def shape(args):
                 layout['lines'].append(dict(utf8Start=a, utf8Length=b-a, firstRun=first_run,
                                             runCount=len(placed)-first_run, ySP=baseline,
                                             widthSP=pen, overflowSP=max(0, pen - args.wrap_sp)))
+        if lua_positions and controls:
+            raise ValueError('Unsupported invisible cluster in LuaHBTeX positioning')
+        if lua_positions and glue:
+            raise ValueError('Unsupported space cluster in LuaHBTeX positioning')
         if not clusters:
             raise ValueError('Glyph count is outside the XDV field range')
     page = dict(counters=[1]+[0]*9, runs=placed, rules=[], specials=[], order=['run'] * len(placed))
@@ -716,6 +849,10 @@ def shape(args):
                    language=args.language, script=args.script, features=args.feature, utf8Clusters=clusters)
     if args.xetex_positions:
         shaping['positioning'] = 'xetex'
+    if lua_positions:
+        shaping['positioning'] = 'luahbtex'
+        if adjustments is not None:
+            shaping['glueAdjustSP'] = [int(v) for v in adjustments.split(',')]
     if args.direction == 'auto':
         shaping['visualRuns'] = [dict(utf8Start=a, utf8Length=b - a, direction=d) for a, b, d in runs]
     if args.fallback_font or wrapping:
@@ -742,12 +879,18 @@ if __name__ == '__main__':
     # Preserve the abbreviation accepted before --fallback-font was added.
     p.add_argument('--face', '--fa', type=int, default=0)
     p.add_argument('--direction', choices=['ltr', 'rtl', 'auto'], default='ltr',
-                   help='auto selects visual runs with ICU and --xetex-positions (Experimental)')
+                   help='auto selects ICU visual runs with XeTeX or LuaHBTeX positioning (Experimental)')
     p.add_argument('--script')
-    p.add_argument('--language', default='und')
+    # Keep the existing abbreviation when adding --luahbtex-positions.
+    p.add_argument('--language', '--l', default='und')
     p.add_argument('--feature', action='append', default=[])
     p.add_argument('--xetex-positions', action='store_true',
                    help='Use XeTeX rounding for cumulative glyph positions and run width (Experimental)')
+    p.add_argument('--luahbtex-positions', action='store_true',
+                   help='Use luaotfload Harf rounding for horizontal glyphs and kerns (Experimental)')
+    p.add_argument('--glue-adjust-sp', metavar='N,...',
+                   help='Add signed sp per ASCII space in input order with --luahbtex-positions. '
+                        'Use --glue-adjust-sp=-8,25 for a list starting with a negative value (Experimental)')
     try:
         print(json.dumps(shape(p.parse_args()), ensure_ascii=False, indent=2))
     except (ValueError, OSError, AttributeError) as error:
