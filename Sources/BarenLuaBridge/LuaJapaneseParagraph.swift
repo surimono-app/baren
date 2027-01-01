@@ -361,6 +361,62 @@ package enum LuaJapaneseParagraph {
         return (b < a || (a == b && remove < available) ? allowance : 0, false)
     }
 
+    // The 10 pt ltjsarticle format adds five exceptions to American English.
+    private static let articleExceptions: [String: [Int]] = [
+        "adobe": [3], "postscript": [4], "ghostscript": [5],
+        "phenomenological": [3, 6, 7, 9, 12, 13], "manuscript": [3, 4]
+    ]
+
+    /// Find American English candidates in runs of ASCII capitals. The
+    /// shaper takes a scalar count and returns the advance before the
+    /// inserted hyphen and the hyphen glyph. Digits split words.
+    package static func englishHyphens(in text: String, profile: Profile, uppercaseInitial: Bool = true,
+                                       leftMinimum: Int = 2, rightMinimum: Int = 3,
+                                       lowercaseCodes: [UInt8: UInt8] = [:], useExceptions: Bool = true,
+                                       shape: (Int) throws -> (precedingAdvanceSP: Int64, glyph: Glyph)) throws -> [Hyphen] {
+        try CompilationDeadline.check()
+        guard !text.isEmpty, text.unicodeScalars.prefix(8_193).count <= 8_192,
+              (1...63).contains(leftMinimum), (1...63).contains(rightMinimum),
+              lowercaseCodes.allSatisfy({ (65...90).contains($0.key) && ($0.value == 0 || (97...122).contains($0.value)) })
+        else { throw Failure.outsideProfile }
+        var word: [UInt8] = []
+        var output: [Hyphen] = []
+        var count = 0
+        func finish() throws {
+            guard !word.isEmpty else { return }
+            defer { word.removeAll(keepingCapacity: true) }
+            guard word.count >= leftMinimum + rightMinimum else { return }
+            let start = count - word.count
+            let positions: [Int]
+            if useExceptions, profile == .ltjsarticle,
+               let extra = articleExceptions[String(decoding: word, as: UTF8.self)] {
+                positions = extra
+            } else {
+                positions = try TeXHyphenator.americanEnglish.positions(
+                    inLuaWord: word, left: leftMinimum, right: rightMinimum, useExceptions: useExceptions)
+            }
+            for offset in positions {
+                try CompilationDeadline.check()
+                let after = start + offset
+                let (advance, glyph) = try shape(after)
+                guard glyph.id != 0, (1...1_310_720).contains(glyph.advanceSP),
+                      (1...1_310_720).contains(advance) else { throw Failure.invalidGlyph }
+                output.append(Hyphen(after: after, precedingAdvanceSP: advance, glyph: glyph))
+            }
+        }
+        for scalar in text.unicodeScalars {
+            if count.isMultiple(of: 64) { try CompilationDeadline.check() }
+            if uppercaseInitial, let byte = UInt8(exactly: scalar.value), (65...90).contains(byte),
+               lowercaseCodes[byte] != 0 {
+                word.append(lowercaseCodes[byte] ?? byte + 32)
+            } else { try finish() }
+            count += 1
+        }
+        try finish()
+        try CompilationDeadline.check()
+        return output
+    }
+
     /// Candidates must be strictly increasing. A first-pass solution does
     /// not use them. The caller supplies any language and font decisions.
     package static func layout(_ text: String, glyphs: [Glyph], measureSP: Int64,

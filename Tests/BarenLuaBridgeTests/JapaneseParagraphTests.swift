@@ -144,6 +144,153 @@ final class JapaneseParagraphTests: XCTestCase {
 
     private var hyphen: P.Glyph { P.Glyph(id: 64, advanceSP: 218_235) }
 
+    private func candidates(_ text: String, _ profile: P.Profile = .ltjsarticle,
+                            left: Int = 2, right: Int = 3, uppercase: Bool = true,
+                            codes: [UInt8: UInt8] = [:], exceptions: Bool = true) throws -> [Int] {
+        try P.englishHyphens(in: text, profile: profile, uppercaseInitial: uppercase,
+                            leftMinimum: left, rightMinimum: right, lowercaseCodes: codes,
+                            useExceptions: exceptions) { _ in (491_520, hyphen) }.map(\.after)
+    }
+
+    func testEnglishCandidatesUseParagraphScalarOffsets() throws {
+        let text = "漢PHOTOGRAPHIC1EXTRAVAGANT2ROTATION字"
+        for profile: P.Profile in [.ltjsarticle, .jlreq] {
+            XCTAssertEqual(try candidates(text, profile), [4, 6, 16, 20, 21, 28, 30])
+            XCTAssertEqual(try candidates(text, profile, uppercase: false), [])
+            XCTAssertEqual(try candidates("漢PHOTOGRAPHIC字", profile, codes: [79: 0]), [])
+            XCTAssertEqual(try candidates("漢PHOTOGRAPHIC字", profile, codes: [80: 0]), [4])
+            XCTAssertEqual(try candidates("漢EXTRAVAGANT字", profile, codes: [65: 101]), [3, 8, 9])
+            XCTAssertEqual(try candidates("漢INTERNATIONALIZATION字", profile,
+                                          left: 4, right: 5), [6, 8, 12, 14])
+            XCTAssertEqual(try candidates("漢12345字", profile), [])
+        }
+    }
+
+    func testLuaWordLengthGatePrecedesUnfilteredExceptions() throws {
+        XCTAssertEqual(try candidates("ADOBE"), [3])
+        XCTAssertEqual(try candidates("ADOBE", left: 3), [])
+        XCTAssertEqual(try candidates("ADOBE", .jlreq), [])
+        XCTAssertEqual(try candidates("ADOBE", exceptions: false), [])
+        XCTAssertEqual(try candidates("POSTSCRIPT"), [4])
+        XCTAssertEqual(try candidates("GHOSTSCRIPT"), [5])
+        XCTAssertEqual(try candidates("MANUSCRIPT"), [3, 4])
+        XCTAssertEqual(try candidates("PHENOMENOLOGICAL"), [3, 6, 7, 9, 12, 13])
+        XCTAssertEqual(try candidates("PHENOMENOLOGICAL", .jlreq), [3, 9, 12, 13])
+        XCTAssertEqual(try candidates("ASSOCIATE", left: 4), [2, 4])
+        XCTAssertEqual(try candidates("ASSOCIATE", exceptions: false), [2, 4, 6])
+        XCTAssertEqual(try candidates("PROJECT"), [])
+        XCTAssertEqual(try candidates("PROJECT", exceptions: false), [3])
+        XCTAssertEqual(TeXHyphenator.americanEnglish.positions(in: "ASSOCIATE", leftMinimum: 4), [4])
+    }
+
+    func testLuaWordBeyondTheClassicTeXLimit() throws {
+        let text = String(String(repeating: "INTERNATIONALIZATION", count: 410).prefix(8_192))
+        let offsets = try candidates(text)
+        XCTAssertEqual(offsets.count, 2_866)
+        XCTAssertEqual(offsets.last, 8_187)
+        XCTAssertEqual(TeXHyphenator.americanEnglish.positions(in: text), [])
+        XCTAssertThrowsError(try candidates(text + "A")) { XCTAssertEqual($0 as? P.Failure, .outsideProfile) }
+    }
+
+    func testClassicWordLimitIsIndependentOfLuaMatching() throws {
+        let letters = String(repeating: "EXTRAVAGANT", count: 6)
+        let words = [String(letters.prefix(63)), String(letters.prefix(64))]
+        let offsets = [2, 6, 7, 10, 13, 17, 18, 21, 24, 28, 29, 32, 35, 39, 40, 43, 46, 50, 51, 54, 57]
+        XCTAssertEqual(TeXHyphenator.americanEnglish.positions(in: words[0]), offsets)
+        XCTAssertEqual(TeXHyphenator.americanEnglish.positions(in: words[1]), [])
+        XCTAssertEqual(try candidates(words[0]), offsets)
+        XCTAssertEqual(try candidates(words[1]), offsets + [61])
+    }
+
+    func testEnglishCandidatesRespectRemappingAndShaperErrors() throws {
+        XCTAssertEqual(try candidates("XDOBE", codes: [88: 97]), [3])
+        XCTAssertEqual(try candidates("ADOBE", codes: [65: 120]), [])
+        enum ShapeError: Error { case missingFace }
+        var seen: [Int] = []
+        XCTAssertThrowsError(try P.englishHyphens(in: "漢ROTATION字", profile: .ltjsarticle) { after in
+            seen.append(after)
+            if after == 5 { throw ShapeError.missingFace }
+            return (509_870, hyphen)
+        }) { XCTAssertEqual($0 as? ShapeError, .missingFace) }
+        XCTAssertEqual(seen, [3, 5])
+        XCTAssertEqual(try candidates("漢ROTATION字"), [3, 5])
+    }
+
+    func testArticleExceptionSuppliesTheSelectedLineEnd() throws {
+        let title = "漢ADOBE字"
+        let profile = P.Profile.ltjsarticle
+        let widths: [Int64] = [profile.emSP, 491_520, 500_695, 509_870, 463_995, 446_300, profile.emSP]
+        let input = widths.map { P.Glyph(id: 1, advanceSP: $0) }
+        let cuts = try P.englishHyphens(in: title, profile: profile) { _ in (509_870, hyphen) }
+        XCTAssertEqual(cuts.map(\.after), [4])
+        let narrow = try P.layout(title, glyphs: input, measureSP: 38 * 65_536, profile: profile, hyphens: cuts)
+        XCTAssertEqual(narrow.lines.map(\.range), [0..<4, 4..<7])
+        let first = try XCTUnwrap(narrow.lines.first)
+        XCTAssertEqual(first.glyphOriginsSP, [0, 770_048, 1_261_568, 1_762_263])
+        XCTAssertEqual(first.setSP - (try XCTUnwrap(first.hyphen)).advanceSP, 2_272_133)
+        let wide = try P.layout(title, glyphs: input, measureSP: 70 * 65_536, profile: profile, hyphens: cuts)
+        XCTAssertEqual(wide.lines.map(\.range), [0..<7])
+        XCTAssertNil(wide.lines.first?.hyphen)
+    }
+
+    func testInvalidEnglishSettingsAndShaping() throws {
+        for value in [Int.min, 0, 64, Int.max] {
+            XCTAssertThrowsError(try candidates("ROTATION", left: value)) {
+                XCTAssertEqual($0 as? P.Failure, .outsideProfile)
+            }
+            XCTAssertThrowsError(try candidates("ROTATION", right: value)) {
+                XCTAssertEqual($0 as? P.Failure, .outsideProfile)
+            }
+        }
+        XCTAssertThrowsError(try candidates("ROTATION", codes: [65: 65])) {
+            XCTAssertEqual($0 as? P.Failure, .outsideProfile)
+        }
+        XCTAssertThrowsError(try candidates("ROTATION", codes: [97: 97])) {
+            XCTAssertEqual($0 as? P.Failure, .outsideProfile)
+        }
+        XCTAssertThrowsError(try candidates("")) {
+            XCTAssertEqual($0 as? P.Failure, .outsideProfile)
+        }
+        for (advance, id, width): (Int64, UInt16, Int64) in [
+            (0, 1, 100), (1_310_721, 1, 100), (1, 0, 100), (1, 1, 0), (1, 1, 1_310_721)
+        ] {
+            XCTAssertThrowsError(try P.englishHyphens(in: "ROTATION", profile: .jlreq) { _ in
+                (advance, P.Glyph(id: id, advanceSP: width))
+            }) { XCTAssertEqual($0 as? P.Failure, .invalidGlyph) }
+        }
+    }
+
+    func testEnglishCandidateShapingIsCancellableAndCanBeRetried() async throws {
+        let task = Task.detached {
+            try P.englishHyphens(in: "漢ROTATION字", profile: .jlreq) { after in
+                XCTAssertEqual(after, 3)
+                withUnsafeCurrentTask { $0?.cancel() }
+                return (509_870, P.Glyph(id: 64, advanceSP: 218_235))
+            }
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Candidate search ignored cancellation")
+        } catch is CancellationError { }
+        XCTAssertEqual(try candidates("漢ROTATION字", .jlreq), [3, 5])
+    }
+
+    func testPatternBoundariesFeedTheLineBreaker() throws {
+        let title = "漢ROTATION字"
+        let widths: [Int64] = [655_360, 463_995, 509_870, 418_775, 437_125,
+                               473_170, 236_585, 509_870, 491_520, 655_360]
+        let input = widths.map { P.Glyph(id: 1, advanceSP: $0) }
+        let cuts = try P.englishHyphens(in: title, profile: .jlreq) { after in
+            (after == 5 ? 491_520 : 509_870, hyphen)
+        }
+        XCTAssertEqual(cuts.map(\.after), [3, 5])
+        let result = try P.layout(title, glyphs: input, measureSP: 70 * 65_536,
+                                  profile: .jlreq, hyphens: cuts)
+        XCTAssertEqual(result.lines.map(\.range), [0..<5, 5..<10])
+        let first = try XCTUnwrap(result.lines.first)
+        XCTAssertEqual(first.setSP - (try XCTUnwrap(first.hyphen)).advanceSP, 4_369_285)
+    }
+
     func testBreakingInsideAKernedWordReplacesOnlyTheCrossingAdvance() throws {
         for profile: P.Profile in [.ltjsarticle, .jlreq] {
             let em = profile.emSP

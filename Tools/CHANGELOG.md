@@ -4,6 +4,13 @@
 
 ## Unreleased features
 
+The Experimental Japanese paragraph helper can find American English
+hyphenation points in runs of ASCII capitals. It uses the bundled
+patterns and the exceptions for the selected profile. The caller
+still supplies the glyphs and advances. The existing paragraph
+layout function uses only the candidates passed to it. The classic
+`TeXHyphenator` interface keeps its 63-byte word limit.
+
 When a primitive `\halign` looks for a new row, `\everycr` and
 other expandable input see the first entry's group. A name created
 by `\csname` during this lookahead remains local to that entry,
