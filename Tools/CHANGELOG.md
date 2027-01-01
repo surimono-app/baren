@@ -362,6 +362,11 @@ recognizes a limited form of `luaotfload.define_font`. Each job can read
 nominal glyph IDs and widths from explicitly supplied static OpenType
 faces. This does not select a font or enable LuaLaTeX documents.
 
+An Experimental, package-only [Japanese paragraph operation](ExperimentalLua.md#horizontal-japanese-paragraphs)
+accepts text and shaped advances for two 10 pt horizontal profiles.
+It reports line breaks, glyph positions and A4 body baselines. The
+existing document commands keep their line and page breaks.
+
 ## Unreleased fixes
 
 The experimental Lua test bridge now omits paragraph tokens that remain

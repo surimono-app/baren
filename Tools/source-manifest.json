@@ -1162,8 +1162,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 8333,
-      "sha256": "beccec5d75e9dad6a06aec68832eeb282212c5e14ff103fa97abe9e7837d16cb",
+      "bytes": 8369,
+      "sha256": "94aafed61b82cc69b462c8d130a7cc14a0dd74a0fdbdc955cb716499ad374fd6",
       "mode": "100644"
     },
     {
@@ -6393,6 +6393,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenLuaBridge/LuaJapaneseParagraph.swift",
+      "bytes": 21519,
+      "sha256": "766c9c91cb789cad8eadbdf6d000403c4e5a5522fc549c48c07a802203cb3a92",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenLuaBridge/LuaOpenTypeMetrics.swift",
       "bytes": 13057,
       "sha256": "1daccdc09d90764bc670442416494f1d9786637102f8967e811154afcde6294f",
@@ -9828,6 +9834,12 @@
       "path": "Tests/BarenLuaBridgeTests/InputCallbackTests.swift",
       "bytes": 14913,
       "sha256": "e7a35dda83babcf0290f6215a67d61b24b17b239c3f27bdf0a6f0bf22eb3db9f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenLuaBridgeTests/JapaneseParagraphTests.swift",
+      "bytes": 15371,
+      "sha256": "c3fb2e4e59dd26714085ff1ac87d92c6c4f6ed71e6b00111b005ff0228922ae4",
       "mode": "100644"
     },
     {
@@ -40606,8 +40618,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 98082,
-      "sha256": "c14425be82a95e8c49057943eddf5f8680ab130c511f48a99dd6bf31e68df2b6",
+      "bytes": 98390,
+      "sha256": "ae9c0ea6c67db2be19c2da4d1fb4907d53a6ad52af24ff3de050940023b88d9a",
       "mode": "100644"
     },
     {
@@ -40624,8 +40636,8 @@
     },
     {
       "path": "Tools/ExperimentalLua.md",
-      "bytes": 30508,
-      "sha256": "6c02771e0415d1b9c450551018359cef77e18d4925375b876cc93a0f2d2ccc27",
+      "bytes": 33967,
+      "sha256": "6264355dd5b7c0849d286611404055c2d69f406cf75ce92c6d64d26b8b1199e0",
       "mode": "100644"
     },
     {
