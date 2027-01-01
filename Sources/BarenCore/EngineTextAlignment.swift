@@ -168,19 +168,20 @@ extension EngineJob {
         var spans: [(column: Int, count: Int, width: Int64)] = []
         var cellCount = 0, cellLimit = 65_536
         while true {
+            // The first entry's group is active while TeX expands
+            // everycr and looks for noalign. A name created by csname
+            // here lives through this entry, including any spans.
+            beginGroup(.alignment, semi: false)
             if let hook = state.tokenLists[Self.everyCRRegister] { try push(hook) }
             var first = try alignmentRowStart()
-            if first.symbol.category == 2 || primitiveName(first) == "egroup" { break }
-            if primitiveName(first) == "noalign" {
-                material += try readBetweenAlignmentRows(limit: 8192 - material.count).map(AlignmentMaterial.vertical)
-                // Pop all consecutive noalign blocks before inserting the
-                // next everycr. TeX inserts that hook after a row, not noalign.
+            while primitiveName(first) == "noalign" {
+                let nodes = try readBetweenAlignmentRows(limit: 8192 - material.count, inEntry: true)
+                material += nodes.map(AlignmentMaterial.vertical)
                 first = try alignmentRowStart()
-                while primitiveName(first) == "noalign" {
-                    material += try readBetweenAlignmentRows(limit: 8192 - material.count).map(AlignmentMaterial.vertical)
-                    first = try alignmentRowStart()
-                }
-                if first.symbol.category == 2 || primitiveName(first) == "egroup" { break }
+            }
+            if first.symbol.category == 2 || primitiveName(first) == "egroup" {
+                try endGroup(semi: false)
+                break
             }
             var cells: [AlignmentCell] = []
             var column = 0
@@ -401,7 +402,11 @@ extension EngineJob {
         // After an ampersand TeX starts a fresh horizontal list before
         // expanding the next token for omit. A span keeps its own list.
         emit(.beginBoxMeasurement(source))
-        try beginHorizontalBox(width: .natural, leader: nil, kind: .alignment, at: source)
+        if rowStart == nil {
+            try beginHorizontalBox(width: .natural, leader: nil, kind: .alignment, at: source)
+        } else {
+            startHorizontalBoxList(width: .natural, leader: nil, at: source)
+        }
         let first = try rowStart ?? peekNextAlignmentEntry(.fresh)
         // Preserve the fallback location of the implicit opening brace
         // until the cell or its template supplies another token.
@@ -460,11 +465,12 @@ extension EngineJob {
         return (try finishAlignmentBox(), nextCell, span)
     }
 
-    func readBetweenAlignmentRows(limit: Int = 8192) throws -> [PackedVerticalNode] {
+    func readBetweenAlignmentRows(limit: Int = 8192, inEntry: Bool = false) throws -> [PackedVerticalNode] {
         var material: [PackedVerticalNode] = []
         let brace = try expandedOperand("opening brace of noalign")
         guard brace.symbol.category == 1 || primitiveName(brace) == "bgroup" else { throw fail("Expected a noalign group") }
-        beginGroup(.alignment, semi: false)
+        // The compact tabular reader does not own a primitive entry.
+        if !inEntry { beginGroup(.alignment, semi: false) }
         beginGroup(.noAlign, semi: false)
         let groupDepth = saved.count
         while true {
@@ -510,7 +516,7 @@ extension EngineJob {
             guard material.count < limit else { throw fail("Alignment material limit exceeded") }
         }
         try endGroup(semi: false)
-        try endGroup(semi: false)
+        if !inEntry { try endGroup(semi: false) }
         return material
     }
 
