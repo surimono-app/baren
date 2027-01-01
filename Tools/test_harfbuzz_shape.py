@@ -138,6 +138,252 @@ class HarfBuzzRunTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+    def test_luahbtex_rounds_nominal_width_kerning_and_offsets_separately(self):
+        # LuaHBTeX 1.18.0 with luaotfload 3.29 in Harf mode, bundled CMU
+        # Roman. At 655500 sp the mark offset falls on a negative half sp.
+        for size, text, direction, width, clusters, ids, x in [
+            (852119, 'AVATAR', 'ltr', 3468124, [0, 1, 2, 3, 4, 5], [34, 55, 34, 53, 34, 51],
+             [0, 544504, 1089008, 1657371, 2201875, 2840964]),
+            (655360, 'drifts', 'ltr', 1513883, [0, 1, 2, 3, 4, 5], [69, 83, 74, 71, 85, 84],
+             [0, 363725, 619971, 801506, 1001391, 1255671]),
+            (655361, 'office', 'ltr', 1455557, [0, 1, 4, 5], [80, 2234, 68, 70],
+             [0, 327681, 873597, 1164577]),
+            (655375, 'II II', 'ltr', 1201302, [0, 1, 3, 4], [42] * 4,
+             [0, 254941, 709771, 964712]),
+            (655500, 'q\u0301', 'ltr', 345449, [0, 1], [82, 683], [0, 285799]),
+            (655500, 'q\u0301', 'rtl', 345449, [0, 0], [82, 683], [0, 285798]),
+            (655360, 'q \u0301', 'ltr', 563610, [0, 2], [82, 683], [0, 563610]),
+        ]:
+            with self.subTest(text=text, size=size, direction=direction):
+                output = self.invoke(text, '--luahbtex-positions', '--size-sp', str(size),
+                                     '--direction', direction)
+                self.assertEqual(output['shaping']['positioning'], 'luahbtex')
+                self.assertNotIn('glueAdjustSP', output['shaping'])
+                self.assertEqual(output['shaping']['utf8Clusters'], clusters)
+                self.assertEqual(output['maximumWidthSP'], width)
+                [run] = output['pages'][0]['runs']
+                self.assertEqual((run['actualText'], run['widthSP']), (text, width))
+                self.assertEqual(run['glyphs'], [dict(id=g, xSP=p, ySP=0) for g, p in zip(ids, x)])
+
+    def test_luahbtex_space_glue_retains_input_and_accepts_sentence_adjustment(self):
+        opts = ['--luahbtex-positions']
+        plain = self.invoke('To. To', *opts)
+        spaced = self.invoke('To. To', *opts, '--glue-adjust-sp', '72745')
+        self.assertEqual(spaced['shaping']['glueAdjustSP'], [72745])
+        for output, width, last in [(plain, 1893335, [1146880, 1565655]),
+                                    (spaced, 1966080, [1219625, 1638400])]:
+            self.assertEqual(output['shaping']['utf8Clusters'], [0, 1, 2, 4, 5])
+            [run] = output['pages'][0]['runs']
+            self.assertEqual((run['widthSP'], run['actualText']), (width, 'To. To'))
+            self.assertEqual([g['xSP'] for g in run['glyphs']], [0, 418775, 746455] + last)
+        # Deltas follow logical spaces even when the leftmost space in
+        # the output is the last one in the original UTF-8 string.
+        text = 'É B C'
+        original = self.invoke(text, *opts, '--direction', 'rtl')
+        changed = self.invoke(text, *opts, '--direction', 'rtl', '--glue-adjust-sp=-8,25')
+        self.assertEqual(changed['shaping']['utf8Clusters'], [5, 3, 0])
+        before, after = [x['pages'][0]['runs'][0] for x in (original, changed)]
+        self.assertEqual(after['widthSP'] - before['widthSP'], 17)
+        self.assertEqual([b['xSP'] - a['xSP'] for a, b in zip(before['glyphs'], after['glyphs'])],
+                         [0, 25, 17])
+
+    def test_luahbtex_rtl_kerns_and_replacement_origins(self):
+        # In a TRT box the invisible handler's cancelling kern lands to
+        # the left of the replacement, unlike an ordinary pair kern.
+        for text, size, ids, clusters, xs, width in [
+            ('\u200b', 655360, [1], [0], [-218235], 0),
+            ('\u200b', 655500, [1], [0], [-218281], 1),
+            ('A\u200bB', 655360, [35, 1, 34], [4, 1, 0], [0, 245760, 463995], 955515),
+            ('A\u200cB', 655500, [35, 1, 34], [4, 1, 0], [0, 245813, 464095], 955720),
+            ('A\u00adB', 655360, [35, 109, 34], [3, 1, 0], [0, 463995, 573440], 1064960),
+            ('AVA', 655360, [34, 55, 34], [2, 1, 0], [0, 418775, 837550], 1329070),
+        ]:
+            with self.subTest(text=text, size=size):
+                data = self.invoke(text, '--luahbtex-positions', '--direction', 'rtl',
+                                   '--size-sp', str(size))
+                [run] = data['pages'][0]['runs']
+                self.assertEqual((run['actualText'], run['widthSP']), (text, width))
+                self.assertEqual(data['shaping']['utf8Clusters'], clusters)
+                self.assertEqual(run['glyphs'], [dict(id=g, xSP=x, ySP=0) for g, x in zip(ids, xs)])
+
+    def test_luahbtex_control_widths_and_soft_hyphen(self):
+        # A flat box retains U+00AD. For an invisible, luaotfload replaces
+        # its glyph with a space plus a kern. At 655500 sp, +218282 and
+        # -218281 move the next glyph by one sp even for a zero-width input.
+        for text, size, ids, clusters, xs, width in [
+            ('\u00ad', 655360, [109], [0], [0], 109445),
+            ('A\u00adB', 655360, [34, 109, 35], [0, 1, 3], [0, 491520, 600965], 1064960),
+            ('A\u200bB', 655360, [34, 1, 35], [0, 1, 4], [0, 491520, 491520], 955515),
+            ('A\u200cB', 655500, [34, 1, 35], [0, 1, 4], [0, 491625, 491626], 955720),
+            ('A\u200dB', 655500, [34, 1, 35], [0, 1, 4], [0, 491625, 491626], 955720),
+            ('A\u00ad\u200bB', 655500, [34, 109, 1, 35], [0, 1, 3, 6],
+             [0, 491625, 601094, 601095], 1065189),
+        ]:
+            with self.subTest(text=text, size=size):
+                data = self.invoke(text, '--luahbtex-positions', '--size-sp', str(size))
+                [run] = data['pages'][0]['runs']
+                self.assertEqual((run['actualText'], run['widthSP']), (text, width))
+                self.assertEqual(data['shaping']['utf8Clusters'], clusters)
+                self.assertEqual(run['glyphs'], [dict(id=g, xSP=x, ySP=0) for g, x in zip(ids, xs)])
+        # A replacement glyph never consumes a caller's ASCII space adjustment.
+        data = self.invoke('A\u200b B', '--luahbtex-positions', '--glue-adjust-sp=34')
+        self.assertEqual(data['pages'][0]['runs'][0]['glyphs'][-1]['xSP'], 709789)
+
+    def test_luahbtex_rejects_missing_and_merged_controls(self):
+        for text, reason in [('A\u2060B', 'covering'), ('A\ufe0fB', 'covering'),
+                             ('f\u200di', 'invisible cluster')]:
+            error = self.invoke(text, '--luahbtex-positions', failure=True)
+            self.assertIn(reason, error)
+
+    def test_luahbtex_negative_kern_tie_and_width_limits(self):
+        for size, expected in [(655374, -18350), (655375, -18350), (655376, -18351)]:
+            opts = ['--luahbtex-positions', '--size-sp', str(size)]
+            a = self.invoke('AC', *opts)
+            b = self.invoke('AC', *opts, '--feature=kern=0')
+            first = a['pages'][0]['runs'][0]['glyphs'][1]['xSP']
+            second = b['pages'][0]['runs'][0]['glyphs'][1]['xSP']
+            self.assertEqual(first - second, expected)
+        natural = self.invoke('A B ', '--luahbtex-positions')['maximumWidthSP']
+        for delta in (-1, 0, 1):
+            for limit in (-2147483648, 2147483647):
+                target = limit + delta
+                part = (target - natural) // 2
+                args = ['--luahbtex-positions', f'--glue-adjust-sp={part},{target - natural - part}']
+                if -2147483648 <= target <= 2147483647:
+                    data = self.invoke('A B ', *args)
+                    self.assertEqual(data['maximumWidthSP'], abs(target))
+                    self.assertEqual(data['pages'][0]['runs'][0]['widthSP'], target)
+                else:
+                    self.assertIn('XDV field range', self.invoke('A B ', *args, failure=True))
+
+    @unittest.skipUnless(HAS_ICU, 'requires the optional ICU common library')
+    def test_luahbtex_auto_preserves_logical_text(self):
+        text = 'A\u200b\u00adB'
+        result = self.invoke(text, '--luahbtex-positions', '--direction', 'auto')
+        self.assertEqual(result['shaping']['utf8Clusters'], [0, 1, 4, 6])
+        self.assertEqual([r['direction'] for r in result['shaping']['visualRuns']], ['ltr'])
+        self.assertEqual(result['pages'][0]['runs'][0]['actualText'], text)
+
+    def test_luahbtex_kerned_spaces_and_ligatures(self):
+        try:
+            from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+            from fontTools.fontBuilder import FontBuilder
+            from fontTools.pens.ttGlyphPen import TTGlyphPen
+            from fontTools.ttLib import newTable
+            from fontTools.ttLib.tables._k_e_r_n import KernTable_format_0
+        except ImportError:
+            self.skipTest('requires FontTools to create the test fonts')
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / 'Spaces.ttf'
+        widths = {'.notdef': 500, 'space': 333, 'P': 550, 'A': 620, 'B': 640,
+                  'alef': 590, 'bet': 610, 'spaceA': 777, 'Aspace': 799, 'zwsp': 0}
+        builder = FontBuilder(1000, isTTF=True)
+        builder.setupGlyphOrder(list(widths))
+        cmap = dict(zip(map(ord, ' PABאב'), list(widths)[1:7]))
+        builder.setupCharacterMap({**cmap, 0x200B: 'zwsp'})
+        builder.setupGlyf({name: TTGlyphPen(None).glyph() for name in widths})
+        builder.setupHorizontalMetrics({name: (w, 0) for name, w in widths.items()})
+        builder.setupHorizontalHeader(ascent=800, descent=-200)
+        builder.setupNameTable({'familyName': 'Spaces', 'styleName': 'Regular'})
+        builder.setupOS2()
+        builder.setupPost()
+        opts = ['--luahbtex-positions', '--size-sp', '655360']
+
+        # The legacy pair kern moves the space and shifts both advances.
+        kern = newTable('kern')
+        kern.version = 0
+        pairs = KernTable_format_0()
+        pairs.coverage = 1
+        pairs.kernTable = {('P', 'space'): -101}
+        kern.kernTables = [pairs]
+        builder.font['kern'] = kern
+        builder.save(path)
+        data = self.invoke('P A', *opts, font=path)
+        [run] = data['pages'][0]['runs']
+        self.assertEqual(run['widthSP'], 918815)
+        self.assertEqual([g['xSP'] for g in run['glyphs']], [0, 512492])
+
+        if HAS_ICU:
+            mixed = self.invoke('AאבB', *opts, '--direction', 'auto', font=path)
+            self.assertEqual(mixed['shaping']['utf8Clusters'], [0, 3, 1, 5])
+            self.assertEqual([r['direction'] for r in mixed['shaping']['visualRuns']], ['ltr', 'rtl', 'ltr'])
+            self.assertEqual(mixed['pages'][0]['runs'][0]['actualText'], 'AאבB')
+            [run] = mixed['pages'][0]['runs']
+            self.assertEqual([g['xSP'] for g in run['glyphs']], [0, 406323, 806093, 1192755])
+            self.assertEqual(run['widthSP'], 1612185)
+            spaced = self.invoke('A א ב B', *opts, '--direction', 'auto',
+                                 '--glue-adjust-sp=4,7,-8', font=path)
+            [run] = spaced['pages'][0]['runs']
+            self.assertEqual([g['xSP'] for g in run['glyphs']], [0, 624562, 1242574, 1847463])
+            self.assertEqual(run['widthSP'], 2266893)
+            hidden = self.invoke('Aא\u200bבB', *opts, '--direction', 'auto', font=path)
+            [run] = hidden['pages'][0]['runs']
+            self.assertEqual([g['xSP'] for g in run['glyphs']], [0, 406323, 587858, 806093, 1192755])
+            self.assertEqual(run['widthSP'], 1612185)
+
+        del builder.font['kern']
+        addOpenTypeFeaturesFromString(builder.font, """
+            languagesystem DFLT dflt;
+            languagesystem hebr dflt;
+            languagesystem latn dflt;
+            lookup SpacePair { pos space <47 29 121 0> bet <0 0 0 0>; } SpacePair;
+            lookup AlefBet { pos alef <41 -27 -101 0> bet <-33 19 0 0>; } AlefBet;
+            lookup BetAlef { pos bet <-17 23 43 0> alef <29 -31 0 0>; } BetAlef;
+            feature kern { lookup SpacePair; lookup AlefBet; lookup BetAlef; } kern;
+            feature liga { sub space A by spaceA; sub A space by Aspace; } liga;
+            feature ss01 { sub zwsp by A; } ss01;
+            feature ss02 { sub zwsp by A B; } ss02;
+            feature ss03 { sub zwsp A by spaceA; } ss03;
+        """)
+        builder.save(path)
+        for feature in ('ss01', 'ss02', 'ss03'):
+            with self.subTest(feature=feature):
+                error = self.invoke('P\u200bA', *opts, '--feature', feature+'=1', font=path, failure=True)
+                self.assertIn('Unsupported invisible cluster', error)
+        data = self.invoke('א ב', *opts, '--direction', 'rtl', script='Hebr', font=path)
+        [run] = data['pages'][0]['runs']
+        self.assertEqual(run['widthSP'], 1083965)
+        self.assertEqual([g['xSP'] for g in run['glyphs']], [0, 697303])
+        # The reference rounds 454 design units of glue to 297533 sp.
+        # Visible glyphs instead have independent pair kerns and offsets.
+        for text, width, points in [
+            ('אב', 720241, [(6, -21627, -12452), (5, 426640, 17695)]),
+            ('אבא', 1135083, [(5, 19005, 20316), (6, 353894, -27525), (5, 841482, 17695)]),
+        ]:
+            data = self.invoke(text, *opts, '--direction', 'rtl', script='Hebr', font=path)
+            [run] = data['pages'][0]['runs']
+            self.assertEqual(run['widthSP'], width)
+            self.assertEqual(run['glyphs'], [dict(id=g, xSP=x, ySP=y) for g, x, y in points])
+        for text in ('P AB', 'PA B'):
+            with self.subTest(text=text):
+                error = self.invoke(text, *opts, font=path, failure=True)
+                self.assertIn('Unsupported space cluster', error)
+                data = self.invoke(text, *opts, '--feature', 'liga=0', font=path)
+                self.assertEqual([g['id'] for g in data['pages'][0]['runs'][0]['glyphs']], [2, 3, 4])
+
+    def test_luahbtex_limits_and_old_language_abbreviation(self):
+        self.assertEqual(self.invoke('AV', '--l', 'en'), self.invoke('AV', '--language', 'en'))
+        self.assertNotIn('positioning', self.invoke('AV')['shaping'])
+        for text, args, message in [
+            ('A', ['--xetex-positions'], 'one positioning mode'),
+            ('A', ['--fallback-font', str(FONT)], '--xetex-positions'),
+            ('A B', ['--direction', 'auto', '--wrap-sp', '42'], '--xetex-positions'),
+            ('A', ['--glue-adjust-sp', '1'], 'per ASCII space'),
+            ('A B C', ['--glue-adjust-sp', '17'], 'per ASCII space'),
+            ('A B', ['--glue-adjust-sp', '2,5'], 'per ASCII space'),
+            ('A B', ['--glue-adjust-sp', '2147483648'], 'signed Int32'),
+            ('A B', ['--glue-adjust-sp', '1.5'], 'signed Int32'),
+            ('A B', ['--glue-adjust-sp', '2147483647'], 'XDV field range'),
+            ('A\u2028B', [], 'single line'),
+            ('A\U0001f642', [], 'covering'),
+            ('   ', [], 'Glyph count'),
+        ]:
+            with self.subTest(text=text, args=args):
+                error = self.invoke(text, '--luahbtex-positions', *args, failure=True)
+                self.assertIn(message, error)
+        self.assertIn('--luahbtex-positions', self.invoke('A B', '--glue-adjust-sp', '1', failure=True))
+
     def test_auto_requires_xetex_and_one_line(self):
         error = self.invoke('ABC', '--direction', 'auto', failure=True)
         self.assertIn('--xetex-positions', error)

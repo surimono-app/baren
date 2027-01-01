@@ -66,6 +66,9 @@ contain `Experimental`. The mark on a type covers its members.
 - The Experimental `--xetex-positions` mode of `shape-text`, its optional
   `--direction auto` setting and the corresponding `shaping.positioning`
   and `shaping.visualRuns` fields. The default mode keeps its existing fields.
+- The Experimental `--luahbtex-positions` mode of `shape-text`, including
+  `--direction auto`, `--glue-adjust-sp`, the `luahbtex` value of
+  `shaping.positioning` and the optional `shaping.glueAdjustSP` field.
 - The Experimental `--fallback-font` option of `shape-text`, including its
   multiple XDV runs and the `shaping.fontRuns` and
   `shaping.uncoveredClusters` fields.

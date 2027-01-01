@@ -4,6 +4,12 @@
 
 ## Unreleased features
 
+The Experimental `shape-text --luahbtex-positions` mode rounds glyph
+widths, adjustments and offsets for horizontal Harf runs. A caller with
+TeX spacing information can pass a signed difference per space using
+`--glue-adjust-sp`. The default and XeTeX positioning modes retain their
+existing rounding.
+
 The Experimental native `shape-article` command reads a limited set of
 article and fontspec commands. It shapes multilingual text with explicitly
 bound fonts, breaks paragraphs into lines and writes XeTeX v7 XDV.

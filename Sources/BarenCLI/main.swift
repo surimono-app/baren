@@ -36,11 +36,13 @@ Baren \(version) · experimental Swift typesetter
   build accepts --bitmap-origin metafont|dvipdfmx for the EC/TS1 display baseline (default metafont).
   baren inspect-xdv FILE.xdv                Inspect the native glyph records in XeTeX v7 XDV
   baren shape-text FONT TEXT [--direction ltr|rtl|auto] [--feature liga=0]
-      [--size-sp N] [--face INDEX] [--script TAG] [--language TAG] [--xetex-positions]
-      [--fallback-font PATH]... [--wrap-sp N [--space-sp N] [--baseline-skip-sp N]
+      [--size-sp N] [--face INDEX] [--script TAG] [--language TAG] [--xetex-positions|--luahbtex-positions]
+      [--glue-adjust-sp=N,...] [--fallback-font PATH]... [--wrap-sp N [--space-sp N] [--baseline-skip-sp N]
       [--paragraph-direction ltr|rtl]]
-  Experimental --direction auto and --fallback-font require --xetex-positions and ICU.
-  Experimental --wrap-sp also requires --direction auto and FriBidi.
+  Experimental --direction auto requires ICU with XeTeX or LuaHBTeX positions.
+  Experimental --fallback-font requires --xetex-positions and ICU.
+  Experimental --wrap-sp requires --xetex-positions, --direction auto and FriBidi.
+  Experimental --glue-adjust-sp requires --luahbtex-positions.
   \(articleUsage)
   Experimental native article profile. Requires Python, ICU, HarfBuzz and explicit font files.
   baren write-xdv PAGE-RECORDS.json -o OUTPUT.xdv  Write positioned native glyphs to XeTeX v7 XDV

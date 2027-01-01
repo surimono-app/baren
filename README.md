@@ -143,7 +143,7 @@ Run `.build/release/baren --help` for the complete syntax.
 | `lookup-package` / `list-packages` | Identify the package that provides a TeX file, or list the known releases. See [missing files](#look-up-a-missing-tex-file). |
 | `engines` | List available engine profiles. |
 | `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
-| `shape-text` | Shape an OpenType string with HarfBuzz. Experimental options support XeTeX positioning, mixed directions, font fallback and paragraph wrapping. |
+| `shape-text` | Shape an OpenType string with HarfBuzz. Experimental options support XeTeX and LuaHBTeX positioning, mixed directions, font fallback and paragraph wrapping. |
 | `shape-article` | Typeset a [short multilingual article](Tools/NATIVE_ARTICLE.md) with explicitly bound fonts. Experimental, native CLI only. |
 
 ### Choose an engine
@@ -222,8 +222,37 @@ The result includes `"positioning": "xetex"` under `shaping`. Supply a
 single directional run and the selected font for `--direction ltr`
 (the default) or `--direction rtl`.
 
+The Experimental `--luahbtex-positions` mode uses horizontal Harf
+positioning as in LuaHBTeX 1.18.0 with luaotfload 3.29. For example, run
+`baren shape-text FONT.otf drifts --script Latn --size-sp 655360 --luahbtex-positions`.
+Baren rounds each nominal glyph width and its adjustment independently.
+The result includes `"positioning": "luahbtex"` under `shaping`. Use one
+font covering the text and choose the direction, script, language and
+features appropriate to that font.
+
+Each ASCII space contributes its shaped advance without a glyph. To carry
+spacing from a TeX job, use the Experimental `--glue-adjust-sp` option with
+one signed adjustment per ASCII space in logical input order. For instance,
+`--glue-adjust-sp=0,72745` leaves the first space alone and adds 72745 sp
+to the second. Use an equals sign for a list starting with a negative
+value, as in `--glue-adjust-sp=-8,25`. The values appear in
+`shaping.glueAdjustSP`. Baren does not infer sentence spacing, collapse
+spaces or insert discretionary breaks.
+
+A soft hyphen (U+00AD) keeps its shaped glyph in this unbroken run.
+For an independently shaped invisible character such as U+200B, the
+font must cover both that character and U+0020. The output includes
+the replacement space glyph and accounts for its cancelling kern.
+Neither uses a value from `--glue-adjust-sp`. This follows the invisible
+character set of luaotfload 3.29 with Unicode 16.0 data. A control that
+is missing, reshaped or merged into another cluster is unsupported.
+
+An empty glyph run, a missing glyph or a space that does not shape as one
+independent space is unsupported. This mode uses the supplied font file
+directly. It does not load Lua, run a package or implement a TeX paragraph.
+
 For mixed directions in one string, the Experimental `--direction auto`
-option requires `--xetex-positions` and the ICU common library. For example,
+option requires the ICU common library and either positioning mode. For example,
 `baren shape-text FONT.ttf 'سلام123٤٥' --script Arab --direction auto --xetex-positions`
 keeps the digits in reading order inside the Arabic text. ICU takes the
 first strong direction and uses the script direction as its fallback.
