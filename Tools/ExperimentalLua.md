@@ -2,8 +2,8 @@
 
 `BarenLua` is a SwiftPM target for testing the language and its execution
 limits in isolation. No library or executable product links it. The CLI,
-Swift API and Wasm protocol still reject LuaLaTeX jobs. There is no
-`directlua` command, TeX object access or callback registration.
+Swift API and Wasm protocol still reject LuaLaTeX jobs. The package's tests
+can opt into [Lua access to TeX registers](#lua-access-to-tex-registers-and-token-queries).
 
 ## What a document can do
 
@@ -96,6 +96,159 @@ Once the generation and reentry checks pass, any failure closes a document
 with listed operations. This includes input or syntax errors, even with
 per-chunk arenas. A handler error propagates unchanged. No call is retried.
 The owner is responsible for discarding any partial effects.
+
+## Lua access to TeX registers and token queries
+
+`BarenLuaBridge` is a package-only target used by its tests. Its owner
+provides an in-memory TeX project, a Lua document generation, and a
+checkpoint. One job shares one Lua document and its budgets. The job accepts
+the braced form `\directlua{...}`. The opening brace scanner skips spaces
+and `\relax` commands. TeX expands the balanced argument and
+runs the chunk at expansion time. For example, `\edef` executes a chunk
+while defining the macro, and `\noexpand` can delay it. This subset accepts
+printable ASCII character tokens after expansion, with parameter markers
+excluded. TeX catcodes and expansion still apply. Use `\detokenize` for
+literal ASCII text. An assignment prefix belongs to the following TeX
+assignment. A chunk can run before an unterminated number has been
+assigned. Use `\relax` to finish the number first. An arithmetic command
+reads its destination after expanding the operand, including any Lua writes
+to that same register. Numbered chunks and
+alignment cells (including `tabular`) are outside this subset. Closed
+child interpreters, such as a column-top expansion or the final replay
+of auxiliary input, inherit the meaning of `\directlua` for name lookup.
+Attempting to execute it there raises an unsupported-context diagnostic.
+Only the original job can invoke the Lua function with its registers.
+
+The register operations supplied by this job are `tex.getcount(index)`,
+`tex.getdimen(index)`, `tex.setcount(index, value)` and
+`tex.setdimen(index, value)`. A setter also accepts `"global"` as its
+first argument. Getters return one integer, and setters return zero
+results. Dimensions use scaled points. Values and indices accept Lua
+integers or exactly integral numbers. The index range is 0 through 65535
+for Lua. TeX's ordinary register scanners still use 0 through 32767.
+The count range is ±2147483647, and the dimension range is ±1073741823
+scaled points. The subset rejects names, internal parameters, dimension
+strings, fractional numbers, narrowing conversions, additional arguments
+and other scope specifiers.
+
+The operations use the real job's register reads and assignments. A normal
+Lua setter follows TeX grouping and `\globaldefs`. An explicit
+`"global"` also survives a negative `\globaldefs`, as in the LuaTeX and
+LuaHBTeX 1.18.0 register comparison.
+
+During shipout a chunk may read the page number but cannot change the
+active page counter (count 0). This includes deferred writes on a direct
+shipout. Standard output actions also reject changes to dimensions that
+require new layout events, including the text width, the column separator
+rule and the offsets of a class that uses raw column geometry. In such
+a class `\leftmargin` is a list register and may still be assigned.
+During output the builder owns the column dimensions and the current
+and next column's float counts, including the double-column slots.
+Lua cannot set the column height, available space, float placement
+dimensions or maximum depth during output. Inside the standard shipout
+group it can set float counts locally, for example in a deferred write.
+It cannot set them in the surrounding wrapper or routine. This includes
+an `\aftergroup` action running after the shipout group closes, even if
+a wrapper opened another group. A direct shipout opens no extra group.
+A local float-count assignment in its deferred write therefore remains
+visible to the rest of the calling output routine. In both paths global
+float-count assignments during output fail. Body assignments, including
+immediate writes, are unaffected. The format
+register numbers are Baren's, and a LuaLaTeX format can allocate a different
+number for the same named dimension. Use the document body to change
+page geometry and numbering. Ordinary local
+assignments in deferred writes share the output group and are restored
+at its end. Immediate writes in the body use the current body scope.
+
+Register access expires when the
+chunk returns, including on failure. An unsuccessful TeX or Lua run
+discards the job and releases the Lua document. No partial job result is
+returned. All operations share a cap of 4096 calls per job.
+Every call uses the Lua document's budgets. Register and token operations
+also consume TeX execution steps. A global write charges a step per
+active TeX save frame.
+
+Pass `nodeMetadata: true` to opt into [node name and ID queries](ExperimentalLuaNodeMetadata.md).
+
+### Read-only token queries
+
+`token.is_defined(name)` returns one boolean. It reports the current binding
+of an ordinary control sequence, including empty macros, aliases, register
+names and commands provided by this Baren profile. `token.get_macro(name)`
+returns one byte string for a macro, including an empty string for an empty
+macro. It returns zero results for an undefined name or a meaning other
+than a macro. A `\let` copy observes the meaning it captured. Group-local
+definitions and `\csname`-created `\relax` meanings follow TeX grouping.
+Queries read stored meanings without creating names, expanding replacement
+text or running assignments. For example, a query for the single byte 126
+checks the control symbol `\~`. The LaTeX profile supplies that accent even
+before the user defines the active character `~`.
+
+Pass a case-sensitive ASCII control sequence name as a byte string. A control
+space uses `" "`. Numeric strings name control sequences, and the bridge
+compares a leading backslash as a literal byte. Empty names, names containing
+NUL or invalid UTF-8, and missing or non-string scalar arguments behave like
+undefined names. Extra scalar arguments are ignored. Tables, functions and
+other references fail at the common scalar boundary. A valid non-ASCII name
+reports an unsupported-name error. The current TeX profile can merge
+canonically equivalent Unicode names, so its definition table cannot supply
+LuaTeX's distinct Unicode name bindings.
+
+Macro results contain only the unexpanded replacement text stored by
+Baren. Commands created by a document command parser can use different
+internal wrappers in other formats. The interface does not reconstruct
+those wrappers. This includes
+braces, literal spaces, active character spellings, character bytes and
+UTF-8 text. This job uses Unicode scalar input instead of the
+active-byte input of an external pdfTeX class. It starts with the Unicode
+LaTeX character categories used by Baren, including an active form feed
+that expands to `\par` and an active soft hyphen that expands to `\-`.
+The initial categories differ from those of INITEX. For example, NUL
+and the control character produced by `^^E` are invalid by default. A
+literal É is a letter, while `\readline` returns a character of category
+12 for the same scalar. Preamble assignments can change the categories.
+Character case and space-factor codes start from the shared Unicode
+LaTeX tables. Both operands of `\lccode` and `\uccode` accept Unicode
+scalars. As in LuaTeX 1.18.0, `\endlinechar` and `\newlinechar` accept negative values and
+ASCII codes. Larger values are an error.
+The format omits pdfTeX's active octet decoders. For example, changing
+the category of É to active gives it no initial meaning. The bridge does
+not install the XeTeX primitives or a complete LuaLaTeX format. Two, four or six
+superscript characters followed by as many lowercase hexadecimal
+digits can denote one scalar. For example, `^^e9` returns the two
+bytes `C3 A9`. A physical or escaped scalar stays a single token in
+`\readline` and when passed as an unbraced argument. Printed control
+sequences use the current Unicode escape character. When a document
+uses the underlying profile's PDF string and filename primitives, scalar
+text is encoded as UTF-8. The PDF primitives are extensions of the host
+profile. In the scalar bridge, `\pdfunescapehex` and `\pdflastmatch` decode
+their result as UTF-8, with category 10 for space and 12 otherwise. The
+regular expression still matches bytes and reports byte offsets. An invalid
+UTF-8 result, including a partial scalar in a capture, raises a diagnostic.
+Surrogates and values above U+10FFFF are rejected.
+A NUL in a replacement terminates the result. A numbered placeholder
+uses the marker from the last parameter declaration. A non-ASCII marker
+for a numbered placeholder raises an unsupported-token diagnostic. Literal marker pairs use the second marker twice. The exact
+`\par` token is omitted and a control sequence alias retains its own
+spelling. Control names use the current `\escapechar` and take a following
+space when they contain multiple characters or their single character
+currently has category 11. A negative `\escapechar` suppresses the prefix.
+An escape character of zero ends the returned string at the first printed
+control sequence. Invalid Unicode escape characters, non-ASCII and empty
+control names in the body, internal token kinds and reserved Baren controls
+produce a diagnostic. The reserved names start with `baren@` or `baren:`,
+or contain `__baren_`. The query rejects direct lookups of these names and
+primitive aliases that point to them. Body results are capped at 1 MiB and serialization
+checks cancellation while reading long bodies.
+
+The registration stays in the explicit package bridge. A saved Lua query
+uses the handler for its current chunk, whose generation and TeX handle are
+checked before use. The handle expires when that chunk returns or throws.
+The bridge supplies no token objects, token setters or live node handles.
+Node name and ID queries require the separate metadata option.
+
+Run `swift test --filter BarenLuaBridgeTests` to exercise this package
+entry point. No product links the bridge.
 
 ## Language coverage
 

@@ -89,6 +89,11 @@ struct TeXDefinitions {
 
     func lookup(_ key: TeXSymbol, skipped: Bool) -> TeXMeaning? {
         pickupProbe?.read(key, skipped: skipped)
+        return peek(key)
+    }
+
+    // Experimental Lua queries do not participate in a TeX pickup probe.
+    func peek(_ key: TeXSymbol) -> TeXMeaning? {
         let (row, column) = Self.address(key)
         return rows[row][column][key]
     }

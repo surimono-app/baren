@@ -11,6 +11,7 @@ final class StandardOutputPageContext {
     let outputGroupDepth: Int
     let needsFirstMarkAlias: Bool
     var phase = Phase.pending
+    var luaShipoutGroupDepth: Int?
     var holdsLegacyPage = false
     var usesIndexedSize = false
     var localParagraphUpdate: String?
@@ -191,7 +192,11 @@ extension EngineJob {
         // The kernel's shipout hooks and delayed writes share a semi-simple
         // group. Local changes in before remain visible to the writes and
         // after hook, then disappear before stepcounter and @outputpage's tail.
+        let depthBeforeShipout = saved.count
         try executeStandardOutputActions([controlToken("begingroup")])
+        if experimentalLuaChunk != nil, saved.count == depthBeforeShipout + 1, groups.last?.kind == .semiSimple {
+            context.luaShipoutGroupDepth = saved.count
+        }
         let finalSelector = try executeStandardOutputParagraphReset(selector: selector)
         let pickup = pageProfileActive && !usesBuiltinDocumentClass && context.transition.runningFontPickup == nil
             ? try scopedFontPickup() : nil

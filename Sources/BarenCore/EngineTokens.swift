@@ -647,6 +647,9 @@ struct TeXCategories {
     private static let xeLaTeXDefaults: [UInt8] = (0..<256).map { UInt8(XeCharacterFormat.latex.category(Unicode.Scalar($0)!)) }
     private var bytes = Self.defaults
     private var unicodeDefaults = false
+    // The experimental Lua job receives in-memory Unicode strings.
+    // Individual high bytes never have their own category codes there.
+    var readsLuaScalars = false
     private var others: [Unicode.Scalar: UInt8] = [:]
     private var changedHighBytes = 0
     private var assignedHighBytes = Set<Unicode.Scalar>()
@@ -665,6 +668,7 @@ struct TeXCategories {
     }
 
     mutating func enableLaTeXUTF8Input() {
+        guard !readsLuaScalars else { return }
         latexUTF8Input = true
         // latex.ltx installs active control bytes for UTF-8 input, retaining
         // the null, tab, line-feed, form-feed and end-line exceptions. An
@@ -686,7 +690,7 @@ struct TeXCategories {
     }
 
     func needsSeparateBytes(_ scalar: Unicode.Scalar) -> Bool {
-        !unicodeDefaults && changedHighBytes > 0 && scalar.utf8.contains { bytes[Int($0)] != 12 }
+        !unicodeDefaults && !readsLuaScalars && changedHighBytes > 0 && scalar.utf8.contains { bytes[Int($0)] != 12 }
     }
 
     var profile: BarenEngineProfile = .standard
@@ -1037,6 +1041,30 @@ final class TeXReader {
                 category = categories[scalar]
                 continue
             }
+            if categories.readsLuaScalars, end + 2 < input.count,
+               input[end + 1] == scalar, input[end + 2] == scalar {
+                // Four or six markers followed by just as many lowercase
+                // hexadecimal digits. Never read past the physical line.
+                let digits = end + 4 < input.count && input[end + 3] == scalar && input[end + 4] == scalar ? 6 : 4
+                let start = end + digits - 1
+                var value: UInt32 = 0
+                for i in start..<(start + digits) {
+                    guard i < input.count, !isLineBoundary(i), let digit = hexDigit(input[i].value) else {
+                        throw EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
+                                               reason: "Incomplete LuaTeX hexadecimal escape")
+                    }
+                    value = 16 * value + digit
+                }
+                guard let result = Unicode.Scalar(value) else {
+                    throw EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
+                                           reason: "Expected a Unicode scalar in LuaTeX hexadecimal escape")
+                }
+                scalar = result
+                end = start + digits
+                reduced = (scalar, end)
+                category = categories[scalar]
+                continue
+            }
             let value = physical(end + 1).value
             guard value < 128 else { break }
             if let high = hexDigit(value), end + 2 < input.count,
@@ -1187,7 +1215,8 @@ final class TeXReader {
             let point = SourcePoint(file: file, line: line, column: column)
             let (c, category) = try peek(categories)
             try checkPhysicalOctet(categories)
-            let sourceUTF8 = !xeLine && !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
+            let sourceUTF8 = !xeLine && !categories.readsLuaScalars && !categories.profile.isJapanese &&
+                input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
             advance()
             switch category {
             case 0:
@@ -1210,7 +1239,8 @@ final class TeXReader {
                 } else {
                     let first = try peek(categories, scanningName: true)
                     try checkPhysicalOctet(categories)
-                    utf8Control = !xeLine && !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
+                    utf8Control = !xeLine && !categories.readsLuaScalars && !categories.profile.isJapanese &&
+                        input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
                     advance()
                     firstCategory = first.1
                     name = String(first.0)

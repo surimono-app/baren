@@ -9,7 +9,8 @@ extension EngineJob {
         var bytes: [UInt8] = []
         try spellTokens(tokens) { part, spelling in
             guard bytes.count <= 1024 else { return }
-            if spelling == .single, part.unicodeScalars.allSatisfy({ $0.value <= 255 }) {
+            if !state.categories.readsLuaScalars, spelling == .single,
+               part.unicodeScalars.allSatisfy({ $0.value <= 255 }) {
                 for scalar in part.unicodeScalars where scalar != "\"" {
                     bytes.append(UInt8(scalar.value))
                 }

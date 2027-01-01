@@ -215,6 +215,7 @@ struct TeXState {
 final class EngineJob {
     var interaction: ExpansionInteraction?
     let project: ProjectInputs
+    let experimentalLuaChunk: ExperimentalLuaChunk?
     // Internal reader opt-in. No public profile enables this route.
     let xeInput: XeTeXInputSession?
     private(set) var xeCharacterFormat: XeCharacterFormat?
@@ -274,8 +275,8 @@ final class EngineJob {
 
     func beginGroup(_ kind: GroupKind, semi: Bool) {
         saved.append(state)
+        if usesXeTokens || state.categories.readsLuaScalars { state.wideCaseCodes.beginScope() }
         if usesXeTokens {
-            state.wideCaseCodes.beginScope()
             state.xeClasses.beginScope()
             state.xeInterTokens.beginScope()
         }
@@ -605,7 +606,9 @@ final class EngineJob {
 
     init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled,
          engineProfile: BarenEngineProfile = .standard, outputProduct: OutputProduct = .document,
-         xeInput: XeTeXInputSession? = nil, xeCharacterFormat: XeCharacterFormat = .plain) {
+         xeInput: XeTeXInputSession? = nil, xeCharacterFormat: XeCharacterFormat = .plain,
+         experimentalLuaChunk: ExperimentalLuaChunk? = nil) {
+        self.experimentalLuaChunk = experimentalLuaChunk
         self.xeInput = xeInput
         self.xeCharacterFormat = xeInput == nil ? nil : xeCharacterFormat
         // The cached plain format already defines an outer form feed.
@@ -678,8 +681,8 @@ final class EngineJob {
         xeCharacterFormat = parent.xeCharacterFormat
         hookRegistry.controlNames = controlNames
         state = parent.state
+        if usesXeTokens || state.categories.readsLuaScalars { state.wideCaseCodes.beginScope() }
         if usesXeTokens {
-            state.wideCaseCodes.beginScope()
             state.xeClasses.beginScope()
             state.xeInterTokens.beginScope()
         }
@@ -1572,7 +1575,7 @@ final class EngineJob {
                 category = state.categories.japaneseCategory(Int(scalar.value))
             } else { category = scalar == " " ? 10 : 12 }
             return TeXToken(symbol: .character(scalar, category), point: p,
-                            spelling: rawUTF8 && scalar.value >= 128 ? .utf8Scalar : .single)
+                            spelling: rawUTF8 && !state.categories.readsLuaScalars && scalar.value >= 128 ? .utf8Scalar : .single)
         }
     }
     func spelledCharacters(_ value: String, of token: TeXToken, at point: SourcePoint) -> [TeXToken] {
@@ -2301,6 +2304,19 @@ final class EngineJob {
             // Frequent unexpandable controls still reach the interpreter.
             // This is after resolving the current meaning and its aliases.
             return false
+        case "directlua":
+            guard let execute = experimentalLuaChunk else {
+                // A closed child inherits name lookup and scalar input but
+                // cannot call Lua with a different job's register state.
+                if state.categories.readsLuaScalars {
+                    throw fail("Unsupported directlua execution context", at: p)
+                }
+                return false
+            }
+            // The braced form is expandable. Complete its side effects
+            // now, including in an edef or as an expandafter operand.
+            try runExperimentalLua(execute, at: p)
+            return true
         case "noexpand":
             let oldDepth = restrictedScanDepth
             restrictedScanDepth = 0
@@ -2707,7 +2723,7 @@ final class EngineJob {
 
     var controlEscape: String {
         let code = state.escapeCharacter
-        guard usesXeTokens || (0...255).contains(code),
+        guard usesXeTokens || state.categories.readsLuaScalars || (0...255).contains(code),
               let value = Unicode.Scalar(code) else { return "" }
         return String(value)
     }
@@ -2856,8 +2872,17 @@ final class EngineJob {
             if case .undefined = m { return false }
             return true
         }
+        return isImplicitlyDefined(s)
+    }
+
+    // A read-only Lua query checks its own explicitly stored meaning before
+    // consulting the same fallback as the ordinary TeX conditional.
+    func isImplicitlyDefined(_ s: TeXSymbol) -> Bool {
         if case .xeControl = s { return false }
         if hidesImplicitLink(s) { return false }
+        if s == .control("directlua"), experimentalLuaChunk != nil || state.categories.readsLuaScalars {
+            return true
+        }
         // The lightweight implicit section command is supplied by the Baren
         // document profile. A standard external class defines its own command.
         if s == .control("section"), pageProfileActive, loader.loaded["baren.cls"] == nil { return false }

@@ -378,7 +378,10 @@ extension EngineJob {
         guard let register = try numericRegister(operand) else { throw fail("Expected a count or dimension register after " + command) }
         if case .dimension(.box) = register { throw fail("Box dimensions are not arithmetic registers") }
         try skipOptionalBy()
-        let old = try value(of: register)
+        // A directlua in the operand can write this same register. In
+        // that profile TeX reads its live value after scanning the number.
+        // Keep the established synchronization order for all other jobs.
+        let before = experimentalLuaChunk == nil ? try value(of: register) : nil
         let result: Int64
         if command == "advance" {
             let increment: Int64
@@ -386,11 +389,13 @@ extension EngineJob {
             case .dimension: increment = try scanDimension()
             case .count, .parameter, .magnification: increment = try Int64(integer())
             }
+            let old = try before ?? value(of: register)
             let (sum, overflow) = old.addingReportingOverflow(increment)
             guard !overflow else { throw fail("Integer arithmetic overflow") }
             result = sum
         } else {
             let factor = Int64(try integer())
+            let old = try before ?? value(of: register)
             if command == "multiply" {
                 let (product, overflow) = old.multipliedReportingOverflow(by: factor)
                 guard !overflow else { throw fail("Integer arithmetic overflow") }
