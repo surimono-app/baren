@@ -210,7 +210,7 @@ extension EngineJob {
         var pieces = try macroParameterParts(template, markers: &parameterMarkers)
         if let braceDelimiter { pieces[pieces.count - 1].append(braceDelimiter) }
         let expanding = command == "edef" || command == "xdef"
-        var body = expanding ? try expandedListBody(use: .macroReplacement, balanced: true) : try groupBody(storing: true)
+        var body = expanding ? try expandedListBody(use: .macroReplacement, balanced: true) : try captureGroupBody()
         if let braceDelimiter { body.append(braceDelimiter) }
         var macro = TeXMacro(prefix: pieces[0], delimiters: Array(pieces.dropFirst()), body: body,
             optionalFirst: nil, isLong: prefixes.contains(.long), isProtected: prefixes.contains(.protected),

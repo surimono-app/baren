@@ -21,6 +21,24 @@ struct TeXInputContext {
         return nil
     }
 
+    // A closed scan has its own input but shares the conditional stack.
+    // Count the implicit branches of reference readers in its callers too.
+    func referenceBranches(in frames: [TeXFrame]) -> (count: Int, last: ReferenceState.Tail?) {
+        var count = 0
+        var last: ReferenceState.Tail?
+        func visit(_ stack: [TeXFrame]) {
+            for frame in stack {
+                if let tail = frame.referenceTails.last {
+                    count += frame.referenceTails.count
+                    last = tail
+                }
+            }
+        }
+        for caller in callers { visit(caller.frames) }
+        visit(frames)
+        return (count, last)
+    }
+
     mutating func suspend(_ frames: inout [TeXFrame], at point: SourcePoint) {
         callers.append(Caller(frames: frames, point: point))
         frames = []

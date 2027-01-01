@@ -11,11 +11,26 @@ struct ReferenceState {
         }
         let occurrence: Occurrence
     }
+    struct Tail {
+        let level, type: Int
+        let scanDepth: Int
+        let caller: SourcePoint
+        let mathBox: [TeXToken]
+        let padding: Int
+    }
     struct Fields {
+        let padding: Int
         let value: [TeXToken]
         let page: [TeXToken]
     }
-    var loaded: [String: Fields] = [:]
+    struct LoadedRecord {
+        let body: TeXMacroBody
+        let fields: Fields?
+    }
+    // Argument lookahead can cross a field boundary without storing a
+    // replacement or a token list. Do not conflate it with capture.
+    var captureScanDepth: Int?
+    var loaded: [String: LoadedRecord] = [:]
     var emitted: Set<String> = []
     // Only completed boxes can have been discarded. Keep two labels in
     // one open list under the ordinary first-destination rule.
@@ -169,7 +184,10 @@ extension EngineJob {
     enum ReferenceKeyKind { case label, contentsLevel }
 
     func referenceKey(for kind: ReferenceKeyKind = .label) throws -> String {
-        let tokens = try expandList(argument())
+        try validatedReferenceKey(expandList(argument()), for: kind)
+    }
+
+    private func validatedReferenceKey(_ tokens: [TeXToken], for kind: ReferenceKeyKind) throws -> String {
         var key = ""
         for token in tokens {
             guard case let .character(scalar, category) = token.symbol else {
@@ -293,41 +311,214 @@ extension EngineJob {
     }
 
     func readLabel() throws {
-        let key = try referenceKey()
+        let (key, _) = try referenceRecordName(argument())
         let body = try argument()
         // LaTeX also uses this record to store raw class data such as the
         // measured AMS contents indent. Only grouped fields name a reference.
         setTokenMacro("r@" + key, body, global: true)
+        let saved = TeXMacroBody(body)
+        let incomplete = ReferenceState.LoadedRecord(body: saved, fields: nil)
         guard body.first(where: { $0.symbol.category != 10 })?.symbol.category == 1 else {
-            refs.loaded.removeValue(forKey: key)
+            refs.loaded[key] = incomplete
             return
         }
-        let pair = try scanArgument(body) { () -> ReferenceState.Fields? in
+        let pair = try scanArgument(body) { () -> ReferenceState.LoadedRecord? in
             let value = try argument()
             var token = try raw()
             while token?.symbol.category == 10 { token = try raw() }
-            let page = token?.symbol.category == 1 ? try groupBody() : nil
-            // The complete payload remains available to class macros through
-            // r@key. Reading a label never expands its extra fields.
-            while try raw() != nil {}
-            return page.map { ReferenceState.Fields(value: value, page: $0) }
+            guard token?.symbol.category == 1 else {
+                while try raw() != nil {}
+                return incomplete
+            }
+            let page = try groupBody()
+            // The normal 1.x reader uses just the first two fields.
+            // Count up to three further arguments to determine padding
+            // if a hook changes the trailer. The full record, including
+            // any suffix, remains available to a custom dispatcher.
+            var depth = 0, extra = 0
+            while let next = try raw() {
+                if depth == 0 {
+                    if next.symbol.category == 10 { continue }
+                    if extra == 3 {
+                        while try raw() != nil {}
+                        break
+                    }
+                    // An unbraced UTF-8 scalar can occupy several
+                    // argument slots in a byte-oriented profile.
+                    extra = min(3, extra + 1 + (splitInputSpelling(next)?.tail.count ?? 0))
+                }
+                if next.symbol.category == 1 { depth += 1 }
+                if next.symbol.category == 2 { depth -= 1 }
+            }
+            guard depth == 0 else { return nil }
+            return ReferenceState.LoadedRecord(body: saved, fields: .init(padding: extra, value: value, page: page))
         }
         refs.loaded[key] = pair
     }
 
-    func typesetReference(page: Bool) throws {
-        _ = try takeStar()   // The kernel's starred and unstarred readers share their label fields.
-        let key = try referenceKey()
-        refs.used = true
-        if let fields = refs.loaded[key] {
-            var tokens = page ? fields.page : fields.value
-            // The kernel ends a resolved reference with an empty hbox. In
-            // math it is an ordinary atom, including when followed by a script.
-            if inMathMode { tokens += [controlToken("hbox")] + braceKeyArgument([]) }
-            try push(tokens)
-        } else {
-            if refs.unresolved.insert(key).inserted { messages.append("Undefined reference '" + key + "'") }
-            try push([controlToken("baren@undefinedref")])
+    // Installation and lookup both form the record name in csname
+    // context. Do not change how label writes or contents levels expand.
+    private func referenceRecordName(_ input: [TeXToken]) throws -> (String, TeXToken) {
+        csNameDepth += 1
+        defer { csNameDepth -= 1 }
+        let tokens = try expandList(input)
+        let key = try validatedReferenceKey(tokens, for: .label)
+        var record = controlToken("r@" + key)
+        if tokens.contains(where: { $0.spelling == .utf8Scalar }) { record.spelling = .utf8ControlName }
+        return (key, record)
+    }
+
+    // Reuse literal text only when no intervening expansion could change
+    // its reader or observe the dispatcher's conditional. The ordinary
+    // dispatcher handles paragraph hooks and nonliteral values.
+    private func canUseLiteralReference(_ tokens: [TeXToken]) throws -> Bool {
+        guard !engineProfile.isJapanese, tokens.count <= Self.cancellationInterval,
+              state.xeInterTokenState == 0, afterAssignmentToken == nil else { return false }
+        if hookRegistry.startsParagraph || state.tokenLists[12]?.isEmpty == false {
+            guard try inHorizontalList() else { return false }
         }
+        return tokens.allSatisfy {
+            guard case let .character(scalar, category) = $0.symbol,
+                  (33...126).contains(scalar.value) else { return false }
+            return category == 11 || category == 12
+        }
+    }
+
+    // A selected field can read past its frame or open or close a
+    // condition in the surrounding text. Keep the dispatcher's branch
+    // visible to inspection but off the input's real conditional stack.
+    var inlineReferenceLevel: Int {
+        guard refs.used else { return 0 }
+        return inputContext.referenceBranches(in: frames).count
+    }
+
+    var inlineReferenceBranch: ReferenceState.Tail? {
+        guard refs.used, let top = inputContext.referenceBranches(in: frames).last,
+              top.level == conditions.count else { return nil }
+        return top
+    }
+
+    func finishInlineReference(_ tail: ReferenceState.Tail) throws {
+        // Keep 1.x conditionals that span the end of a loaded field.
+        // Inserting another branch above a running scanner could close
+        // the wrong condition and leave it waiting for its terminator.
+        if conditions.count != tail.level || conditions.last?.branch == .scanning {
+            try pushExpansion(tail.mathBox)
+            return
+        }
+        // Preserve the 1.x trailer even when a scanner is storing
+        // it. Adding a box before a saved period can change a break.
+        if isOriginalPrimitive(controlToken("fi")),
+           try hasKernelReferenceBox(),
+           try hasKernelMeaning(controlToken("@empty"), named: "@empty") {
+            try pushExpansion(tail.mathBox)
+            return
+        }
+        // A branch skip, macro argument or general text can read
+        // through the field's end, even inside a definition. A synthetic
+        // fi could end the skip or be lost in the argument.
+        let storing = restrictedScanDepth == refs.captureScanDepth
+        if restrictedScanDepth != tail.scanDepth && !storing {
+            try pushExpansion(tail.mathBox)
+            return
+        }
+        // Synthetic tokens belong to the call in the manuscript, not
+        // the last token of a field read from an auxiliary file.
+        func trailerToken(_ name: String) -> TeXToken {
+            TeXToken(symbol: generatedControl(name), point: tail.caller)
+        }
+        let padding = Array(repeating: trailerToken("@empty"), count: tail.padding)
+        let box = padding + [trailerToken("null")]
+        // A stored list may run any number of times, or never. Save
+        // the padding and box without leaving a condition to close.
+        if storing {
+            try pushExpansion(box)
+            return
+        }
+        // A hook or replacement may inspect or change the tail.
+        let level = try beginCondition(type: tail.type)
+        conditions[level].branch = .elseBranch
+        try pushExpansion(box + [trailerToken("fi")])
+    }
+
+    private func hasKernelReferenceBox() throws -> Bool {
+        guard hasEmptyBoxHook(Self.everyHBoxRegister),
+              isOriginalPrimitive(controlToken("hbox")) else { return false }
+        return try hasKernelMeaning(controlToken("null"), named: "null")
+    }
+
+    func typesetReference(page: Bool) throws {
+        let caller = point
+        _ = try takeStar()   // The kernel's starred and unstarred readers share their label fields.
+        let name = try argument()
+        let (key, record) = try referenceRecordName(name)
+        ensureControlName(record)
+        let dispatcher = controlToken("@setref")
+        refs.used = true
+
+        let selection = page ? "@secondoffive" : "@firstoffive"
+        let field = controlToken(selection)
+        let kernel = try hasKernelMeaning(dispatcher, named: "@setref")
+        var loaded: ReferenceState.LoadedRecord?
+        var emptyRecord = false
+        if case .macro(let binding)? = getMeaning(record),
+           binding.prefix.isEmpty, binding.delimiters.isEmpty {
+            if let saved = refs.loaded[key], binding.body.sharesTokens(with: saved.body) {
+                loaded = saved
+            } else if kernel, try hasKernelMeaning(field, named: selection) {
+                // A local definition can be empty even if a nonempty
+                // record was loaded. A pair of empty groups is valid.
+                emptyRecord = try binding.body.allSatisfy { token in
+                    guard token.symbol.category == 10 else { return false }
+                    try spend()
+                    return true
+                }
+            }
+        }
+        // Report missing keys independently of the dispatcher. A wrapper
+        // can still delegate to the kernel or provide its own visible text.
+        // Do not feed an empty or non-reference auxiliary record to the
+        // five-argument selector: it can consume the dispatcher's final \fi.
+        let incomplete = emptyRecord || (loaded != nil && loaded?.fields == nil)
+        if incomplete || sameMeaning(record, controlToken("relax")) {
+            if refs.unresolved.insert(key).inserted { messages.append("Undefined reference '" + key + "'") }
+            if kernel || incomplete {
+                try push([controlToken("baren@undefinedref")])
+                return
+            }
+        }
+        if kernel, let fields = loaded?.fields,
+           try hasKernelMeaning(field, named: selection),
+           try hasKernelMeaning(controlToken("@empty"), named: "@empty"),
+           try hasKernelReferenceBox(),
+           ["ifx", "relax", "else", "expandafter", "fi"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+           let type = conditionalCode("ifx") {
+            let value = page ? fields.page : fields.value
+            // Keep the empty math atom at the reader's source location.
+            // A scanner reading it as an operand must still report the
+            // call in the manuscript, even if the field came from .aux.
+            let mathBox = inMathMode ? [controlToken("hbox")] + braceKeyArgument([]) : []
+            if value.isEmpty {
+                try pushExpansion(mathBox)
+                return
+            }
+            if !inMathMode, try canUseLiteralReference(value) {
+                try pushExpansion(value)
+                return
+            }
+            // A paragraph hook can observe the condition or replace
+            // the padding and trailer. Keep their lifetime on the
+            // field's frame, never on tokens that can be stored.
+            try pushExpansion(value)
+            guard let frame = frames.last else { throw fail("Missing reference field") }
+            frame.referenceTails.append(.init(level: conditions.count, type: type,
+                                              scanDepth: restrictedScanDepth, caller: caller,
+                                              mathBox: mathBox, padding: fields.padding))
+            return
+        }
+
+        // The dispatcher sees the resolved control sequence but also
+        // receives the original, unexpanded key as its third argument.
+        try pushExpansion([dispatcher, record, field] + braceKeyArgument(name))
     }
 }
