@@ -375,6 +375,13 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+In a primitive `\halign`, a spanning entry now rounds each internal
+`\tabskip` separately, as in TeX. The entry width accounts for large
+opposing glue movements before positioning its contents. The row keeps
+its cumulative rounding and its usual limit on output positions. If the
+corrected width would exceed the TeX dimension range, an existing
+representable span keeps its previous width.
+
 In a primitive `\halign`, an entry can span up to 256 columns even
 when it starts partway through a row. A row with separate entries can
 also extend past column 256. Such wide tables have a total budget of

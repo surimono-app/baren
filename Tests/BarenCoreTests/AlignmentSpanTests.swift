@@ -104,6 +104,79 @@ final class AlignmentSpanTests: XCTestCase {
         }
     }
 
+    func testSpanRoundsEachInternalSkipIndependentlyOfTheRow() throws {
+        // Horizontal positions relative to the first rule, in scaled points,
+        // from the DVI of plain TeX. The third row must start fresh.
+        let positions: [(Int, [Int64])] = [
+            (1, [0, 101, 201, 0, 200, 0, 101, 201]),
+            (-1, [0, 99, 199, 0, 200, 0, 99, 199]),
+            (2, [0, 100, 201, 0, 202, 0, 100, 201]),
+            (-2, [0, 100, 199, 0, 198, 0, 100, 199]),
+        ]
+        for (amount, expected) in positions {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \baselineskip=-1000pt\lineskip=0pt\lineskiplimit=16383pt
+            \def\R{\vrule width100sp height20sp depth0sp\relax}
+            \tabskip=0pt plus1sp minus1sp
+            \setbox0=\vbox{\halign spread \#(amount)sp{&#\cr
+            \R&\R&\R\cr
+            \R\hfil\span\span\R\cr
+            \R&\R&\R\cr}}
+            \noindent\hbox{\copy0}\par
+            \end{document}
+            """#
+            let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                             fontProfile: .computerModern, engineProfile: .dvi)
+            let rules = document.pages.flatMap(\.rules)
+            let origin = try XCTUnwrap(rules.first)
+            XCTAssertEqual(rules.map { $0.xSP - origin.xSP }, expected, "spread \(amount)sp")
+        }
+    }
+
+    func testOpposingInternalSkipsUseIntegerRoundingBeforeCancellation() throws {
+        // Plain TeX DVI positions. The first ordinary tabskip is clipped
+        // to a movement of 1e9 sp. The span has its own rounding limit.
+        let examples: [(String, String, Int, Int64, Int64)] = [
+            ("plus202pt", "plus-201pt", 5_000_397, 1_000_000_100, 5_000_597),
+            ("minus202fil", "minus-201fil", -5_000_397, -999_999_900, -5_000_197),
+            ("plus430fil", "plus-429fil", 5_000_397, 1_000_000_100, 2_313_534),
+            ("minus430fil", "minus-429fil", -5_000_397, -999_999_900, -2_313_134)
+        ]
+        for (first, second, amount, middle, end) in examples {
+            let source = #"""
+            \documentclass{probe}\begin{document}
+            \def\R{\vrule width100sp height20sp depth0sp\relax}
+            \tabskip=0pt
+            \setbox0=\vbox{\halign spread \#(amount)sp{#\tabskip=0pt \#(first)&#\tabskip=0pt \#(second)&#\tabskip=0pt\cr
+            \R&\R&\R\cr
+            \R\hss\span\span\R\cr}}
+            \noindent\hbox{\copy0}\par
+            \end{document}
+            """#
+            let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                             fontProfile: .computerModern, engineProfile: .dvi)
+            let rules = document.pages.flatMap(\.rules)
+            let origin = try XCTUnwrap(rules.first)
+            XCTAssertEqual(rules.map { $0.xSP - origin.xSP }, [0, middle, 200 + Int64(amount), 0, end], first)
+        }
+    }
+
+    func testSpanKeepsARepresentableWidthAtTheDimensionLimit() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \tabskip=0pt plus1sp minus1sp
+        \setbox0=\vbox{\halign spread 2sp{#&#&#\tabskip=-1sp plus1sp minus1sp\cr
+        \kern1073741822sp&\kern0sp&\kern0sp\cr
+        \kern1073741822sp\hfil\span\span\relax\cr}}
+        \typeout{WIDTH=\number\wd0}
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                         fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(document.messages, ["WIDTH=1073741823"])
+    }
+
     func testMalformedSpansRemainDiagnostic() throws {
         for (name, reason) in [("column-range", "Alignment column exceeds the TeX dimension range"),
                                ("span-range", "Alignment span exceeds the TeX dimension range"),

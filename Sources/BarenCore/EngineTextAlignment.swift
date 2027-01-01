@@ -242,8 +242,11 @@ extension EngineJob {
         for skip in skips { elasticity.add(skip) }
         // Every row starts with the same setting and fresh rounding state.
         let setting = LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
-        var adjustment = setting
-        let resolvedSkips = try skips.map { try adjustment.width(of: $0) }
+        // When TeX sets an entry spanning several slots it rounds each
+        // internal tabskip separately. The enclosing row accumulates
+        // its own rounding across all skips, including the leading one.
+        let spanSkips = try skips.map { try setting.widthInsideSpan(of: $0) }
+        var rowSkips: [Int64] = []
         return try material.map { item in
             switch item {
             case let .vertical(.rule(width, height, depth, point)):
@@ -261,8 +264,18 @@ extension EngineJob {
                 for cell in cells {
                     let i = cell.column
                     let last = i + cell.span - 1
-                    let measure = (i...last).reduce(Int64(0)) { $0 + widths[$1] }
-                        + (i..<last).reduce(Int64(0)) { $0 + resolvedSkips[$1 + 1] }
+                    let entries = (i...last).reduce(Int64(0)) { $0 + widths[$1] }
+                    var measure = (i..<last).reduce(entries) { $0 + spanSkips[$1 + 1] }
+                    if abs(measure) > 1_073_741_823 {
+                        // Independent rounding can put a previously valid
+                        // span just outside the dimension range. Preserve
+                        // the 1.x width only for that out-of-range span.
+                        if rowSkips.isEmpty {
+                            var row = setting
+                            rowSkips = try skips.map { try row.width(of: $0) }
+                        }
+                        measure = (i..<last).reduce(entries) { $0 + rowSkips[$1 + 1] }
+                    }
                     guard abs(measure) <= 1_073_741_823 else { throw fail("Alignment span exceeds the TeX dimension range") }
                     var packed = cell.box
                     if packed.width != measure {

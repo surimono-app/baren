@@ -50,7 +50,18 @@ package struct GlueRatio: Sendable {
     package func roundedMovement(at accumulatedSP: Int64) -> Int64 {
         // TeX's vet_glue bounds the movement of this position, leaving
         // the unrounded cumulative glue intact for the next one.
-        let value = max(-1.0e9, min(1.0e9, Double(accumulatedSP) * factor))
+        return roundChange(accumulatedSP, limit: 1.0e9)
+    }
+
+    func roundedSpanMovement(for amountSP: Int64) -> Int64 {
+        // TeX's alignment pass rounds a single glue component to a
+        // Web2C integer before adding it to the span. Opposing components
+        // can each exceed the output-position limit and still cancel.
+        return roundChange(amountSP, limit: Double(Int32.max))
+    }
+
+    private func roundChange(_ amountSP: Int64, limit: Double) -> Int64 {
+        let value = max(-limit, min(limit, Double(amountSP) * factor))
         // Web2C adds the signed half before truncation. For example,
         // 49 * (1 / 98) is just below 0.5, but adding 0.5 yields 1.
         return Int64(value >= 0 ? value + 0.5 : value - 0.5)
