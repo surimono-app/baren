@@ -568,6 +568,30 @@ hyphen ends the line. The optional `Line.hyphen` starts at
 from the line's range and its array of source glyph origins. All other
 boundaries retain their original advances.
 
+For American English, the package helper `englishHyphens` can supply
+the candidates for `layout`. Pass the same paragraph and profile to
+both calls. The helper counts up to 8,192 input scalars and scans runs
+of ASCII capitals. Japanese characters and digits separate words.
+The caller supplies a shaping function that takes a paragraph offset
+and returns the preceding advance and the inserted glyph. It runs
+once per candidate, in order. The helper does not shape text or load
+a TeX format.
+
+The default minimum lengths are 2 on the left and 3 on the right.
+Both must be in 1...63. Words shorter than their sum have no candidates.
+A matching exception then supplies all its positions, even positions
+outside those minima. The bundled exceptions apply to both profiles.
+`ltjsarticle` adds five entries, including a break after the O of
+`ADOBE`. With `useExceptions: false`, only the bundled patterns apply.
+Pattern positions always respect both minima.
+
+Set `uppercaseInitial` to `false` to suppress all candidates in this
+input subset. The `lowercaseCodes` overrides map ASCII capitals to
+ASCII lowercase letters for matching. A zero ends the word and
+excludes that letter from the next word. Other codes are unsupported.
+The separate `TeXHyphenator.positions(in:)` interface keeps its
+63-byte limit and filters exception positions by both minima.
+
 The two profiles use different intercharacter glue and penalties.
 The line breaker scores the original glue before the final adjustment.
 Each line records a half-open scalar range and the origins of its glyphs

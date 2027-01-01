@@ -94,8 +94,26 @@ public struct TeXHyphenator: Sendable {
             return found.filter { $0 >= left && $0 + right <= bytes.count }
         }
         letters.append(46)
+        return patternPositions(letters, left: left, right: right, check: {})
+    }
+
+    // LuaTeX first checks the word length. For an exception it then uses
+    // the entire exception list. Only pattern results use the two minima.
+    package func positions(inLuaWord word: [UInt8], left: Int, right: Int, useExceptions: Bool) throws -> [Int] {
+        try CompilationDeadline.check()
+        guard (1...63).contains(left), (1...63).contains(right),
+              (left + right...8_192).contains(word.count),
+              word.allSatisfy({ (97...122).contains($0) }) else { return [] }
+        if useExceptions, let found = exceptions[String(decoding: word, as: UTF8.self)] { return found }
+        return try patternPositions([46] + word + [46], left: left, right: right, check: CompilationDeadline.check)
+    }
+
+    // The first and last bytes are boundary dots.
+    private func patternPositions(_ letters: [UInt8], left: Int, right: Int,
+                                  check: () throws -> Void) rethrows -> [Int] {
         var scores = [UInt8](repeating: 0, count: letters.count+1)
         for start in letters.indices {
+            if start.isMultiple(of: 64) { try check() }
             var state = 0
             for i in start..<letters.count {
                 guard let next = nodes[state].children[letters[i]] else { break }
@@ -104,6 +122,6 @@ public struct TeXHyphenator: Sendable {
                 for j in weights.indices where weights[j] > scores[start+j] { scores[start+j] = weights[j] }
             }
         }
-        return (left...(bytes.count-right)).filter { scores[$0+1] % 2 == 1 }
+        return (left...(letters.count-2-right)).filter { scores[$0+1] % 2 == 1 }
     }
 }
