@@ -706,8 +706,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 59256,
-      "sha256": "d9818e5e057132fcc8a3e914912ab1893bdbbc821fdb91dbe2ba1e331ef08c2c",
+      "bytes": 59453,
+      "sha256": "045b4a122a45a4aa6d697766eac4dde08fb622de4c4bc4d4678f3b3087b35e24",
       "mode": "100644"
     },
     {
@@ -1726,8 +1726,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentCommands.swift",
-      "bytes": 14594,
-      "sha256": "b8b2e7be63fc782d4858299327bc2c2f29a6858d34aab07382bacff28bd972b6",
+      "bytes": 15920,
+      "sha256": "d9ff8fa80e8d1e34270ce910d0ca103a53dd5ab257639f8ad2ae2703078b37aa",
       "mode": "100644"
     },
     {
@@ -6982,8 +6982,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DocumentCommandTests.swift",
-      "bytes": 14612,
-      "sha256": "9bc4e39dac5b2dbf157e48a45583182a8137547e3af362b021dda81b876b5dad",
+      "bytes": 19880,
+      "sha256": "919ed4cb1b410bbbcc575119c231c1643c169d364722837af9ba073bd52e9e2b",
       "mode": "100644"
     },
     {
@@ -40618,8 +40618,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 98390,
-      "sha256": "ae9c0ea6c67db2be19c2da4d1fb4907d53a6ad52af24ff3de050940023b88d9a",
+      "bytes": 99118,
+      "sha256": "4b6f53daa53f27fe060901375858d1f718dea173bc30591f6ef0ff6217fb70ed",
       "mode": "100644"
     },
     {

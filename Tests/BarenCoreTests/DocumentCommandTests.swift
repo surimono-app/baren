@@ -103,6 +103,128 @@ final class DocumentCommandTests: XCTestCase {
         XCTAssertEqual(result, ["A=no/Default/M", "A=yes/a[b]c/N", "A=no/a][b/O", "A=no/{a}/P"])
     }
 
+    func testProtectedBooleanLookaheadUsesCharacterMeaningAndControlSequenceIdentity() throws {
+        let result = try messages(#"""
+        \def\spacemaker#1{\let\spacealias= #1}\spacemaker{ }
+        \let\asterisk=*\let\bang=!
+        \def\trigger{\typeout{PENDING}*}
+        \def\marker{\typeout{CONTROL}}\let\markeralias\marker
+        \NewDocumentCommand\starprobe{s}{\typeout{STAR-\IfBooleanTF{#1}{YES}{NO}}}
+        \NewDocumentCommand\bangprobe{t!}{\typeout{BANG-\IfBooleanTF{#1}{YES}{NO}}}
+        \NewDocumentCommand\markerprobe{t\marker}{\typeout{MARKER-\IfBooleanTF{#1}{YES}{NO}}}
+        \def\afterstar#1{\typeout{AFTER-\detokenize{#1}}}
+        \NewDocumentCommand\missprobe{s}{\afterstar}
+        \starprobe\asterisk
+        \starprobe\spacealias\asterisk
+        \starprobe\trigger
+        \starprobe{*}
+        \bangprobe\bang
+        \markerprobe\spacealias\marker
+        \markerprobe\markeralias
+        \setbox0=\hbox{A\starprobe\spacealias B}
+        \setbox1=\hbox{A B}
+        \ifdim\wd0=\wd1\typeout{SPACE-KEPT}\fi
+        \missprobe\spacealias{tail}
+        """#)
+        XCTAssertEqual(result, ["STAR-YES", "STAR-YES", "STAR-NO", "PENDING", "STAR-NO", "BANG-YES",
+                                "MARKER-YES", "MARKER-NO", "CONTROL", "STAR-NO", "SPACE-KEPT", "AFTER-tail"])
+    }
+
+    func testProtectedTokenTestWithAnImplicitCharacterAsDelimiter() throws {
+        let result = try messages(#"""
+        \let\bang=!\let\twin=\bang
+        \NewDocumentCommand\probe{t\bang m}{\typeout{\IfBooleanTF{#1}{YES}{NO}/\detokenize{#2}.}}
+        \probe\bang{tail}
+        \probe\twin
+        \probe!
+        \NewDocumentCommand\many{s t! m}{\typeout{\IfBooleanTF{#1}{1}{0}\IfBooleanTF{#2}{1}{0}/#3}}
+        \many\bang{one}
+        \begingroup
+        \let\asterisk=*\catcode42=13
+        \let*=\asterisk
+        \many*\twin{two}
+        \endgroup
+        """#)
+        XCTAssertEqual(result, ["YES/tail.", #"NO/\twin ."#, "NO/!.", "01/one", "11/two"])
+    }
+
+    func testProtectedActiveDelimiterUsesItsLiveMeaning() throws {
+        let result = try messages(#"""
+        \begingroup
+        \let~=!\let\tildealias=~
+        \NewDocumentCommand\probe{t~ m}{\typeout{\IfBooleanTF{#1}{YES}{NO}/\detokenize{#2}.}}
+        \probe~{self}
+        \probe\tildealias{alias}
+        \probe!{literal}
+        \def~{A}\let\same~\def\also{A}\def\other{B}
+        \probe\same{same}
+        \probe\also{equivalent}
+        \probe\other
+        \endgroup
+        """#)
+        XCTAssertEqual(result, ["YES/self.", "YES/alias.", "YES/literal.", "YES/same.",
+                                "YES/equivalent.", #"NO/\other ."#])
+    }
+
+    func testProtectedActiveDelimiterComparesTheStoredMeaning() throws {
+        let result = try messages(#"""
+        \begingroup
+        \def~{\typeout{EXPANDED}}\let\same=~
+        \NewDocumentCommand\probe{t~ m}{\typeout{\IfBooleanTF{#1}{YES}{NO}/\detokenize{#2}.}}
+        \expandafter\probe\noexpand~{self}
+        \expandafter\probe\noexpand\same{alias}
+        \endgroup
+        """#)
+        XCTAssertEqual(result, ["YES/self.", "YES/alias."])
+    }
+
+    func testUndefinedActiveDelimiterDoesNotConsumeTheEndOfAnOption() throws {
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: [
+            "main.tex": #"\documentclass[a,b]{sample}\begin{document}X\end{document}"#,
+            "sample.cls": #"""
+            \catcode33=13
+            \NewDocumentCommand\probe{t!}{\typeout{\IfBooleanTF{#1}{YES}{NO}}}
+            \DeclareOption{a}{\probe}
+            \DeclareOption{b}{\typeout{B}}
+            \ProcessOptions
+            \expandafter\probe\noexpand!
+            \probe\UndefinedToken
+            """#
+        ])
+        XCTAssertEqual(result.messages, ["NO", "B", "YES", "YES"])
+    }
+
+    func testProtectedBooleanSkipsImplicitSpacesBeforeAnOptionalArgument() throws {
+        let result = try messages(#"""
+        \def\spacemaker#1{\let\blank= #1}\spacemaker{ }
+        \let\asterisk=*
+        \NewDocumentCommand\probe{s o m}{\typeout{\IfBooleanTF{#1}{S}{P}/#2/#3}}
+        \probe\blank[one]{two}
+        \probe\blank\asterisk[three]{four}
+        \NewDocumentCommand\testblank{t\blank m}{\typeout{\IfBooleanTF{#1}{S}{P}/#2}}
+        \testblank\blank{five}
+        """#)
+        XCTAssertEqual(result, ["P/one/two", "S/three/four", "P/five"])
+    }
+
+    func testExpandableBooleanLookaheadKeepsImplicitCharactersAsArguments() throws {
+        let result = try messages(#"""
+        \def\spacemaker#1{\let\spacealias= #1}\spacemaker{ }
+        \let\asterisk=*\let\bang=!
+        \def\marker{}\let\markeralias\marker
+        \NewExpandableDocumentCommand\starprobe{sm}{\IfBooleanTF{#1}{YES}{NO}/\detokenize{#2}.}
+        \NewExpandableDocumentCommand\bangprobe{t!m}{\IfBooleanTF{#1}{YES}{NO}/\detokenize{#2}.}
+        \NewExpandableDocumentCommand\markerprobe{t\marker m}{\IfBooleanTF{#1}{YES}{NO}/\detokenize{#2}.}
+        \typeout{\starprobe\asterisk}
+        \typeout{\starprobe{*}{tail}}
+        \typeout{\starprobe\spacealias}
+        \typeout{\bangprobe\bang}
+        \typeout{\markerprobe\markeralias}
+        """#)
+        XCTAssertEqual(result, [#"NO/\asterisk ."#, "YES/tail.", #"NO/\spacealias ."#, #"NO/\bang ."#,
+                                #"NO/\markeralias ."#])
+    }
+
     func testMissingOptionRestoresSpacesAndUsesLaterArgumentsForDefaults() throws {
         let result = try messages(#"""
         \NewDocumentCommand\widthtest{m O{D}}{(#1:#2)}
