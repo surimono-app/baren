@@ -431,9 +431,97 @@ while a callback is active and the return to the previous execution
 frame. This profile has no mechanism for overlapping physical reads
 from callbacks, a general TeX input stream, or arbitrary LuaTeX events.
 
+## Explicit font definitions
+
+The Experimental package method `LuaTeXRegisters.evaluateWithFonts` accepts
+a `LuaFontInputs` value for the same document generation. The owner supplies
+a dictionary of names and immutable bytes. The regular `evaluate` method
+leaves all font operations unregistered. Neither path searches the system
+or the TeX tree for fonts, loads modules or runs a font program.
+
+This example assumes the owner supplied the static face `demo.ttf`.
+
+```tex
+\directlua{
+  id = luaotfload.define_font(
+    "[demo.ttf]:mode=harf;script=latn;language=dflt;+liga;+kern;+mark;+mkmk",
+    655360)
+  tex.setcount(500,id)
+}
+\message{Font ID: \the\count500}
+```
+
+The bridge implements the definition operation directly in Swift.
+It accepts a bracketed resource name, a colon and a list of options
+separated by semicolons. Use an exact, case-sensitive ASCII key of at most
+128 bytes containing letters, digits, underscores, hyphens and dots.
+Keys cannot start with a dot and must end in `.otf` or `.ttf`. The full
+specification is limited to 512 printable ASCII bytes without spaces.
+Supply each of these options explicitly.
+
+- `mode=harf`
+- `script=latn`, `script=arab` or `script=hebr`
+- `language=dflt`, `language=ara` or `language=iwr`
+- `liga`, `kern`, `mark` and `mkmk`, each preceded by `+` or `-`
+
+The last setting of each signed feature wins. Repeating mode, script or
+language is an error. The size is an integral number of scaled points
+from 1 to 1073741823. Definitions with the same resource key, size,
+script, language and final feature settings reuse one ID within the job.
+Reordering the options has no effect on that ID. The first ID is 1.
+`font.nextid()` reports the next number without reserving it.
+`font.current()` stays at 0 (the null font). Defining a font does not
+select it for typesetting.
+
+Successful evaluation returns the engine result, generation and font
+definitions in ID order. The owner can look up a nominal glyph by Unicode
+scalar or by zero-based glyph ID. An absent scalar has no result. A
+present glyph may have zero advance. ID 0 can be queried explicitly.
+Widths use the evaluation order of luaotfload 3.29 in LuaHBTeX 1.18.0.
+First divide the size by the units per em in binary64, then multiply by
+the advance in design units. For the integer width, add 0.5 in binary64
+and take the floor. Even the addition can round. For a 49-unit advance
+at 1 sp with 98 units per em, 0.49999999999999994 becomes 1 sp.
+These are nominal metrics. The feature settings
+describe a shaping request and do not change those widths.
+
+Only static single-face SFNT data with horizontal metrics is supported.
+The reader uses `head`, `maxp`, `hhea`, `hmtx` and one `cmap` subtable.
+Windows Symbol (3/0) takes priority even when a Unicode map is present.
+Only format 4 is supported for Symbol. If it maps U+F041 but omits
+U+0041, only U+F041 has nominal metrics. A shaper can still use that
+glyph for U+0041 when rendering a run.
+
+For faces without Symbol, the reader picks a record by its platform
+and encoding IDs in this order (3/10, 0/6, 0/4, 3/1, 0/3). It then reads
+the selected subtable. It supports segments (format 4), trimmed arrays
+(6 and 10), consecutive groups (12) and constant groups (13). Each
+grouped map may have up to 65,536 groups. An unsupported format in the
+selected record is an error. A missing character stays missing even if
+a lower-priority table lists it.
+
+As in luaotfload's Harf mode, a singleton U+FFFF segment terminating a format 4 map does
+not supply a character. A range starting earlier and a format 12 group
+can still supply that code point. The reader checks the
+metadata it reads. This does not validate the rest of a font for other
+uses. Collections, variation tables, CFF2, font selection, loading the
+luaotfload package itself and shaping text in the TeX job are outside
+this experiment.
+
+The owner may grant up to 16 inputs, 8 MiB each and 32 MiB in total.
+Input bytes are accounted separately from Lua storage. A job can define
+up to 256 distinct plans. Plans share the input data and parsed metrics
+within the job. Font operations count toward the shared dispatch limit.
+The reader polls the owner's checkpoint while checking mapping tables.
+Failed or cancelled jobs do not publish definitions. Do not reuse a
+returned font ID with another job.
+
 ## Checks
 
-Run `swift test --filter BarenLuaTests` with the package toolchain. The
+Run `swift test --filter BarenLuaTests` and `swift test --filter BarenLuaBridgeTests`
+with the package toolchain. The [font tests](../Tests/BarenLuaBridgeTests/FontTests.swift)
+use synthetic tables to check ID reuse, metric lookup, rounding, limits,
+invalid inputs, cancellation and isolation between jobs. The
 [language examples](../Tests/BarenLuaTests/LanguageExamples.swift) use short
 programs evaluated in empty environments on both reference engines. They
 compare byte strings, order, result counts, integer and floating-point values,

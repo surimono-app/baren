@@ -23,7 +23,34 @@ package enum LuaTeXRegisters {
         inputBufferCallback: Bool = false, tokenRuns: Bool = false,
         work: Int = 8_000_000, bytes: Int = 16 * 1_048_576, checkpoint: @escaping () throws -> Void
     ) throws -> EngineResult {
+        try run(entry: entry, files: files, generation: generation, nodeMetadata: nodeMetadata,
+                inputBufferCallback: inputBufferCallback, tokenRuns: tokenRuns, registry: nil,
+                work: work, bytes: bytes, checkpoint: checkpoint)
+    }
+
+    /// Experimental. Load only the font bytes supplied for this generation.
+    /// A failed job publishes no IDs, metrics, or partially executed result.
+    package static func evaluateWithFonts(
+        entry: String, files: [String: String], generation: UInt64, fonts: LuaFontInputs,
+        nodeMetadata: Bool = false, inputBufferCallback: Bool = false, tokenRuns: Bool = false,
+        work: Int = 8_000_000, bytes: Int = 16 * 1_048_576, checkpoint: @escaping () throws -> Void
+    ) throws -> LuaFontJob {
+        let registry = try LuaFontRegistry(fonts, generation: generation)
+        try checkpoint()
+        let result = try run(entry: entry, files: files, generation: generation, nodeMetadata: nodeMetadata,
+                             inputBufferCallback: inputBufferCallback, tokenRuns: tokenRuns, registry: registry,
+                             work: work, bytes: bytes, checkpoint: checkpoint)
+        try checkpoint()
+        return LuaFontJob(generation: generation, result: result, fonts: registry.fonts)
+    }
+
+    private static func run(
+        entry: String, files: [String: String], generation: UInt64, nodeMetadata: Bool,
+        inputBufferCallback: Bool, tokenRuns: Bool, registry: LuaFontRegistry?,
+        work: Int, bytes: Int, checkpoint: @escaping () throws -> Void
+    ) throws -> EngineResult {
         var enabled = nodeMetadata ? operations + LuaTeXNodeMetadata.operations : operations
+        if registry != nil { enabled += LuaFontRegistry.operations }
         if tokenRuns { enabled.append(LuaOperation(library: "tex", member: "runtoks")) }
         let document = LuaDocument(generation: generation, work: work, bytes: bytes, lifetime: .document,
                                    operations: enabled, inputBufferCallback: inputBufferCallback, checkpoint: checkpoint)
@@ -39,6 +66,9 @@ package enum LuaTeXRegisters {
                 case ("tex", "getdimen"): return try read(.dimen, operation, arguments, registers)
                 case ("tex", "setcount"): return try write(.count, operation, arguments, registers)
                 case ("tex", "setdimen"): return try write(.dimen, operation, arguments, registers)
+                case ("luaotfload", _), ("font", _):
+                    guard let registry else { throw Failure.permission }
+                    return try registry.evaluate(operation, arguments, checkpoint: checkpoint)
                 case ("node", _) where nodeMetadata:
                     return try LuaTeXNodeMetadata.evaluate(operation.member, arguments)
                 case ("token", _): return try queryToken(operation, arguments, registers, checkpoint: checkpoint)

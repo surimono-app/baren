@@ -6387,6 +6387,18 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenLuaBridge/LuaFonts.swift",
+      "bytes": 8669,
+      "sha256": "c9cd044cba5aadd91bd688974b6ac9bfbb96d97f3b60f0e2454516c37c85ed41",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenLuaBridge/LuaOpenTypeMetrics.swift",
+      "bytes": 13057,
+      "sha256": "1daccdc09d90764bc670442416494f1d9786637102f8967e811154afcde6294f",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenLuaBridge/LuaTeXNodeMetadata.swift",
       "bytes": 2031,
       "sha256": "e372537664ba69ad520d93fa1b4aa74539e2e34f5827959de2521050845ba24a",
@@ -6394,8 +6406,8 @@
     },
     {
       "path": "Sources/BarenLuaBridge/LuaTeXRegisters.swift",
-      "bytes": 5911,
-      "sha256": "89285fe1e2bcf28befaa4426033db4fde9e6adbc7ba79042ea503f4cb8e07799",
+      "bytes": 7798,
+      "sha256": "a0b0415c52a3ce6aca6791155264d196cb777aae535d53f886be5584db360923",
       "mode": "100644"
     },
     {
@@ -9792,6 +9804,12 @@
       "path": "Tests/BarenCoreTests/XeTeXStreamTests.swift",
       "bytes": 4950,
       "sha256": "1a8daf30aa6dfbf525f291dd616913fcb186a68fe7f0c5163d75e33b4d573db1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenLuaBridgeTests/FontTests.swift",
+      "bytes": 30289,
+      "sha256": "852fc56fe08658b84e4570557e36208b68f75d5463be5bf1082556141fda9201",
       "mode": "100644"
     },
     {
@@ -40576,8 +40594,8 @@
     },
     {
       "path": "Tools/CHANGELOG.md",
-      "bytes": 97427,
-      "sha256": "3dad628129d6d090fbbd4e95323e5bc4e7fc969a8785eb59aced04234d09fad9",
+      "bytes": 97730,
+      "sha256": "0c2ada6dde27f1b2eecf589c4a4a3eaeb22d3364183905aef2dcbe6928151456",
       "mode": "100644"
     },
     {
@@ -40594,8 +40612,8 @@
     },
     {
       "path": "Tools/ExperimentalLua.md",
-      "bytes": 25957,
-      "sha256": "48b10e39b6263340526d2885ff4f27dc4a909ccf3e17588ffc7a2a82fc0ba182",
+      "bytes": 30508,
+      "sha256": "6c02771e0415d1b9c450551018359cef77e18d4925375b876cc93a0f2d2ccc27",
       "mode": "100644"
     },
     {
