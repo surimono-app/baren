@@ -77,6 +77,20 @@ extension EngineJob {
         }
     }
 
+    private func canInsertParBeforeAlignment(at level: Int) -> Bool {
+        // Invalid prefixes and restricted lists still go through execute.
+        guard assignmentPrefixes.isEmpty, !inRestrictedHorizontalBox,
+              (tabularCellDepth ?? 0) <= verticalBoxLevels[level].group else { return false }
+        // Both tabular implementations can suppress \par, even in a vbox
+        // inside a cell. Inserting an empty, parameterless macro would
+        // reread the same token forever. A macro taking an argument can
+        // still consume it, even if the replacement text is empty.
+        if case .macro(let macro)? = getMeaning(controlToken("par")),
+           macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+           macro.documentArguments == nil, macro.body.isEmpty { return false }
+        return true
+    }
+
     private func packedParagraph(_ first: TeXToken, level: Int) throws -> [StoredHorizontalBox] {
         let outerHBoxes = horizontalBoxGroups.count
         verticalBoxLevels[level].previousParagraphLines = 0
@@ -96,9 +110,11 @@ extension EngineJob {
                 break
             }
             if horizontalBoxGroups.count == outerHBoxes {
+                let insertsPar = name == "halign" ? canInsertParBeforeAlignment(at: level)
+                    : InternalVerticalMode.endsParagraph(before: name)
                 if state.xeInterTokenState > 0,
                    name == "center" || name == "endcenter" || name == "par" ||
-                   name == Self.formatParagraphName || name == "vspace" || InternalVerticalMode.endsParagraph(before: name),
+                   name == Self.formatParagraphName || name == "vspace" || insertsPar,
                    try finishXeRun(before: token) { continue }
                 if let name, name == "center" || name == "endcenter" {
                     try expandCenterList(name)
@@ -112,7 +128,7 @@ extension EngineJob {
                     try pushParagraphSpace(starred: takeStar(), amount: argument())
                     continue
                 }
-                if InternalVerticalMode.endsParagraph(before: name) {
+                if insertsPar {
                     // TeX's head_for_vmode reads the current \par before
                     // rereading the vertical command. A local definition
                     // may contribute material or consume that command.
