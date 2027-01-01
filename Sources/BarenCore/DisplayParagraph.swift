@@ -7,6 +7,7 @@ struct DisplayParagraph {
     let width: Int64?
     let line: LineMeasure
     let textQuad: Int64
+    var assignedLines: Int?
 
     func spacing(for row: DisplayMathRow, skips: DisplaySkips, displayIndent: Int64,
                  paragraphIndent: Int64, bracketWidth: Int64?) -> DisplaySpacing {

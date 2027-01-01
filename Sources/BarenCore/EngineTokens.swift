@@ -60,6 +60,7 @@ package indirect enum EngineEvent: Sendable {
     case classDocument
     case raggedBottom(Bool)
     case setSpaceFactor(Int, SourcePoint, adjust: Bool = false)
+    case setPreviousParagraphLines(Int)
     case setPreviousDepth(Int64, SourcePoint)
     case verticalKern(Int64)
     case spaceFactorCodes(TeXSpaceFactorCodes)

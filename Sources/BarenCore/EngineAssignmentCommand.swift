@@ -80,7 +80,7 @@ extension EngineJob {
         case "makeatletter", "makeatother", "newdimen", "newlength", "newskip", "newtoks":
             return .formatCommand
 
-        case "wd", "ht", "dp", "pagegoal", "pageshrink", "prevdepth", "parshape", "spacefactor",
+        case "wd", "ht", "dp", "pagegoal", "pageshrink", "prevdepth", "prevgraf", "parshape", "spacefactor",
              "everyeof", "everyhbox", "everyvbox", "everycr", "output",
              "nullfont", "fontdimen", "hyphenchar", "hyphenation", "font", "fam",
              "mag", "read", "readline", "endlinechar", "newlinechar", "escapechar",

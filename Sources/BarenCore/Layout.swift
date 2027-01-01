@@ -448,6 +448,29 @@ struct ParagraphLayout {
     }
 
     private(set) var previousParagraphLines = 0
+    private var assignedParagraphLines = false
+    // A compact display omits TeX's empty line and display skips.
+    // Preserve the 1.x measures of those paragraphs independently of
+    // the logical line count observed through prevgraf.
+    private var layoutLineCount = 0
+    private var shapeLineCount: Int {
+        assignedParagraphLines ? previousParagraphLines : layoutLineCount
+    }
+
+    private mutating func addParagraphLines(_ count: Int, measured: Bool = true) throws {
+        let limit = Int(Int32.max) - count
+        guard previousParagraphLines <= limit, !measured || layoutLineCount <= limit else {
+            throw BarenError("Paragraph line count overflow")
+        }
+        previousParagraphLines += count
+        if measured { layoutLineCount += count }
+    }
+
+    // Box operands can temporarily be in horizontal mode even when
+    // the surrounding formula itself is the start of a new paragraph.
+    var inlineParagraphLines: Int {
+        (horizontalBoxes.first?.wasHorizontal ?? horizontalMode) ? previousParagraphLines : 0
+    }
 
     var currentPreviousDepth: Int64? {
         horizontalMode ? nil : bodyPosition.previousDepth(override: previousDepthOverride)
@@ -455,7 +478,7 @@ struct ParagraphLayout {
     // The display occupies line prev_graf + 2 in TeX's one-based
     // paragraph shape. Both the scanner and the replay consume this line.
     var currentDisplayLine: LineMeasure {
-        paragraphParameters.lineSettings.lineMeasure(at: previousParagraphLines + 1,
+        paragraphParameters.lineSettings.lineMeasure(at: min(shapeLineCount, Int(Int32.max) - 1) + 1,
             width: paragraphParameters.paragraphMeasureSP ?? measure)
     }
     private var displayAlignmentIndent: Int64?
@@ -885,7 +908,7 @@ struct ParagraphLayout {
             // events too, even when the box is later discarded.
             case .hyphenationExceptions, .languageHyphenationExceptions,
                  .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .rawParagraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .fontProtrusionCode, .fontExpansion, .fontExpansionCode, .dimension, .pdfMedia, .outputParameter,
-                 .verticalGlue, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
+                 .verticalGlue, .emptySpecial, .hyperrefSpecial, .pdfLink, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setPreviousParagraphLines, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .adjustedTextLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
                  .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .outerParagraphMaterial, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
@@ -943,7 +966,7 @@ struct ParagraphLayout {
         switch event {
         case .completedNaturalBoxPack, .floatGlue, .spanningFloatLimits, .floatColumnLimits, .beginFloat,
              .endFloatBody, .endFloatInner, .packFloatBox, .handoffFloat, .endFloat, .flushFloats, .raggedBottom, .directShipout, .spaceFactorCodes, .verticalKern,
-             .setPreviousDepth, .setSpaceFactor, .unpackHorizontalBox, .takeLastHorizontalBox,
+             .setPreviousParagraphLines, .setPreviousDepth, .setSpaceFactor, .unpackHorizontalBox, .takeLastHorizontalBox,
              .removeParagraphIndent:
             try consumeVerticalState(event)
         case .removeLastPenalty, .removeLastKern, .removeLastGlue:
@@ -1031,6 +1054,10 @@ struct ParagraphLayout {
         case .verticalKern(let amount):
             guard !horizontalMode else { throw BarenError("A vertical kern requires vertical mode") }
             insertSourceKern(amount)
+        case .setPreviousParagraphLines(let count):
+            previousParagraphLines = count
+            assignedParagraphLines = true
+            displayParagraph?.assignedLines = count
         case let .setPreviousDepth(value, point):
             guard !horizontalMode else { throw EngineDiagnostic(point: point, reason: "Previous depth is defined only in vertical mode") }
             previousDepthOverride = value
@@ -1639,6 +1666,12 @@ struct ParagraphLayout {
                 }
                 try consume(.indent(true, point))
                 if let bracketWidth { appendGap(bracketWidth, at: point, isEmptyBox: true) }
+            } else if !horizontalMode {
+                // Count the implicit line without adding a physical
+                // box in the compact class. A vertical assignment
+                // belongs to the preceding paragraph.
+                previousParagraphLines = 1
+                assignedParagraphLines = false
             }
             displayParagraph = try prepareDisplayParagraph()
         case let .beginDisplayAlignment(_, indent, point):
@@ -1650,6 +1683,12 @@ struct ParagraphLayout {
                 if !prepared.horizontal {
                     try consume(.indent(true, point))
                     try flush(beforeDisplay: true)
+                    // The implicit line precedes assignments scanned
+                    // between the math shift and the alignment.
+                    if let count = prepared.assignedLines {
+                        previousParagraphLines = count
+                        assignedParagraphLines = true
+                    }
                 }
             } else {
                 if !horizontalMode { try consume(.indent(true, point)) }
@@ -1670,7 +1709,7 @@ struct ParagraphLayout {
             packedParagraph?.recordingAlignment = false
             packedParagraph?.displaySpacing(penalties.afterDisplay, skips.below)
             try finishDisplaySpacing(skips.below)
-            resumeAfterDisplay(continuingParagraph: true)
+            try resumeAfterDisplay(continuingParagraph: true)
             bodyPosition.previousLine?.paragraphSkip = 0
         case let .configuredDisplayMath(sourceText, point, skips, parameters):
             try placeMath(sourceText, at: point, skips: skips, parameters: parameters)
@@ -2215,21 +2254,21 @@ struct ParagraphLayout {
                                      precedingPenalty: 10_000, at: point)
             lastDepth = tag.descentSP
         }
-        resumeAfterDisplay(continuingParagraph: skips != nil)
+        try resumeAfterDisplay(continuingParagraph: skips != nil)
         bodyPosition.previousLine = resumesAfterDisplay ? (baseline, lastDepth, 0) : nil
         bodyPosition.y = baseline + lastDepth + max(0, interline.leading) + (resumesAfterDisplay ? 0 : paragraphSkip)
         packedParagraph?.displaySpacing(penalties.afterDisplay, below)
         try finishDisplaySpacing(below)
     }
 
-    private mutating func resumeAfterDisplay(continuingParagraph: Bool) {
+    private mutating func resumeAfterDisplay(continuingParagraph: Bool) throws {
         // TeX resumes in a fresh horizontal list. In particular, a label's
         // space hook must not see a skip from the line before the display.
         horizontalMode = true
         lastHorizontalGlue = nil
         spaceFactor = 1000
         resumesAfterDisplay = continuingParagraph
-        if continuingParagraph { previousParagraphLines += 3 }
+        try addParagraphLines(3, measured: continuingParagraph)
     }
 
     private mutating func finishDisplaySpacing(_ below: TeXGlue?) throws {
@@ -2743,6 +2782,8 @@ struct ParagraphLayout {
         try drainPendingNativeSourceContributions()
         bodyPosition.spacing.contribute()
         previousParagraphLines = 0
+        layoutLineCount = 0
+        assignedParagraphLines = false
         currentWordLanguage = ParagraphWord.Language(paragraphParameters)
         if !resumesAfterDisplay { bodyPosition.previousLine?.paragraphSkip = paragraphSkip }
         holdHeadingBreak = false
@@ -6017,10 +6058,13 @@ struct ParagraphLayout {
         resumesAfterDisplay = false
         horizontalMode = false
         try validate()
-        let plan = try planParagraph(precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
+        // An explicit line count also changes the first measure chosen
+        // by parshape. Check the resulting line count after breaking.
+        let offset = (beginsNewParagraph && !assignedParagraphLines) || flushingOuterVerticalBox ? 0 : shapeLineCount
+        let plan = try planParagraph(precedingLines: offset)
         // A packed outer box (including an alignment row) goes through
         // this painter without contributing another paragraph line.
-        if !flushingOuterVerticalBox { previousParagraphLines += plan.count }
+        if !flushingOuterVerticalBox { try addParagraphLines(plan.count) }
         // post_line_break packages every selected line before it contributes
         // that vertical list to build_page. Later line drawing must not undo
         // an observation made by a custom output routine between those lines.
@@ -6805,7 +6849,8 @@ extension ParagraphLayout {
         enclosing.measuredParagraphLines = []
         enclosing.measuredParagraphInsertions = capture.insertions
         // A display advances prevgraf by three irrespective of its tags.
-        enclosing.measuredParagraphLineCount = capture.insertions.isEmpty ? capture.lines.count : previousParagraphLines
+        enclosing.measuredParagraphLineCount = capture.insertions.isEmpty && !assignedParagraphLines
+            ? capture.lines.count : previousParagraphLines
         for (index, line) in capture.lines.enumerated() {
             let id = firstID + index
             enclosing.storedFragmentCount += line.fragmentCount

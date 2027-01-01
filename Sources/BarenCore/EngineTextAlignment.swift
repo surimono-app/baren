@@ -147,7 +147,17 @@ extension EngineJob {
         // appends the first measured row to the real vertical list.
         let verticalLevel = verticalBoxLevels.indices.last
         let previousDepth = verticalLevel.map { verticalBoxLevels[$0].previousDepth }
-        defer { if let verticalLevel, let previousDepth { verticalBoxLevels[verticalLevel].previousDepth = previousDepth } }
+        // The alignment inherits the enclosing depth, but starts a new
+        // vertical list with no previous paragraph. All noalign groups
+        // share its line count. The enclosing count survives fin_align.
+        let previousLines = verticalLevel.map { verticalBoxLevels[$0].previousParagraphLines }
+        if let verticalLevel { verticalBoxLevels[verticalLevel].previousParagraphLines = 0 }
+        defer {
+            if let verticalLevel, let previousDepth, let previousLines {
+                verticalBoxLevels[verticalLevel].previousDepth = previousDepth
+                verticalBoxLevels[verticalLevel].previousParagraphLines = previousLines
+            }
+        }
         let extent = try scanBoxExtent()
         let open = try expandedOperand("opening brace of halign")
         guard open.symbol.category == 1 || primitiveName(open) == "bgroup" else { throw fail("Expected opening brace of halign") }

@@ -4,6 +4,26 @@
 
 ## Unreleased features
 
+An assignment to `\prevgraf` now sets the line count of the nearest
+vertical list. An ordinary group does not restore it, and a nested
+vertical box starts its own count. Starting a paragraph resets the
+count before `\everypar` runs. An assignment inside the paragraph
+changes the line offset used by `\parshape` and hanging indentation.
+A display adds three lines when the paragraph resumes. Without display
+skips, the compact layout keeps its previous line measures unless
+an assignment is active in the current paragraph. An assignment
+made before the paragraph starts does not change those measures.
+Negative assignments and line counts above 2,147,483,647 report an error.
+
+Reads of `\prevgraf` also change in a few cases. An inline formula at
+paragraph entry sees the reset count. A primitive `\halign` inside a
+vertical box and a compact `array` or `tabular` start at zero and keep
+their own count across cells. A read just after a display includes
+the preceding lines and the display's three lines, even in a boxed
+paragraph or a class without display skips. The compact class counts
+the implied initial line without adding a physical line. These
+corrections can change a branch that tests the count.
+
 An Experimental, package-only TFM operation shapes a horizontal run
 of font slots. It follows all eight standard ligature instructions and
 TeX's fallback for other ligature bytes. It tracks source slots and

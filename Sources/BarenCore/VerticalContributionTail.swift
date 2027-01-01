@@ -76,7 +76,7 @@ struct VerticalContributionTail {
         case .beginBoxMeasurement, .completedNaturalBoxPack, .nullSpace(false, _),
              .changeFollowingIndent, .addVerticalGlue, .textBoundary,
              .afterHeading, .fontSelection, .fontFace,
-             .paragraphParameters, .dimension, .verticalGlue, .setPreviousDepth, .fontHyphenation,
+             .paragraphParameters, .dimension, .verticalGlue, .setPreviousParagraphLines, .setPreviousDepth, .fontHyphenation,
              .hyphenationExceptions, .languageHyphenationExceptions,
              .normalRunningFont, .textFontParameter, .fontProtrusionCode, .fontExpansion, .fontExpansionCode:
             return .proceed

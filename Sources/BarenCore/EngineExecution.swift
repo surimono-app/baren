@@ -853,6 +853,20 @@ extension EngineJob {
             if fontProfile == .bundled { emit(.discretionaryHyphen(t.point)) }
             else { emit(.discretionary(implicitDiscretionary(at: t.point), t.point)) }
         case "pagegoal", "pageshrink": try assignPageDimension(name, value: scanDimension())
+        case "prevgraf":
+            try scanOptionalEquals()
+            let lines = try integer()
+            guard lines >= 0 else { throw fail("Previous paragraph line count cannot be negative") }
+            // This is state of the nearest vertical list, even when
+            // assigned from an hbox. Neither groups nor globaldefs
+            // select a different list or restore its previous value.
+            if let index = pendingLineCountIndex {
+                pendingLineCounts[index].lines = lines
+            } else if let level = verticalBoxLevels.indices.last, !verticalBoxLevels[level].paragraph {
+                verticalBoxLevels[level].previousParagraphLines = lines
+            } else {
+                emit(.setPreviousParagraphLines(lines))
+            }
         case "prevdepth":
             guard !inMathMode else { throw fail("Previous depth is defined only in vertical mode") }
             emit(.setPreviousDepth(try scanDimension(), t.point))

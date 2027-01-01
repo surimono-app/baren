@@ -318,6 +318,9 @@ extension EngineJob {
         guard supportsLivePageMaterial(override: livePageOverrides[id]) else {
             throw fail("The one-page footer or its layout changed before page output")
         }
+        let suspendedLines = pendingLineCounts
+        pendingLineCounts = []
+        defer { pendingLineCounts = suspendedLines }
         let pairedAction = inTwoColumns ? getMeaning(controlToken("@outputpage")) : nil
         if inTwoColumns {
             // The paired builder has consumed both boxes and restored the
