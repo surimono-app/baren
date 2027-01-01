@@ -48,6 +48,62 @@ final class AlignmentSpanTests: XCTestCase {
     func testSignedTabskipSpread() throws { try compare("signed-tabskip-spread") }
     func testStoredWrites() throws { try compare("stored-writes") }
 
+    private func wideRow(_ preamble: String, _ cells: String) throws -> [String] {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \tabskip=0pt
+        \setbox0=\vbox{\halign{\#(preamble)\cr
+        \#(cells)\cr}}
+        \typeout{WIDTH=\number\wd0}
+        \end{document}
+        """#
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: .dvi).document.messages
+    }
+
+    func testUnspannedColumnCountIsIndependentOfSpanLimit() throws {
+        let cells = Array(repeating: #"\kern1009sp\relax"#, count: 257).joined(separator: "&")
+        let fixed = Array(repeating: "#", count: 257).joined(separator: "&")
+        for preamble in ["&#", fixed] {
+            XCTAssertEqual(try wideRow(preamble, cells), ["WIDTH=259313"])
+        }
+    }
+
+    func testFullSpanCanStartAtTheSecondColumn() throws {
+        let body = #"\kern1009sp\relax&\kern777777sp\relax"# + String(repeating: #"\span"#, count: 255)
+        let fixed = Array(repeating: "#", count: 257).joined(separator: "&")
+        for preamble in ["&#", fixed] {
+            XCTAssertEqual(try wideRow(preamble, body), ["WIDTH=778786"])
+        }
+    }
+
+    func testAnIndividualSpanStillStopsAt256Columns() throws {
+        let body = #"\kern777777sp\relax"# + String(repeating: #"\span"#, count: 256)
+        for preamble in ["&#", Array(repeating: "#", count: 257).joined(separator: "&")] {
+            XCTAssertThrowsError(try wideRow(preamble, body)) { error in
+                XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Alignment span exceeds 256 columns")
+            }
+        }
+    }
+
+    func testWideAlignmentCountsSlotsAcrossRows() throws {
+        let row = String(repeating: "&", count: 4095) + #"\kern1009sp"#
+        let full = row + #"\cr "# + row
+        XCTAssertEqual(try wideRow("&#", full), ["WIDTH=1009"])
+        XCTAssertThrowsError(try wideRow("&#", full + #"\cr \kern1sp"#)) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Alignment material limit exceeded")
+        }
+    }
+
+    func testExtraTabAfterAFullWidePreambleKeepsItsLocation() throws {
+        let fixed = Array(repeating: "#", count: 257).joined(separator: "&")
+        let cells = String(repeating: "&", count: 257) + #"\kern1009sp"#
+        XCTAssertThrowsError(try wideRow(fixed, cells)) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Extra alignment tab in halign")
+            XCTAssertTrue(String(describing: error).contains("main.tex:4:258:"))
+        }
+    }
+
     func testMalformedSpansRemainDiagnostic() throws {
         for (name, reason) in [("column-range", "Alignment column exceeds the TeX dimension range"),
                                ("span-range", "Alignment span exceeds the TeX dimension range"),

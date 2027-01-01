@@ -375,6 +375,13 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+In a primitive `\halign`, an entry can span up to 256 columns even
+when it starts partway through a row. A row with separate entries can
+also extend past column 256. Such wide tables have a total budget of
+8,192 column slots across their rows, including the slots covered by
+spans. Tables with rows of at most 256 columns retain their 65,536-slot
+budget. Template length and material limits still apply.
+
 A protected LaTeX document command can now leave an `\outer` macro
 untouched after checking for an optional argument or a delimiter.
 For example, a command with the specification `s o` followed by an

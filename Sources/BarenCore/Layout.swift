@@ -1881,11 +1881,9 @@ struct ParagraphLayout {
             spaceFactor = 1000
             horizontalMode = true
             ignoreFollowingSpaces = false
-        case let .alignmentGlueSetting(target, natural, skips):
+        case .alignmentGlueSetting(let setting):
             guard !horizontalBoxes.isEmpty else { throw BarenError("Missing row box for alignment glue") }
-            var elasticity = LineElasticity()
-            for glue in skips { elasticity.add(glue) }
-            horizontalBoxes[horizontalBoxes.count - 1].alignmentAdjustment = LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
+            horizontalBoxes[horizontalBoxes.count - 1].alignmentAdjustment = setting
         case .endHorizontalBox(let glue): try closeHorizontalBox(leaderGlue: glue)
         case let .endHorizontalLeader(glue, alignment):
             try closeHorizontalBox(leaderGlue: glue, alignment: alignment)
