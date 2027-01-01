@@ -302,6 +302,12 @@ the first colon. The existing long forms are unchanged.
 
 ## Unreleased experiments
 
+The package-only Experimental Japanese paragraph layout now accepts
+caller-supplied hyphenation points between ASCII capitals. It replaces
+the advance across a selected break and reports the inserted glyph
+separately from the input. With no points supplied, the original
+line and page choices are unchanged.
+
 The [upLaTeX comparison tool](UPLATEX.md) checks the layout of ten
 horizontal jlreq documents and measures two pinned TeX Live releases
 on x86-64 Linux. The report includes the raw trial times, changes in

@@ -542,11 +542,31 @@ The supported input is a subset of Japanese text (U+3041–U+3093,
 U+30A2–U+30F3, U+4E00–U+9FFF and the listed punctuation), ASCII capitals
 and digits. The additional characters are `「」『』（）、。！？・ー々` and `ァ`.
 The caller must supply the original scalars without spaces, commands,
-variation selectors, combining marks or discretionary breaks. A run of
-ASCII capitals and digits stays together. The operation does not apply
-automatic hyphenation, so a long word can break differently in LuaLaTeX.
+variation selectors, combining marks or discretionary commands.
 Unsupported text, missing glyphs and invalid sizes fail the operation.
 The limit is 8,192 segments, including optional widths after punctuation.
+
+By default a run of ASCII capitals and digits stays together. A caller
+can supply an ordered array of automatic hyphenation opportunities in
+`hyphens`. Each `Hyphen.after` counts input scalars from the start of
+the paragraph. Positions must be strictly increasing and between two
+ASCII capital letters. The caller supplies the positions for the
+language and the shaping of the hyphenated fragment. This operation
+does not load patterns or infer word boundaries. An omitted position
+can change later lines whenever the first pass fails, even if the word
+would fit on a line by itself.
+
+For example, in `漢ROTATION字`, the position after `漢ROTA` is 5. The
+input A has the advance appropriate before T. For a break there, use
+`precedingAdvanceSP` for the advance of A before the hyphen, and
+`glyph` for the inserted hyphen. Both advances must be in
+1...1,310,720 sp and the glyph ID must be nonzero. The first pass
+ignores these opportunities. Later passes use a penalty of 50. On a
+selected break, the adjusted advance replaces the original one and the
+hyphen ends the line. The optional `Line.hyphen` starts at
+`setSP - hyphen.advanceSP`. It has no source scalar and is excluded
+from the line's range and its array of source glyph origins. All other
+boundaries retain their original advances.
 
 The two profiles use different intercharacter glue and penalties.
 The line breaker scores the original glue before the final adjustment.
@@ -567,7 +587,8 @@ fixed baseline spacing and allows a baseline exactly on the bottom edge.
 The optional gap models a nonnegative, fixed vertical skip between
 paragraphs. It accepts up to 1,073,741,823 sp. A skip at the top of a page
 or one that pushes a line past the bottom edge is discarded. A failed placement
-leaves the previous cursor intact.
+leaves the previous cursor intact. An explicit page break on a fresh
+body still starts the first paragraph on page 1.
 
 These profiles cover only uniform horizontal body text. They do not load
 a class, interpret arbitrary JFMs, run a TeX page builder, set headers or
