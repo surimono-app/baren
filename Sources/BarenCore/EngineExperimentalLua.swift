@@ -1,25 +1,86 @@
 typealias ExperimentalLuaChunk = ([UInt8], ExperimentalTeXRegisters) throws -> Void
+package typealias ExperimentalLuaLineFilter = ([UInt8], ExperimentalTeXRegisters) throws -> [UInt8]
+
+/// One cursor per open, in-memory source. Only the currently requested line
+/// can be filtered. A registration in that line affects subsequent reads.
+final class ExperimentalLuaInput {
+    let path: String
+    private var bytes: ArraySlice<UInt8>
+    private(set) var number = 0
+
+    init(_ source: ResolvedInput) throws {
+        path = source.path
+        bytes = Array(try source.text.utf8)[...]
+    }
+
+    func next() throws -> [UInt8]? {
+        guard !bytes.isEmpty else { return nil }
+        number += 1
+        var end = bytes.startIndex
+        while end < bytes.endIndex, bytes[end] != 10, bytes[end] != 13 {
+            if end.isMultiple(of: 4096) { try JobDeadline.check() }
+            end += 1
+        }
+        var line = bytes[..<end]
+        bytes = bytes[end...]
+        if let separator = bytes.popFirst(), separator == 13, bytes.first == 10 {
+            bytes.removeFirst()
+        }
+        // LuaTeX removes trailing ASCII spaces before invoking the filter.
+        // A tab, including the tab in a tab-space suffix, remains visible.
+        while line.last == 32 {
+            if line.endIndex.isMultiple(of: 4096) { try JobDeadline.check() }
+            line.removeLast()
+        }
+        return Array(line)
+    }
+}
 
 extension TeXEngine {
     /// Experimental. A single in-memory job owns the register state. Failure
     /// discards the job and no engine result is published.
     package static func evaluateWithLuaChunks(
         entry: String, files: [String: String],
+        filterInputLine: ExperimentalLuaLineFilter? = nil,
         executeChunk: @escaping ([UInt8], ExperimentalTeXRegisters) throws -> Void
     ) throws -> EngineResult {
         let job = EngineJob(project: try ProjectInputs(files: files), outputProduct: .events,
-                            experimentalLuaChunk: executeChunk)
+                            experimentalLuaChunk: executeChunk, experimentalLuaFilter: filterInputLine)
         return try job.run(entry)
     }
 }
 
 extension EngineJob {
-    func runExperimentalLua(_ execute: ExperimentalLuaChunk, at origin: SourcePoint) throws {
+    func nextLuaLine(_ input: ExperimentalLuaInput, _ filter: ExperimentalLuaLineFilter) throws -> TeXReader? {
+        guard let original = try input.next() else { return nil }
+        let old = point
+        point = SourcePoint(file: input.path, line: input.number, column: 1)
+        let access = ExperimentalTeXRegisters(job: self)
+        defer {
+            access.close()
+            point = old
+        }
+        try spend()
+        let replacement = try filter(original, access)
+        guard !replacement.contains(10), !replacement.contains(13),
+              var text = String(validating: replacement, as: UTF8.self) else {
+            throw fail("Expected one UTF-8 line from experimental Lua input filter")
+        }
+        if replacement.count > original.count {
+            // The original file has already consumed its source allowance.
+            // Expansions consume input budget without increasing the step cap.
+            try chargeInput(replacement.count - original.count, for: .data)
+        }
+        text.append("\n")
+        return TeXReader(file: input.path, text: text, firstLine: input.number)
+    }
+
+    func runExperimentalLua(_ execute: ExperimentalLuaChunk, at origin: SourcePoint, mayRunTokens: Bool) throws {
         guard primitiveAlignmentEntry == nil, tabularCellDepth == nil else {
             throw fail("Unsupported directlua execution context", at: origin)
         }
         let source = try experimentalLuaSource()
-        let registers = ExperimentalTeXRegisters(job: self)
+        let registers = ExperimentalTeXRegisters(job: self, mayRunTokens: mayRunTokens)
         let end = point
         point = origin
         defer {
@@ -53,7 +114,7 @@ extension EngineJob {
     }
 }
 
-/// Experimental. TeX access is synchronous and scoped to one directlua call.
+/// Experimental. TeX access is synchronous and scoped to one chunk or line filter.
 package final class ExperimentalTeXRegisters {
     package enum Kind {
         case count, dimen
@@ -75,7 +136,12 @@ package final class ExperimentalTeXRegisters {
 
     private weak var job: EngineJob?
 
-    fileprivate init(job: EngineJob) { self.job = job }
+    private var mayRunTokens: Bool
+
+    fileprivate init(job: EngineJob, mayRunTokens: Bool = false) {
+        self.job = job
+        self.mayRunTokens = mayRunTokens
+    }
 
     fileprivate func close() { job = nil }
 
@@ -148,6 +214,82 @@ package final class ExperimentalTeXRegisters {
             return
         }
         throw job.fail("Lua cannot change " + name + " in an output wrapper or routine")
+    }
+
+    // Execute one bounded, isolated list. Use the job's own TeX scanners,
+    // grouping and register writes. No input, general macro expansion or
+    // continuation from the calling source is available inside the list.
+    package func runTokenList(_ index: Int64, execute: ([UInt8], ExperimentalTeXRegisters) throws -> Void) throws {
+        let job = try checkedJob(at: index)
+        guard mayRunTokens, !job.inMathMode, job.assignmentPrefixes.isEmpty,
+              job.canUpdateFloatQuotas, job.standardOutputPageContext == nil,
+              !job.isPackingRunningHead, !job.isPackingRunningPageMaterial,
+              job.afterAssignmentToken == nil, job.primitiveAlignmentEntry == nil,
+              job.tabularCellDepth == nil, job.integerScanDepth == 0, job.restrictedScanDepth == 0 else {
+            throw job.fail("Unsupported experimental token run context")
+        }
+        guard index <= 32_767 else { throw job.fail("Token register index outside 0...32767") }
+        let list = job.state.tokenLists[Int(index)] ?? []
+        guard list.count <= 4096 else { throw job.fail("Experimental token run exceeds 4096 tokens") }
+        try job.spend(1 + list.count)
+        mayRunTokens = false
+        defer { mayRunTokens = true }
+        func unsupported(_ token: TeXToken) -> EngineDiagnostic {
+            job.fail("Unsupported token in experimental token run", at: token.point)
+        }
+        func command(_ token: TeXToken) -> String? {
+            guard !token.protected, !token.frozenRelax, !token.alignmentEnd,
+                  case let .control(name) = token.symbol,
+                  job.primitiveName(token) == name else { return nil }
+            return name
+        }
+
+        // Split off the complete operands before invoking any scanner.
+        // In particular a number cannot look ahead into a later directlua.
+        var rest = list[...]
+        while let start = rest.popFirst() {
+            if start.symbol.category == 10 {
+                // The token register has already been tokenized. Two spaces
+                // from separate commands can therefore give two glue nodes.
+                try job.execute(start)
+                continue
+            }
+            guard let name = command(start) else { throw unsupported(start) }
+            let first = rest.startIndex
+            switch name {
+            case "relax": continue
+            case "count", "dimen":
+                while let token = rest.first, command(token) != "relax" {
+                    guard case let .character(c, category) = token.symbol,
+                          (10...12).contains(category), (32...126).contains(c.value) else {
+                        throw unsupported(token)
+                    }
+                    rest.removeFirst()
+                }
+                guard rest.popFirst() != nil else {
+                    throw job.fail("Expected relax after experimental register assignment", at: start.point)
+                }
+                try job.scanArgument(Array(list[first..<rest.startIndex])) {
+                    if job.assignmentIsGlobal(false) { try job.spend(job.saved.count) }
+                    try job.execute(start)
+                }
+            case "directlua":
+                while rest.first?.symbol.category == 10 { rest.removeFirst() }
+                guard rest.first?.symbol.category == 1 else { throw unsupported(start) }
+                var depth = 0
+                repeat {
+                    guard let token = rest.popFirst(),
+                          case let .character(c, category) = token.symbol,
+                          (32...126).contains(c.value), category != 6 else { throw unsupported(start) }
+                    if category == 1 { depth += 1 }
+                    if category == 2 { depth -= 1 }
+                } while depth > 0
+                try job.scanArgument(Array(list[first..<rest.startIndex])) {
+                    try job.runExperimentalLua(execute, at: start.point, mayRunTokens: false)
+                }
+            default: throw unsupported(start)
+            }
+        }
     }
 
     package func tokenIsDefined(_ name: [UInt8]?) throws -> Bool {

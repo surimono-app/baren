@@ -1535,9 +1535,10 @@ final class TeXFrame {
     var xeReplayedCharacter = false
     private(set) var reader: TeXReader?
     private(set) var xeFile: XeTeXInputSession.File?
+    private(set) var luaFile: ExperimentalLuaInput?
 
     func replacePhysicalLine(_ line: TeXReader) {
-        precondition(xeFile != nil && reader?.file == line.file)
+        precondition((xeFile != nil || luaFile != nil) && reader?.file == line.file)
         reader = line
     }
 
@@ -1950,8 +1951,10 @@ final class TeXFrame {
     }
     init(_ splice: TeXTokenSplice) { reader = nil; tokens = []; borrowedTokens = splice; endIndex = splice.count }
     init(_ segments: TeXTokenSegments) { reader = nil; tokens = []; segmentedTokens = segments; endIndex = segments.count }
-    init(_ reader: TeXReader, restoreAt: Int?, xeFile: XeTeXInputSession.File? = nil) {
+    init(_ reader: TeXReader, restoreAt: Int?, xeFile: XeTeXInputSession.File? = nil,
+         luaFile: ExperimentalLuaInput? = nil) {
         self.xeFile = xeFile
+        self.luaFile = luaFile
         self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; endIndex = 0
     }
 }
