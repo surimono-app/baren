@@ -19,6 +19,7 @@ final class LaTeXFileOptions {
     var rollbackCandidate: String?
     var rollbackSelected = false
     var startedEndHook = false
+    var returnedThroughLookahead = false
     var hookFamily: String { ext == "cls" ? "class" : "package" }
     var endHookName: String { basename + "." + ext + "-h@@k" }
     // A package may override the kernel's current name, path or extension
@@ -515,12 +516,18 @@ extension EngineJob {
         }
     }
 
-    func endFileContext() throws {
+    func takeFileContext() throws -> LaTeXLoader.FileContext {
         guard let frame = loader.fileContexts.popLast() else { throw fail("Unmatched LaTeX file input") }
         let stack = controlToken("g__filehook_input_file_seq")
         guard sameMeaning(getMeaning(stack), frame.activeStack, leftSymbol: stack.symbol, rightSymbol: stack.symbol) else {
             throw fail("Modified LaTeX file hook stack")
         }
+        return frame
+    }
+
+    func endFileContext() throws {
+        let frame = try takeFileContext()
+        let stack = controlToken("g__filehook_input_file_seq")
         if afterAssignmentToken != nil {
             // l3seq shortens the global stack before assigning its local
             // result. The continuation must be ordinary TeX input here too.
@@ -703,7 +710,10 @@ extension EngineJob {
                       "@ifstar", "@defdefault@ds", "@declareoption"].map(controlToken))
         case "@unknownoptionerror":
             let option = try textValue([controlToken("CurrentOption")])
-            let kind = file.startedEndHook ? "Unprocessed package option" : "Unknown option"
+            // A lookahead can read the trailer before ProcessOptions
+            // runs. Its own dispatcher still reports an unknown option.
+            let dispatch = file.returnedThroughLookahead && file.processing
+            let kind = file.startedEndHook && !dispatch ? "Unprocessed package option" : "Unknown option"
             throw fail(kind + " '" + option + "' for " + file.filename)
         case "OptionNotUsed":
             if file.ext == "cls" { try markUnused(expandList([controlToken("CurrentOption")])) }

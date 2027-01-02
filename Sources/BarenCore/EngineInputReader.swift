@@ -126,6 +126,18 @@ extension EngineJob {
             } else if let options = top.optionExecution {
                 if try advanceOption(options) { continue }
                 next = nil
+            } else if top.endsLoader {
+                // This file returned through a final lookahead. Only
+                // its tokens remain, so inputlineno and endinput already
+                // see the calling reader.
+                if stopAtLoaderEnd { return nil }
+                if loader.stack.last?.startedEndHook == false {
+                    try startFileHooksAfterLookahead()
+                    continue
+                }
+                try closeLoadedInput()
+                if let old = top.restoreAt { state.categories["@"] = old }
+                next = nil
             } else {
                 next = nil
             }
@@ -160,6 +172,15 @@ extension EngineJob {
             }
         }
         return nil
+    }
+
+    private func closeLoadedInput() throws {
+        // A pending callback must not escape to a different assignment
+        // in the caller when the loader performs its final assignments.
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment at a file completion boundary is unsupported")
+        }
+        try finishLoadedFile()
     }
 
     private enum FileEnd { case readAgain, stop, boundary, close }
@@ -201,12 +222,7 @@ extension EngineJob {
                 frames.last?.endsOptionBody = true
                 return .readAgain
             }
-            // The file loader performs assignments after the after-hooks.
-            // Never leak a callback to an unrelated assignment in the caller.
-            guard afterAssignmentToken == nil else {
-                throw fail("Pending afterassignment at a file completion boundary is unsupported")
-            }
-            try finishLoadedFile()
+            try closeLoadedInput()
         }
         inputContext.finishedReading(frame)
         if let old = frame.restoreAt { state.categories["@"] = old }
@@ -265,6 +281,57 @@ extension EngineJob {
         guard let token = try raw(ordinaryExecution: ordinaryExecution) else { throw fail("Unexpected end of input while reading " + what()) }
         if token.symbol == .loaderBoundary { throw fail("Incomplete " + what() + " at loader boundary") }
         return token
+    }
+
+    // A class or package can end with \futurelet. LaTeX closes its
+    // reader before the lookahead, but retains its file context until
+    // the restore assignments and after-hooks have run.
+    func futureletLookahead() throws -> TeXToken {
+        guard let next = try raw() else {
+            throw fail("Unexpected end of input while reading futurelet lookahead")
+        }
+        guard next.symbol == .loaderBoundary else { return next }
+        guard let frame = frames.last, frame.reader != nil, frame.endsLoader,
+              frame.emittedLoaderBoundary, loader.stack.last?.startedEndHook == false,
+              let fields = loader.physicalInputs.popLast() else {
+            throw fail("Incomplete futurelet lookahead at loader boundary")
+        }
+        // Expose the actual token and all four arguments. The continuation
+        // can consume that token, inspect its spelling or open another file.
+        let restore = controlToken("@expl@@@filehook@file@pop@assign@@nnnn")
+        inputContext.finishedReading(frame)
+        frames.removeLast()
+        try push([restore] + fields.flatMap(braceKeyArgument), separateReturn: true)
+        frames.last?.endsLoader = true
+        frames.last?.restoreAt = frame.restoreAt
+        return try take("futurelet lookahead")
+    }
+
+    private func startFileHooksAfterLookahead() throws {
+        let after = controlToken("baren@fileafter")
+        let finish = controlToken("baren@finishloadedfile")
+        guard try hasKernelMeaning(after, named: "baren@fileafter"),
+              try hasKernelMeaning(finish, named: "baren@finishloadedfile"),
+              case .macro(let hooks)? = getMeaning(after),
+              case .macro(let trailer)? = getMeaning(finish),
+              let file = loader.stack.last else {
+            throw fail("Unsupported file hook after loader lookahead")
+        }
+        let tokens = try hooks.body.tokens(in: self)
+        guard tokens.first?.symbol == .control("baren@restoreinput"),
+              tokens.last?.symbol == .control("baren@endfound") else {
+            throw fail("Missing LaTeX file return assignments")
+        }
+        // A continuation can inspect the file hooks and the package
+        // trailer as well. Leave the sequence pop to the live macro.
+        _ = try takeFileContext()
+        var tail = Array(tokens.dropFirst().dropLast())
+        tail.append(controlToken("@expl@@@filehook@file@pop@@"))
+        tail += try trailer.body.tokens(in: self)
+        file.returnedThroughLookahead = true
+        file.startedEndHook = true
+        try push(tail, separateReturn: true)
+        frames.last?.endsOptionBody = true
     }
 
     enum OperandPairUse { case ordinary, letAssignment, definitionHead }
