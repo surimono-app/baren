@@ -1053,7 +1053,7 @@ extension EngineJob {
             } else {
                 first = try singleInputToken(take("futurelet continuation"))
                 guard !first.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
-                lookahead = try singleInputToken(take("futurelet lookahead"))
+                lookahead = try singleInputToken(futureletLookahead())
                 guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             }
             assignLet(target, from: lookahead, global: global)

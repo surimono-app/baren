@@ -9,6 +9,207 @@ final class ClassLoaderTests: XCTestCase {
         return try TeXEngine.evaluate(entry: "main.tex", files: project)
     }
 
+    func testLookaheadPastBothFileHooksReadsThePackageTrailer() throws {
+        let files = [
+            "demo.cls": "",
+            "card.sty": #"""
+            \DeclareOption{good}{\typeout{EOF:option}}
+            \AtEndOfPackage{\typeout{EOF:end}}
+            \def\third{\ifx\next\expandafter\typeout{EOF:trailer}\fi\ProcessOptions\relax}
+            \def\inspect#1#2#3#4#5{\typeout{EOF:\string#1,\string#3,\string#5}%
+              #1{#2}#3{#4}#5\futurelet\next\third}
+            \def\look#1#2#3#4#5{#1{#2}{#3}{#4}{#5}\futurelet\next\inspect}
+            \futurelet\saved\look%
+            """#
+        ]
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \AddToHook{file/card.sty/after}{\typeout{EOF:file}}
+        \AddToHook{file/after}{\typeout{EOF:generic}}
+        \usepackage[good]{card}
+        \begin{document}X\end{document}
+        """#, files)
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("EOF:") }, [
+            #"EOF:\UseHook,\UseHook,\@expl@@@filehook@file@pop@@"#, "EOF:file", "EOF:generic",
+            "EOF:trailer", "EOF:option", "EOF:end"
+        ])
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}\usepackage[bad]{card}
+        \begin{document}X\end{document}
+        """#, files)) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Unknown option 'bad' for card.sty")
+        }
+    }
+
+    func testSecondLookaheadCanProcessOptionsBeforeFileHooksRun() throws {
+        let files = [
+            "demo.cls": "",
+            "card.sty": #"""
+            \DeclareOption{good}{\typeout{EOF:option}}
+            \AtEndOfPackage{\typeout{EOF:end}}
+            \def\inspect{\ifx\next\UseHook\typeout{EOF:hook}\fi\ProcessOptions\relax}
+            \def\look#1#2#3#4#5{#1{#2}{#3}{#4}{#5}\futurelet\next\inspect}
+            \futurelet\saved\look%
+            """#
+        ]
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \AddToHook{file/card.sty/after}{\typeout{EOF:file}}
+        \usepackage[good]{card}
+        \begin{document}X\end{document}
+        """#, files)
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("EOF:") }, [
+            "EOF:hook", "EOF:option", "EOF:file", "EOF:end"
+        ])
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}\usepackage[bad]{card}
+        \begin{document}X\end{document}
+        """#, files)) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Unknown option 'bad' for card.sty")
+        }
+    }
+
+    func testLookingAtAFileHookDoesNotAcknowledgeUnprocessedOptions() {
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}\usepackage[good]{card}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "card.sty": #"""
+            \DeclareOption{good}{\relax}
+            \def\look#1#2#3#4#5{#1{#2}{#3}{#4}{#5}\futurelet\next\relax}
+            \futurelet\saved\look%
+            """#
+        ])) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Unprocessed package option 'good' for card.sty")
+        }
+    }
+
+    func testProcessOptionsAtEndOfReplayedFileRestoreStillReportsUnknownOption() {
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}\usepackage[bad]{card}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "card.sty": #"""
+            \AtEndOfPackage{\errmessage{end hook executed too early}}
+            \def\look#1#2#3#4#5{#1{#2}{#3}{#4}{#5}\ProcessOptions}
+            \futurelet\saved\look%
+            """#
+        ])) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Unknown option 'bad' for card.sty")
+        }
+    }
+
+    func testIfNextCharAtPackageEndSkipsASpaceBeforeFileRestore() throws {
+        for suffix in ["%", " %"] {
+            let result = try evaluate(#"""
+            \documentclass{demo}\usepackage{card}
+            \begin{document}X\end{document}
+            """#, [
+                "demo.cls": "",
+                "card.sty": #"""
+                \AtEndOfPackage{\typeout{EOF:end}}
+                \@ifnextchar\@expl@@@filehook@file@pop@assign@@nnnn{\typeout{EOF:yes}}{\typeout{EOF:no}}
+                """# + suffix
+            ])
+            XCTAssertEqual(result.messages.filter { $0.hasPrefix("EOF:") }, ["EOF:yes", "EOF:end"])
+        }
+    }
+
+    func testPackageEndLookaheadCanEndTheCallingFileAfterItsCurrentLine() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \usepackage{outer}
+        \typeout{EOF:main}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer.sty": #"""
+            \AtEndOfPackage{\typeout{EOF:end-outer}}
+            \RequirePackage{card}\relax\typeout{EOF:same-line}
+            \typeout{EOF:later-line}
+            """#,
+            "card.sty": #"""
+            \AtEndOfPackage{\typeout{EOF:end-card}}
+            \def\look{\typeout{EOF:\CurrentFile-\number\inputlineno}\endinput}
+            \futurelet\saved\look%
+            """#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("EOF:") }, [
+            "EOF:card.sty-2", "EOF:end-card", "EOF:same-line", "EOF:end-outer", "EOF:main"
+        ])
+    }
+
+    func testOptionProcessingInTheLookaheadPrecedesEndHooks() {
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}\usepackage[bad]{card}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "card.sty": #"""
+            \AtEndOfPackage{\errmessage{end hook executed too early}}
+            \def\look{\ProcessOptions\relax}\futurelet\saved\look%
+            """#
+        ])) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Unknown option 'bad' for card.sty")
+        }
+    }
+
+    func testFutureletAtPhysicalPackageEndExposesTheFileRestoreAndRunsEachHookOnce() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \AddToHook{file/card.sty/after}{\typeout{EOF:file-\CurrentFile}}
+        \AddToHook{package/card/after}{\typeout{EOF:package}}
+        \usepackage{card}\typeout{EOF:caller}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "card.sty": #"""
+            \AtEndOfPackage{\typeout{EOF:end}}
+            \def\peek#1{\ifx\saved\@expl@@@filehook@file@pop@assign@@nnnn
+              \typeout{EOF:match}\fi\typeout{EOF:\string#1}#1}
+            \def\CurrentFile{changed.sty}
+            \futurelet\saved\peek%
+            """#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("EOF:") }, [
+            "EOF:match", #"EOF:\@expl@@@filehook@file@pop@assign@@nnnn"#, "EOF:file-card.sty",
+            "EOF:end", "EOF:package", "EOF:caller"
+        ])
+    }
+
+    func testFutureletAtEndOfNestedLoadKeepsEachFileName() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\typeout{EOF:caller-\CurrentFile}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": #"""
+            \def\look{\ifx\saved\@expl@@@filehook@file@pop@assign@@nnnn
+                \typeout{EOF:next-\CurrentFile}\fi}
+            \RequirePackage{child}\typeout{EOF:back-\CurrentFile}
+            \futurelet\saved\look%
+            """#,
+            "child.sty": #"\futurelet\saved\look%"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("EOF:") }, [
+            "EOF:next-child.sty", "EOF:back-demo.cls", "EOF:next-demo.cls", "EOF:caller-"
+        ])
+    }
+
+    func testFutureletAtEndOfOptionBodyStillStopsAtTheInternalBoundary() throws {
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}
+        \usepackage[one]{card}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "card.sty": #"\DeclareOption{one}{\futurelet\saved\relax}\ProcessOptions\relax"#
+        ])) { error in
+            XCTAssertEqual((error as? EngineDiagnostic)?.reason, "Incomplete futurelet lookahead at loader boundary")
+        }
+    }
+
     func testManualFilenameContextHasItsOwnIdentityAndRestoresTheActualInput() throws {
         let result = try evaluate(#"""
         \documentclass{demo}

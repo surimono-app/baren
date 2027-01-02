@@ -409,6 +409,13 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+At the end of a LaTeX class or package, `\futurelet` can now
+inspect the first command that restores file information. Previously
+Baren stopped at the end of the file. This also lets `\@ifnextchar`
+choose its branch there. A continuation can inspect the file hooks
+and process options before the final package checks. Option bodies
+keep their existing boundary.
+
 An internal vertical list no longer reads or sets the `\spacefactor`
 of an enclosing horizontal box. As in TeX, using `\spacefactor` there
 reports an error. A paragraph or a horizontal box nested inside the
