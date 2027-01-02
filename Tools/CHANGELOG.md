@@ -409,6 +409,10 @@ existing document commands keep their line and page breaks.
 
 ## Unreleased fixes
 
+In a displayed alignment, changing the display indent moves rows and
+bare rules. Boxes inserted between rows now keep their own horizontal
+position, including copies of boxes stored in registers.
+
 At the end of a LaTeX class or package, `\futurelet` can now
 inspect the first command that restores file information. Previously
 Baren stopped at the end of the file. This also lets `\@ifnextchar`

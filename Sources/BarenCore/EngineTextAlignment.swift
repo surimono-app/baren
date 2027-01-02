@@ -269,6 +269,9 @@ extension EngineJob {
                 // A running rule spans this alignment's packed measure, not
                 // the surrounding display or the containing vertical box.
                 return .rule(width: width ?? target, height: height, depth: depth, point: point)
+            case .vertical(.box(var box)):
+                box.isBetweenAlignmentRows = true
+                return .box(box)
             case .vertical(let node): return node
             case .row(let cells):
                 let rowHeight = max(0, cells.map { $0.box.height }.max() ?? 0)

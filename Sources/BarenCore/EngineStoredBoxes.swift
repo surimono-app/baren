@@ -20,6 +20,9 @@ struct StoredHorizontalBox: Sendable {
 
     var id: Int
     var mathDirection = false
+    // The enclosing display places unset rows and bare rules at its
+    // indent. An already packed box between rows keeps its own origin.
+    var isBetweenAlignmentRows = false
     let material: Int
     let writes: [Int]
     // Unboxing can realign a leader that produced no tile in the packed box.
