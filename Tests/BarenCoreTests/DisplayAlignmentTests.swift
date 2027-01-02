@@ -126,6 +126,27 @@ final class DisplayAlignmentTests: XCTestCase {
         XCTAssertEqual(result.auxiliary.files["rows.txt"], "A=1\nB=2\n")
     }
 
+    func testDisplayIndentMovesRowsAndBareRulesButLeavesGapBoxesAtTheirOwnOrigin() throws {
+        for shift in [-300013, 0, 300013] {
+            let result = try compile(#"""
+            \setbox0=\hbox{C}
+            \noindent X\par
+            $$\displayindent=\#(shift)sp\relax
+            \halign{#\cr
+              L\cr
+              \noalign{\hbox{H}\copy0\box0\vbox{\hbox{V}}}
+              \noalign{\hrule height1pt\vbox{\hrule width1pt height1pt}}
+              R\cr}$$
+            """#)
+            let runs = result.document.pages.flatMap(\.runs)
+            let left = try XCTUnwrap(runs.first { $0.text == "X" }).xSP
+            let row = left + Int64(shift)
+            XCTAssertEqual(runs.map(\.text).joined(), "XLHCCVR")
+            XCTAssertEqual(runs.map(\.xSP), [left, row, left, left, left, left, row])
+            XCTAssertEqual(result.document.pages.flatMap(\.rules).map(\.xSP), [row, left])
+        }
+    }
+
     func testDisplayRegistersAreLocalAndUseTheCurrentMeasure() throws {
         let result = try compile(#"""
         \displaywidth=7pt\displayindent=9pt\hsize=100pt

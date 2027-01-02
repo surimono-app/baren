@@ -1840,8 +1840,9 @@ struct ParagraphLayout {
             }
             let wasHorizontal = horizontalMode
             if !wasHorizontal { try prepareOuterBoxBaselineGlue() }
-            if !wasHorizontal, let indent = displayAlignmentIndent, indent != 0 {
-                appendGap(indent, at: point)
+            let alignShift = snapshot?.box.isBetweenAlignmentRows == true ? 0 : (displayAlignmentIndent ?? 0)
+            if !wasHorizontal, alignShift != 0 {
+                appendGap(alignShift, at: point)
             }
             spaceFactor = 1000
             lastHorizontalGlue = nil
@@ -1885,7 +1886,7 @@ struct ParagraphLayout {
                 defer { nativeOuterBoxRaw = oldRaw; nativeOuterStoredBox = oldStoredBox }
                 nativeOuterBoxRaw = rawStoredBoxes[id]?.remappingWrites(writes)
                 nativeOuterStoredBox = try snapshot.map {
-                    try .remap($0.box, using: writes, at: point, shift: displayAlignmentIndent ?? 0)
+                    try .remap($0.box, using: writes, at: point, shift: alignShift)
                 }
                 try flushVerticalBox()
                 observeVerticalNode(1, material: id)
